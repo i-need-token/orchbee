@@ -96,10 +96,12 @@ impl ReleaseStore {
     }
     /// Removes `versions/<version>`: a rename to a fresh `.remove-<process>-<number>` in the root
     /// first, so `versions/` only ever holds whole versions, then a deletion. A directory that cannot
-    /// be moved stays whole, and what cannot be deleted stays aside among the leftovers.
+    /// be moved stays whole, the only failure; once moved, the version is gone, and what cannot be
+    /// deleted, such as a program that still runs on Windows, stays aside among the leftovers.
     pub(crate) fn remove_version(&self, version: &str) -> io::Result<()> {
         let aside = platform::move_aside(&self.root, &self.version_path(version)?)?;
-        platform::remove_directory(&aside)
+        let _ = platform::remove_directory(&aside);
+        Ok(())
     }
     /// Removes a real directory below the root that is no version, as the window store removes the
     /// bundled release directory of a flat window layout: a rename to a fresh `.remove-*` in the

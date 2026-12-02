@@ -303,9 +303,9 @@ machines read as they did before.
   returns to the state the attempt found, and the Status row and the add form name why first until
   the person asks again: the files that arrived did not match the signed list, this computer has no
   release for that system, the store there holds Orchbee for another processor, the store cannot
-  be written, the disk is full, another build of this version runs there, or the install may not
-  have finished, which the next connection finds out. A remote whose active release is higher
-  refuses the copy with `downgrade`, and the Machine reads `local-needs-update`.
+  be written, the disk is full, another build of this version holds its files there, or the install
+  may not have finished, which the next connection finds out. A remote whose active release is
+  higher refuses the copy with `downgrade`, and the Machine reads `local-needs-update`.
 - **Isolation.** The release goes only into the remote's store for this environment, the one the
   [launch line](#adding-a-machine) reads: the `<stem>` folder under `%LOCALAPPDATA%\Programs` on
   Windows and under `$HOME/.local/share` on macOS and Linux, or `ORCHBEE_INSTALL_DIR` where the
@@ -657,10 +657,15 @@ it returns credit only for bytes it wrote and raises the channel's window to 4 M
 opener's `end` it installs that folder as `orchbee update` installs a release directory, verified
 with the keys this build trusts, without the `PATH` step and never below the active version, within
 10 minutes, and closes the channel with the outcome. A development or test build first removes a
-version of its own number that another build of its environment published, and activates a release
-of its own version in this process, since a development build's completion helper refuses to run;
-a version that cannot be removed, as while one of its programs runs on Windows, makes the install
-`in-use`.
+version of its own number that another build of its environment published, by the store's
+[rename and deletion](windows-cli-configuration.md#windows-release-installation), and activates a
+release of its own version in this process, since a development build's completion helper refuses
+to run. Once that version moved aside, what cannot be deleted, such as a program of that build that
+still runs on Windows, stays among the store's leftovers until a later completion finds nothing
+running from it. A version that cannot move makes the install `in-use`: on Windows a file open
+inside the folder holds it, as that build's
+[Terminal Host](../../terminal-host/README.md#windows-observation-transport-runtime) holds its
+pseudoconsole files for as long as each of its terminals runs.
 
 A channel is begun once an effect may have started on it: a `session` or a `node` from its
 `accept`, once its pipe writer runs; a `route` from the opener's `end`, once its command worker
@@ -1489,9 +1494,11 @@ wakes only the threads of the two sides it touches.
 - **A store that cannot run programs cannot take an install.** The copy line runs the Client it
   receives from the store, so a remote whose home volume is mounted `noexec` reads
   `store-unwritable`.
-- **A running build of the same version holds its files on Windows.** A development or test build
-  replaces another build of its own version there, but while that build's Session runs on a Windows
-  machine its files cannot move, so the install reads `in-use` until that Session stops.
+- **Terminals of another build of the same version hold its files on Windows.** A development or
+  test build replaces another build of its own version there, but while that build's terminals run
+  on a Windows machine its Terminal Host holds files in the version's folder open, so the folder
+  cannot move and the install reads `in-use` until those terminals end. Its programs that merely
+  run do not stop the install.
 - **An update leaves the machine's running Session on its build.** The install puts the release in
   the machine's store, but a Session already running there keeps its Server, which this computer's
   connection may then refuse as another build's, until that Session restarts: Stop its terminals in

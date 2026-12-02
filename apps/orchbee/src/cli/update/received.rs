@@ -271,7 +271,8 @@ impl Reception {
     ///
     /// # Errors
     /// The refusal the failure reads as; `in-use` when a development or test version to replace
-    /// cannot move, as while one of its programs runs on Windows.
+    /// cannot move, as while a file inside it is open on Windows. One whose programs still run
+    /// moves aside and is replaced.
     pub(in crate::cli) fn finish(mut self) -> Result<Settled, Refusal> {
         match self.admitted.take() {
             Some(admitted) => self.install(admitted),

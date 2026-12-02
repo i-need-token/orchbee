@@ -342,8 +342,8 @@ The opener's data is a sequence of records, without padding:
   manifest end the channel with `verification-failed`.
 - `present` means that version is already the active one and was left untouched. `downgrade` means
   the store's active version is higher. `in-use` means another build of the same development or
-  test version holds that version's folder and runs from it. A reset, a failed outcome, or a lost
-  link leaves no usable partial version.
+  test version holds that version's folder, as a file open inside it does on Windows, so it cannot
+  be replaced. A reset, a failed outcome, or a lost link leaves no usable partial version.
 - The helper raises its window on this channel to 4,194,304 bytes.
 
 ### Node channel
