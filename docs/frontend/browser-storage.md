@@ -37,7 +37,7 @@ orchbee:<owner>:<record>:v<schema>
 - `orchbee` is the fixed product namespace.
 - `<owner>` is the kebab-case workspace or feature owner.
 - `<record>` is a kebab-case persisted concept, not a component implementation name.
-- `<schema>` is a positive integer. During the current unpublished phase, retain only the current shape at `v1`; incompatible changes after release require an explicit version and data-lifecycle decision.
+- `<schema>` is a positive integer. A record no release has written keeps only its current shape at `v1`; an incompatible change to a released record takes a new version, and its owner documents which earlier version it still reads or writes and until when.
 - Use colons only as segment separators. Do not add environment, locale, user-provided data, timestamps, or opaque identifiers without an explicit partitioning requirement.
 
 ```text
@@ -47,7 +47,7 @@ orchbee:Editor:panelWidth:v1        # invalid casing
 orchbee:editor:panel-width:latest   # version is not an integer
 ```
 
-Before release, retain no old-key readers or migration. Strict validation must reject development leftovers outside the current shape, using the owner's documented defaults and issue reporting. If an old `:v1` shape would still pass current validation, change the `<record>` name to prevent accidental reuse; do not automatically delete old data. Never silently reinterpret an old payload under an unchanged key.
+A record that no release has written retains no old-key reader or migration. Strict validation must reject development leftovers outside the current shape, using the owner's documented defaults and issue reporting. If an old `:v1` shape would still pass current validation, change the `<record>` name to prevent accidental reuse; do not automatically delete old data. Never silently reinterpret an old payload under an unchanged key.
 
 ## Value contract
 

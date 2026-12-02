@@ -62,7 +62,7 @@ Stable IDs and English translator descriptions are source metadata. The package 
 | Product-authored onboarding and guidance                                                 | Externally produced content                                                                            |
 
 - Internal failures carry stable codes and structured values; the UI maps expected codes to localized messages and unexpected failures to a localized generic message.
-- Raw exception text may enter an owned diagnostic channel but never product copy.
+- Raw exception text may enter an owned diagnostic channel but never product copy. A tool's own failure line may stand as data in a localized sentence.
 - Generic UI primitives receive consumer-visible and accessibility text from their product-semantic consumer.
 - Adapt any registry primitive with a fixed-language default before using it in a product surface.
 
