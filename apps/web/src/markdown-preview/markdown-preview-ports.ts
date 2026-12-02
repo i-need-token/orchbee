@@ -50,7 +50,8 @@ export type MarkdownPreviewStart =
 export interface MarkdownPreviewHandle {
 	/** Opens the preview's find box, which takes the keys. */
 	find(): void;
-	focus(): void;
+	/** Gives the preview the keys, without scrolling, and its focus ring as `options` say. */
+	focus(options?: FocusOptions): void;
 	/** Whether the keys are in the preview. */
 	hasFocus(): boolean;
 	/** Renders the text and loads its images again. */

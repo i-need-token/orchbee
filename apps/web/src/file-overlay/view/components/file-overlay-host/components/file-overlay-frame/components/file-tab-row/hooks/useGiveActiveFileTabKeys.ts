@@ -17,7 +17,6 @@ export function useGiveActiveFileTabKeys(
 		const row = rowReference.current;
 		const tab = row === null ? null : activeFileTab(row);
 		if (tab === null || activeId === null) return;
-		tab.focus({ preventScroll: true });
 		handContentFocus(activeId, tab);
 	});
 }

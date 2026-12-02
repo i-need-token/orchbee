@@ -99,7 +99,7 @@ export function MarkdownPreview({
 	useLayoutEffect(() => {
 		onHandle({
 			find: showFind,
-			focus: () => scroller.current?.focus({ preventScroll: true }),
+			focus: (options) => scroller.current?.focus({ ...options, preventScroll: true }),
 			hasFocus: () => scroller.current?.contains(document.activeElement) === true,
 			refresh: () => {
 				hold();

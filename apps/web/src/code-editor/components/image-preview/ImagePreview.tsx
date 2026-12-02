@@ -85,7 +85,8 @@ export function ImagePreview({
 	useLayoutEffect(() => {
 		const shown = refused ? rootReference.current : viewerReference.current;
 		if (onHandle === undefined || !settled || shown === null || viewer === null) return undefined;
-		const focus = (): void => shown.focus({ preventScroll: true });
+		const focus = (options?: FocusOptions): void =>
+			shown.focus({ ...options, preventScroll: true });
 		onHandle(createImagePreviewHandle({ document, focus, viewer }));
 		return () => onHandle(null);
 	}, [document, onHandle, refused, settled, viewer]);

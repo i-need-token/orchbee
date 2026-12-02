@@ -155,27 +155,45 @@ function createFileOverlayImageSlot(): FileOverlayImageSlot {
 /**
  * How an ask for the keys reaches the active tab's content, as VS Code focuses the editor it opens:
  * the tab holds the keys until its content can take them, and keeps them if the person moved them
- * on meanwhile.
+ * on meanwhile. Keys that a pointer's press asked for show no focus ring, which the page would draw
+ * where the person typed before the press, and those a key asked for show one.
  */
 interface FileTabContentFocus {
-	/** The row gave `holder`, the tab `tabId` names, the keys that its content takes. */
+	/** Gives `holder`, the tab `tabId` names, the keys, which its content then takes. */
 	readonly hand: (tabId: string, holder: HTMLElement) => void;
 	/** The content shown for `tabId` takes the keys by `take`, until the returned call withdraws it. */
-	readonly offer: (tabId: string, take: () => void) => () => void;
+	readonly offer: (tabId: string, take: (options: FocusOptions) => void) => () => void;
+	/** Tells by the presses in `target` how the person asks for the keys, until the returned call. */
+	readonly watch: (target: EventTarget) => () => void;
 }
 
 function createFileTabContentFocus(): FileTabContentFocus {
-	let handed: { readonly holder: HTMLElement; readonly tabId: string } | null = null;
-	let offered: { readonly take: () => void; readonly tabId: string } | null = null;
+	/** Whether the person's last press was a key's rather than a pointer's; null before either. */
+	let keyed: boolean | null = null;
+	let handed: {
+		readonly holder: HTMLElement;
+		readonly options: FocusOptions;
+		readonly tabId: string;
+	} | null = null;
+	let offered: { readonly take: (options: FocusOptions) => void; readonly tabId: string } | null =
+		null;
 	const settle = (): void => {
 		if (handed === null || offered === null || handed.tabId !== offered.tabId) return;
-		const { holder } = handed;
+		const { holder, options } = handed;
 		handed = null;
-		if (holder.ownerDocument.activeElement === holder) offered.take();
+		if (holder.ownerDocument.activeElement === holder) offered.take(options);
+	};
+	const onKey = (): void => {
+		keyed = true;
+	};
+	const onPointer = (): void => {
+		keyed = false;
 	};
 	return {
 		hand: (tabId, holder) => {
-			handed = { holder, tabId };
+			const options: FocusOptions = keyed === null ? {} : { focusVisible: keyed };
+			holder.focus({ ...options, preventScroll: true });
+			handed = { holder, options, tabId };
 			settle();
 		},
 		offer: (tabId, take) => {
@@ -184,6 +202,14 @@ function createFileTabContentFocus(): FileTabContentFocus {
 			settle();
 			return () => {
 				if (offered === offer) offered = null;
+			};
+		},
+		watch: (target) => {
+			target.addEventListener('keydown', onKey, true);
+			target.addEventListener('pointerdown', onPointer, true);
+			return () => {
+				target.removeEventListener('keydown', onKey, true);
+				target.removeEventListener('pointerdown', onPointer, true);
 			};
 		},
 	};
@@ -227,6 +253,7 @@ export function FileOverlayHostStoreProvider({
 }: FileOverlayHostStoreProviderProps): ReactNode {
 	const [contentFocus] = useState(createFileTabContentFocus);
 	const [image] = useState(createFileOverlayImageSlot);
+	useEffect(() => contentFocus.watch(document), [contentFocus]);
 	const value = useMemo(
 		() => ({
 			breadcrumbs,
@@ -377,12 +404,12 @@ export function useFileOverlayHostHandContentFocus(): FileTabContentFocus['hand'
 }
 
 /**
- * Lets the content shown for `tabId` take the keys an ask handed it, by `take`; null while it
- * cannot, as while its file loads.
+ * Lets the content shown for `tabId` take the keys an ask handed it, by `take`, which focuses with
+ * the options it is given; null while it cannot, as while its file loads.
  */
 export function useFileOverlayHostOfferContentFocus(
 	tabId: string,
-	take: (() => void) | null,
+	take: ((options: FocusOptions) => void) | null,
 ): void {
 	const { contentFocus } = useFileOverlayHostValue();
 	useLayoutEffect(

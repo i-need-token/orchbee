@@ -81,7 +81,7 @@ export function FileTabImage({
 		setHeld(handle === null ? null : { handle, tabId });
 	});
 	const handle = held?.tabId === tabId ? held.handle : null;
-	const takeKeys = useMemoizedFn(() => held?.handle.focus());
+	const takeKeys = useMemoizedFn((options: FocusOptions) => held?.handle.focus(options));
 	useFileOverlayHostOfferContentFocus(tabId, handle === null ? null : takeKeys);
 	useFileOverlayHostPublishImage(handle);
 	const showsImage = useSyncExternalStore(

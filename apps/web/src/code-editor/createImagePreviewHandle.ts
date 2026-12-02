@@ -4,7 +4,7 @@ import type { ImageViewer } from './ImageViewer';
 
 interface ImagePreviewHandleOptions {
 	readonly document: ImagePreviewDocument;
-	readonly focus: () => void;
+	readonly focus: (options?: FocusOptions) => void;
 	readonly viewer: ImageViewer;
 }
 

@@ -10,8 +10,11 @@ export interface ImagePreviewStatus {
 
 /** What an image preview's owner does with it. */
 export interface ImagePreviewHandle {
-	/** Gives the keys to the image, or to the message that says why it shows none. */
-	focus(): void;
+	/**
+	 * Gives the keys to the image, or to the message that says why it shows none, without scrolling,
+	 * and its focus ring as `options` say.
+	 */
+	focus(options?: FocusOptions): void;
 	setScale(scale: ImageViewerScale): void;
 	/** The same object until what it says changes. */
 	status(): ImagePreviewStatus;

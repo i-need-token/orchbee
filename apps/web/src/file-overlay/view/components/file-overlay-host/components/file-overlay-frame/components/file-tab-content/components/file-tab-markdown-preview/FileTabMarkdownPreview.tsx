@@ -55,9 +55,9 @@ export function FileTabMarkdownPreview({
 	// As the tab moves to another text, the preview that goes cannot take the keys.
 	const handle = state.kind === 'text' && shown?.model === state.model ? shown.handle : null;
 	const placeholderReference = useRef<HTMLDivElement>(null);
-	const takeKeys = useMemoizedFn(() => {
-		if (handle === null) placeholderReference.current?.focus({ preventScroll: true });
-		else handle.focus();
+	const takeKeys = useMemoizedFn((options: FocusOptions) => {
+		if (handle === null) placeholderReference.current?.focus({ ...options, preventScroll: true });
+		else handle.focus(options);
 	});
 	const refused = state.kind !== 'loading' && state.kind !== 'text';
 	useFileOverlayHostOfferContentFocus(
