@@ -12,6 +12,8 @@ pub(crate) enum Withheld {
     /// saved machines in a release.
     SessionCreate,
     SessionRename,
+    /// The `lent` family, while remote nodes run only in development and test builds.
+    Lent,
 }
 
 impl Withheld {
@@ -23,6 +25,7 @@ impl Withheld {
             Self::Channel => "channel",
             Self::SessionCreate => "session-create",
             Self::SessionRename => "session-rename",
+            Self::Lent => "lent",
         }
     }
 }
@@ -53,6 +56,7 @@ fn reached(words: &[&str]) -> Option<Withheld> {
         ["channel", ..] => Some(Withheld::Channel),
         ["session", "create", ..] => Some(Withheld::SessionCreate),
         ["session", "rename", ..] => Some(Withheld::SessionRename),
+        ["lent", ..] => Some(Withheld::Lent),
         _ => None,
     }
 }

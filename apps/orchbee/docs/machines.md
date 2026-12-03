@@ -1763,6 +1763,27 @@ is offline is still listed.
   reads 13%. A number not read yet, or one a Host did not report, reads "—". A node with no terminal
   left is not listed.
 
+## Lent commands
+
+In development and test builds, `orchbee lent list` lists what the [Lent](#lent) group lists, read
+the same way and in the same order: when the first read finds anything, a second read follows a
+second later, and each processor share covers the time between them. It starts nothing and
+connects to no machine. A release build withholds the `lent` family with `feature: "lent"`.
+
+In text each node is a labeled record: its ID, the computer's and the Session's names quoted as
+that computer gave them, how many terminals run, the processor share and the memory; a computer
+that gave no name reads as another computer, a `default` Session without a display name takes the
+Session switcher's name, and a number not read reads "—". With nothing lent, one line says so. The
+`orchbee.lent.list` document gives each node's `id`, the 64 lowercase hexadecimal digits of the
+computer's installation followed by the Session's ID there; `computer` and `session` as given, or
+`null`; `terminals`; and `cpuPercent` and `memoryBytes`, each `"unknown"` when not read.
+
+A terminal of a remote node, which another computer's Session runs here, is refused before anything
+is read. Every failure is an `orchbee.cli.failure.lent` document with `stage` `lent` and a
+`reason`: `denied` with `node-terminal` in such a terminal, exit 3; `check-failed` with `unreadable`
+when the data folder or the nodes cannot be read, exit 1; `cancelled` with `interrupted` after an
+interrupt, exit 130; `output-too-large`, exit 1; and `internal-failure` with `internal`, exit 1.
+
 ## Desktop machines process
 
 The desktop window reaches the saved machines through `orchbee --desktop-machines`, which its

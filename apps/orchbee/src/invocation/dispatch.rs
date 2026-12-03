@@ -9,10 +9,10 @@ use super::{
     agent_after_revision_option, agent_limit_option, agent_selector, agent_until_option,
     agent_wait_timeout_option, business_options, check_scope, client_control, close_wait,
     configured_commands, confirm_option_required, creation, diagnostics, events, grammar,
-    label_option, layouts, machine_change, machines, missing_command, missing_required, mutation,
-    named_sessions, operation, pane_graphics, panel_agent, panel_metadata, panel_move_destination,
-    panel_relocation, panel_terminal_creation, parse_send_key, path_option, plugins,
-    profile_name_option, profile_selector, project_id_option, query, reject_extras,
+    label_option, layouts, lent, machine_change, machines, missing_command, missing_required,
+    mutation, named_sessions, operation, pane_graphics, panel_agent, panel_metadata,
+    panel_move_destination, panel_relocation, panel_terminal_creation, parse_send_key, path_option,
+    plugins, profile_name_option, profile_selector, project_id_option, query, reject_extras,
     reject_extras_scope, reject_filters, required, required_launch_option, resolve_help_path,
     schema_export, send_input, stop_command, tab_move_command, target, terminal_output,
     terminal_run, terminal_stream, terminal_target, unexpected_argument, unknown_command,
@@ -43,6 +43,7 @@ pub(super) fn resolve_words(
         ["layout", "apply"] => layouts::apply(options, envelope),
         ["session", ..] => named_sessions::parse(words, options, envelope),
         ["machine", ..] => machines::parse(words, options, envelope),
+        ["lent", ..] => lent::parse(words, options, envelope),
         ["client", ..]
         | ["layout", ..]
         | ["agent", "focus", ..]

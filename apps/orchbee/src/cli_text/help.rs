@@ -265,6 +265,14 @@ impl super::CliText {
                 "Disconnect from a saved remote machine.",
                 "断开与已保存远程机器的连接。",
             ),
+            HelpTopic::Family(Family::Lent) => (
+                "See the terminals other computers run on this computer.",
+                "查看其他电脑在这台电脑上运行的终端。",
+            ),
+            HelpTopic::Command(CommandPath::LentList) => (
+                "List the terminals other computers run on this computer, with what they use.",
+                "列出其他电脑在这台电脑上运行的终端，以及它们用掉的资源。",
+            ),
             HelpTopic::Command(CommandPath::ChannelShow) => {
                 ("Show the configured release channel.", "显示当前更新频道。")
             }

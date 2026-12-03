@@ -1,8 +1,9 @@
-//! The reads behind Settings › Machines' Lent group: the terminals other computers' Sessions run on
-//! this computer. Each read asks every such node's Terminal Host and may take a second, so it runs
-//! on a thread of its own, at most every two seconds while the page shows, and wakes the interface
-//! when it ends. A node's processor share comes from its last two reads. A build that runs no
-//! remote nodes reads nothing. `apps/orchbee/docs/machines.md#lent` owns the rules.
+//! The reads behind Settings › Machines' Lent group and `orchbee lent list`: the terminals other
+//! computers' Sessions run on this computer. Each read asks every such node's Terminal Host and may
+//! take a second, so the page's reads run on a thread of their own, at most every two seconds while
+//! it shows, and wake the interface when they end. A node's processor share comes from its last two
+//! reads. A build that runs no remote nodes reads nothing. `apps/orchbee/docs/machines.md#lent`
+//! owns the rules.
 
 // module-layer: workflow
 
@@ -34,9 +35,15 @@ pub struct Watch {
 #[derive(Debug, Default)]
 struct Shared {
     lent: Vec<Lent>,
+    readings: Readings,
+    reading: bool,
+}
+
+/// Reads of the nodes one after another, each one's processor shares taken from the read before.
+#[derive(Debug, Default)]
+pub struct Readings {
     /// Each node's usage at the last read, and when that read ended.
     previous: Vec<(NodeName, HostUsage, Instant)>,
-    reading: bool,
 }
 
 impl Watch {
@@ -65,7 +72,7 @@ impl Watch {
                 if let Ok(mut shared) = shared.lock() {
                     shared.reading = false;
                     if let Some(nodes) = nodes {
-                        shared.settle(nodes, ended);
+                        shared.lent = shared.readings.settle(nodes, ended);
                     }
                 }
                 if let Some(wakeup) = wakeup {
@@ -88,9 +95,10 @@ impl Watch {
     }
 }
 
-impl Shared {
-    /// Takes the read that ended at `ended`.
-    fn settle(&mut self, nodes: Vec<LentNode>, ended: Instant) {
+impl Readings {
+    /// Takes the read that ended at `ended`: its nodes in the Lent group's order, each with the
+    /// processor share it used since the read before, when that one is no older than 10 seconds.
+    pub fn settle(&mut self, nodes: Vec<LentNode>, ended: Instant) -> Vec<Lent> {
         let processors = orchbee_local_runtime::host_capacity::logical_processors();
         let mut lent: Vec<Lent> = nodes
             .iter()
@@ -115,6 +123,6 @@ impl Shared {
             .into_iter()
             .filter_map(|node| Some((node.name, node.usage?, ended)))
             .collect();
-        self.lent = lent;
+        lent
     }
 }

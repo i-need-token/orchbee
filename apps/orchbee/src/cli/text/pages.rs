@@ -44,6 +44,7 @@ const ROOT_GROUPS: &[(HelpText, &[&str])] = &[
             "server",
             "session",
             "machine",
+            "lent",
         ],
     ),
     (

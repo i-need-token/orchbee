@@ -147,6 +147,8 @@ Popup 放置要求当前已就绪客户端和焦点。请移除 `--no-focus`，�
 <!-- unreleased -->
 
 机器上没有这个版本时，`machine connect` 以 `remote-not-installed` 结束；机器上的版本较旧时，以 `version-incompatible` 结束，`machineState` 为 `needs-update`。仅当用户同意在那台机器上安装 Orchbee 时才加 `--install`：命令会把这台电脑的版本复制到那台机器上这个环境自己的安装位置（可能需要几分钟），然后连接；安装失败时 `installFailure` 说明原因。`machineState` 为 `local-needs-update` 表示这台电脑的版本较旧，应改为在这台电脑上运行 `update`。
+
+`lent list` 显示其他电脑的会话在这台电脑上运行的终端，每个会话一条：它的 64 位 `id`、那台电脑给的名字、终端数，以及它们的 CPU 占比和内存。在其他电脑在这里运行的终端里使用会被拒绝。
 <!-- /unreleased -->
 
 ## 关闭、停止与恢复

@@ -274,7 +274,7 @@ pub mod application {
     }
 
     pub mod machine_capacity {
-        pub use crate::machine_capacity::{UNKNOWN, gigabytes, summary};
+        pub use crate::machine_capacity::{UNKNOWN, gigabytes, held, summary};
     }
 
     pub mod machine_change {
@@ -292,8 +292,12 @@ pub mod application {
         };
     }
 
+    pub mod machine_lent {
+        pub use crate::machine_lent::Readings;
+    }
+
     pub mod machine_settings {
-        pub use crate::machine_settings::{Facts, Request};
+        pub use crate::machine_settings::{Facts, Lent, Request};
     }
 
     pub mod machine_settings_exchange {

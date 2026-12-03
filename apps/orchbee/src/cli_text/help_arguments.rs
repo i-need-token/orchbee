@@ -82,6 +82,7 @@ impl super::CliText {
             CommandPath::MachineDisable => &[Argument::Machine],
             CommandPath::MachineConnect => &[Argument::Machine],
             CommandPath::MachineDisconnect => &[Argument::Machine],
+            CommandPath::LentList => &[],
             CommandPath::ChannelShow => &[],
             CommandPath::ChannelSet => &[Argument::Channel],
             CommandPath::Update => &[],

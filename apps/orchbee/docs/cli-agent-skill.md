@@ -147,6 +147,8 @@ Popup placement requires a current ready Client and focus. Remove `--no-focus`, 
 <!-- unreleased -->
 
 A machine without this build fails `machine connect` with `remote-not-installed`, and one with an older build with `version-incompatible` and `machineState` `needs-update`. Add `--install` only when the user agrees to install Orchbee there: the command copies this computer's build into that machine's own store for this environment, which can take minutes, and then connects; `installFailure` names why an install failed. `machineState` `local-needs-update` means this computer is the older one: run `update` here instead.
+
+`lent list` shows the terminals other computers' Sessions run on this computer, one per Session: its 64-digit `id`, the names that computer gave, how many terminals, and their CPU share and memory. It is refused in a terminal another computer runs here.
 <!-- /unreleased -->
 
 ## Close, stop and recover

@@ -1,0 +1,39 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "orchbee.cli.failure.lent",
+	"title": "Lent terminals command failure",
+	"type": "object",
+	"required": ["schema", "version", "failure"],
+	"additionalProperties": false,
+	"properties": {
+		"schema": {
+			"const": "orchbee.cli.failure.lent"
+		},
+		"version": {
+			"const": 1
+		},
+		"failure": {
+			"type": "object",
+			"required": ["kind", "details"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"enum": ["denied", "check-failed", "cancelled", "output-too-large", "internal-failure"]
+				},
+				"details": {
+					"type": "object",
+					"required": ["stage", "reason"],
+					"additionalProperties": false,
+					"properties": {
+						"stage": {
+							"const": "lent"
+						},
+						"reason": {
+							"enum": ["node-terminal", "unreadable", "interrupted", "output-too-large", "internal"]
+						}
+					}
+				}
+			}
+		}
+	}
+}

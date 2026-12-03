@@ -28,6 +28,8 @@ pub(crate) const WORKSPACE_SET_MACHINE_RESULT_ID: &str = "orchbee.workspace.set-
 pub(crate) const WORKSPACE_SET_MACHINE_FAILURE_ID: &str =
     "orchbee.cli.failure.workspace-set-machine";
 pub(crate) const TAB_MOVE_RESULT_ID: &str = "orchbee.tab.move";
+/// The `lent` commands' failure envelope: who may ask, and the nodes' read.
+pub(crate) const LENT_FAILURE_ID: &str = "orchbee.cli.failure.lent";
 pub(crate) const TAB_MOVE_FAILURE_ID: &str = "orchbee.cli.failure.tab-move";
 pub(crate) const PROJECT_RENAME_RESULT_ID: &str = "orchbee.project.rename";
 
@@ -252,6 +254,14 @@ pub(crate) const DOCUMENTS: &[(&str, &str)] = &[
     (
         "orchbee.cli.failure.machine-route",
         include_str!("../../cli/schemas/orchbee.cli.failure.machine-route.json"),
+    ),
+    (
+        "orchbee.lent.list",
+        include_str!("../../cli/schemas/orchbee.lent.list.json"),
+    ),
+    (
+        LENT_FAILURE_ID,
+        include_str!("../../cli/schemas/orchbee.cli.failure.lent.json"),
     ),
     (
         "orchbee.cli.failure.configuration",

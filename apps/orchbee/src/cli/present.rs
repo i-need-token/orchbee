@@ -81,6 +81,16 @@ fn table<Row>(
     Ok(())
 }
 
+/// `rows` as [`table`] renders them: aligned under `headers`, or as labeled records when the table
+/// would be wider than 80 cells.
+pub(crate) fn table_rows(
+    out: &mut Bounded,
+    headers: &[&str],
+    rows: &[Vec<String>],
+) -> Result<(), TooLarge> {
+    table(out, headers, rows, Clone::clone)
+}
+
 /// Render a compact, localized list table. Callers reserve the full width of
 /// selector cells and bound all display labels before they reach this sink.
 pub(super) fn compact_table<Row>(

@@ -31,6 +31,7 @@ families! {
     Diagnostics => ["diagnostics"],
     Channel => ["channel"],
     Machine => ["machine"],
+    Lent => ["lent"],
     Completion => ["completion"],
     Worktree => ["worktree"],
     LaunchProfile => ["launch-profile"],

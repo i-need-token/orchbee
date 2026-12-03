@@ -55,6 +55,7 @@ pub(super) fn arguments(path: CommandPath) -> &'static [&'static str] {
         CommandPath::MachineDisable => &["00000000000000000000000000000001"],
         CommandPath::MachineConnect => &["remote"],
         CommandPath::MachineDisconnect => &["remote"],
+        CommandPath::LentList => &[],
         CommandPath::ChannelShow => &[],
         CommandPath::ChannelSet => &["stable"],
         CommandPath::Update => &[],

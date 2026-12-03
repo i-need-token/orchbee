@@ -300,6 +300,7 @@ impl super::CliText {
             (_, CommandPath::MachineDisable) => self.cli_machine_help(path),
             (_, CommandPath::MachineConnect) => self.cli_machine_help(path),
             (_, CommandPath::MachineDisconnect) => self.cli_machine_help(path),
+            (_, CommandPath::LentList) => self.cli_lent_help(),
             (_, CommandPath::WorkspaceSetMachine) => self.cli_set_machine_help(),
             (Locale::EnUs, CommandPath::ChannelShow) => crate::cli_text::HelpDetails::new(
                 "orchbee channel show [--format text|json]",

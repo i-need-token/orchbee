@@ -33,6 +33,8 @@ pub(crate) use machine_change::SetMachine;
 pub(crate) mod machine_routing;
 mod machines;
 pub(crate) use machines::MachineCommand;
+mod lent;
+pub(crate) use lent::LentCommand;
 mod creation;
 pub(crate) mod program;
 pub(crate) mod workspace_creation;
@@ -722,6 +724,11 @@ pub(crate) enum Request {
     DesktopSession(String),
     Machine {
         command: MachineCommand,
+        format: OutputFormat,
+    },
+    /// The terminals other computers' Sessions run on this computer.
+    Lent {
+        command: LentCommand,
         format: OutputFormat,
     },
     PanelAgent {

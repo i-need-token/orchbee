@@ -173,6 +173,9 @@ fn main() -> ExitCode {
             Ok(invocation::Request::Machine { command, format }) => {
                 cli::machines::run(&command, format, locale)
             }
+            Ok(invocation::Request::Lent { command, format }) => {
+                cli::lent::run(command, format, locale)
+            }
             Ok(invocation::Request::Version) => {
                 cli::process_result(present(Ok(Invocation::Version), locale), locale)
             }
