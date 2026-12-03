@@ -2,14 +2,15 @@
 
 use super::{
     Arc, AtomicBool, AtomicU8, CREATED_TAB_ID, ClientMessage, FakeServer, Geometry, ID, Ordering,
-    ProtocolVersion, Read, ServerMessage, TerminalControlAction, TerminalControlOutcome,
-    TerminalControlResult, TerminalViewerAction, TerminalViewerOutcome, TerminalViewerResult,
-    UnixStream, WorkbenchAction, WorkbenchClient, WorkbenchCommandOutcome, WorkbenchCommandResult,
-    WorkbenchPublicationResult, WorkbenchRequest, WorkbenchResponse, WorkbenchRevision,
-    WorkbenchSnapshotOutcome, WorkbenchSnapshotResult, accept_native_frame_feedback,
-    available_snapshot, binding, binding_attach_outcome, binding_viewer_id, full_frame_record, io,
-    publication_outcome_for, read_client_message, read_workbench_request,
-    serve_native_controlling_frame, two_tabs, write_server_message, write_workbench_response,
+    ProtocolVersion, Read, SETTLE_BOUND, ServerMessage, TerminalControlAction,
+    TerminalControlOutcome, TerminalControlResult, TerminalViewerAction, TerminalViewerOutcome,
+    TerminalViewerResult, UnixStream, WorkbenchAction, WorkbenchClient, WorkbenchCommandOutcome,
+    WorkbenchCommandResult, WorkbenchPublicationResult, WorkbenchRequest, WorkbenchResponse,
+    WorkbenchRevision, WorkbenchSnapshotOutcome, WorkbenchSnapshotResult,
+    accept_native_frame_feedback, available_snapshot, binding, binding_attach_outcome,
+    binding_viewer_id, full_frame_record, io, publication_outcome_for, read_client_message,
+    read_workbench_request, serve_native_controlling_frame, two_tabs, write_server_message,
+    write_workbench_response,
 };
 use std::sync::Mutex;
 
@@ -63,6 +64,10 @@ impl RenameServer {
             let result = (|| {
                 serve_native_controlling_frame(&mut stream, geometry)?;
                 accept_native_frame_feedback(&mut stream)?;
+                // The client sends its next request only once the test's own input makes one, and
+                // a loaded host can spend longer than the transport guard on that input, so the wait
+                // takes the bound the test's own waits take; a failed read ends the connection.
+                stream.set_read_timeout(Some(SETTLE_BOUND))?;
                 let mut successor_stage = 0;
                 let mut control_sequence = 1;
                 let mut control_geometry = geometry;
