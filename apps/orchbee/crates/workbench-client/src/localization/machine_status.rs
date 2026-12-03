@@ -46,15 +46,6 @@ impl Locale {
         let text = match (self, line) {
             (_, Line::Login(state)) => return self.machine_login_detail(state),
             (_, Line::Hub(status)) => return self.machine_hub_detail(status).into_iter().collect(),
-            (
-                _,
-                Line::Contents {
-                    projects,
-                    workspaces,
-                    tabs,
-                },
-            ) => self.machine_details(*projects, *workspaces, *tabs),
-            (_, Line::Label(name)) => format!("  {}", sanitize_terminal_text(name)),
             (Self::EnUs, Line::Version(version)) => {
                 format!("Orchbee {}", sanitize_terminal_text(version))
             }

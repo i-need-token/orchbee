@@ -4,7 +4,6 @@ import type { TerminalSettingsMachine } from '../../../../types/terminal-setting
 type MachineTone = 'pending' | 'positive' | 'quiet' | 'warning';
 
 export function machineTone(machine: TerminalSettingsMachine): MachineTone {
-	if (machine.stopping) return 'pending';
 	switch (machine.state) {
 		case 'online':
 			return 'positive';

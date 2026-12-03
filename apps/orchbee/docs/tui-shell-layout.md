@@ -553,40 +553,28 @@ compose every entry point. The TUI leaves out the fixed Search row, whose plain-
 joins the list while a touch-spaced list leaves its lines blank, and the `/` key, which then
 behaves as an unbound sidebar key and leaves the action menu's search. Without New workspace either, the toggle keeps the
 first row on its own. Remote machines are not withheld: `Ctrl+b Shift+M` and its action-menu row,
-`Machines…` (`机器…`), open Settings › Machines, and the sidebar lists every machine's Workspaces
-where a saved machine joins that computer's own Session.
+`Machines…` (`机器…`), open Settings › Machines.
 The GUI withholds its Search too; see the
 [Web Workbench](../../web/docs/workbench.md#release-withheld-search).
 
 ## Sidebar navigation model
 
 Clicking or pressing Enter on a Workspace activates its exact target directly,
-without painting a machine, workspace or Agent picker as a transition. Same-machine
-activation reuses the current Session and its per-location selection memory;
-cross-machine candidates retain the existing drawable handoff. Current Workspace,
+without painting a machine, workspace or Agent picker as a transition. Activation reuses the
+current Session and its per-location selection memory. Current Workspace,
 Tabs and content follow the installed Session selection. Pending, superseded and
 cancelled requests follow [machine navigation](machines.md#cross-machine-workspace-navigation).
 
-The native sidebar renders Workspaces and optional Project groups from complete Machine
-checkpoints and the active Client's canonical snapshot. Projects come first and merge across
-machines by Project ID: the copy on the first enabled machine in picker order (this computer,
-then catalog order) names the Project and is its heading target, and inside it this computer's
-Workspaces come first, then each machine's. One Recents heading follows over every machine's
-Workspaces outside any Project, in the same machine order. A Workspace on another machine shows
-`@` and the machine's name one blank cell after its own name, in regular weight; when the line is
-short, a machine name over twelve cells shortens first, then the Workspace name down to four
-cells, then the machine name down to `@` and four cells, always in its middle so that its last
-three cells stay. Row and heading menus and drags stay with targets of the machine on screen.
-A machine that is not connected keeps the Workspaces it listed when last read, from this run or
-from [the last-seen list](machines.md#catalog-and-transitions): each of its rows is two lines, the
-name line muted and the machine's state word, such as `Offline`, beneath it, with no location,
-folded Agent states or Close; choosing one shows the machine's
-[card](machines.md#persistent-tui-connections). A machine whose Workspaces answer again is
-connected whatever the hub last said. A build where remote nodes run, a development or test build
-today, lists no other machine's Workspaces: a saved machine no longer joins that computer's own
-Session, and the Workspaces this Session runs on a machine are its own. There, once a machine is
-saved, every Workspace row names the machine it runs on, this computer's as `@local`, and an Agent
-row or a main terminal's row names its machine where it differs from the row above it, as
+The native sidebar renders Workspaces and optional Project groups from the active Client's
+canonical snapshot: Projects first, then one Recents heading over the Workspaces outside any
+Project. A saved machine runs terminals of this Session, so the sidebar lists no other machine's
+Workspaces; releases up to 0.1.0-beta.26 merged in those of each saved machine's own Session. Where
+remote nodes run, a development or test build today, once a machine is
+saved, every Workspace row names the machine it runs on, this computer's as `@local`, one blank cell
+after its own name in regular weight; when the line is short, a machine name over twelve cells
+shortens first, then the Workspace name down to four cells, then the machine name down to `@` and
+four cells, always in its middle so that its last three cells stay. An Agent row or a main
+terminal's row names its machine where it differs from the row above it, as
 [machine marks](machines.md#machine-marks) set out. A press on such a mark, a simple Workspace's
 main terminal's on its second line included, opens that level's Change machine list below the row,
 and the secondary button the row's menu; the pointer on a mark lights its row.
@@ -596,7 +584,7 @@ the same fenced Snapshot as Workspaces, including empty Projects with their own 
 creation controls. The active Client supplies validated topology on each UI tick, plus at most one
 admitted move as a reversible display. The independent observer supplies exact-identity metadata
 and Git evidence; a newer canonical revision supersedes older local topology. New topology never
-waits for a metadata read. Other Machines retain their observation lifecycle.
+waits for a metadata read.
 
 `machine_picker::Picker` owns Project and Recents expansion, independent Agent-list collapse
 preferences per Context, keyboard row focus and one shared window. `SidebarTarget::Project`

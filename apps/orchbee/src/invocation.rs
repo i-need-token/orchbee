@@ -29,7 +29,6 @@ pub(crate) use layouts::LayoutDestination;
 pub(crate) use layouts::{LayoutApplyCommand, LayoutExportCommand};
 pub(crate) use named_sessions::NamedSessionCommand;
 mod machine_change;
-pub(crate) use machine_change::SetMachine;
 pub(crate) mod machine_routing;
 mod machines;
 pub(crate) use machines::MachineCommand;
@@ -728,12 +727,6 @@ pub(crate) enum Request {
         target: Target,
         format: OutputFormat,
     },
-    MachineRoute(machine_routing::Route),
-    /// `--machine <selector> server stop`: confirmed here, then asked of the machine hub.
-    MachineStop(machine_routing::RemoteStop),
-    /// `workspace set-machine` where no remote nodes run: runs here and asks each machine in
-    /// turn; never routed.
-    WorkspaceSetMachine(SetMachine),
     MachineHub,
     MachineHubState,
     MachineHubHold,
@@ -742,8 +735,6 @@ pub(crate) enum Request {
     DesktopMachines,
     /// This computer's Sessions for the desktop window's Session switcher, over pipes.
     DesktopSessions,
-    /// One admitted Client connection to a saved machine's Session, relayed for the desktop window.
-    DesktopSession(String),
     Machine {
         command: MachineCommand,
         format: OutputFormat,
@@ -990,7 +981,6 @@ struct Options {
     selection_anchor: Option<String>,
     content_revision: Option<String>,
     spec: Option<String>,
-    remote_session: Option<String>,
     color: Option<String>,
     plugin_enabled: bool,
     plugin_disabled: bool,

@@ -1,7 +1,6 @@
-//! Clients the picker stops presenting stay owned until process exit observes their threads.
+//! Clients the manager stops presenting stay owned until process exit observes their threads.
 use super::super::*;
-use super::{dimensions, profile, setup};
-use crate::terminal_input::UnavailableTerminalInputPort;
+use super::{dimensions, setup};
 use std::{
     sync::atomic::{AtomicBool, Ordering},
     thread,
@@ -58,95 +57,29 @@ impl TerminalSurface for Busy {
     }
 }
 
-fn cached(profile: Option<Profile>, surface: Box<dyn TerminalSurface>) -> Cached {
-    Cached {
-        profile,
-        surface,
-        view: ClientView::new(100),
-    }
-}
-
-fn idle() -> Box<dyn TerminalSurface> {
-    Box::new(UnavailableTerminalInputPort)
-}
-
-/// How the picker stops presenting a Client.
-#[derive(Clone, Copy, Debug)]
-enum Removal {
-    /// Its profile left the catalog.
-    ProfileRemoved,
-    /// A fresh connection to its machine superseded the cached surface.
-    Superseded,
-    /// A fresh connection to the active machine replaced it.
-    Replaced,
-}
-
-/// Puts `busy` in a Manager while it works, then removes it as `removal` says.
-fn remove(
-    removal: Removal,
-    busy: Box<dyn TerminalSurface>,
-) -> (Manager, ClientView, SurfaceSlot<'static>) {
-    let (mut manager, mut view, mut surface) = setup();
-    let (next, keep_old) = match removal {
-        Removal::ProfileRemoved => {
-            manager.cached.push(cached(Some(profile()), busy));
-            manager.refresh_catalog(
-                Ok(crate::machines::Catalog {
-                    revision: 2,
-                    profiles: Vec::new(),
-                    ..Default::default()
-                }),
-                &[],
-                &mut surface,
-                &mut view,
-                dimensions(),
-                &mut |_| {},
-            );
-            return (manager, view, surface);
-        }
-        Removal::Superseded => {
-            manager.cached.push(cached(Some(profile()), busy));
-            (cached(Some(profile()), idle()), true)
-        }
-        Removal::Replaced => {
-            manager.current = Some(profile());
-            drop(surface.replace(busy));
-            (cached(Some(profile()), idle()), false)
-        }
-    };
-    manager.install(
-        next,
-        &mut surface,
-        &mut view,
-        dimensions(),
-        keep_old,
-        &mut |_| {},
-    );
+/// Puts `busy` in a Manager while it works, then stops presenting it.
+fn retired(busy: Box<dyn TerminalSurface>) -> (Manager, ClientView, SurfaceSlot<'static>) {
+    let (mut manager, view, surface) = setup();
+    manager.retire(busy);
     (manager, view, surface)
 }
 
 #[test]
-fn clients_removed_while_working_finish_inside_exit_cleanup() {
-    for removal in [
-        Removal::ProfileRemoved,
-        Removal::Superseded,
-        Removal::Replaced,
-    ] {
-        let (busy, ended) = Busy::start(Duration::from_millis(300));
-        let (mut manager, _view, _surface) = remove(removal, busy);
-        assert!(!ended.load(Ordering::SeqCst), "{removal:?}");
-        // The program exits right away; cleanup observes the removed Client's thread to its end.
-        manager
-            .stop_before(Instant::now() + Duration::from_secs(5))
-            .unwrap_or_else(|error| panic!("{removal:?}: {error}"));
-        assert!(ended.load(Ordering::SeqCst), "{removal:?}");
-    }
+fn a_client_retired_while_working_finishes_inside_exit_cleanup() {
+    let (busy, ended) = Busy::start(Duration::from_millis(300));
+    let (mut manager, _view, _surface) = retired(busy);
+    assert!(!ended.load(Ordering::SeqCst));
+    // The program exits right away; cleanup observes the retired Client's thread to its end.
+    manager
+        .stop_before(Instant::now() + Duration::from_secs(5))
+        .unwrap();
+    assert!(ended.load(Ordering::SeqCst));
 }
 
 #[test]
-fn a_removed_client_still_running_at_the_exit_deadline_is_reported_and_stays_owned() {
+fn a_retired_client_still_running_at_the_exit_deadline_is_reported_and_stays_owned() {
     let (busy, ended) = Busy::start(Duration::from_millis(500));
-    let (mut manager, mut view, mut surface) = remove(Removal::Replaced, busy);
+    let (mut manager, mut view, mut surface) = retired(busy);
     let error = manager
         .stop_before(Instant::now() + Duration::from_millis(20))
         .unwrap_err();

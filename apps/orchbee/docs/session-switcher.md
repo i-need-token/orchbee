@@ -106,5 +106,5 @@ Once a reading finds the Session stopped while nothing serves it, its page stand
 and terminals: "This Session is stopped", what Start brings back, and Start, which `Enter` presses.
 The sidebar keeps the switcher control, its toggle, Settings and Help; the Tab strip shows no Tabs,
 and no key or paste reaches a terminal. Start runs a switch to the same Session. A Server that
-serves the Session again while the TUI [waits for one](machines.md#session-carrier), such as one
+serves the Session again while the TUI [waits for one](machines.md#reconnecting), such as one
 someone else started, brings its terminals back without Start.

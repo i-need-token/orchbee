@@ -1,6 +1,6 @@
 //! Actual native admission and candidate bootstrap through the machine UI owner.
 use super::super::*;
-use super::{dimensions, profile, setup};
+use super::{dimensions, setup};
 use crate::workbench_client::{ClientContextLocation, ClientContextTarget};
 use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};
 use orchbee_workbench_client::test_support::local_client::{
@@ -199,7 +199,6 @@ fn attempt(server: &FakeServer, context: Option<ClientContextTarget>) -> Attempt
     })
     .unwrap();
     Attempt {
-        profile: Some(profile()),
         context: context.map(Into::into),
         cancel: Arc::new(OwnedCancellation::new().unwrap()),
         task,
@@ -207,79 +206,19 @@ fn attempt(server: &FakeServer, context: Option<ClientContextTarget>) -> Attempt
     }
 }
 #[test]
-fn machine_candidate_supplies_startup_deadline_and_commits_drawable_standalone() -> io::Result<()> {
-    let server = peer(snapshot(false))?;
-    let (mut manager, mut view, mut surface) = setup();
-    view.machines.show();
-    manager.selection_scope = view.machines.selection_scope();
-    manager.attempt = Some(attempt(&server, None));
-    let deadline = Instant::now() + Duration::from_secs(3);
-    while view.machines.current == Choice::Local {
-        manager.tick(
-            &mut surface,
-            &mut view,
-            dimensions(),
-            Instant::now(),
-            &mut |_| {},
-        );
-        assert!(view.machines.error.is_none());
-        assert!(Instant::now() < deadline);
-        thread::sleep(Duration::from_millis(1));
-    }
-    assert!(matches!(
-        active_context(surface.active()).unwrap().location,
-        ClientContextLocation::Workspace { .. }
-    ));
-    drop(manager);
-    drop(surface);
-    server.finish()
-}
-#[test]
 fn machine_workspace_candidate_starts_exact_context_including_empty_without_opening_standalone()
 -> io::Result<()> {
-    for (empty, direct) in [(true, false), (false, false), (true, true), (false, true)] {
+    for empty in [true, false] {
         let snapshot = snapshot(empty);
         let target = target(&snapshot);
         let server = peer(snapshot)?;
         let (mut manager, mut view, mut surface) = setup();
-        if direct {
-            view.machines.observe_agent_sidebar(true);
-            view.machines.observe(&[(
-                profile().id,
-                orchbee_workbench_client::test_support::machine_discovery::Observation::Online(
-                    orchbee_workbench_client::test_support::machine_discovery::Overview::from(orchbee_workbench_client::test_support::machine_discovery::OverviewFixture {
-                        session: target.session_id.clone(),
-                        revision: WorkbenchRevision::new(1),
-                        projects: 1,
-                        workspaces: 1,
-                        tabs: usize::from(!empty),
-                        terminals: usize::from(!empty),
-                        labels: Vec::new(),
-                        contexts: vec![Context {
-                            target: target.clone(),
-                            project_id: None,
-                            project: None,
-                            workspace: Some("workspace".into()),
-                        }]
-                        .into(),
-                    }),
-                ),
-            )]);
-            assert!(view.machines.activate_sidebar_workspace(
-                &orchbee_workbench_client::test_support::machine_picker::Selection {
-                    machine: Choice::Remote(profile().id),
-                    context: Some(target.clone().into()),
-                }
-            ));
-            view.machines.request.take();
-        } else {
-            view.machines.show();
-        }
+        view.machines.show();
         manager.selection_scope = view.machines.selection_scope();
         manager.attempt = Some(attempt(&server, Some(target.clone())));
         let deadline = Instant::now() + Duration::from_secs(3);
-        while view.machines.current == Choice::Local {
-            manager.tick(
+        loop {
+            let change = manager.tick(
                 &mut surface,
                 &mut view,
                 dimensions(),
@@ -287,40 +226,19 @@ fn machine_workspace_candidate_starts_exact_context_including_empty_without_open
                 &mut |_| {},
             );
             assert!(view.machines.error.is_none());
-            assert_eq!(
+            if change.switched {
+                break;
+            }
+            assert!(
                 view.machines.open,
-                !direct && view.machines.current == Choice::Local
+                "the picker stays while the candidate starts"
             );
             assert!(Instant::now() < deadline);
             thread::sleep(Duration::from_millis(1));
         }
-        assert_eq!(active_context(surface.active()), Some(target.clone()));
-        assert_eq!(manager.cached[0].choice(), Choice::Local);
-        assert!(!view.machines.open);
-        assert!(surface.active().reusable_machine());
-        // The hub reads the remote online, as it does for the connection the attempt made.
-        orchbee_workbench_client::test_support::machine_discovery::DiscoveryTestAccess::report(
-            &mut manager.discovery,
-            &profile().id,
-            orchbee_machine_protocol::hub::MachineState::Online,
-        );
-        assert!(manager.restore(
-            &Choice::Local,
-            &mut surface,
-            &mut view,
-            dimensions(),
-            true,
-            &mut |_| {},
-        ));
-        assert!(manager.restore(
-            &Choice::Remote(profile().id),
-            &mut surface,
-            &mut view,
-            dimensions(),
-            true,
-            &mut |_| {},
-        ));
         assert_eq!(active_context(surface.active()), Some(target));
+        assert!(!view.machines.open);
+        assert_eq!(view.machines.current, Choice::Local);
         drop(manager);
         drop(surface);
         server.finish()?;
@@ -359,7 +277,6 @@ fn machine_workspace_missing_session_or_membership_refuses_without_fallback() ->
             thread::sleep(Duration::from_millis(1));
         }
         assert_eq!(view.machines.current, Choice::Local);
-        assert!(manager.cached.is_empty());
         drop(manager);
         drop(surface);
         server.finish()?;
@@ -692,7 +609,6 @@ fn machine_local_workspace_selection_reuses_local_origin_and_replaces_only_after
     }
     assert_eq!(active_context(surface.active()), Some(destination));
     assert_eq!(view.machines.current, Choice::Local);
-    assert!(manager.cached.is_empty());
     eprintln!("machine-local-workspace stage=switched-before-teardown");
     // Each receipt proves a complete decoded request whose only remaining peer
     // operation is an EOF read. It does not assert that the kernel is blocking.
@@ -882,10 +798,6 @@ fn machine_local_workspace_selection_retains_the_reused_carrier_after_install() 
         thread::sleep(Duration::from_millis(1));
     }
     assert_eq!(active_context(surface.active()), Some(destination));
-    assert!(
-        manager.cached.is_empty(),
-        "a local selection replaces its source"
-    );
     let (origin, clock) = surface
         .active()
         .machine_source()

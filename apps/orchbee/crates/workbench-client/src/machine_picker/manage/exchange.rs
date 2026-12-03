@@ -1,12 +1,11 @@
 //! Carries what the person asked of a saved Machine to discovery and the machines store, once per
-//! shell tick: the add and its checks, rename, enable and disable, disconnect, remove, and the
-//! stop of a remote Session before its record goes. A record changes only through
-//! `Store::commit`; the catalog a commit returns goes back to the shell, which refreshes the
-//! picker from it at once.
+//! shell tick: the add and its checks, rename, enable and disable, disconnect, and remove. A
+//! record changes only through `Store::commit`; the catalog a commit returns goes back to the
+//! shell, which refreshes the picker from it at once.
 
 use super::{Check, Notice, Page, Problem, Work};
 use crate::machine_add::{Adding, Proposal, Stage};
-use crate::machine_discovery::{Discovery, SessionStop};
+use crate::machine_discovery::Discovery;
 use crate::machine_picker::Picker;
 use crate::machine_ssh_config::HostRead;
 use crate::machines::{Catalog, Draft, Edit, ProfileId, Store};
@@ -19,16 +18,12 @@ pub struct Managed {
     pub redraw: bool,
     /// The catalog a commit left, for the shell's catalog refresh.
     pub catalog: Option<Catalog>,
-    /// The Machines the view leaves for Local when it shows one of them: those whose record the
-    /// person removed or disabled, and the one whose remote Session the person is stopping.
-    pub left: Vec<ProfileId>,
 }
 
 impl Picker {
     /// Whether the next exchange may write the store, so the shell hands it one.
     pub fn manage_wants_store(&self) -> bool {
         !self.manage.work.is_empty()
-            || self.manage.stopping.is_some()
             || matches!(&self.manage.page, Page::Add(form) if form.check.is_some())
     }
 
@@ -59,28 +54,6 @@ impl Picker {
                 managed.redraw = true;
             }
         }
-        // A stop asked earlier settles before anything newer is asked.
-        if let Some(machine) = self.manage.stopping.clone()
-            && let Some(stop) = discovery.stopped(&machine)
-        {
-            self.manage.stopping = None;
-            let label = self.manage.label(&machine);
-            match stop {
-                SessionStop::Stopped => {
-                    if let Some(catalog) = self.remove(discovery, store, &machine) {
-                        managed.catalog = Some(catalog);
-                        managed.left.push(machine.clone());
-                        self.manage.notice = Some(Notice::RemovedStopped(label));
-                    }
-                }
-                SessionStop::NotOnline => self.manage.notice = Some(Notice::NotOnline(label)),
-                SessionStop::Failed => self.manage.notice = Some(Notice::StopFailed(label)),
-            }
-            if matches!(&self.manage.page, Page::Confirm { machine: shown } if *shown == machine) {
-                self.manage.set_page(Page::List);
-            }
-            managed.redraw = true;
-        }
         for work in std::mem::take(&mut self.manage.work) {
             managed.redraw = true;
             match work {
@@ -107,7 +80,6 @@ impl Picker {
                         // that was not saved leaves the Machine as it was, link and all.
                         if !enabled {
                             discovery.disconnect(&machine);
-                            managed.left.push(machine);
                         }
                     }
                 }
@@ -116,15 +88,8 @@ impl Picker {
                     let label = self.manage.label(&machine);
                     if let Some(catalog) = self.remove(discovery, store, &machine) {
                         managed.catalog = Some(catalog);
-                        managed.left.push(machine);
                         self.manage.notice = Some(Notice::Removed(label));
                     }
-                }
-                Work::Stop(machine) => {
-                    // Its Session ends before its record goes: the view leaves it now, not when
-                    // the stop is answered.
-                    discovery.stop_session(&machine);
-                    managed.left.push(machine);
                 }
             }
         }

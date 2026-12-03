@@ -118,26 +118,14 @@ through `recentsExpanded`, which this client's view keeps beside `expandedProjec
 default; it has no menu and is neither held nor a destination of a drag. Activating a Workspace, or creating one
 here, opens its Project or Recents.
 
-A host that holds several machines' Sessions supplies `otherMachines` (`WorkbenchOtherMachines`):
-the other machines' Workspaces, which the sidebar merges into these groups as the TUI's does. The
-desktop window holds them only where a saved machine joins that computer's own Session, which a
-build where remote nodes run, a development or test build today, no longer does.
-Projects merge by ID; a Project only other machines hold follows the Session's own, its heading
-folding in this sidebar alone, with no menu, tools or drag. In each group this computer's Workspaces
-come first, then each saved machine's in saved order, and a Workspace on another computer, the one
-on screen included, carries `@` and the machine's name in its color, which shortens before the
-Workspace's name. Where remote nodes run, the host's `marks` name every Workspace's machine once a
-machine is saved, this computer's as `@local`, and the Agent rows' where they differ from the row
-above, as [machine marks](../../orchbee/docs/machines.md#machine-marks) set out; there a press on
-such a mark, a simple Workspace's main terminal's included, opens the row's Change machine list
-below it, and a right-click still opens the row's menu. Another machine's row only chooses: it opens that Workspace on its machine, and
-its menus, drags and Agents stay with the Session on screen. A machine that is not connected keeps
-the Workspaces it listed when last read, each row two lines, the name muted and the machine's
-state word beneath. Choosing one chooses the machine as its state's action does, and the host's
-`card` stands over the terminal area, holding the pointer and taking the keyboard, until the choice
-lands, another is made, or Not now (Esc) gives it up. When the machine on screen loses its
-connection, its surface stays beneath the same card and returns to the Workspace it showed once
-the connection opens again; Not now there keeps the terminals in view until the state changes.
+A host whose Session runs terminals on saved machines supplies `otherMachines`
+(`WorkbenchOtherMachines`). Where remote nodes run, its `marks` name every Workspace's machine once a
+machine is saved, this computer's as `@local`, one space after the name, in the machine's color,
+shortening before the Workspace's name, and the Agent rows' where they differ from the row above, as
+[machine marks](../../orchbee/docs/machines.md#machine-marks) set out; there a press on such a mark,
+a simple Workspace's main terminal's included, opens the row's Change machine list below it, and a
+right-click still opens the row's menu. The sidebar lists only the Session's own Workspaces: a saved
+machine has no Session of its own to show, as releases up to 0.1.0-beta.26 merged in.
 
 ## Workspace locations
 
@@ -219,7 +207,7 @@ responsibility. This synchronous adapter introduces no async owner or additional
 
 Row menus take the TUI's compositions, which [native-action-menus.md](../../../apps/orchbee/docs/native-action-menus.md) owns. The Project menu holds New Workspace ▸ and Rename, then a separated Ungroup. New Workspace ▸ holds New Worktree… from the repository of the Project's first Workspace, a Folders group with the Project's folders, each member Workspace's current directory (its first terminal's directory, else its primary Directory), and a Git Worktrees group once Git answers. Folders follow navigation order, one per directory spelling as the TUI compares them, and show their folder name, or their full path where folder names repeat; each creates a Workspace in that directory inside the Project. New Workspace leads and creates a Workspace in the Project at the default directory. Opening the Project menu starts Worktree discovery.
 
-The Workspace menu holds Move to Project ▸ and Rename, then New Worktree… and Open Worktree ▸ where the authority provides them, then a separated destructive Close and, once discovery allows it, Remove Worktree…. Move to Project ▸ lists the other Projects, then New Project… and, for a grouped Workspace, Remove from Project. A host whose `otherMachines` offers `change` adds Change machine ▸ after Move to Project, for the Session on screen's Workspaces: the TUI's list, each row ending with what the machine has free or its state word, the current machine checked and one that cannot take the Workspace disabled, in the order taken when the menu opened, then Manage machines… where the host opens Settings on Machines; past eight machines it is a search submenu. Choosing a machine calls the host's `move`, which runs the [TUI's Change machine](../../orchbee/docs/machines.md#change-machine); opening the menu asks the host to read the machines' free capacity until it closes. Where remote nodes run, an authority with `machinePlacement` offers the Session's own Change machine ▸ in that place instead, and the Tab, Panel and Agent row menus offer it too, as that section describes.
+The Workspace menu holds Move to Project ▸ and Rename, then New Worktree… and Open Worktree ▸ where the authority provides them, then a separated destructive Close and, once discovery allows it, Remove Worktree…. Move to Project ▸ lists the other Projects, then New Project… and, for a grouped Workspace, Remove from Project. Where remote nodes run, an authority with `machinePlacement` offers Change machine ▸ after Move to Project, and the Tab, Panel and Agent row menus offer it too, as the [TUI's Change machine](../../orchbee/docs/machines.md#change-machine) describes; opening the list asks the host to read the machines' free capacity until it closes.
 
 ### Created Workspace activation
 

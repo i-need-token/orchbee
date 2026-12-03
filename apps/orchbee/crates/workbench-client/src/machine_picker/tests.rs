@@ -369,7 +369,7 @@ fn disabled_selection_and_small_resize_never_fall_through_to_a_terminal() {
     assert!(!tiny.has_target(PickerAction::Row(1)));
 }
 #[test]
-fn machine_overview_keeps_status_visible_and_localizes_without_claiming_stale_online() {
+fn machine_status_localizes_and_a_status_refresh_keeps_the_row() {
     let p = profile(1, &"long-name".repeat(10), true);
     let mut picker = Picker {
         available: true,
@@ -378,21 +378,10 @@ fn machine_overview_keeps_status_visible_and_localizes_without_claiming_stale_on
     picker.replace(std::slice::from_ref(&p));
     picker.show();
     picker.selected = 1;
-    let overview = crate::machine_discovery::Overview {
-        session: orchbee_workbench_protocol::SessionId::parse(p.id.as_str()).unwrap(),
-        revision: orchbee_workbench_protocol::WorkbenchRevision::new(1),
-        projects: 2,
-        workspaces: 3,
-        tabs: 7,
-        terminals: 9,
-        labels: vec!["Project A".into(), "Workspace B".into()],
-        contexts: std::sync::Arc::from([]),
-    };
-    picker.observe(&[(p.id.clone(), Observation::Online(overview))]);
+    let online = Observation::State(orchbee_machine_protocol::hub::MachineStateName::Online);
+    picker.observe(&[(p.id.clone(), online)]);
     let text = paint(&picker, Locale::EnUs, 80, 24);
     assert!(text.contains("Online"));
-    assert!(text.contains("3 workspaces"));
-    assert!(text.contains("Project A"));
     let text = paint(&picker, Locale::ZhCn, 80, 24);
     assert!(
         text.chars()
@@ -412,8 +401,6 @@ fn machine_overview_keeps_status_visible_and_localizes_without_claiming_stale_on
     // The row's one word follows the hub's state.
     let text = paint(&picker, Locale::EnUs, 80, 24);
     assert!(text.contains(Locale::EnUs.machine_picker_text(reconnecting.key())));
-    assert!(!text.contains("3 workspaces"));
-    assert!(!text.contains("Workspace B"));
 }
 fn context(n: u8) -> Context {
     Context {
@@ -439,74 +426,6 @@ fn context(n: u8) -> Context {
         project: None,
         workspace: Some("same workspace".into()),
     }
-}
-#[test]
-fn workspace_mode_routes_full_local_remote_identity_and_preserves_selection_on_reorder() {
-    let a = profile(1, "same machine", true);
-    let b = profile(2, "same machine", true);
-    let mut picker = Picker {
-        available: true,
-        ..Picker::default()
-    };
-    picker.replace(&[a.clone(), b.clone()]);
-    picker.observe_local(vec![context(11)]);
-    let overview = crate::machine_discovery::Overview {
-        session: context(11).target.session_id,
-        revision: orchbee_workbench_protocol::WorkbenchRevision::new(1),
-        projects: 1,
-        workspaces: 2,
-        tabs: 0,
-        terminals: 0,
-        labels: Vec::new(),
-        contexts: vec![context(11), context(12)].into(),
-    };
-    picker.observe(&[
-        (a.id.clone(), Observation::Online(overview.clone())),
-        (b.id.clone(), Observation::Online(overview.clone())),
-    ]);
-    picker.show();
-    picker.key(KeyEvent::press(KeyCode::Tab, Modifiers::NONE));
-    assert_eq!(picker.mode, Mode::Workspaces);
-    assert_eq!(picker.visible_rows().len(), 5);
-    assert!(paint(&picker, Locale::EnUs, 90, 26).contains("same workspace"));
-    for _ in 1..picker.visible_rows().len() {
-        picker.key(KeyEvent::press(KeyCode::Down, Modifiers::NONE));
-    }
-    picker.key(KeyEvent::press(KeyCode::Enter, Modifiers::NONE));
-    let expected = Selection {
-        machine: Choice::Remote(b.id.clone()),
-        context: Some(context(12).target.into()),
-    };
-    assert_eq!(picker.request.take(), Some(expected.clone()));
-    let mut reordered = overview.clone();
-    reordered.contexts = vec![context(12), context(11)].into();
-    picker.observe(&[
-        (a.id.clone(), Observation::Online(overview)),
-        (b.id.clone(), Observation::Online(reordered)),
-    ]);
-    assert_eq!(picker.selection(), Some(expected));
-    let painted = paint(&picker, Locale::EnUs, 90, 26);
-    let old = painted.target(PickerAction::Row(picker.selected));
-    let reconnecting =
-        Observation::State(orchbee_machine_protocol::hub::MachineStateName::Reconnecting);
-    picker.observe(&[(a.id, reconnecting.clone()), (b.id, reconnecting)]);
-    assert!(!picker.activate_drawn_picker(&old));
-    assert!(picker.request.is_none());
-    assert_eq!(picker.visible_rows().len(), 1);
-    let painted = paint(&picker, Locale::ZhCn, 90, 26);
-    let local = painted.target(PickerAction::Row(0));
-    assert!(picker.activate_drawn_picker(&local));
-    assert_eq!(
-        picker.request.take(),
-        Some(Selection {
-            machine: Choice::Local,
-            context: Some(context(11).target.into())
-        })
-    );
-    let painted = paint(&picker, Locale::EnUs, 90, 26);
-    let machines = painted.target(PickerAction::Mode(Mode::Machines));
-    assert!(picker.activate_drawn_picker(&machines));
-    assert_eq!(picker.mode, Mode::Machines);
 }
 #[test]
 fn workspace_mode_scrolls_and_refuses_stale_hits_after_small_resize() {

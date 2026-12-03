@@ -100,20 +100,10 @@ impl super::CliText {
                 "List the terminals the move would end and which of them may be running a program, and change nothing.",
                 "列出这次移动将结束的终端及其中哪些可能正在运行程序，不做任何更改。",
             ),
-            (CommandPath::MachineRemove, "--confirm") if orchbee_machine_hub_client::nodes() => (
+            (CommandPath::MachineRemove, "--confirm") => (
                 "",
                 "Remove the machine, ending this Session's terminals on it.",
                 "移除这台机器，并结束这个会话在那里的终端。",
-            ),
-            (CommandPath::MachineRemove, "--confirm") => (
-                "",
-                "Confirm stopping the remote Session with --stop-session. Release builds refuse it and ask a person to type the remote Session's name instead.",
-                "确认用 --stop-session 停止远端会话。正式版不接受此选项，改为由人输入远端会话名称。",
-            ),
-            (CommandPath::MachineRemove, "--stop-session") => (
-                "",
-                "Stop the remote Session first, ending its terminals; the machine stays if it does not stop.",
-                "先停止远端会话，结束其中的终端；没能停止时保留这台机器。",
             ),
             (CommandPath::MachineAdd | CommandPath::MachineConnect, "--install") => (
                 "",
@@ -636,11 +626,6 @@ impl super::CliText {
                     "<pattern>",
                     "Regular expression to match instead of literal text.",
                     "用正则表达式代替文本匹配。",
-                ),
-                "--remote-session" => (
-                    "<name>",
-                    "Remote session name; default: default.",
-                    "远端会话名称；默认 default。",
                 ),
                 "--request-id" => (
                     "<id>",

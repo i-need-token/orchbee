@@ -4,11 +4,10 @@
 //! as the TUI does and ends when its standard input ends. A login answer passes through its
 //! input: every buffer that held one is wiped once read, and no diagnostic prints a record.
 //! `apps/orchbee/docs/machines.md#desktop-machines-process` owns the contract.
-mod moving;
 
 use crate::{
     cli::Output,
-    desktop_machines::{DesktopMachines, Intent, parse_intent, parse_locale},
+    desktop_machines::{DesktopMachines, parse_intent, parse_locale},
     localization::Locale,
     tui_capabilities::Capability,
     workbench_client::UiWakeup,
@@ -32,8 +31,6 @@ const OWN_RECORD: usize = 1 << 20;
 const LARGEST_REQUEST: u64 = (1 << 53) - 1;
 /// How long the process waits without a wake, so the hub's and the clock's news still arrive.
 const IDLE: Duration = Duration::from_millis(250);
-/// How long the machine observers and the hub holder may take to stop at the end.
-const STOP: Duration = Duration::from_secs(1);
 
 /// One line of Main's.
 enum Line {
@@ -68,17 +65,13 @@ pub(crate) fn serve(locale: Locale) -> Output {
         return finished(1);
     }
     let mut machines = DesktopMachines::new(wakeup.clone(), locale);
-    let mut mover = moving::DesktopMover::new(wakeup.clone());
     let mut page = Page::default();
     'serve: loop {
         let now = Instant::now();
         loop {
             match lines.try_recv() {
                 Ok(line) => {
-                    if page
-                        .receive(line, &mut machines, &mut mover, &mut out, now)
-                        .is_err()
-                    {
+                    if page.receive(line, &mut machines, &mut out, now).is_err() {
                         break 'serve;
                     }
                 }
@@ -87,9 +80,7 @@ pub(crate) fn serve(locale: Locale) -> Output {
                 Err(mpsc::TryRecvError::Disconnected) => break 'serve,
             }
         }
-        let mut view = machines.tick(now);
-        mover.tick(&machines);
-        view["move"] = mover.project(machines.locale());
+        let view = machines.tick(now);
         if page.offer(view, &mut out).is_err() {
             break;
         }
@@ -104,10 +95,7 @@ pub(crate) fn serve(locale: Locale) -> Output {
             );
         }
     }
-    mover.request_stop();
-    let deadline = Instant::now() + STOP;
-    let _ = machines.stop_before(deadline);
-    let _ = mover.stop_before(deadline);
+    machines.request_stop();
     finished(0)
 }
 
@@ -137,7 +125,6 @@ impl Page {
         &mut self,
         line: Line,
         machines: &mut DesktopMachines,
-        mover: &mut moving::DesktopMover,
         out: &mut impl Write,
         now: Instant,
     ) -> io::Result<()> {
@@ -161,7 +148,7 @@ impl Page {
             // A record of a document no longer attached is never carried out.
             Line::Page { document, record } => {
                 let carried = if self.document.as_deref() == Some(document.as_str()) {
-                    self.record(&record, machines, mover, out, now)
+                    self.record(&record, machines, out, now)
                 } else {
                     Ok(())
                 };
@@ -176,7 +163,6 @@ impl Page {
         &mut self,
         record: &str,
         machines: &mut DesktopMachines,
-        mover: &mut moving::DesktopMover,
         out: &mut impl Write,
         now: Instant,
     ) -> io::Result<()> {
@@ -218,26 +204,7 @@ impl Page {
                 };
                 let outcome = match record.get_mut("intent").and_then(parse_intent) {
                     Some(intent) => {
-                        match intent {
-                            Intent::Move {
-                                workspace,
-                                label,
-                                from,
-                                to,
-                            } => mover.start(
-                                moving::Request {
-                                    workspace,
-                                    label,
-                                    from,
-                                    to,
-                                },
-                                machines,
-                            ),
-                            Intent::MoveAnswer { question, confirm } => {
-                                mover.answer(question, confirm);
-                            }
-                            intent => machines.carry(intent, now),
-                        }
+                        machines.carry(intent, now);
                         json!({ "result": "done" })
                     }
                     None => json!({ "result": "refused", "reason": "malformed" }),

@@ -85,17 +85,10 @@ pub struct Machine {
     pub state: State,
     /// What it has free, while it is online and its Orchbee reported it.
     pub capacity: Option<Capacity>,
-    /// What its Session holds while it is online: Workspaces and terminals.
-    pub workspaces: Option<usize>,
-    pub terminals: Option<usize>,
-    /// Its working Agents, while their read is current.
-    pub agents: Option<usize>,
     /// When the last connection attempt ended, in milliseconds since the Unix epoch.
     pub last_attempt: Option<u64>,
     /// Why it reads its state, as every interface explains it.
     pub explanation: Explanation,
-    /// Its terminals are being stopped.
-    pub stopping: bool,
     /// The color its name is shown in.
     pub color: crate::machine_color::MachineColor,
     /// Where remote nodes run, this Session's terminals on it, as the interface that shows the
@@ -127,14 +120,10 @@ impl Machine {
                 .is_some_and(|address| address.to_lowercase().contains(&query))
     }
 
-    /// The one action its Status row offers now; none while a connection is being made or its
-    /// terminals are being stopped. A machine this computer can install its Orchbee on offers that;
+    /// The one action its Status row offers now; none while a connection is being made. A machine this computer can install its Orchbee on offers that;
     /// one whose Orchbee is newer offers, in a release, to update this computer.
     #[must_use]
     pub const fn action(&self) -> Option<Action> {
-        if self.stopping {
-            return None;
-        }
         match self.explanation.action {
             Some(crate::machine_status::Action::Install) => return Some(Action::Install),
             Some(crate::machine_status::Action::Update) => return Some(Action::Update),
@@ -225,8 +214,6 @@ pub enum Request {
         machine: String,
         color: crate::machine_color::MachineColor,
     },
-    /// Stops the machine's terminals; its record stays.
-    Stop(String),
     /// Removes the record, after the Session's release of the machine where it can release one.
     Remove {
         machine: String,
@@ -263,12 +250,6 @@ pub enum Outcome {
     },
     /// The record stays: the Session did not release the machine.
     RemoveFailed(String),
-    /// Its Session stopped.
-    Stopped(String),
-    /// The stop failed or no answer said how it ended.
-    StopFailed(String),
-    /// It was not connected, so nothing could be stopped.
-    NotConnected(String),
     /// A new name the catalog refuses: empty, too long, a control character, or `local`.
     NameRefused,
     /// The machine list could not be saved.

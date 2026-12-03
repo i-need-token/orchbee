@@ -771,10 +771,6 @@ impl ClientView {
     pub fn workspace_navigation_unavailable(&mut self) {
         self.notice = Some(Notice::WorkspaceNavigationUnavailable);
     }
-    /// A sidebar switch to a saved machine that refused this Client names what must change.
-    pub fn machine_refused(&mut self, refusal: crate::machine_refusal::Refusal) {
-        self.notice = Some(Notice::MachineRefused(refusal));
-    }
     /// The view of another Session of this computer that the Session switcher moved to:
     /// `template`, the view this TUI started with, keeping what this view learned of the host
     /// terminal, the pointer release and the sidebar, with the switcher closed on `current`. The
@@ -829,10 +825,7 @@ impl ClientView {
         });
     }
     pub fn clear_workspace_navigation_notice(&mut self) {
-        if matches!(
-            self.notice,
-            Some(Notice::WorkspaceNavigationUnavailable | Notice::MachineRefused(_))
-        ) {
+        if matches!(self.notice, Some(Notice::WorkspaceNavigationUnavailable)) {
             self.notice = None;
         }
     }

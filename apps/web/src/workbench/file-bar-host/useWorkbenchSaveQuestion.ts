@@ -3,26 +3,16 @@ import { fileExplorerMessages, fileOverlayMessages, useOrchbeeIntl } from '@orch
 import * as React from 'react';
 
 import type { FileSaveDecision, FileSaveQuestionProps } from '../../file-overlay';
-import type {
-	DesktopHeldEdits,
-	DesktopLeaving,
-	DesktopQuitGuard,
-	FileResource,
-} from '../../file-session';
+import type { DesktopQuitGuard, FileResource } from '../../file-session';
 import type { WorkbenchQuestions } from '../components/workbench-question-dialog/model/WorkbenchQuestions';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
 import type { WorkbenchUnsavedFile } from './listUnsavedFiles';
 import { serialAsks } from './serialAsks';
 import type { WorkbenchFileOverlayView } from './useWorkbenchFileOverlay';
-import type { WorkbenchEditsElsewhere, WorkbenchFileElsewhere } from './WorkbenchEditsElsewhere';
 import type { WorkbenchFileOperations } from './WorkbenchFileOperations';
 import type { WorkbenchFileSaves } from './WorkbenchFileSaves';
 
 interface UseWorkbenchSaveQuestionOptions {
-	/** Where the edits of the machines the window does not show wait; absent outside Desktop. */
-	readonly edits: DesktopHeldEdits | undefined;
-	/** The files with such edits; null outside Desktop. */
-	readonly elsewhere: Pick<WorkbenchEditsElsewhere, 'files' | 'showAgain'> | null;
 	/** The file operations that run. */
 	readonly operations: Pick<WorkbenchFileOperations, 'running' | 'subscribeRunning'>;
 	/** Asks about a file operation that runs. */
@@ -52,7 +42,6 @@ interface WorkbenchSaveQuestionView {
 }
 
 const CLOSED: Omit<FileSaveQuestionProps, 'onDecide'> = { files: [], open: false };
-const NO_FILES: readonly WorkbenchFileElsewhere[] = [];
 
 /**
  * Asks about unsaved files before what would lose them, as VS Code asks before it closes a window or
@@ -60,15 +49,11 @@ const NO_FILES: readonly WorkbenchFileElsewhere[] = [];
  * what asked goes ahead only once every one is saved; a failure says why on its card, as a save does.
  * Don't Save lets it go ahead without the edits, and Cancel stops it. Each file operation that runs is
  * asked about before them, as VS Code asks while a bulk edit runs. Desktop asks about every Workspace's
- * before a quit, a close of the window that would end the page, and what leaves the Session the window
- * shows; closing a Workspace asks about its own. What leaves more than a machine's Session asks about
- * the edits that wait for the other machines too, which Save All leaves where they are and so keeps the
- * window. Once a save fails because the connection to the machine was lost, the question asks again
+ * before a quit and a close of the window that would end the page; closing a Workspace asks about its
+ * own. Once a save fails because the connection to the machine was lost, the question asks again
  * about the files it left unsaved, as a card that says so may be covered.
  */
 export function useWorkbenchSaveQuestion({
-	edits,
-	elsewhere,
 	operations,
 	questions,
 	quit,
@@ -123,77 +108,38 @@ export function useWorkbenchSaveQuestion({
 		}
 		return true;
 	};
-	/** What the question says about the files that wait for another machine. */
-	const notesOf = (waiting: readonly WorkbenchFileElsewhere[]): readonly string[] => {
-		const removed = waiting.filter(({ machine }) => machine.kind === 'removed');
-		const notes: string[] = [];
-		if (removed.length < waiting.length) {
-			notes.push(intl.formatMessage(fileOverlayMessages.saveQuestionElsewhere));
-		}
-		if (removed.length > 0) {
-			notes.push(intl.formatMessage(fileOverlayMessages.saveQuestionRemovedMachine));
-		}
-		return notes;
-	};
-	/** A file that waits for another machine, as the question names it. */
-	const namedElsewhere = ({ id, machine, name }: WorkbenchFileElsewhere) => ({
-		id,
-		name:
-			machine.kind === 'saved'
-				? intl.formatMessage(fileOverlayMessages.saveQuestionFileElsewhere, {
-						machine: machine.name,
-						name,
-					})
-				: name,
-	});
-	/** VS Code's question about files, the `waiting` ones of which cannot be saved here. */
-	const askAboutFiles = async (
-		unsaved: readonly WorkbenchUnsavedFile[],
-		waiting: readonly WorkbenchFileElsewhere[],
-	): Promise<boolean> => {
+	/** VS Code's question about files. */
+	const askAboutFiles = async (unsaved: readonly WorkbenchUnsavedFile[]): Promise<boolean> => {
 		let files = unsaved;
-		let notes = notesOf(waiting);
-		while (files.length + waiting.length > 0) {
+		let notes: readonly string[] = [];
+		while (files.length > 0) {
 			if (gone.current) return false;
 			const decision = await decisionAbout({
-				files: [...files.map(({ id, name }) => ({ id, name })), ...waiting.map(namedElsewhere)],
+				files: files.map(({ id, name }) => ({ id, name })),
 				notes,
-				savable: files.length > 0,
 			});
 			if (decision === 'cancel') return false;
 			if (decision === 'discard') {
 				// What was let go stays unsaved until its page or Workspace goes, which then leaves none of it.
 				for (const { target } of files) target.document.letGo();
-				if (waiting.length > 0) edits?.letGoElsewhere();
 				return true;
 			}
 			const saved = await Promise.all(files.map(({ target }) => saves.save(target, {})));
 			const failed = files.filter((_file, index) => saved[index] !== true);
-			if (failed.length === 0) {
-				if (waiting.length === 0) return true;
-				// Their cards say how to bring them back, which the window stays for.
-				elsewhere?.showAgain();
-				return false;
-			}
+			if (failed.length === 0) return true;
 			if (!failed.every(({ target }) => saves.isUnreachable(target))) return false;
 			files = failed;
-			notes = [
-				intl.formatMessage(fileOverlayMessages.saveQuestionUnreachable),
-				...notesOf(waiting),
-			];
+			notes = [intl.formatMessage(fileOverlayMessages.saveQuestionUnreachable)];
 		}
 		return true;
 	};
-	const ask = useMemoizedFn(
-		async (workspaceIds: ReadonlySet<string> | null, leaving: DesktopLeaving): Promise<boolean> => {
-			// First, as the files let go by their question would stay let go after a Cancel here.
-			if (!(await askAboutOperations(workspaceIds))) return false;
-			return askAboutFiles(
-				unsavedFiles().filter(({ target }) => workspaceIds?.has(target.workspaceId) !== false),
-				leaving === 'window' ? (elsewhere?.files() ?? NO_FILES) : NO_FILES,
-			);
-		},
-	);
+	const ask = useMemoizedFn(async (workspaceIds: ReadonlySet<string> | null): Promise<boolean> => {
+		// First, as the files let go by their question would stay let go after a Cancel here.
+		if (!(await askAboutOperations(workspaceIds))) return false;
+		return askAboutFiles(
+			unsavedFiles().filter(({ target }) => workspaceIds?.has(target.workspaceId) !== false),
+		);
+	});
 	React.useEffect(() => {
 		gone.current = false;
 		return () => {
@@ -207,34 +153,24 @@ export function useWorkbenchSaveQuestion({
 	React.useEffect(() => {
 		if (quit === undefined) return undefined;
 		const report = (): void =>
-			quit.setUnsaved(
-				unsavedTabs().length > 0 ||
-					operations.running(null).length > 0 ||
-					(edits?.elsewhere().length ?? 0) > 0,
-			);
+			quit.setUnsaved(unsavedTabs().length > 0 || operations.running(null).length > 0);
 		report();
-		const unsubscribes = [
-			subscribeTabs(report),
-			operations.subscribeRunning(report),
-			edits?.subscribe(report),
-		];
-		const asking = new Map<DesktopLeaving, Promise<boolean>>();
-		const withdraw = quit.answer((leaving) => {
-			let answer = asking.get(leaving);
-			if (answer === undefined) {
-				answer = inTurn(() => ask(null, leaving)).finally(() => asking.delete(leaving));
-				asking.set(leaving, answer);
-			}
-			return answer;
+		const unsubscribes = [subscribeTabs(report), operations.subscribeRunning(report)];
+		let asking: Promise<boolean> | null = null;
+		const withdraw = quit.answer(() => {
+			asking ??= inTurn(() => ask(null)).finally(() => {
+				asking = null;
+			});
+			return asking;
 		});
 		return () => {
-			for (const unsubscribe of unsubscribes) unsubscribe?.();
+			for (const unsubscribe of unsubscribes) unsubscribe();
 			withdraw();
 			quit.setUnsaved(false);
 		};
-	}, [ask, edits, inTurn, operations, quit, subscribeTabs, unsavedTabs]);
+	}, [ask, inTurn, operations, quit, subscribeTabs, unsavedTabs]);
 	const leaveWorkspaces = useMemoizedFn((workspaceIds: readonly string[]) =>
-		inTurn(() => ask(new Set(workspaceIds), 'machine')),
+		inTurn(() => ask(new Set(workspaceIds))),
 	);
 	const leaveText = useMemoizedFn((workspaceId: string, { key }: FileResource) =>
 		inTurn(async () => {

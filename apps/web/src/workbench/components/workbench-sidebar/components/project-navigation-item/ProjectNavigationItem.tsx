@@ -10,10 +10,7 @@ import type { PointerEvent, ReactNode } from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import type { ProjectWorkspaceState, WorkbenchProject } from '../../../../../project-workspace';
-import type {
-	WorkbenchMachineMark,
-	WorkbenchMachineMarks,
-} from '../../../../types/workbench-other-machines';
+import type { WorkbenchMachineMarks } from '../../../../types/workbench-other-machines';
 import type { WorkbenchAgentNavigationInput } from '../../../../model/project-workbench-agent-overview';
 import type { WorkbenchAgentRowMenuHandlers } from '../../../../utils/workbench-agent-row-menu';
 
@@ -34,7 +31,6 @@ import type {
 import { SidebarTruncationTooltip } from '../sidebar-truncation-tooltip/SidebarTruncationTooltip';
 import { WorkbenchSidebarDropdownMenu } from '../workbench-sidebar-dropdown-menu/WorkbenchSidebarDropdownMenu';
 import { WorkspaceNavigationRow } from './components/workspace-navigation-row/WorkspaceNavigationRow';
-import { OtherMachineWorkspaceRow } from './components/other-machine-workspace-row/OtherMachineWorkspaceRow';
 import { useProjectNavigationMenuFocus } from './hooks/useProjectNavigationMenuFocus';
 import {
 	navigationMenuAriaKeyShortcuts,
@@ -61,21 +57,8 @@ interface ProjectNavigationItemProps {
 	/** Held by a drag: a Project keeps its look and moves with its Workspaces. */
 	readonly dragging: boolean;
 	readonly expanded: boolean;
-	/**
-	 * A Project only other machines hold: its heading names it and folds, with no menu, tools or
-	 * drag, which act on the Session on screen.
-	 */
-	readonly foreign: boolean;
 	/** Each level's machine where remote nodes run and the Session has saved a machine. */
 	readonly machineMarks: WorkbenchMachineMarks | null;
-	/** The machine on screen while it is another computer, whose mark its Workspaces carry. */
-	readonly onScreenMark: WorkbenchMachineMark | null;
-	readonly openOtherWorkspace: (machine: string, workspaceId: string) => void;
-	/** Other machines' Workspaces in this group, before and after the Session on screen's. */
-	readonly otherRows: {
-		readonly leading: readonly SidebarOtherMachineRow[];
-		readonly trailing: readonly SidebarOtherMachineRow[];
-	};
 	/** The Workspace a drag holds; a folded group shows it alone while it stands there. */
 	readonly heldWorkspaceId: string | null;
 	readonly messages: WorkbenchProjectNavigationMessages;
@@ -101,25 +84,13 @@ interface ProjectNavigationItemProps {
 	readonly toggleWorkspaceAgents: (workspaceId: string) => void;
 	readonly workspaceAgentOverviews: readonly WorkbenchWorkspaceAgentOverviewView[];
 	readonly agentMenu?: WorkspaceAgentMenu | undefined;
-	/** Change machine in each Workspace's menu, where the window holds other machines' Sessions. */
+	/** Change machine in each Workspace's menu, where remote nodes run. */
 	readonly machineMenu?: WorkspaceMachineMenu | undefined;
 	/** Reveal in File Bar and View Changes in each Workspace's menu, where the window offers them. */
 	readonly fileBarMenu?: WorkspaceFileBarMenu | undefined;
 	readonly workspaceLocations: ReadonlyMap<string, WorkbenchSidebarWorkspaceLocation>;
 	readonly worktreeMenu: (workspaceId: string) => WorkspaceWorktreeMenu;
 }
-
-/** One other machine's Workspace in a group. */
-export interface SidebarOtherMachineRow {
-	readonly machine: string;
-	readonly mark: WorkbenchMachineMark | null;
-	readonly name: string;
-	/** The state word of a machine that is not connected; null while connected. */
-	readonly word: string | null;
-	readonly workspaceId: string;
-}
-
-const NO_OTHER_ROWS: ProjectNavigationItemProps['otherRows'] = { leading: [], trailing: [] };
 
 /** The + menu: New Workspace's rows as one menu, one click shorter, its groups kept apart. */
 function flattenSubmenu(entry: WorkbenchActionMenuEntry): readonly WorkbenchActionMenuEntry[] {
@@ -140,11 +111,7 @@ export function ProjectNavigationItem({
 	deleteWorkspace,
 	dragging,
 	expanded,
-	foreign,
 	machineMarks,
-	onScreenMark,
-	openOtherWorkspace,
-	otherRows,
 	heldWorkspaceId,
 	acknowledgeAgentCompletion,
 	menuHandlers,
@@ -169,9 +136,9 @@ export function ProjectNavigationItem({
 	worktreeMenu,
 }: ProjectNavigationItemProps): ReactNode {
 	const menuFocus = useProjectNavigationMenuFocus();
-	const workspaces = foreign
-		? []
-		: state.workspaces.filter((workspace) => workspace.projectId === (project?.id ?? null));
+	const workspaces = state.workspaces.filter(
+		(workspace) => workspace.projectId === (project?.id ?? null),
+	);
 	// A folded heading is never current, but sidebar focus lands on the one hiding the active Workspace.
 	const holdsHiddenActiveWorkspace =
 		!expanded &&
@@ -181,16 +148,6 @@ export function ProjectNavigationItem({
 	const shownWorkspaces = expanded
 		? workspaces
 		: workspaces.filter((workspace) => workspace.id === heldWorkspaceId);
-	const shownOtherRows = expanded ? otherRows : NO_OTHER_ROWS;
-	const otherRow = (row: SidebarOtherMachineRow): ReactNode => (
-		<OtherMachineWorkspaceRow
-			key={`${row.machine}/${row.workspaceId}`}
-			mark={row.mark}
-			name={row.name}
-			onOpen={() => openOtherWorkspace(row.machine, row.workspaceId)}
-			word={row.word}
-		/>
-	);
 	// A Project's Worktree rows read the repository of its first Workspace, as the TUI's do.
 	const worktreeSourceId = workspaces[0]?.id ?? null;
 	const refreshProjectWorktrees = (open: boolean) => {
@@ -274,9 +231,9 @@ export function ProjectNavigationItem({
 		<li
 			className={styles['project']}
 			data-dragging={dragging || undefined}
-			data-project-id={foreign ? undefined : project?.id}
+			data-project-id={project?.id}
 		>
-			{project === null || newWorkspaceMenu === null || foreign ? (
+			{project === null || newWorkspaceMenu === null ? (
 				// Recents only folds: it has no menu and is neither held nor a destination.
 				<div className={styles['heading']} data-recents-row='true'>
 					{headingContent}
@@ -360,10 +317,8 @@ export function ProjectNavigationItem({
 					/>
 				</ContextMenu>
 			)}
-			{shownWorkspaces.length + shownOtherRows.leading.length + shownOtherRows.trailing.length >
-				0 && (
+			{shownWorkspaces.length > 0 && (
 				<ul className={styles['workspaceList']}>
-					{shownOtherRows.leading.map(otherRow)}
 					{shownWorkspaces.map((workspace) => (
 						<WorkspaceNavigationRow
 							key={workspace.id}
@@ -398,10 +353,9 @@ export function ProjectNavigationItem({
 							workspace={workspace}
 							worktrees={worktreeMenu(workspace.id)}
 							agentMarks={machineMarks?.agents}
-							machineMark={machineMarks?.workspaces[workspace.id] ?? onScreenMark}
+							machineMark={machineMarks?.workspaces[workspace.id] ?? null}
 						/>
 					))}
-					{shownOtherRows.trailing.map(otherRow)}
 				</ul>
 			)}
 		</li>

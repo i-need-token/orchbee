@@ -176,12 +176,6 @@ impl Picker {
         self.set_waiting_drawn(false);
     }
 
-    /// Lets go of the notice in a view that is no longer presented; the offer stays.
-    pub fn forget_waiting(&mut self) {
-        self.waiting = None;
-        self.waiting_deferred = None;
-    }
-
     /// Carries the person's choice on the notice the last frame showed to discovery. The shell
     /// calls it before discovery takes the hub's news, so a login another interface claimed in
     /// the meantime still counts as accepted here and its notice says why it closed.

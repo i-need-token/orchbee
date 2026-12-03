@@ -50,27 +50,6 @@ const UNLISTED_OPTIONS: &[(&str, Unlisted)] = &[
     ("--asset-root", Unlisted::Everywhere),
 ];
 
-/// Options a build where remote nodes run does not admit on these commands, as though they were
-/// never declared there: a saved machine no longer joins that computer's own Session, so it names
-/// no Session there and stops none, and a Workspace changes machine within this one. A release
-/// build, which still joins it, admits them.
-const RETIRED_OPTIONS: &[(&str, &[CommandPath])] = &[
-    ("--remote-session", &[CommandPath::MachineAdd]),
-    ("--stop-session", &[CommandPath::MachineRemove]),
-    // A Workspace's change of machine keeps every terminal running, so it has nothing to confirm
-    // or preview.
-    ("--confirm", &[CommandPath::WorkspaceSetMachine]),
-    ("--dry-run", &[CommandPath::WorkspaceSetMachine]),
-];
-
-/// Whether this build leaves a declared option off this command.
-fn retired(command: CommandPath, spelling: &str) -> bool {
-    !orchbee_machine_hub_client::joins_remote_sessions()
-        && RETIRED_OPTIONS
-            .iter()
-            .any(|(retired, commands)| *retired == spelling && commands.contains(&command))
-}
-
 /// Whether discovery names this option on this command.
 pub(crate) fn option_listed(command: CommandPath, spelling: &str) -> bool {
     !UNLISTED_OPTIONS.iter().any(|(unlisted, place)| {
@@ -214,10 +193,7 @@ static FLAGS: LazyLock<Vec<(CommandPath, Vec<&'static str>)>> = LazyLock::new(||
                 command.id,
                 OPTIONS
                     .iter()
-                    .filter(|option| {
-                        option.commands.contains(&command.id)
-                            && !retired(command.id, option.spelling)
-                    })
+                    .filter(|option| option.commands.contains(&command.id))
                     .map(|option| option.spelling)
                     .collect(),
             )

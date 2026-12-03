@@ -30,8 +30,7 @@ lateral list instead of a [module-layer](../workbench-client/docs/module-layers.
 ## Lifetime and evidence
 
 The transport owns cancellation, multiplexing, connection health, queues, and lane shutdown.
-`RetainedCarrier` takes an already-started byte relay's stop flag and join handle; its final owner
-stops and joins that relay. Connection shutdown and logical lane shutdown remain separate operations.
+Connection shutdown and logical lane shutdown remain separate operations.
 
 Raw connection constructors and chunk limits stay with the adjacent private tests.
 

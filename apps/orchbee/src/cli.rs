@@ -553,13 +553,7 @@ pub(crate) fn query(command: QueryCommand, format: OutputFormat, locale: Locale)
                 | QueryCommand::PanelGet(_)
         )
     {
-        let output = workbench_query::run(&command, None, None, format, locale);
-        // A list this computer answers for itself also carries the connected machines' answers.
-        return if matches!(command, QueryCommand::WorkspaceList { .. }) {
-            machines::other_lists::carry(output, &command, format, locale)
-        } else {
-            output
-        };
+        return workbench_query::run(&command, None, None, format, locale);
     }
     match &command {
         QueryCommand::ApiSchema { schema_id } => schema::read(schema_id.as_deref(), format, locale),
@@ -580,8 +574,7 @@ pub(crate) fn query(command: QueryCommand, format: OutputFormat, locale: Locale)
             cursor,
             client,
         } => {
-            let output = if client.is_some()
-                || execution::admit(execution::Capability::AgentProjection).is_ok()
+            if client.is_some() || execution::admit(execution::Capability::AgentProjection).is_ok()
             {
                 agent_list::run(&command, format, locale)
             } else {
@@ -598,8 +591,7 @@ pub(crate) fn query(command: QueryCommand, format: OutputFormat, locale: Locale)
                     ),
                     Err(failure) => parse_failure(failure, locale),
                 }
-            };
-            machines::other_lists::carry(output, &command, format, locale)
+            }
         }
         QueryCommand::AgentGet(session_id) => {
             if execution::admit(execution::Capability::AgentProjection).is_ok() {
@@ -729,12 +721,6 @@ pub(crate) fn query(command: QueryCommand, format: OutputFormat, locale: Locale)
                 locale,
             ),
         },
-        QueryCommand::WorkspaceList { .. } => machines::other_lists::carry(
-            network_query(&command, None, format, locale),
-            &command,
-            format,
-            locale,
-        ),
         _ => network_query(&command, None, format, locale),
     }
 }

@@ -1,16 +1,16 @@
 //! A level's Change machine list in the action menu: the rows it opens with, which of them can be
-//! chosen, and what a choice starts. A release build moves a Workspace, and the machine manager
-//! runs that move; where remote nodes run, every level changes its machine within the Session, and
-//! this Client runs the change. The rows keep the order they opened with; newer facts change only
-//! what they say. `apps/orchbee/docs/machines.md#change-machine` owns the rules.
+//! chosen, and what a choice starts. Where remote nodes run, every level changes its machine
+//! within the Session, and this Client runs the change. The rows keep the order they opened with;
+//! newer facts change only what they say. `apps/orchbee/docs/machines.md#change-machine` owns the
+//! rules.
 
 use super::super::machine_placement::{Choice, Level};
 use super::episode::{Intent, MachineChoices, Target};
 use super::{
-    ClientContextLocation, MenuAction, MenuTarget, MenuUnavailable, WorkbenchClientState,
-    WorkbenchClientUi, intent_availability, visible_unavailable,
+    ClientContextLocation, MenuAction, MenuTarget, MenuUnavailable, WorkbenchClientUi,
+    intent_availability, visible_unavailable,
 };
-use crate::machine_change::{Band, Facts, Name, Request, Row};
+use crate::machine_change::{Facts, Name, Row};
 use crate::machine_color::MachineColor;
 use crate::machine_marks::{Placements, terminal_counts};
 use crate::terminal_title::ChromeName;
@@ -33,35 +33,10 @@ pub(super) fn row_label(row: &Row) -> String {
         .map_or_else(String::new, |machine| machine.label.clone())
 }
 
-/// The color of the machine this Client's Session runs on; none for this computer.
-pub(super) fn here_color(facts: Option<&Facts>) -> Option<crate::machine_color::MachineColor> {
-    let facts = facts?;
-    let here = facts.here.as_deref()?;
-    facts
-        .machines
-        .iter()
-        .find(|machine| machine.id == here)
-        .map(|machine| machine.color)
-}
-
-/// The name of the machine this Client's Session runs on; empty for this computer.
-pub(super) fn here_label(facts: Option<&Facts>) -> String {
-    facts
-        .and_then(|facts| {
-            let here = facts.here.as_deref()?;
-            facts
-                .machines
-                .iter()
-                .find(|machine| machine.id == here)
-                .map(|machine| machine.label.clone())
-        })
-        .unwrap_or_default()
-}
-
-/// Why a row cannot be chosen now. The row of the machine the level runs on stays choosable, since
-/// choosing it changes nothing. Where remote nodes run, a Workspace or a Tab may choose a machine
-/// that is not connected, whose terminals then wait for it, and a terminal's change says itself
-/// how to connect one.
+/// Why a row cannot be chosen now: only while another change runs. The row of the machine the
+/// level runs on stays choosable, since choosing it changes nothing; a Workspace or a Tab may
+/// choose a machine that is not connected, whose terminals then wait for it, and a terminal's
+/// change says itself how to connect one.
 pub(super) fn unavailable(intent: &Intent, action: &MenuAction) -> Option<MenuUnavailable> {
     let MenuAction::MoveToMachine(index) = action else {
         return None;
@@ -72,47 +47,9 @@ pub(super) fn unavailable(intent: &Intent, action: &MenuAction) -> Option<MenuUn
         None
     } else if choices.moving {
         Some(MenuUnavailable::OperationBusy)
-    } else if row.band == Band::Unusable && !orchbee_machine_hub_client::nodes() {
-        // The row's state word says why.
-        Some(MenuUnavailable::MachineUnavailable)
     } else {
         None
     }
-}
-
-/// The move a chosen row asks for; none for the machine the Workspace already runs on.
-pub(super) fn request(
-    intent: &Intent,
-    index: u16,
-    state: Option<&WorkbenchClientState>,
-) -> Option<Request> {
-    let row = intent.machines()?.rows.get(usize::from(index))?;
-    if row.current {
-        return None;
-    }
-    let Target::Workspace {
-        location: location @ ClientContextLocation::Workspace { workspace_id, .. },
-        ..
-    } = intent.target()
-    else {
-        return None;
-    };
-    let label = state
-        .and_then(|state| {
-            state
-                .cache()
-                .navigation()
-                .iter()
-                .find(|context| &context.location == location)
-        })
-        .map(super::workspace_title)
-        .unwrap_or_default();
-    Some(Request {
-        workspace: workspace_id.as_str().to_owned(),
-        label,
-        to: row.id().map(str::to_owned),
-        to_label: row_label(row),
-    })
 }
 
 impl WorkbenchClientUi {
@@ -137,7 +74,7 @@ impl WorkbenchClientUi {
         };
         MachineChoices {
             rows,
-            moving: facts.moving || self.machine_placement.busy(),
+            moving: self.machine_placement.busy(),
         }
     }
 
@@ -222,12 +159,11 @@ impl WorkbenchClientUi {
     }
 
     /// The name and color the Change machine row of `target`'s level ends with: where remote
-    /// nodes run, the machine the level runs on; otherwise the one this Client's Session runs on.
-    /// This computer has an empty name and no color.
+    /// nodes run, the machine the level runs on. This computer has an empty name and no color.
     pub(super) fn level_machine(&self, target: &Target) -> (String, Option<MachineColor>) {
         let facts = self.machine_facts.as_ref();
         if !orchbee_machine_hub_client::nodes() {
-            return (here_label(facts), here_color(facts));
+            return (String::new(), None);
         }
         let Some(WorkbenchPlacement::Machine(machine)) = self
             .level(target)
@@ -299,7 +235,9 @@ impl WorkbenchClientUi {
         if self.machine_facts.as_ref() == Some(&facts) {
             return false;
         }
-        let changed = self.menus.refresh_machines(&facts);
+        let changed = self
+            .menus
+            .refresh_machines(&facts, self.machine_placement.busy());
         self.machine_facts = Some(facts);
         if changed && let Some(intent) = self.menus.intent() {
             let facts = self.row_facts(intent.target());
@@ -314,11 +252,6 @@ impl WorkbenchClientUi {
             }
         }
         changed
-    }
-
-    /// The move the person chose in the list, once.
-    pub(in crate::workbench_client) fn take_machine_change_request(&mut self) -> Option<Request> {
-        self.machine_request.take()
     }
 
     /// Whether an open menu offers Change machine or is its list, so the machine manager keeps

@@ -409,11 +409,7 @@ impl Sessions {
         before_switch(surface.active());
         let focus = surface.active().suspend_machine();
         client.resume_machine(focus);
-        let updater = match machines {
-            Some(machines) => machines.take_updater(surface),
-            None => surface.active().take_updater(),
-        };
-        if let Some(updater) = updater {
+        if let Some(updater) = surface.active().take_updater() {
             client.offer_updates(updater);
         }
         crate::local_activation::reselect_session(name.clone());

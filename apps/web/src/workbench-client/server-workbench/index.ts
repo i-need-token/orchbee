@@ -38,7 +38,6 @@ export type { ServerMachineTerminals } from './server-presentation-lookup';
 export { projectServerSnapshot } from './projectServerSnapshot';
 export { serverMachineLevels } from './serverMachineLevels';
 export { serverMachineMarks } from './serverMachineMarks';
-export { serverNavigationRows } from './serverNavigationRows';
 export {
 	findServerTerminalBinding,
 	listServerTerminalBindings,

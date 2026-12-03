@@ -32,21 +32,6 @@ impl super::CliText {
         }
     }
 
-    /// The console prompt of `--machine <selector> server stop`: what stops on the Machine `label`,
-    /// then the remote Session `name` to type.
-    pub(crate) fn cli_machine_stop_prompt(self, label: &str, name: &str) -> String {
-        let label = super::escape::quoted(label);
-        let name = super::escape::escape(name);
-        match self.locale {
-            Locale::EnUs => format!(
-                "This stops Session {name} on machine {label} and every terminal in it. Type the Session name {name} to stop it: "
-            ),
-            Locale::ZhCn => format!(
-                "这会停止机器 {label} 上的远端会话 {name} 及其中的所有终端。输入会话名称 {name} 以停止该会话："
-            ),
-        }
-    }
-
     /// A refusal for one `reason` token of the `confirmation` stage. `hand` is the command a person
     /// runs in a console; `name` is the target Session for a name mismatch.
     pub(crate) fn cli_destructive_refusal(self, reason: &str, hand: &str, name: &str) -> String {

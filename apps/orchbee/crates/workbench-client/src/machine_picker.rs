@@ -12,7 +12,6 @@ use crate::workbench_projection::{ClientContextTarget, ClientMemberTarget};
 use std::{num::NonZeroU64, sync::Arc};
 
 mod agents;
-mod card;
 mod forget;
 mod host_replacement;
 mod login;
@@ -21,7 +20,6 @@ mod manage;
 mod moving;
 mod navigation;
 mod pointer;
-mod remote_notifications;
 mod sidebar;
 mod spaces;
 mod waiting;
@@ -36,7 +34,7 @@ pub(crate) use manage::{
     SWATCH_COLUMNS,
 };
 pub use manage::{Field, FormControl, MenuItem, Swatch};
-pub(crate) use moving::{MoveConfirmation, MoveStatus};
+pub(crate) use moving::MoveConfirmation;
 pub use navigation::SidebarTarget;
 pub(crate) use navigation::{
     DrawnSidebarFixedTarget, DrawnSidebarTarget, SIDEBAR_BINDINGS, SidebarActivation,
@@ -213,17 +211,14 @@ impl PickerSource {
             PickerAction::RowAction(index) | PickerAction::Menu(index) => {
                 machines && index < self.0.rows.len()
             }
-            PickerAction::MenuItem(item) => self.0.manage.menu.iter().any(|(i, _)| *i == item),
+            PickerAction::MenuItem(item) => self.0.manage.menu.contains(&item),
             PickerAction::Form(control) => match (self.0.manage.page, control) {
                 (manage::PageKind::Add, FormControl::Suggestion(index)) => {
                     index < self.0.manage.suggestions
                 }
                 (manage::PageKind::Add, FormControl::Swatch(_)) => self.0.manage.palette,
                 (manage::PageKind::Add, _) => true,
-                (
-                    manage::PageKind::Rename | manage::PageKind::Confirm,
-                    FormControl::Cancel | FormControl::Submit,
-                ) => true,
+                (manage::PageKind::Rename, FormControl::Cancel | FormControl::Submit) => true,
                 _ => false,
             },
         }
@@ -234,12 +229,7 @@ impl PickerSource {
             PickerAction::Row(index) => {
                 self.admits(action) && self.0.rows.get(index).is_some_and(|row| row.enabled)
             }
-            PickerAction::MenuItem(item) => self
-                .0
-                .manage
-                .menu
-                .iter()
-                .any(|(i, available)| *i == item && *available),
+            PickerAction::MenuItem(item) => self.0.manage.menu.contains(&item),
             PickerAction::Form(FormControl::Submit) => self.admits(action) && self.0.manage.submit,
             _ => self.admits(action),
         }
@@ -386,10 +376,8 @@ pub struct Picker {
     moving: moving::Moving,
     host_replacement: host_replacement::HostReplacement,
     /// The card over the terminals of a machine that is not connected.
-    cards: card::Cards,
     /// The machines that need a login and were seen on Settings › Machines since they began to.
     login_seen: Vec<Choice>,
-    remote_notifications: remote_notifications::RemoteNotifications,
     /// The management pages, the Add row and the outcomes of managing saved Machines.
     manage: manage::Manage,
 }
@@ -460,9 +448,7 @@ impl Default for Picker {
             waiting_deferred: None,
             moving: moving::Moving::default(),
             host_replacement: host_replacement::HostReplacement::default(),
-            cards: card::Cards::default(),
             login_seen: Vec::new(),
-            remote_notifications: Default::default(),
             manage: manage::Manage::default(),
         }
     }
@@ -614,8 +600,6 @@ impl Picker {
                 contexts.as_slice()
             } else if row.choice == Choice::Local {
                 self.local_contexts.as_ref()
-            } else if let Some(Observation::Online(o)) = &row.observation {
-                o.contexts.as_ref()
             } else {
                 &[]
             };
@@ -834,33 +818,16 @@ impl Picker {
         self.selection_scope = None;
         self.request = None;
         self.pending_navigation = None;
-        self.cards.chosen = None;
     }
     /// A selection ended without its Machine: an open picker stays on screen in a new episode and
     /// says why, since a picker without its selection draws nothing yet holds the keys.
     pub fn selection_failed(&mut self, error: &'static str) {
         let shown = self.open && self.picker_source().is_some();
-        // A choice of a machine that is not connected keeps its card, which says why.
-        let chosen = self.cards.chosen.take();
         self.cancel_selection();
-        self.cards.chosen = chosen;
         if shown && !self.begin_selection(SelectionOrigin::Picker) {
             self.open = false;
         }
         self.error = Some(error);
-    }
-    /// Lands on the Workspace a move created on `machine`, as choosing its sidebar row does. False
-    /// when no selection could begin.
-    pub fn select_moved(&mut self, machine: Choice, context: ClientStartupTarget) -> bool {
-        if !self.begin_selection(SelectionOrigin::Sidebar) {
-            return false;
-        }
-        self.request = Some(Selection {
-            machine,
-            context: Some(context),
-        });
-        self.error = None;
-        true
     }
     pub fn direct_selection_pending(&self) -> bool {
         self.selection_scope
@@ -873,7 +840,6 @@ impl Picker {
             || self.waiting_key(key)
             || self.move_key(key)
             || self.host_replacement_key(key)
-            || self.card_key(key)
             || key.kind == KeyKind::Release
         {
             return;

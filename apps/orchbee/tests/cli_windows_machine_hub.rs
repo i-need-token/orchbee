@@ -10,15 +10,11 @@
 //! stop and a new start; and uninstall's background step ends a hub a Session holds. Through the
 //! `ssh` stand-in, the Client under test run as the far end against a real scratch Session,
 //! `machine connect` brings a Machine online over one carrier child, which reconnects after it is
-//! killed and ends with `machine disconnect`, which keeps routed commands from connecting it again
-//! until `machine connect`, and with the hub; a child receives no `ORCHBEE_*` or terminal variable
-//! but the askpass settings; and a far end that closes at once is the Machine's state. Routed
-//! commands start the hub, connect the Machine and share its one carrier, answer as the far Session
-//! does, and end with a definite failure when the carrier ends under them; a routed path operand is
-//! resolved by the far business process against the far home; a Session stream through the hub
-//! carries bytes both ways, its client leaving keeps the hub and the Machine, and `stop-session`
-//! stops the far Session through the link; a `node` channel through the hub reaches the node's
-//! Worker, which ends once its client leaves; a Workspace created with the prefix runs in this
+//! killed and ends with `machine disconnect` and with the hub; a child receives no `ORCHBEE_*` or
+//! terminal variable but the askpass settings; and a far end that closes at once is the Machine's
+//! state. A Session stream through the hub carries bytes both ways, and its client leaving keeps
+//! the hub and the Machine; a `node` channel through the hub reaches the node's Worker, which ends
+//! once its client leaves; a Workspace created with the prefix runs in this
 //! computer's Session on the machine's node, whose Host outlives its Worker's end, after which the
 //! node's next Worker reattaches the terminal with its screen; a Server that ends without the
 //! Session's stop leaves that terminal running, and the next Server binds it again from the binding
@@ -51,7 +47,7 @@ use orchbee_machine_protocol::{
     hub::{
         self, Attach, AttachOutcome, Channel, ClaimOutcome, Connect, ConnectFailure,
         ConnectOutcome, Draft, Event, HubState, MachineState, MachineStateName, Origin,
-        ReloadOutcome, Reply, Request, StopSessionOutcome,
+        ReloadOutcome, Reply, Request,
     },
     link,
 };
@@ -461,18 +457,6 @@ fn the_catalog_of_two_machines_serves_events_requests_and_a_reload() {
                 machine: machine(ABSENT),
             },
             Answer::Reply(Reply::Disconnect(hub::DisconnectOutcome::NotFound)),
-        ),
-        (
-            Request::StopSession {
-                machine: machine(FIRST),
-            },
-            Answer::Reply(Reply::StopSession(StopSessionOutcome::NotOnline)),
-        ),
-        (
-            Request::StopSession {
-                machine: machine(ABSENT),
-            },
-            Answer::Reply(Reply::StopSession(StopSessionOutcome::NotFound)),
         ),
         (
             Request::Claim { login: Id::MIN },
@@ -1108,20 +1092,6 @@ fn a_session_stream_through_the_hub_carries_both_ways_and_its_client_leaving_kee
     );
     assert_eq!(one_child(&hub, None).pid, child.pid);
     assert_eq!(query_pid(&endpoint), hub.pid);
-
-    // `stop-session` stops the far Session as a Client of it, through link `session` channels; the
-    // next finds none running.
-    let mut asker = Client::connect(&endpoint);
-    asker.attach(false, false);
-    for expected in [StopSessionOutcome::Stopped, StopSessionOutcome::NotRunning] {
-        let id = asker.send(Request::StopSession {
-            machine: machine(FIRST),
-        });
-        match asker.answer(WAIT, id) {
-            Answer::Reply(Reply::StopSession(outcome)) => assert_eq!(outcome, expected),
-            other => panic!("stop-session answered {other:?}"),
-        }
-    }
 }
 
 /// A `node` channel through the hub and the link reaches the node's Worker on the Machine: its

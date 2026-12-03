@@ -14,22 +14,16 @@ use crate::{
     machine_discovery::display_label,
     machine_picker::ManageProblem,
     machine_settings::{Action, Facts, Machine, State},
-    machine_spaces::Checkpoint,
     machine_status,
-    machines::ProfileId,
-    workbench_projection::ClientContextLocation,
 };
 use orchbee_machine_protocol::capacity::Capacity;
 use serde_json::{Value, json};
-use std::sync::Arc;
 
 /// The members other modules project: what asks the person over whatever holds the window, the
-/// login question or the notice of a command login offered to it, and the Workspaces each machine
-/// listed when last read.
+/// login question or the notice of a command login offered to it.
 pub(super) struct Projected {
     pub(super) login: Option<Value>,
     pub(super) offer: Option<Value>,
-    pub(super) seen: Value,
 }
 
 pub(super) fn project(
@@ -50,11 +44,6 @@ pub(super) fn project(
         "notice": notice.map(|(number, text)| json!({ "number": number, "text": text })),
         "login": projected.login,
         "offer": projected.offer,
-        "seen": projected.seen,
-        // Where remote nodes run, the window neither follows nor stops a machine's own Session, and
-        // a Workspace is never re-created in another computer's Session.
-        "joinsSessions": orchbee_machine_hub_client::joins_remote_sessions(),
-        "change": orchbee_machine_hub_client::joins_remote_sessions().then(|| change(locale, facts)),
         // Where remote nodes run, the words each level's machine mark says, and every level's
         // Change machine.
         "placement": orchbee_machine_hub_client::nodes().then(|| placement(locale, facts)),
@@ -95,7 +84,6 @@ fn machine(locale: Locale, machine: &Machine) -> Value {
         "address": machine.address,
         "color": machine.color.to_string(),
         "state": state(machine.state),
-        "stopping": machine.stopping,
         "word": locale.machine_state_word(machine),
         "status": locale.machine_status(machine),
         "lines": locale.machine_status_lines(&machine.explanation, &machine.label),
@@ -105,17 +93,7 @@ fn machine(locale: Locale, machine: &Machine) -> Value {
         })),
         "version": machine.version(),
         "capacity": capacity(locale, machine.capacity.as_ref()),
-        "workspaces": machine.workspaces,
-        "terminals": machine.terminals,
-        "agents": machine.agents,
-        "stopConfirmation": locale.machine_stop_confirmation(machine),
-        "notConnected": locale.machine_not_connected(&machine.label),
-        "removeDescription": locale.machine_remove_description(machine.workspaces),
-        "card": json!({
-            "title": locale.machine_card_title(machine),
-            "lines": locale.machine_card_lines(machine),
-            "notNow": locale.machine_card_not_now(),
-        }),
+        "removeDescription": locale.machine_remove_description(),
     })
 }
 
@@ -222,53 +200,6 @@ const fn action(action: Action) -> &'static str {
     }
 }
 
-/// The Workspaces each enabled saved machine listed when last read, this run or an earlier one,
-/// which a sidebar keeps for a machine that is not connected: Projects and Workspaces in that
-/// Session's order, by ID and name.
-pub(super) fn seen(checkpoints: &[(ProfileId, Arc<Checkpoint>)]) -> Value {
-    Value::Array(
-        checkpoints
-            .iter()
-            .map(|(machine, checkpoint)| {
-                json!({
-                    "machine": machine.as_str(),
-                    "projects": checkpoint.projects.iter().map(|project| json!({
-                        "id": project.project_id.as_str(),
-                        "name": project.label,
-                    })).collect::<Vec<_>>(),
-                    "workspaces": checkpoint.rows.iter().filter_map(|row| {
-                        let ClientContextLocation::Workspace { workspace_id, .. } = &row.target.location
-                        else {
-                            return None;
-                        };
-                        Some(json!({
-                            "id": workspace_id.as_str(),
-                            "name": row.label.as_deref()?,
-                            "projectId": row.project_id.as_ref().map(|id| id.as_str()),
-                        }))
-                    }).collect::<Vec<_>>(),
-                })
-            })
-            .collect(),
-    )
-}
-
-/// Change machine's words, and its list as the TUI orders it when it opens.
-fn change(locale: Locale, facts: &Facts) -> Value {
-    json!({
-        "labels": {
-            "title": MenuAction::ChangeMachine.title(locale),
-            "heading": locale.menu_heading(MenuHeading::RunsOn),
-            "note": locale.machine_text(MachineText::ColumnNote),
-            "here": locale.machine_change_here(),
-            "find": locale.machine_change_find(),
-            "noMatch": locale.machine_change_no_match(),
-            "manage": MenuAction::ManageMachines.title(locale),
-        },
-        "rows": change_rows(facts),
-    })
-}
-
 /// Where remote nodes run: the word a level's mark says for this computer, and every level's
 /// Change machine, its words and its list as the TUI orders it when it opens. A Workspace's or a
 /// Tab's list says where its new terminals open, a terminal's where it runs.
@@ -296,10 +227,8 @@ fn placement(locale: Locale, facts: &Facts) -> Value {
 /// saved machine by band and name.
 fn change_rows(facts: &Facts) -> Vec<Value> {
     crate::machine_change::rows(&crate::machine_change::Facts {
-        here: None,
         local: facts.local.clone(),
         machines: facts.machines.clone(),
-        moving: false,
     })
     .iter()
     .map(|row| {

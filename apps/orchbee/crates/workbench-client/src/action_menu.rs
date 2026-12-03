@@ -630,13 +630,10 @@ const fn agent_row(action: &MenuAction) -> bool {
     )
 }
 
-/// The heading of a level's Change machine list: where remote nodes run, a Workspace or a Tab
-/// lists where its later terminals start; a terminal, and a Workspace that moves to another
-/// computer's Session, where it runs.
+/// The heading of a level's Change machine list: a Workspace or a Tab lists where its later
+/// terminals start, a Panel or a terminal where it runs.
 fn machines_heading(level: &MenuTarget) -> MenuHeading {
-    if orchbee_machine_hub_client::nodes()
-        && matches!(level, MenuTarget::Workspace(_) | MenuTarget::Tab(_))
-    {
+    if matches!(level, MenuTarget::Workspace(_) | MenuTarget::Tab(_)) {
         MenuHeading::NewTerminalsOpenOn
     } else {
         MenuHeading::RunsOn

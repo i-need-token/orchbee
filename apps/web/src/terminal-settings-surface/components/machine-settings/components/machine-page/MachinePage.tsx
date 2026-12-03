@@ -21,26 +21,21 @@ interface MachinePageProps {
 	/** Opens About and checks for an update of this computer; without it that action shows no button. */
 	readonly onUpdateThisComputer?: (() => void) | undefined;
 	readonly passwords: boolean;
-	/** Whether Stop its terminals shows: only while a saved machine joins that computer's own Session. */
-	readonly stops: boolean;
 }
 
 /**
  * A saved machine's page, as the TUI's: its name, color, address, status with its one action, what
- * it has free while connected, its saved password, then stopping its terminals where that applies,
- * and removing it.
- * Nothing changes on a machine whose terminals are being stopped, or that the Session releases for
- * its removal.
+ * it has free while connected, its saved password, then removing it. Nothing changes on a machine
+ * that the Session releases for its removal.
  */
 export function MachinePage({
 	machine,
 	machines,
 	onUpdateThisComputer,
 	passwords,
-	stops,
 }: MachinePageProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const idle = !machine.stopping && machine.removing !== true;
+	const idle = machine.removing !== true;
 	const id = machine.machine;
 	const action =
 		machine.action?.act === 'update-this-computer' && onUpdateThisComputer === undefined
@@ -118,7 +113,6 @@ export function MachinePage({
 				) : null}
 			</SettingsGroup>
 			<SettingsGroup>
-				{stops ? <StopRow machine={machine} machines={machines} /> : null}
 				<RemoveRow machine={machine} machines={machines} />
 			</SettingsGroup>
 		</>
@@ -126,10 +120,7 @@ export function MachinePage({
 }
 
 /** The name field: Enter or leaving it renames the machine; Escape puts the saved name back. */
-function NameRow({
-	machine,
-	machines,
-}: Omit<MachinePageProps, 'passwords' | 'stops'>): React.ReactNode {
+function NameRow({ machine, machines }: Omit<MachinePageProps, 'passwords'>): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const label = intl.formatMessage(messages.pageMachinesNameLabel);
 	const [draft, setDraft] = React.useState(machine.label);
@@ -156,7 +147,7 @@ function NameRow({
 			<Input
 				aria-label={label}
 				className={styles['name']}
-				disabled={machine.stopping || machine.removing === true}
+				disabled={machine.removing === true}
 				spellCheck={false}
 				value={draft}
 				onBlur={commit}
@@ -181,82 +172,16 @@ function NameRow({
 }
 
 /**
- * Stop its terminals: the first press states what stops, and Stop there stops it. The row says
- * so while the machine is not connected, and while its terminals are being stopped.
- */
-function StopRow({
-	machine,
-	machines,
-}: Omit<MachinePageProps, 'passwords' | 'stops'>): React.ReactNode {
-	const intl = useOrchbeeIntl();
-	const [confirming, setConfirming] = React.useState(false);
-	const online = machine.state === 'online';
-	const available = online && !machine.stopping;
-	if (confirming && !available) setConfirming(false);
-	let description = intl.formatMessage(messages.pageMachinesStopDescription);
-	let tone: 'neutral' | 'warning' = 'neutral';
-	if (confirming) {
-		description = machine.stopConfirmation;
-		tone = 'warning';
-	} else if (machine.stopping) {
-		description = intl.formatMessage(messages.pageMachinesStopping);
-	} else if (!online) {
-		description = machine.notConnected;
-	}
-	const stop = intl.formatMessage(messages.pageMachinesStopAction);
-	return (
-		<SettingsRow
-			description={description}
-			descriptionTone={tone}
-			label={intl.formatMessage(messages.pageMachinesStopLabel)}
-			query=''
-		>
-			{confirming ? (
-				<span className={styles['confirm']}>
-					<Button size='sm' type='button' variant='ghost' onClick={() => setConfirming(false)}>
-						{intl.formatMessage(messages.pageMachinesStopCancel)}
-					</Button>
-					<Button
-						size='sm'
-						type='button'
-						variant='destructive'
-						onClick={() => {
-							setConfirming(false);
-							machines.request({ act: 'stop', machine: machine.machine });
-						}}
-					>
-						{stop}
-					</Button>
-				</span>
-			) : (
-				<Button
-					disabled={!available}
-					size='sm'
-					type='button'
-					variant='destructive'
-					onClick={() => setConfirming(true)}
-				>
-					{stop}
-				</Button>
-			)}
-		</SettingsRow>
-	);
-}
-
-/**
  * Remove: where it stops the Session's terminals on the machine, the first press states how many,
  * and Remove there removes it; otherwise the first press removes it. The row says so while the
  * Session releases the machine.
  */
-function RemoveRow({
-	machine,
-	machines,
-}: Omit<MachinePageProps, 'passwords' | 'stops'>): React.ReactNode {
+function RemoveRow({ machine, machines }: Omit<MachinePageProps, 'passwords'>): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const [confirming, setConfirming] = React.useState(false);
 	const removal = machine.removal ?? null;
 	const removing = machine.removing === true;
-	const available = !machine.stopping && !removing;
+	const available = !removing;
 	const asks = removal !== null && removal.terminals > 0;
 	if (confirming && (!available || !asks)) setConfirming(false);
 	let description = machine.removeDescription;

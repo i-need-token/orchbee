@@ -64,11 +64,7 @@ impl Editor {
             if matches!(edit, Edit::Activate) {
                 // A reclaim asks on its Lent row and a removal on Remove, which keep the focus
                 // while they ask.
-                let row = if page.machines.confirm_stop {
-                    Row::MachineStop
-                } else {
-                    page.row
-                };
+                let row = page.row;
                 self.activate_machine_row(row);
             }
             return None;

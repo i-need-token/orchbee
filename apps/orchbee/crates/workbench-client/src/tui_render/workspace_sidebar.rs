@@ -22,7 +22,7 @@ use crate::{
 };
 use orchbee_local_runtime::{SidebarTokenStyle, SpaceSidebarToken, SpaceSidebarTokenKind as Kind};
 use ratatui::style::{Modifier, Style};
-use sidebar_text::{fit, machine_label, marker_cells, state_role, truncate_machine_name};
+use sidebar_text::{fit, marker_cells, state_role, truncate_machine_name};
 mod agent_status;
 pub(super) mod agent_tokens;
 mod layout;
@@ -365,7 +365,7 @@ fn lines(
     let context = Context::new(view, row, locale);
     let identity_width = width.saturating_sub(shape.disclosure);
     let text_style = |role| theme.workspace_token_style(role, Default::default(), false, false);
-    let (marker, marker_color) = workspace_mark(view, row, &context, locale);
+    let (marker, marker_color) = workspace_mark(view, &context, locale);
     // Metadata keeps one blank cell before it; the identity line also leaves the unread cells.
     let slot = |metadata: usize| match metadata {
         0 => 0,
@@ -680,23 +680,14 @@ fn lines(
 
 /// A folded Workspace has its Agents' status lines under its name, in place of its second line, and
 /// any configured line after that follows them.
-/// A Workspace on another machine names it after its own name, as `api @devbox`. Where remote
-/// nodes run, that machine is the one its Directory is on, and once another machine is saved every
-/// Workspace names its own, this computer as `@local`; a row whose metadata has not arrived yet
-/// names none.
+/// Once another machine is saved, every Workspace names the machine its Directory is on after its
+/// own name, as `api @devbox`, and this computer as `@local`; a row whose metadata has not arrived
+/// yet names none.
 fn workspace_mark(
     view: &ClientView,
-    row: &Row,
     context: &Context<'_>,
     locale: Locale,
 ) -> (Option<String>, Option<crate::machine_color::MachineColor>) {
-    if orchbee_machine_hub_client::joins_remote_sessions() {
-        return (
-            (row.choice != crate::machine_picker::Choice::Local)
-                .then(|| machine_label(view, row, locale)),
-            view.machines.machine_color(&row.choice),
-        );
-    }
     let saved = view
         .machines
         .rows

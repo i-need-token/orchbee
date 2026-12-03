@@ -409,7 +409,9 @@ pub(super) fn resolve_words(
                 options,
             ))
         }
-        ["workspace", "set-machine", value] => machine_change::parse(value, options, envelope),
+        ["workspace", "set-machine", value] => {
+            machine_change::placement(MachineLevel::Workspace, value, options, envelope)
+        }
         ["tab", "set-machine", value] => {
             machine_change::placement(MachineLevel::Tab, value, options, envelope)
         }

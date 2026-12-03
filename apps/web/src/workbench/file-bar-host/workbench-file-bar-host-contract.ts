@@ -38,7 +38,6 @@ import type { WorkbenchView } from '../hooks/useWorkbench';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
-import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import type { WorkbenchPanelTerminalFileOpener } from '../types/workbench-terminal-surface';
 import type {
@@ -63,8 +62,6 @@ export interface WorkbenchFileBarHostOptions {
 	readonly layoutStorage: WorkbenchLayoutStorage | undefined;
 	/** Opens an external link in the person's browser; absent where no external browser port is wired. */
 	readonly openExternal: ((target: string) => void) | undefined;
-	/** The window's machines; absent where it holds one Session. */
-	readonly otherMachines: WorkbenchOtherMachines | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	/** The File Bar family's keys now; without them, their platform defaults. */
 	readonly scopedShortcutBindings: readonly WorkbenchScopedShortcutBinding[] | undefined;

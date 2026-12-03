@@ -63,14 +63,6 @@ pub enum Unreachable {
 pub enum Line {
     /// The remote's Orchbee version.
     Version(String),
-    /// What an online Machine's Session holds.
-    Contents {
-        projects: usize,
-        workspaces: usize,
-        tabs: usize,
-    },
-    /// A Project or Workspace name of an online Machine.
-    Label(String),
     /// The host does not answer; `host` is the record's host as the person named it.
     Unreachable { host: String, why: Unreachable },
     /// This computer has no OpenSSH client.
@@ -179,32 +171,12 @@ impl Explanation {
     /// The explanation of `observation`, with the `facts` the hub reported and the record's `host`.
     #[must_use]
     pub fn of(observation: &Observation, facts: &Facts, host: &str) -> Self {
-        let version = || {
-            facts
-                .remote
-                .as_ref()
-                .and_then(Remote::product_version)
-                .map(|version| Line::Version(version.as_str().to_owned()))
-        };
         match observation {
             Observation::Hub(HubStatus::Unknown) => Self::default(),
             Observation::Hub(status) => Self {
                 lines: vec![Line::Hub(status.clone())],
                 action: None,
             },
-            Observation::Online(overview) => {
-                let mut lines: Vec<Line> = version().into_iter().collect();
-                lines.push(Line::Contents {
-                    projects: overview.projects,
-                    workspaces: overview.workspaces,
-                    tabs: overview.tabs,
-                });
-                lines.extend(overview.labels.iter().take(3).cloned().map(Line::Label));
-                Self {
-                    lines,
-                    action: Some(Action::Open),
-                }
-            }
             Observation::Login(state) => Self {
                 action: match state {
                     LoginState::NeedsLogin(_) => Some(Action::LogIn),

@@ -184,21 +184,14 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.saveQuestion.cancel': 'Cancel',
 	'fileOverlay.saveQuestion.detail': 'Your changes will be lost if you don’t save them.',
 	'fileOverlay.saveQuestion.dontSave': 'Don’t Save',
-	'fileOverlay.saveQuestion.elsewhere':
-		'Changes on another machine can be saved only while this window shows that machine.',
-	'fileOverlay.saveQuestion.fileElsewhere': '{name} ({machine})',
 	'fileOverlay.saveQuestion.moreFiles':
 		'{count, plural, =1 {…1 additional file not shown} other {…# additional files not shown}}',
-	'fileOverlay.saveQuestion.removedMachine':
-		'Changes on a machine that was removed can be saved only as new files.',
 	'fileOverlay.saveQuestion.save': 'Save',
 	'fileOverlay.saveQuestion.saveAll': 'Save All',
 	'fileOverlay.saveQuestion.title':
 		'{count, plural, =1 {Do you want to save the changes you made to {name}?} other {Do you want to save the changes to the following # files?}}',
 	'fileOverlay.saveQuestion.unreachable':
 		'The changes couldn’t be saved because the connection to the machine was lost.',
-	'fileOverlay.saveQuestion.unsavable':
-		'{count, plural, =1 {{name} has unsaved changes.} other {The following # files have unsaved changes.}}',
 	'fileOverlay.tabs.compareTitle': '{left} ↔ {right}',
 	'fileOverlay.tabs.compareWithSavedTitle': '{name} (in file) ↔ {name}',
 	'fileOverlay.tabs.comparisonTitle': '{original} ↔ {modified}',
@@ -225,15 +218,9 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.tabs.readonly': 'Read-only',
 	'fileOverlay.tabs.untitledName': 'Untitled-{number}',
 	'fileOverlay.unsaved.discard': 'Discard',
-	'fileOverlay.unsaved.elsewhere':
-		'Unsaved changes in {names} come back once this window shows {machine}.',
 	'fileOverlay.unsaved.goneWorkspace':
 		'The Workspace “{workspace}” was closed with unsaved changes in {names}.',
 	'fileOverlay.unsaved.moreFiles': '{count, plural, =1 {1 more file} other {# more files}}',
-	'fileOverlay.unsaved.openAsNew':
-		'{count, plural, =1 {Open as New File} other {Open as New Files}}',
-	'fileOverlay.unsaved.removedMachine': 'The machine was removed with unsaved changes in {names}.',
-	'fileOverlay.unsaved.showMachine': 'Show {machine}',
 } as const;
 
 export type FileOverlayMessageId = keyof typeof enUSFileOverlayMessages;

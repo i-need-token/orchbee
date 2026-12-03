@@ -5,10 +5,9 @@ fn parsed(args: &[&str]) -> Result<Request, ParseFailure> {
     parse_request(args.iter().copied().map(Into::into))
 }
 
-// Test builds run remote nodes, so `--machine` places what a command creates and forwards nothing:
-// another computer's Session is never joined, and a remote stop never reaches the hub.
+// `--machine` places what a command creates and forwards nothing to another computer.
 #[test]
-fn where_nodes_run_the_prefix_places_a_creation_and_forwards_nothing() {
+fn the_prefix_places_a_creation_and_forwards_nothing() {
     for args in [
         [
             "--machine",

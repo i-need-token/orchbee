@@ -1,32 +1,11 @@
-//! Saved-machine prefix and the shared remote command admission boundary.
+//! The `--machine` prefix, the program's hidden entries, and the requests a routed packet may run.
 use super::grammar::Availability;
 use super::{
     FailureEnvelope, MutationCommand, OutputFormat, ParseFailure, QueryCommand, Request,
-    RuntimeStatusScope, SelectedRequest, ServerStopCommand, TerminalSendInput, UsageContext,
-    UsageReason, format_envelope, plugins, scan, selection_envelope, usage_with,
+    RuntimeStatusScope, SelectedRequest, TerminalSendInput, UsageReason, format_envelope, plugins,
+    scan, selection_envelope, usage_with,
 };
 use orchbee_release_records::CrossBuildName;
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct Route {
-    pub(crate) selector: String,
-    pub(crate) arguments: Vec<String>,
-    pub(crate) format: OutputFormat,
-    pub(crate) input: Option<TerminalSendInput>,
-}
-
-/// `--machine <selector> server stop`: never routed as a command line. The near side confirms it
-/// as a local `server stop` is confirmed, then asks the machine hub to stop the remote Session.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct RemoteStop {
-    pub(crate) selector: String,
-    /// Whether `--confirm` was given; a release build refuses it at admission.
-    pub(crate) confirm: bool,
-    pub(crate) format: OutputFormat,
-}
-
-/// How a refused option of the remote stop names its command.
-const REMOTE_STOP: UsageContext = UsageContext::Literal("orchbee --machine <selector> server stop");
 
 /// The remote helper, which a machine hub of any release runs over `ssh`.
 const MACHINE_LINK: CrossBuildName = CrossBuildName {
@@ -35,17 +14,6 @@ const MACHINE_LINK: CrossBuildName = CrossBuildName {
 };
 
 pub(super) fn parse(tokens: Vec<String>) -> Result<SelectedRequest, ParseFailure> {
-    // This helper grammar is permanent; a change adds a new helper name instead.
-    if let [entry, machine] = tokens.as_slice()
-        && entry == "--machine-session"
-    {
-        return Ok(SelectedRequest {
-            availability: Availability::Portable,
-            format: None,
-            request: Request::DesktopSession(machine.clone()),
-            session: None,
-        });
-    }
     // Saved machines are portable: each path admits `Capability::SavedMachines` itself, so only the
     // Desktop's helpers keep the Desktop's platforms.
     if let [only] = tokens.as_slice()
@@ -102,13 +70,11 @@ pub(super) fn parse(tokens: Vec<String>) -> Result<SelectedRequest, ParseFailure
     let Some(selector) = take_machine(&mut arguments)? else {
         return scan(arguments);
     };
-    let here = crate::machines::names_this_computer(&selector);
-    // `local` names this computer wherever a machine is named, so the command runs here; where
-    // remote nodes run it also places what a command creates on this computer.
-    if here && orchbee_machine_hub_client::joins_remote_sessions() {
-        return scan(arguments);
-    }
-    if !here && !super::machines::valid_selector(&selector) {
+    // `local` names this computer wherever a machine is named, and places what a command creates
+    // on this computer.
+    if !crate::machines::names_this_computer(&selector)
+        && !super::machines::valid_selector(&selector)
+    {
         return Err(usage_with(
             UsageReason::MissingValue {
                 option: "--machine",
@@ -122,104 +88,15 @@ pub(super) fn parse(tokens: Vec<String>) -> Result<SelectedRequest, ParseFailure
             FailureEnvelope::Silent,
         ));
     }
-    let mut selected = scan(arguments.clone())?;
-    if !orchbee_machine_hub_client::joins_remote_sessions() {
-        return placed(selected, selector, &arguments);
-    }
-    // Here `--machine` names the machine that holds the Workspace; the change itself runs on this
-    // computer and asks each machine in turn, so `--session` still names this computer's Session.
-    if let Request::WorkspaceSetMachine(change) = &mut selected.request {
-        change.from = Some(selector);
-        return Ok(selected);
-    }
-    let envelope = selection_envelope(format_envelope(&arguments)?);
-    if selected.session.is_some() {
-        return Err(usage_with(
-            UsageReason::ConflictingOptions {
-                context: UsageContext::Root,
-                first: "--machine",
-                second: "--session",
-            },
-            envelope,
-        ));
-    }
-    if matches!(
-        selected.request,
-        Request::Help(_) | Request::RootHelp | Request::Withheld(_)
-    ) {
-        return Ok(selected);
-    }
-    if let Request::ServerStop {
-        command:
-            ServerStopCommand::Stop {
-                id,
-                confirm,
-                retry,
-                detach,
-                ..
-            },
-        format,
-    } = &selected.request
-    {
-        // A local stop's request identity, retry, detachment and wait have no counterpart in the
-        // hub's `stop-session`, so they are refused rather than ignored.
-        let unexpected = if *retry {
-            Some("--retry")
-        } else if id.is_some() {
-            Some("--request-id")
-        } else if *detach {
-            Some("--detach")
-        } else if given(&arguments, "--timeout") {
-            Some("--timeout")
-        } else {
-            None
-        };
-        if let Some(option) = unexpected {
-            return Err(usage_with(
-                UsageReason::UnexpectedOption {
-                    context: REMOTE_STOP,
-                    option,
-                },
-                envelope,
-            ));
-        }
-        return Ok(SelectedRequest {
-            availability: Availability::Portable,
-            format: Some(*format),
-            session: None,
-            request: Request::MachineStop(RemoteStop {
-                selector,
-                confirm: *confirm,
-                format: *format,
-            }),
-        });
-    }
-    let (format, input) = admit(&selected.request).ok_or_else(|| {
-        usage_with(
-            UsageReason::UnroutableCommand {
-                context: scan::command_context(&arguments),
-            },
-            envelope,
-        )
-    })?;
-    Ok(SelectedRequest {
-        availability: Availability::Portable,
-        format: Some(format),
-        session: None,
-        request: Request::MachineRoute(Route {
-            selector,
-            arguments,
-            format,
-            input,
-        }),
-    })
+    let selected = scan(arguments.clone())?;
+    placed(selected, selector, &arguments)
 }
 
-/// `--machine` where remote nodes run: what the command creates runs on that machine's node, or on
-/// this computer for `local`, in this computer's Session, so `--session` still names this
-/// computer's Session. A Workspace, a Tab, a split and a new child terminal take it. No command is
-/// forwarded to another computer; any other command runs here with `local` and refuses another
-/// machine.
+/// `--machine`: what the command creates runs on that machine's node, or on this computer for
+/// `local`, in this computer's Session, so `--session` still names this computer's Session. A
+/// Workspace, a Tab, a split and a new child terminal take it, and a list keeps what runs on that
+/// machine. No command is forwarded to another computer; any other command runs here with `local`
+/// and refuses another machine.
 fn placed(
     mut selected: SelectedRequest,
     selector: String,
@@ -330,23 +207,10 @@ fn take_machine(tokens: &mut Vec<String>) -> Result<Option<String>, ParseFailure
     Ok(Some(selector))
 }
 
-/// Whether the parsed arguments spelled `option`, alone or with `=`, before any `--` terminator.
-/// The grammar already admitted them, so a value can spell an option name only where that value
-/// was itself refused.
-fn given(arguments: &[String], option: &str) -> bool {
-    arguments
-        .iter()
-        .take_while(|argument| *argument != "--")
-        .any(|argument| {
-            argument == option
-                || argument
-                    .strip_prefix(option)
-                    .is_some_and(|rest| rest.starts_with('='))
-        })
-}
-
-/// This is used on both sides. Local administrative commands and streams never
-/// acquire remote execution authority merely because a prefix was accepted.
+/// The requests a routed packet may run, with the format and input each takes: a machine hub of an
+/// earlier release still forwards a `--machine` command over the link's `route` channel. Local
+/// administrative commands and streams never acquire remote execution authority because a route
+/// carried them.
 pub(crate) fn admit(request: &Request) -> Option<(OutputFormat, Option<TerminalSendInput>)> {
     let format = match request {
         Request::Query {

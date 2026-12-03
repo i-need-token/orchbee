@@ -195,7 +195,6 @@ pub(crate) fn footer_bindings(view: View<'_>) -> Vec<SettingsFooterBinding> {
         | Row::MachineColor
         | Row::MachineStatus
         | Row::MachinePassword
-        | Row::MachineStop
         | Row::MachineRemove
         | Row::Lent(_) => page.enabled(selected),
         _ => true,

@@ -50,7 +50,7 @@ fn selection_uses_id_before_exact_label_and_rejects_ambiguity_and_disabled() {
 }
 
 #[test]
-fn every_routed_failure_exits_by_its_kind_and_an_unknown_outcome_never_claims_nothing_ran() {
+fn every_machine_refusal_exits_by_its_kind_and_its_document_validates() {
     let schema: serde_json::Value = serde_json::from_str(include_str!(
         "../../schemas/orchbee.cli.failure.machine-route.json"
     ))
@@ -66,7 +66,7 @@ fn every_routed_failure_exits_by_its_kind_and_an_unknown_outcome_never_claims_no
         CatalogError::Capacity,
         CatalogError::RevisionExhausted,
     ];
-    // `not-yet-available` belongs to verbs a routed command never runs.
+    // `not-yet-available` belongs to verbs a command that places or lists never runs.
     let errors: Vec<Error> = catalog
         .map(Error::Catalog)
         .into_iter()
@@ -92,7 +92,6 @@ fn every_routed_failure_exits_by_its_kind_and_an_unknown_outcome_never_claims_no
             Error::Cancelled,
             Error::AttemptEnded,
             Error::Timeout,
-            Error::PhysicalUnknown,
             Error::Internal,
         ])
         .collect();
@@ -109,107 +108,24 @@ fn every_routed_failure_exits_by_its_kind_and_an_unknown_outcome_never_claims_no
             "{error:?}"
         );
     }
-    let refusals = errors
-        .into_iter()
-        .map(mapped)
-        .chain([INPUT_SOURCE, REMOTE_REJECTED]);
-    for refusal in refusals {
-        for outcome in [Outcome::NotSubmitted, Outcome::Unknown] {
-            let output = failed(refusal, outcome, OutputFormat::Json, Locale::EnUs);
-            let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-            validator.validate(&document).unwrap();
-            let reported = reported_kind(refusal.1, outcome);
-            assert_eq!(document["failure"]["kind"], reported.as_str(), "{document}");
-            assert_eq!(output.status, reported.exit_code(), "{document}");
-            if outcome == Outcome::Unknown {
-                assert!(
-                    !matches!(output.status, 3..=6),
-                    "an unknown outcome exits {}: {document}",
-                    output.status
-                );
-            }
-        }
-    }
-}
-#[test]
-fn every_remote_stop_outcome_exits_by_the_outcome_alone_and_its_document_validates() {
-    let schema: serde_json::Value = serde_json::from_str(include_str!(
-        "../../schemas/orchbee.machine.server-stop.json"
-    ))
-    .unwrap();
-    let validator = jsonschema::validator_for(&schema).unwrap();
-    let machine = stop::Machine {
-        id: "11111111111111111111111111111111",
-        label: "Lab \u{1b}[31m box",
-        session: "far",
-    };
-    for &outcome in StopSessionOutcome::ALL {
-        let expected = match outcome {
-            StopSessionOutcome::Stopped => 0,
-            // A Session that was not running exits as a local `server stop` that finds none.
-            StopSessionOutcome::NotRunning
-            | StopSessionOutcome::NotOnline
-            | StopSessionOutcome::Stopping => FailureKind::ServiceUnavailable.exit_code(),
-            StopSessionOutcome::NotFound => FailureKind::NotFound.exit_code(),
-            StopSessionOutcome::Unknown => FailureKind::OutcomeUnknown.exit_code(),
-            StopSessionOutcome::Failed => 9,
-        };
-        assert_eq!(stop_status(outcome), expected, "{outcome:?}");
-        // Neither an outcome that may follow a stop the Session accepted nor one the Session never
-        // saw claims the other.
-        if matches!(
-            outcome,
-            StopSessionOutcome::Failed | StopSessionOutcome::Unknown
-        ) {
-            assert!(!matches!(stop_status(outcome), 0 | 3..=6), "{outcome:?}");
-        }
-        let stopped = stop::Stopped {
-            outcome,
-            interrupted: false,
-        };
-        let documents = [Locale::EnUs, Locale::ZhCn]
-            .map(|locale| stop::emit(&machine, stopped, OutputFormat::Json, locale));
-        assert_eq!(documents[0].stdout, documents[1].stdout, "{outcome:?}");
-        let document: serde_json::Value = serde_json::from_slice(&documents[0].stdout).unwrap();
+    for refusal in errors.into_iter().map(mapped) {
+        let output = refused(refusal, OutputFormat::Json, Locale::EnUs);
+        let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
         validator.validate(&document).unwrap();
-        assert_eq!(document["schema"], stop::SCHEMA);
-        assert_eq!(document["result"]["outcome"], outcome.as_str());
-        assert_eq!(document["result"]["machine"]["label"], machine.label);
-        assert_eq!(documents[0].status, expected);
-        for locale in [Locale::EnUs, Locale::ZhCn] {
-            let text = stop::emit(&machine, stopped, OutputFormat::Text, locale);
-            let line = String::from_utf8(text.stdout).unwrap();
-            assert_eq!(text.status, expected);
-            assert_eq!(line.lines().count(), 1, "{line}");
-            assert!(!line.contains('\u{1b}'), "{line}");
-        }
-    }
-    // An interrupt after the request may have been sent says so and claims no outcome.
-    for locale in [Locale::EnUs, Locale::ZhCn] {
-        let [settled, interrupted] = [false, true].map(|interrupted| {
-            stop::emit(
-                &machine,
-                stop::Stopped {
-                    outcome: StopSessionOutcome::Unknown,
-                    interrupted,
-                },
-                OutputFormat::Text,
-                locale,
-            )
-        });
-        assert_eq!(interrupted.status, FailureKind::OutcomeUnknown.exit_code());
-        assert_ne!(settled.stdout, interrupted.stdout);
         assert_eq!(
-            String::from_utf8(interrupted.stdout)
-                .unwrap()
-                .lines()
-                .count(),
-            1
+            document["failure"]["kind"],
+            refusal.1.as_str(),
+            "{document}"
         );
+        assert_eq!(
+            document["failure"]["details"]["remoteOutcome"],
+            "not-submitted"
+        );
+        assert_eq!(output.status, refusal.1.exit_code(), "{document}");
     }
 }
 #[test]
-fn wire_rejects_extra_authority_and_preserves_binary_input_and_failed_exit() {
+fn wire_rejects_extra_authority_and_preserves_binary_input() {
     let packet = Packet {
         version: 1,
         session: "work".into(),
@@ -225,8 +141,7 @@ fn wire_rejects_extra_authority_and_preserves_binary_input_and_failed_exit() {
     };
     let bytes = serde_json::to_vec(&packet).unwrap();
     assert_eq!(admitted(&bytes).1, [0, 255, 13, 10]);
-    // None of these runs: each is refused outright, or answered with its usage failure where the
-    // build gives `--machine` no route.
+    // None of these runs: each is refused outright or answered with its usage failure.
     for args in [
         vec!["--machine=x", "workspace", "list"],
         vec!["--machine-link"],
@@ -252,22 +167,10 @@ fn wire_rejects_extra_authority_and_preserves_binary_input_and_failed_exit() {
         packet[member] = value;
         assert!(admit_packet(&serde_json::to_vec(&packet).unwrap()).is_none());
     }
-    let reply = Reply {
-        version: 1,
-        outcome: Outcome::Completed,
-        status: Some(255),
-        stdout: STANDARD.encode([0, 255]),
-        stderr: STANDARD.encode("中文 failure\n"),
-        extensions: Extensions::new(),
-    };
-    let output = reply.output().ok().unwrap();
-    assert_eq!(output.status, 255);
-    assert_eq!(output.stdout, [0, 255]);
-    assert_eq!(output.stderr, "中文 failure\n");
 }
 
 #[test]
-fn packets_and_replies_ignore_extension_content_and_read_only_their_generations() {
+fn packets_ignore_extension_content_and_read_only_their_generation() {
     let packet = serde_json::json!({"version":1,"session":"work","arguments":["workspace","list"],
         "input":null,"locale":"zh_CN.UTF-8","extensions":{"future-member":{"nested":[1,"x"]}}});
     let (admitted, _) = admitted(&serde_json::to_vec(&packet).unwrap());
@@ -282,14 +185,6 @@ fn packets_and_replies_ignore_extension_content_and_read_only_their_generations(
         packet[member] = value;
         assert!(admit_packet(&serde_json::to_vec(&packet).unwrap()).is_none());
     }
-    let reply = serde_json::json!({"version":1,"outcome":"completed","status":0,"stdout":"",
-        "stderr":"","extensions":{"future-member":true}});
-    let reply: Reply = serde_json::from_value(reply).unwrap();
-    assert_eq!(reply.output().ok().unwrap().status, 0);
-    let reply = serde_json::json!({"version":2,"outcome":"completed","status":0,"stdout":"",
-        "stderr":""});
-    let reply: Reply = serde_json::from_value(reply).unwrap();
-    assert!(matches!(reply.output(), Err(Outcome::Unknown)));
 }
 
 #[test]

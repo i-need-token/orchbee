@@ -35,9 +35,6 @@ pub enum VersionedRecord {
     /// `internal/state/machines.json`, which releases before per-Session lists kept, until it
     /// saves its own.
     Machines,
-    /// `sessions/<session>/machine-spaces.json`; a Session that reads the shared copies reads
-    /// `internal/state/machine-spaces.json` until it saves its own.
-    MachineSpaces,
     /// `internal/state/git-parent-repositories.json`.
     GitParentRepositories,
     /// `internal/plugins/registry.json`.
@@ -54,9 +51,8 @@ pub enum VersionedRecord {
 
 impl VersionedRecord {
     /// Every native record, in the order `config check` lists them.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 7] = [
         Self::Machines,
-        Self::MachineSpaces,
         Self::GitParentRepositories,
         Self::PluginRegistry,
         Self::SessionLifecycle,
@@ -69,7 +65,6 @@ impl VersionedRecord {
     pub const fn token(self) -> &'static str {
         match self {
             Self::Machines => "machines",
-            Self::MachineSpaces => "machine-spaces",
             Self::GitParentRepositories => "git-parent-repositories",
             Self::PluginRegistry => "plugin-registry",
             Self::SessionLifecycle => "session",
@@ -94,7 +89,6 @@ impl VersionedRecord {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Machines => "machines",
-            Self::MachineSpaces => "machine-spaces",
             Self::GitParentRepositories => "git-parent-repositories",
             Self::PluginRegistry => "registry",
             Self::SessionLifecycle => "session",
@@ -108,14 +102,13 @@ impl VersionedRecord {
     /// that [reads the shared copies](reads_shared_copies) reads the copy an earlier release left
     /// there until it writes its own, and that copy stays as it is for a downgrade.
     pub const fn inherits_device_copy(self) -> bool {
-        matches!(self, Self::Machines | Self::MachineSpaces)
+        matches!(self, Self::Machines)
     }
 
     /// The record's file name.
     pub const fn file_name(self) -> &'static str {
         match self {
             Self::Machines => "machines.json",
-            Self::MachineSpaces => "machine-spaces.json",
             Self::GitParentRepositories => "git-parent-repositories.json",
             Self::PluginRegistry => "registry.json",
             Self::SessionLifecycle => "session.json",

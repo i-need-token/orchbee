@@ -1,43 +1,37 @@
-//! The TUI's hold on the machine hub, the hub's state of each saved machine, and, where a saved
-//! machine still joins that computer's own Session, one read-only observer per Machine the hub
-//! reads `online`. The UI alone owns selection.
+//! The TUI's hold on the machine hub and the hub's state of each saved machine. The UI alone owns
+//! selection.
 
 // module-layer: workflow
 
 mod credentials;
 mod hub;
-mod policy;
 pub use crate::machine_overview::{
-    Blocked, Context, HubStatus, LoginState, Observation, Overview, display_label,
+    Blocked, Context, HubStatus, LoginState, Observation, display_label,
 };
 #[cfg(test)]
 mod tests;
-mod worker;
 use crate::local_client::cancellation::Cancellation;
-use crate::local_client::{LocalClient, LocalClientOrigin, LocalOperationClock};
+use crate::local_client::{
+    LocalClient, LocalClientConnectError, LocalClientOrigin, LocalOperationClock,
+};
 use crate::machine_add::{Adding, Proposal, Stage};
 use crate::machine_login::Notice as LoginNotice;
-use crate::machine_login::{Act, Effect, Ending, Logins, Offered, Presented, Token};
-use crate::machine_refusal::Refusal;
+use crate::machine_login::{Act, Effect, Logins, Offered, Presented, Token};
 use crate::machine_status::{Explanation, Facts, Line};
 use crate::machines::{Connection as MachineConnection, Profile, ProfileId};
 use crate::ui_wakeup::UiWakeup;
 use credentials::Credentials;
 pub(crate) use credentials::Forgotten;
-use hub::{Ask, Holder, Reach, Settled, View};
+use hub::{Holder, Reach, Settled, View};
 use orchbee_machine_protocol::{
     Id,
     capacity::Capacity,
-    hub::{ConnectFailure, MachineState, MachineStateName, NeedsLoginCause, StopSessionOutcome},
+    hub::{ConnectFailure, MachineState, MachineStateName},
 };
-#[cfg(any(test, feature = "test-support"))]
-use orchbee_workbench_protocol::{SessionId, WorkbenchRevision};
-use policy::{Phase, Policy};
 use std::{
     io,
     time::{Duration, Instant},
 };
-use worker::{Event, Update, Worker};
 
 #[derive(Clone)]
 pub struct Connection {
@@ -61,91 +55,21 @@ impl Connection {
     pub fn from_origin(origin: LocalClientOrigin, clock: LocalOperationClock) -> Self {
         Self { origin, clock }
     }
-    pub(crate) const fn origin(&self) -> &LocalClientOrigin {
-        &self.origin
-    }
-    pub(crate) fn clock(&self) -> LocalOperationClock {
-        self.clock.clone()
-    }
+    /// A new lane to the Session, under the carrier's shared application-progress deadline.
     pub fn reconnect(
         &self,
         deadline: Instant,
         cancel: Cancellation<'_>,
-    ) -> io::Result<LocalClient> {
+    ) -> Result<LocalClient, LocalClientConnectError> {
         self.origin
             .lane_before_cancellable(deadline, self.clock.clone(), cancel.wake())
-            .map_err(crate::machine_carrier::admission_error)
-    }
-}
-struct Ready {
-    overview: Overview,
-    connection: Connection,
-}
-struct Entry {
-    profile: Profile,
-    generation: u64,
-    policy: Policy,
-    worker: Option<Worker>,
-    ready: Option<Ready>,
-    /// The refusal of the latest failed attempt; a new attempt or a healthy carrier clears it.
-    refusal: Option<Refusal>,
-    retiring: bool,
-}
-impl Entry {
-    fn accept(&mut self, update: Update) {
-        if update.generation != self.generation {
-            return;
-        }
-        match update.event {
-            Event::Healthy {
-                ready,
-                online_since,
-            } => {
-                self.policy.healthy(online_since);
-                self.ready = Some(ready);
-                self.refusal = None;
-            }
-            Event::Failed {
-                permanent,
-                refusal,
-                at,
-            } => {
-                self.ready = None;
-                self.refusal = refusal;
-                self.policy.fail(permanent, at);
-                self.retiring = true;
-            }
-            Event::Reset => {
-                self.ready = None;
-                self.refusal = None;
-                self.policy.recovering();
-            }
-        }
-    }
-    /// Ends the observer and starts the policy over, as the hub leaving `online` does.
-    fn withdraw(&mut self, retired: &mut Vec<Worker>, now: Instant) {
-        self.ready = None;
-        self.retiring = false;
-        self.policy = Policy::new(now);
-        if let Some(worker) = self.worker.take() {
-            worker.cancel();
-            retired.push(worker);
-        }
-    }
-}
-/// The state word a refusal shows: the side that must change.
-const fn refused(refusal: Refusal) -> MachineStateName {
-    match refusal {
-        Refusal::OtherEnvironment => MachineStateName::Incompatible,
-        Refusal::ClientTooOld => MachineStateName::LocalNeedsUpdate,
-        Refusal::SessionTooOld | Refusal::DevelopmentBuildMismatch => MachineStateName::NeedsUpdate,
     }
 }
 /// The `ssh` target of the Machine the catalog names `machine`, or of the add in progress.
-fn ssh_target(entries: &[Entry], adding: Option<&Proposal>, machine: &str) -> Option<String> {
-    entries
+fn ssh_target(profiles: &[Profile], adding: Option<&Proposal>, machine: &str) -> Option<String> {
+    profiles
         .iter()
-        .map(|entry| (&entry.profile.id, &entry.profile.draft))
+        .map(|profile| (&profile.id, &profile.draft))
         .chain(adding.map(|proposal| (&proposal.id, &proposal.draft)))
         .find(|(id, _)| id.as_str() == machine)
         .and_then(|(_, draft)| match &draft.connection {
@@ -154,25 +78,14 @@ fn ssh_target(entries: &[Entry], adding: Option<&Proposal>, machine: &str) -> Op
         })
 }
 
-/// How a stop of a remote Session asked from this interface ended.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum SessionStop {
-    /// The Session stopped, or was not running.
-    Stopped,
-    /// The Machine was not `online`, so nothing was asked of its Session.
-    NotOnline,
-    /// The stop failed, or no answer said how it ended.
-    Failed,
-}
 pub fn same_endpoint(a: &Profile, b: &Profile) -> bool {
     a.id == b.id && a.draft.connection == b.draft.connection && a.draft.session == b.draft.session
 }
 /// A discovery made with `Default` never holds a hub: tests drive its view directly.
 #[derive(Default)]
 pub struct Discovery {
-    entries: Vec<Entry>,
-    retired: Vec<Worker>,
-    generation: u64,
+    /// The enabled saved Machines of a connection kind this build knows.
+    profiles: Vec<Profile>,
     /// Present when this discovery may hold the hub.
     wakeup: Option<UiWakeup>,
     holds: bool,
@@ -192,13 +105,11 @@ pub struct Discovery {
     quiet: bool,
 }
 impl Discovery {
-    /// A discovery that holds the hub once the catalog holds a Machine it can observe, and wakes
+    /// A discovery that holds the hub once the catalog holds a Machine it can connect, and wakes
     /// `wakeup` when the hub reports a change.
     pub fn new(wakeup: UiWakeup) -> Self {
         Self {
-            entries: Vec::new(),
-            retired: Vec::new(),
-            generation: 0,
+            profiles: Vec::new(),
             wakeup: Some(wakeup),
             holds: true,
             holder: None,
@@ -212,40 +123,16 @@ impl Discovery {
         }
     }
     /// Reconciles the enabled profiles of the catalog of `revision`; `None` for an unreadable
-    /// catalog, which suspends every observer.
-    pub fn reconcile(&mut self, profiles: &[Profile], revision: Option<u64>, now: Instant) {
-        let mut old = std::mem::take(&mut self.entries);
+    /// catalog.
+    pub fn reconcile(&mut self, profiles: &[Profile], revision: Option<u64>, _now: Instant) {
         // A connection kind this build does not know is never contacted.
-        for profile in profiles
+        self.profiles = profiles
             .iter()
             .filter(|p| p.enabled && p.draft.connection.supported())
-        {
-            if let Some(index) = old.iter().position(|e| same_endpoint(&e.profile, profile)) {
-                let mut entry = old.remove(index);
-                entry.profile = profile.clone();
-                self.entries.push(entry);
-            } else if let Some(generation) = self.generation.checked_add(1) {
-                self.generation = generation;
-                self.entries.push(Entry {
-                    profile: profile.clone(),
-                    generation,
-                    policy: Policy::new(now),
-                    worker: None,
-                    ready: None,
-                    refusal: None,
-                    retiring: false,
-                });
-            }
-        }
-        for mut entry in old {
-            entry.ready = None;
-            if let Some(worker) = entry.worker.take() {
-                worker.cancel();
-                self.retired.push(worker);
-            }
-        }
-        // The first observable Machine starts the one holder, kept until the TUI exits.
-        if !self.entries.is_empty() {
+            .cloned()
+            .collect();
+        // The first Machine it can connect starts the one holder, kept until the TUI exits.
+        if !self.profiles.is_empty() {
             self.hold();
         }
         if let Some(holder) = &self.holder {
@@ -261,10 +148,10 @@ impl Discovery {
             }
         }
     }
-    pub fn tick(&mut self, now: Instant) {
+    pub fn tick(&mut self, _now: Instant) {
         if let Some((seen, view)) = self.holder.as_ref().and_then(|h| h.read(self.seen)) {
             self.seen = seen;
-            self.adopt(view, now);
+            self.hub = view;
         }
         let notices = self.holder.as_ref().map(Holder::take_logins);
         for notice in notices.into_iter().flatten() {
@@ -275,98 +162,19 @@ impl Discovery {
             {
                 self.remembering();
             }
-            let (entries, adding) = (&self.entries, self.adding.as_ref());
+            let (profiles, adding) = (&self.profiles, self.adding.as_ref());
             let effects = self
                 .logins
-                .notice(notice, |machine| ssh_target(entries, adding, machine));
+                .notice(notice, |machine| ssh_target(profiles, adding, machine));
             self.carry(effects);
         }
         // An offer that arrived before the catalog named its Machine shows once it does.
-        let (entries, adding) = (&self.entries, self.adding.as_ref());
+        let (profiles, adding) = (&self.profiles, self.adding.as_ref());
         self.logins
-            .resolve(|machine| ssh_target(entries, adding, machine));
+            .resolve(|machine| ssh_target(profiles, adding, machine));
         // The probe answered after the question arrived: the box shows now.
         if self.credentials.probing() {
             self.remembering();
-        }
-        self.retired.retain(|w| !w.finished());
-        for entry in &mut self.entries {
-            if let Some(update) = entry.worker.as_ref().and_then(Worker::take) {
-                entry.accept(update);
-            }
-            if entry.worker.as_ref().is_some_and(Worker::finished) {
-                // A worker may publish between the first drain and the completion check.
-                let worker = entry.worker.take().expect("finished observer");
-                if let Some(update) = worker.take() {
-                    entry.accept(update);
-                }
-                if matches!(
-                    entry.policy.phase,
-                    Phase::Connecting | Phase::Online | Phase::Reconnecting
-                ) && !worker.cancelled()
-                {
-                    entry.ready = None;
-                    entry.policy.fail(false, now);
-                }
-                entry.retiring = false;
-            }
-        }
-        // Where remote nodes run, no machine's own Session is observed.
-        if !orchbee_machine_hub_client::joins_remote_sessions() {
-            return;
-        }
-        let link = self.holder.as_ref().map(|h| h.link(self.hub.epoch));
-        self.start_due(now, |profile, generation| match &link {
-            Some(link) => Worker::start(link.clone(), profile, generation),
-            None => Err(io::ErrorKind::NotConnected.into()),
-        });
-    }
-    /// Takes the holder's latest view: an observer ends when the hub stops reading its Machine
-    /// `online`, and a Machine the hub reads `online` anew starts without its last refusal.
-    fn adopt(&mut self, view: View, now: Instant) {
-        let renewed = view.epoch != self.hub.epoch;
-        for entry in &mut self.entries {
-            let was = self.hub.state(&entry.profile.id) == Some(MachineStateName::Online);
-            let is = view.state(&entry.profile.id) == Some(MachineStateName::Online);
-            if was && (!is || renewed) {
-                entry.withdraw(&mut self.retired, now);
-            }
-            if is && (!was || renewed) {
-                entry.refusal = None;
-                entry.policy = Policy::new(now);
-            }
-        }
-        self.hub = view;
-    }
-    /// The manager acknowledges after both collectors have retired cached source/watch owners.
-    /// Until then a failed worker keeps its last carrier guard on the background thread.
-    pub fn finish_retirement(&mut self) {
-        for entry in &self.entries {
-            if entry.retiring
-                && let Some(worker) = &entry.worker
-            {
-                worker.cancel();
-            }
-        }
-    }
-    /// Starts an observer for each Machine the hub reads `online` whose policy is due.
-    fn start_due(
-        &mut self,
-        now: Instant,
-        mut start: impl FnMut(Profile, u64) -> io::Result<Worker>,
-    ) {
-        for entry in &mut self.entries {
-            if entry.worker.is_none()
-                && self.hub.state(&entry.profile.id) == Some(MachineStateName::Online)
-                && entry.policy.due(now)
-            {
-                entry.policy.begin();
-                entry.refusal = None;
-                match start(entry.profile.clone(), entry.generation) {
-                    Ok(worker) => entry.worker = Some(worker),
-                    Err(_) => entry.policy.fail(false, now),
-                }
-            }
         }
     }
     /// Why no state of the hub's holds now, while the holder has no live attachment.
@@ -380,39 +188,22 @@ impl Discovery {
             Reach::Blocked(blocked) => Some(HubStatus::Blocked(blocked.clone())),
         }
     }
-    fn observation(&self, entry: &Entry, now: Instant) -> Observation {
+    fn observation(&self, profile: &Profile) -> Observation {
         if let Some(status) = self.hub_status() {
             return Observation::Hub(status);
         }
         // A Machine this TUI just saved reads its draft's state until the hub rereads the catalog.
-        let Some(state) = self.hub.facts(&entry.profile.id).map(MachineState::name) else {
+        let Some(facts) = self.hub.facts(&profile.id) else {
             return Observation::Hub(HubStatus::Unknown);
         };
-        if state != MachineStateName::Online {
-            let target = entry.profile.draft.ssh_target().unwrap_or_default();
-            return self
-                .hub
-                .facts(&entry.profile.id)
-                .map_or(Observation::State(state), |facts| {
-                    Observation::reported(facts, &crate::machines::known_hosts_name(target))
-                });
-        }
-        if let Some(refusal) = entry.refusal {
-            return Observation::State(refused(refusal));
-        }
-        entry
-            .ready
-            .as_ref()
-            .filter(|r| r.connection.is_current(now))
-            .map_or(Observation::State(state), |r| {
-                Observation::Online(r.overview.clone())
-            })
+        let target = profile.draft.ssh_target().unwrap_or_default();
+        Observation::reported(facts, &crate::machines::known_hosts_name(target))
     }
     /// One observation per Machine: the hub's current state, or why none holds now.
-    pub fn observations(&self, now: Instant) -> Vec<(ProfileId, Observation)> {
-        self.entries
+    pub fn observations(&self, _now: Instant) -> Vec<(ProfileId, Observation)> {
+        self.profiles
             .iter()
-            .map(|e| (e.profile.id.clone(), self.observation(e, now)))
+            .map(|profile| (profile.id.clone(), self.observation(profile)))
             .collect()
     }
     /// The facts the hub last reported with `machine`'s state.
@@ -432,15 +223,15 @@ impl Discovery {
         }
     }
     /// One explanation per Machine: why it reads its word, and the action that helps.
-    pub fn explanations(&self, now: Instant) -> Vec<(ProfileId, Explanation)> {
-        self.entries
+    pub fn explanations(&self, _now: Instant) -> Vec<(ProfileId, Explanation)> {
+        self.profiles
             .iter()
-            .map(|entry| {
-                let observation = self.observation(entry, now);
-                let host = entry.profile.draft.ssh_target().unwrap_or_default();
-                let facts = self.facts(&entry.profile.id);
+            .map(|profile| {
+                let observation = self.observation(profile);
+                let host = profile.draft.ssh_target().unwrap_or_default();
+                let facts = self.facts(&profile.id);
                 (
-                    entry.profile.id.clone(),
+                    profile.id.clone(),
                     Explanation::of(&observation, &facts, host),
                 )
             })
@@ -582,9 +373,9 @@ impl Discovery {
             return;
         };
         holder.capacity(None);
-        for entry in &self.entries {
-            if self.hub.state(&entry.profile.id) == Some(MachineStateName::Online) {
-                holder.capacity(Some(&entry.profile.id));
+        for profile in &self.profiles {
+            if self.hub.state(&profile.id) == Some(MachineStateName::Online) {
+                holder.capacity(Some(&profile.id));
             }
         }
     }
@@ -607,7 +398,7 @@ impl Discovery {
             .get(machine.as_str())
             .and_then(|reported| reported.last_attempt)
     }
-    /// Whether `machine` reads `online`, so its remote Session can be stopped.
+    /// Whether `machine` reads `online`.
     pub fn online(&self, machine: &ProfileId) -> bool {
         self.hub.state(machine) == Some(MachineStateName::Online)
     }
@@ -615,78 +406,16 @@ impl Discovery {
     pub fn installing(&self, machine: &ProfileId) -> bool {
         self.hub.state(machine) == Some(MachineStateName::Installing)
     }
-    /// Asks the hub to stop `machine`'s remote Session; [`Self::stopped`] says how it ended.
-    pub fn stop_session(&mut self, machine: &ProfileId) {
-        match &self.holder {
-            Some(holder) => {
-                holder.stop_session(machine);
-                self.hub
-                    .stops
-                    .insert(machine.as_str().to_owned(), hub::Stop::Pending(0));
-            }
-            None => {
-                self.hub.stops.insert(
-                    machine.as_str().to_owned(),
-                    hub::Stop::Done(Some(StopSessionOutcome::NotOnline)),
-                );
-            }
-        }
-    }
-    /// How the stop of `machine`'s Session ended, once it has; read once.
-    pub fn stopped(&mut self, machine: &ProfileId) -> Option<SessionStop> {
-        let hub::Stop::Done(outcome) = *self.hub.stops.get(machine.as_str())? else {
-            return None;
-        };
-        self.hub.stops.remove(machine.as_str());
-        if let Some(holder) = &self.holder {
-            holder.forget_stop(machine);
-        }
-        Some(match outcome {
-            Some(StopSessionOutcome::Stopped | StopSessionOutcome::NotRunning) => {
-                SessionStop::Stopped
-            }
-            Some(StopSessionOutcome::NotOnline) => SessionStop::NotOnline,
-            _ => SessionStop::Failed,
-        })
-    }
     /// A removed Machine's remembered answers go with it, as `machine remove` deletes them, unless
     /// another Session still saves it. No one waits for the outcome: answers the store keeps under
     /// the removed id are never read again.
     pub fn forget_removed(&self, machine: &ProfileId) {
         self.credentials.forget_quietly(machine.as_str());
     }
-    pub fn connection(&self, profile: &Profile, now: Instant) -> Option<Connection> {
-        self.entries
-            .iter()
-            .find(|e| {
-                same_endpoint(&e.profile, profile)
-                    && matches!(self.observation(e, now), Observation::Online(_))
-            })
-            .and_then(|e| e.ready.as_ref().map(|r| r.connection.clone()))
-    }
-    /// Whether a selection of `profile` fails now: no holder can reach a hub, the selection's ask
-    /// found no hub or ended without `online`, or the observer of an `online` Machine failed.
-    pub fn failed(&self, profile: &Profile) -> bool {
-        (self.holder.is_none() && self.hub.reach != Reach::Attached)
-            || matches!(self.hub.asks.get(profile.id.as_str()), Some(Ask::Failed(_)))
-            || self.entries.iter().any(|e| {
-                same_endpoint(&e.profile, profile)
-                    && self.hub.state(&e.profile.id) == Some(MachineStateName::Online)
-                    && matches!(e.policy.phase, Phase::Attention | Phase::Reconnecting)
-            })
-    }
-    /// Why the remote refused this Client in the endpoint's latest failed attempt, when it said
-    /// so; selection names this instead of a generic failure.
-    pub fn refusal(&self, profile: &Profile) -> Option<Refusal> {
-        self.entries
-            .iter()
-            .find(|e| same_endpoint(&e.profile, profile))
-            .and_then(|entry| entry.refusal)
-    }
     /// The picker's message while machine connections are out of reach for longer than an
     /// attachment: stopped, unavailable, or blocked.
     pub fn hub_message(&self) -> Option<&'static str> {
-        if self.entries.is_empty() {
+        if self.profiles.is_empty() {
             return None;
         }
         match self.hub_status()? {
@@ -722,9 +451,9 @@ impl Discovery {
                 ) => {
                     // The machine being added has no catalog entry yet: its draft names it.
                     let label = self
-                        .entries
+                        .profiles
                         .iter()
-                        .map(|entry| (&entry.profile.id, &entry.profile.draft))
+                        .map(|profile| (&profile.id, &profile.draft))
                         .chain(self.adding.as_ref().map(|add| (&add.id, &add.draft)))
                         .find(|(id, _)| id.as_str() == machine)
                         .map_or(machine.as_str(), |(_, draft)| draft.label.as_str());
@@ -801,11 +530,6 @@ impl Discovery {
     pub fn login_active(&self, machine: &ProfileId) -> bool {
         self.logins.active(machine.as_str())
     }
-    /// A selection of `machine` ended before its login did: the login is dismissed.
-    pub fn abandon_login(&mut self, machine: &ProfileId) {
-        let effects = self.logins.abandon(machine.as_str());
-        self.carry(effects);
-    }
     /// The Machine whose selection the person waits on now, if any. Only its login may ask; a
     /// Machine no longer waited on has its login abandoned.
     pub fn wait_for(&mut self, machine: Option<&ProfileId>) {
@@ -818,75 +542,20 @@ impl Discovery {
         let effects = self.logins.wait_for(machine.map(ProfileId::as_str));
         self.carry(effects);
     }
-    /// Whether the hub, through a live attachment, reads `profile` online. Only then is there a
-    /// link behind a remote surface of it: its Client learns of a lost link only when a request
-    /// runs out its deadline, so a selection reuses that surface only while this holds and
-    /// otherwise asks the hub to connect.
-    pub fn linked(&self, profile: &Profile) -> bool {
-        self.hub_status().is_none() && self.online(&profile.id)
-    }
-    /// Whether the hub, through a live attachment, reads `profile` as a Disconnect leaves it:
-    /// `offline` without a cause, or `needs-login` because the Disconnect ended a login. A lost
-    /// link reads `reconnecting` instead, and only an ask brings a disconnected Machine back.
-    pub fn disconnected(&self, profile: &Profile) -> bool {
-        self.hub_status().is_none()
-            && matches!(
-                self.hub.facts(&profile.id),
-                Some(
-                    MachineState::Offline { cause: None, .. }
-                        | MachineState::NeedsLogin {
-                            cause: Some(NeedsLoginCause::Disconnected)
-                        }
-                )
-            )
-    }
-    /// Whether the hub says `profile` waits for a login the person can give: a remote pane of it
-    /// has no live link, and choosing it logs in.
-    pub fn login_needed(&self, profile: &Profile) -> bool {
-        matches!(
-            self.hub.state(&profile.id),
-            Some(MachineStateName::NeedsLogin | MachineStateName::LoginFailed)
-        )
-    }
-    /// The picker message of a selection of `profile` that ended without `online` because of its
-    /// login; `None` leaves the generic one.
-    pub fn login_failure(&mut self, profile: &Profile) -> Option<&'static str> {
-        if self.logins.take_ending(profile.id.as_str()) == Some(Ending::Undelivered) {
-            return Some("login-undelivered");
-        }
-        match self.hub.asks.get(profile.id.as_str()) {
-            Some(Ask::Failed(Some(ConnectFailure::AuthFailed))) => Some("login-failed-message"),
-            Some(Ask::Failed(Some(ConnectFailure::HostKeyChanged))) => {
-                Some("login-key-changed-message")
-            }
-            Some(Ask::Failed(Some(
-                ConnectFailure::AuthRequired | ConnectFailure::HostUntrusted,
-            ))) => Some("login-unanswered-message"),
-            _ => None,
-        }
-    }
     /// The person consented to installing this computer's Orchbee on `id`, which lacks it or holds
     /// an older one: the hub installs it and then connects, and the login asks this TUI.
-    pub fn install(&mut self, id: &ProfileId, now: Instant) {
+    pub fn install(&mut self, id: &ProfileId, _now: Instant) {
         let _ = self.logins.take_ending(id.as_str());
-        if let Some(entry) = self.entries.iter_mut().find(|e| &e.profile.id == id) {
-            entry.refusal = None;
-            entry.policy.retry(now);
-        }
         if let Some(holder) = &self.holder {
             let ask = holder.install(id);
             self.hub.asks.insert(id.as_str().to_owned(), ask);
         }
     }
-    /// A selection asks again: the observer's hold and refusal clear, and a Machine the hub does
-    /// not read `online` is asked to `connect`, which starts a hub when none is reached.
-    pub fn retry(&mut self, id: &ProfileId, now: Instant) {
+    /// A selection asks again: a Machine the hub does not read `online` is asked to `connect`,
+    /// which starts a hub when none is reached.
+    pub fn retry(&mut self, id: &ProfileId, _now: Instant) {
         // A new selection reads only how its own login ends.
         let _ = self.logins.take_ending(id.as_str());
-        if let Some(entry) = self.entries.iter_mut().find(|e| &e.profile.id == id) {
-            entry.refusal = None;
-            entry.policy.retry(now);
-        }
         let Some(holder) = &self.holder else {
             return;
         };
@@ -908,43 +577,25 @@ impl Discovery {
     }
 }
 impl Discovery {
-    /// Process exit: observes every observer thread against the shared deadline after all of them
-    /// and the holder were cancelled. The holder is not waited for: after the stop request it
+    /// Process exit: the holder is asked to stop and not waited for: after the stop request it
     /// starts nothing and writes nothing to the terminal, and exit leaves it detached.
     ///
     /// # Errors
-    /// TimedOut when an observer is still running at the deadline; it is detached on drop.
-    pub fn stop_before(&mut self, deadline: Instant) -> io::Result<()> {
+    /// None now; the signature keeps the exit path's shared deadline.
+    pub fn stop_before(&mut self, _deadline: Instant) -> io::Result<()> {
         self.request_stop();
-        self.entries
-            .iter_mut()
-            .filter_map(|entry| entry.worker.as_mut())
-            .chain(&mut self.retired)
-            .map(|worker| worker.stop_before(deadline))
-            .fold(Ok(()), io::Result::and)
+        Ok(())
     }
 
-    /// Wakes all I/O owners and cancels every observer and the holder without waiting.
+    /// Wakes the holder's I/O and cancels it without waiting.
     pub fn request_stop(&mut self) {
-        for entry in &mut self.entries {
-            entry.ready = None;
-        }
         if let Some(holder) = &self.holder {
             holder.request_stop();
-        }
-        for worker in self
-            .entries
-            .iter()
-            .filter_map(|e| e.worker.as_ref())
-            .chain(&self.retired)
-        {
-            worker.cancel();
         }
     }
 }
 impl Drop for Discovery {
     fn drop(&mut self) {
-        // Only stop_before waits; unfinished observers are detached here.
         self.request_stop();
     }
 }
@@ -961,44 +612,5 @@ impl DiscoveryTestAccess for Discovery {
     fn report(&mut self, machine: &ProfileId, state: MachineState) {
         self.hub.reach = Reach::Attached;
         self.hub.states.insert(machine.as_str().to_owned(), state);
-    }
-}
-
-/// Field-for-field `Overview` fixture the application's tests build values from.
-#[cfg(any(test, feature = "test-support"))]
-pub struct OverviewFixture {
-    pub session: SessionId,
-    pub revision: WorkbenchRevision,
-    pub projects: usize,
-    pub workspaces: usize,
-    pub tabs: usize,
-    pub terminals: usize,
-    pub labels: Vec<String>,
-    pub contexts: std::sync::Arc<[Context]>,
-}
-
-#[cfg(any(test, feature = "test-support"))]
-impl From<OverviewFixture> for Overview {
-    fn from(fixture: OverviewFixture) -> Self {
-        let OverviewFixture {
-            session,
-            revision,
-            projects,
-            workspaces,
-            tabs,
-            terminals,
-            labels,
-            contexts,
-        } = fixture;
-        Self {
-            session,
-            revision,
-            projects,
-            workspaces,
-            tabs,
-            terminals,
-            labels,
-            contexts,
-        }
     }
 }

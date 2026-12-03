@@ -251,7 +251,6 @@ export function WorkspaceNavigationRow({
 			<div className={styles['head']}>
 				<ContextMenu
 					onOpenChange={(open, details) => {
-						machineMenu?.opened(open);
 						if (open) {
 							refreshWorktrees(workspace.id);
 							agentMenu?.refresh();
@@ -450,7 +449,6 @@ export function WorkspaceNavigationRow({
 							<Tooltip>
 								<WorkbenchSidebarDropdownMenu
 									onOpenChange={(open) => {
-										machineMenu?.opened(open);
 										if (!open) return;
 										refreshWorktrees(workspace.id);
 										agentMenu?.refresh();

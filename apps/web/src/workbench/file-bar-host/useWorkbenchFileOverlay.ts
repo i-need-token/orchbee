@@ -162,8 +162,6 @@ interface UseWorkbenchFileOverlayOptions {
 	/** Drops of files on terminals, which the scrim passes to the terminal it covers. */
 	readonly terminalPathDrops: WorkbenchTerminalPathDrops | undefined;
 	/** The active Workspace; null outside a Workspace. */
-	/** Whether the save question has files to ask about that no tab of the overlays shows. */
-	readonly unsavedElsewhere: boolean;
 	readonly workspaceId: string | null;
 	/** The window's Workspaces, whose overlays live while they exist. */
 	readonly workspaces: readonly WorkbenchWorkspace[];
@@ -358,7 +356,6 @@ export function useWorkbenchFileOverlay({
 	tabContent = NO_TAB_CONTENT,
 	terminalContext,
 	terminalPathDrops,
-	unsavedElsewhere,
 	workspaceId,
 	workspaces,
 }: UseWorkbenchFileOverlayOptions): WorkbenchFileOverlayView {
@@ -849,7 +846,7 @@ export function useWorkbenchFileOverlay({
 		hasUnsavedTabs,
 		hasUnsavedTabs,
 	);
-	const loadEarly = (fileBarShown || unsaved || unsavedElsewhere) && !earlyLoadFailed;
+	const loadEarly = (fileBarShown || unsaved) && !earlyLoadFailed;
 	React.useEffect(() => {
 		if ((!shown && !loadEarly) || load.kind !== 'idle') return undefined;
 		let current = true;

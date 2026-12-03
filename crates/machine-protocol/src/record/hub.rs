@@ -192,7 +192,7 @@ pub enum Request {
     Reload,
     /// Asks for a Machine to be `online`.
     Connect(Connect),
-    /// Ends a Machine's login and link and leaves its remote Session running.
+    /// Ends a Machine's login and link.
     Disconnect {
         /// The Machine.
         machine: MachineId,
@@ -206,11 +206,6 @@ pub enum Request {
     Dismiss {
         /// The episode.
         login: Id,
-    },
-    /// Stops a Machine's remote Session and every terminal in it.
-    StopSession {
-        /// The Machine.
-        machine: MachineId,
     },
     /// Asks what a Machine has free, or this computer when `machine` is absent; capability
     /// `capacity`.
@@ -279,8 +274,7 @@ name_enum!(
         SshFailed = "ssh-failed",
         /// The remote end broke the link protocol.
         RemoteProtocol = "remote-protocol",
-        /// The remote end answered but did not get ready in time: its Session, where the hub starts
-        /// one.
+        /// The remote end answered but did not get ready in time.
         RemoteNotReady = "remote-not-ready",
         /// A person must answer a question.
         AuthRequired = "auth-required",
@@ -466,26 +460,6 @@ name_enum!(
     }
 );
 
-name_enum!(
-    /// The `stop-session-result` outcome; it grows with fallback `unknown`.
-    pub enum StopSessionOutcome {
-        /// The remote Session stopped.
-        Stopped = "stopped",
-        /// The remote Session was not running.
-        NotRunning = "not-running",
-        /// The Machine is not `online`.
-        NotOnline = "not-online",
-        /// The catalog holds no such Machine.
-        NotFound = "not-found",
-        /// The stop failed.
-        Failed = "failed",
-        /// The link was lost after submission, or an outcome this build does not know.
-        Unknown = "unknown",
-        /// The hub is closing.
-        Stopping = "stopping",
-    }
-);
-
 /// The `capacity-result` outcome; it grows with fallback `unknown`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum CapacityOutcome {
@@ -522,8 +496,6 @@ pub enum Reply {
     Claim(ClaimOutcome),
     /// `dismiss-result`.
     Dismiss(DismissOutcome),
-    /// `stop-session-result`.
-    StopSession(StopSessionOutcome),
     /// `capacity-result`.
     Capacity(CapacityOutcome),
 }
@@ -630,8 +602,7 @@ name_enum!(
         Disabled = "disabled",
         /// A first attempt is running.
         Connecting = "connecting",
-        /// The link is up and every check passed, its Session answering ready where the hub starts
-        /// one.
+        /// The link is up and every check passed.
         Online = "online",
         /// The hub retries by itself.
         Reconnecting = "reconnecting",
@@ -681,8 +652,7 @@ name_enum!(
         SshFailed = "ssh-failed",
         /// The remote end broke the link protocol.
         RemoteProtocol = "remote-protocol",
-        /// The remote end answered but did not get ready in time: its Session, where the hub starts
-        /// one.
+        /// The remote end answered but did not get ready in time.
         RemoteNotReady = "remote-not-ready",
     }
 );
@@ -705,8 +675,7 @@ name_enum!(
         SshFailed = "ssh-failed",
         /// The remote end broke the link protocol.
         RemoteProtocol = "remote-protocol",
-        /// The remote end answered but did not get ready in time: its Session, where the hub starts
-        /// one.
+        /// The remote end answered but did not get ready in time.
         RemoteNotReady = "remote-not-ready",
         /// The link was lost.
         LinkLost = "link-lost",
@@ -764,8 +733,7 @@ name_enum!(
         Probing = "probing",
         /// Logging in.
         Authenticating = "authenticating",
-        /// The remote helper answered and its last checks run, starting its Session where the hub
-        /// starts one.
+        /// The remote helper answered and its last checks run.
         Starting = "starting",
         /// Copying files.
         Copying = "copying",
@@ -786,7 +754,7 @@ pub enum MachineState {
         /// The attempt's step.
         stage: Option<Stage>,
     },
-    /// The link is up and every check passed, its Session answering ready where the hub starts one.
+    /// The link is up and every check passed.
     Online,
     /// The link was lost or an attempt failed, and the hub retries by itself.
     Reconnecting {
@@ -1229,7 +1197,6 @@ const CONNECT: &str = "connect";
 const DISCONNECT: &str = "disconnect";
 const CLAIM: &str = "claim";
 const DISMISS: &str = "dismiss";
-const STOP_SESSION: &str = "stop-session";
 const CAPACITY: &str = "capacity";
 
 const HUB: &str = "hub";
@@ -2142,9 +2109,6 @@ impl Codec for Hub {
             DISMISS => Request::Dismiss {
                 login: closed::<WireLoginMember>(members)?.login,
             },
-            STOP_SESSION => Request::StopSession {
-                machine: closed::<WireMachineMember>(members)?.machine,
-            },
             CAPACITY => Request::Capacity {
                 machine: closed::<WireOptionalMachine>(members)?.machine,
             },
@@ -2160,7 +2124,6 @@ impl Codec for Hub {
             Request::Disconnect { .. } => DISCONNECT,
             Request::Claim { .. } => CLAIM,
             Request::Dismiss { .. } => DISMISS,
-            Request::StopSession { .. } => STOP_SESSION,
             Request::Capacity { .. } => CAPACITY,
         }
     }
@@ -2175,11 +2138,9 @@ impl Codec for Hub {
             }),
             Request::Reload => members_of(&WireEmpty {}),
             Request::Connect(connect) => members_of(&encode_connect(connect)),
-            Request::Disconnect { machine } | Request::StopSession { machine } => {
-                members_of(&WireMachineMember {
-                    machine: machine.clone(),
-                })
-            }
+            Request::Disconnect { machine } => members_of(&WireMachineMember {
+                machine: machine.clone(),
+            }),
             Request::Claim { login } | Request::Dismiss { login } => {
                 members_of(&WireLoginMember { login: *login })
             }
@@ -2211,10 +2172,6 @@ impl Codec for Hub {
                 DismissOutcome::from_name(simple(members)?.as_str())
                     .unwrap_or(DismissOutcome::Unknown),
             ),
-            STOP_SESSION => Reply::StopSession(
-                StopSessionOutcome::from_name(simple(members)?.as_str())
-                    .unwrap_or(StopSessionOutcome::Unknown),
-            ),
             CAPACITY => Reply::Capacity(decode_capacity_result(closed(members)?)?),
             _ => return Ok(None),
         }))
@@ -2228,7 +2185,6 @@ impl Codec for Hub {
             Reply::Disconnect(_) => DISCONNECT,
             Reply::Claim(_) => CLAIM,
             Reply::Dismiss(_) => DISMISS,
-            Reply::StopSession(_) => STOP_SESSION,
             Reply::Capacity(_) => CAPACITY,
         }
     }
@@ -2268,7 +2224,6 @@ impl Codec for Hub {
             Reply::Disconnect(outcome) => simple(outcome.as_str()),
             Reply::Claim(outcome) => simple(outcome.as_str()),
             Reply::Dismiss(outcome) => simple(outcome.as_str()),
-            Reply::StopSession(outcome) => simple(outcome.as_str()),
             Reply::Capacity(outcome) => members_of(&encode_capacity_result(outcome)),
         }
     }

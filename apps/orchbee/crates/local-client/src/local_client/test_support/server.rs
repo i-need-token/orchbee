@@ -295,7 +295,6 @@ impl super::super::LocalClient {
                 endpoint: endpoint.to_path_buf(),
                 offer: std::sync::Arc::new(offer),
                 local: true,
-                carrier: None,
             },
             request_timeout,
             clock,
@@ -377,7 +376,6 @@ pub fn disconnected_origin() -> super::super::LocalClientOrigin {
         endpoint: PathBuf::from("/nonexistent-orchbee-agent.sock"),
         offer: std::sync::Arc::new(super::handshake::offer()),
         local: true,
-        carrier: None,
     }
 }
 

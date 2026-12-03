@@ -318,6 +318,8 @@ channels without waiting for it.
   started it. `failed` means it did not start; `unknown` means a start was attempted and readiness
   was not confirmed. The request is idempotent.
 - A Session name the helper's platform refuses gets `reset` with `invalid-session`.
+- A hub of 0.1.0-beta.27 or later opens no `ensure-session`; the helper keeps serving it for hubs
+  of earlier releases.
 
 ### Install channel
 
@@ -536,12 +538,12 @@ The event `hub` carries `state` and, exactly in `expiring`, `expiresAt`, a time.
 - `closing` never returns to another state.
 - A `connect` reply `online` restarts the countdown while `expiring` and the hub sends the new
   `expiresAt`. No channel and no other request restarts it.
-- Expiry never ends work in flight. Work in flight is an open `route` channel or a `stop-session`
-  request waiting for its outcome. While any is in flight, reaching `expiresAt` does not begin
-  `closing`: the hub stays `expiring` with the past `expiresAt`, which no channel opening or ending
-  moves, and sends no event for it. Once `expiresAt` has passed, the hub begins `closing` as soon as
-  no work is in flight and no holder has appeared. `closing` for any other reason still lets open
-  `route` channels finish for at most 60 seconds.
+- Expiry never ends work in flight. Work in flight is an open `route` channel. While any is in
+  flight, reaching `expiresAt` does not begin `closing`: the hub stays `expiring` with the past
+  `expiresAt`, which no channel opening or ending moves, and sends no event for it. Once
+  `expiresAt` has passed, the hub begins `closing` as soon as no work is in flight and no holder
+  has appeared. `closing` for any other reason still lets open `route` channels finish for at most
+  60 seconds.
 
 ### Machine state
 
@@ -668,8 +670,8 @@ The event `machine` replaces everything known about one Machine.
   remote downloads and installs the release itself, `download` when this computer downloads it and
   copies it there, or `copy` when this computer copies a release it holds; `failure` is a name as
   `install` gives it, and the last entry's equals `install`. A hub that names no way omits it.
-- **`disconnect`** ends the Machine's login and link, ends a running attempt so that pending
-  `connect` requests reply `cancelled`, and leaves the remote Session running. The Machine reads
+- **`disconnect`** ends the Machine's login and link and ends a running attempt, so that pending
+  `connect` requests reply `cancelled`. The Machine reads
   `needs-login` with cause `disconnected`, or returns to silent attempts when it needs no person.
 
 ### Login episode
@@ -759,17 +761,12 @@ The event `question` goes to the claimant only.
   yet written the opener's `end` to the link. When the link is lost later, the hub sends `close`
   with `lost`, which a `route` opener reads as an unknown outcome.
 
-### Remote Session and capacity requests
+### Capacity request
 
-| Request        | Members                | Outcomes                                                                                    | Effect                                                                                |
-| -------------- | ---------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `stop-session` | `machine`              | `stopped`, `not-running`, `not-online`, `not-found`, `failed`, `unknown`, `stopping`        | Stops the Machine's remote Session and every terminal in it                           |
-| `capacity`     | `machine` when present | `sampled` with `capacity` and `sampledAt`, `not-online`, `not-found`, `unknown`, `stopping` | What the Machine, or without `machine` this computer, has free; capability `capacity` |
+| Request    | Members                | Outcomes                                                                                    | Effect                                                                                |
+| ---------- | ---------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `capacity` | `machine` when present | `sampled` with `capacity` and `sampledAt`, `not-online`, `not-found`, `unknown`, `stopping` | What the Machine, or without `machine` this computer, has free; capability `capacity` |
 
-- The hub stops a Session as an admitted Client of that Session does: over a link `session`
-  channel it sends the Session's own stop request through the Session's Client admission, then
-  reads the stop's status over further `session` channels until the Session ends; the link has no
-  member for it. `unknown` means the request may have reached the Session and its end was not read.
 - `capacity` without `machine` reads the hub's own computer. `capacity` is the link's
   [`capacity-result`](#capacity) value, and `sampledAt` is when the hub read it, a time on the hub's
   clock. For a Machine the hub reuses that Machine's last result while it is at most 3 seconds old;
@@ -849,7 +846,7 @@ one-time code, or any other answer to a login question.
 | Hub: `attach`, `hub`, `catalog`, `machine`, `reload`                                                                         | Yes      | —                                |
 | Hub: `connect` with `origin`, `answers`, `draft`; `connect-waiting`; `disconnect`                                            | Yes      | —                                |
 | Hub: `login`, `question`, `claim`, `dismiss`; the answer delivery record                                                     | Yes      | —                                |
-| Hub: `session`, `route`; `stop-session`                                                                                      | Yes      | —                                |
+| Hub: `session`, `route`                                                                                                      | Yes      | —                                |
 | Hub: `connect` and `connect-result` members `install`, `tried`; `machine` members `offer` and `transfer`; state `installing` | No       | `install` on `machine-hub`       |
 | Hub: `capacity` request                                                                                                      | No       | `capacity` on `machine-hub`      |
 | Hub: a catalog in parts, `catalog` member `more`                                                                             | No       | `catalog-parts` on `machine-hub` |

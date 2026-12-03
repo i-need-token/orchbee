@@ -148,12 +148,6 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.machines.password.label': 'Saved password',
 	'terminal.settings.page.machines.password.description': 'Kept in the system password store.',
 	'terminal.settings.page.machines.password.forget': 'Forget',
-	'terminal.settings.page.machines.stop.label': 'Stop its terminals',
-	'terminal.settings.page.machines.stop.description':
-		'Ends every terminal and Agent there; the machine stays.',
-	'terminal.settings.page.machines.stop.action': 'Stop',
-	'terminal.settings.page.machines.stop.cancel': 'Not now',
-	'terminal.settings.page.machines.stopping': 'Stopping…',
 	'terminal.settings.page.machines.remove.label': 'Remove machine',
 	'terminal.settings.page.machines.remove.action': 'Remove',
 	'terminal.settings.page.machines.remove.confirmation':

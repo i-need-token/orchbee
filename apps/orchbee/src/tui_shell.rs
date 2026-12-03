@@ -1441,12 +1441,6 @@ fn render_machine_surface(
     // The preview's persistent status owns this tail until the gesture ends.
     if preview_painted || capture_owner == Some(crate::tui_composition::CaptureOwner::Copy) {
     } else {
-        // A machine that is not connected shows its card in place of terminals, under any overlay.
-        let panel = crate::tui_layout::project_shell_areas(frame.area(), view.sidebar_surface());
-        if panel.tier != crate::tui_layout::ViewportTier::TooSmall {
-            view.machines
-                .render_card(frame, panel.panel, chrome.locale, chrome.theme, hits);
-        }
         view.machines
             .render(frame, chrome.locale, chrome.theme, hits);
     }
@@ -1735,10 +1729,6 @@ trait TerminalSurface: crate::terminal_input::TerminalInputPort {
     fn machine_settings_shown(&self) -> Option<bool> {
         None
     }
-    /// Whether an explicit notification from another machine's Session may land now.
-    fn explicit_notifications_accepting(&self, _view: &crate::client_view::ClientView) -> bool {
-        false
-    }
     fn take_machine_settings_request(&mut self) -> Option<crate::machine_settings::Request> {
         None
     }
@@ -1750,9 +1740,6 @@ trait TerminalSurface: crate::terminal_input::TerminalInputPort {
     }
     fn machine_list_open(&self) -> bool {
         false
-    }
-    fn take_machine_change_request(&mut self) -> Option<crate::machine_change::Request> {
-        None
     }
     fn observe_machine_change(&mut self, _facts: crate::machine_change::Facts) -> bool {
         false
@@ -1929,9 +1916,6 @@ impl TerminalSurface for crate::workbench_client::WorkbenchClient {
     fn machine_settings_shown(&self) -> Option<bool> {
         crate::workbench_client::WorkbenchClient::machine_settings_shown(self)
     }
-    fn explicit_notifications_accepting(&self, view: &crate::client_view::ClientView) -> bool {
-        crate::workbench_client::WorkbenchClient::explicit_notifications_accepting(self, view)
-    }
     fn take_machine_settings_request(&mut self) -> Option<crate::machine_settings::Request> {
         crate::workbench_client::WorkbenchClient::take_machine_settings_request(self)
     }
@@ -1943,9 +1927,6 @@ impl TerminalSurface for crate::workbench_client::WorkbenchClient {
     }
     fn machine_list_open(&self) -> bool {
         crate::workbench_client::WorkbenchClient::machine_list_open(self)
-    }
-    fn take_machine_change_request(&mut self) -> Option<crate::machine_change::Request> {
-        crate::workbench_client::WorkbenchClient::take_machine_change_request(self)
     }
     fn observe_machine_change(&mut self, facts: crate::machine_change::Facts) -> bool {
         crate::workbench_client::WorkbenchClient::observe_machine_change(self, facts)

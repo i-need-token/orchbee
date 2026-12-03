@@ -19,8 +19,7 @@ was, so an earlier release still reads it. A Session `session create` made never
 no saved machines until it saves one. `session create --copy` gives the new Session a copy of its
 source's catalog, whose machines keep their IDs, so both Sessions use the answers this computer
 [remembers](#remembered-answers) for them. Per-Session catalogs are unfinished: a build for the
-release environment keeps `internal/state/machines.json` and its last-seen list as the one catalog
-every Session shares, and its hub neither offers nor lists `sessions`. A read keeps a record of an
+release environment keeps `internal/state/machines.json` as the one catalog every Session shares, and its hub neither offers nor lists `sessions`. A read keeps a record of an
 earlier version migrated in memory; the first committed edit backs the original up under
 `internal/backups/` and saves the migration before applying the edit. A record with a version this
 build cannot use, saved by a newer version or not updated from an earlier one, is never rewritten:
@@ -54,25 +53,16 @@ takes the nearest color the terminal shows. Monochrome and `NO_COLOR` show the n
 
 A connection `kind` this build does not know is kept verbatim with every member it carries and
 written back unchanged. That machine is listed as unsupported, the same word in every client,
-cannot be routed to, chosen, or discovered, and leaves every other machine usable. The record never stores a
+cannot be placed on, chosen, or discovered, and leaves every other machine usable. The record never stores a
 credential, password, port, key path, or the remote platform. Duplicate target/session pairs may
 have distinct IDs. It holds as many machines as the person saves; a read admits at most 64 MiB, a
 guard against a damaged file that no person's machines reach.
 
-`sessions/<session>/machine-spaces.json`, the last-seen list of the Session's catalog, which
-`default`, and every Session `session create` did not make, reads from
-`internal/state/machine-spaces.json` until it writes its own, keeps what each
-enabled saved machine last answered of its Workspaces: its Session ID, Projects by ID and label, and Workspaces by ID,
-terminal context, label and Project. The TUI and the [desktop machines
-process](#desktop-machines-process) read it once when they start, list an entry for an enabled
-machine that has not answered yet, write the whole list two seconds after an answer changes it,
-and drop the entries of machines no longer saved, so a machine that is not connected still lists
-its Workspaces after a restart. The last writer wins; a change in the two seconds before either
-exits is not kept, and a catalog that could not be read drops nothing. A list this build cannot use reads as empty and is never
-rewritten; at most 1 MiB is admitted. A build where remote nodes run, a development or test build
-today, keeps no last-seen list: a saved machine no longer joins that computer's own Session, so
-neither process reads or writes the file, and the list an earlier release wrote stays as it was for
-that release to read.
+Releases up to 0.1.0-beta.26, where a saved machine joined that computer's own Session, kept a
+last-seen list in `internal/state/machine-spaces.json`: what each enabled saved machine last
+answered of its Workspaces, so a machine that was not connected still listed its Workspaces after
+a restart. A saved machine no longer joins that Session, so no process reads or writes the list,
+and the list such a release wrote stays as it was for that release to read.
 
 Every command that names a saved machine takes `<id|label>` and resolves it with the one rule
 that `--machine` uses: an exact ID first, otherwise the only machine with that exact,
@@ -109,9 +99,9 @@ remote nodes run, in development and test builds, each first saves the machine a
 [Settings](#machines-in-settings) does: connect saves it enabled and disconnect disabled, under
 the writer lock and before the hub is asked, so a machine a person disconnected stays
 disconnected, whatever needs it, until someone connects it. The receipt reports that save, and a
-save that fails ends the command before the hub is asked. A routed command on such a machine fails
-`disabled-machine`, which tells how to connect it, and a terminal created on its remote node is
-[refused](../../orchbee-server/docs/workspace-terminal-directory.md#remote-nodes) with the same
+save that fails ends the command before the hub is asked. A `--machine` command that places on such
+a machine fails `disabled-machine`, which tells how to connect it, and a terminal created on its
+remote node is [refused](../../orchbee-server/docs/workspace-terminal-directory.md#remote-nodes) with the same
 words.
 
 - **Connect** starts a hub when none runs, asks it to `reload` so a machine saved after the hub
@@ -284,8 +274,8 @@ remote's system as a release names it, so a hub that finds no Orchbee to run the
 cannot use, knows which release to offer; the hub reads only that line of standard error into a
 record.
 
-An enabled profile is not evidence of a live connection. No remote Session is stopped by rename,
-enable, disable, or a remove without `--stop-session`.
+An enabled profile is not evidence of a live connection. Nothing in Orchbee stops a machine's own
+Session.
 
 ## Installing on a machine
 
@@ -306,9 +296,8 @@ machines read as they did before.
   Install or Update on the machine's Status row in Settings › Machines, in the TUI and on the
   desktop page; the add form's button once a check ended in either state with an offer, which then
   reads Install or Update, for the address the check was asked for, as typed; and `--install` on
-  `machine connect` or `machine add`. A selection, the choice of a Workspace or an Agent of the
-  machine, and the hub's own attempts never install, and the machine's card names the state
-  without the button. A `connect` without consent ends with the state's own outcome.
+  `machine connect` or `machine add`. The hub's own attempts and a terminal placed on the machine
+  never install. A `connect` without consent ends with the state's own outcome.
 - **Ways.** The hub tries each way it has to install, in order, the next only after the one
   before failed by its actual result; nothing is probed in advance. First, where a test hub names
   the installer scripts and their feed ([environment](#environment)), the remote downloads this
@@ -474,36 +463,19 @@ start of this program with the pairing set and arguments other than the link hel
 
 ## Removing a machine
 
-`machine remove <id|label>` removes the record at once and forgets its
+`machine remove <id|label> --confirm` removes the record and forgets its
 [remembered answers](#remembered-answers), unless another Session still saves the machine, as a
 copy made by `session create --copy` does; a catalog that cannot be read counts as saving it.
-Nothing on the remote is deleted: its Orchbee, its files and its Session stay, and the Session
-keeps running.
+Nothing on the remote is deleted: its Orchbee, its files and its own Session stay.
 
-`machine remove <id|label> --stop-session` stops the remote Session first, ending every terminal in
-it, and removes the record only once it stopped or was not running. It is destructive, so it takes
-the confirmation a [remote Session stop](#remote-session-stop) takes: development and test builds
-require `--confirm`, which is a usage failure without `--stop-session`, and a release build prompts
-for the remote Session's name and refuses `--confirm`. The catalog is read and the selector resolved
-once, before the confirmation, which names that Machine; a catalog that cannot be read or a
-selector that names no Machine fails the command before anything is asked, and the stop and the
-removal then act on the resolved ID alone. It then stops the Session exactly as the remote Session
-stop does: the hub takes the catalog and is asked for `stop-session`, a Machine not
-`online` is brought `online` under the `machine connect` rules and errors and asked once more, and
-each answer may take 120 seconds.
+A saved machine joins no Session of the machine's own, so nothing names one or stops it:
+`machine add` takes no `--remote-session` and saves `default`, which an earlier release that reads
+the record joins, and `machine remove` takes no `--stop-session`. Each is a usage failure, as an
+option the command does not take.
 
-An interrupt ends the command with `cancelled` and the record kept; once `stop-session` may have
-been sent, the stop itself goes on. The TUI's "Remove and stop remote Session" asks its
-own confirmation and is offered only while the Machine is `online`, and only where a saved machine
-joins that computer's own Session.
-
-A build where remote nodes run, a development or test build today, joins no Session of the
-machine's own, so nothing names one or stops it: `machine add` takes no `--remote-session` and
-saves `default`, which a release that reads the record joins, and `machine remove` takes no
-`--stop-session`. Each is a usage failure there, as an option the command does not take.
-
-Removing a machine there ends the Session's terminals on it instead, so `machine remove` requires
-`--confirm` and waits up to 30 seconds. Before the record goes, a running Session whose Server lists
+Where remote nodes run, a development or test build today, removing a machine ends the Session's
+terminals on it, so `machine remove` waits up to 30 seconds; a release build removes the record at
+once. Before the record goes, a running Session whose Server lists
 `machine-release` [releases the machine](../../orchbee-server/README.md#remote-node-loss): its
 terminals there end while the machine's node serves, and otherwise keep running there until they
 are reclaimed on the machine or it restarts, which a warning on standard error then says. Their
@@ -515,176 +487,53 @@ command is interrupted.
 
 ## Command routing contract
 
-`orchbee --machine <id-or-exact-label> <command>` selects an enabled saved machine by the [`<id|label>` rule](#catalog-and-transitions) and never changes the catalog; `--machine local` runs the command on this computer as if the option were absent. Help is local. Local management, installation, TUI, and terminal interactive streams are refused before anything is read, as a usage failure that names the command and points at `orchbee machine --help`, since the option itself is valid. `server stop` is never routed as a command line: with the prefix it is the [remote Session stop](#remote-session-stop), and a far end of this build refuses an older near side's routed `server stop` as not submitted.
+`orchbee --machine <id-or-exact-label> <command>` selects an enabled saved machine by the
+[`<id|label>` rule](#catalog-and-transitions) and never changes the catalog; `--machine local` runs
+the command on this computer as if the option were absent. Help is local. No command travels to
+another computer: the prefix places what a command creates, and narrows what a list shows, in this
+computer's Session, so `--session` still names this computer's Session beside it, and that
+Session's catalog resolves the selector.
 
-A development or test build, whose hub carries `node` channels, routes no command and joins no
-other computer's Session. With the prefix, `workspace create` makes a Workspace in this computer's
-Session that runs on the machine's
-[remote node](../../orchbee-server/docs/workspace-terminal-directory.md#remote-nodes), which that
-Session's Server starts through the hub, connecting the Machine as a routed command would; `tab
-create`, `panel split` and `panel create-terminal --child` make a terminal that runs there the same
-way, whatever machine its Workspace is on. `--machine local` places either on this computer.
-`--session` then names this computer's Session, whose catalog resolves the selector by the same
-rule; a selector that names no usable machine fails as a routed command does, nothing submitted.
-`workspace list`, `tab list`, `panel list` and `terminal list` keep only what runs on the machine
-the prefix names, connected or not, or on this computer for `local`: a Workspace by its own machine,
-a Tab by the machine its new terminals open on, a Panel by its main terminal's and a terminal by its
-own; a selector the catalog cannot resolve fails as above. `machine list` adds `terminals`, how many
-of the selected Session's terminals run on each machine as that Session's Server counts them, or
-`unknown` when the Session does not answer within two seconds, as when it is not running.
-Every other command, `server stop` and the `set-machine` commands included, runs on this computer
-with `--machine local` and refuses any other machine as an option it does not take, a usage failure
-(exit 2) before anything is read; help stays local. The rest of this section, the
-[remote Session stop](#remote-session-stop) and the routed lists below describe a release build.
+Where remote nodes run, a development or test build today, `workspace create` makes a Workspace that
+runs on the machine's
+[remote node](../../orchbee-server/docs/workspace-terminal-directory.md#remote-nodes), which the
+Session's Server starts through the hub, connecting the Machine; `tab create`, `panel split` and
+`panel create-terminal --child` make a terminal that runs there the same way, whatever machine its
+Workspace is on. `--machine local` places either on this computer. `workspace list`, `tab list`,
+`panel list` and `terminal list` keep only what runs on the machine the prefix names, connected or
+not, or on this computer for `local`: a Workspace by its own machine, a Tab by the machine its new
+terminals open on, a Panel by its main terminal's and a terminal by its own. `machine list` adds
+`terminals`, how many of the selected Session's terminals run on each machine as that Session's
+Server counts them, or `unknown` when the Session does not answer within two seconds, as when it is
+not running. A release build's Server does not list `machine-placement` yet, so it refuses what the
+prefix would place on a saved machine before anything is created.
 
-The owner is the [machine hub](#machine-hub), not the local IPC transport. The command reaches it
-through the [client owner](#client-owner), attached with neither `presence`, `asks` nor `watch`,
-and starts a hub when none runs. It asks the hub to `reload`, a hub closing under the request once
-more through the hub that replaces it, and then opens one hub `route` channel at once: a Machine
-already `online` serves the command without a `connect`, so the hub's [countdown](#lifetime) stays
-where it was. Only when the hub resets the route `not-online`, or `stopping` because it closed
-meanwhile, does the command ask it to `connect` the Machine with `origin` `command` and no
-`answers`, under the rules and errors of `machine connect`: a login that needs a person waits for a
-person at an interface that `asks`, within the hub's bound on the question, with the waiting line
-on standard error, and ends `auth-required` at once when none `asks` or the Machine is muted, nothing
-submitted; then it opens the route once more; that `connect` restarts the countdown
-as every `connect` does. The `connect` brings the Machine's Session up with it: once the link
-answers, the hub opens [`ensure-session`](#link-helper), which starts the remote Session as
-`server start` would when it is not running. A read-only command therefore starts that Session
-too: `orchbee --machine <machine> agent list` against a Machine whose Orchbee is not running
-connects it, starts its Session, and then lists that Session's Agents. The routed command itself
-never starts a Session, so a Session that stopped while its Machine stayed `online` is not started
-again by a query, which answers as it would on that machine. On the route the command writes one
-bounded request packet, sends `end`, and reads the reply packet until `close`; the hub
-[relays](#channels) it to a link `route` channel, so three commands to one Machine share its one
-carrier. The packet and its reply are closed objects whose `version` is their `machine-route`
-generation in the [connection registry](../../../schemas/connection/v1/connections.json); each may
-carry an `extensions` object whose member names follow the capability-name grammar and whose
-content the receiver ignores. Neither carries a cohort. The remote [link helper](#link-helper) refuses a
-generation it does not read, then revalidates the Session, argument grammar and command allowlist
-under its own grammar before spawning its own executable with literal arguments in an owned
-Windows Job or process group.
-The packet's `locale` names the sender's language; a value the receiver does not ship, including
-one a later sender adds, falls back to `en_US.UTF-8` instead of refusing the command, and the
-routed command runs under the resolved locale.
-When the remote grammar cannot parse the routed arguments, the reply carries the remote's ordinary usage failure in the packet's locale and with the usage exit status, rendered by the link helper without spawning a command. A parsed request outside the routed scope, a packet that names a Session, and invalid input are refused as not submitted. The existing remote CLI remains the
-business-operation owner. No local peer credential admission is bypassed.
+A selector the catalog cannot resolve, or that names a disabled or unsupported machine, fails before
+anything is submitted with a failure document `orchbee.cli.failure.machine-route`, which names its
+`reason`, the `remoteOutcome` `not-submitted` and a failure kind; the exit code follows from the
+kind alone. Every other command, `server stop` and the `set-machine` commands included, runs on this
+computer with `--machine local` and refuses any other machine as an option it does not take, a
+usage failure (exit 2) before anything is read; help stays local.
 
-Terminal file and stdin sources are acquired on the caller once and sent as raw
-bytes; directories and executable paths are interpreted by the remote command: a home-relative
-path operand reaches the far side as written and resolves against the far home.
-
-Caller terminal/worker context is cleared; explicit targets or remote Client
-selection determine the destination. The routed command runs with the private
-`ORCHBEE_ROUTED_COMMAND=1`, so a creating command that would start its Session on first use does
-not start one there. Output bytes, diagnostics and exit status
-are returned in a bounded reply, never reconstructed from SSH diagnostics.
-
-Local input has a 60-second bound, which a Windows stdin pipe reader's start moves later by its
-own length, and reaching `online` 90 seconds: a hub start, then the hub's
-own 60-second attempt. Execution honors the command's own deadline, including explicit forever
-waits: the route has no deadline of its own, and the hub's expiry never ends a route in flight
-([lifetime](#lifetime)). Only an interrupt, a lost link, or a hub stopped or replaced on purpose,
-which gives open routes 60 seconds, ends it first. An interrupt resets the `route` channel
-`cancelled`, which ends the remote command and the channel and leaves the connection and the
-Machine as they were; the command exits 130. Dispatch is the hub's `end` on the channel. Losing the
-link, the hub, or the attachment after it, or a far end that resets the route after it, cannot
-prove remote process settlement or business rollback: the failure reports an unknown remote
-outcome and never retries. Before dispatch it reports not-submitted. The remote helper owns and
-settles its command Job; a disconnected peer can still leave an already accepted business action,
-and no distributed cancellation guarantee is claimed. Wire request/reply limits and output
-truncation fail closed. No real SSH or cross-machine acceptance is inferred from tests through the
-stand-in.
-
-A failure document `orchbee.cli.failure.machine-route` names its `reason`, the `remoteOutcome` (`not-submitted` or `unknown`) and a failure kind, and the exit code follows from the kind alone.
-
-An unknown remote outcome keeps `cancelled` for an interrupt and `timeout` for a deadline and is
-otherwise `outcome-unknown` with exit 8 whatever its reason, so no exit that states that nothing
-ran ever follows a dispatched command.
-
-`workspace list` and `agent list` that this computer answers for itself, without `--session`,
-`--client` or a page cursor, also route the same list to every Machine the serving hub reports
-`online`, in catalog order, one after another under one 20-second deadline, and start no hub and
-connect nothing. Each answer stays its Machine's own document under `result.machines`, or its own
-table after `@<name>` in text, because its IDs and compact handles belong to that Machine's
-Session; a merged list would print handles that select this computer's objects. A Machine that
-does not answer gets null `source` and `result` and one line on standard error, and the command
-still succeeds on this computer's list; an interrupt ends it with the interrupted route's failure
-and no document. A list another Machine routed here asks no Machine, so two Machines that
-list each other never ask in a circle. A development or test build asks no Machine: its Session's
-own list holds what runs on every machine, and `result.machines` stays empty.
-
-## Remote Session stop
-
-`orchbee --machine <id-or-exact-label> server stop` stops the selected Machine's remote Session and
-every terminal in it through the hub's [`stop-session`](#stopping-a-session); nothing travels as a
-routed command line. The grammar is the local `server stop`'s: development and test builds require
-`--confirm`, and `--request-id`, `--retry`, `--detach` and `--timeout`, which have no counterpart in
-`stop-session`, are usage failures (exit 2). The command then reads the catalog and selects the
-Machine by the [routing rules](#command-routing-contract); a selection or catalog failure is a
-not-submitted `orchbee.cli.failure.machine-route` document, and no hub is asked.
-
-The near side next applies the [release confirmation](../README.md#release-destructive-confirmation)
-exactly as a local `server stop` does, before the hub is asked anything: the release build refuses
-`--confirm` and every invocation without two consoles, and otherwise prompts on standard error with
-the Machine's label, the remote Session's name and that every terminal in it stops, and runs only
-when the person types that Session's name. A refusal is the local one, naming
-`orchbee --machine <selector> server stop` to run by hand, or the Machine's ID when the selector is
-not a plain word. The request log records it as `machine server stop` with the remote Session.
-
-The command then reaches the hub through the [client owner](#client-owner), starting one when none
-runs, asks it to `reload`, and sends `stop-session`. When the hub answers `not-online` or `stopping`,
-nothing was asked of the Session, so the command has the Machine brought `online` under the rules
-and errors of a routed command, whose failures are that command's not-submitted documents, and sends
-`stop-session` once more. Starting the hub and reaching `online` are each bounded by 90 seconds, and
-each `stop-session` answer by 120 seconds, past the run's 65-second watch and its last 30-second
-exchange. An interrupt before `stop-session` is sent ends the command with the not-submitted
-`cancelled` failure (exit 130). Once it may have been sent, an interrupt ends the wait and not the
-stop, an unanswered or lost request reads the same, and the outcome is `unknown`.
-
-The result document `orchbee.machine.server-stop` names the saved Machine as the [machine receipt](#machine-receipt) does and carries the hub's outcome word, and the exit code follows from the outcome alone. `failed` exits as a failure: the Session may have accepted the stop and ended part of it, so nothing is claimed. `not-running` reads as a local `server stop` that finds no Session.
-
-`--format text` prints one line naming the Machine and the outcome, and says when an interrupt
-ended the wait; raw `ssh` text never reaches it. The command never retries a sent `stop-session`.
-An older build's far end is never sent anything by this command. An older near side's routed
-`server stop` reaches a far end of this build as a routed command line, which it refuses.
+Releases up to 0.1.0-beta.26 forwarded the whole command line to the machine's own Session over the
+hub's [`route` channel](#channels). The [link helper](#link-helper) still runs such a routed command
+for a hub of an earlier release: it refuses a `machine-route` generation it does not read, then
+revalidates the Session, argument grammar and command allowlist under its own grammar before
+spawning its own executable with literal arguments in an owned Windows Job or process group, with
+the private `ORCHBEE_ROUTED_COMMAND=1`, so a creating command does not start its Session there. It
+refuses a routed `server stop` as not submitted, and its reply carries output bytes, diagnostics and
+the exit status, bounded, never reconstructed from SSH diagnostics.
 
 ## Changing a Workspace's machine
 
-`orchbee [--machine <machine>] [--session <session>] workspace set-machine <workspace> --to <machine> [--confirm | --dry-run]` moves a Workspace by creating it on the machine `--to` names and then closing it where it ran. `--machine` names the machine that holds the Workspace and never routes this command, as with the [remote Session stop](#remote-session-stop): the command runs on this computer and asks each machine in turn with ordinary commands, a [routed command](#command-routing-contract) for a saved machine and a child of the same executable in the same Session for this computer. Since this computer's end runs here, `--session` still names its Session beside `--machine`, which it conflicts with for every routed command; a TUI on a named Session moves Workspaces from and to that Session. No new request crosses machines, so each machine answers under its own grammar and rules, and a far end of an older build answers with its own refusals.
-
-Both machines are resolved by the [`<id|label>` rule](#catalog-and-transitions) before anything is asked, and the same machine twice is refused. A saved machine the hub reads as neither `online` nor `needs-login` is refused as not connected, naming its state, or `unknown` when no hub answers: the change never connects a machine, since connecting is the person's choice. A machine that needs a login asks as a routed command does, and the change goes on once someone logs in.
-
-The machine that holds the Workspace answers `workspace get` and `api snapshot`. A Workspace in a linked worktree is refused, since the worktree's checkout stays with its repository there. A Project travels as its identity: the other machine runs `project create --id`, which changes nothing when its Session has that Project already, so Workspaces moved one by one land in one Project there. A Project whose identity its own Session could not make shareable is refused, and so is a machine whose CLI or Session does not take `--id`, before anything is created.
-
-Orchbee moves no files. The new Workspace asks for the same folder relative to home, written `~/…`, which the other machine resolves against its own home; the home of the machine that held the Workspace is this computer's home, or the home a saved machine reports with its free disk. A folder outside that home, an unknown home, or a folder the other machine refuses before creating anything leaves the new Workspace in home, with one Tab and one shell. An automatic name is left to the other machine only in the same folder, where it follows that folder as before; in home the Workspace keeps its name.
-
-The old Workspace closes, ending its terminals and what runs in them, only after the new one was created. A close that fails, or an interrupt after the creation, leaves both and names the new one, so a failure never leaves the person with neither. An interrupt before a step that changes something stops the change there. `--dry-run` changes nothing and lists the terminals the change would end; it wins over `--confirm`, as for `workspace close`.
-
-What the change would stop comes from the machine that holds the Workspace: its `workspace close --dry-run` lists the terminals with each one's `activity`, read by the [Workspace idle check](../../orchbee-server/docs/terminal-tab-close.md#workspace-idle-check), the evidence a Workspace close that asks first reads. A terminal is `running` when its shell reported a running command or another program holds its console, `unknown` when that could not be read or did not tell, and `idle` otherwise. When that machine cannot read the evidence, because its Session lacks the `workspace-idle` capability, it does not answer in time, or its CLI is older and lists the terminals only, `evidence` is `unavailable` and every terminal is `unknown`, never idle. Without `--confirm` or `--dry-run` the change reads those facts and then refuses with `invalid-usage` and the reason `confirmation-required`, naming the terminals that are not idle, so a person or an Agent can decide; nothing is created or closed. Asking first is the Client's: a move that reads every terminal idle needs no question there, but the command always needs `--confirm`, as every command that ends terminals does.
-
-The result document `orchbee.workspace.set-machine` names both machines, the folder relative to home and the new Workspace with its Session and first terminal context, so a Client can open it, and a dry run's `terminals`, `idle` and `evidence`. The failure document `orchbee.cli.failure.workspace-set-machine` names the `stage`, its `reason`, the machine concerned, the failed step's own failure kind and reason, a Workspace already created, and, for `confirmation-required`, the same `terminals`, `idle` and `evidence`. A step that failed passes its exit status on, so the exit code says what that step met; otherwise the exit code follows the kind.
+Where remote nodes run, a development or test build today, `workspace set-machine <workspace> --to <machine|local>` changes, within its Session, the machine a Workspace opens new terminals on, and `tab set-machine`, `panel set-machine` and `terminal set-machine` do the same one level down; the [Server](../../orchbee-server/docs/workspace-terminal-directory.md#remote-nodes) owns what each change keeps and refuses. A Workspace or Tab change keeps every running terminal where it runs and takes neither `--confirm` nor `--dry-run`; it may name a disconnected machine, whose new terminals are refused until it connects. A Panel or terminal change starts that terminal again on the machine, ending what runs in it, so it requires `--confirm`, and it refuses a disconnected machine with the words that say how to connect it. A Workspace in a linked worktree keeps its machine: the command refuses it with `rejected` and reason `worktree` once Git answers, and when Git cannot say the change goes ahead. Each answers `orchbee.mutation.result` with its action, the `machine` it names, `local` or a machine ID, and the identities it touched; a Session that does not list `machine-placement` is refused with `incompatible` before anything is sent. A release build's Server does not list `machine-placement` yet, and a release withholds the lower levels' commands. No build re-creates a Workspace in another computer's Session, as releases up to 0.1.0-beta.26 did.
 
 ### Change machine
 
-The TUI's Change machine, on Windows, macOS and Linux where the TUI reaches saved machines, moves one Workspace by running the command above, so a person, a Client and an Agent get one result under one set of rules. A Workspace's menu offers it after Move to Project, and the global action menu offers it for the Workspace in use; the row ends with the machine the Workspace runs on, and it opens the list.
-
-- **The list.** The heading `Runs on` with the column note `free CPU · memory · disk`, This computer, then every saved machine: usable ones with room first, then usable ones low on something, ones that need a login, and ones that cannot take a Workspace now (not connected, connecting, of another version, or stopping their terminals), each band by name as Settings orders it. The order is taken once, when the list opens, so a row never moves under the pointer; what the rows say keeps following the machines. `Manage machines…` ends the list and opens Settings on Machines. Past eight saved machines the list leads with a `Find a machine` query that matches a name or an address.
-- **A row.** A machine that can take the Workspace ends with what it has free, `88% · 24 GB · 310 GB`, read as Settings reads it while the list is open; a number turns amber below 20% CPU, 4 GB of memory or 25 GB of disk, and a value its source cannot give reads "—". A machine that needs a login ends with that state word and can be chosen, since the move waits for the login where Orchbee asks for it; any other machine ends with its state word and cannot be chosen, since the command refuses it. The machine the Workspace runs on carries the check; choosing it changes nothing.
-- **Worktrees.** A Workspace in a linked worktree cannot change machine, because its checkout stays with its repository: once Git has answered, every row says so. Before that the rows stay choosable and the command refuses.
-- **Check, ask, then act.** Choosing a machine first runs the command's dry run, which creates and closes nothing. When every terminal is idle the move runs at once. Otherwise it asks, as the close-Workspace confirmation does: `Move Workspace?`, the Workspace, what would stop or that what runs could not be read, and `Files are not moved.`, with Move focused in the destructive tone and Esc and Cancel cancelling. A terminal is named by its Agent, else by a title that names a program Orchbee knows; the first three names are listed and the rest counted. The question appears on its own once the dry run answers, so, as with a command's login notice, Enter and Move act only after frames have shown it whole for a second in which no key or paste was dropped; a keystroke meant for the terminal never confirms it.
-- **While it runs.** The status line says `Moving…` and the list offers no machine: one move runs at a time. The command runs as a child of the same executable on a background thread, so nothing it waits for, a login included, holds a frame or the local Session. Quitting ends a dry run at once and lets a move that started finish, so a Workspace is not left on both machines.
-- **Landing.** A move that succeeded opens the new Workspace on its machine, as choosing its sidebar row does, and adds no notice: the new shell's prompt shows where it started. When the folder relative to home is not on that machine and the shell started in home, the status line names the folder that was not found, as that machine spells it.
-- **Failures.** The status line says what a move that did not succeed left: the machine that is not connected, a worktree, a new Workspace beside an old one that could not close, nothing changed, or an outcome Orchbee could not tell.
-
-The desktop window's Change machine keeps these rules: its [machines process](#desktop-machines-process) runs the move as the TUI does, and the sidebar's Workspace menu offers it for the Session on screen, its question as a Dialog and its status at the bottom of the window. The window does not read the worktree marker, so there the command refuses a worktree.
-
-A development or test build, whose Server runs remote nodes, re-creates no Workspace in another computer's Session. There `workspace set-machine <workspace> --to <machine|local>` changes, within its Session, the machine a Workspace opens new terminals on, and `tab set-machine`, `panel set-machine` and `terminal set-machine` do the same one level down; the [Server](../../orchbee-server/docs/workspace-terminal-directory.md#remote-nodes) owns what each change keeps and refuses. A Workspace or Tab change keeps every running terminal where it runs and takes neither `--confirm` nor `--dry-run`; it may name a disconnected machine, whose new terminals are refused until it connects. A Panel or terminal change starts that terminal again on the machine, ending what runs in it, so it requires `--confirm`, and it refuses a disconnected machine with the words that say how to connect it. A Workspace in a linked worktree keeps its machine: the command refuses it with `rejected` and reason `worktree` once Git answers, and when Git cannot say the change goes ahead. Each answers `orchbee.mutation.result` with its action, the `machine` it names, `local` or a machine ID, and the identities it touched; a Session that does not list `machine-placement` is refused with `incompatible` before anything is sent.
-
-In such a build the TUI and the desktop window offer `Change machine ▸` at every level once the Session has saved another machine, and the change runs the same command a level's `set-machine` runs:
+There the TUI and the desktop window offer `Change machine ▸` at every level once the Session has saved another machine, and the change runs the same command a level's `set-machine` runs:
 
 - **Where.** A Workspace's menu offers it after Move to Project; a Tab's after its group rows; a Panel's, for its main terminal, before Close; a main Agent row's and a sub-Agent row's after Allow confirmations, the menu a desktop terminal bar item opens included; and the TUI's main terminal row after Rename. The global action menu offers it for the Workspace in use, and a press on a level's [machine mark](#machine-marks) opens the same list beneath the mark.
-- **The list.** The heading says what the level's machine decides: `New terminals open on` for a Workspace or a Tab, `Runs on` for a Panel or a terminal, each with the column note `free CPU · memory · disk`. This computer leads, then every saved machine in the bands above, each band by name, the order taken once when the list opens. A row ends with what the machine has free and how many of the Session's terminals run there, `88% · 24 GB · 310 GB · 3 terminals`, or with its state word alone; no row is disabled. The level's machine carries the check, and choosing it changes nothing; choosing the machine of the level above makes the level follow that level again. Past eight saved machines a `Find a machine` query leads, and `Manage machines…` ends the list.
+- **The list.** The heading says what the level's machine decides: `New terminals open on` for a Workspace or a Tab, `Runs on` for a Panel or a terminal, each with the column note `free CPU · memory · disk`. This computer leads, then every saved machine: usable ones with room first, then usable ones low on something, ones that need a login, and ones that cannot take a terminal now (not connected, connecting or of another version), each band by name as Settings orders it, the order taken once when the list opens, so a row never moves under the pointer. A row ends with what the machine has free and how many of the Session's terminals run there, `88% · 24 GB · 310 GB · 3 terminals`, read as Settings reads it while the list is open, or with its state word alone; a number turns amber below 20% CPU, 4 GB of memory or 25 GB of disk, a value its source cannot give reads "—", and no row is disabled. The level's machine carries the check, and choosing it changes nothing; choosing the machine of the level above makes the level follow that level again. Past eight saved machines a `Find a machine` query leads, and `Manage machines…` ends the list.
 - **A Workspace or a Tab** changes at once and asks nothing: running terminals stay where they run, and new ones open on the machine chosen, which may be a disconnected one whose new terminals are refused until it connects. The desktop window first settles the File Bar's unsaved edits of a Workspace, whose files follow it. A Workspace in a linked worktree keeps its machine, and once Git has answered its row says so.
 - **A Panel or a terminal** starts that terminal again on the machine chosen, in the same folder relative to home where it exists there and in home otherwise; its child terminals stay where they run. While it runs a program it asks first: `Restart this terminal on MacBook?`, the program that would stop and `Files are not moved.`, with Restart focused in the destructive tone. The question appears on its own once the Server says the terminal is busy, so Enter and Restart act only after it has shown for a second with no other key pressed. A disconnected machine is refused with the words that say how to connect it.
 
@@ -713,8 +562,10 @@ Where every level offers `Change machine ▸`, a press on a mark, its `@` and na
 
 `orchbee --machine-link`, with no other argument, is the remote end of the
 [`machine-link`](../../../schemas/machine/README.md) connection: the hub starts it over `ssh` and
-speaks to it on its standard input and output. One pair of pipes carries several Sessions' byte
-streams, routed commands, Session starts, and remote nodes at once. Windows, macOS and Linux serve
+speaks to it on its standard input and output. One pair of pipes carries several remote nodes at
+once. A hub of this build opens no `session`, `route` or `ensure-session` channel; the helper keeps
+serving them, Sessions' byte streams, [routed commands](#command-routing-contract) and Session
+starts, for a hub of an earlier release, whose saved machines joined the machine's own Session. Windows, macOS and Linux serve
 it; elsewhere it answers unsupported before reading a byte. It is the only remote entry Orchbee
 starts over `ssh`, and it also answers `--machine-link-v1`, the only spelling a release up to
 0.1.0-beta.24 answers or asks for. The contract owns every byte; this section owns how the helper
@@ -861,8 +712,8 @@ Backpressure is per channel: a hub that reads slowly blocks the writer, so the s
 through which interfaces reach saved machines over
 [`machine-hub`](../../../schemas/machine/README.md#hub-records). It serves every Session of the
 data root, each only its own catalog, as well as its own lifetime and each Machine's state, and [carries](#carrying-a-machine) each Machine it connects over
-one child: `ssh` running the remote [link helper](#link-helper), and [relays](#channels) every
-client's Session streams and routed commands over that child. Windows, macOS and Linux serve it;
+one child: `ssh` running the remote [link helper](#link-helper), and [relays](#channels) the
+channels its clients open over that child. Windows, macOS and Linux serve it;
 elsewhere both hub entries answer unsupported before they touch the data root. A macOS or Linux hub
 leaves the session and process group of the client that started it at once, so the client's terminal
 signals it neither at an interrupt nor when it closes. The entry is an internal pairing
@@ -956,11 +807,9 @@ hub's state follows the contract's [hub lifetime](../../../schemas/machine/READM
 - **A connect restarts the countdown.** Every `connect` reply `online`, joined or answered at once
   for a Machine already `online`, moves `expiresAt` to 600,000 ms after that reply while the hub is
   `expiring`, and the new state goes to every watcher; in `held` and `closing` it changes nothing.
-  A channel, opening or ending, and any other request restart nothing. A routed command opens its
-  route first and sends `connect` only for a Machine that is not `online`, so commands to a Machine
-  already `online` never extend its login.
-- **Expiry never ends work in flight.** A route is a hub `route` channel or a `stop-session`
-  [run](#stopping-a-session) until its outcome. While one is open the expiry does not begin closing:
+  A channel, opening or ending, and any other request restart nothing.
+- **Expiry never ends work in flight.** A route is a hub `route` channel until its outcome, which
+  only an interface of an earlier release opens. While one is open the expiry does not begin closing:
   past `expiresAt` the hub stays `expiring`, the state and every watcher keep the past `expiresAt`,
   and no event is sent for the overdue interval; the state printer reads such a hub as expired and
   closing once no remote command runs. The last route ending wakes the supervisor, whose
@@ -972,10 +821,9 @@ In `closing` the hub rejects offers with `stopping` and still answers control re
 with state `stopping`; it answers every request `stopping`, resets every `open` `stopping`, starts
 no attempt, and answers every waiting `connect` `stopping`. Every open `session` channel closes
 `lost` toward its client at once and its link channel is reset `stopping`. Open `route` channels
-and `stop-session` runs may finish until 60 seconds after `closing` began; catalog reads already in
-flight finish within the same allowance and reply `stopping`. At the allowance a route still open
-ends as a lost link would end it ([channels](#channels)), and a run as
-[stopping a Session](#stopping-a-session) states. The hub then queues `bye`
+may finish until 60 seconds after `closing` began; catalog reads already in flight finish within
+the same allowance and reply `stopping`. At the allowance a route still open ends as a lost link
+would end it ([channels](#channels)). The hub then queues `bye`
 `stopping` on every connection, gives its writers at most 2 seconds, ends every carrier child,
 closes the endpoint, releases the lock, and exits 0. Which channel ends when is a rule over the
 time `closing` began and the time now, which the supervisor passes in. `drain` enters `closing`;
@@ -988,12 +836,11 @@ The hub owns one record per catalog Machine, and per [draft](#draft-machines): i
 carrier, and the `connect` requests waiting on it. A carrier is one child process whose standard
 input and output are the Machine's [`machine-link`](../../../schemas/machine/README.md#link-records)
 connection, with the hub as initiator. The record is a state machine that takes the time and each
-carrier event as arguments and returns its effects (start a carrier, end one, open
-`ensure-session`, reply to waiters) for the hub to apply; it reads no clock and starts nothing
-itself. It opens `ensure-session` only where a saved machine still joins that computer's own
-Session: in a build where remote nodes run, a development or test build today, the helper's
-`facts` of a matching release are the last check, so the Machine is `online` once they arrive and
-nothing starts a Session there; a terminal's node starts when one is placed on the machine.
+carrier event as arguments and returns its effects (start a carrier, end one, reply to waiters)
+for the hub to apply; it reads no clock and starts nothing itself. It never opens
+`ensure-session`: the helper's `facts` of a matching release are the last check, so the Machine is
+`online` once they arrive and nothing starts a Session there; a terminal's node starts when one is
+placed on the machine.
 
 | Phase        | Carrier | Reports                                                                                                                                                                                                                        |
 | ------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -1014,12 +861,11 @@ nothing starts a Session there; a terminal's node starts when one is placed on t
   or change. A command-line `connect` that fails therefore leaves no retry running behind it.
 - **Start slots.** A `presence` attachment, and a record a reload adds or changes while one is
   attached, queue each idle Machine of its Session instead of starting it. The hub starts a
-  Session's queued Machines while fewer than four of that Session's attempts of any kind run:
-  first those whose entry in the Session's last-seen list, read with the catalog, lists a
-  Workspace, where a build keeps that list, then catalog order. A `connect` request and a retry start at once. A queued Machine
+  Session's queued Machines in catalog order while fewer than four of that Session's attempts of
+  any kind run. A `connect` request and a retry start at once. A queued Machine
   reads as an idle one does until its attempt starts.
 - **Retry policy.** The workbench Client crate's `machine_retry` owns it; the TUI uses the same
-  schedule for its own attachment and its Session observers. After the n-th consecutive failure,
+  schedule for its own attachment. After the n-th consecutive failure,
   from 0, the next attempt waits 500 ms × 2ⁿ, at most 120 seconds. A failure after 60 seconds or more `online`
   starts the count again. Permanent failures schedule nothing.
 - **Questions.** Every attempt runs `ssh` with this program's [askpass mode](#askpass-helper) as its
@@ -1372,10 +1218,11 @@ application calls no store.
 The hub relays the contract's [hub channel kinds](../../../schemas/machine/README.md#hub-channel-kinds).
 Each channel a client opens is one pair: the client's channel on its connection and one link
 channel on the Machine's current carrier, a link `session` for the record's Session, a link
-`route`, or a link `node` with the open's node members. The relay table in the hub state holds each pair: its two ends, its kind, whether the link
-accepted, whether the hub has queued the opener's `end` toward the link, and the bytes each
-direction holds. The current channel of a [`stop-session` run](#stopping-a-session) is a pair whose
-client end is the run instead of a client's channel.
+`route`, or a link `node` with the open's node members. A client of this build opens `node`,
+`relay` and `files` alone; the hub still relays `session` and `route` for an interface of an earlier
+release that still runs after an update. The relay table in the hub state holds each pair: its two
+ends, its kind, whether the link accepted, whether the hub has queued the opener's `end` toward the
+link, and the bytes each direction holds.
 
 - **Bounds.** A relay grants credit on one side only as the other side commits the bytes, so a pair
   holds at most one window, 262,144 bytes, per direction in the table, and the receiving side's
@@ -1397,47 +1244,6 @@ client end is the run instead of a client's channel.
   client whose answer listed `node` and over a link whose helper's answer listed it, and resets it
   `unsupported` otherwise. It relays it as a `session`, without reading its bytes, and passes on the helper's
   `version-mismatch` as it came.
-
-### Stopping a Session
-
-`stop-session` stops the Machine's remote Session the way an admitted Client of that Session does:
-with the Session's own [stop request](../../../crates/local-client-protocol/README.md#managed-session-stop-control),
-the one `server stop` sends after its destructive admission and the Desktop sends after its dialog.
-Each exchange is a link `session` channel for the record's Session, which the
-[link helper](#link-helper) joins to the Session's Client endpoint and the Session admits by its own
-same-user rule, as for any client's `session` channel. The far end gains no entry, option or
-variable, runs no command, and reads no confirmation. Confirmation belongs to the asker: whoever
-asks the hub on a person's behalf first applies the
-[destructive-command rule](../../../docs/cli/command-surface.md) of its own build, as a local
-`server stop` does and the [remote Session stop](#remote-session-stop) does; the hub carries out a
-request already confirmed.
-
-A run is the work of one `stop-session` for one Machine, and its thread performs it:
-
-1. **Start.** The run picks a fresh stop identity, opens a link `session` channel, sends this
-   build's `ClientServer` offer, and, once the Session answers, sends `start` and reads its result.
-   The request is _submitted_ from the moment its first byte is committed to the link.
-2. **Watch.** While the stop is pending, or a submitted `start` went unanswered, the run asks the
-   stop's `status` over a new link `session` channel every 250 ms, until an answer or the end of the
-   Session decides it, or until 65 seconds after the start, the default wait of `server stop`.
-3. **One channel at a time.** Each exchange is bounded by 30 seconds, past the helper's 20-second
-   connect window. Once it has its result, or its channel ended, the run resets the channel
-   `cancelled`, which the helper reads as the client leaving.
-
-- **Truth about effects.** Before submission nothing reached the Session, so each failure reads as
-  no effect. After it, only the Session's answer or its end decides the run, and anything else reads
-  `unknown`. A far reset counts only before submission: the helper resets a `session` channel only
-  before `accept`, and every answer follows `accept`.
-- **The outcomes stay the contract's.** A `start` answered `busy` reads `failed`, although another
-  stop may be ending the Session: the Session refused this one. So does a `start` answered
-  `not-recorded`, which a Server restart's hold gives: nothing was recorded. The run cannot tell a
-  Session that ended because of its stop from one that ended otherwise, so both read `stopped`.
-- **`not-recorded` after `pending` means a later Server.** A Server keeps its stop entry until it
-  ends, so a later `status` it does not know comes from another Server of the same Session, and the
-  one asked has ended. Without the `pending` answer the `start` may never have reached the Server,
-  or reached one that ended since; the run cannot tell which.
-- **Joined requests.** A Machine has at most one run; a `stop-session` for a Machine with a run joins
-  it and gets the same outcome. A client that leaves loses its replies, and its run goes on.
 
 ### Environment
 
@@ -1511,8 +1317,8 @@ as a catalog Machine is, by the same state machine and carrier, with these diffe
   draft: a `connect` that makes a new one first drops the one it already has.
 - **The owner alone.** Only the owning connection sees the draft: its `machine` events carry
   `draft: true` and go to the owner alone, while it watches; `catalog` never lists it; another
-  connection's `connect` and `disconnect` find no such Machine, and `stop-session` and a channel
-  `open` find none for anyone until it is saved. Its login episode asks only the owner, another
+  connection's `connect` and `disconnect` find no such Machine, and a channel `open` finds none for
+  anyone until it is saved. Its login episode asks only the owner, another
   connection's `claim` or `dismiss` of it reads `ended`, and `presence` never starts an attempt for
   it.
 - **Saved.** A reread catalog that holds the ID with the same connection and Session makes it an
@@ -1526,11 +1332,11 @@ as a catalog Machine is, by the same state machine and carrier, with these diffe
 A terminal stream carries many frames a second on one connection while others idle, so a frame
 wakes only the threads of the two sides it touches.
 
-| Lock             | Guards                                                                                                                                                                                                                                                                                                                    | Its signal wakes                                               |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Hub state        | The lifetime, each Session's catalog with every Machine record, the carriers, the registry of connections with each one's Session, `presence`, `asks`, `watch` and thread count, the open helper connections, the relay table, the `stop-session` runs, the candidate and control counts, and the catalog reads in flight | The supervisor, the closing, and each run's thread             |
-| Connection state | One connection's protocol state machine and whether it is still open at the hub                                                                                                                                                                                                                                           | That connection's writer, and its reader paused at the backlog |
-| Link state       | One carrier's `machine-link` state machine, whether it is still open, and its `ensure-session` channel                                                                                                                                                                                                                    | That carrier's writer, and its reader paused at the backlog    |
+| Lock             | Guards                                                                                                                                                                                                                                                                                           | Its signal wakes                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| Hub state        | The lifetime, each Session's catalog with every Machine record, the carriers, the registry of connections with each one's Session, `presence`, `asks`, `watch` and thread count, the open helper connections, the relay table, the candidate and control counts, and the catalog reads in flight | The supervisor and the closing                                 |
+| Connection state | One connection's protocol state machine and whether it is still open at the hub                                                                                                                                                                                                                  | That connection's writer, and its reader paused at the backlog |
+| Link state       | One carrier's `machine-link` state machine and whether it is still open                                                                                                                                                                                                                          | That carrier's writer, and its reader paused at the backlog    |
 
 - **Order.** A thread that holds the hub state's lock and a connection's or a link's lock took the
   hub state's first. A thread holding a connection's or a link's lock takes no other lock, and no
@@ -1599,13 +1405,6 @@ wakes only the threads of the two sides it touches.
 - **An unresponsive link stays until something ends it.** A Machine that stops answering `ping`
   reads `unresponsive` and keeps its carrier; the helper's 90-second idle limit or the end of the
   `ssh` process ends the link, which then reconnects.
-- **A remote stop reads the Session's end, not its receipt.** The hub cannot read the far
-  activation record that `server stop` reads for its receipt, so a Session that ends after the
-  request was submitted reads `stopped` whatever ended it, and a stop still pending after 65
-  seconds reads `unknown`, although it may still finish.
-- **A reconnect can start the Session again.** Where the hub opens `ensure-session`, a carrier
-  that ends and reconnects during or after a stop sends it, which starts the record's Session
-  again.
 - **A connection Job that keeps its processes ends the Session with the connection.** A remote
   `sshd` whose Job refuses `CREATE_BREAKAWAY_FROM_JOB`, which none of the Win32-OpenSSH releases
   read, 7.7.2 to 10.4, does, gets the Server [inside it](#link-helper); the Machine still comes
@@ -1665,15 +1464,11 @@ wakes only the threads of the two sides it touches.
   on a Windows machine its Terminal Host holds files in the version's folder open, so the folder
   cannot move and the install reads `in-use` until those terminals end. Its programs that merely
   run do not stop the install.
-- **An update leaves the machine's running Session on its build.** The install puts the release in
-  the machine's store, but a Session already running there keeps its Server, which this computer's
-  connection may then refuse as another build's, until that Session restarts: Stop its terminals in
-  Settings › Machines, or `orchbee server stop` there.
 
 ### Client owner
 
-One owner reaches the hub for every client: the diagnostic entries, `machine connect`, routed
-commands, the remote Session stop, uninstall and the [TUI](#persistent-tui-connections) today,
+One owner reaches the hub for every client: the diagnostic entries, `machine connect`, uninstall
+and the [TUI](#persistent-tui-connections) today,
 the Desktop's Client in a later slice. It is the shared
 [machine hub client](../../../crates/machine-hub-client/README.md) crate, built on every platform
 and used where saved machines are served, Windows, macOS and Linux, beside the local endpoints of
@@ -1721,7 +1516,7 @@ standard process started admits the same user's processes started as administrat
 as administrator carries the High label, which refuses every standard process at the open: such a
 client fails `elevated` at once, without retrying or starting a hub. The TUI's Machines rows read
 `hub-unavailable` and the selected row's detail says that an Orchbee running as administrator holds
-machine connections; `machine` commands, routed commands and the state printer report
+machine connections; `machine` commands and the state printer report
 `hub-unavailable`, exit 4, or the printer's exit 3, with a message that names the elevated hub.
 Each tells the person to close the Orchbee running as administrator or to run this one as
 administrator. The TUI then watches that hub and attaches once it goes, which, as for any hub,
@@ -1826,14 +1621,14 @@ the local Session.
   Install or Update while it lacks this computer's release and this computer has one for its
   system ([installing on a machine](#installing-on-a-machine)), in a release build Update this
   computer while this computer's release is older than the machine's, which opens About on Updates
-  and checks for one, nothing while it connects or its terminals are stopping, and Disconnect
+  and checks for one, nothing while it connects, and Disconnect
   otherwise, which also stops an install under way. The sentence beside it is the state's
   [explanation](#states-and-details), followed by every line on how an install went or why none
   can be made; the TUI wraps it under the row to at most eight lines, the last ending in an
   ellipsis when more remains.
 - **Disconnect and Connect.** Disconnect saves the machine disabled and then ends its link, so
-  nothing, the hub's own retries included, connects it again until Connect saves it enabled; its
-  Session and terminals keep running. The hub connects a machine saved enabled once it reloads the
+  nothing, the hub's own retries included, connects it again until Connect saves it enabled. The
+  hub connects a machine saved enabled once it reloads the
   catalog, as it keeps every enabled machine while the TUI holds it. A save that fails leaves the
   machine as it was and says so. In development and test builds, the terminals this Session runs
   on the machine's remote node keep running too and show the machine
@@ -1842,19 +1637,9 @@ the local Session.
   this TUI for 60 seconds, and for as long as its question is open or its install runs, since only
   a login the person waits for may [ask](#login-questions); an install logs in again for its copy,
   which also starts the release it installed.
-- **Stop its terminals.** Offered while the machine is online, and only where a saved machine joins
-  that computer's own Session: not in a build where remote nodes run, a development or test build
-  today, since that Session is not this one's to stop. The first Enter says what stops: the
-  machine's terminals and the working Agents among them as it last reported them, or every terminal
-  when it has not said, as Quit All counts this computer's. The second asks the hub's
-  [Session stop](#stopping-a-session), and Esc asks nothing. A view showing that machine returns to
-  this computer as the stop begins, since its terminals end; the record stays, and the result
-  shows once the hub answers.
-- **Remove machine.** Where a saved machine joins that computer's own Session, it deletes the record
-  at once, asks nothing and stops nothing: the machine's Session and terminals keep running, and
-  adding the machine again finds them. Stop its terminals is the act that ends work there, so
-  removing cannot lose any. Where remote nodes run, it ends this Session's terminals on the machine
-  first, as [`machine remove`](#removing-a-machine) does, and their Workspaces stay. The TUI counts
+- **Remove machine.** Where remote nodes run, a development or test build today, it ends this
+  Session's terminals on the machine first, as [`machine remove`](#removing-a-machine) does, and
+  their Workspaces stay; a release build deletes the record at once and asks nothing. The TUI counts
   them from the Session's snapshot: each bound Presentation whose terminal runs on the machine, by
   its own machine or else its Workspace's, less those a machine stopped for good. While any run
   there, the first Enter says how many stop and, while the machine cannot be reached, that they keep
@@ -1862,7 +1647,7 @@ the local Session.
   Esc asks nothing. With none there, the first Enter removes it. The row says Removing… while the
   Session releases the machine, and nothing else on its page acts meanwhile; a release that fails
   keeps the record and says so on the status line, and a Session whose Server does not list
-  `machine-release` is not asked. A view showing the machine returns to this computer.
+  `machine-release` is not asked.
 - **Names.** A rename follows the [catalog rule](#catalog-and-transitions): at most 128 bytes, no
   control characters, and never `local` in any letter case. The name field takes no more than a
   name may hold.
@@ -1948,19 +1733,17 @@ interrupt, exit 130; `output-too-large`, exit 1; and `internal-failure` with `in
 
 The desktop window reaches the saved machines through `orchbee --desktop-machines`, which its
 Main starts with pipes. It is an internal pairing of one build, which Main and the bundled Client
-ship together, so its name carries no version and a release may change it. Neither it nor the
-[session relay](#desktop-session-relay) takes a Session argument: where Desktop names its Session,
-in development and test, Main starts both with `ORCHBEE_SESSION` naming it and without an
-inherited `ORCHBEE_RUNTIME_SCOPE`, so they reach the saved machines of the Session the window
-shows. A switch to another Session with the [Session switcher](session-switcher.md) starts the
+ship together, so its name carries no version and a release may change it. It takes no Session
+argument: where Desktop names its Session, in development and test, Main starts it with
+`ORCHBEE_SESSION` naming it and without an inherited `ORCHBEE_RUNTIME_SCOPE`, so it reaches the
+saved machines of the Session the window shows. A switch to another Session with the [Session switcher](session-switcher.md) starts the
 machines process again for that Session. Every line is one UTF-8 JSON object ended by LF with
 `"version": 1`; a line of another shape, version or kind is dropped with a diagnostic on standard
 error and never ends the process. Main's lines are at most 512 KiB, a longer one is discarded up to
 its LF, and the process's records for the page are at most 1 MiB. The process holds the hub as the
 TUI does, once the catalog holds an enabled machine of a known kind, reads the catalog each second,
 and words every fact the TUI words, in the page's locale, from the same messages, so the window
-says what the TUI says. Its standard input ending ends it: the observers and the holder get one
-second to stop.
+says what the TUI says. Its standard input ending ends it: the holder gets one second to stop.
 
 | From    | `kind`    | Members              | Meaning                                                                                                     |
 | ------- | --------- | -------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -1983,26 +1766,20 @@ The view is `catalog` (`read` or `unreadable`), `hub` (the sentence that says wh
 or null), `local` (this computer's capacity), `passwords` (whether answers can be remembered),
 `added` (the machine the last add saved, until listed), `notice` (`{number, text}`, how the last
 request ended, worded once per number), `login` (the question below, or null), `offer` (the
-command login notice below, or null), `add` (Add Machine below), `seen` (each enabled machine's
-entry in the last-seen list: `machine`, `projects` as `{id, name}` and `workspaces` as
-`{id, name, projectId}`, in its Session's order), `joinsSessions` (whether a saved machine joins
-that computer's own Session, false where remote nodes run: the window then follows no machine's
-Session, offers no Stop its terminals and stops no machine at Quit All), and
-`machines` in catalog order. Where a saved machine joins its own Session, the process reads each
-online machine's Workspaces as the TUI's sidebar reads them, to keep that list. A machine is its
-`machine` id, `label`, `address`, `color`, `state` (the [Settings](#machines-in-settings) state:
-`online`, `connecting`, `reconnecting`, `offline`, `disabled`, `needs-login`, `needs-update`,
-`local-needs-update`, or the picker word of another), `stopping`, `word`, `status` and `lines` (the
-TUI's words), `action` (`{act, label}` of its button, or null; the page carries out
-`update-this-computer` itself, opening About and checking for an update), `version`, `capacity`,
-`workspaces`, `terminals`, `agents`, `stopConfirmation`, `notConnected` (what Stop says while the
-machine is not online), `removeDescription` and `card` (`{title, lines, notNow}`, the TUI's
-[machine card](#persistent-tui-connections) for its state). A capacity, this computer's included, is
+command login notice below, or null), `placement` (Change machine below, or null where remote
+nodes do not run), `add` (Add Machine below), `machines` in catalog order, and `lent` (the
+[Lent](#lent) group's nodes, each `{node, name, summary, confirmation, reclaiming}` in the TUI's
+words). A machine is its `machine` id, `label`, `address`, `color`, `state` (the
+[Settings](#machines-in-settings) state: `online`, `connecting`, `reconnecting`, `offline`,
+`disabled`, `needs-login`, `needs-update`, `local-needs-update`, or the picker word of another),
+`word`, `status` and `lines` (the TUI's words), `action` (`{act, label}` of its button, or null;
+the page carries out `update-this-computer` itself, opening About and checking for an update),
+`version`, `capacity` and `removeDescription`. A capacity, this computer's included, is
 `{summary, parts: [{text, low}], long}`: the short form, its three facts (none before the first
-read) and the sentence, all worded. An intent names a saved `machine` and an `act`: `connect`, `disconnect`,
-`retry`, `retry-now`, `log-in`, `install` and `update` as its button does, `rename` with `label`,
-`set-color` with `color`, `forget-password`, `stop` and `remove`, each carried out as Settings ›
-Machines carries it.
+read) and the sentence, all worded. An intent names a saved `machine` and an `act`: `connect`,
+`disconnect`, `retry`, `retry-now`, `log-in`, `install` and `update` as its button does, `rename`
+with `label`, `set-color` with `color`, `forget-password` and `remove`, each carried out as
+Settings › Machines carries it.
 
 A login asked for on the page asks the window as the TUI's [login questions](#login-questions) ask
 the TUI: only the machine whose Connect, Retry, Log in, Install or Update the page asked for may ask, and any other
@@ -2048,67 +1825,29 @@ address that check was asked for as typed, is the person's consent, and `add-clo
 add not yet saved up with its login. The proposal's login asks as a page-asked one does, named as
 the machine will be saved.
 
-[Change machine](#change-machine) on the page moves as the TUI's does, through the same child and
-the same checks. `change` is its worded `labels` (`title`, `heading`, `note`, `here`, `find`,
-`noMatch`, `manage`) and `rows`, the order the TUI's list takes when it opens: `{machine, band}`,
-`machine` null for this computer, `band` `room`, `low`, `login` or `unusable`. `move` is `pending`
-(the word while a move runs, or null), `question` (`{question, title, workspace, sentence, files,
-move, cancel}` while it asks, or null), `notice` (`{number, text}`, how the last move that did not
-just land ended) and `moved` (`{number, machine, workspace}`, where the last one landed, `machine`
-null for this computer); each number is new once. `move` with `workspace`, its `label`, `from` and
-`to` (saved identities, null for this computer) starts a move, and a request while one runs changes
-nothing; `move-answer` with `question` and `confirm` answers the question, and an answer to any
-other changes nothing. The page counts Move only once the question has shown for a second with no
-other key pressed on it.
-
-## Desktop session relay
-
-`orchbee --machine-session <machine>`, which Main starts with pipes for one remote surface of the
-desktop window, is the window's `server connect` for a saved machine: an internal pairing of one
-build, like the [machines process](#desktop-machines-process). It attaches to the hub serving the
-data root only when one already runs, never starting one, with neither `presence`, `asks` nor
-`watch`, so it holds no hub and is offered no login; the machines process keeps the hub. It admits this build's own Client offer
-through the machine's [carrier](#session-carrier) as the TUI does, within 25 seconds, and writes one
-LF-ended line: `{"version": 1, "outcome": "admitted", "capabilities"}` with every capability the
-Session's handshake answer listed, or `{"version": 1, "outcome": "refused", "reason"}`. A reason is
-`not-found` for a malformed machine id, `hub-unavailable` when no hub could be joined, the handshake
-refusal `other-environment`, `client-too-old`, `session-too-old` or `development-build-mismatch`,
-`transient` for a Session at capacity, stopping or out of time, `protocol` for an answer outside its
-contract, or `link-lost` when the channel ended before admission. After `admitted` it copies every
-byte both ways without reading any, until either side ends; ending it never stops the remote
-Session. The window asks for one only while the machines process reports `joinsSessions`.
+[Change machine](#change-machine) in the window runs as the TUI's does. `placement` is `here`, the
+word a level's [mark](#machine-marks) says for this computer, the list's worded `labels` (`title`,
+`newTerminals`, `runsOn`, `note`, `thisComputer`, `find`, `noMatch`, `manage`, `worktree`) and
+`rows`, the order the TUI's list takes when it opens: `{machine, band}`, `machine` null for this
+computer, `band` `room`, `low`, `login` or `unusable`. The window runs the change itself, through
+the Session's Server, as the level's `set-machine` command does.
 
 ## Persistent TUI connections
 
-The Windows, macOS and Linux TUI discovers the saved catalog while open and lists every enabled
-machine's Workspaces in the sidebar; `Ctrl+b Shift+M` and the action menu's `Machines…` open
-Settings › Machines. There is no permanent footer indicator. Selection is by
-profile identity, not row index or label. Local remains
-available. A disabled, removed, ambiguous, or corrupt entry cannot silently
-become another machine. Enabled machines the hub reads `online` are observed for read-only
-discovery; only an explicit selection opens a terminal surface. Saved enabled state is never online
-evidence. A build where remote nodes run, a development or test build today, retires this path: a
-saved machine no longer joins that computer's own Session, so no machine is observed, the sidebar
-lists only this Session's Workspaces, and no other machine's surface opens.
-The current surface stays usable until the candidate reaches a drawable state;
-cancellation or failure keeps the current surface. Successful switching preserves
-per-machine views and invalidates pointer/input state before accepting new input.
-Local is retained, and every inactive remote surface stays cached: no count of machines closes a
-connection, so returning to any of them never waits for one. A Client the picker
-stops presenting — superseded or replaced by a fresh connection, removed with its
-profile, or a cancelled or failed candidate — is asked to stop at once and stays owned until
-its background threads end. Process exit observes those threads under the same deadline as
-every other Client owner and reports any still running as unfinished cleanup. Cached inactive
-surfaces withdraw their Client-control, notification and outer-title subscriptions;
-returning reopens them and transfers the host focus observation. A hidden surface
-must not advertise a Ready control destination or acknowledge visible drawing.
+The Windows, macOS and Linux TUI reads the saved catalog while open and holds the hub for it;
+`Ctrl+b Shift+M` and the action menu's `Machines…` open Settings › Machines. There is no permanent
+footer indicator. A saved machine runs terminals of the TUI's own Session and has no Session of its
+own to show, so the sidebar lists only this Session's Workspaces and no other machine's surface
+opens; releases up to 0.1.0-beta.26 joined each saved machine's own Session and listed its
+Workspaces beside this computer's. A disabled, removed, ambiguous, or corrupt entry cannot
+silently become another machine, and saved enabled state is never online evidence.
 
 ### The TUI as a hub client
 
 The TUI reaches saved machines only through the [machine hub](#machine-hub), as one more client of
 the [client owner](#client-owner). It starts no `ssh`, runs no remote program and probes nothing:
-the hub's carrier is the one connection to each Machine, which the picker, discovery, remote
-terminals, Workspace switches, Agents mode and every `orchbee --machine` command share.
+the hub's carrier is the one connection to each Machine, which Settings › Machines, the Session's
+remote nodes and every `orchbee --machine` command share.
 
 | Rule            | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2130,12 +1869,14 @@ action menu's `Machines…` open it. Its Add machine opens the [add form](#addin
 page, which closes once the add is saved or given up and leaves the page on the machine it saved.
 The page carries what the person asks to [discovery](#the-tui-as-a-hub-client) and the machines
 store once per frame tick and never waits for the hub; a commit's catalog refreshes the list at once.
-Removing or disconnecting the machine on screen returns the TUI to Local once the change is saved,
-and stopping its terminals returns to Local as the stop begins, since its terminals end before its
-record goes; the page shows the change. When another process removes the machine on screen, the TUI
-returns to Local and the status line says the switch did not happen.
 
-Disable saves the Machine disabled and then disconnects it, so nothing connects it again; a save that fails leaves it as it was. Disconnect ends the link without asking; the record and the remote Session stay. Remove and stop asks first and keeps the Machine in the catalog and list while the hub answers `stop-session`, removing the record only once the Session stopped (`stopped` or `not-running`); a stop that fails or finds the Machine gone keeps the record and says so. It is offered only while the Machine is `online`, and only where a saved machine joins that computer's own Session.
+Disable saves the Machine disabled and then disconnects it, so nothing connects it again; a save
+that fails leaves it as it was. Disconnect ends the link without asking, and the record stays.
+
+Saved machines that need a login nobody is asked for are one notice on the status line that never
+takes the keyboard: `devbox needs login · Ctrl+b Shift+M Machines`, or `3 machines need login` for
+several, naming the key bound to Settings › Machines. Showing that page puts the notice away until
+another machine needs a login.
 
 ### Login questions
 
@@ -2154,50 +1895,9 @@ draft's id, which the person never sees.
 | On screen    | An answer can be given only once a frame has shown the whole question: Orchbee's asking sentence, `ssh`'s asking line for a question only `ssh` words, a new host's whole fingerprint, the field and the buttons. `ssh`'s lines are kept from the last one up, a `ssh: …` line marking the cut; a fingerprint wraps on lines of its own, never shortened, and widens the overlay where the terminal allows. A window that cannot hold all that shows the size notice instead: the overlay keeps every key, takes only Escape, and keeps the typed field, which shows again once the window grows. A resize counts the question unshown until the next frame shows it                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | The secret   | Typed and pasted characters go straight into the field's fixed buffer, which never grows and is shared, not copied, by every copy of the view. The overlay paints one mask glyph per character, except that a new host's field shows what was typed while it begins `yes`, ignoring case, and the field's debug form shows nothing. Enter moves the buffer to the delivery thread; Escape, the login's end, a dismissal and dropping it wipe it, and a resize or a lost focus keeps it. Enter on an empty password or passphrase sends nothing; another question may be answered empty. Keys that arrive after Enter do not join the answer. What else is wiped, and what is not, is in the [answer path](#answer-path)                                                                                                                                                                                                                                                                                                                                                                                     |
 
-### Session carrier
+### Reconnecting
 
-A remote terminal, a Workspace switch to another machine and Agents mode run their ordinary Client
-connection on a private, same-user local endpoint, a pipe on Windows and a socket on macOS and Linux, that the TUI creates for each observed
-Machine. Each physical connection the endpoint accepts opens one hub `session` channel to the
-Machine and copies bytes both ways on two threads of its own:
-
-- **Up.** The pipe's bytes are committed to the channel as its credit admits; the pipe's end sends
-  `end`.
-- **Down.** The channel's data is written to the pipe as it is taken, which returns its credit, so
-  a Client that stops reading pauses only its own channel. The channel's `close`, any `reset`, or
-  `lost` closes the pipe.
-- **Admission.** The Client sends this build's own `OBHS` offer through the stream, and the remote
-  Session admits or refuses it exactly as it would a local Client, so machines with different
-  product versions connect whenever their generations overlap. The carrier judges no byte, and
-  neither end fabricates an accepted generation.
-- **Bounds.** Logical lanes share one admitted connection; the Client actor's reconnects after a
-  loss open new channels. An endpoint carries any number of connections at once, within the
-  channel capacity of the [hub contract](../../../schemas/machine/README.md). While the hub does not read the Machine `online`, the endpoint closes each new connection without
-  opening a channel, so a Client that keeps reconnecting to a lost Machine costs no hub request.
-- **Ending.** A guard retained by every Client origin derived from the endpoint owns its stop flag
-  and accept thread; the last release stops them. The accept thread ends within 10 ms, and each
-  connection's threads see the flag within 100 ms, reset their channel `cancelled`, and close their
-  pipe. Ending a Client connection never stops the remote Session or its terminal processes.
-
-Losing the link or the hub closes every channel, which closes every carried pipe: the remote surface
-ends as a lost Session connection ends, with a definite state, and the Client's reconnects find the
-endpoint closed until the Machine is `online` again. A reconnect admitted then is a new Session
-connection that holds none of the viewers the lost one attached, so the remote Session answers the
-Client's next poll that the terminal is unavailable, and the Client retires.
-
-An open remote surface whose link was lost without a Disconnect reattaches by itself to the
-Workspace it showed once the hub reads its Machine `online` again; after a Disconnect it waits for
-the Machine to be chosen again. The hub's state tells the two apart: a lost link reads
-`reconnecting` until the hub restores it by itself, an owner that ends reads no state at all, and a
-Disconnect reads `offline` without a cause, or `needs-login` with cause `disconnected`, until
-something asks for the Machine. The reattachment is the connection the person's Enter would start,
-targeted at that Workspace: it asks nothing, shows no selection running, starts once while the
-Machine reads `online`, and replaces the surface only once nothing else holds the keyboard; a
-selection the person makes ends it, and one that fails leaves the machine's card. A cached remote
-surface whose Client has not noticed the loss comes back the same way once it is shown again; one
-whose Client retired while hidden is replaced by the selection's own connection.
-
-The local surface comes back by itself too once its Server connection ends. For up to 150 seconds
+The surface comes back by itself once its Server connection ends. For up to 150 seconds
 the TUI connects only, starting nothing, and opens the Workspace it showed once a Server serves the
 Session again: the one a restart handed it to, or one someone started. The status line reads
 Reconnecting… meanwhile. A Session the automatic update's idle move ended names the version it moved
@@ -2207,63 +1907,13 @@ leaves the lost connection's status once the wait ends; a selection the person m
 the build offers the [Session switcher](session-switcher.md#in-the-tui), a Session read as stopped
 shows its stopped page instead, with no status, while the wait goes on beneath it.
 
-While the machine on screen reads `reconnecting`, `offline`, `needs-login` or `login-failed`, a
-card replaces its terminals in the terminal area: a title for the state (`Connection lost`,
-`devbox is offline`, `devbox needs login`), what Settings › Machines says of it (a lost connection
-says it is being made again and that its terminals keep running), the state's action (`Retry now`,
-`Retry` or `Log in`, on Enter, but never Install or Update, which only the machine's Status row and
-the add form offer) and `Not now` (Esc), which keeps the terminals in view until the
-state changes. The action chooses the machine again, so the hub tries at once and a login asks this
-TUI. Choosing a Workspace or Agent of a machine that is not connected shows the same card for that
-machine, `Connecting to devbox…` while the hub connects it, until the choice lands, another choice
-is made, or `Not now` gives it up; a choice that fails keeps the card. While the card shows it
-holds the keyboard and the pointer, and no key reaches the terminals beneath it.
-
-Saved machines that need a login nobody is asked for, other than the one whose card says so, are
-one notice on the status line that never takes the keyboard: `devbox needs login · Ctrl+b Shift+M
-Machines`, or `3 machines need login` for several, naming the key bound to Settings › Machines.
-Showing that page puts the notice away until another machine needs a login.
-
-Agents on the connected machines other than the one on screen notify as local ones do, under the
-same profile, delay and transitions, with the machine's name beside the Workspace as the sidebar
-writes it (`Workspace api @devbox`). Every connected machine's Agents are read while notifications
-or sound are on, whatever the sidebar shows. The Agent rows' seen state is this Client's: a
-machine's first read, and the machine that comes into view, are a fresh baseline, so a switch
-raises nothing; no frame acknowledges another machine's Agent, so its notification waits only for
-the delay. Opening the card chooses that Agent as its sidebar row does, through the machine's card
-while it connects; the machine on screen is the Session's to notify and open. `orchbee notification
-show` in another connected machine's Session shows here as on a Client attached to it: each such
-machine's connection listens to the Session its Agents were read from, an ordinary inbox that counts
-nowhere else.
-
-Local Panels use their own connection and are untouched. Each connection's threads, credit and pipe
-are its own, and the UI loop never reads a channel, so one slow remote never stalls input or drawing
-for local work or another Machine.
-
-The Client connection actor owns replacement admission after EOF and never replays submitted
-frames. Each Workbench Client surface holds one claim on its carrier, and only the last released
-claim performs the shutdown. The observer promotes its initial admission before cloning any
-retained or published origin; secondary query/control lanes are logical scopes on that carrier.
-Buffers are bounded and backpressure pauses reads. No port forwarding is added.
-
-A refusal that needs the user to change one side (`environment-mismatch`, `initiator-too-old`, `initiator-too-new` or a Session before the handshake, `fingerprint-mismatch`) is a typed `Refusal` that discovery keeps with the Machine, so selection names it instead of the generic failure, the row shows the side's state word, and automatic restarts never repeat it. Capacity, stopping, and timeout refusals stay transient: the observer starts again under the retry policy.
-
-The picker owns keyboard and mouse input while open. Escape cancels; Enter and
-click choose an exact painted identity. Resizing or catalog replacement invalidates
-painted rows; pasted text and the remainder of a closing input packet cannot leak
-into the underlying terminal. Each asynchronous attempt has an identity and a
-cancellation owner; stale completion cannot switch the active machine.
-
 ## Automatic machine discovery
 
 The running Windows, macOS or Linux TUI reconciles enabled profiles by ID, connection and Session; a connection
-kind this build does not know is never observed, and the picker lists that machine as Unsupported
-without offering it as a choice. Each endpoint generation owns at most one observer, cancellation
-flag and latest-event slot. Disabled, removed and replaced entries cancel their observers, and
-retired threads are joined before their slots are reused. Corrupt catalog input suspends all
-discovery without changing the current terminal surface. Renaming preserves connection identity.
-No observer creates a terminal, claims control, changes focus, starts a Session or installs
-software.
+kind this build does not know is never reached, and the machine reads Unsupported. Corrupt catalog
+input suspends all discovery without changing the current terminal surface. Renaming preserves
+connection identity. Discovery creates no terminal, claims no control, changes no focus and starts
+no Session.
 
 ### State words
 
@@ -2281,7 +1931,7 @@ localization words them, so every interface says the same.
 
 | State                                                     | Detail                                                                                                                                                                                                                                                                                     | Action                                                         |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| `online`                                                  | The remote's Orchbee version, what its Session holds, and up to three Project or Workspace names                                                                                                                                                                                           | Open                                                           |
+| `online`                                                  | The remote's Orchbee version                                                                                                                                                                                                                                                               | Open                                                           |
 | `connecting`                                              | None                                                                                                                                                                                                                                                                                       | None                                                           |
 | `installing`                                              | How many megabytes of the copy reached the remote, or that the release just installed is starting                                                                                                                                                                                          | None                                                           |
 | `reconnecting`                                            | The cause, worded as for `offline`, or the lost link, and the time of the next attempt                                                                                                                                                                                                     | Retry now                                                      |
@@ -2299,28 +1949,6 @@ localization words them, so every interface says the same.
 The host shows a port only when the target names one, since the `ssh` configuration may name
 another. Times are local hours and minutes; a system without a local clock shows none.
 
-### Observers
-
-Where a saved machine joins that computer's own Session, which a build where remote nodes run no longer does, for each Machine the hub reads `online`, one observer connects through the [Session carrier](#session-carrier) and keeps one Workbench state subscription. It accepts the initial correlated snapshot and subsequent pushed values; it does not reread on a timer. A summary supplies the Machine's Workspaces only while the shared connection's application-progress deadline remains current. The [carrier contract](../../orchbee-server/README.md#multiplexed-client-delivery) owns the read probe and its resource and correlation bounds. Probe failure withdraws freshness without proving that the Server has died. Gap/Disconnected withdraw the summary and retain the same observer while the actor rebuilds its subscription; only a fresh snapshot restores it.
-
-Workspace navigation and its count use canonical ordered Workspaces, including empty Workspaces.
-Local sidebar checkpoints and remote summaries preserve those same Workspace identities.
-
-- **Start and end.** An observer starts when the hub reads the Machine `online` and ends when the
-  hub reads anything else, or when the record is disabled, removed or replaced. The hub owns every
-  connection attempt and its retries; an observer never brings a Machine `online`.
-- **Failure.** An observer that fails while the hub still reads `online` starts again under the
-  [retry policy](#carrying-a-machine). A typed refusal, a denied snapshot, a malformed answer and a
-  terminal carrier rejection hold the Machine without automatic restarts until a selection asks
-  again or the hub reads it `online` anew.
-- **Fences.** Catalog generations fence all results, including a removed/re-added ID; a one-slot
-  mailbox coalesces observations without an unbounded history. An admitted observer retains its
-  carrier through failure delivery; the UI clears its cached origin and both collectors retire
-  their cached sources/subscriptions before acknowledging retirement. The observer clears its
-  mailbox and releases its last carrier guard on its own thread. There is one observer per catalog
-  record; shutdown cancels and joins every observer, and asks the holder to stop without
-  joining it.
-
 ### Selection
 
 The centered machine picker is a capturing overlay. Remote labels are data and cannot supply terminal control bytes.
@@ -2334,39 +1962,26 @@ a changed episode, query, filter, order or catalog fails closed, while copy, sta
 theme and pointer-only refreshes do not change semantic authority. List wheel moves
 only the viewport and never changes the selection; the next key returns the viewport
 to the selection, and `Enter` accepts only a selection inside the painted viewport,
-so an `Enter` after scrolling it away only reveals it. A remote surface, the one on screen or a
-cached one, is reused only while the hub, through a live attachment, reads its Machine `online`: a
-Client learns of a lost link only when a request it sent runs out its deadline, seconds after a
-Disconnect or a lost link, so its own status never decides reuse. Explicit
-selection of a Machine the hub does not read `online` asks the hub to `connect` it, with origin
-`user`, so the login's questions come to this TUI; the request joins the hub's attempt or starts
-one at once. While the holder reaches no hub, the selection asks it for one, a
-person's act that starts a hub even after a stop, and waits for it within the same bound.
-Selection waits at most 60 seconds for the Machine `online` and a
-fresh observer, reuses the observer's admitted origin on a logical lane of the same carrier, and
-commits only a drawable candidate. Time a login question waits for the person does not count
-against those 60 seconds. A `connect` that ends without `online` fails the selection at once with
-the generic failure, or with how the login ended when the login decided it; an attachment the selection asked for that fails, or a lasting
-failure, fails it with the hub message. The row keeps its word, and a picker still open stays on
-screen in a new episode with the reason.
-Selection
-failure, expiry or Escape preserves the current surface. Escape cancels the selection, while
-discovery continues. Retry applies only to observations, never submitted terminal input or Client
-mutations.
+so an `Enter` after scrolling it away only reveals it. Escape preserves the current surface.
+
+The picker owns keyboard and mouse input while open. Escape cancels; Enter and
+click choose an exact painted identity. Resizing or catalog replacement invalidates
+painted rows; pasted text and the remainder of a closing input packet cannot leak
+into the underlying terminal. Each asynchronous attempt has an identity and a
+cancellation owner; stale completion cannot switch the active machine.
 
 ## Cross-machine workspace navigation
 
-The machine picker has Machines, Workspaces and Agents modes. Every build withholds the sidebar Search entry and its key until search is finished, while the Machines action opens Settings › Machines; see [withheld search](tui-shell-layout.md#withheld-search). Workspaces combines Local's last accepted canonical navigation with fresh enabled remote observations; rows carry machine identity, Session ID and a stable Workspace/context ID pair. Nullable Project membership is metadata, not part of selection identity, and labels and row positions never route a selection. Duplicate names are allowed, so same-named Workspaces show their names alone, as in the Sidebar, and the selected result's details name its Project or Ungrouped and the tail of its observed directory, which tells same-named results apart. Filtering never changes the main sidebar, and the query field's position does not move when the number of matches changes. Local retained navigation is a candidate list, not proof of remote liveness; offline or stale remote contexts are not selectable. Renaming, regrouping or reordering preserves selection identity; removal invalidates painted hits and cannot retarget a pending selection.
+The machine picker has Machines, Workspaces and Agents modes. Every build withholds the sidebar Search entry and its key until search is finished, while the Machines action opens Settings › Machines; see [withheld search](tui-shell-layout.md#withheld-search). Workspaces lists this Session's last accepted canonical navigation; rows carry the Session ID and a stable Workspace/context ID pair. Nullable Project membership is metadata, not part of selection identity, and labels and row positions never route a selection. Duplicate names are allowed, so same-named Workspaces show their names alone, as in the Sidebar, and the selected result's details name its Project or Ungrouped and the tail of its observed directory, which tells same-named results apart. Filtering never changes the main sidebar, and the query field's position does not move when the number of matches changes. Renaming, regrouping or reordering preserves selection identity; removal invalidates painted hits and cannot retarget a pending selection.
 
-Context selection inside an explicitly opened picker uses a separately admitted native lane, including
-when the destination machine is already active or cached. The candidate reads a
+Context selection inside an explicitly opened picker uses a separately admitted native lane. The
+candidate reads a
 fresh snapshot and verifies the exact Session and context before any attachment.
 This path never creates a terminal as a navigation side effect. A vanished/replaced target fails without selecting a fallback. An empty
 context bootstraps Empty membership with no viewer or terminal; normal create
 actions remain available after switching. The mailbox allocates a fresh generation
-for empty and populated bootstrap alike. Startup reads canonical Workspace membership. Every machine candidate supplies an explicit
-startup deadline; remote observation deadlines never become terminal startup
-authority implicitly.
+for empty and populated bootstrap alike. Startup reads canonical Workspace membership. Every
+candidate supplies an explicit startup deadline.
 
 Workspace activation from the sidebar never opens a picker. A selection episode
 has its own generation and origin; connection progress and cancellation do not
@@ -2379,11 +1994,6 @@ an idle exact-current activation has no effect. The waiting slot expires after
 60 seconds. Escape or explicitly opening a picker discards unadmitted sidebar
 work; an already accepted Session transition retains its existing settlement
 contract. A direct failure uses a localized status notice, never an implicit picker.
-
-Cross-machine sidebar activation uses the candidate handoff below with the picker
-closed. A newer selection or cancellation invalidates the old episode before any
-late completion can install a surface. Explicit picker selection keeps its
-existing input capture and Escape behavior.
 
 Queued selection freezes endpoint and destination identity. A candidate replaces
 the current surface only after the selected context is drawable; failure, timeout
@@ -2406,8 +2016,7 @@ replacement.
 
 ## Cross-machine Agent navigation
 
-Agents mode combines on-demand physical Agent observations from Local and fresh,
-enabled remote machines. Each complete read joins a native Workbench snapshot to
+Agents mode reads on-demand physical Agent observations of this Session. Each complete read joins a native Workbench snapshot to
 bounded physical state batches at one Workbench/report revision. Missing,
 unavailable or stale observations are distinct from a successful empty list.
 Only observations with a reported Agent label become rows; primary and child
@@ -2455,18 +2064,16 @@ All reads share the existing deadline, row and serialized-state byte bounds.
 Agent and authority facts guard effective metadata; display titles/providers/state
 labels and tokens never replace the physical navigation target.
 
-`Ctrl+b {` or `Ctrl+b }` requests previous/next Agent across machines; the configured
+`Ctrl+b {` or `Ctrl+b }` requests the previous or next Agent; the configured
 `previous_agent`/`next_agent` actions use the same projector over every Agent the active source
 view admits, whatever status filter or query the picker shows. An eight-second intent
 waits for bounded observations, wraps relative to the exact current member, chooses
 last/first if it is absent, and excludes unavailable rows. Nothing shows while it waits, and keys
 keep reaching the terminal; another choice cancels it. Empty lists, an intent that finds no Agent
 within the eight seconds and a single already-focused target change nothing, as in the GUI. Either
-way the Agent is chosen as its sidebar row is: on the current machine it is revalidated on a lane of
-the current Session, then reached by that Session's own navigation, with no new connection; on
-another machine it uses the separately admitted, revalidated, drawable candidate, behind the
-machine's card while that machine is not connected. Both preserve the previous surface on
-failure.
+way the Agent is chosen as its sidebar row is: it is revalidated on a lane of the current Session,
+then reached by that Session's own navigation, with no new connection, and a failure preserves the
+previous surface.
 
 ## Source-owned Agent views
 

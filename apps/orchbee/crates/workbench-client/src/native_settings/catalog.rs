@@ -295,7 +295,7 @@ impl Group {
                 Row::MachineFree,
                 Row::MachinePassword,
             ],
-            Self::MachineEnd => vec![Row::MachineStop, Row::MachineRemove],
+            Self::MachineEnd => vec![Row::MachineRemove],
             // Its rows come from the facts the TUI reports.
             Self::Lent => Vec::new(),
         }

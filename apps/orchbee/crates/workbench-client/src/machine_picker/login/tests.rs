@@ -251,7 +251,7 @@ fn squeezed(text: &str) -> String {
 /// The picker as the person left it, without the overlay over it.
 fn beneath(picker: &Picker) -> Picker {
     let mut picker = picker.clone();
-    picker.forget_login();
+    picker.login = None;
     picker
 }
 

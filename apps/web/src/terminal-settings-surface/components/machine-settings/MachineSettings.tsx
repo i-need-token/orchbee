@@ -123,7 +123,6 @@ export function MachineSettings({
 						machine={machine}
 						machines={machines}
 						passwords={view.passwords}
-						stops={view.joinsSessions}
 						onUpdateThisComputer={onUpdateThisComputer}
 					/>
 				</SettingsChildPage>
@@ -135,7 +134,7 @@ export function MachineSettings({
 
 /** What a connected machine has free, or else its state word in its tone. */
 function ListValue({ machine }: { readonly machine: TerminalSettingsMachine }): React.ReactNode {
-	if (machine.state === 'online' && !machine.stopping) {
+	if (machine.state === 'online') {
 		return <span className={styles['value']}>{machine.capacity.summary}</span>;
 	}
 	return <MachineStateWord machine={machine} />;

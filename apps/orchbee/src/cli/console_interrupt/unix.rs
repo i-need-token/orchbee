@@ -1,25 +1,16 @@
 //! The optional console-command capability refuses without installing a Unix signal policy. The
 //! release and saved-machine commands on macOS and Linux borrow the source owner's interrupt pair
-//! instead, latched, and a routed command reads its declared document through the source owner's
-//! reader.
+//! instead, latched.
 
 use super::NativeSignals;
 use std::io;
 
 /// No signal policy: the invocation keeps its inherited dispositions and never reports a signal.
-pub(super) struct Inherited {
-    /// The thread's signal mask when the command began, which the owed finalization restores as it
-    /// was, since nothing here changes it.
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
-    mask: nix::sys::signal::SigSet,
-}
+pub(super) struct Inherited;
 
-/// Keeps the inherited dispositions, recording the thread's signal mask on macOS and Linux.
+/// Keeps the inherited dispositions.
 pub(super) fn inherit() -> io::Result<Box<dyn NativeSignals>> {
-    Ok(Box::new(Inherited {
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
-        mask: nix::sys::signal::SigSet::thread_get_mask()?,
-    }))
+    Ok(Box::new(Inherited))
 }
 
 impl NativeSignals for Inherited {
@@ -34,12 +25,6 @@ impl NativeSignals for Inherited {
     }
     fn finish(self: Box<Self>) -> io::Result<Option<crate::cli::SourceFinalization>> {
         Ok(None)
-    }
-    fn into_finalization(self: Box<Self>) -> crate::cli::SourceFinalization {
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
-        return crate::cli::SourceFinalization::new(self.mask);
-        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-        crate::cli::SourceFinalization {}
     }
 }
 
@@ -96,19 +81,6 @@ impl NativeSignals for Latched {
             })
             .map_err(io::Error::from)
     }
-    fn into_finalization(self: Box<Self>) -> crate::cli::SourceFinalization {
-        self.signals.into_finalization()
-    }
-}
-
-#[cfg(any(target_os = "linux", target_os = "macos"))]
-pub(super) fn acquire_document(
-    path: Option<&str>,
-    limit: usize,
-    deadline: &mut std::time::Instant,
-    signals: &mut super::ArmedSignals,
-) -> Result<Vec<u8>, super::SourceFailure> {
-    crate::cli::source::acquire_document(path, limit, deadline, signals)
 }
 
 /// The source reader's view of a latched owner: a read error keeps its system code.
@@ -124,18 +96,4 @@ impl crate::cli::source::SignalWatch for super::ArmedSignals {
                 .map_or(nix::errno::Errno::EIO, nix::errno::Errno::from_raw)
         })
     }
-}
-
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
-pub(super) fn acquire_document(
-    _path: Option<&str>,
-    _limit: usize,
-    _deadline: &mut std::time::Instant,
-    _signals: &mut super::ArmedSignals,
-) -> Result<Vec<u8>, super::SourceFailure> {
-    Err(super::SourceFailure::Standard(
-        crate::cli::Failure::new(crate::cli::FailureKind::ServiceUnavailable).details(
-            crate::cli::stage_reason_details("platform", "unsupported-platform"),
-        ),
-    ))
 }

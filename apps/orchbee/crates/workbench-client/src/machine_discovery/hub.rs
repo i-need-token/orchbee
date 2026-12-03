@@ -8,11 +8,12 @@ mod holder;
 
 use holder as platform;
 
+/// The live hub owner: the holder and each request thread hold it, and the last of them closes it.
+pub(super) type Hub = Arc<orchbee_machine_hub_client::HubClient>;
+
 use crate::machine_overview::Blocked;
 use crate::{
     background_thread::BackgroundThread,
-    machine_carrier::Gate,
-    machine_carrier::Hub,
     machine_login::{Answer, Notice, Token},
     machines::ProfileId,
     ui_wakeup::UiWakeup,
@@ -22,7 +23,7 @@ use orchbee_machine_protocol::{
     capacity::Capacity,
     hub::{
         AnswerEndpoint, ConnectFailure, Draft, InstallOffer, MachineState, MachineStateName,
-        Remote, StopSessionOutcome, Tried,
+        Remote, Tried,
     },
 };
 use std::{
@@ -73,14 +74,6 @@ pub(super) enum Settled {
     Failed(Option<ConnectFailure>, Option<MachineStateName>),
 }
 
-/// A `stop-session` discovery asked for.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum Stop {
-    Pending(u64),
-    /// The hub's outcome; `None` when no answer came, so the outcome is unknown.
-    Done(Option<StopSessionOutcome>),
-}
-
 /// The facts the hub reported with a Machine's state besides the state itself.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct Reported {
@@ -94,8 +87,6 @@ pub(super) struct Reported {
 #[derive(Clone, Debug, Default)]
 pub(super) struct View {
     pub(super) reach: Reach,
-    /// Counts the owners the holder opened, so a carrier of an ended owner never reads online.
-    pub(super) epoch: u64,
     /// The hub's state of each catalog Machine it reported, by id; empty unless attached.
     pub(super) states: HashMap<String, MachineState>,
     /// The revision of the hub's last `catalog` event.
@@ -110,7 +101,6 @@ pub(super) struct View {
     pub(super) installs: HashMap<String, Vec<Tried>>,
     /// The add's draft `connect`: the Machine, the ask's number and how it settled.
     pub(super) added: Option<(String, u64, Settled)>,
-    pub(super) stops: HashMap<String, Stop>,
     /// What this computer (`None`) and each Machine had free when the hub last answered.
     pub(super) capacities: HashMap<Option<String>, Capacity>,
 }
@@ -249,22 +239,6 @@ impl Shared {
         (state.version != seen).then(|| (state.version, state.view.clone()))
     }
 
-    fn link(&self, epoch: u64) -> Option<Hub> {
-        let state = self.lock();
-        state
-            .link
-            .clone()
-            .filter(|_| state.view.epoch == epoch && state.view.reach == Reach::Attached)
-    }
-
-    fn online(&self, machine: &str, epoch: u64) -> bool {
-        let state = self.lock();
-        state.view.reach == Reach::Attached
-            && state.view.epoch == epoch
-            && state.view.states.get(machine).map(MachineState::name)
-                == Some(MachineStateName::Online)
-    }
-
     /// The `reload` the current attachment still owes the catalog the TUI read: once per
     /// revision, and only after the hub said which revision it reads.
     fn reload_due(&self) -> Option<Hub> {
@@ -278,28 +252,6 @@ impl Shared {
         }
         state.reloading = state.wanted;
         state.link.clone()
-    }
-}
-
-/// The owner of one attachment epoch, as an observer reaches it.
-#[derive(Clone)]
-pub(super) struct Link {
-    shared: Arc<Shared>,
-    epoch: u64,
-}
-
-impl Link {
-    /// The owner, while the epoch is current and its hub live.
-    pub(super) fn hub(&self) -> Option<Hub> {
-        self.shared.link(self.epoch)
-    }
-
-    /// Whether the hub reads `machine` online in this epoch, as its carrier asks per connection.
-    pub(super) fn gate(&self, machine: &ProfileId) -> Gate {
-        let shared = self.shared.clone();
-        let epoch = self.epoch;
-        let machine = machine.as_str().to_owned();
-        Arc::new(move || shared.online(&machine, epoch))
     }
 }
 
@@ -323,13 +275,6 @@ impl Holder {
 
     pub(super) fn read(&self, seen: u64) -> Option<(u64, View)> {
         self.shared.read(seen)
-    }
-
-    pub(super) fn link(&self, epoch: u64) -> Link {
-        Link {
-            shared: self.shared.clone(),
-            epoch,
-        }
     }
 
     /// Whether this client shows command logins; the hub is told at once when attached.
@@ -438,31 +383,10 @@ impl Holder {
         self.ask(machine, true, false)
     }
 
-    /// Asks the hub to stop `machine`'s remote Session; the view's `stops` holds the outcome.
-    pub(super) fn stop_session(&self, machine: &ProfileId) {
-        let mut number = 0;
-        self.shared.update(|state| {
-            number = state.next_ask;
-            state.next_ask = number.wrapping_add(1);
-            state
-                .view
-                .stops
-                .insert(machine.as_str().to_owned(), Stop::Pending(number));
-        });
-        platform::stop_session(&self.shared, machine.as_str().to_owned(), number);
-    }
-
     /// Asks the hub what `machine`, this computer for `None`, has free, unless that ask is still
     /// unanswered; the view's `capacities` holds the answer.
     pub(super) fn capacity(&self, machine: Option<&ProfileId>) {
         platform::capacity(&self.shared, machine.map(|id| id.as_str().to_owned()));
-    }
-
-    /// Forgets the outcome of `machine`'s stop once it was read.
-    pub(super) fn forget_stop(&self, machine: &ProfileId) {
-        self.shared.update(|state| {
-            state.view.stops.remove(machine.as_str());
-        });
     }
 
     /// The login notices that came since the last call, in order.

@@ -207,18 +207,11 @@ fn action_availability(
         return ActionAvailability::Hidden;
     }
     // Where remote nodes run, every level changes its machine within its Session, once the
-    // Session serves that and another machine is saved. Elsewhere only a Workspace moves, to
-    // another computer's Session.
-    if action == MenuAction::ChangeMachine
-        && !if orchbee_machine_hub_client::nodes() {
-            facts.machine_placement
-        } else {
-            matches!(target, Target::Workspace { .. } | Target::Global)
-        }
-    {
+    // Session serves that and another machine is saved.
+    if action == MenuAction::ChangeMachine && !facts.machine_placement {
         return ActionAvailability::Hidden;
     }
-    // The global row moves the Workspace in use.
+    // The global row changes the machine of the Workspace in use.
     if matches!(target, Target::Global)
         && action == MenuAction::ChangeMachine
         && state.is_none_or(|state| {
@@ -2359,24 +2352,20 @@ impl WorkbenchClientUi {
             self.open_child_action_menu(child, action, pointer_released);
             return None;
         }
-        // The machine manager runs a move to another computer's Session, and where remote nodes
-        // run this Client changes the level's machine itself; choosing where the level runs
-        // changes nothing.
+        // Where remote nodes run, this Client changes the level's machine itself; choosing where
+        // the level runs changes nothing.
         if let MenuAction::MoveToMachine(index) = action {
             if machines::unavailable(intent, &action).is_some() {
                 self.fail_action_menu();
                 return None;
             }
             let change = self.machine_choice(intent, index);
-            let request = machines::request(intent, index, self.state.as_ref());
             self.menus.menu.take()?;
             self.menus.end();
-            if orchbee_machine_hub_client::nodes() {
-                if let Some(change) = change {
-                    self.change_machine(change);
-                }
-            } else if request.is_some() {
-                self.machine_request = request;
+            if orchbee_machine_hub_client::nodes()
+                && let Some(change) = change
+            {
+                self.change_machine(change);
             }
             return None;
         }

@@ -1,6 +1,6 @@
 //! The holder thread and its request threads. A request thread holds the owner only for
 //! its request, and never the shared lock while it waits.
-use super::{Ask, Hub, Reach, Reported, Settled, Shared, State, Stop};
+use super::{Ask, Hub, Reach, Reported, Settled, Shared, State};
 use crate::{
     background_thread::BackgroundThread,
     machine_login::{self, Answer, Delivery, Token},
@@ -52,9 +52,6 @@ const CONNECT: Duration = Duration::from_secs(60);
 const REQUEST: Duration = Duration::from_secs(60 * 60);
 /// How long a `dismiss` or a `disconnect` may take.
 const DISMISS: Duration = Duration::from_secs(3);
-/// How long the hub may take to answer `stop-session`: its run watches the Session for 65
-/// seconds, and the exchange in progress then takes at most 30 more.
-const STOP: Duration = Duration::from_secs(120);
 /// How long a `capacity` request may take: the hub answers within its own 2-second wait.
 const CAPACITY: Duration = Duration::from_secs(4);
 
@@ -283,7 +280,6 @@ fn attach(
     shared.update(|state| {
         state.link = Some(client.clone());
         state.view.reach = Reach::Attached;
-        state.view.epoch = state.view.epoch.wrapping_add(1);
         state.view.forget();
         state.reloading = None;
         state.attempts.asked = false;
@@ -299,7 +295,7 @@ fn attach(
         state.view.reach = Reach::Attaching;
         state.view.forget();
     });
-    // A carrier or request thread may still hold the owner; the last of them closes it.
+    // A request thread may still hold the owner; the last of them closes it.
     drop(client);
     match left {
         Left::Stop | Left::Asked => Next::Start,
@@ -618,47 +614,6 @@ pub(super) fn restate(shared: &Arc<Shared>) {
                 let _reply = client.request(Request::Attach(attach), Instant::now() + DISMISS);
             }
         });
-}
-
-/// Asks the hub to stop `machine`'s remote Session and records the outcome of stop `number`.
-pub(super) fn stop_session(shared: &Arc<Shared>, machine: String, number: u64) {
-    let link = shared.lock().link.clone();
-    let shared_for_thread = shared.clone();
-    let key = machine.clone();
-    let settle = move |state: &mut State, outcome| {
-        if state.view.stops.get(&key) == Some(&Stop::Pending(number)) {
-            state.view.stops.insert(key.clone(), Stop::Done(outcome));
-        }
-    };
-    let (Some(client), Ok(id)) = (link, MachineId::new(&machine)) else {
-        // No hub carries the Machine now, so nothing was asked of its Session.
-        shared.update(|state| {
-            settle(
-                state,
-                Some(orchbee_machine_protocol::hub::StopSessionOutcome::NotOnline),
-            )
-        });
-        return;
-    };
-    let settle_here = settle.clone();
-    let started = thread::Builder::new()
-        .name("orchbee-machine-stop".into())
-        .spawn(move || {
-            let outcome =
-                match client.request(Request::StopSession { machine: id }, Instant::now() + STOP) {
-                    Ok(Reply::StopSession(outcome)) => Some(outcome),
-                    _ => None,
-                };
-            shared_for_thread.update(|state| settle(state, outcome));
-        });
-    if started.is_err() {
-        shared.update(|state| {
-            settle_here(
-                state,
-                Some(orchbee_machine_protocol::hub::StopSessionOutcome::NotOnline),
-            )
-        });
-    }
 }
 
 /// Asks the hub what `machine`, this computer for `None`, has free, and keeps the answer in the

@@ -74,8 +74,8 @@ const SESSION_FILES: &[&str] = &[
     "tui-position.json",
     TUI_POSITION_LOCK,
     "tui-position.pending",
-    // The Session's saved machines and what it last saw of their Workspaces, each with its lock
-    // and staging file.
+    // The Session's saved machines with their lock and staging file, and what an earlier release
+    // last saw of their Workspaces, which no release reads now.
     "machines.json",
     "machines.lock",
     "machines.pending",

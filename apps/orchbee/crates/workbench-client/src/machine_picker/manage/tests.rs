@@ -12,6 +12,7 @@ use crate::terminal_input::{
     TerminalInputUnavailable,
 };
 use crate::workbench_client::input::InputAction;
+use orchbee_machine_protocol::hub::MachineStateName;
 use std::time::Instant;
 
 const MACHINE: &str = "0123456789abcdef0123456789abcdef";

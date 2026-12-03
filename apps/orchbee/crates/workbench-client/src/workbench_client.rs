@@ -113,11 +113,6 @@ impl mailbox::MailboxClock for crate::local_client::LocalOperationClock {
 }
 
 impl ClientBackend {
-    fn native(&self) -> Option<&ui::WorkbenchClientUi> {
-        match self {
-            Self::Native(native) => Some(native),
-        }
-    }
     fn native_mut(&mut self) -> Option<&mut ui::WorkbenchClientUi> {
         match self {
             Self::Native(native) => Some(native),
@@ -482,13 +477,6 @@ impl WorkbenchClient {
             .is_some_and(|native| native.observe_machine_change(facts))
     }
 
-    /// The move the person chose in a Change machine list, once.
-    pub fn take_machine_change_request(&mut self) -> Option<crate::machine_change::Request> {
-        self.backend
-            .native_mut()
-            .and_then(|native| native.take_machine_change_request())
-    }
-
     /// The question a terminal's restart on another machine asks before it stops a program, once.
     pub fn take_machine_question(&mut self) -> Option<crate::machine_change::Question> {
         self.backend
@@ -710,13 +698,6 @@ impl WorkbenchClient {
             && view.notifications.empty()
     }
 
-    /// Whether an explicit notification from another machine's Session may land now.
-    pub fn explicit_notifications_accepting(&self, view: &crate::client_view::ClientView) -> bool {
-        self.backend
-            .native()
-            .is_some_and(|native| Self::accepting_explicit(native, view))
-    }
-
     pub fn automatic_notifications_tick(
         &mut self,
         view: &mut crate::client_view::ClientView,
@@ -731,18 +712,10 @@ impl WorkbenchClient {
                     || ui::notification_available(view, Some(native.view())));
             let session = view.sessions.notification_label().map(str::to_owned);
             let session = session.as_deref();
-            // The Session on screen first, then the Agents on the other machines, then those of
-            // this computer's Sessions in the background.
+            // The Session on screen first, then the Agents of this computer's Sessions in the
+            // background.
             if let Some((delivery, message, target, event)) = native
                 .take_agent_notification(locale, automatic_accepting, session)
-                .or_else(|| {
-                    view.machines.take_remote_notification(
-                        locale,
-                        automatic_accepting,
-                        std::time::Instant::now(),
-                        session,
-                    )
-                })
                 .map(|(delivery, message, target, event)| {
                     (delivery, message, target.map(CardTarget::Agent), event)
                 })

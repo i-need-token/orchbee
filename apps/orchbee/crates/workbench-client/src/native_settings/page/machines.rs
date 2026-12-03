@@ -30,8 +30,6 @@ pub(crate) struct Machines {
 pub(in crate::native_settings) struct Listing {
     /// The machine whose page is open.
     machine: Option<String>,
-    /// The first Enter on Stop its terminals asked; the second stops them.
-    pub(in crate::native_settings) confirm_stop: bool,
     /// The list's filter, which applies past the threshold.
     query: String,
     /// Every saved machine's ID, in the facts' order.
@@ -66,15 +64,14 @@ struct RemoveConfirmation {
 pub(crate) const STATUS_LINES: usize = 8;
 
 impl Listing {
-    /// Whether a confirmation holds the keyboard: stopping a machine's terminals, removing a
-    /// machine, or reclaiming a Lent row's terminals.
+    /// Whether a confirmation holds the keyboard: removing a machine, or reclaiming a Lent row's
+    /// terminals.
     pub(in crate::native_settings) const fn confirming(&self) -> bool {
-        self.confirm_stop || self.confirm_reclaim.is_some() || self.confirm_remove.is_some()
+        self.confirm_reclaim.is_some() || self.confirm_remove.is_some()
     }
 
     /// Drops the confirmation the page shows.
     pub(in crate::native_settings) fn cancel_confirmation(&mut self) {
-        self.confirm_stop = false;
         self.confirm_reclaim = None;
         self.confirm_remove = None;
     }
@@ -108,7 +105,6 @@ impl Listing {
 
     /// Leaving a machine's page: the list focuses that machine's row wherever it now is.
     pub(in crate::native_settings) fn leave_page(&mut self, row: &mut Row) {
-        self.confirm_stop = false;
         self.confirm_remove = None;
         if let Some(id) = self.machine.take()
             && let Some(listed) = self.row_of(&id)
@@ -150,12 +146,12 @@ pub(in crate::native_settings) fn entries(page: &PageState) -> Option<Vec<Entry>
             if listing.passwords {
                 entries.push(Entry::Setting(Row::MachinePassword));
             }
-            entries.extend([Entry::End, Entry::Heading(Group::MachineEnd)]);
-            // Where remote nodes run, the machine's own Session is not this one's to stop.
-            if orchbee_machine_hub_client::joins_remote_sessions() {
-                entries.push(Entry::Setting(Row::MachineStop));
-            }
-            entries.extend([Entry::Setting(Row::MachineRemove), Entry::End]);
+            entries.extend([
+                Entry::End,
+                Entry::Heading(Group::MachineEnd),
+                Entry::Setting(Row::MachineRemove),
+                Entry::End,
+            ]);
             Some(entries)
         }
         Page::General if page.category == Category::Machines && page.filter.text().is_empty() => {
@@ -192,19 +188,17 @@ pub(in crate::native_settings) fn entries(page: &PageState) -> Option<Vec<Entry>
 }
 
 /// Whether a row of Settings › Machines acts now; `None` for every other row. Status acts while
-/// it offers an action, Saved password while the store can be used, Stop while the machine is
-/// online, nothing acts on a machine whose terminals are being stopped or that the Session
-/// releases for its removal, Remove waits while another machine's removal runs, and a Lent row
-/// acts until its reclaim runs.
+/// it offers an action, Saved password while the store can be used, nothing acts on a machine
+/// that the Session releases for its removal, Remove waits while another machine's removal runs,
+/// and a Lent row acts until its reclaim runs.
 pub(in crate::native_settings) fn enabled(
     page: &PageState,
     machines: &Machines,
     row: Row,
 ) -> Option<bool> {
     let shown = machines.machine(page.machines.machine.as_deref());
-    let idle = shown.is_some_and(|machine| {
-        !machine.stopping && machines.removing.as_deref() != Some(machine.id.as_str())
-    });
+    let idle =
+        shown.is_some_and(|machine| machines.removing.as_deref() != Some(machine.id.as_str()));
     Some(match row {
         Row::AddMachine
         | Row::FindMachine
@@ -221,9 +215,6 @@ pub(in crate::native_settings) fn enabled(
         Row::MachineRemove => idle && machines.removing.is_none(),
         Row::MachineStatus => idle && shown.is_some_and(|machine| machine.action().is_some()),
         Row::MachinePassword => idle && machines.facts.passwords,
-        Row::MachineStop => {
-            idle && shown.is_some_and(|machine| machine.state == MachineState::Online)
-        }
         _ => return None,
     })
 }
@@ -306,22 +297,15 @@ impl PageState {
             .and_then(|id| facts.machines.iter().find(|machine| &machine.id == id));
         listing.online = shown.is_some_and(|machine| machine.state == MachineState::Online);
         listing.shown = shown.cloned();
-        // A stop that can no longer happen asks no more.
-        if !shown.is_some_and(|machine| machine.state == MachineState::Online && !machine.stopping)
-        {
-            listing.confirm_stop = false;
-        }
         // A removal's confirmation states this Session's terminals on the machine as they now
         // are; once none runs there, Remove asks no more.
         if let Some(asked) = &mut listing.confirm_remove {
-            match shown
-                .filter(|machine| !machine.stopping)
-                .and_then(|machine| {
-                    machine
-                        .session_terminals
-                        .filter(|terminals| terminals.count > 0)
-                        .map(|terminals| (machine, terminals))
-                }) {
+            match shown.and_then(|machine| {
+                machine
+                    .session_terminals
+                    .filter(|terminals| terminals.count > 0)
+                    .map(|terminals| (machine, terminals))
+            }) {
                 Some((machine, terminals)) => {
                     asked.label.clone_from(&machine.label);
                     asked.terminals = terminals;
@@ -474,7 +458,6 @@ impl Editor {
                     return true;
                 };
                 page.machines.machine = Some(machine.id.clone());
-                page.machines.confirm_stop = false;
                 page.machines.confirm_remove = None;
                 page.enter_page(Page::Machine, Row::MachineName);
                 page.follow_machines(&machines.facts);
@@ -519,17 +502,6 @@ impl Editor {
             Row::MachinePassword => {
                 if let Some(machine) = shown {
                     machines.request = Some(Request::ForgetPassword(machine.id));
-                }
-            }
-            // The first Enter states what stops; the second stops it.
-            Row::MachineStop => {
-                if let Some(machine) = shown {
-                    if page.machines.confirm_stop {
-                        page.machines.confirm_stop = false;
-                        machines.request = Some(Request::Stop(machine.id));
-                    } else {
-                        page.machines.confirm_stop = true;
-                    }
                 }
             }
             // Where removing the machine stops this Session's terminals, the first Enter states how
@@ -683,10 +655,6 @@ impl<'a> PageView<'a> {
     /// The Lent group's Session at `index` in the facts' order.
     pub(crate) fn listed_lent(self, index: u16) -> Option<&'a Lent> {
         self.machines.facts.lent.get(usize::from(index))
-    }
-
-    pub(crate) const fn confirm_stop(self) -> bool {
-        self.state.machines.confirm_stop
     }
 
     /// Whether the first Enter on `lent`'s row asked to reclaim its terminals.

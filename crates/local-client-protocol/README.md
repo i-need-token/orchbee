@@ -83,12 +83,8 @@ process; Linux, macOS and Windows have a stop adapter. On Linux and macOS the st
 exchanges share the Client admission deadline adapter: the offer's answer is due within the
 candidate deadline and the result within the caller's, and a wake descriptor cancels either.
 
-`exchange_session_stop_before` dials the endpoint and runs one stop or status exchange through
-`exchange_session_stop_over`, which is the exchange alone over a byte stream its caller already
-joined to a Session's Client endpoint and bounds itself: the offer, the request once answered, and
-its result. The machine hub uses it over a link `session` channel to stop a remote Session as an
-admitted Client of that Session does. Its caller's hook runs between the answer and the request's
-write, and a failure keeps whether the request was submitted.
+`exchange_session_stop_before` dials the endpoint and runs one stop or status exchange: the offer,
+the request once answered, and its result. A failure keeps whether the request was submitted.
 
 ## Connecting adapter
 

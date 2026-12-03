@@ -14,8 +14,6 @@ const CapacitySchema = z.strictObject({
 	summary: z.string(),
 });
 
-const CountSchema = z.number().int().nonnegative().nullable();
-
 const MachineSchema = z.strictObject({
 	action: z
 		.strictObject({
@@ -33,23 +31,16 @@ const MachineSchema = z.strictObject({
 		})
 		.nullable(),
 	address: z.string().nullable(),
-	agents: CountSchema,
 	capacity: CapacitySchema,
-	card: z.strictObject({ lines: z.array(z.string()), notNow: z.string(), title: z.string() }),
 	color: MachineColorSchema,
 	label: z.string(),
 	lines: z.array(z.string()),
 	machine: z.string(),
-	notConnected: z.string(),
 	removeDescription: z.string(),
 	state: z.string(),
 	status: z.string(),
-	stopConfirmation: z.string(),
-	stopping: z.boolean(),
-	terminals: CountSchema,
 	version: z.string().nullable(),
 	word: z.string(),
-	workspaces: CountSchema,
 });
 
 const LoginSchema = z.strictObject({
@@ -107,7 +98,7 @@ const OfferSchema = z.strictObject({
 });
 
 /** Change machine's list in the order it takes when it opens: This computer (null), then by band. */
-const ChangeRowsSchema = z.array(
+const PlacementRowsSchema = z.array(
 	z.strictObject({
 		band: z.enum(['login', 'low', 'room', 'unusable']),
 		machine: z.string().nullable(),
@@ -128,22 +119,7 @@ const ViewSchema = z.strictObject({
 	}),
 	added: z.string().nullable(),
 	catalog: z.enum(['read', 'unreadable']),
-	change: z
-		.strictObject({
-			labels: z.strictObject({
-				find: z.string(),
-				heading: z.string(),
-				here: z.string(),
-				manage: z.string(),
-				noMatch: z.string(),
-				note: z.string(),
-				title: z.string(),
-			}),
-			rows: ChangeRowsSchema,
-		})
-		.nullable(),
 	hub: z.string().nullable(),
-	joinsSessions: z.boolean(),
 	lent: z.array(
 		z.strictObject({
 			confirmation: z.string(),
@@ -157,28 +133,6 @@ const ViewSchema = z.strictObject({
 	login: LoginSchema.nullable(),
 	offer: OfferSchema.nullable(),
 	machines: z.array(MachineSchema),
-	move: z.strictObject({
-		moved: z
-			.strictObject({
-				machine: z.string().nullable(),
-				number: z.number().int().nonnegative(),
-				workspace: z.string(),
-			})
-			.nullable(),
-		notice: z.strictObject({ number: z.number().int().nonnegative(), text: z.string() }).nullable(),
-		pending: z.string().nullable(),
-		question: z
-			.strictObject({
-				cancel: z.string(),
-				files: z.string(),
-				move: z.string(),
-				question: z.number().int().nonnegative(),
-				sentence: z.string(),
-				title: z.string(),
-				workspace: z.string(),
-			})
-			.nullable(),
-	}),
 	notice: z.strictObject({ number: z.number().int().nonnegative(), text: z.string() }).nullable(),
 	passwords: z.boolean(),
 	placement: z
@@ -195,18 +149,9 @@ const ViewSchema = z.strictObject({
 				title: z.string(),
 				worktree: z.string(),
 			}),
-			rows: ChangeRowsSchema,
+			rows: PlacementRowsSchema,
 		})
 		.nullable(),
-	seen: z.array(
-		z.strictObject({
-			machine: z.string(),
-			projects: z.array(z.strictObject({ id: z.string(), name: z.string() })),
-			workspaces: z.array(
-				z.strictObject({ id: z.string(), name: z.string(), projectId: z.string().nullable() }),
-			),
-		}),
-	),
 });
 
 const ProcessRecordSchema = z.discriminatedUnion('kind', [

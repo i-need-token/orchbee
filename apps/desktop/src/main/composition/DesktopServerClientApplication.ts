@@ -3,15 +3,12 @@ import { hostname } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import {
-	DESKTOP_MACHINE_SESSION_IPC_CHANNEL,
-	DESKTOP_MACHINE_SESSION_REQUEST_IPC_CHANNEL,
 	DESKTOP_SERVER_CONNECTION_IPC_CHANNEL,
 	DESKTOP_SERVER_CONNECTION_PORT_ROLES,
 	DESKTOP_SERVER_CONNECTION_REQUEST_IPC_CHANNEL,
 	DESKTOP_SESSION_REJOIN_MILLISECONDS,
 	DESKTOP_WINDOW_CAPTION_IPC_CHANNEL,
 	DESKTOP_WINDOW_FAULT_IPC_CHANNEL,
-	DesktopMachineSessionRequestSchema,
 	DesktopServerConnectionDocumentSchema,
 	DesktopWindowCaptionColorSchema,
 	DesktopWindowFaultSiteSchema,
@@ -66,12 +63,7 @@ import {
 	readServerState,
 	type ServerStartAnswer,
 } from '../server-connection';
-import {
-	DesktopMachineSessions,
-	type DesktopMachineSessionAnswer,
-	type DesktopMachinesAttachment,
-	type DesktopMachinesProcess,
-} from '../remote-machines';
+import type { DesktopMachinesAttachment, DesktopMachinesProcess } from '../remote-machines';
 import type { DesktopSessionsAttachment, DesktopSessionsProcess } from '../session-switcher';
 import type { DesktopWindowStateAttachment, DesktopWindowStateOwner } from '../window-state';
 import type { DesktopWindowUpdateFocus, DesktopWindowUpdatePort } from '../window-update';
@@ -97,11 +89,6 @@ export interface DesktopServerClientApplicationOptions {
 	 * unknown; true when Desktop exits instead, and that document is never connected.
 	 */
 	readonly exitsOnFirstStartAnswer: (refusal: DesktopSessionRefusal | null) => boolean;
-	/**
-	 * The environment of each document's remote Session relays, which names the window's Session as
-	 * it is when the document connects.
-	 */
-	readonly machineEnvironment: () => NodeJS.ProcessEnv;
 	/**
 	 * The saved machines' process, which each document's machines port reaches; absent while Desktop
 	 * offers no remote machines, when Main closes that port at once.
@@ -266,8 +253,7 @@ function hideWindow(window: BrowserWindow, platform: NodeJS.Platform): void {
 
 /**
  * What Main holds for one document: its Client connection, the folder picker it may open, its
- * background-status port, its window-update port, its machines port, its remote Session
- * connections, which exist only while Desktop offers remote machines, its sessions port, its
+ * background-status port, its window-update port, its machines port, its sessions port, its
  * file-host port, and its notification-claims port.
  */
 interface DocumentConnection {
@@ -275,7 +261,6 @@ interface DocumentConnection {
 	readonly document: string;
 	readonly fileHost: DesktopFileHostBroker;
 	readonly folderAcquisition: DesktopProjectFolderAcquisitionBroker;
-	readonly machineSessions: DesktopMachineSessions | undefined;
 	readonly machines: DesktopMachinesAttachment;
 	readonly notificationClaims: { close(): void };
 	readonly relay: ServerConnectionRelay;
@@ -568,7 +553,6 @@ export class DesktopServerClientApplication {
 			current?.backgroundStatus.close();
 			current?.windowUpdate.close();
 			current?.machines.close();
-			current?.machineSessions?.close();
 			current?.sessions.close();
 			current?.notificationClaims.close();
 			current?.fileHost.dispose();
@@ -650,40 +634,6 @@ export class DesktopServerClientApplication {
 				options.recordEvent,
 				'ipc-server-connection-request',
 				onRequest,
-				undefined,
-			),
-		);
-		// A remote Session connection for the current document; a request naming an earlier one is
-		// dropped, since its page is gone.
-		const onMachineSessionRequest = (_event: unknown, value: unknown): void => {
-			const parsed = DesktopMachineSessionRequestSchema.safeParse(value);
-			const document = current;
-			if (!parsed.success || document?.document !== parsed.data.document) return;
-			const { machine, request } = parsed.data;
-			const reply: DesktopMachineSessionAnswer = (outcome, port) => {
-				if (window.isDestroyed() || current !== document) {
-					port?.close();
-					return;
-				}
-				window.webContents.postMessage(
-					DESKTOP_MACHINE_SESSION_IPC_CHANNEL,
-					{ ...outcome, document: document.document, request },
-					port === undefined ? [] : [port],
-				);
-			};
-			// While Desktop offers no remote machines every request is refused.
-			if (document.machineSessions === undefined) {
-				reply({ outcome: 'refused', reason: 'unavailable' });
-				return;
-			}
-			document.machineSessions.open(machine, reply);
-		};
-		window.webContents.ipc.on(
-			DESKTOP_MACHINE_SESSION_REQUEST_IPC_CHANNEL,
-			containListenerFault(
-				options.recordEvent,
-				'ipc-machine-session-request',
-				onMachineSessionRequest,
 				undefined,
 			),
 		);
@@ -798,14 +748,6 @@ export class DesktopServerClientApplication {
 		let windowUpdatePort: { close(): void } | undefined;
 		let machinesAttachment: DesktopMachinesAttachment | undefined;
 		let sessionsAttachment: DesktopSessionsAttachment | undefined;
-		const machineSessions =
-			options.machines === undefined
-				? undefined
-				: new DesktopMachineSessions({
-						clientEnvironment: options.machineEnvironment(),
-						clientExecutable: options.clientExecutable,
-						recordEvent: options.recordEvent,
-					});
 		try {
 			folderAcquisition.start();
 			fileHost.start();
@@ -855,7 +797,6 @@ export class DesktopServerClientApplication {
 			notificationClaimsPort?.close();
 			machinesAttachment?.close();
 			sessionsAttachment?.close();
-			machineSessions?.close();
 			folderAcquisition.dispose();
 			fileHost.dispose();
 			throw error;
@@ -865,7 +806,6 @@ export class DesktopServerClientApplication {
 			document: reply.document,
 			fileHost,
 			folderAcquisition,
-			machineSessions,
 			machines: machinesAttachment,
 			notificationClaims: notificationClaimsPort,
 			relay,

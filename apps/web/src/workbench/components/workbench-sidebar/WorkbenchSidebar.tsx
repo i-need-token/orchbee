@@ -9,7 +9,7 @@ import {
 import * as React from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
-import type { ProjectWorkspaceState, WorkbenchProject } from '../../../project-workspace';
+import type { ProjectWorkspaceState } from '../../../project-workspace';
 import type { WorkbenchAgentNavigationInput } from '../../model/project-workbench-agent-overview';
 import type { WorkbenchAgentRowMenuHandlers } from '../../utils/workbench-agent-row-menu';
 
@@ -19,7 +19,6 @@ import { NameDialog } from '../name-dialog/NameDialog';
 import { ProjectNavigationItem } from './components/project-navigation-item/ProjectNavigationItem';
 import { useWorkbenchSidebar } from './hooks/useWorkbenchSidebar';
 import { useSidebarDrag } from './hooks/useSidebarDrag';
-import { useSidebarOtherMachines } from './hooks/useSidebarOtherMachines';
 import { useSidebarScrollbar } from './hooks/useSidebarScrollbar';
 import { useWorkbenchSidebarFocusRequest } from './hooks/useWorkbenchSidebarFocusRequest';
 import { useWorkbenchSidebarKeyboard } from './hooks/useWorkbenchSidebarKeyboard';
@@ -35,9 +34,8 @@ import type {
 } from './types/workbench-sidebar-types';
 import type { WorkbenchWorkspaceAgentOverviewView } from '../../types/workbench-agent-overview';
 import type { WorkbenchWorkspaceAgentLaunch } from '../../types/workbench-agent-start';
-import type { WorkbenchLeaveWorkspaces } from '../../types/workbench-leave-workspaces';
 import type { WorkbenchWorkspaceLocationSource } from '../../types/workbench-workspace-location';
-import type { WorkbenchOtherMachines } from '../../types/workbench-other-machines';
+import type { WorkbenchMachineMarks } from '../../types/workbench-other-machines';
 import type { WorkbenchMachineMenu } from '../../types/workbench-machine-menu';
 import styles from './WorkbenchSidebar.module.css';
 
@@ -70,8 +68,6 @@ interface WorkbenchSidebarProps {
 	readonly menuHandlers: WorkbenchAgentRowMenuHandlers;
 	readonly focusRequest: number;
 	readonly label: string;
-	/** Asks about what closing Workspaces would lose, before one moves to another machine. */
-	readonly leaveWorkspaces?: WorkbenchLeaveWorkspaces | undefined;
 	readonly newWorkspaceLabel: string;
 	readonly newWorkspaceShortcutId: string;
 	readonly newWorkspaceShortcutLabel: string | undefined;
@@ -79,10 +75,8 @@ interface WorkbenchSidebarProps {
 	readonly onSearch?: ((returnFocus: HTMLElement) => void) | undefined;
 	readonly onSettings?: (() => void) | undefined;
 	readonly onShortcuts?: (() => void) | undefined;
-	/** Other machines' Workspaces, listed beside the Session on screen's where the window holds several. */
-	readonly otherMachines?: WorkbenchOtherMachines | undefined;
-	/** Change machine's Manage machines…: Settings on Machines; absent where the window has none. */
-	readonly onManageMachines?: (() => void) | undefined;
+	/** Each level's machine where remote nodes run and the Session has saved a machine. */
+	readonly machineMarks?: WorkbenchMachineMarks | null | undefined;
 	/** Change machine at every level, where the Session offers it. */
 	readonly machineMenu?: WorkbenchMachineMenu | undefined;
 	readonly projectLabel: string;
@@ -141,15 +135,13 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	navigateAgent,
 	focusRequest,
 	label,
-	leaveWorkspaces,
 	newWorkspaceLabel,
 	newWorkspaceShortcutId,
 	newWorkspaceShortcutLabel,
 	onSearch,
 	onSettings,
 	onShortcuts,
-	otherMachines,
-	onManageMachines,
+	machineMarks = null,
 	machineMenu,
 	projectLabel,
 	projectNavigationMessages,
@@ -217,31 +209,21 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	);
 	const heldWorkspaceId = drag.held?.kind === 'workspace' ? drag.held.id : null;
 	// Recents, the Workspaces outside any Project, is the last group, listed only while it has one.
-	const others = useSidebarOtherMachines(
-		otherMachines,
-		shownState.projects,
-		shownState.workspaces.some((workspace) => workspace.projectId === null),
-		onManageMachines,
-		leaveWorkspaces,
-	);
+	const navigationGroups = shownState.workspaces.some((workspace) => workspace.projectId === null)
+		? [...shownState.projects, null]
+		: shownState.projects;
 	// Where remote nodes run, a Workspace changes the machine it runs on as every level does; its list
 	// says itself when it opens.
 	const workspaceMachineMenu = React.useMemo<WorkspaceMachineMenu | undefined>(
 		() =>
 			machineMenu === undefined
-				? others.machineMenu
+				? undefined
 				: {
-						opened: () => undefined,
 						submenu: (workspace, worktree) =>
 							machineMenu({ kind: 'workspace', workspaceId: workspace.id, worktree }),
 					},
-		[machineMenu, others.machineMenu],
+		[machineMenu],
 	);
-	const groupExpanded = (project: WorkbenchProject | null, foreign: boolean): boolean => {
-		if (project === null) return projectWorkspaceState.recentsExpanded;
-		if (foreign) return others.foreignExpanded(project.id);
-		return projectWorkspaceState.expandedProjectIds.includes(project.id);
-	};
 	const projectRename = view.projectRename;
 	const workspaceProjectCreation = view.workspaceProjectCreation;
 	const workspaceRename = view.workspaceRename;
@@ -334,17 +316,10 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 							className={styles['projectList']}
 							data-sidebar-dragging={drag.held === null ? undefined : drag.held.kind}
 						>
-							{others.groups.map(({ foreign, project }) => (
+							{navigationGroups.map((project) => (
 								<ProjectNavigationItem
 									key={project?.id ?? 'ungrouped'}
-									foreign={foreign}
-									machineMarks={others.machineMarks}
-									onScreenMark={others.onScreenMark}
-									openOtherWorkspace={(machine, workspaceId) => {
-										workspaceActivation.cancel();
-										others.open(machine, workspaceId);
-									}}
-									otherRows={others.otherRows(project?.id ?? null)}
+									machineMarks={machineMarks}
 									activateWorkspace={(workspaceId, origin) => {
 										workspaceActivation.cancel();
 										activateWorkspace(workspaceId, origin);
@@ -352,7 +327,11 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 									activeLocation={projectWorkspaceState.activeLocation}
 									createWorkspace={createWorkspace}
 									deleteWorkspace={deleteWorkspace}
-									expanded={groupExpanded(project, foreign)}
+									expanded={
+										project === null
+											? projectWorkspaceState.recentsExpanded
+											: projectWorkspaceState.expandedProjectIds.includes(project.id)
+									}
 									dragging={
 										project !== null && drag.held?.kind === 'project' && drag.held.id === project.id
 									}
@@ -371,14 +350,14 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 									removeProject={removeProject}
 									showProjectRename={view.showProjectRename}
 									showWorkspaceRename={view.showWorkspaceRename}
-									toggleProjectExpansion={foreign ? others.toggleForeign : toggleProjectExpansion}
+									toggleProjectExpansion={toggleProjectExpansion}
 									toggleRecentsExpansion={toggleRecentsExpansion}
 									toggleMainAgentRow={toggleMainAgentRow}
 									toggleWorkspaceAgents={toggleWorkspaceAgents}
 									workspaceAgentOverviews={workspaceAgentOverviews}
 									agentMenu={agentMenu}
-									machineMenu={foreign ? undefined : workspaceMachineMenu}
-									fileBarMenu={foreign ? undefined : fileBarMenu}
+									machineMenu={workspaceMachineMenu}
+									fileBarMenu={fileBarMenu}
 									workspaceLocations={workspaceLocations}
 									worktreeMenu={workspaceWorktrees.menu}
 									state={shownState}

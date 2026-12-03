@@ -27,7 +27,6 @@ import { WorkbenchActionContextMenuItems } from './components/workbench-action-c
 import { WorkbenchColumnToggle } from './components/workbench-column-toggle/WorkbenchColumnToggle';
 import { WorkbenchConfirmationDialog } from './components/workbench-confirmation-dialog/WorkbenchConfirmationDialog';
 import { WorkbenchEmptyWorkspace } from './components/workbench-empty-workspace/WorkbenchEmptyWorkspace';
-import { WorkbenchMachineCard } from './components/workbench-machine-card/WorkbenchMachineCard';
 import { WorkbenchMachineMarkText } from './components/workbench-machine-mark-text/WorkbenchMachineMarkText';
 import { WorkbenchSidebar } from './components/workbench-sidebar/WorkbenchSidebar';
 import type { WorkbenchOtherMachines } from './types/workbench-other-machines';
@@ -175,7 +174,10 @@ interface WorkbenchProps {
 	readonly userSettings?: UserSettingsControl | undefined;
 	/** Where each Workspace stands; without it the sidebar names Workspaces alone. */
 	readonly workspaceLocationSource?: WorkbenchWorkspaceLocationSource | undefined;
-	/** Other machines' Workspaces, which the sidebar lists where the window holds several Sessions. */
+	/**
+	 * The saved machines the Session's levels run on, where remote nodes run: each level's mark and
+	 * every level's Change machine.
+	 */
 	readonly otherMachines?: WorkbenchOtherMachines | undefined;
 	/** Change machine's Manage machines…: Settings on Machines. */
 	readonly onManageMachines?: (() => void) | undefined;
@@ -302,7 +304,6 @@ export function Workbench({
 		fileSessionPort,
 		layoutStorage,
 		openExternal,
-		otherMachines,
 		projectWorkspaceRuntime,
 		scopedShortcutBindings,
 		shortcutBindings: effectiveShortcutBindings,
@@ -487,13 +488,11 @@ export function Workbench({
 				acknowledgeAgentCompletion={view.authority.acknowledgeAgentCompletion}
 				menuHandlers={agentMenuHandlers}
 				label={view.sidebarLabel}
-				leaveWorkspaces={leaveWorkspaces}
 				onSearch={view.search}
 				onSettings={view.settings}
 				onShortcuts={view.shortcuts}
-				otherMachines={otherMachines}
+				machineMarks={machineMarks}
 				machineMenu={machineMenu}
-				onManageMachines={onManageMachines}
 				reorderModifier={shortcutPlatform === 'apple' ? 'meta' : 'ctrl'}
 				returnToTerminal={view.returnToTerminal}
 				projectLabel={view.projectLabel}
@@ -1033,9 +1032,6 @@ export function Workbench({
 												)}
 											</div>
 										)}
-										{otherMachines === undefined ? null : (
-											<WorkbenchMachineCard otherMachines={otherMachines} />
-										)}
 									</div>
 								</div>
 							</ResizablePanel>
@@ -1160,7 +1156,6 @@ export function Workbench({
 					notes={fileBarView.saveQuestion.notes}
 					onDecide={fileBarView.saveQuestion.onDecide}
 					open={fileBarView.saveQuestion.open}
-					savable={fileBarView.saveQuestion.savable}
 				/>
 			)}
 			{fileBarView === null || fileBarGitSession === null || FileBarGitSession === null ? null : (

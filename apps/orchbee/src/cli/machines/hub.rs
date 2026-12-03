@@ -21,7 +21,6 @@ mod relay;
 mod server;
 mod sources;
 mod state;
-mod stop;
 
 use crate::{cli::Output, localization::Locale, tui_capabilities::Capability};
 

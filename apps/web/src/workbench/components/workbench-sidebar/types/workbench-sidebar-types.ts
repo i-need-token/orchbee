@@ -78,8 +78,6 @@ export type WorkbenchSidebarWorkspaceCreation =
 
 /** Change machine in a Workspace's menu. */
 export interface WorkspaceMachineMenu {
-	/** The menu that offers it opened or closed: its order is taken on opening. */
-	readonly opened: (open: boolean) => void;
 	/**
 	 * The entry for `workspace`, which `worktree` says opens a linked worktree; none while the
 	 * Session does not hold the Workspace.

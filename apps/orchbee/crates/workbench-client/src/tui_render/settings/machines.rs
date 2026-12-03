@@ -36,7 +36,6 @@ pub(super) const fn draws(row: Row) -> bool {
             | Row::MachineStatus
             | Row::MachineFree
             | Row::MachinePassword
-            | Row::MachineStop
             | Row::MachineRemove
             | Row::Lent(_)
     )
@@ -112,9 +111,6 @@ impl Parts {
 
 /// The color of a machine's state word, as the machine list's tone gives it.
 pub(in crate::tui_render) const fn state_role(machine: &Machine) -> Role {
-    if machine.stopping {
-        return Role::StatusPending;
-    }
     match machine.state {
         State::Online => Role::StatusSuccess,
         State::Connecting | State::Reconnecting => Role::StatusPending,
@@ -134,7 +130,7 @@ fn parts(row: Row, page: PageView<'_>, locale: Locale) -> Option<Parts> {
     };
     if let Row::Machine(index) = row {
         let machine = page.listed_machine(index)?;
-        let end = if machine.state == State::Online && !machine.stopping {
+        let end = if machine.state == State::Online {
             (
                 machine_capacity::summary(machine.capacity.as_ref()),
                 Role::TextSecondary,
@@ -219,25 +215,6 @@ fn parts(row: Row, page: PageView<'_>, locale: Locale) -> Option<Parts> {
                 ActionTone::Ordinary,
             ));
         }
-        Row::MachineStop => {
-            parts.button = Some((
-                locale.machine_text(MachineText::Stop),
-                ActionTone::Destructive,
-            ));
-            if page.confirm_stop() {
-                parts.description = (
-                    locale.machine_stop_confirmation(machine),
-                    Role::StatusWarning,
-                );
-            } else if machine.stopping {
-                parts.description = (
-                    locale.machine_text(MachineText::Stopping).to_owned(),
-                    Role::StatusPending,
-                );
-            } else if machine.state != State::Online {
-                parts.description.0 = locale.machine_not_connected(&machine.label);
-            }
-        }
         Row::MachineRemove => {
             parts.button = Some((
                 locale.machine_text(MachineText::Remove),
@@ -252,7 +229,7 @@ fn parts(row: Row, page: PageView<'_>, locale: Locale) -> Option<Parts> {
                     Role::StatusPending,
                 );
             } else {
-                parts.description.0 = locale.machine_remove_description(machine.workspaces);
+                parts.description.0 = locale.machine_remove_description().to_owned();
             }
         }
         _ => return None,

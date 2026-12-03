@@ -26,7 +26,7 @@ use crate::workbench_state::field_window;
 use ratatui::{
     Frame,
     layout::{Margin, Rect},
-    style::{Modifier, Style},
+    style::Style,
     widgets::{Block, Clear, Padding, Paragraph},
 };
 
@@ -538,7 +538,6 @@ impl Picker {
                 // address, a typed custom color's problem included, when no host is listed.
                 13 + hosts_lines(form),
             ),
-            Page::Confirm { .. } => (locale.machine_manage_text(ManageText::ConfirmTitle), 8),
             Page::List | Page::Menu { .. } | Page::Rename { .. } => return false,
         };
         let area = frame.area();
@@ -562,51 +561,6 @@ impl Picker {
         let inner = panel.inner(Margin::new(2, 1));
         match self.manage().page() {
             Page::Add(form) => self.render_add(frame, inner, form, source, locale, theme, hits),
-            Page::Confirm { machine } => {
-                let label = self
-                    .manage()
-                    .record(machine)
-                    .map_or(machine.as_str(), |record| record.label.as_str());
-                let label = crate::machine_discovery::display_label(label);
-                let mut y = inner.y;
-                text_line(frame, inner, &mut y, &label, Role::TextPrimary, theme);
-                frame
-                    .buffer_mut()
-                    .set_style(Rect::new(inner.x, inner.y, inner.width, 1), Modifier::BOLD);
-                let ends = locale.machine_ends_terminals(self.machine_terminals(machine), &label);
-                text_line(frame, inner, &mut y, &ends, Role::TextSecondary, theme);
-                let stay = locale.machine_manage_text(ManageText::FilesStay);
-                text_line(frame, inner, &mut y, stay, Role::TextSecondary, theme);
-                if self.manage().stopping(machine) {
-                    y += 1;
-                    let stopping = locale.machine_stopping(&label);
-                    text_line(frame, inner, &mut y, &stopping, Role::StatusPending, theme);
-                }
-                let row = Rect::new(inner.x, inner.bottom() - 1, inner.width, 1);
-                render_page_actions(
-                    frame,
-                    row,
-                    &[
-                        PageAction {
-                            label: locale.machine_manage_text(ManageText::Cancel),
-                            key: Binding::new(KeyCode::Esc, Modifiers::NONE),
-                            kind: ActionKind::Secondary,
-                            destructive: false,
-                            action: PickerAction::Form(FormControl::Cancel),
-                        },
-                        PageAction {
-                            label: locale.machine_manage_text(ManageText::RemoveAndStop),
-                            key: Binding::new(KeyCode::Enter, Modifiers::NONE),
-                            kind: ActionKind::Primary,
-                            destructive: true,
-                            action: PickerAction::Form(FormControl::Submit),
-                        },
-                    ],
-                    source,
-                    theme,
-                    hits,
-                );
-            }
             Page::List | Page::Menu { .. } | Page::Rename { .. } => {}
         }
         true
@@ -952,7 +906,7 @@ impl Picker {
                     hits.record_overlay_dismissal(target);
                 }
             }
-            Page::List | Page::Add(_) | Page::Confirm { .. } => {}
+            Page::List | Page::Add(_) => {}
         }
     }
 
@@ -962,7 +916,7 @@ impl Picker {
         frame: &mut Frame<'_>,
         row: Rect,
         machine: &crate::machines::ProfileId,
-        items: &[(MenuItem, bool)],
+        items: &[MenuItem],
         selected: usize,
         source: &PickerSource,
         locale: Locale,
@@ -975,21 +929,12 @@ impl Picker {
             .record(machine)
             .map_or(machine.as_str(), |record| record.label.as_str());
         let label = crate::machine_discovery::display_label(label);
-        let reason = items
-            .get(selected)
-            .filter(|(_, available)| !available)
-            .map(|_| locale.machine_cannot_stop(&label));
         let widest = items
             .iter()
-            .map(|(item, _)| display_width(locale.machine_menu_item(*item)))
+            .map(|item| display_width(locale.machine_menu_item(*item)))
             .max()
             .unwrap_or(0)
-            .max(display_width(&label) + 2)
-            .max(
-                reason
-                    .as_deref()
-                    .map_or(0, |reason| display_width(reason) + 2),
-            );
+            .max(display_width(&label) + 2);
         // Two border cells, two padding cells and the navigation marker with its gap.
         let width = u16::try_from(widest + 6)
             .unwrap_or(u16::MAX)
@@ -1021,7 +966,7 @@ impl Picker {
             ),
             area,
         );
-        for (index, (item, available)) in items.iter().enumerate() {
+        for (index, item) in items.iter().enumerate() {
             let rect = Rect::new(inner.x, inner.y + index as u16, inner.width, 1);
             if rect.y >= inner.bottom() {
                 break;
@@ -1038,11 +983,7 @@ impl Picker {
                 spec,
             ));
             let primary = Rect::new(rect.x + 2, rect.y, rect.width.saturating_sub(2), 1);
-            let role = if *available {
-                Role::TextPrimary
-            } else {
-                Role::TextDisabled
-            };
+            let role = Role::TextPrimary;
             frame.render_widget(
                 Paragraph::new(locale.machine_menu_item(*item)).style(theme.style(role)),
                 primary,
@@ -1056,11 +997,7 @@ impl Picker {
                 },
                 CurrentState::NotCurrent,
                 CheckedState::Unchecked,
-                if *available {
-                    Availability::Enabled
-                } else {
-                    Availability::Disabled
-                },
+                Availability::Enabled,
                 OperationState::Idle,
             );
             let tracks = RowTracks::new(RowFocusCue::EnclosingFrame, primary)
@@ -1080,9 +1017,6 @@ impl Picker {
             {
                 hits.record_interaction(HitLayer::Overlay, rect, rect, target, spec);
             }
-        }
-        if let Some(reason) = reason {
-            crate::tui_render::action_menu::paint_edge_reason(frame, area, &reason, theme);
         }
     }
 }

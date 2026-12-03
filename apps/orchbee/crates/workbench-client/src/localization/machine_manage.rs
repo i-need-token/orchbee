@@ -26,9 +26,6 @@ pub(crate) enum ManageText {
     Add,
     Actions,
     Rename,
-    ConfirmTitle,
-    RemoveAndStop,
-    FilesStay,
     Back,
     NextField,
     Choose,
@@ -100,12 +97,6 @@ impl Locale {
             (Self::ZhCn, Actions) => "操作",
             (Self::EnUs, Rename) => "Rename",
             (Self::ZhCn, Rename) => "重命名",
-            (Self::EnUs, ConfirmTitle) => "Remove and stop remote Session?",
-            (Self::ZhCn, ConfirmTitle) => "移除并停止远端会话？",
-            (Self::EnUs, RemoveAndStop) => "Remove and stop",
-            (Self::ZhCn, RemoveAndStop) => "移除并停止",
-            (Self::EnUs, FilesStay) => "Orchbee and files on the remote stay.",
-            (Self::ZhCn, FilesStay) => "远端的 Orchbee 和文件保留。",
             (Self::EnUs, Back) => "Back",
             (Self::ZhCn, Back) => "返回",
             (Self::EnUs, NextField) => "Next field",
@@ -127,37 +118,6 @@ impl Locale {
             (_, MenuItem::ForgetPassword) => self.machine_remember_text(RememberText::Forget),
             (Self::EnUs, MenuItem::Remove) => "Remove",
             (Self::ZhCn, MenuItem::Remove) => "移除",
-            (Self::EnUs, MenuItem::RemoveAndStop) => "Remove and stop remote Session",
-            (Self::ZhCn, MenuItem::RemoveAndStop) => "移除并停止远端会话",
-        }
-    }
-
-    /// Why "Remove and stop remote Session" is unavailable for the Machine named `label`.
-    pub(crate) fn machine_cannot_stop(self, label: &str) -> String {
-        let label = sanitize_terminal_text(label);
-        match self {
-            Self::EnUs => format!("Can't reach {label}, so its Session can't be stopped."),
-            Self::ZhCn => format!("连不上 {label}，无法停止它的会话。"),
-        }
-    }
-
-    /// What the stop ends, by the terminal count the Machine's overview holds when one is known.
-    pub(crate) fn machine_ends_terminals(self, terminals: Option<usize>, label: &str) -> String {
-        let label = sanitize_terminal_text(label);
-        match (self, terminals) {
-            (Self::EnUs, Some(1)) => format!("Ends 1 terminal on {label}."),
-            (Self::EnUs, Some(count)) => format!("Ends {count} terminals on {label}."),
-            (Self::EnUs, None) => format!("Ends every terminal on {label}."),
-            (Self::ZhCn, Some(count)) => format!("结束 {label} 上的 {count} 个终端。"),
-            (Self::ZhCn, None) => format!("结束 {label} 上的所有终端。"),
-        }
-    }
-
-    pub(crate) fn machine_stopping(self, label: &str) -> String {
-        let label = sanitize_terminal_text(label);
-        match self {
-            Self::EnUs => format!("Stopping the Session on {label}…"),
-            Self::ZhCn => format!("正在停止 {label} 上的会话…"),
         }
     }
 
@@ -178,15 +138,13 @@ impl Locale {
             (Self::ZhCn, Stage::Orchbee) => "远端的 Orchbee",
             (Self::EnUs, Stage::Compatibility) => "both versions working together",
             (Self::ZhCn, Stage::Compatibility) => "两端能否配合",
-            (Self::EnUs, Stage::Session) => "remote Session",
-            (Self::ZhCn, Stage::Session) => "远端会话",
         }
     }
 
     /// The form's status while `stage` runs.
     pub(crate) fn machine_checking(self, stage: Stage) -> String {
         let (position, name) = (stage_position(stage), self.machine_stage(stage));
-        let count = Stage::count();
+        let count = Stage::COUNT;
         match self {
             Self::EnUs => format!("Checking {position} of {count}: {name}…"),
             Self::ZhCn => format!("检查第 {position}/{count} 步：{name}…"),
@@ -199,13 +157,13 @@ impl Locale {
             (Self::EnUs, Some(stage)) => format!(
                 "Check {} of {} failed: {}.",
                 stage_position(stage),
-                Stage::count(),
+                Stage::COUNT,
                 self.machine_stage(stage)
             ),
             (Self::ZhCn, Some(stage)) => format!(
                 "第 {}/{} 步未通过：{}。",
                 stage_position(stage),
-                Stage::count(),
+                Stage::COUNT,
                 self.machine_stage(stage)
             ),
             (Self::EnUs, None) => "The machine couldn't be added.".to_owned(),
@@ -236,38 +194,18 @@ impl Locale {
     /// The outcome the picker's status row names until the next key.
     pub(crate) fn machine_manage_notice(self, notice: &ManageNotice) -> String {
         match (self, notice) {
-            (Self::EnUs, ManageNotice::Removed(label)) => format!(
-                "Removed {} · remote Session keeps running",
-                sanitize_terminal_text(label)
-            ),
+            (Self::EnUs, ManageNotice::Removed(label)) => {
+                format!("Removed {}", sanitize_terminal_text(label))
+            }
             (Self::ZhCn, ManageNotice::Removed(label)) => {
-                format!(
-                    "已移除 {} · 远端会话继续运行",
-                    sanitize_terminal_text(label)
-                )
+                format!("已移除 {}", sanitize_terminal_text(label))
             }
-            (Self::EnUs, ManageNotice::RemovedStopped(label)) => format!(
-                "Removed {} · remote Session stopped",
-                sanitize_terminal_text(label)
-            ),
-            (Self::ZhCn, ManageNotice::RemovedStopped(label)) => {
-                format!("已移除 {} · 远端会话已停止", sanitize_terminal_text(label))
-            }
-            (Self::EnUs, ManageNotice::StopFailed(label)) => format!(
-                "The Session on {} couldn't be stopped; the machine stays.",
-                sanitize_terminal_text(label)
-            ),
-            (Self::ZhCn, ManageNotice::StopFailed(label)) => format!(
-                "没能停止 {} 上的会话，机器保留。",
-                sanitize_terminal_text(label)
-            ),
-            (_, ManageNotice::NotOnline(label)) => self.machine_cannot_stop(label),
             (_, ManageNotice::Failed(problem)) => self.machine_manage_problem(*problem).to_owned(),
         }
     }
 }
 
-/// The check's place in the design's order, of [`Stage::count`].
+/// The check's place in the design's order, of [`Stage::COUNT`].
 const fn stage_position(stage: Stage) -> u8 {
     match stage {
         Stage::Ssh => 1,
@@ -277,6 +215,5 @@ const fn stage_position(stage: Stage) -> u8 {
         Stage::System => 5,
         Stage::Orchbee => 6,
         Stage::Compatibility => 7,
-        Stage::Session => 8,
     }
 }

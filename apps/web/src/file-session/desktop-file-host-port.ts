@@ -31,32 +31,17 @@ export interface DesktopHeldEdit {
 	readonly workspaceName: string;
 }
 
-/** Unsaved edits that wait for a File Bar of a machine the window does not show, null for this computer. */
-export interface DesktopHeldElsewhere {
-	readonly edits: readonly DesktopHeldEdit[];
-	readonly machine: string | null;
-}
-
 /**
  * Unsaved edits that outlive the File Bar that shows them, as VS Code's hot exit keeps them over a
  * reload of its window: what one held as it went waits for the next, in this document or, through
  * Desktop's memory alone, in the window's next one.
  */
 export interface DesktopHeldEdits {
-	/** Gives up the edits that wait for a machine. */
-	drop(machine: string | null): void;
-	/** The edits that wait for the machines the window does not show. */
-	elsewhere(): readonly DesktopHeldElsewhere[];
 	/**
 	 * Takes what reads the unsaved edits a File Bar shows, which the document leaves as it ends;
 	 * returns what withdraws it, after which what it read last waits for the next File Bar.
 	 */
 	hold(read: () => readonly DesktopHeldEdit[]): () => void;
-	/**
-	 * The person chose not to save what waits for the machines the window does not show, so the document
-	 * leaves none of it as it ends.
-	 */
-	letGoElsewhere(): void;
 	/** Hears that edits arrived or went. */
 	subscribe(listener: () => void): () => void;
 	/** Takes the edits that wait for a Workspace, once, for the File Bar that shows them from now on. */
@@ -66,22 +51,15 @@ export interface DesktopHeldEdits {
 }
 
 /**
- * What the window leaves: the Session it shows, for another machine's, or everything, as the window or
- * its own Session goes and no machine is shown after it.
- */
-export type DesktopLeaving = 'machine' | 'window';
-
-/**
  * Desktop's quit, and a close of its window that would end the document, which ask the File Bar
- * first while it says it holds unsaved work, as VS Code asks before it quits; so does what leaves
- * the Session the window shows.
+ * first while it says it holds unsaved work, as VS Code asks before it quits.
  */
 export interface DesktopQuitGuard {
 	/**
 	 * Takes the question Desktop asks, which answers whether the quit may go ahead; returns what
 	 * withdraws it. Without one, a quit goes ahead.
 	 */
-	answer(ask: (leaving: DesktopLeaving) => Promise<boolean>): () => void;
+	answer(ask: () => Promise<boolean>): () => void;
 	/**
 	 * Says whether the File Bar holds unsaved work now, unsaved edits or a file operation that runs,
 	 * which decides whether Desktop asks.

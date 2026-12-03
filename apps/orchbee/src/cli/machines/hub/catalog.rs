@@ -20,7 +20,6 @@ use orchbee_machine_protocol::{
     hub::{Catalog, Event, MachineState, ReloadOutcome},
 };
 use orchbee_workbench_client::application::machine_credentials::SecretKind;
-use orchbee_workbench_client::application::machine_spaces::LastSeen;
 use orchbee_workbench_client::application::machines::{Connection, Error, Store};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -44,9 +43,6 @@ pub(super) struct Catalogs {
 pub(super) struct Machines {
     revision: Count,
     entries: Vec<Machine>,
-    /// The Machines whose last-seen entry lists a Workspace, as the catalog was read: they take
-    /// the first start slots.
-    preferred: Vec<MachineId>,
     /// The read this catalog came from, in the hub's read order, so an older read never replaces
     /// a newer one.
     order: u64,
@@ -230,7 +226,6 @@ impl Machines {
         Self {
             revision: Count::new(0).expect("zero is a count"),
             entries: Vec::new(),
-            preferred: Vec::new(),
             order: 0,
         }
     }
@@ -281,20 +276,9 @@ impl Machines {
                     .map_err(|_| ReloadOutcome::InvalidCatalog)
             })
             .collect::<Result<Vec<_>, _>>()?;
-        // Where remote nodes run, no last-seen list is kept, and no machine goes first.
-        let preferred = if orchbee_machine_hub_client::joins_remote_sessions() {
-            LastSeen::in_session(root.clone(), &session)
-                .machines_with_workspaces()
-                .iter()
-                .filter_map(|id| MachineId::new(id).ok())
-                .collect()
-        } else {
-            Vec::new()
-        };
         Ok(Self {
             revision,
             entries,
-            preferred,
             order,
         })
     }
@@ -482,17 +466,16 @@ impl Machines {
         outcome
     }
 
-    /// Starts queued Machines while fewer than [`SILENT_STARTS`] attempts are under way: those
-    /// that listed a Workspace first, then catalog order.
+    /// Starts queued Machines in catalog order while fewer than [`SILENT_STARTS`] attempts are
+    /// under way.
     fn admit(&mut self, conditions: &Conditions, serials: &mut Serials, outcome: &mut Outcome) {
         let mut open = self.entries.iter().filter(|m| m.opening()).count();
         if open >= SILENT_STARTS || !conditions.presence || conditions.closing {
             return;
         }
-        let mut queued: Vec<usize> = (0..self.entries.len())
+        let queued: Vec<usize> = (0..self.entries.len())
             .filter(|&at| self.entries[at].queued())
             .collect();
-        queued.sort_by_key(|&at| !self.preferred.contains(self.entries[at].id()));
         for at in queued {
             if open >= SILENT_STARTS {
                 break;
@@ -584,7 +567,6 @@ impl Machines {
         // Drafts the reread does not name stay their owners'.
         self.entries.append(&mut drafts);
         self.revision = next.revision;
-        self.preferred = next.preferred;
         self.order = next.order;
         self.admit(conditions, serials, &mut outcome);
         if catalog_changed {

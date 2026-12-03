@@ -148,7 +148,6 @@
 									"record": {
 										"enum": [
 											"machines",
-											"machine-spaces",
 											"git-parent-repositories",
 											"plugin-registry",
 											"session",

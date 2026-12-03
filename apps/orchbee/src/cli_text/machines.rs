@@ -88,75 +88,11 @@ impl super::CliText {
         }
     }
 
-    /// The line a list on this computer writes for a connected machine that did not answer.
-    pub(crate) fn cli_machine_unlisted(self, label: &str, agents: bool) -> String {
-        let label = super::escape::unquoted(label);
-        match (self.locale, agents) {
-            (Locale::EnUs, false) => {
-                format!(
-                    "{label} did not answer; its Workspaces are not listed.
-"
-                )
-            }
-            (Locale::EnUs, true) => format!(
-                "{label} did not answer; its Agents are not listed.
-"
-            ),
-            (Locale::ZhCn, false) => format!(
-                "{label} 没有应答，未列出它的工作区。
-"
-            ),
-            (Locale::ZhCn, true) => format!(
-                "{label} 没有应答，未列出它的智能体。
-"
-            ),
-        }
-    }
-
-    pub(crate) fn cli_machine_route_failure(self, unknown: bool) -> &'static str {
-        match (self.locale, unknown) {
-            (Locale::EnUs, false) => "Remote command was not submitted.",
-            (Locale::ZhCn, false) => "远端命令未提交。",
-            (Locale::EnUs, true) => {
-                "Remote command outcome is unknown. Check remote state before retrying."
-            }
-            (Locale::ZhCn, true) => "远端命令结果未知，请检查远端状态后再决定是否重试。",
-        }
-    }
-
-    /// The one line of `--machine <selector> server stop` for the hub's `outcome` on the Machine
-    /// `label`; `interrupted` says that an interrupt ended the wait, not the stop.
-    pub(crate) fn cli_machine_stop_result(
-        self,
-        label: &str,
-        outcome: &str,
-        interrupted: bool,
-    ) -> String {
-        let label = super::escape::quoted(label);
-        let state = match (self.locale, outcome) {
-            (Locale::EnUs, "stopped") => "stopped",
-            (Locale::ZhCn, "stopped") => "已停止",
-            (Locale::EnUs, "not-running") => "no Session was running",
-            (Locale::ZhCn, "not-running") => "会话未在运行",
-            (Locale::EnUs, "not-online") => "the machine is not online",
-            (Locale::ZhCn, "not-online") => "机器未上线",
-            (Locale::EnUs, "not-found") => "no such saved machine",
-            (Locale::ZhCn, "not-found") => "没有这台已保存的机器",
-            (Locale::EnUs, "failed") => "failed",
-            (Locale::ZhCn, "failed") => "失败",
-            (Locale::EnUs, "stopping") => "the background machine hub is closing; try again",
-            (Locale::ZhCn, "stopping") => "后台连接进程正在关闭，请重试",
-            (Locale::EnUs, _) => "outcome unknown",
-            (Locale::ZhCn, _) => "结果未知",
-        };
-        let waiting = match (self.locale, interrupted) {
-            (_, false) => "",
-            (Locale::EnUs, true) => " (wait cancelled; the stop may go on)",
-            (Locale::ZhCn, true) => "（已取消等待，停止可能仍在进行）",
-        };
+    /// The line a refused `--machine` command adds after its reason: nothing ran there.
+    pub(crate) const fn cli_machine_route_failure(self) -> &'static str {
         match self.locale {
-            Locale::EnUs => format!("Session stop on machine {label}: {state}{waiting}\n"),
-            Locale::ZhCn => format!("机器 {label} 的会话停止：{state}{waiting}\n"),
+            Locale::EnUs => "Remote command was not submitted.",
+            Locale::ZhCn => "远端命令未提交。",
         }
     }
 
@@ -172,9 +108,9 @@ impl super::CliText {
                 "先列出这台电脑（local），再列出每台已保存的机器及其颜色、状态和空闲的处理器份额、内存和磁盘；磁盘指主目录所在的卷。状态和其他机器的空闲资源来自正在运行的后台连接进程：它每秒读取一次这台电脑，对已连接的机器最多每 3 秒询问一次。本命令不启动连接进程，不连接机器，也不创建目录。没有连接进程时，已保存的机器无人连接，按记录显示为离线、已停用或不支持，这台电脑只读取内存和磁盘。读取不到的值在文本中显示为 —，在 JSON 中为 \"unknown\"。更新版本保存的、使用此版本不认识的连接方式的机器显示为不支持。",
             ),
             C::MachineAdd if orchbee_local_runtime::is_release() => (
-                "orchbee machine add <ssh-target> [--label <label>] [--color <color|#rrggbb>] [--remote-session <name>] [--format text|json]",
-                "The label defaults to the target's host name; names may repeat, and the ID then tells machines apart. The name local, in any letter case, always means this computer and is refused. The machine's name is shown in its color; without --color it takes the color the fewest saved machines use, the earliest of cyan, teal, sky, blue, indigo, violet, purple, magenta, pink, brown, slate and grey among equals; #rrggbb gives a color of your own. The remote must run Windows, macOS or Linux on x64 or ARM64 with an available Orchbee installation of the same environment kind: release with release, a development or test build with a development or test build. Product versions may differ; the remote Session checks each connection. Session defaults to default. Sign-in questions are asked as machine connect asks them, and preparation has a 90-second deadline that time spent answering them does not count against. Failed preparation does not save the machine; an already started remote session is retained. Automatic remote installation is not available yet.",
-                "名称默认使用目标的主机名；名称可以重复，此时用 ID 区分。名称 local（不区分大小写）始终指这台电脑，不能使用。机器名称以其颜色显示；不加 --color 时取已保存机器用得最少的颜色，数量相同时按 cyan、teal、sky、blue、indigo、violet、purple、magenta、pink、brown、slate、grey 的顺序取第一个；#rrggbb 可指定自定义颜色。远端须为 x64 或 ARM64 上的 Windows、macOS 或 Linux，且有可用的同类 Orchbee 安装：正式版对正式版，开发版或测试版对开发版或测试版。产品版本可以不同，远端会话会检查每个连接。会话默认 default。登录问题的询问方式与 machine connect 相同；准备过程期限为 90 秒，回答登录问题的时间不计入。准备失败不保存机器；已启动的远端会话会保留。自动安装远端程序暂不可用。",
+                "orchbee machine add <ssh-target> [--label <label>] [--color <color|#rrggbb>] [--format text|json]",
+                "The label defaults to the target's host name; names may repeat, and the ID then tells machines apart. The name local, in any letter case, always means this computer and is refused. The machine's name is shown in its color; without --color it takes the color the fewest saved machines use, the earliest of cyan, teal, sky, blue, indigo, violet, purple, magenta, pink, brown, slate and grey among equals; #rrggbb gives a color of your own. The remote must run Windows, macOS or Linux on x64 or ARM64 with an available Orchbee installation of the same environment kind: release with release, a development or test build with a development or test build. Product versions may differ. Sign-in questions are asked as machine connect asks them, and preparation has a 90-second deadline that time spent answering them does not count against. Failed preparation does not save the machine. Automatic remote installation is not available yet.",
+                "名称默认使用目标的主机名；名称可以重复，此时用 ID 区分。名称 local（不区分大小写）始终指这台电脑，不能使用。机器名称以其颜色显示；不加 --color 时取已保存机器用得最少的颜色，数量相同时按 cyan、teal、sky、blue、indigo、violet、purple、magenta、pink、brown、slate、grey 的顺序取第一个；#rrggbb 可指定自定义颜色。远端须为 x64 或 ARM64 上的 Windows、macOS 或 Linux，且有可用的同类 Orchbee 安装：正式版对正式版，开发版或测试版对开发版或测试版。产品版本可以不同。登录问题的询问方式与 machine connect 相同；准备过程期限为 90 秒，回答登录问题的时间不计入。准备失败不保存机器。自动安装远端程序暂不可用。",
             ),
             C::MachineAdd => (
                 "orchbee machine add <ssh-target> [--label <label>] [--color <color|#rrggbb>] [--install] [--format text|json]",
@@ -191,33 +127,16 @@ impl super::CliText {
                 "Change the color of the machine with this ID, or the only machine with this exact name. The machine's name is shown in that color wherever it is written; other machines keep theirs, and several machines may share a color.",
                 "修改具有此 ID 的机器、或唯一使用此完整名称的机器的颜色。机器名称在各处都以该颜色显示；其他机器的颜色不变，多台机器可以使用同一种颜色。",
             ),
-            C::MachineRemove if orchbee_machine_hub_client::joins_remote_sessions() => (
-                "orchbee machine remove <id|label> [--stop-session [--confirm]] [--format text|json]",
-                "Remove only the saved machine. Remote sessions and OpenSSH data remain owned by their existing users. With --stop-session, the machine's remote Session is stopped first, and a stop that fails keeps the saved machine.",
-                "仅删除已保存的机器。远端会话和 OpenSSH 数据仍由原有用户管理。使用 --stop-session 时先停止该机器的远端会话，停止失败则保留已保存的机器。",
-            ),
-            // Where remote nodes run, a saved machine joins no Session of its own there to stop, and
-            // this Session's terminals there end with it.
+            // This Session's terminals on the machine end with it.
             C::MachineRemove => (
                 "orchbee machine remove <id|label> --confirm [--format text|json]",
                 "Remove the saved machine from this Session. The Session's terminals on it end first; where the machine can't be reached, they keep running there until they are reclaimed on it or it restarts. Workspaces stay. OpenSSH data remains owned by its existing users.",
                 "从这个会话移除已保存的机器。会话在那台机器上的终端会先结束；机器连不上时，这些终端会继续在那里运行，直到在那台机器上被收回，或那台机器重启。工作区会保留。OpenSSH 数据仍由原有用户管理。",
             ),
-            C::MachineEnable if orchbee_machine_hub_client::joins_remote_sessions() => (
-                "orchbee machine enable <id|label> [--format text|json]",
-                "Enable the saved machine. The command itself connects nothing; a running background machine hub that keeps machines connected then connects it, which may start its remote session.",
-                "启用已保存的机器。本命令本身不连接机器；正在运行且保持机器连接的后台连接进程随后会连接它，这可能启动其远端会话。",
-            ),
-            // Where remote nodes run, a saved machine no longer joins that computer's own Session.
             C::MachineEnable => (
                 "orchbee machine enable <id|label> [--format text|json]",
                 "Enable the saved machine. The command itself connects nothing; a running background machine hub that keeps machines connected then connects it.",
                 "启用已保存的机器。本命令本身不连接机器；正在运行且保持机器连接的后台连接进程随后会连接它。",
-            ),
-            C::MachineDisable if orchbee_machine_hub_client::joins_remote_sessions() => (
-                "orchbee machine disable <id|label> [--format text|json]",
-                "Disable the saved machine without stopping its remote session.",
-                "停用已保存的机器，不停止远端会话。",
             ),
             C::MachineDisable => (
                 "orchbee machine disable <id|label> [--format text|json]",
@@ -320,10 +239,6 @@ impl super::CliText {
                 "The catalog change was committed before this interruption or failure."
             }
             (Locale::ZhCn, "already-committed") => "目录变更已在本次中断或失败前提交。",
-            (Locale::EnUs, "remote-retained") => {
-                "The remote session may be running; this command does not roll it back."
-            }
-            (Locale::ZhCn, "remote-retained") => "远端会话可能仍在运行；本命令不会回滚它。",
             (Locale::EnUs, "password-kept") => {
                 "Couldn't delete the machine's saved password, if any."
             }
@@ -417,18 +332,7 @@ impl super::CliText {
             }
             (Locale::EnUs, "remote-version") => "Remote Orchbee version:",
             (Locale::ZhCn, "remote-version") => "远端 Orchbee 版本：",
-            (Locale::EnUs, "remote-not-ready")
-                if orchbee_machine_hub_client::joins_remote_sessions() =>
-            {
-                "The remote session could not be confirmed ready through a new SSH connection."
-            }
-            (Locale::ZhCn, "remote-not-ready")
-                if orchbee_machine_hub_client::joins_remote_sessions() =>
-            {
-                "无法通过新的 SSH 连接确认远端会话已就绪。"
-            }
-            // Where remote nodes run, the hub starts no Session there: the helper answered but
-            // never sent what it is.
+            // The hub starts no Session there: the helper answered but never sent what it is.
             (Locale::EnUs, "remote-not-ready") => {
                 "Orchbee on the machine answered but did not get ready in time."
             }
@@ -501,10 +405,6 @@ impl super::CliText {
             }
             (Locale::EnUs, "remote-install-failed") => "Installing Orchbee on the machine failed.",
             (Locale::ZhCn, "remote-install-failed") => "在这台机器上安装 Orchbee 失败。",
-            (Locale::EnUs, "session-stop-failed") => {
-                "The remote Session did not stop, so the machine was kept."
-            }
-            (Locale::ZhCn, "session-stop-failed") => "远端会话没有停止，所以保留了这台机器。",
             (Locale::EnUs, "release-failed") => {
                 "Couldn't end this Session's terminals on the machine, so the machine was kept."
             }

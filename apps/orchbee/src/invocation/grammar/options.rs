@@ -8,11 +8,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         values: &[],
         closed_values: false,
         string_rule: None,
-        commands: &[
-            CommandPath::WorkspaceClose,
-            CommandPath::WorkspaceSetMachine,
-            CommandPath::TabClose,
-        ],
+        commands: &[CommandPath::WorkspaceClose, CommandPath::TabClose],
         role: OptionRole::Business,
         value: None,
         repeatable: false,
@@ -124,22 +120,6 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         },
     },
     OptionSpec {
-        spelling: "--remote-session",
-        values: &[],
-        closed_values: false,
-        string_rule: None,
-        commands: &[CommandPath::MachineAdd],
-        role: OptionRole::Business,
-        value: Some("filter"),
-        repeatable: false,
-        joined: true,
-        help: None,
-        apply: |options, value, _| {
-            options.remote_session = Some(value);
-            Ok(())
-        },
-    },
-    OptionSpec {
         spelling: "--color",
         values: super::values::MACHINE_COLORS,
         // A custom color, `#rrggbb`, is no listed value.
@@ -164,19 +144,6 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         closed_values: false,
         string_rule: None,
         commands: &[CommandPath::MachineAdd],
-        role: OptionRole::Business,
-        value: None,
-        repeatable: false,
-        joined: true,
-        help: None,
-        apply: |_, _, _| Ok(()),
-    },
-    OptionSpec {
-        spelling: "--stop-session",
-        values: &[],
-        closed_values: false,
-        string_rule: None,
-        commands: &[CommandPath::MachineRemove],
         role: OptionRole::Business,
         value: None,
         repeatable: false,
@@ -1484,7 +1451,6 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::ServerStop,
             CommandPath::ProjectCloseAll,
             CommandPath::WorkspaceClose,
-            CommandPath::WorkspaceSetMachine,
             CommandPath::TabClose,
             CommandPath::PanelClose,
             CommandPath::PanelSetMachine,

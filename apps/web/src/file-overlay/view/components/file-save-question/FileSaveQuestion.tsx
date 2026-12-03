@@ -22,9 +22,8 @@ const NO_NOTES: readonly string[] = [];
 
 /**
  * VS Code's save question about files with unsaved edits: one file asks about it by name, several
- * list theirs. Save, or Save All, holds the focus so Enter saves, and Esc cancels; where none of the
- * files can be saved, Cancel holds it. The question keeps its words while it fades out, as long as its
- * files stay the same.
+ * list theirs. Save, or Save All, holds the focus so Enter saves, and Esc cancels. The question keeps
+ * its words while it fades out, as long as its files stay the same.
  */
 export function FileSaveQuestion({
 	files,
@@ -32,10 +31,8 @@ export function FileSaveQuestion({
 	notes = NO_NOTES,
 	onDecide,
 	open,
-	savable = true,
 }: FileSaveQuestionProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const cancelButton = useRef<HTMLButtonElement>(null);
 	const content = useRef<HTMLDivElement>(null);
 	const saveButton = useRef<HTMLButtonElement>(null);
 	// Keys that moved on while the question faded out stay there, as with the picker a new file's Save
@@ -62,17 +59,15 @@ export function FileSaveQuestion({
 			<AlertDialogContent
 				className={styles['content']}
 				finalFocus={finalFocus === undefined ? undefined : giveFocus}
-				initialFocus={savable ? saveButton : cancelButton}
+				initialFocus={saveButton}
 				ref={content}
 			>
 				<AlertDialogHeader>
 					<AlertDialogTitle className={styles['title']}>
-						{intl.formatMessage(
-							savable
-								? fileOverlayMessages.saveQuestion
-								: fileOverlayMessages.saveQuestionUnsavable,
-							{ count: files.length, name: files[0]?.name ?? '' },
-						)}
+						{intl.formatMessage(fileOverlayMessages.saveQuestion, {
+							count: files.length,
+							name: files[0]?.name ?? '',
+						})}
 					</AlertDialogTitle>
 					<AlertDialogDescription className={styles['description']}>
 						{files.length > 1 ? (
@@ -102,25 +97,23 @@ export function FileSaveQuestion({
 					<AlertDialogAction onClick={() => onDecide('discard')} variant='outline'>
 						{intl.formatMessage(fileOverlayMessages.saveQuestionDontSave)}
 					</AlertDialogAction>
-					<AlertDialogCancel ref={cancelButton}>
+					<AlertDialogCancel>
 						{intl.formatMessage(fileOverlayMessages.saveQuestionCancel)}
 						<Kbd aria-hidden='true' className={styles['shortcut']}>
 							Esc
 						</Kbd>
 					</AlertDialogCancel>
 					{/* A close confirmation focuses its primary action, so Enter saves. */}
-					{savable ? (
-						<AlertDialogAction onClick={() => onDecide('save')} ref={saveButton}>
-							{intl.formatMessage(
-								files.length > 1
-									? fileOverlayMessages.saveQuestionSaveAll
-									: fileOverlayMessages.saveQuestionSave,
-							)}
-							<Kbd aria-hidden='true' className={styles['shortcut']}>
-								Enter
-							</Kbd>
-						</AlertDialogAction>
-					) : null}
+					<AlertDialogAction onClick={() => onDecide('save')} ref={saveButton}>
+						{intl.formatMessage(
+							files.length > 1
+								? fileOverlayMessages.saveQuestionSaveAll
+								: fileOverlayMessages.saveQuestionSave,
+						)}
+						<Kbd aria-hidden='true' className={styles['shortcut']}>
+							Enter
+						</Kbd>
+					</AlertDialogAction>
 				</AlertDialogFooter>
 			</AlertDialogContent>
 		</AlertDialog>

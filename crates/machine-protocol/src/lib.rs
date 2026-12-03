@@ -63,6 +63,6 @@ pub mod hub {
         LoginFailedCause, LoginPhase, MAXIMUM_CATALOG_MACHINES, MAXIMUM_TRIED, MachineEvent,
         MachineState, MachineStateName, NeedsLoginCause, NeedsUpdateCause, OfflineCause, Origin,
         Outcome, Question, QuestionKind, ReconnectCause, ReloadOutcome, Remote, Reply, Request,
-        Stage, StopSessionOutcome, Transfer, Tried, Trigger, UnsupportedCause, WaitReason,
+        Stage, Transfer, Tried, Trigger, UnsupportedCause, WaitReason,
     };
 }

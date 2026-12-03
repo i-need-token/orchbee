@@ -27,10 +27,9 @@ use orchbee_connection_handshake::{
 };
 use orchbee_local_runtime::SessionName as LocalSession;
 use orchbee_machine_protocol::{
-    ByeReason, Connection, Count, Delivery, Frame, FrameDecoder, Gates, MachineId, Message,
-    SessionName, Token,
+    ByeReason, Connection, Count, Delivery, Frame, FrameDecoder, Gates, MachineId, Message, Token,
     hub::OfflineCause,
-    link::{self, Channel, InstallOpen, Link, Outcome},
+    link::{self, Channel, InstallOpen, Link},
 };
 use orchbee_workbench_client::application::machine_ssh::{self, RemoteInstall};
 use std::{
@@ -78,8 +77,6 @@ pub(super) struct LinkWire {
     pub(super) connection: Connection<Link>,
     /// False once the carrier is ending; its writer stops and closes the child's input.
     pub(super) open: bool,
-    /// The `ensure-session` channel once opened.
-    ensure: Option<u32>,
     /// The `install` channel once opened.
     install: Option<u32>,
     /// `ping` payloads given out, so each differs.
@@ -98,7 +95,6 @@ impl LinkWire {
             return false;
         }
         self.connection = Connection::<Link>::initiator();
-        self.ensure = None;
         self.install = None;
         self.follow = Follow::Offer;
         true
@@ -158,7 +154,6 @@ impl Handle {
             line: Arc::new(LinkLine::new(LinkWire {
                 connection: Connection::<Link>::initiator(),
                 open: true,
-                ensure: None,
                 install: None,
                 pings: 0,
                 follow: Follow::Nothing,
@@ -192,18 +187,6 @@ impl Handle {
     /// The link's state and its writer's signal.
     pub(super) const fn line(&self) -> &Arc<LinkLine> {
         &self.line
-    }
-
-    /// Opens `ensure-session` for `session`.
-    pub(super) fn ensure_session(&self, session: SessionName) {
-        let mut wire = self.line.lock();
-        if wire.open
-            && let Ok(channel) = wire.connection.open(Channel::EnsureSession { session })
-        {
-            wire.ensure = Some(channel);
-        }
-        drop(wire);
-        self.line.wake();
     }
 
     /// Opens `install` on a copy carrier's link for the release its copy line placed the Client
@@ -777,10 +760,10 @@ fn receive(
     frame: &Frame,
     farewell: &mut Option<ByeReason>,
 ) -> bool {
-    let (delivery, ensure, install) = {
+    let (delivery, install) = {
         let mut wire = line.lock();
         match wire.connection.receive(frame) {
-            Ok(receipt) => (receipt.delivery, wire.ensure, wire.install),
+            Ok(receipt) => (receipt.delivery, wire.install),
             Err(_) => {
                 drop(wire);
                 line.wake();
@@ -827,17 +810,6 @@ fn receive(
         Delivery::Accept { channel, .. } | Delivery::Writable { channel }
             if Some(channel) == install =>
         {
-            true
-        }
-        Delivery::Close {
-            channel, outcome, ..
-        } if Some(channel) == ensure => {
-            let ready = matches!(outcome, Outcome::Ready { .. });
-            hub.machine_of(carrier, |machine, cx| machine.session(carrier, ready, cx));
-            true
-        }
-        Delivery::Reset { channel, .. } if Some(channel) == ensure => {
-            hub.machine_of(carrier, |machine, cx| machine.session(carrier, false, cx));
             true
         }
         Delivery::Pong => {

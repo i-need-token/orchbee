@@ -5,7 +5,6 @@ use super::PrefixDesc;
 use super::agent_board::AgentBoardText;
 use super::prefix::{en_us_prefix_desc, zh_cn_prefix_desc};
 use super::{BackendAction, Notice};
-use crate::machine_refusal::Refusal;
 use crate::release_update::SessionWait;
 
 const EN_US_TUI_UNAVAILABLE: &str = "The Orchbee TUI is unavailable in this development slice.\n";
@@ -443,20 +442,6 @@ impl Locale {
             }
             (Self::EnUs, Some(Notice::WorkspaceNavigationUnavailable)) => "Couldn't switch there.",
             (Self::ZhCn, Some(Notice::WorkspaceNavigationUnavailable)) => "没能切换过去。",
-            (Self::EnUs, Some(Notice::MachineRefused(refusal))) => match refusal {
-                Refusal::OtherEnvironment | Refusal::DevelopmentBuildMismatch => {
-                    "Couldn't switch. That machine runs a different installation."
-                }
-                Refusal::ClientTooOld => "Couldn't switch. Update Orchbee on this machine.",
-                Refusal::SessionTooOld => "Couldn't switch. Update Orchbee on that machine.",
-            },
-            (Self::ZhCn, Some(Notice::MachineRefused(refusal))) => match refusal {
-                Refusal::OtherEnvironment | Refusal::DevelopmentBuildMismatch => {
-                    "没能切换。那台机器运行的是另一个安装。"
-                }
-                Refusal::ClientTooOld => "没能切换。请更新这台机器上的 Orchbee。",
-                Refusal::SessionTooOld => "没能切换。请更新那台机器上的 Orchbee。",
-            },
             (Self::EnUs, Some(Notice::SessionSwitchFailed)) => "Couldn't open the Session.",
             (Self::ZhCn, Some(Notice::SessionSwitchFailed)) => "没能打开会话。",
             (Self::EnUs, Some(Notice::SessionHostsTui)) => {
@@ -570,12 +555,6 @@ impl Locale {
                 "不支持宿主通知投递",
             ),
             Notice::NavigatorTooSmall => return Some(self.shell().overlay_refused_short),
-            Notice::MachineRefused(
-                Refusal::OtherEnvironment | Refusal::DevelopmentBuildMismatch,
-            ) => (
-                "Couldn't switch: another installation.",
-                "没能切换：另一个安装。",
-            ),
             Notice::UpdateUnavailable => (
                 "Quit Orchbee and open it again, or run orchbee update.",
                 "退出 Orchbee 并重新打开，或运行 orchbee update。",
@@ -626,7 +605,6 @@ impl Locale {
                 | BackendAction::MovePanel,
             )
             | Notice::WorkspaceNavigationUnavailable
-            | Notice::MachineRefused(_)
             | Notice::PasswordNotSaved
             | Notice::SessionSwitchFailed
             | Notice::SessionHostsTui

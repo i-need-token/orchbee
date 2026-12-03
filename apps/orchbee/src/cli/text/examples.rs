@@ -50,9 +50,6 @@ pub(super) fn arguments(path: CommandPath) -> &'static [&'static str] {
         CommandPath::MachineAdd => &["user@host", "--label", "remote"],
         CommandPath::MachineRename => &["remote", "--label", "build"],
         CommandPath::MachineSetColor => &["remote", "--color", "purple"],
-        CommandPath::MachineRemove if orchbee_machine_hub_client::joins_remote_sessions() => {
-            &["00000000000000000000000000000001"]
-        }
         CommandPath::MachineRemove => &["00000000000000000000000000000001", "--confirm"],
         CommandPath::MachineEnable => &["00000000000000000000000000000001"],
         CommandPath::MachineDisable => &["00000000000000000000000000000001"],

@@ -1018,8 +1018,7 @@ impl InputDispatcher {
             let login = view.machines.login().is_some()
                 || view.machines.waiting_shown()
                 || view.machines.move_shown()
-                || view.machines.host_replacement_shown()
-                || view.machines.card_shown();
+                || view.machines.host_replacement_shown();
             match item.kind {
                 DecodedKind::Key(key) => {
                     // Keyboard input settles at most one exposed wheel chunk
@@ -2750,17 +2749,6 @@ impl InputDispatcher {
                 return true;
             }
         };
-        // An Agent on another machine is chosen as its sidebar row is; a choice under way keeps
-        // the card for the next attempt.
-        match view.machines.open_remote_agent(&target) {
-            Some(false) => return false,
-            Some(true) => {
-                view.notifications.dismiss(token);
-                self.pointer.invalidate_map_with_port(port);
-                return true;
-            }
-            None => {}
-        }
         let opening = port.open_notification_target(&target);
         if opening == TargetOpening::Busy {
             // The busy notice answers; the card stays for the next attempt.

@@ -362,13 +362,6 @@
 			"payload": "{\"type\":\"dismiss\",\"id\":8,\"login\":1}"
 		},
 		{
-			"name": "hub-stop-session",
-			"connection": "machine-hub",
-			"direction": "initiator",
-			"kind": "message",
-			"payload": "{\"type\":\"stop-session\",\"id\":9,\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\"}"
-		},
-		{
 			"name": "hub-install-request-is-an-unknown-type",
 			"connection": "machine-hub",
 			"direction": "initiator",
@@ -703,55 +696,6 @@
 			"direction": "acceptor",
 			"kind": "message",
 			"payload": "{\"type\":\"dismiss-result\",\"id\":8,\"outcome\":\"stopping\"}"
-		},
-		{
-			"name": "hub-stop-session-result-stopped",
-			"connection": "machine-hub",
-			"direction": "acceptor",
-			"kind": "message",
-			"payload": "{\"type\":\"stop-session-result\",\"id\":9,\"outcome\":\"stopped\"}"
-		},
-		{
-			"name": "hub-stop-session-result-not-running",
-			"connection": "machine-hub",
-			"direction": "acceptor",
-			"kind": "message",
-			"payload": "{\"type\":\"stop-session-result\",\"id\":9,\"outcome\":\"not-running\"}"
-		},
-		{
-			"name": "hub-stop-session-result-not-online",
-			"connection": "machine-hub",
-			"direction": "acceptor",
-			"kind": "message",
-			"payload": "{\"type\":\"stop-session-result\",\"id\":9,\"outcome\":\"not-online\"}"
-		},
-		{
-			"name": "hub-stop-session-result-not-found",
-			"connection": "machine-hub",
-			"direction": "acceptor",
-			"kind": "message",
-			"payload": "{\"type\":\"stop-session-result\",\"id\":9,\"outcome\":\"not-found\"}"
-		},
-		{
-			"name": "hub-stop-session-result-failed",
-			"connection": "machine-hub",
-			"direction": "acceptor",
-			"kind": "message",
-			"payload": "{\"type\":\"stop-session-result\",\"id\":9,\"outcome\":\"failed\"}"
-		},
-		{
-			"name": "hub-stop-session-result-unknown",
-			"connection": "machine-hub",
-			"direction": "acceptor",
-			"kind": "message",
-			"payload": "{\"type\":\"stop-session-result\",\"id\":9,\"outcome\":\"unknown\"}"
-		},
-		{
-			"name": "hub-stop-session-result-stopping",
-			"connection": "machine-hub",
-			"direction": "acceptor",
-			"kind": "message",
-			"payload": "{\"type\":\"stop-session-result\",\"id\":9,\"outcome\":\"stopping\"}"
 		},
 		{
 			"name": "hub-disconnect-result-unknown-outcome",

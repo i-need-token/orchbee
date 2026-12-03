@@ -1,28 +1,20 @@
-//! One routed native CLI command: the near side sends its packet through the machine hub, which
-//! carries the Machine; the far side answers it. A lost connection never authorizes a retry.
-use super::{Context, Error};
+//! The saved machine `--machine` names where a command places or lists what runs on it, and the far
+//! side of a routed native CLI command, which a machine hub of an earlier release still sends over
+//! the link's `route` channel: this computer runs it in the named Session and answers the reply
+//! packet. This build forwards no command.
+use super::Error;
 use crate::cli_text::CliText;
 use crate::{
-    cli::{
-        self, Failure, FailureKind, Output,
-        console_interrupt::{self as source, ArmedSignals},
-    },
-    invocation::{self, OutputFormat, TerminalSendInput, machine_routing::Route},
+    cli::{self, Failure, FailureKind, Output},
+    invocation::{self, OutputFormat, TerminalSendInput},
     localization::Locale,
     machines::{Catalog, Error as CatalogError, Profile, Store},
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use orchbee_connection_handshake::{Delivery, Extensions, Generation};
 use orchbee_local_runtime::{CommandFailure, SessionName};
-use orchbee_machine_protocol::hub::StopSessionOutcome;
 use serde::{Deserialize, Serialize};
-use std::{
-    io,
-    process::Command,
-    time::{Duration, Instant},
-};
-#[path = "routing/hub.rs"]
-mod hub;
+use std::{io, process::Command};
 /// The far side's process exchange.
 #[cfg(unix)]
 #[path = "routing/unix.rs"]
@@ -30,7 +22,6 @@ mod platform;
 #[cfg(windows)]
 #[path = "routing/windows.rs"]
 mod platform;
-pub(crate) mod stop;
 
 const REQUEST_LIMIT: usize = 2 * 1024 * 1024;
 const REPLY_LIMIT: usize = 24 * 1024 * 1024;
@@ -48,7 +39,7 @@ struct Packet {
     #[serde(default, skip_serializing_if = "Extensions::is_empty")]
     extensions: Extensions,
 }
-/// The generation this build writes.
+/// The generation this build answers in.
 fn generation() -> u16 {
     Delivery::MachineRoute
         .supported_generations()
@@ -63,7 +54,7 @@ fn supported(version: u16) -> bool {
             .contains(generation)
     })
 }
-#[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 enum Outcome {
     NotSubmitted,
@@ -79,15 +70,14 @@ impl Outcome {
         }
     }
 }
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Serialize)]
 struct Reply {
     version: u16,
     outcome: Outcome,
     status: Option<u8>,
     stdout: String,
     stderr: String,
-    #[serde(default, skip_serializing_if = "Extensions::is_empty")]
+    #[serde(skip_serializing_if = "Extensions::is_empty")]
     extensions: Extensions,
 }
 impl Reply {
@@ -111,39 +101,6 @@ impl Reply {
             stderr: STANDARD.encode(stderr),
             extensions: Extensions::new(),
         }
-    }
-    fn output(self) -> Result<Output, Outcome> {
-        if !supported(self.version) {
-            return Err(Outcome::Unknown);
-        }
-        if self.outcome != Outcome::Completed || self.status.is_none() {
-            return Err(
-                if self.outcome == Outcome::NotSubmitted
-                    && self.status.is_none()
-                    && self.stdout.is_empty()
-                    && self.stderr.is_empty()
-                {
-                    Outcome::NotSubmitted
-                } else {
-                    Outcome::Unknown
-                },
-            );
-        }
-        let decode = |value: &str| {
-            STANDARD
-                .decode(value)
-                .ok()
-                .filter(|v| v.len() <= cli::output::LIMIT)
-        };
-        let stdout = decode(&self.stdout).ok_or(Outcome::Unknown)?;
-        let stderr = String::from_utf8(decode(&self.stderr).ok_or(Outcome::Unknown)?)
-            .map_err(|_| Outcome::Unknown)?;
-        Ok(Output {
-            status: self.status.unwrap(),
-            stdout,
-            stderr,
-            finalization: None,
-        })
     }
 }
 /// The saved machine `selector` names, as the Workbench names it to place a Workspace on that
@@ -187,10 +144,6 @@ pub(crate) fn listed(
         .map_err(|_| mapped(Error::Internal))
 }
 
-/// The failure of a command `refusal` ended before it submitted anything.
-pub(crate) fn refused(refusal: Refusal, format: OutputFormat, locale: Locale) -> Output {
-    failed(refusal, Outcome::NotSubmitted, format, locale)
-}
 /// The saved machine `selector` names, by the catalog's one `<id|label>` rule.
 fn resolved<'a>(catalog: &'a Catalog, selector: &str) -> Result<&'a Profile, Error> {
     catalog.resolve(selector).map_err(|error| match error {
@@ -210,24 +163,15 @@ fn select<'a>(catalog: &'a Catalog, selector: &str) -> Result<&'a Profile, Error
     }
     Ok(profile)
 }
-/// Why a routed command failed: its closed reason, the failure kind it has while nothing was
-/// submitted, and the key of its standard-error message. [`reported_kind`] then applies the remote
-/// outcome, and the exit code follows from the reported kind alone.
+/// Why `--machine` names no machine this command may use: its closed reason, its failure kind, and
+/// the key of its standard-error message. The exit code follows from the kind alone.
 pub(crate) type Refusal = (&'static str, FailureKind, &'static str);
-/// The local input could not be acquired, or the packet carrying it is over the request bound.
-const INPUT_SOURCE: Refusal = ("input-source", FailureKind::Rejected, "input-source");
-/// The far side's reply names no completed command.
-const REMOTE_REJECTED: Refusal = (
-    "remote-rejected-or-interrupted",
-    FailureKind::ProtocolInvalid,
-    "remote-rejected-or-interrupted",
-);
-pub(super) fn mapped(error: Error) -> Refusal {
+fn mapped(error: Error) -> Refusal {
     (error.code(), kind(error), error.message())
 }
-/// The failure kind of a machine error that ends a routed command before anything was submitted.
-/// A hub `cancelled`, the end of the attempt the command waited for, and an install the hub did not
-/// finish leave the Machine unable to serve the command now.
+/// The failure kind of a machine error that ends a command before anything was submitted. A hub
+/// `cancelled`, the end of the attempt the command waited for, and an install the hub did not finish
+/// leave the Machine unable to serve the command now.
 fn kind(error: Error) -> FailureKind {
     match error {
         Error::Catalog(
@@ -257,46 +201,19 @@ fn kind(error: Error) -> FailureKind {
             FailureKind::Incompatible
         }
         Error::Timeout => FailureKind::Timeout,
-        // Only `machine remove` stops a Session or releases a machine; a routed command never
-        // does.
-        Error::SessionStopFailed | Error::ReleaseFailed => FailureKind::InternalFailure,
-        Error::PhysicalUnknown => FailureKind::OutcomeUnknown,
+        // Only `machine remove` releases a machine; a command that places or lists never does.
+        Error::ReleaseFailed => FailureKind::InternalFailure,
         Error::Cancelled => FailureKind::Cancelled,
         Error::Internal => FailureKind::InternalFailure,
     }
 }
-/// The exit code of `--machine <selector> server stop` for the hub's `stop-session` outcome, from
-/// the outcome alone. A Session that was not running exits as a local `server stop` that finds
-/// none; the hub's `failed` may follow a stop the Session accepted and partly carried out, so it
-/// exits as a failed result rather than as a refusal that applied nothing.
-fn stop_status(outcome: StopSessionOutcome) -> u8 {
-    match outcome {
-        StopSessionOutcome::Stopped => 0,
-        StopSessionOutcome::NotRunning
-        | StopSessionOutcome::NotOnline
-        | StopSessionOutcome::Stopping => FailureKind::ServiceUnavailable.exit_code(),
-        StopSessionOutcome::NotFound => FailureKind::NotFound.exit_code(),
-        StopSessionOutcome::Unknown => FailureKind::OutcomeUnknown.exit_code(),
-        StopSessionOutcome::Failed => 9,
-    }
-}
-/// The kind a routed failure reports. An interrupt and an elapsed deadline keep theirs; any other
-/// failure once the packet may have reached the far side is an unknown outcome, never a kind whose
-/// exit code states that nothing ran.
-fn reported_kind(kind: FailureKind, outcome: Outcome) -> FailureKind {
-    match (kind, outcome) {
-        (FailureKind::Cancelled | FailureKind::Timeout, _)
-        | (_, Outcome::NotSubmitted | Outcome::Completed) => kind,
-        (_, Outcome::Unknown) => FailureKind::OutcomeUnknown,
-    }
-}
-fn failed(
+/// The failure of a command `refusal` ended before it submitted anything.
+pub(crate) fn refused(
     (code, kind, message): Refusal,
-    outcome: Outcome,
     format: OutputFormat,
     locale: Locale,
 ) -> Output {
-    let kind = reported_kind(kind, outcome);
+    let outcome = Outcome::NotSubmitted;
     let mut result = cli::failure_output(
         Failure::new(kind)
             .failure_schema("orchbee.cli.failure.machine-route")
@@ -310,7 +227,7 @@ fn failed(
     );
     result.stderr = format!(
         "{} [{}; remoteOutcome={}]\n",
-        CliText::new(locale).cli_machine_route_failure(outcome == Outcome::Unknown),
+        CliText::new(locale).cli_machine_route_failure(),
         code,
         outcome.token()
     );
@@ -333,141 +250,6 @@ fn failed(
         result.stderr.push('\n');
     }
     result
-}
-pub(crate) fn run(route: Route, locale: Locale) -> Output {
-    if crate::tui_capabilities::Capability::SavedMachines
-        .require()
-        .is_err()
-    {
-        return cli::unsupported_platform(Some(route.format), locale);
-    }
-    let signals = match ArmedSignals::arm_interrupts_latched() {
-        Ok(v) => v,
-        Err(_) => {
-            return failed(
-                mapped(Error::Internal),
-                Outcome::NotSubmitted,
-                route.format,
-                locale,
-            );
-        }
-    };
-    let mut context = Context {
-        signals,
-        deadline: Instant::now() + Duration::from_secs(60),
-    };
-    let mut outcome = Outcome::NotSubmitted;
-    let result = execute(&route, locale, &mut context, &mut outcome);
-    let mut output = match result {
-        Ok(output) => output,
-        Err(refusal) => failed(refusal, outcome, route.format, locale),
-    };
-    // Preserve a completed remote receipt even if cancellation arrives afterwards.
-    output.finalization = Some(context.signals.into_finalization());
-    output
-}
-/// One routed step of a command that runs here and asks several machines in turn, such as
-/// `workspace set-machine`: the remote CLI's own output, or the routed failure in `format`. The
-/// shared `context` lets one interrupt end every step.
-pub(super) fn ask(
-    machine: &str,
-    arguments: Vec<String>,
-    format: OutputFormat,
-    locale: Locale,
-    context: &mut Context,
-) -> Output {
-    let route = Route {
-        selector: machine.to_owned(),
-        arguments,
-        format,
-        input: None,
-    };
-    let mut outcome = Outcome::NotSubmitted;
-    match execute(&route, locale, context, &mut outcome) {
-        Ok(output) => output,
-        Err(refusal) => failed(refusal, outcome, format, locale),
-    }
-}
-fn execute(
-    route: &Route,
-    locale: Locale,
-    context: &mut Context,
-    outcome: &mut Outcome,
-) -> Result<Output, Refusal> {
-    let catalog = Store::configured()
-        .and_then(|s| s.read())
-        .map_err(|e| mapped(Error::Catalog(e)))?;
-    let profile = select(&catalog, &route.selector).map_err(mapped)?;
-    // Only an SSH machine is carried; the hub would refuse another kind after the input was read.
-    if profile.draft.ssh_target().is_none() {
-        return Err(mapped(Error::UnsupportedMachine));
-    }
-    let mut arguments = route.arguments.clone();
-    let input = if let Some(input) = &route.input {
-        let (path, paste) = match input {
-            TerminalSendInput::File { path, paste, .. } => (Some(path.as_str()), *paste),
-            TerminalSendInput::Stdin { paste, .. } => (None, *paste),
-            _ => return Err(mapped(Error::Internal)),
-        };
-        let limit = if paste {
-            invocation::MAXIMUM_SEND_PASTE_BYTES
-        } else {
-            invocation::MAXIMUM_SEND_BYTES_BYTES
-        };
-        let bytes =
-            source::acquire_document(path, limit, &mut context.deadline, &mut context.signals)
-                .map_err(|error| match error {
-                    source::SourceFailure::Cancelled { .. } => mapped(Error::Cancelled),
-                    source::SourceFailure::Timeout { .. } => mapped(Error::Timeout),
-                    source::SourceFailure::Standard(_) => INPUT_SOURCE,
-                })?;
-        if path.is_some() {
-            let index = arguments
-                .iter()
-                .position(|a| a == "--file" || a.starts_with("--file="))
-                .ok_or_else(|| mapped(Error::Internal))?;
-            let separate = arguments[index] == "--file";
-            arguments[index] = "--stdin".into();
-            if separate {
-                arguments.remove(index + 1);
-            }
-        }
-        Some(STANDARD.encode(bytes))
-    } else {
-        None
-    };
-    let packet = Packet {
-        version: generation(),
-        session: profile.draft.session.as_str().into(),
-        arguments,
-        input,
-        locale: locale_name(locale).into(),
-        extensions: Extensions::new(),
-    };
-    let bytes = serde_json::to_vec(&packet).map_err(|_| mapped(Error::Internal))?;
-    if bytes.len() > REQUEST_LIMIT {
-        return Err(INPUT_SOURCE);
-    }
-    let waiting = CliText::new(locale).cli_machine_waiting(&profile.draft.label);
-    let reply = hub::route(
-        profile.id.as_str(),
-        &waiting,
-        &bytes,
-        REPLY_LIMIT,
-        context,
-        outcome,
-    )?;
-    let reply: Reply = serde_json::from_slice(&reply).map_err(|_| mapped(Error::RemoteProtocol))?;
-    match reply.output() {
-        Ok(output) => {
-            *outcome = Outcome::Completed;
-            Ok(output)
-        }
-        Err(known) => {
-            *outcome = known;
-            Err(REMOTE_REJECTED)
-        }
-    }
 }
 fn encoded(reply: Reply) -> Output {
     // Raw streams are bounded before base64; the resulting envelope fits 24 MiB.

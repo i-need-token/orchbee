@@ -814,7 +814,6 @@ async function start(): Promise<void> {
 			app.exit(1);
 			return true;
 		},
-		machineEnvironment: helperEnvironment,
 		machines,
 		notificationClaims: new DesktopNotificationClaims(dataRoot.notifiedDirectory),
 		platform: process.platform,

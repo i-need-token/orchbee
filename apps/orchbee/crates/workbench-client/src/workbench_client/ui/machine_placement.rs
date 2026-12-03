@@ -8,7 +8,7 @@ use super::WorkbenchClientUi;
 use crate::{
     local_client::{LocalClientOrigin, subscription::Request},
     localization::WorkbenchClientNotice,
-    machine_change::{Name, Question, Stops, Subject},
+    machine_change::{Name, Question, Stops},
     session_capabilities::{SessionAction, serves},
 };
 use orchbee_workbench_protocol::{
@@ -315,7 +315,6 @@ impl WorkbenchClientUi {
             Settled::Done => {}
             Settled::Ask => {
                 self.machine_placement.question = Some(Question {
-                    subject: Subject::Terminal,
                     to: choice.label.clone(),
                     stops: Stops::Busy {
                         count: 1,

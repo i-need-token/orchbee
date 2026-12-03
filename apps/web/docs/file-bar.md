@@ -220,13 +220,12 @@ is 4 ms.
 
 - A tab holds unsaved text, and a multi-diff never does: editing a file in one opens the file's own
   tab. An unsaved tab leaves only through a decision about its text: saved, given up, or kept.
-- Closing a Workspace, its Project or its worktree, and moving a Workspace to another machine, ask
-  before they start. A Workspace that goes for another reason keeps its tabs in memory behind a card
+- Closing a Workspace, its Project or its worktree asks before it starts. A Workspace that goes for another reason keeps its tabs in memory behind a card
   that offers Save All and Discard, and its session stays until then; text that session can no longer
   save goes through another Workspace's session of the same Session.
 - Quitting, and whatever else ends or replaces the Session the window shows, asks first, also about
   file operations still running. A reload instead leaves the edits with Desktop Main for the next
-  document, and edits of a machine the window does not show wait behind a card. Desktop's half is in
+  document. Desktop's half is in
   [Unsaved edits](../../desktop/docs/window-lifecycle.md#unsaved-edits).
 - Desktop delays no log-off or shutdown, so edits unsaved at the end of the operating-system session
   are lost.

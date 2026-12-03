@@ -577,13 +577,11 @@ export interface FileSaveQuestionProps {
 	 * back where they came from.
 	 */
 	readonly finalFocus?: (() => false) | undefined;
-	/** What it says besides what not saving loses, such as why some of the files cannot be saved now. */
+	/** What it says besides what not saving loses, such as why some of the files could not be saved. */
 	readonly notes?: readonly string[] | undefined;
 	/** Hears the person's answer; Esc and a press outside cancel. */
 	readonly onDecide: (decision: FileSaveDecision) => void;
 	readonly open: boolean;
-	/** Whether any of the files can be saved; by default they can, and without it nothing offers to. */
-	readonly savable?: boolean | undefined;
 }
 
 /** What the overlay's chunk gives the Workbench, which decides whose overlay shows. */

@@ -2,10 +2,9 @@
 //! under the connection's own lock and answers a request under the hub state's lock and then the
 //! connection's, and its writer, which writes whole frames, up to a batch at a time, until `bye` or
 //! the connection's end. A frame wakes only its own connection's threads. A `connect` that has to
-//! wait is answered later by its Machine's transition, and a `stop-session` by its run; `claim` and
-//! `dismiss` go to the Machine whose login episode they name. Every request reaches only the
-//! catalog of the connection's Session, which its first `attach` names and the hub reads before
-//! answering it.
+//! wait is answered later by its Machine's transition; `claim` and `dismiss` go to the Machine
+//! whose login episode they name. Every request reaches only the catalog of the connection's
+//! Session, which its first `attach` names and the hub reads before answering it.
 
 use super::super::shared_carrier::frames;
 use super::{
@@ -13,7 +12,6 @@ use super::{
     draft_ledger::DraftLedger,
     machine::{Answers, Kind, Machine, Route, Waiter},
     state::{Hub, Line, Shared},
-    stop,
 };
 use orchbee_local_runtime::SessionName;
 use orchbee_machine_hub_client::LocalStream;
@@ -22,7 +20,7 @@ use orchbee_machine_protocol::{
     hub::{
         Attach, AttachOutcome, CapacityOutcome, ClaimOutcome, Connect, ConnectFailure,
         ConnectOutcome, ConnectResult, DisconnectOutcome, DismissOutcome, Draft, MachineState,
-        Origin, ReloadOutcome, Reply, Request, StopSessionOutcome,
+        Origin, ReloadOutcome, Reply, Request,
     },
 };
 use orchbee_workbench_client::application::machines::valid_target;
@@ -174,21 +172,6 @@ fn deliver(
         }) => {
             connect_request(shared, line, id, request, connect);
             // The lifetime may have changed, or a carrier may wait to start.
-            shared.wake();
-            true
-        }
-        Delivery::Message(Message::Request {
-            id: request,
-            request: Request::StopSession { machine },
-            ..
-        }) => {
-            if let Some(outcome) = stop::request(shared, id, request, machine) {
-                let _replied = line
-                    .lock()
-                    .connection
-                    .reply(request, Reply::StopSession(outcome));
-            }
-            // A run began, or a request joined one.
             shared.wake();
             true
         }
@@ -349,9 +332,8 @@ fn connect_request(shared: &Arc<Shared>, line: &Line, id: u64, request: Id, conn
     });
 }
 
-/// Answers every request other than `reload`, `stop-session`, `connect` and `capacity`, under the
-/// hub lock, within the connection's Session; an `attach` after the hub read that Session's
-/// catalog.
+/// Answers every request other than `reload`, `connect` and `capacity`, under the hub lock,
+/// within the connection's Session; an `attach` after the hub read that Session's catalog.
 fn answer(hub: &mut Hub, line: &Line, id: u64, request: Id, body: Request) {
     let closing = hub.lifetime.is_closing();
     let session = hub.session_of(id, None);
@@ -477,7 +459,7 @@ fn answer(hub: &mut Hub, line: &Line, id: u64, request: Id, body: Request) {
             }
             Reply::Dismiss(outcome)
         }
-        // `deliver` hands `reload`, `stop-session`, `connect` and `capacity` to their own paths.
+        // `deliver` hands `reload`, `connect` and `capacity` to their own paths.
         Request::Connect(_) => Reply::Connect(ConnectResult {
             outcome: ConnectOutcome::NotOnline(ConnectFailure::Stopping),
             state: None,
@@ -485,7 +467,6 @@ fn answer(hub: &mut Hub, line: &Line, id: u64, request: Id, body: Request) {
             tried: Vec::new(),
         }),
         Request::Reload => Reply::Reload(ReloadOutcome::Stopping),
-        Request::StopSession { .. } => Reply::StopSession(StopSessionOutcome::Stopping),
         Request::Capacity { .. } => Reply::Capacity(CapacityOutcome::Stopping),
     };
     let _answered = line.lock().connection.reply(request, reply);

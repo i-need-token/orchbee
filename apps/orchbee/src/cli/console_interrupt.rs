@@ -19,7 +19,6 @@ trait NativeSignals {
     fn requested(&self) -> bool;
     fn take(&mut self) -> io::Result<Option<i32>>;
     fn finish(self: Box<Self>) -> io::Result<Option<SourceFinalization>>;
-    fn into_finalization(self: Box<Self>) -> SourceFinalization;
 }
 
 pub(super) struct ArmedSignals(Box<dyn NativeSignals>);
@@ -64,15 +63,6 @@ impl crate::session_control::StopWatch for ArmedSignals {
 pub(super) enum Finish {
     Clear,
     Cancelled { finalization: SourceFinalization },
-}
-
-pub(super) fn acquire_document(
-    path: Option<&str>,
-    limit: usize,
-    deadline: &mut Instant,
-    signals: &mut ArmedSignals,
-) -> Result<Vec<u8>, SourceFailure> {
-    platform::acquire_document(path, limit, deadline, signals)
 }
 
 impl ArmedSignals {
@@ -121,9 +111,5 @@ impl ArmedSignals {
             None => Finish::Clear,
             Some(finalization) => Finish::Cancelled { finalization },
         })
-    }
-
-    pub(super) fn into_finalization(self) -> SourceFinalization {
-        self.0.into_finalization()
     }
 }

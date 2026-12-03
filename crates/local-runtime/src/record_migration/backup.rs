@@ -59,11 +59,6 @@ pub fn inspect_records(root: &DataRoot, session: Option<&str>) -> Vec<RecordNoti
         // downgrade reads too.
         (VersionedRecord::Machines, root.state(), "machines.json"),
         (
-            VersionedRecord::MachineSpaces,
-            root.state(),
-            "machine-spaces.json",
-        ),
-        (
             VersionedRecord::GitParentRepositories,
             root.state(),
             "git-parent-repositories.json",
@@ -91,7 +86,6 @@ pub fn inspect_records(root: &DataRoot, session: Option<&str>) -> Vec<RecordNoti
             VersionedRecord::SessionLifecycle,
             VersionedRecord::TuiPosition,
             VersionedRecord::Machines,
-            VersionedRecord::MachineSpaces,
             VersionedRecord::SessionDetails,
             VersionedRecord::SessionPlugins,
         ] {

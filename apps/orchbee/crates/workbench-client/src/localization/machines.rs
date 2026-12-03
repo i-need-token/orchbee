@@ -404,32 +404,4 @@ impl Locale {
         };
         self.machine_picker_text(label).to_owned()
     }
-
-    pub(crate) fn machine_overview(
-        self,
-        machines: usize,
-        workspaces: usize,
-        tabs: usize,
-    ) -> String {
-        match self {
-            Self::EnUs => {
-                format!(
-                    "Remote online: {machines} machines · {workspaces} workspaces · {tabs} tabs"
-                )
-            }
-            Self::ZhCn => {
-                format!("远端在线：{machines} 台机器 · {workspaces} 个工作区 · {tabs} 个标签页")
-            }
-        }
-    }
-    pub(crate) fn machine_details(self, projects: usize, workspaces: usize, tabs: usize) -> String {
-        match self {
-            Self::EnUs => {
-                format!("Selected: {projects} projects · {workspaces} workspaces · {tabs} tabs")
-            }
-            Self::ZhCn => {
-                format!("所选：{projects} 个项目 · {workspaces} 个工作区 · {tabs} 个标签页")
-            }
-        }
-    }
 }

@@ -111,7 +111,7 @@ mod agent_projection;
 mod configured_commands;
 mod events;
 mod machine_change;
-pub(crate) use machine_change::{ChangeLine, Place};
+pub(crate) use machine_change::Place;
 mod lent;
 mod machines;
 pub(crate) use machines::{MachineQuestion, RememberedLine};

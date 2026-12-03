@@ -474,8 +474,13 @@ impl MenuEpisode {
     }
 
     /// Takes newer machine facts into an open Change machine list: what its rows say and whether
-    /// they can be chosen, never their order. True when the list needs a new draw.
-    pub(super) fn refresh_machines(&mut self, facts: &crate::machine_change::Facts) -> bool {
+    /// they can be chosen, never their order; `moving` says a change of a level's machine is under
+    /// way. True when the list needs a new draw.
+    pub(super) fn refresh_machines(
+        &mut self,
+        facts: &crate::machine_change::Facts,
+        moving: bool,
+    ) -> bool {
         let Some(choices) = self
             .intent
             .as_mut()
@@ -487,7 +492,7 @@ impl MenuEpisode {
         for row in &mut choices.rows {
             row.refresh(facts);
         }
-        choices.moving = facts.moving;
+        choices.moving = moving;
         if *choices == before {
             return false;
         }

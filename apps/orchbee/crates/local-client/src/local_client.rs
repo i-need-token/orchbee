@@ -4,9 +4,6 @@
 //! a delivered operation.
 
 pub(crate) mod cancellation;
-mod carrier;
-
-pub use carrier::RetainedCarrier;
 
 #[cfg(any(target_os = "linux", target_os = "macos", windows))]
 use std::path::PathBuf;
@@ -172,7 +169,6 @@ pub struct LocalClientOrigin {
     offer: Arc<Offer>,
     local: bool,
     multiplex: Option<Arc<multiplex::Connection>>,
-    carrier: Option<Arc<RetainedCarrier>>,
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos", windows))]
@@ -283,12 +279,6 @@ impl LocalClient {
         connection.set_nonblocking(false)?;
         Ok(connection.into_stream())
     }
-    /// Retains the transport owner for lanes derived from this origin.
-    pub fn with_retained_carrier(mut self, carrier: Arc<RetainedCarrier>) -> Self {
-        self.origin.local = false;
-        self.origin.carrier = Some(carrier);
-        self
-    }
     #[cfg(any(target_os = "linux", target_os = "macos", windows))]
     /// Runs the handshake with `offer`, then the Client phase, before `deadline`.
     pub fn connect_before(
@@ -321,7 +311,6 @@ impl LocalClient {
                 offer: Arc::new(offer.clone()),
                 local: true,
                 multiplex: None,
-                carrier: None,
             },
             REQUEST_TOTAL_TIMEOUT,
             Box::new(SystemMonotonicClock),

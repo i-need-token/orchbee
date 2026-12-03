@@ -30,7 +30,7 @@ function agent(
 	state: 'blocked' | 'error',
 ): DesktopBackgroundStatusSummary['attentionAgents'][number] {
 	const message = DesktopBackgroundStatusMainMessageSchema.parse({
-		target: { binding: '1:epoch:terminal', machine: null, presentationId: state },
+		target: { binding: '1:epoch:terminal', presentationId: state },
 		type: 'desktop-background-agent-selected',
 	});
 	if (message.type !== 'desktop-background-agent-selected') throw new Error('Missing Agent target');

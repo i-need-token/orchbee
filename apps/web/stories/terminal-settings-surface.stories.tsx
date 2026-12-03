@@ -557,8 +557,8 @@ function createTerminalLaunchProfileStoryControl(
 }
 
 /**
- * Saved machines as the machines process words them: one connected, one waiting for a login, and one
- * whose terminals are being stopped. Requests change nothing.
+ * Saved machines as the machines process words them: two connected and one waiting for a login.
+ * Requests change nothing.
  */
 function createMachinesStorySource(
 	locale: 'en-US' | 'zh-CN',
@@ -571,11 +571,11 @@ function createMachinesStorySource(
 	});
 	const unread = { long: english ? 'Not read yet.' : '尚未读取。', parts: [], summary: '—' };
 	const machine = {
-		agents: 0,
 		lines: [],
-		terminals: 0,
+		removeDescription: english
+			? 'Stops this Session’s terminals there; its Workspaces stay.'
+			: '这个会话在那里的终端会停止，工作区会留在侧边栏里。',
 		version: '0.1.0-beta.23',
-		workspaces: 0,
 	};
 	const view = {
 		add: {
@@ -592,7 +592,6 @@ function createMachinesStorySource(
 		added: null,
 		catalog: 'read' as const,
 		hub: null,
-		joinsSessions: false,
 		lent: [],
 		placement: null,
 		local: capacity(
@@ -606,7 +605,6 @@ function createMachinesStorySource(
 				...machine,
 				action: { act: 'disconnect' as const, label: english ? 'Disconnect' : '断开' },
 				address: 'dev@10.0.0.8',
-				agents: 2,
 				capacity: capacity(
 					'48% · 21 GB · 310 GB',
 					english
@@ -616,20 +614,9 @@ function createMachinesStorySource(
 				color: 'cyan' as const,
 				label: 'devbox',
 				machine: '0123456789abcdef0123456789abcdef',
-				notConnected: english ? 'devbox is not connected.' : 'devbox 没有连接。',
-				card: { lines: [], notNow: english ? 'Not now' : '暂不', title: '' },
-				removeDescription: english
-					? 'Its 3 Workspaces leave the sidebar; their terminals keep running.'
-					: '它的 3 个工作区会从侧边栏消失，上面的终端继续运行。',
 				state: 'online',
 				status: english ? 'Connected.' : '已连接。',
-				stopConfirmation: english
-					? 'Stops 5 terminals and 2 Agents on devbox.'
-					: '将停止 devbox 上的 5 个终端和 2 个智能体。',
-				stopping: false,
-				terminals: 5,
 				word: english ? 'Online' : '在线',
-				workspaces: 3,
 			},
 			{
 				...machine,
@@ -639,13 +626,8 @@ function createMachinesStorySource(
 				color: 'purple' as const,
 				label: 'mac-mini',
 				machine: '11111111111111111111111111111111',
-				notConnected: english ? 'mac-mini is not connected.' : 'mac-mini 没有连接。',
-				card: { lines: [], notNow: english ? 'Not now' : '暂不', title: '' },
-				removeDescription: english ? 'Nothing runs on it from here.' : '这里没有东西运行在它上面。',
 				state: 'needs-login',
 				status: english ? 'ssh needs your password.' : 'ssh 需要你的密码。',
-				stopConfirmation: '',
-				stopping: false,
 				word: english ? 'Needs login' : '需要登录',
 			},
 			{
@@ -656,13 +638,8 @@ function createMachinesStorySource(
 				color: 'grey' as const,
 				label: 'nas',
 				machine: '22222222222222222222222222222222',
-				notConnected: english ? 'nas is not connected.' : 'nas 没有连接。',
-				card: { lines: [], notNow: english ? 'Not now' : '暂不', title: '' },
-				removeDescription: english ? 'Nothing runs on it from here.' : '这里没有东西运行在它上面。',
 				state: 'online',
 				status: english ? 'Connected.' : '已连接。',
-				stopConfirmation: '',
-				stopping: true,
 				word: english ? 'Online' : '在线',
 			},
 		],
@@ -670,20 +647,6 @@ function createMachinesStorySource(
 		offer: null,
 		notice: null,
 		passwords: true,
-		seen: [],
-		change: {
-			labels: {
-				find: 'Find a machine',
-				heading: 'Runs on',
-				here: 'This computer',
-				manage: 'Manage machines…',
-				noMatch: 'No machine matches',
-				note: 'free CPU · memory · disk',
-				title: 'Change machine',
-			},
-			rows: [],
-		},
-		move: { moved: null, notice: null, pending: null, question: null },
 	};
 	return {
 		getSnapshot: () => view,

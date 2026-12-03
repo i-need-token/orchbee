@@ -28,7 +28,6 @@ mod localization;
 mod machine_add;
 mod machine_agents;
 mod machine_capacity;
-mod machine_carrier;
 mod machine_change;
 mod machine_color;
 mod machine_credentials;
@@ -36,12 +35,10 @@ mod machine_discovery;
 mod machine_lent;
 mod machine_login;
 mod machine_marks;
-mod machine_notifications;
 mod machine_observation;
 mod machine_overview;
 mod machine_picker;
 mod machine_question;
-mod machine_refusal;
 mod machine_retry;
 mod machine_settings;
 mod machine_settings_exchange;
@@ -280,18 +277,11 @@ pub mod application {
     }
 
     pub mod machine_change {
-        pub use crate::machine_change::{Facts, Name, Notice, Question, Request, Stops, Subject};
-    }
-
-    pub mod machine_carrier {
-        pub use crate::machine_carrier::{RelayedSession, relay_session};
+        pub use crate::machine_change::{Facts, Question};
     }
 
     pub mod desktop_machines {
-        pub use crate::desktop_machines::{
-            DesktopMachines, Intent, move_notice, move_pending, move_question, parse_intent,
-            parse_locale,
-        };
+        pub use crate::desktop_machines::{DesktopMachines, Intent, parse_intent, parse_locale};
     }
 
     pub mod machine_lent {
@@ -333,18 +323,12 @@ pub mod application {
         pub use crate::machine_picker::{Choice, SelectionOrigin, SelectionScope};
     }
 
-    pub mod machine_refusal {
-        pub use crate::machine_refusal::Refusal;
-    }
-
     pub mod machine_retry {
         pub use crate::machine_retry::Backoff;
     }
 
     pub mod machine_spaces {
-        pub use crate::machine_spaces::{
-            Collector, last_seen::LastSeen, read_git_of, read_metadata, read_with_git,
-        };
+        pub use crate::machine_spaces::{Collector, read_git_of, read_metadata, read_with_git};
     }
 
     pub mod machine_status {
@@ -368,7 +352,6 @@ pub mod application {
     }
 
     pub mod notifications {
-        pub use crate::machine_notifications::RemoteNotifications;
         pub use crate::notifications::paint::render;
         pub use crate::notifications::system::{SystemNotifications, sound};
         pub use crate::workbench_client::notification_available as available;
@@ -587,9 +570,7 @@ pub mod test_support {
     }
 
     pub mod machine_discovery {
-        pub use crate::machine_discovery::{
-            DiscoveryTestAccess, Observation, Overview, OverviewFixture,
-        };
+        pub use crate::machine_discovery::{DiscoveryTestAccess, Observation};
     }
 
     pub mod machine_picker {

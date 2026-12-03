@@ -172,7 +172,6 @@ fn scenario(record: VersionedRecord, open: impl Fn(&DataRoot) -> Box<dyn Store>)
 fn every_store_persists_a_migration_only_in_its_writer() {
     let covered = [
         VersionedRecord::Machines,
-        VersionedRecord::MachineSpaces,
         VersionedRecord::GitParentRepositories,
         VersionedRecord::PluginRegistry,
         VersionedRecord::SessionLifecycle,
@@ -183,7 +182,6 @@ fn every_store_persists_a_migration_only_in_its_writer() {
     assert_eq!(covered, VersionedRecord::ALL);
     for record in [
         VersionedRecord::Machines,
-        VersionedRecord::MachineSpaces,
         VersionedRecord::GitParentRepositories,
     ] {
         scenario(record, |root| {
@@ -220,65 +218,64 @@ fn every_store_persists_a_migration_only_in_its_writer() {
 /// `session create` made never reads the copy.
 #[test]
 fn sessions_made_before_read_the_device_copy_of_their_machine_records_until_they_write_their_own() {
-    for record in [VersionedRecord::Machines, VersionedRecord::MachineSpaces] {
-        let fixture = Fixture::new();
-        let root = fixture.root();
-        let device = File::open(VersionedFile::device(root.clone(), record));
-        let copy = make_earlier(&device.path());
-        let _steps = inject(record, MIGRATE);
-        let name = |text: &str| SessionName::parse(text).unwrap();
-        crate::session_catalog::details::create(&root, &name("work"), None).unwrap();
-        let default = VersionedFile::session(root.clone(), record, &SessionName::default_session());
-        let started = VersionedFile::session(root.clone(), record, &name("started"));
-        let work = VersionedFile::session(root.clone(), record, &name("work"));
-        let migrated = json!({"version": 1, "saved": 1});
-        let readable = |opened: io::Result<OpenedRecord>| match opened {
-            Ok(OpenedRecord::Readable(bytes)) => serde_json::from_slice::<Value>(&bytes).ok(),
-            _ => None,
-        };
-        assert_eq!(
-            readable(default.read(1024, admits_current)),
-            Some(migrated.clone()),
-            "{record:?}: default reads the copy"
-        );
-        assert_eq!(
-            readable(started.read(1024, admits_current)),
-            Some(migrated.clone()),
-            "{record:?}: so does a Session an earlier release started"
-        );
-        assert_eq!(
-            work.read(1024, admits_current).unwrap(),
-            OpenedRecord::Absent,
-            "{record:?}: a Session session create made has none"
-        );
-        assert!(
-            !default.folder().exists() && !started.folder().exists() && !work.path().exists(),
-            "{record:?}: reading creates nothing"
-        );
+    let record = VersionedRecord::Machines;
+    let fixture = Fixture::new();
+    let root = fixture.root();
+    let device = File::open(VersionedFile::device(root.clone(), record));
+    let copy = make_earlier(&device.path());
+    let _steps = inject(record, MIGRATE);
+    let name = |text: &str| SessionName::parse(text).unwrap();
+    crate::session_catalog::details::create(&root, &name("work"), None).unwrap();
+    let default = VersionedFile::session(root.clone(), record, &SessionName::default_session());
+    let started = VersionedFile::session(root.clone(), record, &name("started"));
+    let work = VersionedFile::session(root.clone(), record, &name("work"));
+    let migrated = json!({"version": 1, "saved": 1});
+    let readable = |opened: io::Result<OpenedRecord>| match opened {
+        Ok(OpenedRecord::Readable(bytes)) => serde_json::from_slice::<Value>(&bytes).ok(),
+        _ => None,
+    };
+    assert_eq!(
+        readable(default.read(1024, admits_current)),
+        Some(migrated.clone()),
+        "{record:?}: default reads the copy"
+    );
+    assert_eq!(
+        readable(started.read(1024, admits_current)),
+        Some(migrated.clone()),
+        "{record:?}: so does a Session an earlier release started"
+    );
+    assert_eq!(
+        work.read(1024, admits_current).unwrap(),
+        OpenedRecord::Absent,
+        "{record:?}: a Session session create made has none"
+    );
+    assert!(
+        !default.folder().exists() && !started.folder().exists() && !work.path().exists(),
+        "{record:?}: reading creates nothing"
+    );
 
-        let (mut writer, opened) = default.acquire(1024, admits_current).unwrap();
-        assert_eq!(
-            readable(opened),
-            Some(migrated),
-            "{record:?}: the first write starts from the copy"
-        );
-        writer.replace(br#"{"version":1,"saved":2}"#).unwrap();
-        drop(writer);
-        assert_eq!(
-            readable(default.read(1024, admits_current)),
-            Some(json!({"version": 1, "saved": 2})),
-            "{record:?}: default reads its own from then on"
-        );
-        assert_eq!(
-            fs::read(device.path()).unwrap(),
-            copy,
-            "{record:?}: the copy stays"
-        );
-        assert!(
-            !root.backups().exists(),
-            "{record:?}: nothing replaced needs a backup"
-        );
-    }
+    let (mut writer, opened) = default.acquire(1024, admits_current).unwrap();
+    assert_eq!(
+        readable(opened),
+        Some(migrated),
+        "{record:?}: the first write starts from the copy"
+    );
+    writer.replace(br#"{"version":1,"saved":2}"#).unwrap();
+    drop(writer);
+    assert_eq!(
+        readable(default.read(1024, admits_current)),
+        Some(json!({"version": 1, "saved": 2})),
+        "{record:?}: default reads its own from then on"
+    );
+    assert_eq!(
+        fs::read(device.path()).unwrap(),
+        copy,
+        "{record:?}: the copy stays"
+    );
+    assert!(
+        !root.backups().exists(),
+        "{record:?}: nothing replaced needs a backup"
+    );
 }
 
 /// A private file record: the machine records and a Session's TUI position and details.

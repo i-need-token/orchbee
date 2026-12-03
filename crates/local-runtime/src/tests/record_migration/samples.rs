@@ -31,9 +31,7 @@ const fn samples_owner(record: VersionedRecord) -> &'static str {
         | VersionedRecord::SessionLifecycle
         | VersionedRecord::SessionDetails
         | VersionedRecord::SessionPlugins => "local-runtime",
-        VersionedRecord::Machines
-        | VersionedRecord::MachineSpaces
-        | VersionedRecord::TuiPosition => "workbench-client",
+        VersionedRecord::Machines | VersionedRecord::TuiPosition => "workbench-client",
         VersionedRecord::GitParentRepositories => "orchbee-files",
     }
 }

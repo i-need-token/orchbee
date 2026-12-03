@@ -47,7 +47,6 @@ function source(login: Login): TerminalSettingsMachines {
 		added: null,
 		catalog: 'read',
 		hub: null,
-		joinsSessions: false,
 		lent: [],
 		placement: null,
 		local: { long: '', parts: [], summary: '' },
@@ -56,20 +55,6 @@ function source(login: Login): TerminalSettingsMachines {
 		offer: null,
 		notice: null,
 		passwords: true,
-		seen: [],
-		change: {
-			labels: {
-				find: 'Find a machine',
-				heading: 'Runs on',
-				here: 'This computer',
-				manage: 'Manage machines…',
-				noMatch: 'No machine matches',
-				note: 'free CPU · memory · disk',
-				title: 'Change machine',
-			},
-			rows: [],
-		},
-		move: { moved: null, notice: null, pending: null, question: null },
 	};
 	return {
 		getSnapshot: () => view,

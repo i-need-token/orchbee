@@ -1,6 +1,6 @@
 //! The hub's state under its lock: the lifetime, each Session's catalog with each carried Machine,
 //! the carriers, the registry of attached connections, the open askpass helpers, the relay table,
-//! the `stop-session` runs, and the counts admission and closing wait on. Every connection belongs
+//! and the counts admission and closing wait on. Every connection belongs
 //! to one local Session, whose catalog alone it sees and reaches.
 //! Each connection's and each link's protocol state machine lives under its own lock. Lock order:
 //! the hub state's lock before a connection's or a link's; a thread holding one of those takes no
@@ -15,7 +15,6 @@ use super::{
     machine::{Context, Effect, Machine, Route},
     relay::Relays,
     sources::Offers,
-    stop::Stops,
 };
 use crate::cli::machines::askpass::{RECALL_BYTES, recall};
 use orchbee_connection_handshake::{CATALOG_PARTS, CapabilitySet, INSTALL, NODE, SESSIONS};
@@ -82,10 +81,8 @@ pub(super) struct Hub {
     pub(super) helpers: usize,
     /// How long a question stays open unanswered.
     question: Duration,
-    /// Every channel relayed to a link, a `stop-session` run's current exchange among them.
+    /// Every channel relayed to a link.
     pub(super) relays: Relays,
-    /// Every `stop-session` run until its outcome.
-    pub(super) stops: Stops,
     /// What answers `capacity`, and the requests waiting for a link.
     pub(super) capacities: Capacities,
     pub(super) controls: usize,
@@ -201,7 +198,6 @@ impl Hub {
             helpers: 0,
             question,
             relays: Relays::default(),
-            stops: Stops::default(),
             capacities: Capacities::default(),
             controls: 0,
             candidates: 0,
@@ -545,11 +541,6 @@ impl Hub {
             Effect::StartInstalled { carrier } => {
                 if let Some(handle) = self.carriers.get_mut(&carrier) {
                     handle.start_installed();
-                }
-            }
-            Effect::EnsureSession { carrier, session } => {
-                if let Some(handle) = self.carriers.get(&carrier) {
-                    handle.ensure_session(session);
                 }
             }
             Effect::Ping { carrier } => {

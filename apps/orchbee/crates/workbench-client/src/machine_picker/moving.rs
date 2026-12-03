@@ -1,20 +1,19 @@
-//! A Workspace's move as the picker shows it: the question a move asks before it stops a program,
-//! `Moving…` while the move runs, and the one notice a move leaves when it did not land as asked.
-//! The machine manager runs the move and asks through here; this module keeps what is shown.
+//! The question a terminal's restart on another machine asks before it stops a program, as the
+//! picker shows it. The Client asks through the machine manager; this module keeps what is shown.
 //!
-//! The question appears on its own once the move's check answers, not under the person's key, so
-//! like a command's login notice its Enter and Move button act only once frames have shown it whole
-//! for a second in which no key or paste was dropped. Esc and Cancel act at once: they lose
-//! nothing. Otherwise it behaves as the close-Workspace confirmation does: Move holds the focus,
-//! Enter moves, Esc cancels. `apps/orchbee/docs/machines.md#change-machine` owns the rules.
+//! The question appears on its own once the Server answers, not under the person's key, so like a
+//! command's login notice its Enter and Restart button act only once frames have shown it whole for
+//! a second in which no key or paste was dropped. Esc and Cancel act at once: they lose nothing.
+//! Otherwise it behaves as the close-Workspace confirmation does: Restart holds the focus, Enter
+//! restarts, Esc cancels. `apps/orchbee/docs/machines.md#change-machine` owns the rules.
 
 use super::Picker;
 use crate::client_view::{Binding, KeyCode, KeyEvent, KeyKind, Modifiers};
-use crate::machine_change::{Notice, Question};
-use crate::transient_notice::NoticeTimer;
+use crate::machine_change::Question;
 use std::time::{Duration, Instant};
 
-/// How long frames show the question whole, with no key or paste dropped, before Enter or Move acts.
+/// How long frames show the question whole, with no key or paste dropped, before Enter or Restart
+/// acts.
 const ARMING: Duration = Duration::from_secs(1);
 const CONFIRM: Binding = Binding::new(KeyCode::Enter, Modifiers::NONE);
 const CANCEL: Binding = Binding::new(KeyCode::Esc, Modifiers::NONE);
@@ -39,23 +38,13 @@ impl MoveConfirmation {
     }
 }
 
-/// What the status line says about a move.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum MoveStatus<'a> {
-    Moving,
-    Notice(&'a Notice),
-}
-
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(super) struct Moving {
     confirmation: Option<MoveConfirmation>,
     tokens: u64,
     /// The person's answer until the machine manager takes it: the question's token and whether
-    /// to move.
+    /// to restart.
     answer: Option<(u64, bool)>,
-    running: bool,
-    notice: Option<(u64, Notice)>,
-    timer: NoticeTimer<u64>,
 }
 
 impl Picker {
@@ -74,7 +63,7 @@ impl Picker {
         Some(token)
     }
 
-    /// The person's answer to the question with its token, once: whether to move.
+    /// The person's answer to the question with its token, once: whether to restart.
     pub fn take_move_answer(&mut self) -> Option<(u64, bool)> {
         self.moving.answer.take()
     }
@@ -88,40 +77,8 @@ impl Picker {
         self.moving.confirmation.as_ref()
     }
 
-    /// Whether a move runs; the status line says so while no question is shown. True when that
-    /// changed.
-    pub fn set_moving(&mut self, running: bool) -> bool {
-        let changed = self.moving.running != running;
-        self.moving.running = running;
-        if running {
-            self.moving.notice = None;
-        }
-        changed
-    }
-
-    /// The notice a move leaves when it did not land as asked; it passes as other notices do.
-    pub fn move_notice(&mut self, notice: Notice) {
-        let generation = self
-            .moving
-            .notice
-            .as_ref()
-            .map_or(0, |(generation, _)| generation.wrapping_add(1));
-        self.moving.notice = Some((generation, notice));
-    }
-
-    pub(crate) fn move_status(&self) -> Option<MoveStatus<'_>> {
-        if self.moving.running && self.moving.confirmation.is_none() {
-            return Some(MoveStatus::Moving);
-        }
-        self.moving
-            .notice
-            .as_ref()
-            .map(|(_, notice)| MoveStatus::Notice(notice))
-    }
-
-    /// Arms a question frames showed whole for a second and lets a notice pass after its time.
-    /// True when anything shown changed.
-    pub fn tick_move(&mut self, now: Instant) -> bool {
+    /// Arms a question frames showed whole for a second.
+    pub fn tick_move(&mut self, now: Instant) {
         if let Some(confirmation) = self.moving.confirmation.as_mut() {
             if confirmation.drawn {
                 let since = *confirmation.since.get_or_insert(now);
@@ -130,16 +87,6 @@ impl Picker {
                 confirmation.disarm();
             }
         }
-        let shown = self
-            .moving
-            .notice
-            .as_ref()
-            .map(|(generation, _)| *generation);
-        if self.moving.timer.expired(shown, now) {
-            self.moving.notice = None;
-            return true;
-        }
-        false
     }
 
     fn answer_move(&mut self, confirm: bool) {
@@ -208,10 +155,5 @@ impl Picker {
     /// The window changed: the question counts as off screen until a frame shows it whole again.
     pub fn move_undrawn(&mut self) {
         self.set_move_drawn(false);
-    }
-
-    /// Lets go of the question in a view that is no longer presented; the move's run decides.
-    pub fn forget_move(&mut self) {
-        self.moving.confirmation = None;
     }
 }

@@ -123,19 +123,11 @@ type TerminalSettingsMachineAct =
 export interface TerminalSettingsMachine {
 	readonly action: { readonly act: TerminalSettingsMachineAct; readonly label: string } | null;
 	readonly address: string | null;
-	readonly agents: number | null;
 	readonly capacity: TerminalSettingsMachineCapacity;
-	/** The card a window shows over the terminals while the machine is chosen but not connected. */
-	readonly card: {
-		readonly lines: readonly string[];
-		readonly notNow: string;
-		readonly title: string;
-	};
 	readonly color: TerminalSettingsMachineColor;
 	readonly label: string;
 	readonly lines: readonly string[];
 	readonly machine: string;
-	readonly notConnected: string;
 	/**
 	 * Where the window's Session runs remote nodes: how many of its terminals run on the machine,
 	 * which removing it stops, and whether its node serves them now. Absent elsewhere.
@@ -147,12 +139,8 @@ export interface TerminalSettingsMachine {
 	/** `online`, `connecting`, `reconnecting`, `offline`, `disabled`, `needs-login`, `needs-update`, `local-needs-update`, or another word's key. */
 	readonly state: string;
 	readonly status: string;
-	readonly stopConfirmation: string;
-	readonly stopping: boolean;
-	readonly terminals: number | null;
 	readonly version: string | null;
 	readonly word: string;
-	readonly workspaces: number | null;
 }
 
 /** How the add in progress stands, as the TUI's Add Machine form shows it; the page keeps what is typed. */
@@ -225,29 +213,8 @@ export interface TerminalSettingsMachinesView {
 	};
 	readonly added: string | null;
 	readonly catalog: 'read' | 'unreadable';
-	/**
-	 * Change machine's words, and its list in the order it takes when it opens; null where remote
-	 * nodes run, which never re-create a Workspace in another computer's Session.
-	 */
-	readonly change: {
-		readonly labels: {
-			readonly find: string;
-			readonly heading: string;
-			readonly here: string;
-			readonly manage: string;
-			readonly noMatch: string;
-			readonly note: string;
-			readonly title: string;
-		};
-		readonly rows: readonly TerminalSettingsMachineChangeRow[];
-	} | null;
 	/** Why no machine connection is reached, or null. */
 	readonly hub: string | null;
-	/**
-	 * Whether a saved machine joins that computer's own Session: the window follows each online
-	 * machine's Session, and Stop its terminals and Quit All stop it. False where remote nodes run.
-	 */
-	readonly joinsSessions: boolean;
 	/**
 	 * The terminals other computers' Sessions run on this computer, one entry per Session in the
 	 * order the Lent group lists them: its node, its name as `Luna-PC · Default`, and its numbers.
@@ -259,17 +226,6 @@ export interface TerminalSettingsMachinesView {
 	/** The notice of a command login offered to the window, or null. */
 	readonly offer: TerminalSettingsMachineOffer | null;
 	readonly machines: readonly TerminalSettingsMachine[];
-	/** Change machine's move: the word while one runs, its question, how the last ended, where it landed. */
-	readonly move: {
-		readonly moved: {
-			readonly machine: string | null;
-			readonly number: number;
-			readonly workspace: string;
-		} | null;
-		readonly notice: { readonly number: number; readonly text: string } | null;
-		readonly pending: string | null;
-		readonly question: TerminalSettingsMachineMoveQuestion | null;
-	};
 	/** How the last request ended; a new number is a new outcome even with the same words. */
 	readonly notice: { readonly number: number; readonly text: string } | null;
 	/** Whether saved passwords can be kept, so Saved password applies. */
@@ -297,36 +253,12 @@ export interface TerminalSettingsMachinesView {
 		};
 		readonly rows: readonly TerminalSettingsMachineChangeRow[];
 	} | null;
-	/** The Workspaces each enabled machine listed when last read, kept for one not connected. */
-	readonly seen: readonly TerminalSettingsMachineSeen[];
 }
 
 /** A row of Change machine's list: This computer (null), then every saved machine by band and name. */
 interface TerminalSettingsMachineChangeRow {
 	readonly band: 'login' | 'low' | 'room' | 'unusable';
 	readonly machine: string | null;
-}
-
-/** What a move asks before it stops a program, worded as the TUI's question. */
-export interface TerminalSettingsMachineMoveQuestion {
-	readonly cancel: string;
-	readonly files: string;
-	readonly move: string;
-	readonly question: number;
-	readonly sentence: string;
-	readonly title: string;
-	readonly workspace: string;
-}
-
-/** One machine's entry in the last-seen list, in its Session's order. */
-interface TerminalSettingsMachineSeen {
-	readonly machine: string;
-	readonly projects: readonly { readonly id: string; readonly name: string }[];
-	readonly workspaces: readonly {
-		readonly id: string;
-		readonly name: string;
-		readonly projectId: string | null;
-	}[];
 }
 
 /**
@@ -385,10 +317,7 @@ type TerminalSettingsMachineLoginIntent =
 /** One request about a saved machine, carried out as the TUI's Settings › Machines carries it. */
 export type TerminalSettingsMachineIntent =
 	| {
-			readonly act:
-				| 'forget-password'
-				| 'stop'
-				| Exclude<TerminalSettingsMachineAct, 'update-this-computer'>;
+			readonly act: 'forget-password' | Exclude<TerminalSettingsMachineAct, 'update-this-computer'>;
 			readonly machine: string;
 	  }
 	| {
@@ -412,16 +341,6 @@ export type TerminalSettingsMachineIntent =
 	/** Stops the terminals the Lent group's Session `node` runs here. */
 	| { readonly act: 'reclaim'; readonly node: string }
 	| { readonly act: 'offer-accept' | 'offer-decline'; readonly login: number }
-	| {
-			readonly act: 'move';
-			/** The machine whose Session holds the Workspace; null for this computer. */
-			readonly from: string | null;
-			readonly label: string;
-			/** Where it goes; null for this computer. */
-			readonly to: string | null;
-			readonly workspace: string;
-	  }
-	| { readonly act: 'move-answer'; readonly confirm: boolean; readonly question: number }
 	| {
 			/** The machine takes its host's name; its page renames it once saved. */
 			readonly act: 'add';

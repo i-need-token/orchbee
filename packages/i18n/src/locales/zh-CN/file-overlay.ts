@@ -180,17 +180,12 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.saveQuestion.cancel': '取消',
 	'fileOverlay.saveQuestion.detail': '如果不保存，你的更改将丢失。',
 	'fileOverlay.saveQuestion.dontSave': '不保存',
-	'fileOverlay.saveQuestion.elsewhere': '其他机器上的更改只能在此窗口显示该机器时保存。',
-	'fileOverlay.saveQuestion.fileElsewhere': '{name}（{machine}）',
 	'fileOverlay.saveQuestion.moreFiles': '{count, plural, other {…# 个其他文件未显示}}',
-	'fileOverlay.saveQuestion.removedMachine': '已移除机器上的更改只能作为新文件保存。',
 	'fileOverlay.saveQuestion.save': '保存',
 	'fileOverlay.saveQuestion.saveAll': '全部保存',
 	'fileOverlay.saveQuestion.title':
 		'{count, plural, =1 {是否要保存对 {name} 的更改？} other {是否要保存对下列 # 个文件的更改？}}',
 	'fileOverlay.saveQuestion.unreachable': '与所在机器的连接已断开，无法保存这些更改。',
-	'fileOverlay.saveQuestion.unsavable':
-		'{count, plural, =1 {{name} 有未保存的更改。} other {下列 # 个文件有未保存的更改。}}',
 	'fileOverlay.tabs.compareTitle': '{left} ↔ {right}',
 	'fileOverlay.tabs.compareWithSavedTitle': '{name}（文件中）↔ {name}',
 	'fileOverlay.tabs.comparisonTitle': '{original} ↔ {modified}',
@@ -217,10 +212,6 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.tabs.readonly': '只读',
 	'fileOverlay.tabs.untitledName': 'Untitled-{number}',
 	'fileOverlay.unsaved.discard': '放弃',
-	'fileOverlay.unsaved.elsewhere': '{names} 有未保存的更改，此窗口显示 {machine} 时会恢复。',
 	'fileOverlay.unsaved.goneWorkspace': '工作区“{workspace}”已关闭，{names} 有未保存的更改。',
 	'fileOverlay.unsaved.moreFiles': '{count, plural, other {另外 # 个文件}}',
-	'fileOverlay.unsaved.openAsNew': '{count, plural, other {作为新文件打开}}',
-	'fileOverlay.unsaved.removedMachine': '机器已移除，{names} 有未保存的更改。',
-	'fileOverlay.unsaved.showMachine': '显示 {machine}',
 } as const satisfies Readonly<Record<FileOverlayMessageId, string>>;

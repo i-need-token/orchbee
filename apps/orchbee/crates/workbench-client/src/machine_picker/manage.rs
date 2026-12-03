@@ -8,14 +8,12 @@ use super::{Choice, Mode, Picker};
 use crate::client_view::{KeyCode, KeyEvent, Modifiers};
 use crate::machine_add::Stage;
 use crate::machine_color::{MachineColor, Preset};
-use crate::machine_discovery::Observation;
 use crate::machine_status::{Action, Explanation, Facts};
 use crate::machines::{
     Profile, ProfileId, added_label, names_this_computer, valid_label, valid_target,
 };
 use crate::terminal_events::keys::Binding;
 use crate::terminal_text::line_editor::{LengthLimit, LineEditor, LineKey};
-use orchbee_machine_protocol::hub::MachineStateName;
 use std::sync::Arc;
 
 mod exchange;
@@ -55,7 +53,6 @@ pub enum MenuItem {
     Disconnect,
     ForgetPassword,
     Remove,
-    RemoveAndStop,
 }
 
 /// A field of the add form: the color before the address on one row. The name is the host's, and
@@ -117,9 +114,6 @@ pub(crate) enum Page {
         machine: ProfileId,
         name: LineEditor,
     },
-    Confirm {
-        machine: ProfileId,
-    },
     /// Boxed: the form outweighs every other page.
     Add(Box<AddForm>),
 }
@@ -131,7 +125,6 @@ pub(crate) enum PageKind {
     List,
     Menu,
     Rename,
-    Confirm,
     Add,
 }
 
@@ -196,12 +189,6 @@ pub(crate) enum Problem {
 pub(crate) enum Notice {
     /// The record went; its remote Session keeps running.
     Removed(String),
-    /// The remote Session stopped and the record went.
-    RemovedStopped(String),
-    /// The stop failed: the record stays.
-    StopFailed(String),
-    /// The Machine was not online, so nothing was stopped: the record stays.
-    NotOnline(String),
     Failed(Problem),
 }
 
@@ -237,7 +224,6 @@ enum Work {
     },
     Disconnect(ProfileId),
     Remove(ProfileId),
-    Stop(ProfileId),
 }
 
 /// The values a painted management target is closed over.
@@ -245,7 +231,7 @@ enum Work {
 pub(crate) struct Basis {
     pub(crate) epoch: u64,
     pub(crate) page: PageKind,
-    pub(crate) menu: Box<[(MenuItem, bool)]>,
+    pub(crate) menu: Box<[MenuItem]>,
     pub(crate) suggestions: usize,
     /// The add form's color list is open, so its colors take clicks.
     pub(crate) palette: bool,
@@ -263,8 +249,6 @@ pub(crate) struct Manage {
     explanations: Vec<(ProfileId, Explanation)>,
     notice: Option<Notice>,
     work: Vec<Work>,
-    /// The Machine whose remote Session is being stopped before its record goes.
-    stopping: Option<ProfileId>,
     /// The Machine the next catalog refresh selects: the one just added.
     select: Option<ProfileId>,
     /// Add Machine opened from Settings › Machines, with the machine it saved once it did: the
@@ -283,10 +267,6 @@ impl Manage {
 
     pub(crate) fn notice(&self) -> Option<&Notice> {
         self.notice.as_ref()
-    }
-
-    pub(crate) fn stopping(&self, machine: &ProfileId) -> bool {
-        self.stopping.as_ref() == Some(machine)
     }
 
     pub(crate) fn record(&self, machine: &ProfileId) -> Option<&Record> {
@@ -333,29 +313,6 @@ impl Picker {
         }
     }
 
-    /// Whether the picker reads `machine` online, so its remote Session can be stopped.
-    fn machine_online(&self, machine: &ProfileId) -> bool {
-        self.rows.iter().any(|row| {
-            row.choice == Choice::Remote(machine.clone())
-                && matches!(
-                    row.observation,
-                    Some(Observation::Online(_) | Observation::State(MachineStateName::Online))
-                )
-        })
-    }
-
-    /// The terminals `machine`'s Session holds, when its overview is observed.
-    pub(crate) fn machine_terminals(&self, machine: &ProfileId) -> Option<usize> {
-        self.rows.iter().find_map(|row| match &row.observation {
-            Some(Observation::Online(overview))
-                if row.choice == Choice::Remote(machine.clone()) =>
-            {
-                Some(overview.terminals)
-            }
-            _ => None,
-        })
-    }
-
     /// Why the Machine at `index` reads its word, and the one action that helps.
     pub(crate) fn row_explanation(&self, index: usize) -> Option<Explanation> {
         let machine = self.row_machine(index)?;
@@ -383,30 +340,26 @@ impl Picker {
             })
     }
 
-    /// The menu of `machine`: each item it offers and whether it is available now.
-    pub(crate) fn menu_items(&self, machine: &ProfileId) -> Vec<(MenuItem, bool)> {
+    /// The menu of `machine`: each item it offers.
+    pub(crate) fn menu_items(&self, machine: &ProfileId) -> Vec<MenuItem> {
         let Some(record) = self.manage.record(machine) else {
             return Vec::new();
         };
-        let mut items = vec![(MenuItem::Rename, true)];
+        let mut items = vec![MenuItem::Rename];
         if record.supported {
             items.push(if record.enabled {
-                (MenuItem::Disable, true)
+                MenuItem::Disable
             } else {
-                (MenuItem::Enable, true)
+                MenuItem::Enable
             });
         }
         if record.enabled && record.supported {
-            items.push((MenuItem::Disconnect, true));
+            items.push(MenuItem::Disconnect);
         }
         if self.forgettable {
-            items.push((MenuItem::ForgetPassword, true));
+            items.push(MenuItem::ForgetPassword);
         }
-        items.push((MenuItem::Remove, true));
-        // Where remote nodes run, the machine's own Session is not this one's to stop.
-        if orchbee_machine_hub_client::joins_remote_sessions() {
-            items.push((MenuItem::RemoveAndStop, self.machine_online(machine)));
-        }
+        items.push(MenuItem::Remove);
         items
     }
 
@@ -420,12 +373,6 @@ impl Picker {
                 false,
             ),
             Page::Rename { .. } => (PageKind::Rename, Box::default(), 0, true),
-            Page::Confirm { machine } => (
-                PageKind::Confirm,
-                Box::default(),
-                0,
-                !self.manage.stopping(machine),
-            ),
             Page::Add(form) => (
                 PageKind::Add,
                 Box::default(),
@@ -457,9 +404,9 @@ impl Picker {
             .collect();
         // A page about a Machine that went has nothing left to act on.
         let gone = match &self.manage.page {
-            Page::Menu { machine, .. }
-            | Page::Rename { machine, .. }
-            | Page::Confirm { machine } => self.manage.record(machine).is_none(),
+            Page::Menu { machine, .. } | Page::Rename { machine, .. } => {
+                self.manage.record(machine).is_none()
+            }
             Page::List | Page::Add(_) => false,
         };
         if gone {
@@ -560,17 +507,13 @@ impl Picker {
         self.request.is_some()
     }
 
-    /// Takes the menu item: an unavailable one changes nothing.
+    /// Takes the menu item: one the menu does not offer changes nothing.
     pub(super) fn choose_menu_item(&mut self, item: MenuItem) -> bool {
         let Page::Menu { machine, .. } = &self.manage.page else {
             return false;
         };
         let machine = machine.clone();
-        if !self
-            .menu_items(&machine)
-            .iter()
-            .any(|(offered, available)| *offered == item && *available)
-        {
+        if !self.menu_items(&machine).contains(&item) {
             return false;
         }
         let next = match item {
@@ -581,7 +524,6 @@ impl Picker {
                     name: LineEditor::new(label, LengthLimit::Scalars(NAME_LIMIT)).select_all(),
                 }
             }
-            MenuItem::RemoveAndStop => Page::Confirm { machine },
             MenuItem::Disable | MenuItem::Enable => {
                 self.manage.work.push(Work::Enable {
                     machine,
@@ -672,21 +614,6 @@ impl Picker {
                 self.manage.set_page(Page::List);
                 true
             }
-            Page::Confirm { machine } => {
-                let machine = machine.clone();
-                if self.manage.stopping.is_some() {
-                    return false;
-                }
-                if !self.machine_online(&machine) {
-                    self.manage.notice = Some(Notice::NotOnline(self.manage.label(&machine)));
-                    self.manage.set_page(Page::List);
-                    return true;
-                }
-                // The page stays and shows the stop running until it ends.
-                self.manage.stopping = Some(machine.clone());
-                self.manage.work.push(Work::Stop(machine));
-                true
-            }
             Page::List | Page::Menu { .. } => false,
         }
     }
@@ -712,7 +639,7 @@ impl Picker {
                 let _ = name.insert(&single);
                 None
             }
-            Page::Menu { .. } | Page::Confirm { .. } => None,
+            Page::Menu { .. } => None,
         }
     }
 
@@ -728,14 +655,6 @@ impl Picker {
             }
             Page::Rename { .. } => {
                 self.rename_key(key);
-                true
-            }
-            Page::Confirm { .. } => {
-                if ESC.matches(key) {
-                    self.manage.back();
-                } else if ENTER.matches(key) {
-                    self.submit_page();
-                }
                 true
             }
             Page::Add(_) => {
@@ -798,7 +717,7 @@ impl Picker {
             return;
         }
         if ENTER.matches(key) {
-            if let Some((item, _)) = items.get(*selected) {
+            if let Some(item) = items.get(*selected) {
                 self.choose_menu_item(*item);
             }
             return;

@@ -93,9 +93,7 @@ pub enum Row {
     MachineFree,
     /// Forgets the password saved for the machine.
     MachinePassword,
-    /// Stops the machine's Session after a confirmation that states what stops.
-    MachineStop,
-    /// Removes the machine's record; nothing stops.
+    /// Removes the machine's record after the Session releases it.
     MachineRemove,
     /// Settings › Machines' Lent group: the terminals one Session of another computer runs here,
     /// at this place in the facts' order; its name is that computer's and the Session's.
@@ -492,10 +490,6 @@ impl Row {
             Self::MachinePassword => row("Saved password", "已保存的密码").described(
                 "Kept in the system password store.",
                 "存放在系统的密码存放处。",
-            ),
-            Self::MachineStop => row("Stop its terminals", "停止它的终端").described(
-                "Ends every terminal and Agent there; the machine stays.",
-                "结束那里的所有终端和智能体；机器仍保留。",
             ),
             Self::MachineRemove => row("Remove machine", "移除机器"),
             Self::Lent(_) => row("Lent terminals", "借出的终端"),

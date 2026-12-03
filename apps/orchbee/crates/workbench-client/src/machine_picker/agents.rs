@@ -311,11 +311,9 @@ impl Picker {
         if current == Some(index) || !self.begin_selection(SelectionOrigin::Sidebar) {
             return false;
         }
-        // Chosen as a sidebar activation chooses: the current machine's Session reaches its own
-        // Agent without a new connection, and a machine that is not connected shows its card.
-        let selection = rows[index].selection();
-        self.request = Some(selection.clone());
-        self.note_choice(&selection);
+        // Chosen as a sidebar activation chooses: the Session reaches its own Agent without a new
+        // connection.
+        self.request = Some(rows[index].selection());
         true
     }
     pub(super) fn agent_control(&mut self, control: Control) {

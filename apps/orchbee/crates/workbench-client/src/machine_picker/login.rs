@@ -172,7 +172,6 @@ impl Picker {
             || self.waiting.is_some()
             || self.move_shown()
             || self.host_replacement_shown()
-            || self.card_shown()
     }
 
     pub(crate) const fn login(&self) -> Option<&LoginOverlay> {
@@ -247,11 +246,6 @@ impl Picker {
         }
         self.settle_login_act();
         true
-    }
-
-    /// Lets go of the overlay in a view that is no longer presented; the episode keeps its field.
-    pub fn forget_login(&mut self) {
-        self.login = None;
     }
 
     /// Records whether the frame just painted showed the whole question.

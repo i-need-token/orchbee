@@ -25,14 +25,12 @@ export { WorkbenchUpdateCheckModel } from './model/WorkbenchUpdateCheckModel';
 export { invokeWorkbenchClientUpdate } from './actions/invokeWorkbenchClientUpdate';
 export type { WorkbenchEnvironmentMarker } from './types/workbench-environment-marker';
 export type {
-	WorkbenchMachineChangeRow,
 	WorkbenchMachineLevels,
 	WorkbenchMachineMark,
 	WorkbenchMachineMarks,
 	WorkbenchMachinePlacementRow,
 	WorkbenchOtherMachines,
 	WorkbenchOtherMachinesSnapshot,
-	WorkbenchOtherMachineWorkspaces,
 } from './types/workbench-other-machines';
 export type {
 	WorkbenchSessionChange,
@@ -40,7 +38,7 @@ export type {
 	WorkbenchSessions,
 	WorkbenchSessionsSnapshot,
 } from './types/workbench-sessions';
-export { currentWorkbenchSession, notificationSessionLabel } from './model/workbench-session-rows';
+export { currentWorkbenchSession } from './model/workbench-session-rows';
 export { WorkbenchSessionDialogs } from './components/workbench-session-dialogs/WorkbenchSessionDialogs';
 export { WorkbenchSessionSwitcher } from './components/workbench-session-switcher/WorkbenchSessionSwitcher';
 export { useWorkbenchSessionSwitcher } from './hooks/useWorkbenchSessionSwitcher';
@@ -175,16 +173,7 @@ export type {
 export { hasWorkbenchExclusiveFocusSurface } from './utils/workbench-focus-dom';
 
 export { resolveWorkbenchAgentDisplayState } from './utils/resolveWorkbenchAgentDisplayState';
-export {
-	WorkbenchAgentNotificationScheduler,
-	type WorkbenchAgentNotificationCandidate,
-} from './model/WorkbenchAgentNotificationScheduler';
-export { projectWorkbenchAgentNotification } from './utils/projectWorkbenchAgentNotification';
-export { formatWorkbenchAgentLocation } from './utils/formatWorkbenchAgentLocation';
-export {
-	formatWorkbenchAgentName,
-	resolveWorkbenchAgentRowName,
-} from './utils/workbench-agent-names';
+export { resolveWorkbenchAgentRowName } from './utils/workbench-agent-names';
 export type {
 	WorkbenchAgentNavigationInput,
 	WorkbenchAgentNavigationSubscription,

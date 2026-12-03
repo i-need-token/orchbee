@@ -50,7 +50,6 @@ fn reread_catalog_that_reuses_draft_id_for_another_target_drops_draft_and_forget
             draft_id.clone(),
             ssh("beta@other.invalid", "default"),
         )],
-        preferred: Vec::new(),
         order: 1,
     };
 
@@ -86,7 +85,6 @@ fn constructed_catalog_and_draft_id_conflict_drops_duplicate_draft_and_forgets_a
             Machine::new(shared_id.clone(), ssh("saved@host.invalid", "default")),
             Machine::draft(shared_id.clone(), Route { target, session }, 9),
         ],
-        preferred: Vec::new(),
         order: 1,
     };
 
@@ -96,7 +94,6 @@ fn constructed_catalog_and_draft_id_conflict_drops_duplicate_draft_and_forgets_a
             shared_id.clone(),
             ssh("saved@host.invalid", "default"),
         )],
-        preferred: Vec::new(),
         order: 1,
     };
 
@@ -121,7 +118,7 @@ fn constructed_catalog_and_draft_id_conflict_drops_duplicate_draft_and_forgets_a
 }
 
 #[test]
-fn presence_attempts_four_machines_at_once_those_with_workspaces_first() {
+fn presence_attempts_four_machines_at_once() {
     use crate::cli::machines::hub::machine::End;
     let ids: Vec<MachineId> = (1..=6_u32).map(|n| id(&format!("{n:032x}"))).collect();
     let mut machines = Machines {
@@ -130,7 +127,6 @@ fn presence_attempts_four_machines_at_once_those_with_workspaces_first() {
             .iter()
             .map(|id| Machine::new(id.clone(), ssh("dev@host.invalid", "default")))
             .collect(),
-        preferred: vec![ids[5].clone()],
         order: 1,
     };
     let present = Conditions {
@@ -154,7 +150,7 @@ fn presence_attempts_four_machines_at_once_those_with_workspaces_first() {
     let first = started(&outcome, &machines);
     assert_eq!(
         first.iter().map(|(_, id)| id).collect::<Vec<_>>(),
-        [&ids[5], &ids[0], &ids[1], &ids[2]]
+        [&ids[0], &ids[1], &ids[2], &ids[3]]
     );
     // An attempt that ends frees its slot for the next queued Machine.
     let (carrier, ended) = first[1].clone();
@@ -170,6 +166,6 @@ fn presence_attempts_four_machines_at_once_those_with_workspaces_first() {
             .into_iter()
             .map(|(_, id)| id)
             .collect::<Vec<_>>(),
-        [ids[3].clone()]
+        [ids[4].clone()]
     );
 }

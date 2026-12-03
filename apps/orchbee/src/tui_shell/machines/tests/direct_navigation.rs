@@ -107,7 +107,6 @@ fn tick(manager: &mut Manager, view: &mut ClientView, surface: &mut SurfaceSlot<
     assert!(!view.machines.open);
     assert!(manager.attempt.is_none());
     assert!(manager.candidate.is_none());
-    assert!(manager.cached.is_empty());
 }
 
 #[test]
@@ -230,7 +229,6 @@ fn superseded_connection_completion_cannot_fail_or_replace_new_direct_navigation
     })
     .unwrap();
     manager.attempt = Some(Attempt {
-        profile: Some(super::profile()),
         context: Some(targets[1].clone().into()),
         cancel: cancel.clone(),
         task,
@@ -362,10 +360,8 @@ fn verified_agent(
     manager.cancel();
     manager.selection_scope = view.machines.selection_scope();
     manager.queued = Some(Queued {
-        profile: None,
         destination: Destination::VerifiedAgent(Box::new(target.clone())),
         deadline: now + Duration::from_secs(60),
-        paused: None,
     });
 }
 
@@ -431,9 +427,7 @@ fn direct_agent_cancel_search_failure_and_deadline_never_replace_session_or_open
         assert_eq!(view.machines.open, outcome == 1);
         assert!(state.borrow().admitted.is_empty());
         assert_eq!(state.borrow().current, targets[0]);
-        assert!(
-            manager.candidate.is_none() && manager.attempt.is_none() && manager.cached.is_empty()
-        );
+        assert!(manager.candidate.is_none() && manager.attempt.is_none());
         assert!(!view.machines.busy && !view.machines.direct_selection_pending());
         assert_eq!(view.notice().is_some(), outcome >= 2);
     }
@@ -460,7 +454,6 @@ fn cancelled_verification_result_cannot_switch_or_reopen_explicit_navigator() {
         }
         let cancel = Arc::new(OwnedCancellation::new().unwrap());
         manager.attempt = Some(Attempt {
-            profile: None,
             context: Some(ClientStartupTarget::Agent(Box::new(targets[1].clone()))),
             cancel: cancel.clone(),
             task,

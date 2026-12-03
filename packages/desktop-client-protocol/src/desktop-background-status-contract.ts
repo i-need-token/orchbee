@@ -1,15 +1,11 @@
 import { TerminalPresentationIdSchema } from '@orchbee/workbench-client-protocol';
 import { z } from 'zod';
 
-import { DesktopMachineSessionRequestSchema } from './desktop-machine-session-contract';
-
 /** A count the page reports, bounded so a malformed message never reaches the tray. */
 const DesktopBackgroundCountSchema = z.number().int().min(0).max(1_000_000);
 
 const DesktopBackgroundAgentTargetSchema = z.strictObject({
 	binding: z.string().min(1).max(512),
-	/** Null names this computer. */
-	machine: DesktopMachineSessionRequestSchema.shape.machine.nullable(),
 	presentationId: TerminalPresentationIdSchema,
 });
 

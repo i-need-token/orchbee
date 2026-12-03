@@ -217,10 +217,6 @@ impl Picker {
                 KeyHint::new(&close, text(ManageText::Cancel)),
                 KeyHint::new(&enter, text(ManageText::Rename)),
             ],
-            Page::Confirm { .. } => vec![
-                KeyHint::new(&close, text(ManageText::Cancel)),
-                KeyHint::new(&enter, text(ManageText::RemoveAndStop)),
-            ],
             Page::List
                 if self.mode() == Mode::Machines
                     && !self.manage().add_focused()
@@ -499,8 +495,8 @@ impl Picker {
                 7
             } else if self.mode() == Mode::Agents {
                 // Workspace, provider, task and metadata have separate rows.
-                5 + u16::from(has_remote)
-            } else if has_remote {
+                5
+            } else if machines && has_remote {
                 5
             } else if self.mode() == Mode::Workspaces {
                 // Grouping, the exact name and its directory have separate rows.
@@ -798,24 +794,7 @@ impl Picker {
             );
         }
         if details > 0 {
-            let online: Vec<_> = self
-                .rows
-                .iter()
-                .filter(|row| matches!(row.choice, Choice::Remote(_)))
-                .filter_map(|r| match &r.observation {
-                    Some(Observation::Online(o)) => Some(o),
-                    _ => None,
-                })
-                .collect();
             let mut lines = Vec::new();
-            // The Machines list states each Machine's own lines; the sum of all reads elsewhere.
-            if has_remote && !machines {
-                lines.push(locale.machine_overview(
-                    online.len(),
-                    online.iter().map(|o| o.workspaces).sum(),
-                    online.iter().map(|o| o.tabs).sum(),
-                ));
-            }
             if let Some(agent) = self
                 .visible_rows()
                 .get(self.selected())
@@ -891,10 +870,6 @@ impl Picker {
                     .get(self.selected())
                     .and_then(|r| r.observation.as_ref())
                 {
-                    Some(Observation::Online(o)) => {
-                        lines.push(locale.machine_details(o.projects, o.workspaces, o.tabs));
-                        lines.extend(o.labels.iter().take(3).map(|label| format!("  {label}")));
-                    }
                     // The row shows one word; why, and what to do, read here.
                     Some(Observation::Hub(status)) => {
                         lines.extend(locale.machine_hub_detail(status));
@@ -948,9 +923,7 @@ impl Picker {
             .or_else(|| {
                 self.manage().notice().map(|notice| {
                     let role = match notice {
-                        ManageNotice::Removed(_) | ManageNotice::RemovedStopped(_) => {
-                            Role::StatusSuccess
-                        }
+                        ManageNotice::Removed(_) => Role::StatusSuccess,
                         _ => Role::StatusWarning,
                     };
                     (locale.machine_manage_notice(notice), role)

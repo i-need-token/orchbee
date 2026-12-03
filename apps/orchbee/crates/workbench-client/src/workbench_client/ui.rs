@@ -1678,8 +1678,6 @@ pub(super) struct WorkbenchClientUi {
     configured_commands: Vec<(String, Option<String>)>,
     /// The machine manager's newest facts for Change machine; `None` until it hands any over.
     machine_facts: Option<crate::machine_change::Facts>,
-    /// The move the person chose in a Change machine list, until the machine manager takes it.
-    machine_request: Option<crate::machine_change::Request>,
     /// Where remote nodes run, the change of a level's machine under way.
     machine_placement: machine_placement::MachinePlacement,
     mailbox: Option<Arc<CommandMailbox>>,
@@ -1863,7 +1861,6 @@ impl WorkbenchClientUi {
             configured_commands: Vec::new(),
             machine_facts: None,
             machine_placement: machine_placement::MachinePlacement::default(),
-            machine_request: None,
             settings: settings::Coordinator::new(capabilities.login_shell),
             duplication: tab_duplication::Duplication::default(),
             held_restore: held_restore::HeldRestore::default(),

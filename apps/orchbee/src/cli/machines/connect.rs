@@ -3,23 +3,16 @@
 //! the hub has taken the current catalog. An interrupt ends the wait, not the hub's attempt. A hub
 //! closing under the request is asked once more, through the hub that takes its place. Every
 //! committed catalog edit also asks a running hub to take the catalog; it and `machine disconnect`
-//! reach only the hub running now and start, replace and wait for none. A routed
-//! command and a remote stop have the hub take the catalog the same way and bring their Machine
-//! `online` through the same steps only when the hub answers that it is not.
+//! reach only the hub running now and start, replace and wait for none.
 //!
 //! `machine add` runs the shared add pipeline through the same attachment: the new Machine is a
 //! hub draft until it reads `online`, and only then is the record saved and the hub asked to take
-//! the catalog, which keeps the draft's link. `machine remove --stop-session` stops the remote
-//! Session the way a remote stop does before the record goes, and keeps the record when it does
-//! not stop.
+//! the catalog, which keeps the draft's link.
 
 mod asking;
 mod remember;
 
-pub(super) use requests::{
-    add, ask, ask_connect, ask_reload, close, connect, disconnect, open, reload_running,
-    stop_session, wait, watch_present,
-};
+pub(super) use requests::{add, close, connect, disconnect, reload_running, wait, watch_present};
 
 mod requests {
     use super::{
@@ -30,7 +23,7 @@ mod requests {
     use crate::{
         cli_text::CliText,
         localization::Locale,
-        machines::{Catalog, Connection, Draft, Error as CatalogError, ProfileId, Store},
+        machines::{Connection, Draft, Error as CatalogError, Store},
     };
     use orchbee_machine_hub_client::{
         AttachFailure, Attachment, HubClient, OpenCancel, Opening, RequestFailure,
@@ -40,22 +33,20 @@ mod requests {
         hub::{
             Connect, ConnectFailure, ConnectOutcome, ConnectResult, DisconnectOutcome,
             InstallFailure, InstallMethod, MachineStateName, Origin, ReloadOutcome, Reply, Request,
-            StopSessionOutcome, Tried,
+            Tried,
         },
     };
     use orchbee_workbench_client::application::{machine_add::Proposal, machines::hub_target};
     use std::{
         sync::{Arc, mpsc},
         thread,
-        time::{Duration, Instant},
+        time::Duration,
     };
 
     /// How often a wait looks for an interrupt.
     const POLL: Duration = Duration::from_millis(50);
     /// Requests per command: the first, and one through the hub that replaces a closing one.
     const ROUNDS: usize = 2;
-    /// How long the hub may take to start, take the catalog and bring a Machine `online`.
-    const CONNECT: Duration = Duration::from_secs(90);
 
     /// Adds the machine `draft` describes: the hub connects it as a draft, asking the login
     /// questions on the console when there is one, and with `install` installing this computer's
@@ -110,7 +101,7 @@ mod requests {
                 answers: console.is_some(),
             };
             let request = proposal.request(origin, install).ok_or(Error::Internal)?;
-            report.remote = Remote::sent();
+            report.remote = Remote::Unchanged;
             let answered = asking::converse(
                 client,
                 request,
@@ -167,51 +158,6 @@ mod requests {
         Err(Error::HubUnavailable)
     }
 
-    /// Stops the remote Session of the confirmed Machine `id`, which `catalog` lists, before its
-    /// record is removed; it never resolves a selector again. A Machine the hub does not carry
-    /// `online` is brought `online` under the `machine connect` rules and asked once more. Only
-    /// `stopped` and `not-running` let the removal go on.
-    pub(in super::super) fn stop_session(
-        id: &ProfileId,
-        catalog: Catalog,
-        context: &mut Context,
-        report: &mut Report,
-        locale: Locale,
-    ) -> Result<(), Error> {
-        let machine = MachineId::new(id.as_str()).map_err(|_| Error::Internal)?;
-        report.id = Some(id.clone());
-        report.catalog = Some(catalog);
-        let waiting = CliText::new(locale).cli_machine_waiting(&label(report));
-        context.deadline = Instant::now() + CONNECT;
-        context.check()?;
-        let client = open(context)?;
-        let result = stop_through(&client, &machine, &waiting, context);
-        close(client);
-        result
-    }
-
-    /// The `machine remove --stop-session` reading of the routed stop's outcome: only `stopped`
-    /// and `not-running` let the removal go on.
-    fn stop_through(
-        client: &Arc<HubClient>,
-        machine: &MachineId,
-        waiting: &str,
-        context: &mut Context,
-    ) -> Result<(), Error> {
-        let stopped = super::super::routing::stop::hub::carry(client, machine, waiting, context)?;
-        match stopped.outcome {
-            _ if stopped.interrupted => Err(Error::Cancelled),
-            StopSessionOutcome::Stopped | StopSessionOutcome::NotRunning => Ok(()),
-            // The Machine came `online` and went before the second ask.
-            StopSessionOutcome::NotOnline => Err(Error::HostUnreachable),
-            StopSessionOutcome::Stopping => Err(Error::HubUnavailable),
-            StopSessionOutcome::NotFound => Err(Error::Catalog(CatalogError::NotFound)),
-            StopSessionOutcome::Failed => Err(Error::SessionStopFailed),
-            // The request may have reached the Session: only an answer settles it.
-            StopSessionOutcome::Unknown => Err(Error::PhysicalUnknown),
-        }
-    }
-
     /// Connects the Machine `selector` names and returns once the hub reports it `online` or the
     /// reason it is not. With standard input and standard error both consoles, the command asks
     /// the login questions on them unless an interface that asks is attached to the hub, with
@@ -244,22 +190,11 @@ mod requests {
         result
     }
 
-    /// Brings the Machine `machine` `online` through `client` under the `machine connect` rules,
-    /// asking nobody here: the hub takes the current catalog first, a hub closing under the
-    /// request is asked once more through the one that takes its place, and a login the hub
-    /// offers to an interface writes `waiting` and waits for the person there.
-    pub(in super::super) fn ask_connect(
-        client: &Arc<HubClient>,
-        machine: &MachineId,
-        waiting: &str,
-        context: &mut Context,
-        report: &mut Report,
-    ) -> Result<(), Error> {
-        connect_through(client, (machine, false), None, waiting, context, report)
-    }
-
-    /// `ask_connect`, with `answers` and the questions asked on `console` when there is one, and
-    /// consenting to an install with `install`.
+    /// Brings the Machine `machine` `online` through `client` under the `machine connect` rules:
+    /// the hub takes the current catalog first, a hub closing under the request is asked once more
+    /// through the one that takes its place, the questions are asked on `console` when there is
+    /// one, and a login the hub offers to an interface writes `waiting` and waits for the person
+    /// there. `install` consents to an install.
     fn connect_through(
         client: &Arc<HubClient>,
         (machine, install): (&MachineId, bool),
@@ -278,7 +213,7 @@ mod requests {
                 Reloaded::Stopping | Reloaded::Lost => continue,
                 Reloaded::Gone => return Err(Error::HubUnavailable),
             }
-            report.remote = Remote::sent();
+            report.remote = Remote::Unchanged;
             let request = Request::Connect(Connect {
                 machine: machine.clone(),
                 origin: Origin::Command {
@@ -330,22 +265,6 @@ mod requests {
                     }
                     return Err(request_error(failure));
                 }
-            }
-        }
-        Err(Error::HubUnavailable)
-    }
-
-    /// Has the hub take the current catalog, asking once more through the hub that replaces a
-    /// closing one. It connects nothing, so the hub's countdown stays where it was.
-    pub(in super::super) fn ask_reload(
-        client: &Arc<HubClient>,
-        context: &mut Context,
-    ) -> Result<(), Error> {
-        for _ in 0..ROUNDS {
-            match reload(client, context)? {
-                Reloaded::Current => return Ok(()),
-                Reloaded::Stopping | Reloaded::Lost => {}
-                Reloaded::Gone => return Err(Error::HubUnavailable),
             }
         }
         Err(Error::HubUnavailable)
@@ -509,7 +428,7 @@ mod requests {
     }
 
     /// Attaches to the hub of this data root, starting one when none runs.
-    pub(in super::super) fn open(context: &mut Context) -> Result<Arc<HubClient>, Error> {
+    fn open(context: &mut Context) -> Result<Arc<HubClient>, Error> {
         let attachment = Attachment {
             presence: false,
             asks: false,
@@ -569,7 +488,7 @@ mod requests {
 
     /// Sends `request` through `client` and waits for its answer under the command's deadline.
     /// `Err` is an interrupt, which abandons the wait, or a failure to wait at all.
-    pub(in super::super) fn ask(
+    fn ask(
         client: &Arc<HubClient>,
         request: Request,
         context: &mut Context,
@@ -609,9 +528,6 @@ mod requests {
     /// What the remote side may hold after a connect that did not reach `online`.
     fn remote_after(failure: ConnectFailure) -> Remote {
         match failure {
-            ConnectFailure::RemoteNotReady
-            | ConnectFailure::Timeout
-            | ConnectFailure::Cancelled => Remote::sent(),
             ConnectFailure::NotFound
             | ConnectFailure::DisabledMachine
             | ConnectFailure::UnsupportedMachine

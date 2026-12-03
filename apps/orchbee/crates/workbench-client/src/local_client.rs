@@ -12,8 +12,6 @@ pub(crate) use orchbee_local_client::{
     LocalClientShutdown, agent, cancellation, multiplex, subscription, workbench,
 };
 
-pub(crate) use orchbee_local_client::RetainedCarrier;
-
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use orchbee_local_client::test_support;
 

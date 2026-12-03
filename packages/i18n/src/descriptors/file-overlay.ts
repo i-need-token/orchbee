@@ -643,21 +643,9 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.saveQuestion.dontSave',
 		'Button of the save question asked before closing file overlay tabs with unsaved edits that closes the tabs and drops the edits.',
 	),
-	saveQuestionElsewhere: message(
-		'fileOverlay.saveQuestion.elsewhere',
-		'Text under the save question asked before the window goes, when some of the files it lists are on a machine the window does not show, so they cannot be saved now.',
-	),
-	saveQuestionFileElsewhere: message(
-		'fileOverlay.saveQuestion.fileElsewhere',
-		'A file on a machine the window does not show, as the save question lists it. {name} is the file name; {machine} is the machine’s name.',
-	),
 	saveQuestionMoreFiles: message(
 		'fileOverlay.saveQuestion.moreFiles',
 		'Last line of the list of files in the save question asked before closing several file overlay tabs with unsaved edits, when the list shows only the first ten. {count} is how many files it leaves out.',
-	),
-	saveQuestionRemovedMachine: message(
-		'fileOverlay.saveQuestion.removedMachine',
-		'Text under the save question asked before the window goes, when some of the files it lists are on a machine that was removed, so they cannot be saved in their place.',
 	),
 	saveQuestionSave: message(
 		'fileOverlay.saveQuestion.save',
@@ -670,10 +658,6 @@ export const fileOverlayMessages = defineMessages({
 	saveQuestionUnreachable: message(
 		'fileOverlay.saveQuestion.unreachable',
 		'Text under the save question asked again after Save or Save All failed because the connection to the machine that holds the files was lost.',
-	),
-	saveQuestionUnsavable: message(
-		'fileOverlay.saveQuestion.unsavable',
-		'Title of the save question when none of the files it lists can be saved now. {count} is how many there are; {name} is the file name of the one, shown when there is only one.',
 	),
 	saveWithoutFormatting: message(
 		'fileOverlay.actions.saveWithoutFormatting',
@@ -815,10 +799,6 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.unsaved.discard',
 		'Button on the card about unsaved edits whose Workspace is gone, and on the error card of such a file’s failed save, that drops the edits.',
 	),
-	unsavedElsewhere: message(
-		'fileOverlay.unsaved.elsewhere',
-		'Warning card shown while unsaved edits wait for a machine the window does not show, as after the window was loaded again. {names} lists the files; {machine} is the machine’s name.',
-	),
 	unsavedGoneWorkspace: message(
 		'fileOverlay.unsaved.goneWorkspace',
 		'Warning card shown when a Workspace closes outside this window, as another Client closes it, while files of it have unsaved edits; its buttons save or drop them. {workspace} is the Workspace’s name; {names} lists the files.',
@@ -826,17 +806,5 @@ export const fileOverlayMessages = defineMessages({
 	unsavedMoreFiles: message(
 		'fileOverlay.unsaved.moreFiles',
 		'Last entry of the list of files a card about unsaved edits names, when it names only the first few. {count} is how many files it leaves out.',
-	),
-	unsavedOpenAsNew: message(
-		'fileOverlay.unsaved.openAsNew',
-		'Button on the card about unsaved edits whose machine was removed that opens them as new files. {count} is how many files there are.',
-	),
-	unsavedRemovedMachine: message(
-		'fileOverlay.unsaved.removedMachine',
-		'Warning card shown while unsaved edits are left of files on a machine that is no longer saved. {names} lists the files.',
-	),
-	unsavedShowMachine: message(
-		'fileOverlay.unsaved.showMachine',
-		'Button on the card about unsaved edits that wait for a machine the window does not show, which shows that machine. {machine} is its name.',
 	),
 });

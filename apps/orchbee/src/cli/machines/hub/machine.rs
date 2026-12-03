@@ -159,8 +159,6 @@ pub(super) enum Effect {
     End { carrier: u64 },
     /// Stop writing to the carrier `carrier`, closing its input, and let it exit by itself.
     Finish { carrier: u64 },
-    /// Open `ensure-session` for `session` on the carrier's link.
-    EnsureSession { carrier: u64, session: SessionName },
     /// Send `ping` on the carrier's link.
     Ping { carrier: u64 },
     /// Reply `result` to every waiter.
@@ -717,8 +715,7 @@ impl Machine {
     }
 
     /// The helper's `facts`. A supported platform with a release that matches this computer's is
-    /// `online`, once its Session is ready where a saved machine still joins that computer's own
-    /// Session, and an older one is installed over or ends the attempt `needs-update`, a newer one
+    /// `online`, an older one is installed over or ends the attempt `needs-update`, and a newer one
     /// `local-needs-update`. A copy carrier's helper is sent the release when it can install it.
     pub(super) fn facts(
         &mut self,
@@ -731,7 +728,7 @@ impl Machine {
         let Phase::Attempting(attempt) = &self.phase else {
             return Vec::new();
         };
-        let Kind::Ssh(route) = &self.kind else {
+        let Kind::Ssh(_) = &self.kind else {
             return Vec::new();
         };
         let Some(version) = attempt
@@ -743,7 +740,6 @@ impl Machine {
         };
         let supported = matches!(platform.as_str(), "windows" | "macos" | "linux")
             && matches!(architecture.as_str(), "x86_64" | "aarch64");
-        let session = route.session.clone();
         let copies = attempt.copies();
         let release = install::compare(version, attempt.commit.as_ref());
         self.offer = cx.offers.get(&platform, &architecture);
@@ -766,11 +762,8 @@ impl Machine {
             };
         }
         match release {
-            Ordering::Equal if orchbee_machine_hub_client::joins_remote_sessions() => {
-                vec![Effect::EnsureSession { carrier, session }]
-            }
-            // Where remote nodes run, a terminal's node starts when one is placed there, so the
-            // matching release was the last check.
+            // A terminal's node starts when one is placed there, so the matching release was the
+            // last check.
             Ordering::Equal => self.online(carrier, cx),
             Ordering::Less => self.settle(
                 carrier,
@@ -779,30 +772,6 @@ impl Machine {
             ),
             Ordering::Greater => self.fail(carrier, Failure::LocalNeedsUpdate, cx),
         }
-    }
-
-    /// `ensure-session` closed `ready`, or closed otherwise or was reset.
-    pub(super) fn session(
-        &mut self,
-        carrier: u64,
-        ready: bool,
-        cx: &mut Context<'_>,
-    ) -> Vec<Effect> {
-        let Phase::Attempting(Attempt {
-            carrier: current,
-            answered: Some(_),
-            ..
-        }) = &self.phase
-        else {
-            return Vec::new();
-        };
-        if *current != carrier {
-            return Vec::new();
-        }
-        if !ready {
-            return self.fail(carrier, Failure::Offline(OfflineCause::RemoteNotReady), cx);
-        }
-        self.online(carrier, cx)
     }
 
     /// The attempt on `carrier`, whose helper answered, passed its last check: the Machine is

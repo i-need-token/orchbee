@@ -4,8 +4,8 @@ mod local_client;
 
 pub use local_client::{
     LocalClient, LocalClientConnectError, LocalClientOrigin, LocalClientShutdown,
-    LocalOperationClock, OutcomeUnknownReason, ResultKind, RetainedCarrier, SubmissionError,
-    exchange_wake_fault, exchange_wake_ready,
+    LocalOperationClock, OutcomeUnknownReason, ResultKind, SubmissionError, exchange_wake_fault,
+    exchange_wake_ready,
 };
 
 pub mod agent {

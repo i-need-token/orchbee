@@ -6,7 +6,7 @@
 // module-layer: workflow
 
 use crate::machine_credentials::Remembering;
-use crate::machine_discovery::{Discovery, Forgotten, Observation, SessionStop};
+use crate::machine_discovery::{Discovery, Forgotten, Observation};
 use crate::machine_lent::Watch;
 use crate::machine_settings::{
     Action, Facts, Machine, Outcome, Release, Request, State, natural_order,
@@ -27,8 +27,6 @@ const LOGIN: Duration = Duration::from_secs(60);
 pub struct Exchange {
     /// How the last request ended, until the next facts carry it.
     outcome: Option<Outcome>,
-    /// The machines whose terminals are being stopped.
-    stopping: Vec<ProfileId>,
     /// A forget of a saved password the page asked for runs.
     forgetting: bool,
     /// The machine whose login the page asked for, and when the wait for its question ends.
@@ -44,9 +42,6 @@ pub struct Exchange {
 pub struct Carried {
     /// The catalog a commit left, for the shell's catalog refresh.
     pub catalog: Option<Catalog>,
-    /// The machines the view leaves for this computer when it shows one of them: one removed or
-    /// disconnected, and one whose terminals are being stopped.
-    pub left: Vec<ProfileId>,
 }
 
 impl Exchange {
@@ -72,7 +67,6 @@ impl Exchange {
             | Request::Act { machine, .. }
             | Request::ForgetPassword(machine)
             | Request::SetColor { machine, .. }
-            | Request::Stop(machine)
             | Request::Remove { machine, .. } => machine,
         };
         // A machine removed meanwhile takes no request.
@@ -110,7 +104,6 @@ impl Exchange {
                     if self.login.as_ref().is_some_and(|(login, _)| *login == id) {
                         self.login = None;
                     }
-                    carried.left.push(id);
                 }
             }
             // The hub connects a machine saved enabled once it reloads the catalog, as it keeps
@@ -160,18 +153,6 @@ impl Exchange {
                     self.outcome = Some(Outcome::ForgetFailed);
                 }
             }
-            // A stop already running is answered once.
-            Request::Stop(_) if self.stopping.contains(&id) => {}
-            Request::Stop(_) => {
-                if discovery.online(&id) {
-                    discovery.stop_session(&id);
-                    self.stopping.push(id.clone());
-                    // Its terminals end now: the view leaves it instead of showing them end.
-                    carried.left.push(id);
-                } else {
-                    self.outcome = Some(Outcome::NotConnected(label));
-                }
-            }
             // The Session did not release the machine, whose terminals there may still run: the
             // record stays.
             Request::Remove {
@@ -182,7 +163,6 @@ impl Exchange {
                 if let Some(catalog) = self.commit(store, &Edit::Remove(id.clone())) {
                     discovery.forget_removed(&id);
                     carried.catalog = Some(catalog);
-                    carried.left.push(id);
                     let ended = match release {
                         Release::Released { ended } => Some(ended),
                         Release::Unasked | Release::Failed => None,
@@ -199,31 +179,10 @@ impl Exchange {
         self.added = Some(machine);
     }
 
-    /// Settles what earlier requests started: each stop that ended, the forget in flight, a
-    /// reclaim that failed, and the wait for a login. Runs on every tick, before anything else
+    /// Settles what earlier requests started: the forget in flight, a reclaim that failed, and the
+    /// wait for a login. Runs on every tick, before anything else
     /// reads those outcomes.
-    pub fn settle(&mut self, discovery: &mut Discovery, profiles: &[Profile], now: Instant) {
-        let label = |id: &ProfileId| {
-            profiles
-                .iter()
-                .find(|profile| &profile.id == id)
-                .map_or_else(
-                    || id.as_str().to_owned(),
-                    |profile| profile.draft.label.clone(),
-                )
-        };
-        let outcome = &mut self.outcome;
-        self.stopping.retain(|id| {
-            let Some(stop) = discovery.stopped(id) else {
-                return true;
-            };
-            *outcome = Some(match stop {
-                SessionStop::Stopped => Outcome::Stopped(label(id)),
-                SessionStop::NotOnline => Outcome::NotConnected(label(id)),
-                SessionStop::Failed => Outcome::StopFailed(label(id)),
-            });
-            false
-        });
+    pub fn settle(&mut self, discovery: &mut Discovery, now: Instant) {
         if let Some(lent) = self.lent.take_failed() {
             self.outcome = Some(Outcome::ReclaimFailed(lent));
         }
@@ -260,15 +219,14 @@ impl Exchange {
     }
 
     /// What the page shows now: this computer, every saved machine by name, and the outcome and
-    /// the added machine not yet shown. `agents` counts a machine's working Agents.
+    /// the added machine not yet shown.
     pub fn facts(
         &mut self,
         discovery: &mut Discovery,
         profiles: &[Profile],
-        agents: impl Fn(&ProfileId) -> Option<usize>,
         now: Instant,
     ) -> Facts {
-        let machines = self.machines(discovery, profiles, agents, now);
+        let machines = self.machines(discovery, profiles, now);
         let added = self
             .added
             .take_if(|added| machines.iter().any(|machine| machine.id == added.as_str()))
@@ -291,7 +249,6 @@ impl Exchange {
         &self,
         discovery: &mut Discovery,
         profiles: &[Profile],
-        agents: impl Fn(&ProfileId) -> Option<usize>,
         now: Instant,
     ) -> Vec<Machine> {
         let observations = discovery.observations(now);
@@ -310,10 +267,6 @@ impl Exchange {
                 } else {
                     State::Disabled
                 };
-                let overview = match observation {
-                    Some(Observation::Online(overview)) => Some(overview),
-                    _ => None,
-                };
                 let online = state == State::Online;
                 let explanation = if profile.enabled {
                     explanations
@@ -330,12 +283,8 @@ impl Exchange {
                     address: profile.draft.ssh_target().map(str::to_owned),
                     state,
                     capacity: online.then(|| discovery.capacity(Some(id))).flatten(),
-                    workspaces: overview.map(|overview| overview.workspaces),
-                    terminals: overview.map(|overview| overview.terminals),
-                    agents: online.then(|| agents(id)).flatten(),
                     last_attempt: discovery.last_attempt(id),
                     explanation,
-                    stopping: self.stopping.contains(id),
                     color: profile.color,
                     session_terminals: None,
                 }
@@ -368,7 +317,6 @@ impl Exchange {
 /// machine list's.
 fn state(observation: &Observation) -> State {
     let name = match observation {
-        Observation::Online(_) => return State::Online,
         Observation::Hub(_) => return State::Other(observation.key()),
         Observation::State(name) => *name,
         Observation::Login(login) => login.name(),

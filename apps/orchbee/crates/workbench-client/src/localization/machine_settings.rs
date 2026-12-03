@@ -18,10 +18,7 @@ pub(crate) enum MachineText {
     ColumnNote,
     /// This computer's line while no machine is saved.
     NoMachine,
-    /// A machine's word while its terminals are being stopped.
-    Stopping,
     Forget,
-    Stop,
     Remove,
     /// A Lent row's button.
     Reclaim,
@@ -40,12 +37,8 @@ impl Locale {
             (Self::ZhCn, MachineText::ColumnNote) => "空闲 CPU · 内存 · 磁盘",
             (Self::EnUs, MachineText::NoMachine) => "Add another computer to run Workspaces on it.",
             (Self::ZhCn, MachineText::NoMachine) => "添加另一台电脑，让工作区可以运行在它上面。",
-            (Self::EnUs, MachineText::Stopping) => "Stopping…",
-            (Self::ZhCn, MachineText::Stopping) => "正在停止…",
             (Self::EnUs, MachineText::Forget) => "Forget",
             (Self::ZhCn, MachineText::Forget) => "忘记",
-            (Self::EnUs, MachineText::Stop) => "Stop",
-            (Self::ZhCn, MachineText::Stop) => "停止",
             (Self::EnUs, MachineText::Remove) => "Remove",
             (Self::ZhCn, MachineText::Remove) => "移除",
             (Self::EnUs, MachineText::Reclaim) => "Reclaim",
@@ -82,9 +75,6 @@ impl Locale {
     /// A machine's state in one word, as the machine list says it; a disconnected one reads
     /// Offline.
     pub(crate) fn machine_state_word(self, machine: &Machine) -> &'static str {
-        if machine.stopping {
-            return self.machine_text(MachineText::Stopping);
-        }
         self.machine_picker_text(match machine.state {
             State::Online => "online",
             State::Connecting => "opening",
@@ -231,57 +221,11 @@ impl Locale {
         parts.join(" · ")
     }
 
-    /// What Stop its terminals ends, by the counts its Session reported, as Quit All states them.
-    pub(crate) fn machine_stop_confirmation(self, machine: &Machine) -> String {
-        let label = sanitize_terminal_text(&machine.label);
-        match (self, machine.terminals, machine.agents) {
-            (Self::EnUs, None, _) => format!("Stops every terminal on {label}."),
-            (Self::ZhCn, None, _) => format!("将停止 {label} 上的所有终端。"),
-            // Quit All's words: the working Agents among the terminals that stop.
-            (Self::EnUs, Some(terminals), Some(agents @ 1..)) => format!(
-                "Stops {} on {label}, including {}.",
-                plural(terminals, "terminal"),
-                plural(agents, "working Agent")
-            ),
-            (Self::EnUs, Some(terminals), _) => {
-                format!("Stops {} on {label}.", plural(terminals, "terminal"))
-            }
-            (Self::ZhCn, Some(terminals), Some(agents @ 1..)) => {
-                format!("将停止 {label} 上的 {terminals} 个终端，其中 {agents} 个智能体正在工作。")
-            }
-            (Self::ZhCn, Some(terminals), _) => {
-                format!("将停止 {label} 上的 {terminals} 个终端。")
-            }
-        }
-    }
-
-    /// What removing a machine leaves: where remote nodes run, this Session's terminals there stop
-    /// and its Workspaces stay; otherwise its Workspaces leave the sidebar, by the count its own
-    /// Session holds when it is known.
-    pub(crate) fn machine_remove_description(self, workspaces: Option<usize>) -> String {
-        if !orchbee_machine_hub_client::joins_remote_sessions() {
-            return match self {
-                Self::EnUs => "Stops this Session's terminals there; its Workspaces stay.",
-                Self::ZhCn => "这个会话在那里的终端会停止，工作区会留在侧边栏里。",
-            }
-            .to_owned();
-        }
-        match (self, workspaces) {
-            (Self::EnUs, Some(0)) => "Nothing runs on it from here.".to_owned(),
-            (Self::ZhCn, Some(0)) => "这里没有东西运行在它上面。".to_owned(),
-            (Self::EnUs, Some(1)) => {
-                "Its Workspace leaves the sidebar. Its terminals keep running there.".to_owned()
-            }
-            (Self::EnUs, Some(count)) => format!(
-                "Its {count} Workspaces leave the sidebar. Their terminals keep running there."
-            ),
-            (Self::ZhCn, Some(count)) => {
-                format!("它的 {count} 个工作区会从侧边栏消失，上面的终端继续运行。")
-            }
-            (Self::EnUs, None) => {
-                "Its Workspaces leave the sidebar. Their terminals keep running there.".to_owned()
-            }
-            (Self::ZhCn, None) => "它的工作区会从侧边栏消失，上面的终端继续运行。".to_owned(),
+    /// What removing a machine leaves: this Session's terminals there stop and its Workspaces stay.
+    pub(crate) const fn machine_remove_description(self) -> &'static str {
+        match self {
+            Self::EnUs => "Stops this Session's terminals there; its Workspaces stay.",
+            Self::ZhCn => "这个会话在那里的终端会停止，工作区会留在侧边栏里。",
         }
     }
 
@@ -321,58 +265,6 @@ impl Locale {
         match self {
             Self::EnUs => format!("{question} {kept}"),
             Self::ZhCn => format!("{question}{kept}"),
-        }
-    }
-
-    /// The title of the card over the terminals of `machine`, which is not connected.
-    pub(crate) fn machine_card_title(self, machine: &Machine) -> String {
-        let label = sanitize_terminal_text(&machine.label);
-        match (self, machine.state) {
-            (Self::EnUs, State::Reconnecting) => "Connection lost".to_owned(),
-            (Self::ZhCn, State::Reconnecting) => "连接已断开".to_owned(),
-            (Self::EnUs, State::Offline) => format!("{label} is offline"),
-            (Self::ZhCn, State::Offline) => format!("{label} 离线了"),
-            (Self::EnUs, State::NeedsLogin) => format!("{label} needs login"),
-            (Self::ZhCn, State::NeedsLogin) => format!("{label} 需要登录"),
-            (Self::EnUs, State::Connecting | State::Online) => format!("Connecting to {label}…"),
-            (Self::ZhCn, State::Connecting | State::Online) => format!("正在连接 {label}…"),
-            (Self::EnUs, _) => format!("{label} isn't connected"),
-            (Self::ZhCn, _) => format!("{label} 没有连接"),
-        }
-    }
-
-    /// The lines under the card's title: a lost connection says it is being made again and that
-    /// the terminals keep running; any other state says what its Status sentence says.
-    pub(crate) fn machine_card_lines(self, machine: &Machine) -> Vec<String> {
-        let label = sanitize_terminal_text(&machine.label);
-        match (self, machine.state) {
-            (_, State::Connecting | State::Online) => Vec::new(),
-            (Self::EnUs, State::Reconnecting) => vec![
-                format!("Reconnecting to {label}…"),
-                format!("Terminals on {label} keep running."),
-            ],
-            (Self::ZhCn, State::Reconnecting) => vec![
-                format!("正在重新连接 {label}…"),
-                format!("{label} 上的终端继续运行。"),
-            ],
-            _ => vec![self.machine_status(machine)],
-        }
-    }
-
-    /// The card's button that puts it away.
-    pub(crate) const fn machine_card_not_now(self) -> &'static str {
-        match self {
-            Self::EnUs => "Not now",
-            Self::ZhCn => "暂不",
-        }
-    }
-
-    /// What a machine that is not connected cannot do now, as Quit All names it.
-    pub(crate) fn machine_not_connected(self, label: &str) -> String {
-        let label = sanitize_terminal_text(label);
-        match self {
-            Self::EnUs => format!("{label} is not connected."),
-            Self::ZhCn => format!("{label} 没有连接。"),
         }
     }
 
@@ -425,23 +317,6 @@ impl Locale {
                 "没有移除 {}：这个会话没有回应，请再试一次。",
                 sanitize_terminal_text(label)
             ),
-            (Self::EnUs, Outcome::Stopped(label)) => {
-                format!(
-                    "Stopped the terminals on {}.",
-                    sanitize_terminal_text(label)
-                )
-            }
-            (Self::ZhCn, Outcome::Stopped(label)) => {
-                format!("已停止 {} 上的终端。", sanitize_terminal_text(label))
-            }
-            (Self::EnUs, Outcome::StopFailed(label)) => format!(
-                "The terminals on {} couldn't be stopped.",
-                sanitize_terminal_text(label)
-            ),
-            (Self::ZhCn, Outcome::StopFailed(label)) => {
-                format!("没能停止 {} 上的终端。", sanitize_terminal_text(label))
-            }
-            (_, Outcome::NotConnected(label)) => self.machine_not_connected(label),
             (_, Outcome::NameRefused) => self.machine_name_rule().to_owned(),
             (_, Outcome::SaveFailed) => self.machine_save_failed().to_owned(),
             (_, Outcome::PasswordForgotten) => self

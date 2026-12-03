@@ -143,11 +143,6 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.machines.password.label': '已保存的密码',
 	'terminal.settings.page.machines.password.description': '存放在系统的密码存放处。',
 	'terminal.settings.page.machines.password.forget': '忘记',
-	'terminal.settings.page.machines.stop.label': '停止它的终端',
-	'terminal.settings.page.machines.stop.description': '结束那里的所有终端和智能体；机器仍保留。',
-	'terminal.settings.page.machines.stop.action': '停止',
-	'terminal.settings.page.machines.stop.cancel': '暂不',
-	'terminal.settings.page.machines.stopping': '正在停止…',
 	'terminal.settings.page.machines.remove.label': '移除机器',
 	'terminal.settings.page.machines.remove.action': '移除',
 	'terminal.settings.page.machines.remove.confirmation':

@@ -8,7 +8,6 @@ use super::{
     unexpected_argument, usage_with,
 };
 use crate::machines::{Draft, MachineColor, default_label, valid_label, valid_target};
-use orchbee_local_runtime::SessionName;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum MachineCommand {
@@ -29,15 +28,9 @@ pub(crate) enum MachineCommand {
         machine: String,
         color: MachineColor,
     },
-    /// With `stop_session`, the remote Session stops first and the record goes only if it did.
-    /// Where remote nodes run, the Session releases the machine first, ending its terminals there.
-    Remove {
-        machine: String,
-        stop_session: bool,
-        /// Whether `--confirm` was given: where remote nodes run it confirms the removal, which it
-        /// requires; otherwise the stop, which a release build refuses it for at admission.
-        confirm: bool,
-    },
+    /// The Session releases the machine first, ending its terminals there; `--confirm` confirms
+    /// that, and the command requires it.
+    Remove(String),
     Enable {
         machine: String,
         enabled: bool,
@@ -63,7 +56,7 @@ impl MachineCommand {
             Self::Add { .. } => "add",
             Self::Rename { .. } => "rename",
             Self::SetColor { .. } => "set-color",
-            Self::Remove { .. } => "remove",
+            Self::Remove(_) => "remove",
             Self::Enable { enabled: true, .. } => "enable",
             Self::Enable { enabled: false, .. } => "disable",
             Self::Connect { .. } => "connect",
@@ -160,15 +153,14 @@ pub(super) fn parse(
         if !valid_target(arg) {
             return Err(invalid("<ssh-target>", arg, ExpectedValue::SshTarget));
         }
-        let session = options.remote_session.as_deref().unwrap_or("default");
-        SessionName::parse(session)
-            .map_err(|_| invalid("--remote-session", session, ExpectedValue::SessionName))?;
         let label = if label.is_empty() {
             default_label(arg)
         } else {
             label
         };
-        let draft = Draft::parse(&label, arg, session)
+        // A new record names the remote computer's `default` Session, which an earlier release
+        // reads.
+        let draft = Draft::parse(&label, arg, "default")
             .ok_or_else(|| invalid("<ssh-target>", arg, ExpectedValue::SshTarget))?;
         if seen("--no-install") || (seen("--install") && withholds_unreleased()) {
             MachineCommand::NotYetAvailable("add")
@@ -192,32 +184,11 @@ pub(super) fn parse(
                 color: color.unwrap_or(MachineColor::DEFAULT),
             },
             // Removing the machine ends the Session's terminals there, so it is confirmed.
-            "remove" if !orchbee_machine_hub_client::joins_remote_sessions() => {
+            "remove" => {
                 if !options.confirm {
                     return Err(missing_required(context, "'--confirm'", envelope));
                 }
-                MachineCommand::Remove {
-                    stop_session: false,
-                    confirm: true,
-                    machine,
-                }
-            }
-            "remove" => {
-                let stop_session = seen("--stop-session");
-                // Stopping the remote Session ends its terminals: it is confirmed as `server stop`
-                // is, and `--confirm` confirms nothing else.
-                if options.confirm && !stop_session {
-                    return Err(missing_required(context, "'--stop-session'", envelope));
-                }
-                if stop_session && !options.confirm && super::server_stop::confirm_option_required()
-                {
-                    return Err(missing_required(context, "'--confirm'", envelope));
-                }
-                MachineCommand::Remove {
-                    stop_session,
-                    confirm: options.confirm,
-                    machine,
-                }
+                MachineCommand::Remove(machine)
             }
             "enable" | "disable" => MachineCommand::Enable {
                 machine,

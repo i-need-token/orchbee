@@ -1,9 +1,8 @@
-//! The relay table: each client channel paired with the link channel it is relayed to, the link
-//! `session` channel of a `stop-session` run's current exchange paired with that run, and the bytes
-//! each direction holds until the other side's credit admits them. A relay takes from one side
-//! only what the other side committed, so a pair holds at most one window per direction. The rules
-//! for ending pairs when a carrier ends, when the far end resets a link channel, and while the hub
-//! closes are pure functions of the pair and the time.
+//! The relay table: each client channel paired with the link channel it is relayed to, and the
+//! bytes each direction holds until the other side's credit admits them. A relay takes from one
+//! side only what the other side committed, so a pair holds at most one window per direction. The
+//! rules for ending pairs when a carrier ends, when the far end resets a link channel, and while
+//! the hub closes are pure functions of the pair and the time.
 //! `docs/machines.md#channels` owns the rules.
 
 use super::state::Hub;
@@ -20,27 +19,6 @@ use std::{
 
 /// How long open `route` channels may still run once the hub is closing.
 pub(super) const ALLOWANCE: Duration = Duration::from_secs(60);
-
-/// Who opened a pair.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Opener {
-    /// A client's channel on its connection.
-    Client { peer: u64, channel: u32 },
-    /// The `stop-session` run `run`, whose thread writes and reads the link channel through the
-    /// pair.
-    Stop { run: u64 },
-}
-
-/// What a run's channel holds for its thread.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum Held {
-    /// This many bytes were copied out, and their credit returned to the link.
-    Bytes(usize),
-    /// The link sends nothing more: it ended, closed or reset the channel, or its carrier ended.
-    Over,
-    /// Nothing yet.
-    Waiting,
-}
 
 /// What becomes of the client's side of a pair.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -62,7 +40,9 @@ enum Finish {
 
 #[derive(Debug)]
 struct Pair {
-    opener: Opener,
+    /// The client's connection and its channel.
+    peer: u64,
+    channel: u32,
     carrier: u64,
     link: u32,
     kind: ChannelKind,
@@ -77,8 +57,6 @@ struct Pair {
     finish: Option<Finish>,
     /// The link channel is over: closed, reset, or its carrier ended.
     link_done: bool,
-    /// The far end's reset reason, which a run reads.
-    reset: Option<ResetReason>,
 }
 
 /// Every pair, found by either end.
@@ -101,9 +79,7 @@ impl Relays {
 
     fn insert(&mut self, pair: Pair) -> u64 {
         self.next += 1;
-        if let Opener::Client { peer, channel } = pair.opener {
-            self.by_client.insert((peer, channel), self.next);
-        }
+        self.by_client.insert((pair.peer, pair.channel), self.next);
         self.by_link.insert((pair.carrier, pair.link), self.next);
         self.pairs.insert(self.next, pair);
         self.next
@@ -111,9 +87,7 @@ impl Relays {
 
     fn remove(&mut self, key: u64) -> Option<Pair> {
         let pair = self.pairs.remove(&key)?;
-        if let Opener::Client { peer, channel } = pair.opener {
-            self.by_client.remove(&(peer, channel));
-        }
+        self.by_client.remove(&(pair.peer, pair.channel));
         self.by_link.remove(&(pair.carrier, pair.link));
         Some(pair)
     }
@@ -214,9 +188,10 @@ const fn relayed(kind: ChannelKind, outcome: &link::Outcome) -> Outcome {
 }
 
 impl Pair {
-    const fn new(opener: Opener, carrier: u64, link: u32, kind: ChannelKind) -> Self {
+    const fn new(peer: u64, channel: u32, carrier: u64, link: u32, kind: ChannelKind) -> Self {
         Self {
-            opener,
+            peer,
+            channel,
             carrier,
             link,
             kind,
@@ -227,7 +202,6 @@ impl Pair {
             toward_client: Vec::new(),
             finish: None,
             link_done: false,
-            reset: None,
         }
     }
 }
@@ -264,83 +238,14 @@ impl Hub {
             };
             match self.open_link(&session, open.machine(), link) {
                 Ok((carrier, link)) => {
-                    let opener = Opener::Client { peer, channel };
                     self.relays
-                        .insert(Pair::new(opener, carrier, link, open.kind()));
+                        .insert(Pair::new(peer, channel, carrier, link, open.kind()));
                     return;
                 }
                 Err(reason) => reason,
             }
         };
         self.reset_client(peer, channel, reason);
-    }
-
-    /// Opens a link `session` channel for the run `run` while its carrier `carrier` still carries
-    /// the `online` Machine `machine`, and returns its pair's key; `None` when there is no room or
-    /// the Machine has moved on, and then nothing was sent.
-    pub(super) fn open_stop_channel(
-        &mut self,
-        run: u64,
-        session: &SessionName,
-        machine: &MachineId,
-        carrier: u64,
-    ) -> Option<u64> {
-        let online = self
-            .machines
-            .of(session)
-            .and_then(|machines| machines.online_link(machine));
-        if online.map(|(on, _)| on) != Some(carrier) {
-            return None;
-        }
-        let (carrier, link) = self.open_link(session, machine, None).ok()?;
-        let opener = Opener::Stop { run };
-        Some(
-            self.relays
-                .insert(Pair::new(opener, carrier, link, ChannelKind::Session)),
-        )
-    }
-
-    /// Commits as much of `bytes` to the run's channel `key` as the link's credit admits and
-    /// returns the count, 0 until the credit returns; `None` once the channel is over.
-    pub(super) fn write_stop_channel(&self, key: u64, bytes: &[u8]) -> Option<usize> {
-        let pair = self.relays.pairs.get(&key).filter(|pair| !pair.link_done)?;
-        let handle = self.carriers.get(&pair.carrier)?;
-        let committed = handle.line().lock().connection.write(pair.link, bytes).ok();
-        handle.line().wake();
-        committed
-    }
-
-    /// Copies what the run's channel `key` holds into `buffer`, returning the link its credit for
-    /// the bytes copied.
-    pub(super) fn read_stop_channel(&mut self, key: u64, buffer: &mut [u8]) -> Held {
-        let Some(pair) = self.relays.pairs.get_mut(&key) else {
-            return Held::Over;
-        };
-        if pair.toward_client.is_empty() {
-            return if pair.link_done || pair.finish.is_some() {
-                Held::Over
-            } else {
-                Held::Waiting
-            };
-        }
-        let count = buffer.len().min(pair.toward_client.len());
-        for (slot, byte) in buffer.iter_mut().zip(pair.toward_client.drain(..count)) {
-            *slot = byte;
-        }
-        if !pair.link_done
-            && let Some(handle) = self.carriers.get(&pair.carrier)
-        {
-            let _taken = handle.line().lock().connection.take(pair.link, count);
-            handle.line().wake();
-        }
-        Held::Bytes(count)
-    }
-
-    /// Ends the run's channel `key`: resets the link channel `cancelled` unless it is over, and
-    /// returns the far end's reset reason, if the far end reset it.
-    pub(super) fn close_stop_channel(&mut self, key: u64) -> Option<ResetReason> {
-        self.cancel_link(key, ResetReason::Cancelled);
-        self.relays.remove(key).and_then(|pair| pair.reset)
     }
 
     /// Opens a link channel toward the `online` Machine `machine` of the local Session `local`:
@@ -415,17 +320,12 @@ impl Hub {
         }
     }
 
-    /// The connection `peer` is over: each of its channels is cancelled toward the far end. A
-    /// `stop-session` it asked for runs on and its reply goes nowhere.
+    /// The connection `peer` is over: each of its channels is cancelled toward the far end.
     pub(super) fn peer_left(&mut self, peer: u64) {
-        for key in self
-            .relays
-            .keys(|pair| matches!(pair.opener, Opener::Client { peer: owner, .. } if owner == peer))
-        {
+        for key in self.relays.keys(|pair| pair.peer == peer) {
             self.cancel_link(key, ResetReason::Cancelled);
             self.relays.remove(key);
         }
-        self.forget_stop_waiters(peer);
         self.forget_capacity_waiters(peer);
     }
 
@@ -437,9 +337,8 @@ impl Hub {
             return;
         };
         pair.accepted = true;
-        if let Opener::Client { peer, channel } = pair.opener
-            && let Some(peer) = self.peers.get(&peer)
-        {
+        let channel = pair.channel;
+        if let Some(peer) = self.peers.get(&pair.peer) {
             let _accepted = peer.line.lock().connection.accept(channel);
             peer.line.wake();
         }
@@ -453,10 +352,7 @@ impl Hub {
             return;
         };
         pair.toward_client.extend_from_slice(&bytes);
-        // A run's thread takes the bytes, and returns their credit, as it reads them.
-        if matches!(pair.opener, Opener::Client { .. }) {
-            self.flush_client(key);
-        }
+        self.flush_client(key);
     }
 
     pub(super) fn link_writable(&mut self, carrier: u64, link: u32) {
@@ -483,34 +379,26 @@ impl Hub {
             return;
         };
         pair.link_done = true;
-        // `close` implies `end`, so it replaces an `end` still waiting; a run reads the end itself.
-        if matches!(pair.opener, Opener::Client { .. }) {
-            pair.finish = Some(Finish::Close(relayed(pair.kind, &outcome)));
-            self.flush_client(key);
-        }
+        // `close` implies `end`, so it replaces an `end` still waiting.
+        pair.finish = Some(Finish::Close(relayed(pair.kind, &outcome)));
+        self.flush_client(key);
     }
 
     /// The far end reset the link channel: its reason reaches the client only while no effect can
-    /// have started. A run keeps the reason and judges it by its own submission.
+    /// have started.
     pub(super) fn link_reset(&mut self, carrier: u64, link: u32, reason: ResetReason) {
         let Some(key) = self.relays.of_link(carrier, link) else {
             return;
         };
-        let Some(pair) = self.relays.pairs.get_mut(&key) else {
+        let Some(pair) = self.relays.pairs.get(&key) else {
             return;
         };
-        if matches!(pair.opener, Opener::Stop { .. }) {
-            pair.link_done = true;
-            pair.reset = Some(reason);
-            return;
-        }
         let ending = link_reset_end(pair.kind, pair.accepted, pair.dispatched, reason);
         self.end_pair(key, ending, None);
     }
 
     /// The carrier `carrier` ended, or is being ended: every pair on it whose link channel was still
-    /// open ends by the no-effect rule, and every run on it ends by whether its request was
-    /// submitted. A pair whose link already closed keeps its outcome.
+    /// open ends by the no-effect rule. A pair whose link already closed keeps its outcome.
     pub(super) fn carrier_ended(&mut self, carrier: u64) {
         for key in self
             .relays
@@ -522,28 +410,19 @@ impl Hub {
             let ending = carrier_end(pair.kind, pair.accepted, pair.dispatched);
             self.end_pair(key, ending, None);
         }
-        self.end_stops_on(carrier);
         self.end_capacity_on(carrier);
     }
 
-    /// Applies closing at `now`, closing having begun at `began`, to every pair and every run. A
-    /// run's channel may finish within the allowance, as a route may.
+    /// Applies closing at `now`, closing having begun at `began`, to every pair.
     pub(super) fn close_relays(&mut self, began: Instant, now: Instant) {
         for key in self.relays.keys(|pair| !pair.link_done) {
             let Some(pair) = self.relays.pairs.get(&key) else {
                 continue;
             };
-            let kind = match pair.opener {
-                Opener::Client { .. } => pair.kind,
-                Opener::Stop { .. } => ChannelKind::Route,
-            };
-            let ending = closing(kind, pair.accepted, pair.dispatched, began, now);
+            let ending = closing(pair.kind, pair.accepted, pair.dispatched, began, now);
             if ending != Ending::Keep {
                 self.end_pair(key, ending, Some(ResetReason::Stopping));
             }
-        }
-        if now >= began + ALLOWANCE {
-            self.end_stops_closing();
         }
     }
 
@@ -557,14 +436,14 @@ impl Hub {
             return;
         };
         pair.link_done = true;
-        match (pair.opener, ending) {
-            // A run's thread finds its channel over and removes the pair.
-            (_, Ending::Keep) | (Opener::Stop { .. }, _) => {}
-            (Opener::Client { peer, channel }, Ending::Reset(reason)) => {
+        let (peer, channel) = (pair.peer, pair.channel);
+        match ending {
+            Ending::Keep => {}
+            Ending::Reset(reason) => {
                 self.relays.remove(key);
                 self.reset_client(peer, channel, reason);
             }
-            (Opener::Client { peer, channel }, Ending::Close(outcome)) => {
+            Ending::Close(outcome) => {
                 // A `close` needs an accepted channel; a dispatched route may not have one yet.
                 if !pair.accepted {
                     pair.accepted = true;
@@ -618,10 +497,9 @@ impl Hub {
             pair.dispatched = true;
         }
         if committed > 0
-            && let Opener::Client { peer, channel } = pair.opener
-            && let Some(peer) = peers.get(&peer)
+            && let Some(peer) = peers.get(&pair.peer)
         {
-            let _taken = peer.line.lock().connection.take(channel, committed);
+            let _taken = peer.line.lock().connection.take(pair.channel, committed);
             peer.line.wake();
         }
     }
@@ -629,8 +507,11 @@ impl Hub {
     /// Commits what the pair holds toward the client, takes as much from the link, and sends what
     /// waits behind the bytes; a pair over on both sides leaves the table, and then this is true.
     fn flush_client(&mut self, key: u64) -> bool {
-        let Some(Opener::Client { peer, channel }) =
-            self.relays.pairs.get(&key).map(|pair| pair.opener)
+        let Some((peer, channel)) = self
+            .relays
+            .pairs
+            .get(&key)
+            .map(|pair| (pair.peer, pair.channel))
         else {
             return false;
         };

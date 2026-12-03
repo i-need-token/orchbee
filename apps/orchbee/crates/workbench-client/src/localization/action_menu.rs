@@ -64,8 +64,6 @@ pub(crate) enum MenuUnavailable {
     KeyOnly,
     /// A Workspace in a linked worktree cannot change machine.
     WorktreeStays,
-    /// The machine cannot take a Workspace now; its row shows the state word that says why.
-    MachineUnavailable,
     /// An Agent would start on another machine than this computer, whose installed Agents
     /// nothing reads yet.
     OtherMachine,

@@ -68,9 +68,9 @@ pub fn exchange_session_stop_before(
 /// The same stop/status exchange over `transport`, a byte stream the caller already joined to a
 /// Session's Client endpoint and bounds itself: the `offer`, then, once answered, `request` and its
 /// result. `admitted` runs between the answer and the request's write, so a caller can set the
-/// bounds or the bookkeeping that apply once the request may be sent.
+/// bounds that apply once the request may be sent.
 #[cfg(any(target_os = "linux", target_os = "macos", windows))]
-pub fn exchange_session_stop_over<T: Read + Write>(
+fn exchange_session_stop_over<T: Read + Write>(
     transport: &mut T,
     offer: &Offer,
     request: crate::SessionStopRequest,

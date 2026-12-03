@@ -281,14 +281,7 @@ pub(crate) fn directory(topic: HelpTopic, locale: Locale) -> Document {
     {
         let notes = match topic {
             HelpTopic::Family(Family::Server | Family::Session) => Some(HelpText::SessionRules),
-            // Where remote nodes run, `--machine` places a creation instead of routing a command.
-            HelpTopic::Family(Family::Machine) => {
-                Some(if orchbee_machine_hub_client::joins_remote_sessions() {
-                    HelpText::MachineRules
-                } else {
-                    HelpText::MachinePlacementRules
-                })
-            }
+            HelpTopic::Family(Family::Machine) => Some(HelpText::MachinePlacementRules),
             _ => None,
         };
         if let Some(notes) = notes {

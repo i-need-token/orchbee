@@ -15,19 +15,14 @@ import {
 	getOrchbeeTextDirection,
 	OrchbeeI18nProvider,
 	resolveOrchbeeLocale,
-	sessionSwitcherMessages,
 	workbenchMessages,
 } from '@orchbee/i18n';
 import { normalizePermittedExternalTerminalUrl } from '@orchbee/terminal';
 import { TooltipProvider } from '@orchbee/ui/components';
-import {
-	WorkbenchWorkspaceIdSchema,
-	type WorkbenchSnapshot,
-} from '@orchbee/workbench-client-protocol';
+import { WorkbenchWorkspaceIdSchema } from '@orchbee/workbench-client-protocol';
 import {
 	loadWorkbenchFileBarHost,
 	matchesWorkbenchProjectCreation,
-	notificationSessionLabel,
 	resolveActiveTerminalPresentationId,
 	WorkbenchUpdateCheckModel,
 	type WorkbenchClientUpdate,
@@ -73,11 +68,7 @@ import {
 	type ServerWorkbenchRuntime,
 } from '../../workbench-client';
 import { bindDesktopBackgroundStatus, DesktopBackgroundStatusClient } from '../background-status';
-import {
-	DesktopMachinesClient,
-	machinesAskingToLeave,
-	machinesReleasingSession,
-} from '../machines';
+import { DesktopMachinesClient, machinesReleasingSession } from '../machines';
 import { DesktopWindowUpdateClient } from '../window-update';
 import { DesktopWorkbench } from '../desktop-workbench';
 import { receiveDesktopFileDrops } from '../file-drop';
@@ -89,12 +80,10 @@ import { DesktopSessionsClient, sessionsAskingToLeave } from '../sessions';
 import { WorkbenchFailure } from '../workbench-failure';
 import { followDesktopWindowCaption } from '../window-caption';
 import { forwardDesktopWindowFaults } from '../window-fault';
-import { DesktopBackgroundSessions } from './DesktopBackgroundSessions';
-import { DesktopRemoteSessions } from './DesktopRemoteSessions';
+import { DesktopBackgroundStatusSource } from './DesktopBackgroundStatusSource';
 import { DesktopWorkbenchSurfaces } from './DesktopWorkbenchSurfaces';
 import { MessagePortServerCarrier } from './MessagePortServerCarrier';
 import { LOCAL_MACHINE } from './local-machine';
-import { requestMachineSession } from './requestMachineSession';
 
 type DocumentElement = Pick<HTMLElement, 'dataset' | 'dir' | 'lang'>;
 
@@ -178,20 +167,6 @@ function updateCheckUnavailable(
 	if (!bootstrap.windowUpdatesOffered) return 'installation';
 	if (!serverSessionServes(bootstrap.negotiatedCapabilities, 'check-for-updates')) return 'session';
 	return null;
-}
-
-/**
- * Where New Workspace starts on another machine while no Workspace there is focused: the folder of
- * its first Workspace, since no contract names that computer's home yet.
- */
-function remoteDefaultDirectory(snapshot: WorkbenchSnapshot): string {
-	const { directories, workspaces } = snapshot.navigation;
-	const [first] = workspaces;
-	return (
-		first?.terminalDirectory ??
-		directories.find((directory) => directory.directoryId === first?.primaryDirectoryId)?.path ??
-		'/'
-	);
 }
 
 /** Main hands a window's address to the person's browser, as the TUI opens a link itself. */
@@ -308,7 +283,7 @@ async function run(
 	// no switcher shows.
 	const sessionsClient = new DesktopSessionsClient(sessionsPort);
 	targetWindow.addEventListener('unload', () => sessionsClient.dispose(), { once: true });
-	const sessions = sessionsAskingToLeave(sessionsClient, () => fileHost.askToLeave('window'));
+	const sessions = sessionsAskingToLeave(sessionsClient, () => fileHost.askToLeave());
 	let runtime: ServerWorkbenchRuntime | undefined;
 	// The relaunched window opens at the terminal this one displays, else at its Workspace.
 	const windowUpdate = new DesktopWindowUpdateClient(
@@ -345,14 +320,9 @@ async function run(
 	// The list is read every few seconds; a connection that ends reads it at once, so a window whose
 	// Session stopped says so without waiting.
 	session.onEnded(() => sessions.refresh());
-	// The Sessions of other machines the window holds but does not show, once the machines are read.
-	let background: DesktopBackgroundSessions | undefined;
 	// Quit All in the menu of Main's notification-area or menu-bar icon stops the Session through
-	// this connection, once the hub has taken the stop of every connected machine's Session.
-	backgroundStatus.serveSessionStop(async (stopId) => {
-		await background?.stopMachines();
-		return stopServerSession(session, stopId);
-	});
+	// this connection.
+	backgroundStatus.serveSessionStop((stopId) => stopServerSession(session, stopId));
 
 	// Check for updates asks this Session's Server to run its update job now, and follows the run's
 	// download and install where the Session lists them; what it installs reaches the window as
@@ -449,6 +419,7 @@ async function run(
 	});
 
 	let surfaces: DesktopWorkbenchSurfaces | undefined;
+	let background: DesktopBackgroundStatusSource | undefined;
 	let stopBackgroundStatus: (() => void) | undefined;
 	const projectFolderAcquisition = new DesktopProjectFolderAcquisitionClient(
 		projectFolderPort,
@@ -579,10 +550,7 @@ async function run(
 		keyboardShortcutSettingsController,
 		layoutStorage: storage.preferences,
 		macosTerminalInputSettingsController,
-		machines: machinesAskingToLeave(sessionMachines, {
-			askToLeave: () => fileHost.askToLeave('machine'),
-			shown: () => surfaces?.shown() ?? null,
-		}),
+		machines: sessionMachines,
 		openExternal: (target: string) => {
 			openExternalBrowserUrl(targetWindow, target);
 		},
@@ -602,85 +570,23 @@ async function run(
 		getSnapshot: () => session.ended !== null,
 		subscribe: (listener: () => void) => session.onEnded(listener),
 	};
-	const remoteSessions = new DesktopRemoteSessions((machine) =>
-		requestMachineSession(targetWindow, machine),
-	);
-	const backgroundSessions = new DesktopBackgroundSessions({
+	const backgroundSource = new DesktopBackgroundStatusSource({
+		agents: localRuntime.agentObservationSource,
 		locale: applicationLocaleController,
-		local: {
-			agents: localRuntime.agentObservationSource,
-			names: localRuntime.agentNameSource,
-			runtime: localRuntime.projectWorkspaceRuntime,
-			session,
-		},
-		machines,
-		observer: terminalFeedbackSettingsController,
-		open: (machine, workspaceId) => surfaces?.open(machine, workspaceId),
-		remoteSessions,
-		session: () =>
-			notificationSessionLabel(
-				sessions.getSnapshot(),
-				createOrchbeeIntl(applicationLocaleController.current()).formatMessage(
-					sessionSwitcherMessages.defaultLabel,
-				),
-			),
-		shown: () => surfaces?.shown() ?? null,
+		names: localRuntime.agentNameSource,
+		runtime: localRuntime.projectWorkspaceRuntime,
+		session,
 	});
-	background = backgroundSessions;
-	// What Main's notification-area or menu-bar icon shows: every connected machine's Session.
+	background = backgroundSource;
+	// What Main's notification-area or menu-bar icon shows.
 	stopBackgroundStatus = bindDesktopBackgroundStatus({
 		client: backgroundStatus,
 		session,
-		source: backgroundSessions,
+		source: backgroundSource,
 	});
 	const windowControls = shortcutPlatform === 'apple' ? 'leading' : 'trailing';
 	const workbenchSurfaces = new DesktopWorkbenchSurfaces({
-		// Another machine's surface carries only its Workspaces, Tabs and Panels: this computer's
-		// folder picker, launch profiles, Quit All and window title stay with this computer's.
-		createRemoteRuntime: (machine, remote) =>
-			createServerWorkbenchRuntime({
-				agentCompletionAcknowledgement: serverSessionServes(
-					remote.capabilities,
-					'acknowledge-agent-completion',
-				),
-				childTerminalActions: serverSessionServes(remote.capabilities, 'manage-child-terminals'),
-				agentConfirmations: serverSessionServes(remote.capabilities, 'follow-agent-confirmations'),
-				agentObservations: remote.agents,
-				applicationLocaleSource: applicationLocaleController,
-				connection: remote.connection,
-				ctrlCCopiesSelection,
-				defaultDirectory: remoteDefaultDirectory(remote.session.snapshot),
-				documentElement,
-				fileSessions: serverSessionServes(remote.capabilities, 'open-file-sessions')
-					? {
-							capabilities: remote.capabilities,
-							machine,
-							open: openFileSessions,
-							remote: true,
-							session: bootstrap.sessionName,
-						}
-					: undefined,
-				// A publication this document cannot apply ends that connection, and the window returns home.
-				onPublicationFailure: () => remote.session.dispose(),
-				preferredLocales,
-				session: remote.session,
-				shortcutBindingSource: keyboardShortcutSettingsController,
-				shortcutPlatform,
-				terminalCompletionReminderObserver: terminalFeedbackSettingsController,
-				terminalColorsSource: createServerTerminalColorsSource(
-					terminalSettingsController,
-					systemTheme,
-				),
-				// The far computer's name is unknown, so the directories its terminals report are left to
-				// its Server's answer.
-				terminalHostName: '',
-				terminalInputConfigurationSource: macosTerminalInputSettingsController,
-				terminalInteractionConfigurationSource: terminalInteractionSettingsController,
-				terminalPlatformEffects: browserPlatformEffects(targetWindow),
-				terminalPresentationConfigurationSource: terminalSettingsController,
-				terminalRuntime: serverSessionServes(remote.capabilities, 'follow-terminal-runtime'),
-			}),
-		createRouting: (shown, machine, otherMachines, history, subscribeAgentNavigation) =>
+		createRouting: (shown, otherMachines, history, subscribeAgentNavigation) =>
 			createWebApplicationRouting(
 				{
 					...sharedRouting,
@@ -688,10 +594,10 @@ async function run(
 					agentNameSource: shown.agentNameSource,
 					agentObservationSource: shown.agentObservationSource,
 					authority: shown.authority,
-					desktopFileHost: fileHost.portFor(machine),
+					desktopFileHost: fileHost.portFor(null),
 					fileSessionPort: shown.fileSessionPort,
 					otherMachines,
-					projectFolderAcquisition: machine === null ? projectFolderAcquisition : undefined,
+					projectFolderAcquisition,
 					projectWorkspaceRuntime: shown.projectWorkspaceRuntime,
 					subscribeAgentNavigation,
 					workspaceLocationSource: shown.workspaceLocationSource,
@@ -700,10 +606,8 @@ async function run(
 				// recovery returns it to where it was.
 				history,
 			),
-		edits: fileHost,
 		local: { runtime: localRuntime, session },
 		machines,
-		remoteSessions,
 		render: (surface) => {
 			// Dialogs and quick inputs, which show outside the Workbench, keep clear of the window's controls.
 			documentElement.dataset['windowControls'] = windowControls;
@@ -728,9 +632,7 @@ async function run(
 	surfaces = workbenchSurfaces;
 	workbenchSurfaces.start();
 	backgroundStatus.serveAgentNavigation((target) => {
-		workbenchSurfaces.openAgent(target.machine ?? LOCAL_MACHINE, () =>
-			backgroundSessions.resolveAgentNavigation(target),
-		);
+		workbenchSurfaces.openAgent(() => backgroundSource.resolveAgentNavigation(target));
 	});
 
 	if (bootstrap.automaticWorkspaceAllowed) {

@@ -117,8 +117,6 @@ interface ServerWorkbenchFileSessions extends Omit<ServerFileSessionOptions, 'co
 }
 
 export interface CreateServerWorkbenchRuntimeOptions {
-	/** A connection's Agent observations kept by the host while this Workbench is off screen. */
-	readonly agentObservations?: ServerTerminalAgentSource | undefined;
 	readonly applicationLocaleSource: ApplicationLocaleSource;
 	readonly connection: ServerConnection;
 	/** Windows: Ctrl+C copies a terminal selection before it can interrupt the program. */
@@ -208,7 +206,6 @@ export function createServerWorkbenchRuntime({
 	childTerminalActions = false,
 	machinePlacement = false,
 	agentConfirmations = false,
-	agentObservations,
 	applicationLocaleSource,
 	connection,
 	defaultDirectory,
@@ -367,8 +364,7 @@ export function createServerWorkbenchRuntime({
 		runtime: projectWorkspaceRuntime,
 		session,
 	});
-	const agentObservationSource =
-		agentObservations ?? new ServerTerminalAgentSource(connection, session);
+	const agentObservationSource = new ServerTerminalAgentSource(connection, session);
 	const confirmations = agentConfirmations
 		? new ServerAgentConfirmations(connection, session)
 		: undefined;
@@ -614,9 +610,7 @@ export function createServerWorkbenchRuntime({
 					() => agentNameSource.dispose(),
 					() => stopTerminalRuntimeObservation?.(),
 					() => terminalRuntimeSource?.dispose(),
-					() => {
-						if (agentObservations === undefined) agentObservationSource.dispose();
-					},
+					() => agentObservationSource.dispose(),
 					() => confirmations?.dispose(),
 					() => titleSource.dispose(),
 					() => workspaceLocationSource.dispose(),

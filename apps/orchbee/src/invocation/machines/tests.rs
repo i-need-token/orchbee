@@ -39,51 +39,15 @@ fn machine_grammar_is_complete_before_any_effect() {
         Request::Help(HelpTopic::Command(CommandPath::MachineAdd))
     ));
     for args in [
-        vec!["--remote-session", "work"],
-        vec!["status", "--remote-session", "work"],
-        vec!["tui", "--remote-session", "work"],
         vec!["machine"],
         vec!["machine", "list", "extra"],
         vec!["machine", "list", "--label", "x"],
         vec!["machine", "list", "--json"],
         vec!["machine", "add", "host", "--label", " "],
         vec!["machine", "add", "host;calc", "--label", "x"],
-        vec![
-            "machine",
-            "add",
-            "host",
-            "--label",
-            "x",
-            "--remote-session",
-            "../x",
-        ],
         vec!["machine", "add", "host", "--label", "x", "--label", "y"],
-        vec![
-            "machine",
-            "add",
-            "host",
-            "--label",
-            "x",
-            "--remote-session",
-            "x",
-            "--remote-session",
-            "y",
-        ],
-        vec![
-            "machine",
-            "rename",
-            id,
-            "--label",
-            "x",
-            "--remote-session",
-            "y",
-        ],
         vec!["machine", "enable", id, "--json"],
-        // Where remote nodes run, as in a test build, a saved machine joins no Session there to
-        // name or stop, and removing it ends the Session's terminals on it.
-        vec!["machine", "add", "host", "--remote-session", "work"],
-        vec!["machine", "remove", id, "--stop-session", "--confirm"],
-        vec!["machine", "remove", id, "--stop-session"],
+        // Removing a machine ends the Session's terminals on it.
         vec!["machine", "remove", id],
     ] {
         assert!(parse(&args).is_err(), "{args:?}");

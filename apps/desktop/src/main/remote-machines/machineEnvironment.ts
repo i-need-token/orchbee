@@ -1,8 +1,8 @@
 /**
- * The environment of the machine helpers Desktop starts, `--desktop-machines` and
- * `--machine-session`: the Client's, naming `session` as `ORCHBEE_SESSION` when Desktop names one,
- * so each helper reaches that Session's saved machines as `--session` reaches its Server. Their
- * entries take no Session argument, and an inherited `ORCHBEE_RUNTIME_SCOPE` would choose first.
+ * The environment of the machine helper Desktop starts, `--desktop-machines`: the Client's, naming
+ * `session` as `ORCHBEE_SESSION` when Desktop names one, so the helper reaches that Session's saved
+ * machines as `--session` reaches its Server. Its entry takes no Session argument, and an inherited
+ * `ORCHBEE_RUNTIME_SCOPE` would choose first.
  */
 export function machineEnvironment(
 	environment: NodeJS.ProcessEnv,

@@ -1,30 +1,18 @@
-//! Settled discovery values: one saved machine's row observation and the bounded overview of its
-//! canonical navigation. Discovery produces them; Client state and every interface's explanation
-//! of a machine's state hold them.
+//! Settled discovery values: one saved machine's row observation and the Workspace context a
+//! sidebar row names. Discovery produces them; Client state and every interface's explanation of a
+//! machine's state hold them.
 
 // module-layer: values
 
-use crate::client_context::{ClientContextLocation, ClientContextTarget};
+use crate::client_context::ClientContextTarget;
 use crate::terminal_text::sanitize_terminal_text;
 use orchbee_machine_protocol::{
     HostKey,
     hub::{LoginFailedCause, MachineState, MachineStateName, NeedsLoginCause},
 };
-use orchbee_workbench_protocol::{SessionId, Snapshot, WorkbenchProjectId, WorkbenchRevision};
+use orchbee_workbench_protocol::WorkbenchProjectId;
 use unicode_segmentation::UnicodeSegmentation;
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Overview {
-    pub(crate) session: SessionId,
-    pub(crate) revision: WorkbenchRevision,
-    pub(crate) projects: usize,
-    pub(crate) workspaces: usize,
-    pub(crate) tabs: usize,
-    /// The terminals the Session holds: one per Panel of every Tab.
-    pub(crate) terminals: usize,
-    pub(crate) labels: Vec<String>,
-    pub(crate) contexts: std::sync::Arc<[Context]>,
-}
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Context {
     pub target: ClientContextTarget,
@@ -32,66 +20,6 @@ pub struct Context {
     pub project_id: Option<WorkbenchProjectId>,
     pub project: Option<String>,
     pub workspace: Option<String>,
-}
-impl Overview {
-    pub(crate) fn from_snapshot(snapshot: &Snapshot) -> Result<Self, ()> {
-        let mut labels = Vec::new();
-        for project in &snapshot.navigation.projects {
-            if labels.len() < 8 {
-                labels.push(display_label(&project.label));
-            }
-        }
-        for workspace in &snapshot.navigation.workspaces {
-            if labels.len() < 8 {
-                labels.push(display_label(&workspace.label));
-            }
-        }
-        let mut contexts = Vec::new();
-        // The wire boundary has already validated ordering, membership and protocol limits.
-        {
-            let ordered = snapshot.navigation.ordered_workspaces().map_err(|_| ())?;
-            contexts.extend(ordered.into_iter().map(|(project, workspace)| Context {
-                target: ClientContextTarget {
-                    session_id: snapshot.session_id.clone(),
-                    location: ClientContextLocation::Workspace {
-                        workspace_id: workspace.workspace_id.clone(),
-                        terminal_context_id: workspace.terminal_context_id.clone(),
-                    },
-                },
-                project_id: workspace.project_id.clone(),
-                project: project.map(|project| display_label(&project.label)),
-                workspace: Some(display_label(&workspace.label)),
-            }));
-        }
-        Ok(Self {
-            session: snapshot.session_id.clone(),
-            revision: snapshot.revision,
-            projects: snapshot.navigation.projects.len(),
-            workspaces: contexts.len(),
-            tabs: snapshot
-                .terminal_contexts
-                .iter()
-                .map(|c| c.tabs.len())
-                .sum(),
-            terminals: snapshot
-                .terminal_contexts
-                .iter()
-                .flat_map(|c| &c.tabs)
-                .map(|tab| panels(&tab.root))
-                .sum(),
-            labels,
-            contexts: contexts.into(),
-        })
-    }
-}
-/// The Panels of one Tab's layout tree.
-fn panels(node: &orchbee_workbench_protocol::PanelNode) -> usize {
-    match node {
-        orchbee_workbench_protocol::PanelNode::Panel { .. } => 1,
-        orchbee_workbench_protocol::PanelNode::Split { children, .. } => {
-            children.iter().map(|child| panels(&child.node)).sum()
-        }
-    }
 }
 pub fn display_label(value: &str) -> String {
     let sanitized = sanitize_terminal_text(value);
@@ -107,18 +35,16 @@ pub fn display_label(value: &str) -> String {
     }
     label
 }
-/// A saved machine's row: the hub's current state of the Machine, its overview while one is
-/// observed, or why no state of the hub's holds now.
+/// A saved machine's row: the hub's current state of the Machine, or why no state of the hub's
+/// holds now.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Observation {
     /// The TUI holds no live connection to a hub that reports the Machine.
     Hub(HubStatus),
-    /// The hub's state, without a current overview.
+    /// The hub's state.
     State(MachineStateName),
     /// A login state, with the facts its detail names.
     Login(LoginState),
-    /// The hub reads the Machine `online` and its observer holds a current overview.
-    Online(Overview),
 }
 /// A Machine state that waits for a person's login, with what its detail says.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -196,8 +122,8 @@ pub(crate) enum Tone {
     Error,
 }
 impl Observation {
-    /// The observation of a Machine the hub reports in `state` without an overview, for the
-    /// Machine whose host `ssh-keygen -R` forgets is `host`.
+    /// The observation of a Machine the hub reports in `state`, for the Machine whose host
+    /// `ssh-keygen -R` forgets is `host`.
     pub(crate) fn reported(state: &MachineState, host: &str) -> Self {
         LoginState::of(state, host).map_or(Self::State(state.name()), Self::Login)
     }
@@ -209,7 +135,6 @@ impl Observation {
             Self::Hub(HubStatus::Unknown) => "unknown",
             Self::Hub(HubStatus::Stopped) => "hub-stopped",
             Self::Hub(HubStatus::Unavailable | HubStatus::Blocked(_)) => "hub-unavailable",
-            Self::Online(_) => "online",
             Self::State(name) => match name {
                 MachineStateName::Online => "online",
                 // "connecting" is the picker's message while a selection waits.
@@ -238,7 +163,6 @@ impl Observation {
             Self::Hub(HubStatus::Unknown | HubStatus::Stopped) => Tone::Neutral,
             Self::Hub(HubStatus::Unavailable) => Tone::Warning,
             Self::Hub(HubStatus::Blocked(_)) => Tone::Error,
-            Self::Online(_) => Tone::Success,
             Self::State(name) => match name {
                 MachineStateName::Online => Tone::Success,
                 MachineStateName::Connecting

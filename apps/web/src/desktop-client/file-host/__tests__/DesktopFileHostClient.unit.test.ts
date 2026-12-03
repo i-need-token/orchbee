@@ -89,38 +89,10 @@ describe('DesktopFileHostClient', () => {
 		expect(next.client.portFor('machine').edits.take('a')).toEqual(['theirs']);
 	});
 
-	it('tells a machine’s File Bar of the edits that wait for others, which a let-go leaves to no later document', () => {
-		const first = createClient();
-		const theirs = first.client.portFor('machine').edits;
-		theirs.hold(() => [held('theirs', 'a')])();
-		first.edits.hold(() => [held('ours', 'b')])();
-		expect(first.edits.elsewhere()).toEqual([
-			{ edits: [expect.objectContaining(held('theirs', 'a'))], machine: 'machine' },
-		]);
-		expect(theirs.elsewhere()).toEqual([
-			{ edits: [expect.objectContaining(held('ours', 'b'))], machine: null },
-		]);
-
-		// What the person let go is still there to bring back or discard while the document stays.
-		first.edits.letGoElsewhere();
-		expect(first.edits.elsewhere()).toHaveLength(1);
-		first.client.leaveEdits();
-		expect(first.messages.at(-1)).toMatchObject({ edits: expect.stringContaining('ours') });
-		expect(first.messages.at(-1)).not.toMatchObject({ edits: expect.stringContaining('theirs') });
-
-		const heard = vi.fn<() => void>();
-		first.edits.subscribe(heard);
-		first.edits.drop('machine');
-		expect(heard).toHaveBeenCalledOnce();
-		expect(first.edits.elsewhere()).toEqual([]);
-		expect(theirs.waiting()).toEqual([]);
-	});
-
-	it('asks about what a quit leaves, and about less before another machine shows', async () => {
-		const { client, emit, messages, quit } = createClient();
-		const ask = vi.fn<(leaving: string) => Promise<boolean>>(() => Promise.resolve(true));
+	it('asks about what a quit leaves, and answers under the quit’s number', async () => {
+		const { emit, messages, quit } = createClient();
+		const ask = vi.fn<() => Promise<boolean>>(() => Promise.resolve(true));
 		quit.answer(ask);
-		expect(await client.askToLeave('machine')).toBe(true);
 		emit({ quitId: 1, type: 'desktop-file-host-quit-requested' });
 		await vi.waitFor(() =>
 			expect(messages.at(-1)).toEqual({
@@ -129,7 +101,7 @@ describe('DesktopFileHostClient', () => {
 				type: 'desktop-file-host-quit-answered',
 			}),
 		);
-		expect(ask.mock.calls).toEqual([['machine'], ['window']]);
+		expect(ask).toHaveBeenCalledOnce();
 	});
 
 	it('holds a reload back while the edits outgrow what Main keeps, and leaves those that fit', async () => {
@@ -167,7 +139,7 @@ describe('DesktopFileHostClient', () => {
 					decide = resolve;
 				}),
 		);
-		const asked = client.askToLeave('machine');
+		const asked = client.askToLeave();
 		emit(REQUESTED);
 		expect(messages.at(-1)).toEqual(answered(false));
 		decide(false);

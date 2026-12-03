@@ -39,8 +39,6 @@ pub enum BackendAction {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Notice {
     WorkspaceNavigationUnavailable,
-    /// A selected saved machine refused this Client until one side changes; nothing switched.
-    MachineRefused(crate::machine_refusal::Refusal),
     /// The Session switcher could not open the Session it was asked for; this one stays.
     SessionSwitchFailed,
     /// The Session asked for runs the terminal this TUI is in, so the TUI does not open it.

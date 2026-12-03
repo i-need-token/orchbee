@@ -12,12 +12,10 @@ mod help;
 mod hex;
 mod invocation;
 mod local_startup;
-mod machine_move;
 mod native_path;
 mod presentation;
 mod relaunch;
 mod release_store;
-mod self_command;
 mod session_control;
 mod startup_wait;
 mod tui_backend;
@@ -33,12 +31,10 @@ use orchbee_workbench_client::application::local_activation;
 use orchbee_workbench_client::application::local_client;
 use orchbee_workbench_client::application::localization;
 use orchbee_workbench_client::application::machine_agents;
-use orchbee_workbench_client::application::machine_carrier;
 use orchbee_workbench_client::application::machine_change;
 use orchbee_workbench_client::application::machine_discovery;
 use orchbee_workbench_client::application::machine_observation;
 use orchbee_workbench_client::application::machine_picker;
-use orchbee_workbench_client::application::machine_refusal;
 use orchbee_workbench_client::application::machine_settings;
 use orchbee_workbench_client::application::machine_settings_exchange;
 use orchbee_workbench_client::application::machine_spaces;
@@ -152,24 +148,12 @@ fn main() -> ExitCode {
             Ok(invocation::Request::Tui { .. }) => {
                 cli::process_result(present(Ok(Invocation::Tui), locale), locale)
             }
-            Ok(invocation::Request::MachineRoute(route)) => {
-                cli::machines::routing::run(route, locale)
-            }
-            Ok(invocation::Request::MachineStop(stop)) => {
-                cli::machines::routing::stop::run(&stop, locale)
-            }
-            Ok(invocation::Request::WorkspaceSetMachine(change)) => {
-                cli::machines::change::run(&change, locale)
-            }
             Ok(invocation::Request::MachineHub) => cli::machines::hub::serve(locale),
             Ok(invocation::Request::MachineHubState) => cli::machines::hub::print_state(locale),
             Ok(invocation::Request::MachineHubHold) => cli::machines::hub::hold(locale),
             Ok(invocation::Request::MachineLink) => cli::machines::link::serve(locale),
             Ok(invocation::Request::DesktopMachines) => cli::machines::desktop::serve(locale),
             Ok(invocation::Request::DesktopSessions) => cli::named_sessions::desktop::serve(),
-            Ok(invocation::Request::DesktopSession(machine)) => {
-                cli::machines::desktop_session::serve(&machine)
-            }
             Ok(invocation::Request::Machine { command, format }) => {
                 cli::machines::run(&command, format, locale)
             }

@@ -31,14 +31,14 @@ pub(super) fn detail(row: &Row, locale: Locale) -> Vec<(Cow<'static, str>, Role)
 fn states(row: &Row) -> bool {
     row.machine
         .as_ref()
-        .is_some_and(|machine| machine.state != State::Online || machine.stopping)
+        .is_some_and(|machine| machine.state != State::Online)
 }
 
 fn free(row: &Row, locale: Locale) -> Vec<(Cow<'static, str>, Role)> {
     if let Some(machine) = row
         .machine
         .as_ref()
-        .filter(|machine| machine.state != State::Online || machine.stopping)
+        .filter(|machine| machine.state != State::Online)
     {
         return vec![(
             locale.machine_state_word(machine).into(),

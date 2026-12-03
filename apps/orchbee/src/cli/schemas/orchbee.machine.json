@@ -142,7 +142,7 @@
 					"type": "boolean"
 				},
 				"remote": {
-					"enum": ["not-contacted", "unchanged", "possibly-started", "ready"]
+					"enum": ["not-contacted", "unchanged", "ready"]
 				},
 				"remoteVersion": {
 					"anyOf": [
@@ -281,7 +281,6 @@
 						"capacity",
 						"revision-exhausted",
 						"not-yet-available",
-						"session-stop-failed",
 						"release-failed",
 						"disabled-machine",
 						"unsupported-machine",

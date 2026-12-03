@@ -11,14 +11,13 @@ pub(crate) enum LoginNotice<'a> {
 }
 
 impl Picker {
-    /// Saved machines that need a login, except the one whose card says so already.
+    /// Saved machines that need a login.
     fn needing_login(&self) -> impl Iterator<Item = &Row> {
-        let card = self.card_machine();
         self.rows.iter().filter(move |row| {
             row.enabled
                 && row.context.is_none()
                 && row.agent.is_none()
-                && matches!(&row.choice, Choice::Remote(id) if card.as_ref() != Some(id))
+                && matches!(&row.choice, Choice::Remote(_))
                 && row
                     .observation
                     .as_ref()

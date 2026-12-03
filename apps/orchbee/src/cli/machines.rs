@@ -2,21 +2,17 @@
 use crate::cli_text::CliText;
 pub(crate) mod askpass;
 mod capacity;
-pub(crate) mod change;
 mod connect;
 pub(crate) mod desktop;
-pub(crate) mod desktop_session;
 pub(crate) mod hub;
 pub(crate) mod link;
 mod list;
-pub(crate) mod other_lists;
 mod release;
 pub(crate) mod routing;
 mod shared_carrier;
 use super::{
     Failure, FailureKind, Output,
     console_interrupt::{ArmedSignals, Finish},
-    destructive_request::{RemoteTarget, admit_remove_stop},
     failure_output, output,
 };
 use crate::{
@@ -66,9 +62,6 @@ enum Error {
     /// command waited for; the hub's reply does not say which.
     AttemptEnded,
     Timeout,
-    PhysicalUnknown,
-    /// The remote Session did not stop, so the record stays.
-    SessionStopFailed,
     /// The Session did not release the machine, so the record stays.
     ReleaseFailed,
     /// A verb or option this release parses but does not perform yet.
@@ -108,8 +101,6 @@ impl Error {
             Self::RemoteInstallFailed => "remote-install-failed",
             Self::Cancelled | Self::AttemptEnded => "cancelled",
             Self::Timeout => "timeout",
-            Self::PhysicalUnknown => "physical-unknown",
-            Self::SessionStopFailed => "session-stop-failed",
             Self::ReleaseFailed => "release-failed",
             Self::NotYetAvailable => "not-yet-available",
             Self::Internal => "internal",
@@ -149,8 +140,7 @@ impl Error {
             Self::RemoteUnsupported | Self::RemoteOtherEnvironment | Self::VersionIncompatible => 6,
             Self::Cancelled => 130,
             Self::Timeout | Self::AttemptEnded => 7,
-            Self::PhysicalUnknown => 8,
-            Self::RemoteInstallFailed | Self::SessionStopFailed | Self::ReleaseFailed => 9,
+            Self::RemoteInstallFailed | Self::ReleaseFailed => 9,
             _ => 1,
         }
     }
@@ -173,29 +163,18 @@ impl Context {
         Ok(())
     }
 }
+/// What the remote holds after the command: nothing it started there outlives the link.
 #[derive(Clone, Copy)]
 enum Remote {
     NotContacted,
     Unchanged,
-    PossiblyStarted,
     Ready,
 }
 impl Remote {
-    /// What the remote may hold once `connect` was sent: the Session the hub starts there, where a
-    /// saved machine still joins that computer's own Session; otherwise nothing that outlives the
-    /// link.
-    fn sent() -> Self {
-        if orchbee_machine_hub_client::joins_remote_sessions() {
-            Self::PossiblyStarted
-        } else {
-            Self::Unchanged
-        }
-    }
     fn token(self) -> &'static str {
         match self {
             Self::NotContacted => "not-contacted",
             Self::Unchanged => "unchanged",
-            Self::PossiblyStarted => "possibly-started",
             Self::Ready => "ready",
         }
     }
@@ -246,19 +225,6 @@ pub(crate) fn run(command: &MachineCommand, format: OutputFormat, locale: Locale
     {
         return super::unsupported_platform(Some(format), locale);
     }
-    // Stopping the remote Session ends its terminals: the Machine is resolved once and confirmed
-    // before the hub is asked anything, and the stop and the removal act on that Machine alone.
-    let confirmed = match command {
-        MachineCommand::Remove {
-            machine,
-            stop_session: true,
-            confirm,
-        } => match admit_stop(command, machine, *confirm, format, locale) {
-            Ok(confirmed) => Some(confirmed),
-            Err(refusal) => return *refusal,
-        },
-        _ => None,
-    };
     let signals = match ArmedSignals::arm_interrupts_latched() {
         Ok(s) => s,
         Err(_) => {
@@ -276,16 +242,16 @@ pub(crate) fn run(command: &MachineCommand, format: OutputFormat, locale: Locale
                 // An install may copy for many minutes; the hub ends a copy that stops moving.
                 MachineCommand::Add { install: true, .. }
                 | MachineCommand::Connect { install: true, .. } => 1800,
-                // A hub start, then the hub's own 60-second attempt; a remote stop sets its own.
+                // A hub start, then the hub's own 60-second attempt.
                 MachineCommand::Add { .. } | MachineCommand::Connect { .. } => 90,
                 MachineCommand::Disconnect(_) => 15,
                 // The Session's release ends the terminals there first.
-                MachineCommand::Remove { .. } if orchbee_machine_hub_client::nodes() => 30,
+                MachineCommand::Remove(_) if orchbee_machine_hub_client::nodes() => 30,
                 _ => 5,
             }),
     };
     let mut report = Report::new();
-    let mut error = execute(command, confirmed, &mut context, &mut report, locale).err();
+    let mut error = execute(command, &mut context, &mut report, locale).err();
     let mut finalization = None;
     let interrupted = match context.signals.finish() {
         Ok(Finish::Clear) => matches!(error, Some(Error::Cancelled)),
@@ -309,45 +275,8 @@ pub(crate) fn run(command: &MachineCommand, format: OutputFormat, locale: Locale
     result.finalization = finalization;
     result
 }
-/// The saved Machine of `machine remove --stop-session` and the catalog it was read from, resolved
-/// once and confirmed as a remote `server stop` confirms it. A catalog that cannot be read or a
-/// `selector` that names no Machine refuses the command before anything is stopped.
-fn admit_stop(
-    command: &MachineCommand,
-    selector: &str,
-    confirm: bool,
-    format: OutputFormat,
-    locale: Locale,
-) -> Result<(Catalog, ProfileId), Box<Output>> {
-    let resolved = Store::configured()
-        .and_then(|store| store.read())
-        .and_then(|catalog| {
-            let profile = catalog.resolve(selector)?.clone();
-            Ok((catalog, profile))
-        });
-    let (catalog, profile) = resolved.map_err(|error| {
-        let refusal = Some(Error::Catalog(error));
-        Box::new(emit(
-            command,
-            &Report::new(),
-            refusal,
-            false,
-            format,
-            locale,
-        ))
-    })?;
-    let target = RemoteTarget {
-        selector,
-        id: profile.id.as_str(),
-        label: &profile.draft.label,
-        session: profile.draft.session.as_str(),
-    };
-    admit_remove_stop(confirm, &target, format, locale)?;
-    Ok((catalog, profile.id))
-}
 fn execute(
     command: &MachineCommand,
-    confirmed: Option<(Catalog, ProfileId)>,
     context: &mut Context,
     report: &mut Report,
     locale: Locale,
@@ -377,23 +306,12 @@ fn execute(
                 label: label.clone(),
             })
         }
-        MachineCommand::Remove { machine, .. } => {
-            match confirmed {
-                // The confirmed Machine's remote Session stops first, and only its record goes; a
-                // stop that fails keeps the record.
-                Some((catalog, id)) => {
-                    connect::stop_session(&id, catalog, context, report, locale)?;
-                    context.check()?;
-                    let removed = store
-                        .commit(&Edit::Remove(id.clone()))
-                        .map(|(catalog, changed)| (catalog, changed, id));
-                    settle(removed, context, report)?;
-                }
-                // Where remote nodes run, the Session releases the machine first.
-                None if orchbee_machine_hub_client::nodes() => {
-                    release::remove(&store, machine, context, report)?;
-                }
-                None => commit_selected(&store, machine, context, report, Edit::Remove)?,
+        MachineCommand::Remove(machine) => {
+            // Where remote nodes run, the Session releases the machine first.
+            if orchbee_machine_hub_client::nodes() {
+                release::remove(&store, machine, context, report)?;
+            } else {
+                commit_selected(&store, machine, context, report, Edit::Remove)?;
             }
             report.unforgotten = !forget_removed(report);
             Ok(())
@@ -602,12 +520,6 @@ fn emit(
                 }
                 if report.committed {
                     stderr.push_str(CliText::new(locale).cli_machine_message("already-committed"));
-                    stderr.push('\n');
-                }
-                if orchbee_machine_hub_client::joins_remote_sessions()
-                    && matches!(report.remote, Remote::PossiblyStarted | Remote::Ready)
-                {
-                    stderr.push_str(CliText::new(locale).cli_machine_message("remote-retained"));
                     stderr.push('\n');
                 }
             }

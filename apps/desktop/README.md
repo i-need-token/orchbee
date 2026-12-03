@@ -50,19 +50,9 @@ All's Session stop, which the page sends through its Server connection because M
 the Client protocol. The fourth is its window-update port, described under
 [Window Update](#window-update). The fifth is its machines port, which `src/main/remote-machines/` connects to
 the saved machines' process, `orchbee --desktop-machines` ([contract](../orchbee/docs/machines.md#desktop-machines-process));
-the page's Settings › Machines, the sidebar's other machines and Change machine read it. Where the process answers that the host lacks saved machines, Main closes the port, so no view arrives and Settings shows no Machines category.
-For each saved machine the hub reads online, the page asks for a connection to its Session, and
-Main starts that machine's session relay, `orchbee --machine-session` ([contract](../orchbee/docs/machines.md#desktop-session-relay)),
-reads only its first line within 30 seconds, and hands the page the relay's port under the
-connection relay's bounds, or the reason there is none (`desktop-machine-session-contract.ts`). A
-document holds one per machine, with no cap; closing the port or the document ends the relay, never
-the remote Session. No contract carries the far
-computer's home, so a remote surface starts New Workspace, with no Workspace focused, in the folder
-of that Session's first Workspace, and leaves the directories its terminals report to its Server. The process owns activation, peer validation and admission, and the page
-owns the protocol. A document asks for its connection once it is listening, through the preload,
-under an identity the reply must repeat: a reload can hand the next document what Main meant for the
-last one, and a load event cannot tell them apart. Its asking ends the previous document's
-connection, and closing the process's standard input ends it.
+the page's Settings › Machines, the machine marks and Change machine read it. Where the process answers that the host lacks saved machines, Main closes the port, so no view arrives and Settings shows no Machines category.
+A saved machine runs terminals of the window's own Session, so the page asks for no connection to
+another machine's Session; releases up to 0.1.0-beta.26 relayed one for each saved machine.
 
 The sixth is its sessions port, which `src/main/session-switcher/` connects to this computer's
 Sessions' process, `orchbee --desktop-sessions`
@@ -133,7 +123,7 @@ page shows its general sentence. A successful start also names the Session's `se
 
 A switch the Session switcher asks for is Main's. From then on Main names the chosen Session to
 every process it starts for the window, with `--session` to the Client's commands and
-`ORCHBEE_SESSION` to the machines process and the session relays; it starts the
+`ORCHBEE_SESSION` to the machines process; it starts the
 [machines process](../orchbee/docs/machines.md#desktop-machines-process) again for that Session's
 saved machines, and it loads the window again. The next document connects to that Session, which
 starts when it is stopped, as `--session` starts one, and the Session the window showed keeps

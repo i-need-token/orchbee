@@ -1,10 +1,9 @@
-//! Change machine: the list it opens and what a change asks and says. The list shows This
-//! computer, then the saved machines in bands, usable ones with room first, then usable ones low on
-//! something, ones that need a login, and ones that cannot take a Workspace now; inside a band by
-//! name in natural order. Its order is taken once, when it opens. A release build moves a Workspace
-//! to another computer's Session; where remote nodes run, each level changes its machine within
-//! the Session, and a terminal's change asks before it restarts a terminal that runs a program.
-//! Drawing-free: the action menu lays the rows out, the machine manager runs a move, and
+//! Change machine: the list it opens and what a change asks. The list shows This computer, then the
+//! saved machines in bands, usable ones with room first, then usable ones low on something, ones
+//! that need a login, and ones that cannot take a Workspace now; inside a band by name in natural
+//! order. Its order is taken once, when it opens. Where remote nodes run, each level changes its
+//! machine within the Session, and a terminal's change asks before it restarts a terminal that
+//! runs a program. Drawing-free: the action menu lays the rows out, the Client runs a change, and
 //! `localization` words both. `apps/orchbee/docs/machines.md#change-machine` owns the rules.
 
 // module-layer: values
@@ -17,14 +16,10 @@ use std::collections::HashMap;
 /// What the list is built from, as the machine manager hands it over.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Facts {
-    /// The saved machine this Client's Session runs on; `None` for this computer.
-    pub here: Option<String>,
     /// What this computer has free; `None` until read.
     pub local: Option<Capacity>,
     /// Every saved machine.
     pub machines: Vec<Machine>,
-    /// A move is under way, so no other starts until it ends.
-    pub moving: bool,
 }
 
 /// How a machine can take a Workspace now, in the order the list shows the bands.
@@ -35,15 +30,12 @@ pub enum Band {
     Low,
     /// The move asks for the login where Orchbee asks for one.
     Login,
-    /// Not connected, connecting, of another version, or stopping its terminals.
+    /// Not connected, connecting, or of another version.
     Unusable,
 }
 
 impl Band {
     fn of(machine: &Machine) -> Self {
-        if machine.stopping {
-            return Self::Unusable;
-        }
         match machine.state {
             State::Online
                 if machine.capacity.as_ref().is_some_and(|capacity| {
@@ -146,7 +138,7 @@ pub fn rows(facts: &Facts) -> Vec<Row> {
         .map(|machine| Row {
             machine: Some(machine.clone()),
             local: None,
-            current: facts.here.as_deref() == Some(machine.id.as_str()),
+            current: false,
             band: Band::of(machine),
             terminals: None,
         })
@@ -163,7 +155,7 @@ pub fn rows(facts: &Facts) -> Vec<Row> {
     let mut rows = vec![Row {
         machine: None,
         local: facts.local.clone(),
-        current: facts.here.is_none(),
+        current: true,
         band: Band::Room,
         terminals: None,
     }];
@@ -192,37 +184,15 @@ pub fn level_rows(
     rows
 }
 
-/// The move a choice in the list asks for.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Request {
-    /// The Workspace, by its identity in the Session it runs in.
-    pub workspace: String,
-    pub label: String,
-    /// Where it goes: a saved machine's identity, `None` for this computer.
-    pub to: Option<String>,
-    /// That machine's name; empty for this computer.
-    pub to_label: String,
-}
-
-/// What a change asks before it stops something.
+/// What a terminal's change asks before it restarts a terminal that runs a program.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Question {
-    pub subject: Subject,
     /// Where it goes: that machine's name, empty for this computer.
     pub to: String,
     pub stops: Stops,
 }
 
-/// What a question asks about.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum Subject {
-    /// A Workspace's move to another computer's Session, by the name its sidebar row shows.
-    Workspace(String),
-    /// A terminal's restart on another machine of its Session, where remote nodes run.
-    Terminal,
-}
-
-/// What a move would stop, as the machine that holds the Workspace read it.
+/// What a change would stop.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Stops {
     /// `count` terminals may run a program; `names` names those it can, in order.
@@ -240,21 +210,4 @@ pub enum Name {
     Title(String),
     /// The name its Panel shows, as written.
     Shown(String),
-}
-
-/// A move that did not just land where it was asked to, for the status line.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum Notice {
-    /// It landed in the home folder of `machine` (empty for this computer), which has no `folder`.
-    FolderMissing { machine: String, folder: String },
-    /// `machine` is not connected; nothing changed.
-    NotConnected { machine: String },
-    /// A Workspace in a linked worktree stays with its repository; nothing changed.
-    Worktree,
-    /// It runs on `machine` now too, and the old one could not be closed.
-    CloseFailed { machine: String },
-    /// Nothing changed.
-    Failed,
-    /// No answer said how it ended.
-    Unknown,
 }

@@ -1,5 +1,5 @@
-//! Destructive admission for `server stop`, `session stop`, `session delete` (ORC-382),
-//! `--machine <selector> server stop` and `uninstall`.
+//! Destructive admission for `server stop`, `session stop`, `session delete` (ORC-382) and
+//! `uninstall`.
 //!
 //! A release build runs them only when standard input and standard output are
 //! both interactive consoles and the person types the exact Session name, or `orchbee` for
@@ -51,13 +51,6 @@ enum Wording<'a> {
     Session(DestructiveCommand),
     /// `uninstall`: `listing`, what goes and what stays, precedes the prompt.
     Uninstall { listing: &'a str },
-    /// A remote stop: the prompt names the Machine `label`, `hand` is the command to run by hand,
-    /// and `words` name it in the request log.
-    Remote {
-        label: &'a str,
-        hand: &'a str,
-        words: &'static str,
-    },
 }
 
 impl Wording<'_> {
@@ -65,7 +58,6 @@ impl Wording<'_> {
         match self {
             Self::Session(command) => command.words(),
             Self::Uninstall { .. } => "uninstall",
-            Self::Remote { words, .. } => words,
         }
     }
 
@@ -83,7 +75,6 @@ impl Wording<'_> {
                 )
             }
             Self::Uninstall { listing } => format!("{listing}{}", text.cli_uninstall_prompt()),
-            Self::Remote { label, .. } => text.cli_machine_stop_prompt(label, target),
         }
     }
 
@@ -94,7 +85,6 @@ impl Wording<'_> {
                 text.cli_destructive_refusal(refusal.reason(), &command.by_hand(target), name)
             }
             Self::Uninstall { .. } => text.cli_uninstall_refusal(refusal.reason()),
-            Self::Remote { hand, .. } => text.cli_destructive_refusal(refusal.reason(), hand, name),
         }
     }
 }
@@ -280,104 +270,6 @@ pub(super) fn admit_uninstall(
         &Wording::Uninstall { listing },
         confirm,
         Some(UNINSTALL_NAME),
-        format,
-        locale,
-    )
-}
-
-/// The saved Machine a remote stop names: `selector` as the person typed it, and the catalog's
-/// `id`, `label` and remote `session`.
-pub(super) struct RemoteTarget<'a> {
-    pub(super) selector: &'a str,
-    pub(super) id: &'a str,
-    pub(super) label: &'a str,
-    pub(super) session: &'a str,
-}
-
-/// Admits `--machine <selector> server stop` under the rule a local `server stop` follows in this
-/// build. The person types the remote Session's name; the prompt names the Machine and says that
-/// the Session and every terminal in it stop.
-pub(super) fn admit_remote_stop(
-    confirm: bool,
-    target: &RemoteTarget<'_>,
-    format: OutputFormat,
-    locale: Locale,
-) -> Result<(), Box<Output>> {
-    remote_stop_with(&mut Platform, confirm, target, format, locale)
-}
-
-/// Admits `machine remove <selector> --stop-session` under the same rule and prompt as a remote
-/// `server stop`: it ends the remote Session and every terminal in it before the record goes.
-pub(super) fn admit_remove_stop(
-    confirm: bool,
-    target: &RemoteTarget<'_>,
-    format: OutputFormat,
-    locale: Locale,
-) -> Result<(), Box<Output>> {
-    remote_with(
-        &mut Platform,
-        confirm,
-        target,
-        (
-            |selector| format!("orchbee machine remove {selector} --stop-session"),
-            "machine remove --stop-session",
-        ),
-        format,
-        locale,
-    )
-}
-
-fn remote_stop_with(
-    host: &mut impl Host,
-    confirm: bool,
-    target: &RemoteTarget<'_>,
-    format: OutputFormat,
-    locale: Locale,
-) -> Result<(), Box<Output>> {
-    remote_with(
-        host,
-        confirm,
-        target,
-        (
-            |selector| format!("orchbee --machine {selector} server stop"),
-            "machine server stop",
-        ),
-        format,
-        locale,
-    )
-}
-
-/// A remote stop's admission; `command` gives the command to run by hand for a selector and its
-/// words in the request log.
-fn remote_with(
-    host: &mut impl Host,
-    confirm: bool,
-    target: &RemoteTarget<'_>,
-    command: (fn(&str) -> String, &'static str),
-    format: OutputFormat,
-    locale: Locale,
-) -> Result<(), Box<Output>> {
-    // A selector a shell would split or expand is replaced by the Machine's ID.
-    let selector = if target
-        .selector
-        .bytes()
-        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
-    {
-        target.selector
-    } else {
-        target.id
-    };
-    let (by_hand, words) = command;
-    let hand = by_hand(selector);
-    admit_with(
-        host,
-        &Wording::Remote {
-            label: target.label,
-            hand: &hand,
-            words,
-        },
-        confirm,
-        Some(target.session),
         format,
         locale,
     )

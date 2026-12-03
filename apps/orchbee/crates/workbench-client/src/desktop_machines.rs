@@ -8,12 +8,10 @@
 mod add;
 mod intent;
 mod login;
-mod moving;
 mod offer;
 mod view;
 
 pub use intent::{Intent, LoginAct, parse_intent, parse_locale};
-pub use moving::{move_notice, move_pending, move_question};
 
 use add::Add;
 
@@ -22,18 +20,12 @@ use crate::{
     machine_color::MachineColor,
     machine_discovery::Discovery,
     machine_login::Act,
-    machine_observation::{Source, outcome::Observation},
     machine_settings_exchange::Exchange,
-    machine_spaces::{Checkpoint, last_seen::LastSeen},
-    machines::{Catalog, Choice, Error, Profile, ProfileId, Store},
+    machines::{Catalog, Error, Profile, Store},
     ui_wakeup::UiWakeup,
 };
 use serde_json::Value;
-use std::{
-    io,
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 /// How often the catalog is read again, as the TUI reads it.
 const REFRESH: Duration = Duration::from_secs(1);
@@ -52,21 +44,13 @@ pub struct DesktopMachines {
     notice: Option<(u64, String)>,
     /// Add Machine, while the page shows it.
     add: Option<Add>,
-    /// Each online machine's Workspaces as its Session answers, read as the TUI's sidebar reads
-    /// them, and each one's last answer this run.
-    spaces: crate::machine_spaces::Collector,
-    fresh: Vec<(ProfileId, Arc<Checkpoint>)>,
-    /// What this computer last read of every machine's Workspaces, kept across runs and shared
-    /// with the TUI.
-    last_seen: LastSeen,
 }
 
 impl DesktopMachines {
-    /// Holds the hub once the catalog holds a machine it can observe, and wakes `wakeup` when the
+    /// Holds the hub once the catalog holds a machine it can connect, and wakes `wakeup` when the
     /// hub reports a change.
     #[must_use]
     pub fn new(wakeup: UiWakeup, locale: Locale) -> Self {
-        let spaces = crate::machine_spaces::Collector::new(wakeup.clone(), false);
         let mut discovery = Discovery::new(wakeup);
         // Desktop shows command logins only while it has a window.
         discovery.set_asks(false);
@@ -80,62 +64,6 @@ impl DesktopMachines {
             capacity: false,
             notice: None,
             add: None,
-            spaces,
-            fresh: Vec::new(),
-            last_seen: LastSeen::configured(),
-        }
-    }
-
-    /// Reads each online machine's Workspaces and keeps the last-seen list current, as the TUI
-    /// does, so a machine that is not connected still lists them in any Client.
-    fn observe_spaces(&mut self, now: Instant) {
-        let sources = self
-            .profiles
-            .iter()
-            .filter_map(|profile| {
-                Some(Source {
-                    choice: Choice::Remote(profile.id.clone()),
-                    connection: self.discovery.connection(profile, now)?,
-                })
-            })
-            .collect();
-        let observed = self
-            .spaces
-            .tick(sources, now, crate::machine_spaces::read_metadata);
-        let mut fresh = Vec::new();
-        for (choice, observation) in observed {
-            let Choice::Remote(id) = choice else {
-                continue;
-            };
-            let checkpoint = match observation {
-                Observation::Ready(checkpoint) => Some(checkpoint),
-                // A read in flight keeps the answer before it.
-                Observation::Loading => self
-                    .fresh
-                    .iter()
-                    .find(|(known, _)| known == &id)
-                    .map(|(_, checkpoint)| checkpoint.clone()),
-                Observation::Unavailable => None,
-            };
-            if let Some(checkpoint) = checkpoint {
-                fresh.push((id, checkpoint));
-            }
-        }
-        self.fresh = fresh;
-        // A catalog that could not be read names no machine, and would empty the list.
-        if !self.unreadable {
-            let saved: Vec<_> = self
-                .profiles
-                .iter()
-                .map(|profile| profile.id.clone())
-                .collect();
-            self.last_seen.observe(
-                self.fresh
-                    .iter()
-                    .map(|(id, checkpoint)| (id, checkpoint.as_ref())),
-                &saved,
-                now,
-            );
         }
     }
 
@@ -180,8 +108,7 @@ impl DesktopMachines {
                 self.refresh_catalog(Ok(catalog), now);
             }
         }
-        self.settings
-            .settle(&mut self.discovery, &self.profiles, now);
+        self.settings.settle(&mut self.discovery, now);
         // Only the login the page asked for may ask the person; any other is dismissed.
         self.discovery.wait_for(self.settings.login());
         if self.capacity {
@@ -190,7 +117,7 @@ impl DesktopMachines {
         }
         let facts = self
             .settings
-            .facts(&mut self.discovery, &self.profiles, |_| None, now);
+            .facts(&mut self.discovery, &self.profiles, now);
         if let Some(outcome) = &facts.outcome {
             let number = self.notice.as_ref().map_or(1, |(number, _)| number + 1);
             self.notice = Some((number, self.locale.machine_outcome(outcome)));
@@ -202,25 +129,13 @@ impl DesktopMachines {
             .discovery
             .login_offered()
             .map(|offered| offer::project(self.locale, &offered, self.label(&offered.machine)));
-        self.observe_spaces(now);
-        let enabled: Vec<_> = self
-            .profiles
-            .iter()
-            .filter(|profile| profile.enabled)
-            .map(|profile| profile.id.clone())
-            .collect();
-        self.discovery.finish_retirement();
         view::project(
             self.locale,
             &facts,
             self.discovery.hub_message(),
             self.unreadable,
             self.notice.as_ref(),
-            view::Projected {
-                login,
-                offer,
-                seen: view::seen(&self.last_seen.checkpoints(&enabled)),
-            },
+            view::Projected { login, offer },
             self.add.as_ref(),
         )
     }
@@ -253,8 +168,6 @@ impl DesktopMachines {
                 return;
             }
             Intent::AddClose => return self.close_add(),
-            // The process's mover runs moves, as the TUI shell's does.
-            Intent::Move { .. } | Intent::MoveAnswer { .. } => return,
             Intent::Offer { login, accept } => {
                 // A choice on a notice no longer shown changes nothing.
                 if let Some(offered) = self
@@ -287,12 +200,6 @@ impl DesktopMachines {
 
     /// The name `machine` is shown by: its record's, or, for the machine being added, the one the
     /// person typed; never its id while either is known.
-    /// The name of the saved machine `machine`, or `machine` itself when none is saved by it.
-    #[must_use]
-    pub fn machine_label(&self, machine: &str) -> String {
-        self.label(machine).to_owned()
-    }
-
     fn label<'a>(&'a self, machine: &'a str) -> &'a str {
         self.profiles
             .iter()
@@ -381,11 +288,8 @@ impl DesktopMachines {
         }
     }
 
-    /// Asks every machine observer, every Workspace read and the holder to stop, and waits for them
-    /// until `deadline`.
-    pub fn stop_before(&mut self, deadline: Instant) -> io::Result<()> {
-        self.spaces.request_stop();
-        let spaces = self.spaces.stop_before(deadline);
-        self.discovery.stop_before(deadline).and(spaces)
+    /// Asks the holder to stop; it is not waited for.
+    pub fn request_stop(&mut self) {
+        self.discovery.request_stop();
     }
 }

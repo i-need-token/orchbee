@@ -288,7 +288,6 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
 /// Every Client notice, with the widest value of each count. The exhaustive match at the end fails
 /// to compile for a new variant until this list names it.
 fn every_client_notice() -> Vec<Notice> {
-    use crate::machine_refusal::Refusal;
     use crate::release_update::SessionWait;
     use BackendAction as Action;
 
@@ -336,15 +335,6 @@ fn every_client_notice() -> Vec<Notice> {
     );
     all.extend(
         [
-            Refusal::OtherEnvironment,
-            Refusal::ClientTooOld,
-            Refusal::SessionTooOld,
-            Refusal::DevelopmentBuildMismatch,
-        ]
-        .map(Notice::MachineRefused),
-    );
-    all.extend(
-        [
             Action::CreateWorkspace,
             Action::QuickCreateWorkspace,
             Action::CreateWorktree,
@@ -370,13 +360,7 @@ fn every_client_notice() -> Vec<Notice> {
     );
     for notice in &all {
         match notice {
-            Notice::MachineRefused(
-                Refusal::OtherEnvironment
-                | Refusal::ClientTooOld
-                | Refusal::SessionTooOld
-                | Refusal::DevelopmentBuildMismatch,
-            )
-            | Notice::BackendUnavailable(
+            Notice::BackendUnavailable(
                 Action::CreateWorkspace
                 | Action::QuickCreateWorkspace
                 | Action::CreateWorktree
