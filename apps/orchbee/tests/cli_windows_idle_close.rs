@@ -498,8 +498,11 @@ fn closing_the_other_tabs_finishes_when_the_first_terminal_is_among_them() {
     let mut driver = Driver::start_with_first_terminal_apart("orchbee-set-first-");
     let fourth = driver.tab_column("fourth");
     driver.click(fourth, 1);
+    // The pointer resting on Tab 4 shows its [x] while the switch lands and the old frame stays,
+    // and a press meanwhile is refused; the first Tab losing its own [x] shows the switch landed.
     driver.await_screen("the fourth Tab selected", |screen| {
-        screen.lines().next().unwrap().contains("fourth [x]")
+        let strip = screen.lines().next().unwrap();
+        strip.contains("fourth [x]") && !strip.contains("PowerShell [x]")
     });
     driver.close_others_of_second_completes();
     driver.finish();
