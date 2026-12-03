@@ -1,7 +1,8 @@
 //! The records of `machine-hub` generation 1, the connection from a TUI, a CLI command, or
 //! Desktop's bundled Client to the hub: the requests and their replies, the state events, the
-//! login episode and its questions, the channel kinds `session` and `route`, the `node` channel of
-//! capability `node`, the `capacity` request of capability `capacity`, and the parts of capability
+//! login episode and its questions, the channel kinds `session` and `route`, the `node` and `relay`
+//! channels of capability `node`, the `capacity` request of capability `capacity`, and the parts of
+//! capability
 //! `install`: the `connect` and `connect-result` member `install`, the `machine` members `offer`
 //! and `transfer`, and the state `installing`. Without that capability the members are unknown
 //! members and the state an unknown state.
@@ -14,13 +15,13 @@ use orchbee_connection_handshake::ProductVersion;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AnswerToken, Count, HostKey, Id, InvalidValue, MachineId, Name, Node, PathText, Prompt,
+    AnswerToken, Count, HostKey, Id, InvalidValue, MachineId, Name, Node, PathText, Prompt, Relay,
     ResetReason, SessionName, Target, Time, Token,
     protocol::{Gates, KindRules, Members, Protocol, Refused, sealed::Codec},
     record::{
         capacity::{Capacity, WireCapacity},
         closed, members_of,
-        node::WireNode,
+        node::{WireNode, WireRelay},
     },
     value::{SHARED_RESET_REASONS, True, name_enum},
 };
@@ -44,6 +45,8 @@ name_enum!(
         Route = "route",
         /// Relayed to a link `node` channel; capability `node`.
         Node = "node",
+        /// Relayed to a link `relay` channel; capability `node`.
+        Relay = "relay",
     }
 );
 
@@ -67,6 +70,14 @@ pub enum Channel {
         /// The node, and the release it must run.
         node: Node,
     },
+    /// The next command a terminal of one remote node on the Machine runs that connects to it,
+    /// through the link.
+    Relay {
+        /// The Machine.
+        machine: MachineId,
+        /// The node.
+        relay: Relay,
+    },
 }
 
 impl Channel {
@@ -77,6 +88,7 @@ impl Channel {
             Self::Session { .. } => ChannelKind::Session,
             Self::Route { .. } => ChannelKind::Route,
             Self::Node { .. } => ChannelKind::Node,
+            Self::Relay { .. } => ChannelKind::Relay,
         }
     }
 
@@ -84,16 +96,17 @@ impl Channel {
     #[must_use]
     pub const fn machine(&self) -> &MachineId {
         match self {
-            Self::Session { machine } | Self::Route { machine } | Self::Node { machine, .. } => {
-                machine
-            }
+            Self::Session { machine }
+            | Self::Route { machine }
+            | Self::Node { machine, .. }
+            | Self::Relay { machine, .. } => machine,
         }
     }
 }
 
 name_enum!(
-    /// A hub channel's `close` outcome; it grows with fallback `unknown`. `session` and `node` list
-    /// `ended`, `failed`, and `lost`; `route` lists `replied` and `lost`.
+    /// A hub channel's `close` outcome; it grows with fallback `unknown`. `session`, `node` and
+    /// `relay` list `ended`, `failed`, and `lost`; `route` lists `replied` and `lost`.
     pub enum Outcome {
         /// The link channel ended.
         Ended = "ended",
@@ -1118,6 +1131,16 @@ const NODE_REASONS: [ResetReason; 9] = [
     ResetReason::LinkLost,
     ResetReason::VersionMismatch,
 ];
+const RELAY_REASONS: [ResetReason; 8] = [
+    SHARED_RESET_REASONS[0],
+    SHARED_RESET_REASONS[1],
+    SHARED_RESET_REASONS[2],
+    SHARED_RESET_REASONS[3],
+    SHARED_RESET_REASONS[4],
+    ResetReason::NotFound,
+    ResetReason::NotOnline,
+    ResetReason::LinkLost,
+];
 /// The reasons of every hub channel kind, which a `reset` is read against before its channel's
 /// kind narrows them.
 const ALL_REASONS: [ResetReason; 12] = [
@@ -1897,6 +1920,14 @@ impl Codec for Hub {
                     node: closed::<WireNode>(members)?.into(),
                 }
             }
+            Some(ChannelKind::Relay) => {
+                let mut members = members;
+                let machine = members.remove(MACHINE_MEMBER).ok_or(Refused)?;
+                Channel::Relay {
+                    machine: serde_json::from_value(machine).map_err(|_| Refused)?,
+                    relay: closed::<WireRelay>(members)?.into(),
+                }
+            }
         }))
     }
 
@@ -1904,6 +1935,7 @@ impl Codec for Hub {
         let mut members = match channel {
             Channel::Session { .. } | Channel::Route { .. } => Members::new(),
             Channel::Node { node, .. } => members_of(&WireNode::from(node)),
+            Channel::Relay { relay, .. } => members_of(&WireRelay::from(relay)),
         };
         members.extend(members_of(&WireMachineMember {
             machine: channel.machine().clone(),
@@ -1917,7 +1949,7 @@ impl Codec for Hub {
 
     fn rules(kind: ChannelKind) -> KindRules {
         match kind {
-            ChannelKind::Session | ChannelKind::Node => KindRules::STREAM,
+            ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay => KindRules::STREAM,
             ChannelKind::Route => KindRules::ROUTE,
         }
     }
@@ -1927,6 +1959,7 @@ impl Codec for Hub {
             ChannelKind::Session => &SESSION_REASONS,
             ChannelKind::Route => &ROUTE_REASONS,
             ChannelKind::Node => &NODE_REASONS,
+            ChannelKind::Relay => &RELAY_REASONS,
         }
     }
 
@@ -1953,7 +1986,7 @@ impl Codec for Hub {
         matches!(
             (kind, outcome),
             (
-                ChannelKind::Session | ChannelKind::Node,
+                ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay,
                 Outcome::Ended | Outcome::Failed | Outcome::Lost
             ) | (ChannelKind::Route, Outcome::Replied | Outcome::Lost)
         )

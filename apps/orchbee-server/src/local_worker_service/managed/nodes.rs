@@ -15,7 +15,10 @@
 //! terminal no binding names, which may be one of them. A Server that starts after its
 //! predecessor ended, by the Session's stop or not, reaches each node whose terminals or recorded
 //! stops it restored from the binding record, or whose terminals it starts there again, as after
-//! a loss, since that predecessor's channel ended with it.
+//! a loss, since that predecessor's channel ended with it. While a node serves, the commands its
+//! terminals run reach the Session through `relay` channels.
+
+mod commands;
 
 use super::replacement::{Adoption, Class, adoptable, send_pages};
 use crate::{
@@ -39,7 +42,7 @@ use orchbee_machine_hub_client::{
     pair,
 };
 use orchbee_machine_protocol::{
-    InstallationId, MachineId, Node, ResetReason, SessionId, WorkerId as NodeWorkerId,
+    InstallationId, MachineId, Node, Relay, ResetReason, SessionId, WorkerId as NodeWorkerId,
     hub::{
         Channel, Connect, ConnectFailure, ConnectOutcome, Event, MachineState, Origin, Reply,
         Request,
@@ -80,6 +83,8 @@ const RETIRE_POLL: Duration = Duration::from_millis(20);
 
 pub(super) struct Nodes {
     target: Target,
+    /// The Session's own Client endpoint, which the commands of the nodes' terminals reach.
+    commands: PathBuf,
     registry: Arc<Mutex<WorkerRegistry>>,
     terminals: Weak<LocalTerminalService>,
     shutdown: Weak<SessionShutdown>,
@@ -155,6 +160,7 @@ impl Nodes {
         root: &DataRoot,
         record: &RetainedSessionRecord,
         program: PathBuf,
+        commands: PathBuf,
         registry: &Arc<Mutex<WorkerRegistry>>,
         terminals: &Arc<LocalTerminalService>,
         shutdown: &Arc<SessionShutdown>,
@@ -192,6 +198,7 @@ impl Nodes {
                 session: name,
                 program,
             },
+            commands,
             registry: Arc::clone(registry),
             terminals: Arc::downgrade(terminals),
             shutdown: Arc::downgrade(shutdown),
@@ -487,6 +494,7 @@ impl Nodes {
         if began_serving(&life, placement) {
             Self::channel_ended(&self.own, machine.clone(), placement);
         }
+        self.keep_relays(machine, &life);
         let handle = self
             .serving(machine)
             .filter(|handle| WorkerPlacement::of(handle) == Some(placement))
@@ -515,6 +523,27 @@ impl Nodes {
             }
         }
         Ok(handle)
+    }
+
+    /// Keeps `relay` channels waiting at `machine`'s node until the channel whose `life` this is
+    /// ends or the Session stops, so the commands its terminals run reach the Session.
+    fn keep_relays(&self, machine: &MachineId, life: &Arc<Mutex<ChannelLife>>) {
+        let hub = self.own.clone();
+        let own = self.own.clone();
+        let life = Arc::clone(life);
+        commands::keep(commands::Standby {
+            hub: Box::new(move || hub.upgrade()?.hub(Instant::now() + START, false).ok()),
+            machine: machine.clone(),
+            relay: Relay {
+                installation: self.installation.clone(),
+                session: self.session.clone(),
+            },
+            endpoint: self.commands.clone(),
+            ended: Box::new(move || {
+                life.lock().map_or(true, |life| life.ended)
+                    || own.upgrade().is_none_or(|nodes| nodes.ending())
+            }),
+        });
     }
 
     /// Leaves the terminals of `lost` unavailable once the node's Host is gone, as the machine's

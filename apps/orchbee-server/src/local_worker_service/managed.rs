@@ -32,14 +32,19 @@ mod stop;
 mod successor;
 pub(super) use successor::{Refused, run as run_successor};
 
-/// Lets `terminals` place work on the Session's remote nodes, where this build runs them, and
-/// reaches each node of `restored` again for the terminals the start bound there under the
-/// generation it names.
+/// Lets `terminals` place work on the Session's remote nodes, where this build runs them, whose
+/// terminals' commands reach `session`'s Client endpoint, and reaches each node of `restored` again
+/// for the terminals the start bound there under the generation it names.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is a separate owner of the starting Session that the nodes borrow"
+)]
 fn configure_nodes(
     terminals: &Arc<LocalTerminalService>,
     shutdown: &Arc<SessionShutdown>,
     root: &orchbee_local_runtime::DataRoot,
     record: &orchbee_local_runtime::RetainedSessionRecord,
+    session: &ModeCheckedLocalSessionRendezvous,
     cohort: &Cohort,
     registry: &Arc<Mutex<WorkerRegistry>>,
     restored: Vec<(
@@ -48,7 +53,10 @@ fn configure_nodes(
     )>,
 ) {
     let program = cohort.executable(CohortArtifact::Client);
-    if let Some(nodes) = nodes::Nodes::open(root, record, program, registry, terminals, shutdown) {
+    let commands = session.client_socket_path().to_owned();
+    if let Some(nodes) = nodes::Nodes::open(
+        root, record, program, commands, registry, terminals, shutdown,
+    ) {
         terminals.configure_remote_nodes(Arc::clone(&nodes) as _);
         for (machine, lost) in restored {
             nodes.resume(&machine, lost);
@@ -231,6 +239,7 @@ pub(super) fn run(
         &shutdown,
         &root,
         &session_record,
+        &session,
         &cohort,
         &registry,
         pending.take_restored_nodes(),

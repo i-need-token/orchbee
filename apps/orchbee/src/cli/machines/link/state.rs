@@ -1,6 +1,7 @@
-//! The link's shared state: the connection state machine, the table of live channels, and why the
-//! link ended, under one lock that no thread holds across I/O. The carrier's threads wait on one
-//! signal; each channel's workers wait on their channel's own.
+//! The link's shared state: the connection state machine, the table of live channels, the remote
+//! nodes whose terminals' commands it relays, and why the link ended, under one lock that no thread
+//! holds across I/O. The carrier's threads wait on one signal; each channel's workers wait on
+//! their channel's own.
 
 use super::super::capacity::Sampler;
 use orchbee_machine_hub_client::LocalStream;
@@ -30,6 +31,18 @@ pub(super) enum End {
     Violation,
 }
 
+/// A node as this link's table names it: its installation and Session.
+pub(super) type Key = (String, String);
+
+/// The connections and channels one served node holds, each oldest first.
+#[derive(Default)]
+pub(super) struct Waiting {
+    /// Commands that connected, with when they did.
+    pub(super) commands: VecDeque<(LocalStream, Instant)>,
+    /// `relay` channels the hub opened that no command took yet.
+    pub(super) channels: VecDeque<u32>,
+}
+
 /// Everything the link's threads share.
 pub(super) struct State {
     pub(super) connection: Connection<link::Link>,
@@ -45,6 +58,9 @@ pub(super) struct State {
     pub(super) node: bool,
     /// The hub negotiated `install` and `facts` said this helper serves it.
     pub(super) installs: bool,
+    /// The nodes a `node` channel of this link serves, with the commands their terminals ran and
+    /// the `relay` channels waiting for one.
+    pub(super) nodes: BTreeMap<Key, Waiting>,
 }
 
 impl State {
@@ -62,6 +78,7 @@ impl State {
             capacity,
             node,
             installs: false,
+            nodes: BTreeMap::new(),
         }
     }
 
@@ -109,6 +126,7 @@ pub(super) enum Work {
     Route,
     Start,
     Node,
+    Relay,
     Install,
 }
 
@@ -119,18 +137,19 @@ pub(super) struct Entry {
     pub(super) signal: Arc<Condvar>,
     /// The channel is over at the link: closed by this end, reset by either end, or the link ended.
     gone: bool,
-    /// An effect may have started: a `session`'s or a `node`'s pipe writer runs after its
-    /// `accept`, a `route`'s command runs after the opener's `end`, an `ensure-session`'s start
+    /// An effect may have started: a `session`'s, a `node`'s or a `relay`'s pipe writer runs after
+    /// its `accept`, a `route`'s command runs after the opener's `end`, an `ensure-session`'s start
     /// runs. Never reset then.
     begun: bool,
     /// Set with `gone`: a running routed command ends.
     pub(super) cancel: Arc<AtomicBool>,
-    /// The Session's or the node Worker's connection, to close it when the channel ends.
+    /// The Session's, the node Worker's or the command's connection, to close it when the channel
+    /// ends.
     pub(super) endpoint: Option<LocalStream>,
-    /// `session`, `node` and `install`: the hub's bytes for the endpoint or the worker, bounded by
-    /// the credit this end granted.
+    /// `session`, `node`, `relay` and `install`: the hub's bytes for the endpoint or the worker,
+    /// bounded by the credit this end granted.
     pub(super) inbound: VecDeque<Vec<u8>>,
-    /// `session`, `node` and `install`: the opener sent `end`.
+    /// `session`, `node`, `relay` and `install`: the opener sent `end`.
     pub(super) opener_ended: bool,
     /// `route`: the request packet until the opener's `end`, bounded by the state machine.
     pub(super) request: Vec<u8>,

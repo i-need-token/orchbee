@@ -30,7 +30,7 @@ pub use orchbee_connection_handshake::Extensions;
 pub use protocol::{Gates, MAXIMUM_ROUTE_REPLY_BYTES, MAXIMUM_ROUTE_REQUEST_BYTES, Protocol};
 pub use record::{
     ByeReason, Close, EncodeError, MAXIMUM_CREDIT, Message, Open, Record, RecordError, Role,
-    node::Node,
+    node::{Node, Relay},
 };
 pub use value::{
     AnswerToken, Count, HostKey, Id, InstallationId, InvalidValue, KeyFingerprint, MAXIMUM_COUNT,

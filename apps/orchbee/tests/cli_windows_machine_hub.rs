@@ -1639,6 +1639,116 @@ fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() 
 }
 
 #[test]
+fn orchbee_in_a_node_terminal_reaches_this_session_and_never_starts_one_on_the_machine() {
+    let mut carried = Carried::new("rn4-relay-", false);
+    // `ssh` hands the far end none of this side's askpass pairing, with which every Client the
+    // node's terminal starts would be a helper asking the hub a question.
+    carried.far_environment(
+        &[
+            "ORCHBEE_MACHINE_ASKPASS",
+            "SSH_ASKPASS",
+            "SSH_ASKPASS_REQUIRE",
+            "DISPLAY",
+        ]
+        .map(|name| (name, OsString::new())),
+    );
+    let node = NodeWorkspace::create(&carried, "cmd /d");
+    let client =
+        Path::new(&carried.fixture.path("cohort")).join(CohortArtifact::Client.file_name());
+    let run_there = |words: &str, answer: &str| {
+        let answer = PathBuf::from(carried.fixture.path(answer));
+        let typed = carried.run(&[
+            "terminal",
+            "send",
+            &node.terminal,
+            "--text",
+            &format!(
+                "\"{}\" {words} --format=json > \"{}\" 2> \"{}.err\"",
+                client.display(),
+                answer.display(),
+                answer.display()
+            ),
+            "--enter",
+        ]);
+        assert_eq!(typed.code, Some(0), "{typed}");
+        let deadline = Instant::now() + WAIT;
+        loop {
+            if let Some(document) = fs::read(&answer)
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+            {
+                return document;
+            }
+            if Instant::now() >= deadline {
+                let screen =
+                    carried.run(&["terminal", "read", &node.terminal, "--source", "visible"]);
+                panic!(
+                    "{words}: {:?} {:?} {screen}",
+                    fs::read_to_string(&answer),
+                    fs::read_to_string(format!("{}.err", answer.display()))
+                );
+            }
+            thread::sleep(Duration::from_millis(200));
+        }
+    };
+
+    // A command the node's terminal runs reaches this Session, not the machine's own `far`, and
+    // names the terminal it runs in.
+    let listed = run_there("terminal list", "listed.json");
+    let terminals = listed["result"]["terminals"].as_array();
+    let caller = terminals
+        .and_then(|terminals| {
+            terminals
+                .iter()
+                .find(|terminal| terminal["terminalId"] == node.terminal.as_str())
+        })
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(caller["caller"], true, "{listed}");
+
+    // A creating command joins this Session too, and acts on the Panel it runs in, whose new
+    // neighbour runs on the same node.
+    let split = run_there("panel split --direction right", "split.json");
+    assert_eq!(split["result"]["panelId"], node.panel.as_str(), "{split}");
+    assert_eq!(split["result"]["terminal"]["outcome"], "started", "{split}");
+    let neighbour = split["result"]["newPanelId"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{split}"))
+        .to_owned();
+    let listed = carried.run(&["terminal", "list"]);
+    assert!(
+        listed.document["result"]["terminals"]
+            .as_array()
+            .is_some_and(|terminals| terminals.iter().any(|terminal| {
+                terminal["boundTo"]["panelId"] == neighbour.as_str()
+                    && terminal["workerId"] == caller["workerId"]
+            })),
+        "{listed}"
+    );
+
+    // A node no link serves, here one this Session never had, starts nothing in the machine's
+    // folder of nodes: its Session runs on another computer.
+    let nodes = node.node.parent().unwrap().to_owned();
+    let unserved = "55555555555555555555555555555555";
+    let refused = carried
+        .command(&["server", "start", "--format=json"])
+        .env("ORCHBEE_RUNTIME_BASE", &nodes)
+        .env("ORCHBEE_RUNTIME_SCOPE", unserved)
+        .output()
+        .unwrap();
+    let document: Value = serde_json::from_slice(&refused.stdout).unwrap_or_default();
+    assert_ne!(refused.status.code(), Some(0), "{document}");
+    assert_eq!(
+        document["failure"]["details"]["reason"], "node-unreachable",
+        "{document}"
+    );
+    assert!(!nodes.join(unserved).exists());
+
+    let closed = carried.run(&["panel", "close", &neighbour, "--confirm"]);
+    assert_eq!(closed.code, Some(0), "{closed}");
+    end_with_nothing_on_the_node(&carried, &node, &node.worker);
+}
+
+#[test]
 fn a_node_terminal_outlives_its_workers_end_and_reattaches_with_its_screen() {
     let carried = Carried::new("rn3-loss-", false);
     let node = NodeWorkspace::create(&carried, "ping -n 300 127.0.0.1 >nul");

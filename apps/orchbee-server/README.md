@@ -985,6 +985,15 @@ the same tokens to the [daily diagnostic log](#diagnostic-log) as `candidate-dro
 `listener-fault`, at most once a minute per operation and stage; a Connection that ends on a fault
 stays a standard-error line only.
 
+A command that a terminal of a remote node runs reaches this endpoint through the Server itself.
+While a node's channel serves, the Server keeps two
+[`relay` channels](../../schemas/machine/README.md#relay-channel) waiting at the node through the
+hub. Once one is accepted, the Server connects it to this endpoint as a local Client of its own
+user and carries its bytes unread, so the command is admitted, refused and served exactly as a
+local Client is, and names its caller terminal by that terminal's own variables. A channel that
+ends before a command takes it opens again 2 seconds later, until the node's channel ends or the
+Session stops; a command already carried runs to its own end.
+
 The private [`orchbee-local-client-protocol`](../../crates/local-client-protocol/README.md) owns
 Client framing and its connecting adapter. The independent
 [`orchbee-client-server-protocol`](../../crates/client-server-protocol/README.md) binding owns OBCS

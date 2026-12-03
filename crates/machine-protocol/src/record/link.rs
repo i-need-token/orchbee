@@ -1,6 +1,7 @@
 //! The records of `machine-link` generation 1, the connection from the hub to the remote helper:
 //! the helper's `facts` event, the channel kinds `session`, `route`, and `ensure-session` with
-//! their outcomes and reasons, the `node` channel of capability `node`, the `capacity` request of
+//! their outcomes and reasons, the `node` and `relay` channels of capability `node`, the `capacity`
+//! request of
 //! capability `capacity`, and the `install` channel and `facts` member `install` of capability
 //! `install`. Without that capability an `install` open is an unknown kind and the gated member an
 //! unknown member.
@@ -10,9 +11,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::Map;
 
 use crate::{
-    Count, Name, Node, PathText, ResetReason, SessionName, Token,
+    Count, Name, Node, PathText, Relay, ResetReason, SessionName, Token,
     protocol::{Gates, KindRules, Members, Protocol, Refused, sealed::Codec},
-    record::{capacity::Capacity, closed, members_of, node::WireNode},
+    record::{
+        capacity::Capacity,
+        closed, members_of,
+        node::{WireNode, WireRelay},
+    },
     value::{SHARED_RESET_REASONS, name_enum},
 };
 
@@ -55,6 +60,9 @@ name_enum!(
         EnsureSession = "ensure-session",
         /// Bytes relayed unread to and from the Worker of one remote node; capability `node`.
         Node = "node",
+        /// Bytes relayed unread between the Session and one command a terminal of a remote node
+        /// runs, accepted once that command connects; capability `node`.
+        Relay = "relay",
         /// Installs the release its data carries into the helper's store; capability `install`.
         Install = "install",
     }
@@ -77,6 +85,8 @@ pub enum Channel {
     },
     /// Relay to the Worker of the node, which runs the release the open names.
     Node(Node),
+    /// Relay the next command a terminal of the node runs that connects to it.
+    Relay(Relay),
     /// Install the release the data carries; capability `install`.
     Install(InstallOpen),
 }
@@ -90,6 +100,7 @@ impl Channel {
             Self::Route => ChannelKind::Route,
             Self::EnsureSession { .. } => ChannelKind::EnsureSession,
             Self::Node(_) => ChannelKind::Node,
+            Self::Relay(_) => ChannelKind::Relay,
             Self::Install(_) => ChannelKind::Install,
         }
     }
@@ -123,9 +134,10 @@ const MAXIMUM_PLATFORM_BYTES: usize = 32;
 /// A link channel's `close` outcome. Each kind lists its own and reads any other as `Unknown`.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Outcome {
-    /// `session` and `node`: the endpoint closed and every byte it sent was relayed.
+    /// `session`, `node` and `relay`: the endpoint closed and every byte it sent was relayed.
     Ended,
-    /// `session` and `node`: an endpoint I/O error; `ensure-session`: the Server did not start;
+    /// `session`, `node` and `relay`: an endpoint I/O error; `ensure-session`: the Server did not
+    /// start;
     /// `install`: the install failed for a reason no other outcome names.
     Failed,
     /// `route`: the reply packet was sent.
@@ -272,6 +284,7 @@ const NODE_REASONS: [ResetReason; 6] = [
     SHARED_RESET_REASONS[4],
     ResetReason::VersionMismatch,
 ];
+const RELAY_REASONS: [ResetReason; 5] = SHARED_RESET_REASONS;
 const ALL_REASONS: [ResetReason; 9] = [
     SHARED_RESET_REASONS[0],
     SHARED_RESET_REASONS[1],
@@ -394,6 +407,7 @@ impl Codec for Link {
                 session: closed::<WireSession>(members)?.session,
             },
             Some(ChannelKind::Node) => Channel::Node(closed::<WireNode>(members)?.into()),
+            Some(ChannelKind::Relay) => Channel::Relay(closed::<WireRelay>(members)?.into()),
         }))
     }
 
@@ -406,6 +420,7 @@ impl Codec for Link {
             }
             Channel::Route => Map::new(),
             Channel::Node(node) => members_of(&WireNode::from(node)),
+            Channel::Relay(relay) => members_of(&WireRelay::from(relay)),
             Channel::Install(open) => members_of(&WireInstallOpen {
                 version: open.version.clone(),
                 platform: open.platform.clone(),
@@ -422,7 +437,7 @@ impl Codec for Link {
 
     fn rules(kind: ChannelKind) -> KindRules {
         match kind {
-            ChannelKind::Session | ChannelKind::Node => KindRules::STREAM,
+            ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay => KindRules::STREAM,
             ChannelKind::Route => KindRules::ROUTE,
             ChannelKind::EnsureSession => KindRules::NONE,
             ChannelKind::Install => KindRules {
@@ -438,6 +453,7 @@ impl Codec for Link {
             ChannelKind::Route => &ROUTE_REASONS,
             ChannelKind::EnsureSession => &ENSURE_SESSION_REASONS,
             ChannelKind::Node => &NODE_REASONS,
+            ChannelKind::Relay => &RELAY_REASONS,
             ChannelKind::Install => &INSTALL_REASONS,
         }
     }
@@ -501,7 +517,7 @@ impl Codec for Link {
         matches!(
             (kind, outcome),
             (
-                ChannelKind::Session | ChannelKind::Node,
+                ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay,
                 Outcome::Ended | Outcome::Failed
             ) | (ChannelKind::Route, Outcome::Replied)
                 | (

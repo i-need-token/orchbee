@@ -277,6 +277,7 @@ pub(in crate::local_worker_service) fn run(
         &shutdown,
         &root,
         &session_record,
+        &session,
         &cohort,
         &registry,
         pending.take_restored_nodes(),

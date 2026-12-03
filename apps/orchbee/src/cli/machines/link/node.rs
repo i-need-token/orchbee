@@ -1,5 +1,6 @@
 //! The remote node a `node` channel starts: the release check, the node's next generation in its
-//! record, and its Worker, which connects to an endpoint only this channel names.
+//! record, and its Worker, which connects to an endpoint only this channel names. The node's Client
+//! endpoint, which its terminals' commands find, is the one its runtime folder names.
 //! `docs/machines.md#link-helper` owns how the helper meets the contract; `schemas/machine` owns
 //! the channel.
 
@@ -10,7 +11,9 @@ use orchbee_machine_hub_client::{LocalListener, LocalStream};
 use orchbee_machine_protocol::{Node, ResetReason};
 use std::{
     ffi::OsStr,
-    io, thread,
+    io,
+    path::PathBuf,
+    thread,
     time::{Duration, Instant},
 };
 
@@ -18,14 +21,15 @@ use std::{
 const POLL: Duration = Duration::from_millis(10);
 
 /// Starts `node` and answers its Worker's connection, made before `deadline` while `live` holds,
-/// or the reason to reset the channel with. A node that runs another release is refused before
-/// anything changes. Every later failure leaves the node's terminals as they were, and a Worker
-/// that started without connecting exits once this helper no longer serves its endpoint.
+/// with the node's Client endpoint, or the reason to reset the channel with. A node that runs
+/// another release is refused before anything changes. Every later failure leaves the node's
+/// terminals as they were, and a Worker that started without connecting exits once this helper no
+/// longer serves its endpoint.
 pub(super) fn start(
     node: &Node,
     deadline: Instant,
     live: impl Fn() -> bool,
-) -> Result<LocalStream, ResetReason> {
+) -> Result<(LocalStream, PathBuf), ResetReason> {
     if !runs(node) {
         crate::diagnostic_events::node_started(NodeStart::VersionMismatch);
         return Err(ResetReason::VersionMismatch);
@@ -59,7 +63,7 @@ fn connect(
     node: &Node,
     deadline: Instant,
     live: impl Fn() -> bool,
-) -> Result<LocalStream, (&'static str, io::Error)> {
+) -> Result<(LocalStream, PathBuf), (&'static str, io::Error)> {
     let name = NodeName::parse(node.installation.as_str(), node.session.as_str())
         .ok_or_else(|| ("name", io::Error::from(io::ErrorKind::InvalidInput)))?;
     let executable = Cohort::current(deadline)
@@ -71,6 +75,7 @@ fn connect(
         .and_then(|activation| NodeGeneration::begin(&root, &name, activation, deadline))
         .map_err(|error| ("record", error))?;
     let session = generation.rendezvous();
+    let commands = session.client_socket_path().to_owned();
     let ticket = fresh().map_err(|error| ("endpoint", error))?;
     let endpoint = session.successor_worker_socket_path(ticket);
     // The Unix listener removes its socket file once it closes.
@@ -108,7 +113,7 @@ fn connect(
     // The Worker keeps running once this child handle drops; it ends with its connection.
     loop {
         match listener.accept() {
-            Ok((stream, ())) => return Ok(stream),
+            Ok((stream, ())) => return Ok((stream, commands)),
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
             Err(error) => return Err(("connect", error)),
         }

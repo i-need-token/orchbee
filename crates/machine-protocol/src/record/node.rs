@@ -1,6 +1,6 @@
 //! The remote node a `node` channel reaches, the `open` members both connections give that channel
 //! kind of capability `node`: the node's name on the Session's computer, its Worker's ID and the
-//! release it must run.
+//! release it must run; and the node a `relay` channel serves, named alone.
 
 use orchbee_connection_handshake::{ProductVersion, SourceCommit};
 use serde::{Deserialize, Serialize};
@@ -55,6 +55,42 @@ impl From<&Node> for WireNode {
             worker: node.worker.clone(),
             version: node.version.clone(),
             commit: node.commit,
+        }
+    }
+}
+
+/// The remote node whose terminals' commands a `relay` channel carries to the Session: the node's
+/// name on the Session's computer, without its Worker or release.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct Relay {
+    /// The installation of the Session's computer.
+    pub installation: InstallationId,
+    /// The Session, as that computer names it.
+    pub session: SessionId,
+}
+
+/// The relay members of an `open`, without any other.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct WireRelay {
+    installation: InstallationId,
+    session: SessionId,
+}
+
+impl From<WireRelay> for Relay {
+    fn from(wire: WireRelay) -> Self {
+        Self {
+            installation: wire.installation,
+            session: wire.session,
+        }
+    }
+}
+
+impl From<&Relay> for WireRelay {
+    fn from(relay: &Relay) -> Self {
+        Self {
+            installation: relay.installation.clone(),
+            session: relay.session.clone(),
         }
     }
 }

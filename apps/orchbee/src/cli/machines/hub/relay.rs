@@ -138,9 +138,11 @@ impl Relays {
 /// How a pair ends when its carrier ends: `link-lost` only where no effect can have started.
 pub(super) const fn carrier_end(kind: ChannelKind, accepted: bool, dispatched: bool) -> Ending {
     match kind {
-        ChannelKind::Session | ChannelKind::Node if accepted => Ending::Close(Outcome::Lost),
+        ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay if accepted => {
+            Ending::Close(Outcome::Lost)
+        }
         ChannelKind::Route if dispatched => Ending::Close(Outcome::Lost),
-        ChannelKind::Session | ChannelKind::Route | ChannelKind::Node => {
+        ChannelKind::Session | ChannelKind::Route | ChannelKind::Node | ChannelKind::Relay => {
             Ending::Reset(ResetReason::LinkLost)
         }
     }
@@ -161,9 +163,9 @@ pub(super) const fn link_reset_end(
     }
 }
 
-/// What a closing hub does with a pair at `now`, closing having begun at `began`: a `session` or
-/// `node` ends at once, a `route` may finish until the allowance and then ends as at its carrier's
-/// end.
+/// What a closing hub does with a pair at `now`, closing having begun at `began`: a `session`,
+/// `node` or `relay` ends at once, a `route` may finish until the allowance and then ends as at its
+/// carrier's end.
 pub(super) fn closing(
     kind: ChannelKind,
     accepted: bool,
@@ -172,8 +174,12 @@ pub(super) fn closing(
     now: Instant,
 ) -> Ending {
     match kind {
-        ChannelKind::Session | ChannelKind::Node if accepted => Ending::Close(Outcome::Lost),
-        ChannelKind::Session | ChannelKind::Node => Ending::Reset(ResetReason::Stopping),
+        ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay if accepted => {
+            Ending::Close(Outcome::Lost)
+        }
+        ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay => {
+            Ending::Reset(ResetReason::Stopping)
+        }
         ChannelKind::Route if now < began + ALLOWANCE => Ending::Keep,
         ChannelKind::Route => carrier_end(kind, accepted, dispatched),
     }
@@ -188,8 +194,12 @@ pub(super) fn closing_done(routes: usize, reloads: usize, began: Instant, now: I
 /// The hub channel outcome a link `close` relays as.
 const fn relayed(kind: ChannelKind, outcome: &link::Outcome) -> Outcome {
     match (kind, outcome) {
-        (ChannelKind::Session | ChannelKind::Node, link::Outcome::Ended) => Outcome::Ended,
-        (ChannelKind::Session | ChannelKind::Node, link::Outcome::Failed) => Outcome::Failed,
+        (ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay, link::Outcome::Ended) => {
+            Outcome::Ended
+        }
+        (ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay, link::Outcome::Failed) => {
+            Outcome::Failed
+        }
         (ChannelKind::Route, link::Outcome::Replied) => Outcome::Replied,
         _ => Outcome::Lost,
     }
@@ -219,10 +229,10 @@ impl Hub {
     /// the connection's Session is there for it.
     pub(super) fn open_channel(&mut self, peer: u64, channel: u32, open: &hub::Channel) {
         let session = self.session_of(peer, None);
-        let reason = if matches!(open, hub::Channel::Node { .. })
+        let reason = if matches!(open, hub::Channel::Node { .. } | hub::Channel::Relay { .. })
             && !self.peers.get(&peer).is_some_and(|peer| peer.node)
         {
-            // A `node` open needs capability `node` on the client's connection too.
+            // A `node` or `relay` open needs capability `node` on the client's connection too.
             ResetReason::Unsupported
         } else if self.lifetime.is_closing() {
             ResetReason::Stopping
@@ -238,6 +248,7 @@ impl Hub {
                 hub::Channel::Session { .. } => None,
                 hub::Channel::Route { .. } => Some(link::Channel::Route),
                 hub::Channel::Node { node, .. } => Some(link::Channel::Node(node.clone())),
+                hub::Channel::Relay { relay, .. } => Some(link::Channel::Relay(relay.clone())),
             };
             match self.open_link(&session, open.machine(), link) {
                 Ok((carrier, link)) => {
@@ -321,8 +332,9 @@ impl Hub {
     }
 
     /// Opens a link channel toward the `online` Machine `machine` of the local Session `local`:
-    /// `route` or `node` when `channel` names it, otherwise `session` for the record's remote
-    /// Session. A link whose helper does not serve `node` refuses a `node` with `unsupported`.
+    /// `route`, `node` or `relay` when `channel` names it, otherwise `session` for the record's
+    /// remote Session. A link whose helper does not serve `node` refuses a `node` or a `relay` with
+    /// `unsupported`.
     fn open_link(
         &self,
         local: &SessionName,
@@ -335,7 +347,11 @@ impl Hub {
             .and_then(|machines| machines.online_link(machine))
             .ok_or(ResetReason::NotOnline)?;
         let handle = self.carriers.get(&carrier).ok_or(ResetReason::NotOnline)?;
-        if matches!(channel, Some(link::Channel::Node(_))) && !handle.node {
+        if matches!(
+            channel,
+            Some(link::Channel::Node(_) | link::Channel::Relay(_))
+        ) && !handle.node
+        {
             return Err(ResetReason::Unsupported);
         }
         let channel = channel.unwrap_or(link::Channel::Session { session });

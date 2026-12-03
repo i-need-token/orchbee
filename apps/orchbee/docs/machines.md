@@ -647,6 +647,20 @@ connection closes. Every `node` channel it serves writes `node-start` to the rem
 with `outcome` `connected`, `version-mismatch`, or `failed` with the failed `step` (`name`,
 `cohort`, `record`, `endpoint`, `spawn` or `connect`) and the error kind as `reason`.
 
+While it serves a node's `node` channel, the helper also serves that node's Client endpoint for the
+node's [`relay` channels](../../../schemas/machine/README.md#relay-channel), so `orchbee` in the
+node's terminals reaches the Session the node serves: the endpoint the node's runtime folder names,
+bound as a local Session's Client endpoint is, for this user alone. While another helper of the
+node, one whose link was lost, still holds the endpoint, the new helper binds again every 100
+milliseconds until it can; on macOS and Linux a socket file that no listener holds gives way at
+once. A `relay` channel the hub opens waits in the node's table, a connection waits there for at
+most 2 seconds, and each connection takes the oldest waiting channel and is then relayed as a
+`session` channel's connection is. When the `node` channel ends, the endpoint closes, the
+connections still waiting end, and the channels still waiting are reset `unavailable`. A Client in
+a node's terminal never starts a Session in the node's folder: it only connects, and when no helper
+listens there, or the connection ends before any answer, it says that the Session's computer cannot
+be reached.
+
 An `install` channel, which the helper serves only when the hub negotiated capability `install`
 and its `facts` offered installs, installs the release its records carry into this environment's
 store, as the [install channel](../../../schemas/machine/README.md#install-channel) states; while
@@ -667,8 +681,8 @@ inside the folder holds it, as that build's
 [Terminal Host](../../terminal-host/README.md#windows-observation-transport-runtime) holds its
 pseudoconsole files for as long as each of its terminals runs.
 
-A channel is begun once an effect may have started on it: a `session` or a `node` from its
-`accept`, once its pipe writer runs; a `route` from the opener's `end`, once its command worker
+A channel is begun once an effect may have started on it: a `session`, a `node` or a `relay`
+from its `accept`, once its pipe writer runs; a `route` from the opener's `end`, once its command worker
 runs; an `install` from the opener's `end`, once publication may change the store; an
 `ensure-session` from its `accept`, since its start runs at once. The contract lets a responder's
 `reset` say only that nothing happened, so the helper never resets a begun channel: it ends with
@@ -683,6 +697,7 @@ received frame; each of the three ends every channel alike:
 | `route`          | Reset `stopping` | The command ends through its Job, as the contract requires; no reply, no other frame   |
 | `ensure-session` | Never the case   | The start runs to its own 30-second deadline unobserved; no further frame              |
 | `node`           | Reset `stopping` | The Worker's connection closes and the Worker exits; no further frame                  |
+| `relay`          | Reset `stopping` | The command's connection closes; no further frame                                      |
 | `install`        | Reset `stopping` | The install stops at its next check, which may come after activation; no further frame |
 
 Frames committed before the end, a begun channel's data and a `close` included, are written ahead
