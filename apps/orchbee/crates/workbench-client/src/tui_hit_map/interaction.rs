@@ -37,7 +37,6 @@ pub enum InteractionTarget {
     AgentBoardControl(crate::agent_board::AgentBoardControlTarget),
     Presentation(super::DrawnPresentationTarget),
     PanelMenu(super::DrawnPresentationTarget, super::PanelMenuKind),
-    ChildCreate(super::DrawnPresentationTarget),
     HeldRestore(crate::tui_hit_map::HeldRestoreTarget),
 
     Sidebar(crate::machine_picker::DrawnSidebarTarget),
@@ -101,10 +100,7 @@ impl InteractionTarget {
     pub(crate) const fn is_global_chrome(&self) -> bool {
         if matches!(
             self,
-            Self::Presentation(_)
-                | Self::PanelMenu(..)
-                | Self::ChildCreate(_)
-                | Self::HeldRestore(_)
+            Self::Presentation(_) | Self::PanelMenu(..) | Self::HeldRestore(_)
         ) {
             return true;
         }
@@ -170,7 +166,6 @@ impl InteractionTarget {
             Self::AgentBoardControl(target) => HitTarget::AgentBoardControl(target.clone()),
             Self::Presentation(target) => HitTarget::Presentation(target.clone()),
             Self::PanelMenu(target, menu) => HitTarget::PanelMenu(target.clone(), *menu),
-            Self::ChildCreate(target) => HitTarget::ChildCreate(target.clone()),
             Self::HeldRestore(target) => HitTarget::HeldRestore(target.clone()),
             Self::NotificationCard(token) => HitTarget::NotificationCard(*token),
 

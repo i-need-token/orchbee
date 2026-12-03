@@ -277,9 +277,6 @@ pub enum HitTarget {
     /// Exact painted incarnation and stable destination within that Panel.
     Presentation(DrawnPresentationTarget),
     PanelMenu(DrawnPresentationTarget, PanelMenuKind),
-    /// `[+ Child terminal]`: a release starts a child terminal of the painted Panel with the
-    /// default launch profile.
-    ChildCreate(DrawnPresentationTarget),
     /// One action of a held restore's placeholder.
     HeldRestore(crate::tui_hit_map::HeldRestoreTarget),
     /// A Panel whose previous pixels stay held on screen during a switch;

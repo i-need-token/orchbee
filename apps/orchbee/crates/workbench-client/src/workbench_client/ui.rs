@@ -374,9 +374,6 @@ pub struct WorkbenchClientView<'a> {
     machines: Option<&'a crate::machine_picker::Picker>,
     /// Whether the new-Tab menu offers more than `[+]`'s own click, so `[v]` beside it opens it.
     new_tab_menu: bool,
-    /// Whether the child creation menu offers more than `[+ Child terminal]`'s own click on this
-    /// computer.
-    child_menu: bool,
     /// Whether a press on an `@machine` mark opens its level's Change machine list: where remote
     /// nodes run and every level offers Change machine.
     machine_marks: bool,
@@ -1495,7 +1492,6 @@ impl<'a> WorkbenchClientView<'a> {
             terminal_stops: &[],
             machines: None,
             new_tab_menu: false,
-            child_menu: false,
             machine_marks: false,
         }
     }
@@ -1549,7 +1545,6 @@ impl<'a> WorkbenchClientView<'a> {
             terminal_stops: &[],
             machines: None,
             new_tab_menu: false,
-            child_menu: false,
             machine_marks: false,
         }
     }
@@ -2002,15 +1997,6 @@ impl WorkbenchClientUi {
                 && self.preferences.launch_profiles.profiles.len()
                     + self.menu_agents().map_or(0, |agents| agents.len())
                     > 1,
-            // The child menu lists the same profiles, the default when none is saved, and the
-            // Agents only where the Server starts them in a child terminal.
-            child_menu: self.preferences.launch_profiles.profiles.len().max(1)
-                + if self.child_terminal_actions() {
-                    self.menu_agents().map_or(0, |agents| agents.len())
-                } else {
-                    0
-                }
-                > 1,
             machine_marks: self.machine_placement_offered(),
             worktree: Some(&self.worktrees.launcher),
             menu: Some(&self.menus),

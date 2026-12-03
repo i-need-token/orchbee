@@ -2125,16 +2125,6 @@ impl InputDispatcher {
                                         after_layout(view, port)?;
                                     }
                                 }
-                                InteractionTarget::ChildCreate(target) => {
-                                    let disposition = port
-                                        .surface_action(SurfaceAction::ChildCreate(&target))
-                                        .unwrap_or(ClientActionDisposition::KeepNavigator);
-                                    view.commit_pointer(disposition);
-                                    self.reconcile(view, port, now);
-                                    if disposition.changes_layout() {
-                                        after_layout(view, port)?;
-                                    }
-                                }
                                 InteractionTarget::HeldRestore(target)
                                     if Self::projected_capture(view, port).is_none() =>
                                 {

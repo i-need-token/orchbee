@@ -681,7 +681,7 @@ fn the_panel_route_and_hidden_presentations_decide_from_the_real_facts() {
 }
 
 #[test]
-fn a_child_terminal_started_from_the_strip_confirms_only_its_own_close() {
+fn a_child_terminal_started_from_the_pane_menu_confirms_only_its_own_close() {
     // The question names the child; the row that asks it ends in an ellipsis instead.
     const CHILD_DIALOG: &str = "Close child terminal ";
     let (mut driver, _) = Driver::start("orchbee-child-terminal-menu-", "child menu");
@@ -704,8 +704,16 @@ fn a_child_terminal_started_from_the_strip_confirms_only_its_own_close() {
         let (column, row) = label_cell(&screen, label);
         driver.click(column, row);
     };
-    // A click on + Child terminal starts a child with the default profile, a shell here.
-    click_label(&mut driver, "+ Child terminal");
+    // The Pane menu's New child terminal starts a child with the default profile, a shell here.
+    let (column, row) = (usize::from(COLUMNS) / 2, usize::from(ROWS) / 2);
+    driver.settled_screen();
+    driver.pointer(35, column, row);
+    driver.pointer(2, column, row);
+    thread::sleep(HOLD);
+    driver
+        .control
+        .input(format!("\x1b[<2;{column};{row}m").as_bytes());
+    click_label(&mut driver, "New child terminal");
     driver.await_screen("the selected child and its prompt", |screen| {
         let title = screen.lines().next().unwrap_or_default();
         title.contains("[2/2]") && screen.contains("PS ")
@@ -731,7 +739,7 @@ fn a_child_terminal_started_from_the_strip_confirms_only_its_own_close() {
     driver.control.input(b"\r");
     driver.await_screen("the main terminal after the child closes", |screen| {
         let title = screen.lines().next().unwrap_or_default();
-        title.contains("+ Child terminal") && !title.contains("[2/2]") && screen.contains("PS ")
+        !title.contains("[2/2]") && screen.contains("PS ")
     });
     let finished = driver.tabs("child menu");
     assert_eq!(finished.len(), 1, "{finished:?}");

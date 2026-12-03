@@ -4,7 +4,6 @@
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PanelMenuKind {
     Terminals,
-    CreateChild,
     /// The `@machine` mark of the Panel's main terminal: its Change machine list.
     Machine,
 }

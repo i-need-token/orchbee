@@ -447,15 +447,6 @@ Right-clicking the Tab-strip `+` lists the saved launch profiles and the Agents 
 Tab, unless a single profile is all it would hold. The profile menu
 retains the same exact `DrawnTabCreate` context proof. See [Tab menus](native-tab-groups.md#pointer-arrangement-and-menu-navigation).
 
-With one Tab, the strip follows its `+` and `[v]` with **+ Child terminal** and a `[v]` of its
-own for the focused Panel's shown terminal, as the GUI strip does. A release on
-**+ Child terminal** starts a child terminal with the default launch profile, and a press on its
-`[v]`, or a right press on either, opens the Panel menu's New child terminal submenu below it; the
-`[v]` is painted only while that menu holds more than one row. At sixteen children both stay,
-dimmed, with the full-Panel reason as their tooltip. They give way first: a strip that could not
-keep twelve cells for the Tab beside them omits them, and a second Tab removes them. Mobile uses
-the existing vertical Tab list and reaches child actions through Actions.
-
 Tab-create gestures cancel on changed identity, geometry, covering capture, released pointer
 capture or an outside release. The release packet's remaining bytes, including paste, never
 reach a pane even when the proof is refused. Menu entries retain the existing capture and

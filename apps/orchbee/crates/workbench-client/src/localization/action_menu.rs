@@ -70,13 +70,6 @@ pub(crate) enum MenuUnavailable {
 }
 
 impl Locale {
-    pub(crate) const fn add_child_terminal(self) -> &'static str {
-        match self {
-            Self::EnUs => "+ Child terminal",
-            Self::ZhCn => "+ 子终端",
-        }
-    }
-
     /// A Panel's terminal by its place among the Panel's terminals, from 0: the Main terminal,
     /// else a child counted from 1 in their current order, as the GUI locates a child terminal.
     pub(crate) fn panel_terminal_label(self, index: usize) -> std::borrow::Cow<'static, str> {
@@ -232,12 +225,6 @@ impl Locale {
         match self {
             Self::EnUs => "New Tab menu",
             Self::ZhCn => "新建标签页菜单",
-        }
-    }
-    pub(crate) const fn new_child_terminal_menu_label(self) -> &'static str {
-        match self {
-            Self::EnUs => "New child terminal menu",
-            Self::ZhCn => "新建子终端菜单",
         }
     }
     pub(crate) const fn menu_title(self) -> &'static str {

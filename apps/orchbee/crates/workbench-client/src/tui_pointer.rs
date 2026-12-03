@@ -1990,17 +1990,6 @@ impl PointerState {
                 {
                     Some(crate::action_menu::MenuTarget::TabProfiles(target.clone()))
                 }
-                // `[+ Child terminal]` lists its choices on a right press, as `[+]` does.
-                HitResolution::Region(HitTarget::ChildCreate(target))
-                    if event.button == MouseButton::Right =>
-                {
-                    map.interaction_at(event.column, event.row)
-                        .is_some_and(|hit| {
-                            hit.spec.availability
-                                == crate::tui_hit_map::InteractionAvailability::Enabled
-                        })
-                        .then(|| crate::action_menu::MenuTarget::ChildProfiles(target.clone()))
-                }
                 HitResolution::Region(HitTarget::PanelMenu(target, menu))
                     if matches!(event.button, MouseButton::Left | MouseButton::Right) =>
                 {
@@ -2014,9 +2003,6 @@ impl PointerState {
                         .then(|| match menu {
                             crate::tui_hit_map::PanelMenuKind::Terminals => Some(
                                 crate::action_menu::MenuTarget::PanelTerminals(target.clone()),
-                            ),
-                            crate::tui_hit_map::PanelMenuKind::CreateChild => Some(
-                                crate::action_menu::MenuTarget::ChildProfiles(target.clone()),
                             ),
                             // A mark opens its Panel's Change machine list, and the secondary
                             // button the Pane menu, as elsewhere on the Panel.
@@ -2149,7 +2135,6 @@ impl PointerState {
                 | HitTarget::FindContent(_)
                 | HitTarget::Presentation(_)
                 | HitTarget::PanelMenu(..)
-                | HitTarget::ChildCreate(_)
                 | HitTarget::HeldRestore(_),
             ) => PointerOutcome::Ignored,
             HitResolution::Region(HitTarget::HeldPanel) => {

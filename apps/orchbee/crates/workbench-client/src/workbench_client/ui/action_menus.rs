@@ -619,15 +619,6 @@ impl WorkbenchClientView<'_> {
         self.machine_marks
     }
 
-    /// Whether `panel`'s child creation menu offers more than `[+ Child terminal]`'s own click. On
-    /// another machine than this computer it holds that machine's System shell alone, the click's.
-    pub(crate) fn child_menu(&self, panel: &super::super::ClientPanel) -> bool {
-        self.child_menu
-            && !self.placements().is_some_and(|placements| {
-                super::launch_profiles::main_elsewhere(&placements, panel.presentation_id())
-            })
-    }
-
     /// Creation uses the painted context even when it contains no Tabs.
     pub(crate) fn tab_create_target(&self) -> Option<crate::action_menu::DrawnTabCreate> {
         Some(crate::action_menu::DrawnTabCreate {
@@ -2644,27 +2635,6 @@ impl WorkbenchClientUi {
                     && state.selected_presentation(panel).presentation_id() == drawn.presentation()
             })
         })
-    }
-
-    /// `[+ Child terminal]` starts a child terminal with the default launch profile in its painted
-    /// Panel, as the creation menu's default choice does.
-    pub(in crate::workbench_client) fn create_drawn_child(
-        &mut self,
-        drawn: &crate::tui_hit_map::DrawnPresentationTarget,
-    ) -> crate::client_view::ClientActionDisposition {
-        if !self.drawn_terminal_focused(drawn)
-            || self
-                .resolve_drawn_panel(drawn)
-                .is_none_or(|(_, panel)| !panel.can_add_child())
-        {
-            return crate::client_view::ClientActionDisposition::KeepNavigator;
-        }
-        self.panel_operation_starting(
-            crate::workbench_state::PanelRequestKind::CreateChild,
-            None,
-            self.default_create_launch(super::launch_profiles::NewTerminal::Child(drawn))
-                .0,
-        )
     }
 
     fn create_child_from_menu(
