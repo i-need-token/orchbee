@@ -118,14 +118,15 @@ fn main_and_linked_subdirectories_report_checkout_and_common_directory() {
         (1, fixture.root.join("repo"), false),
         (2, linked.clone(), true),
     ] {
+        let outcome = fixture.observe(job, &checkout.join("sub"), trust);
         let JobOutcome::SourceCompleted {
             common_dir,
             source_checkout,
             listing,
             ..
-        } = fixture.observe(job, &checkout.join("sub"), trust)
+        } = outcome
         else {
-            panic!("source result")
+            panic!("source job {job} ended {}", unexpected(&outcome))
         };
         let text = |value: Vec<u8>| {
             String::from_utf8(value)
@@ -176,13 +177,18 @@ fn source_command_trust_is_an_exact_argument_and_invalid_source_is_typed() {
             )
         ]
     );
-    assert!(matches!(
-        fixture.observe(3, &fixture.root, false),
-        JobOutcome::GitFailed {
-            stage: Stage::Probe,
-            ..
-        }
-    ));
+    let outcome = fixture.observe(3, &fixture.root, false);
+    assert!(
+        matches!(
+            outcome,
+            JobOutcome::GitFailed {
+                stage: Stage::Probe,
+                ..
+            }
+        ),
+        "expected a refused probe, got {}",
+        unexpected(&outcome)
+    );
     assert_eq!(
         fixture
             .slot
@@ -194,17 +200,24 @@ fn source_command_trust_is_an_exact_argument_and_invalid_source_is_typed() {
 #[test]
 fn unavailable_directory_is_prepared_by_the_owner_and_late_cancellation_never_spawns() {
     let fixture = Fixture::new();
-    assert!(matches!(
-        fixture.observe(8, &fixture.root.join("missing"), false),
-        JobOutcome::SpawnFailed {
-            stage: Stage::Probe
-        }
-    ));
+    let outcome = fixture.observe(8, &fixture.root.join("missing"), false);
+    assert!(
+        matches!(
+            outcome,
+            JobOutcome::SpawnFailed {
+                stage: Stage::Probe
+            }
+        ),
+        "expected a refused start, got {}",
+        unexpected(&outcome)
+    );
     // An owned preparation failure leaves the physical slot reusable.
-    assert!(matches!(
-        fixture.observe(9, &fixture.root.join("repo"), false),
-        JobOutcome::SourceCompleted { .. }
-    ));
+    let outcome = fixture.observe(9, &fixture.root.join("repo"), false);
+    assert!(
+        matches!(outcome, JobOutcome::SourceCompleted { .. }),
+        "expected a source, got {}",
+        unexpected(&outcome)
+    );
     let witness = Arc::new(Mutex::new(JobWitness::default()));
     let mut commands = source_commands(&fixture.root.join("repo"), true);
     commands.test_hooks = Some(TestHooks {
@@ -224,6 +237,17 @@ fn unavailable_directory_is_prepared_by_the_owner_and_late_cancellation_never_sp
     assert_eq!(report.outcome, JobOutcome::Cancelled);
     assert!(report.child_reaped && report.pipes_closed);
     assert!(witness.lock().unwrap().spawned.is_empty());
+}
+
+/// Describes an outcome a test did not expect. Its debug form shows Git's error output as bytes, so
+/// a refused Git command adds that output as text.
+fn unexpected(outcome: &JobOutcome) -> String {
+    match outcome {
+        JobOutcome::GitFailed { stderr, .. } => {
+            format!("{outcome:?}; Git said: {}", String::from_utf8_lossy(stderr))
+        }
+        other => format!("{other:?}"),
+    }
 }
 
 fn observe_status(fixture: &Fixture, job: u8, path: &Path) -> JobOutcome {
@@ -253,10 +277,9 @@ fn status_observation_reads_real_divergence_without_files_hooks_or_config_mutati
         fixture.root.join("must-not-execute.cmd").to_str().unwrap(),
     ]);
     let before = fs::read(fixture.root.join("repo/.git/config")).unwrap();
-    let JobOutcome::StatusCompleted { status, stderr } =
-        observe_status(&fixture, 30, &fixture.root.join("repo"))
-    else {
-        panic!("expected status")
+    let outcome = observe_status(&fixture, 30, &fixture.root.join("repo"));
+    let JobOutcome::StatusCompleted { status, stderr } = outcome else {
+        panic!("expected status, got {}", unexpected(&outcome))
     };
     assert!(stderr.is_empty(), "fsmonitor must not execute: {stderr:?}");
     let text = String::from_utf8(status).unwrap();
@@ -275,10 +298,9 @@ fn status_observation_reads_real_divergence_without_files_hooks_or_config_mutati
     fixture.git(&["checkout", "upstream"]);
     fixture.git(&["commit", "--allow-empty", "-m", "upstream diverges"]);
     fixture.git(&["checkout", "main"]);
-    let JobOutcome::StatusCompleted { status, .. } =
-        observe_status(&fixture, 35, &fixture.root.join("repo"))
-    else {
-        panic!("divergent status");
+    let outcome = observe_status(&fixture, 35, &fixture.root.join("repo"));
+    let JobOutcome::StatusCompleted { status, .. } = outcome else {
+        panic!("divergent status, got {}", unexpected(&outcome));
     };
     assert!(
         String::from_utf8(status)
@@ -286,10 +308,9 @@ fn status_observation_reads_real_divergence_without_files_hooks_or_config_mutati
             .contains("# branch.ab +1 -1\n")
     );
     fixture.git(&["checkout", "--detach"]);
-    let JobOutcome::StatusCompleted { status, .. } =
-        observe_status(&fixture, 31, &fixture.root.join("repo"))
-    else {
-        panic!("expected detached")
+    let outcome = observe_status(&fixture, 31, &fixture.root.join("repo"));
+    let JobOutcome::StatusCompleted { status, .. } = outcome else {
+        panic!("expected detached, got {}", unexpected(&outcome))
     };
     assert!(
         String::from_utf8(status)
@@ -298,18 +319,21 @@ fn status_observation_reads_real_divergence_without_files_hooks_or_config_mutati
     );
     let bare = fixture.root.join("empty");
     fs::create_dir(&bare).unwrap();
-    assert!(matches!(
-        observe_status(&fixture, 32, &bare),
-        JobOutcome::GitFailed { .. }
-    ));
+    let outcome = observe_status(&fixture, 32, &bare);
+    assert!(
+        matches!(outcome, JobOutcome::GitFailed { .. }),
+        "expected a refused status, got {}",
+        unexpected(&outcome)
+    );
 }
 #[test]
 fn status_observation_handles_unborn_and_linked_checkouts() {
     let fixture = Fixture::new();
     let unborn = fixture.root.join("unborn");
     fixture.git(&["init", "-b", "first", unborn.to_str().unwrap()]);
-    let JobOutcome::StatusCompleted { status, .. } = observe_status(&fixture, 33, &unborn) else {
-        panic!("expected unborn")
+    let outcome = observe_status(&fixture, 33, &unborn);
+    let JobOutcome::StatusCompleted { status, .. } = outcome else {
+        panic!("expected unborn, got {}", unexpected(&outcome))
     };
     let text = String::from_utf8(status).unwrap();
     assert!(text.contains("# branch.oid (initial)\n# branch.head first\n"));
@@ -322,8 +346,9 @@ fn status_observation_handles_unborn_and_linked_checkouts() {
         "worktree/feature",
         linked.to_str().unwrap(),
     ]);
-    let JobOutcome::StatusCompleted { status, .. } = observe_status(&fixture, 34, &linked) else {
-        panic!("expected linked")
+    let outcome = observe_status(&fixture, 34, &linked);
+    let JobOutcome::StatusCompleted { status, .. } = outcome else {
+        panic!("expected linked, got {}", unexpected(&outcome))
     };
     assert!(
         String::from_utf8(status)
