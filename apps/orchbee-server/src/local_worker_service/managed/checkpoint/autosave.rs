@@ -1,8 +1,10 @@
-//! One managed writer. Disk I/O never runs on a Client request or under the Session gate.
-use crate::local_terminal_service::LocalTerminalService;
+//! One managed writer. Disk I/O never runs on a Client request or under the Session gate. A change of
+//! the Workbench revision or of the Presentations a machine stopped is saved once it waited
+//! [`DEBOUNCE`], and each save reports the stops it holds.
+use crate::local_terminal_service::{CheckpointMark, LocalTerminalService};
 use orchbee_local_runtime::SessionStore;
 use orchbee_server::WorkbenchCheckpoint;
-use orchbee_workbench_protocol::{WorkbenchRevision, WorkerId};
+use orchbee_workbench_protocol::WorkerId;
 use std::{
     io,
     sync::{Arc, Mutex, mpsc},
@@ -28,7 +30,7 @@ fn should_publish(kind: SaveKind, matches_suppressed_initial: bool) -> bool {
 }
 
 struct Schedule {
-    revision: Option<WorkbenchRevision>,
+    revision: Option<CheckpointMark>,
     dirty: Option<Instant>,
     periodic: Instant,
     retry: Option<Instant>,
@@ -42,7 +44,7 @@ impl Schedule {
             retry: None,
         }
     }
-    fn observe(&mut self, revision: WorkbenchRevision, now: Instant) {
+    fn observe(&mut self, revision: CheckpointMark, now: Instant) {
         if self.revision != Some(revision) {
             self.revision = Some(revision);
             self.dirty = Some(now + DEBOUNCE);
@@ -52,7 +54,7 @@ impl Schedule {
         self.retry.is_none_or(|retry| now >= retry)
             && (self.dirty.is_some_and(|due| now >= due) || now >= self.periodic)
     }
-    fn captured(&mut self, revision: WorkbenchRevision, now: Instant) {
+    fn captured(&mut self, revision: CheckpointMark, now: Instant) {
         self.revision = Some(revision);
         self.dirty = None;
         self.periodic = now + PERIOD;
@@ -96,7 +98,7 @@ impl Saver {
                 }
                 let now = Instant::now();
                 let result = (|| -> io::Result<bool> {
-                    schedule.observe(terminals.checkpoint_revision()?, now);
+                    schedule.observe(terminals.checkpoint_mark()?, now);
                     if !schedule.ready(now) {
                         return Ok(false);
                     }
@@ -113,6 +115,7 @@ impl Saver {
                     }
                     suppressed_payload = None;
                     terminals.after_checkpoint_save(&bytes);
+                    terminals.machine_stops_saved(revision.machine_stops);
                     Ok(true)
                 })();
                 match result {

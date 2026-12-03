@@ -12,10 +12,11 @@
 \* stop included, is carried out before the next channel serves anything else, so no terminal runs
 \* twice when the Session restores it; input refused while unreachable never reaches its terminal
 \* later; a send whose outcome is unknown is never sent again; the Session reopens only the
-\* terminals that no longer run; and once faults stop while the Session runs, the channel opens,
-\* every recorded stop is carried out, and every terminal the Session still has runs there and is
-\* attached. A deleted Session never connects again, so its terminals run until a reclaim or a
-\* machine restart.
+\* terminals that no longer run; a reclaim ends every terminal the Session keeps there for good,
+\* those it would have started there again included; and once faults stop while the Session runs,
+\* the channel opens, every recorded stop is carried out, and every terminal the Session still has
+\* runs there and is attached. A deleted Session never connects again, so its terminals run until a
+\* reclaim or a machine restart.
 \*
 \* Mapping to the contract the implementation follows:
 \* - Open: the Server opens the hub `node` channel, which the hub relays to the link.
@@ -28,8 +29,12 @@
 \* - Stop, Send, Reply, Refuse: the person's commands; Refuse is input typed while unreachable.
 \* - SessionStops, SessionStarts, SessionDeletes: the person's Session commands. A stop ends the
 \*   node's terminals at once while the channel is open, and is recorded otherwise.
-\* - Reclaim: the machine's person stops the node's terminals; the Session shows them as stopped
-\*   by the machine and reopens none of them.
+\* - Reclaim: the machine's person stops the node's terminals; the Session shows them, and each
+\*   terminal it would have started there again, as stopped by the machine and reopens none of
+\*   them. The implementation also ends the node's Worker and Host, which the model leaves to Drop
+\*   and to the next channel's adoption of a Host that runs nothing. The machine refuses the node's
+\*   starts until one says that the Session's checkpoint holds those stops, which is how the next
+\*   connection tells a reclaim apart from a machine restart.
 \* - Drop: the channel ends. WorkerLeaves: a Worker whose channel ended exits. Restart: the machine
 \*   restarts, which ends its Host, its Workers and the channel.
 \* - Flush and Resend are faults the rules forbid; each is reachable only in its mutation, as is
@@ -57,7 +62,8 @@ CONSTANTS
     KeepsTerminals,
     NoRetry,
     ReopensOnlyLost,
-    RecordsSessionStop
+    RecordsSessionStop,
+    ReclaimsLost
 
 MaxWorkers == 1 + MaxDrops + MaxRestarts + MaxSessionStops
 Workers == 1..MaxWorkers
@@ -335,15 +341,18 @@ SessionDeletes ==
                    pending, lost, reclaimed, queued, late, early, twice, issued, inflight,
                    unknown, delivered, drops, restarts, sessionStops, started>>
 
+\* A terminal lost earlier, which the Session would have started there again, stops with the
+\* running ones; one the person stopped keeps its recorded stop.
 Reclaim ==
     /\ running # {}
-    /\ reclaimed' = reclaimed \cup running
+    /\ reclaimed' = reclaimed \cup running \cup (IF ReclaimsLost THEN lost \ stopped ELSE {})
     /\ running' = {}
     /\ pending' = {}
+    /\ lost' = IF ReclaimsLost THEN lost \cap stopped ELSE lost
     /\ attached' = {}
-    /\ UNCHANGED <<session, chan, chanWorker, worker, hostConn, host, stopped, recorded, lost,
-                   queued, late, early, twice, issued, inflight, unknown, delivered, drops,
-                   restarts, sessionStops, started>>
+    /\ UNCHANGED <<session, chan, chanWorker, worker, hostConn, host, stopped, recorded, queued,
+                   late, early, twice, issued, inflight, unknown, delivered, drops, restarts,
+                   sessionStops, started>>
 
 Drop ==
     /\ drops < MaxDrops
@@ -478,6 +487,9 @@ SentOnce == \A t \in Terminals : delivered[t] <= 1
 
 \* A terminal runs once: the Session reopens only what no longer runs there.
 RunsOnce == ~twice /\ lost \cap running = {}
+
+\* Nothing of the Session runs there again after a reclaim.
+ReclaimIsFinal == reclaimed # {} => running = {}
 
 Settled ==
     /\ chan = "open"

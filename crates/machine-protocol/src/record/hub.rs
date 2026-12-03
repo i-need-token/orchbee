@@ -1136,7 +1136,7 @@ const ROUTE_REASONS: [ResetReason; 9] = [
     ResetReason::LinkLost,
     ResetReason::TooLarge,
 ];
-const NODE_REASONS: [ResetReason; 9] = [
+const NODE_REASONS: [ResetReason; 10] = [
     SHARED_RESET_REASONS[0],
     SHARED_RESET_REASONS[1],
     SHARED_RESET_REASONS[2],
@@ -1146,6 +1146,7 @@ const NODE_REASONS: [ResetReason; 9] = [
     ResetReason::NotOnline,
     ResetReason::LinkLost,
     ResetReason::VersionMismatch,
+    ResetReason::Reclaimed,
 ];
 const RELAY_REASONS: [ResetReason; 8] = [
     SHARED_RESET_REASONS[0],
@@ -1160,7 +1161,7 @@ const RELAY_REASONS: [ResetReason; 8] = [
 const FILES_REASONS: [ResetReason; 8] = RELAY_REASONS;
 /// The reasons of every hub channel kind, which a `reset` is read against before its channel's
 /// kind narrows them.
-const ALL_REASONS: [ResetReason; 12] = [
+const ALL_REASONS: [ResetReason; 13] = [
     SHARED_RESET_REASONS[0],
     SHARED_RESET_REASONS[1],
     SHARED_RESET_REASONS[2],
@@ -1173,6 +1174,7 @@ const ALL_REASONS: [ResetReason; 12] = [
     ResetReason::InvalidSession,
     ResetReason::TooLarge,
     ResetReason::VersionMismatch,
+    ResetReason::Reclaimed,
 ];
 
 /// The member that names a channel's Machine.

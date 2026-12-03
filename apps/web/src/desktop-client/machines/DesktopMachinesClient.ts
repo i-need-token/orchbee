@@ -135,7 +135,15 @@ const ViewSchema = z.strictObject({
 		.nullable(),
 	hub: z.string().nullable(),
 	joinsSessions: z.boolean(),
-	lent: z.array(z.strictObject({ name: z.string(), node: z.string(), summary: z.string() })),
+	lent: z.array(
+		z.strictObject({
+			confirmation: z.string(),
+			name: z.string(),
+			node: z.string(),
+			reclaiming: z.boolean(),
+			summary: z.string(),
+		}),
+	),
 	local: CapacitySchema,
 	login: LoginSchema.nullable(),
 	offer: OfferSchema.nullable(),

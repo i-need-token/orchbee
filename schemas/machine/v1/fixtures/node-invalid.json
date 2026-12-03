@@ -129,6 +129,14 @@
 			"layer": "record"
 		},
 		{
+			"name": "link-node-reclaimed-not-a-boolean",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"worker\":\"9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f\",\"version\":\"0.1.0-beta.27\",\"reclaimed\":\"yes\"}",
+			"layer": "record"
+		},
+		{
 			"name": "link-relay-open-without-session",
 			"connection": "machine-link",
 			"direction": "initiator",

@@ -293,7 +293,7 @@ channels without waiting for it.
 | `route`          | `replied`                                                                                                                                                               | `too-large`                                             |
 | `ensure-session` | `ready` with boolean `started`, `failed`, `unknown`                                                                                                                     | `invalid-session`                                       |
 | `install`        | `installed`, `present`, `verification-failed`, `platform-mismatch`, `foreign-architecture`, `downgrade`, `store-unwritable`, `disk-full`, `in-use`, `failed`, `unknown` | `too-large`                                             |
-| `node`           | `ended`, `failed`                                                                                                                                                       | `version-mismatch`                                      |
+| `node`           | `ended`, `failed`                                                                                                                                                       | `version-mismatch`, `reclaimed`                         |
 | `relay`          | `ended`, `failed`                                                                                                                                                       | None                                                    |
 | `files`          | `ended`, `failed`                                                                                                                                                       | None                                                    |
 
@@ -356,15 +356,16 @@ Requires capability `node`. A remote node is the Worker and the Terminal Host th
 another computer runs on the helper's machine, with no Server there. The channel carries the
 connection between that Worker and the Session's Server.
 
-| Member         | Value                                                                                       | Presence                                    |
-| -------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `installation` | 32 lowercase hexadecimal digits: the installation of the Session's computer                 | Always                                      |
-| `session`      | 32 lowercase hexadecimal digits: the Session, as that computer names it                     | Always                                      |
-| `worker`       | 32 lowercase hexadecimal digits: the ID the node's Worker connects with                     | Always                                      |
-| `version`      | The product version the node must run: the opener's own                                     | Always                                      |
-| `commit`       | 40 lowercase hexadecimal digits: the source commit the opener's build names, as `OBHS` does | When the opener's build names one           |
-| `computer`     | A display name: the name of the Session's computer, as its system names it                  | When that computer can read it              |
-| `label`        | A display name: the Session's display name, or else its Session name                        | Except for `default` without a display name |
+| Member         | Value                                                                                       | Presence                                     |
+| -------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `installation` | 32 lowercase hexadecimal digits: the installation of the Session's computer                 | Always                                       |
+| `session`      | 32 lowercase hexadecimal digits: the Session, as that computer names it                     | Always                                       |
+| `worker`       | 32 lowercase hexadecimal digits: the ID the node's Worker connects with                     | Always                                       |
+| `version`      | The product version the node must run: the opener's own                                     | Always                                       |
+| `commit`       | 40 lowercase hexadecimal digits: the source commit the opener's build names, as `OBHS` does | When the opener's build names one            |
+| `computer`     | A display name: the name of the Session's computer, as its system names it                  | When that computer can read it               |
+| `label`        | A display name: the Session's display name, or else its Session name                        | Except for `default` without a display name  |
+| `reclaimed`    | `true`: the Session recorded that the machine's person reclaimed the node                   | From that record until a channel is accepted |
 
 - **Name.** `installation` and `session` name one node. The helper keeps the node's runtime files
   under `internal/nodes/<installation>/<session>/` in its own data root, never under `sessions/`,
@@ -397,6 +398,14 @@ connection between that Worker and the Session's Server.
   `ended`. `failed` reports an I/O error of that connection.
 - **Loss.** A Worker whose channel ends, by `end`, a cancel, or a lost link, exits, and its
   Terminal Host keeps every terminal running. Nothing of the node ends with the link.
+- **Reclaim.** The machine's person may reclaim the node. The machine's Orchbee marks the node
+  and then ends its Worker, its Terminal Host and the Keeper that holds its terminals, which ends
+  the programs in them. While the mark stays, the helper resets each `open` of the node with
+  `reclaimed`, ends any of its processes still running and starts nothing, so the Session never
+  takes the reclaim for the machine's restart and starts none of those terminals there again. The
+  Session sends `reclaimed` once it recorded the reclaim, until a channel of the node is accepted:
+  the helper then removes the mark and starts the node afresh, and a mark it does not find is no
+  fault.
 
 [`RemoteNodeLifecycle`](../../apps/orchbee-server/formal/tla/RemoteNodeLifecycle.tla) checks the
 Start and Loss rules together with the Session's side of a lost channel, its stop and deletion, and
@@ -713,7 +722,7 @@ The event `question` goes to the claimant only.
 | --------- | ------------------------------------------------- | -------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------- |
 | `session` | `machine`                                         | A link `session` channel for the Machine's Session | `ended`, `failed`, `lost` | `not-found`, `not-online`, `link-lost`, `session-not-running`, `invalid-session` |
 | `route`   | `machine`                                         | A link `route` channel                             | `replied`, `lost`         | `not-found`, `not-online`, `link-lost`, `too-large`                              |
-| `node`    | `machine` and the [node members](#node-channel)   | A link `node` channel for that node                | `ended`, `failed`, `lost` | `not-found`, `not-online`, `link-lost`, `version-mismatch`                       |
+| `node`    | `machine` and the [node members](#node-channel)   | A link `node` channel for that node                | `ended`, `failed`, `lost` | `not-found`, `not-online`, `link-lost`, `version-mismatch`, `reclaimed`          |
 | `relay`   | `machine` and the [relay members](#relay-channel) | A link `relay` channel for that node               | `ended`, `failed`, `lost` | `not-found`, `not-online`, `link-lost`                                           |
 | `files`   | `machine` and the [relay members](#relay-channel) | A link `files` channel for that node               | `ended`, `failed`, `lost` | `not-found`, `not-online`, `link-lost`                                           |
 
@@ -724,7 +733,7 @@ The event `question` goes to the claimant only.
   `invalid-session` are the link `session` channel's own reasons, passed on as they came.
 - `node`, `relay` and `files` require capability `node` on both connections. The hub opens the link channel
   of the same kind with the open's members other than `machine` and relays it as it relays
-  `session`, passing on the link's `version-mismatch` as it came. When the Machine's link lacks
+  `session`, passing on the link's `version-mismatch` and `reclaimed` as they came. When the Machine's link lacks
   capability `node`, the hub resets the channel with `unsupported`.
 - `link-lost` as a `reset` reason keeps the no-effect rule: the hub sends it for a `session`,
   `node`, `relay` or `files` channel only before `accept`, and for a `route` channel only when it had not

@@ -295,7 +295,7 @@ pub mod application {
     }
 
     pub mod machine_lent {
-        pub use crate::machine_lent::Readings;
+        pub use crate::machine_lent::{RECLAIM, Readings};
     }
 
     pub mod machine_settings {

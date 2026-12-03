@@ -188,7 +188,6 @@ pub(crate) fn footer_bindings(view: View<'_>) -> Vec<SettingsFooterBinding> {
         | Row::ThisComputer
         | Row::MachineAddress
         | Row::MachineFree
-        | Row::Lent(_)
         | Row::AgentCommand(_) => false,
         Row::AgentYolo(_) => page.enabled(selected),
         Row::Updates => page.about().actionable(),
@@ -197,7 +196,8 @@ pub(crate) fn footer_bindings(view: View<'_>) -> Vec<SettingsFooterBinding> {
         | Row::MachineStatus
         | Row::MachinePassword
         | Row::MachineStop
-        | Row::MachineRemove => page.enabled(selected),
+        | Row::MachineRemove
+        | Row::Lent(_) => page.enabled(selected),
         _ => true,
     };
     let primary = acts.then(|| hint(PRIMARY, primary_label(page, selected)));

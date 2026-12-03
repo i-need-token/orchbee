@@ -39,6 +39,9 @@ const SESSION_ID: &str = "id";
 /// The `extensions` member of a remote node's record naming what the computer whose Session the
 /// node serves calls itself and the Session, as its generation's open gave them.
 const BORROWER: &str = "borrower";
+/// The `extensions` member of a remote node's record marking that this machine's person reclaimed
+/// the node: `true` from the reclaim until an open says the Session recorded it.
+const RECLAIMED: &str = "reclaimed";
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "kebab-case", deny_unknown_fields)]
@@ -106,6 +109,18 @@ impl Record {
             self.extensions
                 .insert(BORROWER.to_owned(), serde_json::Value::Object(names));
         }
+    }
+    /// Whether this machine's person reclaimed the remote node this record keeps and no open said
+    /// since that the Session recorded it: `extensions.reclaimed`.
+    pub(crate) fn reclaimed(&self) -> bool {
+        self.extensions
+            .get(RECLAIMED)
+            .and_then(serde_json::Value::as_bool)
+            == Some(true)
+    }
+    /// Marks the remote node this record keeps reclaimed.
+    pub(crate) fn mark_reclaimed(&mut self) {
+        self.extensions.insert(RECLAIMED.to_owned(), true.into());
     }
     /// Whether an `exit` ended this generation: `extensions.exited` names its activation.
     pub(crate) fn exited(&self) -> bool {

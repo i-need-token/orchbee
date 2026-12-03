@@ -188,6 +188,11 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 */
 	readonly terminalRuntime?: boolean | undefined;
 	/**
+	 * The name a machine is saved under, which a terminal its machine stopped names; absent where
+	 * this window knows no saved machines.
+	 */
+	readonly machineLabel?: ((machine: string) => string | null) | undefined;
+	/**
 	 * The window named after the Session's title policy, as the TUI names its outer terminal; absent
 	 * where this Client names no window.
 	 */
@@ -212,6 +217,7 @@ export function createServerWorkbenchRuntime({
 	focusRecoveryStorage,
 	homeDirectory,
 	launchProfiles,
+	machineLabel,
 	onPublicationFailure,
 	preferredLocales,
 	quitAll,
@@ -568,10 +574,12 @@ export function createServerWorkbenchRuntime({
 			terminalRuntimeSource === undefined
 				? undefined
 				: {
+						getMachineLabel: (machine) => machineLabel?.(machine) ?? null,
 						getMachineSnapshot: (presentationId) => {
 							const machine = findServerPresentationMachine(session.snapshot, presentationId);
 							return machine === null ? null : terminalRuntimeSource.getMachineState(machine);
 						},
+						getStopSnapshot: terminalRuntimeSource.getStoppingMachine,
 						getSnapshot: terminalRuntimeSource.getSnapshot,
 						subscribe: terminalRuntimeSource.subscribe,
 					},

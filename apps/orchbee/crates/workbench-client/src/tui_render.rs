@@ -217,7 +217,7 @@ pub fn render_sessions(
 
 pub fn render_terminal_shell_with_resize<'a>(
     frame: &mut Frame<'_>,
-    view: &ClientView,
+    view: &'a ClientView,
     locale: Locale,
     mut workbench_client: Option<WorkbenchClientView<'a>>,
     theme: &Theme,
@@ -226,6 +226,7 @@ pub fn render_terminal_shell_with_resize<'a>(
 ) -> DrawReceipt {
     if let Some(native) = workbench_client.as_mut() {
         native.set_resize_projection(resize);
+        native.set_machine_picker(&view.machines);
     }
     let area = frame.area();
     let client_claims = ClientCaptureClaims::default();
@@ -2987,7 +2988,8 @@ const fn machine_outcome_role(outcome: &crate::machine_settings::Outcome) -> Rol
         Outcome::StopFailed(_)
         | Outcome::NameRefused
         | Outcome::SaveFailed
-        | Outcome::ForgetFailed => Role::StatusError,
+        | Outcome::ForgetFailed
+        | Outcome::ReclaimFailed(_) => Role::StatusError,
     }
 }
 

@@ -47,6 +47,8 @@ pub(crate) enum ExpectedValue {
     MachineLabel,
     MachineColor,
     SshTarget,
+    /// A `lent close` operand: the 64 lowercase hexadecimal digits `lent list` prints.
+    LentNodeId,
     PluginId,
     PluginActionId,
     ConfiguredCommandId,

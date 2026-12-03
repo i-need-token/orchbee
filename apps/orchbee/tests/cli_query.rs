@@ -264,6 +264,7 @@ fn terminal_runtime_response(stream: &UnixStream) {
                     revision: WorkbenchRevision::new(1),
                     state: TerminalRuntimeState::Serving,
                     machines: None,
+                    stops: None,
                 },
             },
         }),

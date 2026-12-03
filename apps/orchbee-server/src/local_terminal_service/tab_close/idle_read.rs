@@ -79,6 +79,7 @@ impl LocalTerminalService {
                 }
                 Some((
                     WorkbenchTabCloseMemberRuntime::Uncreated { .. }
+                    | WorkbenchTabCloseMemberRuntime::MachineStopped { .. }
                     | WorkbenchTabCloseMemberRuntime::QuietRuntime { .. },
                     _,
                 )) => None,

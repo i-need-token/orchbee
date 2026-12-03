@@ -186,9 +186,11 @@ pub use agent_catalog::{
 };
 mod terminal_runtime;
 pub use terminal_runtime::{
-    TERMINAL_RUNTIME_MACHINES_MAX, TerminalRuntimeFailure, TerminalRuntimeMachine,
+    MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES, TERMINAL_RUNTIME_MACHINES_MAX,
+    TERMINAL_RUNTIME_STOPS_MAX, TerminalRuntimeFailure, TerminalRuntimeMachine,
     TerminalRuntimeMachineState, TerminalRuntimeOutcome, TerminalRuntimeRequest,
-    TerminalRuntimeResult, TerminalRuntimeState, WorkbenchTerminalRuntime,
+    TerminalRuntimeResult, TerminalRuntimeState, TerminalRuntimeStop, TerminalRuntimeStopReason,
+    WorkbenchTerminalRuntime,
 };
 mod workspace_idle;
 pub use workspace_idle::{
@@ -2052,7 +2054,10 @@ fn validate_response(response: &WorkbenchResponse, encoded: &[u8]) -> Result<(),
             enforce_encoded_limit(encoded, MAXIMUM_ENCODED_AGENT_CATALOG_BYTES)?;
             result.validate()
         }
-        WorkbenchResponse::TerminalRuntime(result) => result.validate(),
+        WorkbenchResponse::TerminalRuntime(result) => {
+            enforce_encoded_limit(encoded, MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES)?;
+            result.validate()
+        }
         WorkbenchResponse::WorkspaceIdle(result) => {
             enforce_encoded_limit(encoded, MAXIMUM_ENCODED_WORKSPACE_IDLE_RESULT_BYTES)?;
             result.validate()

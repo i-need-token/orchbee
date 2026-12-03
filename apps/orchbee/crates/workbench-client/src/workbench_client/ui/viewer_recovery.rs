@@ -9,7 +9,9 @@
 //! so no attempt starts. When it serves again, the shown Tab re-attaches at once under a fresh
 //! recovery deadline, the attempt budget starts over, and the Agent streams the Server closed open
 //! again; nothing announces the return. The same holds while the shown Workspace's machine serves
-//! none of its terminals: once its node serves again, the shown Tab re-attaches as it would.
+//! none of its terminals: once its node serves again, the shown Tab re-attaches as it would. A
+//! terminal a machine stopped for good never runs again, so its pane keeps what it last showed and
+//! no attempt starts for it.
 
 use super::{
     ActionBuildError, AdmissionError, CarrierFailure, CommandMailbox, OperationDeadlines,
@@ -114,9 +116,11 @@ impl WorkbenchClientUi {
         let previous = std::mem::replace(&mut self.terminal_runtime_state, state);
         // A replacement too quick for its frames to arrive still ends in a later serving revision.
         let served_again = self.terminal_runtime.take_served_again();
-        let machines_changed = self.terminal_machines != self.terminal_runtime.machines();
+        let machines_changed = self.terminal_machines != self.terminal_runtime.machines()
+            || self.terminal_stops != self.terminal_runtime.stops();
         if machines_changed {
             self.terminal_machines = self.terminal_runtime.machines().to_vec();
+            self.terminal_stops = self.terminal_runtime.stops().to_vec();
         }
         if self.terminal_runtime.take_machine_returned() && state == TerminalRuntimeState::Serving {
             self.runtime_reattach = true;
@@ -146,6 +150,12 @@ impl WorkbenchClientUi {
             || self.shown_machine_unreachable()
         {
             // Spent attempts belonged to a Worker that is gone; the replacement starts afresh.
+            self.viewer_recovery = ViewerRecovery::default();
+            return false;
+        }
+        if self.focused_machine_stopped() {
+            // Nothing runs there to attach to; the pane keeps what it last showed.
+            self.runtime_reattach = false;
             self.viewer_recovery = ViewerRecovery::default();
             return false;
         }

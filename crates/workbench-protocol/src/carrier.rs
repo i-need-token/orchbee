@@ -353,6 +353,8 @@ fn read_frame(reader: &mut impl Read, request: bool) -> Result<(u16, Vec<u8>), W
         crate::MAXIMUM_ENCODED_WORKSPACE_CLOSE_READ_RESULT_BYTES
     } else if kind == 82 {
         crate::MAXIMUM_ENCODED_WORKSPACE_IDLE_RESULT_BYTES
+    } else if kind == 78 {
+        crate::MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES
     } else {
         MAXIMUM_ENCODED_INTENT_BYTES
     };

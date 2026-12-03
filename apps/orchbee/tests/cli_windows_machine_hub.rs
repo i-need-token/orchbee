@@ -1144,6 +1144,7 @@ fn a_node_channel_through_the_hub_reaches_the_node_worker_and_its_files_endpoint
                 .and_then(|commit| SourceCommit::parse(commit).ok()),
             computer: None,
             label: None,
+            reclaimed: false,
         },
     });
     let mut received = Vec::new();

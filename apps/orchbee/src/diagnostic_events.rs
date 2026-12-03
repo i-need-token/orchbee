@@ -110,6 +110,8 @@ pub(crate) enum NodeStart {
     Connected,
     /// The node runs another release.
     VersionMismatch,
+    /// This machine's person reclaimed the node, and the Session has not recorded it.
+    Reclaimed,
     /// The start failed at `step` with `reason`.
     Failed {
         step: &'static str,
@@ -118,8 +120,8 @@ pub(crate) enum NodeStart {
 }
 
 /// Records how a link helper's `node` channel started its remote node: `node-start` with `outcome`
-/// `connected`, `version-mismatch`, or `failed` with the failed `step` (`name`, `cohort`, `record`,
-/// `endpoint`, `spawn` or `connect`) and the error kind as `reason`.
+/// `connected`, `version-mismatch`, `reclaimed`, or `failed` with the failed `step` (`name`,
+/// `cohort`, `record`, `endpoint`, `spawn` or `connect`) and the error kind as `reason`.
 pub(crate) fn node_started(start: NodeStart) {
     install_diagnostic_log(LogRole::Client);
     match start {
@@ -132,6 +134,11 @@ pub(crate) fn node_started(start: NodeStart) {
             LogLevel::Warning,
             "node-start",
             &[("outcome", LogValue::Token("version-mismatch"))],
+        ),
+        NodeStart::Reclaimed => log_event(
+            LogLevel::Info,
+            "node-start",
+            &[("outcome", LogValue::Token("reclaimed"))],
         ),
         NodeStart::Failed { step, reason } => log_event(
             LogLevel::Error,

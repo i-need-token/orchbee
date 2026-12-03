@@ -1,7 +1,8 @@
 use super::super::{Naming, WorkbenchExecution, named_for_client};
 use orchbee_workbench_protocol::{
-    ProtocolVersion, SessionId, TerminalRuntimeMachine, TerminalRuntimeMachineState,
-    TerminalRuntimeOutcome, TerminalRuntimeResult, TerminalRuntimeState,
+    ProtocolVersion, SessionId, TerminalPresentationId, TerminalRuntimeMachine,
+    TerminalRuntimeMachineState, TerminalRuntimeOutcome, TerminalRuntimeResult,
+    TerminalRuntimeState, TerminalRuntimeStop, TerminalRuntimeStopReason,
     WorkbenchCommandOutcome as Outcome, WorkbenchCommandResult,
     WorkbenchCommandUnavailableReason as Reason, WorkbenchMachineId, WorkbenchRequestId,
     WorkbenchResponse, WorkbenchRevision, WorkbenchTerminalRuntime,
@@ -23,6 +24,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         terminal_limit: true,
         machine_disconnected: true,
         runtime_machines: true,
+        runtime_stops: true,
     };
     for (reason, named, older) in [
         (
@@ -78,11 +80,12 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
     }
 }
 
-/// A Client whose handshake answer lacks `terminal-runtime-machines` refuses a runtime that names
-/// machines, which would leave it without the Session's state; one that lists it reads them.
+/// A Client whose handshake answer lacks `terminal-runtime-machines` or `terminal-runtime-stops`
+/// refuses a runtime that names machines or stops, which would leave it without the Session's
+/// state; one that lists each reads that member.
 #[test]
-fn a_runtime_names_machines_only_to_a_client_that_negotiated_them() {
-    let runtime = |machines| {
+fn a_runtime_names_machines_and_stops_only_to_a_client_that_negotiated_them() {
+    let runtime = |machines, stops| {
         WorkbenchExecution::Response(WorkbenchResponse::TerminalRuntime(TerminalRuntimeResult {
             protocol_version: ProtocolVersion,
             request_id: WorkbenchRequestId::parse(&format!("{:032x}", 7)).unwrap(),
@@ -92,24 +95,35 @@ fn a_runtime_names_machines_only_to_a_client_that_negotiated_them() {
                     revision: WorkbenchRevision::new(2),
                     state: TerminalRuntimeState::Serving,
                     machines,
+                    stops,
                 },
             },
         }))
     };
-    let named = Some(vec![TerminalRuntimeMachine {
-        machine: WorkbenchMachineId::parse(&format!("{:032x}", 9)).unwrap(),
+    let machine = WorkbenchMachineId::parse(&format!("{:032x}", 9)).unwrap();
+    let machines = Some(vec![TerminalRuntimeMachine {
+        machine: machine.clone(),
         state: TerminalRuntimeMachineState::Disconnected,
     }]);
-    let negotiated = Naming {
-        runtime_machines: true,
-        ..Naming::default()
-    };
-    assert_eq!(
-        named_for_client(runtime(named.clone()), negotiated),
-        runtime(named.clone())
-    );
-    assert_eq!(
-        named_for_client(runtime(named), Naming::default()),
-        runtime(None)
-    );
+    let stops = Some(vec![TerminalRuntimeStop {
+        presentation_id: TerminalPresentationId::parse(&format!("{:032x}", 10)).unwrap(),
+        machine,
+        reason: TerminalRuntimeStopReason::Reclaimed,
+    }]);
+    for (runtime_machines, runtime_stops) in
+        [(true, true), (true, false), (false, true), (false, false)]
+    {
+        let named = Naming {
+            runtime_machines,
+            runtime_stops,
+            ..Naming::default()
+        };
+        assert_eq!(
+            named_for_client(runtime(machines.clone(), stops.clone()), named),
+            runtime(
+                machines.clone().filter(|_| runtime_machines),
+                stops.clone().filter(|_| runtime_stops)
+            )
+        );
+    }
 }

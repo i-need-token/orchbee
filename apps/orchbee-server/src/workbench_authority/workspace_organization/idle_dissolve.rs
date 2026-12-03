@@ -59,10 +59,13 @@ impl WorkbenchProjectDissolveAdmission<'_> {
                 .authority
                 .retire(&self.prepared.retained.command);
         }
-        if runtimes
-            .iter()
-            .any(|runtime| !matches!(runtime, WorkbenchTabCloseMemberRuntime::Uncreated { .. }))
-        {
+        if runtimes.iter().any(|runtime| {
+            !matches!(
+                runtime,
+                WorkbenchTabCloseMemberRuntime::Uncreated { .. }
+                    | WorkbenchTabCloseMemberRuntime::MachineStopped { .. }
+            )
+        }) {
             return self.prepared.authority.retain_rejection(
                 self.prepared.retained.command,
                 WorkbenchRejectionReason::ConfirmationRequired,

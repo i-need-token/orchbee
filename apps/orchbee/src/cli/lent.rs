@@ -1,9 +1,10 @@
-//! `lent list`: the terminals other computers' Sessions run on this computer. It reads them on this
-//! computer alone, from the remote nodes' records and one `query` to each running Terminal Host, a
-//! second time a second later when anything is lent, so each node's processor share can be told. It
-//! starts nothing and connects to no machine. A terminal of a remote node, which another computer's
-//! Session runs here, is refused before anything is read. `docs/machines.md#lent-commands` owns
-//! the rules.
+//! `lent list` and `lent close`: the terminals other computers' Sessions run on this computer. `list`
+//! reads them on this computer alone, from the remote nodes' records and one `query` to each running
+//! Terminal Host, a second time a second later when anything is lent, so each node's processor
+//! share can be told. `close` reclaims one node's terminals, as the Lent group's Reclaim does. Both
+//! act on this computer alone and connect to no machine. A terminal of a remote node, which another
+//! computer's Session runs here, is refused before anything is read or ended.
+//! `docs/machines.md#lent-commands` owns the rules.
 
 use super::{
     Failure, FailureKind, Output,
@@ -15,14 +16,15 @@ use crate::{
     invocation::{LentCommand, OutputFormat, grammar::schemas::LENT_FAILURE_ID},
     localization::Locale,
 };
-use orchbee_local_runtime::{DataRoot, lent_nodes};
+use orchbee_local_runtime::{DataRoot, NodeName, lent_nodes, reclaim_node};
 use orchbee_workbench_client::application::{
     machine_capacity::{UNKNOWN, held},
-    machine_lent::Readings,
+    machine_lent::{RECLAIM, Readings},
     machine_settings::Lent,
 };
 use serde_json::{Map, Value, json};
 use std::{
+    io,
     sync::mpsc,
     thread,
     time::{Duration, Instant},
@@ -42,8 +44,12 @@ const MAXIMUM_EXACT: u64 = 9_007_199_254_740_991;
 enum Reason {
     /// The command runs in a terminal another computer's Session runs here.
     NodeTerminal,
+    /// No remote node of that ID runs here.
+    NoNode,
     /// The data folder or its remote nodes could not be read.
     Unreadable,
+    /// Not every process of the node could be proven ended, or its record could not be written.
+    NotStopped,
     Interrupted,
     TooLarge,
     Internal,
@@ -53,7 +59,9 @@ impl Reason {
     const fn token(self) -> &'static str {
         match self {
             Self::NodeTerminal => "node-terminal",
+            Self::NoNode => "no-node",
             Self::Unreadable => "unreadable",
+            Self::NotStopped => "not-stopped",
             Self::Interrupted => "interrupted",
             Self::TooLarge => "output-too-large",
             Self::Internal => "internal",
@@ -63,7 +71,8 @@ impl Reason {
     const fn kind(self) -> FailureKind {
         match self {
             Self::NodeTerminal => FailureKind::Denied,
-            Self::Unreadable => FailureKind::CheckFailed,
+            Self::NoNode => FailureKind::NotFound,
+            Self::Unreadable | Self::NotStopped => FailureKind::CheckFailed,
             Self::Interrupted => FailureKind::Cancelled,
             Self::TooLarge => FailureKind::OutputTooLarge,
             Self::Internal => FailureKind::InternalFailure,
@@ -74,6 +83,74 @@ impl Reason {
 pub(crate) fn run(command: LentCommand, format: OutputFormat, locale: Locale) -> Output {
     match command {
         LentCommand::List => list(format, locale),
+        LentCommand::Close(node) => close(&node, format, locale),
+    }
+}
+
+/// Reclaims `node`'s terminals once, waiting at most [`RECLAIM`] for its processes to end. An
+/// interrupt is latched while the reclaim runs, which it never cuts short; one latched at any point
+/// ends the command as interrupted.
+fn close(node: &NodeName, format: OutputFormat, locale: Locale) -> Output {
+    // Another computer's Session reclaims nothing this computer lends to the others.
+    if crate::local_activation::in_remote_node() {
+        return failed(Reason::NodeTerminal, format, locale);
+    }
+    let Ok(mut signals) = ArmedSignals::arm_interrupts_latched() else {
+        return failed(Reason::Internal, format, locale);
+    };
+    let reclaimed = match signals.take() {
+        Ok(None) => reclaim(node),
+        Ok(Some(_)) => Err(Reason::Interrupted),
+        Err(_) => Err(Reason::Internal),
+    };
+    let mut finalization = None;
+    let reclaimed = match signals.finish() {
+        Ok(Finish::Clear) => reclaimed,
+        Ok(Finish::Cancelled {
+            finalization: owed, ..
+        }) => {
+            finalization = Some(owed);
+            Err(Reason::Interrupted)
+        }
+        Err(_) => Err(Reason::Internal),
+    };
+    let mut output = match reclaimed {
+        Ok(()) => closed(node, format, locale),
+        Err(reason) => failed(reason, format, locale),
+    };
+    output.finalization = finalization;
+    output
+}
+
+fn reclaim(node: &NodeName) -> Result<(), Reason> {
+    let root = DataRoot::resolve(|name| std::env::var_os(name)).map_err(|_| Reason::Unreadable)?;
+    reclaim_node(&root, node, Instant::now() + RECLAIM).map_err(|error| {
+        if error.kind() == io::ErrorKind::NotFound {
+            Reason::NoNode
+        } else {
+            Reason::NotStopped
+        }
+    })
+}
+
+fn closed(node: &NodeName, format: OutputFormat, locale: Locale) -> Output {
+    let encoded = match format {
+        OutputFormat::Json => output::encode_document(&json!({
+            "schema": "orchbee.lent.close",
+            "version": 1,
+            "source": crate::cli_outcome::local_runtime_source(),
+            "result": {"id": node.id()},
+        })),
+        OutputFormat::Text => output::encode_text(CliText::new(locale).cli_lent_closed()),
+    };
+    match encoded {
+        Ok(stdout) => Output {
+            status: 0,
+            stdout,
+            stderr: String::new(),
+            finalization: None,
+        },
+        Err(_) => failed(Reason::TooLarge, format, locale),
     }
 }
 

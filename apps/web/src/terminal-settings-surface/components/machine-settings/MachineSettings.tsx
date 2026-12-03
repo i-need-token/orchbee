@@ -12,6 +12,7 @@ import { SettingFailure } from '../setting-failure/SettingFailure';
 import { SettingsChildPage } from '../settings-child-page/SettingsChildPage';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
 import { SettingsRow } from '../settings-row/SettingsRow';
+import { LentRow } from './components/lent-row/LentRow';
 import { MachineAddDialog } from './components/machine-add-dialog/MachineAddDialog';
 import { MachinePage } from './components/machine-page/MachinePage';
 import { MachineStateWord } from './components/machine-state-word/MachineStateWord';
@@ -26,8 +27,8 @@ interface MachineSettingsProps {
  * Settings › Machines, as the TUI's: this computer, then each saved machine with its address and
  * either what it has free or its state word; Manage opens the machine's page. Below them, while
  * another computer runs terminals here, the Lent group lists each of its Sessions with how many
- * terminals run and what they use. Every sentence about a machine comes worded from the machines
- * process, so both Clients say the same thing.
+ * terminals run and what they use, and Reclaim stops them. Every sentence about a machine comes
+ * worded from the machines process, so both Clients say the same thing.
  */
 export function MachineSettings({ machines, query }: MachineSettingsProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
@@ -102,13 +103,7 @@ export function MachineSettings({ machines, query }: MachineSettingsProps): Reac
 					label={intl.formatMessage(messages.pageMachinesLentLabel)}
 				>
 					{view.lent.map((entry) => (
-						<SettingsRow
-							key={entry.node}
-							description={entry.summary}
-							label={entry.name}
-							query={query}
-							settingId={`machines.lent.${entry.node}`}
-						/>
+						<LentRow key={entry.node} lent={entry} machines={machines} query={query} />
 					))}
 				</SettingsGroup>
 			)}

@@ -928,6 +928,7 @@ fn fixed_outputs_are_far_below_the_bound() {
         CommandPath::MachineConnect,
         CommandPath::MachineDisconnect,
         CommandPath::LentList,
+        CommandPath::LentClose,
         CommandPath::ChannelSet,
         CommandPath::Update,
         CommandPath::Install,

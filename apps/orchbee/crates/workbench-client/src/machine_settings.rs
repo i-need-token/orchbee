@@ -47,6 +47,8 @@ pub struct Lent {
     pub processor: Option<u8>,
     /// The memory their processes hold for themselves, in bytes.
     pub memory: Option<u64>,
+    /// The person reclaims them: their terminals are being stopped.
+    pub reclaiming: bool,
 }
 
 impl Lent {
@@ -205,6 +207,9 @@ pub enum Request {
     Stop(String),
     /// Removes the record without stopping anything.
     Remove(String),
+    /// Reclaims the terminals one Session of another computer runs here, which the Lent group
+    /// lists: they stop, and the programs in them end.
+    Reclaim(orchbee_local_runtime::NodeName),
 }
 
 /// How a request ended, for the page's status line.
@@ -225,6 +230,8 @@ pub enum Outcome {
     PasswordForgotten,
     NoPasswordSaved,
     ForgetFailed,
+    /// Not every terminal of the Lent group's Session could be proven stopped.
+    ReclaimFailed(Lent),
 }
 
 /// Names in natural order: case aside, digit runs compare by value, so `build-2` comes before

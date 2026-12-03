@@ -60,9 +60,15 @@ impl Editor {
             self.redraw();
             return None;
         }
-        if page.machines.confirm_stop {
+        if page.machines.confirming() {
             if matches!(edit, Edit::Activate) {
-                self.activate_machine_row(Row::MachineStop);
+                // A reclaim asks on its Lent row, which keeps the focus while it asks.
+                let row = if page.machines.confirm_stop {
+                    Row::MachineStop
+                } else {
+                    page.row
+                };
+                self.activate_machine_row(row);
             }
             return None;
         }
@@ -251,7 +257,7 @@ impl Editor {
                 // A dropped filter draft gives the list back its committed filter.
                 page.follow_machines(self.machines.facts());
             }
-            State::Open(page) if page.machines.confirm_stop => page.machines.confirm_stop = false,
+            State::Open(page) if page.machines.confirming() => page.machines.cancel_confirmation(),
             State::Open(page) if page.confirm_delete => page.confirm_delete = false,
             State::Open(page) if page.picker.is_some() => page.picker = None,
             State::Open(page) if page.searching && !page.filter.text().is_empty() => {
@@ -556,7 +562,7 @@ impl Editor {
         let State::Open(page) = &mut self.state else {
             return None;
         };
-        if page.token != token || !page.drawn || page.confirm_delete || page.machines.confirm_stop {
+        if page.token != token || !page.drawn || page.confirm_delete || page.machines.confirming() {
             return None;
         }
         let maximum = page.total_lines().saturating_sub(page.visible_rows.max(1));
@@ -583,7 +589,7 @@ impl Editor {
             || !page.drawn
             || page.text.is_some()
             || page.confirm_delete
-            || page.machines.confirm_stop
+            || page.machines.confirming()
             || page.picker.is_some()
             || !page.rows().contains(&row)
         {
@@ -615,7 +621,7 @@ impl Editor {
         if !page.drawn {
             return None;
         }
-        let idle = page.text.is_none() && !page.confirm_delete && !page.machines.confirm_stop;
+        let idle = page.text.is_none() && !page.confirm_delete && !page.machines.confirming();
         match control {
             Control::Search if idle && page.page == Page::General => {
                 page.picker = None;

@@ -288,6 +288,7 @@ fn a_node_channel_starts_the_node_worker_and_a_later_one_replaces_it() {
                 .and_then(|commit| SourceCommit::parse(commit).ok()),
             computer: None,
             label: None,
+            reclaimed: false,
         })
     };
     let mut hub = Hub::start_in_connection_job(&fixture);

@@ -531,6 +531,38 @@ impl Locale {
         label.map_or_else(|| state.to_owned(), |label| format!("{label} · {state}"))
     }
 
+    /// The state a terminal shows once `machine` stopped it for good, as a reclaim there stops it,
+    /// after its Tab's label when it has one; `machine` is the saved machine's name, `None` for
+    /// one saved under no name this Client knows.
+    pub(crate) fn terminal_machine_stopped(
+        self,
+        label: Option<&str>,
+        machine: Option<&str>,
+    ) -> String {
+        let state = match (self, machine) {
+            (Self::EnUs, Some(machine)) => format!("Stopped by {machine}"),
+            (Self::EnUs, None) => "Stopped by its machine".to_owned(),
+            (Self::ZhCn, Some(machine)) => format!("被 {machine} 停止"),
+            (Self::ZhCn, None) => "被所在的机器停止".to_owned(),
+        };
+        label.map_or_else(|| state.clone(), |label| format!("{label} · {state}"))
+    }
+
+    /// What a stop by `machine` means: its person reclaimed the terminals there, their programs
+    /// ended, and a new terminal there borrows the machine again.
+    pub(crate) fn terminal_machine_stopped_description(self, machine: Option<&str>) -> String {
+        match (self, machine) {
+            (Self::EnUs, Some(machine)) => format!(
+                "{machine} reclaimed these terminals, and the programs in them ended. A new terminal on {machine} borrows it again."
+            ),
+            (Self::EnUs, None) => "Their machine reclaimed these terminals, and the programs in them ended. A new terminal on that machine borrows it again.".to_owned(),
+            (Self::ZhCn, Some(machine)) => format!(
+                "{machine} 收回了这些终端，里面的程序已经结束。在 {machine} 上新开终端会再次借用它。"
+            ),
+            (Self::ZhCn, None) => "所在的机器收回了这些终端，里面的程序已经结束。在那台机器上新开终端会再次借用它。".to_owned(),
+        }
+    }
+
     /// What reconnecting means for the programs and for what the person types.
     pub(crate) const fn terminal_reconnecting_description(self) -> &'static str {
         match self {

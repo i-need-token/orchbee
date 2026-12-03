@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
 	SessionIdSchema,
+	TerminalPresentationIdSchema,
 	WorkbenchMachineIdSchema,
 	WorkbenchRequestIdSchema,
 	WorkbenchRevisionSchema,
@@ -9,6 +10,13 @@ import {
 
 /** The most machines a runtime names: a Session's catalog holds no more. */
 const MACHINES_MAX = 64;
+/** The most stopped Presentations a runtime names: a Session holds no more terminals. */
+const STOPS_MAX = 1024;
+/**
+ * Exact encoded bound of a `workbench.terminal-runtime.result` document: the envelope at its longest
+ * spelling with 64 machines and 1024 stops, as the Rust binding declares it.
+ */
+export const WORKBENCH_MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES = 127_639;
 
 const TerminalRuntimeMachineSchema = z
 	.strictObject({
@@ -18,6 +26,19 @@ const TerminalRuntimeMachineSchema = z
 		 * person disconnected the machine, `given-up` once the Server stopped reaching the node.
 		 */
 		state: z.enum(['reconnecting', 'disconnected', 'given-up']),
+	})
+	.readonly();
+
+const TerminalRuntimeStopSchema = z
+	.strictObject({
+		presentationId: TerminalPresentationIdSchema,
+		/** The machine whose remote node ran the terminal. */
+		machine: WorkbenchMachineIdSchema,
+		/**
+		 * `reclaimed` once the machine's person reclaimed that node: the program ended there, and
+		 * nothing starts it again.
+		 */
+		reason: z.enum(['reclaimed']),
 	})
 	.readonly();
 
@@ -40,6 +61,19 @@ const WorkbenchTerminalRuntimeSchema = z
 			.max(MACHINES_MAX)
 			.refine(
 				(machines) => new Set(machines.map(({ machine }) => machine)).size === machines.length,
+			)
+			.readonly()
+			.optional(),
+		/**
+		 * Each Presentation whose terminal a machine stopped for good, each once; sent only to a
+		 * Client whose handshake answer lists `terminal-runtime-stops`. A change of them alone keeps
+		 * the revision.
+		 */
+		stops: z
+			.array(TerminalRuntimeStopSchema)
+			.max(STOPS_MAX)
+			.refine(
+				(stops) => new Set(stops.map(({ presentationId }) => presentationId)).size === stops.length,
 			)
 			.readonly()
 			.optional(),

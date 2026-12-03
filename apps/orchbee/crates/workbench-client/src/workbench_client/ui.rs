@@ -60,8 +60,8 @@ use crate::{
 use orchbee_client_server_protocol::{ControlInput, Geometry, TerminalViewerAction};
 use orchbee_workbench_protocol::{
     ProtocolVersion, TerminalRuntimeMachine, TerminalRuntimeMachineState, TerminalRuntimeState,
-    WorkbenchAction, WorkbenchCommand, WorkbenchLabel, WorkbenchPanelId, WorkbenchTabId,
-    WorkbenchTabMoveDirection, WorkbenchTerminalGeometry,
+    TerminalRuntimeStop, WorkbenchAction, WorkbenchCommand, WorkbenchLabel, WorkbenchMachineId,
+    WorkbenchPanelId, WorkbenchTabId, WorkbenchTabMoveDirection, WorkbenchTerminalGeometry,
 };
 use std::sync::Arc;
 
@@ -367,6 +367,10 @@ pub struct WorkbenchClientView<'a> {
     terminal_runtime: TerminalRuntimeState,
     /// Each machine whose remote node serves none of the Session's terminals, and why.
     terminal_machines: &'a [TerminalRuntimeMachine],
+    /// Each Presentation whose terminal a machine stopped for good.
+    terminal_stops: &'a [TerminalRuntimeStop],
+    /// The saved machines, which name a machine in what a stop says; set at each draw.
+    machines: Option<&'a crate::machine_picker::Picker>,
     /// Whether the new-Tab menu offers more than `[+]`'s own click, so `[v]` beside it opens it.
     new_tab_menu: bool,
     /// Whether the child creation menu offers more than `[+ Child terminal]`'s own click on this
@@ -414,6 +418,31 @@ impl<'a> WorkbenchClientView<'a> {
             .iter()
             .find(|named| &named.machine == machine)
             .map(|named| named.state)
+    }
+
+    /// The stop of the terminal the active Tab's `panel` shows, once a machine stopped it for good;
+    /// `None` where the Server names no stop.
+    pub(crate) fn machine_stop(&self, panel: &WorkbenchPanelId) -> Option<&'a TerminalRuntimeStop> {
+        let presentation = self.state.as_ref()?.shown_presentation_id(panel)?;
+        self.terminal_stops
+            .iter()
+            .find(|stop| &stop.presentation_id == presentation)
+    }
+
+    /// The stop of the focused Panel's terminal, once a machine stopped it for good.
+    pub(crate) fn focused_machine_stop(&self) -> Option<&'a TerminalRuntimeStop> {
+        self.machine_stop(self.focus_panel_id()?)
+    }
+
+    /// The name `machine` shows under in the saved machines, or `None` where none is saved under
+    /// its ID.
+    pub(crate) fn machine_label(&self, machine: &WorkbenchMachineId) -> Option<String> {
+        self.machines?.label_of(machine.as_str())
+    }
+
+    /// Names the saved machines for what a stop says; the draw sets it.
+    pub fn set_machine_picker(&mut self, machines: &'a crate::machine_picker::Picker) {
+        self.machines = Some(machines);
     }
 
     pub(crate) fn launch_failure(
@@ -1449,6 +1478,8 @@ impl<'a> WorkbenchClientView<'a> {
             update: None,
             terminal_runtime: TerminalRuntimeState::Serving,
             terminal_machines: &[],
+            terminal_stops: &[],
+            machines: None,
             new_tab_menu: false,
             child_menu: false,
         }
@@ -1500,6 +1531,8 @@ impl<'a> WorkbenchClientView<'a> {
             update: None,
             terminal_runtime: TerminalRuntimeState::Serving,
             terminal_machines: &[],
+            terminal_stops: &[],
+            machines: None,
             new_tab_menu: false,
             child_menu: false,
         }
@@ -1649,6 +1682,9 @@ pub(super) struct WorkbenchClientUi {
     /// The machines whose remote node serves none of the Session's terminals, as the stream last
     /// reported them.
     terminal_machines: Vec<TerminalRuntimeMachine>,
+    /// The Presentations whose terminal a machine stopped for good, as the stream last reported
+    /// them.
+    terminal_stops: Vec<TerminalRuntimeStop>,
     /// The Server serves again after a replacement: the shown Tab re-attaches at once.
     runtime_reattach: bool,
     /// The Server serves again: the composition reopens the title streams it closed.
@@ -1801,6 +1837,7 @@ impl WorkbenchClientUi {
             terminal_runtime: Default::default(),
             terminal_runtime_state: TerminalRuntimeState::Serving,
             terminal_machines: Vec::new(),
+            terminal_stops: Vec::new(),
             runtime_reattach: false,
             runtime_served: false,
             worktrees: worktree_launch::Coordinator::default(),
@@ -1940,6 +1977,8 @@ impl WorkbenchClientUi {
             update: self.update_version.as_deref(),
             terminal_runtime: self.terminal_runtime_state,
             terminal_machines: &self.terminal_machines,
+            terminal_stops: &self.terminal_stops,
+            machines: None,
             // `[v]` is painted only beside a current Workspace's `[+]`, so this skips the
             // new-Tab menu's own Workspace check, which reads this view. On another machine the
             // menu holds that machine's System shell alone, `[+]`'s own click.
@@ -2735,16 +2774,32 @@ impl WorkbenchClientUi {
             })
     }
 
+    /// Whether a machine stopped the terminal of the focused Panel for good.
+    pub(super) fn focused_machine_stopped(&self) -> bool {
+        self.state.as_ref().is_some_and(|state| {
+            state
+                .focus_panel_id()
+                .and_then(|panel| state.shown_presentation_id(panel))
+                .is_some_and(|presentation| {
+                    self.terminal_stops
+                        .iter()
+                        .any(|stop| &stop.presentation_id == presentation)
+                })
+        })
+    }
+
     pub(super) fn forward(&mut self, input: &[u8]) -> bool {
         // A held restore has no terminal; its focused placeholder owns its own keys.
         if let Some(consumed) = self.held_restore_key(input) {
             return consumed;
         }
         // While the Server replaces its Worker, or once it gave up, or while the shown Workspace's
-        // machine serves none of its terminals, what is typed is dropped, never held or sent; the
-        // status already says why, so no refusal notice follows.
+        // machine serves none of its terminals, or once a machine stopped the focused terminal for
+        // good, what is typed is dropped, never held or sent; the status already says why, so no
+        // refusal notice follows.
         if self.terminal_runtime_state != TerminalRuntimeState::Serving
             || self.shown_machine_unreachable()
+            || self.focused_machine_stopped()
         {
             return true;
         }

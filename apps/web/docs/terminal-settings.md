@@ -398,7 +398,9 @@ Machines appears only where the host reports saved machines, which today is the 
 once its machines process sends a first view; its rows and every sentence about a machine are the
 TUI's Settings › Machines, worded by that process ([contract](../../orchbee/docs/machines.md#desktop-machines-process)),
 and Manage opens a machine's page. While another computer runs terminals here, the TUI's
-[Lent](../../orchbee/docs/machines.md#lent) group follows the card, its rows worded by that process.
+[Lent](../../orchbee/docs/machines.md#lent) group follows the card, its rows worded by that process;
+Reclaim at a row's end first puts what stops in place of the numbers, in the warning tone, with Not
+now and Reclaim.
 Add machine…, the card's last line, opens a Dialog with the TUI's Add
 Machine form: the color before the address, the SSH config hosts below it, which Down and Up
 highlight and Enter or a click takes into the address, and the checks named as they run;

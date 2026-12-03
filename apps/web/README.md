@@ -124,6 +124,13 @@ terminal freezes and drops typed input as above, pauses its own retries, and att
 the node serves again. Terminals on this computer or on other machines are unaffected, and the
 Session's own state speaks over the machine's.
 
+To a Session whose handshake answer lists `terminal-runtime-stops`, the same read also names each
+Presentation whose terminal a machine stopped for good, and that terminal follows the TUI's
+[stopped terminal](../orchbee/docs/native-panel-lifecycle.md#stopped-terminal): it keeps its last
+frame and reads Stopped by and the saved machine's name, which the desktop window takes from its
+machines process, else Stopped by its machine, with the description. It drops typed input, never
+retries or attaches, and its Tab, Panel or Workspace closes without asking.
+
 The recovery controller reserves each opening attempt before notifying observers or acquiring its
 request. Synchronous retention, resumption, or disposal cannot overwrite a replacement attempt, leak
 a late request result, or continue promotion after its owner retires. Resource ownership moves

@@ -475,6 +475,20 @@ terminal of the Session. Every change is made
 under one lock, and a loss or a give-up names the node only while the Worker it concerns is the
 one that served it last, so a late loss or event never names a node that serves again.
 
+A machine whose person [reclaimed](../orchbee/docs/machines.md#lent) the node ended every terminal
+of the Session there, and refuses the node's starts with `reclaimed` until one says that the
+Session recorded that. The Server then takes those terminals as gone for good: the bindings the
+node's last Worker served read unavailable and are marked stopped by the machine, the machine is no
+longer named, and each Presentation of the node's Workspaces that would start there again is
+recorded stopped with the reason `reclaimed`. The Workbench keeps the stops without a revision, the
+[terminal runtime](#terminal-runtime) names them, and the checkpoint saves them as
+[`machineStops`](docs/workbench-checkpoint.md#machine-stops), so no Server starts such a
+Presentation again; a Close of one publishes without its terminal and does not ask
+([stopped remote terminal](docs/terminal-tab-close.md#stopped-remote-terminal)). Nothing reaches
+the node again on its own. Once a saved checkpoint holds the stops, within 10 seconds, the node's
+next start, which a terminal created on the machine makes, says so, and the node starts afresh with
+nothing to adopt; a start refused before that learns of the reclaim again.
+
 ## Cold adoption
 
 A Server can start for a generation that kept its predecessor's running Terminal Host:
@@ -1822,7 +1836,10 @@ rereads the state once and sends a frame only when the bytes changed, so a slow 
 latest state rather than a backlog. The Server advertises the read as the `client-server`
 capability `terminal-runtime`, and names the machines only to a Client whose handshake answer lists
 `terminal-runtime-machines`, which release builds withhold; for any other Client the connection
-leaves them out.
+leaves them out. It also names each Presentation whose terminal a machine stopped for good, at most
+1,024, which [remote node loss](#remote-node-loss) records on the Workbench: a change of them wakes
+the watchers and keeps the revision, and only a Client whose handshake answer lists
+`terminal-runtime-stops`, which release builds withhold as well, is sent them.
 
 ## Agent start delivery
 

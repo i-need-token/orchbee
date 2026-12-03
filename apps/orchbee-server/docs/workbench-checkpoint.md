@@ -157,6 +157,22 @@ Worker and to current members, one per terminal. When recording is off the runti
 observation set and capture writes no rows, pending ones included. Removed members disappear.
 [Agent session resume](agent-session-resume.md) owns which live reference the runtime supplies.
 
+### Machine stops
+
+`machineStops` lists each Presentation whose terminal a machine stopped for good, as
+[remote node loss](../README.md#remote-node-loss) records a reclaim: its `presentationId`, the
+`machine` whose remote node ran it and the `reason`, which is `reclaimed`. Each row names a distinct
+member Presentation, and there are at most 1,024; a non-member, a repeated Presentation, an unknown
+reason or field, or a longer list rejects the entire document. The writer emits the list only when
+it holds a row, so a Session that never had one writes what earlier builds read, and an omitted
+list reads as empty. Reconstruction keeps the rows on `WorkbenchAuthority`, so neither startup nor
+a node that serves again starts such a Presentation, and capture writes the stops of current
+members only, so a closed Presentation's stop goes with it.
+
+Recording a stop advances no Workbench revision. The running saver also watches the count of the
+stops' changes and saves either after its debounce, and each save reports the count it holds, for
+which a reclaim's acknowledgment to the machine waits.
+
 ### Recent Agents
 
 `recentAgents` is the Session's Recent list: at most 8 startable provider ids, newest first, each

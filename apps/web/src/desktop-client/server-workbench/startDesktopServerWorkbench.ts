@@ -541,6 +541,8 @@ async function run(
 			bootstrap.negotiatedCapabilities,
 			'follow-terminal-runtime',
 		),
+		machineLabel: (machine) =>
+			machines.getSnapshot()?.machines.find((saved) => saved.machine === machine)?.label ?? null,
 		// Electron names the window after its page, which the taskbar and window switcher show.
 		titleWindow: targetWindow,
 	});

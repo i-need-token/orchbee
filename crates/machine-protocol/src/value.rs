@@ -474,6 +474,9 @@ name_enum!(
         LinkLost = "link-lost",
         /// `node`: the node would run another release than the one the opener names.
         VersionMismatch = "version-mismatch",
+        /// `node`: the machine's person reclaimed the node, and no open said since that the
+        /// Session recorded it; nothing started.
+        Reclaimed = "reclaimed",
         /// A reason this build does not know for the channel.
         Unknown = "unknown",
     }

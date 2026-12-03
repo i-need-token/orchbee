@@ -1,9 +1,11 @@
-//! The `workbench.terminal-runtime` read: it answers from the Session's terminal-runtime state, and
-//! its State stream follows that state's own changes, never commits or terminal output. A change
-//! wakes every watching Client connection, whose dispatcher reads the state once and sends a frame
-//! only when its bytes changed, so a slow Client receives the latest state rather than a backlog.
-//! The answer names the machines whose remote node serves no terminal; the Client connection
-//! leaves them out for a Client whose handshake answer does not list `terminal-runtime-machines`.
+//! The `workbench.terminal-runtime` read: it answers from the Session's terminal-runtime state and
+//! the Presentations the Workbench keeps whose terminal a machine stopped, and its State stream
+//! follows their own changes, never commits or terminal output. A change wakes every watching
+//! Client connection, whose dispatcher reads the state once and sends a frame only when its bytes
+//! changed, so a slow Client receives the latest state rather than a backlog. The answer names the
+//! machines whose remote node serves no terminal and the stopped Presentations; the Client
+//! connection leaves each out for a Client whose handshake answer does not list
+//! `terminal-runtime-machines` or `terminal-runtime-stops`.
 use super::LocalTerminalService;
 use crate::terminal_runtime::{MachineRuntimeState, TerminalRuntimeState as State};
 use orchbee_server::SessionChangeSignal;
@@ -27,6 +29,11 @@ impl LocalTerminalService {
         let outcome = match self.workbench_session_matches(&request.session_id) {
             Some(true) => {
                 let current = self.terminal_runtime.current();
+                let stops = self
+                    .coordinator
+                    .lock()
+                    .map(|coordinator| coordinator.machine_stops())
+                    .unwrap_or_default();
                 Outcome::Current {
                     runtime: WorkbenchTerminalRuntime {
                         revision: WorkbenchRevision::new(current.revision.get()),
@@ -55,6 +62,7 @@ impl LocalTerminalService {
                                 })
                                 .collect(),
                         ),
+                        stops: Some(stops),
                     },
                 }
             }

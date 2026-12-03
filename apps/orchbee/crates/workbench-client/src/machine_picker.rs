@@ -468,6 +468,15 @@ impl Default for Picker {
     }
 }
 impl Picker {
+    /// The name of the saved machine whose ID is `machine`, as the sidebar shows it; none for a
+    /// machine no longer saved.
+    pub(crate) fn label_of(&self, machine: &str) -> Option<String> {
+        self.rows
+            .iter()
+            .find(|row| matches!(&row.choice, Choice::Remote(id) if id.as_str() == machine))
+            .map(|row| crate::machine_overview::display_label(&row.label))
+            .filter(|label| !label.is_empty())
+    }
     /// The color of the saved machine `choice` names; none for this computer or a machine no
     /// longer saved.
     pub(crate) fn machine_color(&self, choice: &Choice) -> Option<MachineColor> {

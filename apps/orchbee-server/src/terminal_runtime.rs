@@ -1,14 +1,15 @@
 //! The Session's terminal-runtime state: whether a Worker serves its terminals, the Server is
 //! replacing a lost one, or it gave up, and each machine whose remote node serves none of its
 //! terminals there now. The Worker replacement sets the state and the remote nodes the machines;
-//! the `workbench.terminal-runtime` read answers from both and its State streams follow them.
+//! the `workbench.terminal-runtime` read answers from both, and from the Presentations the
+//! Workbench keeps whose terminal a machine stopped for good, and its State streams follow them.
 //!
 //! The state starts `Serving` at revision 1, and the revision advances by one on each change of the
 //! state, so a reader that saw a revision knows whether the state changed since. A change of the
-//! machines alone keeps the revision: a Client takes a later serving revision to mean that its
-//! Worker was replaced. Setting what is already held changes nothing. Watchers are woken after the
-//! lock is released and are held weakly, so a closed Client connection leaves nothing behind and a
-//! change never waits on one.
+//! machines or the stops alone keeps the revision: a Client takes a later serving revision to mean
+//! that its Worker was replaced. Setting what is already held changes nothing. Watchers are woken
+//! after the lock is released and are held weakly, so a closed Client connection leaves nothing
+//! behind and a change never waits on one.
 use orchbee_server::{SessionChangeSignal, SessionChangeSource};
 use orchbee_workbench_protocol::{TERMINAL_RUNTIME_MACHINES_MAX, WorkbenchMachineId};
 use std::{
@@ -118,6 +119,12 @@ impl TerminalRuntime {
     /// Why `machine`'s remote node serves none of the terminals there, while it does not.
     pub(crate) fn machine(&self, machine: &WorkbenchMachineId) -> Option<MachineRuntimeState> {
         self.lock().machines.get(machine).copied()
+    }
+
+    /// Wakes every watcher after the Workbench's stopped Presentations changed, which keeps the
+    /// revision.
+    pub(crate) fn machine_stops_changed(&self) {
+        self.watchers.notify_terminal_runtime();
     }
 
     /// The state as it stands.

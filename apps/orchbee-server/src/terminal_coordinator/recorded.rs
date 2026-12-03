@@ -152,6 +152,7 @@ impl TerminalCoordinator {
                 recorded_stop: recorded
                     .stop
                     .then_some(super::recorded_stops::RecordedStopState::Untried),
+                machine_stopped: false,
                 authorization,
                 completion_seal: Arc::new(TerminalCompletionSeal),
                 deferred: recorded.deferred,

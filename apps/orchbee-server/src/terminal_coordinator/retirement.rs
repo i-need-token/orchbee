@@ -90,6 +90,8 @@ impl TerminalCoordinator {
             {
                 None
             }
+            // Its machine ended the terminal and its Worker, which kept no record to forget.
+            (None, TerminalPhase::Unavailable(Some(_))) if binding.machine_stopped => None,
             _ => return false,
         };
         let reference = reference.clone();
@@ -116,6 +118,35 @@ impl TerminalCoordinator {
             })
             .map(|binding| binding.authorization)
             .collect()
+    }
+
+    /// Marks the Workbench binding of `terminal_id` on `worker_id`, whose terminal its Host no
+    /// longer runs, as one its remote node's machine stopped for good; whether one is now.
+    pub(crate) fn stop_gone_for_good(
+        &mut self,
+        terminal_id: TerminalId,
+        worker_id: WorkerId,
+    ) -> bool {
+        let Some(binding) = self.bindings.values_mut().find(|binding| {
+            !binding.popup_owned
+                && binding.authorization.terminal_id() == terminal_id
+                && binding.authorization.worker_id() == worker_id
+                && matches!(binding.phase, TerminalPhase::Unavailable(Some(_)))
+        }) else {
+            return false;
+        };
+        binding.machine_stopped = true;
+        true
+    }
+
+    /// Whether the machine of the Workbench binding of `terminal_id` on `worker_id` stopped its
+    /// terminal for good.
+    pub(crate) fn machine_stopped(&self, terminal_id: TerminalId, worker_id: WorkerId) -> bool {
+        self.bindings.values().any(|binding| {
+            binding.machine_stopped
+                && binding.authorization.terminal_id() == terminal_id
+                && binding.authorization.worker_id() == worker_id
+        })
     }
 
     /// Retires the Workbench binding of `terminal_id` on `worker_id` whose terminal its Host no

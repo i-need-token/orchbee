@@ -196,7 +196,8 @@ impl WorkbenchAuthority {
     /// connects as `worker`: those a Server binds again to the terminals that node kept running,
     /// and then those it starts there again once the node serves, with each Presentation that
     /// still shows one of `gone`, a terminal the node no longer runs, which a fresh Presentation
-    /// replaces. Each names its Workspace's folder on the machine when its Workspace is there.
+    /// replaces. Each names its Workspace's folder on the machine when its Workspace is there. A
+    /// Presentation whose terminal a machine stopped is none of them.
     pub fn node_restoration_targets(
         &self,
         machine: &WorkbenchMachineId,
@@ -233,7 +234,7 @@ impl WorkbenchAuthority {
 
     /// Adds to `targets` each Presentation of `context`, whose Workspace places terminals on
     /// `workspace`, that runs where `source` restores and is unbound or shows one of its gone
-    /// terminals, bound on its Worker in `folder`.
+    /// terminals, bound on its Worker in `folder`; never one whose terminal a machine stopped.
     fn push_targets(
         &self,
         targets: &mut Vec<WorkbenchRestoreTarget>,
@@ -259,7 +260,9 @@ impl WorkbenchAuthority {
                         .binding
                         .as_ref()
                         .filter(|shown| gone.contains(shown));
-                    if presentation.binding.is_none() || replaces.is_some() {
+                    if (presentation.binding.is_none() || replaces.is_some())
+                        && !self.machine_stopped(&presentation.presentation_id)
+                    {
                         targets.push(WorkbenchRestoreTarget {
                             session_id: snapshot.session_id.clone(),
                             worker: worker.clone(),
@@ -285,9 +288,10 @@ impl WorkbenchAuthority {
         }
     }
 
-    /// Each remote machine some unbound Presentation runs its terminal on, a terminal the Session
-    /// no longer runs there, which it starts there again once the node serves; with the Worker id
-    /// the Session's Directories name for that machine's node, if any.
+    /// Each remote machine some unbound Presentation whose terminal no machine stopped runs its
+    /// terminal on, a terminal the Session no longer runs there, which it starts there again once
+    /// the node serves; with the Worker id the Session's Directories name for that machine's node,
+    /// if any.
     #[must_use]
     pub fn nodes_to_reopen(&self) -> Vec<(WorkbenchMachineId, Option<WorkerId>)> {
         let snapshot = self.snapshot();
@@ -301,6 +305,7 @@ impl WorkbenchAuthority {
                     &tab.root,
                     &mut |_, presentation| {
                         if presentation.binding.is_none()
+                            && !self.machine_stopped(&presentation.presentation_id)
                             && let WorkbenchPlacement::Machine(machine) =
                                 presentation.placement(&workspace)
                         {

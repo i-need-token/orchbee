@@ -159,6 +159,9 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.machines.lent.label': 'Lent',
 	'terminal.settings.page.machines.lent.description':
 		'Terminals other computers run here. Orchbee doesn’t show what’s in them, but people signed in to this computer can still see and end them like any other process.',
+	'terminal.settings.page.machines.lent.reclaim': 'Reclaim',
+	'terminal.settings.page.machines.lent.notNow': 'Not now',
+	'terminal.settings.page.machines.lent.reclaiming': 'Reclaiming…',
 	'terminal.settings.page.about.version.label': 'Version',
 	'terminal.settings.page.about.build.release': 'Release build',
 	'terminal.settings.page.about.build.test': 'Test build',

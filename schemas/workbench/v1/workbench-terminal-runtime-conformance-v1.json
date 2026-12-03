@@ -353,6 +353,53 @@
 			}
 		},
 		{
+			"name": "stops",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"stops": [
+							{
+								"presentationId": "00000000000000000000000000000021",
+								"machine": "0000000000000000000000000000000a",
+								"reason": "reclaimed"
+							},
+							{
+								"presentationId": "00000000000000000000000000000022",
+								"machine": "0000000000000000000000000000000a",
+								"reason": "reclaimed"
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "no-stops",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"stops": []
+					}
+				}
+			}
+		},
+		{
 			"name": "reconnecting",
 			"direction": "response",
 			"document": {
@@ -1097,6 +1144,153 @@
 				}
 			},
 			"boundary": "semantic"
+		},
+		{
+			"name": "stop-unknown-reason",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"stops": [
+							{
+								"presentationId": "00000000000000000000000000000021",
+								"machine": "0000000000000000000000000000000a",
+								"reason": "closed"
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "stop-with-member",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"stops": [
+							{
+								"presentationId": "00000000000000000000000000000021",
+								"machine": "0000000000000000000000000000000a",
+								"reason": "reclaimed",
+								"label": "x"
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "stop-without-reason",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"stops": [
+							{
+								"presentationId": "00000000000000000000000000000021",
+								"machine": "0000000000000000000000000000000a"
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "stop-not-an-identity",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"stops": [
+							{
+								"presentationId": "not-an-identity",
+								"machine": "0000000000000000000000000000000a",
+								"reason": "reclaimed"
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "stops-not-a-list",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"stops": {
+							"presentationId": "00000000000000000000000000000021",
+							"machine": "0000000000000000000000000000000a",
+							"reason": "reclaimed"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "presentation-stopped-twice",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.terminal-runtime.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"runtime": {
+						"revision": "3",
+						"state": "serving",
+						"stops": [
+							{
+								"presentationId": "00000000000000000000000000000021",
+								"machine": "0000000000000000000000000000000a",
+								"reason": "reclaimed"
+							},
+							{
+								"presentationId": "00000000000000000000000000000021",
+								"machine": "0000000000000000000000000000000a",
+								"reason": "reclaimed"
+							}
+						]
+					}
+				}
+			}
 		}
 	]
 }

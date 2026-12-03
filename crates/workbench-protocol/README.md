@@ -438,9 +438,12 @@ formed; the row model that must produce its rows belongs to the native Client.
 OBWP kinds 77/78. The request names only the Session; an outcome is `current` with a
 `WorkbenchTerminalRuntime` (a nonzero revision and a `TerminalRuntimeState` of `serving`,
 `reconnecting` or `given-up`, and, for a Client that negotiated them, `machines` of
-`TerminalRuntimeMachine`) or `failed` with `denied` or `unavailable`.
-`TerminalRuntimeResult::validate` refuses revision zero, more than `TERMINAL_RUNTIME_MACHINES_MAX`
-machines and a machine named twice; both keep the 16 KiB intent cap. Exact request/Session
+`TerminalRuntimeMachine` and `stops` of `TerminalRuntimeStop`) or `failed` with `denied` or
+`unavailable`. `TerminalRuntimeResult::validate` refuses revision zero, more than
+`TERMINAL_RUNTIME_MACHINES_MAX` machines, a machine named twice, more than
+`TERMINAL_RUNTIME_STOPS_MAX` stops and a Presentation stopped twice. The request keeps the 16 KiB
+intent cap, and the result `MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES`, its exact longest
+encoding, which a test builds. Exact request/Session
 correlation is mandatory, and the read changes no Workbench state. The
 [schema and shared corpus](../../schemas/workbench/README.md#session-terminal-runtime-reads) cover
 both Rust and TypeScript; the [Server](../../apps/orchbee-server/README.md#terminal-runtime) owns

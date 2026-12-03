@@ -1492,6 +1492,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::WorktreeRemove,
             CommandPath::Uninstall,
             CommandPath::MachineRemove,
+            CommandPath::LentClose,
         ],
         role: OptionRole::Business,
         value: None,

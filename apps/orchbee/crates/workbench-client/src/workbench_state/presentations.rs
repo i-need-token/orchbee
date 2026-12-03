@@ -106,6 +106,15 @@ impl WorkbenchClientState {
             .is_some_and(|panel| self.selected_presentation(panel).held_directory().is_some())
     }
 
+    /// The Presentation the active Tab's Panel `id` shows.
+    pub(crate) fn shown_presentation_id(
+        &self,
+        id: &WorkbenchPanelId,
+    ) -> Option<&orchbee_workbench_protocol::TerminalPresentationId> {
+        self.active_tab_panel(id)
+            .map(|panel| self.selected_presentation(panel).presentation_id())
+    }
+
     fn active_tab_panel(&self, id: &WorkbenchPanelId) -> Option<&ClientPanel> {
         self.active()
             .and_then(|active| self.cache.tabs().get(active.index()))

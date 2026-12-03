@@ -18,7 +18,14 @@
 			"additionalProperties": false,
 			"properties": {
 				"kind": {
-					"enum": ["denied", "check-failed", "cancelled", "output-too-large", "internal-failure"]
+					"enum": [
+						"denied",
+						"not-found",
+						"check-failed",
+						"cancelled",
+						"output-too-large",
+						"internal-failure"
+					]
 				},
 				"details": {
 					"type": "object",
@@ -29,7 +36,15 @@
 							"const": "lent"
 						},
 						"reason": {
-							"enum": ["node-terminal", "unreadable", "interrupted", "output-too-large", "internal"]
+							"enum": [
+								"node-terminal",
+								"no-node",
+								"unreadable",
+								"not-stopped",
+								"interrupted",
+								"output-too-large",
+								"internal"
+							]
 						}
 					}
 				}

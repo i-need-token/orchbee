@@ -23,6 +23,10 @@ pub(crate) enum MachineText {
     Forget,
     Stop,
     Remove,
+    /// A Lent row's button.
+    Reclaim,
+    /// A Lent row's line while its terminals are being stopped.
+    Reclaiming,
 }
 
 impl Locale {
@@ -42,6 +46,10 @@ impl Locale {
             (Self::ZhCn, MachineText::Stop) => "停止",
             (Self::EnUs, MachineText::Remove) => "Remove",
             (Self::ZhCn, MachineText::Remove) => "移除",
+            (Self::EnUs, MachineText::Reclaim) => "Reclaim",
+            (Self::ZhCn, MachineText::Reclaim) => "收回",
+            (Self::EnUs, MachineText::Reclaiming) => "Reclaiming…",
+            (Self::ZhCn, MachineText::Reclaiming) => "正在收回…",
         }
     }
 
@@ -355,6 +363,7 @@ impl Locale {
             (_, Outcome::ForgetFailed) => self
                 .machine_remember_text(RememberText::ForgetFailed)
                 .to_owned(),
+            (_, Outcome::ReclaimFailed(lent)) => self.lent_reclaim_failed(lent),
         }
     }
 }

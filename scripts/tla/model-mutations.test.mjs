@@ -324,6 +324,14 @@ const cases = [
 		/Invariant RunsOnce is violated/u,
 		'config',
 	],
+	[
+		'remote-node-lifecycle',
+		'a reclaim leaves a terminal the Session would start there again, which it then reopens',
+		'ReclaimsLost = TRUE',
+		'ReclaimsLost = FALSE',
+		/Invariant ReclaimIsFinal is violated/u,
+		'config',
+	],
 ];
 
 describe('protocol mutation counterexamples', { concurrency: 3 }, () => {

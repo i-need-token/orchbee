@@ -40,6 +40,7 @@ import {
 import {
 	TerminalRuntimeRequestSchema,
 	TerminalRuntimeResultSchema,
+	WORKBENCH_MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES,
 } from './workbench-terminal-runtime-contract';
 import {
 	WORKBENCH_MAXIMUM_ENCODED_WORKSPACE_IDLE_RESULT_BYTES,
@@ -950,6 +951,8 @@ export const WorkbenchResponseSchema = z
 			maximum = WORKBENCH_MAXIMUM_ENCODED_WORKSPACE_CLOSE_READ_RESULT_BYTES;
 		} else if (value.kind === 'workbench.workspace-idle.result') {
 			maximum = WORKBENCH_MAXIMUM_ENCODED_WORKSPACE_IDLE_RESULT_BYTES;
+		} else if (value.kind === 'workbench.terminal-runtime.result') {
+			maximum = WORKBENCH_MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES;
 		} else if (value.kind === 'workbench.worktree-list.result') {
 			maximum = WORKBENCH_MAXIMUM_ENCODED_WORKTREE_LIST_RESULT_BYTES;
 		} else if (value.kind === 'workbench.current-directory.result') {

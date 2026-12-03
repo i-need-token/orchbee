@@ -273,6 +273,10 @@ impl super::CliText {
                 "List the terminals other computers run on this computer, with what they use.",
                 "列出其他电脑在这台电脑上运行的终端，以及它们用掉的资源。",
             ),
+            HelpTopic::Command(CommandPath::LentClose) => (
+                "Reclaim the terminals one Session of another computer runs on this computer.",
+                "收回其他电脑的一个会话在这台电脑上运行的终端。",
+            ),
             HelpTopic::Command(CommandPath::ChannelShow) => {
                 ("Show the configured release channel.", "显示当前更新频道。")
             }

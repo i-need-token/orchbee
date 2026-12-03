@@ -178,6 +178,12 @@ impl super::CliText {
                 "a nonzero 32-character lowercase hexadecimal operation ID"
             }
             (Locale::ZhCn, ExpectedValue::OperationId) => "非零的 32 位小写十六进制操作标识",
+            (Locale::EnUs, ExpectedValue::LentNodeId) => {
+                "the 64-character lowercase hexadecimal ID that 'orchbee lent list' prints"
+            }
+            (Locale::ZhCn, ExpectedValue::LentNodeId) => {
+                "'orchbee lent list' 输出的 64 位小写十六进制 ID"
+            }
             (Locale::EnUs, ExpectedValue::ServerStopRequestId) => {
                 "a nonzero 32-character lowercase hexadecimal stop request ID"
             }

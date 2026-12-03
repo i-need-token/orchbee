@@ -4454,6 +4454,13 @@ impl<'a> WorkbenchClientView<'a> {
     pub(crate) fn panel_is_held(&self, panel: &WorkbenchPanelId) -> bool {
         self.state.panel_is_held(panel)
     }
+    /// The Presentation the active Tab's `panel` shows.
+    pub(crate) fn shown_presentation_id(
+        &self,
+        panel: &WorkbenchPanelId,
+    ) -> Option<&'a orchbee_workbench_protocol::TerminalPresentationId> {
+        self.state.shown_presentation_id(panel)
+    }
 
     pub(crate) fn selected_presentation(
         &self,

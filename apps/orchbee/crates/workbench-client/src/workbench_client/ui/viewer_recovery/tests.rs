@@ -227,6 +227,97 @@ fn an_unreachable_machine_drops_typed_keys_and_its_return_reattaches_at_once() {
     assert!(ui.state.as_ref().unwrap().invariant_holds());
 }
 
+/// A terminal its machine stopped for good keeps what it last showed: what is typed there is
+/// dropped, and no re-attach starts, also once the machine is no longer named, as after its
+/// person reclaimed the node. Both locales say that its machine stopped it.
+#[test]
+fn a_terminal_its_machine_stopped_drops_typed_keys_and_never_reattaches() {
+    use crate::localization::Locale;
+    use orchbee_workbench_protocol::{
+        Directory, TerminalRuntimeMachine, TerminalRuntimeMachineState, TerminalRuntimeStop,
+        TerminalRuntimeStopReason, WorkbenchDirectoryId, WorkbenchDirectoryPath,
+        WorkbenchMachineId, WorkerId,
+    };
+    let machine = WorkbenchMachineId::parse(&format!("{:032x}", 4_001)).unwrap();
+    let directory = WorkbenchDirectoryId::parse(&format!("{:032x}", 4_002)).unwrap();
+    let mut snapshot = split_snapshot(1);
+    snapshot.navigation.directories.push(Directory {
+        directory_id: directory.clone(),
+        worker_id: WorkerId::parse(&format!("{:032x}", 4_003)).unwrap(),
+        path: WorkbenchDirectoryPath::parse("/home/build").unwrap(),
+        machine: Some(machine.clone()),
+    });
+    snapshot.navigation.workspaces[0].primary_directory_id = Some(directory);
+    let controller = ControllerMode::Controlling(ControllerId::parse(&"33".repeat(16)).unwrap());
+    let (mut ui, mailbox, clock, elapsed) = ready_ui_over(&snapshot, controller);
+    while let Some(lease) = mailbox.try_recv().unwrap() {
+        mailbox.finish_lease(lease).unwrap();
+    }
+
+    // The node's Worker is lost, and the Server reaches the machine again.
+    ui.terminal_runtime
+        .observe_machines(vec![TerminalRuntimeMachine {
+            machine: machine.clone(),
+            state: TerminalRuntimeMachineState::Reconnecting,
+        }]);
+    ui.tick();
+    let focus = ui.state.as_ref().unwrap().focus_pane_ref().unwrap();
+    mailbox
+        .publish_notice_before(
+            WorkerEvent::PaneFailed {
+                key: focus.clone(),
+                fault: PaneFault::ViewerLost,
+            },
+            clock.now() + OPERATION_TOTAL,
+            &clock,
+        )
+        .unwrap();
+    ui.tick();
+    assert!(ui.state.as_ref().unwrap().focused_viewer_lost());
+
+    // The machine answers that its person reclaimed the node: the stop arrives, and the machine is
+    // no longer named.
+    let presentation = {
+        let state = ui.state.as_ref().unwrap();
+        state
+            .shown_presentation_id(state.focus_panel_id().unwrap())
+            .unwrap()
+            .clone()
+    };
+    ui.terminal_runtime.observe_stops(vec![TerminalRuntimeStop {
+        presentation_id: presentation,
+        machine: machine.clone(),
+        reason: TerminalRuntimeStopReason::Reclaimed,
+    }]);
+    ui.terminal_runtime.observe_machines(Vec::new());
+    ui.tick();
+    assert_eq!(ui.view().machine_runtime(), None);
+    for (locale, state) in [
+        (Locale::EnUs, "Stopped by its machine"),
+        (Locale::ZhCn, "被所在的机器停止"),
+    ] {
+        let status = ui.view().status(locale, 120);
+        assert!(status.text.ends_with(state), "{}", status.text);
+    }
+    assert!(
+        ui.forward(b"typed after the reclaim"),
+        "the keys are taken without a refusal notice"
+    );
+    let lost_at = elapsed.load(Ordering::SeqCst);
+    elapsed.store(lost_at + 10_000, Ordering::SeqCst);
+    ui.tick();
+    while let Some(lease) = mailbox.try_recv().unwrap() {
+        assert!(
+            !matches!(
+                lease.record(),
+                QueuedCommand::Input(_) | QueuedCommand::Switch(_)
+            ),
+            "nothing is sent to a stopped terminal, and nothing re-attaches it"
+        );
+        mailbox.finish_lease(lease).unwrap();
+    }
+}
+
 /// Serving again also re-attaches a shown Tab whose focus kept its viewer while a sibling lost
 /// its own, and the Client goes on.
 #[test]

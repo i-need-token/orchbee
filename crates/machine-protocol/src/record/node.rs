@@ -1,6 +1,7 @@
 //! The remote node a `node` channel reaches, the `open` members both connections give that channel
 //! kind of capability `node`: the node's name on the Session's computer, its Worker's ID, the
-//! release it must run, and what that computer calls itself and the Session; and the node a
+//! release it must run, what that computer calls itself and the Session, and whether the Session
+//! recorded the node's reclaim; and the node a
 //! `relay` channel serves, named alone.
 
 use orchbee_connection_handshake::{ProductVersion, SourceCommit};
@@ -27,6 +28,9 @@ pub struct Node {
     /// The name the Session's computer shows for the Session: its display name, or else its
     /// Session name; none for `default` without a display name, which each computer words itself.
     pub label: Option<DisplayName>,
+    /// Whether the Session recorded that the machine's person reclaimed the node, which lets the
+    /// node start again.
+    pub reclaimed: bool,
 }
 
 /// The node members of an `open`, without any other.
@@ -43,6 +47,8 @@ pub(crate) struct WireNode {
     computer: Option<DisplayName>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     label: Option<DisplayName>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    reclaimed: bool,
 }
 
 impl From<WireNode> for Node {
@@ -55,6 +61,7 @@ impl From<WireNode> for Node {
             commit: wire.commit,
             computer: wire.computer,
             label: wire.label,
+            reclaimed: wire.reclaimed,
         }
     }
 }
@@ -69,6 +76,7 @@ impl From<&Node> for WireNode {
             commit: node.commit,
             computer: node.computer.clone(),
             label: node.label.clone(),
+            reclaimed: node.reclaimed,
         }
     }
 }

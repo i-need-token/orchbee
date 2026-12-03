@@ -300,7 +300,7 @@ impl super::CliText {
             (_, CommandPath::MachineDisable) => self.cli_machine_help(path),
             (_, CommandPath::MachineConnect) => self.cli_machine_help(path),
             (_, CommandPath::MachineDisconnect) => self.cli_machine_help(path),
-            (_, CommandPath::LentList) => self.cli_lent_help(),
+            (_, CommandPath::LentList | CommandPath::LentClose) => self.cli_lent_help(path),
             (
                 _,
                 CommandPath::WorkspaceSetMachine

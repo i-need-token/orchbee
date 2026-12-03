@@ -4,16 +4,17 @@
 //! each that still shows a terminal the node's Host no longer runs is replaced by a fresh
 //! Presentation bound to the new one, whose old binding retires. Each launch settles as a restored
 //! one does. While a stop recorded for a terminal of the node still waits, nothing is reopened
-//! there, since that terminal may still run and no Presentation names it. It sends nothing to a
-//! Worker and never decides when a node serves.
+//! there, since that terminal may still run and no Presentation names it, and a Presentation whose
+//! terminal the machine stopped is never reopened. It sends nothing to a Worker and never decides
+//! when a node serves.
 
 use super::{PostcommitCoordinationError, SessionCoordinator};
 use crate::terminal_coordinator::{Completion, CreateInputs, PendingOperation, WorkerPlacement};
 use orchbee_client_server_protocol::WorkingDirectory;
 use orchbee_server::WorkbenchRestoreTarget;
 use orchbee_workbench_protocol::{
-    PresentationBinding, TerminalPresentationId, WorkbenchMachineId, WorkbenchTerminalOutcome,
-    WorkerId,
+    PresentationBinding, TerminalPresentationId, TerminalRuntimeStop, TerminalRuntimeStopReason,
+    WorkbenchMachineId, WorkbenchTerminalOutcome, WorkerId,
 };
 use std::io;
 
@@ -58,6 +59,57 @@ impl SessionCoordinator {
         if self.terminals.holds_recorded_stop(worker) {
             return Ok(Vec::new());
         }
+        self.node_targets(machine, worker)
+    }
+
+    /// Records that `machine` stopped, for `reason`, each Presentation [`Self::node_reopen_targets`]
+    /// names whether or not a recorded stop waits: the node's terminals all ended. The binding
+    /// such a Presentation still shows is marked stopped for good, so a Close publishes without
+    /// its terminal. Returns the count of the stops' changes after it.
+    pub(crate) fn stop_node_presentations(
+        &mut self,
+        worker: orchbee_capability_node_protocol::WorkerId,
+        machine: &WorkbenchMachineId,
+        reason: TerminalRuntimeStopReason,
+    ) -> io::Result<u64> {
+        let targets = self.node_targets(machine, worker)?;
+        for (terminal_id, worker_id) in targets
+            .iter()
+            .filter_map(|target| target.replaces())
+            .filter_map(super::terminal_retirement::physical_ids)
+        {
+            self.terminals.stop_gone_for_good(terminal_id, worker_id);
+        }
+        let stopped = targets
+            .iter()
+            .map(|target| target.presentation_id().clone());
+        Ok(self
+            .workbench
+            .as_mut()
+            .ok_or_else(|| io::Error::other("Workbench unavailable"))?
+            .record_machine_stops(machine, stopped, reason))
+    }
+
+    /// Each Presentation whose terminal a machine stopped.
+    pub(crate) fn machine_stops(&self) -> Vec<TerminalRuntimeStop> {
+        self.workbench
+            .as_ref()
+            .map(orchbee_server::WorkbenchAuthority::machine_stops)
+            .unwrap_or_default()
+    }
+
+    /// The count of the changes of the stops, which a checkpoint saves with the Workbench.
+    pub(crate) fn machine_stop_changes(&self) -> u64 {
+        self.workbench
+            .as_ref()
+            .map_or(0, orchbee_server::WorkbenchAuthority::machine_stop_changes)
+    }
+
+    fn node_targets(
+        &self,
+        machine: &WorkbenchMachineId,
+        worker: orchbee_capability_node_protocol::WorkerId,
+    ) -> io::Result<Vec<WorkbenchRestoreTarget>> {
         let owner = WorkerId::parse(&format!("{:032x}", u128::from_be_bytes(worker.as_bytes())))
             .map_err(io::Error::other)?;
         let gone: Vec<PresentationBinding> = self

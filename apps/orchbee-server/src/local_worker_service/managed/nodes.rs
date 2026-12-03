@@ -16,7 +16,11 @@
 //! predecessor ended, by the Session's stop or not, reaches each node whose terminals or recorded
 //! stops it restored from the binding record, or whose terminals it starts there again, as after
 //! a loss, since that predecessor's channel ended with it. While a node serves, the commands its
-//! terminals run reach the Session through `relay` channels.
+//! terminals run reach the Session through `relay` channels. A machine whose person reclaimed the
+//! node ended all of its terminals there and refuses to start it again until a start says the
+//! Session recorded that: every Presentation that would start there again is recorded stopped,
+//! nothing reaches the node again on its own, and once a saved checkpoint holds the stops the
+//! next start a terminal created there makes says so, which starts the node afresh.
 
 mod commands;
 mod files;
@@ -50,7 +54,7 @@ use orchbee_machine_protocol::{
         Origin, Reply, Request,
     },
 };
-use orchbee_workbench_protocol::{WorkbenchMachineId, WorkerId};
+use orchbee_workbench_protocol::{TerminalRuntimeStopReason, WorkbenchMachineId, WorkerId};
 use std::{
     collections::{BTreeMap, BTreeSet},
     io,
@@ -79,6 +83,11 @@ const RETURN_MOST: Duration = Duration::from_secs(30);
 const RETURN_HELD: Duration = Duration::from_secs(300);
 /// How a node start fails on a machine a person disconnected.
 const DISCONNECTED: &str = "disconnected";
+/// How a node start fails on a machine whose person reclaimed the node.
+const RECLAIMED: &str = "reclaimed";
+/// How long a reclaim waits for a saved checkpoint to hold the terminals it stopped; one that waits
+/// longer is told to the machine at a later start.
+const RECORDING: Duration = Duration::from_secs(10);
 /// How often a start looks whether the node's previous Worker retired; its channel's carry notices
 /// its end within 100 milliseconds.
 const RETIRE_POLL: Duration = Duration::from_millis(20);
@@ -116,6 +125,9 @@ pub(super) struct Nodes {
     /// wait to be reached again.
     returns: Mutex<u64>,
     returned: Condvar,
+    /// The machines whose person reclaimed the node there, which a saved checkpoint records: the
+    /// node's next start says so, until a machine accepts one.
+    acknowledging: Mutex<BTreeSet<MachineId>>,
 }
 
 /// A change of what the Session's terminal runtime says of one machine's node.
@@ -222,6 +234,7 @@ impl Nodes {
             disconnected: Mutex::default(),
             returns: Mutex::default(),
             returned: Condvar::new(),
+            acknowledging: Mutex::default(),
         }))
     }
 
@@ -333,6 +346,7 @@ impl Nodes {
             match hub.receive(handle, deadline) {
                 Some(ChannelDelivery::Accepted) => return Ok((hub, handle)),
                 Some(ChannelDelivery::Reset(ResetReason::NotOnline)) if !connected => {}
+                Some(ChannelDelivery::Reset(ResetReason::Reclaimed)) => return Err(RECLAIMED),
                 Some(ChannelDelivery::Reset(_)) => return Err("refused"),
                 Some(ChannelDelivery::Lost) => return Err("lost"),
                 None => {
@@ -374,6 +388,10 @@ impl Nodes {
         worker: &NodeWorkerId,
         deadline: Instant,
     ) -> Result<WorkerRequestHandle, NotStarted> {
+        let reclaimed = self
+            .acknowledging
+            .lock()
+            .is_ok_and(|acknowledging| acknowledging.contains(machine));
         let channel = Channel::Node {
             machine: machine.clone(),
             node: Node {
@@ -385,9 +403,19 @@ impl Nodes {
                 computer: orchbee_local_runtime::computer_name()
                     .and_then(|name| DisplayName::new(name).ok()),
                 label: self.label(),
+                reclaimed,
             },
         };
-        let (hub, handle) = self.open_channel(machine, &channel, deadline)?;
+        let (hub, handle) = self
+            .open_channel(machine, &channel, deadline)
+            .map_err(|failure| NotStarted {
+                failure,
+                again: failure != RECLAIMED,
+            })?;
+        // The machine took the reclaim as recorded, or had none to take.
+        if reclaimed && let Ok(mut acknowledging) = self.acknowledging.lock() {
+            acknowledging.remove(machine);
+        }
         let Ok((carried, served)) = pair() else {
             hub.cancel(handle);
             return Err("endpoint".into());
@@ -595,6 +623,67 @@ impl Nodes {
         false
     }
 
+    /// Takes in that `machine`'s person reclaimed the Session's node there, whose Worker connects as
+    /// `worker`, which ended every terminal of the Session there: the terminals its last Worker
+    /// served become unavailable, the machine is no longer named, every Presentation that would
+    /// start there again is recorded stopped, and nothing reaches the node again on its own. Once a
+    /// saved checkpoint holds the stops, the node's next start says the Session recorded the
+    /// reclaim; a wait past [`RECORDING`] leaves that to a later reclaim's.
+    fn reclaimed(&self, machine: &MachineId, worker: &NodeWorkerId) {
+        let (Some(terminals), Ok(id)) = (
+            self.terminals.upgrade(),
+            WorkbenchMachineId::parse(machine.as_str()),
+        ) else {
+            return;
+        };
+        if let Some(lost) = self.served(machine) {
+            let gone: Vec<TerminalId> = terminals
+                .adoption_bindings(lost)
+                .unwrap_or_default()
+                .iter()
+                .map(|binding| binding.terminal_id)
+                .collect();
+            let _ = terminals.lose_unadopted(lost, &gone);
+        }
+        // The stops reach Clients no later than the machine's naming ends, so none of them tries
+        // to reach those terminals again.
+        let stopped = u128::from_str_radix(worker.as_str(), 16)
+            .ok()
+            .and_then(|worker| {
+                orchbee_capability_node_protocol::WorkerId::from_bytes(worker.to_be_bytes()).ok()
+            })
+            .ok_or_else(|| io::Error::other("node Worker identity invalid"))
+            .and_then(|worker| {
+                terminals.stop_node_terminals(worker, &id, TerminalRuntimeStopReason::Reclaimed)
+            });
+        if let Ok(mut served) = self.served.lock() {
+            served.remove(machine);
+        }
+        self.name(machine, RuntimeNaming::Unnamed);
+        log_event(LogLevel::Info, "remote-node-reclaimed", &[]);
+        let recorded = match stopped {
+            Ok(count) => terminals.await_machine_stops_saved(count, Instant::now() + RECORDING),
+            Err(error) => {
+                log_event(
+                    LogLevel::Warning,
+                    "remote-node-reclaim-unrecorded",
+                    &[("error", LogValue::Token(io_token(error.kind())))],
+                );
+                false
+            }
+        };
+        if recorded && let Ok(mut acknowledging) = self.acknowledging.lock() {
+            acknowledging.insert(machine.clone());
+        }
+    }
+
+    /// Whether the node's next start on `machine` says the Session recorded its person's reclaim.
+    fn acknowledges(&self, machine: &MachineId) -> bool {
+        self.acknowledging
+            .lock()
+            .is_ok_and(|acknowledging| acknowledging.contains(machine))
+    }
+
     /// Waits until no Worker of `machine`'s node is admitted, as once the carrier of a channel
     /// that was told to end retired, until `deadline`; whether none is.
     fn await_retired(&self, machine: &MachineId, deadline: Instant) -> bool {
@@ -640,6 +729,8 @@ impl Nodes {
                 );
                 if not_started.failure == DISCONNECTED {
                     self.name(machine, RuntimeNaming::Disconnected(true));
+                } else if not_started.failure == RECLAIMED {
+                    self.reclaimed(machine, &worker);
                 } else if !not_started.again
                     && let Some(lost) = self.served(machine)
                 {
@@ -859,11 +950,17 @@ impl RemoteNodes for Nodes {
         known: Option<&WorkerId>,
     ) -> Result<WorkerRequestHandle, NodeUnreached> {
         let machine = MachineId::new(machine.as_str()).map_err(|_| NodeUnreached::Unavailable)?;
-        self.reach_machine(&machine, known)
-            .map_err(|not_started| match not_started.failure {
-                DISCONNECTED => NodeUnreached::Disconnected,
-                _ => NodeUnreached::Unavailable,
-            })
+        let mut reached = self.reach_machine(&machine, known);
+        // A reclaim this start learned of and recorded lets the node start afresh at once.
+        if matches!(&reached, Err(not_started) if not_started.failure == RECLAIMED)
+            && self.acknowledges(&machine)
+        {
+            reached = self.reach_machine(&machine, known);
+        }
+        reached.map_err(|not_started| match not_started.failure {
+            DISCONNECTED => NodeUnreached::Disconnected,
+            _ => NodeUnreached::Unavailable,
+        })
     }
 
     fn home(&self, machine: &WorkbenchMachineId) -> Option<String> {

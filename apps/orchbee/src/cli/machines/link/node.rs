@@ -20,6 +20,20 @@ use std::{
 /// How often the wait for the Worker's connection looks again.
 const POLL: Duration = Duration::from_millis(10);
 
+/// Why a node's Worker did not connect.
+enum NotConnected {
+    /// This machine's person reclaimed the node, and the open does not say the Session recorded it.
+    Reclaimed,
+    /// The start failed at the named step.
+    Failed(&'static str, io::Error),
+}
+
+impl From<(&'static str, io::Error)> for NotConnected {
+    fn from((step, error): (&'static str, io::Error)) -> Self {
+        Self::Failed(step, error)
+    }
+}
+
 /// A node whose Worker connected.
 pub(super) struct Started {
     /// The Worker's connection.
@@ -32,7 +46,8 @@ pub(super) struct Started {
 
 /// Starts `node` and answers its Worker's connection, made before `deadline` while `live` holds,
 /// with the node's paths, or the reason to reset the channel with. A node that runs
-/// another release is refused before anything changes. Every later failure leaves the node's
+/// another release is refused before anything changes, and a node this machine's person reclaimed
+/// starts nothing until the Session recorded the reclaim. Every later failure leaves the node's
 /// terminals as they were, and a Worker that started without connecting exits once this helper no
 /// longer serves its endpoint.
 pub(super) fn start(
@@ -49,7 +64,11 @@ pub(super) fn start(
             crate::diagnostic_events::node_started(NodeStart::Connected);
             Ok(stream)
         }
-        Err((step, error)) => {
+        Err(NotConnected::Reclaimed) => {
+            crate::diagnostic_events::node_started(NodeStart::Reclaimed);
+            Err(ResetReason::Reclaimed)
+        }
+        Err(NotConnected::Failed(step, error)) => {
             crate::diagnostic_events::node_started(NodeStart::Failed {
                 step,
                 reason: error.kind(),
@@ -74,7 +93,7 @@ fn connect(
     node: &Node,
     deadline: Instant,
     live: impl Fn() -> bool,
-) -> Result<Started, (&'static str, io::Error)> {
+) -> Result<Started, NotConnected> {
     let name = NodeName::parse(node.installation.as_str(), node.session.as_str())
         .ok_or_else(|| ("name", io::Error::from(io::ErrorKind::InvalidInput)))?;
     let executable = Cohort::current(deadline)
@@ -87,8 +106,18 @@ fn connect(
         label: node.label.as_ref().map(|name| name.as_str().to_owned()),
     };
     let generation = fresh()
-        .and_then(|activation| NodeGeneration::begin(&root, &name, &borrower, activation, deadline))
-        .map_err(|error| ("record", error))?;
+        .and_then(|activation| {
+            NodeGeneration::begin(
+                &root,
+                &name,
+                &borrower,
+                node.reclaimed,
+                activation,
+                deadline,
+            )
+        })
+        .map_err(|error| ("record", error))?
+        .ok_or(NotConnected::Reclaimed)?;
     let session = generation.rendezvous();
     let commands = session.client_socket_path().to_owned();
     let ticket = fresh().map_err(|error| ("endpoint", error))?;
@@ -136,7 +165,7 @@ fn connect(
                 });
             }
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
-            Err(error) => return Err(("connect", error)),
+            Err(error) => return Err(("connect", error).into()),
         }
         let ended = if child
             .try_wait()
@@ -152,7 +181,7 @@ fn connect(
             None
         };
         if let Some(kind) = ended {
-            return Err(("connect", kind.into()));
+            return Err(("connect", kind.into()).into());
         }
         thread::sleep(POLL);
     }

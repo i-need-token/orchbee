@@ -44,8 +44,8 @@ mod agent_quota_resume;
 mod agent_resume;
 mod agent_start_delivery;
 mod checkpoint;
-pub(crate) use checkpoint::CheckpointRestore;
 pub(crate) use checkpoint::Offered;
+pub(crate) use checkpoint::{CheckpointMark, CheckpointRestore};
 mod close_maintenance;
 mod connected_hosts;
 mod controller_connection;
@@ -67,6 +67,7 @@ mod prompt_readiness;
 mod recorded_stops;
 mod remote_nodes;
 pub(crate) use remote_nodes::{NodeUnreached, RemoteNodes};
+mod machine_stops;
 mod send;
 mod tab_close;
 mod tab_create;
@@ -124,6 +125,7 @@ pub(crate) struct LocalTerminalService {
     worktree_discovery: worktree_list::DiscoveryGate,
     terminal_output: std::sync::OnceLock<Arc<crate::terminal_output::TerminalOutput>>,
     terminal_runtime: Arc<crate::terminal_runtime::TerminalRuntime>,
+    saved_stops: machine_stops::SavedStops,
     file_bar: std::sync::OnceLock<Arc<crate::file_bar::FileBars>>,
     remote_nodes: std::sync::OnceLock<Arc<dyn RemoteNodes>>,
     workers: Arc<Mutex<WorkerRegistry>>,
@@ -194,6 +196,7 @@ impl LocalTerminalService {
             worktree_discovery: worktree_list::DiscoveryGate::default(),
             terminal_output: std::sync::OnceLock::new(),
             terminal_runtime: Arc::default(),
+            saved_stops: machine_stops::SavedStops::default(),
             file_bar: std::sync::OnceLock::new(),
             remote_nodes: std::sync::OnceLock::new(),
             workers,

@@ -961,12 +961,17 @@ remote node serves none of the Session's terminals there now, at most 64 and eac
 `reconnecting` while the Server reaches the node again, `disconnected` once a person disconnected
 the machine, or `given-up` once the Server stopped reaching the node until a terminal is next
 created there. A change of `machines` alone keeps the revision, which moves only with the state, so
-a State stream frame with a revision already read can carry new machines. A Client sends the read
+a State stream frame with a revision already read can carry new machines. To a Client whose answer
+lists `terminal-runtime-stops`, a runtime also carries `stops`: each Presentation whose terminal a
+machine stopped for good, at most 1,024 and each named once, with the `machine` whose remote node
+ran it and the `reason` `reclaimed`, once that machine's person reclaimed the node, so its program
+ended there and nothing starts it again. A change of `stops` alone keeps the revision as well. A Client sends the read
 only to a Server whose `client-server` answer lists the
 [`terminal-runtime` capability](../connection/README.md#generation-registry). The
 [shared corpus](v1/workbench-terminal-runtime-conformance-v1.json) checks closed shapes, the
-vocabulary and the revision bounds in Rust, TypeScript and JSON Schema; the request and result keep
-the 16 KiB intent cap. The [Server](../../apps/orchbee-server/README.md#terminal-runtime) owns the
+vocabulary and the revision bounds in Rust, TypeScript and JSON Schema; the request keeps the 16 KiB
+intent cap, and the result is bounded by its exact longest encoding, 127,639 bytes with 64 machines
+and 1,024 stops. The [Server](../../apps/orchbee-server/README.md#terminal-runtime) owns the
 state.
 
 ## Workspace idle reads

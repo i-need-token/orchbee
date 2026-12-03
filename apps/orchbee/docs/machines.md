@@ -687,7 +687,10 @@ connection. The start itself succeeds either way. Each start writes `session-sta
 
 A `node` channel, which the helper serves only when the hub negotiated capability `node`, starts
 one [remote node](../../../schemas/machine/README.md#node-channel). A node of another release is
-reset `version-mismatch` before anything starts. Otherwise the helper begins the node's next
+reset `version-mismatch` before anything starts. A node this machine's person
+[reclaimed](#lent) is reset `reclaimed` under its record's writer lock, after any of its processes
+still running ended, until an open says the Session recorded the reclaim; that open removes the
+mark, and the node begins afresh with nothing kept. Otherwise the helper begins the node's next
 generation in its record in `internal/nodes/<installation>/<session>/`, which is also the node's
 runtime folder: under the record's writer lock it ends the Worker the earlier generation recorded,
 by its process ID and creation time, and keeps every Host and Keeper still running registered for
@@ -703,8 +706,8 @@ Linux it stays in the session `sshd` created for the connection, which has no te
 sends `accept` once the Worker connected, within 20 seconds, and otherwise resets the channel
 `unavailable`; a Worker that started without connecting exits once it finds no endpoint or its
 connection closes. Every `node` channel it serves writes `node-start` to the remote's daily log,
-with `outcome` `connected`, `version-mismatch`, or `failed` with the failed `step` (`name`,
-`cohort`, `record`, `endpoint`, `spawn` or `connect`) and the error kind as `reason`.
+with `outcome` `connected`, `version-mismatch`, `reclaimed`, or `failed` with the failed `step`
+(`name`, `cohort`, `record`, `endpoint`, `spawn` or `connect`) and the error kind as `reason`.
 
 While it serves a node's `node` channel, the helper also serves that node's Client endpoint for the
 node's [`relay` channels](../../../schemas/machine/README.md#relay-channel), so `orchbee` in the
@@ -1807,13 +1810,32 @@ is offline is still listed.
   10 seconds apart, over the time between them on every logical processor, so one busy core of eight
   reads 13%. A number not read yet, or one a Host did not report, reads "—". A node with no terminal
   left is not listed.
+- **Reclaim.** Each row ends with Reclaim, in the destructive tone. Its first press, or the first
+  Enter on the row in the TUI, puts what it stops in place of the numbers, in the warning tone, such
+  as "The 3 terminals Luna-PC's Default Session runs here will stop, and the programs in them will
+  end."; the desktop window adds Not now beside Reclaim. Reclaim there, or the second Enter,
+  reclaims, and Not now or Esc leaves the row as it was. Reclaiming marks the node's record
+  reclaimed and then ends its Worker, its Terminal Hosts and its Keepers by their process IDs and
+  creation times, which ends the programs in its terminals, waiting at most 10 seconds on a thread
+  of its own while the row reads Reclaiming…. The row then leaves the group, and comes back only
+  when a read that began after the reclaim ended lists the node again, as one does once that
+  Session borrows this computer again. A node that no longer runs here counts as reclaimed; one
+  whose processes could not all be proven ended keeps its row, and the page says so. The other
+  computer's Session shows those terminals as stopped by this computer
+  ([stopped terminal](native-panel-lifecycle.md#stopped-terminal)) and never starts them again;
+  its next new terminal here starts the node afresh.
 
 ## Lent commands
 
 In development and test builds, `orchbee lent list` lists what the [Lent](#lent) group lists, read
 the same way and in the same order: when the first read finds anything, a second read follows a
 second later, and each processor share covers the time between them. It starts nothing and
-connects to no machine. A release build withholds the `lent` family with `feature: "lent"`.
+connects to no machine. `orchbee lent close <ID> --confirm` reclaims the node `lent list` printed
+as `<ID>`, as the group's Reclaim does, and waits at most 10 seconds for its processes to end; it
+too acts on this computer alone. Without `--confirm` it is refused as invalid usage before
+anything is read. An interrupt during the reclaim waits for it and then ends the command as
+interrupted, and `lent list` shows what still runs. A release build withholds the `lent` family
+with `feature: "lent"`.
 
 In text each node is a labeled record: its ID, the computer's and the Session's names quoted as
 that computer gave them, how many terminals run, the processor share and the memory; a computer
@@ -1821,12 +1843,16 @@ that gave no name reads as another computer, a `default` Session without a displ
 Session switcher's name, and a number not read reads "—". With nothing lent, one line says so. The
 `orchbee.lent.list` document gives each node's `id`, the 64 lowercase hexadecimal digits of the
 computer's installation followed by the Session's ID there; `computer` and `session` as given, or
-`null`; `terminals`; and `cpuPercent` and `memoryBytes`, each `"unknown"` when not read.
+`null`; `terminals`; and `cpuPercent` and `memoryBytes`, each `"unknown"` when not read. Once a node
+was reclaimed, `lent close` prints one line in text, and its `orchbee.lent.close` document gives the
+node's `id`.
 
 A terminal of a remote node, which another computer's Session runs here, is refused before anything
-is read. Every failure is an `orchbee.cli.failure.lent` document with `stage` `lent` and a
-`reason`: `denied` with `node-terminal` in such a terminal, exit 3; `check-failed` with `unreadable`
-when the data folder or the nodes cannot be read, exit 1; `cancelled` with `interrupted` after an
+is read or ended. Every failure is an `orchbee.cli.failure.lent` document with `stage` `lent` and a
+`reason`: `denied` with `node-terminal` in such a terminal, exit 3; `not-found` with `no-node` when
+no node of that ID runs here, exit 3; `check-failed` with `unreadable` when the data folder or the
+nodes cannot be read, or with `not-stopped` when not every process of the node could be proven
+ended or its record could not be written, exit 1; `cancelled` with `interrupted` after an
 interrupt, exit 130; `output-too-large`, exit 1; and `internal-failure` with `internal`, exit 1.
 
 ## Desktop machines process

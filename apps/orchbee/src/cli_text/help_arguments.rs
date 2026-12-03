@@ -32,6 +32,7 @@ enum Argument {
     InstalledRepository,
     Path,
     Plugin,
+    LentNode,
 }
 
 impl super::CliText {
@@ -83,6 +84,7 @@ impl super::CliText {
             CommandPath::MachineConnect => &[Argument::Machine],
             CommandPath::MachineDisconnect => &[Argument::Machine],
             CommandPath::LentList => &[],
+            CommandPath::LentClose => &[Argument::LentNode],
             CommandPath::ChannelShow => &[],
             CommandPath::ChannelSet => &[Argument::Channel],
             CommandPath::Update => &[],
@@ -204,6 +206,7 @@ impl super::CliText {
                 Argument::Request => ("<request-id>", "Exact retained request ID returned by the operation.", "操作返回的精确保留请求 ID。"),
                 Argument::Ssh => ("<ssh-target>", "OpenSSH destination, such as user@host or a Host alias from the SSH configuration.", "OpenSSH 目标，例如 user@host 或 SSH 配置中的 Host 别名。"),
                 Argument::Machine => ("<id|label>", "Saved machine ID, or its exact name when no other machine shares it.", "已保存机器的 ID，或没有其他机器重名时的完整名称。"),
+                Argument::LentNode => ("<id>", "The ID orchbee lent list prints for the Session whose terminals to reclaim.", "orchbee lent list 为要收回其终端的会话输出的 ID。"),
                 Argument::Channel => ("<stable|preview>","Release channel to save and install.", "要保存并安装的发布频道。"),
                 Argument::Profile => ("<selector>", "Launch profile ID or an unambiguous saved name.", "启动配置 ID 或无歧义的保存名称。"),
                 Argument::Schema => ("[<schema-id>]", "Optional schema ID; omit to print the schema dictionary.", "可选 Schema ID；省略时输出结构字典。"),

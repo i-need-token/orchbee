@@ -1461,7 +1461,7 @@ impl Drop for WorkbenchClientConnection<'_> {
 }
 
 /// What a Client can decode only when its handshake answer lists the capability of the same name:
-/// two `unavailable` reasons and a terminal runtime's machines.
+/// two `unavailable` reasons and a terminal runtime's machines and stops.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Naming {
     /// `terminal-limit-reached`: the Session already holds its bound of terminals.
@@ -1472,13 +1472,16 @@ pub(crate) struct Naming {
     /// `terminal-runtime-machines`: the machines whose remote node serves none of the Session's
     /// terminals.
     pub(crate) runtime_machines: bool,
+    /// `terminal-runtime-stops`: the Presentations whose terminal a machine stopped.
+    pub(crate) runtime_stops: bool,
 }
 
 /// The answer a Client reads. One whose handshake answer lacks a reason's capability cannot
 /// decode that reason, so it reads its own release's answer to the same refusal: `server-busy` for
 /// `terminal-limit-reached` and `no-compatible-worker` for `machine-disconnected`. Nothing was
-/// created either way, and no other outcome changes. One without `terminal-runtime-machines`
-/// would refuse a terminal runtime that names machines, so it reads the state alone.
+/// created either way, and no other outcome changes. One without `terminal-runtime-machines` or
+/// `terminal-runtime-stops` would refuse a terminal runtime that names machines or stops, so it
+/// reads the runtime without them.
 fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchExecution {
     use WorkbenchCommandUnavailableReason as Reason;
     match execution {
@@ -1494,13 +1497,16 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
             }
             WorkbenchExecution::Response(WorkbenchResponse::Command(result))
         }
-        WorkbenchExecution::Response(WorkbenchResponse::TerminalRuntime(mut result))
-            if !named.runtime_machines =>
-        {
+        WorkbenchExecution::Response(WorkbenchResponse::TerminalRuntime(mut result)) => {
             if let orchbee_workbench_protocol::TerminalRuntimeOutcome::Current { runtime } =
                 &mut result.outcome
             {
-                runtime.machines = None;
+                if !named.runtime_machines {
+                    runtime.machines = None;
+                }
+                if !named.runtime_stops {
+                    runtime.stops = None;
+                }
             }
             WorkbenchExecution::Response(WorkbenchResponse::TerminalRuntime(result))
         }

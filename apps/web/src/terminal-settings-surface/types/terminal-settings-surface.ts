@@ -190,9 +190,13 @@ interface TerminalSettingsMachineOffer {
 }
 
 /** One Session of another computer that runs terminals here, worded by the machines process. */
-interface TerminalSettingsLent {
+export interface TerminalSettingsLent {
+	/** What Reclaim stops, said in place of the numbers before it does. */
+	readonly confirmation: string;
 	readonly name: string;
 	readonly node: string;
+	/** Its terminals are being stopped. */
+	readonly reclaiming: boolean;
 	readonly summary: string;
 }
 
@@ -383,6 +387,8 @@ export type TerminalSettingsMachineIntent =
 	  }
 	| TerminalSettingsMachineLoginIntent
 	| { readonly act: 'add-close' | 'add-open' }
+	/** Stops the terminals the Lent group's Session `node` runs here. */
+	| { readonly act: 'reclaim'; readonly node: string }
 	| { readonly act: 'offer-accept' | 'offer-decline'; readonly login: number }
 	| {
 			readonly act: 'move';

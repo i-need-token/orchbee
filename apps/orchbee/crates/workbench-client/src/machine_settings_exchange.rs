@@ -61,6 +61,11 @@ impl Exchange {
         let mut carried = Carried::default();
         let machine = match &request {
             Request::Add => return carried,
+            // Another computer's terminals here belong to no saved machine.
+            Request::Reclaim(node) => {
+                self.lent.reclaim(node.clone(), discovery.wakeup());
+                return carried;
+            }
             Request::Rename { machine, .. }
             | Request::Act { machine, .. }
             | Request::ForgetPassword(machine)
@@ -78,7 +83,7 @@ impl Exchange {
         let id = profile.id.clone();
         let label = profile.draft.label.clone();
         match request {
-            Request::Add => {}
+            Request::Add | Request::Reclaim(_) => {}
             Request::Rename { label, .. } => {
                 let label = label.trim().to_owned();
                 if !valid_label(&label) || names_this_computer(&label) {
@@ -177,8 +182,9 @@ impl Exchange {
         self.added = Some(machine);
     }
 
-    /// Settles what earlier requests started: each stop that ended, the forget in flight, and the
-    /// wait for a login. Runs on every tick, before anything else reads those outcomes.
+    /// Settles what earlier requests started: each stop that ended, the forget in flight, a
+    /// reclaim that failed, and the wait for a login. Runs on every tick, before anything else
+    /// reads those outcomes.
     pub fn settle(&mut self, discovery: &mut Discovery, profiles: &[Profile], now: Instant) {
         let label = |id: &ProfileId| {
             profiles
@@ -201,6 +207,9 @@ impl Exchange {
             });
             false
         });
+        if let Some(lent) = self.lent.take_failed() {
+            self.outcome = Some(Outcome::ReclaimFailed(lent));
+        }
         if self.forgetting
             && let Some(forgotten) = discovery.forgotten()
         {

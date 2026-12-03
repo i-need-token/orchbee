@@ -3,6 +3,7 @@ import Ajv2020 from 'ajv/dist/2020';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { WorkbenchRequestSchema, WorkbenchResponseSchema } from '../workbench-command-contract';
+import { WORKBENCH_MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES } from '../workbench-terminal-runtime-contract';
 
 const caseSchema = z.strictObject({
 	name: z.string(),
@@ -54,5 +55,38 @@ describe('Terminal runtime', () => {
 			}
 		}
 		expect(mismatches).toEqual([]);
+	});
+
+	it('admits the longest result, which is its exact bound', () => {
+		const machines = 64;
+		const stops = 1024;
+		const id = (kind: bigint, index: number) =>
+			((kind << 64n) | BigInt(index + 1)).toString(16).padStart(32, '0');
+		const longest = {
+			kind: 'workbench.terminal-runtime.result',
+			protocolVersion: 1,
+			requestId: id(1n, 0),
+			sessionId: id(2n, 0),
+			outcome: {
+				kind: 'current',
+				runtime: {
+					revision: '18446744073709551615',
+					state: 'reconnecting',
+					machines: Array.from({ length: machines }, (_, index) => ({
+						machine: id(3n, index),
+						state: 'disconnected',
+					})),
+					stops: Array.from({ length: stops }, (_, index) => ({
+						presentationId: id(4n, index),
+						machine: id(3n, index % machines),
+						reason: 'reclaimed',
+					})),
+				},
+			},
+		};
+		expect(new TextEncoder().encode(JSON.stringify(longest)).length).toBe(
+			WORKBENCH_MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES,
+		);
+		expect(WorkbenchResponseSchema.safeParse(longest).success).toBe(true);
 	});
 });

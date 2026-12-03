@@ -51,6 +51,14 @@ type OfferedTerminal<'record> = (
     Option<HostTerminalIdentity>,
 );
 
+/// What a checkpoint holds that can change: the Workbench revision, and the count of the changes of
+/// the Presentations a machine stopped, which keep that revision.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct CheckpointMark {
+    pub(crate) revision: orchbee_workbench_protocol::WorkbenchRevision,
+    pub(crate) machine_stops: u64,
+}
+
 pub(crate) struct CheckpointRestore {
     /// Each restored launch and, when replay is on, the kept output its Presentation replays.
     pending: Vec<(PendingOperation, riders::Output)>,
@@ -79,13 +87,15 @@ impl CheckpointRestore {
 mod tests;
 
 impl LocalTerminalService {
-    pub(crate) fn checkpoint_revision(
-        &self,
-    ) -> io::Result<orchbee_workbench_protocol::WorkbenchRevision> {
-        self.coordinator
+    pub(crate) fn checkpoint_mark(&self) -> io::Result<CheckpointMark> {
+        let coordinator = self
+            .coordinator
             .lock()
-            .map_err(|_| io::Error::other("coordinator failed"))?
-            .checkpoint_revision()
+            .map_err(|_| io::Error::other("coordinator failed"))?;
+        Ok(CheckpointMark {
+            revision: coordinator.checkpoint_revision()?,
+            machine_stops: coordinator.machine_stop_changes(),
+        })
     }
 
     /// Build a bounded configuration from committed state and cached observations. The caller
@@ -95,7 +105,7 @@ impl LocalTerminalService {
     pub(crate) fn cached_checkpoint(
         &self,
         worker: &WorkerId,
-    ) -> io::Result<(orchbee_workbench_protocol::WorkbenchRevision, Vec<u8>)> {
+    ) -> io::Result<(CheckpointMark, Vec<u8>)> {
         let riders = Riders::current(self);
         let entries = riders.entries(self);
         let workers = self
@@ -123,7 +133,11 @@ impl LocalTerminalService {
             &targets,
             &entries,
         )?;
-        Ok((revision, bytes))
+        let mark = CheckpointMark {
+            revision,
+            machine_stops: coordinator.machine_stop_changes(),
+        };
+        Ok((mark, bytes))
     }
 
     /// What the binding record says that can change, for the saver to compare between looks.

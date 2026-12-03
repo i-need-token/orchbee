@@ -199,6 +199,7 @@ impl WorkbenchClientView<'_> {
             && setup.is_none()
             && view.quick_workspace_recovery().is_none()
             && view.machine_runtime().is_none()
+            && view.focused_machine_stop().is_none()
             && view.phase() == crate::localization::DisplayPhase::Ready
             && view.controller() == Some(crate::localization::DisplayController::Controlling)
             && view.active_position().is_some();
@@ -240,6 +241,11 @@ impl WorkbenchClientView<'_> {
             }
             // The shown Workspace's machine speaks for each of its terminals in the same way.
             let label = || view.safe_tab_label(locale);
+            // A terminal its machine stopped for good says so whatever its machine does now.
+            if let Some(stop) = view.focused_machine_stop() {
+                let machine = view.machine_label(&stop.machine);
+                return locale.terminal_machine_stopped(label().as_deref(), machine.as_deref());
+            }
             match view.machine_runtime() {
                 None => {}
                 Some(TerminalRuntimeMachineState::Reconnecting) => {
@@ -291,7 +297,7 @@ impl WorkbenchClientView<'_> {
     }
 
     /// The shown Tab's label, safe to draw, which a phase status names first.
-    fn safe_tab_label(&self, locale: Locale) -> Option<String> {
+    pub(crate) fn safe_tab_label(&self, locale: Locale) -> Option<String> {
         self.active_position()
             .and_then(|position| self.tab(position - 1))
             .map(|tab| {

@@ -63,6 +63,13 @@ pub use command::{
     WorkspaceGitRequest, WorkspaceGitResult,
 };
 pub use command::{
+    MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES, TERMINAL_RUNTIME_MACHINES_MAX,
+    TERMINAL_RUNTIME_STOPS_MAX, TerminalRuntimeFailure, TerminalRuntimeMachine,
+    TerminalRuntimeMachineState, TerminalRuntimeOutcome, TerminalRuntimeRequest,
+    TerminalRuntimeResult, TerminalRuntimeState, TerminalRuntimeStop, TerminalRuntimeStopReason,
+    WorkbenchTerminalRuntime,
+};
+pub use command::{
     MAXIMUM_ENCODED_WORKSPACE_IDLE_RESULT_BYTES, WorkspaceIdleFailure, WorkspaceIdleMember,
     WorkspaceIdleOutcome, WorkspaceIdleReason, WorkspaceIdleRequest, WorkspaceIdleResult,
 };
@@ -84,11 +91,6 @@ pub use command::{
     PaneGraphicsLayer, PaneGraphicsOutcome, PaneGraphicsPlacement, PaneGraphicsRequest,
     PaneGraphicsResult, PaneGraphicsStreamImage, PaneGraphicsTarget, PaneGraphicsTransport,
     graphics_base64_bytes, graphics_layer_id, graphics_rgba_bytes,
-};
-pub use command::{
-    TERMINAL_RUNTIME_MACHINES_MAX, TerminalRuntimeFailure, TerminalRuntimeMachine,
-    TerminalRuntimeMachineState, TerminalRuntimeOutcome, TerminalRuntimeRequest,
-    TerminalRuntimeResult, TerminalRuntimeState, WorkbenchTerminalRuntime,
 };
 mod directory;
 mod identity;

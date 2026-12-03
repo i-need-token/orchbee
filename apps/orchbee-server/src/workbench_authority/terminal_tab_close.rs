@@ -150,6 +150,11 @@ pub enum WorkbenchTabCloseMemberRuntime {
     Unreachable {
         binding: orchbee_workbench_protocol::PresentationBinding,
     },
+    /// A terminal its remote node's machine stopped for good, as a reclaim does: nothing runs it,
+    /// so a Close publishes as for an Uncreated member, and a conditional one admits it alike.
+    MachineStopped {
+        binding: orchbee_workbench_protocol::PresentationBinding,
+    },
 }
 
 impl WorkbenchTabCloseMemberRuntime {
@@ -158,9 +163,9 @@ impl WorkbenchTabCloseMemberRuntime {
             Self::Runtime { target, .. } | Self::QuietRuntime { target, .. } => {
                 target.matches_member(member)
             }
-            Self::Uncreated { binding } | Self::Unreachable { binding } => {
-                binding == member.binding()
-            }
+            Self::Uncreated { binding }
+            | Self::Unreachable { binding }
+            | Self::MachineStopped { binding } => binding == member.binding(),
         }
     }
 }

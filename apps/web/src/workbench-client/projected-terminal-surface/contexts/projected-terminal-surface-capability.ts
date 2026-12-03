@@ -51,6 +51,13 @@ interface ProjectedTerminalRuntimeSource {
 	getSnapshot(): ProjectedTerminalRuntimeState;
 	/** The state of the machine a terminal runs on, or null while its node serves or it runs here. */
 	getMachineSnapshot(presentationId: TerminalPresentationId): ProjectedTerminalMachineState | null;
+	/**
+	 * The ID of the machine that stopped a terminal for good, as a reclaim there stops it, or null
+	 * while none did.
+	 */
+	getStopSnapshot(presentationId: TerminalPresentationId): string | null;
+	/** The name a machine is saved under, or null where this window knows none. */
+	getMachineLabel(machine: string): string | null;
 	subscribe(listener: () => void): () => void;
 }
 

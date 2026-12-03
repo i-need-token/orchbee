@@ -196,7 +196,7 @@ mod exact_process;
 pub use exact_process::ExactProcess;
 mod remote_node;
 pub use remote_node::{
-    Borrower, HostUsage, LentNode, NodeGeneration, NodeName, is_node_base, lent_nodes,
+    Borrower, HostUsage, LentNode, NodeGeneration, NodeName, is_node_base, lent_nodes, reclaim_node,
 };
 mod successor_record;
 pub use successor_record::{

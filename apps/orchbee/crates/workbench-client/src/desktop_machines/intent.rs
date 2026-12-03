@@ -128,6 +128,11 @@ pub fn parse_intent(value: &mut Value) -> Option<Intent> {
             });
         }
         "add-close" => return Some(Intent::AddClose),
+        // The Lent group's Session, by the node ID its row carries.
+        "reclaim" => {
+            let node = orchbee_local_runtime::NodeName::from_id(value.get("node")?.as_str()?)?;
+            return Some(Intent::Settings(Request::Reclaim(node)));
+        }
         "move" => {
             // A saved machine's identity, or null for this computer.
             let machine = |name: &str| match value.get(name) {

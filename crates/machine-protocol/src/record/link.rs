@@ -282,17 +282,18 @@ const ENSURE_SESSION_REASONS: [ResetReason; 6] = [
     SHARED_RESET_REASONS[4],
     ResetReason::InvalidSession,
 ];
-const NODE_REASONS: [ResetReason; 6] = [
+const NODE_REASONS: [ResetReason; 7] = [
     SHARED_RESET_REASONS[0],
     SHARED_RESET_REASONS[1],
     SHARED_RESET_REASONS[2],
     SHARED_RESET_REASONS[3],
     SHARED_RESET_REASONS[4],
     ResetReason::VersionMismatch,
+    ResetReason::Reclaimed,
 ];
 const RELAY_REASONS: [ResetReason; 5] = SHARED_RESET_REASONS;
 const FILES_REASONS: [ResetReason; 5] = SHARED_RESET_REASONS;
-const ALL_REASONS: [ResetReason; 9] = [
+const ALL_REASONS: [ResetReason; 10] = [
     SHARED_RESET_REASONS[0],
     SHARED_RESET_REASONS[1],
     SHARED_RESET_REASONS[2],
@@ -302,6 +303,7 @@ const ALL_REASONS: [ResetReason; 9] = [
     ResetReason::InvalidSession,
     ResetReason::TooLarge,
     ResetReason::VersionMismatch,
+    ResetReason::Reclaimed,
 ];
 
 #[derive(Deserialize, Serialize)]

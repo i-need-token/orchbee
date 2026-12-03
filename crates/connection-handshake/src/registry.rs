@@ -49,6 +49,11 @@ pub const TERMINAL_RUNTIME: &str = "terminal-runtime";
 /// without it reads the Session's state alone. As for [`NODE`], a build for the release
 /// environment neither offers nor lists it.
 pub const TERMINAL_RUNTIME_MACHINES: &str = "terminal-runtime-machines";
+/// The `client-server` capability before a Server's `workbench.terminal-runtime` answers name each
+/// Presentation whose terminal a machine stopped for good, such as one whose remote node that
+/// machine's person reclaimed. A Client without it reads the runtime without them. As for
+/// [`NODE`], a build for the release environment neither offers nor lists it.
+pub const TERMINAL_RUNTIME_STOPS: &str = "terminal-runtime-stops";
 /// The `client-server` capability before a Client may send `workbench.update-check`, which asks the
 /// Session Server to run its automatic-update job now. A Client shows Check for updates as
 /// unavailable on a Session without it.
@@ -291,6 +296,7 @@ impl ConnectionKind {
                 TERMINAL_LIMIT_REACHED,
                 TERMINAL_RUNTIME,
                 TERMINAL_RUNTIME_MACHINES,
+                TERMINAL_RUNTIME_STOPS,
                 UPDATE_CHECK,
                 UPDATE_PHASES,
                 WORKSPACE_IDLE,
@@ -315,9 +321,9 @@ impl ConnectionKind {
     }
 
     /// The capability names this build offers and accepts in `environment`: [`Self::capabilities`]
-    /// less [`INSTALL`], [`MACHINE_DISCONNECTED`], [`MACHINE_PLACEMENT`], [`NODE`], [`SESSIONS`]
-    /// and [`TERMINAL_RUNTIME_MACHINES`] in the release environment, whose remote installation,
-    /// remote nodes and per-Session saved machines are unfinished.
+    /// less [`INSTALL`], [`MACHINE_DISCONNECTED`], [`MACHINE_PLACEMENT`], [`NODE`], [`SESSIONS`],
+    /// [`TERMINAL_RUNTIME_MACHINES`] and [`TERMINAL_RUNTIME_STOPS`] in the release environment,
+    /// whose remote installation, remote nodes and per-Session saved machines are unfinished.
     #[must_use]
     pub fn capabilities_in(self, environment: &EnvironmentName) -> CapabilitySet {
         let capabilities = self.capabilities();
@@ -329,6 +335,7 @@ impl ConnectionKind {
                 .without(NODE)
                 .without(SESSIONS)
                 .without(TERMINAL_RUNTIME_MACHINES)
+                .without(TERMINAL_RUNTIME_STOPS)
         } else {
             capabilities
         }
@@ -359,6 +366,7 @@ impl ConnectionKind {
                 TERMINAL_LIMIT_REACHED,
                 TERMINAL_RUNTIME,
                 TERMINAL_RUNTIME_MACHINES,
+                TERMINAL_RUNTIME_STOPS,
                 UPDATE_CHECK,
                 UPDATE_PHASES,
                 WORKSPACE_IDLE,

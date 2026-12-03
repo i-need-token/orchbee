@@ -4,7 +4,9 @@
 //! programs and for what the person types. Once the Server gave up, the status line explains. The
 //! same rows cover each running terminal of a Workspace whose machine's remote node serves none of
 //! them, and say what it means there: while the Server reaches the node again, while a person
-//! disconnected the machine, with how to connect it, and once the Server gave up.
+//! disconnected the machine, with how to connect it, and once the Server gave up. A terminal its
+//! machine stopped for good keeps its last frame under rows that name that machine and say that its
+//! program ended there, whatever the machine does now.
 use crate::localization::Locale;
 use crate::tui_theme::{Role, Theme};
 use crate::workbench_client::{ClientPanel, WorkbenchClientView};
@@ -28,6 +30,32 @@ pub(super) fn render<'a>(
     locale: Locale,
     theme: &Theme,
 ) {
+    let stop = panel.and_then(|panel| native.machine_stop(panel.panel_id()));
+    if native.terminal_runtime() == TerminalRuntimeState::Serving
+        && let (Some(panel), Some(stop)) = (panel, stop)
+    {
+        // A terminal that ended on its own says so instead; nothing else stands in its place.
+        if native.retirement().is_some()
+            || native.held_restore(panel).is_some()
+            || native.launch_failure(panel).is_some()
+            || native.terminal_end(panel.panel_id()).is_some()
+        {
+            return;
+        }
+        let machine = native.machine_label(&stop.machine);
+        let state = locale
+            .terminal_machine_stopped(native.safe_tab_label(locale).as_deref(), machine.as_deref());
+        let description = locale.terminal_machine_stopped_description(machine.as_deref());
+        paint(
+            frame,
+            content,
+            &state,
+            Role::StatusWarning,
+            &description,
+            theme,
+        );
+        return;
+    }
     let (role, description) = match (native.terminal_runtime(), native.machine_runtime()) {
         (TerminalRuntimeState::Serving, None) => return,
         (TerminalRuntimeState::Reconnecting, _) => (
@@ -57,8 +85,28 @@ pub(super) fn render<'a>(
     {
         return;
     }
+    paint(
+        frame,
+        content,
+        state,
+        role,
+        description.unwrap_or_default(),
+        theme,
+    );
+}
+
+/// Paints `state` in `role`, then `description` when it says anything, across the top of
+/// `content`.
+fn paint(
+    frame: &mut Frame<'_>,
+    content: Rect,
+    state: &str,
+    role: Role,
+    description: &str,
+    theme: &Theme,
+) {
     let mut lines = vec![Line::styled(state.to_owned(), theme.style(role))];
-    if let Some(description) = description {
+    if !description.is_empty() {
         lines.push(Line::styled(
             description.to_owned(),
             theme.style(Role::TextSecondary),

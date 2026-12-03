@@ -40,9 +40,23 @@ pub(in crate::native_settings) struct Listing {
     passwords: bool,
     /// Every node the Lent group lists, in the facts' order.
     lent: Vec<orchbee_local_runtime::NodeName>,
+    /// The node whose Lent row the first Enter asked to reclaim; the second reclaims it.
+    pub(in crate::native_settings) confirm_reclaim: Option<orchbee_local_runtime::NodeName>,
 }
 
 impl Listing {
+    /// Whether a confirmation holds the keyboard: stopping a machine's terminals, or reclaiming a
+    /// Lent row's.
+    pub(in crate::native_settings) const fn confirming(&self) -> bool {
+        self.confirm_stop || self.confirm_reclaim.is_some()
+    }
+
+    /// Drops the confirmation the page shows.
+    pub(in crate::native_settings) fn cancel_confirmation(&mut self) {
+        self.confirm_stop = false;
+        self.confirm_reclaim = None;
+    }
+
     /// The list row of the machine `id`, while the list shows it.
     fn row_of(&self, id: &str) -> Option<Row> {
         let index = self.ids.iter().position(|candidate| candidate == id)?;
@@ -136,7 +150,8 @@ pub(in crate::native_settings) fn entries(page: &PageState) -> Option<Vec<Entry>
 
 /// Whether a row of Settings › Machines acts now; `None` for every other row. Status acts while
 /// it offers an action, Saved password while the store can be used, Stop while the machine is
-/// online, and nothing acts on a machine whose terminals are being stopped.
+/// online, nothing acts on a machine whose terminals are being stopped, and a Lent row acts until
+/// its reclaim runs.
 pub(in crate::native_settings) fn enabled(
     page: &PageState,
     machines: &Machines,
@@ -150,8 +165,12 @@ pub(in crate::native_settings) fn enabled(
         | Row::ThisComputer
         | Row::Machine(_)
         | Row::MachineAddress
-        | Row::MachineFree
-        | Row::Lent(_) => true,
+        | Row::MachineFree => true,
+        Row::Lent(index) => machines
+            .facts
+            .lent
+            .get(usize::from(index))
+            .is_some_and(|lent| !lent.reclaiming),
         Row::MachineName | Row::MachineColor | Row::MachineRemove => idle,
         Row::MachineStatus => shown.is_some_and(|machine| machine.action().is_some()),
         Row::MachinePassword => idle && machines.facts.passwords,
@@ -225,6 +244,15 @@ impl PageState {
             .collect();
         listing.passwords = facts.passwords;
         listing.lent = facts.lent.iter().map(|lent| lent.node.clone()).collect();
+        // A reclaim whose Session went, or whose reclaim runs, asks no more.
+        if let Some(node) = &listing.confirm_reclaim
+            && !facts
+                .lent
+                .iter()
+                .any(|lent| lent.node == *node && !lent.reclaiming)
+        {
+            listing.confirm_reclaim = None;
+        }
         let shown = listing
             .machine
             .as_ref()
@@ -347,7 +375,23 @@ impl Editor {
                     ));
                 }
             }
-            Row::ThisComputer | Row::MachineAddress | Row::MachineFree | Row::Lent(_) => {}
+            Row::ThisComputer | Row::MachineAddress | Row::MachineFree => {}
+            // The first Enter states what stops; the second reclaims it.
+            Row::Lent(index) => {
+                if let Some(lent) = machines
+                    .facts
+                    .lent
+                    .get(usize::from(index))
+                    .filter(|lent| !lent.reclaiming)
+                {
+                    if page.machines.confirm_reclaim.as_ref() == Some(&lent.node) {
+                        page.machines.confirm_reclaim = None;
+                        machines.request = Some(Request::Reclaim(lent.node.clone()));
+                    } else {
+                        page.machines.confirm_reclaim = Some(lent.node.clone());
+                    }
+                }
+            }
             Row::Machine(index) => {
                 let Some(machine) = machines.facts.machines.get(usize::from(index)) else {
                     return true;
@@ -541,6 +585,11 @@ impl<'a> PageView<'a> {
 
     pub(crate) const fn confirm_stop(self) -> bool {
         self.state.machines.confirm_stop
+    }
+
+    /// Whether the first Enter on `lent`'s row asked to reclaim its terminals.
+    pub(crate) fn confirm_reclaim(self, lent: &Lent) -> bool {
+        self.state.machines.confirm_reclaim.as_ref() == Some(&lent.node)
     }
 
     /// The list's committed filter.

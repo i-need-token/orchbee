@@ -1,5 +1,5 @@
-//! Private retained configuration, terminal directories, Agent session references and the Recent
-//! list, without physical runtime authority.
+//! Private retained configuration, terminal directories, Agent session references, the Recent list
+//! and the Presentations a machine stopped, without physical runtime authority.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     ProjectIdentities, RANDOM_PROJECT_FLOOR, WorkbenchAuthority, catalog_serialized_size, identity,
+    machine_stops::{MachineStops, StoredMachineStop},
 };
 use crate::workbench_projection::WorkbenchProjectionStore;
 
@@ -54,6 +55,7 @@ pub enum WorkbenchCheckpointError {
     TerminalBinding,
     InvalidTerminalDirectory,
     InvalidAgentSession,
+    InvalidMachineStop,
 }
 
 impl fmt::Display for WorkbenchCheckpointError {
@@ -84,6 +86,7 @@ impl fmt::Display for WorkbenchCheckpointError {
                 formatter.write_str("invalid checkpoint terminal directory")
             }
             Self::InvalidAgentSession => formatter.write_str("invalid checkpoint Agent session"),
+            Self::InvalidMachineStop => formatter.write_str("invalid checkpoint machine stop"),
         }
     }
 }
@@ -159,6 +162,11 @@ struct Checkpoint {
     /// while a present list is strict.
     #[serde(default)]
     recent_agents: Vec<AgentStartSelector>,
+    /// Each Presentation whose terminal a machine stopped. Written only when one is, so a Session
+    /// that never had one writes what earlier builds read; an omitted list reads as empty, while a
+    /// present list is strict.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    machine_stops: Vec<StoredMachineStop>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -297,6 +305,7 @@ impl WorkbenchAuthority {
             agent_sessions,
             layout_lineage: self.layout_lineage.capture(projection.snapshot()),
             recent_agents: recent_agents.to_vec(),
+            machine_stops: self.machine_stops.capture(projection.snapshot()),
         };
         let encoded = serde_json::to_vec(&checkpoint)
             .map_err(|_error| WorkbenchCheckpointError::InvalidDocument)?;
@@ -368,6 +377,7 @@ impl WorkbenchCheckpoint {
             .collect();
         authority.restart_agent_sessions = parts.agent_sessions;
         authority.layout_lineage = parts.layout_lineage;
+        authority.machine_stops = parts.machine_stops;
         Ok(authority)
     }
 }
@@ -429,6 +439,7 @@ struct CheckpointParts {
     catalog: Vec<LaunchProfileEntry>,
     agent_sessions: BTreeMap<TerminalPresentationId, RetainedAgentSession>,
     layout_lineage: LayoutLineage,
+    machine_stops: MachineStops,
 }
 
 fn checkpoint_parts(
@@ -487,11 +498,14 @@ fn checkpoint_parts(
         projection.snapshot(),
         checkpoint.last_identity.0,
     )?;
+    let machine_stops = MachineStops::admit(&checkpoint.machine_stops, projection.snapshot())
+        .ok_or(WorkbenchCheckpointError::InvalidMachineStop)?;
     Ok(CheckpointParts {
         projection,
         catalog,
         agent_sessions,
         layout_lineage,
+        machine_stops,
     })
 }
 fn enforce_encoded_limit(encoded: &[u8]) -> Result<(), WorkbenchCheckpointError> {

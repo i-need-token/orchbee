@@ -2,13 +2,17 @@
 //! this computer. It reads nothing.
 
 use super::{
-    FailureEnvelope, Options, OutputFormat, ParseFailure, Request, UsageContext, check_scope,
-    missing_command, unexpected_argument, unknown_command,
+    ExpectedValue, FailureEnvelope, Options, OutputFormat, ParseFailure, Request, UsageContext,
+    UsageReason, check_scope, missing_command, missing_required, unexpected_argument,
+    unknown_command, usage_with,
 };
+use orchbee_local_runtime::NodeName;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum LentCommand {
     List,
+    /// Reclaims the terminals the node runs here: they stop, and the programs in them end.
+    Close(NodeName),
 }
 
 pub(super) fn parse(
@@ -28,6 +32,7 @@ pub(super) fn parse(
                 envelope,
             ));
         }
+        ["lent", "close", rest @ ..] => close(rest, options, envelope)?,
         ["lent", verb, ..] => {
             return Err(unknown_command(UsageContext::Path("lent"), verb, envelope));
         }
@@ -37,4 +42,34 @@ pub(super) fn parse(
         command,
         format: options.format.unwrap_or(OutputFormat::Text),
     })
+}
+
+/// `lent close <id> --confirm`: reclaiming ends programs, so it is always confirmed.
+fn close(
+    operands: &[&str],
+    options: &Options,
+    envelope: FailureEnvelope,
+) -> Result<LentCommand, ParseFailure> {
+    let context = UsageContext::Path("lent close");
+    check_scope(options, context, envelope)?;
+    let id = match operands {
+        [] => return Err(missing_required(context, "<id>", envelope)),
+        [id] => *id,
+        [_, extra, ..] => return Err(unexpected_argument(context, extra, envelope)),
+    };
+    let node = NodeName::from_id(id).ok_or_else(|| {
+        usage_with(
+            UsageReason::InvalidValue {
+                context,
+                option: "<id>",
+                value: id.to_owned(),
+                expected: ExpectedValue::LentNodeId,
+            },
+            envelope,
+        )
+    })?;
+    if !options.confirm {
+        return Err(missing_required(context, "'--confirm'", envelope));
+    }
+    Ok(LentCommand::Close(node))
 }

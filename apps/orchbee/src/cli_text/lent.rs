@@ -1,10 +1,24 @@
-//! The words of the `lent` commands: their help, the text list and their failures.
+//! The words of the `lent` commands: their help, the text list, a reclaim's line and their
+//! failures.
 
 use super::{CliText, HelpDetails};
-use crate::localization::Locale;
+use crate::{invocation::CommandPath, localization::Locale};
 
 impl CliText {
-    pub(crate) const fn cli_lent_help(self) -> HelpDetails {
+    pub(crate) const fn cli_lent_help(self, path: CommandPath) -> HelpDetails {
+        if matches!(path, CommandPath::LentClose) {
+            return HelpDetails::new(
+                "orchbee lent close <id> --confirm [--format text|json]",
+                match self.locale {
+                    Locale::EnUs => {
+                        "Reclaim the terminals one Session of another computer runs on this computer, named by the ID orchbee lent list prints: they stop, and the programs in them end. --confirm is required. That computer keeps them open where they were, saying that this computer stopped them, and never starts them again; a new terminal there borrows this computer again. It acts on this computer alone, connects to no machine and waits at most 10 seconds for the processes to end. An interrupt waits for the reclaim and then ends the command as interrupted; orchbee lent list shows what still runs. Refused in a terminal another computer runs here. JSON emits orchbee.lent.close v1."
+                    }
+                    Locale::ZhCn => {
+                        "按 orchbee lent list 输出的 ID，收回其他电脑的一个会话在这台电脑上运行的终端：这些终端会停止，里面的程序会结束。必须加 --confirm。那台电脑会把它们留在原处，写明被这台电脑停止，且不会再启动它们；在那里新开终端会再次借用这台电脑。命令只作用于这台电脑，不连接任何机器，最多等 10 秒让进程结束。中断会等收回完成，再以已中断结束命令；orchbee lent list 会显示仍在运行的终端。在其他电脑在这里运行的终端里使用会被拒绝。JSON 输出 orchbee.lent.close v1。"
+                    }
+                },
+            );
+        }
         HelpDetails::new(
             "orchbee lent list [--format text|json]",
             match self.locale {
@@ -34,6 +48,14 @@ impl CliText {
         }
     }
 
+    /// What `lent close` writes once the node's terminals stopped.
+    pub(crate) const fn cli_lent_closed(self) -> &'static str {
+        match self.locale {
+            Locale::EnUs => "Reclaimed: its terminals stopped, and the programs in them ended.\n",
+            Locale::ZhCn => "已收回：它的终端已停止，里面的程序已结束。\n",
+        }
+    }
+
     /// The computer column for a computer that gave no name.
     pub(crate) const fn cli_lent_unnamed_computer(self) -> &'static str {
         match self.locale {
@@ -46,11 +68,21 @@ impl CliText {
     pub(crate) fn cli_lent_failure(self, reason: &str) -> &'static str {
         match (self.locale, reason) {
             (Locale::EnUs, "node-terminal") => {
-                "This terminal runs here for another computer. Only this computer's own terminals can list the terminals it runs for others.\n"
+                "This terminal runs here for another computer. Only this computer's own terminals can see or reclaim the terminals it runs for others.\n"
             }
             (Locale::ZhCn, "node-terminal") => {
-                "这个终端是在为其他电脑运行的。只有这台电脑自己的终端才能列出它为其他电脑运行的终端。\n"
+                "这个终端是在为其他电脑运行的。只有这台电脑自己的终端才能查看或收回它为其他电脑运行的终端。\n"
             }
+            (Locale::EnUs, "no-node") => {
+                "Nothing runs here for another computer under that ID. 'orchbee lent list' lists what does.\n"
+            }
+            (Locale::ZhCn, "no-node") => {
+                "这里没有以这个 ID 为其他电脑运行的终端。'orchbee lent list' 会列出正在运行的。\n"
+            }
+            (Locale::EnUs, "not-stopped") => {
+                "Not all of its terminals could be stopped. Try again.\n"
+            }
+            (Locale::ZhCn, "not-stopped") => "没能停止它的全部终端，请再试一次。\n",
             (Locale::EnUs, "unreadable") => {
                 "The terminals other computers run here could not be read.\n"
             }

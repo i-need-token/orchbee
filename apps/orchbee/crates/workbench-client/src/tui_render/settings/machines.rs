@@ -152,6 +152,18 @@ fn parts(row: Row, page: PageView<'_>, locale: Locale) -> Option<Parts> {
         let lent = page.listed_lent(index)?;
         let mut parts = Parts::new(locale.lent_name(lent), locale.lent_summary(lent));
         parts.name_always = true;
+        parts.button = Some((
+            locale.machine_text(MachineText::Reclaim),
+            ActionTone::Destructive,
+        ));
+        if page.confirm_reclaim(lent) {
+            parts.description = (locale.lent_reclaim_confirmation(lent), Role::StatusWarning);
+        } else if lent.reclaiming {
+            parts.description = (
+                locale.machine_text(MachineText::Reclaiming).to_owned(),
+                Role::StatusPending,
+            );
+        }
         return Some(parts);
     }
     if row == Row::ThisComputer {

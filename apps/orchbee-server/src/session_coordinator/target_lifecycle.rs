@@ -89,6 +89,11 @@ impl SessionCoordinator {
                 binding: binding.clone(),
             });
         }
+        if terminals.machine_stopped(terminal, worker) {
+            return Ok(WorkbenchTabCloseMemberRuntime::MachineStopped {
+                binding: binding.clone(),
+            });
+        }
         let (target, fence) = terminals
             .retained_runtime_target(terminal, worker, serving_placement(serving, worker))
             .map_err(|error| match error {

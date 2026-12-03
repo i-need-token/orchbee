@@ -64,6 +64,7 @@ commands! {
     MachineConnect => ["machine", "connect"], 1, Operand, Portable, true, false, false;
     MachineDisconnect => ["machine", "disconnect"], 1, Operand, Portable, true, false, false;
     LentList => ["lent", "list"], 0, Operand, Portable, true, false, false;
+    LentClose => ["lent", "close"], 1, Operand, Portable, true, false, false;
     ChannelShow => ["channel", "show"], 0, Operand, Windows, true, false, false;
     ChannelSet => ["channel", "set"], 1, Operand, Windows, true, false, false;
     Update => ["update"], 0, Operand, Portable, true, false, false;

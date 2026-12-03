@@ -1,14 +1,22 @@
 use super::*;
+use orchbee_workbench_protocol::WorkbenchRevision;
+
+fn mark(revision: u64) -> CheckpointMark {
+    CheckpointMark {
+        revision: WorkbenchRevision::new(revision),
+        machine_stops: 0,
+    }
+}
 
 #[test]
 fn debounce_tracks_the_last_commit_and_periodic_capture_needs_no_layout_change() {
     let now = Instant::now();
     let mut schedule = Schedule::new(now);
-    schedule.observe(WorkbenchRevision::new(1), now);
-    schedule.observe(WorkbenchRevision::new(2), now + Duration::from_millis(400));
+    schedule.observe(mark(1), now);
+    schedule.observe(mark(2), now + Duration::from_millis(400));
     assert!(!schedule.ready(now + Duration::from_millis(899)));
     assert!(schedule.ready(now + Duration::from_millis(900)));
-    schedule.captured(WorkbenchRevision::new(2), now + Duration::from_millis(900));
+    schedule.captured(mark(2), now + Duration::from_millis(900));
     assert!(!schedule.ready(now + PERIOD));
     assert!(schedule.ready(now + PERIOD + Duration::from_millis(900)));
 }
@@ -17,17 +25,17 @@ fn debounce_tracks_the_last_commit_and_periodic_capture_needs_no_layout_change()
 fn revision_changed_during_a_delayed_write_remains_dirty_and_failure_retries_are_bounded() {
     let now = Instant::now();
     let mut schedule = Schedule::new(now);
-    schedule.observe(WorkbenchRevision::new(1), now);
-    schedule.captured(WorkbenchRevision::new(1), now + DEBOUNCE);
+    schedule.observe(mark(1), now);
+    schedule.captured(mark(1), now + DEBOUNCE);
     // Publication of revision 1 takes two seconds; a concurrent request commits revision 2.
     let finished = now + Duration::from_secs(2);
-    schedule.observe(WorkbenchRevision::new(2), finished);
+    schedule.observe(mark(2), finished);
     assert!(!schedule.ready(finished));
     assert!(schedule.ready(finished + DEBOUNCE));
     schedule.failed(finished + DEBOUNCE);
     assert!(!schedule.ready(finished + DEBOUNCE + RETRY - Duration::from_millis(1)));
     assert!(schedule.ready(finished + DEBOUNCE + RETRY));
-    schedule.captured(WorkbenchRevision::new(2), finished + DEBOUNCE + RETRY);
+    schedule.captured(mark(2), finished + DEBOUNCE + RETRY);
     assert!(!schedule.ready(finished + DEBOUNCE + RETRY));
 }
 

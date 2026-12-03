@@ -6,15 +6,15 @@
 //! begins a generation, which creates the Worker, holds the slot where a Session's record names
 //! its Server, the parent every Worker registration requires. The record also keeps what the
 //! Session's computer calls itself and the Session, which [`lent`] reads for this machine's Lent
-//! list.
+//! list, and marks a node this machine's person reclaimed until the Session recorded it.
 
 mod lent;
 
 pub use lent::{HostUsage, LentNode, lent_nodes};
 
 use crate::{
-    DataRoot, ModeCheckedLocalSessionRendezvous as Rendezvous, RetainedChild, SessionName,
-    SessionScope,
+    BlockerRole, DataRoot, ExactProcess, KeeperSlot,
+    ModeCheckedLocalSessionRendezvous as Rendezvous, RetainedChild, SessionName, SessionScope,
     durable_sessions::{Directory, Lifecycle, Record, is_nodes_folder},
     process_observation::{current_identity, running_hosts, running_keepers},
     process_registration::{Creator, KeptKeepers, ProcessRole},
@@ -149,18 +149,24 @@ impl NodeGeneration {
     /// and the earlier Worker's is gone or going. Every Host and Keeper still running stays
     /// registered for the new Worker to adopt, and none is ended.
     ///
+    /// A node this machine's person [reclaimed](reclaim_node) begins nothing, `None`, until an open
+    /// says the Session recorded the reclaim, `reclaim_recorded`; every process of the node still
+    /// running ends either way. Such an open removes the mark and begins the node afresh, with
+    /// nothing kept.
+    ///
     /// # Errors
     ///
     /// Returns an error when `activation_id` is all zero or names the earlier generation, the
-    /// folder or the record cannot be prepared, the earlier Worker does not end before `deadline`,
-    /// or a Host cannot be observed.
+    /// folder or the record cannot be prepared, the earlier Worker, or after a recorded reclaim any
+    /// process of the node, does not end before `deadline`, or a Host cannot be observed.
     pub fn begin(
         root: &DataRoot,
         name: &NodeName,
         borrower: &Borrower,
+        reclaim_recorded: bool,
         activation_id: [u8; 16],
         deadline: Instant,
-    ) -> io::Result<Self> {
+    ) -> io::Result<Option<Self>> {
         if activation_id == [0; 16] {
             return Err(io::ErrorKind::InvalidInput.into());
         }
@@ -184,8 +190,19 @@ impl NodeGeneration {
             if previous.activation_id == Some(activation_id) {
                 return Err(io::ErrorKind::InvalidInput.into());
             }
-            end_worker(previous, deadline)?;
+            if previous.reclaimed() {
+                // What the reclaim could not end ends now. The Session learns of the reclaim
+                // whatever ended, and starts the node again only once nothing of it runs.
+                let ended = end_node(previous, deadline);
+                if !reclaim_recorded {
+                    return Ok(None);
+                }
+                ended?;
+            } else {
+                end_worker(previous, deadline)?;
+            }
         }
+        let previous = previous.filter(|record| !record.reclaimed());
         let kept = previous
             .as_ref()
             .map_or_else(|| Ok(Vec::new()), |record| running_hosts(&record.processes))?;
@@ -214,12 +231,12 @@ impl NodeGeneration {
         // generation's marker already reads so.
         match rendezvous.commit_activation() {
             Err(error) if error.kind() != io::ErrorKind::AlreadyExists => Err(error),
-            Ok(()) | Err(_) => Ok(Self {
+            Ok(()) | Err(_) => Ok(Some(Self {
                 directory,
                 scope: name.session.clone(),
                 activation_id,
                 rendezvous,
-            }),
+            })),
         }
     }
 
@@ -293,6 +310,29 @@ impl NodeGeneration {
     }
 }
 
+/// Reclaims `name`'s node for this machine's person: marks its record, so the node starts nothing
+/// for its Session until that Session recorded the reclaim, and then ends the node's Worker, its
+/// Terminal Hosts and its Keepers by their process IDs and creation times, which ends the programs
+/// in its terminals. The ends wait until `deadline`; a node reclaimed before is reclaimed again.
+///
+/// # Errors
+///
+/// Returns an error of kind `NotFound` when no node of that name runs here, and an error when the
+/// record cannot be read or written before `deadline` or a process of the node cannot be proven
+/// ended by then; the mark stays, and the node's next start ends what is left.
+pub fn reclaim_node(root: &DataRoot, name: &NodeName, deadline: Instant) -> io::Result<()> {
+    let directory = Directory::open_nodes(root, &name.installation)?
+        .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+    let _writer = directory.writer_before(&name.session, deadline)?;
+    let mut record = directory
+        .read(&name.session)?
+        .filter(|record| record.lifecycle == Lifecycle::Active)
+        .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+    record.mark_reclaimed();
+    directory.publish(&name.session, &record)?;
+    end_node(&record, deadline)
+}
+
 /// Ends the Worker `previous` records, when it still runs.
 fn end_worker(previous: &Record, deadline: Instant) -> io::Result<()> {
     let Some(identity) = previous
@@ -302,8 +342,29 @@ fn end_worker(previous: &Record, deadline: Instant) -> io::Result<()> {
     else {
         return Ok(());
     };
-    match crate::ExactProcess::open(identity, crate::BlockerRole::Worker)? {
+    match ExactProcess::open(identity, BlockerRole::Worker)? {
         Some(worker) => worker.end_before(deadline),
         None => Ok(()),
     }
+}
+
+/// Ends every process of the node `record` registers that still runs: its Worker, then each Host,
+/// then each Keeper, which holds the last handles of the terminals' programs. Each is tried even
+/// when one before it failed; the first failure is returned.
+fn end_node(record: &Record, deadline: Instant) -> io::Result<()> {
+    let processes = &record.processes;
+    let hosts = processes
+        .identified_hosts()
+        .into_iter()
+        .map(|host| host.identity);
+    let keepers = KeeperSlot::ALL
+        .into_iter()
+        .filter_map(|slot| processes.registration(ProcessRole::Keeper(slot)).identity());
+    let mut ended = end_worker(record, deadline);
+    for identity in hosts.chain(keepers) {
+        let end = ExactProcess::open(identity, BlockerRole::TerminalHost)
+            .and_then(|process| process.map_or(Ok(()), |process| process.end_before(deadline)));
+        ended = ended.and(end);
+    }
+    ended
 }

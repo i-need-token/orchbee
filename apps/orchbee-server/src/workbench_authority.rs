@@ -37,6 +37,7 @@ pub use checkpoint::{
 };
 pub use creation_machine::{CreationMachine, OtherMachineLaunch};
 mod agent_reports;
+mod machine_stops;
 mod panel_agent;
 mod report_membership;
 pub use panel_agent::{
@@ -344,6 +345,8 @@ pub struct WorkbenchAuthority {
         BTreeMap<orchbee_workbench_protocol::TerminalPresentationId, RetainedAgentSession>,
     // The saved identity each reopened Workspace and Tab stands in for.
     layout_lineage: checkpoint::LayoutLineage,
+    // Each Presentation whose terminal a machine stopped for good, which nothing starts again.
+    machine_stops: machine_stops::MachineStops,
 }
 
 impl WorkbenchAuthority {
@@ -383,6 +386,7 @@ impl WorkbenchAuthority {
             restart_outputs: BTreeMap::new(),
             restart_agent_sessions: BTreeMap::new(),
             layout_lineage: checkpoint::LayoutLineage::default(),
+            machine_stops: machine_stops::MachineStops::default(),
         })
     }
 

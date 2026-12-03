@@ -290,6 +290,20 @@ the shown Tab re-attaches at once through the same switch, and nothing announces
 Workspace on this computer or on another machine is unaffected, and the Session's own state, when it
 is not serving, speaks over the machine's.
 
+### Stopped terminal
+
+The same read names, to a Client whose handshake answer lists `terminal-runtime-stops`, each
+Presentation whose terminal a machine stopped for good, as a [reclaim](machines.md#lent) there
+stops every terminal of the Session. Such a terminal keeps its Panel and the last frame it drew,
+and shows `{label} · Stopped by {machine}` with the saved machine's name, or
+`{label} · Stopped by its machine` when none is saved under its ID, and a description across its
+top rows: the machine reclaimed these terminals, the programs in them ended, and a new terminal on
+the machine borrows it again. The status line shows the state while its Panel has the focus. Keys
+typed there are dropped without a notice and never sent, and nothing re-attaches it or starts it
+again, whatever the machine does later. Closing its Tab, Panel or Workspace does not ask, since
+nothing runs there. A terminal that ended on its own, a held restore and a failed launch show what
+they showed before, and the Session's own state, when it is not serving, speaks over the stop.
+
 ## Membership and focus fences
 
 A completion acts only on the pane, incarnation and selection anchor it captured, and a late cleanup

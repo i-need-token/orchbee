@@ -1,10 +1,11 @@
 //! The Session's terminal-runtime state over one UI-owned `workbench.terminal-runtime` State
 //! stream on the shared connection, without a bridge thread: the Server sends the state as it
 //! stands first, then one frame per revision, and to this Client one per change of the machines
-//! whose remote node serves no terminal, which keeps the revision. Only a Session whose handshake
-//! answer lists `terminal-runtime` is asked. While no stream answers, the state is serving and no
-//! machine is named, so each terminal keeps its own recovery as it would without the read; an
-//! ended or refused stream opens again after a delay.
+//! whose remote node serves no terminal or of the Presentations a machine stopped for good, which
+//! keeps the revision. Only a Session whose handshake answer lists `terminal-runtime` is asked.
+//! While no stream answers, the state is serving and no machine or stop is named, so each terminal
+//! keeps its own recovery as it would without the read; an ended or refused stream opens again
+//! after a delay.
 use crate::local_client::{
     LocalClientOrigin, LocalOperationClock,
     multiplex::{StreamEvent, Subscription as Stream},
@@ -12,8 +13,8 @@ use crate::local_client::{
 use orchbee_connection_handshake::TERMINAL_RUNTIME;
 use orchbee_workbench_protocol::{
     ProtocolVersion, SessionId, StreamMode, TerminalRuntimeMachine, TerminalRuntimeOutcome,
-    TerminalRuntimeRequest, TerminalRuntimeState, WorkbenchRequest, WorkbenchResponse,
-    WorkbenchRevision, read_workbench_response,
+    TerminalRuntimeRequest, TerminalRuntimeState, TerminalRuntimeStop, WorkbenchRequest,
+    WorkbenchResponse, WorkbenchRevision, read_workbench_response,
 };
 use std::{
     io::Cursor,
@@ -46,6 +47,8 @@ pub(super) struct Lane {
     machines: Vec<TerminalRuntimeMachine>,
     /// A machine the open stream named was left out of a later frame: its node serves again.
     machine_returned: bool,
+    /// Each Presentation whose terminal a machine stopped for good, as the last frame named them.
+    stops: Vec<TerminalRuntimeStop>,
     /// The shared connection lost its Server since the last call. It reconnects by itself, maybe
     /// to another Server that holds none of this Client's viewers or registration.
     carrier_lost: bool,
@@ -62,6 +65,7 @@ impl Default for Lane {
             served_again: false,
             machines: Vec::new(),
             machine_returned: false,
+            stops: Vec::new(),
             carrier_lost: false,
         }
     }
@@ -90,6 +94,7 @@ impl Lane {
             self.open = None;
             self.state = TerminalRuntimeState::Serving;
             self.machines.clear();
+            self.stops.clear();
             self.reopen_at = Some(now);
         }
         if self.open.is_none() && self.reopen_at.is_some_and(|at| now >= at) {
@@ -115,6 +120,12 @@ impl Lane {
         &self.machines
     }
 
+    /// Each Presentation whose terminal a machine stopped for good, as of every frame received so
+    /// far.
+    pub(super) fn stops(&self) -> &[TerminalRuntimeStop] {
+        &self.stops
+    }
+
     /// Whether a machine's node served again since the last call.
     pub(super) fn take_machine_returned(&mut self) -> bool {
         std::mem::take(&mut self.machine_returned)
@@ -129,6 +140,12 @@ impl Lane {
     #[cfg(test)]
     pub(super) fn observe(&mut self, state: TerminalRuntimeState) {
         self.state = state;
+    }
+
+    /// Stands in for the stops the stream's frames name in a harness without a Server.
+    #[cfg(test)]
+    pub(super) fn observe_stops(&mut self, stops: Vec<TerminalRuntimeStop>) {
+        self.stops = stops;
     }
 
     /// Stands in for the machines the stream's frames name in a harness without a Server.
@@ -149,6 +166,7 @@ impl Lane {
         self.origin = None;
         self.state = TerminalRuntimeState::Serving;
         self.machines.clear();
+        self.stops.clear();
     }
 
     /// Drains the stream. A record that does not answer it, or a refusal, ends the stream, which
@@ -157,7 +175,7 @@ impl Lane {
         while let Some(open) = &mut self.open {
             let ended = match open.stream.poll() {
                 Ok(Some(StreamEvent::Record(bytes))) => match runtime(&open.request, &bytes) {
-                    Some((revision, state, machines)) => {
+                    Some((revision, state, machines, stops)) => {
                         if open.revision.is_none_or(|adopted| revision > adopted) {
                             self.served_again |=
                                 open.revision.is_some() && state == TerminalRuntimeState::Serving;
@@ -171,6 +189,7 @@ impl Lane {
                             .iter()
                             .any(|named| !machines.iter().any(|now| now.machine == named.machine));
                         self.machines = machines;
+                        self.stops = stops;
                         false
                     }
                     None => true,
@@ -187,6 +206,7 @@ impl Lane {
                 self.open = None;
                 self.state = TerminalRuntimeState::Serving;
                 self.machines.clear();
+                self.stops.clear();
                 self.reopen_at = Some(now + REOPEN_DELAY);
             }
         }
@@ -218,8 +238,8 @@ fn open(origin: &LocalClientOrigin, session: &SessionId) -> Option<Open> {
     })
 }
 
-/// The revision, state and machines one record carries, or `None` for a refusal or a record that
-/// does not answer `request`.
+/// The revision, state, machines and stops one record carries, or `None` for a refusal or a record
+/// that does not answer `request`.
 fn runtime(
     request: &TerminalRuntimeRequest,
     bytes: &[u8],
@@ -227,6 +247,7 @@ fn runtime(
     WorkbenchRevision,
     TerminalRuntimeState,
     Vec<TerminalRuntimeMachine>,
+    Vec<TerminalRuntimeStop>,
 )> {
     let Ok(WorkbenchResponse::TerminalRuntime(result)) =
         read_workbench_response(&mut Cursor::new(bytes))
@@ -241,6 +262,7 @@ fn runtime(
             runtime.revision,
             runtime.state,
             runtime.machines.unwrap_or_default(),
+            runtime.stops.unwrap_or_default(),
         )),
         TerminalRuntimeOutcome::Failed { .. } => None,
     }

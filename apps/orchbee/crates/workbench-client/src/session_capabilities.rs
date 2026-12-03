@@ -8,7 +8,8 @@ use orchbee_connection_handshake::{
     COMPATIBILITY_WINDOW, CONFIGURED_COMMAND_SOURCE_EXITED, CapabilitySet, FILES, FILES_EDIT,
     FILES_HISTORY, FILES_SEARCH, MACHINE_DISCONNECTED, MACHINE_PLACEMENT, PROJECT_IDENTITY,
     PROMPT_GATED_INPUT, RECONNECT, STREAM_OUTCOME_UNKNOWN, TERMINAL_LIMIT_REACHED,
-    TERMINAL_RUNTIME, TERMINAL_RUNTIME_MACHINES, UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_IDLE,
+    TERMINAL_RUNTIME, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS, UPDATE_CHECK,
+    UPDATE_PHASES, WORKSPACE_IDLE,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -78,6 +79,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // The Server reads it itself: without it, the terminal runtime names no machine whose remote
     // node serves none of its terminals.
     (TERMINAL_RUNTIME_MACHINES, &[]),
+    // The Server reads it itself: without it, the terminal runtime names no Presentation whose
+    // terminal a machine stopped.
+    (TERMINAL_RUNTIME_STOPS, &[]),
     (UPDATE_CHECK, &[SessionAction::CheckForUpdates]),
     // About's check reads it itself: without it, a run shows Checking until it ends and a failure
     // names no phase.

@@ -81,6 +81,8 @@ pub(super) fn project(
                 "node": lent.node.id(),
                 "name": locale.lent_name(lent),
                 "summary": locale.lent_summary(lent),
+                "confirmation": locale.lent_reclaim_confirmation(lent),
+                "reclaiming": lent.reclaiming,
             }))
             .collect::<Vec<_>>(),
     })

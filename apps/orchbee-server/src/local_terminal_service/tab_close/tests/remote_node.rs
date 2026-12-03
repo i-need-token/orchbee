@@ -4,10 +4,11 @@
 //! ends its terminal before it serves the Session, also after a Server that ended meanwhile. A
 //! Session stop made then leaves the terminal running, and the next start ends it the same way,
 //! then starts its Tab's terminal there again in the Workspace's folder; nothing starts in its
-//! place while its stop waits. A viewer whose node went away before it answered holds back no
-//! observation. A Tab of a Workspace on this computer that names the machine starts on the node
-//! too, in the machine's home when the node lacks the Workspace's folder, and records the machine
-//! on the Tab and its terminal.
+//! place while its stop waits. A terminal the machine stopped for good, as a reclaim stops it,
+//! never starts there again, also after the Server starts from its checkpoint, and its Tab closes
+//! unasked. A viewer whose node went away before it answered holds back no observation. A Tab of a
+//! Workspace on this computer that names the machine starts on the node too, in the machine's home
+//! when the node lacks the Workspace's folder, and records the machine on the Tab and its terminal.
 use super::*;
 use orchbee_capability_node_protocol::{TerminalCwdValidationOutcome, TerminalCwdValidationResult};
 
@@ -492,6 +493,93 @@ fn a_session_stop_while_no_worker_serves_the_node_ends_its_terminal_at_the_next_
 
     worker.end();
     next.local.end();
+}
+
+#[test]
+fn a_terminal_its_machine_stopped_never_starts_there_again_and_its_tab_closes_unasked() {
+    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+    let local = local_wire(&registry);
+    let mut first = node_wire(&registry, true);
+    let service = node_service(Arc::clone(&registry));
+    let close = create_tab(&service, &mut first.peer);
+    let lost = node_placement(first.generation);
+    first.end();
+
+    // The machine's person reclaimed the node, which ended its terminals: the one its Worker
+    // served is gone, and the Session records that the machine stopped it.
+    let gone: Vec<_> = service
+        .adoption_bindings(lost)
+        .unwrap()
+        .iter()
+        .map(|binding| binding.terminal_id)
+        .collect();
+    service.lose_unadopted(lost, &gone).unwrap();
+    let machine = orchbee_workbench_protocol::WorkbenchMachineId::parse(MACHINE).unwrap();
+    let reclaimed = orchbee_workbench_protocol::TerminalRuntimeStopReason::Reclaimed;
+    assert_eq!(
+        service
+            .stop_node_terminals(lost.worker_id, &machine, reclaimed)
+            .unwrap(),
+        1
+    );
+    let stops = service.coordinator.lock().unwrap().machine_stops();
+    let [stop] = stops.as_slice() else {
+        panic!("the stopped Presentation is named: {stops:?}")
+    };
+    assert_eq!((&stop.machine, stop.reason), (&machine, reclaimed));
+    // Nothing starts there again, also once a Server starts from the checkpoint.
+    assert!(!service.reopens_on(&machine, lost.worker_id));
+    let (checkpoint, _) = kept(&service, None);
+    let restored = orchbee_server::WorkbenchAuthority::from_checkpoint(
+        &checkpoint,
+        read_snapshot(&service).session_id,
+        &orchbee_workbench_protocol::WorkerId::parse(&"09".repeat(16)).unwrap(),
+    )
+    .unwrap();
+    assert!(restored.machine_stopped(&stop.presentation_id));
+    assert!(restored.nodes_to_reopen().is_empty());
+
+    // Its program ended, so a conditional Close admits the Tab unasked and publishes; the stop
+    // goes with the Presentation.
+    service.start_close_maintenance().unwrap();
+    let WorkbenchAction::TabClose {
+        terminal_context_id,
+        tab_id,
+    } = close.action.clone()
+    else {
+        panic!("a Tab close")
+    };
+    let unasked = WorkbenchCommand {
+        request_id: id(30),
+        action: WorkbenchAction::TabCloseIfIdle {
+            terminal_context_id,
+            tab_id,
+        },
+        ..close.clone()
+    };
+    assert!(matches!(
+        service
+            .execute_terminal_tab_close(unasked.clone())
+            .unwrap()
+            .outcome,
+        WorkbenchCommandOutcome::TabCloseAccepted { .. }
+    ));
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !closed(&service, &close) {
+        assert!(Instant::now() < deadline, "the Close did not publish");
+        thread::sleep(Duration::from_millis(10));
+    }
+    assert!(
+        service
+            .coordinator
+            .lock()
+            .unwrap()
+            .machine_stops()
+            .is_empty()
+    );
+
+    service.stop_close_maintenance();
+    local.end();
 }
 
 #[test]

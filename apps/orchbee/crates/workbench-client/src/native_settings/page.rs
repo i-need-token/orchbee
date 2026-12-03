@@ -654,9 +654,10 @@ impl<'a> PageView<'a> {
     pub(crate) const fn confirm_delete(self) -> bool {
         self.state.confirm_delete
     }
-    /// A confirmation holds the keyboard: deleting a profile, or stopping a machine's terminals.
+    /// A confirmation holds the keyboard: deleting a profile, stopping a machine's terminals, or
+    /// reclaiming a Lent row's.
     pub(crate) const fn confirming(self) -> bool {
-        self.state.confirm_delete || self.state.machines.confirm_stop
+        self.state.confirm_delete || self.state.machines.confirming()
     }
     pub(crate) const fn file(self) -> &'a FileState {
         &self.state.file
