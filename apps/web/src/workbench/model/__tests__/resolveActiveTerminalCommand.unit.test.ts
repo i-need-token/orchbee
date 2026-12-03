@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { terminalPresentationId } from '@orchbee/workbench-client-protocol';
 
+import { WORKBENCH_ACTION_IDS } from '../../actions/workbench-action-ids';
 import { PANEL_ACTION_IDS } from '../../components/workbench-panel-workspace/actions/panel-action-contracts';
 import {
 	transitionPanelWorkspace,
@@ -26,9 +27,10 @@ const PANEL_1 = fixturePanelId(1);
 const PANEL_2 = fixturePanelId(2);
 const PANEL_3 = fixturePanelId(3);
 const CHILD_ID = terminalPresentationId(fixturePresentationId(2));
+const TERMINAL_CONTEXT_ID = 'terminal-context-1';
 
 describe('resolveActiveTerminalCommand', () => {
-	it('closes the whole Panel whether it is the last one or shows a child terminal', () => {
+	it('closes the whole Panel from its main terminal, whether or not it is the last one', () => {
 		expect(resolve(initialState(), 'close')).toEqual({
 			actionId: PANEL_ACTION_IDS.close,
 			input: { panelId: PANEL_1, tabId: TAB_ID },
@@ -39,18 +41,29 @@ describe('resolveActiveTerminalCommand', () => {
 			actionId: PANEL_ACTION_IDS.close,
 			input: { panelId: PANEL_2, tabId: TAB_ID },
 		});
-		const activated = transitionPanelWorkspace(
-			panelState(snapshotPanel(1, snapshotPresentation(1), [snapshotPresentation(2)])),
-			{
-				childPresentationId: CHILD_ID,
-				panelId: PANEL_1,
-				tabId: TAB_ID,
-				type: 'child-terminal-activated',
-			},
+	});
+
+	it('closes only the child terminal the drawer shows, never its Panel', () => {
+		const withChild = panelState(
+			snapshotPanel(1, snapshotPresentation(1), [snapshotPresentation(2)]),
 		);
-		expect(resolve(activated.state, 'close')).toMatchObject({
-			actionId: PANEL_ACTION_IDS.close,
-			input: { panelId: PANEL_1, tabId: TAB_ID },
+		expect(resolve(withChild, 'close')).toMatchObject({ actionId: PANEL_ACTION_IDS.close });
+		const activated = transitionPanelWorkspace(withChild, {
+			childPresentationId: CHILD_ID,
+			panelId: PANEL_1,
+			tabId: TAB_ID,
+			type: 'child-terminal-activated',
+		});
+		expect(resolve(activated.state, 'close')).toEqual({
+			actionId: WORKBENCH_ACTION_IDS.closeChildTerminalTarget,
+			input: {
+				panelId: PANEL_1,
+				presentationId: CHILD_ID,
+				tabId: TAB_ID,
+				terminalContextId: TERMINAL_CONTEXT_ID,
+			},
+			kind: 'ready',
+			panelId: PANEL_1,
 		});
 	});
 
@@ -62,6 +75,7 @@ describe('resolveActiveTerminalCommand', () => {
 				command: 'split-below',
 				state,
 				targetPanelId: PANEL_1,
+				terminalContextId: TERMINAL_CONTEXT_ID,
 			}),
 		).toEqual({
 			actionId: PANEL_ACTION_IDS.split,
@@ -111,6 +125,7 @@ describe('resolveActiveTerminalCommand', () => {
 				command: 'equalize',
 				state: split,
 				targetPanelId: PANEL_1,
+				terminalContextId: TERMINAL_CONTEXT_ID,
 			}),
 		).toMatchObject({ input: { panelId: PANEL_1 }, kind: 'ready', panelId: PANEL_1 });
 
@@ -326,6 +341,7 @@ describe('resolveActiveTerminalCommand', () => {
 				command: 'close',
 				state,
 				targetPanelId: null,
+				terminalContextId: TERMINAL_CONTEXT_ID,
 			}),
 		).toEqual({ kind: 'unavailable', reason: 'active-tab-unavailable' });
 		expect(
@@ -334,6 +350,7 @@ describe('resolveActiveTerminalCommand', () => {
 				command: 'close',
 				state,
 				targetPanelId: null,
+				terminalContextId: TERMINAL_CONTEXT_ID,
 			}),
 		).toEqual({ kind: 'unavailable', reason: 'active-tab-unavailable' });
 		expect(
@@ -342,6 +359,7 @@ describe('resolveActiveTerminalCommand', () => {
 				command: 'close',
 				state,
 				targetPanelId: 'missing-panel',
+				terminalContextId: TERMINAL_CONTEXT_ID,
 			}),
 		).toEqual({ kind: 'unavailable', reason: 'panel-unavailable' });
 	});
@@ -391,5 +409,6 @@ function resolve(
 		command,
 		state,
 		targetPanelId: null,
+		terminalContextId: TERMINAL_CONTEXT_ID,
 	});
 }

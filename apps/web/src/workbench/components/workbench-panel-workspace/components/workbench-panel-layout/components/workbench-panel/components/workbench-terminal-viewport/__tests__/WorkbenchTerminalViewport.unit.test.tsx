@@ -94,7 +94,6 @@ function createView(actionRuntime: ActionRuntime): WorkbenchPanelWorkspaceView {
 		activeTab: { focusedPanelId: 'panel-1' },
 		childTerminalCreation: () => undefined,
 		panelMachineMenu: () => undefined,
-		closeActiveTerminal: () => undefined,
 		createTerminalTab: () => undefined,
 		maximizedPanelId: null,
 		messages: {
@@ -151,11 +150,21 @@ describe('WorkbenchTerminalViewport', () => {
 		actionRuntime.dispose();
 	});
 
-	it('closes the terminal a failed surface shows: a child alone, the main terminal with its Panel', () => {
+	it('closes the terminal Close is invoked on: a child alone, the main terminal with its Panel', async () => {
 		const child: TerminalPresentation = {
 			...terminal,
 			presentationId: terminalPresentationId('child-1'),
 			title: 'Child 1',
+		};
+		/** The Close a failed surface offers in its terminal's place, or the terminal menu's. */
+		const findClose = async (via: 'failed page' | 'menu'): Promise<HTMLElement | null> => {
+			if (via === 'failed page') return screen.queryByRole('button', { name: 'Close' });
+			fireEvent.contextMenu(screen.getByRole('textbox', { name: 'Terminal input' }), {
+				clientX: 20,
+				clientY: 20,
+			});
+			await screen.findByRole('menuitem', { name: 'Split right' });
+			return screen.queryByRole('menuitem', { name: 'Close' });
 		};
 		// A child never closes the Panel; where it cannot close alone, nothing offers Close.
 		const cases = [
@@ -164,6 +173,14 @@ describe('WorkbenchTerminalViewport', () => {
 				expected: { childCloses: [], offered: true, panelCloses: [['panel-1', 'button']] },
 				role: 'primary',
 				shown: terminal,
+				via: 'failed page',
+			},
+			{
+				canCloseChildTerminal: false,
+				expected: { childCloses: [], offered: true, panelCloses: [['panel-1', 'context-menu']] },
+				role: 'primary',
+				shown: terminal,
+				via: 'menu',
 			},
 			{
 				canCloseChildTerminal: true,
@@ -174,18 +191,38 @@ describe('WorkbenchTerminalViewport', () => {
 				},
 				role: 'child',
 				shown: child,
+				via: 'failed page',
+			},
+			{
+				canCloseChildTerminal: true,
+				expected: {
+					childCloses: [['panel-1', child.presentationId]],
+					offered: true,
+					panelCloses: [],
+				},
+				role: 'child',
+				shown: child,
+				via: 'menu',
 			},
 			{
 				canCloseChildTerminal: false,
 				expected: { childCloses: [], offered: false, panelCloses: [] },
 				role: 'child',
 				shown: child,
+				via: 'failed page',
+			},
+			{
+				canCloseChildTerminal: false,
+				expected: { childCloses: [], offered: false, panelCloses: [] },
+				role: 'child',
+				shown: child,
+				via: 'menu',
 			},
 		] as const;
-		for (const { canCloseChildTerminal, expected, role, shown } of cases) {
+		for (const { canCloseChildTerminal, expected, role, shown, via } of cases) {
 			const actionRuntime = new ActionRuntime();
-			const closeActiveTerminal = vi.fn<WorkbenchPanelWorkspaceView['closeActiveTerminal']>();
 			const closeChildTerminal = vi.fn<WorkbenchPanelWorkspaceView['closeChildTerminal']>();
+			const requestClose = vi.fn<WorkbenchPanelWorkspaceView['requestClose']>();
 			const rendered = render(
 				<OrchbeeI18nProvider locale='en-US'>
 					<WorkbenchTerminalViewport
@@ -197,23 +234,23 @@ describe('WorkbenchTerminalViewport', () => {
 						terminalAutoFocusAllowed
 						terminalFocusRequest={null}
 						terminalRole={role}
-						terminalSurface={FailedTerminalSurface}
+						terminalSurface={via === 'menu' ? TestTerminalSurface : FailedTerminalSurface}
 						view={{
 							...createView(actionRuntime),
 							canCloseChildTerminal,
-							closeActiveTerminal,
 							closeChildTerminal,
+							requestClose,
 						}}
 					/>
 				</OrchbeeI18nProvider>,
 			);
-			const close = screen.queryByRole('button', { name: 'Close' });
-			close?.click();
+			const close = await findClose(via);
+			if (close !== null) fireEvent.click(close);
 
 			expect({
 				childCloses: closeChildTerminal.mock.calls,
 				offered: close !== null,
-				panelCloses: closeActiveTerminal.mock.calls,
+				panelCloses: requestClose.mock.calls,
 			}).toEqual(expected);
 			rendered.unmount();
 			actionRuntime.dispose();

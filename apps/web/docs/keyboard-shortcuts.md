@@ -369,18 +369,22 @@ explicit panel target from a menu; otherwise the active Tab's focused panel is t
 target is resolved again when execution starts, so a stale or absent target is unavailable and
 does not consume the keyboard event.
 
-`workbench.terminal.active.close` resolves exactly one lower-level close operation:
+`workbench.terminal.active.close` closes the terminal it is invoked on, and resolves exactly one
+lower-level close operation:
 
-| Active target state                                | Prepared operation                             |
-| -------------------------------------------------- | ---------------------------------------------- |
-| A target panel exists, whichever terminal it shows | Close that panel and every terminal it holds   |
-| No valid active Tab or target panel exists         | Unavailable; preserve state and event defaults |
+| Active target state                            | Prepared operation                                                   |
+| ---------------------------------------------- | -------------------------------------------------------------------- |
+| A target panel shows its main terminal         | Close that panel and every terminal it holds                         |
+| A target panel's drawer shows a child terminal | Close that child terminal alone, as its bottom bar item's close does |
+| No valid active Tab or target panel exists     | Unavailable; preserve state and event defaults                       |
 
 Closing a Tab's last panel also closes that Tab, as the Server does for `panel.close`, and a Tab
 whose earlier close ended without removing it closes the same way. The context
-Action executes the already-registered panel close Action as a prepared
+Action executes the already-registered panel close or child terminal close Action as a prepared
 invocation. Those owners retain availability, running-process confirmation, cancellation,
-serialization, and the authoritative commit. The context Action reports the lower execution's
+serialization, and the authoritative commit; a child terminal therefore asks first only when it
+runs something, and where the Session closes no child terminal alone the key closes nothing rather
+than the Panel. The context Action reports the lower execution's
 result and never mutates panel or Tab state directly. Confirmation cancellation leaves topology and
 terminal sessions unchanged. Cancelling the context execution cancels its prepared lower execution;
 if the lower operation has already committed, its completed result remains authoritative. A

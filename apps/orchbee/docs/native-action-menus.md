@@ -107,7 +107,7 @@ machine's System shell alone, marked Default, without the section, as
 [group configuration owner](native-tab-groups.md#pointer-arrangement-and-menu-navigation).
 A pane menu, titled with the panel's name, leads with Copy for the focused panel, then holds
 Find in terminal, Clear terminal, Rename, Split right and Split down, Maximize / Restore only beside another panel and Type here only while another window
-holds that panel's size, where remote nodes run Change machine ▸ for the panel's main terminal, then the red Close; dragging a divider resizes, keyboard resizing keeps its
+holds that panel's size, where remote nodes run Change machine ▸ for the panel's main terminal, then the red Close. That Close acts on the terminal the menu opened on, as the GUI terminal menu's does: on the main terminal it closes the panel with every terminal it holds, as Close panel… does, and on a child terminal its drawer shows it closes that child alone, as Close child terminal… does, asking first only when it runs something; where the Session closes no child terminal alone, a child terminal's menu has no Close. Close panel… in the global menu and its key keep closing the whole panel while it shows a child terminal; dragging a divider resizes, keyboard resizing keeps its
 keys, and copy mode keeps its key and global menu row. The global menu also exposes the new-Tab submenu for keyboard
 users.
 

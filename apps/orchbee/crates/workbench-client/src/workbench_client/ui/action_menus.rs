@@ -258,10 +258,26 @@ fn action_availability(
     {
         return ActionAvailability::Hidden;
     }
-    if let (Some(state), Target::Pane { pane, .. }) = (state, target) {
+    if let (
+        Some(state),
+        Target::Pane {
+            pane, presentation, ..
+        },
+    ) = (state, target)
+    {
         // Zoom needs another panel to hide; Take control applies only while another Client
         // holds the panel's size.
         let hidden = match action {
+            // Close acts on the terminal the menu opened on: a child terminal the drawer shows
+            // closes alone, and the main terminal closes with its whole Panel.
+            MenuAction::ClosePane | MenuAction::CloseChildTerminal => {
+                let child = state
+                    .cache()
+                    .tab_index(pane.anchor().tab_id())
+                    .and_then(|index| state.cache().tabs()[index].panel_by_id(pane.pane().panel()))
+                    .is_some_and(|panel| panel.presentation_id() != presentation);
+                child == (action == MenuAction::ClosePane)
+            }
             MenuAction::Zoom => state
                 .cache()
                 .tab_index(pane.anchor().tab_id())
@@ -2434,6 +2450,8 @@ impl WorkbenchClientUi {
             MenuAction::CloseChildTerminal => {
                 let child = match (intent.target(), intent.entry()) {
                     (Target::Agent { target }, _) => target.member.clone(),
+                    // The menu's own terminal, still the one its focused Panel shows.
+                    (Target::Pane { presentation, .. }, _) => presentation.clone(),
                     (_, MenuTarget::PanelTerminals(drawn))
                         if self.drawn_terminal_focused(drawn) =>
                     {

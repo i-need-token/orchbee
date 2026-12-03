@@ -41,10 +41,16 @@ export function WorkbenchPanelHeader({
 	const agentStatus = view.presentationAgentStatuses.get(panel.primaryPresentation.presentationId);
 	// As the TUI moves a Panel whichever terminal it shows, only a lone Panel has nowhere to go.
 	const canDrag = view.panelCount > 1;
-	const closeShortcut = view.shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeActiveTerminal);
+	// The header closes the whole Panel. The Close key closes the terminal the Panel shows, which is
+	// the Panel only while it shows its main terminal, so only then does the header name that key.
+	const closeShortcut =
+		panel.activeChildPresentationId === null
+			? view.shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeActiveTerminal)
+			: undefined;
 	const headerRef = React.useRef<HTMLElement>(null);
 	const splitTookFocus = React.useRef(false);
 	const panelMenuEntries = buildWorkbenchPanelMenuEntries({
+		close: { run: (source) => view.requestClose(panel.id, source), shortcut: closeShortcut },
 		panelId: panel.id,
 		rename: true,
 		source: 'menu',
@@ -147,7 +153,7 @@ export function WorkbenchPanelHeader({
 							<Button
 								aria-label={view.messages.close}
 								className={styles['mutedAction']}
-								onClick={() => view.closeActiveTerminal(panel.id, 'button')}
+								onClick={() => view.requestClose(panel.id, 'button')}
 								size='icon-xs'
 								variant='ghost'
 							/>

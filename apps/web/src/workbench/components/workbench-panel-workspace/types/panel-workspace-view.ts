@@ -150,7 +150,6 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly closeChildTerminal: (panelId: string, presentationId: TerminalPresentationId) => void;
 	/** Gives the keyboard back to the focused Panel's shown terminal. */
 	readonly requestTerminalFocus: () => void;
-	readonly closeActiveTerminal: (panelId: string, source?: ActionInvocationSource) => void;
 	readonly renamePanel: (panelId: string, source?: ActionInvocationSource) => void;
 	readonly confirmClose: () => void;
 	readonly createTerminalTab: (source?: ActionInvocationSource) => void;
@@ -188,6 +187,7 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly presentationAgentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
 	/** Stops showing a released drop once no layer of its revision remains. */
 	readonly releasePanelDragHold: (sourceRevision: string) => void;
+	/** Closes a Panel of the active Tab with every terminal it holds, whichever one it shows. */
 	readonly requestClose: (panelId: string, source?: ActionInvocationSource) => void;
 	readonly sharedSplitResize: SharedSplitResize;
 	readonly showPrimaryTerminal: (panelId: string, source?: ActionInvocationSource) => void;

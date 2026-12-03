@@ -125,7 +125,9 @@ pub(crate) use crate::localization::{MenuHeading, MenuRowNote, MenuUnavailable};
 /// terminal ▸ only where it lists more than the default; Zoom joins only beside another panel; Type
 /// here only while another window holds the size. Change machine ▸, which changes the main
 /// terminal's, joins only once another machine is saved and the Session changes machines, just
-/// before Close as at every level.
+/// before Close as at every level. Close acts on the terminal the menu opened on: Close panel… on
+/// the main terminal, and on a child terminal the drawer shows Close child terminal…, which closes
+/// that child alone.
 pub(crate) const PANE_ACTIONS: &[MenuAction] = &[
     MenuAction::CopySelection,
     MenuAction::FindInTerminal,
@@ -139,6 +141,7 @@ pub(crate) const PANE_ACTIONS: &[MenuAction] = &[
     MenuAction::Takeover,
     MenuAction::ChangeMachine,
     MenuAction::ClosePane,
+    MenuAction::CloseChildTerminal,
 ];
 /// Remove Tab from group and Close other Tabs join only when they apply, Change machine ▸ only
 /// once another machine is saved and the Session changes machines.
@@ -735,7 +738,8 @@ fn separator_before(source: &MenuTarget, actions: &[MenuAction], index: usize) -
         | MenuAction::CreateGroup
         | MenuAction::Ungroup
         | MenuAction::ManageMachines
-        | MenuAction::ClosePane => true,
+        | MenuAction::ClosePane
+        | MenuAction::CloseChildTerminal => true,
         _ => false,
     }
 }

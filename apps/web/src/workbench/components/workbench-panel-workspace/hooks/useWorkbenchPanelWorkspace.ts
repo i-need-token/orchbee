@@ -870,15 +870,6 @@ export function useWorkbenchPanelWorkspace({
 				),
 			);
 		},
-		closeActiveTerminal: (panelId, source: ActionInvocationSource = 'programmatic') => {
-			reportActionOutcome(source, () =>
-				actionRuntime.execute(WORKBENCH_ACTION_IDS.closeActiveTerminal, undefined, {
-					scope: panelActions.scope,
-					source,
-					target: { id: panelId, type: 'panel' },
-				}),
-			);
-		},
 		confirmClose: () => {
 			pendingConfirmationRef.current?.(true);
 		},

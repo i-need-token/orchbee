@@ -315,10 +315,12 @@ impl MenuAction {
                 words("Type here", "在这里输入"),
                 built_in("orchbee.native.panel.control.takeover", C::Pane, PANE),
             ),
+            // Shares the GUI's Panel close, which closes the Panel with every terminal it holds
+            // whichever one it shows; the GUI's active-terminal close closes a shown child alone.
             Self::ClosePane => declared(
                 words("Close panel…", "关闭面板…"),
                 built_in(
-                    "workbench.terminal.active.close",
+                    "workbench.panel.target.close",
                     C::Pane,
                     &[alias::PANE, alias::CLOSE],
                 ),

@@ -1,4 +1,8 @@
 import {
+	WORKBENCH_ACTION_IDS,
+	type WorkbenchChildTerminalTargetInput,
+} from '../actions/workbench-action-ids';
+import {
 	PANEL_ACTION_IDS,
 	type PanelChildTerminalInput,
 	type PanelCloseInput,
@@ -117,6 +121,8 @@ interface ResolveActiveTerminalCommandOptions {
 	readonly command: ActiveTerminalCommand;
 	readonly state: PanelWorkspaceState;
 	readonly targetPanelId: string | null;
+	/** The terminal context `state` belongs to, which a child terminal's close names. */
+	readonly terminalContextId: string;
 }
 
 export type ActiveTerminalCommandResolution =
@@ -147,6 +153,12 @@ export type ActiveTerminalCommandResolution =
 	| {
 			readonly actionId: typeof PANEL_ACTION_IDS.close;
 			readonly input: PanelCloseInput;
+			readonly kind: 'ready';
+			readonly panelId: string;
+	  }
+	| {
+			readonly actionId: typeof WORKBENCH_ACTION_IDS.closeChildTerminalTarget;
+			readonly input: WorkbenchChildTerminalTargetInput;
 			readonly kind: 'ready';
 			readonly panelId: string;
 	  }
@@ -202,6 +214,7 @@ export function resolveActiveTerminalCommand({
 	command,
 	state,
 	targetPanelId,
+	terminalContextId,
 }: ResolveActiveTerminalCommandOptions): ActiveTerminalCommandResolution {
 	if (activeTabId === null) {
 		return { kind: 'unavailable', reason: 'active-tab-unavailable' };
@@ -242,14 +255,28 @@ export function resolveActiveTerminalCommand({
 						panelId,
 					};
 		}
-		// As in the TUI, Close ends the whole Panel, and the Server closes a last Panel's Tab with it.
+		// Close acts on the terminal it is invoked on. A child terminal the drawer shows closes alone,
+		// as its bottom bar item's close does; the main terminal closes its whole Panel, and the
+		// Server closes a last Panel's Tab with it.
 		case 'close':
-			return {
-				actionId: PANEL_ACTION_IDS.close,
-				input: { panelId, tabId: activeTabId },
-				kind: 'ready',
-				panelId,
-			};
+			return panel.activeChildPresentationId === null
+				? {
+						actionId: PANEL_ACTION_IDS.close,
+						input: { panelId, tabId: activeTabId },
+						kind: 'ready',
+						panelId,
+					}
+				: {
+						actionId: WORKBENCH_ACTION_IDS.closeChildTerminalTarget,
+						input: {
+							panelId,
+							presentationId: panel.activeChildPresentationId,
+							tabId: activeTabId,
+							terminalContextId,
+						},
+						kind: 'ready',
+						panelId,
+					};
 		case 'split-above':
 		case 'split-below':
 		case 'split-left':

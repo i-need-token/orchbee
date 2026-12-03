@@ -652,6 +652,7 @@ function resolveForContext(
 		command,
 		state: terminalContext.panelWorkspaceStore.getSnapshot(),
 		targetPanelId: context.target?.id ?? null,
+		terminalContextId: terminalContext.terminalContextId,
 	});
 }
 

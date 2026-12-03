@@ -398,6 +398,76 @@ fn global_menu_groups_existing_tab_panel_workspace_and_client_actions_and_dispat
 }
 
 #[test]
+fn a_pane_menu_closes_the_terminal_it_opened_on() {
+    use orchbee_workbench_protocol::{
+        PanelNode, Presentation, PresentationBinding, TerminalId, TerminalPresentationId, WorkerId,
+    };
+    let mut snapshot = super::super::tests::membership::snapshot(1, 1);
+    let PanelNode::Panel {
+        child_presentations,
+        ..
+    } = &mut snapshot.terminal_contexts[0].tabs[0].root
+    else {
+        panic!()
+    };
+    let child = TerminalPresentationId::parse(&format!("{:032x}", 9000)).unwrap();
+    child_presentations.push(Presentation {
+        machine: None,
+        presentation_id: child.clone(),
+        label: "child".into(),
+        custom_label: None,
+        binding: Some(PresentationBinding {
+            worker_id: WorkerId::parse(&format!("{:032x}", 9001)).unwrap(),
+            terminal_id: TerminalId::parse(&format!("{:032x}", 9002)).unwrap(),
+        }),
+        launch_failure: None,
+        agent_not_resumed: None,
+        agent_start_failure: None,
+        launch_program: None,
+    });
+    let (ui, _, _, _) = tests::ready::ready_ui_with_snapshot(snapshot);
+    let state = ui.state.as_ref().unwrap();
+    let pane = state.focus_pane_ref().unwrap();
+    let main = selected_presentation(state, &pane).unwrap();
+    let source = state
+        .cache()
+        .menu_context_source(state.cache().location())
+        .unwrap();
+    // A child terminal the drawer shows closes alone, and only where the Session closes one
+    // alone; only the main terminal closes its whole Panel.
+    let offered = |presentation: &TerminalPresentationId, child_terminal_actions: bool| {
+        let target = Target::Pane {
+            pane: pane.clone(),
+            presentation: presentation.clone(),
+            source: source.clone(),
+        };
+        let facts = RowFacts {
+            child_terminal_actions,
+            ..ui.row_facts(&target)
+        };
+        [MenuAction::ClosePane, MenuAction::CloseChildTerminal].map(|action| {
+            !action_availability(
+                ui.capabilities,
+                ui.state.as_ref(),
+                &target,
+                action,
+                false,
+                facts,
+            )
+            .is_hidden()
+        })
+    };
+    assert_eq!(
+        [
+            offered(&main, true),
+            offered(&child, true),
+            offered(&child, false)
+        ],
+        [[true, false], [false, true], [false, false]]
+    );
+}
+
+#[test]
 fn global_tab_and_panel_actions_report_when_no_panel_is_focused() {
     use crate::client_view::PanelDirection as Direction;
 

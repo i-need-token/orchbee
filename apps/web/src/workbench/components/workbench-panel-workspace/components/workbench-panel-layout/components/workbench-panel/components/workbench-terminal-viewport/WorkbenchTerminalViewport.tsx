@@ -2,6 +2,7 @@ import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import { WorkbenchActionContextMenuContent } from '../../../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
+import { WORKBENCH_ACTION_IDS } from '../../../../../../../../actions/workbench-action-ids';
 import type { WorkbenchActionMenuEntry } from '../../../../../../../../types/workbench-action-menu';
 import {
 	getTerminalDisplayTitle,
@@ -79,7 +80,16 @@ export function WorkbenchTerminalViewport({
 		viewportRef,
 		terminalActions.selectionText,
 	);
+	const closeTerminal = terminalClose(terminalRole, panelId, terminal, view);
 	const panelEntries = buildWorkbenchPanelMenuEntries({
+		close:
+			closeTerminal === undefined
+				? undefined
+				: {
+						run: closeTerminal,
+						// The menu opens on the terminal the Panel shows, which the Close key closes too.
+						shortcut: view.shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeActiveTerminal),
+					},
 		panelId,
 		source: 'context-menu',
 		split: contextMenu.split,
@@ -94,13 +104,6 @@ export function WorkbenchTerminalViewport({
 					{ id: 'terminal-product-actions', kind: 'separator' },
 					...panelEntries,
 				];
-	// A failed child terminal's Close closes that child alone, never the main terminal with its Panel.
-	let closeTerminal: WorkbenchTerminalSurfaceProps['closeTerminal'];
-	if (terminalRole === 'primary') {
-		closeTerminal = (source) => view.closeActiveTerminal(panelId, source);
-	} else if (view.canCloseChildTerminal) {
-		closeTerminal = () => view.closeChildTerminal(panelId, terminal.presentationId);
-	}
 
 	return (
 		<ContextMenu
@@ -188,4 +191,20 @@ export function WorkbenchTerminalViewport({
 			<WorkbenchActionContextMenuContent entries={entries} finalFocus={contextMenu.finalFocus} />
 		</ContextMenu>
 	);
+}
+
+/**
+ * Close acts on the terminal it is invoked on: a main terminal closes its Panel with every terminal
+ * the Panel holds, and a child terminal closes alone, as its bottom bar item's close does, so where
+ * the Session closes no child terminal alone a child terminal offers no Close.
+ */
+function terminalClose(
+	terminalRole: WorkbenchTerminalViewportProps['terminalRole'],
+	panelId: string,
+	terminal: TerminalPresentation,
+	view: WorkbenchPanelWorkspaceView,
+): WorkbenchTerminalSurfaceProps['closeTerminal'] {
+	if (terminalRole === 'primary') return (source) => view.requestClose(panelId, source);
+	if (!view.canCloseChildTerminal) return undefined;
+	return () => view.closeChildTerminal(panelId, terminal.presentationId);
 }

@@ -10,6 +10,17 @@ import type {
 import type { WorkbenchPanelWorkspaceView } from '../../../../../types/panel-workspace-view';
 
 interface WorkbenchPanelMenuOptions {
+	/**
+	 * The red Close, absent where there is none: the header's menus close the Panel, and a terminal's
+	 * right-click menu closes the terminal it opened on. `shortcut` names the key that does what the
+	 * row does, where one does.
+	 */
+	readonly close:
+		| {
+				readonly run: (source: WorkbenchPanelMenuOptions['source']) => void;
+				readonly shortcut: string | undefined;
+		  }
+		| undefined;
 	readonly panelId: string;
 	/** Only the header's menu offers Rename; the terminal's right-click menu leaves it to the header. */
 	readonly rename?: boolean | undefined;
@@ -26,9 +37,11 @@ interface WorkbenchPanelMenuOptions {
  * terminal group; Maximize only beside another panel, Take control only while another Client holds
  * the panel's size and Change machine where the Session offers it; then the red Close. The other
  * split directions, resizing and equalizing stay in Search and their shortcuts. Opening the menu
- * focuses its panel, so a row's active-panel shortcut does what the row does.
+ * focuses its panel, so a row's active-panel shortcut does what the row does, and Close shows the
+ * Close key only where that key closes what the row closes.
  */
 export function buildWorkbenchPanelMenuEntries({
+	close,
 	panelId,
 	rename = false,
 	source,
@@ -94,16 +107,20 @@ export function buildWorkbenchPanelMenuEntries({
 						? []
 						: [{ id: 'panel-layout-actions', kind: 'separator' } as const, ...panelActions]),
 				]),
-		{ id: 'panel-close-actions', kind: 'separator' },
-		{
-			destructive: true,
-			icon: 'close',
-			id: 'close-active-terminal',
-			kind: 'command',
-			label: view.messages.close,
-			onSelect: () => view.closeActiveTerminal(panelId, source),
-			shortcut: view.shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeActiveTerminal),
-		},
+		...(close === undefined
+			? []
+			: [
+					{ id: 'panel-close-actions', kind: 'separator' } as const,
+					{
+						destructive: true,
+						icon: 'close',
+						id: 'close',
+						kind: 'command',
+						label: view.messages.close,
+						onSelect: () => close.run(source),
+						shortcut: close.shortcut,
+					} satisfies WorkbenchActionMenuCommand,
+				]),
 	];
 }
 

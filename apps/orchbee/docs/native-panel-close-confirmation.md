@@ -4,7 +4,9 @@
 
 The native Client treats `Ctrl+b Shift+X` (close the selected panel leaf) as a destructive intent
 that must be confirmed before it can reach the workbench carrier, unless the Server finds no program
-running in its terminals ([idle close](native-tab-close-sets.md#idle-close)). This reference governs
+running in its terminals ([idle close](native-tab-close-sets.md#idle-close)). It closes the whole
+panel even while its drawer shows a child terminal; the pane menu's Close on that child closes the
+child alone, as [native action menus](native-action-menus.md) set out. This reference governs
 the panel-close confirmation extension of the [native Tab Session](workbench-client-runtime.md) and
 the [native panel lifecycle](native-panel-lifecycle.md). Maintain it with
 `workbench_state/panel_close.rs`, `workbench_client/ui/panel_close.rs`, `tui_render/panel_close.rs`,
