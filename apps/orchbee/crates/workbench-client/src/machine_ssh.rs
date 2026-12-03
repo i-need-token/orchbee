@@ -284,10 +284,15 @@ fn powershell(argument: &str, earlier: &str) -> String {
 }
 /// The PowerShell lines that name the processor a release is built for as `$a`: `x86_64` or
 /// `aarch64`, or nothing on any other, read through a 32-bit PowerShell's own view.
-const POWERSHELL_ARCHITECTURE: &str = "$m=if($env:PROCESSOR_ARCHITEW6432){$env:PROCESSOR_ARCHITEW6432}else{$env:PROCESSOR_ARCHITECTURE};\
+const POWERSHELL_ARCHITECTURE: &str = "$m=$env:PROCESSOR_ARCHITEW6432;if(!$m){$m=$env:PROCESSOR_ARCHITECTURE};\
     $a=switch($m){'AMD64'{'x86_64'}'ARM64'{'aarch64'}};";
 /// The PowerShell program of a [copy](copy_program) of `version` on Windows. Its names are short:
 /// the line carries it twice, in Base64 of its UTF-16 text, within `cmd.exe`'s 8191 characters.
+/// It reads standard input through a `FileStream` over the console stream's private handle
+/// (binding flags 36: non-public instance), with a one-byte buffer so no read takes a byte past
+/// the Client: Win32-OpenSSH hands its programs overlapped pipes, and on those Windows
+/// PowerShell's console stream never finishes a read begun before the bytes arrive, which the hub
+/// sends only after the report.
 fn copy_powershell(version: &str) -> String {
     let (folder, stem) = store_names();
     let (folder, client) = (literal(folder), literal(&format!("{stem}.exe")));
@@ -295,18 +300,20 @@ fn copy_powershell(version: &str) -> String {
     let installed = literal(&format!("versions\\{version}\\"));
     format!(
         "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';\
-        try{{{POWERSHELL_ARCHITECTURE}if(-not $a){{exit {PLATFORM_UNSUPPORTED}}};\
-        $r=if($env:ORCHBEE_INSTALL_DIR){{$env:ORCHBEE_INSTALL_DIR}}else{{Join-Path $env:LOCALAPPDATA ('Programs\\'+{folder})}};\
-        $i=[Console]::OpenStandardInput();$o=[Console]::OpenStandardOutput();\
+        try{{{POWERSHELL_ARCHITECTURE}if(!$a){{exit {PLATFORM_UNSUPPORTED}}};\
+        $r=$env:ORCHBEE_INSTALL_DIR;if(!$r){{$r=Join-Path $env:LOCALAPPDATA ('Programs\\'+{folder})}};\
+        $i=[Console]::OpenStandardInput();\
+        $i=New-Object IO.FileStream($i.GetType().GetField('_handle',36).GetValue($i),'Read',1);\
+        $o=[Console]::OpenStandardOutput();\
         function w($t){{$b=[Text.Encoding]::ASCII.GetBytes($t+[char]10);$o.Write($b,0,$b.Length);$o.Flush()}};\
         w ('{REPORT} windows '+$a);\
-        $s=[long]0;$k=0;while($true){{$c=$i.ReadByte();if($c -eq 10){{break}};\
+        $s=[long]0;$k=0;while(($c=$i.ReadByte()) -ne 10){{\
         if($c -lt 48 -or $c -gt 57 -or $k -ge 10){{exit {PROGRAM_NOT_FOUND}}};$s=$s*10+$c-48;$k++}};\
-        if($k -eq 0){{exit {PROGRAM_NOT_FOUND}}};\
+        if(!$k){{exit {PROGRAM_NOT_FOUND}}};\
         $e={client};$d=Join-Path $r {copy};[void][IO.Directory]::CreateDirectory($d);\
         $f=Join-Path $d $e;$p=$f+'.part';$h=[IO.File]::Create($p);\
         try{{$u=New-Object byte[] 65536;$l=$s;while($l -gt 0){{\
-        $n=$i.Read($u,0,[int][Math]::Min($l,65536));if($n -le 0){{exit {PROGRAM_NOT_FOUND}}};\
+        $n=$i.Read($u,0,[Math]::Min($l,65536));if($n -le 0){{exit {PROGRAM_NOT_FOUND}}};\
         $h.Write($u,0,$n);$l-=$n}}}}finally{{$h.Close()}};\
         Move-Item -LiteralPath $p -Destination $f -Force;w '{READY}';\
         & $f {helper};if($LASTEXITCODE){{exit $LASTEXITCODE}};\
