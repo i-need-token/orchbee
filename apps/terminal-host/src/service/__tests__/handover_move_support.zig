@@ -625,7 +625,8 @@ pub const Fixture = struct {
     }
 
     /// A terminal running `executable` with `launch`'s size and scrollback bound, held by the
-    /// Keeper once it runs.
+    /// Keeper once it runs. On Host A in this process it also waits for the console pin, so a
+    /// baseline taken next counts every handle the terminal keeps.
     pub fn createTerminalLaunched(self: *Fixture, side: Side, executable: []const u8, arguments: []const []const u8, launch: Launch) !TerminalId {
         const creation = std.fmt.bytesToHex(harness.testIdentifier(0xc8, self.next_creation), .lower);
         self.next_creation += 1;
@@ -639,11 +640,25 @@ pub const Fixture = struct {
         }
         const id = try terminalIdOf(self.allocator, record.payload);
         const entry = try self.awaitHolding(id, self.identity(side), 10_000);
+        if (side == .a and self.a_kind == .service) try self.awaitConsolePinned(id, 10_000);
         const program = try openProcess(entry.facts.terminal.program);
         errdefer _ = support.CloseHandle(program);
         const console = try openProcess(entry.facts.terminal.console);
         try self.terminals.append(self.allocator, .{ .id = id, .program = program, .console = console, .holding = entry.holding });
         return id;
+    }
+
+    /// Waits until Host A in this process pins the terminal's OpenConsole. Its waiter opens that
+    /// handle once the program connects to the console, which can come after the Keeper holds the
+    /// terminal.
+    fn awaitConsolePinned(self: *Fixture, id: TerminalId, timeout_ms: u64) !void {
+        const deadline = self.timer.read() + timeout_ms * ms;
+        while (true) {
+            const runtime = harness.findRuntime(&self.service, id) orelse return error.RuntimeMissing;
+            if (harness.runtimeState(runtime).process.console.reference.load(.acquire) != 0) return;
+            if (self.timer.read() > deadline) return error.ConsoleNotPinned;
+            try self.tick();
+        }
     }
 
     /// The identity under which the terminal was created, for any of its Hosts' identities.
