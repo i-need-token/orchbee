@@ -2,7 +2,9 @@
 //! when the switcher opens and otherwise every second and a half, carries out the changes it asks
 //! for, and moves this TUI to another Session, starting it when it is stopped. The Session it
 //! leaves keeps running, and the old surface stays on screen until the new one can draw; a switch
-//! that fails leaves it there.
+//! that fails leaves it there. A switch abandoned on its way stops again a Session it started, once
+//! nothing shows that Session or opens it; the stopped page's Start, whose point is starting its
+//! Session, keeps the Session it started.
 
 use super::{SurfaceSlot, TerminalSurface, machines, terminal_geometry};
 use crate::{
@@ -12,7 +14,7 @@ use crate::{
         sessions::{Agent, AgentOpening, Answer, Machine, Request, Row, RowState},
     },
     local_activation::StartedSession,
-    session_control::{SessionAgent, StopWatch, switcher},
+    session_control::{SessionAgent, StopWatch, Unwatched, switcher},
     terminal_device::WindowDimensions,
     workbench_client::{StartupDirectory, TerminalStatus, UiWakeup, WorkbenchClient},
 };
@@ -103,6 +105,8 @@ struct Opened {
     client: Box<WorkbenchClient>,
     /// What the Session's restore reported, for the new view to say.
     notice: Option<Notice>,
+    /// Whether this switch started the Session's Server.
+    spawned: bool,
 }
 
 /// What one pass changed.
@@ -126,6 +130,11 @@ pub(super) struct Sessions {
     switch: Option<Switch>,
     /// Steps nobody waits for any more, kept until they end.
     abandoned: Vec<BackgroundThread>,
+    /// The starts of abandoned switches, kept until they end to learn whether they started their
+    /// Session.
+    starts: Vec<(SessionName, Job<Option<StartedSession>>)>,
+    /// The Sessions abandoned switches started, which stop once nothing shows or opens them.
+    unwanted: Vec<SessionName>,
     /// The surfaces and machine managers of the Sessions this TUI left, until they have stopped.
     retired_surfaces: Vec<Box<dyn TerminalSurface>>,
     retired_machines: Vec<machines::Manager>,
@@ -150,6 +159,8 @@ impl Sessions {
             changes: Vec::new(),
             switch: None,
             abandoned: Vec::new(),
+            starts: Vec::new(),
+            unwanted: Vec::new(),
             retired_surfaces: Vec::new(),
             retired_machines: Vec::new(),
             leaving: Leaving::default(),
@@ -215,6 +226,7 @@ impl Sessions {
                 change.switched = true;
             }
         }
+        self.stop_unwanted(view);
         let mut index = 0;
         while let Some((_, job)) = self.changes.get(index) {
             let Some(answer) = job.settled() else {
@@ -391,7 +403,9 @@ impl Sessions {
         dimensions: WindowDimensions,
         before_switch: &mut dyn FnMut(&mut dyn crate::terminal_input::TerminalInputPort),
     ) {
-        let Opened { mut client, notice } = opened;
+        let Opened {
+            mut client, notice, ..
+        } = opened;
         before_switch(surface.active());
         let focus = surface.active().suspend_machine();
         client.resume_machine(focus);
@@ -418,10 +432,57 @@ impl Sessions {
         }
     }
 
+    /// Drops a switch nobody waits for. A Session it started stops again, unless the stopped
+    /// page's Start began it to start that Session.
     fn abandon(&mut self, switch: Switch) {
+        let restores = !matches!(switch.request, Request::Start);
         match switch.stage {
+            Stage::Starting(job) if restores => self.starts.push((switch.name, job)),
             Stage::Starting(job) => self.abandoned.push(job.task),
-            Stage::Opening(opened) => self.retire(opened.client),
+            Stage::Opening(opened) => {
+                if restores && opened.spawned {
+                    self.unwanted.push(switch.name);
+                }
+                self.retire(opened.client);
+            }
+        }
+    }
+
+    /// Stops each Session an abandoned switch started once this TUI does not show it and no switch
+    /// on its way opens it. One this TUI shows again is wanted.
+    fn stop_unwanted(&mut self, view: &ClientView) {
+        let mut index = 0;
+        while let Some((_, job)) = self.starts.get(index) {
+            let Some(started) = job.settled() else {
+                index += 1;
+                continue;
+            };
+            let (name, _) = self.starts.remove(index);
+            if started.flatten().is_some_and(|started| started.spawned) {
+                self.unwanted.push(name);
+            }
+        }
+        let shown = SessionName::parse(view.sessions.current()).ok();
+        let opening = self.switch.as_ref().map(|switch| switch.name.clone());
+        for name in std::mem::take(&mut self.unwanted) {
+            if shown.as_ref() == Some(&name) {
+                continue;
+            }
+            if opening.as_ref() == Some(&name) {
+                self.unwanted.push(name);
+            } else {
+                self.stop(name);
+            }
+        }
+    }
+
+    /// Stops `name` on a thread of its own that nothing interrupts but the stop's deadline, so the
+    /// request still goes out while this TUI exits.
+    fn stop(&mut self, name: SessionName) {
+        if let Ok(task) = BackgroundThread::spawn("orchbee-session-unwanted", move || {
+            switcher::carry(switcher::Intent::Stop(name), &mut Unwatched);
+        }) {
+            self.abandoned.push(task);
         }
     }
 
@@ -435,6 +496,26 @@ impl Sessions {
         self.leaving.0.store(true, Ordering::Release);
         if let Some(switch) = self.switch.take() {
             self.abandon(switch);
+        }
+        // Nothing opens another Session from here on, so a Session an abandoned switch started
+        // stops as soon as its start ends.
+        for (name, Job { task, result }) in std::mem::take(&mut self.starts) {
+            self.abandoned.push(task);
+            if let Ok(waiter) = BackgroundThread::spawn("orchbee-session-unwanted", move || {
+                if result
+                    .recv()
+                    .ok()
+                    .flatten()
+                    .is_some_and(|started| started.spawned)
+                {
+                    switcher::carry(switcher::Intent::Stop(name), &mut Unwatched);
+                }
+            }) {
+                self.abandoned.push(waiter);
+            }
+        }
+        for name in std::mem::take(&mut self.unwanted) {
+            self.stop(name);
         }
         for surface in &mut self.retired_surfaces {
             surface.request_stop();
@@ -499,6 +580,7 @@ fn open(
             CheckpointRestoreNotice::Recovered => Notice::CheckpointRecovered,
             CheckpointRestoreNotice::Empty => Notice::CheckpointEmpty,
         }),
+        spawned: started.spawned,
     })
 }
 

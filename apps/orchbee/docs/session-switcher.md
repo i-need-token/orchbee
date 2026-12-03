@@ -93,9 +93,11 @@ more Sessions exist; it carries out a change on its own thread.
 A switch starts the Session when it is stopped and opens what the Session holds, as a later desktop
 document does: a Session holding no Workspace shows the no-Workspace entry. The Session this TUI
 leaves keeps running, and its surface stays on screen until the new one can draw; a switch that
-fails leaves it there and says "Couldn't open the Session.", and `Esc` while one runs abandons it
-and leaves running a Session it started. A Session whose terminal this TUI runs in is refused,
-since the TUI would show its own terminal.
+fails leaves it there and says "Couldn't open the Session.", and `Esc` while one runs abandons it,
+as picking another Session or leaving the TUI does. A Session an abandoned switch started stops
+again once the TUI neither shows it nor opens it, and one that already ran keeps running; the
+stopped page's Start, whose point is to start its Session, keeps the Session it started. A Session
+whose terminal this TUI runs in is refused, since the TUI would show its own terminal.
 Once a switch lands, every later start, route and command of the process names the new Session,
 as does the command that reopens this TUI after it exits.
 
