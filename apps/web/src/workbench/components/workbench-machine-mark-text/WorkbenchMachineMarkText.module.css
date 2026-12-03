@@ -30,3 +30,21 @@
 	text-box: trim-both cap alphabetic;
 	translate: 0 var(--ob-ref-text-icon-center-shift);
 }
+
+/* A mark that opens its level's Change machine list is a button with the mark's look. It takes the
+   pointer even where the place around it lets the pointer through, and underlines under the pointer
+   and while its list is open, as a link does. */
+button.mark {
+	pointer-events: auto;
+	text-align: start;
+}
+
+button.mark:hover,
+button.mark[data-popup-open] {
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+}
+
+button.mark:focus-visible {
+	border-radius: var(--ob-ref-radius-ui-sm);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}

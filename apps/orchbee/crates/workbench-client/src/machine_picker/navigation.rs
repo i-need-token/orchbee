@@ -129,6 +129,9 @@ pub(crate) enum SidebarPart {
     Close,
     /// One Agent's state glyph on its folded Workspace's status line, which opens that Agent.
     Status,
+    /// The `@machine` mark of a row, or of a simple Workspace's main terminal, which opens that
+    /// level's Change machine list wherever its menu offers one.
+    Mark,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -165,7 +168,7 @@ impl SidebarCatalog {
                 row.target == *target || row.simple_main.as_ref() == Some(target)
             }
             SidebarPart::Disclosure => row.target == *target && row.disclosure,
-            SidebarPart::Menu => {
+            SidebarPart::Menu | SidebarPart::Mark => {
                 row.menu && (row.target == *target || row.simple_main.as_ref() == Some(target))
             }
             SidebarPart::Create => row.target == *target && row.create,
@@ -1050,7 +1053,10 @@ impl Picker {
                 },
                 SidebarPart::Close,
             ) => Some(SidebarActivation::CloseWorkspace(workspace_id.clone())),
-            (_, SidebarPart::Menu | SidebarPart::Create | SidebarPart::Close) => None,
+            (
+                _,
+                SidebarPart::Menu | SidebarPart::Create | SidebarPart::Close | SidebarPart::Mark,
+            ) => None,
             (
                 SidebarTarget::Project { .. } | SidebarTarget::Recents { .. },
                 SidebarPart::Primary,

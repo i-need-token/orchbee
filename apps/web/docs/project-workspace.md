@@ -128,7 +128,9 @@ come first, then each saved machine's in saved order, and a Workspace on another
 on screen included, carries `@` and the machine's name in its color, which shortens before the
 Workspace's name. Where remote nodes run, the host's `marks` name every Workspace's machine once a
 machine is saved, this computer's as `@local`, and the Agent rows' where they differ from the row
-above, as [machine marks](../../orchbee/docs/machines.md#machine-marks) set out. Another machine's row only chooses: it opens that Workspace on its machine, and
+above, as [machine marks](../../orchbee/docs/machines.md#machine-marks) set out; there a press on
+such a mark, a simple Workspace's main terminal's included, opens the row's Change machine list
+below it, and a right-click still opens the row's menu. Another machine's row only chooses: it opens that Workspace on its machine, and
 its menus, drags and Agents stay with the Session on screen. A machine that is not connected keeps
 the Workspaces it listed when last read, each row two lines, the name muted and the machine's
 state word beneath. Choosing one chooses the machine as its state's action does, and the host's

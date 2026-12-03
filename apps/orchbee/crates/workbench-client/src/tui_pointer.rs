@@ -1973,6 +1973,18 @@ impl PointerState {
                 {
                     Some(crate::action_menu::MenuTarget::Tab(tab.clone()))
                 }
+                // A Tab's mark opens its Change machine list, and the secondary button the Tab
+                // menu, as elsewhere on the Tab.
+                HitResolution::Region(HitTarget::TabMachine { tab, .. })
+                    if matches!(event.button, MouseButton::Left | MouseButton::Right) =>
+                {
+                    let tab = crate::action_menu::MenuTarget::Tab(tab.clone());
+                    Some(if event.button == MouseButton::Left {
+                        crate::action_menu::MenuTarget::Machines(Box::new(tab))
+                    } else {
+                        tab
+                    })
+                }
                 HitResolution::Region(HitTarget::TabCreate(target))
                     if event.button == MouseButton::Right =>
                 {
@@ -1998,19 +2010,55 @@ impl PointerState {
                                 hit.spec.availability
                                     == crate::tui_hit_map::InteractionAvailability::Enabled
                             });
-                    available.then(|| match menu {
-                        crate::tui_hit_map::PanelMenuKind::Terminals => {
-                            crate::action_menu::MenuTarget::PanelTerminals(target.clone())
-                        }
-                        crate::tui_hit_map::PanelMenuKind::CreateChild => {
-                            crate::action_menu::MenuTarget::ChildProfiles(target.clone())
-                        }
-                    })
+                    available
+                        .then(|| match menu {
+                            crate::tui_hit_map::PanelMenuKind::Terminals => Some(
+                                crate::action_menu::MenuTarget::PanelTerminals(target.clone()),
+                            ),
+                            crate::tui_hit_map::PanelMenuKind::CreateChild => Some(
+                                crate::action_menu::MenuTarget::ChildProfiles(target.clone()),
+                            ),
+                            // A mark opens its Panel's Change machine list, and the secondary
+                            // button the Pane menu, as elsewhere on the Panel.
+                            crate::tui_hit_map::PanelMenuKind::Machine => match target {
+                                crate::tui_hit_map::DrawnPresentationTarget::Attached {
+                                    pane,
+                                    ..
+                                } if probe.panes.iter().any(|p| p.record == *pane) => {
+                                    let pane = crate::action_menu::MenuTarget::Pane(pane.clone());
+                                    Some(if event.button == MouseButton::Left {
+                                        crate::action_menu::MenuTarget::Machines(Box::new(pane))
+                                    } else {
+                                        pane
+                                    })
+                                }
+                                _ => None,
+                            },
+                        })
+                        .flatten()
                 }
                 HitResolution::Region(HitTarget::TabCreateMenu(target))
                     if matches!(event.button, MouseButton::Left | MouseButton::Right) =>
                 {
                     Some(crate::action_menu::MenuTarget::TabProfiles(target.clone()))
+                }
+                // A row's mark opens its level's Change machine list; the secondary button opens
+                // the row's menu below.
+                HitResolution::Region(HitTarget::SidebarMark { target, .. })
+                    if event.button == MouseButton::Left =>
+                {
+                    self.sidebar_menu_target(view, target)
+                        .and_then(|menu| match menu {
+                            crate::action_menu::MenuTarget::Drawn { source, target } => {
+                                Some(crate::action_menu::MenuTarget::Drawn {
+                                    source,
+                                    target: Box::new(crate::action_menu::MenuTarget::Machines(
+                                        target,
+                                    )),
+                                })
+                            }
+                            _ => None,
+                        })
                 }
                 HitResolution::Region(hit)
                     if hit.row_menu_target().is_some() && event.button == MouseButton::Right =>
@@ -2057,7 +2105,7 @@ impl PointerState {
             && event.mods == crate::client_view::Modifiers::NONE
             && !matches!(map.hit(event.column, event.row),
                 HitResolution::Region(hit) if hit.sidebar_target().is_some()
-                    || matches!(hit, HitTarget::MachineWorkspaceSurface(_) | HitTarget::SidebarScrollbar { .. } | HitTarget::SidebarResize(_) | HitTarget::TabCreate(_) | HitTarget::TabCreateMenu(_)))
+                    || matches!(hit, HitTarget::MachineWorkspaceSurface(_) | HitTarget::SidebarScrollbar { .. } | HitTarget::SidebarResize(_) | HitTarget::SidebarMark { .. } | HitTarget::TabCreate(_) | HitTarget::TabCreateMenu(_)))
         {
             view.machines.leave_sidebar_navigation();
         }
@@ -2186,6 +2234,7 @@ impl PointerState {
                 | HitTarget::SidebarClose(_)
                 | HitTarget::ActionMenuControl { .. }
                 | HitTarget::TabCloseRequest { .. }
+                | HitTarget::TabMachine { .. }
                 | HitTarget::TabStripPage { .. },
             ) => PointerOutcome::Ignored,
             HitResolution::Region(HitTarget::MachineGroupRow { window, .. }) => {
@@ -2214,7 +2263,8 @@ impl PointerState {
             }
             HitResolution::Region(
                 HitTarget::MachineWorkspaceRow { window, .. }
-                | HitTarget::SidebarStatus { window, .. },
+                | HitTarget::SidebarStatus { window, .. }
+                | HitTarget::SidebarMark { window, .. },
             ) => {
                 if event.action != MouseAction::Press
                     || event.mods != crate::client_view::Modifiers::NONE

@@ -114,7 +114,13 @@ export function WorkbenchPanelHeader({
 						: getTerminalDisplayTitle(panel.primaryPresentation)}
 				</div>
 				{machine === undefined ? null : (
-					<WorkbenchMachineMarkText besideGlyph={agentStatus !== undefined} mark={machine} />
+					<WorkbenchMachineMarkText
+						besideGlyph={agentStatus !== undefined}
+						mark={machine}
+						// The main terminal's mark opens the Panel's Change machine list; a shown child
+						// terminal's only names its machine, as in the TUI.
+						menu={isChildTerminalActive ? undefined : view.panelMachineMenu(panel.id)}
+					/>
 				)}
 			</div>
 			<div className={styles['actions']} data-slot='workbench-panel-header-actions'>

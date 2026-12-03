@@ -51,6 +51,11 @@ pub enum InteractionTarget {
         source: crate::action_menu::DrawnTabCreate,
         tab: orchbee_workbench_protocol::WorkbenchTabId,
     },
+    /// A Tab's `@machine` mark, whose presses the pointer's menu owner takes.
+    TabMachine {
+        source: crate::action_menu::DrawnTabCreate,
+        tab: orchbee_workbench_protocol::WorkbenchTabId,
+    },
     TabStripPage {
         source: crate::action_menu::DrawnTabCreate,
         start: crate::workbench_state::TabStripStart,
@@ -113,6 +118,7 @@ impl InteractionTarget {
                 | Self::TabCreate(_)
                 | Self::TabCreateMenu(_)
                 | Self::TabCloseRequest { .. }
+                | Self::TabMachine { .. }
                 | Self::TabStripPage { .. }
         ) {
             return true;
@@ -207,6 +213,10 @@ impl InteractionTarget {
                     SidebarPart::Menu => HitTarget::SidebarMenu(target.target().clone()),
                     SidebarPart::Create => HitTarget::CreateMenu(Some(target.target().clone())),
                     SidebarPart::Close => HitTarget::SidebarClose(target.target().clone()),
+                    SidebarPart::Mark => HitTarget::SidebarMark {
+                        target: target.target().clone(),
+                        window: target.window(),
+                    },
                     SidebarPart::Status => HitTarget::SidebarStatus {
                         owner: target
                             .status_owner()
@@ -231,6 +241,10 @@ impl InteractionTarget {
             Self::TabCreate(target) => HitTarget::TabCreate(target.clone()),
             Self::TabCreateMenu(target) => HitTarget::TabCreateMenu(target.clone()),
             Self::TabCloseRequest { source, tab } => HitTarget::TabCloseRequest {
+                source: source.clone(),
+                tab: tab.clone(),
+            },
+            Self::TabMachine { source, tab } => HitTarget::TabMachine {
                 source: source.clone(),
                 tab: tab.clone(),
             },

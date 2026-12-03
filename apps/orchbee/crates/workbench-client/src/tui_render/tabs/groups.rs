@@ -39,6 +39,8 @@ pub(in crate::tui_render) enum StripPart {
     Header,
     /// A Tab's revealed close control.
     Close,
+    /// A Tab's machine mark, its `@` and name.
+    Mark,
     /// An edge marker that pages the strip. Its index names the new window's first token: that
     /// Tab, or the header of its group when `header` is set.
     Page { header: bool },
@@ -782,6 +784,12 @@ fn paint_token<C, P, R>(
             ProjectedPointer::Rest
         }
     };
+    let mark = token
+        .is_tab()
+        .then(|| mark_cells(rect, pieces))
+        .flatten()
+        .map(|cells| cells.intersection(body))
+        .filter(|cells| !cells.is_empty());
     let body_pointer = project(interactions, part, body);
     let track_pointer = close.map_or(ProjectedPointer::Rest, |close| {
         project(interactions, StripPart::Tab, close)
@@ -789,12 +797,18 @@ fn paint_token<C, P, R>(
     let close_pointer = close.map_or(ProjectedPointer::Rest, |close| {
         project(interactions, StripPart::Close, close)
     });
-    // A pointer on the close control still hovers its Tab.
-    let pointer = match (body_pointer, track_pointer, close_pointer) {
-        (ProjectedPointer::Pressed, _, _) | (_, ProjectedPointer::Pressed, _) => {
+    let mark_pointer = mark.map_or(ProjectedPointer::Rest, |mark| {
+        project(interactions, StripPart::Mark, mark)
+    });
+    // A pointer on the close control or the mark still hovers its Tab.
+    let pointer = match (body_pointer, track_pointer) {
+        (ProjectedPointer::Pressed, _) | (_, ProjectedPointer::Pressed) => {
             ProjectedPointer::Pressed
         }
-        (ProjectedPointer::Rest, ProjectedPointer::Rest, ProjectedPointer::Rest) => {
+        _ if [body_pointer, track_pointer, close_pointer, mark_pointer]
+            .iter()
+            .all(|pointer| *pointer == ProjectedPointer::Rest) =>
+        {
             ProjectedPointer::Rest
         }
         _ => ProjectedPointer::Hovered,
@@ -870,6 +884,15 @@ fn paint_token<C, P, R>(
             _ => &[],
         },
     };
+    // The mark records first, so it wins within its own cells.
+    if let Some(mark) = mark {
+        let cue = PartCue {
+            glyph: None,
+            dot: None,
+            ..cue
+        };
+        interactions.record(token.index, StripPart::Mark, mark, cue);
+    }
     interactions.record(token.index, part, body, cue);
     if let Some(close) = close {
         let close_part = if revealed {
@@ -884,6 +907,33 @@ fn paint_token<C, P, R>(
         };
         interactions.record(token.index, close_part, close, cue);
     }
+}
+
+/// Where a Tab painted from `rect` as `pieces` shows its mark's `@` and name, past the blank cell
+/// before them.
+fn mark_cells(rect: Rect, pieces: &[(String, Piece)]) -> Option<Rect> {
+    let mut x = rect.x;
+    let mut cells: Option<Rect> = None;
+    for (text, piece) in pieces {
+        let width = u16::try_from(display_width(text)).unwrap_or(u16::MAX);
+        match piece {
+            Piece::MarkLead => {
+                cells = Some(Rect::new(
+                    x.saturating_add(1),
+                    rect.y,
+                    width.saturating_sub(1),
+                    1,
+                ));
+            }
+            Piece::MarkName => {
+                cells = cells
+                    .map(|lead| Rect::new(lead.x, lead.y, lead.width.saturating_add(width), 1));
+            }
+            _ => {}
+        }
+        x = x.saturating_add(width);
+    }
+    cells
 }
 
 fn piece_style(

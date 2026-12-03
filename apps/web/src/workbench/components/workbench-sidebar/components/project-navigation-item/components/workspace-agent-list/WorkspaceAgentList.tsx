@@ -20,8 +20,10 @@ import type {
 	WorkbenchWorkspaceAgentRowView,
 	WorkbenchWorkspaceTerminalRowView,
 } from '../../../../../../types/workbench-agent-overview';
+import type { WorkbenchActionMenuEntry } from '../../../../../../types/workbench-action-menu';
 import {
 	buildWorkbenchAgentRowMenu,
+	workbenchAgentRowMachineEntry,
 	workbenchAgentRowMenuSubject,
 	type WorkbenchAgentRowMenuEntry,
 	type WorkbenchAgentRowMenuHandlers,
@@ -102,6 +104,10 @@ export function WorkspaceAgentList({
 							current={row.current}
 							level={entry.kind}
 							machine={marks?.[row.presentationId]}
+							machineMenu={workbenchAgentRowMachineEntry(
+								workbenchAgentRowMenuSubject(row),
+								menuHandlers.machineMenu,
+							)}
 							menuEntries={buildWorkbenchAgentRowMenu(
 								workbenchAgentRowMenuSubject(row),
 								messages,
@@ -135,6 +141,10 @@ export function WorkspaceAgentList({
 						}
 						level='agent'
 						machine={marks?.[row.main.presentationId]}
+						machineMenu={workbenchAgentRowMachineEntry(
+							workbenchAgentRowMenuSubject(row.main),
+							menuHandlers.machineMenu,
+						)}
 						menuEntries={buildWorkbenchAgentRowMenu(
 							workbenchAgentRowMenuSubject(row.main),
 							messages,
@@ -176,6 +186,8 @@ interface WorkspaceAgentRowProps {
 	readonly level: 'agent' | 'sub-agent';
 	/** The machine its terminal runs on, where that differs from the level above it. */
 	readonly machine: WorkbenchMachineMark | undefined;
+	/** The Change machine entry of its menu, which a press on its machine mark opens. */
+	readonly machineMenu: WorkbenchActionMenuEntry | undefined;
 	readonly markPrefix: string;
 	readonly menuEntries: readonly WorkbenchAgentRowMenuEntry[];
 	readonly navigate: WorkspaceAgentNavigate;
@@ -188,7 +200,8 @@ interface WorkspaceAgentRowProps {
 /**
  * One row, as in the TUI: the state glyph, or the terminal icon, the title, the machine it runs on
  * where that differs from the level above it, the unread dot, and the provider's product mark at the
- * row's end, or its name where it has no mark. The current row takes the current fill across its
+ * row's end, or its name where it has no mark. A press on the machine mark opens the row's Change
+ * machine list beneath it, where its menu offers one. The current row takes the current fill across its
  * whole width, as the Workspace above it does. The glyph names its state under the pointer, with why
  * a confirmation waits where one does, the product mark names its product, and the dot says Unread. A double-click on a finished Agent marks its turn as seen, as typing into it
  * does, where the Server takes that. A right-click opens the row's menu, where it has one.
@@ -202,6 +215,7 @@ function WorkspaceAgentRow({
 	last,
 	level,
 	machine,
+	machineMenu,
 	markPrefix,
 	menuEntries,
 	navigate,
@@ -294,7 +308,9 @@ function WorkspaceAgentRow({
 				render={<span className={styles['text']} />}
 			>
 				<span className={styles['title']}>{title}</span>
-				{machine === undefined ? null : <WorkbenchMachineMarkText besideGlyph mark={machine} />}
+				{machine === undefined ? null : (
+					<WorkbenchMachineMarkText besideGlyph mark={machine} menu={machineMenu} />
+				)}
 				{provider === null || marked ? null : (
 					<span className={styles['provider']}>{provider}</span>
 				)}

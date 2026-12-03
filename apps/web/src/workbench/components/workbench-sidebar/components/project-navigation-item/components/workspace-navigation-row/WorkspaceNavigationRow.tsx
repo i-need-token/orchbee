@@ -46,6 +46,7 @@ import { WorkspaceMainAgentLine } from '../workspace-main-agent-line/WorkspaceMa
 import {
 	buildWorkbenchAgentRowMenu,
 	type WorkbenchAgentRowMenuHandlers,
+	workbenchAgentRowMachineEntry,
 	workbenchAgentRowMenuSubject,
 } from '../../../../../../utils/workbench-agent-row-menu';
 import type { WorkbenchMachineMark } from '../../../../../../types/workbench-other-machines';
@@ -122,7 +123,9 @@ interface WorkspaceNavigationRowProps {
  * row is in simple mode: the branch or folder moves after the name, the second line names the main
  * terminal, or folded lists its glyph and its sub-Agents', and a click opens the main terminal. The
  * end area is reserved at all times, so the name truncates at one width; it holds ↑↓ and the unread
- * dot at rest, and ⋯ and × under the pointer or focus.
+ * dot at rest, and ⋯ and × under the pointer or focus. Where remote nodes run, a press on the
+ * Workspace's machine mark opens its Change machine list beneath it, and one on the main terminal's
+ * mark that terminal's.
  */
 export function WorkspaceNavigationRow({
 	active,
@@ -187,6 +190,8 @@ export function WorkspaceNavigationRow({
 	const behind = location?.behind ?? 0;
 	// A Workspace Git lists as a linked worktree stays with its repository.
 	const machineEntry = machineMenu?.submenu(startTarget, worktrees.removal.length > 0);
+	// Only where remote nodes run does the mark open the list: elsewhere it names the machine on screen.
+	const markMenu = menuHandlers.machineMenu === undefined ? undefined : machineEntry;
 	const menuEntries: readonly WorkbenchActionMenuEntry[] = [
 		// The File Bar's items lead in a group of their own, as VS Code's navigation group leads.
 		...(fileBarMenu === undefined
@@ -339,7 +344,7 @@ export function WorkspaceNavigationRow({
 								</Tooltip>
 							) : null}
 							{machineMark === null ? null : (
-								<WorkbenchMachineMarkText besideGlyph mark={machineMark} />
+								<WorkbenchMachineMarkText besideGlyph mark={machineMark} menu={markMenu} />
 							)}
 						</span>
 						<span
@@ -363,6 +368,10 @@ export function WorkspaceNavigationRow({
 							{!folded && simpleRow !== undefined ? (
 								<WorkspaceMainAgentLine
 									mark={agentMarks?.[simpleRow.main.presentationId]}
+									markMenu={workbenchAgentRowMachineEntry(
+										workbenchAgentRowMenuSubject(simpleRow.main),
+										menuHandlers.machineMenu,
+									)}
 									menuEntries={buildWorkbenchAgentRowMenu(
 										workbenchAgentRowMenuSubject(simpleRow.main),
 										messages,

@@ -377,6 +377,9 @@ pub struct WorkbenchClientView<'a> {
     /// Whether the child creation menu offers more than `[+ Child terminal]`'s own click on this
     /// computer.
     child_menu: bool,
+    /// Whether a press on an `@machine` mark opens its level's Change machine list: where remote
+    /// nodes run and every level offers Change machine.
+    machine_marks: bool,
 }
 
 pub(crate) use crate::localization::LaunchFailure;
@@ -1493,6 +1496,7 @@ impl<'a> WorkbenchClientView<'a> {
             machines: None,
             new_tab_menu: false,
             child_menu: false,
+            machine_marks: false,
         }
     }
 
@@ -1546,6 +1550,7 @@ impl<'a> WorkbenchClientView<'a> {
             machines: None,
             new_tab_menu: false,
             child_menu: false,
+            machine_marks: false,
         }
     }
 }
@@ -2009,6 +2014,7 @@ impl WorkbenchClientUi {
                     0
                 }
                 > 1,
+            machine_marks: self.machine_placement_offered(),
             worktree: Some(&self.worktrees.launcher),
             menu: Some(&self.menus),
             settings: Some(&self.settings),

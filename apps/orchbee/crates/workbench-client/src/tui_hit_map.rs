@@ -247,6 +247,12 @@ pub enum HitTarget {
         source: crate::action_menu::DrawnTabCreate,
         tab: WorkbenchTabId,
     },
+    /// A Tab's `@machine` mark: a press opens the Tab's Change machine list, and the secondary
+    /// button the Tab menu.
+    TabMachine {
+        source: crate::action_menu::DrawnTabCreate,
+        tab: WorkbenchTabId,
+    },
     /// A Tab strip edge marker that pages the strip to start at `start`.
     TabStripPage {
         source: crate::action_menu::DrawnTabCreate,
@@ -301,6 +307,12 @@ pub enum HitTarget {
     SidebarDisclosure(crate::machine_picker::SidebarTarget),
     SidebarMenu(crate::machine_picker::SidebarTarget),
     SidebarClose(crate::machine_picker::SidebarTarget),
+    /// The `@machine` mark of a row: a press opens its level's Change machine list, and otherwise
+    /// it belongs to that level's row.
+    SidebarMark {
+        target: crate::machine_picker::SidebarTarget,
+        window: crate::machine_picker::SidebarWindow,
+    },
     MachineWorkspaceRow {
         selected: crate::machine_picker::Selection,
         window: crate::machine_picker::SidebarWindow,
@@ -415,6 +427,7 @@ impl HitTarget {
         use crate::machine_picker::SidebarTarget;
         match self {
             Self::MachineAgentRow { selected, .. } => SidebarTarget::selected_terminal(selected),
+            Self::SidebarMark { target, .. } => Some(target.clone()),
             _ => self.sidebar_target(),
         }
     }

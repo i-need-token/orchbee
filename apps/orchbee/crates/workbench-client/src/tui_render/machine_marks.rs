@@ -3,9 +3,11 @@
 //! measured against, belongs to `crate::machine_marks`, which also holds the mark's text; this
 //! module only words and paints it.
 
-use super::{ClientView, Locale, Role, Span, Theme, sidebar_text};
+use super::{ClientView, Frame, Locale, Rect, Role, Span, Theme, sidebar_text};
 pub(crate) use crate::machine_marks::Mark;
 use crate::machine_picker::Choice;
+use crate::terminal_text::display_width;
+use crate::tui_hit_map::ProjectedPointer;
 use orchbee_workbench_protocol::WorkbenchPlacement;
 use ratatui::style::{Modifier, Style};
 
@@ -55,5 +57,34 @@ impl Mark {
             None => plain,
         };
         vec![Span::styled(" @", plain), Span::styled(name, named)]
+    }
+}
+
+/// Where a mark painted from `x` on line `y` as `spans` takes a press: its `@` and name, past the
+/// blank cell before them; `None` where nothing of the mark is painted.
+pub(super) fn clickable(x: u16, y: u16, spans: &[Span<'_>]) -> Option<Rect> {
+    let width: usize = spans.iter().map(|span| display_width(&span.content)).sum();
+    let width = u16::try_from(width.checked_sub(1)?).ok()?;
+    (width > 0).then(|| Rect::new(x.saturating_add(1), y, width, 1))
+}
+
+/// A clickable mark's own feedback on `surface`: its cells keep their colors over the pointer's
+/// hover or press fill.
+pub(super) fn paint_pointer(
+    frame: &mut Frame<'_>,
+    cells: Rect,
+    surface: Role,
+    pointer: ProjectedPointer,
+    theme: &Theme,
+) {
+    let fill = match pointer {
+        ProjectedPointer::Rest => return,
+        ProjectedPointer::Hovered => Role::SurfaceHover,
+        ProjectedPointer::Pressed => Role::SurfacePressed,
+    };
+    let cells = frame.area().intersection(cells);
+    for x in cells.x..cells.right() {
+        let cell = &mut frame.buffer_mut()[(x, cells.y)];
+        cell.set_style(theme.content_on_surface(surface, Some(fill), None, cell.style()));
     }
 }

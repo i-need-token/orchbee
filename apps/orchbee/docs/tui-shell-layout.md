@@ -397,8 +397,11 @@ edges, and every title paints after that emphasis. Sidebar navigation suppresses
 Multiple-Presentation arrows and their count end the leaf's title line in split and maximized views.
 A bare pane uses the selector at the end of the top strip. Where the terminal a pane shows runs on
 another machine than its Tab, its [machine mark](machines.md#machine-marks) follows the title, and
-a bare pane's stands at the strip's end, before the selector. Selectors on a divider line take pointer precedence
-over that divider; other title cells keep the divider's drag target. A pointer resting on a title's
+a bare pane's stands at the strip's end, before the selector. Where every level offers Change
+machine, a press on the main terminal's mark, in the title or at the strip's end, opens its Change
+machine list and the secondary button the pane menu; a shown child terminal's mark only names its
+machine. Selectors and such a mark on a divider line take pointer precedence over that divider;
+other title cells keep the divider's drag target. A pointer resting on a title's
 text opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) that gives
 a cut name in full; its state glyph names its state and its unread dot unread activity, each only
 while the pointer rests on its cells, and the rest of the title names no glyph. The title records no
@@ -584,7 +587,9 @@ today, lists no other machine's Workspaces: a saved machine no longer joins that
 Session, and the Workspaces this Session runs on a machine are its own. There, once a machine is
 saved, every Workspace row names the machine it runs on, this computer's as `@local`, and an Agent
 row or a main terminal's row names its machine where it differs from the row above it, as
-[machine marks](machines.md#machine-marks) set out.
+[machine marks](machines.md#machine-marks) set out. A press on such a mark, a simple Workspace's
+main terminal's on its second line included, opens that level's Change machine list below the row,
+and the secondary button the row's menu; the pointer on a mark lights its row.
 Grouped ordinary and Git-worktree-backed Workspaces share the same level; every Workspace
 owns its Agent children. `machine_spaces::Checkpoint` retains Project IDs and labels from
 the same fenced Snapshot as Workspaces, including empty Projects with their own menu and
@@ -914,7 +919,8 @@ Below 24 rows the list closes up: `[ New Tab ]` and `[«]` on line 0, the Worksp
 Choosing a Tab row selects that Tab and closes the list; choosing a group header collapses or
 expands the group and keeps the list open. `[ « ]`, Esc and `[ New Tab ]` close it; it also closes
 when the window reaches 60 columns, and it opens only in the Mobile tier. The secondary button on a
-row opens the Tab menu (rename, pin, group, close) beside it, as on the strip. Dragging a row
+row opens the Tab menu (rename, pin, group, close) beside it, as on the strip, and a press on a
+Tab's [machine mark](machines.md#machine-marks) its Change machine list. Dragging a row
 reorders through the strip's drag with the same rules: into and out of groups, never across the
 pinned rule. The drop shows as a line between rows, indented when the drop joins a group. The wheel
 scrolls three rows a notch.
@@ -1087,4 +1093,5 @@ Pending and canonical Workspace rows reserve the same nonempty configured token 
 
 ## Sidebar symbol discovery
 
-A pointer resting on the sidebar opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) where glyphs alone carry meaning. A row whose painted line cuts its Workspace name, branch, Agent row or group heading gives the first such name in full, and a default Agent row its whole name and provider; a later line that cuts a name of its own gives that name from its own cells instead. Text that fits offers nothing. A folder's name gives its full directory, cut in the middle if it is still too long, only while the pointer rests on the cells that name it. Glyphs name themselves only under the pointer: an Agent's state glyph names its state, a folded Workspace's status glyph its own Agent, and an unread dot unread activity. The rest of the row names no glyph. A Workspace's disclosure names Hide Agents or Show Agents. Its `[x]` names Close Workspace…; only the current Workspace's adds the key that closes it, from the binding table. A Project's disclosure offers none, group headings and other rows offer only a cut name. Branch text appears as observed, even when it equals the Workspace name or repeats another Workspace's branch for the same folder; divergence and stale observations remain visible.
+A pointer resting on the sidebar opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) where glyphs alone carry meaning. A row whose painted line cuts its Workspace name, branch, Agent row or group heading gives the first such name in full, and a default Agent row its whole name and provider; a later line that cuts a name of its own gives that name from its own cells instead. Text that fits offers nothing. A folder's name gives its full directory, cut in the middle if it is still too long, only while the pointer rests on the cells that name it. Glyphs name themselves only under the pointer: an Agent's state glyph names its state, a folded Workspace's status glyph its own Agent, and an unread dot unread activity. The rest of the row names no glyph. A machine mark that opens its level's list names Change machine
+under the pointer. A Workspace's disclosure names Hide Agents or Show Agents. Its `[x]` names Close Workspace…; only the current Workspace's adds the key that closes it, from the binding table. A Project's disclosure offers none, group headings and other rows offer only a cut name. Branch text appears as observed, even when it equals the Workspace name or repeats another Workspace's branch for the same folder; divergence and stale observations remain visible.

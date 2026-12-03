@@ -355,18 +355,6 @@ export function Workbench({
 		readMachineMarks,
 		readMachineMarks,
 	);
-	const tabTitleMarks = React.useMemo(
-		() =>
-			machineMarks === null
-				? undefined
-				: new Map(
-						Object.entries(machineMarks.tabs).map(([tabId, mark]): [string, TabTitleMark] => [
-							tabId,
-							{ content: <WorkbenchMachineMarkText mark={mark} />, label: `@${mark.name}` },
-						]),
-					),
-		[machineMarks],
-	);
 	const singleTabActions = useWorkbenchSingleTabActions({
 		childTerminalCreation: view.childTerminalCreation,
 		terminalContext: view.mobileLayout ? null : terminalContext,
@@ -391,6 +379,35 @@ export function Workbench({
 		onManageMachines,
 		otherMachines,
 	});
+	// A press on a Tab's mark opens the Tab's Change machine list, as its menu's row does.
+	const tabTitleMarks = React.useMemo(
+		() =>
+			machineMarks === null
+				? undefined
+				: new Map(
+						Object.entries(machineMarks.tabs).map(([tabId, mark]): [string, TabTitleMark] => [
+							tabId,
+							{
+								content: (
+									<WorkbenchMachineMarkText
+										mark={mark}
+										menu={
+											terminalContext === null
+												? undefined
+												: machineMenu?.({
+														kind: 'tab',
+														tabId,
+														terminalContextId: terminalContext.terminalContextId,
+													})
+										}
+									/>
+								),
+								label: `@${mark.name}`,
+							},
+						]),
+					),
+		[machineMarks, machineMenu, terminalContext],
+	);
 	const tabMenuItems = React.useMemo(() => {
 		if (machineMenu === undefined || terminalContext === null) return undefined;
 		const { terminalContextId } = terminalContext;

@@ -5,6 +5,8 @@
 pub enum PanelMenuKind {
     Terminals,
     CreateChild,
+    /// The `@machine` mark of the Panel's main terminal: its Change machine list.
+    Machine,
 }
 
 /// One painted action of a Panel a restore held for an unavailable directory, by stable Panel and

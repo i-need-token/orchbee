@@ -61,6 +61,24 @@ export interface WorkbenchAgentRowMenuHandlers {
 export type WorkbenchAgentRowMenuEntry = WorkbenchActionMenuChoice | WorkbenchActionMenuEntry;
 
 /**
+ * The Change machine entry of a row's menu, where the Session offers it: a press on the machine mark
+ * the row or simple mode's second line shows opens the same list.
+ */
+export function workbenchAgentRowMachineEntry(
+	{ main, panelId, presentationId, tabId, terminalContextId }: WorkbenchAgentRowMenuSubject,
+	machineMenu: WorkbenchMachineMenu | undefined,
+): WorkbenchActionMenuEntry | undefined {
+	return machineMenu?.({
+		kind: 'terminal',
+		main,
+		panelId,
+		presentationId,
+		tabId,
+		terminalContextId,
+	});
+}
+
+/**
  * The menu of a main Agent row or a sub-Agent row, wherever it opens: the row itself, simple mode's
  * second line, or the Panel's bottom bar. A main Agent row offers Rename, which names its Panel,
  * Allow confirmations where the Server answers them for its Agent, Change machine where the Session
@@ -70,14 +88,7 @@ export type WorkbenchAgentRowMenuEntry = WorkbenchActionMenuChoice | WorkbenchAc
  * Either Close asks first when what it ends runs something.
  */
 export function buildWorkbenchAgentRowMenu(
-	{
-		confirmation,
-		main,
-		panelId,
-		presentationId,
-		tabId,
-		terminalContextId,
-	}: WorkbenchAgentRowMenuSubject,
+	subject: WorkbenchAgentRowMenuSubject,
 	messages: WorkbenchAgentRowMenuMessages,
 	{
 		canCloseChildTerminal,
@@ -87,8 +98,9 @@ export function buildWorkbenchAgentRowMenu(
 		renameAgentPanel,
 	}: WorkbenchAgentRowMenuHandlers,
 ): readonly WorkbenchAgentRowMenuEntry[] {
+	const { confirmation, main, panelId, presentationId, tabId, terminalContextId } = subject;
 	const panel = { panelId, tabId, terminalContextId };
-	const machine = machineMenu?.({ kind: 'terminal', main, ...panel, presentationId });
+	const machine = workbenchAgentRowMachineEntry(subject, machineMenu);
 	const choose = (answer: WorkbenchAgentConfirmationChooseInput['answer']) => () =>
 		chooseAgentConfirmation({ answer, presentationId });
 	const agentEntries: readonly WorkbenchAgentRowMenuEntry[] = [

@@ -530,16 +530,17 @@ fn lines(
                 // Regular weight: the name alone reads bold on the current row. The machine's name
                 // takes its color; the blank cell and `@` before it stay plain.
                 let plain = text_style(name_role).remove_modifier(Modifier::BOLD);
-                match (marker_color, marker.split_at_checked(2)) {
-                    (Some(color), Some((lead, name))) => {
-                        spans.push(Span::styled(lead.to_owned(), plain));
+                let (lead, name) = marker.split_at_checked(2).unwrap_or((marker.as_str(), ""));
+                spans.push(Span::styled(lead.to_owned(), plain));
+                match marker_color {
+                    Some(color) => {
                         spans.push(Span::styled(
                             name.to_owned(),
                             theme.machine_name_style(color, None, plain),
                         ));
                         marker_spans = Some(spans.len() - 1);
                     }
-                    _ => spans.push(Span::styled(marker.clone(), plain)),
+                    None => spans.push(Span::styled(name.to_owned(), plain)),
                 }
             }
         }
@@ -1911,10 +1912,59 @@ pub(super) fn render(
                     InteractionTarget::Sidebar(drawn),
                 )
             });
+        // The `@` and name of the row's mark, and of a simple Workspace's main terminal: a press
+        // there opens that level's Change machine list. Either always shows, before the simple
+        // main's line, which it records ahead of.
+        let text_area = Rect::new(
+            tracks.primary.x,
+            tracks.content_y,
+            tracks.primary.width,
+            content_height,
+        );
+        let mark_at = |line: usize| {
+            let spans = &row_lines.get(line)?.spans;
+            let lead = spans.iter().position(|span| span.content == " @")?;
+            let marked = spans.get(lead..lead + 2)?;
+            if marked[1].content.is_empty() {
+                return None;
+            }
+            let offset: usize = spans[..lead]
+                .iter()
+                .map(|span| display_width(&span.content))
+                .sum();
+            super::machine_marks::clickable(
+                tracks.primary.x.saturating_add(u16::try_from(offset).ok()?),
+                tracks.content_y.saturating_add(u16::try_from(line).ok()?),
+                marked,
+            )
+            .map(|cells| cells.intersection(text_area))
+            .filter(|cells| !cells.is_empty())
+        };
+        let marks_open = native.is_some_and(|native| native.machine_marks());
+        let row_mark = (marks_open
+            && !matches!(row, SidebarRow::Project { .. } | SidebarRow::Recents { .. }))
+        .then(|| mark_at(0))
+        .flatten()
+        .and_then(|cells| {
+            let drawn = source.drawn(target.clone(), SidebarPart::Mark, window)?;
+            Some((cells, InteractionTarget::Sidebar(drawn)))
+        });
+        let simple_mark = simple_target
+            .as_ref()
+            .filter(|_| marks_open)
+            .and(simple_main)
+            .and_then(|main| {
+                let cells = mark_at(1)?;
+                let drawn = source.drawn(main.target(), SidebarPart::Mark, window)?;
+                Some((cells, InteractionTarget::Sidebar(drawn)))
+            });
+        let marks: Vec<_> = row_mark.into_iter().chain(simple_mark).collect();
+        let mark_spec = interaction_spec(PrimaryContract::Specialized, true);
         let status_children = status_glyphs
             .iter()
             .filter(|(_, _, drawn)| drawn.is_some())
             .count()
+            + marks.len()
             + usize::from(simple_target.is_some());
 
         // Close sits flush with the row's trailing edge, over the first line's trailing metadata
@@ -1947,6 +1997,11 @@ pub(super) fn render(
         let revealed_children: Vec<_> = status_glyphs
             .iter()
             .filter_map(|(cell, _, drawn)| drawn.as_ref().map(|drawn| (*cell, drawn, status_spec)))
+            .chain(
+                marks
+                    .iter()
+                    .map(|(cells, drawn)| (*cells, drawn, mark_spec)),
+            )
             .chain(
                 simple_target
                     .as_ref()
@@ -2015,6 +2070,11 @@ pub(super) fn render(
                 child_pointer(&mut hits, drawn.as_ref()).unwrap_or(PointerPresentation::Rest)
             })
             .collect();
+        // A pointer on a mark is on its row, as one on a status glyph is.
+        let mark_pointed = marks.iter().any(|(_, drawn)| {
+            child_pointer(&mut hits, Some(drawn))
+                .is_some_and(|pointer| pointer != PointerPresentation::Rest)
+        });
         let row_target = source
             .drawn(target.clone(), SidebarPart::Primary, window)
             .map(InteractionTarget::Sidebar);
@@ -2031,6 +2091,7 @@ pub(super) fn render(
                 && (disclosure_pointer != PointerPresentation::Rest
                     || create_pointer != PointerPresentation::Rest
                     || close_pointer != PointerPresentation::Rest
+                    || mark_pointed
                     || status_pointers
                         .iter()
                         .any(|pointer| *pointer != PointerPresentation::Rest))
@@ -2463,6 +2524,22 @@ pub(super) fn render(
                     hits.record_interaction_tooltip(layer, *cell, drawn, content);
                 }
                 hits.record_interaction(layer, *cell, *cell, drawn.clone(), status_spec);
+            }
+        }
+        if let Some(hits) = hits.as_deref_mut() {
+            for (cells, drawn) in marks {
+                hits.record_interaction_tooltip(
+                    layer,
+                    cells,
+                    &drawn,
+                    TooltipContent::Action {
+                        label: crate::action_menu::MenuAction::ChangeMachine
+                            .title(locale)
+                            .to_owned(),
+                        key: None,
+                    },
+                );
+                hits.record_interaction(layer, cells, cells, drawn, mark_spec);
             }
         }
         if let (Some(hits), Some((rect, drawn))) = (hits.as_deref_mut(), simple_target) {

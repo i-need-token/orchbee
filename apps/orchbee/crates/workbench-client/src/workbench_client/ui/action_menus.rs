@@ -592,6 +592,11 @@ impl WorkbenchClientView<'_> {
         self.new_tab_menu
     }
 
+    /// Whether a press on an `@machine` mark opens its level's Change machine list.
+    pub(crate) const fn machine_marks(&self) -> bool {
+        self.machine_marks
+    }
+
     /// Whether `panel`'s child creation menu offers more than `[+ Child terminal]`'s own click. On
     /// another machine than this computer it holds that machine's System shell alone, the click's.
     pub(crate) fn child_menu(&self, panel: &super::super::ClientPanel) -> bool {
@@ -1199,6 +1204,20 @@ impl WorkbenchClientUi {
             }
         }
         let facts = self.row_facts(&target);
+        // A list opened from a mark, as one from its level's menu, needs that menu's Change machine.
+        if matches!(entry, MenuTarget::Machines(_))
+            && action_availability(
+                self.capabilities,
+                state,
+                &target,
+                MenuAction::ChangeMachine,
+                pointer_released,
+                facts,
+            )
+            .is_hidden()
+        {
+            return false;
+        }
         let folders = sidebar::creation_folders(&entry, state);
         actions = sidebar::actions(
             &entry,
