@@ -459,6 +459,12 @@ fn answer(hub: &mut Hub, line: &Line, id: u64, request: Id, body: Request) {
             }
             Reply::Dismiss(outcome)
         }
+        // This hub starts no Session on a Machine; only an earlier release's interface asks it to
+        // stop one.
+        Request::StopSession { .. } => {
+            let _answered = line.lock().connection.unsupported(request);
+            return;
+        }
         // `deliver` hands `reload`, `connect` and `capacity` to their own paths.
         Request::Connect(_) => Reply::Connect(ConnectResult {
             outcome: ConnectOutcome::NotOnline(ConnectFailure::Stopping),

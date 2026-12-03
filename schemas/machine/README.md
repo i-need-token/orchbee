@@ -761,11 +761,17 @@ The event `question` goes to the claimant only.
   yet written the opener's `end` to the link. When the link is lost later, the hub sends `close`
   with `lost`, which a `route` opener reads as an unknown outcome.
 
-### Capacity request
+### Remote Session and capacity requests
 
-| Request    | Members                | Outcomes                                                                                    | Effect                                                                                |
-| ---------- | ---------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `capacity` | `machine` when present | `sampled` with `capacity` and `sampledAt`, `not-online`, `not-found`, `unknown`, `stopping` | What the Machine, or without `machine` this computer, has free; capability `capacity` |
+| Request        | Members                | Outcomes                                                                                    | Effect                                                                                |
+| -------------- | ---------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `stop-session` | `machine`              | `stopped`, `not-running`, `not-online`, `not-found`, `failed`, `unknown`, `stopping`        | Answered `unsupported` by a hub of 0.1.0-beta.27 or later                             |
+| `capacity`     | `machine` when present | `sampled` with `capacity` and `sampledAt`, `not-online`, `not-found`, `unknown`, `stopping` | What the Machine, or without `machine` this computer, has free; capability `capacity` |
+
+- A hub of 0.1.0-beta.27 or later starts no Session on a Machine, so it serves no `stop-session`.
+  An earlier hub stopped the Machine's remote Session and every terminal in it, and its interface
+  may still ask after an update. The request and its outcomes stay in this generation, whose sealed
+  fixtures hold them.
 
 - `capacity` without `machine` reads the hub's own computer. `capacity` is the link's
   [`capacity-result`](#capacity) value, and `sampledAt` is when the hub read it, a time on the hub's
@@ -846,7 +852,7 @@ one-time code, or any other answer to a login question.
 | Hub: `attach`, `hub`, `catalog`, `machine`, `reload`                                                                         | Yes      | —                                |
 | Hub: `connect` with `origin`, `answers`, `draft`; `connect-waiting`; `disconnect`                                            | Yes      | —                                |
 | Hub: `login`, `question`, `claim`, `dismiss`; the answer delivery record                                                     | Yes      | —                                |
-| Hub: `session`, `route`                                                                                                      | Yes      | —                                |
+| Hub: `session`, `route`; `stop-session`                                                                                      | Yes      | —                                |
 | Hub: `connect` and `connect-result` members `install`, `tried`; `machine` members `offer` and `transfer`; state `installing` | No       | `install` on `machine-hub`       |
 | Hub: `capacity` request                                                                                                      | No       | `capacity` on `machine-hub`      |
 | Hub: a catalog in parts, `catalog` member `more`                                                                             | No       | `catalog-parts` on `machine-hub` |

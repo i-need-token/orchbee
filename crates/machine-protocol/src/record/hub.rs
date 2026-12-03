@@ -207,6 +207,12 @@ pub enum Request {
         /// The episode.
         login: Id,
     },
+    /// Stops a Machine's remote Session and every terminal in it, which only a hub of an earlier
+    /// release starts; a hub of this build answers `unsupported`.
+    StopSession {
+        /// The Machine.
+        machine: MachineId,
+    },
     /// Asks what a Machine has free, or this computer when `machine` is absent; capability
     /// `capacity`.
     Capacity {
@@ -460,6 +466,27 @@ name_enum!(
     }
 );
 
+name_enum!(
+    /// The `stop-session-result` outcome of a hub of an earlier release; it grows with fallback
+    /// `unknown`.
+    pub enum StopSessionOutcome {
+        /// The remote Session stopped.
+        Stopped = "stopped",
+        /// The remote Session was not running.
+        NotRunning = "not-running",
+        /// The Machine is not `online`.
+        NotOnline = "not-online",
+        /// The catalog holds no such Machine.
+        NotFound = "not-found",
+        /// The stop failed.
+        Failed = "failed",
+        /// The link was lost after submission, or an outcome this build does not know.
+        Unknown = "unknown",
+        /// The hub is closing.
+        Stopping = "stopping",
+    }
+);
+
 /// The `capacity-result` outcome; it grows with fallback `unknown`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum CapacityOutcome {
@@ -496,6 +523,8 @@ pub enum Reply {
     Claim(ClaimOutcome),
     /// `dismiss-result`.
     Dismiss(DismissOutcome),
+    /// `stop-session-result`.
+    StopSession(StopSessionOutcome),
     /// `capacity-result`.
     Capacity(CapacityOutcome),
 }
@@ -1197,6 +1226,7 @@ const CONNECT: &str = "connect";
 const DISCONNECT: &str = "disconnect";
 const CLAIM: &str = "claim";
 const DISMISS: &str = "dismiss";
+const STOP_SESSION: &str = "stop-session";
 const CAPACITY: &str = "capacity";
 
 const HUB: &str = "hub";
@@ -2109,6 +2139,9 @@ impl Codec for Hub {
             DISMISS => Request::Dismiss {
                 login: closed::<WireLoginMember>(members)?.login,
             },
+            STOP_SESSION => Request::StopSession {
+                machine: closed::<WireMachineMember>(members)?.machine,
+            },
             CAPACITY => Request::Capacity {
                 machine: closed::<WireOptionalMachine>(members)?.machine,
             },
@@ -2124,6 +2157,7 @@ impl Codec for Hub {
             Request::Disconnect { .. } => DISCONNECT,
             Request::Claim { .. } => CLAIM,
             Request::Dismiss { .. } => DISMISS,
+            Request::StopSession { .. } => STOP_SESSION,
             Request::Capacity { .. } => CAPACITY,
         }
     }
@@ -2138,9 +2172,11 @@ impl Codec for Hub {
             }),
             Request::Reload => members_of(&WireEmpty {}),
             Request::Connect(connect) => members_of(&encode_connect(connect)),
-            Request::Disconnect { machine } => members_of(&WireMachineMember {
-                machine: machine.clone(),
-            }),
+            Request::Disconnect { machine } | Request::StopSession { machine } => {
+                members_of(&WireMachineMember {
+                    machine: machine.clone(),
+                })
+            }
             Request::Claim { login } | Request::Dismiss { login } => {
                 members_of(&WireLoginMember { login: *login })
             }
@@ -2172,6 +2208,10 @@ impl Codec for Hub {
                 DismissOutcome::from_name(simple(members)?.as_str())
                     .unwrap_or(DismissOutcome::Unknown),
             ),
+            STOP_SESSION => Reply::StopSession(
+                StopSessionOutcome::from_name(simple(members)?.as_str())
+                    .unwrap_or(StopSessionOutcome::Unknown),
+            ),
             CAPACITY => Reply::Capacity(decode_capacity_result(closed(members)?)?),
             _ => return Ok(None),
         }))
@@ -2185,6 +2225,7 @@ impl Codec for Hub {
             Reply::Disconnect(_) => DISCONNECT,
             Reply::Claim(_) => CLAIM,
             Reply::Dismiss(_) => DISMISS,
+            Reply::StopSession(_) => STOP_SESSION,
             Reply::Capacity(_) => CAPACITY,
         }
     }
@@ -2224,6 +2265,7 @@ impl Codec for Hub {
             Reply::Disconnect(outcome) => simple(outcome.as_str()),
             Reply::Claim(outcome) => simple(outcome.as_str()),
             Reply::Dismiss(outcome) => simple(outcome.as_str()),
+            Reply::StopSession(outcome) => simple(outcome.as_str()),
             Reply::Capacity(outcome) => members_of(&encode_capacity_result(outcome)),
         }
     }
