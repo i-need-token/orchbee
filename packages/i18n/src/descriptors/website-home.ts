@@ -173,10 +173,13 @@ export const websiteHomeMessages = defineMessages({
 		'website.home.faq.dataAnswer',
 		'Answer to whether Orchbee collects data: it has no telemetry of any kind.',
 	),
-	faqNextQuestion: message('website.home.faq.nextQuestion', 'Question: what is being built next.'),
-	faqNextAnswer: message(
-		'website.home.faq.nextAnswer',
-		'Answer to what is being built next: remote machines, still in development.',
+	faqMachinesQuestion: message(
+		'website.home.faq.machinesQuestion',
+		'Question: whether Orchbee can use other computers.',
+	),
+	faqMachinesAnswer: message(
+		'website.home.faq.machinesAnswer',
+		'Answer about remote machines: add one over SSH in Settings › Machines, then choose the computer each level runs on; Settings › Machines names the Settings category as the application shows it.',
 	),
 	installKicker: message(
 		'website.home.install.kicker',

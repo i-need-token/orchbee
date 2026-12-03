@@ -30,6 +30,15 @@ export const enUSWebsiteTerminalMessages = {
 	'website.terminal.highlight.worktrees.title': 'Git worktrees as Workspaces',
 	'website.terminal.highlight.worktrees.body':
 		'Creates a worktree and opens it as a Workspace beside the current one, so parallel work stays on separate branches. <code>Ctrl+b</code> <code>Shift+O</code> opens an existing checkout.',
+	'website.terminal.highlight.childTerminals.title': 'Child terminals',
+	'website.terminal.highlight.childTerminals.body':
+		'Give a Panel child terminals for side work, such as a dev server or a second agent: up to 16 beside its main terminal, each starting in the folder of the terminal on screen. <code>Ctrl+b</code> <code>)</code> and <code>(</code> move between them.',
+	'website.terminal.highlight.machines.title': 'Run on other computers',
+	'website.terminal.highlight.machines.body':
+		'Add a computer you reach over SSH in Settings › Machines, then choose where a Workspace, a Tab, or a single terminal runs; the list shows what each computer has free. Terminals there keep running when the connection drops.',
+	'website.terminal.highlight.sessions.title': 'More than one Session',
+	'website.terminal.highlight.sessions.body':
+		'Keep separate Sessions on one computer, each with its own Workspaces, settings, and machines. <code>Ctrl+b</code> <code>s</code> switches between them, and the one you leave keeps running.',
 	'website.terminal.highlight.settings.title': 'Settings inside the terminal',
 	'website.terminal.highlight.settings.body':
 		'Eight categories, a search on <code>/</code>, and 16 themes with separate choices for light and dark. Changes are saved to <code>config.toml</code>.',
@@ -61,6 +70,7 @@ export const enUSWebsiteTerminalMessages = {
 	'website.terminal.keys.panels.move': 'Move the Panel',
 	'website.terminal.keys.panels.last': 'Go to the last Panel',
 	'website.terminal.keys.panels.close': 'Close the Panel',
+	'website.terminal.keys.panels.childTerminal': 'Next or previous child terminal',
 	'website.terminal.keys.tabs': 'Tabs and Workspaces',
 	'website.terminal.keys.tabs.newTab': 'New Tab',
 	'website.terminal.keys.tabs.nextTab': 'Next or previous Tab',
@@ -81,6 +91,7 @@ export const enUSWebsiteTerminalMessages = {
 	'website.terminal.keys.interface': 'Interface',
 	'website.terminal.keys.interface.actionMenu': 'Action menu',
 	'website.terminal.keys.interface.settings': 'Settings',
+	'website.terminal.keys.interface.session': 'Switch Session',
 	'website.terminal.keys.interface.sidebar': 'Show or hide the sidebar',
 	'website.terminal.keys.interface.focusSidebar': 'Focus the sidebar',
 	'website.terminal.keys.interface.find': 'Find in the Panel',

@@ -81,6 +81,30 @@ export const websiteTerminalMessages = defineMessages({
 		'website.terminal.highlight.worktrees.body',
 		'Explanation of the highlight "Git worktrees as Workspaces"; <code> marks a key, a command or a file name.',
 	),
+	highlightChildTerminalsTitle: message(
+		'website.terminal.highlight.childTerminals.title',
+		'Title of the highlight "Child terminals".',
+	),
+	highlightChildTerminalsBody: message(
+		'website.terminal.highlight.childTerminals.body',
+		'Explanation of the highlight "Child terminals"; <code> marks a command, an option or a value.',
+	),
+	highlightMachinesTitle: message(
+		'website.terminal.highlight.machines.title',
+		'Title of the highlight "Run on other computers", about remote machines.',
+	),
+	highlightMachinesBody: message(
+		'website.terminal.highlight.machines.body',
+		'Explanation of the highlight "Run on other computers"; Settings › Machines names the Settings category as the application shows it.',
+	),
+	highlightSessionsTitle: message(
+		'website.terminal.highlight.sessions.title',
+		'Title of the highlight "More than one Session".',
+	),
+	highlightSessionsBody: message(
+		'website.terminal.highlight.sessions.body',
+		'Explanation of the highlight "More than one Session"; <code> marks a command, an option or a value.',
+	),
 	highlightSettingsTitle: message(
 		'website.terminal.highlight.settings.title',
 		'Title of the highlight "Settings inside the terminal".',
@@ -175,6 +199,10 @@ export const websiteTerminalMessages = defineMessages({
 		'website.terminal.keys.panels.close',
 		'An action in the key reference, beside its key.',
 	),
+	keysPanelsChildTerminal: message(
+		'website.terminal.keys.panels.childTerminal',
+		'Action "Next or previous child terminal" in the key group "Panels".',
+	),
 	keysTabs: message(
 		'website.terminal.keys.tabs',
 		'Lowercase heading of a group in the key reference.',
@@ -254,6 +282,10 @@ export const websiteTerminalMessages = defineMessages({
 	keysInterfaceSettings: message(
 		'website.terminal.keys.interface.settings',
 		'An action in the key reference, beside its key.',
+	),
+	keysInterfaceSession: message(
+		'website.terminal.keys.interface.session',
+		'Action "Switch Session" in the key group "Interface".',
 	),
 	keysInterfaceSidebar: message(
 		'website.terminal.keys.interface.sidebar',

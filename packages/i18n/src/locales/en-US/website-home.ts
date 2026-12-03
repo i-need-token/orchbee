@@ -72,9 +72,9 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.faq.dataQuestion': 'Does Orchbee collect my data?',
 	'website.home.faq.dataAnswer':
 		'No. Orchbee does not use telemetry and never will. It uploads no usage data, does not track what you do and sends no automatic crash reports, anonymous or opt-in.',
-	'website.home.faq.nextQuestion': 'What is coming next?',
-	'website.home.faq.nextAnswer':
-		'Remote machines. When your own computer is not enough, you will be able to add others over SSH, and your agents will use their compute without changing how they work.',
+	'website.home.faq.machinesQuestion': 'Can I use other computers?',
+	'website.home.faq.machinesAnswer':
+		'Yes. In Settings › Machines, add a computer you reach over SSH that runs a system Orchbee supports; Orchbee can install itself there. Then choose the computer a Workspace, a Tab or a single terminal runs on.',
 	'website.home.install.kicker': 'beta',
 	'website.home.install.title': 'Install',
 	'website.home.install.lead':

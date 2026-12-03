@@ -21,12 +21,12 @@ export const zhCNWebsiteDesktopMessages = {
 		'拖动标签页调整顺序，固定常用的，用九种颜色的分组把相关标签页归在一起。重命名、复制、关闭都在标签页的菜单里。',
 	'website.desktop.highlight.sidebar.title': '装下所有项目的侧边栏',
 	'website.desktop.highlight.sidebar.body':
-		'项目、工作区、Git 工作树，以及其中的 Agent 和各自的状态。宽度可以在 200 到 400 px 之间拖动，也可以收起。',
+		'项目、工作区、Git 工作树，以及其中的 Agent 和各自的状态；顶部的切换器用来切换会话。宽度可以在 200 到 400 px 之间拖动，也可以收起。',
 	'website.desktop.highlight.search.title': '什么都能搜',
 	'website.desktop.highlight.search.body':
 		'<code>Ctrl+Shift+P</code> 搜索操作。<code>Ctrl+Shift+K</code> 一次搜索所有内容：Agent、操作和设置。',
 	'website.desktop.highlight.search.bodyMacos':
-		'<code>Ctrl+Shift+P</code> 搜索操作。<code>Ctrl+Shift+K</code> 一次搜索所有内容：Agent、操作和设置。在 Mac 上分别是 <code>⇧⌘P</code> 和 <code>⇧⌘F</code>。',
+		'<code>Ctrl+Shift+P</code> 搜索操作。<code>Ctrl+Shift+K</code> 一次搜索所有内容：Agent、操作和设置。在 Mac 上分别是 <code>⇧⌘P</code> 和 <code>⇧⌘K</code>。',
 	'website.desktop.highlight.find.title': '在终端里查找',
 	'website.desktop.highlight.find.body':
 		'在面板里查找文本，可以区分大小写、全字匹配、使用正则表达式。',
@@ -36,9 +36,18 @@ export const zhCNWebsiteDesktopMessages = {
 	'website.desktop.highlight.agents.title': '在你想要的位置启动 Agent',
 	'website.desktop.highlight.agents.body':
 		'询问启动哪个 Agent、放在哪里：新标签页、向右拆分、向下拆分，或是新的工作树。',
+	'website.desktop.highlight.fileBar.title': '终端旁边的文件',
+	'website.desktop.highlight.fileBar.body':
+		'文件栏为工作区的文件夹提供资源管理器、搜索和源代码管理，用法和 VS Code 一样。文件在终端上方打开，可以编辑保存、查看改动、预览 Markdown。',
+	'website.desktop.highlight.childTerminals.title': '子终端',
+	'website.desktop.highlight.childTerminals.body':
+		'给面板加子终端做旁支工作，比如跑开发服务器或另一个 Agent：主终端之外最多 16 个，都从当前显示的终端所在的文件夹启动。其中的 Agent 也会列在侧边栏里。',
+	'website.desktop.highlight.machines.title': '在其他电脑上运行',
+	'website.desktop.highlight.machines.body':
+		'在“设置 › 机器”里添加一台能通过 SSH 连上的电脑，再选择工作区、标签页或单个终端在哪里运行；列表会显示每台电脑的空闲资源。连接断开时，那里的终端继续运行。',
 	'website.desktop.highlight.settings.title': '一页看完的设置',
 	'website.desktop.highlight.settings.body':
-		'在工作区上方打开的大对话框：八个分类、一个搜索框，每项设置都可以恢复默认。',
+		'在工作区上方打开的大对话框，带一个搜索框，每项设置都可以恢复默认。',
 	'website.desktop.highlight.appearance.title': '浅色和深色，各选各的',
 	'website.desktop.highlight.appearance.body':
 		'外观可以跟随系统，也可以固定为浅色或深色。终端主题为两者分别选择，共 16 个内置主题。',
@@ -82,6 +91,7 @@ export const zhCNWebsiteDesktopMessages = {
 	'website.desktop.keys.terminals.newWorkspace': '新建工作区',
 	'website.desktop.keys.terminals.startAgent': '启动 Agent',
 	'website.desktop.keys.terminals.goToTab': '切换标签页',
+	'website.desktop.keys.terminals.childTerminal': '下一个或上一个子终端',
 	'website.desktop.keys.panels': '面板',
 	'website.desktop.keys.panels.splitRight': '向右拆分',
 	'website.desktop.keys.panels.splitDown': '向下拆分',
@@ -96,5 +106,6 @@ export const zhCNWebsiteDesktopMessages = {
 	'website.desktop.keys.search.quickSelect': '快速选择',
 	'website.desktop.keys.window': '窗口',
 	'website.desktop.keys.window.settings': '设置',
+	'website.desktop.keys.window.fileBar': '显示或收起文件栏',
 	'website.desktop.keys.window.sidebar': '显示或收起侧边栏',
 } as const satisfies Readonly<Record<WebsiteDesktopMessageId, string>>;

@@ -56,6 +56,15 @@ export const enUSWebsiteCliMessages = {
 	'website.cli.highlight.waiting.title': 'Waiting is a command',
 	'website.cli.highlight.waiting.body':
 		'<code>orchbee agent wait</code> blocks until an agent is idle, done, or blocked. <code>orchbee terminal wait-output</code> blocks until text appears. No polling loops.',
+	'website.cli.highlight.machines.title': 'Any machine, same commands',
+	'website.cli.highlight.machines.body':
+		'<code>orchbee machine add</code> saves a computer you reach over SSH. <code>--machine</code> opens a Workspace, a Tab, or a terminal there, <code>set-machine</code> changes where each one runs, and <code>machine list</code> shows what each computer has free.',
+	'website.cli.highlight.childTerminals.title': 'Child terminals by handle',
+	'website.cli.highlight.childTerminals.body':
+		'<code>orchbee panel create-terminal --child</code> opens a child terminal in a Panel. It has its own handle, such as <code>@terminal:0x2</code>, so an agent can send it a prompt or read its output.',
+	'website.cli.highlight.sessions.title': 'Separate Sessions',
+	'website.cli.highlight.sessions.body':
+		'<code>orchbee session create</code> creates another Session with its own settings and machines, and <code>--session</code> points any command at it.',
 	'website.cli.highlight.guide.title': 'A guide for agents, built in',
 	'website.cli.highlight.guide.body':
 		'<code>orchbee --skill</code> prints an offline guide written for agents: what the commands are and how to use them. An agent that has read it can drive Orchbee.',
@@ -90,8 +99,9 @@ export const enUSWebsiteCliMessages = {
 	'website.cli.family.doctor': 'Check whether Orchbee works here.',
 	'website.cli.family.operation': 'Inspect or continue an earlier operation by its request ID.',
 	'website.cli.family.server': "Manage the session's background service.",
-	'website.cli.family.session': 'Find and reconnect to named local sessions.',
+	'website.cli.family.session': 'Create, find and reconnect to named local sessions.',
 	'website.cli.family.machine': 'Manage saved remote machines.',
+	'website.cli.family.lent': 'See the terminals other computers run on this computer.',
 	'website.cli.family.config': 'Check, print and reload settings.',
 	'website.cli.family.diagnostics': 'Collect diagnostics to send when you ask for help.',
 	'website.cli.family.update': 'Install the newest version of the channel.',

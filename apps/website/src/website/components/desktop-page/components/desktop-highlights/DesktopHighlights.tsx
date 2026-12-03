@@ -11,7 +11,8 @@ import { DetailSection } from '../../../detail-section/DetailSection';
 import { Highlights } from '../../../highlights/Highlights';
 
 // The desktop application's features, each with the shortcut that reaches it on Windows and on
-// macOS (apps/web/src/workbench/utils/workbench-shortcuts.ts and
+// macOS (apps/web/src/workbench/utils/workbench-shortcuts.ts,
+// apps/web/src/workbench/file-bar-host/workbench-scoped-shortcuts.ts for the File Bar, and
 // apps/web/src/projected-terminal-keyboard-shortcuts/projected-terminal-keyboard-shortcuts.ts).
 const HIGHLIGHTS = [
 	{ id: 'tabs', title: messages.highlightTabsTitle, body: messages.highlightTabsBody },
@@ -28,7 +29,26 @@ const HIGHLIGHTS = [
 		body: messages.highlightSearchBody,
 		macosBody: messages.highlightSearchBodyMacos,
 		keys: 'Ctrl+Shift+K',
-		macosKeys: '⇧⌘F',
+		macosKeys: '⇧⌘K',
+	},
+	{
+		id: 'fileBar',
+		title: messages.highlightFileBarTitle,
+		body: messages.highlightFileBarBody,
+		keys: 'Ctrl+Alt+B',
+		macosKeys: '⌥⌘B',
+	},
+	{
+		id: 'childTerminals',
+		title: messages.highlightChildTerminalsTitle,
+		body: messages.highlightChildTerminalsBody,
+		keys: 'Ctrl+Alt+PageDown',
+		macosKeys: '⌥⌘]',
+	},
+	{
+		id: 'machines',
+		title: messages.highlightMachinesTitle,
+		body: messages.highlightMachinesBody,
 	},
 	{
 		id: 'find',

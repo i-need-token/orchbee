@@ -52,6 +52,15 @@ export const zhCNWebsiteCliMessages = {
 	'website.cli.highlight.waiting.title': '等待也是一条命令',
 	'website.cli.highlight.waiting.body':
 		'<code>orchbee agent wait</code> 一直等到 Agent 空闲、完成或需要处理；<code>orchbee terminal wait-output</code> 一直等到某段文本出现。不必写轮询。',
+	'website.cli.highlight.machines.title': '换台机器，命令照旧',
+	'website.cli.highlight.machines.body':
+		'<code>orchbee machine add</code> 保存一台能通过 SSH 连上的电脑。<code>--machine</code> 在那里打开工作区、标签页或终端，<code>set-machine</code> 更换各层运行的机器，<code>machine list</code> 显示每台电脑的空闲资源。',
+	'website.cli.highlight.childTerminals.title': '用句柄操作子终端',
+	'website.cli.highlight.childTerminals.body':
+		'<code>orchbee panel create-terminal --child</code> 在面板中打开一个子终端。它有自己的句柄，例如 <code>@terminal:0x2</code>，Agent 可以向它发送提示词或读取它的输出。',
+	'website.cli.highlight.sessions.title': '互不相干的会话',
+	'website.cli.highlight.sessions.body':
+		'<code>orchbee session create</code> 新建一个会话，有自己的设置和机器；<code>--session</code> 让任意命令作用于它。',
 	'website.cli.highlight.guide.title': '内置的 Agent 指南',
 	'website.cli.highlight.guide.body':
 		'<code>orchbee --skill</code> 输出一份写给 Agent 的离线指南：有哪些命令、怎么用。Agent 读过它，就知道如何操作 Orchbee。',
@@ -85,8 +94,9 @@ export const zhCNWebsiteCliMessages = {
 	'website.cli.family.doctor': '检查 Orchbee 能否正常工作。',
 	'website.cli.family.operation': '按请求 ID 查看或继续一项先前操作。',
 	'website.cli.family.server': '管理会话的后台服务。',
-	'website.cli.family.session': '查找和重新连接命名的本地会话。',
+	'website.cli.family.session': '创建、查找和重新连接命名的本地会话。',
 	'website.cli.family.machine': '管理已保存的远程机器。',
+	'website.cli.family.lent': '查看其他电脑在这台电脑上运行的终端。',
 	'website.cli.family.config': '检查、输出和重新加载设置。',
 	'website.cli.family.diagnostics': '收集诊断信息，以便在求助时发送。',
 	'website.cli.family.update': '安装所在频道的最新版本。',

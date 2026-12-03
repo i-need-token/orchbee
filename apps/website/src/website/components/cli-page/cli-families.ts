@@ -40,6 +40,7 @@ export const CLI_FAMILIES = [
 			{ command: 'server', help: messages.familyServer },
 			{ command: 'session', help: messages.familySession },
 			{ command: 'machine', help: messages.familyMachine },
+			{ command: 'lent', help: messages.familyLent },
 		],
 	},
 	{

@@ -14,6 +14,13 @@ const HIGHLIGHTS = [
 	{ id: 'handles', title: messages.highlightHandlesTitle, body: messages.highlightHandlesBody },
 	{ id: 'formats', title: messages.highlightFormatsTitle, body: messages.highlightFormatsBody },
 	{ id: 'waiting', title: messages.highlightWaitingTitle, body: messages.highlightWaitingBody },
+	{ id: 'machines', title: messages.highlightMachinesTitle, body: messages.highlightMachinesBody },
+	{
+		id: 'childTerminals',
+		title: messages.highlightChildTerminalsTitle,
+		body: messages.highlightChildTerminalsBody,
+	},
+	{ id: 'sessions', title: messages.highlightSessionsTitle, body: messages.highlightSessionsBody },
 	{ id: 'guide', title: messages.highlightGuideTitle, body: messages.highlightGuideBody },
 	{
 		id: 'completion',

@@ -148,6 +148,30 @@ export const websiteCliMessages = defineMessages({
 		'website.cli.highlight.waiting.body',
 		'Explanation of the highlight "Waiting is a command"; <code> marks a command, an option or a value.',
 	),
+	highlightMachinesTitle: message(
+		'website.cli.highlight.machines.title',
+		'Title of the highlight "Any machine, same commands", about remote machines.',
+	),
+	highlightMachinesBody: message(
+		'website.cli.highlight.machines.body',
+		'Explanation of the highlight "Any machine, same commands"; <code> marks a command, an option or a value.',
+	),
+	highlightChildTerminalsTitle: message(
+		'website.cli.highlight.childTerminals.title',
+		'Title of the highlight "Child terminals by handle".',
+	),
+	highlightChildTerminalsBody: message(
+		'website.cli.highlight.childTerminals.body',
+		'Explanation of the highlight "Child terminals by handle"; <code> marks a command, an option or a value.',
+	),
+	highlightSessionsTitle: message(
+		'website.cli.highlight.sessions.title',
+		'Title of the highlight "Separate Sessions".',
+	),
+	highlightSessionsBody: message(
+		'website.cli.highlight.sessions.body',
+		'Explanation of the highlight "Separate Sessions"; <code> marks a command, an option or a value.',
+	),
 	highlightGuideTitle: message(
 		'website.cli.highlight.guide.title',
 		'Title of the highlight "A guide for agents, built in".',
@@ -272,6 +296,10 @@ export const websiteCliMessages = defineMessages({
 	familyMachine: message(
 		'website.cli.family.machine',
 		"One-line help of the machine command family; the command line's own help string in this language.",
+	),
+	familyLent: message(
+		'website.cli.family.lent',
+		"One-line help of the lent command family; the command line's own help string in this language.",
 	),
 	familyConfig: message(
 		'website.cli.family.config',

@@ -11,7 +11,8 @@ import { DetailSection } from '../../../detail-section/DetailSection';
 import { KeyGroups } from '../../../key-groups/KeyGroups';
 
 // The desktop application's default shortcuts, as bound in
-// apps/web/src/workbench/utils/workbench-shortcuts.ts and, for Find and Quick Select,
+// apps/web/src/workbench/utils/workbench-shortcuts.ts, for the File Bar
+// apps/web/src/workbench/file-bar-host/workbench-scoped-shortcuts.ts and, for Find and Quick Select,
 // apps/web/src/projected-terminal-keyboard-shortcuts/projected-terminal-keyboard-shortcuts.ts:
 // `keys` on Windows, `macosKeys` on macOS, written as the product's formatter shows each platform
 // (Apple modifier glyphs in the order ⌃⌥⇧⌘, docs/frontend/keyboard-shortcuts.md).
@@ -39,6 +40,12 @@ const GROUPS = [
 				macosKeys: '⇧⌘G',
 			},
 			{ id: 'goToTab', label: messages.keysTerminalsGoToTab, keys: 'Ctrl+1–9', macosKeys: '⌘1–9' },
+			{
+				id: 'childTerminal',
+				label: messages.keysTerminalsChildTerminal,
+				keys: 'Ctrl+Alt+PageDown / PageUp',
+				macosKeys: '⌥⌘] / [',
+			},
 		],
 	},
 	{
@@ -92,7 +99,7 @@ const GROUPS = [
 				id: 'everything',
 				label: messages.keysSearchEverything,
 				keys: 'Ctrl+Shift+K',
-				macosKeys: '⇧⌘F',
+				macosKeys: '⇧⌘K',
 			},
 			{ id: 'find', label: messages.keysSearchFind, keys: 'Ctrl+Shift+F', macosKeys: '⌘F' },
 			{
@@ -113,6 +120,12 @@ const GROUPS = [
 				label: messages.keysWindowSidebar,
 				keys: 'Ctrl+Shift+B',
 				macosKeys: '⌘B',
+			},
+			{
+				id: 'fileBar',
+				label: messages.keysWindowFileBar,
+				keys: 'Ctrl+Alt+B',
+				macosKeys: '⌥⌘B',
 			},
 		],
 	},

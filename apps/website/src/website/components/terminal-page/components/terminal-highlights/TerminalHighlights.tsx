@@ -9,7 +9,7 @@ import { richText } from '../../../../rich-text';
 import { DetailSection } from '../../../detail-section/DetailSection';
 import { Highlights } from '../../../highlights/Highlights';
 
-// The terminal interface's features, each with the keys that reach it.
+// The terminal interface's features, each with the keys that reach it where one does.
 const HIGHLIGHTS = [
 	{
 		id: 'prefix',
@@ -48,6 +48,23 @@ const HIGHLIGHTS = [
 		keys: 'Ctrl+b Shift+W',
 	},
 	{
+		id: 'childTerminals',
+		title: messages.highlightChildTerminalsTitle,
+		body: messages.highlightChildTerminalsBody,
+		keys: 'Ctrl+b )',
+	},
+	{
+		id: 'machines',
+		title: messages.highlightMachinesTitle,
+		body: messages.highlightMachinesBody,
+	},
+	{
+		id: 'sessions',
+		title: messages.highlightSessionsTitle,
+		body: messages.highlightSessionsBody,
+		keys: 'Ctrl+b s',
+	},
+	{
 		id: 'settings',
 		title: messages.highlightSettingsTitle,
 		body: messages.highlightSettingsBody,
@@ -75,11 +92,11 @@ export function TerminalHighlights(): ReactElement {
 			title={t(messages.highlightsTitle)}
 		>
 			<Highlights
-				items={HIGHLIGHTS.map(({ id, title, body, keys }) => ({
-					id,
-					title: t(title),
-					body: t(body, richText),
-					keys,
+				items={HIGHLIGHTS.map((item) => ({
+					id: item.id,
+					title: t(item.title),
+					body: t(item.body, richText),
+					...('keys' in item ? { keys: item.keys } : {}),
 				}))}
 			/>
 		</DetailSection>

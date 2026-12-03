@@ -65,9 +65,9 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.faq.dataQuestion': 'Orchbee 会收集我的数据吗？',
 	'website.home.faq.dataAnswer':
 		'不会。Orchbee 现在和以后都不做遥测：不上传使用数据，不追踪你的操作，也不自动上传崩溃报告；匿名遥测和可选遥测同样不做。',
-	'website.home.faq.nextQuestion': '接下来会做什么？',
-	'website.home.faq.nextAnswer':
-		'远程机器。本机资源不够时，可以通过 SSH 添加其他电脑，Agent 就能用上它们的算力，用法不变。',
+	'website.home.faq.machinesQuestion': '能用上其他电脑吗？',
+	'website.home.faq.machinesAnswer':
+		'可以。在“设置 › 机器”里添加一台能通过 SSH 连上、运行 Orchbee 所支持系统的电脑，Orchbee 可以把自己装到那台电脑上。之后就能选择工作区、标签页或单个终端在哪台电脑上运行。',
 	'website.home.install.kicker': '测试版',
 	'website.home.install.title': '安装',
 	'website.home.install.lead':

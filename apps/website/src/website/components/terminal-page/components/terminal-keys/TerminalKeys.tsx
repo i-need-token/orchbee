@@ -25,6 +25,7 @@ const GROUPS = [
 			{ id: 'maximize', label: messages.keysPanelsMaximize, keys: 'z' },
 			{ id: 'move', label: messages.keysPanelsMove, keys: 'Shift+H J K L' },
 			{ id: 'last', label: messages.keysPanelsLast, keys: ';' },
+			{ id: 'childTerminal', label: messages.keysPanelsChildTerminal, keys: ') / (' },
 			{ id: 'close', label: messages.keysPanelsClose, keys: 'Shift+X' },
 		],
 	},
@@ -61,6 +62,7 @@ const GROUPS = [
 		rows: [
 			{ id: 'actionMenu', label: messages.keysInterfaceActionMenu, keys: 'Space / ?' },
 			{ id: 'settings', label: messages.keysInterfaceSettings, keys: ',' },
+			{ id: 'session', label: messages.keysInterfaceSession, keys: 's' },
 			{ id: 'sidebar', label: messages.keysInterfaceSidebar, keys: 'b' },
 			{ id: 'focusSidebar', label: messages.keysInterfaceFocusSidebar, keys: 'Tab' },
 			{ id: 'find', label: messages.keysInterfaceFind, keys: 'f' },

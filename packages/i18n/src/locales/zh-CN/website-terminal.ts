@@ -32,6 +32,15 @@ export const zhCNWebsiteTerminalMessages = {
 	'website.terminal.highlight.worktrees.title': 'Git 工作树即工作区',
 	'website.terminal.highlight.worktrees.body':
 		'创建一个工作树，并作为相邻的工作区打开，并行的工作各在各的分支上。<code>Ctrl+b</code> <code>Shift+O</code> 打开已有的检出目录。',
+	'website.terminal.highlight.childTerminals.title': '子终端',
+	'website.terminal.highlight.childTerminals.body':
+		'给面板加子终端做旁支工作，比如跑开发服务器或另一个 Agent：主终端之外最多 16 个，都从当前显示的终端所在的文件夹启动。<code>Ctrl+b</code> <code>)</code> 和 <code>(</code> 在它们之间切换。',
+	'website.terminal.highlight.machines.title': '在其他电脑上运行',
+	'website.terminal.highlight.machines.body':
+		'在“设置 › 机器”里添加一台能通过 SSH 连上的电脑，再选择工作区、标签页或单个终端在哪里运行；列表会显示每台电脑的空闲资源。连接断开时，那里的终端继续运行。',
+	'website.terminal.highlight.sessions.title': '不止一个会话',
+	'website.terminal.highlight.sessions.body':
+		'一台电脑上可以有多个互不相干的会话，各有自己的工作区、设置和机器。<code>Ctrl+b</code> <code>s</code> 在它们之间切换，离开的那个继续运行。',
 	'website.terminal.highlight.settings.title': '设置就在终端里',
 	'website.terminal.highlight.settings.body':
 		'八个分类，按 <code>/</code> 搜索，16 个主题，浅色和深色可以分别选择。改动保存在 <code>config.toml</code> 里。',
@@ -62,6 +71,7 @@ export const zhCNWebsiteTerminalMessages = {
 	'website.terminal.keys.panels.move': '移动面板',
 	'website.terminal.keys.panels.last': '回到上一个面板',
 	'website.terminal.keys.panels.close': '关闭面板',
+	'website.terminal.keys.panels.childTerminal': '下一个或上一个子终端',
 	'website.terminal.keys.tabs': '标签页与工作区',
 	'website.terminal.keys.tabs.newTab': '新建标签页',
 	'website.terminal.keys.tabs.nextTab': '下一个或上一个标签页',
@@ -82,6 +92,7 @@ export const zhCNWebsiteTerminalMessages = {
 	'website.terminal.keys.interface': '界面',
 	'website.terminal.keys.interface.actionMenu': '操作菜单',
 	'website.terminal.keys.interface.settings': '设置',
+	'website.terminal.keys.interface.session': '切换会话',
 	'website.terminal.keys.interface.sidebar': '显示或收起侧边栏',
 	'website.terminal.keys.interface.focusSidebar': '聚焦侧边栏',
 	'website.terminal.keys.interface.find': '在面板中查找',

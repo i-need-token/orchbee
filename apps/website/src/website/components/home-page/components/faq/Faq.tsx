@@ -37,7 +37,11 @@ export function Faq({ release }: { release: Release }): ReactElement {
 			answer: t(PLATFORMS_ANSWER[offeredPlatforms(release)]),
 		},
 		{ id: 'data', question: messages.faqDataQuestion, answer: t(messages.faqDataAnswer) },
-		{ id: 'next', question: messages.faqNextQuestion, answer: t(messages.faqNextAnswer) },
+		{
+			id: 'machines',
+			question: messages.faqMachinesQuestion,
+			answer: t(messages.faqMachinesAnswer),
+		},
 	] as const;
 	return (
 		<section className={styles['section']} id='faq'>

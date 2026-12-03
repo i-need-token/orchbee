@@ -100,6 +100,30 @@ export const websiteDesktopMessages = defineMessages({
 		'website.desktop.highlight.agents.body',
 		'Explanation of the highlight "Start an agent where you want it".',
 	),
+	highlightFileBarTitle: message(
+		'website.desktop.highlight.fileBar.title',
+		'Title of the highlight "Files beside the terminals", about the File Bar.',
+	),
+	highlightFileBarBody: message(
+		'website.desktop.highlight.fileBar.body',
+		'Explanation of the highlight "Files beside the terminals"; File Bar, Explorer, Search and Source Control are the names the application shows.',
+	),
+	highlightChildTerminalsTitle: message(
+		'website.desktop.highlight.childTerminals.title',
+		'Title of the highlight "Child terminals".',
+	),
+	highlightChildTerminalsBody: message(
+		'website.desktop.highlight.childTerminals.body',
+		'Explanation of the highlight "Child terminals": the extra terminals a Panel holds beside its main terminal.',
+	),
+	highlightMachinesTitle: message(
+		'website.desktop.highlight.machines.title',
+		'Title of the highlight "Run on other computers", about remote machines.',
+	),
+	highlightMachinesBody: message(
+		'website.desktop.highlight.machines.body',
+		'Explanation of the highlight "Run on other computers"; Settings › Machines names the Settings category as the application shows it.',
+	),
 	highlightSettingsTitle: message(
 		'website.desktop.highlight.settings.title',
 		'Title of the highlight "Settings on one page".',
@@ -234,6 +258,10 @@ export const websiteDesktopMessages = defineMessages({
 		'website.desktop.keys.terminals.goToTab',
 		'Action "Go to a Tab" in the shortcut group "Terminals and Tabs".',
 	),
+	keysTerminalsChildTerminal: message(
+		'website.desktop.keys.terminals.childTerminal',
+		'Action "Next or previous child terminal" in the shortcut group "Terminals and Tabs".',
+	),
 	keysPanels: message('website.desktop.keys.panels', 'Title of the shortcut group "Panels".'),
 	keysPanelsSplitRight: message(
 		'website.desktop.keys.panels.splitRight',
@@ -280,6 +308,10 @@ export const websiteDesktopMessages = defineMessages({
 	keysWindowSettings: message(
 		'website.desktop.keys.window.settings',
 		'Action "Settings" in the shortcut group "Window".',
+	),
+	keysWindowFileBar: message(
+		'website.desktop.keys.window.fileBar',
+		'Action "Show or hide the File Bar" in the shortcut group "Window".',
 	),
 	keysWindowSidebar: message(
 		'website.desktop.keys.window.sidebar',
