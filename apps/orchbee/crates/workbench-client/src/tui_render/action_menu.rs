@@ -596,7 +596,7 @@ fn title(measured: &Measured<'_>, area: Rect, locale: Locale, theme: &Theme) -> 
         } else if matches!(menu.source, MenuTarget::TabProfiles(_)) {
             MenuAction::NewTab.title(locale).to_owned()
         } else if matches!(menu.source, MenuTarget::ChildProfiles(_)) {
-            MenuAction::ChildTerminalCreation.title(locale).to_owned()
+            MenuAction::ChildTerminalChoices.title(locale).to_owned()
         } else if matches!(menu.source, MenuTarget::PanelTerminals(_)) {
             MenuAction::PanelTerminals.title(locale).to_owned()
         } else if matches!(menu.source, MenuTarget::AgentConfirmations { .. }) {
@@ -1737,7 +1737,7 @@ fn action_label(
             | MenuAction::OpenWorktreeAt(_)
             | MenuAction::JoinGroup(_)
     );
-    // The Panel terminals list names the list, not the child terminal its Close row acts on.
+    // The Child terminals list names the list, not the child terminal its Close row acts on.
     let text = if source.context_menu() && !matches!(source, MenuTarget::PanelTerminals(_)) {
         action.object_title(locale, scope)
     } else {

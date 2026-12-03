@@ -121,10 +121,11 @@ pub use crate::client_actions::{KeyRow, MenuAction};
 
 pub(crate) use crate::localization::{MenuHeading, MenuRowNote, MenuUnavailable};
 
-/// Copy selection leads; Zoom joins only beside another panel; Type here only while another
-/// window holds the size. Change machine ▸, which changes the main terminal's, joins only once
-/// another machine is saved and the Session changes machines, just before Close as at every
-/// level.
+/// Copy selection leads; the child terminal rows form a group of their own, Start in new child
+/// terminal ▸ only where it lists more than the default; Zoom joins only beside another panel; Type
+/// here only while another window holds the size. Change machine ▸, which changes the main
+/// terminal's, joins only once another machine is saved and the Session changes machines, just
+/// before Close as at every level.
 pub(crate) const PANE_ACTIONS: &[MenuAction] = &[
     MenuAction::CopySelection,
     MenuAction::FindInTerminal,
@@ -133,6 +134,7 @@ pub(crate) const PANE_ACTIONS: &[MenuAction] = &[
     MenuAction::SplitPanel(PanelDirection::Right),
     MenuAction::SplitPanel(PanelDirection::Down),
     MenuAction::ChildTerminalCreation,
+    MenuAction::ChildTerminalChoices,
     MenuAction::Zoom,
     MenuAction::Takeover,
     MenuAction::ChangeMachine,
@@ -208,6 +210,7 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::SplitPanel(PanelDirection::Left),
     MenuAction::SplitPanel(PanelDirection::Right),
     MenuAction::ChildTerminalCreation,
+    MenuAction::ChildTerminalChoices,
     MenuAction::PanelTerminals,
     MenuAction::NextChildTerminal,
     MenuAction::PreviousChildTerminal,
@@ -574,6 +577,8 @@ const MAXIMUM_MENU_ROWS: usize = orchbee_workbench_protocol::MAXIMUM_TAB_GROUPS_
 enum GlobalMenuGroup {
     Tab,
     Panel,
+    /// New child terminal and Start in new child terminal ▸, as in the Panel menu.
+    ChildCreation,
     Workspace,
     Client,
     Other,
@@ -604,12 +609,14 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
         | MenuAction::FocusPanel(_)
         | MenuAction::ResizePanel(_)
         | MenuAction::RenamePanel
-        | MenuAction::ChildTerminalCreation
         | MenuAction::PanelTerminals
         | MenuAction::NextChildTerminal
         | MenuAction::PreviousChildTerminal => GlobalMenuGroup::Panel,
         MenuAction::FindInTerminal | MenuAction::ClearTerminal | MenuAction::LastPanel => {
             GlobalMenuGroup::Panel
+        }
+        MenuAction::ChildTerminalCreation | MenuAction::ChildTerminalChoices => {
+            GlobalMenuGroup::ChildCreation
         }
         MenuAction::NewWorkspace
         | MenuAction::WorkspaceAtDirectory
@@ -685,6 +692,17 @@ fn separator_before(source: &MenuTarget, actions: &[MenuAction], index: usize) -
     let previous = &actions[index - 1];
     if matches!(source, MenuTarget::Global) {
         return global_menu_group(previous) != global_menu_group(action);
+    }
+    // New child terminal and Start in new child terminal ▸ form their own group wherever they
+    // stand.
+    let child_creation = |action: &MenuAction| {
+        matches!(
+            action,
+            MenuAction::ChildTerminalCreation | MenuAction::ChildTerminalChoices
+        )
+    };
+    if child_creation(action) != child_creation(previous) {
+        return true;
     }
     if matches!(source, MenuTarget::Workspace(_)) {
         // The Worktree rows form one section; the close and removal rows form the trailing one.

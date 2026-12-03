@@ -609,8 +609,12 @@ impl MenuAction {
                 words("New child terminal", "新建子终端"),
                 built_in("workbench.panel.child-terminal.create", C::Pane, PANE),
             ),
+            Self::ChildTerminalChoices => declared(
+                words("Start in new child terminal", "在新子终端中启动"),
+                built_in("orchbee.native.child-terminal-create.open", C::Pane, PANE),
+            ),
             Self::PanelTerminals | Self::ShowPanelTerminal { .. } => declared(
-                words("Panel terminals", "面板终端"),
+                words("Child terminals", "子终端"),
                 built_in("orchbee.native.panel.terminals", C::Pane, PANE),
             ),
             Self::CloseChildTerminal => declared(

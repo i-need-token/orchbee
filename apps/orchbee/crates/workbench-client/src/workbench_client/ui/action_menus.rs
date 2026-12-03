@@ -149,6 +149,8 @@ struct RowFacts {
     /// applies.
     find_ready: bool,
     child_terminal_actions: bool,
+    /// Start in new child terminal ▸ lists more than New child terminal's own default.
+    child_choices: bool,
     /// The Session changes machines and another machine is saved, so every level offers Change
     /// machine.
     machine_placement: bool,
@@ -162,6 +164,7 @@ impl RowFacts {
         disconnected: false,
         find_ready: false,
         child_terminal_actions: false,
+        child_choices: false,
         machine_placement: false,
     };
 }
@@ -269,7 +272,8 @@ fn action_availability(
                 .tab_index(pane.anchor().tab_id())
                 .and_then(|index| state.cache().tabs()[index].panel_by_id(pane.pane().panel()))
                 .is_none_or(|panel| panel.presentation_count() < 2),
-            MenuAction::ChildTerminalCreation
+            MenuAction::ChildTerminalChoices if !facts.child_choices => true,
+            MenuAction::ChildTerminalCreation | MenuAction::ChildTerminalChoices
                 if state
                     .cache()
                     .tab_index(pane.anchor().tab_id())
@@ -321,6 +325,7 @@ fn action_availability(
         && matches!(
             action,
             MenuAction::ChildTerminalCreation
+                | MenuAction::ChildTerminalChoices
                 | MenuAction::PanelTerminals
                 | MenuAction::NextChildTerminal
                 | MenuAction::PreviousChildTerminal
@@ -340,7 +345,12 @@ fn action_availability(
             {
                 return ActionAvailability::Hidden;
             }
-            (MenuAction::ChildTerminalCreation, Some(panel)) if !panel.can_add_child() => {
+            (MenuAction::ChildTerminalChoices, _) if !facts.child_choices => {
+                return ActionAvailability::Hidden;
+            }
+            (MenuAction::ChildTerminalCreation | MenuAction::ChildTerminalChoices, Some(panel))
+                if !panel.can_add_child() =>
+            {
                 return ActionAvailability::Disabled(MenuUnavailable::PanelFull);
             }
             (
@@ -1197,8 +1207,11 @@ impl WorkbenchClientUi {
             };
             let locale = self.authored_locale();
             let view = self.view();
+            // The child terminals alone, as the GUI's bottom bar lists them; the main terminal is
+            // what the Panel shows with none of them.
             actions = panel
                 .presentations()
+                .filter(|member| member.presentation_id() != panel.presentation_id())
                 .map(|member| {
                     let presentation = member.presentation_id().clone();
                     terminal_labels.push((
@@ -1208,12 +1221,12 @@ impl WorkbenchClientUi {
                     MenuAction::ShowPanelTerminal { presentation }
                 })
                 .collect();
-            if self.drawn_terminal_focused(drawn) && drawn.presentation() != panel.presentation_id()
-            {
-                actions.push(MenuAction::CloseChildTerminal);
-            }
             if self.drawn_terminal_focused(drawn) {
                 actions.push(MenuAction::ChildTerminalCreation);
+                actions.push(MenuAction::ChildTerminalChoices);
+                if drawn.presentation() != panel.presentation_id() {
+                    actions.push(MenuAction::CloseChildTerminal);
+                }
             }
         }
         let facts = self.row_facts(&target);
@@ -1734,6 +1747,7 @@ impl WorkbenchClientUi {
                 .flatten(),
             disconnected,
             child_terminal_actions: self.child_terminal_actions(),
+            child_choices: self.child_choices(target),
             machine_placement: self.machine_placement_offered(),
             find_ready: match target {
                 Target::Global => self
@@ -1745,6 +1759,23 @@ impl WorkbenchClientUi {
                 _ => false,
             },
         }
+    }
+
+    /// Whether Start in new child terminal ▸ of the Panel `target` addresses lists more than New
+    /// child terminal's own default: the saved profiles, the default when none is saved, and the
+    /// Agents where the Server starts them in a child terminal. Another machine than this computer
+    /// starts its System shell alone.
+    fn child_choices(&self, target: &Target) -> bool {
+        let Some(drawn) = self.child_creation_target(target, &MenuTarget::Global) else {
+            return false;
+        };
+        let place = super::launch_profiles::NewTerminal::Child(&drawn);
+        let agents = if self.child_terminal_actions() {
+            self.new_tab_menu_agents().map_or(0, |agents| agents.len())
+        } else {
+            0
+        };
+        !self.starts_elsewhere(place) && self.creation_profiles(place).len().max(1) + agents > 1
     }
 
     /// The copy readiness of a Pane target's selection; only the focused pane can copy.
@@ -2234,29 +2265,30 @@ impl WorkbenchClientUi {
             self.fail_action_menu();
             return None;
         }
+        // New child terminal starts one with the default launch profile, as the first row of
+        // Start in new child terminal ▸ does.
+        if action == MenuAction::ChildTerminalCreation {
+            let drawn = self.child_creation_target(intent.target(), intent.entry())?;
+            self.menus.menu.take()?;
+            self.menus.end();
+            self.create_child_from_menu(&drawn, MenuAction::NewChildTerminal(None));
+            return None;
+        }
         // A split row starts one with the default launch profile, as its submenu's first row
         // does, unless Right, its `▸` or a query chose it. New Tab without a default to start
         // opens its choices.
         if action.split()
             && !self.menus.menu.confirmed_opening()
-            && (action == MenuAction::ChildTerminalCreation
-                || action_availability(
-                    self.capabilities,
-                    self.state.as_ref(),
-                    intent.target(),
-                    MenuAction::NewTab,
-                    pointer_released,
-                    self.row_facts(intent.target()),
-                )
-                .is_enabled())
+            && action_availability(
+                self.capabilities,
+                self.state.as_ref(),
+                intent.target(),
+                MenuAction::NewTab,
+                pointer_released,
+                self.row_facts(intent.target()),
+            )
+            .is_enabled()
         {
-            if action == MenuAction::ChildTerminalCreation {
-                let drawn = self.child_creation_target(intent.target(), intent.entry())?;
-                self.menus.menu.take()?;
-                self.menus.end();
-                self.create_child_from_menu(&drawn, MenuAction::NewChildTerminal(None));
-                return None;
-            }
             self.view().tab_create_target()?;
             let run = MenuAction::NewTab.client_action()?;
             self.menus.menu.take()?;
@@ -2266,10 +2298,10 @@ impl WorkbenchClientUi {
         let child = match (intent.target(), &action) {
             (
                 Target::Pane { .. } | Target::Global,
-                MenuAction::ChildTerminalCreation | MenuAction::PanelTerminals,
+                MenuAction::ChildTerminalChoices | MenuAction::PanelTerminals,
             ) => {
                 let drawn = self.child_creation_target(intent.target(), intent.entry())?;
-                Some(if action == MenuAction::ChildTerminalCreation {
+                Some(if action == MenuAction::ChildTerminalChoices {
                     MenuTarget::ChildProfiles(drawn)
                 } else {
                     MenuTarget::PanelTerminals(drawn)
@@ -2381,7 +2413,16 @@ impl WorkbenchClientUi {
                     self.fail_action_menu();
                     return None;
                 };
-                let destination = drawn.showing(presentation);
+                // Choosing the shown child again collapses its drawer onto the main terminal.
+                let destination = if drawn.presentation() == presentation {
+                    let Some((_, panel)) = self.resolve_drawn_panel(drawn) else {
+                        self.fail_action_menu();
+                        return None;
+                    };
+                    drawn.showing(panel.presentation_id())
+                } else {
+                    drawn.showing(presentation)
+                };
                 self.menus.menu.take()?;
                 self.menus.end();
                 let _disposition = self.activate_drawn_presentation(&destination);
@@ -2594,7 +2635,7 @@ impl WorkbenchClientUi {
         Some(action)
     }
 
-    /// The terminal a Panel menu row addresses: the Pane menu's own, the Panel terminals list's,
+    /// The terminal a Panel menu row addresses: the Pane menu's own, the Child terminals list's,
     /// else the focused Panel's shown terminal.
     fn child_creation_target(
         &self,

@@ -188,7 +188,11 @@ pub enum MenuAction {
     NewTab,
     /// A frozen saved choice; never changes the shared default profile.
     NewTabWithProfile(Box<orchbee_workbench_protocol::UserLaunchProfile>),
+    /// Starts a child terminal of the addressed Panel with the default launch profile.
     ChildTerminalCreation,
+    /// Lists the launch profiles and Agents a child terminal of the addressed Panel may start
+    /// with, under a search field.
+    ChildTerminalChoices,
     NewChildTerminal(Option<Box<orchbee_workbench_protocol::UserLaunchProfile>>),
     StartAgentInChild(&'static str),
     PanelTerminals,
@@ -316,7 +320,7 @@ impl MenuAction {
             Self::ManageGroups
                 | Self::ChooseGroupColor
                 | Self::TabCreation
-                | Self::ChildTerminalCreation
+                | Self::ChildTerminalChoices
                 | Self::PanelTerminals
                 | Self::WorkspaceProjects
                 | Self::WorkspaceCreation
@@ -329,7 +333,7 @@ impl MenuAction {
     /// A submenu row that is also a command, as a Session switcher row is: Enter or a click
     /// starts one with the default launch profile, and Right or its `▸` opens the choices.
     pub(crate) const fn split(&self) -> bool {
-        matches!(self, Self::TabCreation | Self::ChildTerminalCreation)
+        matches!(self, Self::TabCreation)
     }
     /// Addressed sidebar choices require their menu's frozen source owner.
     /// They cannot fall back to an action on the current Workspace.
@@ -430,6 +434,7 @@ impl MenuAction {
             | Self::WorkspaceAgents
             | Self::StartAgentInTab(_)
             | Self::ChildTerminalCreation
+            | Self::ChildTerminalChoices
             | Self::NewChildTerminal(_)
             | Self::StartAgentInChild(_)
             | Self::PanelTerminals
