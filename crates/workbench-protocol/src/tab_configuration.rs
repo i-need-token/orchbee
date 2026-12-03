@@ -105,6 +105,14 @@ pub enum TabConfiguration {
         #[serde(deserialize_with = "Deserialize::deserialize")]
         group_id: Option<WorkbenchTabGroupId>,
     },
+    /// Places the Tab's later terminals on `machine`, or with none on its Workspace's; the Server
+    /// records none for its Workspace's machine. Its running terminals stay where they run. Sent
+    /// only where the Server lists `machine-placement`.
+    SetMachine {
+        tab_id: WorkbenchTabId,
+        #[serde(deserialize_with = "Deserialize::deserialize")]
+        machine: Option<crate::WorkbenchPlacement>,
+    },
 }
 
 impl TabConfiguration {
@@ -197,6 +205,10 @@ pub fn configure_tabs(
         }
         SetTabsPinned { tab_ids, pinned } => {
             set_pinned(&mut candidate, tab_ids.as_slice(), *pinned)?
+        }
+        SetMachine { tab_id, machine } => {
+            let index = tab_index(&candidate, tab_id)?;
+            candidate.tabs[index].machine.clone_from(machine);
         }
         MoveTabsByDrag {
             tab_ids,

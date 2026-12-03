@@ -1,9 +1,10 @@
 //! Preflights a Workspace directory update and commits only a matching validated Worker
-//! observation under the Workbench grant. It neither probes the directory nor changes an
+//! observation under the Workbench grant, and so a change of the machine a Workspace places its
+//! terminals on, with the folder found there. It neither probes the directory nor changes an
 //! existing terminal's working directory.
 
 use super::SessionCoordinator;
-use orchbee_server::WorkbenchGrant;
+use orchbee_server::{WorkbenchGrant, WorkspaceMachineDirectory, WorkspaceMachinePreflight};
 use orchbee_workbench_protocol::{
     ProtocolVersion, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
     WorkbenchCommandUnavailableReason, WorkerId,
@@ -59,6 +60,33 @@ impl SessionCoordinator {
         let grant = WorkbenchGrant::manage_navigation(authority.session_id().clone())
             .with_directory_association();
         authority.accept_workspace_directory(Some(&grant), command, worker)
+    }
+
+    /// What `command`, a `workspace.set-machine`, changes before any machine is reached.
+    pub(crate) fn preflight_workspace_machine(
+        &self,
+        command: &WorkbenchCommand,
+    ) -> WorkspaceMachinePreflight {
+        let Some(authority) = self.workbench.as_ref() else {
+            return WorkspaceMachinePreflight::Answered(Box::new(unavailable(command)));
+        };
+        let grant = WorkbenchGrant::manage_navigation(authority.session_id().clone())
+            .with_directory_association();
+        authority.preflight_workspace_machine(Some(&grant), command)
+    }
+
+    /// Commits `command`, a `workspace.set-machine`, with the Workspace's new primary Directory.
+    pub(crate) fn set_workspace_machine(
+        &mut self,
+        command: WorkbenchCommand,
+        directory: Option<WorkspaceMachineDirectory>,
+    ) -> WorkbenchCommandResult {
+        let Some(authority) = self.workbench.as_mut() else {
+            return unavailable(&command);
+        };
+        let grant = WorkbenchGrant::manage_navigation(authority.session_id().clone())
+            .with_directory_association();
+        authority.set_workspace_machine(Some(&grant), command, directory)
     }
 }
 

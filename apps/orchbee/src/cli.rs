@@ -469,6 +469,29 @@ pub(crate) fn mutation(command: MutationCommand, format: OutputFormat, locale: L
     if let MutationCommand::AgentPrompt { target, text, wait } = &command {
         return agent_prompt::run(target, text, wait.as_ref(), format, locale);
     }
+    // A change of machine finds its machine by the catalog's one selector rule before anything
+    // reaches the Session.
+    if let MutationCommand::SetMachine {
+        level,
+        target,
+        to,
+        machine: None,
+    } = command
+    {
+        return match machines::routing::placement(&to) {
+            Ok(machine) => mutation::run(
+                &MutationCommand::SetMachine {
+                    level,
+                    target,
+                    to,
+                    machine: Some(machine),
+                },
+                format,
+                locale,
+            ),
+            Err(refusal) => machines::routing::refused(refusal, format, locale),
+        };
+    }
     mutation::run(&command, format, locale)
 }
 

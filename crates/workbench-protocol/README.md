@@ -303,6 +303,15 @@ admits beside `no-compatible-worker`, sent only when the Client's handshake answ
 case lives in `workbench-command-machine-disconnected-conformance-v1.json`, which both bindings
 check.
 
+A change of machine, `workspace.set-machine`, the `tabs.configure` operation `set-machine`, or
+`panel.set-machine` and `panel.set-machine-if-idle`, settles its reply with
+`admits_machine_change_outcome`, since none is a creation: a Workspace's change answers
+`workspace-primary-directory-accepted`, a Tab's `tabs-configured`, and a terminal's
+`panel-terminal-created` for its own Panel, at any later revision because the Server decides it
+against the Panel as it stands rather than the expected revision. Only the asking form admits
+`confirmation-required`. Their cases live in the
+[machine corpus](../../schemas/workbench/v1/workbench-command-machine-conformance-v1.json).
+
 ## Semantic event contract
 
 Closed `workbench.events` request/result kinds 55/56 have independent 256 KiB limits. Subscribe,

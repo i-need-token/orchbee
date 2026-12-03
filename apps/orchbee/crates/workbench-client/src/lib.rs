@@ -207,6 +207,7 @@ pub mod application {
             WorkbenchLaunchProfileCreateRequest, WorkbenchLaunchProfileDeleteRequest,
             WorkbenchLaunchProfileMutationPrecommit, WorkbenchLaunchProfileMutationSubmission,
         };
+        pub use crate::local_client::workbench::machine_change::MachineChangeRequest;
         pub use crate::local_client::workbench::metadata_exchange::MetadataExchangeReason;
         pub use crate::local_client::workbench::panel_close::{
             WorkbenchPanelCloseAccepted, WorkbenchPanelCloseFailure,

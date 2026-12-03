@@ -111,9 +111,11 @@ pub const TERMINAL_LIMIT_REACHED: &str = "terminal-limit-reached";
 /// it.
 pub const MACHINE_DISCONNECTED: &str = "machine-disconnected";
 /// The `client-server` capability before a Client may name the machine a new Tab, split or child
-/// terminal runs on with launch option `machine`, `local` for this computer: a Server without it
-/// refuses the option there, as a Workspace launch alone took it. As for [`NODE`], a build for the
-/// release environment neither offers nor lists it.
+/// terminal runs on with launch option `machine`, `local` for this computer, or change the machine a
+/// Workspace, Tab or terminal uses with `workspace.set-machine`, the `tabs.configure` operation
+/// `set-machine`, or `panel.set-machine` and `panel.set-machine-if-idle`: a Server without it
+/// refuses the option there, as a Workspace launch alone took it, and has no such actions. As for
+/// [`NODE`], a build for the release environment neither offers nor lists it.
 pub const MACHINE_PLACEMENT: &str = "machine-placement";
 
 /// The `client-server` capability before a Client may read or change how a Server answers an

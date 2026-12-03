@@ -37,6 +37,13 @@ accepted receipt shapes are unchanged; conditional and confirmed kinds are diffe
 fingerprints. The [Server conditional owner](../../apps/orchbee-server/docs/terminal-tab-close.md#conditional-idle-admission)
 defines effect admission. The binding cannot prove idle or authorize automatic retry.
 
+The bindings admit the change-of-machine actions `workspace.set-machine {workspaceId, machine}`,
+the `tabs.configure` operation `set-machine {tabId, machine}` with a required nullable `machine`, and
+`panel.set-machine` and `panel.set-machine-if-idle {terminalContextId, tabId, panelId,
+presentationId?, machine, geometry}`, where `machine` is `local` or a machine identity. They share
+the [machine corpus](../../schemas/workbench/v1/workbench-command-machine-conformance-v1.json) with
+Rust; a Client sends them only to a Server that lists `machine-placement`.
+
 `panel.restore-terminal {terminalContextId, tabId, panelId, presentationId, directory}` admits
 `directory` `saved` or `home`. A snapshot `launchFailure` with reason `directory-unavailable` must
 sit on an unbound Presentation with a `null` executable and a `directory`, plus an optional

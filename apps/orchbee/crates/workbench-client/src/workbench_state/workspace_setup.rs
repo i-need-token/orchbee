@@ -337,7 +337,8 @@ impl WorkbenchClientState {
                     | orchbee_workbench_protocol::TabConfiguration::SetTabsPinned { .. }
                     | orchbee_workbench_protocol::TabConfiguration::MoveTab { .. }
                     | orchbee_workbench_protocol::TabConfiguration::MoveGroup { .. }
-                    | orchbee_workbench_protocol::TabConfiguration::MoveTabsByDrag { .. } => {
+                    | orchbee_workbench_protocol::TabConfiguration::MoveTabsByDrag { .. }
+                    | orchbee_workbench_protocol::TabConfiguration::SetMachine { .. } => {
                         return None;
                     }
                 }

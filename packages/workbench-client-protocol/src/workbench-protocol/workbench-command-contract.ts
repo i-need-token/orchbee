@@ -192,6 +192,7 @@ import {
 	WorkbenchTerminalContextIdSchema,
 	WorkbenchWorkspaceIdSchema,
 	WorkbenchWorkspacePlacementSchema,
+	WorkbenchPlacementSchema,
 	TerminalPresentationIdSchema,
 } from './workbench-semantic-contract';
 
@@ -375,6 +376,14 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 			path: WorkbenchDirectoryPathSchema,
 		})
 		.readonly(),
+	/** Places the Workspace's later terminals on `machine`; running terminals stay where they run. */
+	z
+		.strictObject({
+			kind: z.literal('workspace.set-machine'),
+			workspaceId: WorkbenchWorkspaceIdSchema,
+			machine: WorkbenchPlacementSchema,
+		})
+		.readonly(),
 	z
 		.strictObject({
 			kind: z.literal('layout.set-split-ratio'),
@@ -456,6 +465,14 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 						kind: z.literal('set-tabs-pinned'),
 						tabIds: WorkbenchTabIdSetSchema,
 						pinned: z.boolean(),
+					})
+					.readonly(),
+				// Places the Tab's later terminals on `machine`, or with null on its Workspace's.
+				z
+					.strictObject({
+						kind: z.literal('set-machine'),
+						tabId: WorkbenchTabIdSchema,
+						machine: WorkbenchPlacementSchema.nullable(),
 					})
 					.readonly(),
 				z
@@ -597,6 +614,33 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 			tabId: WorkbenchTabIdSchema,
 			panelId: WorkbenchPanelIdSchema,
 			presentationId: TerminalPresentationIdSchema.optional(),
+		})
+		.readonly(),
+	/**
+	 * Starts the Panel's main terminal again on `machine`, or with `presentationId` that child
+	 * terminal, and stops the one it replaces.
+	 */
+	z
+		.strictObject({
+			kind: z.literal('panel.set-machine'),
+			terminalContextId: WorkbenchTerminalContextIdSchema,
+			tabId: WorkbenchTabIdSchema,
+			panelId: WorkbenchPanelIdSchema,
+			presentationId: TerminalPresentationIdSchema.optional(),
+			machine: WorkbenchPlacementSchema,
+			geometry: WorkbenchTerminalGeometrySchema,
+		})
+		.readonly(),
+	/** `panel.set-machine` only while the terminal runs nothing beyond an idle shell, or has ended. */
+	z
+		.strictObject({
+			kind: z.literal('panel.set-machine-if-idle'),
+			terminalContextId: WorkbenchTerminalContextIdSchema,
+			tabId: WorkbenchTabIdSchema,
+			panelId: WorkbenchPanelIdSchema,
+			presentationId: TerminalPresentationIdSchema.optional(),
+			machine: WorkbenchPlacementSchema,
+			geometry: WorkbenchTerminalGeometrySchema,
 		})
 		.readonly(),
 	z

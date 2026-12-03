@@ -52,12 +52,18 @@ const UNLISTED_OPTIONS: &[(&str, Unlisted)] = &[
 
 /// Options a build where remote nodes run does not admit on these commands, as though they were
 /// never declared there: a saved machine no longer joins that computer's own Session, so it names
-/// no Session there and stops none. A release build, which still joins it, admits them.
+/// no Session there and stops none, and a Workspace changes machine within this one. A release
+/// build, which still joins it, admits them.
 const RETIRED_OPTIONS: &[(&str, &[CommandPath])] = &[
     ("--remote-session", &[CommandPath::MachineAdd]),
     ("--stop-session", &[CommandPath::MachineRemove]),
-    // It confirms only the stop `--stop-session` asks for.
-    ("--confirm", &[CommandPath::MachineRemove]),
+    // It confirms only the stop `--stop-session` asks for, and a Workspace's change of machine
+    // keeps every terminal running, so it has nothing to confirm or preview.
+    (
+        "--confirm",
+        &[CommandPath::MachineRemove, CommandPath::WorkspaceSetMachine],
+    ),
+    ("--dry-run", &[CommandPath::WorkspaceSetMachine]),
 ];
 
 /// Whether this build leaves a declared option off this command.

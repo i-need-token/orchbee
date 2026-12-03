@@ -1,6 +1,7 @@
 //! The stops recorded for terminals whose Close published while no Worker of their remote node
-//! served them: the binding stays, marked, until a Worker of the node carries the stop out, and
-//! then retires as a binding a Close disposed. Each Worker generation tries a stop once.
+//! served them, and for terminals a change of machine replaced: the binding stays, marked, until a
+//! Worker that serves the terminal carries the stop out, and then retires as a binding a Close
+//! disposed. Each Worker generation tries a stop once.
 
 use std::num::NonZeroU64;
 
@@ -61,7 +62,8 @@ impl TerminalCoordinator {
     }
 
     /// Records the stop of the Workbench binding of `terminal_id` on `worker_id`, whose Close
-    /// published while it still awaited its start or ran; whether it holds one now.
+    /// published, or that a change of machine replaced, while it still awaited its start or ran;
+    /// whether it holds one now.
     pub(crate) fn record_stop(&mut self, terminal_id: TerminalId, worker_id: WorkerId) -> bool {
         if !self.stop_recordable(terminal_id, worker_id) {
             return false;

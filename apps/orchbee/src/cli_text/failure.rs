@@ -331,6 +331,13 @@ impl super::CliText {
                     (_, Some("launch-request-too-large")) => {
                         format!("{}\n", self.locale.launch_request_too_large())
                     }
+                    (Locale::EnUs, Some("worktree")) => {
+                        "A worktree stays with its repository, so its Workspace cannot change machine. Nothing was applied.\n"
+                            .to_owned()
+                    }
+                    (Locale::ZhCn, Some("worktree")) => {
+                        "工作树跟着它的仓库，不能换机器。未应用任何修改。\n".to_owned()
+                    }
                     (Locale::EnUs, Some(reason)) => {
                         format!("The local session rejected the command ({reason}); nothing was applied.\n")
                     }
@@ -586,14 +593,26 @@ impl super::CliText {
                 "此会话已达到 1,024 个终端的上限。请关闭一些终端后再试；未应用任何修改。\n".to_owned()
             }
             // Nothing connects a machine a person disconnected, so the words say how to, as the TUI
-            // and Desktop do.
+            // and Desktop do. A change of machine names the machine it was for.
             (Locale::EnUs, "command") if reason == Some("machine-disconnected") => {
-                "This Workspace's machine is disconnected. To connect it, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'. Nothing was applied.\n"
-                    .to_owned()
+                match failure.machine_name() {
+                    Some(name) => format!(
+                        "{} is disconnected. To connect it, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'. Nothing was applied.\n",
+                        crate::cli_text::escape::unquoted(name)
+                    ),
+                    None => "This Workspace's machine is disconnected. To connect it, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'. Nothing was applied.\n"
+                        .to_owned(),
+                }
             }
             (Locale::ZhCn, "command") if reason == Some("machine-disconnected") => {
-                "此工作区所在的机器已断开。要连接它，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。未应用任何修改。\n"
-                    .to_owned()
+                match failure.machine_name() {
+                    Some(name) => format!(
+                        "{} 已断开。要连接它，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。未应用任何修改。\n",
+                        crate::cli_text::escape::unquoted(name)
+                    ),
+                    None => "此工作区所在的机器已断开。要连接它，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。未应用任何修改。\n"
+                        .to_owned(),
+                }
             }
             (Locale::EnUs, "admission") if reason == Some("stopping") => {
                 "The local session is shutting down and accepts no new requests.\n".to_owned()
@@ -769,6 +788,15 @@ impl super::CliText {
                         "The running Session was started by an earlier Orchbee and cannot give a Project an ID from another Session.\n"
                     }
                     Locale::ZhCn => "正在运行的会话由较早的 Orchbee 启动，无法让项目使用另一个会话的 ID。\n",
+                }
+                .to_owned();
+            }
+            Some("machine-placement") => {
+                return match self.locale {
+                    Locale::EnUs => {
+                        "The running Session was started by an earlier Orchbee and cannot choose the machine a Tab or terminal runs on.\n"
+                    }
+                    Locale::ZhCn => "正在运行的会话由较早的 Orchbee 启动，无法选择标签页或终端运行在哪台机器上。\n",
                 }
                 .to_owned();
             }

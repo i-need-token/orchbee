@@ -1,8 +1,8 @@
 //! Reaches the machine a new terminal runs on when that is not its Workspace's, and chooses the
 //! folder it starts in there: the Workspace's folder at the same place under that machine's home,
-//! else the same folder when that machine has it, else that home. A terminal of its Workspace's
-//! machine reaches nothing here and starts as before. It holds no gate while it reaches a machine
-//! or asks its Worker about a folder.
+//! else the same folder when that machine has it, else that home. A change of machine finds its
+//! folder by the same rule. A terminal of its Workspace's machine reaches nothing here and starts
+//! as before. It holds no gate while it reaches a machine or asks its Worker about a folder.
 
 use super::{LocalTerminalService, placement, workspace_directory::validation_identity};
 use crate::terminal_coordinator::WorkerPlacement;
@@ -42,17 +42,7 @@ impl LocalTerminalService {
         let Some(creation) = creation.filter(CreationMachine::elsewhere) else {
             return Ok(None);
         };
-        let handle = match creation.target.machine() {
-            Some(machine) => self
-                .reach_node(machine)
-                .map_err(super::NodeUnreached::reason)?,
-            None => self
-                .workers
-                .lock()
-                .map_err(|_| WorkbenchCommandUnavailableReason::ServerBusy)?
-                .request_handle()
-                .ok_or(WorkbenchCommandUnavailableReason::NoCompatibleWorker)?,
-        };
+        let handle = self.reach_placement(&creation.target)?;
         let worker = placement(Some(&handle))
             .ok_or(WorkbenchCommandUnavailableReason::NoCompatibleWorker)?;
         let worker_id = WorkerId::parse(&format!(
@@ -63,7 +53,13 @@ impl LocalTerminalService {
         let path = if folder_named {
             None
         } else {
-            self.folder_on(&handle, worker, &creation)
+            self.folder_moved(
+                &handle,
+                worker,
+                &creation.folder,
+                &creation.workspace,
+                &creation.target,
+            )
         };
         Ok(Some(OtherMachineLaunch {
             machine: creation.target,
@@ -72,30 +68,61 @@ impl LocalTerminalService {
         }))
     }
 
-    /// The folder a terminal of `creation` starts in on its machine, which `handle` serves as
-    /// `worker`: the Workspace's folder at the same place under that machine's home, else the same
-    /// folder, whichever that machine has; none for its home.
-    fn folder_on(
+    /// The serving carrier of the Worker of the machine `placement` names: its remote node's,
+    /// reached first, or this computer's. Why it cannot serve otherwise. The caller holds neither
+    /// the registry nor the Session.
+    pub(super) fn reach_placement(
+        &self,
+        placement: &WorkbenchPlacement,
+    ) -> Result<WorkerRequestHandle, WorkbenchCommandUnavailableReason> {
+        match placement.machine() {
+            Some(machine) => self
+                .reach_node(machine)
+                .map_err(super::NodeUnreached::reason),
+            None => self
+                .workers
+                .lock()
+                .map_err(|_| WorkbenchCommandUnavailableReason::ServerBusy)?
+                .request_handle()
+                .ok_or(WorkbenchCommandUnavailableReason::NoCompatibleWorker),
+        }
+    }
+
+    /// `folder`, a folder on the machine `from` names, as the machine `to` names has it, which
+    /// `handle` serves as `worker`: at the same place under `to`'s home, else the same folder,
+    /// whichever `to` has; none for neither.
+    pub(super) fn folder_moved(
         &self,
         handle: &WorkerRequestHandle,
         worker: WorkerPlacement,
-        creation: &CreationMachine,
+        folder: &WorkbenchDirectoryPath,
+        from: &WorkbenchPlacement,
+        to: &WorkbenchPlacement,
     ) -> Option<WorkbenchDirectoryPath> {
-        let folder = creation.folder.as_str();
-        let moved = self
-            .home(&creation.workspace)
-            .zip(self.home(&creation.target))
-            .and_then(|(from, to)| rehomed(folder, &from, &to));
-        moved
+        let folder = folder.as_str();
+        self.moved(folder, from, to)
             .into_iter()
             .chain(std::iter::once(folder.to_owned()))
             .find(|candidate| folder_available(handle, worker, candidate))
             .and_then(|path| WorkbenchDirectoryPath::parse(&path).ok())
     }
 
+    /// `folder`, a folder on the machine `from` names, at the same place under the home of the
+    /// machine `to` names; none when either home is unknown or `folder` lies outside `from`'s.
+    pub(super) fn moved(
+        &self,
+        folder: &str,
+        from: &WorkbenchPlacement,
+        to: &WorkbenchPlacement,
+    ) -> Option<String> {
+        self.home(from)
+            .zip(self.home(to))
+            .and_then(|(from, to)| rehomed(folder, &from, &to))
+    }
+
     /// The home folder of the machine `placement` names: this computer's, or the one that machine
     /// last reported to the machine hub.
-    fn home(&self, placement: &WorkbenchPlacement) -> Option<String> {
+    pub(super) fn home(&self, placement: &WorkbenchPlacement) -> Option<String> {
         match placement.machine() {
             None => std::env::home_dir().and_then(|home| home.to_str().map(str::to_owned)),
             Some(machine) => self.remote_nodes.get()?.home(machine),
@@ -115,7 +142,11 @@ fn folder_named(action: &WorkbenchAction) -> bool {
 }
 
 /// Whether the Worker `handle` serves as `worker` finds `path` an available folder.
-fn folder_available(handle: &WorkerRequestHandle, worker: WorkerPlacement, path: &str) -> bool {
+pub(super) fn folder_available(
+    handle: &WorkerRequestHandle,
+    worker: WorkerPlacement,
+    path: &str,
+) -> bool {
     let (Some(operation_id), Ok(cwd)) = (validation_identity(), AbsoluteCwd::new(path)) else {
         return false;
     };

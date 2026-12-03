@@ -38,10 +38,25 @@ impl LocalClient {
         deadline: Instant,
         wake: Option<orchbee_local_ipc::LocalIo<'_>>,
     ) -> CreationSubmission {
+        self.submit_once(
+            request.0,
+            deadline,
+            wake,
+            WorkbenchCommand::admits_creation_outcome,
+        )
+    }
+
+    /// Sends `command` once and returns the outcome of the receipt `admits` accepts for it.
+    pub(super) fn submit_once(
+        &mut self,
+        command: WorkbenchCommand,
+        deadline: Instant,
+        wake: Option<orchbee_local_ipc::LocalIo<'_>>,
+        admits: fn(&WorkbenchCommand, &Outcome) -> bool,
+    ) -> CreationSubmission {
         fn not_submitted(kind: io::ErrorKind, reason: &'static str) -> CreationSubmission {
             CreationSubmission::NotSubmitted { kind, reason }
         }
-        let command = request.0;
         if self.connection.is_none() {
             return not_submitted(io::ErrorKind::NotConnected, "session-unavailable");
         }
@@ -73,7 +88,7 @@ impl LocalClient {
             ExchangeAttempt::ReadDeadline(_) => "response-deadline",
             ExchangeAttempt::Result(response) => match response {
                 WorkbenchResponse::Command(result) if result.request_id == command.request_id => {
-                    if command.admits_creation_outcome(&result.outcome) {
+                    if admits(&command, &result.outcome) {
                         return CreationSubmission::Outcome(Box::new(result.outcome));
                     }
                     "outcome-mismatch"

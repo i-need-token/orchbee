@@ -97,6 +97,7 @@ commands! {
     PanelSwap => ["panel", "swap"], 1, Panel, Portable, true, true, false;
     TabMove => ["tab", "move"], 1, Operand, Portable, true, true, false;
     TabClose => ["tab", "close"], 1, Operand, Portable, true, true, false;
+    TabSetMachine => ["tab", "set-machine"], 1, Operand, Portable, true, false, false;
     PanelList => ["panel", "list"], 0, Operand, Portable, true, true, false;
     PanelCurrent => ["panel", "current"], 1, Panel, Portable, true, true, false;
     PanelGet => ["panel", "get"], 1, Panel, Portable, true, true, false;
@@ -104,11 +105,13 @@ commands! {
     PanelCreateTerminal => ["panel", "create-terminal"], 1, Panel, Portable, true, true, true;
     PanelSplit => ["panel", "split"], 1, Panel, Portable, true, true, true;
     PanelClose => ["panel", "close"], 1, Panel, Portable, true, true, false;
+    PanelSetMachine => ["panel", "set-machine"], 1, Panel, Portable, true, false, false;
     PanelMove => ["panel", "move"], 1, Panel, Portable, true, true, false;
     TerminalList => ["terminal", "list"], 0, Operand, Portable, true, true, false;
     TerminalGet => ["terminal", "get"], 1, Operand, Portable, true, true, false;
     TerminalRead => ["terminal", "read"], 1, TerminalOrPanel, Portable, true, true, false;
     TerminalClear => ["terminal", "clear"], 1, Operand, Portable, true, true, false;
+    TerminalSetMachine => ["terminal", "set-machine"], 1, Operand, Portable, true, false, false;
     TerminalWaitOutput => ["terminal", "wait-output"], 1, TerminalOrPanel, Portable, true, true, false;
     TerminalSend => ["terminal", "send"], 1, TerminalOrPanel, Portable, true, true, false;
     TerminalRun => ["terminal", "run"], 2, TerminalOrPanel, Portable, true, true, false;

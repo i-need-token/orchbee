@@ -161,6 +161,9 @@ pub(crate) enum FailureDisplay {
     /// still-running process blocks or a Server the system refused to create;
     /// the machine document keeps its own details.
     Startup(crate::local_activation::StartupFailure),
+    /// The machine a change of machine named, as the person typed it; the machine document keeps
+    /// the reason alone.
+    Machine(String),
 }
 
 /// An outcome a CLI wait observes through the local session.
@@ -380,6 +383,22 @@ impl Failure {
     pub(crate) fn startup(&self) -> Option<&crate::local_activation::StartupFailure> {
         match self.display.as_deref() {
             Some(FailureDisplay::Startup(startup)) => Some(startup),
+            _ => None,
+        }
+    }
+
+    /// Name the machine a change of machine was for, for the localized diagnostic only. Other
+    /// text evidence the failure already carries stays.
+    pub(crate) fn machine_named(mut self, name: &str) -> Self {
+        if self.display.is_none() {
+            self.display = Some(Box::new(FailureDisplay::Machine(name.to_owned())));
+        }
+        self
+    }
+
+    pub(crate) fn machine_name(&self) -> Option<&str> {
+        match self.display.as_deref() {
+            Some(FailureDisplay::Machine(name)) => Some(name),
             _ => None,
         }
     }

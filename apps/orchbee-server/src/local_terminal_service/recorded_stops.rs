@@ -1,8 +1,10 @@
-//! The stops a person made while no Worker of a remote node served its terminals. A Close
-//! published there leaves its terminal running on the machine, and the Session records its stop;
-//! the node's next Worker ends each recorded terminal before it serves the Session, as a Close ends
-//! one: asked to end, forced once its grace passes, then disposed and forgotten, and its binding
-//! retires. A stop that Worker does not finish stays recorded for the node's next Worker.
+//! The stops a person made while no Worker of a remote node served its terminals, and those of
+//! terminals a change of machine replaced. A Close published while no Worker served leaves its
+//! terminal running on the machine, and the Session records its stop; the node's next Worker ends
+//! each recorded terminal before it serves the Session, and a serving Worker ends those recorded
+//! since, as a Close ends one: asked to end, forced once its grace passes, then disposed and
+//! forgotten, and its binding retires. A stop a Worker does not finish stays recorded for the
+//! Worker that serves next.
 use std::{
     thread,
     time::{Duration, Instant},
@@ -123,12 +125,12 @@ impl LocalTerminalService {
             .all(|carried| matches!(carried.stage, Stage::Ended))
     }
 
-    /// Carries out the recorded stops each serving node's Worker has not tried yet, such as one a
-    /// Close published while that node returned leaves; a stop to carry out holds the maintenance
-    /// turn up to 15 seconds.
+    /// Carries out the recorded stops each serving Worker has not tried yet, such as one a Close
+    /// published while that Worker's node returned leaves, or one of a terminal a change of
+    /// machine replaced; a stop to carry out holds the maintenance turn up to 15 seconds.
     pub(super) fn recorded_stops_turn(&self) {
         let handles = match self.workers.lock() {
-            Ok(workers) => workers.node_handles(),
+            Ok(workers) => workers.serving_handles(),
             Err(_) => return,
         };
         for handle in handles {

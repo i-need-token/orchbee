@@ -808,6 +808,21 @@ on its own machine. The cases live in the
 [machine corpus](v1/workbench-command-machine-conformance-v1.json), which both command bindings
 check, so the sealed command corpus keeps its bytes.
 
+Three actions change the machine a level uses, sent only to a Server that lists
+`machine-placement`, with their cases in the same machine corpus. `workspace.set-machine
+{workspaceId, machine}` places the Workspace's later terminals on `machine` and answers
+`workspace-primary-directory-accepted` with the Directory the Server chose there; running terminals
+stay where they run. The `tabs.configure` operation `set-machine {tabId, machine}` does the same for
+one Tab, where a required nullable `machine`, null or its Workspace's, makes the Tab follow its
+Workspace again; it answers `tabs-configured`. `panel.set-machine {terminalContextId, tabId,
+panelId, presentationId?, machine, geometry}` starts the Panel's main terminal, or the child
+`presentationId` names, again on `machine` in a fresh Presentation in its place, stops the one it
+replaces and answers `panel-terminal-created`; `panel.set-machine-if-idle` does so only while the
+Server's own evidence shows that terminal runs nothing beyond an idle shell, and otherwise rejects
+with `confirmation-required`, changing nothing. The
+[remote node owner](../../apps/orchbee-server/docs/workspace-terminal-directory.md#remote-nodes)
+defines the folder each change chooses and what it refuses.
+
 The same launch options admit `agentStart`, one canonical provider id from the closed startable Agent catalog (`#/$defs/agentStartProvider`), on `tab.create`, `panel.split` and `workspace.launch`; it is refused beside `pluginPanel` and on an `unbound` target. The Server resolves it to the command the new shell runs first; no request carries command text, and aliases or report labels select nothing. The command corpus covers the three creations, an alias, a free command string, the plugin conflict and the `unbound` refusal. A Worktree Create intent admits the same id as optional `agentStart` for the first shell of the Workspace it launches, against its own copy of the catalog (`workbench-worktree.schema.json#/$defs/agentStartProvider`); explicit null, a command string and the field on Open are refused, and the Worktree corpus covers each.
 
 #### Child terminal actions

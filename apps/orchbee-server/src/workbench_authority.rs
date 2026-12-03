@@ -43,6 +43,8 @@ pub use panel_agent::{
     SessionAgent, TerminalAgentBinding, TerminalAgentExplainContext, TerminalAgentNameOwner,
     TerminalAgentProcessObservation, TerminalAgentProcessOutcome, TerminalAgentScreenObservation,
 };
+mod panel_machine;
+pub use panel_machine::{PanelMachineChange, PanelMachinePreflight, PreparedPanelMachine};
 mod panel_metadata;
 mod plugin_panes;
 mod popup_source;
@@ -58,6 +60,10 @@ pub use tab_set_close::{
 mod terminal_membership;
 mod workspace_directory;
 mod workspace_group_close;
+mod workspace_machine;
+pub use workspace_machine::{
+    WorkspaceMachineChange, WorkspaceMachineDirectory, WorkspaceMachinePreflight,
+};
 mod workspace_metadata;
 mod workspace_order;
 mod workspace_organization;
@@ -1090,6 +1096,21 @@ impl WorkbenchAuthority {
                             WorkbenchCommandUnavailableReason::TerminalBusy,
                         )));
                     }
+                    // A Tab given its Workspace's machine takes its Workspace's again.
+                    let operation = match operation {
+                        orchbee_workbench_protocol::TabConfiguration::SetMachine {
+                            tab_id,
+                            machine,
+                        } => {
+                            let workspace =
+                                candidate.navigation.context_placement(&terminal_context_id);
+                            orchbee_workbench_protocol::TabConfiguration::SetMachine {
+                                tab_id,
+                                machine: machine.filter(|machine| *machine != workspace),
+                            }
+                        }
+                        operation => operation,
+                    };
                     let context = candidate
                         .terminal_contexts
                         .iter_mut()
@@ -1547,6 +1568,9 @@ impl PureWorkbenchAction {
             | WorkbenchAction::PanelCreateTerminal { .. }
             | WorkbenchAction::PanelRestoreTerminal { .. }
             | WorkbenchAction::WorkspacePrimaryDirectoryAccept { .. }
+            | WorkbenchAction::WorkspaceSetMachine { .. }
+            | WorkbenchAction::PanelSetMachine { .. }
+            | WorkbenchAction::PanelSetMachineIfIdle { .. }
             | WorkbenchAction::TabMove { .. }
             | WorkbenchAction::TabMoveIndex { .. }
             | WorkbenchAction::TabClose { .. }

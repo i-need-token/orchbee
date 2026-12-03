@@ -455,8 +455,8 @@ create`, `panel split` and `panel create-terminal --child` make a terminal that 
 way, whatever machine its Workspace is on. `--machine local` places either on this computer.
 `--session` then names this computer's Session, whose catalog resolves the selector by the same
 rule; a selector that names no usable machine fails as a routed command does, nothing submitted.
-Every other command, `server stop` and `workspace set-machine` included, runs on this computer with
-`--machine local` and refuses any other machine as an option it does not take, a usage failure
+Every other command, `server stop` and the `set-machine` commands included, runs on this computer
+with `--machine local` and refuses any other machine as an option it does not take, a usage failure
 (exit 2) before anything is read; help stays local. The rest of this section, the
 [remote Session stop](#remote-session-stop) and the routed lists below describe a release build.
 
@@ -602,7 +602,7 @@ The TUI's Change machine, on Windows, macOS and Linux where the TUI reaches save
 
 The desktop window's Change machine keeps these rules: its [machines process](#desktop-machines-process) runs the move as the TUI does, and the sidebar's Workspace menu offers it for the Session on screen, its question as a Dialog and its status at the bottom of the window. The window does not read the worktree marker, so there the command refuses a worktree.
 
-A development or test build, whose Server runs remote nodes, re-creates no Workspace in another computer's Session: neither the TUI nor the desktop window offers this Change machine, and `workspace set-machine` refuses with `service-unavailable`, stage `machine` and reason `unavailable`, before reading anything.
+A development or test build, whose Server runs remote nodes, re-creates no Workspace in another computer's Session, and neither the TUI nor the desktop window offers this Change machine. There `workspace set-machine <workspace> --to <machine|local>` changes, within its Session, the machine a Workspace opens new terminals on, and `tab set-machine`, `panel set-machine` and `terminal set-machine` do the same one level down; the [Server](../../orchbee-server/docs/workspace-terminal-directory.md#remote-nodes) owns what each change keeps and refuses. A Workspace or Tab change keeps every running terminal where it runs and takes neither `--confirm` nor `--dry-run`; it may name a disconnected machine, whose new terminals are refused until it connects. A Panel or terminal change starts that terminal again on the machine, ending what runs in it, so it requires `--confirm`, and it refuses a disconnected machine with the words that say how to connect it. A Workspace in a linked worktree keeps its machine: the command refuses it with `rejected` and reason `worktree` once Git answers, and when Git cannot say the change goes ahead. Each answers `orchbee.mutation.result` with its action, the `machine` it names, `local` or a machine ID, and the identities it touched; a Session that does not list `machine-placement` is refused with `incompatible` before anything is sent.
 
 ## Link helper
 

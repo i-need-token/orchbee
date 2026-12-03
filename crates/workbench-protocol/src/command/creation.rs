@@ -26,6 +26,7 @@ impl WorkbenchCommand {
             | WorkbenchAction::WorkspaceClose { .. }
             | WorkbenchAction::WorkspaceCloseIfIdle { .. }
             | WorkbenchAction::WorkspacePrimaryDirectoryAccept { .. }
+            | WorkbenchAction::WorkspaceSetMachine { .. }
             | WorkbenchAction::TabRename { .. }
             | WorkbenchAction::NavigationConfigure { .. }
             | WorkbenchAction::TabsConfigure { .. }
@@ -40,6 +41,8 @@ impl WorkbenchCommand {
             | WorkbenchAction::PanelRestoreTerminal { .. }
             | WorkbenchAction::PanelClose { .. }
             | WorkbenchAction::PanelCloseIfIdle { .. }
+            | WorkbenchAction::PanelSetMachine { .. }
+            | WorkbenchAction::PanelSetMachineIfIdle { .. }
             | WorkbenchAction::PanelMove { .. }
             | WorkbenchAction::PanelSwap { .. }
             | WorkbenchAction::PanelRelocate { .. }

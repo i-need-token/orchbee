@@ -28,16 +28,20 @@
 						"panel.close",
 						"panel.move",
 						"panel.relocate",
+						"panel.set-machine",
 						"panel.split",
 						"project.create",
 						"tab.close",
 						"tab.create",
 						"tab.move",
 						"tab.rename",
+						"tab.set-machine",
+						"terminal.set-machine",
 						"workspace.accept-directory",
 						"workspace.close",
 						"workspace.create",
 						"workspace.rename",
+						"workspace.set-machine",
 						"workspace.set-project",
 						"workspace.create-project",
 						"project.dissolve"
@@ -103,6 +107,16 @@
 				},
 				"workerId": {
 					"$ref": "#/$defs/id"
+				},
+				"machine": {
+					"anyOf": [
+						{
+							"const": "local"
+						},
+						{
+							"$ref": "#/$defs/id"
+						}
+					]
 				},
 				"direction": {
 					"enum": ["above", "below", "first", "last", "left", "next", "previous", "right"]
@@ -250,6 +264,24 @@
 					},
 					"then": {
 						"required": ["name"]
+					}
+				},
+				{
+					"if": {
+						"properties": {
+							"action": {
+								"enum": [
+									"panel.set-machine",
+									"tab.set-machine",
+									"terminal.set-machine",
+									"workspace.set-machine"
+								]
+							}
+						},
+						"required": ["action"]
+					},
+					"then": {
+						"required": ["machine"]
 					}
 				},
 				{

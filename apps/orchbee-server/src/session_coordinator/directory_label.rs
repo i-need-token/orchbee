@@ -12,7 +12,8 @@ use std::collections::BTreeMap;
 /// restart considers each restored terminal's first sample afresh.
 pub(super) type FollowedDirectories = BTreeMap<WorkbenchWorkspaceId, WorkbenchDirectoryPath>;
 
-/// The primary binding of the first Tab's leading Panel, the Workspace's first terminal.
+/// The primary binding of the first Tab's leading Panel, the Workspace's first terminal; none
+/// while it runs on a machine other than its Workspace's, whose folders the Workspace's are not.
 pub(super) fn first_terminal<'a>(
     snapshot: &'a Snapshot,
     workspace: &Workspace,
@@ -27,7 +28,12 @@ pub(super) fn first_terminal<'a>(
             PanelNode::Panel {
                 primary_presentation,
                 ..
-            } => break primary_presentation.binding.as_ref(),
+            } => {
+                break primary_presentation
+                    .binding
+                    .as_ref()
+                    .filter(|_| primary_presentation.machine.is_none());
+            }
             PanelNode::Split { children, .. } => node = &children.first()?.node,
         }
     }

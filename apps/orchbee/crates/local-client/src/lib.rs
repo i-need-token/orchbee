@@ -60,6 +60,10 @@ pub mod workbench {
         pub use crate::local_client::workbench::creation::{CreationRequest, CreationSubmission};
     }
 
+    pub mod machine_change {
+        pub use crate::local_client::workbench::machine_change::MachineChangeRequest;
+    }
+
     pub mod label_rename {
         pub use crate::local_client::workbench::label_rename::{
             WorkbenchLabelRenameNotSubmitted, WorkbenchLabelRenameOutcomeUnknownReason,

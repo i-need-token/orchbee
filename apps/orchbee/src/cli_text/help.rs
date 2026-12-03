@@ -365,9 +365,29 @@ impl super::CliText {
                 "Close a workspace and its terminals.",
                 "关闭工作区及其终端。",
             ),
+            HelpTopic::Command(CommandPath::WorkspaceSetMachine)
+                if orchbee_machine_hub_client::nodes() =>
+            {
+                (
+                    "Choose the machine a workspace opens new terminals on.",
+                    "选择工作区的新终端开在哪台机器上。",
+                )
+            }
             HelpTopic::Command(CommandPath::WorkspaceSetMachine) => (
                 "Move a workspace to another machine.",
                 "把工作区移到另一台机器。",
+            ),
+            HelpTopic::Command(CommandPath::TabSetMachine) => (
+                "Choose the machine a tab opens new terminals on.",
+                "选择标签页的新终端开在哪台机器上。",
+            ),
+            HelpTopic::Command(CommandPath::PanelSetMachine) => (
+                "Start a panel's main terminal again on another machine.",
+                "在另一台机器上重开面板的主终端。",
+            ),
+            HelpTopic::Command(CommandPath::TerminalSetMachine) => (
+                "Start a terminal again on another machine.",
+                "在另一台机器上重开一个终端。",
             ),
             HelpTopic::Command(CommandPath::TabList) => ("List terminal tabs.", "列出终端标签页。"),
             HelpTopic::Command(CommandPath::TabGet) => {

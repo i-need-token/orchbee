@@ -15,6 +15,9 @@ pub(crate) enum Withheld {
     SessionRename,
     /// The `lent` family, while remote nodes run only in development and test builds.
     Lent,
+    /// `tab`, `panel` and `terminal set-machine`, until a release places terminals on other
+    /// machines.
+    MachinePlacement,
 }
 
 impl Withheld {
@@ -27,6 +30,7 @@ impl Withheld {
             Self::SessionCreate => "session-create",
             Self::SessionRename => "session-rename",
             Self::Lent => "lent",
+            Self::MachinePlacement => "machine-placement",
         }
     }
 }
@@ -58,6 +62,7 @@ fn reached(words: &[&str]) -> Option<Withheld> {
         ["session", "create", ..] => Some(Withheld::SessionCreate),
         ["session", "rename", ..] => Some(Withheld::SessionRename),
         ["lent", ..] => Some(Withheld::Lent),
+        ["tab" | "panel" | "terminal", "set-machine", ..] => Some(Withheld::MachinePlacement),
         _ => None,
     }
 }

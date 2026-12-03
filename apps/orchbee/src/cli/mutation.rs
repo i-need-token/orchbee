@@ -49,6 +49,9 @@ pub(super) struct Receipt {
     /// Text-only facts of a Tab or Workspace close, read from the snapshot
     /// the command resolved against; the machine document never carries it.
     closing: Option<Closing>,
+    /// Text-only: the machine a `set-machine` command named, as the person typed it; the machine
+    /// document names it by its `machine` token.
+    machine_name: Option<String>,
 }
 
 /// What a close ends: the member's display label and its bound terminals,
@@ -244,13 +247,33 @@ impl Receipt {
         locale: Locale,
     ) -> Result<(), super::output::TooLarge> {
         out.push(
-            &CliText::new(locale)
-                .cli_receipt_with(&self.document()["result"], self.closed_summary(locale)),
+            &CliText::new(locale).cli_receipt_with(
+                &self.document()["result"],
+                self.closed_summary(locale)
+                    .or_else(|| self.machine_summary(locale)),
+            ),
         )?;
         if let Some(hint) = self.target_hint(locale) {
             out.push(hint)?;
         }
         Ok(())
+    }
+
+    /// The localized first line for a change of machine that changed it, if this is one.
+    fn machine_summary(&self, locale: Locale) -> Option<String> {
+        let resource = self.action.strip_suffix(".set-machine")?;
+        let typed = self.machine_name.as_deref()?;
+        let local = self.ids.iter().any(|(key, id)| {
+            *key == "machine"
+                && id.as_deref() == Some(orchbee_workbench_protocol::WorkbenchPlacement::LOCAL)
+        });
+        let to = if local {
+            crate::cli_text::Place::Here
+        } else {
+            crate::cli_text::Place::Saved(typed)
+        };
+        (self.outcome == "committed")
+            .then(|| CliText::new(locale).cli_set_machine_summary(resource, to))
     }
 
     /// The localized first line for a finished close, if this is one.
@@ -369,10 +392,11 @@ mod workflow {
     };
     use super::{Closing, Receipt, TerminalFact, command_source};
     use crate::invocation::{
-        CloseWait, MutationCommand, OutputFormat, PanelMoveDestination, Resource, TabContext,
-        Target, TerminalListFilter,
+        CloseWait, MachineLevel, MutationCommand, OutputFormat, PanelMoveDestination, Resource,
+        TabContext, Target, TerminalListFilter,
     };
     use crate::local_client::LocalClient;
+    use crate::local_client::{CreationSubmission, MachineChangeRequest};
     use crate::local_client::{
         LaunchProfileMutationNotSubmitted, LaunchProfileOutcomeUnknownReason,
         WorkbenchLaunchProfileCreateRequest, WorkbenchLaunchProfileDeleteRequest,
@@ -578,7 +602,17 @@ mod workflow {
             return close_preview(command, format, locale);
         }
         let mut hint = None;
-        let result = execute(command).and_then(|receipt| match wait {
+        // A change of machine names the machine as the person typed it in its text answer.
+        let result = match command {
+            MutationCommand::SetMachine { to, .. } => execute(command)
+                .map(|receipt| Receipt {
+                    machine_name: Some(to.clone()),
+                    ..receipt
+                })
+                .map_err(|failure| failure.machine_named(to)),
+            _ => execute(command),
+        }
+        .and_then(|receipt| match wait {
             Some(CloseWait::Wait { timeout_ms }) => {
                 settle_close(receipt, started, timeout_ms, locale).map_err(|boxed| {
                     let (failure, text) = *boxed;
@@ -675,9 +709,13 @@ mod workflow {
             &mut snapshot,
             deadline,
             &mut Unarmed,
-            |_, snapshot, _| {
+            |client, snapshot, _| {
                 let resolved = resolve(command, snapshot)
                     .map_err(|failure| failure.source(results::snapshot_source(snapshot)))?;
+                if let WorkbenchAction::WorkspaceSetMachine { workspace_id, .. } = &resolved.action
+                {
+                    refuse_worktree(client, snapshot, workspace_id, deadline)?;
+                }
                 Ok(((), resolved, ()))
             },
         );
@@ -1075,6 +1113,17 @@ mod workflow {
                     workspace_id: workspace.workspace_id.clone(),
                 })
             }
+            MutationCommand::SetMachine {
+                level,
+                target,
+                machine,
+                ..
+            } => {
+                let machine = machine
+                    .clone()
+                    .ok_or_else(|| Failure::new(FailureKind::InternalFailure))?;
+                set_machine_action(*level, target, machine, snapshot)
+            }
             MutationCommand::TabCreate {
                 automatic_label,
                 context,
@@ -1352,6 +1401,234 @@ mod workflow {
         Ok((context, tab, panel_id.clone()))
     }
 
+    /// The receipt action a change of machine answers under, or none for any other action. A
+    /// Panel's change names its main terminal, a terminal's names that terminal.
+    fn machine_change(action: &WorkbenchAction) -> Option<&'static str> {
+        match action {
+            WorkbenchAction::WorkspaceSetMachine { .. } => Some("workspace.set-machine"),
+            WorkbenchAction::TabsConfigure {
+                operation: orchbee_workbench_protocol::TabConfiguration::SetMachine { .. },
+                ..
+            } => Some("tab.set-machine"),
+            WorkbenchAction::PanelSetMachine {
+                presentation_id: None,
+                ..
+            } => Some("panel.set-machine"),
+            WorkbenchAction::PanelSetMachine {
+                presentation_id: Some(_),
+                ..
+            } => Some("terminal.set-machine"),
+            _ => None,
+        }
+    }
+
+    /// The action that places `level`'s terminals on `machine`. A Tab given its Workspace's
+    /// machine follows its Workspace again. A terminal starts again in the grid a creation asks
+    /// for; the Client that shows it sizes it.
+    fn set_machine_action(
+        level: MachineLevel,
+        target: &Target,
+        machine: orchbee_workbench_protocol::WorkbenchPlacement,
+        snapshot: &Snapshot,
+    ) -> Result<WorkbenchAction, Failure> {
+        let geometry = || {
+            super::WorkbenchTerminalGeometry::new(80, 24, 0, 0)
+                .map_err(|_| Failure::new(FailureKind::InternalFailure))
+        };
+        match level {
+            MachineLevel::Workspace => {
+                let (_, workspace) = resolve_workspace(snapshot, target)?;
+                Ok(WorkbenchAction::WorkspaceSetMachine {
+                    workspace_id: workspace.workspace_id.clone(),
+                    machine,
+                })
+            }
+            MachineLevel::Tab => {
+                let (context, tab) = resolve_tab(snapshot, target)?;
+                Ok(WorkbenchAction::TabsConfigure {
+                    terminal_context_id: context.terminal_context_id.clone(),
+                    operation: orchbee_workbench_protocol::TabConfiguration::SetMachine {
+                        tab_id: tab.tab_id.clone(),
+                        machine: Some(machine),
+                    },
+                })
+            }
+            MachineLevel::Panel => {
+                let (context, tab, panel_id) = resolve_panel(snapshot, target)?;
+                Ok(WorkbenchAction::PanelSetMachine {
+                    terminal_context_id: context.terminal_context_id.clone(),
+                    tab_id: tab.tab_id.clone(),
+                    panel_id,
+                    presentation_id: None,
+                    machine,
+                    geometry: geometry()?,
+                })
+            }
+            MachineLevel::Terminal => {
+                let row = results::terminal_select(snapshot, target)?;
+                let invalid = || Failure::new(FailureKind::ProtocolInvalid);
+                Ok(WorkbenchAction::PanelSetMachine {
+                    terminal_context_id:
+                        orchbee_workbench_protocol::WorkbenchTerminalContextId::parse(
+                            &row.terminal_context_id,
+                        )
+                        .map_err(|_| invalid())?,
+                    tab_id: orchbee_workbench_protocol::WorkbenchTabId::parse(&row.tab_id)
+                        .map_err(|_| invalid())?,
+                    panel_id: WorkbenchPanelId::parse(&row.panel_id).map_err(|_| invalid())?,
+                    presentation_id: Some(
+                        orchbee_workbench_protocol::TerminalPresentationId::parse(
+                            &row.presentation_id,
+                        )
+                        .map_err(|_| invalid())?,
+                    ),
+                    machine,
+                    geometry: geometry()?,
+                })
+            }
+        }
+    }
+
+    /// Refuses a change of machine for a Workspace in a linked worktree, which stays with its
+    /// repository. A Workspace whose checkout cannot be read now changes all the same.
+    fn refuse_worktree(
+        client: &mut LocalClient,
+        snapshot: &Snapshot,
+        workspace_id: &orchbee_workbench_protocol::WorkbenchWorkspaceId,
+        deadline: Instant,
+    ) -> Result<(), Failure> {
+        let Ok(request_id) = request_id() else {
+            return Ok(());
+        };
+        let Ok(result) = client.query_worktrees(
+            orchbee_workbench_protocol::WorkbenchWorktreeQuery {
+                protocol_version: snapshot.protocol_version,
+                request_id,
+                session_id: snapshot.session_id.clone(),
+                source: orchbee_workbench_protocol::WorktreeSource::Workspace {
+                    workspace_id: workspace_id.clone(),
+                },
+                trust_repository: false,
+            },
+            deadline,
+            None,
+        ) else {
+            return Ok(());
+        };
+        let orchbee_workbench_protocol::WorkbenchWorktreeQueryOutcome::Found {
+            source,
+            entries,
+            ..
+        } = result.outcome
+        else {
+            return Ok(());
+        };
+        let checkout = orchbee_workbench_protocol::WorktreeEntryText::Utf8(
+            source.checkout_path.as_str().to_owned(),
+        );
+        if entries
+            .iter()
+            .any(|entry| entry.checkout.path == checkout && entry.linked)
+        {
+            return Err(Failure::new(FailureKind::Rejected).details(Map::from_iter([
+                ("stage".to_owned(), json!("command")),
+                ("reason".to_owned(), json!("worktree")),
+                ("revision".to_owned(), json!(snapshot.revision)),
+            ])));
+        }
+        Ok(())
+    }
+
+    /// The receipt of a change of machine named `action`, or the failure its definite refusal
+    /// answers.
+    fn machine_receipt(
+        resolved: &Resolved,
+        action: &'static str,
+        outcome: orchbee_workbench_protocol::WorkbenchCommandOutcome,
+    ) -> Result<Receipt, Failure> {
+        use orchbee_workbench_protocol::WorkbenchCommandOutcome as Outcome;
+        let machine = match &resolved.action {
+            WorkbenchAction::WorkspaceSetMachine { machine, .. }
+            | WorkbenchAction::PanelSetMachine { machine, .. } => machine.as_str(),
+            WorkbenchAction::TabsConfigure {
+                operation:
+                    orchbee_workbench_protocol::TabConfiguration::SetMachine {
+                        machine: Some(machine),
+                        ..
+                    },
+                ..
+            } => machine.as_str(),
+            _ => return Err(Failure::new(FailureKind::InternalFailure)),
+        };
+        let target = |receipt: Receipt| match &resolved.action {
+            WorkbenchAction::WorkspaceSetMachine { workspace_id, .. } => {
+                receipt.id("workspaceId", workspace_id.as_str())
+            }
+            WorkbenchAction::TabsConfigure {
+                terminal_context_id,
+                operation: orchbee_workbench_protocol::TabConfiguration::SetMachine { tab_id, .. },
+            } => receipt
+                .id("terminalContextId", terminal_context_id.as_str())
+                .id("tabId", tab_id.as_str()),
+            WorkbenchAction::PanelSetMachine {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                ..
+            } => receipt
+                .id("terminalContextId", terminal_context_id.as_str())
+                .id("tabId", tab_id.as_str())
+                .id("panelId", panel_id.as_str()),
+            _ => receipt,
+        };
+        match outcome {
+            Outcome::Unchanged { revision } => Ok(target(
+                receipt(resolved, action, "unchanged")
+                    .revision(revision)
+                    .id("machine", machine),
+            )),
+            Outcome::WorkspacePrimaryDirectoryAccepted {
+                revision,
+                directory_id,
+                worker_id,
+            } => Ok(target(
+                receipt(resolved, action, "committed")
+                    .revision(revision)
+                    .id("machine", machine),
+            )
+            .id("directoryId", directory_id.as_str())
+            .id("workerId", worker_id.as_str())),
+            Outcome::TabsConfigured { revision, .. } => Ok(target(
+                receipt(resolved, action, "committed")
+                    .revision(revision)
+                    .id("machine", machine),
+            )),
+            Outcome::PanelTerminalCreated {
+                revision,
+                presentation_id,
+                terminal_outcome,
+                ..
+            } => Ok(target(
+                receipt(resolved, action, "committed")
+                    .revision(revision)
+                    .id("machine", machine),
+            )
+            .id("presentationId", presentation_id.as_str())
+            .terminal(terminal_fact(&terminal_outcome))),
+            Outcome::Rejected { revision, reason } => Err(precommit_failure(
+                Precommit::Rejected { revision, reason },
+                &resolved.action,
+            )),
+            Outcome::Denied {} => Err(precommit_failure(Precommit::Denied, &resolved.action)),
+            Outcome::Unavailable { reason } => Err(precommit_failure(
+                Precommit::Unavailable { reason },
+                &resolved.action,
+            )),
+            // The transport admits no other receipt for a change of machine.
+            _ => Err(Failure::new(FailureKind::ProtocolInvalid)),
+        }
+    }
+
     /// `--target-panel` resolves inside the moved panel's own tab — the local
     /// scope is the complete candidate set; there is no global fallback after
     /// a miss.
@@ -1443,13 +1720,14 @@ mod workflow {
             return Err(Failure::new(FailureKind::Incompatible)
                 .details(stage_reason_details("capability", "project-identity")));
         }
-        // A Session that did not list the capability refuses a machine for a new Tab or split, so
-        // the option is never sent to it.
-        if matches!(
+        // A Session that did not list the capability refuses a machine for a new Tab or split, and
+        // changes no level's machine, so neither is ever sent to it.
+        if (matches!(
             &resolved.action,
             WorkbenchAction::TabCreate { options, .. } | WorkbenchAction::PanelSplit { options, .. }
                 if options.machine.is_some()
-        ) && !client.server_serves(orchbee_connection_handshake::MACHINE_PLACEMENT)
+        ) || machine_change(&resolved.action).is_some())
+            && !client.server_serves(orchbee_connection_handshake::MACHINE_PLACEMENT)
         {
             return Err(Failure::new(FailureKind::Incompatible)
                 .details(stage_reason_details("capability", "machine-placement")));
@@ -1462,6 +1740,28 @@ mod workflow {
             action: resolved.action.clone(),
         };
         let internal = || Failure::new(FailureKind::InternalFailure);
+        if let Some(name) = machine_change(&resolved.action) {
+            let request = MachineChangeRequest::try_from(command).map_err(|_| internal())?;
+            return match client.submit_workbench_machine_change(request, deadline, wake) {
+                CreationSubmission::Outcome(outcome) => machine_receipt(&resolved, name, *outcome),
+                CreationSubmission::NotSubmitted { reason, .. } => {
+                    Err(not_submitted_failure(match reason {
+                        "session-unavailable" => NotSubmitted::ConnectionUnavailable,
+                        "request-encoding" => NotSubmitted::RequestEncoding,
+                        _ => NotSubmitted::Request,
+                    }))
+                }
+                CreationSubmission::Unknown { reason } => Err(unknown_failure(
+                    resolved.request_id.clone(),
+                    match reason {
+                        "request-write" => "write-failure",
+                        "outcome-mismatch" => "action-incompatible",
+                        "response-mismatch" => "correlation-mismatch",
+                        _ => "response-loss",
+                    },
+                )),
+            };
+        }
         match &resolved.action {
             WorkbenchAction::SplitRatioSet { .. } => Err(internal()),
             WorkbenchAction::ProjectCreate { .. }
@@ -2185,7 +2485,11 @@ mod workflow {
             | WorkbenchAction::TabCloseIfIdle { .. }
             | WorkbenchAction::PanelCloseIfIdle { .. }
             | WorkbenchAction::WorkspaceCloseIfIdle { .. }
-            | WorkbenchAction::ProjectDissolveIfIdle { .. } => {
+            | WorkbenchAction::ProjectDissolveIfIdle { .. }
+            // A change of machine was submitted above.
+            | WorkbenchAction::WorkspaceSetMachine { .. }
+            | WorkbenchAction::PanelSetMachine { .. }
+            | WorkbenchAction::PanelSetMachineIfIdle { .. } => {
                 Err(Failure::new(FailureKind::InternalFailure))
             }
         }
@@ -2261,6 +2565,7 @@ mod workflow {
             catalog_revision: None,
             name: None,
             closing: None,
+            machine_name: None,
         }
     }
 

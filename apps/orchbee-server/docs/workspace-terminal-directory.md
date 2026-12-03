@@ -92,6 +92,27 @@ the others there again once that machine's node serves, as
 a fresh Worker id. A terminal of a Workspace on another machine starts again in its own machine's
 home, or on this computer in the folder it was last seen in.
 
+A change of the machine a level uses holds no gate while it reaches that machine or asks its Worker
+about a folder, and the commit decides again against the Session as it then stands. A Workspace's
+change keeps every terminal running where it runs and commits a Directory on the new machine: the
+Workspace's folder at the same place under that machine's home, else the same folder, else that
+home, as its Worker finds them. Each Tab and Presentation then records its machine while that
+differs from the Workspace's new one, so a Tab already on that machine follows its Workspace again.
+A machine whose node does not serve now takes the Workspace all the same, at the folder the known
+homes suggest, under the Worker id the Session's records name for it, so a later creation there
+reaches the node, or refuses while the machine stays disconnected. While a close or a worktree
+removal decides over the Workspace, or a creation in it is still settling, the change is refused as
+`terminal-busy`. A Tab's change records only the Tab's machine, none for its Workspace's, and moves
+no terminal. A terminal's change reaches the machine first, refusing a node that cannot serve as a
+creation does; a change that asks first then reads the terminal with the
+[conditional Close evidence](terminal-tab-close.md#conditional-idle-admission) and rejects with
+`confirmation-required` unless that terminal runs nothing beyond an idle shell or has ended. It
+starts that machine's default shell in the old terminal's folder, or its Workspace's when it was
+never sampled, moved as a creation's is, shows it in a fresh Presentation in the old one's place in
+one revision, and records the stop of the terminal it replaces, which the maintenance turn carries
+out on that terminal's Worker as it does any recorded stop. A Panel's change replaces its main
+terminal; its other terminals keep running, and a later child takes the main terminal's machine.
+
 ## Correctness and evidence
 
 Server alone writes Directory identities, selection, revision and retained command results. Worker owns point-in-time path validation and launch admission. Tests must cover two Clients, concurrent validation, revision changes, Worker replacement, result loss/replay, capacity, exact cwd/Worker, joint commit and at-most-once execution. Unrelated Workspaces and terminals must survive unchanged. This workflow has no separate retained TLA model.

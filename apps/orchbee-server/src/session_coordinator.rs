@@ -37,6 +37,7 @@ mod tab_create;
 pub(crate) use tab_create::PendingTerminalTabCreate;
 pub(crate) use tab_create::{PostcommitCoordinationError, PreparedTerminalTabCreate};
 mod panel_create;
+mod panel_machine;
 #[cfg(test)]
 pub(crate) use panel_create::PendingTerminalPanelCreate;
 pub(crate) use panel_create::PreparedTerminalPanelCreate;

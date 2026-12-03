@@ -571,7 +571,7 @@ fn reach_to_reopen(
 }
 
 /// A random Worker id, never zero.
-fn fresh_worker_id() -> Option<u128> {
+pub(super) fn fresh_worker_id() -> Option<u128> {
     let mut bytes = [0; 16];
     while bytes == [0; 16] {
         getrandom::fill(&mut bytes).ok()?;

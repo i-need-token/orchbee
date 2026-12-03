@@ -3,8 +3,8 @@
 
 use super::{
     AgentPromptWait, AgentStartCommand, AgentStartPlace, CompletionShell, ExpectedValue,
-    FailureEnvelope, MAXIMUM_SEND_RECORDS, ManifestCommand, MutationCommand, Options, OutputFormat,
-    OutputTarget, PanelQueryTarget, ParseFailure, QueryCommand, Request, Resource,
+    FailureEnvelope, MAXIMUM_SEND_RECORDS, MachineLevel, ManifestCommand, MutationCommand, Options,
+    OutputFormat, OutputTarget, PanelQueryTarget, ParseFailure, QueryCommand, Request, Resource,
     RuntimeStatusScope, Target, TerminalListFilter, UsageContext, UsageReason,
     agent_after_revision_option, agent_limit_option, agent_selector, agent_until_option,
     agent_wait_timeout_option, business_options, check_scope, client_control, close_wait,
@@ -410,6 +410,15 @@ pub(super) fn resolve_words(
             ))
         }
         ["workspace", "set-machine", value] => machine_change::parse(value, options, envelope),
+        ["tab", "set-machine", value] => {
+            machine_change::placement(MachineLevel::Tab, value, options, envelope)
+        }
+        ["panel", "set-machine", value] => {
+            machine_change::placement(MachineLevel::Panel, value, options, envelope)
+        }
+        ["terminal", "set-machine", value] => {
+            machine_change::placement(MachineLevel::Terminal, value, options, envelope)
+        }
         ["workspace", "set-project", value] => {
             let context = UsageContext::Path("workspace set-project");
             check_scope(options, context, envelope)?;

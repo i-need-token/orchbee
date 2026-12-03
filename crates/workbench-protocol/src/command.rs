@@ -5,6 +5,7 @@
 
 mod close_operation;
 mod creation;
+mod machine_change;
 pub use close_operation::{
     CloseOperationOutcome, CloseOperationRead, CloseOperationResult, CloseOperationTarget,
 };
@@ -722,6 +723,14 @@ pub enum WorkbenchAction {
         workspace_id: WorkbenchWorkspaceId,
         path: WorkbenchDirectoryPath,
     },
+    /// Places the Workspace's later terminals on `machine`, whose folder the Server chooses there,
+    /// and keeps each terminal running where it runs. Sent only where the Server lists
+    /// `machine-placement`.
+    #[serde(rename = "workspace.set-machine")]
+    WorkspaceSetMachine {
+        workspace_id: WorkbenchWorkspaceId,
+        machine: crate::WorkbenchPlacement,
+    },
     #[serde(rename = "tab.rename")]
     TabRename {
         terminal_context_id: WorkbenchTerminalContextId,
@@ -890,6 +899,42 @@ pub enum WorkbenchAction {
             deserialize_with = "deserialize_present"
         )]
         presentation_id: Option<TerminalPresentationId>,
+    },
+    /// Starts the Panel's main terminal again on `machine`, or with `presentation_id` that child
+    /// terminal, and stops the one it replaces: a shell in the folder at the same place under that
+    /// machine's home as the one the terminal was in, else in that home, shown in a fresh
+    /// Presentation in its place. The Panel's other terminals keep running where they run. Sent
+    /// only where the Server lists `machine-placement`.
+    #[serde(rename = "panel.set-machine")]
+    PanelSetMachine {
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        presentation_id: Option<TerminalPresentationId>,
+        machine: crate::WorkbenchPlacement,
+        geometry: WorkbenchTerminalGeometry,
+    },
+    /// `panel.set-machine` only after the Server's own evidence shows that the terminal runs
+    /// nothing beyond an idle shell, or has ended; otherwise `confirmation_required`, and nothing
+    /// changes.
+    #[serde(rename = "panel.set-machine-if-idle")]
+    PanelSetMachineIfIdle {
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        presentation_id: Option<TerminalPresentationId>,
+        machine: crate::WorkbenchPlacement,
+        geometry: WorkbenchTerminalGeometry,
     },
     #[serde(rename = "panel.move")]
     PanelMove {

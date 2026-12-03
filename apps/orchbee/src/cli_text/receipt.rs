@@ -206,6 +206,7 @@ impl super::CliText {
             "workspace" => ("workspace", "工作区"),
             "tab" => ("tab", "标签页"),
             "panel" => ("panel", "面板"),
+            "terminal" => ("terminal", "终端"),
             "launch-profile" => ("launch profile", "启动配置"),
             _ => ("resource", "资源"),
         };

@@ -384,8 +384,13 @@ fn run(steps: &[Step]) -> Result<(), String> {
                 | WorkbenchAction::PanelRestoreTerminal { .. } => {
                     return Err("pure trace generated terminal creation".to_owned());
                 }
-                WorkbenchAction::WorkspacePrimaryDirectoryAccept { .. } => {
+                WorkbenchAction::WorkspacePrimaryDirectoryAccept { .. }
+                | WorkbenchAction::WorkspaceSetMachine { .. } => {
                     return Err("pure trace generated directory association".to_owned());
+                }
+                WorkbenchAction::PanelSetMachine { .. }
+                | WorkbenchAction::PanelSetMachineIfIdle { .. } => {
+                    return Err("pure trace generated a change of machine".to_owned());
                 }
                 WorkbenchAction::TabClose { .. }
                 | WorkbenchAction::TabCloseIfIdle { .. }

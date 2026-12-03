@@ -451,6 +451,16 @@ pub(crate) enum TerminalSendInput {
     Paste { content: Vec<u8>, enter: bool },
 }
 
+/// The level whose machine a `set-machine` command changes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum MachineLevel {
+    Workspace,
+    Tab,
+    /// A Panel's main terminal.
+    Panel,
+    Terminal,
+}
+
 /// One effectful command admitted by the grammar. Every field is a
 /// wire-ready value already checked against protocol bounds, so the executor
 /// never re-validates argv.
@@ -500,6 +510,17 @@ pub(crate) enum MutationCommand {
     WorkspaceClose {
         target: Target,
         wait: CloseWait,
+    },
+    /// `workspace`, `tab`, `panel` or `terminal set-machine` where remote nodes run: the level
+    /// `target` names places its terminals on the machine `to` names. A Panel's or a terminal's
+    /// change starts its terminal again there.
+    SetMachine {
+        level: MachineLevel,
+        target: Target,
+        /// `--to` as typed: `local`, or a saved machine's ID or exact name.
+        to: String,
+        /// The machine `to` names, as the catalog names it before the command runs.
+        machine: Option<orchbee_workbench_protocol::WorkbenchPlacement>,
     },
     TabCreate {
         automatic_label: bool,
@@ -710,7 +731,8 @@ pub(crate) enum Request {
     MachineRoute(machine_routing::Route),
     /// `--machine <selector> server stop`: confirmed here, then asked of the machine hub.
     MachineStop(machine_routing::RemoteStop),
-    /// `workspace set-machine`: runs here and asks each machine in turn; never routed.
+    /// `workspace set-machine` where no remote nodes run: runs here and asks each machine in
+    /// turn; never routed.
     WorkspaceSetMachine(SetMachine),
     MachineHub,
     MachineHubState,

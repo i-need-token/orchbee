@@ -191,7 +191,9 @@ admission precedes either protocol. The Server then selects an explicit Session-
 Development composition grants snapshot and publication reading plus the pure Workbench
 operations;
 `tab.create` also requires the explicit terminal-create grant. Directory association requires navigation
-and its independent directory-association grant. For externally submitted OBWP reads and commands, the
+and its independent directory-association grant, and so does `workspace.set-machine`, which commits
+a primary Directory; `panel.set-machine` requires navigation, terminal creation and terminal
+lifecycle, since it starts one terminal and stops another. For externally submitted OBWP reads and commands, the
 authority checks that grant before any state read or ledger lookup. Read-only and denied policies
 remain representable. An absent or wrong-Session grant returns typed denied without state, revision,
 identity or ledger disclosure; a grant never comes from wire input. Clients submit semantic operations and expected revisions;

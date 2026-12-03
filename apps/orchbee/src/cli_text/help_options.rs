@@ -65,10 +65,30 @@ impl super::CliText {
                 "Session whose settings and saved machines the new session starts with.",
                 "新会话从中复制设置和已保存机器的会话。",
             ),
+            (CommandPath::WorkspaceSetMachine, "--to") if orchbee_machine_hub_client::nodes() => (
+                "<machine>",
+                "Where the workspace opens new terminals: a saved machine's ID or exact name, or local for this computer.",
+                "工作区新终端要开在的机器：已保存机器的 ID 或完整名称，或用 local 表示这台电脑。",
+            ),
             (CommandPath::WorkspaceSetMachine, "--to") => (
                 "<machine>",
                 "Where the workspace goes: a saved machine's ID or exact name, or local for this computer.",
                 "工作区要移到的机器：已保存机器的 ID 或完整名称，或用 local 表示这台电脑。",
+            ),
+            (CommandPath::TabSetMachine, "--to") => (
+                "<machine>",
+                "Where the tab opens new terminals: a saved machine's ID or exact name, or local for this computer.",
+                "标签页新终端要开在的机器：已保存机器的 ID 或完整名称，或用 local 表示这台电脑。",
+            ),
+            (CommandPath::PanelSetMachine | CommandPath::TerminalSetMachine, "--to") => (
+                "<machine>",
+                "Where the terminal starts again: a saved machine's ID or exact name, or local for this computer.",
+                "终端要重开在的机器：已保存机器的 ID 或完整名称，或用 local 表示这台电脑。",
+            ),
+            (CommandPath::PanelSetMachine | CommandPath::TerminalSetMachine, "--confirm") => (
+                "",
+                "Start the terminal again, ending the processes and Agents running in it.",
+                "重开终端，结束其中运行的进程和智能体。",
             ),
             (CommandPath::WorkspaceSetMachine, "--confirm") => (
                 "",

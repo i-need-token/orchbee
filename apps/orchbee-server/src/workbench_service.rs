@@ -237,10 +237,21 @@ impl WorkbenchService {
                 if matches!(
                     &command.action,
                     WorkbenchAction::WorkspacePrimaryDirectoryAccept { .. }
+                        | WorkbenchAction::WorkspaceSetMachine { .. }
                         | WorkbenchAction::PanelRelocate { destination: orchbee_workbench_protocol::WorkbenchPanelRelocateDestination::NewWorkspace { primary_directory_path: Some(_), .. }, .. }
                 ) =>
             {
                 self.policy.manage_navigation && self.policy.associate_directory
+            }
+            WorkbenchRequest::Command(command)
+                if matches!(
+                    &command.action,
+                    WorkbenchAction::PanelSetMachine { .. } | WorkbenchAction::PanelSetMachineIfIdle { .. }
+                ) =>
+            {
+                self.policy.manage_navigation
+                    && self.policy.create_terminal
+                    && self.policy.manage_terminal_lifecycle
             }
             WorkbenchRequest::Command(command)
                 if matches!(
@@ -357,6 +368,13 @@ impl WorkbenchService {
             {
                 return WorkbenchExecution::Response(WorkbenchResponse::Command(
                     self.terminals.execute_workspace_directory(command.clone()),
+                ));
+            }
+            WorkbenchRequest::Command(command)
+                if matches!(&command.action, WorkbenchAction::WorkspaceSetMachine { .. }) =>
+            {
+                return WorkbenchExecution::Response(WorkbenchResponse::Command(
+                    self.terminals.execute_workspace_machine(command.clone()),
                 ));
             }
             WorkbenchRequest::TabCloseRead(read) => {
@@ -552,6 +570,18 @@ impl WorkbenchService {
                 ) =>
             {
                 match self.terminals.execute_panel_restore(command) {
+                    Ok(result) => WorkbenchExecution::Response(WorkbenchResponse::Command(result)),
+                    Err(_postcommit) => WorkbenchExecution::OutcomeUnknown,
+                }
+            }
+            Err(WorkbenchRequest::Command(command))
+                if matches!(
+                    &command.action,
+                    WorkbenchAction::PanelSetMachine { .. }
+                        | WorkbenchAction::PanelSetMachineIfIdle { .. }
+                ) =>
+            {
+                match self.terminals.execute_panel_machine(command) {
                     Ok(result) => WorkbenchExecution::Response(WorkbenchResponse::Command(result)),
                     Err(_postcommit) => WorkbenchExecution::OutcomeUnknown,
                 }

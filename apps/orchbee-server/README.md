@@ -1393,8 +1393,9 @@ Deterministic cores import no transport, clock or process adapter. Terminal serv
 registry then Session locks, or registry then controller-map locks for grants. Workbench access takes
 only the Session gate after external OBWP policy checking for reads and pure navigation. The opaque
 `WorkbenchReadOrNavigationRequest` excludes `tab.create`, `tab.move`, `tab.close`,
-`panel.split`, `panel.close`, `panel.move` and
-`workspace.primary-directory.accept`, which need their explicit Session composition paths.
+`panel.split`, `panel.close`, `panel.move`, `workspace.primary-directory.accept`,
+`workspace.set-machine` and `panel.set-machine`, which need their explicit Session composition
+paths.
 Move requires the navigation grant and only the Session gate; `tab.create` additionally requires
 the terminal-create grant and uses the composed path above. Binding viewer selection holds registry
 and Session locks, then samples the handle's active state; its internal canonical query uses OBCS

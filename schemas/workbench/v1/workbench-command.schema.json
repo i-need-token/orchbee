@@ -189,6 +189,23 @@
 				},
 				{
 					"type": "object",
+					"$comment": "Places the Workspace's later terminals on machine; running terminals stay where they run. Sent only where the Server lists machine-placement.",
+					"properties": {
+						"kind": {
+							"const": "workspace.set-machine"
+						},
+						"workspaceId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/workspaceId"
+						},
+						"machine": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+						}
+					},
+					"required": ["kind", "workspaceId", "machine"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
 					"properties": {
 						"kind": {
 							"const": "tab.rename"
@@ -619,6 +636,64 @@
 						}
 					},
 					"required": ["kind", "terminalContextId", "tabId", "panelId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"$comment": "Starts the Panel's main terminal again on machine, or with presentationId that child terminal, and stops the one it replaces. Sent only where the Server lists machine-placement.",
+					"properties": {
+						"kind": {
+							"const": "panel.set-machine"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"presentationId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
+						},
+						"machine": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+						},
+						"geometry": {
+							"$ref": "#/$defs/terminalGeometry"
+						}
+					},
+					"required": ["kind", "terminalContextId", "tabId", "panelId", "machine", "geometry"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"$comment": "panel.set-machine only while the Server's own evidence shows the terminal runs nothing beyond an idle shell, or has ended; otherwise confirmation-required.",
+					"properties": {
+						"kind": {
+							"const": "panel.set-machine-if-idle"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"presentationId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
+						},
+						"machine": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+						},
+						"geometry": {
+							"$ref": "#/$defs/terminalGeometry"
+						}
+					},
+					"required": ["kind", "terminalContextId", "tabId", "panelId", "machine", "geometry"],
 					"additionalProperties": false
 				},
 				{
@@ -1273,6 +1348,30 @@
 										}
 									},
 									"required": ["kind", "tabIds", "pinned"],
+									"additionalProperties": false
+								},
+								{
+									"type": "object",
+									"$comment": "Places the Tab's later terminals on machine, or with null on its Workspace's. Sent only where the Server lists machine-placement.",
+									"properties": {
+										"kind": {
+											"const": "set-machine"
+										},
+										"tabId": {
+											"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+										},
+										"machine": {
+											"oneOf": [
+												{
+													"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+												},
+												{
+													"type": "null"
+												}
+											]
+										}
+									},
+									"required": ["kind", "tabId", "machine"],
 									"additionalProperties": false
 								},
 								{

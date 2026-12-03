@@ -705,6 +705,15 @@ impl SessionCoordinator {
         let snapshot = self.workbench.as_ref()?.snapshot();
         let workspace = snapshot.navigation.workspace(workspace_id)?;
         let binding = super::directory_label::first_terminal(snapshot, workspace)?;
+        Some((binding.worker_id.clone(), self.terminal_directory(binding)?))
+    }
+
+    /// The latest exact-physical directory of the terminal `binding` names, reported by OSC 7 or
+    /// else its root process; none before one is sampled. Never attaches a viewer.
+    pub(crate) fn terminal_directory(
+        &self,
+        binding: &PresentationBinding,
+    ) -> Option<orchbee_workbench_protocol::WorkbenchDirectoryPath> {
         let fact = self
             .agent_registration_for_bindings(std::slice::from_ref(binding))
             .ok()?
@@ -719,7 +728,7 @@ impl SessionCoordinator {
         if sample.target != physical {
             return None;
         }
-        Some((binding.worker_id.clone(), sample.directory.clone()?))
+        sample.directory.clone()
     }
 
     /// What a current-directory read samples and what it falls back to: the Workspace's first
