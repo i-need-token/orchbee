@@ -741,17 +741,27 @@ fn a_child_terminal_started_from_the_pane_menu_confirms_only_its_own_close() {
         let title = screen.lines().next().unwrap_or_default();
         !title.contains("[1/1]") && screen.contains("PS ")
     });
-    let finished = driver.tabs("child menu");
+    // The child leaves the Panel's chrome once the Server accepts its close, before its program
+    // has ended; the Server drops it from the Panel once it has.
+    let deadline = Instant::now() + LANDING;
+    let finished = loop {
+        let tabs = driver.tabs("child menu");
+        if tabs[0]["root"]["childPresentations"]
+            .as_array()
+            .is_some_and(Vec::is_empty)
+        {
+            break tabs;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the child never left its Panel: {tabs:?}"
+        );
+        thread::sleep(POLL);
+    };
     assert_eq!(finished.len(), 1, "{finished:?}");
     assert_eq!(
         finished[0]["root"]["primaryPresentation"]["presentationId"],
         main
-    );
-    assert!(
-        finished[0]["root"]["childPresentations"]
-            .as_array()
-            .unwrap()
-            .is_empty()
     );
     driver.finish();
 }
