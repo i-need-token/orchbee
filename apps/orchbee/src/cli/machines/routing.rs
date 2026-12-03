@@ -146,7 +146,6 @@ impl Reply {
         })
     }
 }
-/// The machine `--machine` names, by the catalog's one `<id|label>` rule, when it may be routed to.
 /// The saved machine `selector` names, as the Workbench names it to place a Workspace on that
 /// machine's remote node, or why it names none this command may use.
 pub(crate) fn node_machine(
@@ -171,15 +170,38 @@ pub(crate) fn placement(
     node_machine(selector).map(orchbee_workbench_protocol::WorkbenchPlacement::Machine)
 }
 
+/// The machine `selector`, the value of `--machine` on a list, narrows that list to: this computer
+/// for `local`, else the saved machine it names, connected or not, since a list only reads.
+pub(crate) fn listed(
+    selector: &str,
+) -> Result<orchbee_workbench_protocol::WorkbenchPlacement, Refusal> {
+    if crate::machines::names_this_computer(selector) {
+        return Ok(orchbee_workbench_protocol::WorkbenchPlacement::Local);
+    }
+    let catalog = Store::configured()
+        .and_then(|store| store.read())
+        .map_err(|error| mapped(Error::Catalog(error)))?;
+    let profile = resolved(&catalog, selector).map_err(mapped)?;
+    orchbee_workbench_protocol::WorkbenchMachineId::parse(profile.id.as_str())
+        .map(orchbee_workbench_protocol::WorkbenchPlacement::Machine)
+        .map_err(|_| mapped(Error::Internal))
+}
+
 /// The failure of a command `refusal` ended before it submitted anything.
 pub(crate) fn refused(refusal: Refusal, format: OutputFormat, locale: Locale) -> Output {
     failed(refusal, Outcome::NotSubmitted, format, locale)
 }
-fn select<'a>(catalog: &'a Catalog, selector: &str) -> Result<&'a Profile, Error> {
-    let profile = catalog.resolve(selector).map_err(|error| match error {
+/// The saved machine `selector` names, by the catalog's one `<id|label>` rule.
+fn resolved<'a>(catalog: &'a Catalog, selector: &str) -> Result<&'a Profile, Error> {
+    catalog.resolve(selector).map_err(|error| match error {
         CatalogError::Ambiguous => Error::Catalog(CatalogError::Ambiguous),
         _ => Error::Catalog(CatalogError::NotFound),
-    })?;
+    })
+}
+
+/// The machine `--machine` names, by the catalog's one `<id|label>` rule, when it may be routed to.
+fn select<'a>(catalog: &'a Catalog, selector: &str) -> Result<&'a Profile, Error> {
+    let profile = resolved(catalog, selector)?;
     if !profile.enabled {
         return Err(Error::DisabledMachine);
     }

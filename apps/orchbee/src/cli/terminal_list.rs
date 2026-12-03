@@ -22,7 +22,7 @@ use crate::{
 use orchbee_workbench_protocol::{
     MAXIMUM_PANEL_AGENT_READ_ROWS, PanelAgentAction, PanelAgentFailure, PanelAgentOutcome,
     PanelAgentRequest, PanelAgentState, PanelAgentView, Snapshot, TerminalPresentationId,
-    WorkbenchRevision,
+    WorkbenchPlacement, WorkbenchRevision,
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -73,9 +73,15 @@ fn sampled_rows(rows: &[results::TerminalRow]) -> &[results::TerminalRow] {
     &rows[..rows.len().min(MAXIMUM_ENRICHED_TERMINALS)]
 }
 
-pub(crate) fn run(command: QueryCommand, format: OutputFormat, locale: Locale) -> Output {
+/// `terminal list`; it keeps only the terminals on `machine` when one is given.
+pub(crate) fn run(
+    command: QueryCommand,
+    machine: Option<&WorkbenchPlacement>,
+    format: OutputFormat,
+    locale: Locale,
+) -> Output {
     inspect(format, locale, |signals| {
-        let (_, snapshot, rows, details) = observed(&command, LISTING, signals)?;
+        let (_, snapshot, rows, details) = observed(&command, machine, LISTING, signals)?;
         let (source, projection) = listing(&snapshot, rows, details);
         Ok(success_output(projection, source, &command, format, locale))
     })
@@ -126,12 +132,13 @@ pub(crate) fn inspect(
 /// that answered it, and the caller's own terminal marked.
 pub(crate) fn observed(
     command: &QueryCommand,
+    machine: Option<&WorkbenchPlacement>,
     budget: Duration,
     signals: &mut ArmedSignals,
 ) -> Result<Observed, Failure> {
     // The caller is read before any runtime access, as every caller-mode command reads it.
     let caller = CallerTerminal::read_optional(|name| std::env::var_os(name))?;
-    let (client, snapshot, rows, mut details) = listed(command, budget, signals)?;
+    let (client, snapshot, rows, mut details) = listed(command, machine, budget, signals)?;
     if let Some(caller) = caller {
         for (row, details) in rows.iter().zip(&mut details) {
             details.caller = caller.binds(row);
@@ -142,13 +149,14 @@ pub(crate) fn observed(
 
 fn listed(
     command: &QueryCommand,
+    machine: Option<&WorkbenchPlacement>,
     budget: Duration,
     signals: &mut ArmedSignals,
 ) -> Result<Observed, Failure> {
     let deadline = Instant::now() + budget;
     let (mut client, mut snapshot) = query::stream_snapshot(deadline, signals.poll_fd())?;
     check_cancelled(signals)?;
-    let (mut rows, mut details) = list(command, &snapshot)?;
+    let (mut rows, mut details) = list(command, machine, &snapshot)?;
     // A moved Workbench is observed once more on the newer snapshot, under the same deadline.
     for retry in [true, false] {
         match observe(
@@ -162,7 +170,7 @@ fn listed(
             Attempt::Verified(observed) => return Ok((client, snapshot, rows, observed)),
             Attempt::Changed(Some(newer)) => {
                 // A newer snapshot that no longer answers a filter keeps the last one that did.
-                let Ok((newer_rows, newer_details)) = list(command, &newer) else {
+                let Ok((newer_rows, newer_details)) = list(command, machine, &newer) else {
                     break;
                 };
                 (snapshot, rows, details) = (newer, newer_rows, newer_details);
@@ -179,11 +187,16 @@ fn listed(
 
 fn list(
     command: &QueryCommand,
+    machine: Option<&WorkbenchPlacement>,
     snapshot: &Snapshot,
 ) -> Result<(Vec<results::TerminalRow>, Vec<TerminalListDetails>), Failure> {
-    match results::project(command, snapshot)
-        .map_err(|failure| failure.source(results::snapshot_source(snapshot)))?
-    {
+    let projection = results::project(command, snapshot)
+        .map_err(|failure| failure.source(results::snapshot_source(snapshot)))?;
+    let projection = match machine {
+        Some(machine) => results::narrow(projection, snapshot, machine),
+        None => projection,
+    };
+    match projection {
         Projection::TerminalList(results::TerminalListDocument { rows, details }) => {
             Ok((rows, details))
         }

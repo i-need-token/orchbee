@@ -20,7 +20,9 @@ use serde_json::{Map, Value, json};
 
 use super::{Failure, FailureKind, target_details};
 use crate::cli_outcome::{AgentClientViewDoc, PanelSide, TerminalListState};
+mod narrowing;
 mod shape;
+pub(super) use narrowing::narrow;
 pub(super) use shape::complete;
 pub(in crate::cli) mod local_report;
 pub(in crate::cli) mod terminal_agent;

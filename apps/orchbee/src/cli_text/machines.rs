@@ -257,6 +257,15 @@ impl super::CliText {
     }
 
     /// The heading row of `machine list`.
+    /// The column of `machine list` that counts the Session's terminals on each machine, where
+    /// remote nodes run.
+    pub(crate) const fn cli_machine_list_terminals_header(self) -> &'static str {
+        match self.locale {
+            Locale::EnUs => "TERMINALS",
+            Locale::ZhCn => "终端",
+        }
+    }
+
     pub(crate) const fn cli_machine_list_headers(self) -> [&'static str; 7] {
         match self.locale {
             Locale::EnUs => [

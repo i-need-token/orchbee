@@ -204,10 +204,16 @@ fn main() -> ExitCode {
                 command,
                 client,
                 format,
-            }) => cli::workbench_query::run(&command, Some(&client), format, locale),
+            }) => cli::workbench_query::run(&command, Some(&client), None, format, locale),
             Ok(invocation::Request::Query { command, format }) => {
                 cli::query(command, format, locale)
             }
+            Ok(invocation::Request::NarrowedList {
+                command,
+                client,
+                format,
+                machine,
+            }) => cli::narrowed_list(command, client.as_ref(), format, &machine, locale),
             Ok(invocation::Request::Mutation { command, format }) => {
                 cli::mutation(command, format, locale)
             }

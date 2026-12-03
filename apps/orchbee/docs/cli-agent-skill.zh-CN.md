@@ -150,7 +150,7 @@ Popup 放置要求当前已就绪客户端和焦点。请移除 `--no-focus`，�
 
 `lent list` 显示其他电脑的会话在这台电脑上运行的终端，每个会话一条：它的 64 位 `id`、那台电脑给的名字、终端数，以及它们的 CPU 占比和内存。在其他电脑在这里运行的终端里使用会被拒绝。
 
-这个版本把每台已保存机器上的终端都放在这台电脑的 Session 里运行，所以不转发任何命令，`workspace list` 和 `agent list` 不询问其他机器，也不移动工作区：`--machine <name-or-id|local>` 让 `workspace create`、`tab create`、`panel split` 和 `panel create-terminal --child` 新建的内容运行在那台机器上，其他命令只接受 `--machine local`。`workspace set-machine <workspace> --to <name-or-id|local>` 和 `tab set-machine <tab> --to <name-or-id|local>` 选择那里的新终端开在哪台机器上；已经在运行的终端留在原处，可以选择已断开的机器，链接工作树中的工作区不能换机器。`panel set-machine <panel> --to <name-or-id|local> --confirm` 和 `terminal set-machine <terminal> --to <name-or-id|local> --confirm` 在那台机器上重开这个终端，从相对主目录的同一文件夹开始，否则从主目录开始，这会结束其中运行的内容；文件不会被移动，面板里的其他终端继续运行，已断开的机器要先连接。仅当用户要求时才更换机器，不要自行添加 `--confirm`。
+这个版本把每台已保存机器上的终端都放在这台电脑的 Session 里运行，所以不转发任何命令，`workspace list` 和 `agent list` 不询问其他机器，也不移动工作区：`--machine <name-or-id|local>` 让 `workspace create`、`tab create`、`panel split` 和 `panel create-terminal --child` 新建的内容运行在那台机器上；`workspace list`、`tab list`、`panel list` 和 `terminal list` 带 `--machine` 时只列出运行在那台机器上的内容，`machine list` 增加 `terminals`，即这个 Session 在每台机器上运行的终端数（Session 没有应答时为 `"unknown"`）；其他命令只接受 `--machine local`。`workspace set-machine <workspace> --to <name-or-id|local>` 和 `tab set-machine <tab> --to <name-or-id|local>` 选择那里的新终端开在哪台机器上；已经在运行的终端留在原处，可以选择已断开的机器，链接工作树中的工作区不能换机器。`panel set-machine <panel> --to <name-or-id|local> --confirm` 和 `terminal set-machine <terminal> --to <name-or-id|local> --confirm` 在那台机器上重开这个终端，从相对主目录的同一文件夹开始，否则从主目录开始，这会结束其中运行的内容；文件不会被移动，面板里的其他终端继续运行，已断开的机器要先连接。仅当用户要求时才更换机器，不要自行添加 `--confirm`。
 <!-- /unreleased -->
 
 ## 关闭、停止与恢复

@@ -45,8 +45,14 @@ fn where_nodes_run_the_prefix_places_a_creation_and_forwards_nothing() {
         panic!("a child terminal is created");
     };
     assert_eq!(command.machine.as_deref(), Some("work"));
+    // A list keeps what runs on that machine.
+    let Ok(Request::NarrowedList { machine, .. }) = parsed(&["--machine=work", "tab", "list"])
+    else {
+        panic!("a list keeps what runs on a machine");
+    };
+    assert_eq!(machine, "work");
     for args in [
-        ["--machine=work", "workspace", "list"].as_slice(),
+        ["--machine=work", "workspace", "get", "@workspace:0x22"].as_slice(),
         ["--machine=work", "server", "stop", "--confirm"].as_slice(),
         [
             "--machine=work",

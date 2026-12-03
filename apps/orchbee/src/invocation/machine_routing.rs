@@ -225,6 +225,40 @@ fn placed(
     selector: String,
     arguments: &[String],
 ) -> Result<SelectedRequest, ParseFailure> {
+    // A list keeps the nodes on that machine.
+    let (command, client, format) = match &selected.request {
+        Request::Query { command, format } => (command, None, *format),
+        Request::ClientQuery {
+            command,
+            client,
+            format,
+        } => (command, Some(client.clone()), *format),
+        _ => return placed_on(selected, selector, arguments),
+    };
+    if !matches!(
+        command,
+        QueryCommand::WorkspaceList { .. }
+            | QueryCommand::TabList { .. }
+            | QueryCommand::PanelList { .. }
+            | QueryCommand::TerminalList { .. }
+    ) {
+        return placed_on(selected, selector, arguments);
+    }
+    selected.request = Request::NarrowedList {
+        command: command.clone(),
+        client,
+        format,
+        machine: selector,
+    };
+    Ok(selected)
+}
+
+/// [`placed`] for every request but a list.
+fn placed_on(
+    mut selected: SelectedRequest,
+    selector: String,
+    arguments: &[String],
+) -> Result<SelectedRequest, ParseFailure> {
     match &mut selected.request {
         Request::WorkspaceCreation { command, .. } => {
             command.machine = Some(selector);

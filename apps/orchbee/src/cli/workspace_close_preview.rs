@@ -51,7 +51,7 @@ pub(crate) fn run(target: &Target, format: OutputFormat, locale: Locale) -> Outp
     };
     terminal_list::inspect(format, locale, |signals| {
         let (mut client, snapshot, rows, details) =
-            terminal_list::observed(&command, terminal_list::LISTING, signals)?;
+            terminal_list::observed(&command, None, terminal_list::LISTING, signals)?;
         let workspace = results::resolve_workspace(&snapshot, target)
             .map_err(|failure| failure.source(results::snapshot_source(&snapshot)))?;
         let (workspace_id, label) = (workspace.workspace_id.clone(), workspace.label.clone());

@@ -4,7 +4,9 @@
 //! waits for no hub, and connects nothing. Without a hub nothing carries a saved machine, which
 //! reads as its record says, and this computer's memory and disk are read here: its processor share
 //! needs readings seconds apart, which only a running hub keeps. A hub that cannot be read leaves
-//! every state and other machine's capacity unknown.
+//! every state and other machine's capacity unknown. Where remote nodes run, each machine also
+//! shows how many of the selected Session's terminals run there, as that Session's Server counts
+//! them; a Session that does not answer, as one that is not running, leaves every count unknown.
 
 use super::{Context, Error, Report, capacity, connect};
 use crate::{
@@ -12,6 +14,8 @@ use crate::{
     localization::Locale,
     machines::{Catalog, LOCAL, Profile},
 };
+use orchbee_connection_handshake::ProcessRole;
+use orchbee_local_runtime::{ModeCheckedLocalSessionRendezvous, SessionScope};
 use orchbee_machine_hub_client::{HubClient, Notice};
 use orchbee_machine_protocol::{
     MachineId, Time,
@@ -31,6 +35,8 @@ use std::{
 const STATES: Duration = Duration::from_millis(1_500);
 /// How long a `capacity` answer may take; the hub waits up to 2 seconds for a Machine's.
 const CAPACITY: Duration = Duration::from_millis(2_500);
+/// How long the selected Session's Server may take to count its terminals.
+const TERMINALS: Duration = Duration::from_secs(2);
 
 /// One listed machine.
 pub(super) struct Listed {
@@ -40,6 +46,17 @@ pub(super) struct Listed {
     state: Option<MachineState>,
     /// What the machine has free and when that was read; `None` when it could not be read.
     capacity: Option<(Capacity, Time)>,
+    terminals: Terminals,
+}
+
+/// How many of the selected Session's terminals run on a machine.
+#[derive(Clone, Copy)]
+enum Terminals {
+    /// A release lists none: its Session runs terminals on this computer alone.
+    Withheld,
+    /// The Session did not say.
+    Unknown,
+    Counted(u32),
 }
 
 /// What the hub serving the data root reported.
@@ -89,10 +106,22 @@ pub(super) fn list(
         Hub::Absent | Hub::Unreadable => None,
     }
     .or_else(|| capacity::once().map(|sample| (sample.capacity, sample.sampled_at)));
+    let counts = orchbee_machine_hub_client::nodes().then(session_terminals);
+    let terminals = |machine: Option<&str>| match &counts {
+        None => Terminals::Withheld,
+        Some(None) => Terminals::Unknown,
+        Some(Some(counts)) => Terminals::Counted(
+            counts
+                .get(&machine.map(str::to_owned))
+                .copied()
+                .unwrap_or(0),
+        ),
+    };
     let mut machines = vec![Listed {
         profile: None,
         state: None,
         capacity: here,
+        terminals: terminals(None),
     }];
     for profile in &catalog.profiles {
         let (state, capacity) = match &hub {
@@ -109,11 +138,40 @@ pub(super) fn list(
             profile: Some(profile.clone()),
             state,
             capacity,
+            terminals: terminals(Some(profile.id.as_str())),
         });
     }
     report.catalog = Some(catalog);
     report.machines = Some(machines);
     context.check()
+}
+
+/// How many of the selected Session's terminals run on each machine, by Machine id and `None` for
+/// this computer, as its Server's `query` answer counts them within [`TERMINALS`]; `None` when the
+/// Session does not answer. The command starts no Session.
+fn session_terminals() -> Option<BTreeMap<Option<String>, u32>> {
+    let (base, scope) = crate::local_activation::runtime_location().ok()?;
+    let scope = SessionScope::parse(&scope).ok()?;
+    let session = ModeCheckedLocalSessionRendezvous::validate_mode_checked(&base, scope).ok()?;
+    let result = crate::cli::server_query::read(
+        session.client_socket_path(),
+        Instant::now() + TERMINALS,
+        None,
+    )
+    .ok()?;
+    let total = result
+        .processes()
+        .iter()
+        .find(|process| process.role == ProcessRole::Server)?
+        .terminals;
+    let mut counts = BTreeMap::new();
+    let mut elsewhere = 0_u32;
+    for machine in crate::session_control::machines(&result)? {
+        elsewhere = elsewhere.saturating_add(machine.terminals);
+        counts.insert(Some(machine.machine), machine.terminals);
+    }
+    counts.insert(None, total.saturating_sub(elsewhere));
+    Some(counts)
 }
 
 /// The state of a saved machine that nothing carries.
@@ -226,14 +284,20 @@ impl Listed {
             (Some(_), Some(state)) => json!(state.name().as_str()),
             (Some(_), None) => json!("unknown"),
         };
-        json!({
+        let mut entry = json!({
             "local": self.profile.is_none(),
             "id": self.profile.as_ref().map(|profile| profile.id.as_str()),
             "label": self.profile.as_ref().map(|profile| profile.draft.label.as_str()),
             "color": self.profile.as_ref().map(|profile| profile.color.to_string()),
             "state": state,
             "capacity": self.capacity.as_ref().map_or_else(|| json!("unknown"), capacity_json),
-        })
+        });
+        match self.terminals {
+            Terminals::Withheld => {}
+            Terminals::Unknown => entry["terminals"] = json!("unknown"),
+            Terminals::Counted(count) => entry["terminals"] = json!(count),
+        }
+        entry
     }
 }
 
@@ -257,12 +321,15 @@ fn capacity_json((capacity, sampled_at): &(Capacity, Time)) -> Value {
 /// The text table: this computer as `local`, then each saved machine.
 pub(super) fn text(machines: &[Listed], locale: Locale) -> String {
     let words = CliText::new(locale);
+    let counted = machines
+        .iter()
+        .any(|listed| !matches!(listed.terminals, Terminals::Withheld));
     let rows: Vec<Vec<String>> = machines
         .iter()
         .map(|listed| {
             let free =
                 machine_capacity::summary(listed.capacity.as_ref().map(|(capacity, _)| capacity));
-            match &listed.profile {
+            let mut row = match &listed.profile {
                 None => vec![
                     LOCAL.to_owned(),
                     words.cli_machine_this_computer().to_owned(),
@@ -288,8 +355,18 @@ pub(super) fn text(machines: &[Listed], locale: Locale) -> String {
                         .to_owned(),
                     free,
                 ],
+            };
+            match listed.terminals {
+                Terminals::Withheld => {}
+                Terminals::Unknown => row.push(machine_capacity::UNKNOWN.to_owned()),
+                Terminals::Counted(count) => row.push(count.to_string()),
             }
+            row
         })
         .collect();
-    super::super::present::columns(&words.cli_machine_list_headers(), &rows)
+    let mut headers = words.cli_machine_list_headers().to_vec();
+    if counted {
+        headers.push(words.cli_machine_list_terminals_header());
+    }
+    super::super::present::columns(&headers, &rows)
 }

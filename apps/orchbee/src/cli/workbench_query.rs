@@ -20,8 +20,8 @@ use orchbee_workbench_protocol::{
     ClientContextSelection, ClientNavigationSnapshot, ClientViewAction, ClientViewAvailability,
     ClientViewControl, ClientViewControlStatus, ClientViewIntent, ClientViewObservation,
     ClientViewOutcome, ClientViewPhase, ClientViewRecord, ClientViewSelection,
-    MAXIMUM_CLIENT_SELECTION_CONTEXTS, Snapshot, WorkbenchClientId, WorkbenchRequestId,
-    WorkbenchTerminalContextId,
+    MAXIMUM_CLIENT_SELECTION_CONTEXTS, Snapshot, WorkbenchClientId, WorkbenchPlacement,
+    WorkbenchRequestId, WorkbenchTerminalContextId,
 };
 use serde_json::{Map, Value, json};
 use std::time::{Duration, Instant};
@@ -92,9 +92,11 @@ fn failure(kind: FailureKind, client: &WorkbenchClientId) -> Failure {
         ]))
 }
 
+/// Runs `command`, a Workbench read; a list keeps only the rows on `machine` when one is given.
 pub(crate) fn run(
     command: &QueryCommand,
     selected: Option<&WorkbenchClientId>,
+    machine: Option<&WorkbenchPlacement>,
     format: OutputFormat,
     locale: Locale,
 ) -> Output {
@@ -116,7 +118,15 @@ pub(crate) fn run(
             );
         }
     };
-    let result = execute(command, selected, format, locale, deadline, &mut signals);
+    let result = execute(
+        command,
+        selected,
+        machine,
+        format,
+        locale,
+        deadline,
+        &mut signals,
+    );
     let mut finalization = None;
     let result = match signals.finish() {
         Ok(Finish::Clear) => result,
@@ -229,6 +239,7 @@ fn requested_contexts(
 fn execute(
     command: &QueryCommand,
     selected: Option<&WorkbenchClientId>,
+    machine: Option<&WorkbenchPlacement>,
     format: OutputFormat,
     locale: Locale,
     deadline: Instant,
@@ -238,6 +249,10 @@ fn execute(
     signals.check_before(deadline)?;
     let (mut client, snapshot) = admitted?;
     let projection = results::project(command, &snapshot)?;
+    let projection = match machine {
+        Some(machine) => results::narrow(projection, &snapshot, machine),
+        None => projection,
+    };
     if format == OutputFormat::Text
         && let Projection::PanelList(rows) = &projection
     {

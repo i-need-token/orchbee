@@ -455,6 +455,12 @@ create`, `panel split` and `panel create-terminal --child` make a terminal that 
 way, whatever machine its Workspace is on. `--machine local` places either on this computer.
 `--session` then names this computer's Session, whose catalog resolves the selector by the same
 rule; a selector that names no usable machine fails as a routed command does, nothing submitted.
+`workspace list`, `tab list`, `panel list` and `terminal list` keep only what runs on the machine
+the prefix names, connected or not, or on this computer for `local`: a Workspace by its own machine,
+a Tab by the machine its new terminals open on, a Panel by its main terminal's and a terminal by its
+own; a selector the catalog cannot resolve fails as above. `machine list` adds `terminals`, how many
+of the selected Session's terminals run on each machine as that Session's Server counts them, or
+`unknown` when the Session does not answer within two seconds, as when it is not running.
 Every other command, `server stop` and the `set-machine` commands included, runs on this computer
 with `--machine local` and refuses any other machine as an option it does not take, a usage failure
 (exit 2) before anything is read; help stays local. The rest of this section, the

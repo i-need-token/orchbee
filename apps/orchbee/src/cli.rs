@@ -156,6 +156,7 @@ use crate::invocation::{
 };
 use crate::localization::Locale;
 use crate::presentation::ProcessResult;
+use orchbee_workbench_protocol::{WorkbenchClientId, WorkbenchPlacement};
 
 /// One fully prepared process answer: status code plus already-encoded
 /// streams. `finalization` is the deferred, noncloneable duty the common
@@ -532,7 +533,7 @@ pub(crate) fn query(command: QueryCommand, format: OutputFormat, locale: Locale)
     if execution::admit(execution::Capability::WorkbenchInspection).is_ok()
         && matches!(command, QueryCommand::TerminalList { .. })
     {
-        return terminal_list::run(command, format, locale);
+        return terminal_list::run(command, None, format, locale);
     }
     // Workspace rows also join the Workspace reports, which the Server serves only where the
     // command line admits reports; elsewhere they keep the canonical read.
@@ -552,7 +553,7 @@ pub(crate) fn query(command: QueryCommand, format: OutputFormat, locale: Locale)
                 | QueryCommand::PanelGet(_)
         )
     {
-        let output = workbench_query::run(&command, None, format, locale);
+        let output = workbench_query::run(&command, None, None, format, locale);
         // A list this computer answers for itself also carries the connected machines' answers.
         return if matches!(command, QueryCommand::WorkspaceList { .. }) {
             machines::other_lists::carry(output, &command, format, locale)
@@ -729,12 +730,12 @@ pub(crate) fn query(command: QueryCommand, format: OutputFormat, locale: Locale)
             ),
         },
         QueryCommand::WorkspaceList { .. } => machines::other_lists::carry(
-            network_query(&command, format, locale),
+            network_query(&command, None, format, locale),
             &command,
             format,
             locale,
         ),
-        _ => network_query(&command, format, locale),
+        _ => network_query(&command, None, format, locale),
     }
 }
 
@@ -778,16 +779,62 @@ fn agent_output(
     }
 }
 
-fn network_query(command: &QueryCommand, format: OutputFormat, locale: Locale) -> Output {
+fn network_query(
+    command: &QueryCommand,
+    machine: Option<&WorkbenchPlacement>,
+    format: OutputFormat,
+    locale: Locale,
+) -> Output {
     match query::read_snapshot() {
         Err(failure) => failure_output(failure, Some(format), locale),
         Ok(snapshot) => {
             let source = results::snapshot_source(&snapshot);
             match results::project(command, &snapshot) {
                 Err(failure) => failure_output(failure.source(source), Some(format), locale),
-                Ok(projection) => success_output(projection, source, command, format, locale),
+                Ok(projection) => success_output(
+                    match machine {
+                        Some(machine) => results::narrow(projection, &snapshot, machine),
+                        None => projection,
+                    },
+                    source,
+                    command,
+                    format,
+                    locale,
+                ),
             }
         }
+    }
+}
+
+/// `workspace`, `tab`, `panel` or `terminal list` where remote nodes run, keeping the nodes on the
+/// machine `selector` names: this computer for `local`, else a saved machine, connected or not. A
+/// list read here answers as [`query`] does, or as `client` sees it, from this computer's Session
+/// alone.
+pub(crate) fn narrowed_list(
+    command: QueryCommand,
+    client: Option<&WorkbenchClientId>,
+    format: OutputFormat,
+    selector: &str,
+    locale: Locale,
+) -> Output {
+    query::reads_only();
+    let machine = match machines::routing::listed(selector) {
+        Ok(machine) => machine,
+        Err(refusal) => return machines::routing::refused(refusal, format, locale),
+    };
+    if client.is_some() {
+        return workbench_query::run(&command, client, Some(&machine), format, locale);
+    }
+    let inspection = execution::admit(execution::Capability::WorkbenchInspection).is_ok();
+    if inspection && matches!(command, QueryCommand::TerminalList { .. }) {
+        return terminal_list::run(command, Some(&machine), format, locale);
+    }
+    let reports = !matches!(command, QueryCommand::WorkspaceList { .. })
+        || execution::admit(execution::Capability::Reports).is_ok();
+    if inspection && reports {
+        workbench_query::run(&command, None, Some(&machine), format, locale)
+    } else {
+        network_query(&command, Some(&machine), format, locale)
     }
 }
 

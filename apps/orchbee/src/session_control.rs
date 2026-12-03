@@ -114,7 +114,7 @@ pub(crate) struct SessionMachine {
 
 /// The machines `result` counts terminals on; none when it does not say, or a row falls outside
 /// the grammar.
-fn machines(result: &QueryResult) -> Option<Vec<SessionMachine>> {
+pub(crate) fn machines(result: &QueryResult) -> Option<Vec<SessionMachine>> {
     let machines: Vec<SessionMachine> =
         serde_json::from_value(result.extensions().get(MACHINES)?.clone()).ok()?;
     (machines.len() <= MACHINE_ROWS

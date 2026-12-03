@@ -739,8 +739,8 @@ impl super::CliText {
                 "使用 orchbee --machine <name-or-id> <command> 选择已保存的远程机器；--machine local 表示在这台电脑上运行。拒绝重名、已停用的机器和此版本不支持的连接方式。--file/--stdin 在本地读取，--cwd 指向远端路径。不转发 TUI 或终端流。移除或停用机器不会停止远端会话。",
             ),
             HelpText::MachinePlacementRules => (
-                "Use orchbee --machine <name-or-id> <command> to run what workspace create, tab create, panel split or panel create-terminal --child makes on a saved remote machine, in this computer's session; --machine local runs it on this computer. Other commands take only --machine local. --cwd names a path on that machine. Duplicate names, disabled machines and connection kinds this version does not support are refused.",
-                "使用 orchbee --machine <name-or-id> <command>，让 workspace create、tab create、panel split 或 panel create-terminal --child 新建的终端在已保存的远程机器上运行，仍属于这台电脑的会话；--machine local 表示在这台电脑上运行。其他命令只接受 --machine local。--cwd 指那台机器上的路径。拒绝重名、已停用的机器和此版本不支持的连接方式。",
+                "Use orchbee --machine <name-or-id> <command> to run what workspace create, tab create, panel split or panel create-terminal --child makes on a saved remote machine, in this computer's session; --machine local runs it on this computer. With workspace list, tab list, panel list or terminal list it lists only what runs on that machine, connected or not. Other commands take only --machine local. --cwd names a path on that machine. Duplicate names, and for a creation disabled machines and connection kinds this version does not support, are refused.",
+                "使用 orchbee --machine <name-or-id> <command>，让 workspace create、tab create、panel split 或 panel create-terminal --child 新建的终端在已保存的远程机器上运行，仍属于这台电脑的会话；--machine local 表示在这台电脑上运行。用于 workspace list、tab list、panel list 或 terminal list 时，只列出运行在那台机器上的内容，无论它是否已连接。其他命令只接受 --machine local。--cwd 指那台机器上的路径。拒绝重名；新建时还拒绝已停用的机器和此版本不支持的连接方式。",
             ),
             HelpText::Usage => ("Usage", "用法"),
             HelpText::QuickStart => ("Quick start", "快速开始"),

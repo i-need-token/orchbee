@@ -862,6 +862,15 @@ pub(crate) enum Request {
         command: QueryCommand,
         format: OutputFormat,
     },
+    /// `workspace`, `tab`, `panel` or `terminal list` where remote nodes run, keeping the nodes
+    /// on the machine the `--machine` prefix names, connected or not; with `client`, as that
+    /// Client sees them.
+    NarrowedList {
+        command: QueryCommand,
+        client: Option<WorkbenchClientId>,
+        format: OutputFormat,
+        machine: String,
+    },
     Mutation {
         command: MutationCommand,
         format: OutputFormat,
