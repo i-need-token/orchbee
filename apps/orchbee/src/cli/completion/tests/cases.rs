@@ -63,8 +63,10 @@ pub(crate) const CASES: &[(&str, &str, bool)] = &[
     ("orchbee mach", "machine", true),
     ("orchbee machine ", "add", true),
     ("orchbee help machine ", "disable", true),
-    ("orchbee machine add host --r", "--remote-session", true),
-    ("orchbee machine remove id --r", "--remote-session", false),
+    // Where remote nodes run, as in a test build, a saved machine joins no Session there to name or
+    // stop.
+    ("orchbee machine add host --r", "--remote-session", false),
+    ("orchbee machine remove id --s", "--stop-session", false),
     ("orchbee machine list --j", "--json", false),
     ("orchbee up", "update", true),
     ("orchbee ins", "install", false),

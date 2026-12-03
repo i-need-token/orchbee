@@ -810,13 +810,7 @@ fn a_draft_is_its_owners_alone_until_saved_and_saving_it_keeps_its_link() {
     };
     // `machine add` connects a draft and saves the record once it is online; the link it made
     // outlives the command, which holds no presence, so nothing reconnected it silently.
-    let added = carried.run(&[
-        "machine",
-        "add",
-        "user@host.invalid",
-        "--label=Added",
-        "--remote-session=far",
-    ]);
+    let added = carried.run(&["machine", "add", "user@host.invalid", "--label=Added"]);
     assert_eq!(added.code, Some(0), "{added}");
     assert_eq!(added.document["result"]["committed"], true, "{added}");
     assert_eq!(added.document["result"]["remote"], "ready", "{added}");
@@ -925,80 +919,16 @@ fn a_draft_is_its_owners_alone_until_saved_and_saving_it_keeps_its_link() {
     );
     drop(other);
 
-    // Remove and stop: the far Session, which connecting did not start, is found not running, and
-    // the record goes; Orchbee stays there.
-    let stopped = carried.run(&[
-        "machine",
-        "remove",
-        &added_id,
-        "--stop-session",
-        "--confirm",
-    ]);
-    assert_eq!(stopped.code, Some(0), "{stopped}");
-    assert_eq!(stopped.document["result"]["committed"], true, "{stopped}");
+    // Removing the added Machine ends its link; Orchbee stays there.
+    let removed = carried.run(&["machine", "remove", &added_id]);
+    assert_eq!(removed.code, Some(0), "{removed}");
+    assert_eq!(removed.document["result"]["committed"], true, "{removed}");
     assert!(
         kept.exited(WAIT).is_some(),
         "the removed Machine kept its carrier"
     );
     exit_hub(&endpoint);
     hub.wait_exit(WAIT);
-}
-
-#[test]
-fn remove_and_stop_keeps_the_record_when_the_session_cannot_be_stopped() {
-    let scratch = Scratch::new("mm1-nostop-", None);
-    scratch.write_catalog(1, true);
-    // The stand-in exits at once, so the Machine never comes online and its Session never stops.
-    let output = scratch
-        .client("machine")
-        .args([
-            "remove",
-            FIRST,
-            "--stop-session",
-            "--confirm",
-            "--format=json",
-        ])
-        .output()
-        .unwrap();
-    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_ne!(output.status.code(), Some(0), "{document}");
-    assert_eq!(document["result"]["committed"], false, "{document}");
-    let listed = scratch
-        .client("machine")
-        .args(["list", "--format=json"])
-        .output()
-        .unwrap();
-    let listed: Value = serde_json::from_slice(&listed.stdout).unwrap();
-    assert_eq!(listed["result"]["profiles"][0]["id"], FIRST, "{listed}");
-}
-
-#[test]
-fn remove_and_stop_refuses_an_unreadable_catalog_and_stops_nothing() {
-    let scratch = Scratch::new("mf9-unread-", None);
-    {
-        let mut cache = PrivateCache::acquire(&scratch.data_root().state(), "machines").unwrap();
-        cache.replace("machines.json", b"not json").unwrap();
-    }
-    let output = scratch
-        .client("machine")
-        .args([
-            "remove",
-            FIRST,
-            "--stop-session",
-            "--confirm",
-            "--format=json",
-        ])
-        .output()
-        .unwrap();
-    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_ne!(output.status.code(), Some(0), "{document}");
-    assert_eq!(document["result"]["error"], "invalid-catalog", "{document}");
-    assert_eq!(document["result"]["remote"], "not-contacted", "{document}");
-    assert_eq!(document["result"]["committed"], false, "{document}");
-    assert!(
-        !orchbee_local_ipc::endpoint_exists(&scratch.endpoint()).unwrap(),
-        "the refused removal started a hub"
-    );
 }
 
 #[test]

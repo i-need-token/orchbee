@@ -25,8 +25,8 @@ their versions remain `1`. This terminology boundary preserves Desktop's current
 Unlisted surfaces stay accepted, but help directories, usage advice and completion never name them:
 `server connect` (the byte relay Client shells run), `install`, and `status client` and
 `status server` (which `machine add` runs on a remote computer that may have an older build; see
-[runtime status](native-runtime-status.md)) are unlisted commands whose own `--help` still answers, and `machine add --no-install` and `machine remove --stop-session` are
-unlisted options while they do nothing; a release build leaves `--install` of `machine add` and
+[runtime status](native-runtime-status.md)) are unlisted commands whose own `--help` still answers, and `machine add --no-install` is an
+unlisted option while it does nothing; a release build leaves `--install` of `machine add` and
 `machine connect` unlisted and refuses it as not yet available. The terminal geometry group `--cols`, `--rows`,
 `--cell-width` and `--cell-height` is unlisted on the creation commands (`workspace create`,
 `tab create`, `panel split`, `panel create-terminal`, `worktree create|open`, `plugin panel open`):

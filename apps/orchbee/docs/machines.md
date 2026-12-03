@@ -434,6 +434,12 @@ been sent, the stop itself goes on. The TUI's "Remove and stop remote Session" a
 own confirmation and is offered only while the Machine is `online`, and only where a saved machine
 joins that computer's own Session.
 
+A build where remote nodes run, a development or test build today, joins no Session of the
+machine's own, so nothing names one or stops it: `machine add` takes no `--remote-session` and
+saves `default`, which a release that reads the record joins, and `machine remove` takes neither
+`--stop-session` nor `--confirm`. Each is a usage failure there, as an option the command does not
+take.
+
 ## Command routing contract
 
 `orchbee --machine <id-or-exact-label> <command>` selects an enabled saved machine by the [`<id|label>` rule](#catalog-and-transitions) and never changes the catalog; `--machine local` runs the command on this computer as if the option were absent. Help is local. Local management, installation, TUI, and terminal interactive streams are refused before anything is read, as a usage failure that names the command and points at `orchbee machine --help`, since the option itself is valid. `server stop` is never routed as a command line: with the prefix it is the [remote Session stop](#remote-session-stop), and a far end of this build refuses an older near side's routed `server stop` as not submitted.
