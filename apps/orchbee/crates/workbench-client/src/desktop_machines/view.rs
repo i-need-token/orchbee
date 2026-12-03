@@ -51,9 +51,10 @@ pub(super) fn project(
         "login": projected.login,
         "offer": projected.offer,
         "seen": projected.seen,
-        // Where remote nodes run, the window neither follows nor stops a machine's own Session.
+        // Where remote nodes run, the window neither follows nor stops a machine's own Session, and
+        // a Workspace is never re-created in another computer's Session.
         "joinsSessions": orchbee_machine_hub_client::joins_remote_sessions(),
-        "change": change(locale, facts),
+        "change": orchbee_machine_hub_client::joins_remote_sessions().then(|| change(locale, facts)),
         "add": json!({
             "labels": {
                 "addMachine": locale.machine_manage_text(ManageText::AddMachine),

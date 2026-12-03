@@ -3,7 +3,8 @@
 //! and Agent in one command. Only the machines the hub serving the data root reports online are
 //! asked, in catalog order, one after another under one deadline; a machine that does not answer
 //! is named and never asked again. Each answer stays that machine's own document: its IDs and
-//! compact handles belong to its Session, and `--machine` reaches them.
+//! compact handles belong to its Session, and `--machine` reaches them. A build whose Server runs
+//! remote nodes asks no machine.
 use super::{Context, list};
 use crate::{
     cli::{FailureKind, Output, console_interrupt::ArmedSignals, output},
@@ -62,9 +63,13 @@ pub(crate) fn carry(
 
 /// The command line each machine runs, and what it lists; `None` when no machine is asked. A
 /// list another machine routed here answers for this computer alone, so no two machines that
-/// list each other ask in a circle.
+/// list each other ask in a circle. Where remote nodes run, the Session's own list already holds
+/// what runs on every machine, and no other computer's Session is asked.
 fn arguments(command: &QueryCommand) -> Option<(Listing, Vec<String>)> {
-    if crate::cli::server::routed() || crate::local_activation::selected_session_name().is_some() {
+    if crate::cli::server::routed()
+        || crate::local_activation::selected_session_name().is_some()
+        || !orchbee_machine_hub_client::joins_remote_sessions()
+    {
         return None;
     }
     match command {

@@ -435,12 +435,17 @@ joins that computer's own Session.
 
 `orchbee --machine <id-or-exact-label> <command>` selects an enabled saved machine by the [`<id|label>` rule](#catalog-and-transitions) and never changes the catalog; `--machine local` runs the command on this computer as if the option were absent. Help is local. Local management, installation, TUI, and terminal interactive streams are refused before anything is read, as a usage failure that names the command and points at `orchbee machine --help`, since the option itself is valid. `server stop` is never routed as a command line: with the prefix it is the [remote Session stop](#remote-session-stop), and a far end of this build refuses an older near side's routed `server stop` as not submitted.
 
-A development or test build, whose hub carries `node` channels, does not route `workspace create`:
-with the prefix, the Workspace joins this computer's Session and runs on the machine's
+A development or test build, whose hub carries `node` channels, routes no command and joins no
+other computer's Session. With the prefix, `workspace create` makes a Workspace in this computer's
+Session that runs on the machine's
 [remote node](../../orchbee-server/docs/workspace-terminal-directory.md#remote-nodes), which that
 Session's Server starts through the hub, connecting the Machine as a routed command would.
 `--session` then names this computer's Session, whose catalog resolves the selector by the same
 rule; a selector that names no usable machine fails as a routed command does, nothing submitted.
+Every other command, `server stop` and `workspace set-machine` included, refuses `--machine` as an
+option it does not take, a usage failure (exit 2) before anything is read; help stays local. The
+rest of this section, the [remote Session stop](#remote-session-stop) and the routed lists below
+describe a release build.
 
 The owner is the [machine hub](#machine-hub), not the local IPC transport. The command reaches it
 through the [client owner](#client-owner), attached with neither `presence`, `asks` nor `watch`,
@@ -516,7 +521,8 @@ Session; a merged list would print handles that select this computer's objects. 
 does not answer gets null `source` and `result` and one line on standard error, and the command
 still succeeds on this computer's list; an interrupt ends it with the interrupted route's failure
 and no document. A list another Machine routed here asks no Machine, so two Machines that
-list each other never ask in a circle.
+list each other never ask in a circle. A development or test build asks no Machine: its Session's
+own list holds what runs on every machine, and `result.machines` stays empty.
 
 ## Remote Session stop
 
@@ -582,6 +588,8 @@ The TUI's Change machine, on Windows, macOS and Linux where the TUI reaches save
 - **Failures.** The status line says what a move that did not succeed left: the machine that is not connected, a worktree, a new Workspace beside an old one that could not close, nothing changed, or an outcome Orchbee could not tell.
 
 The desktop window's Change machine keeps these rules: its [machines process](#desktop-machines-process) runs the move as the TUI does, and the sidebar's Workspace menu offers it for the Session on screen, its question as a Dialog and its status at the bottom of the window. The window does not read the worktree marker, so there the command refuses a worktree.
+
+A development or test build, whose Server runs remote nodes, re-creates no Workspace in another computer's Session: neither the TUI nor the desktop window offers this Change machine, and `workspace set-machine` refuses with `service-unavailable`, stage `machine` and reason `unavailable`, before reading anything.
 
 ## Link helper
 

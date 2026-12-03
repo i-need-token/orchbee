@@ -763,7 +763,7 @@ fn connect_carries_one_child_that_reconnects_and_ends_with_disconnect_and_the_hu
     drop(watcher);
 
     // Disconnect ends the carrier and, where remote nodes run, saves the Machine disabled, as
-    // Settings' Disconnect does: a routed command no longer connects it and says how to.
+    // Settings' Disconnect does.
     let disconnected = carried.run(&["machine", "disconnect", FIRST]);
     assert_eq!(disconnected.code, Some(0), "{disconnected}");
     assert_eq!(
@@ -775,17 +775,6 @@ fn connect_carries_one_child_that_reconnects_and_ends_with_disconnect_and_the_hu
         carried.state().machines,
         [(FIRST.to_owned(), "disabled".to_owned())]
     );
-    let refused = carried.run(&["--machine", FIRST, "terminal", "list"]);
-    assert_eq!(refused.code, Some(3), "{refused}");
-    assert_eq!(
-        refused.document["failure"]["details"]["reason"], "disabled-machine",
-        "{refused}"
-    );
-    assert!(
-        children(&hub).is_empty(),
-        "a routed command connected a disconnected machine"
-    );
-
     // Connect saves it enabled again and connects it; the hub's exit ends the carrier it holds.
     let connected = carried.run(&["machine", "connect", FIRST]);
     assert_eq!(connected.code, Some(0), "{connected}");
@@ -1109,193 +1098,6 @@ fn a_far_end_that_closes_at_once_is_a_machine_state_not_a_hub_failure() {
 }
 
 #[test]
-fn routed_commands_share_one_carrier_answer_as_the_far_side_and_end_definitely_with_it() {
-    let carried = Carried::new("mr1-route-", false);
-    let endpoint = carried.endpoint();
-    assert!(!orchbee_local_ipc::endpoint_exists(&endpoint).unwrap());
-
-    // The first routed command starts the hub and connects the Machine before it runs, and the
-    // connection starts the far Session.
-    let first = carried.run(&["--machine", FIRST, "terminal", "list"]);
-    assert_eq!(first.code, Some(0), "{first}");
-    let hub = Hub::observe(query_pid(&endpoint));
-    let child = one_child(&hub, None);
-    let relaunched = standard_helper(&child);
-    let helper = relaunched.as_ref().unwrap_or(&child);
-
-    // A Workspace of the far Session gives the routed commands a terminal to read there. A routed
-    // `workspace create` would create it in this Session on the Machine's node instead. It comes
-    // only now: this test's own commands run with its token, so on an elevated runner a far Session
-    // they started first would be an elevated one, which refuses the standard helper.
-    let work = carried.fixture.path("work");
-    let mut words = vec![
-        "workspace",
-        "create",
-        "--label",
-        "routed",
-        "--cwd",
-        &work,
-        "--no-focus",
-    ];
-    let environment = carried.fixture.terminal_environment();
-    words.extend(environment.iter().map(String::as_str));
-    let created = carried.far(&words);
-    assert_eq!(created.code, Some(0), "{created}");
-    let panel = created.document["result"]["workspace"]["result"]["panelId"].clone();
-
-    // A routed command reads the far Session as the same command run there does.
-    let routed = carried.run(&["--machine", FIRST, "terminal", "list"]);
-    let far = carried.far(&["terminal", "list"]);
-    assert_eq!(routed.code, Some(0), "{routed}");
-    assert_eq!(routed.code, far.code, "{far}");
-    let terminals = |run: &session::Run| -> Vec<Value> {
-        let mut identities: Vec<Value> = run.document["result"]["terminals"]
-            .as_array()
-            .unwrap_or_else(|| panic!("{run}"))
-            .iter()
-            .map(|terminal| terminal["terminalId"].clone())
-            .collect();
-        identities.sort_by_key(ToString::to_string);
-        identities
-    };
-    assert_eq!(terminals(&routed), terminals(&far));
-    let terminal = routed.document["result"]["terminals"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|terminal| terminal["boundTo"]["panelId"] == panel)
-        .and_then(|terminal| terminal["terminalId"].as_str())
-        .unwrap_or_else(|| panic!("{routed}"))
-        .to_owned();
-    // A refusal keeps its status, document and text exactly.
-    let missing = ["terminal", "read", "@terminal:0x7ffffffe"];
-    let routed = carried.output(&[&["--machine", FIRST][..], &missing[..]].concat());
-    let far = carried.far_output(&missing);
-    assert_ne!(routed.status.code(), Some(0));
-    assert_eq!(routed.status.code(), far.status.code());
-    assert_eq!(routed.stdout, far.stdout);
-    assert_eq!(routed.stderr, far.stderr);
-    assert_eq!(
-        one_child(&hub, None).pid,
-        child.pid,
-        "a command started a child"
-    );
-
-    // Ending the carrier while the far command runs ends the routed command with a definite
-    // failure; the far command may have run, so its outcome is unknown, which exits 8. The far
-    // command is a child of the helper that serves the link. Ending the carrier's root ends the
-    // carrier: the hub then terminates the rest of its Job, a relaunched helper included.
-    let before: Vec<u32> = children(helper).iter().map(|process| process.pid).collect();
-    let mut waiting = carried
-        .command(&[
-            "--machine",
-            FIRST,
-            "terminal",
-            "wait-output",
-            &terminal,
-            "--match",
-            "MR1-NEVER-PRINTED",
-            "--after",
-            "now",
-            "--timeout",
-            "20000",
-            "--format=json",
-        ])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let deadline = Instant::now() + WAIT;
-    while children(helper)
-        .iter()
-        .all(|process| before.contains(&process.pid))
-    {
-        assert!(Instant::now() < deadline, "the far command never started");
-        thread::sleep(Duration::from_millis(20));
-    }
-    child.terminate_checked();
-    let ended = Instant::now();
-    let finished = loop {
-        if let Some(status) = waiting.try_wait().unwrap() {
-            break status;
-        }
-        if ended.elapsed() > WAIT {
-            let _ = waiting.kill();
-            panic!("the routed command outlived its carrier");
-        }
-        thread::sleep(Duration::from_millis(20));
-    };
-    let mut stdout = Vec::new();
-    waiting
-        .stdout
-        .take()
-        .unwrap()
-        .read_to_end(&mut stdout)
-        .unwrap();
-    let document: Value = serde_json::from_slice(&stdout).unwrap();
-    assert_eq!(finished.code(), Some(8), "{document}");
-    assert_eq!(document["failure"]["details"]["remoteOutcome"], "unknown");
-    eprintln!(
-        "carrier ended: the routed command failed after {:?}",
-        ended.elapsed()
-    );
-
-    // The Machine reconnects by itself, and the next routed command runs over the new carrier.
-    let again = carried.run(&["--machine", FIRST, "terminal", "list"]);
-    assert_eq!(again.code, Some(0), "{again}");
-    one_child(&hub, Some(child.pid));
-}
-
-/// Commands whose path operand names the home, and what the usage failure of an invalid home names.
-/// `workspace create` is routed only where remote nodes do not run, which no test build is.
-const HOME_PATH_COMMANDS: &[(&[&str], &str)] = &[
-    (&["plugin", "link", r"~\remote"], "<path>"),
-    (&["worktree", "list", "--cwd", r"~\remote"], "USERPROFILE"),
-    (&["worktree", "create", "--cwd", r"~\remote"], "USERPROFILE"),
-    (
-        &["worktree", "create", "--path", r"~\remote"],
-        "USERPROFILE",
-    ),
-    (&["worktree", "open", "--path", r"~\remote"], "USERPROFILE"),
-];
-
-/// A path operand reaches the far side as written, and the far business process resolves it
-/// against the far home. This side's home is valid and the far end's is not, so only a resolution
-/// there fails; it fails as the far command's usage failure, names the variable and never its
-/// value, and creates nothing in the far profile.
-#[test]
-fn a_routed_home_path_is_resolved_by_the_far_business_process_against_the_far_home() {
-    let mut carried = Carried::new("mr1-home-", false);
-    let far_profile = PathBuf::from(carried.fixture.path("farprofile"));
-    let root = carried.root.path().as_os_str().to_owned();
-    carried.far_environment(&[
-        ("USERPROFILE", OsString::from("private-invalid-home")),
-        ("ORCHBEE_HOME", root),
-        ("APPDATA", far_profile.join("roaming").into_os_string()),
-        ("LOCALAPPDATA", far_profile.join("local").into_os_string()),
-    ]);
-    let connected = carried.run(&["machine", "connect", FIRST]);
-    assert_eq!(connected.code, Some(0), "{connected}");
-    for (command, expected) in HOME_PATH_COMMANDS {
-        let routed = carried.output(&[&["--machine", FIRST][..], command].concat());
-        let diagnostic = String::from_utf8_lossy(&routed.stderr);
-        assert_eq!(routed.status.code(), Some(2), "{command:?}: {diagnostic}");
-        let document: Value = serde_json::from_slice(&routed.stdout)
-            .unwrap_or_else(|_| panic!("{command:?}: {diagnostic}"));
-        assert_eq!(
-            document["failure"]["kind"], "invalid-usage",
-            "{command:?}: {document}"
-        );
-        assert!(diagnostic.contains(expected), "{command:?}: {diagnostic}");
-        assert!(
-            !diagnostic.contains("private-invalid-home"),
-            "{command:?}: {diagnostic}"
-        );
-    }
-    assert!(!far_profile.exists(), "the far side wrote profile data");
-}
-
-#[test]
 fn a_session_stream_through_the_hub_carries_both_ways_and_its_client_leaving_keeps_the_machine() {
     let carried = Carried::new("mr1-stream-", false);
     let connected = carried.run(&["machine", "connect", FIRST]);
@@ -1353,8 +1155,8 @@ fn a_session_stream_through_the_hub_carries_both_ways_and_its_client_leaving_kee
 
     // The client goes away with the stream open: the hub and the Machine stay usable.
     drop(client);
-    let routed = carried.run(&["--machine", FIRST, "status", "server"]);
-    assert_eq!(routed.code, Some(0), "{routed}");
+    let connected = carried.run(&["machine", "connect", FIRST]);
+    assert_eq!(connected.code, Some(0), "{connected}");
     assert_eq!(
         carried.state().machines,
         [(FIRST.to_owned(), "online".to_owned())]
@@ -2462,35 +2264,6 @@ fn recorded_worker(node: &Path) -> Option<u32> {
         .map(|pid| u32::try_from(pid).unwrap())
 }
 
-#[test]
-fn a_remote_stop_asks_the_hub_only_once_confirmed_and_reports_the_far_session_outcome() {
-    let carried = Carried::new("rc1-stop-", false);
-    let endpoint = carried.endpoint();
-
-    // A test build refuses a stop without `--confirm` before any hub is started or asked.
-    let refused = carried.run(&["--machine", FIRST, "server", "stop"]);
-    assert_eq!(refused.code, Some(2), "{refused}");
-    assert!(!orchbee_local_ipc::endpoint_exists(&endpoint).unwrap());
-
-    // The stop starts the hub and brings the Machine online, which starts the far Session, then
-    // stops that Session; the next finds none running.
-    for (outcome, code) in [("stopped", 0), ("not-running", 4)] {
-        let run = carried.run(&["--machine", FIRST, "server", "stop", "--confirm"]);
-        assert_eq!(run.code, Some(code), "{run}");
-        assert_eq!(
-            run.document["schema"], "orchbee.machine.server-stop",
-            "{run}"
-        );
-        assert_eq!(run.document["result"]["outcome"], outcome, "{run}");
-        assert_eq!(run.document["result"]["machine"]["id"], FIRST, "{run}");
-        assert_eq!(run.document["result"]["machine"]["session"], "far", "{run}");
-    }
-    assert_eq!(
-        carried.state().machines,
-        [(FIRST.to_owned(), "online".to_owned())]
-    );
-}
-
 /// A real local runtime whose saved machine `FIRST`, named `user@host.invalid` with the remote
 /// Session `far`, the hub carries through the stand-in: the Client under test as the far end, so no
 /// `ssh` starts and nothing is contacted. The stand-in receives no `ORCHBEE_*` variable, so the far
@@ -2642,36 +2415,6 @@ impl Carried {
         }
     }
 
-    fn output(&self, words: &[&str]) -> Output {
-        self.command(words).arg("--format=json").output().unwrap()
-    }
-
-    /// The CLI under test run in the far Session itself, which lives in the default runtime base.
-    fn far_command(&self, words: &[&str]) -> Command {
-        let mut command = self
-            .fixture
-            .command(&[&["--session", "far"][..], words].concat());
-        command
-            .env_remove("ORCHBEE_RUNTIME_BASE")
-            .arg("--format=json");
-        command
-    }
-
-    fn far(&self, words: &[&str]) -> session::Run {
-        let output = self.far_command(words).output().unwrap();
-        session::Run {
-            words: words.join(" "),
-            code: output.status.code(),
-            elapsed: Duration::ZERO,
-            document: serde_json::from_slice(&output.stdout).unwrap_or_default(),
-            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
-        }
-    }
-
-    fn far_output(&self, words: &[&str]) -> Output {
-        self.far_command(words).output().unwrap()
-    }
-
     fn state(&self) -> State {
         State::parse(&self.command(&["--machine-hub-state"]).output().unwrap())
     }
@@ -2799,33 +2542,6 @@ fn another_child(hub: &Hub, known: &[u32]) -> Hub {
             Instant::now() < deadline,
             "the hub has {} new live children",
             live.len()
-        );
-        thread::sleep(Duration::from_millis(100));
-    }
-}
-
-/// The helper a carrier's root process relaunched to serve its link, or `None` when the root
-/// serves it. A helper whose token fails the standard-rights gate only relays the status of the
-/// one child it starts with a standard token, and that child serves the link and runs its routed
-/// commands. The root inherits this test's token through the client and the hub, so the test's own
-/// token decides: elevated, as on GitHub's runner, the root relaunches; at Medium it does not.
-fn standard_helper(root: &Hub) -> Option<Hub> {
-    if orchbee_local_runtime::token_rights().unwrap().is_standard() {
-        return None;
-    }
-    let deadline = Instant::now() + WAIT;
-    loop {
-        let mut helpers: Vec<Hub> = children(root)
-            .into_iter()
-            .filter(|child| child.image().ends_with(&CohortArtifact::Client.file_name()))
-            .collect();
-        if helpers.len() == 1 {
-            return helpers.pop();
-        }
-        assert!(
-            Instant::now() < deadline,
-            "the elevated helper has {} standard helpers",
-            helpers.len()
         );
         thread::sleep(Duration::from_millis(100));
     }

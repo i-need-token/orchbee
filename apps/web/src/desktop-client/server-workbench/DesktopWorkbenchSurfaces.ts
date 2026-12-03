@@ -407,7 +407,8 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 						action: connects(chosen.action) ? chosen.action.label : null,
 						...chosen.card,
 					};
-		const change = view === null ? null : changeOf(view, shown);
+		const change =
+			view === null || view.change === null ? null : changeOf(view, view.change, shown);
 		// Most publications change no name or membership, so the sidebar redraws only when one does.
 		const key = JSON.stringify({ card, change, list, onScreen });
 		if (key === this.#key) return;
@@ -476,11 +477,12 @@ function shownWorkspace(surface: DesktopWorkbenchSurface): string | null {
  */
 function changeOf(
 	view: TerminalSettingsMachinesView,
+	change: NonNullable<TerminalSettingsMachinesView['change']>,
 	shown: string | null,
 ): NonNullable<WorkbenchOtherMachinesSnapshot['change']> {
 	const here = shown ?? LOCAL_MACHINE;
 	const rows: WorkbenchMachineChangeRow[] = [];
-	for (const { band, machine } of view.change.rows) {
+	for (const { band, machine } of change.rows) {
 		const id = machine ?? LOCAL_MACHINE;
 		const saved =
 			machine === null ? undefined : view.machines.find((row) => row.machine === machine);
@@ -490,11 +492,11 @@ function changeOf(
 			current: id === here,
 			disabled: band === 'unusable',
 			machine: id,
-			name: saved?.label ?? view.change.labels.here,
+			name: saved?.label ?? change.labels.here,
 			trailing: saved === undefined ? view.local.summary : trailingOf(saved),
 		});
 	}
-	const { find, heading, manage, noMatch, note, title } = view.change.labels;
+	const { find, heading, manage, noMatch, note, title } = change.labels;
 	return {
 		labels: { find, heading, manage, noMatch, note, title },
 		moving: view.move.pending !== null || view.move.question !== null,

@@ -73,7 +73,8 @@
 								"target-too-old",
 								"step-failed",
 								"confirmation-required",
-								"cancelled"
+								"cancelled",
+								"unavailable"
 							]
 						},
 						"machine": {

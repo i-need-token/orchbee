@@ -33,6 +33,9 @@ pub(crate) enum ChangeLine<'a> {
     NotConnected { machine: &'a str },
     /// A Workspace in a linked worktree stays with its repository.
     Worktree,
+    /// This build places work on machines through the Session's own remote nodes, and moves no
+    /// Workspace to another computer's Session.
+    Unavailable { workspace: &'a str },
     /// The Workspace's Project has an identity only its own Session knows.
     ProjectNotShareable { workspace: &'a str },
     /// The machine the Workspace goes to cannot take its Project's identity.
@@ -150,6 +153,13 @@ impl super::CliText {
                 "A worktree stays with its repository.\n".to_owned()
             }
             (Locale::ZhCn, ChangeLine::Worktree) => "工作树跟着它的仓库，不能换机器。\n".to_owned(),
+            (Locale::EnUs, ChangeLine::Unavailable { workspace }) => format!(
+                "This build can't change the machine of {} yet.\n",
+                unquoted(workspace)
+            ),
+            (Locale::ZhCn, ChangeLine::Unavailable { workspace }) => {
+                format!("这个版本暂时还不能更换 {} 的机器。\n", unquoted(workspace))
+            }
             (Locale::EnUs, ChangeLine::ProjectNotShareable { workspace }) => format!(
                 "The Project of {} was made by an older Orchbee and can't be shared with another computer yet.\n",
                 unquoted(workspace)

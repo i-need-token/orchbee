@@ -121,18 +121,13 @@ pub(super) fn parse(tokens: Vec<String>) -> Result<SelectedRequest, ParseFailure
         ));
     }
     let mut selected = scan(arguments.clone())?;
+    if !orchbee_machine_hub_client::joins_remote_sessions() {
+        return placed(selected, selector, &arguments);
+    }
     // Here `--machine` names the machine that holds the Workspace; the change itself runs on this
     // computer and asks each machine in turn, so `--session` still names this computer's Session.
     if let Request::WorkspaceSetMachine(change) = &mut selected.request {
         change.from = Some(selector);
-        return Ok(selected);
-    }
-    // Where remote nodes run, a Workspace created on a machine stays in this computer's Session and
-    // runs on that machine's node, so `--session` still names this computer's Session.
-    if orchbee_machine_hub_client::nodes()
-        && let Request::WorkspaceCreation { command, .. } = &mut selected.request
-    {
-        command.machine = Some(selector);
         return Ok(selected);
     }
     let envelope = selection_envelope(format_envelope(&arguments)?);
@@ -216,6 +211,30 @@ pub(super) fn parse(tokens: Vec<String>) -> Result<SelectedRequest, ParseFailure
             input,
         }),
     })
+}
+
+/// `--machine` where remote nodes run: what the command creates runs on that machine's node, in
+/// this computer's Session, so `--session` still names this computer's Session. No command is
+/// forwarded to another computer, and a command that creates nothing refuses the option.
+fn placed(
+    mut selected: SelectedRequest,
+    selector: String,
+    arguments: &[String],
+) -> Result<SelectedRequest, ParseFailure> {
+    match &mut selected.request {
+        Request::WorkspaceCreation { command, .. } => {
+            command.machine = Some(selector);
+            Ok(selected)
+        }
+        Request::Help(_) | Request::RootHelp | Request::Withheld(_) => Ok(selected),
+        _ => Err(usage_with(
+            UsageReason::UnexpectedOption {
+                context: scan::command_context(arguments),
+                option: "--machine",
+            },
+            selection_envelope(format_envelope(arguments)?),
+        )),
+    }
 }
 
 /// Takes `--machine <selector>` or `--machine=<selector>` from anywhere before `--`, as `--session`

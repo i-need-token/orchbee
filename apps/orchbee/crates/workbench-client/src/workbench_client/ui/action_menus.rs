@@ -181,6 +181,14 @@ fn action_availability(
     {
         return ActionAvailability::Hidden;
     }
+    // Where remote nodes run, a Workspace is never re-created in another computer's Session.
+    if matches!(
+        action,
+        MenuAction::ChangeMachine | MenuAction::MoveToMachine(_)
+    ) && !orchbee_machine_hub_client::joins_remote_sessions()
+    {
+        return ActionAvailability::Hidden;
+    }
     // The global row moves the Workspace in use.
     if matches!(target, Target::Global)
         && action == MenuAction::ChangeMachine

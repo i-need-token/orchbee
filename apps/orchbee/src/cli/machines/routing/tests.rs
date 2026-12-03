@@ -225,6 +225,8 @@ fn wire_rejects_extra_authority_and_preserves_binary_input_and_failed_exit() {
     };
     let bytes = serde_json::to_vec(&packet).unwrap();
     assert_eq!(admitted(&bytes).1, [0, 255, 13, 10]);
+    // None of these runs: each is refused outright, or answered with its usage failure where the
+    // build gives `--machine` no route.
     for args in [
         vec!["--machine=x", "workspace", "list"],
         vec!["--machine-link"],
@@ -234,7 +236,13 @@ fn wire_rejects_extra_authority_and_preserves_binary_input_and_failed_exit() {
     ] {
         let mut value = serde_json::to_value(&packet).unwrap();
         value["arguments"] = serde_json::json!(args);
-        assert!(admit_packet(&serde_json::to_vec(&value).unwrap()).is_none());
+        assert!(
+            !matches!(
+                admit_packet(&serde_json::to_vec(&value).unwrap()),
+                Some(Admission::Run(..))
+            ),
+            "{args:?}"
+        );
     }
     for (member, value) in [
         ("executable", serde_json::json!("cmd.exe")),

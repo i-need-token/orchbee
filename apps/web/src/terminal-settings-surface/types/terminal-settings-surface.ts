@@ -205,7 +205,10 @@ export interface TerminalSettingsMachinesView {
 	};
 	readonly added: string | null;
 	readonly catalog: 'read' | 'unreadable';
-	/** Change machine's words, and its list in the order it takes when it opens. */
+	/**
+	 * Change machine's words, and its list in the order it takes when it opens; null where remote
+	 * nodes run, which never re-create a Workspace in another computer's Session.
+	 */
 	readonly change: {
 		readonly labels: {
 			readonly find: string;
@@ -221,7 +224,7 @@ export interface TerminalSettingsMachinesView {
 			readonly band: 'login' | 'low' | 'room' | 'unusable';
 			readonly machine: string | null;
 		}[];
-	};
+	} | null;
 	/** Why no machine connection is reached, or null. */
 	readonly hub: string | null;
 	/**

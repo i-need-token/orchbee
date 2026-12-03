@@ -359,7 +359,7 @@ Setup retains the current source and focus, checks the original menu deadline at
 bounded preparation without timing optional human editing.
 
 Workspace menus lead with Start Agent ▸ while an Agent can start, then contain Move to Project ▸,
-Change machine ▸ where the TUI reaches saved machines, Rename Workspace (shown as Rename), a
+Change machine ▸ where a release build's TUI reaches saved machines, Rename Workspace (shown as Rename), a
 separated Worktree section and a separated close section. Start Agent ▸ lists the new-Tab menu's
 Agents, fixed when the menu opens; a row starts that Agent in a new Tab of the addressed Workspace,
 which it selects first when another Workspace is current. The row is absent while no Agent is found.

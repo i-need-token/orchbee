@@ -111,23 +111,25 @@ const ViewSchema = z.strictObject({
 	}),
 	added: z.string().nullable(),
 	catalog: z.enum(['read', 'unreadable']),
-	change: z.strictObject({
-		labels: z.strictObject({
-			find: z.string(),
-			heading: z.string(),
-			here: z.string(),
-			manage: z.string(),
-			noMatch: z.string(),
-			note: z.string(),
-			title: z.string(),
-		}),
-		rows: z.array(
-			z.strictObject({
-				band: z.enum(['login', 'low', 'room', 'unusable']),
-				machine: z.string().nullable(),
+	change: z
+		.strictObject({
+			labels: z.strictObject({
+				find: z.string(),
+				heading: z.string(),
+				here: z.string(),
+				manage: z.string(),
+				noMatch: z.string(),
+				note: z.string(),
+				title: z.string(),
 			}),
-		),
-	}),
+			rows: z.array(
+				z.strictObject({
+					band: z.enum(['login', 'low', 'room', 'unusable']),
+					machine: z.string().nullable(),
+				}),
+			),
+		})
+		.nullable(),
 	hub: z.string().nullable(),
 	joinsSessions: z.boolean(),
 	local: CapacitySchema,

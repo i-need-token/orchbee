@@ -255,6 +255,16 @@ fn execute(
 ) -> Result<Output, Box<Refused>> {
     let words = CliText::new(locale);
     let operand = change.workspace.as_str();
+    // Where remote nodes run, a Workspace stays in this computer's Session; it is never re-created
+    // in another computer's.
+    if !orchbee_machine_hub_client::joins_remote_sessions() {
+        return Err(Refused::new(
+            "machine",
+            "unavailable",
+            FailureKind::ServiceUnavailable,
+            words.cli_set_machine(&ChangeLine::Unavailable { workspace: operand }),
+        ));
+    }
     let here = |selector: Option<&str>| selector.is_none_or(names_this_computer);
     let catalog = if here(change.from.as_deref()) && here(Some(&change.to)) {
         None
