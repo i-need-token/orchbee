@@ -462,6 +462,17 @@ correlation is mandatory, and the read changes no Workbench state. The
 [schema and shared corpus](../../schemas/workbench/README.md#workspace-idle-reads) cover both Rust
 and TypeScript; the [Server](../../apps/orchbee-server/docs/terminal-tab-close.md#workspace-idle-check) owns the evidence.
 
+## Machine release
+
+`WorkbenchMachineReleaseRequest`/`WorkbenchMachineReleaseResult` add `workbench.machine-release` and
+its `.result`, OBWP kinds 83/84. The request names one saved `machine`, which the Client removes
+next; a `MachineReleaseOutcome` is `Released` with how many of the Session's `terminals` ran there
+and whether they `ended`, `Unavailable` where the Server runs no remote nodes, or `Denied`. Both
+frames keep the 16 KiB intent cap, and `WorkbenchMachineReleaseResult::answers` correlates the
+result with its request. The [schema and shared corpus](../../schemas/workbench/README.md#machine-release)
+cover both Rust and TypeScript; the [Server](../../apps/orchbee-server/README.md#remote-node-loss)
+owns the release.
+
 ## Plugin overlay observation and Client return identity
 
 Read-only `PanelObserve` carries exact `PluginPaneInfo`; `PanelObserved` echoes it with a nonzero canonical revision and a boolean settlement fact. Correlation includes selector, context/Tab/Panel/Presentation and binding. It grants no lifecycle mutation. Private Client `Overlay` control carries the created bound member, exact nullable return member and previous zoom. Validation rejects self-return identities; Applied requires the requested focused member, zoom and multiple leaves. Required nullability and semantic failures share the Rust/TypeScript corpus. [Windows plugins](../../apps/orchbee/docs/windows-plugins.md#overlay-lifecycle-model) owns runtime records, observation cleanup and canonical Close. These extensions require the matched native cohort and add no Desktop command.

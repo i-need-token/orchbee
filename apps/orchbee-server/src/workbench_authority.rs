@@ -188,6 +188,7 @@ impl TryFrom<WorkbenchRequest> for WorkbenchReadOrNavigationRequest {
             | WorkbenchRequest::TabDuplicate(_)
             | WorkbenchRequest::SessionStop(_)
             | WorkbenchRequest::UpdateCheck(_)
+            | WorkbenchRequest::MachineRelease(_)
             | WorkbenchRequest::Configuration(_)
             | WorkbenchRequest::CloseOperationRead(_)
             | WorkbenchRequest::Settings(_)

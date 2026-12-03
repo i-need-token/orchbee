@@ -1,0 +1,207 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "request",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.machine-release",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"machine": "0000000000000000000000000000000a"
+			}
+		},
+		{
+			"name": "released",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.machine-release.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "released",
+					"terminals": 3,
+					"ended": true
+				}
+			}
+		},
+		{
+			"name": "released-unreached",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.machine-release.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "released",
+					"terminals": 2,
+					"ended": false
+				}
+			}
+		},
+		{
+			"name": "unavailable",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.machine-release.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "unavailable"
+				}
+			}
+		},
+		{
+			"name": "denied",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.machine-release.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "denied"
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "missing-machine",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.machine-release",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001"
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "local-machine",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.machine-release",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"machine": "local"
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "uppercase-machine",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.machine-release",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"machine": "0000000000000000000000000000000A"
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "unknown-request-field",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.machine-release",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"machine": "0000000000000000000000000000000a"
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "older-protocol",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.machine-release",
+				"protocolVersion": 0,
+				"requestId": "00000000000000000000000000000001",
+				"machine": "0000000000000000000000000000000a"
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "unknown-outcome",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.machine-release.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "rejected"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "released-without-count",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.machine-release.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "released",
+					"ended": true
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "negative-count",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.machine-release.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "released",
+					"terminals": -1,
+					"ended": true
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "unavailable-with-field",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.machine-release.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "unavailable",
+					"terminals": 0
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "unknown-result-field",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.machine-release.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "denied"
+				},
+				"machine": "0000000000000000000000000000000a"
+			},
+			"boundary": "schema"
+		}
+	],
+	"validJson": [
+		{
+			"name": "request-field-order",
+			"direction": "request",
+			"json": "{\"machine\":\"0000000000000000000000000000000a\",\"requestId\":\"00000000000000000000000000000001\",\"protocolVersion\":1,\"kind\":\"workbench.machine-release\"}",
+			"canonical": {
+				"kind": "workbench.machine-release",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"machine": "0000000000000000000000000000000a"
+			}
+		}
+	]
+}

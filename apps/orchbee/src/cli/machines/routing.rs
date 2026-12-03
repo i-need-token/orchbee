@@ -257,8 +257,9 @@ fn kind(error: Error) -> FailureKind {
             FailureKind::Incompatible
         }
         Error::Timeout => FailureKind::Timeout,
-        // Only `machine remove --stop-session` stops a Session; a routed command never does.
-        Error::SessionStopFailed => FailureKind::InternalFailure,
+        // Only `machine remove` stops a Session or releases a machine; a routed command never
+        // does.
+        Error::SessionStopFailed | Error::ReleaseFailed => FailureKind::InternalFailure,
         Error::PhysicalUnknown => FailureKind::OutcomeUnknown,
         Error::Cancelled => FailureKind::Cancelled,
         Error::Internal => FailureKind::InternalFailure,

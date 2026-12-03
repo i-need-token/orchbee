@@ -30,10 +30,12 @@ pub(crate) enum MachineCommand {
         color: MachineColor,
     },
     /// With `stop_session`, the remote Session stops first and the record goes only if it did.
+    /// Where remote nodes run, the Session releases the machine first, ending its terminals there.
     Remove {
         machine: String,
         stop_session: bool,
-        /// Whether `--confirm` was given; a release build refuses it at admission.
+        /// Whether `--confirm` was given: where remote nodes run it confirms the removal, which it
+        /// requires; otherwise the stop, which a release build refuses it for at admission.
         confirm: bool,
     },
     Enable {
@@ -189,6 +191,17 @@ pub(super) fn parse(
                 // Present: `set-color` without it was refused above.
                 color: color.unwrap_or(MachineColor::DEFAULT),
             },
+            // Removing the machine ends the Session's terminals there, so it is confirmed.
+            "remove" if !orchbee_machine_hub_client::joins_remote_sessions() => {
+                if !options.confirm {
+                    return Err(missing_required(context, "'--confirm'", envelope));
+                }
+                MachineCommand::Remove {
+                    stop_session: false,
+                    confirm: true,
+                    machine,
+                }
+            }
             "remove" => {
                 let stop_session = seen("--stop-session");
                 // Stopping the remote Session ends its terminals: it is confirmed as `server stop`

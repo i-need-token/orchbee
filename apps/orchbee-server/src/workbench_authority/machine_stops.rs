@@ -38,12 +38,14 @@ pub(super) struct StoredMachineStop {
 #[serde(rename_all = "kebab-case")]
 enum StoredReason {
     Reclaimed,
+    Removed,
 }
 
 impl From<TerminalRuntimeStopReason> for StoredReason {
     fn from(reason: TerminalRuntimeStopReason) -> Self {
         match reason {
             TerminalRuntimeStopReason::Reclaimed => Self::Reclaimed,
+            TerminalRuntimeStopReason::Removed => Self::Removed,
         }
     }
 }
@@ -52,6 +54,7 @@ impl From<StoredReason> for TerminalRuntimeStopReason {
     fn from(reason: StoredReason) -> Self {
         match reason {
             StoredReason::Reclaimed => Self::Reclaimed,
+            StoredReason::Removed => Self::Removed,
         }
     }
 }

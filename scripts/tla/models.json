@@ -179,6 +179,8 @@
 				"SessionStarts",
 				"SessionDeletes",
 				"Reclaim",
+				"Remove",
+				"StartRefused",
 				"Drop",
 				"WorkerLeaves",
 				"Restart"

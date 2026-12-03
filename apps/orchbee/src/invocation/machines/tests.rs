@@ -25,9 +25,10 @@ fn machine_grammar_is_complete_before_any_effect() {
         }
     ));
     let id = "11111111111111111111111111111111";
-    for verb in ["enable", "disable", "remove"] {
+    for verb in ["enable", "disable"] {
         assert!(parse(&["machine", verb, id]).is_ok());
     }
+    assert!(parse(&["machine", "remove", id, "--confirm"]).is_ok());
     assert!(parse(&["machine", "rename", id, "--label", "renamed"]).is_ok());
     assert!(matches!(
         parse(&["machine", "--help"]).unwrap(),
@@ -79,11 +80,11 @@ fn machine_grammar_is_complete_before_any_effect() {
         ],
         vec!["machine", "enable", id, "--json"],
         // Where remote nodes run, as in a test build, a saved machine joins no Session there to
-        // name or stop.
+        // name or stop, and removing it ends the Session's terminals on it.
         vec!["machine", "add", "host", "--remote-session", "work"],
         vec!["machine", "remove", id, "--stop-session", "--confirm"],
         vec!["machine", "remove", id, "--stop-session"],
-        vec!["machine", "remove", id, "--confirm"],
+        vec!["machine", "remove", id],
     ] {
         assert!(parse(&args).is_err(), "{args:?}");
     }

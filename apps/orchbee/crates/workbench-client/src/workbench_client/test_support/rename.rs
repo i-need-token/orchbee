@@ -114,6 +114,7 @@ impl RenameServer {
                             | WorkbenchRequest::TabDuplicate(_)
                             | WorkbenchRequest::SessionStop(_)
                             | WorkbenchRequest::UpdateCheck(_)
+                            | WorkbenchRequest::MachineRelease(_)
                             | WorkbenchRequest::LaunchProfileCatalogRead(_) => {
                                 return Err(io::Error::other(
                                     "Rename unexpectedly issued a non-command request",

@@ -98,6 +98,7 @@ export const projectedTerminalMessages = defineMessages({
 	machineDisconnectedDescription: message('terminal.projected.machine.disconnectedDescription'),
 	machineGivenUpDescription: message('terminal.projected.machine.givenUpDescription'),
 	machineReconnectingDescription: message('terminal.projected.machine.reconnectingDescription'),
+	machineRemoved: message('terminal.projected.machine.removed'),
 	machineStopped: message('terminal.projected.machine.stopped'),
 	machineStoppedDescription: message('terminal.projected.machine.stoppedDescription'),
 	machineStoppedUnnamed: message('terminal.projected.machine.stoppedUnnamed'),

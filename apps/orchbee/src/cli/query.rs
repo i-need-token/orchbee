@@ -199,6 +199,43 @@ pub(crate) fn status_read() -> Result<(Snapshot, StatusFacts), Failure> {
     ))
 }
 
+/// The targeted Session's Client connection, admitted with a snapshot read before `deadline`, or
+/// `None` where no Session runs: nothing made its runtime base, default or named, or its Session
+/// folder, or its endpoint is absent. A Session that does not run is no failure, so it is looked
+/// for before this build's cohort is checked; any other failure is the command's.
+pub(crate) fn running_session_until(deadline: Instant) -> Result<Option<LocalClient>, Failure> {
+    let (base, scope_text) = crate::local_activation::runtime_location()
+        .map_err(|_| Failure::new(FailureKind::InternalFailure))?;
+    let scope =
+        SessionScope::parse(&scope_text).map_err(|_| Failure::new(FailureKind::InternalFailure))?;
+    let scope_directory = base.join(&scope_text);
+    let session = match ModeCheckedLocalSessionRendezvous::validate_mode_checked(&base, scope) {
+        Ok(session) => session,
+        Err(RendezvousError::System { path, source, .. })
+            if source.kind() == std::io::ErrorKind::NotFound
+                && (path == scope_directory || base.starts_with(&path)) =>
+        {
+            return Ok(None);
+        }
+        Err(error) => return Err(classify_rendezvous(error, &scope_directory)),
+    };
+    match session.client_socket_exists() {
+        Ok(true) => {}
+        Ok(false) => return Ok(None),
+        Err(_) => {
+            return Err(Failure::new(FailureKind::CheckFailed).details(stage_details("socket")));
+        }
+    }
+    let cohort = admit_cohort(bounded_deadline(Instant::now(), COHORT_BUDGET, deadline)?).map_err(
+        |error| {
+            Failure::new(FailureKind::CheckFailed)
+                .details(stage_details("cohort"))
+                .io_diagnostic(&error)
+        },
+    )?;
+    admit_snapshot(&cohort, &session, deadline, || Ok(())).map(|(client, ..)| Some(client))
+}
+
 /// The label of each machine the targeted Session's catalog saves, by ID; none when it cannot be
 /// read, so `status` names those machines by ID.
 fn saved_machine_labels() -> std::collections::BTreeMap<String, String> {

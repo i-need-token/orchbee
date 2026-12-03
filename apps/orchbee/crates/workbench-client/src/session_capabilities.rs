@@ -6,10 +6,10 @@
 use orchbee_connection_handshake::{
     AGENT_COMPLETION_ACKNOWLEDGE, AGENT_CONFIRMATION, AGENT_INPUT_AREA, CHILD_TERMINAL_ACTIONS,
     COMPATIBILITY_WINDOW, CONFIGURED_COMMAND_SOURCE_EXITED, CapabilitySet, FILES, FILES_EDIT,
-    FILES_HISTORY, FILES_SEARCH, MACHINE_DISCONNECTED, MACHINE_PLACEMENT, PROJECT_IDENTITY,
-    PROMPT_GATED_INPUT, RECONNECT, STREAM_OUTCOME_UNKNOWN, TERMINAL_LIMIT_REACHED,
-    TERMINAL_RUNTIME, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS, UPDATE_CHECK,
-    UPDATE_PHASES, WORKSPACE_IDLE,
+    FILES_HISTORY, FILES_SEARCH, MACHINE_DISCONNECTED, MACHINE_PLACEMENT, MACHINE_RELEASE,
+    PROJECT_IDENTITY, PROMPT_GATED_INPUT, RECONNECT, STREAM_OUTCOME_UNKNOWN,
+    TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
+    UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_IDLE,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -62,6 +62,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // The TUI names no machine for a new Tab, split or child terminal, which then takes its
     // parent's machine, with or without it.
     (MACHINE_PLACEMENT, &[SessionAction::ChangeMachine]),
+    // Only the command line's `machine remove` asks the Session to release a machine first; the
+    // TUI removes one without asking, with or without it.
+    (MACHINE_RELEASE, &[]),
     // Only a random Project identity joins Projects of different Sessions, and a Session without
     // it allocates none; the TUI names no Project identity of its own.
     (PROJECT_IDENTITY, &[]),

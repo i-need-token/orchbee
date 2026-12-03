@@ -5,7 +5,9 @@ use super::WorkbenchClientView;
 pub(crate) use crate::localization::PersistentStatus;
 use crate::localization::{Locale, WorkbenchClientNotice};
 use crate::workbench_state::workspace_setup::{LocationLabelStatus, SetupStatus};
-use orchbee_workbench_protocol::{TerminalRuntimeMachineState, TerminalRuntimeState};
+use orchbee_workbench_protocol::{
+    TerminalRuntimeMachineState, TerminalRuntimeState, TerminalRuntimeStopReason,
+};
 
 /// One selected status fact, with its short form when it names a lasting state.
 #[derive(Debug, Eq, PartialEq)]
@@ -243,8 +245,15 @@ impl WorkbenchClientView<'_> {
             let label = || view.safe_tab_label(locale);
             // A terminal its machine stopped for good says so whatever its machine does now.
             if let Some(stop) = view.focused_machine_stop() {
-                let machine = view.machine_label(&stop.machine);
-                return locale.terminal_machine_stopped(label().as_deref(), machine.as_deref());
+                return match stop.reason {
+                    TerminalRuntimeStopReason::Reclaimed => {
+                        let machine = view.machine_label(&stop.machine);
+                        locale.terminal_machine_stopped(label().as_deref(), machine.as_deref())
+                    }
+                    TerminalRuntimeStopReason::Removed => {
+                        locale.terminal_machine_removed(label().as_deref())
+                    }
+                };
             }
             match view.machine_runtime() {
                 None => {}

@@ -3,13 +3,16 @@
 //! Workspace there reaches the node first, and the File Bar of a Workspace there runs its process
 //! on the node. A Server that runs no nodes refuses such a launch. It
 //! does not start a node or choose the machine a launch names. A creation refused because a person
-//! disconnected the node's machine says so, so the person learns how to connect it.
+//! disconnected the node's machine says so, so the person learns how to connect it. A Client that
+//! removes a saved machine releases it here first, so the Session ends its terminals there.
 
 use super::LocalTerminalService;
 use crate::worker_obcn_carrier::WorkerRequestHandle;
 use orchbee_workbench_protocol::{
-    WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
-    WorkbenchCommandUnavailableReason, WorkbenchMachineId, WorkbenchTerminalContextId, WorkerId,
+    MachineReleaseOutcome, ProtocolVersion, WorkbenchAction, WorkbenchCommand,
+    WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchCommandUnavailableReason,
+    WorkbenchMachineId, WorkbenchMachineReleaseRequest, WorkbenchMachineReleaseResult,
+    WorkbenchTerminalContextId, WorkerId,
 };
 use std::{path::Path, sync::Arc, time::Instant};
 
@@ -31,6 +34,15 @@ impl NodeUnreached {
             Self::Unavailable => WorkbenchCommandUnavailableReason::NoCompatibleWorker,
         }
     }
+}
+
+/// What a release of one machine did.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct MachineReleased {
+    /// The Session's terminals that ran there.
+    pub(crate) terminals: u32,
+    /// Whether none of the Session's terminals runs there any more.
+    pub(crate) ended: bool,
 }
 
 /// The Session's remote nodes.
@@ -58,12 +70,48 @@ pub(crate) trait RemoteNodes: Send + Sync {
     fn home(&self, _machine: &WorkbenchMachineId) -> Option<String> {
         None
     }
+
+    /// Releases `machine` before a person removes it from the Session: every Presentation that ran
+    /// there or would start there again is recorded stopped by the removal, the node's Worker, while
+    /// one serves, ends the Session's terminals there and leaves, and nothing reaches the machine
+    /// again while this Server runs. Blocks while the Worker ends them.
+    fn release(&self, machine: &WorkbenchMachineId) -> MachineReleased;
 }
 
 impl LocalTerminalService {
     /// Lets placement reach `nodes`; the managed Server sets it once, before any Client connects.
     pub(crate) fn configure_remote_nodes(&self, nodes: Arc<dyn RemoteNodes>) {
         let _set = self.remote_nodes.set(nodes);
+    }
+
+    /// Answers a Client's release of a saved machine before it removes it: `released` with what
+    /// the release did, or `unavailable` where this Server runs no nodes. The caller holds neither
+    /// the registry nor the Session.
+    pub(crate) fn release_machine(
+        &self,
+        request: &WorkbenchMachineReleaseRequest,
+    ) -> WorkbenchMachineReleaseResult {
+        let outcome = match self.remote_nodes.get() {
+            Some(nodes) => {
+                let released = nodes.release(&request.machine);
+                MachineReleaseOutcome::Released {
+                    terminals: released.terminals,
+                    ended: released.ended,
+                }
+            }
+            None => MachineReleaseOutcome::Unavailable {},
+        };
+        WorkbenchMachineReleaseResult {
+            protocol_version: ProtocolVersion,
+            request_id: request.request_id.clone(),
+            outcome,
+        }
+    }
+
+    /// The Worker id the Session's Directories name for `machine`'s remote node; none before the
+    /// Session placed anything there, or while the coordinator cannot say.
+    pub(crate) fn machine_worker(&self, machine: &WorkbenchMachineId) -> Option<WorkerId> {
+        self.coordinator.lock().ok()?.machine_worker(machine)
     }
 
     /// The serving carrier of `machine`'s node Worker, reached first, or why it cannot serve, which

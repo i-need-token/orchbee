@@ -964,8 +964,10 @@ created there. A change of `machines` alone keeps the revision, which moves only
 a State stream frame with a revision already read can carry new machines. To a Client whose answer
 lists `terminal-runtime-stops`, a runtime also carries `stops`: each Presentation whose terminal a
 machine stopped for good, at most 1,024 and each named once, with the `machine` whose remote node
-ran it and the `reason` `reclaimed`, once that machine's person reclaimed the node, so its program
-ended there and nothing starts it again. A change of `stops` alone keeps the revision as well. A Client sends the read
+ran it and the `reason`: `reclaimed`, once that machine's person reclaimed the node, so its program
+ended there, or `removed`, once a person removed the machine from the Session, whose node ended the
+program while it served; either way nothing starts it again. A change of `stops` alone keeps the
+revision as well. A Client sends the read
 only to a Server whose `client-server` answer lists the
 [`terminal-runtime` capability](../connection/README.md#generation-registry). The
 [shared corpus](v1/workbench-terminal-runtime-conformance-v1.json) checks closed shapes, the
@@ -989,6 +991,19 @@ one and at most one per Panel node a Context admits. A Client sends the read onl
 vocabulary, the member bounds and distinct Presentations in Rust, TypeScript and JSON Schema; the
 request keeps the 16 KiB intent cap and the result its exact bound for the most members. The
 [Server](../../apps/orchbee-server/docs/terminal-tab-close.md#workspace-idle-check) owns the evidence.
+
+## Machine release
+
+[`workbench-machine-release.schema.json`](v1/workbench-machine-release.schema.json) owns
+`workbench.machine-release` and its `.result`, OBWP kinds 83/84, both under the 16 KiB intent cap.
+A Client sends it before it removes a saved machine from the Session's catalog, only to a Server
+whose `client-server` answer lists the
+[`machine-release` capability](../connection/README.md#generation-registry). The request names the
+`machine`. An outcome is `released` with `terminals`, how many of the Session's terminals ran there,
+and `ended`, whether none runs there any more; `unavailable` where the Server runs no remote nodes
+and changed nothing; or `denied`. The [shared corpus](v1/workbench-machine-release-conformance-v1.json)
+covers Rust, TypeScript and structural schema validation. The
+[Server](../../apps/orchbee-server/README.md#remote-node-loss) owns the release.
 
 ## Agent integration jobs
 

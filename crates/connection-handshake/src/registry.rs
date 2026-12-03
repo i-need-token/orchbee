@@ -123,6 +123,12 @@ pub const MACHINE_DISCONNECTED: &str = "machine-disconnected";
 /// [`NODE`], a build for the release environment neither offers nor lists it.
 pub const MACHINE_PLACEMENT: &str = "machine-placement";
 
+/// The `client-server` capability before a Client may send `workbench.machine-release`, which asks
+/// the Session to end its terminals on a saved machine and reach that machine no more before the
+/// Client removes it. A Client whose Server lacks it removes the machine without asking. As for
+/// [`NODE`], a build for the release environment neither offers nor lists it.
+pub const MACHINE_RELEASE: &str = "machine-release";
+
 /// The `client-server` capability before a Client may read or change how a Server answers an
 /// Agent's routine confirmations, with the `confirmations`, `confirmation-choose` and
 /// `confirmation-decline` Panel Agent actions. A Client without it shows nothing about them.
@@ -289,6 +295,7 @@ impl ConnectionKind {
                 FILES_SEARCH,
                 MACHINE_DISCONNECTED,
                 MACHINE_PLACEMENT,
+                MACHINE_RELEASE,
                 PROJECT_IDENTITY,
                 PROMPT_GATED_INPUT,
                 RECONNECT,
@@ -321,9 +328,10 @@ impl ConnectionKind {
     }
 
     /// The capability names this build offers and accepts in `environment`: [`Self::capabilities`]
-    /// less [`INSTALL`], [`MACHINE_DISCONNECTED`], [`MACHINE_PLACEMENT`], [`NODE`], [`SESSIONS`],
-    /// [`TERMINAL_RUNTIME_MACHINES`] and [`TERMINAL_RUNTIME_STOPS`] in the release environment,
-    /// whose remote installation, remote nodes and per-Session saved machines are unfinished.
+    /// less [`INSTALL`], [`MACHINE_DISCONNECTED`], [`MACHINE_PLACEMENT`], [`MACHINE_RELEASE`],
+    /// [`NODE`], [`SESSIONS`], [`TERMINAL_RUNTIME_MACHINES`] and [`TERMINAL_RUNTIME_STOPS`] in the
+    /// release environment, whose remote installation, remote nodes and per-Session saved machines
+    /// are unfinished.
     #[must_use]
     pub fn capabilities_in(self, environment: &EnvironmentName) -> CapabilitySet {
         let capabilities = self.capabilities();
@@ -332,6 +340,7 @@ impl ConnectionKind {
                 .without(INSTALL)
                 .without(MACHINE_DISCONNECTED)
                 .without(MACHINE_PLACEMENT)
+                .without(MACHINE_RELEASE)
                 .without(NODE)
                 .without(SESSIONS)
                 .without(TERMINAL_RUNTIME_MACHINES)
@@ -359,6 +368,7 @@ impl ConnectionKind {
                 FILES_SEARCH,
                 MACHINE_DISCONNECTED,
                 MACHINE_PLACEMENT,
+                MACHINE_RELEASE,
                 PROJECT_IDENTITY,
                 PROMPT_GATED_INPUT,
                 RECONNECT,

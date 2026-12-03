@@ -61,9 +61,9 @@ pub const TERMINAL_RUNTIME_STOPS_MAX: usize = 1024;
 /// this constant.
 pub const MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES: usize = 127_639;
 
-/// A Presentation whose terminal a machine stopped for good: its program ended there, the
-/// Presentation keeps what it last showed, input to it is dropped, and nothing starts it again. It
-/// is named until it closes.
+/// A Presentation whose terminal a machine stopped for good: its program ended there, or runs on
+/// where the Session no longer reaches it, the Presentation keeps what it last showed, input to it
+/// is dropped, and nothing starts it again. It is named until it closes.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TerminalRuntimeStop {
@@ -79,6 +79,9 @@ pub struct TerminalRuntimeStop {
 pub enum TerminalRuntimeStopReason {
     /// The machine's person reclaimed the remote node that ran it.
     Reclaimed,
+    /// A person removed the machine from the Session: the node ended the terminal while it served,
+    /// and the Session reaches the machine no more.
+    Removed,
 }
 
 /// A machine whose remote node serves none of the Session's terminals there now.

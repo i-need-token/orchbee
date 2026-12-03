@@ -36,9 +36,10 @@ const TerminalRuntimeStopSchema = z
 		machine: WorkbenchMachineIdSchema,
 		/**
 		 * `reclaimed` once the machine's person reclaimed that node: the program ended there, and
-		 * nothing starts it again.
+		 * nothing starts it again. `removed` once a person removed the machine from the Session:
+		 * the node ended the program while it served, and nothing starts it again.
 		 */
-		reason: z.enum(['reclaimed']),
+		reason: z.enum(['reclaimed', 'removed']),
 	})
 	.readonly();
 

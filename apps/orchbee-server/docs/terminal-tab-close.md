@@ -798,7 +798,8 @@ serves.
 
 A Tab, Panel or Workspace Close resolves a member `MachineStopped`, its exact product binding, when
 that member's one binding is unavailable and marked stopped by its remote node's machine, as a
-[reclaim](../README.md#remote-node-loss) marks every binding the node's last Worker served. Nothing
+[reclaim or a removal](../README.md#remote-node-loss) marks every binding the node's last Worker
+served. Nothing
 runs its terminal, so like an Uncreated member it starts at publication, issues no lifecycle
 command or controller cleanup and needs no Worker of the node, and the binding retires then. A
 conditional Close and the [Workspace idle check](#workspace-idle-check) count it as proven idle, so

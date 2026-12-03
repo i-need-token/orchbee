@@ -579,7 +579,7 @@ export function createServerWorkbenchRuntime({
 							const machine = findServerPresentationMachine(session.snapshot, presentationId);
 							return machine === null ? null : terminalRuntimeSource.getMachineState(machine);
 						},
-						getStopSnapshot: terminalRuntimeSource.getStoppingMachine,
+						getStopSnapshot: terminalRuntimeSource.getStop,
 						getSnapshot: terminalRuntimeSource.getSnapshot,
 						subscribe: terminalRuntimeSource.subscribe,
 					},

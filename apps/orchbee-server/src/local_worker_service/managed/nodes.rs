@@ -20,7 +20,13 @@
 //! node ended all of its terminals there and refuses to start it again until a start says the
 //! Session recorded that: every Presentation that would start there again is recorded stopped,
 //! nothing reaches the node again on its own, and once a saved checkpoint holds the stops the
-//! next start a terminal created there makes says so, which starts the node afresh.
+//! next start a terminal created there makes says so, which starts the node afresh. A machine a
+//! person removes from the Session is released first: every Presentation that ran there or would
+//! start there again is recorded stopped by the removal, a node that serves ends the Session's
+//! terminals there and leaves, and nothing reaches the machine again while this Server runs. A
+//! node that does not serve keeps its terminals running there until its person reclaims them or
+//! the machine restarts. A start that finds the machine gone from the hub's catalog takes in the
+//! removal the same way.
 
 mod commands;
 mod files;
@@ -28,7 +34,7 @@ mod files;
 use super::replacement::{Adoption, Class, adoptable, send_pages};
 use crate::{
     fault_records::io_token,
-    local_terminal_service::{LocalTerminalService, NodeUnreached, RemoteNodes},
+    local_terminal_service::{LocalTerminalService, MachineReleased, NodeUnreached, RemoteNodes},
     session_shutdown::SessionShutdown,
     terminal_coordinator::WorkerPlacement,
     terminal_runtime::MachineRuntimeState,
@@ -50,8 +56,8 @@ use orchbee_machine_protocol::{
     DisplayName, InstallationId, MachineId, Node, Relay, ResetReason, SessionId,
     WorkerId as NodeWorkerId,
     hub::{
-        CapacityOutcome, Channel, Connect, ConnectFailure, ConnectOutcome, Event, MachineState,
-        Origin, Reply, Request,
+        CapacityOutcome, Catalog, Channel, Connect, ConnectFailure, ConnectOutcome, Event,
+        MachineState, Origin, Reply, Request,
     },
 };
 use orchbee_workbench_protocol::{TerminalRuntimeStopReason, WorkbenchMachineId, WorkerId};
@@ -85,6 +91,8 @@ const RETURN_HELD: Duration = Duration::from_secs(300);
 const DISCONNECTED: &str = "disconnected";
 /// How a node start fails on a machine whose person reclaimed the node.
 const RECLAIMED: &str = "reclaimed";
+/// How a node start fails on a machine a person removed from the Session.
+const REMOVED: &str = "removed";
 /// How long a reclaim waits for a saved checkpoint to hold the terminals it stopped; one that waits
 /// longer is told to the machine at a later start.
 const RECORDING: Duration = Duration::from_secs(10);
@@ -128,6 +136,14 @@ pub(super) struct Nodes {
     /// The machines whose person reclaimed the node there, which a saved checkpoint records: the
     /// node's next start says so, until a machine accepts one.
     acknowledging: Mutex<BTreeSet<MachineId>>,
+    /// The machines a person removed from the Session while this Server runs, as a release or the
+    /// hub's catalog said: none is reached again. Changed under the lock of `served`, so a start
+    /// either serves before a removal, which then takes its Worker, or sees it before it serves.
+    removed: Mutex<BTreeSet<MachineId>>,
+    /// The revision and machines of the Session's catalog as the hub's notices last told it whole.
+    catalog: Mutex<Option<(u64, BTreeSet<MachineId>)>>,
+    /// What ends the channel of each machine's node that served last.
+    channels: Mutex<BTreeMap<MachineId, Arc<AtomicBool>>>,
 }
 
 /// A change of what the Session's terminal runtime says of one machine's node.
@@ -235,6 +251,9 @@ impl Nodes {
             returns: Mutex::default(),
             returned: Condvar::new(),
             acknowledging: Mutex::default(),
+            removed: Mutex::default(),
+            catalog: Mutex::default(),
+            channels: Mutex::default(),
         }))
     }
 
@@ -292,8 +311,9 @@ impl Nodes {
             HubClient::open(self.target.clone(), attachment, deadline).map_err(|_| "hub")?;
         let client = Arc::new(client);
         // A machine that reads `online`, or a hub attached again, wakes the nodes waiting to be
-        // reached again, and each machine's event says whether a person disconnected it; every
-        // other notice is taken and dropped, which keeps the owner from pausing on a full queue.
+        // reached again, each machine's event says whether a person disconnected it, and the
+        // catalog says which machines the Session keeps; every other notice is taken and dropped,
+        // which keeps the owner from pausing on a full queue.
         let notices = Arc::clone(&client);
         let own = self.own.clone();
         thread::Builder::new()
@@ -309,6 +329,11 @@ impl Nodes {
                             }
                             if event.state == MachineState::Online {
                                 Self::woken(&own);
+                            }
+                        }
+                        Some(Notice::Event(Event::Catalog(catalog))) => {
+                            if let Some(nodes) = own.upgrade() {
+                                nodes.catalog_read(&catalog);
                             }
                         }
                         Some(Notice::Reattached(_)) => Self::woken(&own),
@@ -347,6 +372,11 @@ impl Nodes {
                 Some(ChannelDelivery::Accepted) => return Ok((hub, handle)),
                 Some(ChannelDelivery::Reset(ResetReason::NotOnline)) if !connected => {}
                 Some(ChannelDelivery::Reset(ResetReason::Reclaimed)) => return Err(RECLAIMED),
+                Some(ChannelDelivery::Reset(ResetReason::NotFound))
+                    if self.catalog_lacks(machine) =>
+                {
+                    return Err(REMOVED);
+                }
                 Some(ChannelDelivery::Reset(_)) => return Err("refused"),
                 Some(ChannelDelivery::Lost) => return Err("lost"),
                 None => {
@@ -410,7 +440,7 @@ impl Nodes {
             .open_channel(machine, &channel, deadline)
             .map_err(|failure| NotStarted {
                 failure,
-                again: failure != RECLAIMED,
+                again: failure != RECLAIMED && failure != REMOVED,
             })?;
         // The machine took the reclaim as recorded, or had none to take.
         if reclaimed && let Ok(mut acknowledging) = self.acknowledging.lock() {
@@ -471,7 +501,17 @@ impl Nodes {
         let Some(placement) = WorkerPlacement::of(&adopting) else {
             return failed("admission".into());
         };
-        let lost = self.served(machine);
+        // A machine removed meanwhile is served no more; whatever runs there keeps running.
+        let (lost, removed) = match self.served.lock() {
+            Ok(served) => (served.get(machine).copied(), self.removes(machine)),
+            Err(_) => return failed("registry".into()),
+        };
+        if removed {
+            return failed(NotStarted {
+                failure: REMOVED,
+                again: false,
+            });
+        }
         let bindings = match lost.map(|lost| terminals.adoption_bindings(lost)) {
             None => Vec::new(),
             Some(Ok(bindings)) => bindings,
@@ -531,9 +571,26 @@ impl Nodes {
             return failed("lost".into());
         }
         // The terminals are this Worker's from here on, so a channel that ends now is reached again
-        // with them.
-        if let Ok(mut served) = self.served.lock() {
-            served.insert(machine.clone(), placement);
+        // with them, unless the machine was removed meanwhile: then the Worker ends them.
+        let removed = match self.served.lock() {
+            Ok(mut served) => {
+                let removed = self.removes(machine);
+                if !removed {
+                    served.insert(machine.clone(), placement);
+                }
+                removed
+            }
+            Err(_) => false,
+        };
+        if removed {
+            self.end_removed(machine, placement, &terminals);
+            return failed(NotStarted {
+                failure: REMOVED,
+                again: false,
+            });
+        }
+        if let Ok(mut channels) = self.channels.lock() {
+            channels.insert(machine.clone(), Arc::clone(&stop));
         }
         // A stop recorded while the Worker adopted is carried out before the machine reads served.
         if !terminals.carry_out_recorded_stops(&adopting, placement, &[]) {
@@ -647,11 +704,7 @@ impl Nodes {
         }
         // The stops reach Clients no later than the machine's naming ends, so none of them tries
         // to reach those terminals again.
-        let stopped = u128::from_str_radix(worker.as_str(), 16)
-            .ok()
-            .and_then(|worker| {
-                orchbee_capability_node_protocol::WorkerId::from_bytes(worker.to_be_bytes()).ok()
-            })
+        let stopped = capability_worker(worker)
             .ok_or_else(|| io::Error::other("node Worker identity invalid"))
             .and_then(|worker| {
                 terminals.stop_node_terminals(worker, &id, TerminalRuntimeStopReason::Reclaimed)
@@ -675,6 +728,158 @@ impl Nodes {
         if recorded && let Ok(mut acknowledging) = self.acknowledging.lock() {
             acknowledging.insert(machine.clone());
         }
+    }
+
+    /// Releases `machine` before a person removes it from the Session: takes in the removal, then
+    /// has the node's Worker, while one serves, end every terminal of the Session there and stop
+    /// its Host, and ends the node's channel. How many of the Session's terminals ran there, and
+    /// whether none runs there any more.
+    fn release_node(&self, machine: &MachineId) -> MachineReleased {
+        let (Some(terminals), Ok(id)) = (
+            self.terminals.upgrade(),
+            WorkbenchMachineId::parse(machine.as_str()),
+        ) else {
+            return MachineReleased::default();
+        };
+        let count = terminals
+            .machine_terminals()
+            .into_iter()
+            .find(|(counted, ..)| counted == &id)
+            .map_or(0, |(_, count, _)| count);
+        let (_, prior) = self.remove(machine);
+        let served = prior.is_some();
+        let kept = self.forget(machine, prior, &terminals);
+        let ended = match self.serving(machine) {
+            Some(handle) => {
+                fresh().is_ok_and(|operation| super::stop::dispose_node(&handle, operation))
+            }
+            // Without a Worker that served the node since this Server started, the terminals an
+            // earlier one served may still run there.
+            None => count == 0 || (served && !kept),
+        };
+        // The node's Worker leaves with its channel.
+        if let Some(stop) = self
+            .channels
+            .lock()
+            .ok()
+            .and_then(|mut channels| channels.remove(machine))
+        {
+            stop.store(true, Ordering::Release);
+        }
+        log_event(
+            LogLevel::Info,
+            "remote-node-released",
+            &[
+                ("terminals", LogValue::Count(u64::from(count))),
+                ("ended", LogValue::Flag(ended)),
+            ],
+        );
+        MachineReleased {
+            terminals: count,
+            ended,
+        }
+    }
+
+    /// Records that a person removed `machine` from the Session, so nothing reaches its node again
+    /// while this Server runs, and takes the Worker that served the node last: whether the removal
+    /// is new, and that Worker.
+    fn remove(&self, machine: &MachineId) -> (bool, Option<WorkerPlacement>) {
+        let Ok(mut served) = self.served.lock() else {
+            return (false, None);
+        };
+        let new = self
+            .removed
+            .lock()
+            .is_ok_and(|mut removed| removed.insert(machine.clone()));
+        (new, served.remove(machine))
+    }
+
+    /// Whether a person removed `machine` from the Session while this Server runs.
+    fn removes(&self, machine: &MachineId) -> bool {
+        self.removed
+            .lock()
+            .is_ok_and(|removed| removed.contains(machine))
+    }
+
+    /// Takes in a removal of `machine` after [`Self::remove`] took `prior`, the Worker that served
+    /// its node last: the terminals it served become unavailable, every Presentation that ran there
+    /// or would start there again is recorded stopped by the removal, and the machine is no longer
+    /// named. Whether the Session kept terminals there, which run on until a Worker ends them.
+    fn forget(
+        &self,
+        machine: &MachineId,
+        prior: Option<WorkerPlacement>,
+        terminals: &LocalTerminalService,
+    ) -> bool {
+        let Ok(id) = WorkbenchMachineId::parse(machine.as_str()) else {
+            return false;
+        };
+        let kept = prior
+            .map(|prior| terminals.adoption_bindings(prior).unwrap_or_default())
+            .unwrap_or_default();
+        if let Some(prior) = prior {
+            let gone: Vec<TerminalId> = kept.iter().map(|binding| binding.terminal_id).collect();
+            let _ = terminals.lose_unadopted(prior, &gone);
+        }
+        // A machine the Session never placed anything on names no Worker and keeps nothing to stop.
+        // The stops reach Clients no later than the machine's naming ends.
+        let worker = self
+            .workers
+            .lock()
+            .ok()
+            .and_then(|workers| workers.get(machine).cloned())
+            .or_else(|| NodeWorkerId::new(terminals.machine_worker(&id)?.as_str()).ok());
+        if let Some(worker) = worker.as_ref().and_then(capability_worker)
+            && let Err(error) =
+                terminals.stop_node_terminals(worker, &id, TerminalRuntimeStopReason::Removed)
+        {
+            log_event(
+                LogLevel::Warning,
+                "remote-node-removal-unrecorded",
+                &[("error", LogValue::Token(io_token(error.kind())))],
+            );
+        }
+        self.name(machine, RuntimeNaming::Unnamed);
+        log_event(LogLevel::Info, "remote-node-removed", &[]);
+        !kept.is_empty()
+    }
+
+    /// Ends what the Worker `placement` serves on `machine`, which a person removed while that
+    /// Worker started: its terminals are recorded stopped by the removal, and it ends them there.
+    fn end_removed(
+        &self,
+        machine: &MachineId,
+        placement: WorkerPlacement,
+        terminals: &LocalTerminalService,
+    ) {
+        self.forget(machine, Some(placement), terminals);
+        if let Some(handle) = self
+            .serving(machine)
+            .filter(|handle| WorkerPlacement::of(handle) == Some(placement))
+        {
+            let _ended =
+                fresh().is_ok_and(|operation| super::stop::dispose_node(&handle, operation));
+        }
+    }
+
+    /// Takes in the Session's catalog of machines, as a hub notice told it whole.
+    fn catalog_read(&self, catalog: &Catalog) {
+        if let Ok(mut seen) = self.catalog.lock() {
+            *seen = Some((
+                u64::from(catalog.revision()),
+                catalog.machines().iter().cloned().collect(),
+            ));
+        }
+    }
+
+    /// Whether the Session's catalog, as the hub last told it, lacks `machine`, which a person then
+    /// removed. The catalog of revision 0 the hub serves while it cannot read the Session's list
+    /// says nothing.
+    fn catalog_lacks(&self, machine: &MachineId) -> bool {
+        self.catalog.lock().is_ok_and(|seen| {
+            seen.as_ref()
+                .is_some_and(|(revision, machines)| *revision > 0 && !machines.contains(machine))
+        })
     }
 
     /// Whether the node's next start on `machine` says the Session recorded its person's reclaim.
@@ -703,6 +908,14 @@ impl Nodes {
         machine: &MachineId,
         known: Option<&WorkerId>,
     ) -> Result<WorkerRequestHandle, NotStarted> {
+        // A removed machine is reached no more, not even through a node that still serves.
+        let removed = || NotStarted {
+            failure: REMOVED,
+            again: false,
+        };
+        if self.removes(machine) {
+            return Err(removed());
+        }
         if let Some(handle) = self.serving(machine) {
             return Ok(handle);
         }
@@ -714,6 +927,9 @@ impl Nodes {
                 .or_default(),
         );
         let _start = start.lock().map_err(|_| "registry")?;
+        if self.removes(machine) {
+            return Err(removed());
+        }
         if let Some(handle) = self.serving(machine) {
             return Ok(handle);
         }
@@ -731,6 +947,13 @@ impl Nodes {
                     self.name(machine, RuntimeNaming::Disconnected(true));
                 } else if not_started.failure == RECLAIMED {
                     self.reclaimed(machine, &worker);
+                } else if not_started.failure == REMOVED {
+                    // The hub's catalog lacks the machine, unless a release removed it meanwhile.
+                    if let (Some(terminals), (true, prior)) =
+                        (self.terminals.upgrade(), self.remove(machine))
+                    {
+                        self.forget(machine, prior, &terminals);
+                    }
                 } else if !not_started.again
                     && let Some(lost) = self.served(machine)
                 {
@@ -936,6 +1159,10 @@ impl RemoteNodes for Nodes {
         deadline: Instant,
     ) -> Option<String> {
         let machine = MachineId::new(machine.as_str()).ok()?;
+        // A removed machine is reached for nothing.
+        if self.removes(&machine) {
+            return None;
+        }
         let hub = self.hub(deadline, false).ok()?;
         let relay = Relay {
             installation: self.installation.clone(),
@@ -982,6 +1209,13 @@ impl RemoteNodes for Nodes {
         self.homes.lock().ok()?.insert(machine, home.clone());
         Some(home)
     }
+
+    fn release(&self, machine: &WorkbenchMachineId) -> MachineReleased {
+        MachineId::new(machine.as_str()).map_or_else(
+            |_| MachineReleased::default(),
+            |machine| self.release_node(&machine),
+        )
+    }
 }
 
 /// Records the end of a node's channel; the Worker it served, so the node is reached again.
@@ -1021,6 +1255,12 @@ fn node_target(bindings: Vec<AdoptBinding>) -> (AdoptHostTarget, Vec<AdoptBindin
 /// `machine` as the Workbench names it.
 fn workbench_machine(machine: &MachineId) -> Option<WorkbenchMachineId> {
     WorkbenchMachineId::parse(machine.as_str()).ok()
+}
+
+/// The capability-node identity of the node Worker id `worker`.
+fn capability_worker(worker: &NodeWorkerId) -> Option<orchbee_capability_node_protocol::WorkerId> {
+    let worker = u128::from_str_radix(worker.as_str(), 16).ok()?;
+    orchbee_capability_node_protocol::WorkerId::from_bytes(worker.to_be_bytes()).ok()
 }
 
 /// Sixteen random bytes, never all zero.

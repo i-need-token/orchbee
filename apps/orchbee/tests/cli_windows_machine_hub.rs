@@ -923,7 +923,7 @@ fn a_draft_is_its_owners_alone_until_saved_and_saving_it_keeps_its_link() {
     drop(other);
 
     // Removing the added Machine ends its link; Orchbee stays there.
-    let removed = carried.run(&["machine", "remove", &added_id]);
+    let removed = carried.run(&["machine", "remove", &added_id, "--confirm"]);
     assert_eq!(removed.code, Some(0), "{removed}");
     assert_eq!(removed.document["result"]["committed"], true, "{removed}");
     assert!(
@@ -944,7 +944,7 @@ fn removing_a_connected_machine_ends_its_carrier_in_the_running_hub() {
     let child = one_child(&hub, None);
 
     // The edit is committed in the file the hub does not watch; the command tells the hub.
-    let removed = carried.run(&["machine", "remove", FIRST]);
+    let removed = carried.run(&["machine", "remove", FIRST, "--confirm"]);
     assert_eq!(removed.code, Some(0), "{removed}");
     assert_eq!(removed.document["result"]["committed"], true, "{removed}");
     assert!(

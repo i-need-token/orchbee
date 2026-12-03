@@ -50,14 +50,21 @@ fn saved_machine_commands_round_trip_without_local_activation_or_remote_stop() {
         (vec!["machine", "disable", ID, "--format=json"], 3, true),
         (vec!["machine", "disable", ID, "--format=json"], 3, false),
         (vec!["machine", "enable", ID, "--format=json"], 4, true),
-        (vec!["machine", "remove", ID, "--format=json"], 5, true),
+        (
+            vec!["machine", "remove", ID, "--confirm", "--format=json"],
+            5,
+            true,
+        ),
     ] {
         let value = document(fixture.run(&args), 0);
         assert_eq!(value["result"]["revision"], revision);
         assert_eq!(value["result"]["changed"], changed);
         assert_eq!(value["result"]["remote"], "not-contacted");
     }
-    let missing = document(fixture.run(&["machine", "remove", ID, "--format=json"]), 3);
+    let missing = document(
+        fixture.run(&["machine", "remove", ID, "--confirm", "--format=json"]),
+        3,
+    );
     assert_eq!(missing["result"]["error"], "not-found");
     assert_eq!(
         document(fixture.run(&["machine", "list", "--format=json"]), 0)["result"]["profiles"],

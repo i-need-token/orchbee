@@ -1,0 +1,95 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:orchbee:schema:workbench-machine-release:v1",
+	"$comment": "Bindings additionally enforce the 16 KiB request and result caps.",
+	"oneOf": [
+		{
+			"$ref": "#/$defs/request"
+		},
+		{
+			"$ref": "#/$defs/result"
+		}
+	],
+	"$defs": {
+		"requestId": {
+			"$ref": "urn:orchbee:schema:workbench:v1#/$defs/requestId"
+		},
+		"machine": {
+			"description": "The saved machine the Client removes next.",
+			"$ref": "urn:orchbee:schema:workbench:v1#/$defs/machineId"
+		},
+		"request": {
+			"type": "object",
+			"properties": {
+				"kind": {
+					"const": "workbench.machine-release"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"machine": {
+					"$ref": "#/$defs/machine"
+				}
+			},
+			"required": ["kind", "protocolVersion", "requestId", "machine"],
+			"additionalProperties": false
+		},
+		"outcome": {
+			"oneOf": [
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "released"
+						},
+						"terminals": {
+							"description": "How many of the Session's terminals ran on the machine.",
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 4294967295
+						},
+						"ended": {
+							"description": "Whether none of them runs there any more: the machine's node ended them while it served, or none ran. Otherwise they keep running there until the machine's person reclaims them or the machine restarts.",
+							"type": "boolean"
+						}
+					},
+					"required": ["kind", "terminals", "ended"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"$comment": "unavailable: the Server runs no remote nodes and changed nothing. denied: the connection carries no authority to release a machine.",
+							"enum": ["unavailable", "denied"]
+						}
+					},
+					"required": ["kind"],
+					"additionalProperties": false
+				}
+			]
+		},
+		"result": {
+			"type": "object",
+			"properties": {
+				"kind": {
+					"const": "workbench.machine-release.result"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"outcome": {
+					"$ref": "#/$defs/outcome"
+				}
+			},
+			"required": ["kind", "protocolVersion", "requestId", "outcome"],
+			"additionalProperties": false
+		}
+	}
+}

@@ -6,11 +6,14 @@
 //! them, and say what it means there: while the Server reaches the node again, while a person
 //! disconnected the machine, with how to connect it, and once the Server gave up. A terminal its
 //! machine stopped for good keeps its last frame under rows that name that machine and say that its
-//! program ended there, whatever the machine does now.
+//! program ended there, whatever the machine does now, or under a row that says its machine was
+//! removed from the Session.
 use crate::localization::Locale;
 use crate::tui_theme::{Role, Theme};
 use crate::workbench_client::{ClientPanel, WorkbenchClientView};
-use orchbee_workbench_protocol::{TerminalRuntimeMachineState, TerminalRuntimeState};
+use orchbee_workbench_protocol::{
+    TerminalRuntimeMachineState, TerminalRuntimeState, TerminalRuntimeStopReason,
+};
 use ratatui::{
     Frame,
     layout::Rect,
@@ -42,10 +45,20 @@ pub(super) fn render<'a>(
         {
             return;
         }
-        let machine = native.machine_label(&stop.machine);
-        let state = locale
-            .terminal_machine_stopped(native.safe_tab_label(locale).as_deref(), machine.as_deref());
-        let description = locale.terminal_machine_stopped_description(machine.as_deref());
+        let label = native.safe_tab_label(locale);
+        let (state, description) = match stop.reason {
+            TerminalRuntimeStopReason::Reclaimed => {
+                let machine = native.machine_label(&stop.machine);
+                (
+                    locale.terminal_machine_stopped(label.as_deref(), machine.as_deref()),
+                    locale.terminal_machine_stopped_description(machine.as_deref()),
+                )
+            }
+            TerminalRuntimeStopReason::Removed => (
+                locale.terminal_machine_removed(label.as_deref()),
+                String::new(),
+            ),
+        };
         paint(
             frame,
             content,

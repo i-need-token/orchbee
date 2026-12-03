@@ -13,6 +13,7 @@ pub(crate) mod creation;
 mod current_directory;
 mod events;
 pub(crate) mod machine_change;
+mod machine_release;
 pub(crate) mod metadata_exchange;
 pub(crate) mod notification;
 mod pane_graphics;
@@ -59,6 +60,7 @@ mod worktree_operation;
 pub(crate) mod worktree_query;
 pub use current_directory::CurrentDirectoryError;
 pub use launch_profile::{LaunchProfileCatalogReadError, LaunchProfileCatalogReadFailure};
+pub use machine_release::MachineReleaseError;
 pub use tab_close::{
     WorkbenchTabCloseAccepted, WorkbenchTabCloseFailure, WorkbenchTabCloseNotSubmitted,
     WorkbenchTabClosePrecommit, WorkbenchTabCloseReadError, WorkbenchTabCloseRequest,

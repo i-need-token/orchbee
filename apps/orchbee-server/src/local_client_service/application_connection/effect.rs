@@ -216,6 +216,8 @@ pub(super) fn workbench(request: &WorkbenchRequest) -> Effect {
             TabDuplicateAction::Start { .. } => Intent,
         },
         WorkbenchRequest::SessionStop(_) => Intent,
+        // It ends the Session's terminals on the machine.
+        WorkbenchRequest::MachineRelease(_) => Intent,
         WorkbenchRequest::UpdateCheck(request) => {
             if request.action.mutating() {
                 Intent

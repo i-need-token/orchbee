@@ -11,6 +11,7 @@ mod configured_commands;
 mod conformance;
 mod current_directory;
 mod events;
+mod machine_release;
 mod multiplex_conformance;
 mod notification;
 mod pane_graphics;

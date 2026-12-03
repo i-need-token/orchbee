@@ -128,8 +128,9 @@ To a Session whose handshake answer lists `terminal-runtime-stops`, the same rea
 Presentation whose terminal a machine stopped for good, and that terminal follows the TUI's
 [stopped terminal](../orchbee/docs/native-panel-lifecycle.md#stopped-terminal): it keeps its last
 frame and reads Stopped by and the saved machine's name, which the desktop window takes from its
-machines process, else Stopped by its machine, with the description. It drops typed input, never
-retries or attaches, and its Tab, Panel or Workspace closes without asking.
+machines process, else Stopped by its machine, with the description, or Machine removed alone once a
+person removed the machine from the Session. It drops typed input, never retries or attaches, and
+its Tab, Panel or Workspace closes without asking.
 
 The recovery controller reserves each opening attempt before notifying observers or acquiring its
 request. Synchronous retention, resumption, or disposal cannot overwrite a replacement attempt, leak

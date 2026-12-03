@@ -160,8 +160,9 @@ observation set and capture writes no rows, pending ones included. Removed membe
 ### Machine stops
 
 `machineStops` lists each Presentation whose terminal a machine stopped for good, as
-[remote node loss](../README.md#remote-node-loss) records a reclaim: its `presentationId`, the
-`machine` whose remote node ran it and the `reason`, which is `reclaimed`. Each row names a distinct
+[remote node loss](../README.md#remote-node-loss) records a reclaim or a removal: its
+`presentationId`, the `machine` whose remote node ran it and the `reason`, `reclaimed` or `removed`.
+Each row names a distinct
 member Presentation, and there are at most 1,024; a non-member, a repeated Presentation, an unknown
 reason or field, or a longer list rejects the entire document. The writer emits the list only when
 it holds a row, so a Session that never had one writes what earlier builds read, and an omitted

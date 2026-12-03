@@ -462,6 +462,16 @@ parsed response union. The binding enforces 16 KiB requests and results of at mo
 [schema](../../schemas/workbench/v1/workbench-terminal-runtime.schema.json) with the independent
 Rust binding. The [Server](../../apps/orchbee-server/README.md#terminal-runtime) owns the state.
 
+## Machine release
+
+`workbench-machine-release-contract.ts` joins the main request/response unions with
+`workbench.machine-release`, which names the saved machine a Client removes next, and its
+`released`, `unavailable` and `denied` outcomes; `released` carries the Session's `terminals` there
+and whether they `ended`. Both frames keep the 16 KiB intent cap. It consumes the
+[shared corpus](../../schemas/workbench/v1/workbench-machine-release-conformance-v1.json) and
+[schema](../../schemas/workbench/v1/workbench-machine-release.schema.json) with the independent
+Rust binding. The [Server](../../apps/orchbee-server/README.md#remote-node-loss) owns the release.
+
 ## Workspace idle reads
 
 `workbench-workspace-idle-contract.ts` joins the main request/response unions with

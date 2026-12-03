@@ -41,8 +41,8 @@
 				"presentationId": { "$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId" },
 				"machine": { "$ref": "urn:orchbee:schema:workbench:v1#/$defs/machineId" },
 				"reason": {
-					"$comment": "reclaimed: the machine's person reclaimed the remote node that ran it; its program ended there and nothing starts it again.",
-					"enum": ["reclaimed"]
+					"$comment": "reclaimed: the machine's person reclaimed the remote node that ran it; its program ended there and nothing starts it again. removed: a person removed the machine from the Session, whose node ended the program while it served; nothing starts it again.",
+					"enum": ["reclaimed", "removed"]
 				}
 			}
 		},

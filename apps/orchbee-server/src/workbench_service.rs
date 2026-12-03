@@ -123,6 +123,8 @@ impl WorkbenchService {
             WorkbenchRequest::SessionStop(_) => false,
             // Only the Client connection reaches the update job.
             WorkbenchRequest::UpdateCheck(_) => false,
+            // Only the Client connection reaches the Session's remote nodes.
+            WorkbenchRequest::MachineRelease(_) => false,
             WorkbenchRequest::AgentView(request) => if request.action.mutating() { self.policy.manage_navigation } else { self.policy.read },
             WorkbenchRequest::Plugin(request) => self.policy.read && (!request.action.mutating() || (self.policy.create_terminal && self.policy.manage_terminal_lifecycle)),
             WorkbenchRequest::AgentIntegration(request) => self.policy.read && (!request.action.mutating() || (self.policy.create_terminal && self.policy.manage_terminal_lifecycle)),
@@ -270,7 +272,7 @@ impl WorkbenchService {
             return WorkbenchExecution::Response(unavailable_or_denied(request, false));
         }
         match &request {
-            WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) | WorkbenchRequest::SessionStop(_) | WorkbenchRequest::UpdateCheck(_) => return WorkbenchExecution::Response(unavailable_or_denied(request, true)),
+            WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) | WorkbenchRequest::SessionStop(_) | WorkbenchRequest::UpdateCheck(_) | WorkbenchRequest::MachineRelease(_) => return WorkbenchExecution::Response(unavailable_or_denied(request, true)),
         WorkbenchRequest::Plugin(request) => {
                 return WorkbenchExecution::Response(WorkbenchResponse::Plugin(self.terminals.execute_plugin(request.clone())));
             }
@@ -950,6 +952,17 @@ fn unavailable_or_denied(request: WorkbenchRequest, denied: bool) -> WorkbenchRe
                 },
             })
         }
+        WorkbenchRequest::MachineRelease(request) => WorkbenchResponse::MachineRelease(
+            orchbee_workbench_protocol::WorkbenchMachineReleaseResult {
+                protocol_version: ProtocolVersion,
+                request_id: request.request_id,
+                outcome: if denied {
+                    orchbee_workbench_protocol::MachineReleaseOutcome::Denied {}
+                } else {
+                    orchbee_workbench_protocol::MachineReleaseOutcome::Unavailable {}
+                },
+            },
+        ),
         WorkbenchRequest::WorktreeQuery(request) => WorkbenchResponse::WorktreeQuery(
             orchbee_workbench_protocol::WorkbenchWorktreeQueryResult {
                 protocol_version: ProtocolVersion,

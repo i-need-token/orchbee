@@ -39,6 +39,7 @@ export const enUSProjectedTerminalMessages = {
 		"Orchbee stopped reconnecting to this Workspace's machine and can't reach its terminals. A new terminal on the machine tries again.",
 	'terminal.projected.machine.reconnectingDescription':
 		"Orchbee lost contact with this Workspace's machine and is reconnecting. Programs keep running there; anything you type until then isn't sent.",
+	'terminal.projected.machine.removed': 'Machine removed',
 	'terminal.projected.machine.stopped': 'Stopped by {machine}',
 	'terminal.projected.machine.stoppedDescription':
 		'{machine} reclaimed these terminals, and the programs in them ended. A new terminal on {machine} borrows it again.',

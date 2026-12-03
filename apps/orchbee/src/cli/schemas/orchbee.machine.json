@@ -206,6 +206,29 @@
 						}
 					]
 				},
+				"release": {
+					"$comment": "Where remote nodes run, what the Session said when it released the machine a remove removed: how many of its terminals ran there, and whether none runs there any more. Null where no Session ran or its Server cannot release a machine.",
+					"anyOf": [
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["terminals", "ended"],
+							"properties": {
+								"terminals": {
+									"type": "integer",
+									"minimum": 0,
+									"maximum": 4294967295
+								},
+								"ended": {
+									"type": "boolean"
+								}
+							}
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
 				"error": {
 					"enum": [
 						null,
@@ -220,6 +243,7 @@
 						"revision-exhausted",
 						"not-yet-available",
 						"session-stop-failed",
+						"release-failed",
 						"disabled-machine",
 						"unsupported-machine",
 						"hub-unavailable",

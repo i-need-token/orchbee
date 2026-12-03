@@ -489,6 +489,21 @@ the node again on its own. Once a saved checkpoint holds the stops, within 10 se
 next start, which a terminal created on the machine makes, says so, and the node starts afresh with
 nothing to adopt; a start refused before that learns of the reclaim again.
 
+A Client removing a saved machine first asks the Session to release it with
+[`workbench.machine-release`](../../schemas/workbench/README.md#machine-release), once the handshake
+lists `machine-release`, which a build for the release environment neither offers nor lists. The
+Server then reaches the machine no more while it runs: placement refuses it, and a start already
+under way serves nothing and ends what it adopted. The bindings the node's last Worker served read
+unavailable and are marked stopped by the machine, the machine is no longer named, and each
+Presentation that ran there or would start there again is recorded stopped with the reason
+`removed`, kept as a reclaim's stops are. While a Worker of the node serves, it ends every terminal
+of the Session there within 15 seconds and the node's channel ends; the answer counts the Session's
+terminals there and says whether they ended. A node that does not serve keeps them running there
+until the machine's person reclaims them or the machine restarts. A Session that was not running
+learns of a removal at its next start: the hub refuses a node channel for a machine the Session's
+catalog no longer saves with `not-found`, which the Server takes as a removal once the catalog the
+hub last told it whole lacks that machine; otherwise `not-found` is an ordinary refusal.
+
 ## Cold adoption
 
 A Server can start for a generation that kept its predecessor's running Terminal Host:

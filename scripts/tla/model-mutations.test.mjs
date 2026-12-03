@@ -332,6 +332,14 @@ const cases = [
 		/Invariant ReclaimIsFinal is violated/u,
 		'config',
 	],
+	[
+		'remote-node-lifecycle',
+		'a start that a removal finds under way serves the removed machine',
+		'ServesOnlySaved = TRUE',
+		'ServesOnlySaved = FALSE',
+		/Invariant RemovalIsFinal is violated/u,
+		'config',
+	],
 ];
 
 describe('protocol mutation counterexamples', { concurrency: 3 }, () => {

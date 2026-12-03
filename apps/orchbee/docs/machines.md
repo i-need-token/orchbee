@@ -440,9 +440,19 @@ joins that computer's own Session.
 
 A build where remote nodes run, a development or test build today, joins no Session of the
 machine's own, so nothing names one or stops it: `machine add` takes no `--remote-session` and
-saves `default`, which a release that reads the record joins, and `machine remove` takes neither
-`--stop-session` nor `--confirm`. Each is a usage failure there, as an option the command does not
-take.
+saves `default`, which a release that reads the record joins, and `machine remove` takes no
+`--stop-session`. Each is a usage failure there, as an option the command does not take.
+
+Removing a machine there ends the Session's terminals on it instead, so `machine remove` requires
+`--confirm` and waits up to 30 seconds. Before the record goes, a running Session whose Server lists
+`machine-release` [releases the machine](../../orchbee-server/README.md#remote-node-loss): its
+terminals there end while the machine's node serves, and otherwise keep running there until they
+are reclaimed on the machine or it restarts, which a warning on standard error then says. Their
+Workspaces stay, and each such terminal shows that its machine was removed. The JSON receipt's
+`release` holds how many of the Session's `terminals` ran there and whether they `ended`, or null
+where no Session ran or its Server cannot release a machine. A release that fails keeps the record
+with `release-failed` (exit 9); once the Session released the machine, the record goes even if the
+command is interrupted.
 
 ## Command routing contract
 

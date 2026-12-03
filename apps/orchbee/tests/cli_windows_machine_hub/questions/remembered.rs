@@ -372,7 +372,7 @@ fn a_remembered_password_is_tried_once_per_attempt_and_a_refused_one_is_deleted(
 
     // Removing the Machine forgets what was remembered for it.
     remembered.write(RIGHT_PASSWORD);
-    let removed = carried.run(&["machine", "remove", remembered.1.as_str()]);
+    let removed = carried.run(&["machine", "remove", remembered.1.as_str(), "--confirm"]);
     assert_eq!(removed.code, Some(0), "{removed}");
     assert!(!remembered.held(), "a removed Machine's answer stays");
 

@@ -16,6 +16,7 @@
 				{ "name": "files-search", "addedIn": "0.1.0-beta.27" },
 				{ "name": "machine-disconnected", "addedIn": "0.1.0-beta.27" },
 				{ "name": "machine-placement", "addedIn": "0.1.0-beta.27" },
+				{ "name": "machine-release", "addedIn": "0.1.0-beta.27" },
 				{ "name": "project-identity", "addedIn": "0.1.0-beta.23" },
 				{ "name": "prompt-gated-input", "addedIn": "0.1.0" },
 				{ "name": "reconnect", "addedIn": "0.1.0-beta.23" },
@@ -382,6 +383,9 @@
 		{
 			"path": "schemas/workbench/v1/workbench-events-conformance-v1.json",
 			"sha256": "b114f51c03bf92ac74e1f432d4e9a31dc416f4455df6a161ee4ec452ca82bb94"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-machine-release-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-multiplex-conformance-v1.json",

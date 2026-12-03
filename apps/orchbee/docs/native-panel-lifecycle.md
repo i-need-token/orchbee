@@ -304,6 +304,9 @@ again, whatever the machine does later. Closing its Tab, Panel or Workspace does
 nothing runs there. A terminal that ended on its own, a held restore and a failed launch show what
 they showed before, and the Session's own state, when it is not serving, speaks over the stop.
 
+A terminal whose machine a person removed from the Session shows `{label} · Machine removed`, or
+`Machine removed` without a label, with no description, and is otherwise a stopped terminal.
+
 ## Membership and focus fences
 
 A completion acts only on the pane, incarnation and selection anchor it captured, and a late cleanup

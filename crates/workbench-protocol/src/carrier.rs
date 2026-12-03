@@ -89,6 +89,7 @@ pub fn write_workbench_response(
 
 fn request_kind(request: &WorkbenchRequest) -> u16 {
     match request {
+        WorkbenchRequest::MachineRelease(_) => 83,
         WorkbenchRequest::WorkspaceIdle(_) => 81,
         WorkbenchRequest::TerminalRuntime(_) => 77,
         WorkbenchRequest::AgentCatalog(_) => 75,
@@ -146,6 +147,7 @@ fn request_kind(request: &WorkbenchRequest) -> u16 {
 
 fn response_kind(response: &WorkbenchResponse) -> u16 {
     match response {
+        WorkbenchResponse::MachineRelease(_) => 84,
         WorkbenchResponse::WorkspaceIdle(_) => 82,
         WorkbenchResponse::TerminalRuntime(_) => 78,
         WorkbenchResponse::AgentCatalog(_) => 76,
@@ -242,6 +244,7 @@ fn read_frame(reader: &mut impl Read, request: bool) -> Result<(u16, Vec<u8>), W
                     | 77
                     | 79
                     | 81
+                    | 83
             ))
         || (!request
             && !matches!(
@@ -283,6 +286,7 @@ fn read_frame(reader: &mut impl Read, request: bool) -> Result<(u16, Vec<u8>), W
                     | 78
                     | 80
                     | 82
+                    | 84
             ))
     {
         return Err(WorkbenchWireError::InvalidHeader);

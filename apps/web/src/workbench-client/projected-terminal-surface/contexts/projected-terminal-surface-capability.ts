@@ -47,15 +47,24 @@ export type ProjectedTerminalRuntimeState = 'given-up' | 'reconnecting' | 'servi
  */
 export type ProjectedTerminalMachineState = 'disconnected' | 'given-up' | 'reconnecting';
 
+/**
+ * How a machine stopped a terminal for good: its ID, and whether its person `reclaimed` the
+ * terminals there or a person `removed` it from the Session.
+ */
+export interface ProjectedTerminalStop {
+	readonly machine: string;
+	readonly reason: 'reclaimed' | 'removed';
+}
+
 interface ProjectedTerminalRuntimeSource {
 	getSnapshot(): ProjectedTerminalRuntimeState;
 	/** The state of the machine a terminal runs on, or null while its node serves or it runs here. */
 	getMachineSnapshot(presentationId: TerminalPresentationId): ProjectedTerminalMachineState | null;
 	/**
-	 * The ID of the machine that stopped a terminal for good, as a reclaim there stops it, or null
-	 * while none did.
+	 * How a machine stopped a terminal for good, as a reclaim there or its removal stops it, or null
+	 * while none did. The same object answers until the stop changes.
 	 */
-	getStopSnapshot(presentationId: TerminalPresentationId): string | null;
+	getStopSnapshot(presentationId: TerminalPresentationId): ProjectedTerminalStop | null;
 	/** The name a machine is saved under, or null where this window knows none. */
 	getMachineLabel(machine: string): string | null;
 	subscribe(listener: () => void): () => void;

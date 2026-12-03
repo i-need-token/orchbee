@@ -242,6 +242,13 @@ impl crate::local_terminal_service::RemoteNodes for ServingNode {
     fn home(&self, _machine: &orchbee_workbench_protocol::WorkbenchMachineId) -> Option<String> {
         Some("/home/remote".to_owned())
     }
+
+    fn release(
+        &self,
+        _machine: &orchbee_workbench_protocol::WorkbenchMachineId,
+    ) -> crate::local_terminal_service::MachineReleased {
+        crate::local_terminal_service::MachineReleased::default()
+    }
 }
 
 fn closed(service: &LocalTerminalService, close: &WorkbenchCommand) -> bool {

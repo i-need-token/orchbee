@@ -67,6 +67,16 @@ pub(super) fn dispose(
     })
 }
 
+/// Has the serving Worker of one node, `handle`, dispose its terminals and stop its Host under
+/// `operation`, as a Session stop has each node's; whether it answered that its Host stopped or
+/// that it had none.
+pub(in crate::local_worker_service::managed) fn dispose_node(
+    handle: &WorkerRequestHandle,
+    operation: [u8; 16],
+) -> bool {
+    dispose_one(handle, operation, NODE_STOP_BUDGET).1
+}
+
 /// The terminals one node's Worker disposed, and whether it answered that its Host stopped.
 fn dispose_one(handle: &WorkerRequestHandle, operation: [u8; 16], budget: Duration) -> (u32, bool) {
     let request = || {

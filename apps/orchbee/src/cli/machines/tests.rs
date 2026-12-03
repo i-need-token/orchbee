@@ -21,6 +21,7 @@ fn receipts_preserve_committed_and_remote_effects_on_cancellation() {
         install_failure: None,
         unforgotten: false,
         machines: None,
+        released: None,
     };
     for locale in [Locale::EnUs, Locale::ZhCn] {
         let output = emit(
@@ -59,6 +60,7 @@ fn receipts_preserve_committed_and_remote_effects_on_cancellation() {
         install_failure: None,
         unforgotten: false,
         machines: None,
+        released: None,
     };
     for error in [
         Error::Catalog(CatalogError::NotFound),

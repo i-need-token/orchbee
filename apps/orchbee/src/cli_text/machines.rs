@@ -196,11 +196,12 @@ impl super::CliText {
                 "Remove only the saved machine. Remote sessions and OpenSSH data remain owned by their existing users. With --stop-session, the machine's remote Session is stopped first, and a stop that fails keeps the saved machine.",
                 "仅删除已保存的机器。远端会话和 OpenSSH 数据仍由原有用户管理。使用 --stop-session 时先停止该机器的远端会话，停止失败则保留已保存的机器。",
             ),
-            // Where remote nodes run, a saved machine joins no Session of its own there to stop.
+            // Where remote nodes run, a saved machine joins no Session of its own there to stop, and
+            // this Session's terminals there end with it.
             C::MachineRemove => (
-                "orchbee machine remove <id|label> [--format text|json]",
-                "Remove only the saved machine. Remote sessions and OpenSSH data remain owned by their existing users.",
-                "仅删除已保存的机器。远端会话和 OpenSSH 数据仍由原有用户管理。",
+                "orchbee machine remove <id|label> --confirm [--format text|json]",
+                "Remove the saved machine from this Session. The Session's terminals on it end first; where the machine can't be reached, they keep running there until they are reclaimed on it or it restarts. Workspaces stay. OpenSSH data remains owned by its existing users.",
+                "从这个会话移除已保存的机器。会话在那台机器上的终端会先结束；机器连不上时，这些终端会继续在那里运行，直到在那台机器上被收回，或那台机器重启。工作区会保留。OpenSSH 数据仍由原有用户管理。",
             ),
             C::MachineEnable if orchbee_machine_hub_client::joins_remote_sessions() => (
                 "orchbee machine enable <id|label> [--format text|json]",
@@ -504,6 +505,12 @@ impl super::CliText {
                 "The remote Session did not stop, so the machine was kept."
             }
             (Locale::ZhCn, "session-stop-failed") => "远端会话没有停止，所以保留了这台机器。",
+            (Locale::EnUs, "release-failed") => {
+                "Couldn't end this Session's terminals on the machine, so the machine was kept."
+            }
+            (Locale::ZhCn, "release-failed") => {
+                "没能结束这个会话在那台机器上的终端，所以保留了这台机器。"
+            }
             (Locale::EnUs, "connected") => "Machine online:",
             (Locale::ZhCn, "connected") => "机器已上线：",
             (Locale::EnUs, "disconnected") => "Machine disconnected:",
@@ -518,6 +525,19 @@ impl super::CliText {
             }
             (Locale::EnUs, _) => "Machine operation failed before completion.",
             (Locale::ZhCn, _) => "机器操作未能完成。",
+        }
+    }
+
+    /// The warning after a removal that could not end the Session's terminals on the machine named
+    /// `label`, already escaped: they keep running there.
+    pub(crate) fn cli_machine_unreleased(self, label: &str) -> String {
+        match self.locale {
+            Locale::EnUs => format!(
+                "{label} can't be reached now. This Session's terminals there keep running until they're reclaimed on {label} or {label} restarts."
+            ),
+            Locale::ZhCn => format!(
+                "{label} 现在连不上，这个会话在那里的终端会继续运行，直到在 {label} 上被收回，或 {label} 重启。"
+            ),
         }
     }
 

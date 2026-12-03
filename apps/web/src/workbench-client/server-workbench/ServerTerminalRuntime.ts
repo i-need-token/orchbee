@@ -24,10 +24,18 @@ export type ServerTerminalRuntimeState = CurrentRuntime['state'];
  * Server reaches it again, `disconnected` while a person disconnected the machine, or `given-up`.
  */
 export type ServerTerminalMachineState = NonNullable<CurrentRuntime['machines']>[number]['state'];
+/**
+ * The machine whose remote node ran a terminal it stopped for good, and why: `reclaimed` by its
+ * person, or `removed` from the Session.
+ */
+export type ServerTerminalStop = Pick<
+	NonNullable<CurrentRuntime['stops']>[number],
+	'machine' | 'reason'
+>;
 
 const NO_MACHINES: ReadonlyMap<string, ServerTerminalMachineState> = new Map();
-/** Each Presentation a machine stopped for good, to that machine. */
-const NO_STOPS: ReadonlyMap<string, string> = new Map();
+/** Each Presentation a machine stopped for good, to that stop. */
+const NO_STOPS: ReadonlyMap<string, ServerTerminalStop> = new Map();
 
 /** A stream the Server closed opens again after this long. */
 const REOPEN_MILLISECONDS = 2000;
@@ -70,8 +78,8 @@ export class ServerTerminalRuntime {
 	getMachineState = (machine: string): ServerTerminalMachineState | null =>
 		this.#machines.get(machine) ?? null;
 
-	/** The machine that stopped `presentationId`'s terminal for good, or null while none did. */
-	getStoppingMachine = (presentationId: string): string | null =>
+	/** How a machine stopped `presentationId`'s terminal for good, or null while none did. */
+	getStop = (presentationId: string): ServerTerminalStop | null =>
 		this.#stops.get(presentationId) ?? null;
 
 	subscribe = (listener: () => void): (() => void) => {
@@ -91,7 +99,7 @@ export class ServerTerminalRuntime {
 	#set(
 		state: ServerTerminalRuntimeState,
 		machines: ReadonlyMap<string, ServerTerminalMachineState>,
-		stops: ReadonlyMap<string, string>,
+		stops: ReadonlyMap<string, ServerTerminalStop>,
 	): void {
 		if (this.#disposed) return;
 		const machinesChanged =
@@ -99,7 +107,10 @@ export class ServerTerminalRuntime {
 			[...machines].some(([machine, named]) => this.#machines.get(machine) !== named);
 		const stopsChanged =
 			stops.size !== this.#stops.size ||
-			[...stops].some(([presentationId, machine]) => this.#stops.get(presentationId) !== machine);
+			[...stops].some(([presentationId, stop]) => {
+				const shown = this.#stops.get(presentationId);
+				return shown?.machine !== stop.machine || shown.reason !== stop.reason;
+			});
 		if (state === this.#state && !machinesChanged && !stopsChanged) return;
 		this.#state = state;
 		this.#machines = machines;
@@ -125,7 +136,11 @@ export class ServerTerminalRuntime {
 		// A change of the machines or stops alone keeps the revision, so each frame names them as
 		// they stand.
 		const named = new Map(machines.map((entry) => [entry.machine, entry.state] as const));
-		const stopped = new Map(stops.map((stop) => [stop.presentationId, stop.machine] as const));
+		const stopped = new Map(
+			stops.map(
+				({ machine, presentationId, reason }) => [presentationId, { machine, reason }] as const,
+			),
+		);
 		if (this.#revision !== null && BigInt(revision) <= this.#revision) {
 			this.#set(this.#state, named, stopped);
 			return;

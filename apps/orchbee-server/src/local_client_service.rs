@@ -626,6 +626,14 @@ fn handle_candidate_control(
                     ),
                 )
             }
+            // The Session's remote nodes, not the Workbench, release a machine.
+            orchbee_workbench_protocol::WorkbenchRequest::MachineRelease(request) => {
+                crate::workbench_service::WorkbenchExecution::Response(
+                    orchbee_workbench_protocol::WorkbenchResponse::MachineRelease(
+                        terminals.release_machine(&request),
+                    ),
+                )
+            }
             // The update job, not the Workbench, answers a check for updates.
             orchbee_workbench_protocol::WorkbenchRequest::UpdateCheck(request) => {
                 crate::workbench_service::WorkbenchExecution::Response(

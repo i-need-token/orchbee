@@ -10,6 +10,7 @@ pub(crate) mod hub;
 pub(crate) mod link;
 mod list;
 pub(crate) mod other_lists;
+mod release;
 pub(crate) mod routing;
 mod shared_carrier;
 use super::{
@@ -68,6 +69,8 @@ enum Error {
     PhysicalUnknown,
     /// The remote Session did not stop, so the record stays.
     SessionStopFailed,
+    /// The Session did not release the machine, so the record stays.
+    ReleaseFailed,
     /// A verb or option this release parses but does not perform yet.
     NotYetAvailable,
     Internal,
@@ -107,6 +110,7 @@ impl Error {
             Self::Timeout => "timeout",
             Self::PhysicalUnknown => "physical-unknown",
             Self::SessionStopFailed => "session-stop-failed",
+            Self::ReleaseFailed => "release-failed",
             Self::NotYetAvailable => "not-yet-available",
             Self::Internal => "internal",
         }
@@ -146,7 +150,7 @@ impl Error {
             Self::Cancelled => 130,
             Self::Timeout | Self::AttemptEnded => 7,
             Self::PhysicalUnknown => 8,
-            Self::RemoteInstallFailed | Self::SessionStopFailed => 9,
+            Self::RemoteInstallFailed | Self::SessionStopFailed | Self::ReleaseFailed => 9,
             _ => 1,
         }
     }
@@ -212,6 +216,8 @@ struct Report {
     unforgotten: bool,
     /// `machine list`: this computer, then each saved machine.
     machines: Option<Vec<list::Listed>>,
+    /// What the Session said when it released the machine a `remove` removed.
+    released: Option<release::Released>,
 }
 impl Report {
     const fn new() -> Self {
@@ -226,6 +232,7 @@ impl Report {
             install_failure: None,
             unforgotten: false,
             machines: None,
+            released: None,
         }
     }
 }
@@ -269,6 +276,8 @@ pub(crate) fn run(command: &MachineCommand, format: OutputFormat, locale: Locale
                 // A hub start, then the hub's own 60-second attempt; a remote stop sets its own.
                 MachineCommand::Add { .. } | MachineCommand::Connect { .. } => 90,
                 MachineCommand::Disconnect(_) => 15,
+                // The Session's release ends the terminals there first.
+                MachineCommand::Remove { .. } if orchbee_machine_hub_client::nodes() => 30,
                 _ => 5,
             }),
     };
@@ -376,6 +385,10 @@ fn execute(
                         .commit(&Edit::Remove(id.clone()))
                         .map(|(catalog, changed)| (catalog, changed, id));
                     settle(removed, context, report)?;
+                }
+                // Where remote nodes run, the Session releases the machine first.
+                None if orchbee_machine_hub_client::nodes() => {
+                    release::remove(&store, machine, context, report)?;
                 }
                 None => commit_selected(&store, machine, context, report, Edit::Remove)?,
             }
@@ -508,6 +521,7 @@ fn emit(
             "remoteVersion":report.remote_version,
             "machineState":report.machine_state,"installFailure":report.install_failure,
             "machines":report.machines.as_ref().map(|machines| machines.iter().map(list::Listed::json).collect::<Vec<_>>()),
+            "release":report.released.as_ref().map(|released| json!({"terminals":released.terminals,"ended":released.ended})),
             "error":error.map(Error::code),"interrupted":interrupted }});
     let encoded = match format {
         OutputFormat::Json => output::encode_document(&document),
@@ -586,6 +600,16 @@ fn emit(
             }
             if report.unforgotten {
                 stderr.push_str(CliText::new(locale).cli_machine_message("password-kept"));
+                stderr.push('\n');
+            }
+            // Terminals that still run there are the unusual outcome of a removal.
+            if let Some(released) = report
+                .released
+                .as_ref()
+                .filter(|released| released.terminals > 0 && !released.ended)
+            {
+                let label = crate::cli_text::escape::escape(&released.label);
+                stderr.push_str(&CliText::new(locale).cli_machine_unreleased(&label));
                 stderr.push('\n');
             }
             Output {

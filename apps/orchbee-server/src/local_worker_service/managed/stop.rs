@@ -35,6 +35,8 @@ mod idle;
 mod nodes;
 mod worker_loss;
 
+pub(super) use nodes::dispose_node;
+
 /// One stop attempt's cooperative deadline.
 const STOP_ATTEMPT_BUDGET: Duration = Duration::from_secs(60);
 /// How long after its first failed attempt a stop may still be retried before the Server ends as

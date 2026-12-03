@@ -100,6 +100,11 @@ impl super::CliText {
                 "List the terminals the move would end and which of them may be running a program, and change nothing.",
                 "列出这次移动将结束的终端及其中哪些可能正在运行程序，不做任何更改。",
             ),
+            (CommandPath::MachineRemove, "--confirm") if orchbee_machine_hub_client::nodes() => (
+                "",
+                "Remove the machine, ending this Session's terminals on it.",
+                "移除这台机器，并结束这个会话在那里的终端。",
+            ),
             (CommandPath::MachineRemove, "--confirm") => (
                 "",
                 "Confirm stopping the remote Session with --stop-session. Release builds refuse it and ask a person to type the remote Session's name instead.",

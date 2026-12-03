@@ -548,6 +548,16 @@ impl Locale {
         label.map_or_else(|| state.clone(), |label| format!("{label} · {state}"))
     }
 
+    /// The state a terminal shows once a person removed its machine from the Session, after its
+    /// Tab's label when it has one.
+    pub(crate) fn terminal_machine_removed(self, label: Option<&str>) -> String {
+        let state = match self {
+            Self::EnUs => "Machine removed",
+            Self::ZhCn => "机器已移除",
+        };
+        label.map_or_else(|| state.to_owned(), |label| format!("{label} · {state}"))
+    }
+
     /// What a stop by `machine` means: its person reclaimed the terminals there, their programs
     /// ended, and a new terminal there borrows the machine again.
     pub(crate) fn terminal_machine_stopped_description(self, machine: Option<&str>) -> String {

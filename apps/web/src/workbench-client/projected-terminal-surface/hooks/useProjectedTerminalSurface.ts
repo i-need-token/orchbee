@@ -20,6 +20,7 @@ import {
 	ProjectedTerminalSurfaceCapabilityContext,
 	type ProjectedTerminalMachineState,
 	type ProjectedTerminalRuntimeState,
+	type ProjectedTerminalStop,
 	type ProjectedTerminalSurfaceCapability,
 } from '../contexts/projected-terminal-surface-capability';
 import { MountedTerminalProjectionRequest } from '../model/MountedTerminalProjectionRequest';
@@ -68,7 +69,7 @@ type ProjectedTerminalSessionPolicy = 'project' | 'retain';
 const subscribeToNothing = (): (() => void) => () => undefined;
 const readServing = (): ProjectedTerminalRuntimeState => 'serving';
 const readNoMachine = (): ProjectedTerminalMachineState | null => null;
-const readNoStop = (): string | null => null;
+const readNoStop = (): ProjectedTerminalStop | null => null;
 
 type ProjectedTerminalSurfaceWorkbenchHost = Pick<
 	WorkbenchTerminalSurfaceProps,
@@ -153,13 +154,13 @@ export function useProjectedTerminalSurface(
 			: () => runtimeSource.getMachineSnapshot(presentation.presentationId),
 	);
 	// A terminal its machine stopped for good never runs again, whatever that machine does now.
-	const stoppingMachine = React.useSyncExternalStore(
+	const stop = React.useSyncExternalStore(
 		runtimeSource?.subscribe ?? subscribeToNothing,
 		runtimeSource === undefined
 			? readNoStop
 			: () => runtimeSource.getStopSnapshot(presentation.presentationId),
 	);
-	const served = runtimeState === 'serving' && machineState === null && stoppingMachine === null;
+	const served = runtimeState === 'serving' && machineState === null && stop === null;
 	const servedReference = React.useRef(served);
 	servedReference.current = served;
 	// The renderer hears an end first, but the surface names it only once the Presentation has
@@ -455,12 +456,12 @@ export function useProjectedTerminalSurface(
 			runtimeState === 'reconnecting'
 				? { kind: 'reconnecting' }
 				: { kind: 'given-up', onQuitAll: capability.quitAll ?? null };
-	} else if (projectable && !ended && stoppingMachine !== null) {
+	} else if (projectable && !ended && stop !== null) {
 		projectionState = 'failed';
-		connectionStatus = {
-			kind: 'stopped',
-			machine: runtimeSource?.getMachineLabel(stoppingMachine) ?? null,
-		};
+		connectionStatus =
+			stop.reason === 'removed'
+				? { kind: 'removed' }
+				: { kind: 'stopped', machine: runtimeSource?.getMachineLabel(stop.machine) ?? null };
 	} else if (projectable && !ended && machineState !== null) {
 		projectionState = machineState === 'reconnecting' ? 'recovering' : 'failed';
 		connectionStatus = { kind: 'machine', state: machineState };

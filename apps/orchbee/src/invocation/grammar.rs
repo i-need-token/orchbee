@@ -57,12 +57,9 @@ const UNLISTED_OPTIONS: &[(&str, Unlisted)] = &[
 const RETIRED_OPTIONS: &[(&str, &[CommandPath])] = &[
     ("--remote-session", &[CommandPath::MachineAdd]),
     ("--stop-session", &[CommandPath::MachineRemove]),
-    // It confirms only the stop `--stop-session` asks for, and a Workspace's change of machine
-    // keeps every terminal running, so it has nothing to confirm or preview.
-    (
-        "--confirm",
-        &[CommandPath::MachineRemove, CommandPath::WorkspaceSetMachine],
-    ),
+    // A Workspace's change of machine keeps every terminal running, so it has nothing to confirm
+    // or preview.
+    ("--confirm", &[CommandPath::WorkspaceSetMachine]),
     ("--dry-run", &[CommandPath::WorkspaceSetMachine]),
 ];
 

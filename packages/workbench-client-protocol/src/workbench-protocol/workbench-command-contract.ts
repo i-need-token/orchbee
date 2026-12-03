@@ -108,6 +108,10 @@ import {
 	WorkbenchSessionStopResultSchema,
 } from './workbench-session-stop-contract';
 import {
+	WorkbenchMachineReleaseRequestSchema,
+	WorkbenchMachineReleaseResultSchema,
+} from './workbench-machine-release-contract';
+import {
 	WorkbenchUpdateCheckRequestSchema,
 	WorkbenchUpdateCheckResultSchema,
 } from './workbench-update-check-contract';
@@ -763,6 +767,7 @@ export const WorkbenchRequestSchema = z
 		WorkbenchTabSetCloseRequestSchema,
 		WorkbenchTabDuplicateRequestSchema,
 		WorkbenchSessionStopRequestSchema,
+		WorkbenchMachineReleaseRequestSchema,
 		WorkbenchUpdateCheckRequestSchema,
 		WorkbenchClientViewRequestSchema,
 	])
@@ -904,6 +909,7 @@ export const WorkbenchResponseSchema = z
 		WorkbenchTabSetCloseResultSchema,
 		WorkbenchTabDuplicateResultSchema,
 		WorkbenchSessionStopResultSchema,
+		WorkbenchMachineReleaseResultSchema,
 		WorkbenchUpdateCheckResultSchema,
 		WorkbenchClientViewResultSchema,
 	])
