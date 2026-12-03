@@ -30,6 +30,23 @@ const CHINESE_LABELS: Login['labels'] = {
 	typeYes: '输入 yes 以信任这台主机。',
 };
 
+/** Change machine's words with no saved machine; the dialog never shows them. */
+const PLACEMENT: TerminalSettingsMachinesView['placement'] = {
+	here: 'This computer',
+	labels: {
+		find: 'Find a machine',
+		manage: 'Manage machines…',
+		newTerminals: 'New terminals open on',
+		noMatch: 'No matching machine',
+		note: '',
+		runsOn: 'Runs on',
+		thisComputer: 'This computer',
+		title: 'Change machine',
+		worktree: '',
+	},
+	rows: [],
+};
+
 /** The machines process with one login question and nothing else. */
 function source(login: Login): TerminalSettingsMachines {
 	const view: TerminalSettingsMachinesView = {
@@ -48,7 +65,7 @@ function source(login: Login): TerminalSettingsMachines {
 		catalog: 'read',
 		hub: null,
 		lent: [],
-		placement: null,
+		placement: PLACEMENT,
 		local: { long: '', parts: [], summary: '' },
 		login,
 		machines: [],

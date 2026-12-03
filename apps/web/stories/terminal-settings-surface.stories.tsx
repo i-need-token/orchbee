@@ -593,7 +593,22 @@ function createMachinesStorySource(
 		catalog: 'read' as const,
 		hub: null,
 		lent: [],
-		placement: null,
+		// Change machine's words, which the Machines page never shows.
+		placement: {
+			here: 'This computer',
+			labels: {
+				find: 'Find a machine',
+				manage: 'Manage machines…',
+				newTerminals: 'New terminals open on',
+				noMatch: 'No matching machine',
+				note: '',
+				runsOn: 'Runs on',
+				thisComputer: 'This computer',
+				title: 'Change machine',
+				worktree: '',
+			},
+			rows: [],
+		},
 		local: capacity(
 			'62% · 9.4 GB · 120 GB',
 			english
