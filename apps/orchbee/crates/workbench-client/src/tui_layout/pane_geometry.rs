@@ -12,7 +12,7 @@ use ratatui::layout::Rect;
 
 use super::{
     PaneFrame, ShellAreas, ViewportTier, native_terminal_area, project_panel_tree,
-    project_shell_areas, terminal_area,
+    project_shell_areas, shown_terminal_area, terminal_area,
 };
 use crate::{
     client_view::{ClientView, SidebarSurface},
@@ -37,6 +37,10 @@ pub(crate) trait PaneArrangement {
 
     /// The focused Panel: the leaf that takes input, resize, and the focused-frame chrome.
     fn focus_panel_id(&self) -> Option<&WorkbenchPanelId>;
+
+    /// Whether the active Tab's `panel` shows one of its child terminals, which then takes the
+    /// drawer over its main terminal instead of the whole pane.
+    fn shows_child(&self, panel: &WorkbenchPanelId) -> bool;
 }
 
 /// One Tab's Panels as a Workbench Client arranges them.
@@ -140,7 +144,8 @@ pub(crate) fn arranged_terminal_geometry(
 /// session — the membership observation that gives each pane its own viewer.
 /// The paned path consumes the same `project_panel_tree` leaves the renderer
 /// paints; the single-pane path observes the focus pane on the whole content
-/// rect, matching what the renderer draws there.
+/// rect, matching what the renderer draws there. A pane that shows a child
+/// terminal observes the drawer the renderer draws it in.
 pub(crate) fn pane_geometries(
     dimensions: WindowDimensions,
     view: &ClientView,
@@ -160,10 +165,6 @@ pub(crate) fn pane_geometries(
     let content = native_terminal_area(
         areas.panel,
         PaneFrame::of(framed, tab.drawn_panel_count(), false),
-    );
-    let zoomed_content = native_terminal_area(
-        areas.panel,
-        PaneFrame::of(framed, tab.drawn_panel_count(), true),
     );
     let (cell_width, cell_height) = cell_pixels(dimensions);
     let leaf_geometry = |rect: Rect| {
@@ -186,12 +187,13 @@ pub(crate) fn pane_geometries(
             // terminal converges to the drawn size, while hidden leaves
             // report their unzoomed canonical rect — attached, alive, and
             // never resized.
-            let rect = if arrangement.zoom_active() && tab.active_panel() == Some(leaf.panel_index)
+            let pane = if arrangement.zoom_active() && tab.active_panel() == Some(leaf.panel_index)
             {
-                zoomed_content
+                terminal_area(areas.panel, true)
             } else {
-                leaf.content
+                leaf.leaf
             };
+            let rect = shown_terminal_area(pane, arrangement.shows_child(panel_id));
             panes.push((panel_id.clone(), leaf.panel_index, leaf_geometry(rect)?));
         }
         return Ok(panes);
@@ -200,7 +202,8 @@ pub(crate) fn pane_geometries(
         return Ok(Vec::new());
     };
     let index = tab.active_panel().unwrap_or(0);
-    Ok(vec![(panel_id.clone(), index, leaf_geometry(content)?)])
+    let rect = shown_terminal_area(areas.panel, arrangement.shows_child(panel_id));
+    Ok(vec![(panel_id.clone(), index, leaf_geometry(rect)?)])
 }
 
 /// The terminal geometry of a presentable pane `area`.

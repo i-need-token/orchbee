@@ -690,16 +690,27 @@ impl WorkbenchClientState {
                 if !panel.can_add_child() {
                     return None;
                 }
+                let source = self.selected_presentation(panel).presentation_id();
+                // The new child opens in the drawer over the main terminal, so it starts at the
+                // drawer's size: the pane's own while it already shows a child there.
+                let (columns, rows) = if source == panel.presentation_id() {
+                    crate::child_drawer::child_size(
+                        self.latest_geometry.columns(),
+                        self.latest_geometry.rows(),
+                    )
+                } else {
+                    (self.latest_geometry.columns(), self.latest_geometry.rows())
+                };
                 PanelIntent::CreateChild {
-                    source: self.selected_presentation(panel).presentation_id().clone(),
+                    source: source.clone(),
                     label: WorkbenchLabel::next_child(
                         panel
                             .presentations()
                             .map(|member| member.presentation_label().as_str()),
                     ),
                     geometry: WorkbenchTerminalGeometry::new(
-                        self.latest_geometry.columns(),
-                        self.latest_geometry.rows(),
+                        columns,
+                        rows,
                         self.latest_geometry.cell_pixel_width(),
                         self.latest_geometry.cell_pixel_height(),
                     )

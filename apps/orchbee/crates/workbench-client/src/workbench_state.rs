@@ -4468,6 +4468,11 @@ impl<'a> WorkbenchClientView<'a> {
         self.state.shown_presentation_id(panel)
     }
 
+    /// Whether the active Tab's `panel` shows one of its child terminals.
+    pub(crate) fn shows_child(&self, panel: &WorkbenchPanelId) -> bool {
+        self.state.shows_child(panel)
+    }
+
     pub(crate) fn selected_presentation(
         &self,
         panel: &'a crate::workbench_projection::ClientPanel,

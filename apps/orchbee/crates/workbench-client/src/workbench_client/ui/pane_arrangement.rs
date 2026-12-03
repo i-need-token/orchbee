@@ -46,6 +46,10 @@ impl<'a> PaneArrangement for WorkbenchClientView<'a> {
     fn focus_panel_id(&self) -> Option<&WorkbenchPanelId> {
         Self::focus_panel_id(self)
     }
+
+    fn shows_child(&self, panel: &WorkbenchPanelId) -> bool {
+        Self::shows_child(self, panel)
+    }
 }
 
 impl TabPanes for ClientTabView<'_> {

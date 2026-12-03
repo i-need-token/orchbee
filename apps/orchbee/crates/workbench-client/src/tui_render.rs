@@ -77,6 +77,7 @@ use crate::localization::TerminalStatus;
 
 mod agent_board;
 mod agent_sidebar;
+mod child_drawer;
 mod contexts;
 pub(crate) mod controls;
 mod copy_mode;
@@ -1609,14 +1610,11 @@ fn render_native_workbench(
         tabs_area.width = end.saturating_sub(tabs_area.x);
     }
     let placements = native.placements();
-    // A bare pane has no title line either, so where its terminal runs on another machine than
-    // its Tab, the strip's end names that machine, before the member selector.
+    // A bare pane has no title line either, so where its main terminal runs on another machine
+    // than its Tab, the strip's end names that machine, before the member selector.
     if areas.tier != ViewportTier::Mobile
         && let Some(mark) = strip_panel
-            .and_then(|panel| {
-                let shown = native.selected_presentation(panel);
-                placements.as_ref()?.shown_mark(shown.presentation_id())
-            })
+            .and_then(|panel| placements.as_ref()?.shown_mark(panel.presentation_id()))
             .map(|machine| machine_marks::Mark::of(client_view, machine, locale))
     {
         let width = u16::try_from(mark.width() + 1)
@@ -1729,7 +1727,30 @@ fn render_native_workbench(
                 ..Default::default()
             }
         };
-        for leaf in &projection.leaves {
+        for pane in &projection.leaves {
+            // A pane that shows a child terminal draws it in the drawer over its main terminal.
+            let drawer = tab
+                .panel(pane.panel_index)
+                .and_then(|panel| Some((panel, child_drawer_of(panel, pane.leaf, native)?)));
+            let drawn = drawer.map(|(_, drawer)| crate::tui_layout::LeafArea {
+                panel_index: pane.panel_index,
+                leaf: drawer.inner,
+                content: drawer.terminal(),
+            });
+            let leaf = drawn.as_ref().unwrap_or(pane);
+            if let Some((panel, drawer)) = drawer {
+                paint_child_drawer(
+                    frame,
+                    drawer,
+                    panel,
+                    placements.as_ref(),
+                    client_view,
+                    locale,
+                    native,
+                    theme,
+                    hits,
+                );
+            }
             render_leaf(
                 frame,
                 leaf,
@@ -1847,10 +1868,7 @@ fn render_native_workbench(
         for leaf in &projection.leaves {
             let mark = tab
                 .panel(leaf.panel_index)
-                .and_then(|panel| {
-                    let shown = native.selected_presentation(panel);
-                    placements.as_ref()?.shown_mark(shown.presentation_id())
-                })
+                .and_then(|panel| placements.as_ref()?.shown_mark(panel.presentation_id()))
                 .map(|machine| machine_marks::Mark::of(client_view, machine, locale));
             pane_titles::paint(
                 frame,
@@ -1874,6 +1892,27 @@ fn render_native_workbench(
             hits.record_divider(target);
         }
     } else {
+        // A bare pane that shows a child terminal draws it in the drawer over its main terminal.
+        let drawer = active_tab
+            .and_then(|tab| tab.active_panel().and_then(|index| tab.panel(index)))
+            .and_then(|panel| Some((panel, child_drawer_of(panel, panel_area, native)?)));
+        let (content_area, panel_area) = drawer
+            .map_or((content_area, panel_area), |(_, drawer)| {
+                (drawer.terminal(), drawer.inner)
+            });
+        if let Some((panel, drawer)) = drawer {
+            paint_child_drawer(
+                frame,
+                drawer,
+                panel,
+                placements.as_ref(),
+                client_view,
+                locale,
+                native,
+                theme,
+                hits,
+            );
+        }
         let terminal = if native.projection_status() == ClientProjectionStatus::FrameAvailable {
             native
                 .projection()
@@ -2133,6 +2172,75 @@ fn render_native_workbench(
             );
         }
     }
+}
+
+/// The drawer `panel` shows its child terminal in, but the child terminal itself.
+#[allow(clippy::too_many_arguments)]
+fn paint_child_drawer(
+    frame: &mut Frame<'_>,
+    drawer: crate::child_drawer::Drawer,
+    panel: &crate::workbench_projection::ClientPanel,
+    placements: Option<&crate::machine_marks::Placements>,
+    client_view: &ClientView,
+    locale: Locale,
+    native: &WorkbenchClientView<'_>,
+    theme: &Theme,
+    hits: &mut HitMapBuilder,
+) {
+    let child = native.selected_presentation(panel);
+    let report = native.panel_report(panel);
+    let end = native.terminal_end(panel.panel_id());
+    let title = child_drawer::DrawerTitle {
+        name: end.map_or_else(
+            || {
+                panel_reports::title(
+                    &native.presentation_label(panel, child, locale),
+                    report,
+                    theme.glyphs.middle_dot,
+                )
+            },
+            |end| locale.terminal_end(end),
+        ),
+        ended: end.is_some(),
+        state: panel_reports::agent_state(report),
+        mark: placements
+            .and_then(|placements| placements.terminal_mark(child.presentation_id()))
+            .map(|machine| machine_marks::Mark::of(client_view, machine, locale)),
+        pane: native.pane_ref_for_panel(panel.panel_id()),
+        working_frame: client_view.machines.working_frame(),
+    };
+    let collapse = (matches!(
+        native.phase(),
+        DisplayPhase::Ready | DisplayPhase::SelectedWithoutAttachment
+    ) && native.retirement().is_none())
+    .then(|| native.drawn_presentation_target(panel, 0))
+    .flatten();
+    child_drawer::paint(
+        frame,
+        &child_drawer::DrawerChrome {
+            drawer,
+            main: native.main_terminal_frame(panel.panel_id()),
+            collapse,
+            title,
+            locale,
+        },
+        theme,
+        hits,
+    );
+}
+
+/// The drawer `panel` shows over its main terminal in `pane`, the cells a shown terminal and its
+/// scrollbar column take, while it shows one of its child terminals; none where the pane is too
+/// small to frame one, and the child then takes the whole pane.
+fn child_drawer_of(
+    panel: &crate::workbench_projection::ClientPanel,
+    pane: Rect,
+    native: &WorkbenchClientView<'_>,
+) -> Option<crate::child_drawer::Drawer> {
+    native
+        .shows_child(panel.panel_id())
+        .then(|| crate::child_drawer::Drawer::within(pane))
+        .flatten()
 }
 
 fn render_panel_graphics(

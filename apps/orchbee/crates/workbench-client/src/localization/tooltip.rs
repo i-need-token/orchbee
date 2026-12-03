@@ -17,6 +17,8 @@ pub(crate) enum TooltipLabel {
     Shortcuts,
     /// The Tab list's way back to the terminal.
     HideTabs,
+    /// The control on a child terminal drawer's frame, which leaves the child running.
+    CollapseChildTerminal,
 }
 
 impl Locale {
@@ -46,6 +48,8 @@ impl Locale {
             (Self::ZhCn, TooltipLabel::Shortcuts) => "快捷键",
             (Self::EnUs, TooltipLabel::HideTabs) => "Hide Tabs",
             (Self::ZhCn, TooltipLabel::HideTabs) => "隐藏标签页",
+            (Self::EnUs, TooltipLabel::CollapseChildTerminal) => "Collapse",
+            (Self::ZhCn, TooltipLabel::CollapseChildTerminal) => "收起",
         }
     }
 

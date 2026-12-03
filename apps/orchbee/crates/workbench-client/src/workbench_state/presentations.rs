@@ -115,6 +115,14 @@ impl WorkbenchClientState {
             .map(|panel| self.selected_presentation(panel).presentation_id())
     }
 
+    /// Whether the active Tab's Panel `id` shows one of its child terminals, in the drawer over its
+    /// main terminal.
+    pub(crate) fn shows_child(&self, id: &WorkbenchPanelId) -> bool {
+        self.active_tab_panel(id).is_some_and(|panel| {
+            self.selected_presentation(panel).presentation_id() != panel.presentation_id()
+        })
+    }
+
     fn active_tab_panel(&self, id: &WorkbenchPanelId) -> Option<&ClientPanel> {
         self.active()
             .and_then(|active| self.cache.tabs().get(active.index()))

@@ -1084,6 +1084,26 @@ impl<'a> WorkbenchClientView<'a> {
         Some(frame)
     }
 
+    /// The last picture of `panel`'s main terminal while the Panel shows a child terminal over it,
+    /// which the child's drawer leaves in view above itself. It is never live content.
+    pub(crate) fn main_terminal_frame(
+        &self,
+        panel: &WorkbenchPanelId,
+    ) -> Option<&'a orchbee_terminal_protocol::TerminalTextFrame> {
+        if self.retirement.is_some() || !self.shows_child(panel) {
+            return None;
+        }
+        self.retained_frames.as_ref()?.primary(panel)
+    }
+
+    /// Whether the active Tab's `panel` shows one of its child terminals, in the drawer over its
+    /// main terminal.
+    pub(crate) fn shows_child(&self, panel: &WorkbenchPanelId) -> bool {
+        self.state
+            .as_ref()
+            .is_some_and(|state| state.shows_child(panel))
+    }
+
     /// Host-owned endpoints for this exact panel incarnation, projected by the painter.
     pub(crate) fn pane_selection(
         &self,

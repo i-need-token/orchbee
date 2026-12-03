@@ -486,6 +486,16 @@ impl PaneFrame {
     }
 }
 
+/// The cells the terminal a pane shows takes in `pane`, the cells its terminal and scrollbar column
+/// take: all of them but the scrollbar column, or the child terminal drawer's while its Panel shows
+/// a `child` terminal over its main one. Paint and PTY geometry both consume it.
+pub(crate) fn shown_terminal_area(pane: Rect, child: bool) -> Rect {
+    child
+        .then(|| crate::child_drawer::Drawer::within(pane))
+        .flatten()
+        .map_or_else(|| scrollbar_content(pane), |drawer| drawer.terminal())
+}
+
 /// A split returns the tree root; a bare or zoomed pane returns its terminal cells.
 /// Paint, PTY geometry and layout queries all consume this projection.
 pub const fn native_terminal_area(panel: Rect, frame: PaneFrame) -> Rect {

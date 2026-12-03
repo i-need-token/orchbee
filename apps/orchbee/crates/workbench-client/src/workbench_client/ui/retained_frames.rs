@@ -5,7 +5,7 @@
 
 use crate::localization::ClientProjectionStatus;
 use crate::terminal_projection::TerminalProjection;
-use crate::workbench_projection::ClientTerminalBinding;
+use crate::workbench_projection::{ClientPanel, ClientPresentation, ClientTerminalBinding};
 use crate::workbench_state::{ClientPhaseKind, PaneRef, WorkbenchClientState};
 use orchbee_terminal_protocol::{TerminalTextCell, TerminalTextFrame, TerminalTextRow};
 use orchbee_workbench_protocol::{
@@ -28,10 +28,23 @@ struct Identity {
 
 impl Identity {
     fn selected(state: &WorkbenchClientState, panel: &WorkbenchPanelId) -> Option<Self> {
+        Self::member(state, panel, |panel| state.selected_presentation(panel))
+    }
+
+    /// The Panel's main terminal, whichever of its terminals the Panel shows.
+    fn primary(state: &WorkbenchClientState, panel: &WorkbenchPanelId) -> Option<Self> {
+        Self::member(state, panel, ClientPanel::primary)
+    }
+
+    fn member<'a>(
+        state: &'a WorkbenchClientState,
+        panel: &WorkbenchPanelId,
+        member: impl FnOnce(&'a ClientPanel) -> &'a ClientPresentation,
+    ) -> Option<Self> {
         let cache = state.cache();
         let tab = cache.tabs().get(state.active()?.index())?;
         let panel = tab.panel(tab.panel_index(panel)?)?;
-        let presentation = state.selected_presentation(panel);
+        let presentation = member(panel);
         Some(Self {
             session: cache.session_id().clone(),
             context: cache.terminal_context_id()?.clone(),
@@ -266,6 +279,18 @@ impl<'a> RetainedView<'a> {
             .find(|pixels| pixels.identity == identity)?;
         let frame = &pixels.frame;
         (frame.geometry.columns == columns && frame.geometry.rows == rows).then_some(frame)
+    }
+
+    /// The last pixels retained for `panel`'s main terminal, at whatever size it last drew: while
+    /// the Panel shows a child terminal, the main terminal keeps its size and its first rows stay
+    /// in view above the child's drawer.
+    pub(super) fn primary(&self, panel: &WorkbenchPanelId) -> Option<&'a TerminalTextFrame> {
+        let identity = Identity::primary(self.state, panel)?;
+        self.frames
+            .entries
+            .iter()
+            .find(|pixels| pixels.identity == identity)
+            .map(|pixels| &*pixels.frame)
     }
 }
 

@@ -12,6 +12,7 @@ mod agent_runtime;
 mod agent_start;
 mod agent_unread;
 mod background_thread;
+mod child_drawer;
 mod client_actions;
 mod client_context;
 mod client_view;

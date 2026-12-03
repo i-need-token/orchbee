@@ -24,7 +24,7 @@ pub(super) struct PaneTitle<'a> {
     pub(super) working_frame: usize,
     pub(super) text: ShellText<'a>,
     pub(super) locale: Locale,
-    /// The machine the shown terminal runs on, where that differs from its Tab's.
+    /// The machine the Panel's main terminal runs on, where that differs from its Tab's.
     pub(super) mark: Option<super::machine_marks::Mark>,
 }
 
@@ -36,8 +36,8 @@ pub(super) struct MainMark<'a> {
 }
 
 impl MainMark<'_> {
-    /// A press on the mark opens the Panel's Change machine list, and the secondary button its Pane
-    /// menu. A shown child terminal's mark is only its name.
+    /// A press on the mark opens the Panel's Change machine list, which moves its main terminal,
+    /// and the secondary button its Pane menu, whichever terminal the Panel shows.
     pub(super) fn record(
         self,
         frame: &mut Frame<'_>,
@@ -55,9 +55,7 @@ impl MainMark<'_> {
             surface,
             panel,
         } = self;
-        if !native.machine_marks()
-            || native.selected_presentation(panel).presentation_id() != panel.presentation_id()
-        {
+        if !native.machine_marks() {
             return;
         }
         let Some(pane) = native.pane_ref_for_panel(panel.panel_id()) else {
@@ -116,7 +114,12 @@ pub(super) fn paint(
     } else {
         flat(Role::TextSecondary)
     };
-    let ended = panel.and_then(|panel| native.terminal_end(panel.panel_id()));
+    // A shown child terminal names itself on its drawer, so the title stays the main terminal's;
+    // what this Client reads of a Panel's terminal, its report and its end, is the shown one's.
+    let main_shown = panel.is_some_and(|panel| !native.shows_child(panel.panel_id()));
+    let ended = panel
+        .filter(|_| main_shown)
+        .and_then(|panel| native.terminal_end(panel.panel_id()));
     let name = match (ended, panel) {
         (Some(end), _) => locale.terminal_end(end),
         (None, Some(panel)) => name(
@@ -124,7 +127,7 @@ pub(super) fn paint(
             native,
             &title.tab,
             locale,
-            theme.glyphs.middle_dot,
+            main_shown.then_some(theme.glyphs.middle_dot),
             selector.is_some(),
         ),
         (None, None) => format!("{} {}", text.panel_title, leaf.panel_index + 1),
@@ -136,7 +139,7 @@ pub(super) fn paint(
     };
     let (state, unread) = match (ended, panel) {
         (None, Some(panel)) => (
-            super::panel_reports::agent_state(native.panel_report(panel)),
+            super::panel_reports::agent_state(native.panel_report(panel)).filter(|_| main_shown),
             native.panel_unseen_count(panel.panel_id()) > 0,
         ),
         _ => (None, false),
@@ -282,28 +285,24 @@ pub(super) fn paint(
     }
 }
 
-/// A Panel names its primary Presentation by the Tab rule. Without room for the selector, the
-/// selector's count still follows that name.
+/// A Panel names its main terminal by the Tab rule, whichever terminal it shows, and adds the
+/// main terminal's report tokens after a `separator` while it shows it. Without room for the
+/// selector, the selector's count still follows that name.
 fn name(
     panel: &crate::workbench_projection::ClientPanel,
     native: &WorkbenchClientView<'_>,
     tab: &ClientTabView<'_>,
     locale: Locale,
-    separator: &str,
+    separator: Option<&str>,
     selector: bool,
 ) -> String {
-    let presentation = native.selected_presentation(panel);
-    let primary = native.panel_label(tab, panel, locale);
-    let label = if presentation.presentation_id() == panel.presentation_id() {
-        primary
-    } else {
-        format!(
-            "{primary} › {}",
-            native.presentation_label(panel, presentation, locale)
-        )
-        .into()
+    let label = native.panel_label(tab, panel, locale);
+    let name = match separator {
+        Some(separator) => {
+            super::panel_reports::title(&label, native.panel_report(panel), separator)
+        }
+        None => crate::terminal_text::sanitize_terminal_text(&label).into_owned(),
     };
-    let name = super::panel_reports::title(&label, native.panel_report(panel), separator);
 
     match super::presentation_selector::count(panel, native).filter(|_| !selector) {
         Some(count) => format!("{name} {count}"),

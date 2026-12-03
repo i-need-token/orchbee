@@ -388,19 +388,17 @@ the gutter; a track shorter than two rows has no thumb. Split leaves and maximiz
 content-width deduction in native geometry, drawing, input coordinates and layout queries.
 Leaf titles sit on the frame or divider line above each leaf, after one rule cell, so they take no
 terminal row. They name the Panel as [Panel labels](native-panel-labels.md#client-projection)
-describe. A shown child follows that name after `›`, named as the GUI's bottom bar names it: its
-custom label, the title its program set, then the program it launched. Only a child with none of
-these shows `Terminal N`, its place among the Panel's children from 1; a creation label names no
-terminal. A reported Agent's state glyph leads the title and an unread dot follows it. The focused title uses the bold focus accent without a
+describe, whichever of its terminals it shows; a shown child names itself on its
+[drawer](#child-terminal-drawer). While the main terminal shows, a reported Agent's state glyph
+leads the title; an unread dot for the main terminal follows it. The focused title uses the bold focus accent without a
 marker; its complete perimeter is emphasized after divider glyphs are painted, including shared
 edges, and every title paints after that emphasis. Sidebar navigation suppresses terminal focus cues.
 Multiple-Presentation arrows and their count end the leaf's title line in split and maximized views.
-A bare pane uses the selector at the end of the top strip. Where the terminal a pane shows runs on
+A bare pane uses the selector at the end of the top strip. Where a pane's main terminal runs on
 another machine than its Tab, its [machine mark](machines.md#machine-marks) follows the title, and
 a bare pane's stands at the strip's end, before the selector. Where every level offers Change
-machine, a press on the main terminal's mark, in the title or at the strip's end, opens its Change
-machine list and the secondary button the pane menu; a shown child terminal's mark only names its
-machine. Selectors and such a mark on a divider line take pointer precedence over that divider;
+machine, a press on that mark, in the title or at the strip's end, opens the main terminal's Change
+machine list and the secondary button the pane menu. Selectors and such a mark on a divider line take pointer precedence over that divider;
 other title cells keep the divider's drag target. A pointer resting on a title's
 text opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) that gives
 a cut name in full; its state glyph names its state and its unread dot unread activity, each only
@@ -1025,6 +1023,40 @@ Ready uses the existing success role, while other phases retain their warning
 role. Live and retained terminal cells share the theme-default color projection:
 default-marked foreground and background follow the theme, and explicit program
 colors remain unchanged.
+
+## Child terminal drawer
+
+While a Panel shows one of its child terminals, the child takes a drawer over the main terminal
+instead of the whole pane, as in the desktop window's
+[Panel workspace](../../web/docs/workbench.md#panel-workspace), and the main terminal keeps its size
+beneath it. The drawer's frame starts three rows below the pane's top and runs to the pane's bottom,
+open there; a blank column on each side keeps its sides off the pane's own boundary, and its corners
+are the theme's. The child terminal and its history scrollbar take the cells inside the frame, which
+set the child's PTY size, and a child created while the main terminal shows starts at that size.
+The main terminal's rows give way, down to none, before the child would keep fewer than five rows;
+a pane under six columns or two rows has no drawer, and the child then takes the whole pane. The
+read-only layout query still reports the pane.
+
+The frame's top edge names the child after one rule cell, as a leaf title names its Panel: its
+Agent's state glyph, then its name by the desktop window's rule (its custom label, the title its
+program set, then the program it launched; only a child with none of these shows `Terminal N`, its
+place among the Panel's children from 1, and a creation label names no terminal), its report's
+tokens, and its [machine mark](machines.md#machine-marks) where it runs on another machine than its
+main terminal; once the child has ended, how it ended. A pointer resting on the name or the glyph
+opens the same tooltips as on a leaf title. The edge ends in `[x]`, whose tooltip says Collapse: it
+shows the main terminal and gives it the keyboard, leaving the child running, as a press on the
+main terminal's rows or a blank column does, and as choosing the shown child in the list of child
+terminals that the selector's count opens does. While no member choice can start, as during a
+switch, `[x]` is unavailable and those presses do nothing.
+
+The drawer differs from the desktop window's only where a terminal host does not allow the same:
+
+| Difference                                          | Host constraint                                                                                                            | What the TUI does instead                                                                                                                                                                    |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The main terminal's rows above the drawer are still | A pane attaches one terminal at a time, so the main terminal detaches while a child shows                                  | They show the main terminal as this Client last drew it, its own background replaced by `surface-inactive` and colors its program chose kept, and it is live again once the drawer collapses |
+| Opening a child may show its connecting state       | The same single attachment: no child stays attached while the drawer is collapsed                                          | A child this Client last drew at the drawer's size shows that picture at once, as a member switch does; another shows its connecting state until its first frame                             |
+| The drawer does not slide                           | A cell grid has no motion                                                                                                  | It appears and goes at once, as the desktop window's does where reduced motion is asked for                                                                                                  |
+| The top corners are the theme's                     | One corner style applies to every frame ([visual foundations](../../../docs/tui/visual-foundations.md#frames-and-borders)) | A theme with rounded corners rounds them; the frame stays open at the bottom                                                                                                                 |
 
 ## Degradation order
 
