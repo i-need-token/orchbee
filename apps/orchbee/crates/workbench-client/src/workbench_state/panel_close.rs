@@ -465,17 +465,16 @@ impl<'a> super::WorkbenchClientView<'a> {
             .as_ref()?
             .selection
             .target;
-        if target.child.is_some() {
-            // The idle preflight requested confirmation for this one member.
-            return Some(crate::localization::CloseImpact {
-                running: 1,
-                ended: 0,
-            });
-        }
-        Some(
-            self.state
+        Some(match &target.child {
+            // A child close ends this one member alone.
+            Some(child) => {
+                self.state
+                    .child_close_impact(&target.tab_id, &target.panel_id, child, settled)
+            }
+            None => self
+                .state
                 .panel_close_impact(&target.tab_id, &target.panel_id, settled),
-        )
+        })
     }
 }
 

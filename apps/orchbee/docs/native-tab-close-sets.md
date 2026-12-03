@@ -55,8 +55,9 @@ keep the rules above, and no close re-validates its impact.
 
 A terminal counts as ended only when its canonical Presentation carries a launch failure, when the
 attachment bound to that exact Presentation binding has received the Host's exit or failure
-settlement. Every other terminal counts as running: background Tabs, child Presentations, panes without a viewer, a settlement not yet
-delivered and a target missing from the current projection. The Server publishes no terminal run
+settlement. Every other terminal counts as running: background Tabs, child Presentations the pane does not show, panes without a viewer, a settlement not yet
+delivered and a target missing from the current projection. A child terminal's own close counts
+that child alone. The Server publishes no terminal run
 state, so the Client never infers that an unobserved terminal ended.
 
 The warning names only running work when nothing counted has ended, only discarded retained output
