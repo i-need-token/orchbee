@@ -25,6 +25,7 @@ describe('findActiveTerminalFocusTarget', () => {
 		const viewport = document.createElement('section');
 		viewport.dataset['slot'] = 'workbench-terminal-viewport';
 		viewport.dataset['panelId'] = activeTab.focusedPanelId;
+		viewport.dataset['terminalDisplayed'] = 'true';
 		const textbox = document.createElement('textarea');
 		viewport.append(textbox);
 		document.body.append(viewport);
@@ -39,9 +40,11 @@ describe('findActiveTerminalFocusTarget', () => {
 		const otherViewport = document.createElement('section');
 		otherViewport.dataset['slot'] = 'workbench-terminal-viewport';
 		otherViewport.dataset['panelId'] = 'another-panel';
+		otherViewport.dataset['terminalDisplayed'] = 'true';
 		const activeViewport = document.createElement('section');
 		activeViewport.dataset['slot'] = 'workbench-terminal-viewport';
 		activeViewport.dataset['panelId'] = activeTab.focusedPanelId;
+		activeViewport.dataset['terminalDisplayed'] = 'true';
 		document.body.append(otherViewport, activeViewport);
 
 		expect(findActiveTerminalFocusTarget(runtime)).toBe(activeViewport);

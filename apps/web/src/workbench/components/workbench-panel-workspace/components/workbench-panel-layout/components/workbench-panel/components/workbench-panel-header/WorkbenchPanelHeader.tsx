@@ -18,7 +18,6 @@ import { WorkbenchMachineMarkText } from '../../../../../../../workbench-machine
 import type { WorkbenchMachineMark } from '../../../../../../../../types/workbench-other-machines';
 import { WORKBENCH_ACTION_IDS } from '../../../../../../../../actions/workbench-action-ids';
 import {
-	getDisplayedTerminal,
 	getTerminalDisplayTitle,
 	type PanelLeaf,
 } from '../../../../../../model/panel-workspace-state';
@@ -27,7 +26,7 @@ import { buildWorkbenchPanelMenuEntries } from '../../utils/buildWorkbenchPanelM
 import styles from './WorkbenchPanelHeader.module.css';
 
 interface WorkbenchPanelHeaderProps {
-	/** The machine the shown terminal runs on, where that differs from its Tab's. */
+	/** The machine the main terminal runs on, where that differs from its Tab's. */
 	readonly machine: WorkbenchMachineMark | undefined;
 	readonly panel: PanelLeaf;
 	readonly view: WorkbenchPanelWorkspaceView;
@@ -38,9 +37,8 @@ export function WorkbenchPanelHeader({
 	panel,
 	view,
 }: WorkbenchPanelHeaderProps): React.ReactNode {
-	const displayedTerminal = getDisplayedTerminal(panel);
-	const agentStatus = view.presentationAgentStatuses.get(displayedTerminal.presentationId);
-	const isChildTerminalActive = panel.activeChildPresentationId !== null;
+	// The header names the main terminal; the child terminal drawer names the child it shows.
+	const agentStatus = view.presentationAgentStatuses.get(panel.primaryPresentation.presentationId);
 	// As the TUI moves a Panel whichever terminal it shows, only a lone Panel has nowhere to go.
 	const canDrag = view.panelCount > 1;
 	const closeShortcut = view.shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeActiveTerminal);
@@ -106,20 +104,14 @@ export function WorkbenchPanelHeader({
 					</Tooltip>
 				)}
 				<div className={styles['title']} data-slot='workbench-panel-header-title'>
-					{isChildTerminalActive
-						? view.messages.shownChildTitle(
-								getTerminalDisplayTitle(panel.primaryPresentation),
-								getTerminalDisplayTitle(displayedTerminal),
-							)
-						: getTerminalDisplayTitle(panel.primaryPresentation)}
+					{getTerminalDisplayTitle(panel.primaryPresentation)}
 				</div>
 				{machine === undefined ? null : (
 					<WorkbenchMachineMarkText
 						besideGlyph={agentStatus !== undefined}
 						mark={machine}
-						// The main terminal's mark opens the Panel's Change machine list; a shown child
-						// terminal's only names its machine, as in the TUI.
-						menu={isChildTerminalActive ? undefined : view.panelMachineMenu(panel.id)}
+						// The mark opens the Panel's Change machine list.
+						menu={view.panelMachineMenu(panel.id)}
 					/>
 				)}
 			</div>

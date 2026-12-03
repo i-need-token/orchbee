@@ -363,7 +363,8 @@ export const workbenchMessages = defineMessages({
 	panelChildTerminalsLabel: {
 		id: 'workbench.panels.childTerminals.label',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.label'],
-		description: 'Accessible label for the child-terminal list within a Workbench panel.',
+		description:
+			"Accessible label for a Workbench panel's bottom bar, which lists its child terminals.",
 	},
 	panelClose: {
 		id: 'workbench.panels.actions.close',
@@ -1985,7 +1986,19 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panels.actions.newChildTerminalMenu',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.newChildTerminalMenu'],
 		description:
-			'Name of the arrow beside a New child terminal button or menu row that opens every launch profile and Agent to start the child terminal with.',
+			"Name of the arrow beside a Panel bottom bar's New child terminal button that opens every launch profile and Agent to start the child terminal with.",
+	},
+	panelStartInNewChildTerminal: {
+		id: 'workbench.panels.actions.startInNewChildTerminal',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.startInNewChildTerminal'],
+		description:
+			"Row of a Panel's menu and its terminal's right-click menu, after New child terminal, that opens every launch profile and Agent under a search field to start one in a new child terminal of the Panel.",
+	},
+	panelChildTerminalCollapse: {
+		id: 'workbench.panels.childTerminals.collapse',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.collapse'],
+		description:
+			"Tooltip and accessible name of the button at the top right of a Panel's child terminal drawer, which hides the drawer and shows the main terminal again; the child terminal keeps running.",
 	},
 	panelChildTerminalClose: {
 		id: 'workbench.panels.childTerminals.close',
@@ -2038,12 +2051,6 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.overflowLabel'],
 		description:
 			'Accessible name of the bottom bar item that lists the terminals that left the bar.',
-	},
-	panelChildTerminalShownTitle: {
-		id: 'workbench.panels.childTerminals.shownTitle',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.shownTitle'],
-		description:
-			"A Panel header's name while a child terminal is shown: the main terminal's name, then the child's.",
 	},
 	workspaceSubAgentsFold: {
 		id: 'workbench.workspaces.agents.actions.foldSubAgents',

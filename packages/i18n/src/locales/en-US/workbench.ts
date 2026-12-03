@@ -303,7 +303,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.update.notApplied': "Couldn't change the Panel.",
 	'workbench.panels.resize.failed': "Couldn't resize the Panel.",
 	'workbench.panels.resize.outcomeUnknown': 'Not sure it finished. Check, then try again.',
-	'workbench.panels.childTerminals.label': 'Terminals in this Panel',
+	'workbench.panels.childTerminals.label': 'Child terminals in this Panel',
 	'workbench.tabs.close.cancelled': "Couldn't close the Tab; it changed.",
 	'workbench.tabs.close.closing': '{label} · Closing',
 	'workbench.tabs.close.failed': "Couldn't close {label}.",
@@ -544,8 +544,10 @@ export const enUSWorkbenchMessages = {
 		'terminal started by an older Orchbee, waiting for you',
 	'workbench.panels.actions.newChildTerminal': 'New child terminal',
 	'workbench.panels.actions.newChildTerminalMenu': 'New child terminal menu',
+	'workbench.panels.actions.startInNewChildTerminal': 'Start in new child terminal',
 	'workbench.panels.childTerminals.full': 'This Panel is full',
 	'workbench.panels.childTerminals.close': 'Close {name}',
+	'workbench.panels.childTerminals.collapse': 'Collapse',
 	'workbench.panels.childTerminals.closeTitle': 'Close child terminal {name}?',
 	'workbench.panels.childTerminals.closeBusy':
 		"Another terminal in this Panel is still closing. Close {name} again once it's done.",
@@ -556,7 +558,6 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.childTerminals.overflow': '+{count}',
 	'workbench.panels.childTerminals.overflowLabel':
 		'{count, plural, one {# more terminal} other {# more terminals}}',
-	'workbench.panels.childTerminals.shownTitle': '{main} › {child}',
 	'workbench.workspaces.agents.actions.foldSubAgents':
 		'Hide {count, plural, one {# sub-Agent} other {# sub-Agents}} of {agent}',
 	'workbench.workspaces.agents.actions.unfoldSubAgents':

@@ -9,3 +9,13 @@
 	overflow: hidden;
 	background: var(--ob-sys-color-surface-canvas);
 }
+
+/* The terminals' area: the main terminal fills it, and the child terminal drawer lies over it. */
+.body {
+	position: relative;
+	display: flex;
+	min-height: 0;
+	flex: 1;
+	flex-direction: column;
+	isolation: isolate;
+}

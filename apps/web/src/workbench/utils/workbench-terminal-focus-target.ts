@@ -13,7 +13,9 @@ export function findActiveTerminalFocusTarget(
 	if (activeTab === undefined) return null;
 	const viewport =
 		Array.from(
-			document.querySelectorAll<HTMLElement>('[data-slot="workbench-terminal-viewport"]'),
+			document.querySelectorAll<HTMLElement>(
+				'[data-slot="workbench-terminal-viewport"][data-terminal-displayed]',
+			),
 		).find((element) => element.dataset['panelId'] === activeTab.focusedPanelId) ?? null;
 	return viewport === null ? null : findTerminalFocusTarget(viewport);
 }

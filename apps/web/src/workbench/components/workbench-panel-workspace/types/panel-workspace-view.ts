@@ -52,21 +52,21 @@ export interface PanelWorkspaceMessages {
 	readonly closeTitle: string;
 	/** A child item's close button in the bottom bar. */
 	readonly closeChildTerminal: (name: string) => string;
+	/** The child terminal drawer's ×, which collapses the drawer and leaves the child running. */
+	readonly collapseChildTerminal: string;
 	readonly closeWarning: (impact: TerminalCloseImpact) => string;
 	readonly maximize: string;
 	readonly more: string;
 	readonly restore: string;
-	/** The bottom bar's + and the Panel menu's New child terminal. */
+	/** The Panel menu's and the terminal right-click menu's New child terminal. */
 	readonly newChildTerminal: string;
-	/** The arrow beside them that opens every launch profile and Agent to start one with. */
-	readonly newChildTerminalMenu: string;
+	/** The row after it that opens every launch profile and Agent to start one in a child terminal. */
+	readonly startInNewChildTerminal: string;
 	/** Why a Panel with sixteen child terminals takes no more. */
 	readonly panelFull: string;
 	/** The bottom bar's +N item and what it is named. */
 	readonly overflow: (count: number) => string;
 	readonly overflowLabel: (count: number) => string;
-	/** A split Panel's header while it shows a child terminal: `Main name › Child name`. */
-	readonly shownChildTitle: (main: string, child: string) => string;
 	readonly unread: string;
 	readonly splitBelow: string;
 	readonly splitRight: string;

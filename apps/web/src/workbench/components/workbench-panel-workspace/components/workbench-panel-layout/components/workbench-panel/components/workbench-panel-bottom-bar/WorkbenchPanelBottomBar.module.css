@@ -144,20 +144,12 @@
 	background: var(--ob-sys-color-status-unread);
 }
 
-/* A thin divider after the main item, as tall as a glyph. */
-.divider {
-	width: var(--ob-ref-border-width-default);
-	height: var(--ob-ref-size-icon-xs);
-	flex: none;
-	background: var(--ob-sys-color-border-default);
-}
-
 .overflow {
 	font-variant-numeric: tabular-nums;
 }
 
-/* A child item with room for its close button: the item keeps the cell's width and leaves the
-   button its inline end, where it always shows, as on a Tab. */
+/* An item with room for its close button: the item keeps the cell's width and leaves the button its
+   inline end, where it always shows, as on a Tab. */
 .cell {
 	position: relative;
 	display: inline-flex;

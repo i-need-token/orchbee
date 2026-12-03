@@ -4,10 +4,14 @@ import {
 	findPanel,
 	getDisplayedTerminal,
 	type PanelLayoutNode,
+	type PanelLeaf,
 	type TabPanelWorkspace,
 } from './panel-workspace-state';
 
-/** Projects the terminal identities that can contribute pixels to the current Tab layout. */
+/**
+ * Projects the terminal identities that can contribute pixels to the current Tab layout: each shown
+ * Panel's main terminal, and the child terminal its drawer shows over it.
+ */
 export function projectTerminalTabPresentationHandoffTarget(
 	tab: TabPanelWorkspace | null,
 	terminalSurfaceAvailable: boolean,
@@ -15,9 +19,7 @@ export function projectTerminalTabPresentationHandoffTarget(
 	if (tab === null || !terminalSurfaceAvailable) return Object.freeze([]);
 	if (tab.maximizedPanelId !== null) {
 		const maximizedPanel = findPanel(tab.root, tab.maximizedPanelId);
-		if (maximizedPanel !== null) {
-			return Object.freeze([getDisplayedTerminal(maximizedPanel).presentationId]);
-		}
+		if (maximizedPanel !== null) return Object.freeze(panelPresentationIds(maximizedPanel));
 	}
 
 	const presentationIds: TerminalPresentationId[] = [];
@@ -30,10 +32,16 @@ function collectContributingPresentationIds(
 	presentationIds: TerminalPresentationId[],
 ): void {
 	if (node.kind === 'panel') {
-		presentationIds.push(getDisplayedTerminal(node).presentationId);
+		presentationIds.push(...panelPresentationIds(node));
 		return;
 	}
 	for (const child of node.children) {
 		if (child.weight > 0) collectContributingPresentationIds(child.node, presentationIds);
 	}
+}
+
+function panelPresentationIds(panel: PanelLeaf): readonly TerminalPresentationId[] {
+	const main = panel.primaryPresentation.presentationId;
+	const shown = getDisplayedTerminal(panel).presentationId;
+	return shown === main ? [main] : [main, shown];
 }

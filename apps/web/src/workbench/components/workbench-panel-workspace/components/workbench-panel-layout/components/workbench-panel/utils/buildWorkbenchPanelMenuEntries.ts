@@ -22,12 +22,11 @@ interface WorkbenchPanelMenuOptions {
 
 /**
  * A panel's menu, composed as the TUI's pane menu with no GUI-only section: Rename only in the
- * panel header's menu, which names the panel, then Split right and Split below, New child terminal,
- * unavailable with its reason once the Panel holds sixteen, Maximize only beside another panel,
- * Take control only while another Client holds the panel's size and Change machine where the
- * Session offers it, then the red Close. The other split directions, resizing and equalizing stay in
- * Search and their shortcuts. Opening the menu focuses its panel, so a row's active-panel shortcut
- * does what the row does.
+ * panel header's menu, which names the panel, then Split right and Split below; the New child
+ * terminal group; Maximize only beside another panel, Take control only while another Client holds
+ * the panel's size and Change machine where the Session offers it; then the red Close. The other
+ * split directions, resizing and equalizing stay in Search and their shortcuts. Opening the menu
+ * focuses its panel, so a row's active-panel shortcut does what the row does.
  */
 export function buildWorkbenchPanelMenuEntries({
 	panelId,
@@ -39,6 +38,25 @@ export function buildWorkbenchPanelMenuEntries({
 }: WorkbenchPanelMenuOptions): readonly WorkbenchActionMenuEntry[] {
 	const isMaximized = view.maximizedPanelId === panelId;
 	const machine = view.panelMachineMenu(panelId);
+	const childTerminals = childTerminalEntries(panelId, source, view);
+	const panelActions: readonly WorkbenchActionMenuEntry[] = [
+		...(view.panelCount < 2
+			? []
+			: [
+					{
+						icon: isMaximized ? 'screen-normal' : 'screen-full',
+						id: 'toggle-panel-maximization',
+						kind: 'command',
+						label: isMaximized ? view.messages.restore : view.messages.maximize,
+						onSelect: () => view.togglePanelMaximization(panelId, source),
+						shortcut: view.shortcutLabelForAction(
+							WORKBENCH_ACTION_IDS.toggleActivePanelMaximization,
+						),
+					} satisfies WorkbenchActionMenuCommand,
+				]),
+		...(takeControl === undefined ? [] : [takeControl]),
+		...(machine === undefined ? [] : [machine]),
+	];
 	return [
 		...(rename
 			? [
@@ -67,23 +85,15 @@ export function buildWorkbenchPanelMenuEntries({
 			onSelect: () => split('below'),
 			shortcut: view.shortcutLabelForAction(WORKBENCH_ACTION_IDS.splitActivePanelBelow),
 		},
-		...childTerminalEntries(panelId, source, view),
-		...(view.panelCount < 2
-			? []
+		...(childTerminals.length === 0
+			? panelActions
 			: [
-					{
-						icon: isMaximized ? 'screen-normal' : 'screen-full',
-						id: 'toggle-panel-maximization',
-						kind: 'command',
-						label: isMaximized ? view.messages.restore : view.messages.maximize,
-						onSelect: () => view.togglePanelMaximization(panelId, source),
-						shortcut: view.shortcutLabelForAction(
-							WORKBENCH_ACTION_IDS.toggleActivePanelMaximization,
-						),
-					} satisfies WorkbenchActionMenuCommand,
+					{ id: 'panel-child-terminal-actions', kind: 'separator' } as const,
+					...childTerminals,
+					...(panelActions.length === 0
+						? []
+						: [{ id: 'panel-layout-actions', kind: 'separator' } as const, ...panelActions]),
 				]),
-		...(takeControl === undefined ? [] : [takeControl]),
-		...(machine === undefined ? [] : [machine]),
 		{ id: 'panel-close-actions', kind: 'separator' },
 		{
 			destructive: true,
@@ -98,9 +108,10 @@ export function buildWorkbenchPanelMenuEntries({
 }
 
 /**
- * New child terminal, where the New Tab button offers choices: the row starts one with the default
- * launch profile, and where there is more to choose its arrow opens every launch profile and Agent
- * under a search field. A full Panel says why it takes none.
+ * The New child terminal group, where the New Tab button offers choices: New child terminal starts
+ * one with the default launch profile, and where there is more to choose, Start in new child
+ * terminal opens every launch profile and Agent under a search field. A full Panel's rows say why
+ * it takes none.
  */
 function childTerminalEntries(
 	panelId: string,
@@ -110,37 +121,37 @@ function childTerminalEntries(
 	const creation = view.childTerminalCreation(panelId);
 	if (creation === undefined) return [];
 	const panel = view.activeTab === null ? null : findPanel(view.activeTab.root, panelId);
-	if ((panel?.childPresentations.length ?? 0) >= WORKBENCH_MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL) {
-		return [
-			{
-				disabled: true,
-				icon: 'add',
-				id: 'new-child-terminal',
-				kind: 'command',
-				label: view.messages.newChildTerminal,
-				detail: view.messages.panelFull,
-				onSelect: () => undefined,
-			},
-		];
-	}
-	const create = () => creation.create(source);
+	const full =
+		(panel?.childPresentations.length ?? 0) >= WORKBENCH_MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL;
+	const unavailable = full ? { detail: view.messages.panelFull, disabled: true } : {};
+	const create: WorkbenchActionMenuCommand = {
+		...unavailable,
+		icon: 'add',
+		id: 'new-child-terminal',
+		kind: 'command',
+		label: view.messages.newChildTerminal,
+		onSelect: () => {
+			if (!full) creation.create(source);
+		},
+	};
+	if (creation.catalog === undefined) return [create];
 	return [
-		creation.catalog === undefined
+		create,
+		full
 			? {
-					icon: 'add',
-					id: 'new-child-terminal',
+					...unavailable,
+					icon: 'agent',
+					id: 'start-in-new-child-terminal',
 					kind: 'command',
-					label: view.messages.newChildTerminal,
-					onSelect: create,
+					label: view.messages.startInNewChildTerminal,
+					onSelect: () => undefined,
 				}
 			: {
 					...creation.catalog,
-					icon: 'add',
-					id: 'new-child-terminal',
+					icon: 'agent',
+					id: 'start-in-new-child-terminal',
 					kind: 'search-submenu',
-					label: view.messages.newChildTerminal,
-					onSelect: create,
-					submenuLabel: view.messages.newChildTerminalMenu,
+					label: view.messages.startInNewChildTerminal,
 				},
 	];
 }

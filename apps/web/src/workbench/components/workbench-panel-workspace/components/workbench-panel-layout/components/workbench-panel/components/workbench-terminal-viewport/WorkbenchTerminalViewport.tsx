@@ -19,6 +19,11 @@ import { useWorkbenchTerminalSelection } from './hooks/useWorkbenchTerminalSelec
 import styles from './WorkbenchTerminalViewport.module.css';
 
 interface WorkbenchTerminalViewportProps {
+	/**
+	 * Whether its Panel shows this terminal: the main terminal while the child terminal drawer is
+	 * collapsed, else the child the drawer is open on. Only that terminal takes the keyboard by itself.
+	 */
+	readonly displayed: boolean;
 	readonly layer: TerminalTabPresentationLayer;
 	readonly layoutSettled: boolean;
 	readonly panelId: string;
@@ -31,6 +36,7 @@ interface WorkbenchTerminalViewportProps {
 }
 
 export function WorkbenchTerminalViewport({
+	displayed,
 	layer,
 	layoutSettled,
 	panelId,
@@ -104,6 +110,7 @@ export function WorkbenchTerminalViewport({
 						? 'true'
 						: undefined
 				}
+				data-terminal-displayed={displayed || undefined}
 				data-terminal-role={terminalRole}
 				onContextMenu={(event) => {
 					if (terminalActions.captureContext(event)) {
@@ -122,6 +129,7 @@ export function WorkbenchTerminalViewport({
 						actionScope={terminalActions.scope}
 						admitBellEffect={view.admitTerminalBellEffect}
 						autoFocus={
+							displayed &&
 							terminalAutoFocusAllowed &&
 							layoutSettled &&
 							layer.mode === 'active' &&

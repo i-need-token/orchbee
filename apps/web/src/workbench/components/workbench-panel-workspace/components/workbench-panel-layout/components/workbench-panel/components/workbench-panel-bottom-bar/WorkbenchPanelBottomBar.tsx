@@ -33,10 +33,9 @@ interface WorkbenchPanelBottomBarProps {
 }
 
 interface BottomBarTerminal {
-	/** The machine it runs on, where that differs from the level above it. */
+	/** The machine it runs on, where that differs from its main terminal's. */
 	readonly machine: WorkbenchMachineMark | undefined;
 	readonly presentationId: TerminalPresentationId;
-	readonly primary: boolean;
 	readonly title: string;
 }
 
@@ -48,56 +47,48 @@ function markedTitle(terminal: BottomBarTerminal): string {
 }
 
 /**
- * A Panel's bottom bar while it holds a child terminal: the main terminal's item, a thin divider,
- * each child terminal's item in canonical order, then +. An item shows its terminal's state glyph,
- * or the terminal icon where it runs no Agent, its name, the machine it runs on where that differs
- * from the level above it, and the unread dot; an item too narrow for its name leaves both name and
- * machine to its tooltip. The shown terminal's item is selected. A click shows that terminal in the
- * Panel, and a right-click opens the menu of the Sidebar row the item stands for, or Close alone for
- * a child terminal without an Agent. Where the Server closes one child terminal, a child item's
- * close button closes it, asking first when it runs something; as in a Tab strip, every child item
- * wide enough shows it, and the selected item keeps it longest. The items share the bar's width and
- * never scroll, as `layoutPanelBottomBar` lays them out. + starts a child terminal with the default
- * launch profile and ⌄ after it offers the New Tab menu's choices; both are unavailable once the
- * Panel holds sixteen.
+ * A Panel's bottom bar while it holds a child terminal: each child terminal's item in canonical
+ * order, then +. The main terminal has no item: it is what the Panel shows while its drawer is
+ * collapsed. An item shows its terminal's state glyph, or the terminal icon where it runs no Agent,
+ * its name, the machine it runs on where that differs from its main terminal's, and the unread dot;
+ * an item too narrow for its name leaves both name and machine to its tooltip. The item of the child
+ * the drawer shows is selected, and none is while the drawer is collapsed. A click opens the drawer
+ * on that child, or swaps the open drawer to it, and a click on the selected item collapses the
+ * drawer; the keyboard follows to the terminal shown. A right-click opens the menu of the Sidebar
+ * row the item stands for, or Close alone for a child terminal without an Agent. Where the Server
+ * closes one child terminal, an item's close button closes it, asking first when it runs something;
+ * as in a Tab strip, every item wide enough shows it, and the selected item keeps it longest. The
+ * items share the bar's width and never scroll, as `layoutPanelBottomBar` lays them out. + starts a
+ * child terminal with the default launch profile and ⌄ after it offers the New Tab menu's choices;
+ * both are unavailable once the Panel holds sixteen.
  */
 export function WorkbenchPanelBottomBar({
 	panel,
 	view,
 }: WorkbenchPanelBottomBarProps): React.ReactNode {
 	const rootReference = React.useRef<HTMLDivElement>(null);
-	// The bar's content width: what its items, the divider, +N and + share.
+	// The bar's content width: what its items, +N and + share.
 	const barWidth = usePanelBottomBarWidth(rootReference);
 	const marks = view.machineMarks?.terminals;
-	const terminals: readonly BottomBarTerminal[] = [
-		{
-			machine: marks?.[panel.primaryPresentation.presentationId],
-			presentationId: panel.primaryPresentation.presentationId,
-			primary: true,
-			title: getTerminalDisplayTitle(panel.primaryPresentation),
-		},
-		...panel.childPresentations.map((child) => ({
-			machine: marks?.[child.presentationId],
-			presentationId: child.presentationId,
-			primary: false,
-			title: getTerminalDisplayTitle(child),
-		})),
-	];
-	const shownId = panel.activeChildPresentationId ?? panel.primaryPresentation.presentationId;
-	const shownPosition = Math.max(
-		0,
-		terminals.findIndex((terminal) => terminal.presentationId === shownId),
-	);
+	const terminals: readonly BottomBarTerminal[] = panel.childPresentations.map((child) => ({
+		machine: marks?.[child.presentationId],
+		presentationId: child.presentationId,
+		title: getTerminalDisplayTitle(child),
+	}));
+	const shownId = panel.activeChildPresentationId;
+	const shownIndex = terminals.findIndex((terminal) => terminal.presentationId === shownId);
+	const shownPosition = shownIndex === -1 ? null : shownIndex;
 	const creation = view.childTerminalCreation(panel.id);
 	let addControl: PanelBottomBarAddControl = 'none';
 	if (creation !== undefined) addControl = creation.catalog === undefined ? 'button' : 'split';
 	const layout = layoutPanelBottomBar(barWidth, terminals.length, shownPosition, addControl);
 	const { closable, named, shownClosable } = layout;
 	const show = (terminal: BottomBarTerminal) => {
-		if (terminal.primary) view.showPrimaryTerminal(panel.id, 'button');
+		if (terminal.presentationId === shownId) view.showPrimaryTerminal(panel.id, 'button');
 		else view.activateChildTerminal(panel.id, terminal.presentationId, 'button');
 	};
-	// The keyboard goes back to the terminal after a click, also on the item already shown.
+	// The keyboard goes to the terminal the Panel shows after a click: the child the drawer opened
+	// on, or the main terminal once it collapsed.
 	const showAndFocus = (terminal: BottomBarTerminal) => {
 		show(terminal);
 		view.requestTerminalFocus();
@@ -166,14 +157,6 @@ export function WorkbenchPanelBottomBar({
 				<TooltipContent side='top'>{markedTitle(terminal)}</TooltipContent>
 			</Tooltip>
 		);
-		if (terminal.primary) {
-			return (
-				<React.Fragment key={terminal.presentationId}>
-					{itemTooltip}
-					<span aria-hidden='true' className={styles['divider']} />
-				</React.Fragment>
-			);
-		}
 		if (!(selected ? shownClosable : closable) || !view.canCloseChildTerminal)
 			return <React.Fragment key={terminal.presentationId}>{itemTooltip}</React.Fragment>;
 		const closeLabel = view.messages.closeChildTerminal(terminal.title);
@@ -259,10 +242,7 @@ export function WorkbenchPanelBottomBar({
 				)}
 			</div>
 			{creation === undefined ? null : (
-				<WorkbenchChildTerminalButton
-					count={panel.childPresentations.length}
-					creation={creation}
-				/>
+				<WorkbenchChildTerminalButton count={panel.childPresentations.length} creation={creation} />
 			)}
 		</div>
 	);

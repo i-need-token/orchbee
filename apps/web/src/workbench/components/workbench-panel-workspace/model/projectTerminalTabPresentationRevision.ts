@@ -1,12 +1,6 @@
 import type { PanelLayoutNode, TabPanelWorkspace } from './panel-workspace-state';
 
-type PanelRevision = readonly [
-	'panel',
-	panelId: string,
-	primaryPresentationId: string,
-	childPresentationIds: readonly string[],
-	displayedChildPresentationId: string | null,
-];
+type PanelRevision = readonly ['panel', panelId: string, primaryPresentationId: string];
 
 type SplitRevision = readonly [
 	'split',
@@ -17,7 +11,11 @@ type SplitRevision = readonly [
 
 type LayoutRevisionNode = PanelRevision | SplitRevision;
 
-/** Projects only discrete facts that can replace a mounted terminal layout. */
+/**
+ * Projects only discrete facts that can replace a mounted terminal layout. A Panel's child terminals
+ * open in a drawer over its main terminal, which never moves, so neither the children a Panel holds
+ * nor the one it shows is such a fact.
+ */
 export function projectTerminalTabPresentationRevision(
 	presentationScopeId: string,
 	tab: TabPanelWorkspace | null,
@@ -33,13 +31,7 @@ export function projectTerminalTabPresentationRevision(
 
 function projectLayoutRevisionNode(node: PanelLayoutNode): LayoutRevisionNode {
 	if (node.kind === 'panel') {
-		return [
-			'panel',
-			node.id,
-			node.primaryPresentation.presentationId,
-			node.childPresentations.map((presentation) => presentation.presentationId),
-			node.activeChildPresentationId,
-		];
+		return ['panel', node.id, node.primaryPresentation.presentationId];
 	}
 	return [
 		'split',

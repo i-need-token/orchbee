@@ -1,16 +1,18 @@
 import * as React from 'react';
 
-import { getDisplayedTerminal, type PanelLeaf } from '../../../../model/panel-workspace-state';
+import type { PanelLeaf, TerminalPresentation } from '../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../types/panel-workspace-view';
 import type { TerminalTabPresentationLayer } from '../../../../types/terminal-tab-presentation-layer';
 import type { WorkbenchTerminalSurface } from '../../../../../../types/workbench-terminal-surface';
 import type { WorkbenchTerminalFocusRequest } from '../../../../../../model/resolveWorkbenchFocusTarget';
+import { WorkbenchChildTerminalDrawer } from './components/workbench-child-terminal-drawer/WorkbenchChildTerminalDrawer';
 import { WorkbenchPanelBottomBar } from './components/workbench-panel-bottom-bar/WorkbenchPanelBottomBar';
 import { WorkbenchPanelDropPlaceholder } from './components/workbench-panel-drop-placeholder/WorkbenchPanelDropPlaceholder';
 import { WorkbenchPanelFocusScrim } from './components/workbench-panel-focus-scrim/WorkbenchPanelFocusScrim';
 import { WorkbenchPanelHeader } from './components/workbench-panel-header/WorkbenchPanelHeader';
 import { WorkbenchPanelVisualSelectionTarget } from './components/workbench-panel-visual-selection-target/WorkbenchPanelVisualSelectionTarget';
 import { WorkbenchTerminalViewport } from './components/workbench-terminal-viewport/WorkbenchTerminalViewport';
+import { useWarmChildTerminals } from './hooks/useWarmChildTerminals';
 import styles from './WorkbenchPanel.module.css';
 
 interface WorkbenchPanelProps {
@@ -32,16 +34,36 @@ export function WorkbenchPanel({
 	terminalSurface,
 	view,
 }: WorkbenchPanelProps): React.ReactNode {
-	const displayedTerminal = getDisplayedTerminal(panel);
-	const machine = view.machineMarks?.shown[displayedTerminal.presentationId];
-	// A lone Panel needs no header: its bottom bar names a shown child terminal and leads back. Only
-	// a terminal on another machine than its Tab's gets one, to name that machine.
+	const mainTerminal = panel.primaryPresentation;
+	const machine = view.machineMarks?.shown[mainTerminal.presentationId];
+	// A lone Panel needs no header: its child terminal drawer names the child it shows. Only a main
+	// terminal on another machine than its Tab's gets one, to name that machine.
 	const showHeader = view.panelCount > 1 || machine !== undefined;
+	const warmChildren = useWarmChildTerminals(panel);
 	const isDropPlaceholder = view.panelDrag.draggingPanelId === panel.id;
 	const isInactive =
 		view.panelCount > 1 && view.activeTab !== null && view.activeTab.focusedPanelId !== panel.id;
 	const visualSelectionTarget = view.panelVisualSelection?.targets.find(
 		(target) => target.panelId === panel.id,
+	);
+
+	const renderTerminal = (
+		terminal: TerminalPresentation,
+		terminalRole: 'child' | 'primary',
+		displayed: boolean,
+	) => (
+		<WorkbenchTerminalViewport
+			displayed={displayed}
+			layer={layer}
+			layoutSettled={layoutSettled}
+			panelId={panel.id}
+			terminal={terminal}
+			terminalRole={terminalRole}
+			terminalAutoFocusAllowed={terminalAutoFocusAllowed}
+			terminalFocusRequest={terminalFocusRequest}
+			terminalSurface={terminalSurface}
+			view={view}
+		/>
 	);
 
 	if (isDropPlaceholder) {
@@ -70,17 +92,17 @@ export function WorkbenchPanel({
 			}}
 		>
 			{showHeader && <WorkbenchPanelHeader machine={machine} panel={panel} view={view} />}
-			<WorkbenchTerminalViewport
-				layer={layer}
-				layoutSettled={layoutSettled}
-				panelId={panel.id}
-				terminal={displayedTerminal}
-				terminalRole={panel.activeChildPresentationId === null ? 'primary' : 'child'}
-				terminalAutoFocusAllowed={terminalAutoFocusAllowed}
-				terminalFocusRequest={terminalFocusRequest}
-				terminalSurface={terminalSurface}
-				view={view}
-			/>
+			<div className={styles['body']}>
+				{renderTerminal(mainTerminal, 'primary', panel.activeChildPresentationId === null)}
+				{warmChildren.length === 0 ? null : (
+					<WorkbenchChildTerminalDrawer
+						panel={panel}
+						renderTerminal={(child, displayed) => renderTerminal(child, 'child', displayed)}
+						view={view}
+						warmChildren={warmChildren}
+					/>
+				)}
+			</div>
 			{panel.childPresentations.length > 0 && <WorkbenchPanelBottomBar panel={panel} view={view} />}
 			{isInactive && <WorkbenchPanelFocusScrim />}
 			{view.panelVisualSelection !== null && visualSelectionTarget !== undefined && (

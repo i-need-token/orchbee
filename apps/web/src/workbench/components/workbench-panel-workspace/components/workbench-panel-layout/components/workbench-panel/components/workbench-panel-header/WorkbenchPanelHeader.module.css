@@ -7,8 +7,8 @@
 	display: grid;
 	height: var(--ob-comp-workbench-panel-header-height);
 	min-height: var(--ob-comp-workbench-panel-header-height);
-	/* The actions keep their width, so a long title, such as a shown child's `main › child`, leaves
-	   the center and then truncates before them instead of running under them. */
+	/* The actions keep their width, so a long title leaves the center and then truncates before them
+	   instead of running under them. */
 	grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
 	align-items: center;
 	color: var(--ob-sys-color-text-primary);

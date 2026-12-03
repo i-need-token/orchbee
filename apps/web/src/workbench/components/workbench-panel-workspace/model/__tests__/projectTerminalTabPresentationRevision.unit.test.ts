@@ -54,7 +54,7 @@ describe('projectTerminalTabPresentationRevision', () => {
 		expect(projectTerminalTabPresentationRevision('scope-a', null)).toBeNull();
 	});
 
-	it('changes for presentation scope, topology, order, maximization, and displayed terminal', () => {
+	it('changes for presentation scope, topology, order, and maximization', () => {
 		const panelA = panel('panel-a', ['child-a', 'child-b']);
 		const panelB = panel('panel-b');
 		const baseline = tab(split(panelA, panelB));
@@ -77,18 +77,6 @@ describe('projectTerminalTabPresentationRevision', () => {
 			projectTerminalTabPresentationRevision('scope-a', {
 				...baseline,
 				root: panelA,
-			}),
-		).not.toBe(revision);
-		expect(
-			projectTerminalTabPresentationRevision('scope-a', {
-				...baseline,
-				root: split(
-					{
-						...panelA,
-						activeChildPresentationId: terminalPresentationId('child-b'),
-					},
-					panelB,
-				),
 			}),
 		).not.toBe(revision);
 	});

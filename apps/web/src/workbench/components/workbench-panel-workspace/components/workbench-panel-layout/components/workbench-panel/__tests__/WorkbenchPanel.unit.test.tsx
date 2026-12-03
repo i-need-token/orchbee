@@ -128,16 +128,16 @@ function renderPanel(
 			closeTab: (title) => `Tab: ${title}`,
 			closeTitle: 'Close Panel?',
 			closeChildTerminal: (name: string) => `Close ${name}`,
+			collapseChildTerminal: 'Collapse',
 			closeWarning: () => 'Ends 1 terminal.',
 			maximize: 'Maximize',
 			more: 'Panel options',
 			restore: 'Restore',
 			newChildTerminal: 'New child terminal',
-			newChildTerminalMenu: 'New child terminal menu',
 			overflow: (count) => `+${count}`,
 			overflowLabel: (count) => `${count} more child terminals`,
 			panelFull: 'This Panel holds 16 child terminals.',
-			shownChildTitle: (main, child) => `${main} › ${child}`,
+			startInNewChildTerminal: 'Start in new child terminal',
 			unread: 'Unread',
 			splitBelow: 'Split below',
 			splitRight: 'Split right',
@@ -224,19 +224,6 @@ describe('WorkbenchPanel', () => {
 		expect(markup).not.toContain('data-icon="more-vertical"');
 		expect(markup).not.toContain('data-icon="arrow-left"');
 		expect(markup).not.toContain('data-icon="search"');
-	});
-
-	it('names the main terminal and the shown child in the Panel header', () => {
-		const panel = createPanel(terminalPresentationId('terminal-2'));
-		const markup = renderPanel(
-			{
-				...panel,
-				primaryPresentation: { ...panel.primaryPresentation, naturalTitle: 'vim' },
-			},
-			2,
-		);
-
-		expect(markup).toContain('data-slot="workbench-panel-header-title">vim › Terminal 2</div>');
 	});
 
 	it('masks only a non-focused panel when the workspace is split', () => {

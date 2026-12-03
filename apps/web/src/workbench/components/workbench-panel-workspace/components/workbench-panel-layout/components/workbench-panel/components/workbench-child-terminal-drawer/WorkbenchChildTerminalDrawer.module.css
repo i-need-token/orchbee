@@ -1,0 +1,176 @@
+/* The drawer's layer over the Panel's terminal area: the main terminal's rows it leaves showing, then
+   the sheet, which it clips as the sheet slides down behind the bottom bar's edge. Collapsed, it
+   stays laid out but hidden, so the children it keeps mounted keep the content area's size. */
+.root {
+	position: absolute;
+	z-index: var(--ob-ref-layer-raised);
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	pointer-events: none;
+	visibility: hidden;
+	transition: visibility var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-exit);
+}
+
+.root[data-open] {
+	visibility: visible;
+	transition: visibility var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-enter);
+}
+
+/* The main terminal's first rows, dimmed as an unfocused Panel is, so the drawer reads as a layer
+   over it. */
+.gap {
+	flex: none;
+	height: var(--ob-ref-space-12);
+	background: var(--ob-sys-color-surface-inactive);
+	transition: opacity var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-exit);
+}
+
+.root[data-open] .gap {
+	pointer-events: auto;
+	transition: opacity var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-enter);
+}
+
+.root:not([data-open]) .gap {
+	opacity: 0;
+}
+
+/* Rounded at the top only and square where it meets the bottom bar, as a drawer pulled out of it.
+   The Panel's own corners stay square: the sheet is a layer over the main terminal rather than a
+   surface set into the Panel's frame. */
+.sheet {
+	display: flex;
+	min-height: 0;
+	flex: 1;
+	flex-direction: column;
+	overflow: hidden;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-block-end: none;
+	border-start-start-radius: var(--ob-ref-radius-xl);
+	border-start-end-radius: var(--ob-ref-radius-xl);
+	background: var(--ob-sys-color-surface-raised);
+	box-shadow: var(--ob-sys-shadow-raised);
+	transform: translateY(100%);
+	transition: transform var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-exit);
+}
+
+.root[data-open] .sheet {
+	pointer-events: auto;
+	transform: none;
+	transition: transform var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-enter);
+}
+
+@starting-style {
+	.root[data-open] .gap {
+		opacity: 0;
+	}
+
+	.root[data-open] .sheet {
+		transform: translateY(100%);
+	}
+}
+
+/* A shown child that closes takes the drawer away at once. */
+.root[data-closed],
+.root[data-closed] .gap,
+.root[data-closed] .sheet {
+	transition: none;
+}
+
+/* As a Panel's header: the child's name centered, the collapse button at the end. */
+.header {
+	box-sizing: border-box;
+	display: grid;
+	height: var(--ob-comp-workbench-panel-header-height);
+	min-height: var(--ob-comp-workbench-panel-header-height);
+	flex: none;
+	grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+	align-items: center;
+	color: var(--ob-sys-color-text-primary);
+	cursor: default;
+	user-select: none;
+}
+
+.start,
+.actions {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	padding-inline: var(--ob-ref-space-1);
+}
+
+.actions {
+	justify-content: flex-end;
+}
+
+.titleGroup {
+	display: flex;
+	min-width: 0;
+	max-width: 100%;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	padding-inline: var(--ob-ref-space-2);
+}
+
+/* The glyph takes its slot and the 4 px gap ahead of the title. The trailing side reserves the same
+   width, so the title keeps the header's center whether or not an Agent reports. */
+.titleGroup:has(> .agentGlyph) {
+	padding-inline-end: calc(
+		var(--ob-ref-space-2) + var(--ob-ref-size-icon-xs) + var(--ob-ref-space-1)
+	);
+}
+
+.agentGlyph {
+	display: flex;
+	flex: none;
+}
+
+.title {
+	min-width: 0;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Text beside the glyph sits on its center line (G19): trimmed to cap height, raised by the shared
+   shift, and padded so ascenders and descenders stay inside the truncation clip. */
+.titleGroup:has(> .agentGlyph) .title {
+	padding-block: var(--ob-ref-space-1);
+	text-box: trim-both cap alphabetic;
+	translate: 0 var(--ob-ref-text-icon-center-shift);
+}
+
+/* The machine's mark follows the title in its type, and a plain mark in its color. */
+.titleGroup > [data-slot='workbench-machine-mark'] {
+	font: var(--ob-sys-typography-label-xs);
+}
+
+.titleGroup > [data-slot='workbench-machine-mark'][data-plain] {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.mutedAction {
+	color: var(--ob-sys-color-icon-muted);
+}
+
+/* Every mounted child takes the whole content area; only the shown one is visible. */
+.content {
+	position: relative;
+	min-height: 0;
+	flex: 1;
+}
+
+.slot {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	visibility: hidden;
+}
+
+.slot[data-visible] {
+	visibility: inherit;
+}

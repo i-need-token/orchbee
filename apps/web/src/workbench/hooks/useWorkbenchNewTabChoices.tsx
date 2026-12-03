@@ -19,8 +19,9 @@ import { subscribeToNothing } from '../utils/subscribeToNothing';
 
 interface WorkbenchNewTabChoices {
 	/**
-	 * How a Panel's new child terminal starts, as the bottom bar's + ⌄ and the Panel menu's New child
-	 * terminal offer it; absent where the New Tab button offers no menu.
+	 * How a Panel's new child terminal starts, as the bottom bar's + ⌄ and the New child terminal rows
+	 * of the Panel menu and the terminal's right-click menu offer it; absent where the New Tab button
+	 * offers no menu.
 	 */
 	readonly childTerminalCreation: (panelId: string) => WorkbenchChildTerminalCreation | undefined;
 	readonly newTabSections: readonly TabStripNewTabSection[] | undefined;

@@ -7,20 +7,23 @@ import {
 } from '../layoutPanelBottomBar';
 
 const WIDTHS = Array.from({ length: 141 }, (_, step) => step * 10);
-const COUNTS = [2, 3, 5, 9, 17];
+const COUNTS = [1, 2, 4, 8, 16];
 const ADD_CONTROLS: readonly PanelBottomBarAddControl[] = ['none', 'button', 'split'];
 
 interface BarCase {
 	readonly addControl: PanelBottomBarAddControl;
 	readonly count: number;
 	readonly layout: PanelBottomBarLayout;
-	readonly shown: number;
+	readonly shown: number | null;
 	readonly width: number;
 }
 
-/** Every bar from two to seventeen items, each item shown in turn, from no width to a wide one. */
+/**
+ * Every bar from one to sixteen items, with none shown and each item shown in turn, from no width to
+ * a wide one.
+ */
 const CASES: readonly BarCase[] = COUNTS.flatMap((count) =>
-	[0, 1, count - 1].flatMap((shown) =>
+	[null, ...new Set([0, 1, count - 1].filter((position) => position < count))].flatMap((shown) =>
 		WIDTHS.flatMap((width) =>
 			ADD_CONTROLS.map((addControl) => ({
 				addControl,
@@ -57,7 +60,7 @@ describe('layoutPanelBottomBar', () => {
 		});
 	});
 
-	it('places each item once, in canonical order, keeping the main and shown items', () => {
+	it('places each item once, in canonical order, keeping the shown item', () => {
 		expect(
 			failing(({ count, layout, shown }) => {
 				const placed = new Set([...layout.shown, ...layout.hidden]);
@@ -67,8 +70,7 @@ describe('layoutPanelBottomBar', () => {
 					[...placed].every((position) => position >= 0 && position < count) &&
 					ascending(layout.shown) &&
 					ascending(layout.hidden) &&
-					layout.shown.includes(0) &&
-					layout.shown.includes(shown)
+					(shown === null || layout.shown.includes(shown))
 				);
 			}),
 		).toEqual([]);
@@ -99,9 +101,8 @@ describe('layoutPanelBottomBar', () => {
 	it('never lets items outgrow a bar that holds more than the items it must keep', () => {
 		expect(
 			failing(
-				({ layout, shown, width }) =>
-					layout.shown.length <= (shown === 0 ? 1 : 2) ||
-					layout.itemWidth * layout.shown.length <= width,
+				({ layout, width }) =>
+					layout.shown.length <= 1 || layout.itemWidth * layout.shown.length <= width,
 			),
 		).toEqual([]);
 	});

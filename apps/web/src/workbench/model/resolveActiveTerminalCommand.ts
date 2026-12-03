@@ -217,7 +217,8 @@ export function resolveActiveTerminalCommand({
 	}
 
 	switch (command) {
-		// The bottom bar's order: the main terminal, then each child terminal, wrapping at both ends.
+		// The main terminal, with the drawer collapsed, then each child terminal in the bottom bar's
+		// order, wrapping at both ends.
 		case 'child-terminal-next':
 		case 'child-terminal-previous': {
 			const terminals = [null, ...panel.childPresentations.map((child) => child.presentationId)];

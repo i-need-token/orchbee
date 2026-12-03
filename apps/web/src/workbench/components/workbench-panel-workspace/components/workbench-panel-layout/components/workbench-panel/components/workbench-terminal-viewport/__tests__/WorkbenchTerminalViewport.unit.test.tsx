@@ -119,6 +119,7 @@ describe('WorkbenchTerminalViewport', () => {
 		const renderViewport = (layoutSettled: boolean) => (
 			<OrchbeeI18nProvider locale='en-US'>
 				<WorkbenchTerminalViewport
+					displayed
 					layer={incomingLayer}
 					layoutSettled={layoutSettled}
 					panelId='panel-1'
@@ -146,6 +147,7 @@ describe('WorkbenchTerminalViewport', () => {
 		const rendered = render(
 			<OrchbeeI18nProvider locale='en-US'>
 				<WorkbenchTerminalViewport
+					displayed
 					layer={layer}
 					layoutSettled
 					panelId='panel-1'

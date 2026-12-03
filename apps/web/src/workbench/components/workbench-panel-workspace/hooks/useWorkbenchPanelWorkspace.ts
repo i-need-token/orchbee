@@ -209,6 +209,7 @@ export function useWorkbenchPanelWorkspace({
 			closeTitle: intl.formatMessage(workbenchMessages.panelCloseTitle),
 			closeChildTerminal: (name) =>
 				intl.formatMessage(workbenchMessages.panelChildTerminalClose, { name }),
+			collapseChildTerminal: intl.formatMessage(workbenchMessages.panelChildTerminalCollapse),
 			closeWarning: (impact) =>
 				intl.formatMessage(
 					workbenchMessages.terminalCloseWarning,
@@ -217,15 +218,13 @@ export function useWorkbenchPanelWorkspace({
 			maximize: intl.formatMessage(workbenchMessages.panelMenuMaximize),
 			more: intl.formatMessage(workbenchMessages.panelMore),
 			newChildTerminal: intl.formatMessage(workbenchMessages.panelNewChildTerminal),
-			newChildTerminalMenu: intl.formatMessage(workbenchMessages.panelNewChildTerminalMenu),
 			overflow: (count) =>
 				intl.formatMessage(workbenchMessages.panelChildTerminalsOverflow, { count }),
 			overflowLabel: (count) =>
 				intl.formatMessage(workbenchMessages.panelChildTerminalsOverflowLabel, { count }),
 			panelFull: intl.formatMessage(workbenchMessages.panelChildTerminalsFull),
 			restore: intl.formatMessage(workbenchMessages.panelMenuRestore),
-			shownChildTitle: (main, child) =>
-				intl.formatMessage(workbenchMessages.panelChildTerminalShownTitle, { child, main }),
+			startInNewChildTerminal: intl.formatMessage(workbenchMessages.panelStartInNewChildTerminal),
 			unread: intl.formatMessage(agentObservationMessages.statusUnread),
 			splitBelow: intl.formatMessage(workbenchMessages.panelSplitBelow),
 			splitRight: intl.formatMessage(workbenchMessages.panelSplitRight),
@@ -478,7 +477,7 @@ export function useWorkbenchPanelWorkspace({
 			return;
 		}
 		const viewports = workspaceElement.querySelectorAll<HTMLElement>(
-			'[data-presentation-mode="active"] [data-slot="workbench-terminal-viewport"]',
+			'[data-presentation-mode="active"] [data-slot="workbench-terminal-viewport"][data-terminal-displayed]',
 		);
 		const viewport = [...viewports].find((element) => element.dataset['panelId'] === panelId);
 		const focusTarget =
