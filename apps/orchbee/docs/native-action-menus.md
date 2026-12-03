@@ -43,7 +43,13 @@ requests a machine or context switch on opening or cancellation.
 The Panel menu offers **New child terminal** after Split down. The submenu lists the saved
 Launch Profiles and available Agents in the same order as the New Tab menu. An Agent starts
 as the new shell's first command. The action shows a full-Panel reason at sixteen children.
-The global Actions menu also offers **Panel terminals** for a Panel with children.
+The global Actions menu also offers **Panel terminals** for a Panel with children. Its Panel
+group holds **Select next child terminal** and **Select previous child terminal** (`Ctrl+b )` and
+`Ctrl+b (`, `[keys].next_child_terminal` and `[keys].previous_child_terminal`), which share the GUI
+Workbench identities `workbench.panel.child-terminal.select-next` and
+`workbench.panel.child-terminal.select-previous`. They show the focused Panel's next or previous
+terminal, the main terminal and then each child terminal, wrapping at both ends, and stay grey while
+that Panel has no child terminal.
 
 The main Agent row and the main terminal it represents offer Rename and Close for the whole
 Panel. Allow confirmations appears when the Server can answer for that Agent. A sub-Agent row

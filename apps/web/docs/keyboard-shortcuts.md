@@ -9,62 +9,64 @@ those surfaces owns another binding copy.
 
 ## Initial catalog
 
-| Shortcut ID                                   | Scope                             | Apple default            | Standard default       |
-| --------------------------------------------- | --------------------------------- | ------------------------ | ---------------------- |
-| `workbench.search.actions.open`               | Workbench                         | `Cmd+Shift+P`            | `Ctrl+Shift+P`         |
-| `workbench.focus.next-region`                 | Workbench                         | `Cmd+F6`                 | `Ctrl+F6`              |
-| `workbench.focus.previous-region`             | Workbench                         | `Cmd+Shift+F6`           | `Ctrl+Shift+F6`        |
-| `workbench.terminal.create`                   | Workbench                         | `Cmd+T`                  | `Ctrl+Shift+T`         |
-| `workbench.terminal.create-current-directory` | Active terminal                   | `Option+Cmd+Enter`       | `Ctrl+Alt+Enter`       |
-| `workbench.terminal.font-size.increase`       | Workbench                         | `Cmd+=`                  | `Ctrl+=`               |
-| `workbench.terminal.font-size.decrease`       | Workbench                         | `Cmd+-`                  | `Ctrl+-`               |
-| `workbench.terminal.font-size.reset`          | Workbench                         | `Cmd+0`                  | `Ctrl+0`               |
-| `workbench.tab.select.1` … `.9`               | Workbench                         | `Cmd+1` … `Cmd+9`        | `Ctrl+1` … `Ctrl+9`    |
-| `workbench.tab.select-previous`               | Workbench                         | `Cmd+Shift+[`            | `Ctrl+PageUp`          |
-| `workbench.tab.select-next`                   | Workbench                         | `Cmd+Shift+]`            | `Ctrl+PageDown`        |
-| `workbench.tab.active.move-backward`          | Workbench                         | `Ctrl+Shift+,`           | `Ctrl+Shift+,`         |
-| `workbench.tab.active.move-forward`           | Workbench                         | `Ctrl+Shift+.`           | `Ctrl+Shift+.`         |
-| `workbench.tab.title.set`                     | Workbench                         | `Cmd+Shift+I`            | `Ctrl+Alt+Shift+T`     |
-| `workbench.agent.start`                       | Workbench                         | `Cmd+Shift+G`            | `Ctrl+Shift+G`         |
-| `workbench.terminal.active.close`             | Active terminal                   | `Cmd+W`                  | `Ctrl+Shift+W`         |
-| `workbench.panel.active.focus-down`           | Active panel                      | `Cmd+Option+Down`        | `Ctrl+Alt+Down`        |
-| `workbench.panel.active.focus-left`           | Active panel                      | `Cmd+Option+Left`        | `Ctrl+Alt+Left`        |
-| `workbench.panel.active.focus-next`           | Active panel                      | `Ctrl+Shift+]`           | `Ctrl+Shift+]`         |
-| `workbench.panel.active.focus-previous`       | Active panel                      | `Ctrl+Shift+[`           | `Ctrl+Shift+[`         |
-| `workbench.panel.focus-last`                  | Workbench                         | `Ctrl+Shift+;`           | `Ctrl+Shift+;`         |
-| `workbench.panel.active.focus-right`          | Active panel                      | `Cmd+Option+Right`       | `Ctrl+Alt+Right`       |
-| `workbench.panel.active.focus-up`             | Active panel                      | `Cmd+Option+Up`          | `Ctrl+Alt+Up`          |
-| `workbench.panel.active.move-down`            | Active panel                      | `Cmd+Option+Shift+Down`  | `Ctrl+Alt+Shift+Down`  |
-| `workbench.panel.active.move-left`            | Active panel                      | `Cmd+Option+Shift+Left`  | `Ctrl+Alt+Shift+Left`  |
-| `workbench.panel.active.move-right`           | Active panel                      | `Cmd+Option+Shift+Right` | `Ctrl+Alt+Shift+Right` |
-| `workbench.panel.active.move-up`              | Active panel                      | `Cmd+Option+Shift+Up`    | `Ctrl+Alt+Shift+Up`    |
-| `workbench.panel.active.equalize`             | Active panel                      | `Ctrl+Cmd+=`             | `Ctrl+Alt+=`           |
-| `workbench.panel.active.maximization.toggle`  | Active panel                      | `Cmd+Shift+Enter`        | `Ctrl+Shift+Enter`     |
-| `workbench.panel.active.resize-left`          | Active panel                      | `Ctrl+Cmd+Left`          | `Alt+Shift+Left`       |
-| `workbench.panel.active.resize-right`         | Active panel                      | `Ctrl+Cmd+Right`         | `Alt+Shift+Right`      |
-| `workbench.panel.active.resize-up`            | Active panel                      | `Ctrl+Cmd+Up`            | `Alt+Shift+Up`         |
-| `workbench.panel.active.resize-down`          | Active panel                      | `Ctrl+Cmd+Down`          | `Alt+Shift+Down`       |
-| `workbench.panel.active.split-right`          | Active panel                      | `Cmd+D`                  | `Ctrl+Shift+D`         |
-| `workbench.panel.active.split-below`          | Active panel                      | `Cmd+Shift+D`            | `Ctrl+Shift+E`         |
-| `workbench.search.all.open`                   | Workbench                         | `Cmd+Shift+K`            | `Ctrl+Shift+K`         |
-| `workbench.settings.open`                     | Workbench                         | `Cmd+,`                  | `Ctrl+,`               |
-| `workbench.shortcuts.open`                    | Workbench                         | `Cmd+/`                  | `Ctrl+Shift+/`         |
-| `workbench.workspace.create`                  | Workbench                         | `Cmd+Shift+N`            | `Ctrl+Shift+N`         |
-| `workbench.sidebar.toggle`                    | Workbench                         | `Cmd+B`                  | `Ctrl+Shift+B`         |
-| `terminal.search.open`                        | Focused terminal or Find          | `Cmd+F`                  | `Ctrl+Shift+F`         |
-| `terminal.hints.open`                         | Focused terminal                  | `Cmd+Shift+O`            | `Ctrl+Shift+O`         |
-| `terminal.selection.copy`                     | Focused terminal with a selection | `Cmd+C`                  | `Ctrl+Shift+C`         |
-| `terminal.clipboard.paste`                    | Focused terminal                  | `Cmd+V`                  | `Ctrl+Shift+V`         |
-| `terminal.history.prompt-previous`            | Focused terminal                  | `Cmd+Up`                 | `Ctrl+Up`              |
-| `terminal.history.prompt-next`                | Focused terminal                  | `Cmd+Down`               | `Ctrl+Down`            |
-| `terminal.history.scroll-line-up`             | Focused terminal                  | `Ctrl+Shift+Up`          | `Ctrl+Shift+Up`        |
-| `terminal.history.scroll-line-down`           | Focused terminal                  | `Ctrl+Shift+Down`        | `Ctrl+Shift+Down`      |
-| `terminal.history.scroll-page-up`             | Focused terminal                  | `Ctrl+Shift+PageUp`      | `Ctrl+Shift+PageUp`    |
-| `terminal.history.scroll-page-down`           | Focused terminal                  | `Ctrl+Shift+PageDown`    | `Ctrl+Shift+PageDown`  |
-| `terminal.history.scroll-top`                 | Focused terminal                  | `Ctrl+Shift+Home`        | `Ctrl+Shift+Home`      |
-| `terminal.history.scroll-bottom`              | Focused terminal                  | `Ctrl+Shift+End`         | `Ctrl+Shift+End`       |
-| `terminal.selection.select-all`               | Focused terminal                  | `Cmd+A`                  | `Ctrl+Shift+A`         |
-| `terminal.clear`                              | Focused terminal                  | `Cmd+K`                  | `Ctrl+Shift+L`         |
+| Shortcut ID                                      | Scope                             | Apple default            | Standard default       |
+| ------------------------------------------------ | --------------------------------- | ------------------------ | ---------------------- |
+| `workbench.search.actions.open`                  | Workbench                         | `Cmd+Shift+P`            | `Ctrl+Shift+P`         |
+| `workbench.focus.next-region`                    | Workbench                         | `Cmd+F6`                 | `Ctrl+F6`              |
+| `workbench.focus.previous-region`                | Workbench                         | `Cmd+Shift+F6`           | `Ctrl+Shift+F6`        |
+| `workbench.terminal.create`                      | Workbench                         | `Cmd+T`                  | `Ctrl+Shift+T`         |
+| `workbench.terminal.create-current-directory`    | Active terminal                   | `Option+Cmd+Enter`       | `Ctrl+Alt+Enter`       |
+| `workbench.terminal.font-size.increase`          | Workbench                         | `Cmd+=`                  | `Ctrl+=`               |
+| `workbench.terminal.font-size.decrease`          | Workbench                         | `Cmd+-`                  | `Ctrl+-`               |
+| `workbench.terminal.font-size.reset`             | Workbench                         | `Cmd+0`                  | `Ctrl+0`               |
+| `workbench.tab.select.1` … `.9`                  | Workbench                         | `Cmd+1` … `Cmd+9`        | `Ctrl+1` … `Ctrl+9`    |
+| `workbench.tab.select-previous`                  | Workbench                         | `Cmd+Shift+[`            | `Ctrl+PageUp`          |
+| `workbench.tab.select-next`                      | Workbench                         | `Cmd+Shift+]`            | `Ctrl+PageDown`        |
+| `workbench.tab.active.move-backward`             | Workbench                         | `Ctrl+Shift+,`           | `Ctrl+Shift+,`         |
+| `workbench.tab.active.move-forward`              | Workbench                         | `Ctrl+Shift+.`           | `Ctrl+Shift+.`         |
+| `workbench.tab.title.set`                        | Workbench                         | `Cmd+Shift+I`            | `Ctrl+Alt+Shift+T`     |
+| `workbench.agent.start`                          | Workbench                         | `Cmd+Shift+G`            | `Ctrl+Shift+G`         |
+| `workbench.terminal.active.close`                | Active terminal                   | `Cmd+W`                  | `Ctrl+Shift+W`         |
+| `workbench.panel.active.focus-down`              | Active panel                      | `Cmd+Option+Down`        | `Ctrl+Alt+Down`        |
+| `workbench.panel.active.focus-left`              | Active panel                      | `Cmd+Option+Left`        | `Ctrl+Alt+Left`        |
+| `workbench.panel.active.focus-next`              | Active panel                      | `Ctrl+Shift+]`           | `Ctrl+Shift+]`         |
+| `workbench.panel.active.focus-previous`          | Active panel                      | `Ctrl+Shift+[`           | `Ctrl+Shift+[`         |
+| `workbench.panel.focus-last`                     | Workbench                         | `Ctrl+Shift+;`           | `Ctrl+Shift+;`         |
+| `workbench.panel.child-terminal.select-next`     | Active panel                      | `Cmd+Option+]`           | `Ctrl+Alt+PageDown`    |
+| `workbench.panel.child-terminal.select-previous` | Active panel                      | `Cmd+Option+[`           | `Ctrl+Alt+PageUp`      |
+| `workbench.panel.active.focus-right`             | Active panel                      | `Cmd+Option+Right`       | `Ctrl+Alt+Right`       |
+| `workbench.panel.active.focus-up`                | Active panel                      | `Cmd+Option+Up`          | `Ctrl+Alt+Up`          |
+| `workbench.panel.active.move-down`               | Active panel                      | `Cmd+Option+Shift+Down`  | `Ctrl+Alt+Shift+Down`  |
+| `workbench.panel.active.move-left`               | Active panel                      | `Cmd+Option+Shift+Left`  | `Ctrl+Alt+Shift+Left`  |
+| `workbench.panel.active.move-right`              | Active panel                      | `Cmd+Option+Shift+Right` | `Ctrl+Alt+Shift+Right` |
+| `workbench.panel.active.move-up`                 | Active panel                      | `Cmd+Option+Shift+Up`    | `Ctrl+Alt+Shift+Up`    |
+| `workbench.panel.active.equalize`                | Active panel                      | `Ctrl+Cmd+=`             | `Ctrl+Alt+=`           |
+| `workbench.panel.active.maximization.toggle`     | Active panel                      | `Cmd+Shift+Enter`        | `Ctrl+Shift+Enter`     |
+| `workbench.panel.active.resize-left`             | Active panel                      | `Ctrl+Cmd+Left`          | `Alt+Shift+Left`       |
+| `workbench.panel.active.resize-right`            | Active panel                      | `Ctrl+Cmd+Right`         | `Alt+Shift+Right`      |
+| `workbench.panel.active.resize-up`               | Active panel                      | `Ctrl+Cmd+Up`            | `Alt+Shift+Up`         |
+| `workbench.panel.active.resize-down`             | Active panel                      | `Ctrl+Cmd+Down`          | `Alt+Shift+Down`       |
+| `workbench.panel.active.split-right`             | Active panel                      | `Cmd+D`                  | `Ctrl+Shift+D`         |
+| `workbench.panel.active.split-below`             | Active panel                      | `Cmd+Shift+D`            | `Ctrl+Shift+E`         |
+| `workbench.search.all.open`                      | Workbench                         | `Cmd+Shift+K`            | `Ctrl+Shift+K`         |
+| `workbench.settings.open`                        | Workbench                         | `Cmd+,`                  | `Ctrl+,`               |
+| `workbench.shortcuts.open`                       | Workbench                         | `Cmd+/`                  | `Ctrl+Shift+/`         |
+| `workbench.workspace.create`                     | Workbench                         | `Cmd+Shift+N`            | `Ctrl+Shift+N`         |
+| `workbench.sidebar.toggle`                       | Workbench                         | `Cmd+B`                  | `Ctrl+Shift+B`         |
+| `terminal.search.open`                           | Focused terminal or Find          | `Cmd+F`                  | `Ctrl+Shift+F`         |
+| `terminal.hints.open`                            | Focused terminal                  | `Cmd+Shift+O`            | `Ctrl+Shift+O`         |
+| `terminal.selection.copy`                        | Focused terminal with a selection | `Cmd+C`                  | `Ctrl+Shift+C`         |
+| `terminal.clipboard.paste`                       | Focused terminal                  | `Cmd+V`                  | `Ctrl+Shift+V`         |
+| `terminal.history.prompt-previous`               | Focused terminal                  | `Cmd+Up`                 | `Ctrl+Up`              |
+| `terminal.history.prompt-next`                   | Focused terminal                  | `Cmd+Down`               | `Ctrl+Down`            |
+| `terminal.history.scroll-line-up`                | Focused terminal                  | `Ctrl+Shift+Up`          | `Ctrl+Shift+Up`        |
+| `terminal.history.scroll-line-down`              | Focused terminal                  | `Ctrl+Shift+Down`        | `Ctrl+Shift+Down`      |
+| `terminal.history.scroll-page-up`                | Focused terminal                  | `Ctrl+Shift+PageUp`      | `Ctrl+Shift+PageUp`    |
+| `terminal.history.scroll-page-down`              | Focused terminal                  | `Ctrl+Shift+PageDown`    | `Ctrl+Shift+PageDown`  |
+| `terminal.history.scroll-top`                    | Focused terminal                  | `Ctrl+Shift+Home`        | `Ctrl+Shift+Home`      |
+| `terminal.history.scroll-bottom`                 | Focused terminal                  | `Ctrl+Shift+End`         | `Ctrl+Shift+End`       |
+| `terminal.selection.select-all`                  | Focused terminal                  | `Cmd+A`                  | `Ctrl+Shift+A`         |
+| `terminal.clear`                                 | Focused terminal                  | `Cmd+K`                  | `Ctrl+Shift+L`         |
 
 No distribution offers `workbench.search.all.open`; see [release-withheld Search](workbench.md#release-withheld-search).
 
@@ -95,6 +97,8 @@ Start Agent uses `Cmd+Shift+G` on Apple and `Ctrl+Shift+G` on Standard, G for Ag
 Find in terminal uses Apple `Cmd+F` and Standard `Ctrl+Shift+F`, the counterpart of the TUI's `Ctrl+B F`. The keys inside the Find surface are fixed, not catalog entries, and read the same in both clients: Enter and Down go to the next match, Shift+Enter and Up to the previous one, Escape closes, and `Alt+C` toggles Match case. `Alt+W` and `Alt+R` toggle Match whole word and Use regular expression, which the TUI does not have. Apple uses `Option+Cmd+C`, `Option+Cmd+W` and `Option+Cmd+R` for the toggles because Option with a letter types a character there.
 
 Last Panel uses `Ctrl+Shift+;` on both platforms, the TUI's `Ctrl+B ;` with the Panel-focus family's `Ctrl+Shift`. It returns to the most recent other Panel this window focused that still exists, in any Tab or Workspace, and falls through when there is none. Active-Tab movement uses `Ctrl+Shift+,` and `Ctrl+Shift+.`. Cyclic Panel focus uses `Ctrl+Shift+]` and `Ctrl+Shift+[` in canonical depth-first leaf order within the current Tab, wrapping with at least two Panels. Positional focus uses `Ctrl+Shift+1` through `Ctrl+Shift+0`, where `0` means ten; missing positions never clamp. Apple `Command+digit` remains Tab selection.
+
+Select next child terminal and Select previous child terminal use Apple `Cmd+Option+]` and `Cmd+Option+[` and Standard `Ctrl+Alt+PageDown` and `Ctrl+Alt+PageUp`: Tab selection's keys with the Panel-focus family's Alt, which replaces Shift on Apple. They are the TUI's `Ctrl+B )` and `Ctrl+B (`. Each press shows the focused Panel's next or previous terminal in its bottom bar's order, the main terminal and then each child terminal, wrapping at both ends, and gives that terminal the keyboard. Without a child terminal both are unavailable and the chord falls through. While a code editor has focus, the Apple chords fold and unfold there.
 
 Visible Panel focus and swap use `Ctrl+Shift+F7` and `Ctrl+Shift+F8`. Two Panels select the other Panel immediately; larger layouts use a source-excluding alphanumeric selector. Workbench owns order, multi-character labels, stale cancellation and Action delegation. Rename Tab uses Apple `Shift+Cmd+I` and Standard `Ctrl+Shift+Alt+T`, sharing one semantic Action with the Tab menu's Rename row and Action search.
 

@@ -271,6 +271,15 @@ pub(crate) static PREFIX_GROUPS: &[PrefixGroup] = &[
         )],
         desc: PrefixDesc::LastPanel,
     },
+    // The focused Panel's main terminal, then its child terminals, as `[`/`]` and `{`/`}` walk
+    // Workspaces and Agents.
+    PrefixGroup {
+        members: &[
+            member(key(KeyCode::Char('(')), ClientAction::PreviousPresentation),
+            member(key(KeyCode::Char(')')), ClientAction::NextPresentation),
+        ],
+        desc: PrefixDesc::ChildTerminalCycle,
+    },
     PrefixGroup {
         members: &[member(key(KeyCode::Char('z')), ClientAction::ToggleZoom)],
         desc: PrefixDesc::PanelZoom,

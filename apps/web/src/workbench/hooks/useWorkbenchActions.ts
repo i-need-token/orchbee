@@ -691,7 +691,9 @@ export function useWorkbenchActions({
 				case 'moveActivePanelUp':
 				case 'moveActiveTabBackward':
 				case 'moveActiveTabForward':
+				case 'selectNextChildTerminal':
 				case 'selectNextTab':
+				case 'selectPreviousChildTerminal':
 				case 'selectPreviousTab':
 				case 'resetTerminalFontSize':
 				case 'resizeActivePanelDown':

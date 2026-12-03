@@ -506,6 +506,8 @@ fn action(name: &str) -> (PrefixAction, PrefixDesc, ShellCommand) {
         "close_panel" => (A::ClosePanel, D::ClosePanel),
         "rename_panel" => (A::RequestRenamePanel, D::RenamePanel),
         "last_panel" => (A::FocusLastPanel, D::LastPanel),
+        "previous_child_terminal" => (A::PreviousPresentation, D::ChildTerminalCycle),
+        "next_child_terminal" => (A::NextPresentation, D::ChildTerminalCycle),
         "clear_terminal" => (A::ClearTerminal, D::ClearTerminal),
         "zoom" => (A::ToggleZoom, D::PanelZoom),
         _ => unreachable!("shared settings admit only implemented actions"),

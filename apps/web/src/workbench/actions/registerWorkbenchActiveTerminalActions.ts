@@ -224,6 +224,38 @@ export function registerWorkbenchActiveTerminalActions({
 				category: panelCategory,
 				execution: {
 					concurrency: 'parallel',
+					concurrencyKey: () => 'active-panel-child-terminal-next',
+					mode: 'foreground',
+				},
+				getAvailability: availabilityFor('child-terminal-next'),
+				handler: { execute: execute('child-terminal-next') },
+				id: WORKBENCH_ACTION_IDS.selectNextChildTerminal,
+				input: noActionInput,
+				title: workbenchMessages.panelChildTerminalSelectNext,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: panelCategory,
+				execution: {
+					concurrency: 'parallel',
+					concurrencyKey: () => 'active-panel-child-terminal-previous',
+					mode: 'foreground',
+				},
+				getAvailability: availabilityFor('child-terminal-previous'),
+				handler: { execute: execute('child-terminal-previous') },
+				id: WORKBENCH_ACTION_IDS.selectPreviousChildTerminal,
+				input: noActionInput,
+				title: workbenchMessages.panelChildTerminalSelectPrevious,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: panelCategory,
+				execution: {
+					concurrency: 'parallel',
 					concurrencyKey: () => 'active-panel-equalize',
 					mode: 'foreground',
 				},

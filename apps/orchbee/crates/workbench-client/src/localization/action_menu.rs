@@ -32,6 +32,8 @@ pub(crate) enum MenuUnavailable {
     MultiplePanelsRequired,
     /// Last Panel has no earlier Panel that still exists.
     NoEarlierPanel,
+    /// The focused Panel holds only its main terminal, so there is no other terminal to select.
+    NoChildTerminals,
     /// A Tab moves only among Tabs pinned as it is; these name why it has none to pass.
     OnlyOneTab,
     NoOtherPinnedTab,

@@ -101,6 +101,8 @@ export const WORKBENCH_ACTION_IDS = {
 	switchSession: 'workbench.session.switch',
 	closeActiveTerminal: 'workbench.terminal.active.close',
 	createChildTerminal: 'workbench.panel.child-terminal.create',
+	selectNextChildTerminal: 'workbench.panel.child-terminal.select-next',
+	selectPreviousChildTerminal: 'workbench.panel.child-terminal.select-previous',
 	splitActivePanelAbove: 'workbench.panel.active.split-above',
 	splitActivePanelBelow: 'workbench.panel.active.split-below',
 	splitActivePanelLeft: 'workbench.panel.active.split-left',
@@ -508,6 +510,8 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.moveFileBarRight]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.setTabTitle]: ActionSignature<WorkbenchTabTitleInput>;
 	readonly [WORKBENCH_ACTION_IDS.renamePanel]: ActionSignature<WorkbenchPanelNameInput>;
+	readonly [WORKBENCH_ACTION_IDS.selectNextChildTerminal]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.selectPreviousChildTerminal]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.selectNextTab]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.selectPreviousTab]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.selectTabByPosition]: ActionSignature<WorkbenchTabPositionInput>;

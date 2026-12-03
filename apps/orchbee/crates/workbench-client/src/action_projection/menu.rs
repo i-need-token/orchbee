@@ -617,6 +617,24 @@ impl MenuAction {
                 built_in("workbench.panel.child-terminal.target.close", C::Pane, PANE),
             )
             .destructive(),
+            // Share the GUI Workbench identities: the same walk through the focused Panel's
+            // terminals.
+            Self::NextChildTerminal => declared(
+                words("Select next child terminal", "选择下一个子终端"),
+                built_in(
+                    "workbench.panel.child-terminal.select-next",
+                    C::Navigation,
+                    &[alias::PANE, alias::SELECT],
+                ),
+            ),
+            Self::PreviousChildTerminal => declared(
+                words("Select previous child terminal", "选择上一个子终端"),
+                built_in(
+                    "workbench.panel.child-terminal.select-previous",
+                    C::Navigation,
+                    &[alias::PANE, alias::SELECT],
+                ),
+            ),
             Self::StartAgentInChild(_) => declared(
                 words("Start Agent in child terminal", "在子终端中启动智能体"),
                 operation::START_AGENT,

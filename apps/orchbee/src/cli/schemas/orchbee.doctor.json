@@ -1110,7 +1110,7 @@
 									"keyOverrides": {
 										"type": "integer",
 										"minimum": 0,
-										"maximum": 41
+										"maximum": 43
 									},
 									"windowTitle": {
 										"type": "string",

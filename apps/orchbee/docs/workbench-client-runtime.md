@@ -1342,8 +1342,9 @@ Pre-cleanup refusal restores the previous live member; unavailable attach remain
 Sibling viewers may be reattached by this initial complete-anchor cleanup. Child attachment uses
 binding-only provenance and cannot inherit a primary terminal creation outcome.
 
-Previous/next Presentation has no default key; the selection wraps in canonical order and is a no-op
-with one member. Stable Presentation targeting serves Agent focus. Rendered label/count and
+Select previous and next child terminal (`Ctrl+b (` and `Ctrl+b )`, `[keys].previous_child_terminal`
+and `[keys].next_child_terminal`) step the focused Panel's selection; it wraps in canonical order and
+is a no-op with one member. Stable Presentation targeting serves Agent focus. Rendered label/count and
 attention refer to the chosen binding; Panel movement and Close still operate on the complete Panel.
 The report lane queries the selected Presentation and correlates its owning Panel and binding under
 both revision fences. A local member change discards the old observation before publishing the

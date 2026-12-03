@@ -282,7 +282,10 @@ fn action_availability(
     if matches!(target, Target::Global)
         && matches!(
             action,
-            MenuAction::ChildTerminalCreation | MenuAction::PanelTerminals
+            MenuAction::ChildTerminalCreation
+                | MenuAction::PanelTerminals
+                | MenuAction::NextChildTerminal
+                | MenuAction::PreviousChildTerminal
         )
     {
         let panel = state.and_then(|state| {
@@ -302,8 +305,19 @@ fn action_availability(
             (MenuAction::ChildTerminalCreation, Some(panel)) if !panel.can_add_child() => {
                 return ActionAvailability::Disabled(MenuUnavailable::PanelFull);
             }
-            (MenuAction::ChildTerminalCreation, None) => {
+            (
+                MenuAction::ChildTerminalCreation
+                | MenuAction::NextChildTerminal
+                | MenuAction::PreviousChildTerminal,
+                None,
+            ) => {
                 return ActionAvailability::Disabled(MenuUnavailable::FocusedPanelRequired);
+            }
+            // The keys walk the main terminal and its child terminals, so one alone has no other.
+            (MenuAction::NextChildTerminal | MenuAction::PreviousChildTerminal, Some(panel))
+                if panel.presentation_count() < 2 =>
+            {
+                return ActionAvailability::Disabled(MenuUnavailable::NoChildTerminals);
             }
             _ => {}
         }

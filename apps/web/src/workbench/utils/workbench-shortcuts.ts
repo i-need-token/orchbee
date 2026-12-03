@@ -52,7 +52,9 @@ interface WorkbenchShortcutDefinition {
 		| typeof WORKBENCH_ACTION_IDS.resizeActivePanelLeft
 		| typeof WORKBENCH_ACTION_IDS.resizeActivePanelRight
 		| typeof WORKBENCH_ACTION_IDS.resizeActivePanelUp
+		| typeof WORKBENCH_ACTION_IDS.selectNextChildTerminal
 		| typeof WORKBENCH_ACTION_IDS.selectNextTab
+		| typeof WORKBENCH_ACTION_IDS.selectPreviousChildTerminal
 		| typeof WORKBENCH_ACTION_IDS.selectPreviousTab
 		| typeof WORKBENCH_ACTION_IDS.selectTabByPosition
 		| typeof WORKBENCH_ACTION_IDS.splitActivePanelBelow
@@ -391,6 +393,17 @@ export const WORKBENCH_SHORTCUTS = {
 		input: undefined,
 		shortcutId: WORKBENCH_ACTION_IDS.resizeActivePanelUp,
 	},
+	// Tab selection's keys with the Panel-focus family's Alt, which replaces Shift on Apple; the
+	// TUI's counterparts are Ctrl+B ) and Ctrl+B (.
+	selectNextChildTerminal: {
+		defaults: {
+			apple: chord('BracketRight', ['alt', 'mod']),
+			standard: chord('PageDown', ['alt', 'mod']),
+		},
+		id: WORKBENCH_ACTION_IDS.selectNextChildTerminal,
+		input: undefined,
+		shortcutId: WORKBENCH_ACTION_IDS.selectNextChildTerminal,
+	},
 	selectNextTab: {
 		defaults: {
 			apple: chord('BracketRight', ['mod', 'shift']),
@@ -399,6 +412,15 @@ export const WORKBENCH_SHORTCUTS = {
 		id: WORKBENCH_ACTION_IDS.selectNextTab,
 		input: undefined,
 		shortcutId: WORKBENCH_ACTION_IDS.selectNextTab,
+	},
+	selectPreviousChildTerminal: {
+		defaults: {
+			apple: chord('BracketLeft', ['alt', 'mod']),
+			standard: chord('PageUp', ['alt', 'mod']),
+		},
+		id: WORKBENCH_ACTION_IDS.selectPreviousChildTerminal,
+		input: undefined,
+		shortcutId: WORKBENCH_ACTION_IDS.selectPreviousChildTerminal,
 	},
 	selectPreviousTab: {
 		defaults: {
@@ -663,7 +685,9 @@ const WORKBENCH_SHORTCUT_ACTIONS = Object.freeze([
 	'resizeActivePanelLeft',
 	'resizeActivePanelRight',
 	'resizeActivePanelUp',
+	'selectNextChildTerminal',
 	'selectNextTab',
+	'selectPreviousChildTerminal',
 	'selectPreviousTab',
 	'selectTab1',
 	'selectTab2',
@@ -807,6 +831,10 @@ export function formatWorkbenchActionShortcut(
 			return formatWorkbenchShortcut('startAgent', platform, bindings);
 		case WORKBENCH_ACTION_IDS.createWorkspace:
 			return formatWorkbenchShortcut('newWorkspace', platform, bindings);
+		case WORKBENCH_ACTION_IDS.selectNextChildTerminal:
+			return formatWorkbenchShortcut('selectNextChildTerminal', platform, bindings);
+		case WORKBENCH_ACTION_IDS.selectPreviousChildTerminal:
+			return formatWorkbenchShortcut('selectPreviousChildTerminal', platform, bindings);
 		case WORKBENCH_ACTION_IDS.selectNextTab:
 			return formatWorkbenchShortcut('selectNextTab', platform, bindings);
 		case WORKBENCH_ACTION_IDS.selectPreviousTab:
@@ -932,6 +960,10 @@ function defaultBindingsFor(platform: WorkbenchShortcutPlatform): WorkbenchShort
 			WORKBENCH_SHORTCUTS.resizeActivePanelRight.defaults[platform],
 		[WORKBENCH_SHORTCUTS.resizeActivePanelUp.shortcutId]:
 			WORKBENCH_SHORTCUTS.resizeActivePanelUp.defaults[platform],
+		[WORKBENCH_SHORTCUTS.selectNextChildTerminal.shortcutId]:
+			WORKBENCH_SHORTCUTS.selectNextChildTerminal.defaults[platform],
+		[WORKBENCH_SHORTCUTS.selectPreviousChildTerminal.shortcutId]:
+			WORKBENCH_SHORTCUTS.selectPreviousChildTerminal.defaults[platform],
 		[WORKBENCH_SHORTCUTS.selectNextTab.shortcutId]:
 			WORKBENCH_SHORTCUTS.selectNextTab.defaults[platform],
 		[WORKBENCH_SHORTCUTS.selectPreviousTab.shortcutId]:

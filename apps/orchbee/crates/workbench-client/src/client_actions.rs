@@ -196,6 +196,10 @@ pub enum MenuAction {
         presentation: orchbee_workbench_protocol::TerminalPresentationId,
     },
     CloseChildTerminal,
+    /// Shows the focused Panel's next or previous terminal: its main terminal, then each child
+    /// terminal, wrapping at both ends.
+    NextChildTerminal,
+    PreviousChildTerminal,
     TabCreation,
     NewTabToRight,
     NewTabInGroup,
@@ -389,6 +393,8 @@ impl MenuAction {
             Self::Detach => ClientAction::Exit,
             Self::NextTab => ClientAction::SelectNextTab,
             Self::PreviousTab => ClientAction::SelectPreviousTab,
+            Self::NextChildTerminal => ClientAction::NextPresentation,
+            Self::PreviousChildTerminal => ClientAction::PreviousPresentation,
             Self::NextWorkspace => ClientAction::SelectNextContext,
             Self::PreviousWorkspace => ClientAction::SelectPreviousContext,
             Self::FocusPanel(direction) => ClientAction::MovePanelFocus(*direction),

@@ -192,6 +192,8 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::SplitPanel(PanelDirection::Right),
     MenuAction::ChildTerminalCreation,
     MenuAction::PanelTerminals,
+    MenuAction::NextChildTerminal,
+    MenuAction::PreviousChildTerminal,
     MenuAction::ClosePane,
     MenuAction::Zoom,
     MenuAction::MovePanel(PanelDirection::Up),
@@ -313,6 +315,8 @@ pub(crate) fn menu_binding_action(
         (T::Global, M::Detach) => PrefixAction::Client(A::Exit),
         (T::Global, M::NextTab) => PrefixAction::Client(A::SelectNextTab),
         (T::Global, M::PreviousTab) => PrefixAction::Client(A::SelectPreviousTab),
+        (T::Global, M::NextChildTerminal) => PrefixAction::Client(A::NextPresentation),
+        (T::Global, M::PreviousChildTerminal) => PrefixAction::Client(A::PreviousPresentation),
         (T::Global, M::NextWorkspace) => PrefixAction::Client(A::SelectNextContext),
         (T::Global, M::PreviousWorkspace) => PrefixAction::Client(A::SelectPreviousContext),
         (T::Global, M::RenameWorkspace) => PrefixAction::Client(A::RequestWorkspaceRename),
@@ -579,7 +583,9 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
         | MenuAction::ResizePanel(_)
         | MenuAction::RenamePanel
         | MenuAction::ChildTerminalCreation
-        | MenuAction::PanelTerminals => GlobalMenuGroup::Panel,
+        | MenuAction::PanelTerminals
+        | MenuAction::NextChildTerminal
+        | MenuAction::PreviousChildTerminal => GlobalMenuGroup::Panel,
         MenuAction::FindInTerminal | MenuAction::ClearTerminal | MenuAction::LastPanel => {
             GlobalMenuGroup::Panel
         }

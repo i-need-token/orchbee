@@ -48,6 +48,7 @@ pub enum PrefixDesc {
     ClosePanel,
     RenamePanel,
     LastPanel,
+    ChildTerminalCycle,
     ClearTerminal,
     MovePanel,
     SidebarToggle,

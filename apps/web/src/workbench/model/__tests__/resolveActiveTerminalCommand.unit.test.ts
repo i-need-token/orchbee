@@ -179,6 +179,45 @@ describe('resolveActiveTerminalCommand', () => {
 		expect(resolve(refocused, 'focus-previous')).toMatchObject({ panelId: PANEL_2 });
 	});
 
+	it('cycles the shown terminal in the bottom bar order and wraps through the main terminal', () => {
+		expect(resolve(initialState(), 'child-terminal-next')).toEqual({
+			kind: 'unavailable',
+			reason: 'requires-child-terminals',
+		});
+
+		const lastChildId = terminalPresentationId(fixturePresentationId(3));
+		const children = panelState(
+			snapshotPanel(1, snapshotPresentation(1), [snapshotPresentation(2), snapshotPresentation(3)]),
+		);
+		expect(resolve(children, 'child-terminal-next')).toEqual({
+			actionId: PANEL_ACTION_IDS.activateChildTerminal,
+			input: { childPresentationId: CHILD_ID, panelId: PANEL_1 },
+			kind: 'ready',
+			panelId: PANEL_1,
+		});
+		expect(resolve(children, 'child-terminal-previous')).toMatchObject({
+			actionId: PANEL_ACTION_IDS.activateChildTerminal,
+			input: { childPresentationId: lastChildId },
+		});
+
+		const showingLast = transitionPanelWorkspace(children, {
+			childPresentationId: lastChildId,
+			panelId: PANEL_1,
+			tabId: TAB_ID,
+			type: 'child-terminal-activated',
+		}).state;
+		expect(resolve(showingLast, 'child-terminal-next')).toEqual({
+			actionId: PANEL_ACTION_IDS.showPrimaryTerminal,
+			input: { panelId: PANEL_1 },
+			kind: 'ready',
+			panelId: PANEL_1,
+		});
+		expect(resolve(showingLast, 'child-terminal-previous')).toMatchObject({
+			actionId: PANEL_ACTION_IDS.activateChildTerminal,
+			input: { childPresentationId: CHILD_ID },
+		});
+	});
+
 	it('keeps cyclic focus unavailable for singleton and maximized layouts', () => {
 		expect(resolve(initialState(), 'focus-next')).toEqual({
 			kind: 'unavailable',

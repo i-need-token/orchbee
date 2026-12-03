@@ -295,6 +295,18 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Action that shows a Panel's main terminal in place of the child terminal it shows.",
 	},
+	panelChildTerminalSelectNext: {
+		id: 'workbench.panels.actions.selectNextChildTerminal',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.selectNextChildTerminal'],
+		description:
+			"Action that shows the focused Panel's next terminal in its bottom bar's order: the main terminal, then each child terminal, then the main terminal again.",
+	},
+	panelChildTerminalSelectPrevious: {
+		id: 'workbench.panels.actions.selectPreviousChildTerminal',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.selectPreviousChildTerminal'],
+		description:
+			"Action that shows the focused Panel's previous terminal in its bottom bar's order, from the main terminal back to the last child terminal.",
+	},
 	panelChildTerminalsLabel: {
 		id: 'workbench.panels.childTerminals.label',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.label'],

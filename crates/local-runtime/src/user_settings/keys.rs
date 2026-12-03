@@ -44,6 +44,8 @@ pub(super) const ACTIONS: &[&str] = &[
     "close_panel",
     "rename_panel",
     "last_panel",
+    "previous_child_terminal",
+    "next_child_terminal",
     "clear_terminal",
     "zoom",
     "toggle_sidebar",

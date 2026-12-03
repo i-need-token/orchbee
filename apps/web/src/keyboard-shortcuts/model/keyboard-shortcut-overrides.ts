@@ -164,6 +164,12 @@ export function mapKeyboardShortcutBindings<Value>(
 		[WORKBENCH_SHORTCUTS.resizeActivePanelUp.shortcutId]: bindingFor(
 			WORKBENCH_SHORTCUTS.resizeActivePanelUp.shortcutId,
 		),
+		[WORKBENCH_SHORTCUTS.selectNextChildTerminal.shortcutId]: bindingFor(
+			WORKBENCH_SHORTCUTS.selectNextChildTerminal.shortcutId,
+		),
+		[WORKBENCH_SHORTCUTS.selectPreviousChildTerminal.shortcutId]: bindingFor(
+			WORKBENCH_SHORTCUTS.selectPreviousChildTerminal.shortcutId,
+		),
 		[WORKBENCH_SHORTCUTS.selectNextTab.shortcutId]: bindingFor(
 			WORKBENCH_SHORTCUTS.selectNextTab.shortcutId,
 		),

@@ -1,5 +1,6 @@
 import {
 	PANEL_ACTION_IDS,
+	type PanelChildTerminalInput,
 	type PanelCloseInput,
 	type PanelResizeInput,
 	type PanelSplitInput,
@@ -32,6 +33,8 @@ import {
 } from '../components/workbench-panel-workspace/model/panel-visual-selection';
 
 export type ActiveTerminalCommand =
+	| 'child-terminal-next'
+	| 'child-terminal-previous'
 	| 'close'
 	| 'equalize'
 	| 'focus-down'
@@ -118,6 +121,18 @@ interface ResolveActiveTerminalCommandOptions {
 
 export type ActiveTerminalCommandResolution =
 	| {
+			readonly actionId: typeof PANEL_ACTION_IDS.activateChildTerminal;
+			readonly input: PanelChildTerminalInput;
+			readonly kind: 'ready';
+			readonly panelId: string;
+	  }
+	| {
+			readonly actionId: typeof PANEL_ACTION_IDS.showPrimaryTerminal;
+			readonly input: PanelTargetInput;
+			readonly kind: 'ready';
+			readonly panelId: string;
+	  }
+	| {
 			readonly actionId: typeof PANEL_ACTION_IDS.equalize;
 			readonly input: PanelTargetInput;
 			readonly kind: 'ready';
@@ -178,6 +193,7 @@ export type ActiveTerminalCommandResolution =
 				| 'divider-unavailable'
 				| 'panel-maximized'
 				| 'panel-unavailable'
+				| 'requires-child-terminals'
 				| 'requires-multiple-panels';
 	  };
 
@@ -195,11 +211,36 @@ export function resolveActiveTerminalCommand({
 		return { kind: 'unavailable', reason: 'active-tab-unavailable' };
 	}
 	const panelId = targetPanelId ?? activeTab.focusedPanelId;
-	if (findPanel(activeTab.root, panelId) === null) {
+	const panel = findPanel(activeTab.root, panelId);
+	if (panel === null) {
 		return { kind: 'unavailable', reason: 'panel-unavailable' };
 	}
 
 	switch (command) {
+		// The bottom bar's order: the main terminal, then each child terminal, wrapping at both ends.
+		case 'child-terminal-next':
+		case 'child-terminal-previous': {
+			const terminals = [null, ...panel.childPresentations.map((child) => child.presentationId)];
+			if (terminals.length < 2) {
+				return { kind: 'unavailable', reason: 'requires-child-terminals' };
+			}
+			const shown = Math.max(0, terminals.indexOf(panel.activeChildPresentationId));
+			const step = command === 'child-terminal-next' ? 1 : terminals.length - 1;
+			const childPresentationId = terminals[(shown + step) % terminals.length] ?? null;
+			return childPresentationId === null
+				? {
+						actionId: PANEL_ACTION_IDS.showPrimaryTerminal,
+						input: { panelId },
+						kind: 'ready',
+						panelId,
+					}
+				: {
+						actionId: PANEL_ACTION_IDS.activateChildTerminal,
+						input: { childPresentationId, panelId },
+						kind: 'ready',
+						panelId,
+					};
+		}
 		// As in the TUI, Close ends the whole Panel, and the Server closes a last Panel's Tab with it.
 		case 'close':
 			return {
