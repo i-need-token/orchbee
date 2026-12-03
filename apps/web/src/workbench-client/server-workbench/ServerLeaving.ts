@@ -6,7 +6,7 @@ import type {
 
 /**
  * A part of the Server's Workbench that a close takes out of what this window shows while the close
- * progresses: a Tab, a Panel of a Tab, or a Workspace.
+ * progresses: a Tab, a Panel of a Tab, one child terminal of a Panel, or a Workspace.
  */
 export type ServerLeavingMember =
 	| {
@@ -15,11 +15,24 @@ export type ServerLeavingMember =
 			readonly tabId: string;
 			readonly terminalContextId: string;
 	  }
+	| {
+			readonly kind: 'child';
+			readonly panelId: string;
+			readonly presentationId: string;
+			readonly tabId: string;
+			readonly terminalContextId: string;
+	  }
 	| { readonly kind: 'tab'; readonly tabId: string; readonly terminalContextId: string }
 	| { readonly kind: 'workspace'; readonly workspaceId: string };
 
 /** Whether the window leaves out a member, as {@link ServerLeaving} decides. */
 export interface ServerLeavingView {
+	readonly child: (
+		terminalContextId: string,
+		tabId: string,
+		panelId: string,
+		presentationId: string,
+	) => boolean;
 	readonly panel: (terminalContextId: string, tabId: string, panelId: string) => boolean;
 	readonly tab: (terminalContextId: string, tabId: string) => boolean;
 	readonly workspace: (workspaceId: string) => boolean;
@@ -43,11 +56,11 @@ interface FollowedMember {
 /**
  * The members whose progressing close the window follows. As the TUI leaves out a Tab whose close is
  * progressing, the window projects the Server's snapshot without the members it follows, so a Tab, a
- * Panel, or a Workspace leaves the window when its close is accepted instead of when the publication
- * removes it. A Panel leaves as the Server removes it, its sibling taking the split's place; the
- * selection moves on as the publication reconciles. A member shows again once no close of it is
- * followed, which a refused, stopped, unknown or lost close ends with; a completed close has removed
- * it by then.
+ * Panel, a child terminal or a Workspace leaves the window when its close is accepted instead of
+ * when the publication removes it. A Panel leaves as the Server removes it, its sibling taking the
+ * split's place; the selection moves on as the publication reconciles. A member shows again once no
+ * close of it is followed, which a refused, stopped, unknown or lost close ends with; a completed
+ * close has removed it by then.
  */
 export class ServerLeaving implements ServerLeave, ServerLeavingView {
 	readonly #followed = new Map<string, FollowedMember>();
@@ -62,6 +75,16 @@ export class ServerLeaving implements ServerLeave, ServerLeavingView {
 		this.#onChange = onChange;
 		this.#snapshot = snapshot;
 	}
+
+	public readonly child = (
+		terminalContextId: string,
+		tabId: string,
+		panelId: string,
+		presentationId: string,
+	): boolean =>
+		this.#followed.has(
+			memberKey({ kind: 'child', panelId, presentationId, tabId, terminalContextId }),
+		);
 
 	public readonly panel = (terminalContextId: string, tabId: string, panelId: string): boolean =>
 		this.#followed.has(memberKey({ kind: 'panel', panelId, tabId, terminalContextId }));
@@ -119,6 +142,8 @@ function memberKey(member: ServerLeavingMember): string {
 	switch (member.kind) {
 		case 'panel':
 			return `panel:${member.terminalContextId}:${member.tabId}:${member.panelId}`;
+		case 'child':
+			return `child:${member.terminalContextId}:${member.tabId}:${member.panelId}:${member.presentationId}`;
 		case 'tab':
 			return `tab:${member.terminalContextId}:${member.tabId}`;
 		case 'workspace':
@@ -136,7 +161,16 @@ function holdsMember(snapshot: WorkbenchSnapshot, member: ServerLeavingMember): 
 			return findTab(snapshot, member.terminalContextId, member.tabId) !== undefined;
 		case 'panel': {
 			const tab = findTab(snapshot, member.terminalContextId, member.tabId);
-			return tab !== undefined && containsPanel(tab.root, member.panelId);
+			return tab !== undefined && findPanel(tab.root, member.panelId) !== undefined;
+		}
+		case 'child': {
+			const tab = findTab(snapshot, member.terminalContextId, member.tabId);
+			const panel = tab === undefined ? undefined : findPanel(tab.root, member.panelId);
+			return (
+				panel?.childPresentations.some(
+					(child) => child.presentationId === member.presentationId,
+				) === true
+			);
 		}
 	}
 }
@@ -147,8 +181,14 @@ function findTab(snapshot: WorkbenchSnapshot, terminalContextId: string, tabId: 
 		?.tabs.find((tab) => tab.tabId === tabId);
 }
 
-function containsPanel(node: WorkbenchPanelNode, panelId: string): boolean {
-	return node.kind === 'panel'
-		? node.panelId === panelId
-		: node.children.some((slot) => containsPanel(slot.node, panelId));
+function findPanel(
+	node: WorkbenchPanelNode,
+	panelId: string,
+): Extract<WorkbenchPanelNode, { readonly kind: 'panel' }> | undefined {
+	if (node.kind === 'panel') return node.panelId === panelId ? node : undefined;
+	for (const slot of node.children) {
+		const panel = findPanel(slot.node, panelId);
+		if (panel !== undefined) return panel;
+	}
+	return undefined;
 }

@@ -675,18 +675,18 @@ async function closeTabIfIdle(
 }
 
 /**
- * Follows the accepted close of one Panel of several. The Server removes such a Panel only as its
- * close completes, so the window leaves it out from the acceptance until the close settles: a
- * completed close has removed it by then, and any other end shows it again with its report.
+ * Follows the accepted close of one Panel of several, or of one child terminal of a Panel. The
+ * Server removes either only as its close completes, so the window leaves it out from the acceptance
+ * until the close settles: a completed close has removed it by then, and any other end shows it
+ * again with its report.
  */
-async function followPanelClose(
+async function followMemberClose(
 	session: CloseSession,
 	leave: ServerLeave,
-	target: { readonly panelId: string; readonly tabId: string; readonly terminalContextId: string },
+	member: Extract<ServerLeavingMember, { readonly kind: 'child' | 'panel' }>,
 	closeRequestId: CloseOperationResult['operationId'],
 ): Promise<ActionResult<void>> {
-	const { panelId, tabId, terminalContextId } = target;
-	const stay = leave.leave([{ kind: 'panel', panelId, tabId, terminalContextId }]);
+	const stay = leave.leave([member]);
 	try {
 		return await observeClose(
 			session,
@@ -733,12 +733,12 @@ async function closePanel(
 	if (submission.kind === 'ended') return submission.result;
 	const { decidedFrom, outcome } = submission;
 	if (outcome.kind !== 'panel-close-accepted') return refused(outcome);
-	// One child terminal leaves its Panel in place, so nothing is hidden while it closes.
 	if (presentationId !== undefined) {
-		return await observeClose(
+		return followMemberClose(
 			session,
+			follow.leave,
+			{ kind: 'child', panelId, presentationId, tabId, terminalContextId },
 			outcome.closeRequestId,
-			performance.now() + OBSERVATION_BUDGET_MILLISECONDS,
 		);
 	}
 	// The Server decided at this snapshot's revision, so its Tab held exactly these Panels.
@@ -753,7 +753,12 @@ async function closePanel(
 			context.markLeft,
 		);
 	}
-	return followPanelClose(session, follow.leave, closure, outcome.closeRequestId);
+	return followMemberClose(
+		session,
+		follow.leave,
+		{ kind: 'panel', panelId, tabId, terminalContextId },
+		outcome.closeRequestId,
+	);
 }
 
 function groupOutcome(answer: ServerWorkbenchAnswer): GroupCloseResult['outcome'] | null {

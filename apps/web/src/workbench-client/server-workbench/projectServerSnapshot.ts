@@ -34,6 +34,7 @@ interface ShownTab {
 
 const NO_OBSERVED_ENDS: ObservedServerTerminalEnds = new Map();
 const NONE_LEAVING: ServerLeavingView = {
+	child: () => false,
 	panel: () => false,
 	tab: () => false,
 	workspace: () => false,
@@ -54,9 +55,9 @@ const EVEN_SPLIT_RATIO = 0.5;
  * follow the TUI's: a terminal that shows no title takes the program the Server launched for it,
  * else its Tab's place, both in `intl`'s language. `observedEnds` holds, by Presentation, what this
  * window saw end. What `leaving` names is left out: a Workspace with its terminal context; a Tab, as
- * the TUI leaves out a Tab whose close is progressing; and a Panel, as the Server removes it, its
- * sibling taking the split's place. A Tab left with no Panel leaves too, and so does a group it
- * leaves empty.
+ * the TUI leaves out a Tab whose close is progressing; a Panel, as the Server removes it, its
+ * sibling taking the split's place; and one child terminal of a Panel. A Tab left with no Panel
+ * leaves too, and so does a group it leaves empty.
  */
 export function projectServerSnapshot(
 	snapshot: WorkbenchSnapshot,
@@ -146,7 +147,17 @@ function projectTerminalContext(
 		const root = withholdPanels(tab.root, (panelId) =>
 			leaving.panel(terminalContextId, tab.tabId, panelId),
 		);
-		return root === null ? [] : [{ position, root, tab }];
+		return root === null
+			? []
+			: [
+					{
+						position,
+						root: withholdChildren(root, (panelId, presentationId) =>
+							leaving.child(terminalContextId, tab.tabId, panelId, presentationId),
+						),
+						tab,
+					},
+				];
 	});
 	const shownTabIds = new Set(shownTabs.map(({ tab }) => tab.tabId));
 	const withheldTabIds = context.tabs
@@ -165,7 +176,7 @@ function projectTerminalContext(
 					observedServerTerminalEnd(presentation, observedEnds),
 				),
 			),
-			shownTabs.map(({ root, tab }) => [tab.tabId, panelIdsOf(root)]),
+			shownTabs.map(({ root, tab }) => [tab.tabId, shownPanelsOf(root)]),
 		]),
 		groups: context.groups
 			.filter((group) => shownGroups.has(group.groupId) || !heldGroups.has(group.groupId))
@@ -214,11 +225,42 @@ function withholdPanels(
 	};
 }
 
-/** The Panels a Tab's tree shows, so a context's fingerprint changes as its Panels leave or return. */
-function panelIdsOf(node: WorkbenchPanelNode): readonly string[] {
+/** The Server's Panel tree without the child terminals a close leaves out. */
+function withholdChildren(
+	node: WorkbenchPanelNode,
+	isWithheld: (panelId: string, presentationId: string) => boolean,
+): WorkbenchPanelNode {
+	if (node.kind === 'panel') {
+		const childPresentations = node.childPresentations.filter(
+			(child) => !isWithheld(node.panelId, child.presentationId),
+		);
+		return childPresentations.length === node.childPresentations.length
+			? node
+			: { ...node, childPresentations };
+	}
+	const [first, second] = node.children;
+	const shownFirst = withholdChildren(first.node, isWithheld);
+	const shownSecond = withholdChildren(second.node, isWithheld);
+	if (shownFirst === first.node && shownSecond === second.node) return node;
+	return {
+		...node,
+		children: [
+			{ ...first, node: shownFirst },
+			{ ...second, node: shownSecond },
+		],
+	};
+}
+
+/**
+ * The Panels a Tab's tree shows with the child terminals each shows, so a context's fingerprint
+ * changes as its Panels or their children leave or return.
+ */
+function shownPanelsOf(
+	node: WorkbenchPanelNode,
+): readonly (readonly [string, readonly string[]])[] {
 	return node.kind === 'panel'
-		? [node.panelId]
-		: node.children.flatMap((slot) => panelIdsOf(slot.node));
+		? [[node.panelId, node.childPresentations.map((child) => child.presentationId)]]
+		: node.children.flatMap((slot) => shownPanelsOf(slot.node));
 }
 
 /** Each Client numbers a Tab by its current place, so moving or closing a Tab renumbers others. */

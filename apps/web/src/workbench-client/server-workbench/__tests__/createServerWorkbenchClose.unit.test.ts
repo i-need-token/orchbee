@@ -603,7 +603,7 @@ describe('close', () => {
 		);
 		session.snapshot = readSnapshot({ firstTabChildren: [child] });
 		const { context } = executionContext();
-		const leave = vi.fn<() => () => void>();
+		const leave = vi.fn<() => () => void>(() => () => undefined);
 		const legacy = createServerWorkbenchClose(session);
 		const current = createServerWorkbenchClose(session, { leave }, true);
 		for (const type of ['panel-close-if-idle', 'panel-close'] as const) {
@@ -625,7 +625,6 @@ describe('close', () => {
 			{ ...target, kind: 'panel.close-if-idle' },
 			{ ...target, kind: 'panel.close' },
 		]);
-		expect(leave).not.toHaveBeenCalled();
 		expect(published).toContain('7');
 	});
 

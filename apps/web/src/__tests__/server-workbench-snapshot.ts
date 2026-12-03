@@ -267,6 +267,7 @@ export function snapshotPublication(
 	withheldTabIds: readonly string[] = [],
 ): WorkbenchPublication {
 	return projectServerSnapshot(snapshot, FIXTURE_INTL, undefined, {
+		child: () => false,
 		panel: () => false,
 		tab: (_terminalContextId, tabId) => withheldTabIds.includes(tabId),
 		workspace: () => false,
