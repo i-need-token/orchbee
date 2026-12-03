@@ -74,6 +74,12 @@ use winsafe::{HPROCESS, HPROCESSLIST, co, guard::CloseHandleGuard};
 
 /// Bounds each wait for the hub.
 const WAIT: Duration = Duration::from_secs(20);
+/// What a terminal another machine starts shows once its System shell, PowerShell on Windows, is
+/// ready: the prompt.
+const SYSTEM_SHELL_PROMPT: &str = "PS ";
+/// Typed at that prompt, prints `reopened-` and the name of the shell's folder, `work` in the
+/// Workspace's folder.
+const FOLDER_ECHO: &str = "echo \"reopened-$((Get-Item .).Name)\"";
 /// Bounds a Session start through `ensure-session`, past the helper's own 30 seconds.
 const START: Duration = Duration::from_secs(40);
 /// The expiry override of the expiry exercise.
@@ -1385,7 +1391,6 @@ fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() 
     // The Session's stop ends its terminals on the node with its own: the node's Worker disposes
     // them, stops its Host and ends. A background save kept the node's terminal's output first.
     await_kept_output(&carried, "node-terminal");
-    start_command_prompt(&carried);
     let stopped = carried.run(&["server", "stop", "--confirm"]);
     assert_eq!(stopped.code, Some(0), "{stopped}");
     assert!(
@@ -1421,16 +1426,17 @@ fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() 
     );
 
     // It starts the Panel's terminal again on the node, run by the node's next Worker in a Host of
-    // its own, in the Workspace's folder there, showing the output kept before the stop.
+    // its own, in the Workspace's folder there, showing the output kept before the stop. Another
+    // machine starts its System shell, PowerShell here.
     let reopened = await_bound_terminal(&carried, &node.panel, None);
-    await_terminal_text(&carried, &reopened, "Microsoft Windows");
+    await_terminal_text(&carried, &reopened, SYSTEM_SHELL_PROMPT);
     await_replayed(&carried, &reopened, "node-terminal");
     let typed = carried.run(&[
         "terminal",
         "send",
         &reopened,
         "--text",
-        "echo reopened-%CD:~-4%",
+        FOLDER_ECHO,
         "--enter",
     ]);
     assert_eq!(typed.code, Some(0), "{typed}");
@@ -1891,7 +1897,6 @@ fn a_node_whose_host_ended_starts_its_terminal_there_again_in_a_fresh_presentati
     let hub = Hub::observe(query_pid(&carried.endpoint()));
     let carrier = one_child(&hub, None);
     let shown = presentation_of(&carried, &node.terminal);
-    start_command_prompt(&carried);
     await_kept_output(&carried, "node-terminal");
 
     // A person disconnects the machine: its carrier ends, and the node's Worker and Host with it, as
@@ -1904,7 +1909,8 @@ fn a_node_whose_host_ended_starts_its_terminal_there_again_in_a_fresh_presentati
 
     // Connect brings the node back. Its next Worker finds the Host gone, so a Worker with nothing to
     // adopt serves the node at once and starts the Panel's terminal there again, in the Workspace's
-    // folder, shown by a fresh Presentation in the same Panel with the output a save kept.
+    // folder, shown by a fresh Presentation in the same Panel with the output a save kept. Another
+    // machine starts its System shell, PowerShell here.
     let connected = carried.run(&["machine", "connect", FIRST]);
     assert_eq!(connected.code, Some(0), "{connected}");
     let reopened = await_bound_terminal(&carried, &node.panel, Some(&node.terminal));
@@ -1913,14 +1919,14 @@ fn a_node_whose_host_ended_starts_its_terminal_there_again_in_a_fresh_presentati
         shown,
         "a fresh Presentation shows the new terminal"
     );
-    await_terminal_text(&carried, &reopened, "Microsoft Windows");
+    await_terminal_text(&carried, &reopened, SYSTEM_SHELL_PROMPT);
     await_replayed(&carried, &reopened, "node-terminal");
     let typed = carried.run(&[
         "terminal",
         "send",
         &reopened,
         "--text",
-        "echo reopened-%CD:~-4%",
+        FOLDER_ECHO,
         "--enter",
     ]);
     assert_eq!(typed.code, Some(0), "{typed}");
@@ -1963,7 +1969,6 @@ fn a_session_stop_while_its_machine_is_disconnected_leaves_its_terminal_there_fo
 
     // The Session stops while no Worker of the node serves, so its terminal there may still run:
     // the binding record keeps it as a stop for the next start, and nothing of this computer.
-    start_command_prompt(&carried);
     let stopped = carried.run(&["server", "stop", "--confirm"]);
     assert_eq!(stopped.code, Some(0), "{stopped}");
     let record = binding_record(&carried).expect("the stop keeps the node's terminal");
@@ -1980,12 +1985,12 @@ fn a_session_stop_while_its_machine_is_disconnected_leaves_its_terminal_there_fo
 
     // Connect brings the node back; its Worker finds the Host ended, which leaves nothing to stop,
     // so a Worker with nothing to adopt serves the node at once and leaves the machine unnamed. It
-    // starts the Panel's terminal there again, as a new terminal.
+    // starts the Panel's terminal there again, as a new terminal, in the machine's System shell.
     let connected = carried.run(&["machine", "connect", FIRST]);
     assert_eq!(connected.code, Some(0), "{connected}");
     await_terminal_machines(&carried, &json!([]));
     let reopened = await_bound_terminal(&carried, &node.panel, None);
-    await_terminal_text(&carried, &reopened, "Microsoft Windows");
+    await_terminal_text(&carried, &reopened, SYSTEM_SHELL_PROMPT);
     let worker = Hub::observe(node.worker_pid());
     assert_ne!(worker.pid, node.worker.pid, "the node runs a new Worker");
     let reopened = NodeWorkspace {
@@ -1994,26 +1999,6 @@ fn a_session_stop_while_its_machine_is_disconnected_leaves_its_terminal_there_fo
         ..node
     };
     end_with_nothing_on_the_node(&carried, &reopened, &worker);
-}
-
-/// Has the terminals the Session starts from its next start on run Command Prompt, which reads no
-/// profile.
-fn start_command_prompt(carried: &Carried) {
-    carried.fixture.set_values(|values| {
-        values.launch_profiles = serde_json::from_value(json!({
-            "version": 1,
-            "defaultProfileId": "cmd",
-            "profiles": [
-                {"id": "system-default", "name": null, "command": {"kind": "system-shell", "login": false}},
-                {"id": "cmd", "name": "Command Prompt", "command": {
-                    "kind": "custom-executable",
-                    "executable": session::system_program("cmd.exe"),
-                    "arguments": ["/D"],
-                }},
-            ],
-        }))
-        .unwrap();
-    });
 }
 
 /// Waits until `orchbee status` names `machines` as the machines whose node serves none of the
