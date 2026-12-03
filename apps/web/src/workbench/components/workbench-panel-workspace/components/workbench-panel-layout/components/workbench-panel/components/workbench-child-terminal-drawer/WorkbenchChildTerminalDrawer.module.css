@@ -13,9 +13,11 @@
 	transition: visibility var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-exit);
 }
 
+/* Visible at once as it opens: a child given the keyboard in the same turn cannot take it while the
+   drawer is still hidden. It hides only once the sheet has slid away. */
 .root[data-open] {
 	visibility: visible;
-	transition: visibility var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-enter);
+	transition: none;
 }
 
 /* The main terminal's first rows, dimmed as an unfocused Panel is, so the drawer reads as a layer
