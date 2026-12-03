@@ -295,6 +295,30 @@ fn the_launch_line_runs_the_store_client_on_macos_and_linux() {
     std::fs::remove_dir_all(&home).unwrap();
 }
 #[test]
+fn a_report_names_every_system_a_release_is_built_for() {
+    // Each host runs the launch and copy lines only for its own system, so every pair is read here
+    // on every host: a parse that read only Windows on x86-64 once passed there and failed
+    // elsewhere.
+    for platform in ["windows", "macos", "linux"] {
+        for architecture in ["x86_64", "aarch64"] {
+            let text = format!("banner\r\n{REPORT} {platform} {architecture}\r\n");
+            assert_eq!(
+                reported(text.as_bytes()),
+                Some((platform, architecture)),
+                "{text}"
+            );
+        }
+    }
+    for text in [
+        format!("{REPORT} linux riscv64"),
+        format!("{REPORT} freebsd x86_64"),
+        format!("{REPORT} linux x86_64 extra"),
+        format!("{REPORT} linux"),
+    ] {
+        assert_eq!(reported(text.as_bytes()), None, "{text}");
+    }
+}
+#[test]
 fn only_an_openssh_release_line_of_8_5_or_later_lets_answers_be_remembered() {
     // The text `ssh -V` printed, the release it names, and whether answers may be remembered.
     type Case = (&'static str, Option<(u32, u32)>, bool);
