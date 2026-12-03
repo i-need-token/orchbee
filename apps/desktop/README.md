@@ -148,8 +148,8 @@ Where the switcher is offered, the icon follows the window's Session: it counts 
 first line begins with that Session's label while two or more Sessions exist, and Stop Session…
 stops that Session and keeps Desktop. The confirmation is titled Stop Session? and leaves out the
 sentence about terminal windows, which stay too; once the stop completes, the window shows the
-stopped Session, and a hidden window ends as when its last terminal ends
-([Window lifecycle](docs/window-lifecycle.md#running-in-the-notification-area)).
+stopped Session, and a hidden window stays hidden with the icon, so the other Sessions go on
+notifying ([Window lifecycle](docs/window-lifecycle.md#running-in-the-notification-area)).
 
 ## Window Update
 

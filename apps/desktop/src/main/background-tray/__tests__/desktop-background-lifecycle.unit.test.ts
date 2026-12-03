@@ -240,13 +240,13 @@ describe('Desktop background lifecycle', () => {
 				) {
 					violations.push(state);
 				}
-				// Where the Session switcher is offered, a completed stop keeps Desktop, unless its
-				// window is hidden with nothing left running, as when the last terminal ends.
+				// Where the Session switcher is offered, a completed stop ends only that Session: it
+				// neither quits Desktop nor closes the window, shown or hidden, and nothing ends a window
+				// showing the stopped Session by itself.
 				if (
-					state.switcher !== null &&
-					event.kind === 'quit-all-stopped' &&
-					next.commands.some(({ kind }) => kind === 'quit') &&
-					(state.window !== 'hidden' || state.summary.runningTerminals > 0)
+					((state.switcher !== null && event.kind === 'quit-all-stopped') ||
+						(state.stopped && event.kind !== 'quit-requested')) &&
+					next.commands.some(({ kind }) => kind === 'quit' || kind === 'close-window')
 				) {
 					violations.push(state);
 				}

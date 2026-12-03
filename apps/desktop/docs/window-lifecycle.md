@@ -80,8 +80,10 @@ Main keeps the latest report across document replacement. A Session that ends re
 `desktop-background-lifecycle.ts` holds the model: the window as `absent`, `shown`, or `hidden`; the
 application as running, `quitting`, or `session-ending`; Quit All as `idle`, `confirming`,
 `asking`, `stopping`, or `failed` with its reason; the latest summary; whether the one-time notice
-has been shown; and the platform's release, what ends a hidden window that nothing is left to reopen
-for (`quit` on Windows and Linux, `close-window` on macOS). `transitionDesktopBackground` applies
+has been shown; where the build offers the Session switcher, the window's Session and whether the
+window shows that Session after a Quit All stopped it; and the platform's release, what ends a
+hidden window that nothing is left to reopen for (`quit` on Windows and Linux, `close-window` on
+macOS). `transitionDesktopBackground` applies
 close, show, closed, summary, quit, held-quit, session-end, notice, and Quit All events and returns
 `hide-window`, `close-window`, `quit`, `show-notice`, `record-notice`, `confirm-quit-all`,
 `ask-to-leave`, `stop-session`, `report-quit-all-failure`, and `stay` commands; `projectDesktopTray` derives the icon and
@@ -115,7 +117,8 @@ icon on Windows, the menu-bar icon on macOS and the panel icon on Linux.
   while a page reports running terminals, the application is not ending, and no Quit All is under
   way, and an item that is not offered is left out rather than disabled.
 - When the last terminal ends while the window is hidden, Desktop quits, unless a Quit All is
-  stopping the Session, which ends every terminal before it completes, or has failed. A connected
+  stopping the Session, which ends every terminal before it completes, or has failed, or, where the
+  build offers the Session switcher, the window shows the Session a Quit All stopped. A connected
   machine's terminals count too where its own Session is joined, since the icon and notifications
   follow them.
 - The first hide shows a notice: from the icon on Windows, which withholds it during Do Not
@@ -142,8 +145,9 @@ icon on Windows, the menu-bar icon on macOS and the panel icon on Linux.
   window with the reason in plain words, records the reason in the diagnostic log, and nothing
   quits. Where the build offers the Session switcher, the dialog is titled Stop Session?, its body
   leaves out terminal windows, whose TUI stays on its stopped page, and its button is Stop; a proven
-  stop keeps Desktop: a shown window shows the stopped Session, and a hidden one ends as when its
-  last terminal ends.
+  stop ends only that Session: Desktop, the icon and the window stay, shown or hidden, the window
+  showing the stopped Session, whose page keeps the other Sessions' notifications, until that
+  Session runs terminals again or the person quits.
   Once the Server gave up reconnecting a lost Worker's terminals, each terminal's Stop Session… button
   opens the same confirmation: the page asks for it over the background-status port, and the
   bootstrap's `quitAllAvailable` offers the button only to a window whose Main keeps Quit All.

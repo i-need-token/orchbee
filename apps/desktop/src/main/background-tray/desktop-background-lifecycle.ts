@@ -14,12 +14,13 @@
  * but only once the person confirms it, unsaved edits hold it no longer and the stop has completed;
  * a stop that fails shows the window with the reason and nothing quits. Where the build offers the
  * Session switcher, the icon follows the window's Session: its tooltip names that Session
- * while two or more exist, and a completed stop keeps Desktop, the window showing the stopped Session,
- * or, hidden, ending as when its last terminal ends.
+ * while two or more exist, and a completed stop ends only that Session: Desktop, its icon and its
+ * window stay, shown or hidden, the window showing the stopped Session, so the person's other
+ * Sessions go on notifying.
  *
- * Invariants: a hidden window has terminals running or a Quit All stopping or reporting its failure,
- * unless the application is ending; the icon shows until the application quits, so a hidden window
- * always has an icon to reopen it from.
+ * Invariants: a hidden window has terminals running, a Quit All stopping or reporting its failure,
+ * or the Session a Quit All stopped, unless the application is ending; the icon shows until the
+ * application quits, so a hidden window always has an icon to reopen it from.
  */
 import type { DesktopBackgroundStatusSummary } from '@orchbee/desktop-client-protocol';
 
@@ -77,6 +78,11 @@ export interface DesktopBackgroundState {
 	readonly noticeShown: boolean;
 	readonly quitAll: DesktopQuitAll;
 	readonly release: DesktopBackgroundRelease;
+	/**
+	 * Whether the window shows the Session a Quit All stopped where the build offers the Session
+	 * switcher; nothing ends the window for it until that Session runs terminals again.
+	 */
+	readonly stopped: boolean;
 	/** The page's latest summary; all zero until it reports one. */
 	readonly summary: DesktopBackgroundStatusSummary;
 	/**
@@ -185,6 +191,7 @@ export function createDesktopBackgroundState(
 		noticeShown,
 		quitAll: { kind: 'idle' },
 		release,
+		stopped: false,
 		summary: EMPTY_SUMMARY,
 		switcher: null,
 		window: 'absent',
@@ -250,12 +257,12 @@ export function transitionDesktopBackground(
 			if (state.switcher === null) {
 				return { commands: [{ kind: 'quit' }], state: { ...state, ending: 'quitting' } };
 			}
-			// Where the Session switcher is offered, the stop keeps Desktop: a shown window shows the
-			// stopped Session, and a hidden one has nothing left to reopen for once no terminal runs.
-			const next: DesktopBackgroundState = { ...state, quitAll: { kind: 'idle' } };
-			return state.window === 'hidden' && !hasRunningTerminals(next)
-				? releaseHiddenWindow(next)
-				: { commands: [{ kind: 'stay' }], state: next };
+			// Where the Session switcher is offered, the stop ends only that Session: the window stays,
+			// shown or hidden, on the stopped Session, and Desktop goes on for the others.
+			return {
+				commands: [{ kind: 'stay' }],
+				state: { ...state, quitAll: { kind: 'idle' }, stopped: true },
+			};
 		}
 		case 'quit-all-failed':
 			if (state.quitAll.kind !== 'stopping' || state.ending !== 'none') return unchanged(state);
@@ -268,7 +275,7 @@ export function transitionDesktopBackground(
 			const next: DesktopBackgroundState = { ...state, quitAll: { kind: 'idle' } };
 			// The report shows over the window; if the window stayed hidden and no terminal runs, the
 			// window has nothing left to reopen for, as when the last terminal ends.
-			return state.ending === 'none' && state.window === 'hidden' && !hasRunningTerminals(state)
+			return state.ending === 'none' && state.window === 'hidden' && nothingToReopen(next)
 				? releaseHiddenWindow(next)
 				: { commands: [], state: next };
 		}
@@ -284,14 +291,17 @@ export function transitionDesktopBackground(
 		case 'session-ending':
 			return { commands: [], state: { ...state, ending: 'session-ending' } };
 		case 'summary-changed': {
-			const next = { ...state, summary: event.summary };
+			const summarized = { ...state, summary: event.summary };
+			// A Session that runs terminals again, by Start or anything else, is no longer the one
+			// a Quit All stopped.
+			const next = hasRunningTerminals(summarized) ? { ...summarized, stopped: false } : summarized;
 			// The last terminal ended while the window was hidden: nothing remains to reopen. A Quit
 			// All that is stopping the Session ends every terminal first and quits only once the stop
 			// completes; one that failed leaves Desktop running.
 			if (
 				state.ending === 'none' &&
 				state.window === 'hidden' &&
-				!hasRunningTerminals(next) &&
+				nothingToReopen(next) &&
 				!quitAllUnderWay(state)
 			) {
 				return releaseHiddenWindow(next);
@@ -299,7 +309,14 @@ export function transitionDesktopBackground(
 			return { commands: [], state: next };
 		}
 		case 'switcher-changed':
-			return { commands: [], state: { ...state, switcher: event.switcher } };
+			return {
+				commands: [],
+				state: {
+					...state,
+					stopped: state.stopped && event.switcher !== null,
+					switcher: event.switcher,
+				},
+			};
 		case 'window-closed':
 			return { commands: [], state: { ...state, window: 'absent' } };
 		case 'window-shown':
@@ -355,6 +372,14 @@ function agentStatus(
 
 function hasRunningTerminals(state: DesktopBackgroundState): boolean {
 	return state.summary.runningTerminals > 0;
+}
+
+/**
+ * Whether a hidden window has nothing left to reopen for: no terminal runs, and it does not show the
+ * Session a Quit All stopped, which stays for the other Sessions where the switcher is offered.
+ */
+function nothingToReopen(state: DesktopBackgroundState): boolean {
+	return !hasRunningTerminals(state) && !state.stopped;
 }
 
 /** Whether a confirmed Quit All is stopping the Session or reporting why it could not. */
