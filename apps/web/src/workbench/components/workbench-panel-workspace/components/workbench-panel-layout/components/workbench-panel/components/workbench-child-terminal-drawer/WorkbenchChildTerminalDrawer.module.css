@@ -20,12 +20,13 @@
 	transition: none;
 }
 
-/* The main terminal's first rows, dimmed as an unfocused Panel is, so the drawer reads as a layer
-   over it. */
+/* The main terminal's first rows under the subtle scrim, as the File Bar's overlay dims what it
+   covers, so the drawer reads as a layer over them in either polarity: the inactive tint alone
+   left the dark drawer level with them. */
 .gap {
 	flex: none;
 	height: var(--ob-ref-space-12);
-	background: var(--ob-sys-color-surface-inactive);
+	background: var(--ob-sys-color-surface-scrim-subtle);
 	transition: opacity var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-exit);
 }
 
