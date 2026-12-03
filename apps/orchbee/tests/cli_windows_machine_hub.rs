@@ -46,13 +46,14 @@ use orchbee_local_ipc::{LocalListener, LocalStream};
 use orchbee_local_runtime::{CohortArtifact, DataRoot, PrivateCache, machine_hub_endpoint};
 use orchbee_local_worker_protocol::{LocalWorkerMessage, read_message, write_message};
 use orchbee_machine_protocol::{
-    ByeReason, Connection, Delivery, FrameDecoder, Id, InstallationId, MachineId, Message, Node,
-    Relay, ResetReason, SessionId, SessionName, Target, WorkerId,
+    ByeReason, Connection, Delivery, FrameDecoder, Gates, Id, InstallationId, MachineId, Message,
+    Node, Relay, ResetReason, SessionId, SessionName, Target, WorkerId,
     hub::{
         self, Attach, AttachOutcome, Channel, ClaimOutcome, Connect, ConnectFailure,
         ConnectOutcome, Draft, Event, HubState, MachineState, MachineStateName, Origin,
         ReloadOutcome, Reply, Request, StopSessionOutcome,
     },
+    link,
 };
 use serde_json::{Value, json};
 use std::{
@@ -73,6 +74,8 @@ use winsafe::{HPROCESS, HPROCESSLIST, co, guard::CloseHandleGuard};
 
 /// Bounds each wait for the hub.
 const WAIT: Duration = Duration::from_secs(20);
+/// Bounds a Session start through `ensure-session`, past the helper's own 30 seconds.
+const START: Duration = Duration::from_secs(40);
 /// The expiry override of the expiry exercise.
 const SHORT_EXPIRY: &str = "20000";
 /// The shortest expiry override, which a hub without `presence` would outlive by little.
@@ -1037,18 +1040,8 @@ fn a_session_stream_through_the_hub_carries_both_ways_and_its_client_leaving_kee
     let hub = Hub::observe(query_pid(&endpoint));
     let child = one_child(&hub, None);
     // Where remote nodes run, as in a test build, connecting starts no Session there, so the far
-    // Session, which lives in the default runtime base, is started as a person there would start it.
-    let started = carried
-        .fixture
-        .command(&["server", "start", "--session", "far"])
-        .env_remove("ORCHBEE_RUNTIME_BASE")
-        .output()
-        .unwrap();
-    assert!(
-        started.status.success(),
-        "{}",
-        String::from_utf8_lossy(&started.stderr)
-    );
+    // Session, which lives in the default runtime base, is started as a link helper starts one.
+    carried.start_far_session();
 
     // The far Session's Client endpoint answers an offer sent through the hub and the link.
     let mut client = Client::connect(&endpoint);
@@ -2433,6 +2426,106 @@ impl Carried {
 
     fn endpoint(&self) -> PathBuf {
         machine_hub_endpoint(&self.root).unwrap()
+    }
+
+    /// Starts the far Session through a link helper's `ensure-session`, with the rights the far
+    /// end serves with. On an elevated run the helper relaunches with a standard token, which
+    /// cannot open a Session this test starts: that Session's endpoint carries the run's High
+    /// label, so its stream would be reset `unavailable`.
+    fn start_far_session(&self) {
+        let mut helper = self
+            .fixture
+            .command(&["--machine-link"])
+            .env_remove("ORCHBEE_RUNTIME_BASE")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut input = helper.stdin.take().unwrap();
+        let mut output = helper.stdout.take().unwrap();
+        let offer = Offer::local(
+            ConnectionKind::MachineLink,
+            ProductVersion::new(env!("CARGO_PKG_VERSION")).unwrap(),
+            Build::default(),
+            orchbee_local_runtime::environment_name(),
+        );
+        input
+            .write_all(&encode_initiator_frame(&InitiatorMessage::Offer(offer)).unwrap())
+            .unwrap();
+        let AcceptorMessage::Answer(answer) = read_acceptor_message(&mut output).unwrap() else {
+            panic!("the helper answers the offer");
+        };
+        let mut connection = Connection::<link::Link>::initiator();
+        connection.set_gates(Gates::of(&answer.capabilities));
+        // The helper's frames arrive on a thread of their own, so each wait below has a bound.
+        let (frames, received) = mpsc::channel();
+        let reader = thread::spawn(move || {
+            let mut decoder = FrameDecoder::new();
+            let mut buffer = vec![0; 65536];
+            while let Ok(read) = output.read(&mut buffer)
+                && read > 0
+            {
+                let mut offset = 0;
+                while offset < read {
+                    let (consumed, frame) = decoder
+                        .decode(&buffer[offset..read])
+                        .expect("the helper writes only OBMX frames");
+                    offset += consumed;
+                    if let Some(frame) = frame
+                        && frames.send(frame).is_err()
+                    {
+                        return;
+                    }
+                }
+            }
+        });
+        let deadline = Instant::now() + START;
+        let mut start = None;
+        let outcome = loop {
+            while let Some(frame) = connection.poll_transmit() {
+                input.write_all(&frame.encode()).unwrap();
+            }
+            let frame = received
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .expect("the helper starts the far Session within its bound");
+            let delivery = connection
+                .receive(&frame)
+                .expect("the helper keeps the contract")
+                .delivery;
+            match delivery {
+                // As a hub does, the start is asked for once the helper's facts arrive.
+                Some(Delivery::Message(Message::Event {
+                    event: link::Event::Facts(_),
+                    ..
+                })) if start.is_none() => {
+                    let channel = link::Channel::EnsureSession {
+                        session: SessionName::new("far").unwrap(),
+                    };
+                    start = Some(connection.open(channel).unwrap());
+                }
+                Some(Delivery::Close {
+                    channel, outcome, ..
+                }) if Some(channel) == start => break outcome,
+                Some(Delivery::Reset {
+                    channel, reason, ..
+                }) if Some(channel) == start => panic!("the helper reset the start: {reason:?}"),
+                _ => {}
+            }
+        };
+        assert_eq!(outcome, link::Outcome::Ready { started: true });
+        // Its input closing ends the link; the Session it started keeps running.
+        drop(input);
+        let deadline = Instant::now() + WAIT;
+        let status = loop {
+            if let Some(status) = helper.try_wait().unwrap() {
+                break status;
+            }
+            assert!(Instant::now() < deadline, "the helper did not exit");
+            thread::sleep(Duration::from_millis(20));
+        };
+        assert!(status.success(), "{status}");
+        reader.join().unwrap();
     }
 }
 
