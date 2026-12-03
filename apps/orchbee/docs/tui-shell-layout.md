@@ -925,7 +925,8 @@ the prefix ends. The chip otherwise appears for other input modes, sidebar navig
 notices, connection or recovery,
 released pointer capture and persistent states. Directory missing, Disconnected and Terminal
 exited show one or two words with their severity marker, followed by the fixing binding when it
-fits, such as `Ctrl+b c` to create a Tab for an ended terminal. Every retired connection is
+fits, such as `Ctrl+b c` to create a Tab for an ended terminal, or the Actions menu for an ended
+child terminal, which starts another child terminal or closes that one alone. Every retired connection is
 Disconnected, including one whose last operation has an unknown outcome; the pane keeps that full
 fact. An exit that does not fit in two words uses the localized compact exit copy; the full exit
 result remains with `Locale::native_status` and the pane title. A transient notice leads the exact primary fact and carries no hints; a persistent

@@ -73,7 +73,8 @@ on a local close.
 A terminal that exits or fails at run time keeps its Tab and final frame, as the Server keeps it
 for every Client; the projected attachment rejects further PTY input, resize, clear, and reset
 control. The surface names the end in the TUI's words, Terminal exited or Terminal failed, beside
-a New Tab button at its bottom end, where View only otherwise sits, and drops its input controls.
+a New Tab button at its bottom end, where View only otherwise sits, and drops its input controls. A
+child terminal offers New child terminal and its Close there instead, as its failed page does.
 The Server publishes nothing when a terminal ends, so only the window whose projection saw the
 Host settle that exact terminal learns of it, and only while the Presentation stays bound to it;
 its close questions then count that terminal among the ended ones whose output closing discards.

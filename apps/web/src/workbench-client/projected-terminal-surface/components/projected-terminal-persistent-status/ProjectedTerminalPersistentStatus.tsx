@@ -8,6 +8,13 @@ import styles from './ProjectedTerminalPersistentStatus.module.css';
 type ProjectedTerminalPersistentState =
 	| {
 			readonly kind: 'ended';
+			/** Closes the terminal, offered beside New child terminal; null where it cannot be closed here. */
+			readonly onClose: (() => void) | null;
+			/**
+			 * Starts another child terminal in a child terminal's Panel, which its status offers with its
+			 * Close in place of New Tab; null for a main terminal and where the Panel starts none here.
+			 */
+			readonly onCreateChildTerminal: (() => void) | null;
 			readonly onCreateTab: () => void;
 			readonly outcome: ProjectedTerminalOutcome;
 	  }
@@ -26,7 +33,8 @@ interface ProjectedTerminalPersistentStatusProps {
 /**
  * Names a lasting state in a word or two beside the action that answers it, as the TUI's floating
  * status does: View only beside Take control while another Client holds the terminal, and Terminal
- * exited or Terminal failed beside New Tab once it has ended. It sits at the bottom so the alert a
+ * exited or Terminal failed beside New Tab once it has ended, or for a child terminal beside New
+ * child terminal and its Close, as its failed page offers. It sits at the bottom so the alert a
  * refused request raises at the top never covers the way to ask again. The surface keeps the
  * terminal's rows clear of it while it says View only; an ended terminal's last row may sit behind
  * it, as behind the TUI's status.
@@ -46,14 +54,37 @@ export function ProjectedTerminalPersistentStatus({
 							: projectedTerminalMessages.terminalExited,
 					)}
 				</span>
-				<Button
-					data-slot='projected-terminal-new-tab'
-					onClick={state.onCreateTab}
-					size='xs'
-					variant='outline'
-				>
-					{intl.formatMessage(projectedTerminalMessages.newTab)}
-				</Button>
+				{state.onCreateChildTerminal === null ? (
+					<Button
+						data-slot='projected-terminal-new-tab'
+						onClick={state.onCreateTab}
+						size='xs'
+						variant='outline'
+					>
+						{intl.formatMessage(projectedTerminalMessages.newTab)}
+					</Button>
+				) : (
+					<>
+						<Button
+							data-slot='projected-terminal-new-child-terminal'
+							onClick={state.onCreateChildTerminal}
+							size='xs'
+							variant='outline'
+						>
+							{intl.formatMessage(projectedTerminalMessages.newChildTerminal)}
+						</Button>
+						{state.onClose === null ? null : (
+							<Button
+								data-slot='projected-terminal-close'
+								onClick={state.onClose}
+								size='xs'
+								variant='outline'
+							>
+								{intl.formatMessage(projectedTerminalMessages.launchClose)}
+							</Button>
+						)}
+					</>
+				)}
 			</div>
 		);
 	}

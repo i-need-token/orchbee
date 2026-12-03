@@ -69,7 +69,13 @@ function ProjectedTerminalSurfaceContent({
 				)}
 				{view.terminalOutcome === null ? null : (
 					<ProjectedTerminalPersistentStatus
-						state={{ kind: 'ended', onCreateTab: view.createTab, outcome: view.terminalOutcome }}
+						state={{
+							kind: 'ended',
+							onClose: view.closeTerminal,
+							onCreateChildTerminal: view.createChildTerminal,
+							onCreateTab: view.createTab,
+							outcome: view.terminalOutcome,
+						}}
 					/>
 				)}
 				{terminalShown && view.controlPresentation !== 'none' ? (

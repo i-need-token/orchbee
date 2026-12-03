@@ -1693,26 +1693,16 @@ fn native_phase_actions(native: &WorkbenchClientView<'_>) -> Vec<StatusAction> {
             vec![StatusAction::Exit]
         }
         // An ended terminal keeps its output but accepts no controller.
-        DisplayPhase::Ready if focus_terminal_ended(native) => {
-            vec![StatusAction::CreateTab]
-        }
+        DisplayPhase::Ready if focus_terminal_ended(native) => vec![focus_replacement(native)],
         DisplayPhase::Ready if native.controller() == Some(DisplayController::ReadOnly) => {
             vec![StatusAction::TakeControl]
         }
-        // A known failed launch is never retried; another Tab is the direct recovery. A failed
-        // child terminal is replaced or closed on its own, from the Actions menu.
+        // A known failed launch is never retried.
         DisplayPhase::SelectedWithoutAttachment
             if native.active_position().is_some()
                 && native.selected_provenance() == Some(DisplayProvenance::Failed) =>
         {
-            if native
-                .focus_panel_id()
-                .is_some_and(|panel| native.shows_child(panel))
-            {
-                vec![StatusAction::ActionMenu]
-            } else {
-                vec![StatusAction::CreateTab]
-            }
+            vec![focus_replacement(native)]
         }
         DisplayPhase::ProjectionUnavailable
         | DisplayPhase::PanelProjectionUnavailable
@@ -1733,6 +1723,19 @@ fn focus_terminal_ended(native: &WorkbenchClientView<'_>) -> bool {
     native
         .focus_panel_id()
         .is_some_and(|panel| native.terminal_end(panel).is_some())
+}
+
+/// What replaces the focused terminal once it has ended or failed to start: another Tab, or for a
+/// child terminal the Actions menu, which starts another child terminal or closes this one alone.
+fn focus_replacement(native: &WorkbenchClientView<'_>) -> StatusAction {
+    if native
+        .focus_panel_id()
+        .is_some_and(|panel| native.shows_child(panel))
+    {
+        StatusAction::ActionMenu
+    } else {
+        StatusAction::CreateTab
+    }
 }
 
 #[cfg(test)]
