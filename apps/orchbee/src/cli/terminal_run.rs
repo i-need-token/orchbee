@@ -14,7 +14,9 @@ use crate::local_client::LocalClient;
 use crate::localization::Locale;
 use crate::terminal_projection::TerminalProjection;
 use orchbee_client_server_protocol::ViewerId;
-use orchbee_terminal_protocol::{TerminalObservedCommand, TerminalTextFrame};
+use orchbee_terminal_protocol::{
+    AttachmentId, HostEpoch, TerminalLaunchKind, TerminalObservedCommand, TerminalTextFrame,
+};
 use serde_json::{Value, json};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
@@ -193,8 +195,9 @@ pub(in crate::cli) fn run(
 }
 
 /// The text one paste submits: the command, read under the run's own deadline when a source
-/// declares it, inside this run's markers or managed-shell prefix. A declared source holds UTF-8
-/// text without its trailing line breaks; a capture also submits CRLF line breaks as LF.
+/// declares it, inside this run's markers, or bare for `--wait`, whose managed-shell prefix
+/// follows the shell the terminal runs and fits the paste in either form. A declared source holds
+/// UTF-8 text without its trailing line breaks; a capture also submits CRLF line breaks as LF.
 fn submitted(
     command: &RunCommand,
     shell: Option<CaptureShell>,
@@ -244,11 +247,22 @@ fn submitted(
             text.to_owned()
         }
     };
-    let input = match shell {
-        Some(shell) => capture::wrapped(shell, run_id, &text.replace("\r\n", "\n")),
-        None => submitted_line(run_id, &text),
+    let (input, pasted) = match shell {
+        Some(shell) => {
+            let input = capture::wrapped(shell, run_id, &text.replace("\r\n", "\n"));
+            let pasted = input.len();
+            (input, pasted)
+        }
+        None => {
+            let pasted = WaitShell::ALL
+                .map(|wait| wait.line(run_id, &text).len())
+                .into_iter()
+                .max()
+                .unwrap_or(usize::MAX);
+            (text, pasted)
+        }
     };
-    if input.len() > MAXIMUM_SEND_PASTE_BYTES {
+    if pasted > MAXIMUM_SEND_PASTE_BYTES {
         return Err(invalid(ExpectedValue::CommandText));
     }
     Ok(input)
@@ -265,7 +279,7 @@ fn execute(
     let (mut client, snapshot) = query::stream_snapshot(step(deadline), signals.poll_fd())?;
     attempt.source = Some(crate::cli::results::snapshot_source(&snapshot));
     check(signals, deadline)?;
-    let (terminal, viewer, _, _, mut projection) = query::attach_viewer_cancellable(
+    let (terminal, viewer, attachment, epoch, mut projection) = query::attach_viewer_cancellable(
         &mut client,
         step(deadline),
         &snapshot,
@@ -301,12 +315,22 @@ fn execute(
         }
         attempt.cursor = terminal_output::capture_cursor(&terminal.terminal_id, frame)
             .map(|cursor| cursor.encode());
+        let wait = match attempt.shell {
+            Some(_) => None,
+            None => Some(wait_shell(
+                &mut client,
+                step(deadline),
+                (&viewer, attachment, epoch),
+                signals,
+            )?),
+        };
+        let line = wait.map(|wait| wait.line(&attempt.run_id, input));
         check(signals, deadline)?;
         attempt.receipt = Some(send::submit_prompt_on_session_cancellable(
             &mut client,
             &snapshot,
             &Target::Id(terminal.terminal_id.clone()),
-            input,
+            line.as_deref().unwrap_or(input),
             false,
             step(deadline),
             signals.poll_fd(),
@@ -346,7 +370,7 @@ fn execute(
             if let Some(command) = completed(frame, &attempt.run_id) {
                 attempt.completion = Some(json!({
                     "exitCode": command.exit_code,
-                    "statusKind": STATUS_KIND,
+                    "statusKind": wait.map(WaitShell::status_kind),
                     "outputRange": {
                         "generation": command.generation.get().to_string(),
                         "outputEpoch": command.output_epoch.get().to_string(),
@@ -561,24 +585,76 @@ fn lines(output: &str) -> String {
     rendered
 }
 
-/// The shells that advertise readiness on this host strip this run prefix: on Windows only managed
-/// PowerShell does, which reads `<#orchbee-run:<id>#> ` as its comment form; on macOS and Linux only
-/// the managed zsh and bash do, which take the `: orchbee-run:<id>; ` no-op form.
-fn submitted_line(run_id: &str, command: &str) -> String {
-    if cfg!(windows) {
-        format!("<#orchbee-run:{run_id}#> {command}")
+/// The managed shell a `--wait` line is typed for, which strips its run prefix.
+#[derive(Clone, Copy)]
+enum WaitShell {
+    /// Managed PowerShell reads `<#orchbee-run:<id>#> ` as its comment form and reports `$?` as 0
+    /// or 1.
+    Powershell,
+    /// Managed zsh and bash take the `: orchbee-run:<id>; ` no-op form and report `$?`, the last
+    /// command's exit status.
+    Posix,
+}
+
+impl WaitShell {
+    const ALL: [Self; 2] = [Self::Powershell, Self::Posix];
+
+    /// This computer's managed shell: on Windows only PowerShell is managed, and on macOS and Linux
+    /// only zsh and bash are.
+    const HERE: Self = if cfg!(windows) {
+        Self::Powershell
     } else {
-        format!(": orchbee-run:{run_id}; {command}")
+        Self::Posix
+    };
+
+    /// The form for a terminal whose Host launched `kind`, by the shell it runs wherever that is;
+    /// `None` for a shell that strips no run prefix. A Host that names no launch kind leaves this
+    /// computer's form.
+    const fn for_launch(kind: Option<TerminalLaunchKind>) -> Option<Self> {
+        match kind {
+            Some(TerminalLaunchKind::ManagedPowershell) => Some(Self::Powershell),
+            Some(TerminalLaunchKind::ManagedZsh | TerminalLaunchKind::ManagedBash) => {
+                Some(Self::Posix)
+            }
+            Some(TerminalLaunchKind::Cmd | TerminalLaunchKind::Other) => None,
+            None => Some(Self::HERE),
+        }
+    }
+
+    fn line(self, run_id: &str, command: &str) -> String {
+        match self {
+            Self::Powershell => format!("<#orchbee-run:{run_id}#> {command}"),
+            Self::Posix => format!(": orchbee-run:{run_id}; {command}"),
+        }
+    }
+
+    /// What `exitCode` means.
+    const fn status_kind(self) -> &'static str {
+        match self {
+            Self::Powershell => "powershell-success",
+            Self::Posix => "shell-exit-status",
+        }
     }
 }
 
-/// What `exitCode` means: managed PowerShell reports `$?` as 0 or 1, and managed zsh and bash
-/// report `$?`, the last command's exit status.
-const STATUS_KIND: &str = if cfg!(windows) {
-    "powershell-success"
-} else {
-    "shell-exit-status"
-};
+/// The managed shell the terminal's root is, by the Host's own launch record, so a run typed into
+/// a terminal on another machine takes that machine's form. A sample the Host could not take, or a
+/// Host too old to name its launch kind, leaves this computer's form, as before launch kinds.
+fn wait_shell(
+    client: &mut LocalClient,
+    deadline: Instant,
+    lease: (&ViewerId, AttachmentId, HostEpoch),
+    signals: &ArmedSignals,
+) -> Result<WaitShell, Failure> {
+    use crate::agent_runtime::startup::processes::{self, Error};
+    let kind = match processes::read_attached(client, deadline, lease, signals.poll_fd()) {
+        Ok(observed) => observed.info.launch_kind,
+        Err(Error::Host(_)) => None,
+        Err(failure) => return Err(query::classify_process(failure)),
+    };
+    WaitShell::for_launch(kind)
+        .ok_or_else(|| error(FailureKind::Rejected, "shell-not-ready-or-unsupported"))
+}
 
 fn completed(frame: &TerminalTextFrame, run_id: &str) -> Option<TerminalObservedCommand> {
     let command = frame.command_observation?.command?;

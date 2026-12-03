@@ -1,6 +1,7 @@
-use super::completed;
+use super::{WaitShell, completed};
 use orchbee_terminal_protocol::{
-    TerminalCommandObservation, TerminalObservedCommand, decode_terminal_text_frame,
+    TerminalCommandObservation, TerminalLaunchKind, TerminalObservedCommand,
+    decode_terminal_text_frame,
 };
 use std::num::NonZeroU64;
 
@@ -36,4 +37,27 @@ fn only_the_exact_completed_invocation_can_finish_a_wait() {
     frame.command_observation.as_mut().unwrap().command = Some(command);
     assert!(completed(&frame, &"22".repeat(16)).is_none());
     assert_eq!(completed(&frame, &id).unwrap().exit_code, 1);
+}
+
+// A `--wait` line takes the form of the shell its terminal runs, on whichever system the CLI runs.
+#[test]
+fn a_wait_line_follows_the_shell_its_terminal_runs() {
+    for kind in [
+        TerminalLaunchKind::ManagedZsh,
+        TerminalLaunchKind::ManagedBash,
+    ] {
+        let posix = WaitShell::for_launch(Some(kind)).unwrap();
+        assert!(posix.line("id", "ls").starts_with(": orchbee-run:id; "));
+        assert_eq!(posix.status_kind(), "shell-exit-status");
+    }
+    let powershell = WaitShell::for_launch(Some(TerminalLaunchKind::ManagedPowershell)).unwrap();
+    assert!(
+        powershell
+            .line("id", "ls")
+            .starts_with("<#orchbee-run:id#> ")
+    );
+    assert_eq!(powershell.status_kind(), "powershell-success");
+    for kind in [TerminalLaunchKind::Cmd, TerminalLaunchKind::Other] {
+        assert!(WaitShell::for_launch(Some(kind)).is_none());
+    }
 }
