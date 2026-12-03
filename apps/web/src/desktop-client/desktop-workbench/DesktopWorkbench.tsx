@@ -1,3 +1,4 @@
+import { PopupTopInsetProvider } from '@orchbee/ui/components';
 import { useSyncExternalStore, type ReactNode } from 'react';
 
 import {
@@ -17,6 +18,11 @@ import { SessionStopped } from '../session-stopped';
 
 import styles from './DesktopWorkbench.module.css';
 
+/**
+ * The window's own controls draw over this band along its top edge, as tall as the horizontal chrome
+ * (`--ob-comp-workbench-horizontal-chrome-height`), so no menu or list reaches into it.
+ */
+const WINDOW_CONTROLS_BAND_HEIGHT = 36;
 const NO_SUBSCRIPTION = (): (() => void) => () => undefined;
 const NO_SNAPSHOT = (): WorkbenchSessionsSnapshot | null => null;
 
@@ -68,25 +74,31 @@ export function DesktopWorkbench({
 			data-slot='desktop-workbench'
 			data-window-controls={windowControls}
 		>
-			<WorkbenchClientApplication
-				applicationLocaleSource={applicationLocaleSource}
-				cover={
-					stopped === undefined ? undefined : (
-						<SessionStopped
-							onStart={onReconnect}
-							sessions={stopped}
-							windowControls={windowControls}
+			<PopupTopInsetProvider top={WINDOW_CONTROLS_BAND_HEIGHT}>
+				<WorkbenchClientApplication
+					applicationLocaleSource={applicationLocaleSource}
+					cover={
+						stopped === undefined ? undefined : (
+							<SessionStopped
+								onStart={onReconnect}
+								sessions={stopped}
+								windowControls={windowControls}
+							/>
+						)
+					}
+					failure={failure}
+					router={router}
+					terminalSurfaceCapability={terminalSurfaceCapability}
+				>
+					{stopped === undefined ? (
+						<SessionDisconnectedStatus
+							ended={ended}
+							heldBack={heldBack}
+							onReconnect={onReconnect}
 						/>
-					)
-				}
-				failure={failure}
-				router={router}
-				terminalSurfaceCapability={terminalSurfaceCapability}
-			>
-				{stopped === undefined ? (
-					<SessionDisconnectedStatus ended={ended} heldBack={heldBack} onReconnect={onReconnect} />
-				) : null}
-			</WorkbenchClientApplication>
+					) : null}
+				</WorkbenchClientApplication>
+			</PopupTopInsetProvider>
 		</div>
 	);
 }
