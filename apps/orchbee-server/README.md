@@ -449,21 +449,22 @@ the Session's next start binds them again under a Worker generation no Worker is
 names the machine `reconnecting`, and reaches the node as after a loss.
 
 Once a Worker of the node serves, the Server starts there again each terminal of the Session that
-no longer runs there: each Presentation of the node's Workspaces left unbound, as the Session's
+no longer runs there: each Presentation whose terminal runs on that machine left unbound, as the Session's
 next start leaves one whose terminal its stop ended, at once or by a recorded stop, and each that
 still shows a terminal the node's Host no longer runs, as `host-gone` or an adoption that found it
 missing leaves it unavailable. A fresh Presentation replaces such a one in its Panel, so that no
 Client takes the new terminal for the one it showed, and the old binding retires. It starts them
 one at a time, before the node takes anything else its start was for, each in the folder its
-Presentation retained, else its Workspace's folder on the machine, with the current default program
+Presentation retained, else its Workspace's folder when its Workspace is on that machine, else the
+machine's home, with the current default program
 as a restore launches it and no Agent resumed, showing first the
 [output kept](docs/workbench-checkpoint.md#terminal-output-replay) for the terminal it replaces; a
 launch that fails stays failed on its Presentation.
 Nothing starts again while a stop recorded for the node still waits, since that terminal may still
 run and no Presentation names it, nor while the Host the Worker adopted keeps a terminal no binding
 names, which a binding record written before that terminal settled leaves out: it may be the
-terminal an unbound Presentation showed. A start whose Workspaces keep such a Presentation reaches
-its node as after a loss, even when the binding record names none of the node's terminals.
+terminal an unbound Presentation showed. A start that keeps such a Presentation on a machine reaches
+that machine's node as after a loss, even when the binding record names none of its terminals.
 
 While no Worker of the node serves its terminals, the [terminal-runtime state](#terminal-runtime)
 names its machine: `reconnecting` from the loss, `disconnected` while a person disconnected the

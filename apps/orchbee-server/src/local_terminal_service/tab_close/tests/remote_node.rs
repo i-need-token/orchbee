@@ -5,11 +5,18 @@
 //! Session stop made then leaves the terminal running, and the next start ends it the same way,
 //! then starts its Tab's terminal there again in the Workspace's folder; nothing starts in its
 //! place while its stop waits. A viewer whose node went away before it answered holds back no
-//! observation.
+//! observation. A Tab of a Workspace on this computer that names the machine starts on the node
+//! too, in the machine's home when the node lacks the Workspace's folder, and records the machine
+//! on the Tab and its terminal.
 use super::*;
+use orchbee_capability_node_protocol::{TerminalCwdValidationOutcome, TerminalCwdValidationResult};
 
 /// The machine whose node serves the fixture Workspace.
 const MACHINE: &str = "77777777777777777777777777777777";
+
+fn machine_id() -> orchbee_workbench_protocol::WorkbenchMachineId {
+    orchbee_workbench_protocol::WorkbenchMachineId::parse(MACHINE).unwrap()
+}
 
 fn node_id() -> orchbee_local_worker_protocol::WorkerId {
     orchbee_local_worker_protocol::WorkerId::from_bytes([7; 16])
@@ -166,6 +173,16 @@ fn start_launch(
     else {
         panic!("the node's Worker launches the Workspace's terminal")
     };
+    answer_launch(peer, &launch, terminal);
+    launch
+}
+
+/// Starts `launch` on the node's Worker on `peer` as the Host terminal `terminal`.
+fn answer_launch(
+    peer: &mut UnixStream,
+    launch: &orchbee_capability_node_protocol::AuthorizedTerminalLaunch,
+    terminal: u8,
+) {
     let TerminalLaunchMode::Immediate(geometry) = launch.mode() else {
         panic!("immediate")
     };
@@ -187,7 +204,43 @@ fn start_launch(
         ),
     )
     .unwrap();
-    launch
+}
+
+/// Reaches `MACHINE`'s node as one that already serves is reached: the registry's carrier of its
+/// Worker. The machine reports a home of its own.
+struct ServingNode(Arc<Mutex<WorkerRegistry>>);
+
+impl crate::local_terminal_service::RemoteNodes for ServingNode {
+    fn reach(
+        &self,
+        machine: &orchbee_workbench_protocol::WorkbenchMachineId,
+        _worker: Option<&orchbee_workbench_protocol::WorkerId>,
+    ) -> Result<
+        crate::worker_obcn_carrier::WorkerRequestHandle,
+        crate::local_terminal_service::NodeUnreached,
+    > {
+        assert_eq!(machine, &machine_id());
+        self.0
+            .lock()
+            .unwrap()
+            .handle_for_worker(
+                orchbee_capability_node_protocol::WorkerId::from_bytes([7; 16]).unwrap(),
+            )
+            .ok_or(crate::local_terminal_service::NodeUnreached::Unavailable)
+    }
+
+    fn files(
+        &self,
+        _machine: &orchbee_workbench_protocol::WorkbenchMachineId,
+        _endpoint: &std::path::Path,
+        _deadline: std::time::Instant,
+    ) -> Option<String> {
+        None
+    }
+
+    fn home(&self, _machine: &orchbee_workbench_protocol::WorkbenchMachineId) -> Option<String> {
+        Some("/home/remote".to_owned())
+    }
 }
 
 fn closed(service: &LocalTerminalService, close: &WorkbenchCommand) -> bool {
@@ -198,6 +251,93 @@ fn closed(service: &LocalTerminalService, close: &WorkbenchCommand) -> bool {
             ..
         }
     )
+}
+
+#[test]
+fn a_tab_that_names_another_machine_starts_there_and_records_it() {
+    use crate::test_support::WorkbenchFixture;
+    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+    let local = local_wire(&registry);
+    let mut node = node_wire(&registry, true);
+    let service = Arc::new(LocalTerminalService::from_identity(
+        Arc::clone(&registry),
+        Ok(orchbee_workbench_protocol::SessionId::parse(&format!("{:032x}", 1)).unwrap()),
+    ));
+    service
+        .coordinator
+        .lock()
+        .unwrap()
+        .close_authority()
+        .unwrap()
+        .seed_fixture_workspace(
+            orchbee_workbench_protocol::WorkerId::parse(&"09".repeat(16)).unwrap(),
+        );
+    service.configure_remote_nodes(Arc::new(ServingNode(Arc::clone(&registry))));
+    let snapshot = read_snapshot(&service);
+    let machine = orchbee_workbench_protocol::WorkbenchPlacement::Machine(machine_id());
+    let create = WorkbenchCommand {
+        protocol_version: ProtocolVersion,
+        request_id: id(10),
+        session_id: snapshot.session_id,
+        expected_revision: snapshot.revision,
+        action: WorkbenchAction::TabCreate {
+            placement: None,
+            automatic_label: false,
+            terminal_context_id: snapshot.navigation.workspaces[0]
+                .terminal_context_id
+                .clone(),
+            label: WorkbenchLabel::parse("elsewhere").unwrap(),
+            geometry: WorkbenchTerminalGeometry::new(80, 24, 8, 16).unwrap(),
+            launch: None,
+            profile: None,
+            options: Box::new(orchbee_workbench_protocol::LaunchOptions {
+                machine: Some(machine.clone()),
+                ..Default::default()
+            }),
+        },
+    };
+    let creator = Arc::clone(&service);
+    let creation = thread::spawn(move || creator.execute_terminal_tab_create(create));
+    // The node has none of the Workspace's folders, so the terminal starts in its home.
+    let launch = loop {
+        match read_message(&mut node.peer).unwrap() {
+            CapabilityNodeMessage::TerminalCwdValidationRequest(request) => write_message(
+                &mut node.peer,
+                &CapabilityNodeMessage::TerminalCwdValidationResult(TerminalCwdValidationResult {
+                    request,
+                    outcome: TerminalCwdValidationOutcome::DirectoryMissing,
+                }),
+            )
+            .unwrap(),
+            CapabilityNodeMessage::AuthorizedTerminalLaunch(launch) => break launch,
+            _ => panic!("the node validates folders, then launches the Tab's terminal"),
+        }
+    };
+    assert_eq!(launch.cwd(), None);
+    answer_launch(&mut node.peer, &launch, 5);
+    let WorkbenchCommandOutcome::TabCreated { tab_id, .. } =
+        creation.join().unwrap().unwrap().outcome
+    else {
+        panic!("the Tab starts on the node")
+    };
+    let snapshot = read_snapshot(&service);
+    let tab = snapshot.terminal_contexts[0]
+        .tabs
+        .iter()
+        .find(|tab| tab.tab_id == tab_id)
+        .unwrap();
+    assert_eq!(tab.machine, Some(machine.clone()));
+    let orchbee_workbench_protocol::PanelNode::Panel {
+        primary_presentation,
+        ..
+    } = &tab.root
+    else {
+        panic!("the new Tab holds one Panel")
+    };
+    assert_eq!(primary_presentation.machine, Some(machine));
+
+    node.end();
+    local.end();
 }
 
 #[test]
@@ -321,21 +461,21 @@ fn a_session_stop_while_no_worker_serves_the_node_ends_its_terminal_at_the_next_
     );
     // Its Tab stays, showing no terminal; while the stop waits, that terminal may still run there,
     // so nothing starts in its place.
-    assert!(!next.service.reopens_on(next.held.worker_id));
+    assert!(!next.service.reopens_on(&machine_id(), next.held.worker_id));
     let mut worker = ends_the_stop_before_serving(
         &next.service,
         &next.registry,
         next.held,
         binding.terminal_id,
     );
-    assert!(next.service.reopens_on(next.held.worker_id));
+    assert!(next.service.reopens_on(&machine_id(), next.held.worker_id));
     // Once the node's Worker serves, the Tab's terminal starts there again, in the Workspace's
     // folder on the machine.
     let machine = orchbee_machine_protocol::MachineId::new(MACHINE).unwrap();
     let handle = next.registry.lock().unwrap().node_handle(&machine).unwrap();
     let reopening = {
         let service = Arc::clone(&next.service);
-        thread::spawn(move || service.reopen_node_terminals(&handle))
+        thread::spawn(move || service.reopen_node_terminals(&machine_id(), &handle))
     };
     let launch = start_launch(&mut worker.peer, 6);
     assert_eq!(reopening.join().unwrap(), 1);
@@ -348,7 +488,7 @@ fn a_session_stop_while_no_worker_serves_the_node_ends_its_terminal_at_the_next_
         launch.authorization().worker_generation().get(),
         worker.generation.get()
     );
-    assert!(!next.service.reopens_on(next.held.worker_id));
+    assert!(!next.service.reopens_on(&machine_id(), next.held.worker_id));
 
     worker.end();
     next.local.end();

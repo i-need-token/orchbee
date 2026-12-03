@@ -353,6 +353,7 @@ fn add_terminal(service: &LocalTerminalService, index: u8, plugin: bool) -> Work
             Some(placement_value()),
             LaunchCapture::absent(),
         ),
+        None,
     ) else {
         panic!("create pending")
     };

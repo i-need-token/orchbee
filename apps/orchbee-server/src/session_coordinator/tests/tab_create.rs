@@ -179,7 +179,7 @@ pub(super) fn dispatch_tab_with(
             orchbee_workbench_protocol::PresentationLaunchProgram::parse(name).unwrap()
         }));
     let PreparedTerminalTabCreate::Dispatch(pending) =
-        coordinator.prepare_terminal_tab_create(command, inputs)
+        coordinator.prepare_terminal_tab_create(command, inputs, None)
     else {
         panic!("tab.create dispatch expected")
     };
@@ -329,7 +329,8 @@ fn workspace_create_uses_canonical_worker_and_cwd_without_touching_initial_works
     assert_eq!(
         ready(coordinator.prepare_terminal_tab_create(
             command,
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         )),
         completed.result
     );
@@ -353,7 +354,8 @@ fn workspace_create_rejects_a_different_current_worker_without_home_fallback() {
                 Some(expiry()),
                 Some(incompatible),
                 LaunchCapture::absent()
-            )
+            ),
+            None
         ))
         .outcome,
         WorkbenchCommandOutcome::Unavailable {
@@ -448,14 +450,16 @@ fn two_pending_tab_creates_publish_exact_bindings_and_programs_and_settle_in_rev
     assert_eq!(
         ready(coordinator.prepare_terminal_tab_create(
             first_command,
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         )),
         first_result
     );
     assert_eq!(
         ready(coordinator.prepare_terminal_tab_create(
             second_command,
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         )),
         second_result
     );
@@ -469,6 +473,7 @@ fn pending_and_final_replay_precede_missing_candidates_worker_and_conflict() {
     let pending_replay = ready(coordinator.prepare_terminal_tab_create(
         command.clone(),
         CreateInputs::new(None, None, None, LaunchCapture::absent()),
+        None,
     ));
     assert!(matches!(
         pending_replay.outcome,
@@ -497,7 +502,8 @@ fn pending_and_final_replay_precede_missing_candidates_worker_and_conflict() {
     assert!(matches!(
         ready(coordinator.prepare_terminal_tab_create(
             conflict,
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         ))
         .outcome,
         WorkbenchCommandOutcome::Rejected {
@@ -513,7 +519,8 @@ fn pending_and_final_replay_precede_missing_candidates_worker_and_conflict() {
     assert_eq!(
         ready(coordinator.prepare_terminal_tab_create(
             command,
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         )),
         final_result
     );
@@ -572,6 +579,7 @@ fn launch_selection_reaches_the_worker_command_and_replay_identity() {
     let replay = ready(coordinator.prepare_terminal_tab_create(
         command.clone(),
         CreateInputs::new(None, None, None, LaunchCapture::absent()),
+        None,
     ));
     assert!(matches!(
         replay.outcome,
@@ -597,7 +605,8 @@ fn launch_selection_reaches_the_worker_command_and_replay_identity() {
     assert!(matches!(
         ready(coordinator.prepare_terminal_tab_create(
             conflict,
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         ))
         .outcome,
         WorkbenchCommandOutcome::Rejected {
@@ -620,7 +629,8 @@ fn launch_selection_reaches_the_worker_command_and_replay_identity() {
         assert!(matches!(
             ready(coordinator.prepare_terminal_tab_create(
                 changed,
-                CreateInputs::new(None, None, None, LaunchCapture::absent())
+                CreateInputs::new(None, None, None, LaunchCapture::absent()),
+                None
             ))
             .outcome,
             WorkbenchCommandOutcome::Rejected {
@@ -640,7 +650,8 @@ fn workbench_and_terminal_preflight_refusals_leave_all_three_session_owners_unch
     assert!(matches!(
         ready(coordinator.prepare_terminal_tab_create(
             command.clone(),
-            CreateInputs::new(Some(id(301)), Some(expiry()), None, LaunchCapture::absent())
+            CreateInputs::new(Some(id(301)), Some(expiry()), None, LaunchCapture::absent()),
+            None
         ))
         .outcome,
         WorkbenchCommandOutcome::Unavailable {
@@ -651,7 +662,8 @@ fn workbench_and_terminal_preflight_refusals_leave_all_three_session_owners_unch
         assert!(matches!(
             ready(coordinator.prepare_terminal_tab_create(
                 command.clone(),
-                CreateInputs::new(candidate, expiry, Some(worker(1)), LaunchCapture::absent())
+                CreateInputs::new(candidate, expiry, Some(worker(1)), LaunchCapture::absent()),
+                None
             ))
             .outcome,
             WorkbenchCommandOutcome::Unavailable {
@@ -668,7 +680,8 @@ fn workbench_and_terminal_preflight_refusals_leave_all_three_session_owners_unch
                 Some(expiry()),
                 Some(worker(1)),
                 LaunchCapture::absent()
-            )
+            ),
+            None
         ))
         .outcome,
         WorkbenchCommandOutcome::Unavailable {
@@ -735,7 +748,7 @@ fn oversized_launch_capture_is_a_definite_non_retryable_rejection_without_a_comm
     let grant =
         WorkbenchGrant::manage_navigation_and_terminal_create(authority.session_id().clone());
     let orchbee_server::WorkbenchTabCreateBegin::Admitted(admission) =
-        authority.begin_terminal_tab_create(Some(&grant), command)
+        authority.begin_terminal_tab_create(Some(&grant), command, None)
     else {
         panic!("admitted Tab creation")
     };
@@ -779,7 +792,8 @@ fn missing_and_retired_workbench_use_service_unavailable_without_terminal_effect
     assert!(matches!(
         ready(missing.prepare_terminal_tab_create(
             command_for(SessionId::parse(&format!("{:032x}", 999)).unwrap()),
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         ))
         .outcome,
         WorkbenchCommandOutcome::Unavailable {
@@ -798,7 +812,8 @@ fn missing_and_retired_workbench_use_service_unavailable_without_terminal_effect
     assert!(matches!(
         ready(retired.prepare_terminal_tab_create(
             retired_command,
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         ))
         .outcome,
         WorkbenchCommandOutcome::Unavailable {
@@ -1010,7 +1025,8 @@ fn foreign_terminal_and_workbench_tokens_or_wrapper_mismatch_preserve_both_owner
     assert!(matches!(
         ready(terminal_owner.prepare_terminal_tab_create(
             command.clone(),
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         ))
         .outcome,
         WorkbenchCommandOutcome::TabCreatePending { .. }
@@ -1035,7 +1051,8 @@ fn foreign_terminal_and_workbench_tokens_or_wrapper_mismatch_preserve_both_owner
     assert!(matches!(
         ready(workbench_owner.prepare_terminal_tab_create(
             command.clone(),
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         ))
         .outcome,
         WorkbenchCommandOutcome::TabCreatePending { .. }
@@ -1058,7 +1075,8 @@ fn foreign_terminal_and_workbench_tokens_or_wrapper_mismatch_preserve_both_owner
     assert!(matches!(
         ready(association_owner.prepare_terminal_tab_create(
             command,
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         ))
         .outcome,
         WorkbenchCommandOutcome::TabCreatePending { .. }

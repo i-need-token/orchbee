@@ -26,6 +26,25 @@ fn where_nodes_run_the_prefix_places_a_creation_and_forwards_nothing() {
         };
         assert_eq!(command.machine.as_deref(), Some("work"), "{args:?}");
     }
+    // A Tab, a split and a new child terminal are placed too, on this computer for `local`.
+    for (args, machine) in [
+        (["--machine=work", "tab", "create"].as_slice(), "work"),
+        (
+            ["--machine=local", "panel", "split", "--direction=right"].as_slice(),
+            "local",
+        ),
+    ] {
+        let Ok(Request::Creation { command, .. }) = parsed(args) else {
+            panic!("{args:?} creates a terminal");
+        };
+        assert_eq!(command.machine.as_deref(), Some(machine), "{args:?}");
+    }
+    let Ok(Request::PanelTerminalCreation { command, .. }) =
+        parsed(&["--machine=work", "panel", "create-terminal", "--child"])
+    else {
+        panic!("a child terminal is created");
+    };
+    assert_eq!(command.machine.as_deref(), Some("work"));
     for args in [
         ["--machine=work", "workspace", "list"].as_slice(),
         ["--machine=work", "server", "stop", "--confirm"].as_slice(),
@@ -46,6 +65,7 @@ fn where_nodes_run_the_prefix_places_a_creation_and_forwards_nothing() {
         ]
         .as_slice(),
         ["--machine", "work"].as_slice(),
+        ["--machine=work", "panel", "create-terminal"].as_slice(),
     ] {
         let failure = parsed(args).unwrap_err();
         assert!(

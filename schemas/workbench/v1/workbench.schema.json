@@ -46,6 +46,18 @@
 			"$comment": "A machine of the Session's own catalog, as the id of its record names it.",
 			"$ref": "#/$defs/identity"
 		},
+		"placement": {
+			"title": "WorkbenchPlacement",
+			"$comment": "Where a level places its terminals: local for this computer, else a machine of the Session's own catalog through its remote node.",
+			"anyOf": [
+				{
+					"const": "local"
+				},
+				{
+					"$ref": "#/$defs/machineId"
+				}
+			]
+		},
 		"terminalContextId": {
 			"title": "WorkbenchTerminalContextId",
 			"$ref": "#/$defs/identity"
@@ -172,6 +184,10 @@
 				},
 				"launchProgram": {
 					"$ref": "#/$defs/presentationLaunchProgram"
+				},
+				"machine": {
+					"$ref": "#/$defs/placement",
+					"$comment": "Where its terminal runs; present only while that differs from its Workspace's machine."
 				},
 				"presentationId": {
 					"$ref": "#/$defs/presentationId"
@@ -410,6 +426,10 @@
 				},
 				"label": {
 					"$ref": "#/$defs/label"
+				},
+				"machine": {
+					"$ref": "#/$defs/placement",
+					"$comment": "Where its new Panels place their terminals; present only while that differs from its Workspace's machine."
 				},
 				"pinned": {
 					"type": "boolean"

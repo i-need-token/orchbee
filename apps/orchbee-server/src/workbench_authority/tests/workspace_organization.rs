@@ -131,7 +131,7 @@ fn regroup_ungroup_create_project_and_dissolve_preserve_every_other_resource_and
         },
     );
     let WorkbenchTabCreateBegin::Admitted(admission) =
-        owner.begin_terminal_tab_create(Some(&grant), tab)
+        owner.begin_terminal_tab_create(Some(&grant), tab, None)
     else {
         panic!("tab admission")
     };

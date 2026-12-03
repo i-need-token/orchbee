@@ -159,6 +159,18 @@ pub(crate) fn node_machine(
     orchbee_workbench_protocol::WorkbenchMachineId::parse(profile.id.as_str())
         .map_err(|_| mapped(Error::Internal))
 }
+
+/// Where `selector`, the value of `--machine`, places what a command creates: this computer for
+/// `local`, else the saved machine it names, as [`node_machine`] finds it.
+pub(crate) fn placement(
+    selector: &str,
+) -> Result<orchbee_workbench_protocol::WorkbenchPlacement, Refusal> {
+    if crate::machines::names_this_computer(selector) {
+        return Ok(orchbee_workbench_protocol::WorkbenchPlacement::Local);
+    }
+    node_machine(selector).map(orchbee_workbench_protocol::WorkbenchPlacement::Machine)
+}
+
 /// The failure of a command `refusal` ended before it submitted anything.
 pub(crate) fn refused(refusal: Refusal, format: OutputFormat, locale: Locale) -> Output {
     failed(refusal, Outcome::NotSubmitted, format, locale)

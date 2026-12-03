@@ -212,6 +212,7 @@ pub(crate) fn available_snapshot(binding: Option<PresentationBinding>) -> Workbe
             terminal_contexts: vec![TerminalContext {
                 groups: Vec::new(),
                 tabs: vec![Tab {
+                    machine: None,
                     automatic_label: false,
                     group_id: None,
                     label: "initial_workspace".into(),
@@ -220,6 +221,7 @@ pub(crate) fn available_snapshot(binding: Option<PresentationBinding>) -> Workbe
                         child_presentations: Vec::new(),
                         panel_id: WorkbenchPanelId::parse(ID).unwrap(),
                         primary_presentation: Presentation {
+                            machine: None,
                             custom_label: None,
                             binding,
                             label: "terminal".into(),

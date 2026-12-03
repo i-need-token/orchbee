@@ -7,8 +7,8 @@ use orchbee_workbench_protocol::{
     MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL, MAXIMUM_PANEL_NODES_PER_CONTEXT, PanelNode,
     Presentation, PresentationBinding, PresentationLaunchProgram, TerminalContext,
     TerminalPresentationId, WorkbenchAction, WorkbenchPanelId, WorkbenchPanelSlotId,
-    WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget, WorkbenchRejectionReason,
-    WorkbenchSplitId,
+    WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget, WorkbenchPlacement,
+    WorkbenchRejectionReason, WorkbenchSplitId,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -22,6 +22,14 @@ pub(super) enum TerminalPlacement {
     },
     Child,
     Unbound,
+}
+
+/// The terminal a placement adds: its binding, the program it launched, and the machine it runs on
+/// while that differs from its Workspace's.
+pub(super) struct PlacedTerminal {
+    pub(super) binding: PresentationBinding,
+    pub(super) launch_program: Option<PresentationLaunchProgram>,
+    pub(super) machine: Option<WorkbenchPlacement>,
 }
 
 pub(super) struct PreparedPlacement {
@@ -54,9 +62,13 @@ impl TerminalPlacement {
         panel_id: &WorkbenchPanelId,
         presentation_id: &TerminalPresentationId,
         action: &WorkbenchAction,
-        binding: PresentationBinding,
-        launch_program: Option<PresentationLaunchProgram>,
+        terminal: PlacedTerminal,
     ) -> bool {
+        let PlacedTerminal {
+            binding,
+            launch_program,
+            machine,
+        } = terminal;
         match (self, action) {
             (
                 Self::Split {
@@ -85,6 +97,7 @@ impl TerminalPlacement {
                     custom_label: custom_label.as_ref(),
                     binding,
                     launch_program,
+                    machine,
                 },
             ),
             (
@@ -105,6 +118,7 @@ impl TerminalPlacement {
                     return false;
                 }
                 child_presentations.push(Presentation {
+                    machine,
                     presentation_id: presentation_id.clone(),
                     label: label.as_str().to_owned(),
                     custom_label: None,

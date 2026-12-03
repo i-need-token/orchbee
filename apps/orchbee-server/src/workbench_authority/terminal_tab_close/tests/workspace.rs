@@ -177,7 +177,7 @@ fn workspace_publication_rebases_move_rename_and_pending_create_then_settles_ori
         },
     );
     let WorkbenchTabCreateBegin::Admitted(admission) =
-        authority.begin_terminal_tab_create(Some(&grant), create.clone())
+        authority.begin_terminal_tab_create(Some(&grant), create.clone(), None)
     else {
         panic!("workspace Create")
     };
@@ -239,7 +239,7 @@ fn workspace_publication_rebases_move_rename_and_pending_create_then_settles_ori
         WorkbenchCommandOutcome::TabCreated { revision, terminal_outcome: WorkbenchTerminalOutcome::Started { .. }, .. }
         if revision == create_revision));
     assert!(
-        matches!(authority.begin_terminal_tab_create(Some(&grant), create),
+        matches!(authority.begin_terminal_tab_create(Some(&grant), create, None),
         WorkbenchTabCreateBegin::Ready(result) if result == settled)
     );
     assert_eq!(authority.projection.snapshot(), &expected);

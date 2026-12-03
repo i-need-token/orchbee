@@ -265,7 +265,8 @@ fn multileaf_initial_workspace_tab_create_admits_and_settles() {
     assert_eq!(
         ready(coordinator.prepare_terminal_tab_create(
             create_c,
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         )),
         completed.result
     );
@@ -588,7 +589,8 @@ fn pending_creates_settle_out_of_order_after_another_tab_closes() {
     assert_eq!(
         ready(coordinator.prepare_terminal_tab_create(
             create_c,
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         )),
         completed_c.result
     );
@@ -683,7 +685,8 @@ fn last_close_to_empty_keeps_retained_replay_and_fresh_create_path() {
     assert_eq!(
         ready(coordinator.prepare_terminal_tab_create(
             create_a,
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         )),
         completed_a.result
     );
@@ -750,6 +753,7 @@ fn an_open_aggregate_close_fences_the_same_tab_split_but_not_a_new_create() {
             Some(worker(1)),
             LaunchCapture::absent(),
         ),
+        None,
     ) else {
         panic!("fenced split must not dispatch")
     };

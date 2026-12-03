@@ -118,6 +118,7 @@ fn worktree_entry_exact_primary_override_survives_cleanup_and_does_not_change_or
             panic!("workspace panel");
         };
         child_presentations.push(Presentation {
+            machine: None,
             presentation_id: child_id.clone(),
             label: "child".into(),
             custom_label: None,

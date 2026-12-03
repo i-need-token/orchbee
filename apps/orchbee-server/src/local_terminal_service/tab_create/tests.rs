@@ -94,6 +94,7 @@ fn service_replays_new_group_pending_and_final_before_missing_entropy_clock_or_w
                 Some(worker()),
                 LaunchCapture::absent(),
             ),
+            None,
         ) else {
             panic!("dispatch expected")
         };

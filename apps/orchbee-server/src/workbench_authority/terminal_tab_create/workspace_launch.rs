@@ -6,8 +6,8 @@ use super::super::{
     allocate, empty_context, identity, resolve_profile_selector, result, unavailable,
 };
 use super::{
-    StagedWorkbenchTabCreateMetadata, WorkbenchTabCreateAdmission, WorkbenchTabCreateBegin,
-    WorkbenchTabCreateTarget, WorkspaceLaunchIds, WorkspaceLaunchPreparation, parse_tab_ids,
+    LaunchTarget, StagedWorkbenchTabCreateMetadata, WorkbenchTabCreateAdmission,
+    WorkbenchTabCreateBegin, WorkspaceLaunchIds, WorkspaceLaunchPreparation, parse_tab_ids,
 };
 use orchbee_workbench_protocol::{
     Directory, LaunchProfileCatalogRevision, MAXIMUM_DIRECTORIES, MAXIMUM_TERMINAL_CONTEXTS,
@@ -172,7 +172,9 @@ impl WorkbenchAuthority {
             directory_id: directory_id.clone(),
             worker_id: worker_id.clone(),
             path: path.clone(),
-            machine: options.machine,
+            machine: options
+                .machine
+                .and_then(|machine| machine.machine().cloned()),
         });
         super::super::workspace_organization::append_workspace_order(
             &mut candidate.navigation,
@@ -192,7 +194,12 @@ impl WorkbenchAuthority {
                 panel_id: ids.panel_id,
                 presentation_id: ids.presentation_id,
                 geometry,
-                target: WorkbenchTabCreateTarget { worker_id, path },
+                target: LaunchTarget {
+                    worker_id,
+                    path: Some(path),
+                    machine: None,
+                    tab_machine: None,
+                },
             },
             last_identity,
             profile_use,

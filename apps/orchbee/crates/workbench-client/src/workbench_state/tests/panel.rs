@@ -309,6 +309,7 @@ fn split_two_tab_baseline() -> Snapshot {
                     child_presentations: Vec::new(),
                     panel_id: panel_id(1_001),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
                             terminal_id: terminal_id(1_004),
@@ -329,6 +330,7 @@ fn split_two_tab_baseline() -> Snapshot {
                     child_presentations: Vec::new(),
                     panel_id: panel_id(3_010),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
                             terminal_id: terminal_id(3_012),
@@ -469,6 +471,7 @@ fn split_grafted_snapshot() -> Snapshot {
                                 child_presentations: Vec::new(),
                                 panel_id: panel_id(1_001),
                                 primary_presentation: Presentation {
+                                    machine: None,
                                     custom_label: None,
                                     binding: Some(PresentationBinding {
                                         terminal_id: terminal_id(1_004),
@@ -489,6 +492,7 @@ fn split_grafted_snapshot() -> Snapshot {
                                 child_presentations: Vec::new(),
                                 panel_id: panel_id(90_001),
                                 primary_presentation: Presentation {
+                                    machine: None,
                                     custom_label: None,
                                     binding: Some(PresentationBinding {
                                         terminal_id: terminal_id(90_007),
@@ -515,6 +519,7 @@ fn split_grafted_snapshot() -> Snapshot {
                     child_presentations: Vec::new(),
                     panel_id: panel_id(3_010),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
                             terminal_id: terminal_id(3_012),
@@ -550,6 +555,7 @@ fn move_grafted_snapshot() -> Snapshot {
                     child_presentations: Vec::new(),
                     panel_id: panel_id(3_010),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
                             terminal_id: terminal_id(3_012),
@@ -570,6 +576,7 @@ fn move_grafted_snapshot() -> Snapshot {
                     child_presentations: Vec::new(),
                     panel_id: panel_id(1_001),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
                             terminal_id: terminal_id(1_004),
@@ -601,6 +608,7 @@ fn selected_leaf_lost_snapshot(revision: u64) -> Snapshot {
         child_presentations: Vec::new(),
         panel_id: panel_id(3_010),
         primary_presentation: Presentation {
+            machine: None,
             custom_label: None,
             binding: Some(PresentationBinding {
                 terminal_id: terminal_id(3_012),
@@ -625,6 +633,7 @@ fn second_leaf_lost_snapshot(revision: u64) -> Snapshot {
         child_presentations: Vec::new(),
         panel_id: panel_id(1_001),
         primary_presentation: Presentation {
+            machine: None,
             custom_label: None,
             binding: Some(PresentationBinding {
                 terminal_id: terminal_id(1_004),

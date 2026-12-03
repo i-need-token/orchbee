@@ -138,6 +138,7 @@ fn semantic_event_projection_records_intermediate_commits_and_noop_revision() {
     let mut next = initial;
     next.revision = WorkbenchRevision::new(1);
     next.terminal_contexts[0].tabs.push(Tab {
+        machine: None,
         tab_id: WorkbenchTabId::parse(&format!("{:032x}", 4)).unwrap(),
         label: "one".into(),
         pinned: false,
@@ -147,6 +148,7 @@ fn semantic_event_projection_records_intermediate_commits_and_noop_revision() {
             panel_id: WorkbenchPanelId::parse(&format!("{:032x}", 5)).unwrap(),
             child_presentations: Vec::new(),
             primary_presentation: Presentation {
+                machine: None,
                 presentation_id: TerminalPresentationId::parse(&format!("{:032x}", 6)).unwrap(),
                 binding: None,
                 custom_label: None,

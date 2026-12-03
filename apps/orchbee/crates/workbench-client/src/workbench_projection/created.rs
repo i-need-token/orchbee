@@ -72,6 +72,9 @@ pub(crate) fn validate_created_tab(
                     .clone()
                     .ok_or(ClientProjectionDivergence)?,
                 launch_program: primary_presentation.launch_program.clone(),
+                // Where the Server placed the Tab and its terminal rides in the commit as well.
+                tab_machine: created.machine.clone(),
+                machine: primary_presentation.machine.clone(),
             },
             new_group,
         )

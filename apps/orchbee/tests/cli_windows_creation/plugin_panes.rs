@@ -40,6 +40,7 @@ fn plugin_overlay_open_pins_actual_source_member_and_preserves_creation_on_focus
                     panic!()
                 };
                 child_presentations.push(Presentation {
+                    machine: None,
                     presentation_id: TerminalPresentationId::parse(&id(206)).unwrap(),
                     label: "child".into(),
                     custom_label: None,

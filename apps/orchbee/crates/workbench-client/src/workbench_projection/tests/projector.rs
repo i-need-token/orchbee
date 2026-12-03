@@ -188,6 +188,7 @@ fn rejects_malformed_metadata_and_unsupported_members_without_filtering() {
         unreachable!("fixture tab uses one Panel")
     };
     child_presentations.push(Presentation {
+        machine: None,
         custom_label: None,
         binding: None,
         label: "child".into(),

@@ -265,7 +265,7 @@ impl LocalTerminalService {
                     ))
                     .map_err(io::Error::other)?;
                     authority
-                        .node_restoration_targets(&worker, &[])
+                        .node_restoration_targets(&node.machine, &worker, &[])
                         .map_err(io::Error::other)
                 })
                 .collect::<io::Result<Vec<_>>>()?,
@@ -534,7 +534,8 @@ fn restore_nodes(
 /// Adds to `nodes` each remote node that owes the Session terminals to start again there and that
 /// the binding record entered none for, under a Worker generation `workers` admits no Worker with,
 /// so the Server reaches it as after a loss with nothing to adopt: the Session's stop ended its
-/// terminals there.
+/// terminals there. A machine no Directory names, where only terminals of the Session ran, is
+/// reached under a fresh Worker id.
 fn reach_to_reopen(
     coordinator: &SessionCoordinator,
     workers: &Mutex<WorkerRegistry>,
@@ -544,8 +545,11 @@ fn reach_to_reopen(
         if nodes.iter().any(|(entered, _)| *entered == machine) {
             continue;
         }
-        let worker_id = u128::from_str_radix(worker.as_str(), 16)
-            .ok()
+        let id = match worker {
+            Some(worker) => u128::from_str_radix(worker.as_str(), 16).ok(),
+            None => fresh_worker_id(),
+        };
+        let worker_id = id
             .and_then(|id| {
                 orchbee_capability_node_protocol::WorkerId::from_bytes(id.to_be_bytes()).ok()
             })
@@ -564,6 +568,15 @@ fn reach_to_reopen(
         ));
     }
     Ok(())
+}
+
+/// A random Worker id, never zero.
+fn fresh_worker_id() -> Option<u128> {
+    let mut bytes = [0; 16];
+    while bytes == [0; 16] {
+        getrandom::fill(&mut bytes).ok()?;
+    }
+    Some(u128::from_be_bytes(bytes))
 }
 
 /// Raises `coordinator`'s identity floor past every identity the record's writer may have issued,

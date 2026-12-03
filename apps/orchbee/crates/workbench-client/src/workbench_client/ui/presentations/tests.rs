@@ -156,6 +156,7 @@ fn prefix_choice_queues_exact_child_and_does_not_display_primary_report() {
     };
     let child = TerminalPresentationId::parse(&format!("{:032x}", 9000)).unwrap();
     child_presentations.push(Presentation {
+        machine: None,
         presentation_id: child.clone(),
         label: "child shell".into(),
         custom_label: None,
@@ -226,6 +227,7 @@ fn child_source(split: bool) -> orchbee_workbench_protocol::Snapshot {
             } => {
                 for _ in 0..2 {
                     child_presentations.push(Presentation {
+                        machine: None,
                         presentation_id: TerminalPresentationId::parse(&format!("{:032x}", *id))
                             .unwrap(),
                         label: "child".into(),

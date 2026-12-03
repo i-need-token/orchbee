@@ -66,10 +66,12 @@ pub struct LaunchOptions {
     /// closes; a default Shell launch closes so already.
     #[serde(default, skip_serializing_if = "crate::model::is_false")]
     pub close_on_exit: bool,
-    /// The machine of the Session's catalog the launch runs on, through its remote node; absent
-    /// for this computer. Only a Workspace launch names one, and only where remote nodes run.
+    /// Where the new terminal runs: this computer, or a machine of the Session's catalog through
+    /// its remote node. A Workspace launch without one runs on this computer; any other creation
+    /// without one takes its parent's machine. A Tab, a split or a new child terminal names one
+    /// only where the Server lists `machine-placement`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub machine: Option<crate::WorkbenchMachineId>,
+    pub machine: Option<crate::WorkbenchPlacement>,
 }
 impl LaunchOptions {
     /// Whether no per-launch override is requested.

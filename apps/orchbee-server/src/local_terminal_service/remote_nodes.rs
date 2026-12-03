@@ -52,6 +52,12 @@ pub(crate) trait RemoteNodes: Send + Sync {
         endpoint: &Path,
         deadline: Instant,
     ) -> Option<String>;
+
+    /// The home folder `machine` last reported, as its own platform spells it; none when it has
+    /// not reported one. Blocks briefly while the machine hub is asked.
+    fn home(&self, _machine: &WorkbenchMachineId) -> Option<String> {
+        None
+    }
 }
 
 impl LocalTerminalService {
@@ -117,10 +123,13 @@ pub(super) fn answered_unreached<E>(
     })
 }
 
-/// The machine a Workspace launch names, if any.
+/// The machine a Workspace launch names, if any; none for this computer.
 pub(super) fn launch_machine(command: &WorkbenchCommand) -> Option<&WorkbenchMachineId> {
     match &command.action {
-        WorkbenchAction::WorkspaceLaunch { options, .. } => options.machine.as_ref(),
+        WorkbenchAction::WorkspaceLaunch { options, .. } => options
+            .machine
+            .as_ref()
+            .and_then(orchbee_workbench_protocol::WorkbenchPlacement::machine),
         _ => None,
     }
 }

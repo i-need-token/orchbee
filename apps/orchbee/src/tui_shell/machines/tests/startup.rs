@@ -17,6 +17,7 @@ fn snapshot(empty: bool) -> Snapshot {
     let standalone = WorkbenchTerminalContextId::parse(&id(1)).unwrap();
     let workspace = WorkbenchTerminalContextId::parse(&id(2)).unwrap();
     let tab = Tab {
+        machine: None,
         automatic_label: false,
         group_id: None,
         label: "destination".into(),
@@ -26,6 +27,7 @@ fn snapshot(empty: bool) -> Snapshot {
             child_presentations: Vec::new(),
             panel_id: WorkbenchPanelId::parse(&id(4)).unwrap(),
             primary_presentation: Presentation {
+                machine: None,
                 custom_label: None,
                 label: "unbound".into(),
                 presentation_id: TerminalPresentationId::parse(&id(5)).unwrap(),
@@ -95,6 +97,7 @@ fn snapshot(empty: bool) -> Snapshot {
                         child_presentations: Vec::new(),
                         panel_id: WorkbenchPanelId::parse(&id(10)).unwrap(),
                         primary_presentation: Presentation {
+                            machine: None,
                             custom_label: None,
                             label: "workspace".into(),
                             presentation_id: TerminalPresentationId::parse(&id(11)).unwrap(),

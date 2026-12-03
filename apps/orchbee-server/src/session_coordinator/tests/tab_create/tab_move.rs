@@ -67,6 +67,7 @@ fn pending_bootstrap_moves_through_every_position_then_both_completion_orders_su
         let pending_replay = ready(coordinator.prepare_terminal_tab_create(
             first_command.clone(),
             CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None,
         ));
         let mut historical_move = None;
         for (index, (direction, order)) in [
@@ -106,7 +107,8 @@ fn pending_bootstrap_moves_through_every_position_then_both_completion_orders_su
             assert_eq!(
                 ready(coordinator.prepare_terminal_tab_create(
                     first_command.clone(),
-                    CreateInputs::new(None, None, None, LaunchCapture::absent())
+                    CreateInputs::new(None, None, None, LaunchCapture::absent()),
+                    None
                 )),
                 pending_replay
             );
@@ -202,10 +204,12 @@ fn pending_bootstrap_moves_through_every_position_then_both_completion_orders_su
             ready(coordinator.prepare_terminal_tab_create(
                 first_command,
                 CreateInputs::new(None, None, None, LaunchCapture::absent()),
+                None,
             )),
             ready(coordinator.prepare_terminal_tab_create(
                 second_command,
                 CreateInputs::new(None, None, None, LaunchCapture::absent()),
+                None,
             )),
         ] {
             assert!(matches!(
@@ -251,6 +255,7 @@ fn workspace_pending_create_move_completion_preserves_origin_and_initial_workspa
     let first_pending = ready(coordinator.prepare_terminal_tab_create(
         first_command.clone(),
         CreateInputs::new(None, None, None, LaunchCapture::absent()),
+        None,
     ));
     assert!(matches!(&first_pending.outcome,
         WorkbenchCommandOutcome::TabCreatePending { revision, tab_id, .. }
@@ -274,7 +279,8 @@ fn workspace_pending_create_move_completion_preserves_origin_and_initial_workspa
     assert_eq!(
         ready(coordinator.prepare_terminal_tab_create(
             first_command.clone(),
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         )),
         first_pending
     );
@@ -292,7 +298,8 @@ fn workspace_pending_create_move_completion_preserves_origin_and_initial_workspa
     assert_eq!(
         ready(coordinator.prepare_terminal_tab_create(
             first_command.clone(),
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         )),
         first_pending
     );
@@ -311,7 +318,8 @@ fn workspace_pending_create_move_completion_preserves_origin_and_initial_workspa
     assert_eq!(
         ready(coordinator.prepare_terminal_tab_create(
             first_command,
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         )),
         first_completed.result
     );

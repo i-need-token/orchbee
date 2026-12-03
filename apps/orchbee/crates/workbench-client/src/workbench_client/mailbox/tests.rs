@@ -2768,6 +2768,7 @@ fn projected_tabs(tab_count: usize) -> ClientContextTabs {
                     let offset = u128::try_from(index).unwrap() * 10;
                     let label = (index + 1).to_string();
                     Tab {
+                        machine: None,
                         automatic_label: false,
                         group_id: None,
                         label: label.clone(),
@@ -2776,6 +2777,7 @@ fn projected_tabs(tab_count: usize) -> ClientContextTabs {
                             child_presentations: Vec::new(),
                             panel_id: WorkbenchPanelId::parse(&id(5 + offset)).unwrap(),
                             primary_presentation: Presentation {
+                                machine: None,
                                 custom_label: None,
                                 binding: Some(PresentationBinding {
                                     terminal_id: TerminalId::parse(&id(7 + offset)).unwrap(),

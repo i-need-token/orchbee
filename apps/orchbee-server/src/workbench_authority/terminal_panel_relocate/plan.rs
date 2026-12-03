@@ -184,7 +184,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
             .iter()
             .position(|tab| tab.tab_id == self.tab_id)
             .ok_or(PlanFailure::Internal)?;
-        let moved = if closed_source_tab {
+        let mut moved = if closed_source_tab {
             source.tabs.remove(source_index).root
         } else {
             take_leaf_panel(&mut source.tabs[source_index].root, &self.panel_id)
@@ -268,6 +268,15 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                     created_directory_id,
                 }
             });
+        // A moved terminal keeps running where it runs, naming its machine wherever that differs
+        // from its new Workspace's.
+        super::super::creation_machine::rehome(
+            &mut moved,
+            &snapshot
+                .navigation
+                .context_placement(&self.terminal_context_id),
+            &candidate.navigation.context_placement(&target_context_id),
+        );
         let target = candidate
             .terminal_contexts
             .iter_mut()
@@ -318,6 +327,7 @@ impl WorkbenchPanelRelocateAdmission<'_> {
                 Minted::Tab { tab_id },
             ) => {
                 target.tabs.push(Tab {
+                    machine: None,
                     automatic_label: label.is_none(),
                     label: label.as_ref().map_or_else(
                         || (target.tabs.len() + 1).to_string(),

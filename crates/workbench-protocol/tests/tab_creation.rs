@@ -48,6 +48,8 @@ fn fresh(tab_id: WorkbenchTabId) -> NewTerminalTab {
             terminal_id: TerminalId::parse(&format!("{:032x}", 813)).unwrap(),
         },
         launch_program: None,
+        tab_machine: None,
+        machine: None,
     }
 }
 

@@ -284,6 +284,7 @@ fn plugin_pane_source_context_tracks_child_observations_and_fails_before_creatio
                 terminal_id: TerminalId::parse(&id(206)).unwrap(),
             });
             child_presentations.push(Presentation {
+                machine: None,
                 presentation_id: TerminalPresentationId::parse(&id(306)).unwrap(),
                 label: "child".into(),
                 custom_label: None,

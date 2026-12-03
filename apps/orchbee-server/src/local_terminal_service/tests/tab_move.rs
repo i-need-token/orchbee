@@ -71,7 +71,8 @@ fn committed_move_finishes_while_another_owner_holds_the_worker_registry() {
                             generation: WorkerGeneration::new(NonZeroU64::MIN),
                         }),
                         LaunchCapture::absent()
-                    )
+                    ),
+                    None
                 ),
             PreparedTerminalTabCreate::Dispatch(_)
         ));

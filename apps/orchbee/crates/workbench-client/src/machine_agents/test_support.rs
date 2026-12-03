@@ -71,6 +71,7 @@ pub fn fixture() -> Snapshot {
             tabs: [10, 20]
                 .into_iter()
                 .map(|n| Tab {
+                    machine: None,
                     automatic_label: false,
                     group_id: None,
                     label: "tab".into(),
@@ -89,6 +90,7 @@ pub fn fixture() -> Snapshot {
 
 pub(crate) fn presentation(n: u64) -> Presentation {
     Presentation {
+        machine: None,
         custom_label: None,
         label: "terminal\u{202e}label".into(),
         presentation_id: TerminalPresentationId::parse(&id(n)).unwrap(),

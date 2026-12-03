@@ -6,9 +6,9 @@
 use orchbee_connection_handshake::{
     AGENT_COMPLETION_ACKNOWLEDGE, AGENT_CONFIRMATION, AGENT_INPUT_AREA, CHILD_TERMINAL_ACTIONS,
     COMPATIBILITY_WINDOW, CONFIGURED_COMMAND_SOURCE_EXITED, CapabilitySet, FILES, FILES_EDIT,
-    FILES_HISTORY, FILES_SEARCH, MACHINE_DISCONNECTED, PROJECT_IDENTITY, PROMPT_GATED_INPUT,
-    RECONNECT, STREAM_OUTCOME_UNKNOWN, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME,
-    TERMINAL_RUNTIME_MACHINES, UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_IDLE,
+    FILES_HISTORY, FILES_SEARCH, MACHINE_DISCONNECTED, MACHINE_PLACEMENT, PROJECT_IDENTITY,
+    PROMPT_GATED_INPUT, RECONNECT, STREAM_OUTCOME_UNKNOWN, TERMINAL_LIMIT_REACHED,
+    TERMINAL_RUNTIME, TERMINAL_RUNTIME_MACHINES, UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_IDLE,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -56,6 +56,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // The Server reads it itself: without it, a terminal created on a machine a person
     // disconnected is refused as no-compatible-worker instead of saying how to connect it.
     (MACHINE_DISCONNECTED, &[]),
+    // The TUI names no machine for a new Tab, split or child terminal, which then takes its
+    // parent's machine, with or without it.
+    (MACHINE_PLACEMENT, &[]),
     // Only a random Project identity joins Projects of different Sessions, and a Session without
     // it allocates none; the TUI names no Project identity of its own.
     (PROJECT_IDENTITY, &[]),

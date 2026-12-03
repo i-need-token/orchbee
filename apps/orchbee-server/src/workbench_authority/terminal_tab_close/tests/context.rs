@@ -564,7 +564,7 @@ fn open_context_close_fences_create_move_split_and_member_close() {
         },
     );
     assert!(matches!(
-        authority.begin_terminal_tab_create(Some(&grant), create),
+        authority.begin_terminal_tab_create(Some(&grant), create, None),
         WorkbenchTabCreateBegin::Ready(WorkbenchCommandResult {
             outcome: WorkbenchCommandOutcome::Unavailable {
                 reason: WorkbenchCommandUnavailableReason::TerminalBusy
@@ -625,7 +625,7 @@ fn open_context_close_fences_create_move_split_and_member_close() {
         },
     );
     assert!(matches!(
-        authority.begin_terminal_panel_create(Some(&grant), split),
+        authority.begin_terminal_panel_create(Some(&grant), split, None),
         crate::workbench_authority::WorkbenchPanelCreateBegin::Ready(WorkbenchCommandResult {
             outcome: WorkbenchCommandOutcome::Unavailable {
                 reason: WorkbenchCommandUnavailableReason::TerminalBusy
@@ -676,7 +676,7 @@ fn open_context_close_fences_create_move_split_and_member_close() {
         },
     );
     assert!(matches!(
-        authority.begin_terminal_tab_create(Some(&grant), other_create),
+        authority.begin_terminal_tab_create(Some(&grant), other_create, None),
         WorkbenchTabCreateBegin::Admitted(_)
     ));
 }
@@ -702,7 +702,7 @@ fn pending_create_covers_context_and_blocks_workspace_close_admission() {
         },
     );
     let WorkbenchTabCreateBegin::Admitted(admission) =
-        authority.begin_terminal_tab_create(Some(&grant), create.clone())
+        authority.begin_terminal_tab_create(Some(&grant), create.clone(), None)
     else {
         panic!("Create admission")
     };

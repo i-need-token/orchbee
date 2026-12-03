@@ -73,6 +73,7 @@ fn split_fixture(
                 options: Default::default(),
             },
         ),
+        None,
     ) else {
         panic!("panel split admission")
     };

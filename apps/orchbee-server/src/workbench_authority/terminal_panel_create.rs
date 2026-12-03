@@ -7,6 +7,8 @@ use std::sync::Arc;
 mod placement;
 use placement::TerminalPlacement;
 
+use super::creation_machine::{LaunchTarget, OtherMachineLaunch, launch_target};
+
 use orchbee_workbench_protocol::{
     ContractError, PanelNode, PanelOrientation, PanelSlot, Presentation, PresentationBinding,
     PresentationLaunchProgram, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
@@ -15,7 +17,7 @@ use orchbee_workbench_protocol::{
     WorkbenchRejectionReason, WorkbenchRequestId, WorkbenchRevision, WorkbenchSplitId,
     WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchTerminalFailureReason,
     WorkbenchTerminalGeometry, WorkbenchTerminalOutcome, WorkbenchTerminalUnavailableReason,
-    WorkerId, serialize_document,
+    serialize_document,
 };
 
 use super::{
@@ -33,13 +35,7 @@ pub struct StagedWorkbenchPanelCreateMetadata {
     placement: TerminalPlacement,
     presentation_id: orchbee_workbench_protocol::TerminalPresentationId,
     geometry: WorkbenchTerminalGeometry,
-    target: WorkbenchPanelCreateTarget,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct WorkbenchPanelCreateTarget {
-    worker_id: WorkerId,
-    path: orchbee_workbench_protocol::WorkbenchDirectoryPath,
+    target: LaunchTarget,
 }
 
 impl StagedWorkbenchPanelCreateMetadata {
@@ -83,14 +79,16 @@ impl StagedWorkbenchPanelCreateMetadata {
         self.placement.direction()
     }
 
+    /// The Worker the terminal starts on and the folder it starts in there, none for that
+    /// Worker's home.
     #[must_use]
     pub fn workspace_launch(
         &self,
     ) -> (
         &orchbee_workbench_protocol::WorkerId,
-        &orchbee_workbench_protocol::WorkbenchDirectoryPath,
+        Option<&orchbee_workbench_protocol::WorkbenchDirectoryPath>,
     ) {
-        (&self.target.worker_id, &self.target.path)
+        (&self.target.worker_id, self.target.path.as_ref())
     }
 }
 
@@ -263,8 +261,11 @@ impl<'a> WorkbenchPanelCreateAdmission<'a> {
             &staged.panel_id,
             &staged.presentation_id,
             &command.action,
-            binding.clone(),
-            launch_program,
+            placement::PlacedTerminal {
+                binding: binding.clone(),
+                launch_program,
+                machine: staged.target.machine.clone(),
+            },
         ) {
             return WorkbenchPanelCreatePreparation::Ready(retire(authority, &command));
         }
@@ -618,10 +619,13 @@ fn final_outcome(
 }
 
 impl WorkbenchAuthority {
+    /// `elsewhere` is the other machine the Server reached for a terminal the command places on a
+    /// machine other than its Workspace's.
     pub fn begin_terminal_panel_create(
         &mut self,
         grant: Option<&WorkbenchGrant>,
         command: WorkbenchCommand,
+        elsewhere: Option<&OtherMachineLaunch>,
     ) -> WorkbenchPanelCreateBegin<'_> {
         let authorized = matches!(
             &command.action,
@@ -727,14 +731,16 @@ impl WorkbenchAuthority {
                 ));
             };
             // The Workspace's current directory: where its first terminal stands, otherwise its
-            // primary Directory, always on that Directory's Worker.
-            WorkbenchPanelCreateTarget {
-                worker_id: directory.worker_id.clone(),
-                path: workspace
-                    .terminal_directory
-                    .clone()
-                    .unwrap_or_else(|| directory.path.clone()),
-            }
+            // primary Directory, on that Directory's Worker; or the other machine reached for it.
+            let Some(target) =
+                launch_target(snapshot, &command.action, workspace, directory, elsewhere)
+            else {
+                return WorkbenchPanelCreateBegin::Ready(result(
+                    &command,
+                    unavailable(WorkbenchCommandUnavailableReason::ServerBusy),
+                ));
+            };
+            target
         };
         let last_identity = placement.last_identity;
         let revision = match self.next_revision() {
@@ -946,6 +952,7 @@ struct PanelSplitReplacement<'a> {
     custom_label: Option<&'a orchbee_workbench_protocol::PanelCustomLabel>,
     binding: PresentationBinding,
     launch_program: Option<PresentationLaunchProgram>,
+    machine: Option<orchbee_workbench_protocol::WorkbenchPlacement>,
 }
 
 fn replace_panel(node: &mut PanelNode, replacement: &PanelSplitReplacement<'_>) -> bool {
@@ -956,6 +963,7 @@ fn replace_panel(node: &mut PanelNode, replacement: &PanelSplitReplacement<'_>) 
                 child_presentations: Vec::new(),
                 panel_id: replacement.new_panel_id.clone(),
                 primary_presentation: Presentation {
+                    machine: replacement.machine.clone(),
                     custom_label: replacement.custom_label.cloned(),
                     binding: Some(replacement.binding.clone()),
                     label: replacement.label.to_owned(),

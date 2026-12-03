@@ -34,6 +34,9 @@ pub(crate) struct CreationCommand<L = LaunchSelection> {
     pub(crate) zoom: bool,
     pub(crate) overlay: bool,
     pub(crate) timeout_ms: u32,
+    /// The saved machine `--machine` names, or `local` for this computer, which the new terminal
+    /// runs on where remote nodes run; absent to take its parent's.
+    pub(crate) machine: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -155,6 +158,7 @@ pub(super) fn parse(
             } else {
                 30_000
             },
+            machine: None,
         },
         format: options.format.unwrap_or(OutputFormat::Text),
     })
@@ -186,6 +190,7 @@ impl CreationCommand<super::program::ParsedLaunch> {
             zoom: self.zoom,
             overlay: self.overlay,
             timeout_ms: self.timeout_ms,
+            machine: self.machine,
         })
     }
 }

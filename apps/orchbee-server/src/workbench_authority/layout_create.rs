@@ -54,6 +54,7 @@ pub(super) fn materialize(
         return Err(PlanFailure::Internal);
     }
     context.tabs.push(Tab {
+        machine: None,
         automatic_label,
         group_id: None,
         pinned: false,
@@ -73,6 +74,7 @@ fn member(
     cursor: &mut u128,
 ) -> Result<Presentation, PlanFailure> {
     Ok(Presentation {
+        machine: None,
         binding: None,
         label: template.label.as_str().to_owned(),
         custom_label: template.custom_label.clone(),

@@ -331,6 +331,7 @@ pub(in crate::workbench_client) fn snapshot(count: usize, revision: u64) -> Snap
                 .map(|index| {
                     let base = 1000 + index * 10;
                     Tab {
+                        machine: None,
                         automatic_label: false,
                         group_id: None,
                         pinned: false,
@@ -341,6 +342,7 @@ pub(in crate::workbench_client) fn snapshot(count: usize, revision: u64) -> Snap
                             panel_id: WorkbenchPanelId::parse(&format!("{:032x}", base + 1))
                                 .unwrap(),
                             primary_presentation: Presentation {
+                                machine: None,
                                 custom_label: None,
                                 label: format!("Terminal {index}"),
                                 presentation_id: TerminalPresentationId::parse(&format!(

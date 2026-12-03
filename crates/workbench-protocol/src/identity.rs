@@ -121,6 +121,80 @@ impl WorkbenchStopId {
     }
 }
 
+/// Where a level of the Workbench places its terminals: this computer, or a machine of the
+/// Session's own catalog through that machine's remote node. On the wire it is `local` or the
+/// machine's identity, which never spells `local`.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum WorkbenchPlacement {
+    Local,
+    Machine(WorkbenchMachineId),
+}
+
+impl WorkbenchPlacement {
+    /// How the wire names this computer.
+    pub const LOCAL: &'static str = "local";
+
+    pub fn parse(value: &str) -> Result<Self, IdentityError> {
+        if value == Self::LOCAL {
+            return Ok(Self::Local);
+        }
+        WorkbenchMachineId::parse(value).map(Self::Machine)
+    }
+
+    /// The placement a machine names, where `None` names this computer.
+    #[must_use]
+    pub fn of(machine: Option<&WorkbenchMachineId>) -> Self {
+        machine.map_or(Self::Local, |machine| Self::Machine(machine.clone()))
+    }
+
+    /// The machine it names; `None` for this computer.
+    #[must_use]
+    pub const fn machine(&self) -> Option<&WorkbenchMachineId> {
+        match self {
+            Self::Local => None,
+            Self::Machine(machine) => Some(machine),
+        }
+    }
+
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Local => Self::LOCAL,
+            Self::Machine(machine) => machine.as_str(),
+        }
+    }
+}
+
+impl fmt::Display for WorkbenchPlacement {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
+impl Serialize for WorkbenchPlacement {
+    fn serialize<SerializerType>(
+        &self,
+        serializer: SerializerType,
+    ) -> Result<SerializerType::Ok, SerializerType::Error>
+    where
+        SerializerType: Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for WorkbenchPlacement {
+    fn deserialize<DeserializerType>(
+        deserializer: DeserializerType,
+    ) -> Result<Self, DeserializerType::Error>
+    where
+        DeserializerType: Deserializer<'de>,
+    {
+        let value = String::deserialize(deserializer)?;
+        Self::parse(&value).map_err(de::Error::custom)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct WorkbenchRevision(u64);
 

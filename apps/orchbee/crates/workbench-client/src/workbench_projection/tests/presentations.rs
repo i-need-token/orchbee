@@ -12,6 +12,7 @@ fn children(value: &mut Snapshot) -> &mut Vec<Presentation> {
 }
 fn child(seed: u128) -> Presentation {
     Presentation {
+        machine: None,
         presentation_id: presentation_id(seed),
         label: format!("child {seed}"),
         custom_label: None,

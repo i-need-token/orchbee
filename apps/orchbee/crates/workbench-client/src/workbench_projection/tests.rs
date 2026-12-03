@@ -75,6 +75,7 @@ fn tab(index: usize) -> Tab {
     let seed = tab_seed(index);
     let label = (index + 1).to_string();
     Tab {
+        machine: None,
         automatic_label: false,
         group_id: None,
         label: label.clone(),
@@ -89,6 +90,7 @@ fn panel(panel: u128, presentation: u128, worker: u128, terminal: u128, label: &
         child_presentations: Vec::new(),
         panel_id: panel_id(panel),
         primary_presentation: Presentation {
+            machine: None,
             custom_label: None,
             binding: Some(PresentationBinding {
                 terminal_id: terminal_id(terminal),

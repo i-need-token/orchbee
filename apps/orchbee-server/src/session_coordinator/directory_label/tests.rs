@@ -20,6 +20,7 @@ fn binding(terminal: u128) -> PresentationBinding {
 
 fn presentation(presentation: u128, terminal: Option<u128>) -> Presentation {
     Presentation {
+        machine: None,
         binding: terminal.map(binding),
         custom_label: None,
         label: "pwsh".to_owned(),
@@ -62,6 +63,7 @@ fn context(context: u128, tab: u128, root: PanelNode) -> TerminalContext {
     TerminalContext {
         groups: Vec::new(),
         tabs: vec![Tab {
+            machine: None,
             automatic_label: false,
             group_id: None,
             label: "1".to_owned(),

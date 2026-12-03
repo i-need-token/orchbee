@@ -32,6 +32,8 @@ fn created(baseline: &Snapshot, placement: Option<&TabCreationPlacement>) -> (Sn
             automatic_label: true,
             binding: primary_presentation.binding.unwrap(),
             launch_program: None,
+            tab_machine: None,
+            machine: None,
         },
         matches!(placement, Some(TabCreationPlacement::NewGroup {})).then_some(&group),
     )

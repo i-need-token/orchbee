@@ -54,6 +54,7 @@ mod current_directory;
 mod file_bar;
 mod moves_stopped;
 mod operation_maintenance;
+mod other_machine;
 mod panel_agent;
 mod panel_create;
 mod panel_metadata;
@@ -526,14 +527,20 @@ fn creation_context(
         _ => None,
     }
 }
-/// The carrier a new terminal of a Tab or Panel command is created on, as [`context_handle`]
-/// chooses it for the command's Terminal Context.
+/// The carrier a new terminal of a Tab or Panel command is created on: that of the Worker of
+/// `elsewhere`, the other machine reached for it, else as [`context_handle`] chooses it for the
+/// command's Terminal Context.
 fn creation_handle(
     workers: &WorkerRegistry,
     coordinator: &crate::session_coordinator::SessionCoordinator,
     command: &orchbee_workbench_protocol::WorkbenchCommand,
+    elsewhere: Option<&orchbee_server::OtherMachineLaunch>,
 ) -> Option<WorkerRequestHandle> {
-    context_handle(workers, coordinator, creation_context(command))
+    match elsewhere {
+        Some(elsewhere) => worker_named(elsewhere.worker_id.as_str())
+            .and_then(|worker| workers.handle_for_worker(worker)),
+        None => context_handle(workers, coordinator, creation_context(command)),
+    }
 }
 /// The carrier a new terminal of the Workspace that holds `context` is created on: that of the
 /// Worker of the Workspace's primary Directory, on whichever node it runs. A Workspace without one

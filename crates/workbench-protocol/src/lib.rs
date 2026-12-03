@@ -211,8 +211,8 @@ pub use directory::{
 pub use identity::{
     IdentityError, ProtocolVersion, RevisionError, SessionId, TerminalId, TerminalPresentationId,
     WorkbenchClientId, WorkbenchDirectoryId, WorkbenchMachineId, WorkbenchPanelId,
-    WorkbenchPanelSlotId, WorkbenchProjectId, WorkbenchRequestId, WorkbenchRevision,
-    WorkbenchSplitId, WorkbenchStopId, WorkbenchTabGroupId, WorkbenchTabId,
+    WorkbenchPanelSlotId, WorkbenchPlacement, WorkbenchProjectId, WorkbenchRequestId,
+    WorkbenchRevision, WorkbenchSplitId, WorkbenchStopId, WorkbenchTabGroupId, WorkbenchTabId,
     WorkbenchTerminalContextId, WorkbenchWorkspaceId, WorkerId,
 };
 pub use model::{

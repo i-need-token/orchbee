@@ -28,6 +28,9 @@ pub(crate) struct PanelTerminalCreationCommand<L = LaunchSelection> {
     pub(crate) options: LaunchOptions,
     pub(crate) directory: CreationDirectory,
     pub(crate) timeout_ms: u32,
+    /// The saved machine `--machine` names, or `local` for this computer, which the new terminal
+    /// runs on where remote nodes run; absent to take its parent's.
+    pub(crate) machine: Option<String>,
 }
 pub(super) fn parse_directory(
     options: &Options,
@@ -130,6 +133,7 @@ pub(super) fn parse(
             } else {
                 30_000
             },
+            machine: None,
         },
         format: options.format.unwrap_or(OutputFormat::Text),
     })
@@ -159,6 +163,7 @@ impl PanelTerminalCreationCommand<super::program::ParsedLaunch> {
             options: self.options,
             directory: self.directory,
             timeout_ms: self.timeout_ms,
+            machine: self.machine,
         })
     }
 }

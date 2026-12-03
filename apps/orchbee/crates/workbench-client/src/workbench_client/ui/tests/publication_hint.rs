@@ -686,6 +686,7 @@ pub(in crate::workbench_client) fn split_snapshot(revision: u64) -> Snapshot {
                     child_presentations: Vec::new(),
                     panel_id: WorkbenchPanelId::parse(&format!("{:032x}", 3_010)).unwrap(),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
                             terminal_id: TerminalId::parse(&format!("{:032x}", 3_012)).unwrap(),

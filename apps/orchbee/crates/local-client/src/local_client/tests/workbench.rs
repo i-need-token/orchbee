@@ -1364,6 +1364,7 @@ fn snapshot() -> Snapshot {
         terminal_contexts: vec![TerminalContext {
             groups: Vec::new(),
             tabs: vec![Tab {
+                machine: None,
                 automatic_label: false,
                 group_id: None,
                 label: "tab".into(),
@@ -1372,6 +1373,7 @@ fn snapshot() -> Snapshot {
                     child_presentations: Vec::new(),
                     panel_id: WorkbenchPanelId::parse(&id(3)).unwrap(),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
                             terminal_id: TerminalId::parse(&id(4)).unwrap(),

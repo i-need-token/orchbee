@@ -29,11 +29,13 @@ use crate::workbench_projection::{
 };
 
 mod checkpoint;
+mod creation_machine;
 pub use checkpoint::{
     AgentResumeProvider, MAXIMUM_WORKBENCH_CHECKPOINT_BYTES, PreparedWorkbenchRestoreBinding,
     RetainedAgentSession, WorkbenchCheckpoint, WorkbenchCheckpointError, WorkbenchRestoreError,
     WorkbenchRestoreTarget,
 };
+pub use creation_machine::{CreationMachine, OtherMachineLaunch};
 mod agent_reports;
 mod panel_agent;
 mod report_membership;

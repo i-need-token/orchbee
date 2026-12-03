@@ -100,6 +100,7 @@ fn exposure_walks_nested_panels_and_checks_primary_and_child_presentations() {
     snapshot.terminal_contexts[0]
         .tabs
         .push(orchbee_workbench_protocol::Tab {
+            machine: None,
             automatic_label: false,
             group_id: None,
             label: "1".to_owned(),
@@ -111,6 +112,7 @@ fn exposure_walks_nested_panels_and_checks_primary_and_child_presentations() {
                     PanelSlot {
                         node: PanelNode::Panel {
                             child_presentations: vec![Presentation {
+                                machine: None,
                                 custom_label: None,
                                 binding: Some(child_binding.clone()),
                                 label: "child".to_owned(),
@@ -123,6 +125,7 @@ fn exposure_walks_nested_panels_and_checks_primary_and_child_presentations() {
                             }],
                             panel_id: WorkbenchPanelId::parse(&identity(102)).unwrap(),
                             primary_presentation: Presentation {
+                                machine: None,
                                 custom_label: None,
                                 binding: None,
                                 label: "primary".to_owned(),
@@ -145,6 +148,7 @@ fn exposure_walks_nested_panels_and_checks_primary_and_child_presentations() {
                                         child_presentations: Vec::new(),
                                         panel_id: WorkbenchPanelId::parse(&identity(108)).unwrap(),
                                         primary_presentation: Presentation {
+                                            machine: None,
                                             custom_label: None,
                                             binding: Some(nested_primary_binding.clone()),
                                             label: "nested".to_owned(),
@@ -165,6 +169,7 @@ fn exposure_walks_nested_panels_and_checks_primary_and_child_presentations() {
                                         child_presentations: Vec::new(),
                                         panel_id: WorkbenchPanelId::parse(&identity(111)).unwrap(),
                                         primary_presentation: Presentation {
+                                            machine: None,
                                             custom_label: None,
                                             binding: None,
                                             label: "empty".to_owned(),

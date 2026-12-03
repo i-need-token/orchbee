@@ -65,7 +65,7 @@ fn panel_split_commits_one_new_leaf_and_retains_the_source_terminal() {
         source.panel_id().clone(),
     );
     let WorkbenchPanelCreateBegin::Admitted(admission) =
-        authority.begin_terminal_panel_create(Some(&grant), request)
+        authority.begin_terminal_panel_create(Some(&grant), request, None)
     else {
         panic!("expected panel split admission");
     };

@@ -26,7 +26,7 @@ fn automatic_creation_fingerprints_mode_and_equal_text_rename_survives_settlemen
     };
     *automatic_label = false;
     let WorkbenchTabCreateBegin::Ready(conflict) =
-        authority.begin_terminal_tab_create(Some(&grant), conflict)
+        authority.begin_terminal_tab_create(Some(&grant), conflict, None)
     else {
         panic!("mode is part of identity")
     };
@@ -76,7 +76,7 @@ fn automatic_creation_fingerprints_mode_and_equal_text_rename_survives_settlemen
         .commit();
     assert_eq!(authority.projection.snapshot(), &renamed);
     let WorkbenchTabCreateBegin::Ready(replayed) =
-        authority.begin_terminal_tab_create(Some(&grant), create)
+        authority.begin_terminal_tab_create(Some(&grant), create, None)
     else {
         panic!("settled replay")
     };

@@ -108,7 +108,7 @@ fn every_ordinary_writer_preserves_reserved_removal_credit_and_noops_still_settl
             }
             6 => {
                 let WorkbenchTabCreateBegin::Ready(response) =
-                    authority.begin_terminal_tab_create(Some(&grant), request)
+                    authority.begin_terminal_tab_create(Some(&grant), request, None)
                 else {
                     panic!()
                 };
@@ -178,7 +178,7 @@ fn bootstrap_and_primary_reject_exhaustion_and_two_credits_are_consumed_separate
     set_revision(&mut empty, u64::MAX);
 
     assert!(matches!(
-        empty.begin_terminal_tab_create(Some(&grant), create_command(&empty, 10, "new")),
+        empty.begin_terminal_tab_create(Some(&grant), create_command(&empty, 10, "new"), None),
         WorkbenchTabCreateBegin::Ready(WorkbenchCommandResult {
             outcome: WorkbenchCommandOutcome::Rejected {
                 reason: WorkbenchRejectionReason::RevisionExhausted,

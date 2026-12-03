@@ -133,6 +133,7 @@ fn a_create_refused_at_the_binding_bound_names_the_terminal_limit() {
             Some(worker(1)),
             LaunchCapture::absent(),
         ),
+        None,
     ) else {
         panic!("a full Session must refuse before dispatch")
     };

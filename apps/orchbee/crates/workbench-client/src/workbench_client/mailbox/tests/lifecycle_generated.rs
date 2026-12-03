@@ -4899,6 +4899,7 @@ impl Authority {
         let second_slot_id = slot_id(authority.fresh());
         let root_split_id = split_id(authority.fresh());
         authority.tabs.push(Tab {
+            machine: None,
             automatic_label: false,
             group_id: None,
             label: "1".to_owned(),
@@ -4980,6 +4981,7 @@ impl Authority {
         let root = self.fresh_leaf(&label);
         let new_tab_id = tab_id(self.fresh());
         self.tabs.push(Tab {
+            machine: None,
             automatic_label: false,
             group_id: None,
             label,
@@ -5080,6 +5082,7 @@ impl Authority {
             child_presentations: Vec::new(),
             panel_id: new_panel_id.clone(),
             primary_presentation: Presentation {
+                machine: None,
                 custom_label: None,
                 binding: Some(PresentationBinding {
                     terminal_id: terminal,
@@ -5180,6 +5183,7 @@ fn leaf_node(
         child_presentations: Vec::new(),
         panel_id: panel,
         primary_presentation: Presentation {
+            machine: None,
             custom_label: None,
             binding: Some(PresentationBinding {
                 terminal_id: terminal_id(terminal),

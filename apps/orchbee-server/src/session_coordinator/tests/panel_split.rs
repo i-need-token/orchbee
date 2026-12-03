@@ -59,6 +59,7 @@ pub(super) fn dispatch_split(
             Some(worker(1)),
             LaunchCapture::absent(),
         ),
+        None,
     ) else {
         panic!("panel.split dispatch expected")
     };
@@ -279,7 +280,8 @@ fn pending_split_completion_after_close_retarget_settles_and_resolves_bare_open(
     assert_eq!(
         ready_split(coordinator.prepare_terminal_panel_create(
             split_b,
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         )),
         completed.result
     );
@@ -324,7 +326,8 @@ fn split_completion_before_close_publication_leaves_the_settled_reference() {
     assert_eq!(
         ready_split(coordinator.prepare_terminal_panel_create(
             split_b,
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         )),
         completed.result
     );
@@ -383,14 +386,16 @@ fn stale_split_completion_cannot_overwrite_the_newer_current_reference() {
     assert_eq!(
         ready_split(coordinator.prepare_terminal_panel_create(
             split_b,
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         )),
         completed_b.result
     );
     assert_eq!(
         ready_split(coordinator.prepare_terminal_panel_create(
             split_c,
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         )),
         completed_c.result
     );
@@ -457,7 +462,8 @@ fn workspace_split_completion_preserves_sibling_tab_settlement() {
     assert_eq!(
         ready_split(coordinator.prepare_terminal_panel_create(
             split,
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         )),
         completed.result
     );
@@ -593,6 +599,7 @@ fn launch_selection_reaches_the_split_command_and_replay_identity() {
     let replay = ready_split(coordinator.prepare_terminal_panel_create(
         split.clone(),
         CreateInputs::new(None, None, None, LaunchCapture::absent()),
+        None,
     ));
     assert!(matches!(
         replay.outcome,
@@ -611,7 +618,8 @@ fn launch_selection_reaches_the_split_command_and_replay_identity() {
     assert!(matches!(
         ready_split(coordinator.prepare_terminal_panel_create(
             conflict,
-            CreateInputs::new(None, None, None, LaunchCapture::absent())
+            CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None
         ))
         .outcome,
         WorkbenchCommandOutcome::Rejected {
@@ -633,7 +641,8 @@ fn launch_selection_reaches_the_split_command_and_replay_identity() {
         assert!(matches!(
             ready_split(coordinator.prepare_terminal_panel_create(
                 changed,
-                CreateInputs::new(None, None, None, LaunchCapture::absent())
+                CreateInputs::new(None, None, None, LaunchCapture::absent()),
+                None
             ))
             .outcome,
             WorkbenchCommandOutcome::Rejected {

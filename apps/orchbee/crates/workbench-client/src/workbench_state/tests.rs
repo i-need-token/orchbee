@@ -1265,6 +1265,7 @@ fn peer_panel_split_refresh_preserves_active_panel_identity() {
                     child_presentations: Vec::new(),
                     panel_id: WorkbenchPanelId::parse(&id(3_010)).unwrap(),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
                             terminal_id: TerminalId::parse(&id(3_012)).unwrap(),
@@ -1317,6 +1318,7 @@ fn peer_panel_split_refresh_preserves_active_panel_identity() {
                                 child_presentations: Vec::new(),
                                 panel_id: WorkbenchPanelId::parse(&id(3_030)).unwrap(),
                                 primary_presentation: Presentation {
+                                    machine: None,
                                     custom_label: None,
                                     binding: Some(PresentationBinding {
                                         terminal_id: TerminalId::parse(&id(3_032)).unwrap(),
@@ -1386,6 +1388,7 @@ fn split_panel_baseline() -> Snapshot {
                     child_presentations: Vec::new(),
                     panel_id: WorkbenchPanelId::parse(&id(3_010)).unwrap(),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
                             terminal_id: TerminalId::parse(&id(3_012)).unwrap(),
@@ -1424,6 +1427,7 @@ fn split_root(root: &mut PanelNode, seed: u128) {
                     child_presentations: Vec::new(),
                     panel_id: panel_id(seed + 10),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
                             terminal_id: terminal_id(seed + 12),
@@ -2433,6 +2437,7 @@ fn tab(index: usize) -> Tab {
     let seed = 1_000 + u128::try_from(index).unwrap() * 10;
     let label = (index + 1).to_string();
     Tab {
+        machine: None,
         automatic_label: false,
         group_id: None,
         label: label.clone(),
@@ -2441,6 +2446,7 @@ fn tab(index: usize) -> Tab {
             child_presentations: Vec::new(),
             panel_id: panel_id(seed + 1),
             primary_presentation: Presentation {
+                machine: None,
                 custom_label: None,
                 binding: Some(PresentationBinding {
                     terminal_id: terminal_id(seed + 4),

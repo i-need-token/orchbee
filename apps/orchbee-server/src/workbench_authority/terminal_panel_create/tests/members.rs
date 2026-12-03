@@ -43,7 +43,7 @@ fn prepare<'a>(
     command: WorkbenchCommand,
 ) -> Box<PreparedWorkbenchPanelCreate<'a>> {
     let WorkbenchPanelCreateBegin::Admitted(admission) =
-        authority.begin_terminal_panel_create(Some(grant), command)
+        authority.begin_terminal_panel_create(Some(grant), command, None)
     else {
         panic!("admission")
     };
@@ -95,7 +95,7 @@ fn child_creation_appends_one_identity_with_effect_free_preparation_and_sealed_r
     assert_eq!(child_presentations[0].binding, Some(binding(2)));
     assert_eq!(child_presentations[0].launch_program, program());
     let WorkbenchPanelCreateBegin::Ready(replay) =
-        authority.begin_terminal_panel_create(Some(&grant), command.clone())
+        authority.begin_terminal_panel_create(Some(&grant), command.clone(), None)
     else {
         panic!()
     };
@@ -128,7 +128,7 @@ fn child_creation_appends_one_identity_with_effect_free_preparation_and_sealed_r
         }
     ));
     let WorkbenchPanelCreateBegin::Ready(replay) =
-        authority.begin_terminal_panel_create(Some(&grant), command)
+        authority.begin_terminal_panel_create(Some(&grant), command, None)
     else {
         panic!()
     };
@@ -251,7 +251,7 @@ fn member_creation_rejects_capacity_missing_bound_and_unauthorized_targets_befor
         .unwrap();
         let cursor = authority.last_identity;
         let WorkbenchPanelCreateBegin::Ready(result) =
-            authority.begin_terminal_panel_create(Some(&grant), command.clone())
+            authority.begin_terminal_panel_create(Some(&grant), command.clone(), None)
         else {
             panic!("{case}")
         };
@@ -267,7 +267,7 @@ fn member_creation_rejects_capacity_missing_bound_and_unauthorized_targets_befor
         assert_eq!(authority.last_identity, cursor);
         assert!(!authority.retired);
         let WorkbenchPanelCreateBegin::Ready(replay) =
-            authority.begin_terminal_panel_create(Some(&grant), command)
+            authority.begin_terminal_panel_create(Some(&grant), command, None)
         else {
             panic!()
         };
@@ -339,7 +339,7 @@ fn publication_only_close_fences_child_creation_and_existing_member_binding() {
             };
         }
         let WorkbenchPanelCreateBegin::Ready(result) =
-            authority.begin_terminal_panel_create(Some(&grant), command.clone())
+            authority.begin_terminal_panel_create(Some(&grant), command.clone(), None)
         else {
             panic!()
         };

@@ -1,7 +1,8 @@
 //! Identity-based resource lookup, independent of mutable Project organization.
 use crate::{
     Directory, Navigation, Project, WorkbenchDirectoryId, WorkbenchDirectoryPath, WorkbenchLabel,
-    WorkbenchProjectId, WorkbenchWorkspaceId, WorkerId, Workspace, same_directory_spelling,
+    WorkbenchPlacement, WorkbenchProjectId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
+    WorkerId, Workspace, same_directory_spelling,
 };
 use serde::{Deserialize, Serialize};
 
@@ -60,6 +61,19 @@ impl Navigation {
             self.workspace(workspace_id)?
                 .primary_directory_id
                 .as_ref()?,
+        )
+    }
+
+    /// Where the Workspace that holds `context` places its terminals: the machine of its primary
+    /// Directory, else this computer, as for a Workspace without one.
+    #[must_use]
+    pub fn context_placement(&self, context: &WorkbenchTerminalContextId) -> WorkbenchPlacement {
+        WorkbenchPlacement::of(
+            self.workspaces
+                .iter()
+                .find(|workspace| &workspace.terminal_context_id == context)
+                .and_then(|workspace| self.directory(workspace.primary_directory_id.as_ref()?))
+                .and_then(|directory| directory.machine.as_ref()),
         )
     }
 

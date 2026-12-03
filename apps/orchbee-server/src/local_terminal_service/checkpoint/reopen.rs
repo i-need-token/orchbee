@@ -1,8 +1,9 @@
 //! Starts again on a remote node each terminal the Session no longer runs there, once a Worker of
-//! that node serves: every Presentation of the node's Workspaces left unbound, whose terminal a
-//! stop of the Session ended, and every one that still shows a terminal the node's Host no longer
-//! runs, which a fresh Presentation replaces. Each starts in the folder its Presentation retained,
-//! else in its Workspace's folder on the machine, and replays the output kept for it. Launches go
+//! that node serves: every Presentation whose terminal runs on that machine left unbound, whose
+//! terminal a stop of the Session ended, and every one that still shows a terminal the node's Host
+//! no longer runs, which a fresh Presentation replaces. Each starts in the folder its Presentation
+//! retained, else in its Workspace's folder when its Workspace is on that machine, else in that
+//! machine's home, and replays the output kept for it. Launches go
 //! one at a time, outside every gate, so a Worker whose channel ends leaves the rest for the node's
 //! next Worker. A launch that fails stays failed on its Presentation, and it never decides when a
 //! node serves.
@@ -18,21 +19,30 @@ use crate::{
 };
 use orchbee_client_server_protocol::WorkingDirectory;
 use orchbee_server::WorkbenchRestoreTarget;
+use orchbee_workbench_protocol::WorkbenchMachineId;
 
 impl LocalTerminalService {
-    /// Whether the remote node whose Worker connects as `worker` keeps Presentations of the
+    /// Whether `machine`, whose node's Worker connects as `worker`, keeps Presentations of the
     /// Session to start terminals for there.
-    pub(crate) fn reopens_on(&self, worker: orchbee_capability_node_protocol::WorkerId) -> bool {
+    pub(crate) fn reopens_on(
+        &self,
+        machine: &WorkbenchMachineId,
+        worker: orchbee_capability_node_protocol::WorkerId,
+    ) -> bool {
         self.coordinator
             .lock()
             .ok()
-            .and_then(|coordinator| coordinator.node_reopen_targets(worker).ok())
+            .and_then(|coordinator| coordinator.node_reopen_targets(machine, worker).ok())
             .is_some_and(|targets| !targets.is_empty())
     }
 
-    /// Starts again through `handle`, the carrier of the Worker that serves a remote node now,
-    /// each terminal the Session no longer runs on that node; how many started.
-    pub(crate) fn reopen_node_terminals(&self, handle: &WorkerRequestHandle) -> usize {
+    /// Starts again through `handle`, the carrier of the Worker that serves `machine`'s node now,
+    /// each terminal the Session no longer runs on that machine; how many started.
+    pub(crate) fn reopen_node_terminals(
+        &self,
+        machine: &WorkbenchMachineId,
+        handle: &WorkerRequestHandle,
+    ) -> usize {
         let Some(worker) = placement(Some(handle)) else {
             return 0;
         };
@@ -42,7 +52,7 @@ impl LocalTerminalService {
             .map_err(drop)
             .and_then(|coordinator| {
                 coordinator
-                    .node_reopen_targets(worker.worker_id)
+                    .node_reopen_targets(machine, worker.worker_id)
                     .map_err(drop)
             })
         else {

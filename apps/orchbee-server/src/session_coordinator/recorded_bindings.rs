@@ -54,9 +54,9 @@ impl SessionCoordinator {
 
     /// Each settled binding of the Session Worker `worker_id` that a Presentation shows, with the
     /// Close in flight on it, and the identity the coordinator allocates next; and for each remote
-    /// node the Session's Directories name, the same of its Worker id with each binding holding a
-    /// recorded stop. Any other binding no Presentation shows is left out: its terminal was disposed
-    /// and it stays only for replay.
+    /// node the Session places a Workspace or terminal on, the same of its Worker id with each
+    /// binding holding a recorded stop. Any other binding no Presentation shows is left out: its
+    /// terminal was disposed and it stays only for replay.
     pub(crate) fn binding_capture(&self, worker_id: WorkerId) -> Capture {
         let (presentations, closes, machines) = match self.workbench.as_ref() {
             Some(workbench) => (
@@ -151,18 +151,11 @@ impl SessionCoordinator {
     }
 }
 
-/// The machine of each remote node the Session's Directories name, by the Worker id every Worker
-/// of that node connects with.
+/// The machine of each remote node, by the Worker id every Worker of that node connects with.
 pub(super) fn node_machines(
     workbench: &WorkbenchAuthority,
 ) -> BTreeMap<orchbee_workbench_protocol::WorkerId, WorkbenchMachineId> {
-    workbench
-        .snapshot()
-        .navigation
-        .directories
-        .iter()
-        .filter_map(|directory| Some((directory.worker_id.clone(), directory.machine.clone()?)))
-        .collect()
+    workbench.node_machines()
 }
 
 /// `worker` as the capability node protocol names it.

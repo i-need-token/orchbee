@@ -35,6 +35,7 @@ fn split_fixture(count: u128) -> (WorkbenchAuthority, WorkbenchGrant) {
                     child_presentations: Vec::new(),
                     panel_id: WorkbenchPanelId::parse(&identity(102)).unwrap(),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         binding: Some(binding(700 + count)),
                         label: "right".to_owned(),
@@ -434,7 +435,7 @@ fn aggregate_close_fences_same_tab_split_and_move_until_publication() {
         },
     );
     let WorkbenchPanelCreateBegin::Ready(fenced) =
-        authority.begin_terminal_panel_create(Some(&grant), split.clone())
+        authority.begin_terminal_panel_create(Some(&grant), split.clone(), None)
     else {
         panic!("pending aggregate Close must fence the split before admission")
     };
@@ -446,7 +447,7 @@ fn aggregate_close_fences_same_tab_split_and_move_until_publication() {
     ));
     assert_eq!(authority.ledger.len(), retained);
     let WorkbenchPanelCreateBegin::Ready(retried) =
-        authority.begin_terminal_panel_create(Some(&grant), split.clone())
+        authority.begin_terminal_panel_create(Some(&grant), split.clone(), None)
     else {
         panic!("unretained refusal must re-evaluate")
     };
@@ -534,7 +535,7 @@ fn aggregate_close_fences_same_tab_split_and_move_until_publication() {
         },
     );
     let WorkbenchPanelCreateBegin::Admitted(other) =
-        authority.begin_terminal_panel_create(Some(&grant), other_split.clone())
+        authority.begin_terminal_panel_create(Some(&grant), other_split.clone(), None)
     else {
         panic!("unrelated Tab split must remain admissible")
     };
@@ -545,7 +546,7 @@ fn aggregate_close_fences_same_tab_split_and_move_until_publication() {
     };
     let _pending = other_prepared.commit_into_pending();
     let WorkbenchPanelCreateBegin::Ready(replayed_split) =
-        authority.begin_terminal_panel_create(Some(&grant), other_split)
+        authority.begin_terminal_panel_create(Some(&grant), other_split, None)
     else {
         panic!("pending split replay")
     };
@@ -562,7 +563,7 @@ fn aggregate_close_fences_same_tab_split_and_move_until_publication() {
     assert_eq!(tabs.len(), 1);
     assert_eq!(tabs[0].tab_id, other_tab_id);
     let WorkbenchPanelCreateBegin::Ready(after) =
-        authority.begin_terminal_panel_create(Some(&grant), split)
+        authority.begin_terminal_panel_create(Some(&grant), split, None)
     else {
         panic!("post-publication re-evaluation")
     };
@@ -649,7 +650,7 @@ fn leaf_close_leaves_same_tab_split_and_move_admissible() {
         },
     );
     let WorkbenchPanelCreateBegin::Admitted(splitting) =
-        authority.begin_terminal_panel_create(Some(&grant), split)
+        authority.begin_terminal_panel_create(Some(&grant), split, None)
     else {
         panic!("leaf Close must not fence the same-Tab split")
     };

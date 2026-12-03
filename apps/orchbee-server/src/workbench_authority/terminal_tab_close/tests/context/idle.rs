@@ -251,7 +251,7 @@ fn idle_close_accepts_only_complete_never_created_scope_and_installs_existing_fe
         assert_eq!(owner.outstanding_close_credits().ok(), Some(1));
         let create = tab_create(&owner, 11001);
         assert!(matches!(
-            owner.begin_terminal_tab_create(Some(&grant), create),
+            owner.begin_terminal_tab_create(Some(&grant), create, None),
             WorkbenchTabCreateBegin::Ready(WorkbenchCommandResult {
                 outcome: WorkbenchCommandOutcome::Unavailable {
                     reason: WorkbenchCommandUnavailableReason::TerminalBusy
@@ -339,7 +339,7 @@ fn committed_but_unsettled_create_blocks_both_idle_actions_at_the_current_revisi
         let before = owner.snapshot().clone();
         let create = tab_create(&owner, 11200);
         let WorkbenchTabCreateBegin::Admitted(admission) =
-            owner.begin_terminal_tab_create(Some(&grant), create)
+            owner.begin_terminal_tab_create(Some(&grant), create, None)
         else {
             panic!("pending Create admission")
         };
@@ -408,7 +408,7 @@ fn dropping_uncommitted_create_preserves_empty_scope_without_a_pending_reservati
         let before = owner.snapshot().clone();
         let request = tab_create(&owner, 11210);
         let WorkbenchTabCreateBegin::Admitted(admission) =
-            owner.begin_terminal_tab_create(Some(&grant), request)
+            owner.begin_terminal_tab_create(Some(&grant), request, None)
         else {
             panic!("Create admission")
         };
@@ -560,6 +560,7 @@ fn child_only_bindings_cannot_be_omitted_from_idle_proof() {
             unreachable!()
         };
         child_presentations.push(Presentation {
+            machine: None,
             custom_label: None,
             presentation_id: TerminalPresentationId::parse(&identity(8800)).unwrap(),
             binding: primary_presentation.binding.take(),

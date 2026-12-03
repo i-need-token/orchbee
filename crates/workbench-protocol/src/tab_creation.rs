@@ -4,7 +4,7 @@ use crate::{
     MAXIMUM_PANEL_NODES_PER_CONTEXT, MAXIMUM_TAB_GROUPS_PER_CONTEXT, MAXIMUM_TABS_PER_CONTEXT,
     PanelNode, Presentation, PresentationBinding, PresentationLaunchProgram, Tab, TabGroup,
     TabGroupColor, TerminalContext, TerminalPresentationId, WorkbenchLabel, WorkbenchPanelId,
-    WorkbenchRejectionReason, WorkbenchTabGroupId, WorkbenchTabId,
+    WorkbenchPlacement, WorkbenchRejectionReason, WorkbenchTabGroupId, WorkbenchTabId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -24,7 +24,8 @@ pub enum TabCreationPlacement {
 }
 
 /// Fresh identities, the ordinary launch label/binding, and the launched program committed with
-/// that binding, all supplied by the creation owner.
+/// that binding, all supplied by the creation owner, with the machines it chose: the Tab's own,
+/// and its terminal's, each present only while it differs from the Workspace's.
 pub struct NewTerminalTab {
     pub tab_id: WorkbenchTabId,
     pub panel_id: WorkbenchPanelId,
@@ -33,6 +34,8 @@ pub struct NewTerminalTab {
     pub automatic_label: bool,
     pub binding: PresentationBinding,
     pub launch_program: Option<PresentationLaunchProgram>,
+    pub tab_machine: Option<WorkbenchPlacement>,
+    pub machine: Option<WorkbenchPlacement>,
 }
 
 /// Reject placement and structural capacity before reserving any runtime effect.
@@ -187,6 +190,7 @@ pub fn create_terminal_tab(
             tab_id: fresh.tab_id,
             label: label.clone(),
             automatic_label,
+            machine: fresh.tab_machine,
             pinned,
             group_id,
             root: PanelNode::Panel {
@@ -201,6 +205,7 @@ pub fn create_terminal_tab(
                     agent_not_resumed: None,
                     agent_start_failure: None,
                     launch_program: fresh.launch_program,
+                    machine: fresh.machine,
                 },
             },
         },

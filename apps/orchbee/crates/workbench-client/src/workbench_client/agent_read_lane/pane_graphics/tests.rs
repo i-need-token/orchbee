@@ -47,6 +47,7 @@ fn fixture() -> (Snapshot, Source, PaneGraphicsLayer) {
             terminal_context_id: context,
             groups: vec![],
             tabs: vec![Tab {
+                machine: None,
                 automatic_label: false,
                 group_id: None,
                 label: "Tab".into(),
@@ -56,6 +57,7 @@ fn fixture() -> (Snapshot, Source, PaneGraphicsLayer) {
                     panel_id: target.panel_id.clone(),
                     child_presentations: vec![],
                     primary_presentation: Presentation {
+                        machine: None,
                         presentation_id: target.presentation_id.clone().unwrap(),
                         binding: None,
                         custom_label: None,

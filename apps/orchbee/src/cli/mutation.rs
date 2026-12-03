@@ -1443,6 +1443,17 @@ mod workflow {
             return Err(Failure::new(FailureKind::Incompatible)
                 .details(stage_reason_details("capability", "project-identity")));
         }
+        // A Session that did not list the capability refuses a machine for a new Tab or split, so
+        // the option is never sent to it.
+        if matches!(
+            &resolved.action,
+            WorkbenchAction::TabCreate { options, .. } | WorkbenchAction::PanelSplit { options, .. }
+                if options.machine.is_some()
+        ) && !client.server_serves(orchbee_connection_handshake::MACHINE_PLACEMENT)
+        {
+            return Err(Failure::new(FailureKind::Incompatible)
+                .details(stage_reason_details("capability", "machine-placement")));
+        }
         let command = WorkbenchCommand {
             protocol_version: ProtocolVersion,
             request_id: resolved.request_id.clone(),

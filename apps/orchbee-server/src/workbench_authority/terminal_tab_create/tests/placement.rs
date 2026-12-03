@@ -61,7 +61,7 @@ fn placement_is_atomic_on_drop_commit_and_exact_replay_with_unknown_start() {
         let cursor = authority.last_identity;
         {
             let WorkbenchTabCreateBegin::Admitted(admitted) =
-                authority.begin_terminal_tab_create(Some(&grant), command.clone())
+                authority.begin_terminal_tab_create(Some(&grant), command.clone(), None)
             else {
                 panic!("admit")
             };
@@ -104,7 +104,7 @@ fn placement_is_atomic_on_drop_commit_and_exact_replay_with_unknown_start() {
             assert_eq!(context.tabs[index].label, "Source");
         }
         let WorkbenchTabCreateBegin::Ready(replay) =
-            authority.begin_terminal_tab_create(Some(&grant), command.clone())
+            authority.begin_terminal_tab_create(Some(&grant), command.clone(), None)
         else {
             panic!("pending replay")
         };
@@ -118,7 +118,7 @@ fn placement_is_atomic_on_drop_commit_and_exact_replay_with_unknown_start() {
             .unwrap()
             .commit();
         let WorkbenchTabCreateBegin::Ready(replay) =
-            authority.begin_terminal_tab_create(Some(&grant), command.clone())
+            authority.begin_terminal_tab_create(Some(&grant), command.clone(), None)
         else {
             panic!("unknown replay")
         };
@@ -144,7 +144,7 @@ fn assert_retained_conflict(
     command: WorkbenchCommand,
 ) {
     let WorkbenchTabCreateBegin::Ready(result) =
-        authority.begin_terminal_tab_create(Some(grant), command)
+        authority.begin_terminal_tab_create(Some(grant), command, None)
     else {
         panic!("conflict")
     };

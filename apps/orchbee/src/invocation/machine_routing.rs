@@ -102,11 +102,13 @@ pub(super) fn parse(tokens: Vec<String>) -> Result<SelectedRequest, ParseFailure
     let Some(selector) = take_machine(&mut arguments)? else {
         return scan(arguments);
     };
-    // `local` names this computer wherever a machine is named, so the command runs here.
-    if crate::machines::names_this_computer(&selector) {
+    let here = crate::machines::names_this_computer(&selector);
+    // `local` names this computer wherever a machine is named, so the command runs here; where
+    // remote nodes run it also places what a command creates on this computer.
+    if here && orchbee_machine_hub_client::joins_remote_sessions() {
         return scan(arguments);
     }
-    if !super::machines::valid_selector(&selector) {
+    if !here && !super::machines::valid_selector(&selector) {
         return Err(usage_with(
             UsageReason::MissingValue {
                 option: "--machine",
@@ -213,9 +215,11 @@ pub(super) fn parse(tokens: Vec<String>) -> Result<SelectedRequest, ParseFailure
     })
 }
 
-/// `--machine` where remote nodes run: what the command creates runs on that machine's node, in
-/// this computer's Session, so `--session` still names this computer's Session. No command is
-/// forwarded to another computer, and a command that creates nothing refuses the option.
+/// `--machine` where remote nodes run: what the command creates runs on that machine's node, or on
+/// this computer for `local`, in this computer's Session, so `--session` still names this
+/// computer's Session. A Workspace, a Tab, a split and a new child terminal take it. No command is
+/// forwarded to another computer; any other command runs here with `local` and refuses another
+/// machine.
 fn placed(
     mut selected: SelectedRequest,
     selector: String,
@@ -226,7 +230,18 @@ fn placed(
             command.machine = Some(selector);
             Ok(selected)
         }
+        Request::Creation { command, .. } => {
+            command.machine = Some(selector);
+            Ok(selected)
+        }
+        Request::PanelTerminalCreation { command, .. }
+            if command.member == super::panel_terminal_creation::Member::Child =>
+        {
+            command.machine = Some(selector);
+            Ok(selected)
+        }
         Request::Help(_) | Request::RootHelp | Request::Withheld(_) => Ok(selected),
+        _ if crate::machines::names_this_computer(&selector) => Ok(selected),
         _ => Err(usage_with(
             UsageReason::UnexpectedOption {
                 context: scan::command_context(arguments),

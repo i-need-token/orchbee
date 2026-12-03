@@ -15,6 +15,7 @@ use orchbee_workbench_protocol::{
     serialize_document, validate_tab_creation,
 };
 
+use super::creation_machine::{LaunchTarget, OtherMachineLaunch, launch_target};
 use super::terminal_membership::parse_tab_ids;
 use super::{
     MAXIMUM_LEDGER_BYTES, RetainedRequest, SettledRequest, WorkbenchAuthority, WorkbenchGrant,
@@ -52,13 +53,7 @@ pub struct StagedWorkbenchTabCreateMetadata {
     panel_id: WorkbenchPanelId,
     presentation_id: TerminalPresentationId,
     geometry: WorkbenchTerminalGeometry,
-    target: WorkbenchTabCreateTarget,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct WorkbenchTabCreateTarget {
-    worker_id: WorkerId,
-    path: WorkbenchDirectoryPath,
+    target: LaunchTarget,
 }
 
 impl StagedWorkbenchTabCreateMetadata {
@@ -92,9 +87,11 @@ impl StagedWorkbenchTabCreateMetadata {
         self.geometry
     }
 
+    /// The Worker the terminal starts on and the folder it starts in there, none for that
+    /// Worker's home.
     #[must_use]
-    pub fn workspace_launch(&self) -> (&WorkerId, &WorkbenchDirectoryPath) {
-        (&self.target.worker_id, &self.target.path)
+    pub fn workspace_launch(&self) -> (&WorkerId, Option<&WorkbenchDirectoryPath>) {
+        (&self.target.worker_id, self.target.path.as_ref())
     }
 }
 
@@ -292,6 +289,8 @@ impl<'a> WorkbenchTabCreateAdmission<'a> {
                 automatic_label,
                 binding: binding.clone(),
                 launch_program,
+                tab_machine: staged.target.tab_machine.clone(),
+                machine: staged.target.machine.clone(),
             },
             created_group.as_ref(),
         ) {
@@ -483,10 +482,13 @@ impl PreparedWorkbenchTabSettlement<'_> {
 }
 
 impl WorkbenchAuthority {
+    /// `elsewhere` is the other machine the Server reached for a terminal the command places on a
+    /// machine other than its Workspace's.
     pub fn begin_terminal_tab_create(
         &mut self,
         grant: Option<&WorkbenchGrant>,
         command: WorkbenchCommand,
+        elsewhere: Option<&OtherMachineLaunch>,
     ) -> WorkbenchTabCreateBegin<'_> {
         let authorized = matches!(&command.action, WorkbenchAction::TabCreate { .. })
             && grant.is_some_and(|grant| {
@@ -572,14 +574,16 @@ impl WorkbenchAuthority {
                 ));
             };
             // The Workspace's current directory: where its first terminal stands, otherwise its
-            // primary Directory, always on that Directory's Worker.
-            WorkbenchTabCreateTarget {
-                worker_id: directory.worker_id.clone(),
-                path: workspace
-                    .terminal_directory
-                    .clone()
-                    .unwrap_or_else(|| directory.path.clone()),
-            }
+            // primary Directory, on that Directory's Worker; or the other machine reached for it.
+            let Some(target) =
+                launch_target(snapshot, &command.action, workspace, directory, elsewhere)
+            else {
+                return WorkbenchTabCreateBegin::Ready(result(
+                    &command,
+                    unavailable(WorkbenchCommandUnavailableReason::ServerBusy),
+                ));
+            };
+            target
         };
         // An open Context Close fences every membership change in its
         // Terminal Context: a new member would invalidate the captured

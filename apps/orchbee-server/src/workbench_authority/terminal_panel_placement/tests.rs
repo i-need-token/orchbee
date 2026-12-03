@@ -96,6 +96,7 @@ fn split(
                 options: Default::default(),
             },
         ),
+        None,
     ) else {
         panic!("panel split admission")
     };

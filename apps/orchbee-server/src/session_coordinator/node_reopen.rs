@@ -1,11 +1,11 @@
 //! Prepares and settles the terminals the Session starts again on a remote node once a Worker of
-//! that node serves: each Presentation of the node's Workspaces left unbound is reserved a terminal
-//! on that Worker and bound to it under the Session gate, as a restore binds one, and each that
-//! still shows a terminal the node's Host no longer runs is replaced by a fresh Presentation bound
-//! to the new one, whose old binding retires. Each launch settles as a restored one does. While a
-//! stop recorded for a terminal of the node still waits, nothing is reopened there, since that
-//! terminal may still run and no Presentation names it. It sends nothing to a Worker and never
-//! decides when a node serves.
+//! that node serves: each Presentation whose terminal runs on that machine left unbound is reserved
+//! a terminal on that Worker and bound to it under the Session gate, as a restore binds one, and
+//! each that still shows a terminal the node's Host no longer runs is replaced by a fresh
+//! Presentation bound to the new one, whose old binding retires. Each launch settles as a restored
+//! one does. While a stop recorded for a terminal of the node still waits, nothing is reopened
+//! there, since that terminal may still run and no Presentation names it. It sends nothing to a
+//! Worker and never decides when a node serves.
 
 use super::{PostcommitCoordinationError, SessionCoordinator};
 use crate::terminal_coordinator::{Completion, CreateInputs, PendingOperation, WorkerPlacement};
@@ -37,20 +37,22 @@ impl PendingNodeReopen {
 }
 
 impl SessionCoordinator {
-    /// Each remote node, by its machine and Worker, whose Workspaces keep a Presentation the
-    /// Session starts a terminal for there once that node serves.
-    pub(crate) fn nodes_to_reopen(&self) -> Vec<(WorkbenchMachineId, WorkerId)> {
+    /// Each remote machine some unbound Presentation runs its terminal on, which the Session starts
+    /// there again once that machine's node serves, with the Worker id the Session's Directories
+    /// name for that node, if any.
+    pub(crate) fn nodes_to_reopen(&self) -> Vec<(WorkbenchMachineId, Option<WorkerId>)> {
         self.workbench
             .as_ref()
             .map(orchbee_server::WorkbenchAuthority::nodes_to_reopen)
             .unwrap_or_default()
     }
 
-    /// The unbound Presentations of the Workspaces the remote node of `worker` serves, and those
-    /// that still show a terminal its Host no longer runs, each to be started there again; none
-    /// while a stop recorded for a terminal of that node still waits.
+    /// The unbound Presentations whose terminals run on `machine`, whose node's Worker connects as
+    /// `worker`, and those that still show a terminal its Host no longer runs, each to be started
+    /// there again; none while a stop recorded for a terminal of that node still waits.
     pub(crate) fn node_reopen_targets(
         &self,
+        machine: &WorkbenchMachineId,
         worker: orchbee_capability_node_protocol::WorkerId,
     ) -> io::Result<Vec<WorkbenchRestoreTarget>> {
         if self.terminals.holds_recorded_stop(worker) {
@@ -67,7 +69,7 @@ impl SessionCoordinator {
         self.workbench
             .as_ref()
             .ok_or_else(|| io::Error::other("Workbench unavailable"))?
-            .node_restoration_targets(&owner, &gone)
+            .node_restoration_targets(machine, &owner, &gone)
             .map_err(io::Error::other)
     }
 

@@ -34,9 +34,17 @@ impl LocalTerminalService {
         expiry: Option<LeaseExpiresAtUnixMilliseconds>,
         capture: LaunchCapture,
     ) -> Result<WorkbenchCommandResult, PostcommitCoordinationError> {
-        let unreached = self.reach_context_node(&command);
+        // A terminal on a machine other than its Workspace's reaches that machine instead.
+        let elsewhere = match self.other_machine(&command.action) {
+            Ok(elsewhere) => elsewhere,
+            Err(reason) => return Ok(unavailable(&command, reason)),
+        };
+        let unreached = elsewhere
+            .is_none()
+            .then(|| self.reach_context_node(&command))
+            .flatten();
         super::remote_nodes::answered_unreached(
-            self.create_terminal_tab(command, candidate, expiry, capture),
+            self.create_terminal_tab(command, candidate, expiry, capture, elsewhere),
             unreached,
         )
     }
@@ -47,6 +55,7 @@ impl LocalTerminalService {
         candidate: Option<RequestId>,
         expiry: Option<LeaseExpiresAtUnixMilliseconds>,
         capture: LaunchCapture,
+        elsewhere: Option<orchbee_server::OtherMachineLaunch>,
     ) -> Result<WorkbenchCommandResult, PostcommitCoordinationError> {
         let (prepared, handle) = {
             let Ok(workers) = self.workers.lock() else {
@@ -61,9 +70,9 @@ impl LocalTerminalService {
                     WorkbenchCommandUnavailableReason::ServerBusy,
                 ));
             };
-            let handle = creation_handle(&workers, &coordinator, &command);
+            let handle = creation_handle(&workers, &coordinator, &command, elsewhere.as_ref());
             let inputs = CreateInputs::admitted_by(candidate, expiry, handle.as_ref(), capture);
-            let prepared = coordinator.prepare_terminal_tab_create(command, inputs);
+            let prepared = coordinator.prepare_terminal_tab_create(command, inputs, elsewhere);
             (prepared, handle)
         };
         self.dispatch_terminal_tab_create(prepared, handle)

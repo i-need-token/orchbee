@@ -1,10 +1,12 @@
 //! Retained per-Presentation directory intent and kept output; physical observation admission
-//! belongs to the Session. A Presentation of a remote node's Workspace keeps only its output, in
-//! the folder it retained, else its Workspace's folder on the machine.
+//! belongs to the Session. A Presentation whose terminal runs on a remote machine keeps only its
+//! output, in the folder it retained, else its Workspace's folder when its Workspace is on that
+//! machine; one with neither keeps nothing and starts again in that machine's home.
 use super::super::terminal_membership::visit_panel_presentations;
 use super::{WorkbenchAuthority, WorkbenchCheckpointError as Error};
 use orchbee_workbench_protocol::{
-    PresentationBinding, Snapshot, TerminalPresentationId, WorkbenchDirectoryPath, WorkerId,
+    PresentationBinding, Snapshot, TerminalPresentationId, WorkbenchDirectoryPath,
+    WorkbenchPlacement, WorkerId,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -87,7 +89,7 @@ pub(super) fn capture(
                     path: authority
                         .restart_directories
                         .get(&id)
-                        .unwrap_or(folder)
+                        .or(folder.as_ref())?
                         .clone(),
                     presentation_id: id,
                     output: Some(output),
@@ -124,18 +126,25 @@ fn captured(
         .and_then(|(_, token)| (*token != 0).then_some(OutputToken(*token)))
 }
 
-/// The Workspace folder on its machine of each Presentation in a remote node's Workspace.
-fn node_folders(snapshot: &Snapshot) -> BTreeMap<TerminalPresentationId, WorkbenchDirectoryPath> {
+/// Each Presentation whose terminal runs on a remote machine, with its Workspace's folder there
+/// when its Workspace is on that machine.
+fn node_folders(
+    snapshot: &Snapshot,
+) -> BTreeMap<TerminalPresentationId, Option<WorkbenchDirectoryPath>> {
     let mut folders = BTreeMap::new();
     for context in &snapshot.terminal_contexts {
-        let Some(directory) =
-            super::restore::node_directory(snapshot, &context.terminal_context_id)
-        else {
-            continue;
-        };
+        let workspace = snapshot
+            .navigation
+            .context_placement(&context.terminal_context_id);
+        let directory = super::restore::node_directory(snapshot, &context.terminal_context_id);
         for tab in &context.tabs {
             visit_panel_presentations(&tab.root, &mut |_, presentation| {
-                folders.insert(presentation.presentation_id.clone(), directory.path.clone());
+                if let WorkbenchPlacement::Machine(machine) = presentation.placement(&workspace) {
+                    let folder = directory
+                        .filter(|directory| directory.machine.as_ref() == Some(&machine))
+                        .map(|directory| directory.path.clone());
+                    folders.insert(presentation.presentation_id.clone(), folder);
+                }
             });
         }
     }

@@ -213,6 +213,7 @@ pub(super) fn parse(
                 } else {
                     30_000
                 },
+                machine: None,
             },
         })),
         format: options.format.unwrap_or(OutputFormat::Text),

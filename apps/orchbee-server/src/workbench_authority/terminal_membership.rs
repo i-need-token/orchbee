@@ -172,6 +172,7 @@ pub(super) fn append_simple_tab(
     binding: PresentationBinding,
 ) {
     context.tabs.push(orchbee_workbench_protocol::Tab {
+        machine: None,
         automatic_label,
         tab_id: ids.tab_id.clone(),
         label: label.to_owned(),
@@ -180,6 +181,7 @@ pub(super) fn append_simple_tab(
         root: PanelNode::Panel {
             panel_id: ids.panel_id.clone(),
             primary_presentation: Presentation {
+                machine: None,
                 custom_label: None,
                 presentation_id: ids.presentation_id.clone(),
                 label: label.to_owned(),

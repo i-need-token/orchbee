@@ -67,18 +67,30 @@ A `workspace.launch` whose options name `machine` places the Workspace on that m
 node: the node's Worker validates the directory and creates the first terminal, and the committed
 Directory names the machine and that Worker. The Server reaches the node before validation and
 starts it when none serves, connecting the machine first when it is not online; a node that cannot
-serve, or a Server that runs no remote nodes, reports `no-compatible-worker`. Every later terminal
-the Workspace starts, for a Tab, split, Panel, child terminal, restore or a Tab's duplicate,
-reaches the same node and runs on its Worker, as the Directory's exact Worker constraint requires,
-and is refused the same way when it cannot serve.
+serve, or a Server that runs no remote nodes, reports `no-compatible-worker`. A later terminal runs
+on the machine its creation names, else on its parent's: a new Tab on its Workspace's, a Tab's
+duplicate on its source Tab's, a split on its Tab's, and a child terminal on its Panel's primary
+terminal's. One on its Workspace's machine reaches that Workspace's node, or runs on this
+computer's Worker, as the Directory's exact Worker constraint requires. One elsewhere reaches that
+machine's node, or this computer's Worker, outside every gate, and starts in the Workspace's folder
+at the same place under that machine's home, else in the same folder where that machine has it,
+else in its home; a creation that names its own folder starts there. It records the machine on its
+Presentation, and a Tab created there records it on the Tab, each only while it differs from the
+Workspace's; a Panel moved to another Workspace keeps its terminals where they run, naming each
+machine that differs from its new Workspace's. A machine whose node cannot serve refuses the
+creation the same way, and a placement that changed while the machine was reached refuses it as
+`server-busy`.
 A machine a person disconnected, whose connect the hub refuses as `disabled-machine`, is never
 connected for a node: the launch or creation reports `machine-disconnected` instead, to a Client
 whose handshake answer lists that capability, which says how to connect the machine in the TUI,
 Desktop and CLI alike. A checkpoint keeps the node's Directory, with its
-machine and Worker, and none of its terminals' bindings or observations: a restart binds again the
-terminals the [binding record](workbench-checkpoint.md#binding-record) keeps running there and
-starts the others there again once the node serves, as
-[remote node loss](../README.md#remote-node-loss) states.
+machine and Worker, each Tab's and Presentation's machine, and none of the node terminals' bindings
+or observations: a restart binds again the terminals the
+[binding record](workbench-checkpoint.md#binding-record) keeps running on each machine and starts
+the others there again once that machine's node serves, as
+[remote node loss](../README.md#remote-node-loss) states; a node no Directory names is reached under
+a fresh Worker id. A terminal of a Workspace on another machine starts again in its own machine's
+home, or on this computer in the folder it was last seen in.
 
 ## Correctness and evidence
 

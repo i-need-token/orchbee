@@ -134,6 +134,7 @@ fn pending_create(
                 Some(worker()),
                 LaunchCapture::absent(),
             ),
+            None,
         )
     else {
         panic!("pending Create")
@@ -378,6 +379,7 @@ fn moved_pending_workspace_create_settles_after_close_at_its_original_revision_a
         .prepare_terminal_tab_create(
             create,
             CreateInputs::new(None, None, None, LaunchCapture::absent()),
+            None,
         )
     else {
         panic!("Create replay")

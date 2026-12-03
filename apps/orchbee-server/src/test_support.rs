@@ -146,7 +146,7 @@ impl WorkbenchFixture for WorkbenchAuthority {
         };
         let grant =
             WorkbenchGrant::manage_navigation_and_terminal_create(self.session_id().clone());
-        let admission = match self.begin_terminal_tab_create(Some(&grant), command) {
+        let admission = match self.begin_terminal_tab_create(Some(&grant), command, None) {
             WorkbenchTabCreateBegin::Admitted(admission) => admission,
             WorkbenchTabCreateBegin::Ready(result) => return Err(result),
         };

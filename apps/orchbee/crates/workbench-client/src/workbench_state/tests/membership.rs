@@ -90,6 +90,7 @@ fn removal_tab(index: usize) -> Tab {
     let seed = 5_000 + u128::try_from(index).unwrap() * 10;
     let label = (index + 1).to_string();
     Tab {
+        machine: None,
         automatic_label: false,
         group_id: None,
         label: label.clone(),
@@ -98,6 +99,7 @@ fn removal_tab(index: usize) -> Tab {
             child_presentations: Vec::new(),
             panel_id: panel_id(seed + 1),
             primary_presentation: Presentation {
+                machine: None,
                 custom_label: None,
                 binding: Some(PresentationBinding {
                     terminal_id: terminal_id(seed + 4),

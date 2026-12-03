@@ -89,7 +89,7 @@ pub(super) fn fixture(count: u128) -> (WorkbenchAuthority, WorkbenchGrant) {
     for index in 1..count {
         let command = create_command(&authority, 500 + index, &format!("tab {index}"));
         let WorkbenchTabCreateBegin::Admitted(admission) =
-            authority.begin_terminal_tab_create(Some(&grant), command)
+            authority.begin_terminal_tab_create(Some(&grant), command, None)
         else {
             panic!("Create admission")
         };
@@ -499,7 +499,7 @@ fn create_and_move_entrypoints_cannot_replay_close_without_its_lifecycle_grant()
     let other_grant =
         WorkbenchGrant::manage_navigation_and_terminal_create(authority.session_id().clone());
     assert!(matches!(
-        authority.begin_terminal_tab_create(Some(&other_grant), close.clone()),
+        authority.begin_terminal_tab_create(Some(&other_grant), close.clone(), None),
         WorkbenchTabCreateBegin::Ready(WorkbenchCommandResult {
             outcome: WorkbenchCommandOutcome::Denied {},
             ..

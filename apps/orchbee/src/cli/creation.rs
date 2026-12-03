@@ -30,7 +30,15 @@ pub(crate) fn run_parsed(
         Some(crate::invocation::program::ParsedLaunch::Path { .. })
     );
     match command.clone().into_resolved(format) {
-        Ok(command) => {
+        Ok(mut command) => {
+            if let Some(selector) = command.machine.take() {
+                match super::machines::routing::placement(&selector) {
+                    Ok(machine) => command.options.machine = Some(machine),
+                    Err(refusal) => {
+                        return super::machines::routing::refused(refusal, format, locale);
+                    }
+                }
+            }
             let output = route.run(&command, format, locale);
             super::launch_receipt::annotate(
                 output,

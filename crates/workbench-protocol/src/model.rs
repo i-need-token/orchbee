@@ -51,7 +51,18 @@ pub struct Presentation {
     /// never persisted or carried across a rebinding.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub launch_program: Option<crate::PresentationLaunchProgram>,
+    /// Where its terminal runs, present only while that differs from its Workspace's machine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine: Option<crate::WorkbenchPlacement>,
     pub presentation_id: TerminalPresentationId,
+}
+
+impl Presentation {
+    /// Where its terminal runs: its own machine, else `workspace`, its Workspace's.
+    #[must_use]
+    pub fn placement(&self, workspace: &crate::WorkbenchPlacement) -> crate::WorkbenchPlacement {
+        self.machine.clone().unwrap_or_else(|| workspace.clone())
+    }
 }
 
 /// The Server's committed fact that a Presentation's terminal never started. A creation failure
@@ -241,12 +252,23 @@ pub struct Tab {
     pub automatic_label: bool,
     pub group_id: Option<WorkbenchTabGroupId>,
     pub label: String,
+    /// Where its new Panels place their terminals, present only while that differs from its
+    /// Workspace's machine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine: Option<crate::WorkbenchPlacement>,
     pub pinned: bool,
     pub root: PanelNode,
     pub tab_id: WorkbenchTabId,
 }
 
 impl Tab {
+    /// Where its new Panels place their terminals: its own machine, else `workspace`, its
+    /// Workspace's.
+    #[must_use]
+    pub fn placement(&self, workspace: &crate::WorkbenchPlacement) -> crate::WorkbenchPlacement {
+        self.machine.clone().unwrap_or_else(|| workspace.clone())
+    }
+
     /// Effective name at a zero-based position in the owning terminal context.
     #[must_use]
     pub fn display_label(&self, position: usize) -> std::borrow::Cow<'_, str> {

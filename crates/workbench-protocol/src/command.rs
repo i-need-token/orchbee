@@ -1797,7 +1797,6 @@ fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
                 || (options.plugin_context.is_some() && options.plugin_panel.is_none())
                 || (options.plugin_panel.is_some() && (launch.is_some() || profile.is_some()))
                 || (options.plugin_panel.is_some() && options.agent_start.is_some())
-                || options.machine.is_some()
         }
         WorkbenchAction::WorkspaceLaunch {
             launch,
@@ -1809,17 +1808,20 @@ fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
                 || options.plugin_context.is_some()
                 || (launch.is_some() && profile.is_some())
         }
-        // A new child's selector belongs to its target.
+        // A new child's selector belongs to its target, and an unbound Presentation starts on its
+        // own machine.
         WorkbenchAction::PanelCreateTerminal {
             launch,
             profile,
             options,
+            target,
             ..
         } => {
             options.plugin_panel.is_some()
                 || options.plugin_context.is_some()
                 || options.agent_start.is_some()
-                || options.machine.is_some()
+                || (options.machine.is_some()
+                    && !matches!(target, WorkbenchPanelTerminalTarget::Child { .. }))
                 || (launch.is_some() && profile.is_some())
         }
         // Only launch-bearing actions expose mutually exclusive program/profile/plugin selectors.

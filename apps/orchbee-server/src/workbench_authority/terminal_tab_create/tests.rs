@@ -89,7 +89,7 @@ fn commit(
     CommittedWorkbenchTabCreateMetadata,
 ) {
     let WorkbenchTabCreateBegin::Admitted(admission) =
-        authority.begin_terminal_tab_create(Some(grant), command)
+        authority.begin_terminal_tab_create(Some(grant), command, None)
     else {
         panic!("expected admission")
     };
@@ -163,7 +163,7 @@ fn assert_retained_rejection(
     let ledger_len = authority.ledger.len();
     let ledger_bytes = authority.ledger_bytes;
     let WorkbenchTabCreateBegin::Ready(first) =
-        authority.begin_terminal_tab_create(Some(grant), command.clone())
+        authority.begin_terminal_tab_create(Some(grant), command.clone(), None)
     else {
         panic!("rejected command was admitted")
     };
@@ -182,7 +182,7 @@ fn assert_retained_rejection(
 
     let retained_bytes = authority.ledger_bytes;
     let WorkbenchTabCreateBegin::Ready(replay) =
-        authority.begin_terminal_tab_create(Some(grant), command)
+        authority.begin_terminal_tab_create(Some(grant), command, None)
     else {
         panic!("retained rejection replay was admitted")
     };
@@ -230,14 +230,14 @@ fn configured_workspace_stages_exact_directory_and_commits_only_its_context() {
     let request = command(4, 0, context_id.clone(), "workspace tab", geometry(80));
 
     let WorkbenchTabCreateBegin::Admitted(admission) =
-        authority.begin_terminal_tab_create(Some(&grant), request)
+        authority.begin_terminal_tab_create(Some(&grant), request, None)
     else {
         panic!("configured Workspace was not admitted")
     };
 
     assert_eq!(
         admission.staged_metadata().workspace_launch(),
-        (&worker_id, &path)
+        (&worker_id, Some(&path))
     );
 
     let WorkbenchTabCreatePreparation::Prepared(prepared) = admission.finish(binding(20), None)
@@ -276,14 +276,14 @@ fn workspace_tab_starts_where_its_first_terminal_stands() {
     let request = command(4, 0, context_id, "workspace tab", geometry(80));
 
     let WorkbenchTabCreateBegin::Admitted(admission) =
-        authority.begin_terminal_tab_create(Some(&grant), request)
+        authority.begin_terminal_tab_create(Some(&grant), request, None)
     else {
         panic!("configured Workspace was not admitted")
     };
 
     assert_eq!(
         admission.staged_metadata().workspace_launch(),
-        (&worker_id, &moved)
+        (&worker_id, Some(&moved))
     );
 }
 
@@ -383,7 +383,7 @@ fn commit_publishes_exact_simple_tab_and_pending_then_final_replay_is_fixed() {
     assert!(child_presentations.is_empty());
 
     let WorkbenchTabCreateBegin::Ready(pending_replay) =
-        authority.begin_terminal_tab_create(Some(&grant), request.clone())
+        authority.begin_terminal_tab_create(Some(&grant), request.clone(), None)
     else {
         panic!("expected pending replay")
     };
@@ -408,7 +408,7 @@ fn commit_publishes_exact_simple_tab_and_pending_then_final_replay_is_fixed() {
     ));
     let final_result = prepared.commit();
     let WorkbenchTabCreateBegin::Ready(final_replay) =
-        authority.begin_terminal_tab_create(Some(&grant), request)
+        authority.begin_terminal_tab_create(Some(&grant), request, None)
     else {
         panic!("expected final replay")
     };
@@ -457,7 +457,7 @@ fn exact_pending_replay_and_every_semantic_difference_conflict_without_mutation(
 
     for different in differences {
         let WorkbenchTabCreateBegin::Ready(result) =
-            authority.begin_terminal_tab_create(Some(&grant), different)
+            authority.begin_terminal_tab_create(Some(&grant), different, None)
         else {
             panic!("conflicting identity was admitted")
         };
@@ -502,7 +502,7 @@ fn full_entry_ledger_still_replays_and_conflicts_before_refusing_a_new_tab_creat
     let ledger_bytes = authority.ledger_bytes;
 
     let WorkbenchTabCreateBegin::Ready(replay) =
-        authority.begin_terminal_tab_create(Some(&grant), original.clone())
+        authority.begin_terminal_tab_create(Some(&grant), original.clone(), None)
     else {
         panic!("exact pending replay was blocked by ledger count")
     };
@@ -517,7 +517,7 @@ fn full_entry_ledger_still_replays_and_conflicts_before_refusing_a_new_tab_creat
     };
     *label = WorkbenchLabel::parse("different").unwrap();
     let WorkbenchTabCreateBegin::Ready(conflict_result) =
-        authority.begin_terminal_tab_create(Some(&grant), conflict)
+        authority.begin_terminal_tab_create(Some(&grant), conflict, None)
     else {
         panic!("same-identity conflict was blocked by ledger count")
     };
@@ -538,7 +538,7 @@ fn full_entry_ledger_still_replays_and_conflicts_before_refusing_a_new_tab_creat
     );
     new_request.session_id = SessionId::parse(&identity(101)).unwrap();
     let WorkbenchTabCreateBegin::Ready(full) =
-        authority.begin_terminal_tab_create(Some(&grant), new_request)
+        authority.begin_terminal_tab_create(Some(&grant), new_request, None)
     else {
         panic!("new command was admitted at the ledger entry limit")
     };
@@ -561,7 +561,7 @@ fn full_byte_ledger_refuses_pending_reservation_without_committing_membership() 
     // Boundary injection: pending size is known only after the runtime binding is supplied.
     authority.ledger_bytes = MAXIMUM_LEDGER_BYTES;
     let WorkbenchTabCreateBegin::Admitted(admission) =
-        authority.begin_terminal_tab_create(Some(&grant), request)
+        authority.begin_terminal_tab_create(Some(&grant), request, None)
     else {
         panic!("byte capacity was interpreted before pending-result prebuild")
     };
@@ -588,13 +588,13 @@ fn combined_grant_precedes_retirement_and_settlement_remains_valid_after_retirem
     let navigation_only = WorkbenchGrant::manage_navigation(authority.session_id().clone());
 
     let WorkbenchTabCreateBegin::Ready(denied) =
-        authority.begin_terminal_tab_create(Some(&navigation_only), request.clone())
+        authority.begin_terminal_tab_create(Some(&navigation_only), request.clone(), None)
     else {
         panic!("navigation grant admitted terminal creation")
     };
     assert_eq!(denied.outcome, WorkbenchCommandOutcome::Denied {});
     let WorkbenchTabCreateBegin::Ready(unavailable_result) =
-        authority.begin_terminal_tab_create(Some(&grant), request.clone())
+        authority.begin_terminal_tab_create(Some(&grant), request.clone(), None)
     else {
         panic!("retired authority admitted replay")
     };
@@ -615,7 +615,7 @@ fn combined_grant_precedes_retirement_and_settlement_remains_valid_after_retirem
         }
     ));
     let WorkbenchTabCreateBegin::Ready(still_retired) =
-        authority.begin_terminal_tab_create(Some(&grant), request)
+        authority.begin_terminal_tab_create(Some(&grant), request, None)
     else {
         panic!("retirement was cleared")
     };
@@ -816,7 +816,7 @@ fn transient_runtime_refusal_is_unretained_and_composition_failure_only_retires_
         let request = tab_command(&authority, 1, 0, "one");
         let before = authority.projection.snapshot().clone();
         let WorkbenchTabCreateBegin::Admitted(admission) =
-            authority.begin_terminal_tab_create(Some(&grant), request)
+            authority.begin_terminal_tab_create(Some(&grant), request, None)
         else {
             panic!("expected admission")
         };
@@ -834,7 +834,7 @@ fn transient_runtime_refusal_is_unretained_and_composition_failure_only_retires_
     let request = tab_command(&authority, 1, 0, "one");
     let before = authority.projection.snapshot().clone();
     let WorkbenchTabCreateBegin::Admitted(admission) =
-        authority.begin_terminal_tab_create(Some(&grant), request)
+        authority.begin_terminal_tab_create(Some(&grant), request, None)
     else {
         panic!("expected admission")
     };
@@ -934,7 +934,7 @@ fn dropped_admission_and_prepared_plan_leave_projection_cursor_and_ledger_unchan
     let before = authority.projection.snapshot().clone();
     let cursor = authority.last_identity;
     let WorkbenchTabCreateBegin::Admitted(admission) =
-        authority.begin_terminal_tab_create(Some(&grant), request.clone())
+        authority.begin_terminal_tab_create(Some(&grant), request.clone(), None)
     else {
         panic!("expected admission")
     };
@@ -944,7 +944,7 @@ fn dropped_admission_and_prepared_plan_leave_projection_cursor_and_ledger_unchan
     assert!(authority.ledger.is_empty());
 
     let WorkbenchTabCreateBegin::Admitted(admission) =
-        authority.begin_terminal_tab_create(Some(&grant), request)
+        authority.begin_terminal_tab_create(Some(&grant), request, None)
     else {
         panic!("expected admission")
     };
@@ -1031,7 +1031,7 @@ fn run_trace(steps: &[TraceStep]) -> Result<(), String> {
                 let request_id = next_request;
                 next_request += 1;
                 let request = trace_command(&authority, request_id, selector);
-                match authority.begin_terminal_tab_create(Some(&grant), request.clone()) {
+                match authority.begin_terminal_tab_create(Some(&grant), request.clone(), None) {
                     WorkbenchTabCreateBegin::Ready(response) => require_trace(
                         authority.retired
                             && response.outcome
@@ -1066,7 +1066,7 @@ fn run_trace(steps: &[TraceStep]) -> Result<(), String> {
                         .get(&request_id)
                         .ok_or("replay selection disappeared")?;
                     let WorkbenchTabCreateBegin::Ready(response) =
-                        authority.begin_terminal_tab_create(Some(&grant), request.clone())
+                        authority.begin_terminal_tab_create(Some(&grant), request.clone(), None)
                     else {
                         return Err("exact replay was admitted twice".to_owned());
                     };
@@ -1105,7 +1105,7 @@ fn run_trace(steps: &[TraceStep]) -> Result<(), String> {
                         *label = WorkbenchLabel::parse("different").unwrap();
                     }
                     let WorkbenchTabCreateBegin::Ready(response) =
-                        authority.begin_terminal_tab_create(Some(&grant), request)
+                        authority.begin_terminal_tab_create(Some(&grant), request, None)
                     else {
                         return Err("semantic conflict was admitted".to_owned());
                     };
@@ -1152,7 +1152,7 @@ fn run_trace(steps: &[TraceStep]) -> Result<(), String> {
                     let actual_bytes = authority.ledger_bytes;
                     authority.ledger_bytes = MAXIMUM_LEDGER_BYTES;
                     let WorkbenchTabCreateBegin::Admitted(admission) =
-                        authority.begin_terminal_tab_create(Some(&grant), request)
+                        authority.begin_terminal_tab_create(Some(&grant), request, None)
                     else {
                         return Err(
                             "byte boundary was rejected before final-table sizing".to_owned()
@@ -1332,7 +1332,7 @@ fn workspace_launch_commits_one_revision_and_replays_pending_and_failed_terminal
         admission.staged_metadata().workspace_launch(),
         (
             &worker,
-            &WorkbenchDirectoryPath::parse(r"C:\project space").unwrap()
+            Some(&WorkbenchDirectoryPath::parse(r"C:\project space").unwrap())
         )
     );
     let WorkbenchTabCreatePreparation::Prepared(prepared) = admission.finish(binding(900), None)

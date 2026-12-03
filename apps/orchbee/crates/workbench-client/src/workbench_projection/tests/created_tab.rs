@@ -64,6 +64,8 @@ fn placed_creation_receipt_rejects_extra_writes_wrong_position_and_reused_group_
                     "pwsh.exe",
                 )
                 .ok(),
+                tab_machine: None,
+                machine: None,
             },
             matches!(placement, TabCreationPlacement::NewGroup {}).then_some(&group_id(801)),
         )

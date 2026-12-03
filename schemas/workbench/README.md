@@ -83,7 +83,10 @@ contains:
 
 Each Directory carries its typed identity, exact Worker identity, and an absolute local-platform UTF-8 path.
 A Directory that a remote node serves also carries optional `machine`, the machine of the Session's
-own catalog whose node Worker `workerId` names; it is absent for a Directory on this computer.
+own catalog whose node Worker `workerId` names; it is absent for a Directory on this computer. A
+Tab carries optional `machine` while it places new terminals on a machine other than its
+Workspace's, and a Presentation while its terminal runs on one: `local` for this computer, or a
+machine of the Session's own catalog. Absent, either takes its Workspace's machine.
 Each Workspace carries required nullable `projectId` and primary Directory references. Project
 membership is optional organization; the primary Directory resolves in the global Directory pool.
 The projection contains labels but no directory discovery or mutation policy, terminal content,
@@ -793,11 +796,15 @@ The matched private notification message requires nullable `position`: null dele
 
 The command launch-options schema admits a bounded `pluginPanel` selector only on `tab.create` and `panel.split`, excluding explicit launch/profile fields. Rust and TypeScript share selector and conflict cases in the command conformance corpus. This is a matched-cohort extension; it does not add a new wire kind or admit child/Workspace plugin launches.
 
-The same launch options admit nullable `machine`, a machine of the Session's own catalog, only on
-`workspace.launch`: the Server validates the directory and starts the Workspace's terminals on that
-machine's remote node instead of this computer, and commits the Directory with that `machine`. Tab,
-split and Panel terminal creations refuse it, since their terminals run where their Workspace's
-Directory does. The Workspace launch and the refusals live in the
+The same launch options admit nullable `machine`, `local` for this computer or a machine of the
+Session's own catalog. On `workspace.launch` the Server validates the directory and starts the
+Workspace's terminals on that machine's remote node instead of this computer, and commits the
+Directory with that `machine`; without it the Workspace runs on this computer. On `tab.create`,
+`panel.split` and a `child` `panel.create-terminal` it names where the new terminal runs, which a
+Client sends only to a Server that lists `machine-placement`; without it the terminal takes its
+parent's machine: a new Tab its Workspace's, a copy its source Tab's, a split its Tab's and a child
+its Panel's primary terminal's. An `unbound` target refuses it, since that Presentation starts again
+on its own machine. The cases live in the
 [machine corpus](v1/workbench-command-machine-conformance-v1.json), which both command bindings
 check, so the sealed command corpus keeps its bytes.
 

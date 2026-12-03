@@ -240,6 +240,7 @@ pub(in crate::local_terminal_service) fn open_member(
             Some(worker),
             LaunchCapture::absent(),
         ),
+        None,
     ) else {
         panic!("Workspace tab dispatch expected")
     };

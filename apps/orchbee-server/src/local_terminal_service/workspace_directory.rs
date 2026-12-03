@@ -241,7 +241,8 @@ fn validate_observation(
     }
 }
 
-fn validation_identity() -> Option<OperationId> {
+/// A fresh identity for one directory validation.
+pub(super) fn validation_identity() -> Option<OperationId> {
     let mut bytes = [0_u8; 16];
     getrandom::fill(&mut bytes).ok()?;
     OperationId::from_bytes(bytes).ok()

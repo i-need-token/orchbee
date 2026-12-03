@@ -154,6 +154,7 @@ fn pending_create(
                 Some(worker()),
                 LaunchCapture::absent(),
             ),
+            None,
         )
     else {
         panic!("pending Create")

@@ -163,6 +163,7 @@ fn strict_membership_rejects_a_non_head_child_presentation_or_unbound_member() {
         };
         if child {
             child_presentations.push(Presentation {
+                machine: None,
                 custom_label: None,
                 presentation_id: TerminalPresentationId::parse(&identity(8)).unwrap(),
                 label: "child".to_owned(),
@@ -211,6 +212,7 @@ fn panel_presentation_visitor_is_depth_first_primary_then_children() {
             PanelSlot {
                 node: PanelNode::Panel {
                     child_presentations: vec![Presentation {
+                        machine: None,
                         custom_label: None,
                         binding: None,
                         label: "left-child".to_owned(),
@@ -222,6 +224,7 @@ fn panel_presentation_visitor_is_depth_first_primary_then_children() {
                     }],
                     panel_id: WorkbenchPanelId::parse(&identity(102)).unwrap(),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         binding: Some(binding()),
                         label: "left-primary".to_owned(),
@@ -239,6 +242,7 @@ fn panel_presentation_visitor_is_depth_first_primary_then_children() {
                     child_presentations: Vec::new(),
                     panel_id: WorkbenchPanelId::parse(&identity(106)).unwrap(),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         binding: None,
                         label: "right-primary".to_owned(),
@@ -288,6 +292,7 @@ fn tree_membership_collects_split_primary_leaves_for_the_workspace() {
                     child_presentations: Vec::new(),
                     panel_id: WorkbenchPanelId::parse(&identity(102)).unwrap(),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         binding: Some(binding()),
                         label: "left".to_owned(),
@@ -305,6 +310,7 @@ fn tree_membership_collects_split_primary_leaves_for_the_workspace() {
                     child_presentations: Vec::new(),
                     panel_id: WorkbenchPanelId::parse(&identity(105)).unwrap(),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
                             terminal_id: TerminalId::parse(&identity(82)).unwrap(),
@@ -380,6 +386,7 @@ fn tree_membership_preserves_unbound_layouts_and_enumerates_only_bound_members()
                         child_presentations: Vec::new(),
                         panel_id: WorkbenchPanelId::parse(&identity(105)).unwrap(),
                         primary_presentation: Presentation {
+                            machine: None,
                             custom_label: None,
                             binding: Some(PresentationBinding {
                                 terminal_id: TerminalId::parse(&identity(82)).unwrap(),
@@ -423,6 +430,7 @@ fn tree_membership_preserves_unbound_layouts_and_enumerates_only_bound_members()
                 match case {
                     "unbound leaf" => primary_presentation.binding = None,
                     _ => child_presentations.push(Presentation {
+                        machine: None,
                         custom_label: None,
                         presentation_id: TerminalPresentationId::parse(&identity(130)).unwrap(),
                         label: "child".to_owned(),

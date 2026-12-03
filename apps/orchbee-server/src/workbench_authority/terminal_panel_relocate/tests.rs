@@ -94,6 +94,7 @@ fn create_tab(
                 options: Default::default(),
             },
         ),
+        None,
     ) else {
         panic!("tab create admission")
     };
@@ -146,6 +147,7 @@ fn split(
                 options: Default::default(),
             },
         ),
+        None,
     ) else {
         panic!("panel split admission")
     };
@@ -597,6 +599,7 @@ fn relocate_preserves_the_complete_panel_with_child_presentations() {
                     primary_presentation,
                 } if *panel_id == panel_b => {
                     child_presentations.push(Presentation {
+                        machine: None,
                         custom_label: None,
                         presentation_id: orchbee_workbench_protocol::TerminalPresentationId::parse(
                             &identity(424_242),
@@ -966,6 +969,7 @@ fn a_pending_split_settlement_on_the_moved_leaf_fences_relocate() {
                 options: Default::default(),
             },
         ),
+        None,
     ) else {
         panic!("panel split admission")
     };
@@ -1013,6 +1017,7 @@ fn deep_tree(depth: usize, seed: u128) -> PanelNode {
         return PanelNode::Panel {
             panel_id: WorkbenchPanelId::parse(&identity(seed)).unwrap(),
             primary_presentation: Presentation {
+                machine: None,
                 custom_label: None,
                 presentation_id: orchbee_workbench_protocol::TerminalPresentationId::parse(
                     &identity(seed + 1),
@@ -1038,6 +1043,7 @@ fn deep_tree(depth: usize, seed: u128) -> PanelNode {
                 node: PanelNode::Panel {
                     panel_id: WorkbenchPanelId::parse(&identity(seed + 2)).unwrap(),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         presentation_id: orchbee_workbench_protocol::TerminalPresentationId::parse(
                             &identity(seed + 3),

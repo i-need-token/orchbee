@@ -154,6 +154,7 @@ fn add_terminal_between(
                 Some(worker),
                 LaunchCapture::absent(),
             ),
+            None,
         ) else {
             panic!("Create pending")
         };

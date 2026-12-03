@@ -211,6 +211,7 @@ fn presentation_snapshot() -> Snapshot {
             groups: Vec::new(),
             terminal_context_id: context,
             tabs: vec![Tab {
+                machine: None,
                 automatic_label: false,
                 group_id: None,
                 pinned: false,
@@ -220,6 +221,7 @@ fn presentation_snapshot() -> Snapshot {
                     child_presentations: Vec::new(),
                     panel_id: panel_id(6),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         label: "Terminal".to_owned(),
                         presentation_id: presentation.clone(),
@@ -271,6 +273,7 @@ fn presentation_index_resolves_only_live_panel_identities() {
         unreachable!()
     };
     child_presentations.push(Presentation {
+        machine: None,
         presentation_id: TerminalPresentationId::parse(&hex(43)).unwrap(),
         label: "child".into(),
         custom_label: None,

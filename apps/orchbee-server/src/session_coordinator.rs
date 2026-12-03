@@ -482,8 +482,17 @@ impl SessionCoordinator {
             .map(|authorization| authorization.worker_id())
     }
 
-    /// The Worker of the primary Directory of the Workspace that holds `context`: every terminal
-    /// created in that Workspace runs on it.
+    /// Where `action`'s new terminal runs and where its Workspace stands, as the Workbench places
+    /// it now.
+    pub(crate) fn creation_machine(
+        &self,
+        action: &orchbee_workbench_protocol::WorkbenchAction,
+    ) -> Option<orchbee_server::CreationMachine> {
+        self.workbench.as_ref()?.creation_machine(action)
+    }
+
+    /// The Worker of the primary Directory of the Workspace that holds `context`: the terminals of
+    /// that Workspace's machine run on it.
     pub(crate) fn context_worker(
         &self,
         context: &orchbee_workbench_protocol::WorkbenchTerminalContextId,
@@ -528,20 +537,27 @@ impl SessionCoordinator {
             .clone()
     }
 
-    /// The Worker id the Session's Directories name for `machine`'s remote node, which every Worker
-    /// of that node connects with; none before the Session placed anything there.
+    /// The Worker id every Worker of `machine`'s remote node connects with: the one the Session's
+    /// Directories name for it, else the one a terminal that runs there is bound on; none while the
+    /// Session places nothing there.
     pub(crate) fn machine_worker(
         &self,
         machine: &orchbee_workbench_protocol::WorkbenchMachineId,
     ) -> Option<orchbee_workbench_protocol::WorkerId> {
-        self.workbench
-            .as_ref()?
+        let workbench = self.workbench.as_ref()?;
+        workbench
             .snapshot()
             .navigation
             .directories
             .iter()
             .find(|directory| directory.machine.as_ref() == Some(machine))
             .map(|directory| directory.worker_id.clone())
+            .or_else(|| {
+                workbench
+                    .node_machines()
+                    .into_iter()
+                    .find_map(|(worker, placed)| (placed == *machine).then_some(worker))
+            })
     }
 
     pub(crate) fn viewer_target(

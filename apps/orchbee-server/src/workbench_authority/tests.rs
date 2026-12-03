@@ -142,7 +142,7 @@ fn install_two_tabs(
     let terminal_grant =
         WorkbenchGrant::manage_navigation_and_terminal_create(authority.session_id().clone());
     let WorkbenchTabCreateBegin::Admitted(admission) =
-        authority.begin_terminal_tab_create(Some(&terminal_grant), create)
+        authority.begin_terminal_tab_create(Some(&terminal_grant), create, None)
     else {
         panic!("expected tab create admission")
     };

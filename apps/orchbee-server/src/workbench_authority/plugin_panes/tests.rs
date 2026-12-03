@@ -284,7 +284,7 @@ fn admission_witness(root: PathBuf) {
     }))
     .unwrap();
     assert!(
-        matches!(authority.begin_terminal_tab_create(None, command.clone()), WorkbenchTabCreateBegin::Ready(result) if matches!(result.outcome, WorkbenchCommandOutcome::Denied {}))
+        matches!(authority.begin_terminal_tab_create(None, command.clone(), None), WorkbenchTabCreateBegin::Ready(result) if matches!(result.outcome, WorkbenchCommandOutcome::Denied {}))
     );
     let binding = PresentationBinding {
         worker_id: WorkerId::parse(&id(300)).unwrap(),
@@ -293,7 +293,7 @@ fn admission_witness(root: PathBuf) {
     let mut created = None;
     for commit in [false, true] {
         let WorkbenchTabCreateBegin::Admitted(admission) =
-            authority.begin_terminal_tab_create(Some(&grant), command.clone())
+            authority.begin_terminal_tab_create(Some(&grant), command.clone(), None)
         else {
             panic!("admitted")
         };
@@ -330,7 +330,7 @@ fn admission_witness(root: PathBuf) {
         })
         .unwrap();
     assert!(
-        matches!(authority.begin_terminal_tab_create(Some(&grant), command), WorkbenchTabCreateBegin::Ready(result) if matches!(result.outcome, WorkbenchCommandOutcome::TabCreatePending { .. }))
+        matches!(authority.begin_terminal_tab_create(Some(&grant), command, None), WorkbenchTabCreateBegin::Ready(result) if matches!(result.outcome, WorkbenchCommandOutcome::TabCreatePending { .. }))
     );
     let mut snapshot = authority.projection.snapshot().clone();
     let PanelNode::Panel { panel_id, .. } = &mut snapshot.terminal_contexts[0].tabs[0].root else {

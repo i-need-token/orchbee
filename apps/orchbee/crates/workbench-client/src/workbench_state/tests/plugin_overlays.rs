@@ -16,6 +16,7 @@ fn add_leaf(root: &mut PanelNode, seed: u128) {
                     child_presentations: Vec::new(),
                     panel_id: panel_id(seed + 10),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
                             worker_id: worker_id(seed + 11),
@@ -218,6 +219,7 @@ fn overlay_return_preserves_a_bound_child_presentation_through_membership_cleanu
         panic!()
     };
     child_presentations.push(Presentation {
+        machine: None,
         presentation_id: presentation_id(9_000),
         label: "child".into(),
         custom_label: None,

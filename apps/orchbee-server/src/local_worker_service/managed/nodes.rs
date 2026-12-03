@@ -46,8 +46,8 @@ use orchbee_machine_protocol::{
     DisplayName, InstallationId, MachineId, Node, Relay, ResetReason, SessionId,
     WorkerId as NodeWorkerId,
     hub::{
-        Channel, Connect, ConnectFailure, ConnectOutcome, Event, MachineState, Origin, Reply,
-        Request,
+        CapacityOutcome, Channel, Connect, ConnectFailure, ConnectOutcome, Event, MachineState,
+        Origin, Reply, Request,
     },
 };
 use orchbee_workbench_protocol::{WorkbenchMachineId, WorkerId};
@@ -82,6 +82,8 @@ const DISCONNECTED: &str = "disconnected";
 /// How often a start looks whether the node's previous Worker retired; its channel's carry notices
 /// its end within 100 milliseconds.
 const RETIRE_POLL: Duration = Duration::from_millis(20);
+/// How long the hub may take to say where a machine's home folder is.
+const HOME_ASK: Duration = Duration::from_secs(3);
 
 pub(super) struct Nodes {
     target: Target,
@@ -103,6 +105,8 @@ pub(super) struct Nodes {
     workers: Mutex<BTreeMap<MachineId, NodeWorkerId>>,
     /// The Worker each machine's node served last, whose terminals its next Worker adopts.
     served: Mutex<BTreeMap<MachineId, WorkerPlacement>>,
+    /// Each machine's home folder, as it last reported it to the hub.
+    homes: Mutex<BTreeMap<MachineId, String>>,
     /// The machines a person disconnected, as the hub's notices and the starts it refused last
     /// said. Every change of what the terminal runtime says of a machine is made under this lock,
     /// so a late notice or loss never names a node that serves again; the locks of `served` and of
@@ -214,6 +218,7 @@ impl Nodes {
             starts: Mutex::default(),
             workers: Mutex::default(),
             served: Mutex::default(),
+            homes: Mutex::default(),
             disconnected: Mutex::default(),
             returns: Mutex::default(),
             returned: Condvar::new(),
@@ -526,7 +531,8 @@ impl Nodes {
                 &[("terminals", LogValue::Count(u64::from(outcome.quarantined)))],
             );
         } else if !self.ending() {
-            let reopened = terminals.reopen_node_terminals(&handle);
+            let reopened = workbench_machine(machine)
+                .map_or(0, |id| terminals.reopen_node_terminals(&id, &handle));
             if reopened > 0 {
                 log_event(
                     LogLevel::Info,
@@ -579,7 +585,7 @@ impl Nodes {
             .collect();
         let _ = terminals.lose_unadopted(lost, &gone);
         log_event(LogLevel::Warning, "remote-node-host-gone", &[]);
-        if terminals.reopens_on(lost.worker_id) {
+        if workbench_machine(machine).is_some_and(|id| terminals.reopens_on(&id, lost.worker_id)) {
             return true;
         }
         if let Ok(mut served) = self.served.lock() {
@@ -720,7 +726,9 @@ impl Nodes {
             match terminals.adoption_bindings(lost) {
                 Ok(bindings) if !bindings.is_empty() => {}
                 // The Session starts terminals there again once the node serves.
-                Ok(_) if terminals.reopens_on(lost.worker_id) => {}
+                Ok(_)
+                    if workbench_machine(machine)
+                        .is_some_and(|id| terminals.reopens_on(&id, lost.worker_id)) => {}
                 // Every terminal there closed meanwhile.
                 Ok(_) => {
                     self.name(machine, RuntimeNaming::Unnamed);
@@ -857,6 +865,26 @@ impl RemoteNodes for Nodes {
                 _ => NodeUnreached::Unavailable,
             })
     }
+
+    fn home(&self, machine: &WorkbenchMachineId) -> Option<String> {
+        let machine = MachineId::new(machine.as_str()).ok()?;
+        if let Some(home) = self.homes.lock().ok()?.get(&machine) {
+            return Some(home.clone());
+        }
+        // The volume a machine's capacity reports is the one that holds its home folder.
+        let deadline = Instant::now() + HOME_ASK;
+        let request = Request::Capacity {
+            machine: Some(machine.clone()),
+        };
+        let Ok(Reply::Capacity(CapacityOutcome::Sampled { capacity, .. })) =
+            self.hub(deadline, false).ok()?.request(request, deadline)
+        else {
+            return None;
+        };
+        let home = capacity.disk?.path.as_str().to_owned();
+        self.homes.lock().ok()?.insert(machine, home.clone());
+        Some(home)
+    }
 }
 
 /// Records the end of a node's channel; the Worker it served, so the node is reached again.
@@ -891,6 +919,11 @@ fn node_target(bindings: Vec<AdoptBinding>) -> (AdoptHostTarget, Vec<AdoptBindin
         Ok(target) => adoptable(target, bindings),
         Err(_) => (AdoptHostTarget::none(), Vec::new()),
     }
+}
+
+/// `machine` as the Workbench names it.
+fn workbench_machine(machine: &MachineId) -> Option<WorkbenchMachineId> {
+    WorkbenchMachineId::parse(machine.as_str()).ok()
 }
 
 /// Sixteen random bytes, never all zero.

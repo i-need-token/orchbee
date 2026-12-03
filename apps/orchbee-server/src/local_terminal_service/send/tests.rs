@@ -124,6 +124,7 @@ impl Fixture {
                 Some(placement_value()),
                 LaunchCapture::absent(),
             ),
+            None,
         ) else {
             return Err("create pending".into());
         };

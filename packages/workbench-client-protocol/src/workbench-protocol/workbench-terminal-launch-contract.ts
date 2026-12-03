@@ -8,7 +8,7 @@ import {
 	WorkbenchDirectoryPathSchema,
 	WorkbenchLaunchExecutableSchema,
 	WorkbenchLaunchTextSchema as literalLaunchStringSchema,
-	WorkbenchMachineIdSchema,
+	WorkbenchPlacementSchema,
 	WorkbenchTerminalFailureReasonSchema,
 	fitsWorkbenchLaunchSelectionBudget,
 } from './workbench-semantic-contract';
@@ -76,8 +76,10 @@ const WorkbenchLaunchOptionsSchema = z
 		environment: WorkbenchLaunchEnvironmentSchema.optional(),
 		agentStart: WorkbenchAgentStartProviderSchema.nullable().optional(),
 		closeOnExit: z.boolean().optional(),
-		// The machine of the Session's catalog a Workspace launch runs on; absent for this computer.
-		machine: WorkbenchMachineIdSchema.nullable().optional(),
+		// Where the new terminal runs. A Workspace launch without one runs on this computer; any other
+		// creation without one takes its parent's machine, and names one only where the Server lists
+		// `machine-placement`.
+		machine: WorkbenchPlacementSchema.nullable().optional(),
 	})
 	.refine(
 		(value) => !value.pluginContext || Boolean(value.pluginPanel),
@@ -127,6 +129,7 @@ type CanonicalTerminalLaunchFields = Readonly<{
 		environment?: NonNullable<z.output<typeof WorkbenchLaunchOptionsSchema>['environment']>;
 		agentStart?: z.output<typeof WorkbenchAgentStartProviderSchema>;
 		closeOnExit?: true;
+		machine?: z.output<typeof WorkbenchPlacementSchema>;
 	}>;
 }>;
 
@@ -145,7 +148,8 @@ export function normalizeWorkbenchTerminalLaunch<T extends TerminalLaunchFields>
 			options.pluginPanel ||
 			options.pluginContext ||
 			options.agentStart ||
-			options.closeOnExit)
+			options.closeOnExit ||
+			options.machine)
 			? {
 					options: {
 						...(options.cwd ? { cwd: options.cwd } : {}),
@@ -156,6 +160,7 @@ export function normalizeWorkbenchTerminalLaunch<T extends TerminalLaunchFields>
 						...(options.environment?.length ? { environment: options.environment } : {}),
 						...(options.agentStart ? { agentStart: options.agentStart } : {}),
 						...(options.closeOnExit ? { closeOnExit: true as const } : {}),
+						...(options.machine ? { machine: options.machine } : {}),
 					},
 				}
 			: {}),

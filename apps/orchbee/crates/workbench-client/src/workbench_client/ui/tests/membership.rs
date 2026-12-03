@@ -691,6 +691,7 @@ fn split_snapshot() -> Snapshot {
                     child_presentations: Vec::new(),
                     panel_id: WorkbenchPanelId::parse(&format!("{:032x}", 7_010)).unwrap(),
                     primary_presentation: Presentation {
+                        machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
                             terminal_id: TerminalId::parse(&format!("{:032x}", 7_012)).unwrap(),

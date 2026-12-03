@@ -3,7 +3,7 @@
 use orchbee_workbench_protocol::{
     PanelCustomLabel, PanelNode, PanelOrientation, PanelSlot, Presentation, PresentationBinding,
     Tab, TabGroup, TerminalContext, TerminalPresentationId, WorkbenchPanelId, WorkbenchPanelSlotId,
-    WorkbenchSplitId, WorkbenchSplitRatio, WorkbenchTabGroupId, WorkbenchTabId,
+    WorkbenchPlacement, WorkbenchSplitId, WorkbenchSplitRatio, WorkbenchTabGroupId, WorkbenchTabId,
     WorkbenchTerminalContextId,
 };
 use serde::{Deserialize, Deserializer, Serialize};
@@ -23,6 +23,10 @@ struct StoredTab {
     #[serde(deserialize_with = "Option::deserialize")]
     group_id: Option<WorkbenchTabGroupId>,
     label: String,
+    /// Where the Tab places new terminals while that differs from its Workspace's machine; absent
+    /// otherwise, as every checkpoint written before Tabs had machines reads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    machine: Option<WorkbenchPlacement>,
     pinned: bool,
     root: StoredPanel,
     tab_id: WorkbenchTabId,
@@ -85,6 +89,10 @@ struct StoredPresentation {
     #[serde(deserialize_with = "Option::deserialize")]
     custom_label: Option<PanelCustomLabel>,
     label: String,
+    /// Where its terminal runs while that differs from its Workspace's machine; absent otherwise,
+    /// as every checkpoint written before terminals had machines reads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    machine: Option<WorkbenchPlacement>,
     presentation_id: TerminalPresentationId,
 }
 
@@ -114,6 +122,7 @@ impl From<Tab> for StoredTab {
             automatic_label: tab.automatic_label,
             group_id: tab.group_id,
             label: tab.label,
+            machine: tab.machine,
             pinned: tab.pinned,
             root: tab.root.into(),
             tab_id: tab.tab_id,
@@ -124,6 +133,7 @@ impl From<Tab> for StoredTab {
 impl From<StoredTab> for Tab {
     fn from(tab: StoredTab) -> Self {
         Self {
+            machine: tab.machine,
             automatic_label: tab.automatic_label,
             group_id: tab.group_id,
             label: tab.label,
@@ -220,6 +230,7 @@ impl From<Presentation> for StoredPresentation {
             binding: presentation.binding,
             custom_label: presentation.custom_label,
             label: presentation.label,
+            machine: presentation.machine,
             presentation_id: presentation.presentation_id,
         }
     }
@@ -228,6 +239,7 @@ impl From<Presentation> for StoredPresentation {
 impl From<StoredPresentation> for Presentation {
     fn from(presentation: StoredPresentation) -> Self {
         Self {
+            machine: presentation.machine,
             binding: presentation.binding,
             custom_label: presentation.custom_label,
             label: presentation.label,

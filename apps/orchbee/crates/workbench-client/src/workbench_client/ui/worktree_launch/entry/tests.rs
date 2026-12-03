@@ -816,6 +816,7 @@ fn worktree_entry_current_context_child_uses_existing_primary_presentation_switc
     };
     let child = TerminalPresentationId::parse(&format!("{:032x}", 9900)).unwrap();
     child_presentations.push(Presentation {
+        machine: None,
         presentation_id: child.clone(),
         label: "child".into(),
         custom_label: None,

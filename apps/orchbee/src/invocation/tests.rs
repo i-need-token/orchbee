@@ -1621,6 +1621,7 @@ fn mutation(command: MutationCommand, format: OutputFormat) -> Request {
             zoom: false,
             overlay: false,
             timeout_ms: 30_000,
+            machine: None,
         },
         format,
     }

@@ -89,18 +89,38 @@ impl Driver<'_> {
         let candidate = super::super::create_reference();
         let expiry = super::super::lease_expiry();
         let capture = service.launch_capture();
-        // A copy runs where its Workspace runs, so a remote Workspace's node is reached first; one
-        // that cannot serve leaves the copy refused as it is without a Worker.
-        let _unreached = service.reach_context(&self.plan.terminal_context_id);
+        // A copy runs where its source Tab places terminals: that machine is reached first, or a
+        // remote Workspace's node; one that cannot serve leaves the copy refused as it is without
+        // a Worker.
+        let source = service
+            .coordinator
+            .lock()
+            .map_err(|_| Failure::Internal)?
+            .worktree_authority()
+            .ok_or(Failure::Internal)?
+            .duplicate_machine(
+                &self.plan.terminal_context_id,
+                &self.plan.members[index].tab_id,
+            );
+        let elsewhere = service
+            .reach_other_machine(source, false)
+            .map_err(|_| Failure::CopyRefused)?;
+        if elsewhere.is_none() {
+            let _unreached = service.reach_context(&self.plan.terminal_context_id);
+        }
         let (prepared, handle) = {
             let workers = service.workers.lock().map_err(|_| Failure::Internal)?;
             let mut coordinator = service.coordinator.lock().map_err(|_| Failure::Internal)?;
             self.check()?;
-            let handle = super::super::context_handle(
-                &workers,
-                &coordinator,
-                Some(&self.plan.terminal_context_id),
-            );
+            let handle = match &elsewhere {
+                Some(elsewhere) => super::super::worker_named(elsewhere.worker_id.as_str())
+                    .and_then(|worker| workers.handle_for_worker(worker)),
+                None => super::super::context_handle(
+                    &workers,
+                    &coordinator,
+                    Some(&self.plan.terminal_context_id),
+                ),
+            };
             let inputs = CreateInputs::admitted_by(candidate, expiry, handle.as_ref(), capture);
             let authority = coordinator.worktree_authority().ok_or(Failure::Internal)?;
             let terminal_context_id = self.plan.terminal_context_id.clone();
@@ -125,7 +145,7 @@ impl Driver<'_> {
                     options: Box::default(),
                 },
             };
-            let prepared = coordinator.prepare_terminal_tab_create(command, inputs);
+            let prepared = coordinator.prepare_terminal_tab_create(command, inputs, elsewhere);
             if let PreparedTerminalTabCreate::Dispatch(pending) = &prepared {
                 let (tab_id, revision) = pending.created();
                 self.plan.members[index].copy = Some(TabDuplicateCopy {

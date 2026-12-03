@@ -2447,6 +2447,7 @@ fn tab(index: usize) -> Tab {
     let base = 1_000 + u128::try_from(index).unwrap() * 10;
     let label = (index + 1).to_string();
     Tab {
+        machine: None,
         automatic_label: false,
         group_id: None,
         label: label.clone(),
@@ -2467,6 +2468,7 @@ pub(super) fn panel_node(
         child_presentations: Vec::new(),
         panel_id: WorkbenchPanelId::parse(&id(panel)).unwrap(),
         primary_presentation: Presentation {
+            machine: None,
             custom_label: None,
             binding: Some(PresentationBinding {
                 terminal_id: TerminalId::parse(&id(terminal)).unwrap(),

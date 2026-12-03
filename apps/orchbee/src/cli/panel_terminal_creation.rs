@@ -37,7 +37,15 @@ pub(crate) fn run_parsed(
         Some(crate::invocation::program::ParsedLaunch::Path { .. })
     );
     match command.clone().into_resolved(format) {
-        Ok(command) => {
+        Ok(mut command) => {
+            if let Some(selector) = command.machine.take() {
+                match super::machines::routing::placement(&selector) {
+                    Ok(machine) => command.options.machine = Some(machine),
+                    Err(refusal) => {
+                        return super::machines::routing::refused(refusal, format, locale);
+                    }
+                }
+            }
             let output = run(&command, format, locale);
             super::launch_receipt::annotate(
                 output,
@@ -173,6 +181,18 @@ fn execute(
         signals,
     )?;
     signals.check_before(deadline)?;
+    // A Session that did not list the capability refuses a machine for a new child terminal, so
+    // the option is never sent to it.
+    if options.machine.is_some()
+        && !client.server_serves(orchbee_connection_handshake::MACHINE_PLACEMENT)
+    {
+        return Err(
+            Failure::new(FailureKind::Incompatible).details(super::stage_reason_details(
+                "capability",
+                "machine-placement",
+            )),
+        );
+    }
     let request_id = query::request_id()?;
     let action = WorkbenchAction::PanelCreateTerminal {
         terminal_context_id: resolved.context.clone(),

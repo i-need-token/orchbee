@@ -72,10 +72,13 @@ impl PendingTerminalPanelCreate {
 }
 
 impl SessionCoordinator {
+    /// `elsewhere` is the other machine the Server reached for a terminal the command places on a
+    /// machine other than its Workspace's.
     pub(crate) fn prepare_terminal_panel_create(
         &mut self,
         command: WorkbenchCommand,
         inputs: CreateInputs,
+        elsewhere: Option<orchbee_server::OtherMachineLaunch>,
     ) -> PreparedTerminalPanelCreate {
         let (candidate, expiry, worker, capture) = inputs.into_parts();
         let capture = &capture;
@@ -134,7 +137,11 @@ impl SessionCoordinator {
         };
         let grant =
             WorkbenchGrant::manage_navigation_and_terminal_create(workbench.session_id().clone());
-        let admission = match workbench.begin_terminal_panel_create(Some(&grant), command) {
+        let admission = match workbench.begin_terminal_panel_create(
+            Some(&grant),
+            command,
+            elsewhere.as_ref(),
+        ) {
             WorkbenchPanelCreateBegin::Ready(result) => {
                 return PreparedTerminalPanelCreate::Ready(result);
             }
@@ -185,10 +192,14 @@ impl SessionCoordinator {
             else {
                 return PreparedTerminalPanelCreate::Ready(admission.retire_composition_failure());
             };
-            let Ok(cwd) = WorkingDirectory::parse(path.as_str()) else {
+            // None starts the terminal in its Worker's home.
+            let Ok(cwd) = path
+                .map(|path| WorkingDirectory::parse(path.as_str()))
+                .transpose()
+            else {
                 return PreparedTerminalPanelCreate::Ready(admission.retire_composition_failure());
             };
-            (Some(WorkerConstraint::Exact { worker_id }), Some(cwd))
+            (Some(WorkerConstraint::Exact { worker_id }), cwd)
         };
         let launch_cwd = match options
             .cwd
@@ -304,7 +315,6 @@ impl SessionCoordinator {
             || metadata.binding() != &binding
             || authorization.worker_id() != worker.worker_id
             || authorization.worker_generation() != worker.generation
-            || workspace_cwd.is_none()
         {
             drop(workbench_plan);
             drop(terminal);

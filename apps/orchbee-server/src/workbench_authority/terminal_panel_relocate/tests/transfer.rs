@@ -10,6 +10,7 @@ fn leaf(n: u128) -> PanelNode {
         child_presentations: Vec::new(),
         panel_id: WorkbenchPanelId::parse(&identity(n)).unwrap(),
         primary_presentation: Presentation {
+            machine: None,
             binding: Some(binding(n + 100_000)),
             custom_label: None,
             label: format!("shell {n}"),
@@ -24,6 +25,7 @@ fn leaf(n: u128) -> PanelNode {
 
 fn tab(n: u128) -> Tab {
     Tab {
+        machine: None,
         automatic_label: false,
         tab_id: WorkbenchTabId::parse(&identity(n)).unwrap(),
         label: format!("tab {n}"),

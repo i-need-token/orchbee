@@ -305,6 +305,7 @@ fn configured_pane_command_is_admitted_as_a_panel_split() {
                 Some(worker),
                 LaunchCapture::absent(),
             ),
+            None,
         ) else {
             panic!("tab.create dispatch expected")
         };

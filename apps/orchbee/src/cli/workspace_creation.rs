@@ -46,7 +46,9 @@ fn run_extended(
             Err(failure) => return super::parse_failure(failure, locale),
         };
     if let Some(selector) = command.machine.take() {
-        match super::machines::routing::node_machine(&selector) {
+        match super::machines::routing::placement(&selector) {
+            // A Workspace runs on this computer unless it names another machine.
+            Ok(orchbee_workbench_protocol::WorkbenchPlacement::Local) => {}
             Ok(machine) => command.options.machine = Some(machine),
             Err(refusal) => return super::machines::routing::refused(refusal, format, locale),
         }

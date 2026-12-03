@@ -110,6 +110,11 @@ pub const TERMINAL_LIMIT_REACHED: &str = "terminal-limit-reached";
 /// Remote nodes are unfinished, so a build for the release environment neither offers nor lists
 /// it.
 pub const MACHINE_DISCONNECTED: &str = "machine-disconnected";
+/// The `client-server` capability before a Client may name the machine a new Tab, split or child
+/// terminal runs on with launch option `machine`, `local` for this computer: a Server without it
+/// refuses the option there, as a Workspace launch alone took it. As for [`NODE`], a build for the
+/// release environment neither offers nor lists it.
+pub const MACHINE_PLACEMENT: &str = "machine-placement";
 
 /// The `client-server` capability before a Client may read or change how a Server answers an
 /// Agent's routine confirmations, with the `confirmations`, `confirmation-choose` and
@@ -276,6 +281,7 @@ impl ConnectionKind {
                 FILES_HISTORY,
                 FILES_SEARCH,
                 MACHINE_DISCONNECTED,
+                MACHINE_PLACEMENT,
                 PROJECT_IDENTITY,
                 PROMPT_GATED_INPUT,
                 RECONNECT,
@@ -307,9 +313,9 @@ impl ConnectionKind {
     }
 
     /// The capability names this build offers and accepts in `environment`: [`Self::capabilities`]
-    /// less [`INSTALL`], [`MACHINE_DISCONNECTED`], [`NODE`], [`SESSIONS`] and
-    /// [`TERMINAL_RUNTIME_MACHINES`] in the release environment, whose remote installation, remote
-    /// nodes and per-Session saved machines are unfinished.
+    /// less [`INSTALL`], [`MACHINE_DISCONNECTED`], [`MACHINE_PLACEMENT`], [`NODE`], [`SESSIONS`]
+    /// and [`TERMINAL_RUNTIME_MACHINES`] in the release environment, whose remote installation,
+    /// remote nodes and per-Session saved machines are unfinished.
     #[must_use]
     pub fn capabilities_in(self, environment: &EnvironmentName) -> CapabilitySet {
         let capabilities = self.capabilities();
@@ -317,6 +323,7 @@ impl ConnectionKind {
             capabilities
                 .without(INSTALL)
                 .without(MACHINE_DISCONNECTED)
+                .without(MACHINE_PLACEMENT)
                 .without(NODE)
                 .without(SESSIONS)
                 .without(TERMINAL_RUNTIME_MACHINES)
@@ -342,6 +349,7 @@ impl ConnectionKind {
                 FILES_HISTORY,
                 FILES_SEARCH,
                 MACHINE_DISCONNECTED,
+                MACHINE_PLACEMENT,
                 PROJECT_IDENTITY,
                 PROMPT_GATED_INPUT,
                 RECONNECT,

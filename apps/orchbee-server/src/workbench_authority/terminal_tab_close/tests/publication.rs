@@ -87,7 +87,7 @@ fn finalization_removes_only_current_exact_member_after_create_move_and_rename()
     dispose_and_cleanup(&mut authority, &close.request_id, now);
     let create = create_command(&authority, 10001, "C");
     let WorkbenchTabCreateBegin::Admitted(admission) =
-        authority.begin_terminal_tab_create(Some(&grant), create)
+        authority.begin_terminal_tab_create(Some(&grant), create, None)
     else {
         panic!()
     };

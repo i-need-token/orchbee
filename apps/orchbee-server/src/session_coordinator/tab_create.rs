@@ -10,8 +10,9 @@ use orchbee_client_server_protocol::{
     RequestId, ServerMessage, StartMode, TerminalCreateRequest, WorkerConstraint, WorkingDirectory,
 };
 use orchbee_server::{
-    PendingWorkbenchTabCreate, WorkbenchAuthority, WorkbenchGrant, WorkbenchTabCreateBegin,
-    WorkbenchTabCreatePreparation, WorkbenchTabCreateRuntimeUnavailableReason,
+    OtherMachineLaunch, PendingWorkbenchTabCreate, WorkbenchAuthority, WorkbenchGrant,
+    WorkbenchTabCreateBegin, WorkbenchTabCreatePreparation,
+    WorkbenchTabCreateRuntimeUnavailableReason,
 };
 use orchbee_workbench_protocol::{
     PresentationBinding, ProtocolVersion, TerminalPresentationId, WorkbenchAction,
@@ -37,7 +38,6 @@ pub(crate) struct PendingTerminalTabCreate {
     terminal: Box<PendingOperation>,
     reference: RequestId,
     worker: WorkerPlacement,
-    workspace_cwd: Option<WorkingDirectory>,
     launch_cwd: Option<WorkingDirectory>,
     environment: orchbee_client_server_protocol::LaunchEnvironment,
     launch: Option<orchbee_client_server_protocol::LaunchSelection>,
@@ -64,8 +64,7 @@ impl PendingTerminalTabCreate {
     fn association_matches(&self) -> bool {
         let metadata = self.workbench.metadata();
         let authorization = pending_authorization(&self.terminal);
-        self.workspace_cwd.is_some()
-            && self.terminal.create_reference() == &self.reference
+        self.terminal.create_reference() == &self.reference
             && authorization.and_then(presentation_binding).as_ref() == Some(metadata.binding())
             && pending_cwd_matches(self.terminal.command(), self.launch_cwd.as_ref())
             && pending_environment_matches(self.terminal.command(), &self.environment)
@@ -103,12 +102,15 @@ impl std::fmt::Display for PostcommitCoordinationError {
 impl std::error::Error for PostcommitCoordinationError {}
 
 impl SessionCoordinator {
+    /// `elsewhere` is the other machine the Server reached for a terminal the command places on a
+    /// machine other than its Workspace's.
     pub(crate) fn prepare_terminal_tab_create(
         &mut self,
         command: WorkbenchCommand,
         inputs: CreateInputs,
+        elsewhere: Option<OtherMachineLaunch>,
     ) -> PreparedTerminalTabCreate {
-        self.prepare_terminal_creation(command, inputs, None)
+        self.prepare_terminal_creation(command, inputs, None, elsewhere)
     }
 
     /// The caller holds registry then Session gates and has validated the directory
@@ -129,7 +131,7 @@ impl SessionCoordinator {
                 WorkbenchCommandUnavailableReason::NoCompatibleWorker,
             ));
         };
-        self.prepare_terminal_creation(command, inputs, Some(worker_id))
+        self.prepare_terminal_creation(command, inputs, Some(worker_id), None)
     }
 
     fn prepare_terminal_creation(
@@ -137,6 +139,7 @@ impl SessionCoordinator {
         command: WorkbenchCommand,
         inputs: CreateInputs,
         workspace_worker: Option<orchbee_workbench_protocol::WorkerId>,
+        elsewhere: Option<OtherMachineLaunch>,
     ) -> PreparedTerminalTabCreate {
         let (candidate, expiry, worker, capture) = inputs.into_parts();
         let capture = &capture;
@@ -195,7 +198,7 @@ impl SessionCoordinator {
                 worker_id,
             )
         } else {
-            workbench.begin_terminal_tab_create(Some(&grant), command)
+            workbench.begin_terminal_tab_create(Some(&grant), command, elsewhere.as_ref())
         };
         let admission = match begin {
             WorkbenchTabCreateBegin::Ready(result) => {
@@ -245,10 +248,14 @@ impl SessionCoordinator {
             else {
                 return PreparedTerminalTabCreate::Ready(admission.retire_composition_failure());
             };
-            let Ok(cwd) = WorkingDirectory::parse(path.as_str()) else {
+            // None starts the terminal in its Worker's home.
+            let Ok(cwd) = path
+                .map(|path| WorkingDirectory::parse(path.as_str()))
+                .transpose()
+            else {
                 return PreparedTerminalTabCreate::Ready(admission.retire_composition_failure());
             };
-            (Some(WorkerConstraint::Exact { worker_id }), Some(cwd))
+            (Some(WorkerConstraint::Exact { worker_id }), cwd)
         };
         let launch_cwd = match options
             .cwd
@@ -365,7 +372,6 @@ impl SessionCoordinator {
             || metadata.binding() != &binding
             || authorization.worker_id() != worker.worker_id
             || authorization.worker_generation() != worker.generation
-            || workspace_cwd.is_none()
         {
             drop(workbench_plan);
             drop(terminal);
@@ -387,7 +393,6 @@ impl SessionCoordinator {
             terminal,
             reference,
             worker,
-            workspace_cwd,
             launch_cwd,
             environment,
             launch,
@@ -419,7 +424,6 @@ impl SessionCoordinator {
             terminal,
             reference,
             worker: _,
-            workspace_cwd: _,
             launch_cwd: _,
             environment: _,
             launch,

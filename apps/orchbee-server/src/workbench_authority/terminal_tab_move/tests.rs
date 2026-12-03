@@ -530,7 +530,7 @@ fn move_admission_cannot_use_its_navigation_grant_to_replay_a_terminal_create() 
         options: Default::default(),
     };
     let crate::workbench_authority::WorkbenchTabCreateBegin::Admitted(admission) =
-        authority.begin_terminal_tab_create(Some(&create_grant), create.clone())
+        authority.begin_terminal_tab_create(Some(&create_grant), create.clone(), None)
     else {
         panic!("create admission expected")
     };

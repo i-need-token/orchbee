@@ -11,7 +11,8 @@ use orchbee_workbench_protocol::{
     LaunchSelection, MAXIMUM_LAUNCH_PROFILE_CATALOG_BYTES, MAXIMUM_LAUNCH_PROFILE_ENTRIES,
     MAXIMUM_RECENT_AGENTS, PanelNode, Presentation, PresentationBinding, ProtocolVersion,
     SessionId, Snapshot, TerminalContext, TerminalPresentationId, WorkbenchDirectoryPath,
-    WorkbenchProtocolDocument, WorkbenchRevision, WorkerId, serialize_document,
+    WorkbenchMachineId, WorkbenchPlacement, WorkbenchProtocolDocument, WorkbenchRevision, WorkerId,
+    serialize_document,
 };
 use serde::{Deserialize, Serialize};
 
@@ -169,10 +170,17 @@ struct StoredProfile {
 }
 
 impl WorkbenchAuthority {
-    /// The Worker ids of the Session's remote nodes, as its Directories name them. A checkpoint
-    /// neither observes nor keeps their terminals; the binding record keeps those.
+    /// The Worker ids of the Session's remote nodes, as [`Self::node_machines`] names them. A
+    /// checkpoint neither observes nor keeps their terminals; the binding record keeps those.
     pub fn node_workers(&self) -> BTreeSet<WorkerId> {
-        node_workers(self.snapshot())
+        node_machines(self.snapshot()).into_keys().collect()
+    }
+
+    /// The machine of each remote node, by the Worker id every Worker of that node connects with:
+    /// as the Session's Directories name them, and as the terminals that run on that machine are
+    /// bound.
+    pub fn node_machines(&self) -> BTreeMap<WorkerId, WorkbenchMachineId> {
+        node_machines(self.snapshot())
     }
 
     /// Captures committed configuration without changing this authority or authorizing effects.
@@ -223,8 +231,8 @@ impl WorkbenchAuthority {
         let projection = validate_projection(self.snapshot().clone())?;
         // Of a remote node's terminals only their kept output is kept: nothing observed of their
         // directories or Agents, and the binding record keeps the terminals themselves.
-        let nodes = node_workers(self.snapshot());
-        let local = |binding: &PresentationBinding| !nodes.contains(&binding.worker_id);
+        let nodes = node_machines(self.snapshot());
+        let local = |binding: &PresentationBinding| !nodes.contains_key(&binding.worker_id);
         let directories: Vec<_> = directories
             .iter()
             .filter(|(binding, _)| local(binding))
@@ -526,15 +534,31 @@ fn validate_catalog(catalog: &[LaunchProfileEntry]) -> Result<(), WorkbenchCheck
     Ok(())
 }
 
-/// The Worker ids of the Session's remote nodes, as its Directories name them.
-fn node_workers(snapshot: &Snapshot) -> BTreeSet<WorkerId> {
-    snapshot
-        .navigation
+/// The machine of each remote node, by the Worker id the Session's Directories name for it, and by
+/// the Worker each terminal that runs on a remote machine is bound on.
+fn node_machines(snapshot: &Snapshot) -> BTreeMap<WorkerId, WorkbenchMachineId> {
+    let navigation = &snapshot.navigation;
+    let mut machines: BTreeMap<WorkerId, WorkbenchMachineId> = navigation
         .directories
         .iter()
-        .filter(|directory| directory.machine.is_some())
-        .map(|directory| directory.worker_id.clone())
-        .collect()
+        .filter_map(|directory| Some((directory.worker_id.clone(), directory.machine.clone()?)))
+        .collect();
+    for context in &snapshot.terminal_contexts {
+        let workspace = navigation.context_placement(&context.terminal_context_id);
+        for tab in &context.tabs {
+            super::terminal_membership::visit_panel_presentations(
+                &tab.root,
+                &mut |_, presentation| {
+                    if let (Some(binding), WorkbenchPlacement::Machine(machine)) =
+                        (&presentation.binding, presentation.placement(&workspace))
+                    {
+                        machines.entry(binding.worker_id.clone()).or_insert(machine);
+                    }
+                },
+            );
+        }
+    }
+    machines
 }
 
 /// Clears every binding of the local Worker and of the remote nodes `nodes` names; a binding of
@@ -542,7 +566,7 @@ fn node_workers(snapshot: &Snapshot) -> BTreeSet<WorkerId> {
 fn remove_local_bindings(
     node: &mut PanelNode,
     local_worker: &WorkerId,
-    nodes: &BTreeSet<WorkerId>,
+    nodes: &BTreeMap<WorkerId, WorkbenchMachineId>,
 ) -> Result<(), WorkbenchCheckpointError> {
     match node {
         PanelNode::Split { children, .. } => {
@@ -557,7 +581,7 @@ fn remove_local_bindings(
         } => {
             for presentation in std::iter::once(primary_presentation).chain(child_presentations) {
                 if presentation.binding.as_ref().is_some_and(|binding| {
-                    binding.worker_id != *local_worker && !nodes.contains(&binding.worker_id)
+                    binding.worker_id != *local_worker && !nodes.contains_key(&binding.worker_id)
                 }) {
                     return Err(WorkbenchCheckpointError::ForeignWorker);
                 }

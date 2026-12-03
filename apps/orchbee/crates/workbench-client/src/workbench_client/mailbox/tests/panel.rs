@@ -19,6 +19,7 @@ fn leaf(panel: u128, presentation: u128, worker: u128, terminal: u128, label: &s
         child_presentations: Vec::new(),
         panel_id: WorkbenchPanelId::parse(&id(panel)).unwrap(),
         primary_presentation: Presentation {
+            machine: None,
             custom_label: None,
             binding: Some(PresentationBinding {
                 terminal_id: TerminalId::parse(&id(terminal)).unwrap(),
@@ -88,6 +89,7 @@ fn panel_snapshot(revision: u64, root: PanelNode) -> Snapshot {
         terminal_contexts: vec![TerminalContext {
             groups: Vec::new(),
             tabs: vec![Tab {
+                machine: None,
                 automatic_label: false,
                 group_id: None,
                 label: "1".to_owned(),

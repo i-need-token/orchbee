@@ -46,6 +46,8 @@ export const TerminalPresentationIdSchema = identitySchema.brand<'TerminalPresen
 export const WorkerIdSchema = identitySchema.brand<'WorkerId'>();
 /** A machine of the Session's own catalog, as the `id` of its record names it. */
 export const WorkbenchMachineIdSchema = identitySchema.brand<'WorkbenchMachineId'>();
+/** Where a level places its terminals: `local` for this computer, else a machine of the catalog. */
+export const WorkbenchPlacementSchema = z.union([z.literal('local'), WorkbenchMachineIdSchema]);
 export const TerminalIdSchema = identitySchema.brand<'TerminalId'>();
 /** The identity a Session stop is recorded and read under, as `server stop --request-id` names it. */
 export const WorkbenchStopIdSchema = identitySchema.brand<'WorkbenchStopId'>();
@@ -247,6 +249,8 @@ export const WorkbenchPresentationSchema = z
 		label: WorkbenchLabelSchema,
 		launchFailure: WorkbenchPresentationLaunchFailureSchema.optional(),
 		launchProgram: WorkbenchPresentationLaunchProgramSchema.optional(),
+		// Where its terminal runs, present only while that differs from its Workspace's machine.
+		machine: WorkbenchPlacementSchema.optional(),
 		presentationId: TerminalPresentationIdSchema,
 	})
 	.readonly();
@@ -330,6 +334,9 @@ const WorkbenchTabSchema = z
 		automaticLabel: z.boolean().optional(),
 		groupId: WorkbenchTabGroupIdSchema.nullable(),
 		label: WorkbenchLabelSchema,
+		// Where its new Panels place their terminals, present only while that differs from its
+		// Workspace's machine.
+		machine: WorkbenchPlacementSchema.optional(),
 		pinned: z.boolean(),
 		root: WorkbenchPanelNodeSchema,
 		tabId: WorkbenchTabIdSchema,

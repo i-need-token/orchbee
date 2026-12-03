@@ -160,7 +160,7 @@ impl Fixture {
         );
         let WorkbenchPanelCreateBegin::Admitted(admission) = self
             .authority
-            .begin_terminal_panel_create(Some(&grant), command)
+            .begin_terminal_panel_create(Some(&grant), command, None)
         else {
             panic!("split admission")
         };

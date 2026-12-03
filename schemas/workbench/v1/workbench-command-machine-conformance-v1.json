@@ -28,9 +28,7 @@
 					}
 				}
 			}
-		}
-	],
-	"invalid": [
+		},
 		{
 			"name": "tab-create-machine",
 			"direction": "request",
@@ -57,6 +55,34 @@
 			}
 		},
 		{
+			"name": "panel-split-local",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "8",
+				"action": {
+					"kind": "panel.split",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"direction": "right",
+					"label": "split",
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"options": {
+						"machine": "local"
+					}
+				}
+			}
+		},
+		{
 			"name": "panel-create-terminal-machine",
 			"direction": "request",
 			"document": {
@@ -73,6 +99,38 @@
 					"target": {
 						"kind": "child",
 						"label": "child"
+					},
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"options": {
+						"machine": "11111111111111111111111111111111"
+					}
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "panel-create-terminal-unbound-machine",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.create-terminal",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"target": {
+						"kind": "unbound",
+						"presentationId": "00000000000000000000000000000007"
 					},
 					"geometry": {
 						"columns": 120,

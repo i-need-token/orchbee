@@ -209,6 +209,7 @@ impl SemanticEvent {
                         terminal_context_id: terminal_context_id.clone(),
                         groups: Vec::new(),
                         tabs: vec![crate::Tab {
+                            machine: None,
                             tab_id: tab_id.clone(),
                             label: "Layout".into(),
                             pinned: false,

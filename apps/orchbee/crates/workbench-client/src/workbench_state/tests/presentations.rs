@@ -10,6 +10,7 @@ fn source() -> Snapshot {
         unreachable!()
     };
     child_presentations.push(Presentation {
+        machine: None,
         presentation_id: presentation_id(9000),
         label: "child".into(),
         custom_label: None,

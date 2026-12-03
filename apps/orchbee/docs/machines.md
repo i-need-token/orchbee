@@ -450,13 +450,15 @@ A development or test build, whose hub carries `node` channels, routes no comman
 other computer's Session. With the prefix, `workspace create` makes a Workspace in this computer's
 Session that runs on the machine's
 [remote node](../../orchbee-server/docs/workspace-terminal-directory.md#remote-nodes), which that
-Session's Server starts through the hub, connecting the Machine as a routed command would.
+Session's Server starts through the hub, connecting the Machine as a routed command would; `tab
+create`, `panel split` and `panel create-terminal --child` make a terminal that runs there the same
+way, whatever machine its Workspace is on. `--machine local` places either on this computer.
 `--session` then names this computer's Session, whose catalog resolves the selector by the same
 rule; a selector that names no usable machine fails as a routed command does, nothing submitted.
-Every other command, `server stop` and `workspace set-machine` included, refuses `--machine` as an
-option it does not take, a usage failure (exit 2) before anything is read; help stays local. The
-rest of this section, the [remote Session stop](#remote-session-stop) and the routed lists below
-describe a release build.
+Every other command, `server stop` and `workspace set-machine` included, runs on this computer with
+`--machine local` and refuses any other machine as an option it does not take, a usage failure
+(exit 2) before anything is read; help stays local. The rest of this section, the
+[remote Session stop](#remote-session-stop) and the routed lists below describe a release build.
 
 The owner is the [machine hub](#machine-hub), not the local IPC transport. The command reaches it
 through the [client owner](#client-owner), attached with neither `presence`, `asks` nor `watch`,
