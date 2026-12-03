@@ -246,7 +246,7 @@
 					]
 				},
 				"release": {
-					"$comment": "Where remote nodes run, what the Session said when it released the machine a remove removed: how many of its terminals ran there, and whether none runs there any more. Null where no Session ran or its Server cannot release a machine.",
+					"$comment": "What the Session said when it released the machine a remove removed: how many of its terminals ran there, and whether none runs there any more. Null where no Session ran or its Server cannot release a machine.",
 					"anyOf": [
 						{
 							"type": "object",
@@ -402,7 +402,7 @@
 		"machine": {
 			"type": "object",
 			"additionalProperties": false,
-			"required": ["local", "id", "label", "color", "state", "capacity"],
+			"required": ["local", "id", "label", "color", "state", "capacity", "terminals"],
 			"properties": {
 				"local": {
 					"type": "boolean"

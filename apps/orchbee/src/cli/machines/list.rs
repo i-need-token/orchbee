@@ -4,8 +4,8 @@
 //! waits for no hub, and connects nothing. Without a hub nothing carries a saved machine, which
 //! reads as its record says, and this computer's memory and disk are read here: its processor share
 //! needs readings seconds apart, which only a running hub keeps. A hub that cannot be read leaves
-//! every state and other machine's capacity unknown. Where remote nodes run, each machine also
-//! shows how many of the selected Session's terminals run there, as that Session's Server counts
+//! every state and other machine's capacity unknown. Each machine also shows how many of the
+//! selected Session's terminals run there, as that Session's Server counts
 //! them; a Session that does not answer, as one that is not running, leaves every count unknown.
 
 use super::{Context, Error, Report, capacity, connect};
@@ -52,8 +52,6 @@ pub(super) struct Listed {
 /// How many of the selected Session's terminals run on a machine.
 #[derive(Clone, Copy)]
 enum Terminals {
-    /// A release lists none: its Session runs terminals on this computer alone.
-    Withheld,
     /// The Session did not say.
     Unknown,
     Counted(u32),
@@ -106,11 +104,10 @@ pub(super) fn list(
         Hub::Absent | Hub::Unreadable => None,
     }
     .or_else(|| capacity::once().map(|sample| (sample.capacity, sample.sampled_at)));
-    let counts = orchbee_machine_hub_client::nodes().then(session_terminals);
+    let counts = session_terminals();
     let terminals = |machine: Option<&str>| match &counts {
-        None => Terminals::Withheld,
-        Some(None) => Terminals::Unknown,
-        Some(Some(counts)) => Terminals::Counted(
+        None => Terminals::Unknown,
+        Some(counts) => Terminals::Counted(
             counts
                 .get(&machine.map(str::to_owned))
                 .copied()
@@ -273,7 +270,6 @@ impl Listed {
             "capacity": self.capacity.as_ref().map_or_else(|| json!("unknown"), capacity_json),
         });
         match self.terminals {
-            Terminals::Withheld => {}
             Terminals::Unknown => entry["terminals"] = json!("unknown"),
             Terminals::Counted(count) => entry["terminals"] = json!(count),
         }
@@ -301,9 +297,6 @@ fn capacity_json((capacity, sampled_at): &(Capacity, Time)) -> Value {
 /// The text table: this computer as `local`, then each saved machine.
 pub(super) fn text(machines: &[Listed], locale: Locale) -> String {
     let words = CliText::new(locale);
-    let counted = machines
-        .iter()
-        .any(|listed| !matches!(listed.terminals, Terminals::Withheld));
     let rows: Vec<Vec<String>> = machines
         .iter()
         .map(|listed| {
@@ -313,7 +306,6 @@ pub(super) fn text(machines: &[Listed], locale: Locale) -> String {
                 None => vec![
                     LOCAL.to_owned(),
                     words.cli_machine_this_computer().to_owned(),
-                    String::new(),
                     String::new(),
                     String::new(),
                     String::new(),
@@ -329,7 +321,6 @@ pub(super) fn text(machines: &[Listed], locale: Locale) -> String {
                             .ssh_target()
                             .unwrap_or_else(|| words.cli_machine_message("unsupported")),
                     ),
-                    profile.draft.session.as_str().to_owned(),
                     words
                         .cli_machine_hub_machine_state(listed.state.as_ref())
                         .to_owned(),
@@ -337,16 +328,11 @@ pub(super) fn text(machines: &[Listed], locale: Locale) -> String {
                 ],
             };
             match listed.terminals {
-                Terminals::Withheld => {}
                 Terminals::Unknown => row.push(machine_capacity::UNKNOWN.to_owned()),
                 Terminals::Counted(count) => row.push(count.to_string()),
             }
             row
         })
         .collect();
-    let mut headers = words.cli_machine_list_headers().to_vec();
-    if counted {
-        headers.push(words.cli_machine_list_terminals_header());
-    }
-    super::super::present::columns(&headers, &rows)
+    super::super::present::columns(&words.cli_machine_list_headers(), &rows)
 }

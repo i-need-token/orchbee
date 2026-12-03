@@ -43,16 +43,15 @@ impl Coordinator {
     }
 }
 
-/// Whether the main terminal `main` shows runs on another machine than this computer, where remote
-/// nodes run. Its Panel's new child terminals run there too, and a start in that Panel types there.
+/// Whether the main terminal `main` shows runs on another machine than this computer. Its Panel's
+/// new child terminals run there too, and a start in that Panel types there.
 pub(super) fn main_elsewhere(
     placements: &crate::machine_marks::Placements,
     main: &orchbee_workbench_protocol::TerminalPresentationId,
 ) -> bool {
-    orchbee_machine_hub_client::nodes()
-        && placements
-            .terminal(main)
-            .is_some_and(|(machine, _)| machine.machine().is_some())
+    placements
+        .terminal(main)
+        .is_some_and(|(machine, _)| machine.machine().is_some())
 }
 
 /// Where a new terminal opens, which decides what it may start with.
@@ -67,13 +66,10 @@ pub(super) enum NewTerminal<'a> {
 }
 
 impl WorkbenchClientUi {
-    /// Whether a new terminal of `place` runs on another machine than this computer, where remote
-    /// nodes run. Only that machine's System shell starts there, since the saved profiles name
-    /// programs of this computer; a launch that names no program starts it.
+    /// Whether a new terminal of `place` runs on another machine than this computer. Only that
+    /// machine's System shell starts there, since the saved profiles name programs of this
+    /// computer; a launch that names no program starts it.
     pub(super) fn starts_elsewhere(&self, place: NewTerminal<'_>) -> bool {
-        if !orchbee_machine_hub_client::nodes() {
-            return false;
-        }
         let Some(state) = self.state.as_ref() else {
             return false;
         };
@@ -107,7 +103,7 @@ impl WorkbenchClientUi {
     }
 
     /// Whether the focused Panel's main terminal, which a start in this Panel types into, runs on
-    /// another machine than this computer, where remote nodes run.
+    /// another machine than this computer.
     pub(super) fn focused_main_elsewhere(&self) -> bool {
         let Some(state) = self.state.as_ref() else {
             return false;

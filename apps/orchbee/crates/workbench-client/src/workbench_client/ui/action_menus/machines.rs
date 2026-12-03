@@ -1,6 +1,6 @@
 //! A level's Change machine list in the action menu: the rows it opens with, which of them can be
-//! chosen, and what a choice starts. Where remote nodes run, every level changes its machine
-//! within the Session, and this Client runs the change. The rows keep the order they opened with;
+//! chosen, and what a choice starts. Every level changes its machine within the Session, and
+//! this Client runs the change. The rows keep the order they opened with;
 //! newer facts change only what they say. `apps/orchbee/docs/machines.md#change-machine` owns the
 //! rules.
 
@@ -53,17 +53,13 @@ pub(super) fn unavailable(intent: &Intent, action: &MenuAction) -> Option<MenuUn
 }
 
 impl WorkbenchClientUi {
-    /// The rows the Change machine list of `target`'s level opens with, from the newest facts:
-    /// where remote nodes run, with the level's own machine checked and each machine's terminals
-    /// counted.
+    /// The rows the Change machine list of `target`'s level opens with, from the newest facts,
+    /// with the level's own machine checked and each machine's terminals counted.
     pub(super) fn machine_choices(&self, target: &Target) -> MachineChoices {
         let facts = self.machine_facts.clone().unwrap_or_default();
-        let level = orchbee_machine_hub_client::nodes()
-            .then(|| {
-                self.level(target)
-                    .and_then(|level| self.level_placement(&level))
-            })
-            .flatten();
+        let level = self
+            .level(target)
+            .and_then(|level| self.level_placement(&level));
         let rows = match (level, self.state.as_ref()) {
             (Some(placement), Some(state)) => crate::machine_change::level_rows(
                 &facts,
@@ -158,13 +154,10 @@ impl WorkbenchClientUi {
         }
     }
 
-    /// The name and color the Change machine row of `target`'s level ends with: where remote
-    /// nodes run, the machine the level runs on. This computer has an empty name and no color.
+    /// The name and color the Change machine row of `target`'s level ends with: the machine the
+    /// level runs on. This computer has an empty name and no color.
     pub(super) fn level_machine(&self, target: &Target) -> (String, Option<MachineColor>) {
         let facts = self.machine_facts.as_ref();
-        if !orchbee_machine_hub_client::nodes() {
-            return (String::new(), None);
-        }
         let Some(WorkbenchPlacement::Machine(machine)) = self
             .level(target)
             .and_then(|level| self.level_placement(&level))
@@ -185,8 +178,7 @@ impl WorkbenchClientUi {
             )
     }
 
-    /// The change a chosen row asks for, where remote nodes run; none for the machine the level
-    /// already runs on.
+    /// The change a chosen row asks for; none for the machine the level already runs on.
     pub(super) fn machine_choice(&self, intent: &Intent, index: u16) -> Option<Choice> {
         let row = intent.machines()?.rows.get(usize::from(index))?;
         if row.current {

@@ -2,9 +2,8 @@
 //! endpoint exists and replacing an unheld hub of another version, as far as the call's [`Start`]
 //! allows. Concurrent callers each may start a hub; the lock lets one serve and every caller
 //! connects to it. The first `attach` names the client's local Session where the hub's answer
-//! lists `sessions`. A hub without it serves one catalog to every client, so where Sessions keep
-//! their own machines only a client of `default` uses it, and any other treats it as a hub of
-//! another version.
+//! lists `sessions`. A hub without it, of an earlier release, serves one catalog to every client,
+//! so only a client of `default` uses it, and any other treats it as a hub of another version.
 
 use super::{
     AttachFailure, Attached, Attachment, HUB_ENTRY, Incompatible, Target,
@@ -338,8 +337,8 @@ enum Attempt {
     Elevated,
     /// The hub refused the offer.
     Refused(Rejection),
-    /// The hub, of the version it names, serves one catalog to every client, while Sessions keep
-    /// their own machines and this client's Session is not `default`.
+    /// The hub, of the version it names, serves one catalog to every client, and this client's
+    /// Session is not `default`.
     OneCatalog(String),
     /// The answer was not a handshake answer to this offer.
     Foreign,
@@ -381,9 +380,8 @@ fn attempt(
     let answer = offer(&stream, deadline)?;
     let named = if answer.capabilities.contains(SESSIONS) {
         orchbee_machine_protocol::SessionName::new(session.as_str()).ok()
-    } else if session.is_default() || !crate::per_session() {
-        // The one catalog such a hub serves is `default`'s, and every Session's where Sessions
-        // share saved machines.
+    } else if session.is_default() {
+        // The one catalog such a hub serves is `default`'s.
         None
     } else {
         return Err(Attempt::OneCatalog(

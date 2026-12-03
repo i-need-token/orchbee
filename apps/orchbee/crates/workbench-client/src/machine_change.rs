@@ -1,10 +1,10 @@
 //! Change machine: the list it opens and what a change asks. The list shows This computer, then the
 //! saved machines in bands, usable ones with room first, then usable ones low on something, ones
 //! that need a login, and ones that cannot take a Workspace now; inside a band by name in natural
-//! order. Its order is taken once, when it opens. Where remote nodes run, each level changes its
-//! machine within the Session, and a terminal's change asks before it restarts a terminal that
-//! runs a program. Drawing-free: the action menu lays the rows out, the Client runs a change, and
-//! `localization` words both. `apps/orchbee/docs/machines.md#change-machine` owns the rules.
+//! order. Its order is taken once, when it opens. Each level changes its machine within the
+//! Session, and a terminal's change asks before it restarts a terminal that runs a program.
+//! Drawing-free: the action menu lays the rows out, the Client runs a change, and `localization`
+//! words both. `apps/orchbee/docs/machines.md#change-machine` owns the rules.
 
 // module-layer: values
 
@@ -69,7 +69,8 @@ pub struct Row {
     /// The level the list changes runs there now.
     pub current: bool,
     pub band: Band,
-    /// How many of the Session's terminals run there, where remote nodes run; `None` elsewhere.
+    /// How many of the Session's terminals run there, in a level's list; `None` in a list of no
+    /// level.
     pub terminals: Option<usize>,
 }
 
@@ -163,8 +164,8 @@ pub fn rows(facts: &Facts) -> Vec<Row> {
     rows
 }
 
-/// The list of a level where remote nodes run: the rows [`rows`] gives, with the level's own
-/// machine, `current`, as the current row, and how many of `terminals` run on each machine.
+/// The list of a level: the rows [`rows`] gives, with the level's own machine, `current`, as the
+/// current row, and how many of `terminals` run on each machine.
 #[must_use]
 pub fn level_rows(
     facts: &Facts,

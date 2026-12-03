@@ -155,15 +155,10 @@ impl super::CliText {
                 "Connect a saved machine through the background machine hub, starting the hub when none runs, and save it enabled first when it is disabled, as Disconnect in Settings and 'orchbee machine disconnect' leave it. Returns once the machine is online or with the reason it is not. A remembered password is tried first, without asking. When sign-in needs an answer and an Orchbee TUI is running, it says so on standard error and waits up to 120 seconds for a person to log in there. Otherwise, when standard input and standard error are both consoles, an Orchbee Panel included, it shows each sign-in question OpenSSH asks, such as a password or whether to trust a new host, with OpenSSH's own words, and waits for an answer; an empty answer or Ctrl+C ends the attempt. Otherwise, as with standard input redirected from the null device, which an Agent that cannot answer uses, a sign-in that needs an answer ends the command. The connection stays after the command ends. With '--remember', a password or key passphrase typed there is remembered in the system credential store once the sign-in succeeds, and later connections use it without asking; a remembered answer OpenSSH refuses is deleted. Removing the machine forgets it. Both computers must run this build's version of Orchbee. With --install, a machine without it, or with an older version, first gets this computer's, in this environment's own folder there, leaving any other Orchbee there alone; the command then waits up to 30 minutes, and a copy that stops moving for a minute fails. A machine with a newer version makes this computer the one to update.",
                 "通过后台连接进程连接一台已保存的机器，没有连接进程时会启动它；机器已停用时（在设置中断开或运行 ‘orchbee machine disconnect’ 后即如此），先把它保存为已启用。机器上线后返回，或返回未能上线的原因。记住的密码会先直接使用，不询问。登录需要回答而有 Orchbee TUI 在运行时，它会在标准错误写一行提示，并最多等待 120 秒，由用户在 TUI 中登录。否则，标准输入和标准错误都是控制台时（包括 Orchbee 面板），它会连同 OpenSSH 的原文显示 OpenSSH 提出的每个登录问题，例如密码或是否信任新主机，并等待回答；空回答或 Ctrl+C 结束本次尝试。再否则（例如标准输入重定向自空设备，无法回答的 Agent 应这样做），需要回答的登录会结束命令。命令结束后连接仍保持。使用 ‘--remember’ 时，登录成功后在那里输入的密码或密钥口令会记在系统的凭据存储里，之后的连接直接使用，不再询问；OpenSSH 拒绝的已记住回答会被删除。删除机器时会一并忘记。两台电脑须运行本构建的同一版本 Orchbee。使用 --install 时，没有装或版本较旧的机器会先装上这台电脑上的版本，装在这个环境自己的文件夹里，不动那里的其他 Orchbee；命令此时最多等待 30 分钟，复制停滞一分钟即失败。机器上的版本较新时，需要先更新这台电脑。",
             ),
-            C::MachineDisconnect if orchbee_machine_hub_client::nodes() => (
+            C::MachineDisconnect => (
                 "orchbee machine disconnect <id|label> [--format text|json]",
                 "End the connection to a saved machine and save it disabled, as Disconnect in Settings does, so nothing connects it again until 'orchbee machine connect' or Connect in Settings › Machines. Its terminals keep running. Starts no machine hub.",
                 "断开与一台已保存机器的连接，并像在设置中点“断开”一样把它保存为已停用；在运行 ‘orchbee machine connect’ 或在 设置 › 机器 中点“连接”之前，什么都不会再连接它。它上面的终端继续运行。不会启动连接进程。",
-            ),
-            C::MachineDisconnect => (
-                "orchbee machine disconnect <id|label> [--format text|json]",
-                "End the connection to a saved machine and stop retrying it. The remote Session keeps running. Starts no machine hub.",
-                "断开与一台已保存机器的连接并停止重试。远端会话继续运行。不会启动连接进程。",
             ),
             _ => unreachable!("command help ownership"),
         };
@@ -176,16 +171,8 @@ impl super::CliText {
         )
     }
 
-    /// The heading row of `machine list`.
-    /// The column of `machine list` that counts the Session's terminals on each machine, where
-    /// remote nodes run.
-    pub(crate) const fn cli_machine_list_terminals_header(self) -> &'static str {
-        match self.locale {
-            Locale::EnUs => "TERMINALS",
-            Locale::ZhCn => "终端",
-        }
-    }
-
+    /// The heading row of `machine list`, whose last column counts the Session's terminals on
+    /// each machine.
     pub(crate) const fn cli_machine_list_headers(self) -> [&'static str; 7] {
         match self.locale {
             Locale::EnUs => [
@@ -193,18 +180,18 @@ impl super::CliText {
                 "NAME",
                 "COLOR",
                 "ADDRESS",
-                "SESSION",
                 "STATE",
                 "FREE CPU · MEMORY · DISK",
+                "TERMINALS",
             ],
             Locale::ZhCn => [
                 "ID",
                 "名称",
                 "颜色",
                 "地址",
-                "会话",
                 "状态",
                 "空闲 CPU · 内存 · 磁盘",
+                "终端",
             ],
         }
     }
@@ -345,19 +332,13 @@ impl super::CliText {
             (Locale::ZhCn, "attempt-ended") => {
                 "本次连接尝试已结束：这台机器被断开，或其已保存的目标或会话被更改。"
             }
-            // Where remote nodes run, `machine connect` saves a disabled machine enabled, as
-            // Connect in Settings does: both read it as disconnected.
-            (Locale::EnUs, "disabled-machine") if orchbee_machine_hub_client::nodes() => {
+            // `machine connect` saves a disabled machine enabled, as Connect in Settings does: both
+            // read it as disconnected.
+            (Locale::EnUs, "disabled-machine") => {
                 "This machine is disconnected. To connect it, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'."
             }
-            (Locale::ZhCn, "disabled-machine") if orchbee_machine_hub_client::nodes() => {
-                "这台机器已断开。要连接它，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。"
-            }
-            (Locale::EnUs, "disabled-machine") => {
-                "This machine is disabled. Run 'orchbee machine enable' first."
-            }
             (Locale::ZhCn, "disabled-machine") => {
-                "这台机器已停用，请先运行 ‘orchbee machine enable’。"
+                "这台机器已断开。要连接它，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。"
             }
             (Locale::EnUs, "hub-unavailable") => {
                 "The background machine hub could not be reached or started. Try again."

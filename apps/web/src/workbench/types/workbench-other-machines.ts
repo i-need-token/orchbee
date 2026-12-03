@@ -81,9 +81,9 @@ export interface WorkbenchMachinePlacement {
 }
 
 export interface WorkbenchOtherMachinesSnapshot {
-	/** Each level's mark where remote nodes run; null elsewhere. */
+	/** Each level's mark; null until the saved machines are read. */
 	readonly marks: WorkbenchMachineMarks | null;
-	/** Every level's Change machine where remote nodes run and a machine is saved; null elsewhere. */
+	/** Every level's Change machine once a machine is saved; null otherwise. */
 	readonly placement: WorkbenchMachinePlacement | null;
 }
 

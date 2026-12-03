@@ -62,9 +62,7 @@ impl Watch {
     /// Settings › Machines shows: starts a read when none runs and the last one started at least
     /// two seconds ago; `wakeup` wakes the interface once it ends.
     pub fn sample(&mut self, now: Instant, wakeup: Option<&UiWakeup>) {
-        if !orchbee_machine_hub_client::nodes()
-            || self.started.is_some_and(|started| now < started + EVERY)
-        {
+        if self.started.is_some_and(|started| now < started + EVERY) {
             return;
         }
         match self.shared.lock() {
@@ -126,9 +124,6 @@ impl Watch {
     /// a reclaim of it runs already; `wakeup` wakes the interface once it ends. A node that no
     /// longer runs here counts as reclaimed.
     pub fn reclaim(&mut self, node: NodeName, wakeup: Option<&UiWakeup>) {
-        if !orchbee_machine_hub_client::nodes() {
-            return;
-        }
         let lent = match self.shared.lock() {
             Ok(mut shared) if !shared.reclaiming.contains(&node) => {
                 shared.reclaiming.push(node.clone());

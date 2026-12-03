@@ -149,8 +149,8 @@ struct RowFacts {
     /// applies.
     find_ready: bool,
     child_terminal_actions: bool,
-    /// Where remote nodes run, the Session changes machines and another machine is saved, so
-    /// every level offers Change machine.
+    /// The Session changes machines and another machine is saved, so every level offers Change
+    /// machine.
     machine_placement: bool,
 }
 
@@ -166,10 +166,10 @@ impl RowFacts {
     };
 }
 
-/// Whether `target`'s Agent rows start in a new Tab on another machine than this computer, where
-/// remote nodes run: a Workspace row's in that Workspace, any other's in the current one.
+/// Whether `target`'s Agent rows start in a new Tab on another machine than this computer: a
+/// Workspace row's in that Workspace, any other's in the current one.
 fn agents_elsewhere(state: Option<&WorkbenchClientState>, target: &Target) -> bool {
-    let Some(state) = state.filter(|_| orchbee_machine_hub_client::nodes()) else {
+    let Some(state) = state else {
         return false;
     };
     let context = match target {
@@ -206,8 +206,8 @@ fn action_availability(
     {
         return ActionAvailability::Hidden;
     }
-    // Where remote nodes run, every level changes its machine within its Session, once the
-    // Session serves that and another machine is saved.
+    // Every level changes its machine within its Session, once the Session serves that and
+    // another machine is saved.
     if action == MenuAction::ChangeMachine && !facts.machine_placement {
         return ActionAvailability::Hidden;
     }
@@ -2352,8 +2352,8 @@ impl WorkbenchClientUi {
             self.open_child_action_menu(child, action, pointer_released);
             return None;
         }
-        // Where remote nodes run, this Client changes the level's machine itself; choosing where
-        // the level runs changes nothing.
+        // This Client changes the level's machine itself; choosing where the level runs changes
+        // nothing.
         if let MenuAction::MoveToMachine(index) = action {
             if machines::unavailable(intent, &action).is_some() {
                 self.fail_action_menu();
@@ -2362,9 +2362,7 @@ impl WorkbenchClientUi {
             let change = self.machine_choice(intent, index);
             self.menus.menu.take()?;
             self.menus.end();
-            if orchbee_machine_hub_client::nodes()
-                && let Some(change) = change
-            {
+            if let Some(change) = change {
                 self.change_machine(change);
             }
             return None;

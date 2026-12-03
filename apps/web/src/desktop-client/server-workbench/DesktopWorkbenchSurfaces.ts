@@ -45,9 +45,9 @@ interface DesktopWorkbenchSurfacesOptions {
 }
 
 /**
- * This computer's Session on screen, and the saved machines its levels run on: where remote nodes
- * run, the mark each level writes after its title and every level's Change machine. A saved machine
- * runs terminals of this Session and has no Session of its own to show.
+ * This computer's Session on screen, and the saved machines its levels run on: the mark each level
+ * writes after its title and every level's Change machine. A saved machine runs terminals of this
+ * Session and has no Session of its own to show.
  */
 export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 	readonly #listeners = new Set<() => void>();
@@ -114,15 +114,13 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 		const { local, machines } = this.#options;
 		const view = machines.getSnapshot();
 		const rows = view?.machines ?? [];
-		// Where remote nodes run, the levels of this computer's Session name the machines they run on:
-		// every Workspace once a machine is saved, a lower level where it differs from the one above.
+		// The levels of this computer's Session name the machines they run on: every Workspace once a
+		// machine is saved, a lower level where it differs from the one above.
 		const marks =
-			view === null || view.placement === null
-				? null
-				: serverMachineMarks(local.session.snapshot, rows, view.placement.here);
-		// There, once a machine is saved, every level changes the machine it runs on.
+			view === null ? null : serverMachineMarks(local.session.snapshot, rows, view.placement.here);
+		// Once a machine is saved, every level changes the machine it runs on.
 		const placement =
-			view === null || view.placement === null || rows.length === 0
+			view === null || rows.length === 0
 				? null
 				: placementOf(view, view.placement, local.session.snapshot);
 		// Most publications change no name, membership or machine, so the window redraws only when
@@ -157,14 +155,13 @@ class AgentNavigationRequests {
 }
 
 /**
- * Change machine at every level of this computer's Session where remote nodes run, as the TUI lists
- * it: each machine's free capacity while it is online, otherwise its state word, and no machine
+ * Change machine at every level of this computer's Session, as the TUI lists it: each machine's free capacity while it is online, otherwise its state word, and no machine
  * offered disabled, since a Workspace's or a Tab's new terminals wait for one that connects and a
  * terminal's change says how to connect it.
  */
 function placementOf(
 	view: TerminalSettingsMachinesView,
-	placement: NonNullable<TerminalSettingsMachinesView['placement']>,
+	placement: TerminalSettingsMachinesView['placement'],
 	snapshot: WorkbenchSnapshot,
 ): NonNullable<WorkbenchOtherMachinesSnapshot['placement']> {
 	const rows: WorkbenchMachinePlacementRow[] = [];

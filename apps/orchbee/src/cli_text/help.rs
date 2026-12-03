@@ -369,17 +369,9 @@ impl super::CliText {
                 "Close a workspace and its terminals.",
                 "关闭工作区及其终端。",
             ),
-            HelpTopic::Command(CommandPath::WorkspaceSetMachine)
-                if orchbee_machine_hub_client::nodes() =>
-            {
-                (
-                    "Choose the machine a workspace opens new terminals on.",
-                    "选择工作区的新终端开在哪台机器上。",
-                )
-            }
             HelpTopic::Command(CommandPath::WorkspaceSetMachine) => (
-                "Move a workspace to another machine.",
-                "把工作区移到另一台机器。",
+                "Choose the machine a workspace opens new terminals on.",
+                "选择工作区的新终端开在哪台机器上。",
             ),
             HelpTopic::Command(CommandPath::TabSetMachine) => (
                 "Choose the machine a tab opens new terminals on.",

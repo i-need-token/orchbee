@@ -1,4 +1,4 @@
-//! Removing a saved machine where remote nodes run: before Settings › Machines removes its record,
+//! Removing a saved machine: before Settings › Machines removes its record,
 //! the Session releases the machine, ending its terminals there while the machine's node serves
 //! them, and reaches the machine no more. This owner keeps the one release under way until its
 //! reply or deadline, then hands the removal on with how the release ended. The Server owns the
@@ -126,14 +126,12 @@ impl WorkbenchClientUi {
     }
 
     /// Hands Settings › Machines the facts its exchange read, with this Session's terminals on
-    /// each machine where remote nodes run.
+    /// each machine.
     pub(in crate::workbench_client) fn observe_machine_settings(
         &mut self,
         mut facts: Facts,
     ) -> bool {
-        if orchbee_machine_hub_client::nodes()
-            && let Some(state) = self.state.as_ref()
-        {
+        if let Some(state) = self.state.as_ref() {
             let snapshot = state.cache().canonical_snapshot();
             for machine in &mut facts.machines {
                 machine.session_terminals = Some(session_terminals(

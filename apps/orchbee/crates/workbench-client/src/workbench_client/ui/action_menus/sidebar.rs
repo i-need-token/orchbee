@@ -260,8 +260,8 @@ pub(super) fn unavailable(
 ) -> Option<crate::action_menu::MenuUnavailable> {
     use crate::action_menu::MenuUnavailable;
     // A Workspace in a linked worktree stays with its repository; every row of its list says so,
-    // and where remote nodes run so does its Change machine row. Without Git's answer yet they
-    // stay choosable, and the change itself refuses a worktree.
+    // and so does its Change machine row. Without Git's answer yet they stay choosable, and the
+    // change itself refuses a worktree.
     let worktree_stays = |entry: &MenuTarget| {
         episode
             .filter(|episode| belongs(entry, episode))
@@ -272,10 +272,7 @@ pub(super) fn unavailable(
     if matches!(action, MenuAction::MoveToMachine(_)) {
         return worktree_stays(entry);
     }
-    if *action == MenuAction::ChangeMachine
-        && orchbee_machine_hub_client::nodes()
-        && matches!(entry, MenuTarget::Workspace(_))
-    {
+    if *action == MenuAction::ChangeMachine && matches!(entry, MenuTarget::Workspace(_)) {
         return worktree_stays(entry);
     }
     // New Worktree… and Open Worktree ▸ wait for the addressed source's Git discovery. A checkout or

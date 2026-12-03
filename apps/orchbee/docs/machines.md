@@ -1,7 +1,7 @@
 # Remote machines
 
 The native Client owns the catalog of saved remote machines. The `machine` commands manage
-labels, connections, explicit remote Session names, and enabled state; the machines themselves
+labels, connections, and enabled state; the machines themselves
 are reached from Windows, macOS and Linux, and the far end runs Windows, macOS or Linux, each on x64
 or ARM64. The person's own configuration for a connection kind owns everything else: for SSH,
 OpenSSH owns credentials, keys, ports, host trust, and SSH configuration.
@@ -157,7 +157,7 @@ words.
   ends there too, then sends `disconnect`; a hub whose catalog does not list the machine carries
   nothing for it, and a closing hub, or one that went with no other in its place, ends every
   carrier, so all read as disconnected. The deadline is 15 seconds. The machine's terminals keep
-  running, and so does the remote Session where a saved machine joins it.
+  running.
 - A `reload` answered `invalid-catalog` or `storage` leaves the hub on the catalog it had, which
   may name a record as it was, so the command ends with that code and asks for nothing more.
 - A reply `stopping`, or a connection lost with the request in flight, is asked once more through
@@ -168,16 +168,11 @@ words.
   connect that a `disconnect` from elsewhere ended, or a `reload` that changed the record's target
   or Session, reads `cancelled` with exit 7, the accepted operation's cancelled result; the reply
   does not tell the two apart, so the message names both.
-- `remote` reads `possibly-started` from the moment `connect` is sent, so a deadline or interrupt
-  reports that the remote Session may have started, but an interrupt at an open question, or while
-  the command waits for a person elsewhere, reads `unchanged`, since `ssh` asks before the far
-  side runs anything; a reply settles it: `ready` once
-  online, `possibly-started` after `remote-not-ready`, `timeout`, or `cancelled`, `not-contacted` when
-  the hub never tried the machine (`not-found`, `disabled-machine`, `unsupported-machine`,
-  `ssh-unavailable`, or a failure of the hub itself), and `unchanged` otherwise. A build where
-  remote nodes run starts no Session there, and nothing else there outlives the link, so it reads
-  `unchanged` wherever another build reads `possibly-started`, and says nothing of a remote
-  Session when the command fails.
+- `remote` reads `unchanged` from the moment `connect` is sent, a deadline or an interrupt
+  included, since the hub starts no Session there and nothing else there outlives the link; a
+  reply settles it: `ready` once online, `not-contacted` when the hub never tried the machine
+  (`not-found`, `disabled-machine`, `unsupported-machine`, `ssh-unavailable`, or a failure of the
+  hub itself), and `unchanged` otherwise.
 
 ## Machine receipt
 
@@ -876,7 +871,7 @@ placed on the machine.
 | Process        | No console window (`CREATE_NO_WINDOW`) on Windows, the system folder as working directory (`/` on macOS and Linux), an empty signal mask, which on macOS the launch gives the child itself (the owner thread clears its own mask before every start), standard input and output the link, standard error a pipe the hub reads, the [child environment](#environment)                                                                                                                                                                                                                                                                                                                                                                |
 | Descriptors    | On macOS the child inherits no descriptor but its three standard streams, even while other hub threads create descriptors, because the child starts through the native launch. Linux closes every other descriptor in the launch; Windows is unchanged                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Job or group   | On Windows each carrier starts suspended inside its own Job, which ends every process in it when its last handle closes. Only the hub holds the handle, so the hub's exit, however it happens, a kill or a panic included, ends every carrier and whatever it started. On macOS and Linux each carrier leads its own process group, which the hub ends with `SIGKILL`; when the hub is killed outright, `ssh` ends once its input closes, while an askpass helper waiting on a question keeps its 250-second bound                                                                                                                                                                                                                  |
-| Standard error | The last 4 KiB are kept only to classify an end and are never copied into a record, an event, a log or product copy; the hub also reads the platform and architecture of the launch line's last `OBLR1` report there, nothing else of it                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Standard error | The last 4 KiB are kept only to classify an end and are never copied into a record, an event, a log or product copy; the hub also reads the platform and architecture of the launch line's last `OBLR1` report there, nothing else of it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Reaping        | Each carrier has one owner thread, its only reaper: it starts the child, waits for the root process, then terminates whatever is left in the Job or group, takes the exit status, and reports the end once the carrier's reader, writer and standard-error threads have ended. Ending a carrier stops its writer, which closes the child's input, and terminates the root process; the owner does the rest. An output that ends before the helper answered only stops the writer and lets the root exit by itself, so its exit status tells what happened: OpenSSH on macOS closes its output a few milliseconds before it exits. One that has not exited 5 seconds later is ended and reads `remote-protocol`                      |
 
 The link client writes its `OBHS` offer the moment the child starts, since the helper counts its

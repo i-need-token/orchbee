@@ -231,9 +231,8 @@ export interface TerminalSettingsMachinesView {
 	/** Whether saved passwords can be kept, so Saved password applies. */
 	readonly passwords: boolean;
 	/**
-	 * Where remote nodes run, the word of each level's `@machine` mark that names this computer, and
-	 * every level's Change machine: its words and its list in the order it takes when it opens. Null
-	 * elsewhere.
+	 * The word of each level's `@machine` mark that names this computer, and every level's Change
+	 * machine: its words and its list in the order it takes when it opens.
 	 */
 	readonly placement: {
 		readonly here: string;
@@ -252,7 +251,7 @@ export interface TerminalSettingsMachinesView {
 			readonly worktree: string;
 		};
 		readonly rows: readonly TerminalSettingsMachineChangeRow[];
-	} | null;
+	};
 }
 
 /** A row of Change machine's list: This computer (null), then every saved machine by band and name. */

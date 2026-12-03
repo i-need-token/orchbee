@@ -65,15 +65,10 @@ impl super::CliText {
                 "Session whose settings and saved machines the new session starts with.",
                 "新会话从中复制设置和已保存机器的会话。",
             ),
-            (CommandPath::WorkspaceSetMachine, "--to") if orchbee_machine_hub_client::nodes() => (
+            (CommandPath::WorkspaceSetMachine, "--to") => (
                 "<machine>",
                 "Where the workspace opens new terminals: a saved machine's ID or exact name, or local for this computer.",
                 "工作区新终端要开在的机器：已保存机器的 ID 或完整名称，或用 local 表示这台电脑。",
-            ),
-            (CommandPath::WorkspaceSetMachine, "--to") => (
-                "<machine>",
-                "Where the workspace goes: a saved machine's ID or exact name, or local for this computer.",
-                "工作区要移到的机器：已保存机器的 ID 或完整名称，或用 local 表示这台电脑。",
             ),
             (CommandPath::TabSetMachine, "--to") => (
                 "<machine>",

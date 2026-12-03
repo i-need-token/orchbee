@@ -187,7 +187,7 @@ pub(crate) enum Problem {
 /// The outcome the picker's status row names until the next key.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Notice {
-    /// The record went; its remote Session keeps running.
+    /// The record went.
     Removed(String),
     Failed(Problem),
 }

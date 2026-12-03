@@ -135,23 +135,21 @@ const ViewSchema = z.strictObject({
 	machines: z.array(MachineSchema),
 	notice: z.strictObject({ number: z.number().int().nonnegative(), text: z.string() }).nullable(),
 	passwords: z.boolean(),
-	placement: z
-		.strictObject({
-			here: z.string(),
-			labels: z.strictObject({
-				find: z.string(),
-				manage: z.string(),
-				newTerminals: z.string(),
-				noMatch: z.string(),
-				note: z.string(),
-				runsOn: z.string(),
-				thisComputer: z.string(),
-				title: z.string(),
-				worktree: z.string(),
-			}),
-			rows: PlacementRowsSchema,
-		})
-		.nullable(),
+	placement: z.strictObject({
+		here: z.string(),
+		labels: z.strictObject({
+			find: z.string(),
+			manage: z.string(),
+			newTerminals: z.string(),
+			noMatch: z.string(),
+			note: z.string(),
+			runsOn: z.string(),
+			thisComputer: z.string(),
+			title: z.string(),
+			worktree: z.string(),
+		}),
+		rows: PlacementRowsSchema,
+	}),
 });
 
 const ProcessRecordSchema = z.discriminatedUnion('kind', [

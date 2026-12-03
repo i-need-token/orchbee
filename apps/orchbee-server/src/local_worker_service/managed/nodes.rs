@@ -186,10 +186,9 @@ struct ChannelLife {
 }
 
 impl Nodes {
-    /// The Session's remote nodes, where this build runs them: named on each machine by `root`'s
-    /// installation ID and the Session's ID, drawn now when either is unnamed, and reached through
-    /// the hub `program` starts. None where this build runs no nodes or a name cannot be read,
-    /// which the log records.
+    /// The Session's remote nodes: named on each machine by `root`'s installation ID and the
+    /// Session's ID, drawn now when either is unnamed, and reached through the hub `program`
+    /// starts. None where a name cannot be read, which the log records.
     pub(super) fn open(
         root: &DataRoot,
         record: &RetainedSessionRecord,
@@ -199,9 +198,6 @@ impl Nodes {
         terminals: &Arc<LocalTerminalService>,
         shutdown: &Arc<SessionShutdown>,
     ) -> Option<Arc<Self>> {
-        if !orchbee_machine_hub_client::nodes() {
-            return None;
-        }
         let named = (|| {
             let installation = root.installation_id(fresh()?)?;
             let session = record.session_id(fresh()?, Instant::now() + NAMING)?;

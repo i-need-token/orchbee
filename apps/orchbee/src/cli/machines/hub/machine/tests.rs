@@ -212,8 +212,8 @@ fn own() -> ProductVersion {
     ProductVersion::new(env!("CARGO_PKG_VERSION")).unwrap()
 }
 
-/// Brings the attempt of `carrier` to `online`: where remote nodes run, as in a test build, the
-/// helper's facts of a matching release are the last check.
+/// Brings the attempt of `carrier` to `online`: the helper's facts of a matching release are the
+/// last check.
 fn reach_online(machine: &mut Machine, hub: &mut Hub, carrier: u64) -> Vec<Effect> {
     machine.answered(carrier, own(), None);
     machine.facts(

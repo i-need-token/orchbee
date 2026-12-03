@@ -1,8 +1,7 @@
 //! The only writer of the private saved-machine catalogs: each Session keeps its own in
 //! `sessions/<name>/machines.json`, and a Session that reads the shared copies, `default` or one
 //! `session create` did not make, reads the copy an earlier release kept in
-//! `internal/state/machines.json` until it saves its own, leaving that copy as it was. Where
-//! Sessions do not keep their own yet ([`super::per_session`]), every Session uses that copy.
+//! `internal/state/machines.json` until it saves its own, leaving that copy as it was.
 use super::{Catalog, Edit, Error, ProfileId};
 use orchbee_local_runtime::{
     DataRoot, OpenedRecord, SessionName, VersionedFile, VersionedRecord, VersionedWriter,
@@ -47,7 +46,7 @@ impl Store {
     /// both from its own view of the environment.
     pub fn in_session(root: DataRoot, session: &SessionName) -> Self {
         Self {
-            record: super::session_record(root, VersionedRecord::Machines, session),
+            record: VersionedFile::session(root, VersionedRecord::Machines, session),
         }
     }
     /// Every catalog `root` holds: each Session folder's, `default`'s, and the copy in
@@ -57,9 +56,6 @@ impl Store {
         let device = Self {
             record: VersionedFile::device(root.clone(), VersionedRecord::Machines),
         };
-        if !super::per_session() {
-            return vec![device];
-        }
         let sessions = Self::sessions(root).unwrap_or_else(|| vec![SessionName::default_session()]);
         let mut stores: Vec<Self> = sessions
             .iter()

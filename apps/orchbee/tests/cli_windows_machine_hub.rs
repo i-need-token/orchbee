@@ -757,8 +757,7 @@ fn connect_carries_one_child_that_reconnects_and_ends_with_disconnect_and_the_hu
     );
     drop(watcher);
 
-    // Disconnect ends the carrier and, where remote nodes run, saves the Machine disabled, as
-    // Settings' Disconnect does.
+    // Disconnect ends the carrier and saves the Machine disabled, as Settings' Disconnect does.
     let disconnected = carried.run(&["machine", "disconnect", FIRST]);
     assert_eq!(disconnected.code, Some(0), "{disconnected}");
     assert_eq!(
@@ -1031,8 +1030,8 @@ fn a_session_stream_through_the_hub_carries_both_ways_and_its_client_leaving_kee
     let endpoint = carried.endpoint();
     let hub = Hub::observe(query_pid(&endpoint));
     let child = one_child(&hub, None);
-    // Where remote nodes run, as in a test build, connecting starts no Session there, so the far
-    // Session, which lives in the default runtime base, is started as a link helper starts one.
+    // Connecting starts no Session there, so the far Session, which lives in the default runtime
+    // base, is started as a link helper starts one.
     carried.start_far_session();
 
     // The far Session's Client endpoint answers an offer sent through the hub and the link.

@@ -44,9 +44,8 @@ pub(super) fn project(
         "notice": notice.map(|(number, text)| json!({ "number": number, "text": text })),
         "login": projected.login,
         "offer": projected.offer,
-        // Where remote nodes run, the words each level's machine mark says, and every level's
-        // Change machine.
-        "placement": orchbee_machine_hub_client::nodes().then(|| placement(locale, facts)),
+        // The words each level's machine mark says, and every level's Change machine.
+        "placement": placement(locale, facts),
         "add": json!({
             "labels": {
                 "addMachine": locale.machine_manage_text(ManageText::AddMachine),
@@ -200,8 +199,7 @@ const fn action(action: Action) -> &'static str {
     }
 }
 
-/// Where remote nodes run: the word a level's mark says for this computer, and every level's
-/// Change machine, its words and its list as the TUI orders it when it opens. A Workspace's or a
+/// The word a level's mark says for this computer, and every level's Change machine, its words and its list as the TUI orders it when it opens. A Workspace's or a
 /// Tab's list says where its new terminals open, a terminal's where it runs.
 fn placement(locale: Locale, facts: &Facts) -> Value {
     json!({

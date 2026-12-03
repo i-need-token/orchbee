@@ -1,5 +1,5 @@
-//! Where remote nodes run, Change machine at every level of a Workspace: a Workspace or a Tab places
-//! its later terminals on the chosen machine, and a terminal starts again there in the same folder
+//! Change machine at every level of a Workspace: a Workspace or a Tab places its later terminals
+//! on the chosen machine, and a terminal starts again there in the same folder
 //! under that machine's home, else in that home, asking first while it runs a program. One change
 //! runs at a time; the Server decides each, and this Client says only when one did not land.
 //! `apps/orchbee/docs/machines.md#change-machine` owns the rules.
@@ -203,14 +203,12 @@ fn settle(command: &WorkbenchCommand, reply: Result<WorkbenchResponse, bool>) ->
 }
 
 impl WorkbenchClientUi {
-    /// Where remote nodes run, whether every level offers Change machine: the Session changes
-    /// machines and another machine is saved.
+    /// Whether every level offers Change machine: the Session changes machines and another
+    /// machine is saved.
     pub(super) fn machine_placement_offered(&self) -> bool {
-        orchbee_machine_hub_client::nodes()
-            && self
-                .machine_facts
-                .as_ref()
-                .is_some_and(|facts| !facts.machines.is_empty())
+        self.machine_facts
+            .as_ref()
+            .is_some_and(|facts| !facts.machines.is_empty())
             && serves(
                 self.start_jobs.session_capabilities().as_ref(),
                 SessionAction::ChangeMachine,

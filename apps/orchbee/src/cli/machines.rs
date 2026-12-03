@@ -246,7 +246,7 @@ pub(crate) fn run(command: &MachineCommand, format: OutputFormat, locale: Locale
                 MachineCommand::Add { .. } | MachineCommand::Connect { .. } => 90,
                 MachineCommand::Disconnect(_) => 15,
                 // The Session's release ends the terminals there first.
-                MachineCommand::Remove(_) if orchbee_machine_hub_client::nodes() => 30,
+                MachineCommand::Remove(_) => 30,
                 _ => 5,
             }),
     };
@@ -307,12 +307,8 @@ fn execute(
             })
         }
         MachineCommand::Remove(machine) => {
-            // Where remote nodes run, the Session releases the machine first.
-            if orchbee_machine_hub_client::nodes() {
-                release::remove(&store, machine, context, report)?;
-            } else {
-                commit_selected(&store, machine, context, report, Edit::Remove)?;
-            }
+            // The Session releases the machine first.
+            release::remove(&store, machine, context, report)?;
             report.unforgotten = !forget_removed(report);
             Ok(())
         }
@@ -322,17 +318,15 @@ fn execute(
                 enabled: *enabled,
             })
         }
-        // Where remote nodes run, connect and disconnect save the machine first as Settings'
-        // Connect and Disconnect do, so a machine a person disconnected stays disconnected,
-        // whatever needs it, until someone connects it.
+        // Connect and disconnect save the machine first as Settings' Connect and Disconnect do, so
+        // a machine a person disconnected stays disconnected, whatever needs it, until someone
+        // connects it.
         MachineCommand::Connect {
             machine,
             remember,
             install,
         } => {
-            if orchbee_machine_hub_client::nodes() {
-                save_enabled(&store, machine, true, context, report)?;
-            }
+            save_enabled(&store, machine, true, context, report)?;
             connect::connect(
                 &store,
                 machine,
@@ -343,9 +337,7 @@ fn execute(
             )
         }
         MachineCommand::Disconnect(machine) => {
-            if orchbee_machine_hub_client::nodes() {
-                save_enabled(&store, machine, false, context, report)?;
-            }
+            save_enabled(&store, machine, false, context, report)?;
             connect::disconnect(&store, machine, context, report)
         }
     }

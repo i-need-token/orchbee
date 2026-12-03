@@ -55,8 +55,8 @@ pub enum MenuTarget {
     /// One Workspace's Open Worktree submenu: the Git Worktrees other than its own checkout.
     WorkspaceWorktrees(crate::workbench_projection::ClientContextLocation),
     /// One level's Change machine submenu: This computer and every saved machine. It holds the
-    /// entry of the level it changes: a Workspace, and where remote nodes run also a Tab, a Pane,
-    /// an Agent row or a main terminal row.
+    /// entry of the level it changes: a Workspace, a Tab, a Pane, an Agent row or a main terminal
+    /// row.
     Machines(Box<Self>),
     /// One Workspace's Start Agent submenu: the Agents the new-Tab menu lists, starting there.
     WorkspaceAgents(crate::workbench_projection::ClientContextLocation),
@@ -122,8 +122,9 @@ pub use crate::client_actions::{KeyRow, MenuAction};
 pub(crate) use crate::localization::{MenuHeading, MenuRowNote, MenuUnavailable};
 
 /// Copy selection leads; Zoom joins only beside another panel; Type here only while another
-/// window holds the size. Change machine ▸, which changes the main terminal's, joins only where
-/// remote nodes run, just before Close as at every level.
+/// window holds the size. Change machine ▸, which changes the main terminal's, joins only once
+/// another machine is saved and the Session changes machines, just before Close as at every
+/// level.
 pub(crate) const PANE_ACTIONS: &[MenuAction] = &[
     MenuAction::CopySelection,
     MenuAction::FindInTerminal,
@@ -138,7 +139,7 @@ pub(crate) const PANE_ACTIONS: &[MenuAction] = &[
     MenuAction::ClosePane,
 ];
 /// Remove Tab from group and Close other Tabs join only when they apply, Change machine ▸ only
-/// where remote nodes run.
+/// once another machine is saved and the Session changes machines.
 pub(crate) const TAB_ACTIONS: &[MenuAction] = &[
     MenuAction::RenameTab,
     MenuAction::PinTab,
@@ -163,7 +164,8 @@ pub(crate) const PROJECT_ACTIONS: &[MenuAction] = &[
 ];
 /// Rename and Close address the Agent's Panel, which the menu focuses before either runs. Allow
 /// confirmations joins only for an Agent the Server can answer for, and Change machine ▸, which
-/// changes the Agent's own terminal, only where remote nodes run.
+/// changes the Agent's own terminal, only once another machine is saved and the Session changes
+/// machines.
 pub(crate) const AGENT_ACTIONS: &[MenuAction] = &[
     MenuAction::RenamePanel,
     MenuAction::AgentConfirmations,
@@ -171,7 +173,8 @@ pub(crate) const AGENT_ACTIONS: &[MenuAction] = &[
     MenuAction::ClosePane,
     MenuAction::CloseChildTerminal,
 ];
-/// A plain main terminal row's: Change machine ▸ joins only where remote nodes run.
+/// A plain main terminal row's: Change machine ▸ joins only once another machine is saved and
+/// the Session changes machines.
 pub(crate) const MAIN_TERMINAL_ACTIONS: &[MenuAction] = &[
     MenuAction::RenamePanel,
     MenuAction::ChangeMachine,
