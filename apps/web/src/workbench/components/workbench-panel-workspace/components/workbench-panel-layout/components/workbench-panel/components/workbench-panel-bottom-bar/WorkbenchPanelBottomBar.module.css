@@ -148,7 +148,7 @@
 }
 
 /* A child item with room for its close button: the item keeps the cell's width and leaves the
-   button its inline end, where it shows on hover, focus and the selected item. */
+   button its inline end, where it always shows, as on a Tab. */
 .cell {
 	position: relative;
 	display: inline-flex;
@@ -163,11 +163,4 @@
 .close {
 	position: absolute;
 	inset-inline-end: var(--ob-ref-space-0-5);
-	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
-}
-
-@media (hover: hover) {
-	.cell:not(:hover, :focus-within, [data-selected]) .close {
-		opacity: 0;
-	}
 }

@@ -42,8 +42,9 @@ interface BottomBarTerminal {
  * or the terminal icon where it runs no Agent, its name and the unread dot; the shown terminal's item
  * is selected. A click shows that terminal in the Panel, and a right-click opens the menu of the
  * Sidebar row the item stands for, or Close alone for a child terminal without an Agent. Where the
- * Server closes one child terminal, a child item's close button, shown on hover, focus and the
- * selected item, closes it, asking first when it runs something. The items share the bar's width and
+ * Server closes one child terminal, a child item's close button closes it, asking first when it runs
+ * something; as in a Tab strip, every child item wide enough shows it, and the selected item keeps it
+ * longest. The items share the bar's width and
  * never scroll, as `layoutPanelBottomBar` lays them out. + opens the new-Tab menu's choices for a new
  * child terminal, and is unavailable once the Panel holds sixteen.
  */
@@ -78,7 +79,7 @@ export function WorkbenchPanelBottomBar({
 		shownPosition,
 		choices !== undefined,
 	);
-	const { closable, named } = layout;
+	const { closable, named, shownClosable } = layout;
 	const show = (terminal: BottomBarTerminal) => {
 		if (terminal.primary) view.showPrimaryTerminal(panel.id, 'button');
 		else view.activateChildTerminal(panel.id, terminal.presentationId, 'button');
@@ -153,7 +154,7 @@ export function WorkbenchPanelBottomBar({
 				</React.Fragment>
 			);
 		}
-		if (!closable || !view.canCloseChildTerminal)
+		if (!(selected ? shownClosable : closable) || !view.canCloseChildTerminal)
 			return <React.Fragment key={terminal.presentationId}>{itemTooltip}</React.Fragment>;
 		const closeLabel = view.messages.closeChildTerminal(terminal.title);
 		return (

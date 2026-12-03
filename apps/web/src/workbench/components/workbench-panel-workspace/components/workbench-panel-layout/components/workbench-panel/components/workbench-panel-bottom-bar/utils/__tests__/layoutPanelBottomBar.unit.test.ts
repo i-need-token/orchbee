@@ -87,6 +87,10 @@ describe('layoutPanelBottomBar', () => {
 		).toEqual([]);
 	});
 
+	it('keeps the close button of the shown item wherever the other items keep theirs', () => {
+		expect(failing(({ layout }) => !layout.closable || layout.shownClosable)).toEqual([]);
+	});
+
 	it('never lets items outgrow a bar that holds more than the items it must keep', () => {
 		expect(
 			failing(
@@ -107,7 +111,8 @@ describe('layoutPanelBottomBar', () => {
 					layout.itemWidth >= narrower.itemWidth &&
 					layout.shown.length >= narrower.shown.length &&
 					(!narrower.named || layout.named) &&
-					(!narrower.closable || layout.closable)
+					(!narrower.closable || layout.closable) &&
+					(!narrower.shownClosable || layout.shownClosable)
 				);
 			}),
 		).toEqual([]);

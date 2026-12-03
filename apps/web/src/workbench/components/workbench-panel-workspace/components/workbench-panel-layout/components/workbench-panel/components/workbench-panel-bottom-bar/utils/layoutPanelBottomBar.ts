@@ -11,6 +11,12 @@ const BOTTOM_BAR_ITEM_NAME_MIN_WIDTH_PX = 74;
  * glyph and the button's 26 px.
  */
 const BOTTOM_BAR_ITEM_CLOSE_MIN_WIDTH_PX = 102;
+/**
+ * Below this width the shown child's item drops its close button too: its 14 px glyph, the button's
+ * 26 px and an 8 px inset. Above it the shown item keeps the button, as a Tab strip's current Tab
+ * does, giving up its name first.
+ */
+const BOTTOM_BAR_SHOWN_ITEM_CLOSE_MIN_WIDTH_PX = 48;
 /** The `+N` item's width, `--ob-ref-size-control-lg`. */
 const BOTTOM_BAR_OVERFLOW_WIDTH_PX = 36;
 /** The + button's width, `--ob-ref-size-control-sm`. */
@@ -23,6 +29,8 @@ const BOTTOM_BAR_DIVIDER_WIDTH_PX = 1;
 export interface PanelBottomBarLayout {
 	/** Whether each child item is wide enough for its close button. */
 	readonly closable: boolean;
+	/** Whether the shown child's item keeps its close button, which it does down to 48 px. */
+	readonly shownClosable: boolean;
 	/** The positions, in canonical order, that leave the bar for the `+N` item. */
 	readonly hidden: readonly number[];
 	readonly itemWidth: number;
@@ -56,6 +64,7 @@ export function layoutPanelBottomBar(
 		...layout,
 		closable: layout.itemWidth >= BOTTOM_BAR_ITEM_CLOSE_MIN_WIDTH_PX,
 		named: layout.itemWidth >= BOTTOM_BAR_ITEM_NAME_MIN_WIDTH_PX,
+		shownClosable: layout.itemWidth >= BOTTOM_BAR_SHOWN_ITEM_CLOSE_MIN_WIDTH_PX,
 	};
 }
 
@@ -63,7 +72,7 @@ function shareBottomBar(
 	width: number | null,
 	count: number,
 	shownPosition: number,
-): Omit<PanelBottomBarLayout, 'closable' | 'named'> {
+): Omit<PanelBottomBarLayout, 'closable' | 'named' | 'shownClosable'> {
 	const all = Array.from({ length: count }, (_, position) => position);
 	if (width === null) {
 		return { hidden: [], itemWidth: BOTTOM_BAR_ITEM_MAX_WIDTH_PX, shown: all };
