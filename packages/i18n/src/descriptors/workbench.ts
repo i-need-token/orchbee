@@ -1975,12 +1975,6 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Why a confirmation waits: the terminal was started by an Orchbee that cannot check the screen before typing.',
 	},
-	tabBarChildTerminal: {
-		id: 'workbench.tabs.childTerminal',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.childTerminal'],
-		description:
-			"Label after the add icon of the button that follows the New Tab button while the Workspace has one Tab; it starts a child terminal of that Tab's focused Panel.",
-	},
 	panelNewChildTerminal: {
 		id: 'workbench.panels.actions.newChildTerminal',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.newChildTerminal'],

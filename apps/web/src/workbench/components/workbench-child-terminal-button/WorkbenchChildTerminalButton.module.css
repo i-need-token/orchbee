@@ -1,6 +1,5 @@
 /* The Tab strip's + ⌄: + alone, or + as a split button's wide part with the narrower ⌄ after it, the
-   two meeting with square inner corners so either one lit reads as half of one button. Words after
-   + widen it. */
+   two meeting with square inner corners so either one lit reads as half of one button. */
 .root {
 	display: inline-flex;
 	flex: none;
@@ -16,7 +15,6 @@
 	flex: none;
 	align-items: center;
 	justify-content: center;
-	gap: var(--ob-ref-space-1);
 	margin: 0;
 	padding: 0;
 	border: none;
@@ -40,15 +38,6 @@
 	border-end-end-radius: 0;
 }
 
-.root[data-labelled] .add {
-	width: auto;
-	padding-inline: var(--ob-ref-space-2);
-}
-
-.label {
-	color: var(--ob-sys-color-text-secondary);
-}
-
 /* The arrow and 3 px either side, as the Tab strip's menu button. */
 .menu {
 	width: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
@@ -60,10 +49,6 @@
 .menu:hover:not([aria-disabled]) {
 	background-color: var(--ob-sys-color-surface-hovered);
 	color: var(--ob-sys-color-icon-hover);
-}
-
-.add:hover:not([aria-disabled]) .label {
-	color: var(--ob-sys-color-text-primary);
 }
 
 .add:active:not([aria-disabled]),
@@ -80,7 +65,6 @@
 }
 
 .add[aria-disabled],
-.add[aria-disabled] .label,
 .menu[aria-disabled] {
 	color: var(--ob-sys-color-text-disabled);
 }

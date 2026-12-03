@@ -262,7 +262,6 @@ export function WorkbenchPanelBottomBar({
 				<WorkbenchChildTerminalButton
 					count={panel.childPresentations.length}
 					creation={creation}
-					side='top'
 				/>
 			)}
 		</div>

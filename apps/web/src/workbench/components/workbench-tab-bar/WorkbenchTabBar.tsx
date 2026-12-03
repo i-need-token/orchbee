@@ -14,7 +14,6 @@ import {
 	type TabStripNewTabRequest,
 	TabStripOrientation,
 	type TabStripSelectCallback,
-	type TabStripSingleTabActions,
 	type TabStatusAdornment,
 	type TabStripTabCreationIntent,
 	type TabTitleMark,
@@ -26,8 +25,6 @@ import { useTabGroupNameDialog } from './hooks/useTabGroupNameDialog';
 import styles from './WorkbenchTabBar.module.css';
 
 interface WorkbenchTabBarProps {
-	/** + Child terminal ⌄ after the New Tab button while the Workspace has one Tab. */
-	readonly singleTabActions?: TabStripSingleTabActions | undefined;
 	readonly actionRuntime: ActionRuntime;
 	readonly parentActionScope: ActionScope;
 	readonly newTabSections?: readonly TabStripNewTabSection[] | undefined;
@@ -66,7 +63,6 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	actionRuntime,
 	fill = false,
 	newTabSections,
-	singleTabActions,
 	onNewTerminal,
 	onCloseTabs,
 	onDraggingChange,
@@ -145,7 +141,6 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					showHoverCardPreviews={false}
 					showTabHoverCards={false}
 					newTabSections={newTabSections}
-					singleTabActions={singleTabActions}
 					showNewTabButton={!fill}
 					touchUi={touchUi}
 					verticalFill={fill}

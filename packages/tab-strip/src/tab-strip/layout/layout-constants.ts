@@ -30,7 +30,7 @@ const NEW_TAB_MENU_BUTTON_WIDTH = 20;
 /** What that pair takes beyond + alone, which the Tabs also leave room for. */
 export const NEW_TAB_MENU_EXTRA_WIDTH =
 	NEW_TAB_SPLIT_BUTTON_WIDTH + NEW_TAB_MENU_BUTTON_WIDTH - NEW_TAB_BUTTON_WIDTH;
-/** The gap before the New Tab control, after the last Tab, and before the host's single-Tab actions. */
+/** The gap before the New Tab control, after the last Tab. */
 export const HORIZONTAL_CONTROL_GAP = 4;
 /** What the horizontal strip keeps free after its last control. */
 export const HORIZONTAL_CONTROLS_END_SPACE = 10;

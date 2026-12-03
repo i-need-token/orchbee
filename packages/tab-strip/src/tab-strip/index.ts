@@ -12,7 +12,6 @@ export type {
 	TabStripMessages,
 	TabStripNewTabRequest,
 	TabStripTabCreationIntent,
-	TabStripSingleTabActions,
 	TabStripSelectCallback,
 	TabStripNewTabChoice,
 	TabStripNewTabSection,

@@ -106,10 +106,6 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 		finishHorizontalDragSettle,
 		paintedHorizontalBounds,
 		settleTargetLeft,
-		singleTabActions,
-		singleTabActionsHidden,
-		singleTabActionsRef,
-		singleTabActionsWidth,
 	} = view;
 	const newTabCreationEnabled =
 		actions.getCreationAvailability({ groupId: null, kind: 'new-tab' }).kind === 'enabled';
@@ -232,28 +228,15 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 				: null,
 	});
 
-	const newTabControlWidth = horizontalControlsWidth({
-		newTabButton: showNewTabButton,
-		newTabMenu: newTabMenuShown,
-		singleTabActionsWidth: 0,
-	});
 	const newTabButtonStart = Math.min(
 		newTabButtonTrailingEdge + HORIZONTAL_CONTROL_GAP,
 		Math.max(
 			0,
 			size.width -
 				HORIZONTAL_CONTROLS_END_SPACE -
-				horizontalControlsWidth({
-					newTabButton: showNewTabButton,
-					newTabMenu: newTabMenuShown,
-					singleTabActionsWidth,
-				}),
+				horizontalControlsWidth({ newTabButton: showNewTabButton, newTabMenu: newTabMenuShown }),
 		),
 	);
-	// The host's actions for the only Tab follow the New Tab control, or stand in its place.
-	const singleTabActionsStart =
-		newTabButtonStart +
-		(newTabControlWidth === 0 ? 0 : newTabControlWidth + HORIZONTAL_CONTROL_GAP);
 
 	return (
 		<div
@@ -593,19 +576,6 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 					inlineStart={newTabButtonStart + NEW_TAB_SPLIT_BUTTON_WIDTH}
 				/>
 			) : null}
-			{singleTabActions === undefined ? null : (
-				<div
-					ref={singleTabActionsRef}
-					className={styles['ct-single-tab-actions']}
-					data-frame-condensed={horizontalFrameCondensed || undefined}
-					data-hidden={singleTabActionsHidden || undefined}
-					data-tab-strip-single-tab-actions=''
-					inert={singleTabActionsHidden}
-					style={{ '--ob-comp-tab-strip-inline-start': `${singleTabActionsStart}px` }}
-				>
-					{singleTabActions.content}
-				</div>
-			)}
 		</div>
 	);
 }

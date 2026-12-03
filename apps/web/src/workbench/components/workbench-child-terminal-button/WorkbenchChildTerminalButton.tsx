@@ -18,23 +18,17 @@ interface WorkbenchChildTerminalButtonProps {
 	/** The child terminals the Panel holds; at sixteen it takes no more. */
 	readonly count: number;
 	readonly creation: WorkbenchChildTerminalCreation;
-	/** Words after +, where the button stands beside the New Tab button and needs telling apart. */
-	readonly label?: string | undefined;
-	/** Where its tooltips and menu open, away from the edge the button stands at. */
-	readonly side: 'bottom' | 'top';
 }
 
 /**
- * A Panel's New child terminal, drawn as the Tab strip's + ⌄: + starts one with the default launch
- * profile, and ⌄, or a right-click on either, opens every launch profile and Agent under a search
- * field. With the default profile the only choice, + stands alone. A full Panel's buttons say why it
- * takes none.
+ * A Panel bottom bar's New child terminal, drawn as the Tab strip's + ⌄: + starts one with the
+ * default launch profile, and ⌄, or a right-click on either, opens every launch profile and Agent
+ * under a search field. With the default profile the only choice, + stands alone. A full Panel's
+ * buttons say why it takes none. Its tooltips and menu open above it, away from the Panel's edge.
  */
 export function WorkbenchChildTerminalButton({
 	count,
 	creation,
-	label,
-	side,
 }: WorkbenchChildTerminalButtonProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const [menuOpen, setMenuOpen] = useState(false);
@@ -44,13 +38,13 @@ export function WorkbenchChildTerminalButton({
 	const menuName = intl.formatMessage(workbenchMessages.panelNewChildTerminalMenu);
 	const { catalog } = creation;
 	const openMenu = (event: MouseEvent) => {
-		// The surrounding Tab strip or Panel offers no menu of its own here.
+		// The bottom bar offers no menu of its own here.
 		event.preventDefault();
 		event.stopPropagation();
 		if (!full && catalog !== undefined) setMenuOpen(true);
 	};
 	return (
-		<div className={styles['root']} data-labelled={label === undefined ? undefined : ''}>
+		<div className={styles['root']}>
 			<Tooltip>
 				<TooltipTrigger
 					render={
@@ -67,9 +61,8 @@ export function WorkbenchChildTerminalButton({
 					}
 				>
 					<ProductIcon name='add' />
-					{label === undefined ? null : <span className={styles['label']}>{label}</span>}
 				</TooltipTrigger>
-				<TooltipContent side={side}>{hint}</TooltipContent>
+				<TooltipContent side='top'>{hint}</TooltipContent>
 			</Tooltip>
 			{catalog === undefined ? null : (
 				<DropdownMenu open={menuOpen} onOpenChange={(open) => setMenuOpen(open && !full)}>
@@ -91,12 +84,12 @@ export function WorkbenchChildTerminalButton({
 						>
 							<ProductIcon name='chevron-down' />
 						</DropdownMenuTrigger>
-						<TooltipContent side={side}>{full ? hint : menuName}</TooltipContent>
+						<TooltipContent side='top'>{full ? hint : menuName}</TooltipContent>
 					</Tooltip>
 					<WorkbenchActionDropdownMenuContent
 						align='start'
 						entries={[{ ...catalog, id: 'new-child-terminal', kind: 'catalog' }]}
-						side={side}
+						side='top'
 					/>
 				</DropdownMenu>
 			)}

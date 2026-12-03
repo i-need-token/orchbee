@@ -35,7 +35,6 @@ import { WorkbenchPanelWorkspace } from './components/workbench-panel-workspace/
 import { WorkbenchSearchSurface } from './components/workbench-search-surface/WorkbenchSearchSurface';
 import { WorkbenchSessionDialogs } from './components/workbench-session-dialogs/WorkbenchSessionDialogs';
 import { WorkbenchSessionSwitcher } from './components/workbench-session-switcher/WorkbenchSessionSwitcher';
-import { useWorkbenchSingleTabActions } from './components/workbench-tab-bar/hooks/useWorkbenchSingleTabActions';
 import { WorkbenchTabBar } from './components/workbench-tab-bar/WorkbenchTabBar';
 import { WorkbenchMobileBar } from './components/workbench-mobile-bar/WorkbenchMobileBar';
 import { WorkbenchTabList } from './components/workbench-tab-list/WorkbenchTabList';
@@ -356,10 +355,6 @@ export function Workbench({
 		readMachineMarks,
 		readMachineMarks,
 	);
-	const singleTabActions = useWorkbenchSingleTabActions({
-		childTerminalCreation: view.childTerminalCreation,
-		terminalContext: view.mobileLayout ? null : terminalContext,
-	});
 	const confirmationOffer = agentPresentation.confirmationOffer;
 	// The Agents of this computer's other Sessions notify too, and each notification shows its Session.
 	useWorkbenchSessionAgentNotifications({ intl, observer: agentNotificationObserver, sessions });
@@ -622,7 +617,6 @@ export function Workbench({
 		tabChrome = (
 			<WorkbenchTabBar
 				actionRuntime={actionRuntime}
-				singleTabActions={singleTabActions}
 				newTabSections={view.newTabSections}
 				onNewTerminal={view.newTab}
 				onCloseTabs={view.onCloseTabs}

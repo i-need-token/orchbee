@@ -35,13 +35,6 @@ export interface TabStripViewModel {
 	readonly showGroupHoverCards: boolean;
 	readonly showTabHoverCards: boolean;
 	readonly showNewTabButton: boolean;
-	/** The host's controls after the New Tab control, while the Tab they act on is the only one. */
-	readonly singleTabActions: TabStripOptions['singleTabActions'];
-	/** Kept measured but out of sight while the strip could not keep its Tab beside them. */
-	readonly singleTabActionsHidden: boolean;
-	readonly singleTabActionsRef: RefObject<HTMLDivElement | null>;
-	/** What the single-Tab actions take, measured; zero while they do not show. */
-	readonly singleTabActionsWidth: number;
 	readonly horizontalFrameCondensed: boolean;
 	readonly touchUi: boolean;
 	readonly verticalFill: boolean;
