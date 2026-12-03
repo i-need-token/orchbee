@@ -39,7 +39,7 @@ export const enUSWebsiteDesktopMessages = {
 		'The File Bar has Explorer, Search, and Source Control for the Workspace’s folder, as in VS Code. Files open over the terminals, where you edit and save them, review changes, and preview Markdown.',
 	'website.desktop.highlight.childTerminals.title': 'Child terminals',
 	'website.desktop.highlight.childTerminals.body':
-		'Give a Panel child terminals for side work, such as a dev server or a second agent: up to 16 beside its main terminal, each starting in the folder of the terminal on screen. Agents in them appear in the sidebar too.',
+		'Give a Panel up to 16 child terminals for side work, such as a dev server or a second agent. Each opens over the main terminal, which keeps its size, and folds away while it keeps running. Agents in them appear in the sidebar too.',
 	'website.desktop.highlight.machines.title': 'Run on other computers',
 	'website.desktop.highlight.machines.body':
 		'Add a computer you reach over SSH in Settings › Machines, then choose where a Workspace, a Tab, or a single terminal runs; the list shows what each computer has free. Terminals there keep running when the connection drops.',

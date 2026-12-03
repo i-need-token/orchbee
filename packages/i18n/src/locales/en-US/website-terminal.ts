@@ -32,7 +32,7 @@ export const enUSWebsiteTerminalMessages = {
 		'Creates a worktree and opens it as a Workspace beside the current one, so parallel work stays on separate branches. <code>Ctrl+b</code> <code>Shift+O</code> opens an existing checkout.',
 	'website.terminal.highlight.childTerminals.title': 'Child terminals',
 	'website.terminal.highlight.childTerminals.body':
-		'Give a Panel child terminals for side work, such as a dev server or a second agent: up to 16 beside its main terminal, each starting in the folder of the terminal on screen. <code>Ctrl+b</code> <code>)</code> and <code>(</code> move between them.',
+		'Give a Panel up to 16 child terminals for side work, such as a dev server or a second agent. Each opens over the main terminal, which keeps its size, and folds away while it keeps running. <code>Ctrl+b</code> <code>)</code> and <code>(</code> switch between them and the main terminal.',
 	'website.terminal.highlight.machines.title': 'Run on other computers',
 	'website.terminal.highlight.machines.body':
 		'Add a computer you reach over SSH in Settings › Machines, then choose where a Workspace, a Tab, or a single terminal runs; the list shows what each computer has free. Terminals there keep running when the connection drops.',

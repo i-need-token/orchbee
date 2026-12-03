@@ -34,7 +34,7 @@ export const zhCNWebsiteTerminalMessages = {
 		'创建一个工作树，并作为相邻的工作区打开，并行的工作各在各的分支上。<code>Ctrl+b</code> <code>Shift+O</code> 打开已有的检出目录。',
 	'website.terminal.highlight.childTerminals.title': '子终端',
 	'website.terminal.highlight.childTerminals.body':
-		'给面板加子终端做旁支工作，比如跑开发服务器或另一个 Agent：主终端之外最多 16 个，都从当前显示的终端所在的文件夹启动。<code>Ctrl+b</code> <code>)</code> 和 <code>(</code> 在它们之间切换。',
+		'给面板加最多 16 个子终端做旁支工作，比如跑开发服务器或另一个 Agent。子终端在主终端上方展开，主终端大小不变；收起后它继续运行。<code>Ctrl+b</code> <code>)</code> 和 <code>(</code> 在主终端和子终端之间切换。',
 	'website.terminal.highlight.machines.title': '在其他电脑上运行',
 	'website.terminal.highlight.machines.body':
 		'在“设置 › 机器”里添加一台能通过 SSH 连上的电脑，再选择工作区、标签页或单个终端在哪里运行；列表会显示每台电脑的空闲资源。连接断开时，那里的终端继续运行。',
