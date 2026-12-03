@@ -54,7 +54,9 @@ that Panel has no child terminal.
 
 The main Agent row and the main terminal it represents offer Rename and Close for the whole
 Panel. Allow confirmations appears when the Server can answer for that Agent. A sub-Agent row
-offers **Close child terminal**, which resolves that exact child before it asks. Session support
+offers **Close child terminal**, which resolves that exact child before it asks. Where remote nodes
+run and the Session has saved another machine, Change machine ▸ for the row's terminal stands just
+before the close rows of each of these rows, as [machines.md](machines.md#change-machine) describes. Session support
 for scoped child actions gates both starting an Agent in a child and closing an individual child.
 The confirmation is scoped to the child, and the main terminal appears when the shown child closes.
 
@@ -74,7 +76,8 @@ selection, capture or execution boundary. A refused frame publishes no row or co
 successful context frames expose only their actual content, controls and surface.
 
 A Tab menu holds Rename and Pin or Unpin, then Add to group ▸ and, while a target Tab is grouped,
-Remove from group, then the red close rows: Close and, when it would close something, Close N other
+Remove from group, then, where remote nodes run, Change machine ▸ for the Tab the menu opened on,
+then the red close rows: Close and, when it would close something, Close N other
 Tabs…. While the target belongs to a
 selected set, these rows name its count instead, as in Pin selected 2 Tabs.
 Add to group ▸ lists the other groups in strip order, then a separated New group…. A group
@@ -95,7 +98,7 @@ menu, because a click already creates a Tab with the default. These menus open t
 [group configuration owner](native-tab-groups.md#pointer-arrangement-and-menu-navigation).
 A pane menu, titled with the panel's name, leads with Copy for the focused panel, then holds
 Find in terminal, Clear terminal, Rename, Split right and Split down, Maximize / Restore only beside another panel and Type here only while another window
-holds that panel's size, then the red Close; dragging a divider resizes, keyboard resizing keeps its
+holds that panel's size, where remote nodes run Change machine ▸ for the panel's main terminal, then the red Close; dragging a divider resizes, keyboard resizing keeps its
 keys, and copy mode keeps its key and global menu row. The global menu also exposes the new-Tab submenu for keyboard
 users.
 
@@ -361,7 +364,7 @@ Setup retains the current source and focus, checks the original menu deadline at
 bounded preparation without timing optional human editing.
 
 Workspace menus lead with Start Agent ▸ while an Agent can start, then contain Move to Project ▸,
-Change machine ▸ where a release build's TUI reaches saved machines, Rename Workspace (shown as Rename), a
+Change machine ▸ where the TUI reaches saved machines, Rename Workspace (shown as Rename), a
 separated Worktree section and a separated close section. Start Agent ▸ lists the new-Tab menu's
 Agents, fixed when the menu opens; a row starts that Agent in a new Tab of the addressed Workspace,
 which it selects first when another Workspace is current. The row is absent while no Agent is found.
@@ -376,9 +379,9 @@ one new Project. Move to Project ▸ lists the other Projects in canonical order
 separated New Project… and, for a grouped Workspace, Remove from Project. Choices retain exact IDs, including duplicate labels, and a same-named Project shows its name
 alone, as in the Sidebar. New Project asks
 for one name and atomically creates the Project and moves the Workspace. Organization never selects
-a noncurrent Workspace. Change machine ▸ lists where the Workspace can run and moves it as
-[machines.md](machines.md#change-machine) describes; a move that succeeds opens the Workspace on its
-new machine. Empty conditional creation sections publish no orphan separator.
+a noncurrent Workspace. Change machine ▸ lists where the Workspace can run and moves it, or where
+remote nodes run places its new terminals there, as [machines.md](machines.md#change-machine)
+describes; a move that succeeds opens the Workspace on its new machine. Empty conditional creation sections publish no orphan separator.
 
 Opening a Project or Workspace menu starts Git discovery of the addressed source. New Worktree…
 and Open Worktree ▸ are absent from the first paint unless current sidebar branch information or

@@ -106,6 +106,7 @@ function renderPanel(
 		cancelClose: () => undefined,
 		canCloseChildTerminal: true,
 		childTerminalCreation: () => undefined,
+		panelMachineMenu: () => undefined,
 		closeChildTerminal: () => undefined,
 		requestTerminalFocus: () => undefined,
 		closeActiveTerminal: () => undefined,

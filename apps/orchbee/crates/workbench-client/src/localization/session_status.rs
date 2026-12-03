@@ -241,7 +241,9 @@ impl Locale {
             N::Unsupported(capability) => Some(self.unsupported_capability_shorter(capability)),
             N::LaunchRequestTooLarge => Some(self.say("Launch request too large", "启动请求过大")),
             N::TerminalLimitReached => Some(self.say("Terminal limit reached", "已达终端上限")),
-            N::MachineDisconnected => Some(self.say("Machine disconnected", "机器已断开")),
+            N::MachineDisconnected | N::MachineChangeDisconnected => {
+                Some(self.say("Machine disconnected", "机器已断开"))
+            }
             N::NoWorkspace => Some(self.say("No workspace open", "当前未打开工作区")),
             N::LaunchProfileUnavailable => {
                 Some(self.say("Couldn't create the terminal.", "没能创建终端。"))
@@ -316,6 +318,11 @@ impl Locale {
                 "This Workspace's machine is disconnected. To connect it, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'.",
                 "此工作区所在的机器已断开。要连接它，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。",
             ),
+            N::MachineChangeDisconnected => say(
+                "That machine is disconnected. To connect it, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'.",
+                "那台机器已断开。要连接它，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。",
+            ),
+            N::MachineChangeFailed => say("Couldn't change the machine.", "没能更换机器。"),
             N::CreateOrderConflict => {
                 say("Couldn't create the Tab there.", "没能在这里创建标签页。")
             }

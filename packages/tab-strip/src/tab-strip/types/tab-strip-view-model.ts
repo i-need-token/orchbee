@@ -51,6 +51,7 @@ export interface TabStripViewModel {
 	readonly onRovingFocusExited: () => void;
 	readonly rovingFocusKey: TabStripRovingItem['key'] | null;
 	readonly onSetTabTitle: TabStripOptions['onSetTabTitle'];
+	readonly tabMenuItems: TabStripOptions['tabMenuItems'];
 	readonly onNameGroup: TabStripOptions['onNameGroup'];
 	readonly newTabSections: TabStripOptions['newTabSections'];
 	readonly newTabMenuAvailable: boolean;

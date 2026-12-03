@@ -131,6 +131,7 @@ import {
 } from '../actions/createSharedPanelTerminal';
 import { closeReturningToTerminal } from '../actions/closeReturningToTerminal';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
+import type { WorkbenchMachineChoice } from '../types/workbench-machine-menu';
 import type { WorkbenchConfiguredCommand } from '../types/workbench-configured-commands';
 import { workbenchConfiguredCommandActionId } from '../actions/workbench-configured-command-action-id';
 import {
@@ -205,6 +206,19 @@ interface ResizablePanelSize {
 	readonly inPixels: number;
 }
 
+/** An Action's question as the Workbench words it. */
+interface WorkbenchActionConfirmationView {
+	/** It appeared on its own, so its confirm answer counts only once it has shown for a second. */
+	readonly appearsOnItsOwn: boolean;
+	readonly cancelLabel: string;
+	readonly confirmLabel: string;
+	readonly defaultAnswer: 'cancel' | 'confirm';
+	readonly description: string;
+	/** Tells one question from the next, so each one shows its own second. */
+	readonly id: number;
+	readonly title: string;
+}
+
 export interface WorkbenchView {
 	/** Present while Start Agent is open. */
 	readonly agentStart: WorkbenchAgentStartDialogModel | undefined;
@@ -225,6 +239,8 @@ export interface WorkbenchView {
 	) => void;
 	readonly closeAgentPanel: (input: WorkbenchAgentCloseInput) => void;
 	readonly renameAgentPanel: (input: WorkbenchPanelTargetInput) => void;
+	/** Places a level of the Session on the machine a Change machine row chose. */
+	readonly changeMachine: (choice: WorkbenchMachineChoice) => void;
 	readonly actionScope: ActionScope;
 	readonly cancelProjectWorkspaceConfirmation: () => void;
 	readonly confirmProjectWorkspaceAction: () => void;
@@ -317,15 +333,8 @@ export interface WorkbenchView {
 	readonly projectNavigationMessages: WorkbenchProjectNavigationMessages;
 	readonly projectCreation: WorkbenchProjectCreationView;
 	readonly projectCreationMessages: WorkbenchProjectCreationMessages;
-	/** The button that holds the initial focus: Close in a close confirmation, Cancel otherwise. */
-	readonly projectWorkspaceConfirmationFocusRef: React.RefObject<HTMLButtonElement | null>;
-	readonly projectWorkspaceConfirmation: {
-		readonly cancelLabel: string;
-		readonly confirmLabel: string;
-		readonly defaultAnswer: 'cancel' | 'confirm';
-		readonly description: string;
-		readonly title: string;
-	} | null;
+	/** The question an Action asks before it acts, while one is open. */
+	readonly projectWorkspaceConfirmation: WorkbenchActionConfirmationView | null;
 	readonly projectWorkspaceState: ProjectWorkspaceState;
 	readonly removeProject: (projectId: string) => void;
 	readonly reorderProject: (projectId: string, beforeProjectId: string | null) => Promise<unknown>;
@@ -487,14 +496,10 @@ export function useWorkbench({
 	const pendingProjectWorkspaceConfirmation = React.useRef<((accepted: boolean) => void) | null>(
 		null,
 	);
-	const projectWorkspaceConfirmationFocusRef = React.useRef<HTMLButtonElement>(null);
-	const [projectWorkspaceConfirmation, setProjectWorkspaceConfirmation] = React.useState<{
-		readonly cancelLabel: string;
-		readonly confirmLabel: string;
-		readonly defaultAnswer: 'cancel' | 'confirm';
-		readonly description: string;
-		readonly title: string;
-	} | null>(null);
+	// Tells each question from the one before it.
+	const confirmationCount = React.useRef(0);
+	const [projectWorkspaceConfirmation, setProjectWorkspaceConfirmation] =
+		React.useState<WorkbenchActionConfirmationView | null>(null);
 	const projectWorkspaceState = React.useSyncExternalStore(
 		projectWorkspaceRuntime.subscribe,
 		projectWorkspaceRuntime.getSnapshot,
@@ -1036,7 +1041,9 @@ export function useWorkbench({
 					};
 					const onAbort = () => finish(false);
 					pendingProjectWorkspaceConfirmation.current = finish;
+					confirmationCount.current += 1;
 					setProjectWorkspaceConfirmation({
+						appearsOnItsOwn: confirmation.appearsOnItsOwn === true,
 						cancelLabel:
 							confirmation.cancelLabel === undefined
 								? intl.formatMessage(workbenchMessages.panelCancel)
@@ -1044,6 +1051,7 @@ export function useWorkbench({
 						confirmLabel: formatActionMessage(confirmation.confirmLabel),
 						defaultAnswer: confirmation.defaultAnswer ?? 'cancel',
 						description: formatActionMessage(confirmation.description),
+						id: confirmationCount.current,
 						title: formatActionMessage(confirmation.title),
 					});
 					signal.addEventListener('abort', onAbort, { once: true });
@@ -1162,6 +1170,38 @@ export function useWorkbench({
 	);
 	const renameAgentPanel = useMemoizedFn((input: WorkbenchPanelTargetInput) => {
 		actions.invoke(WORKBENCH_ACTION_IDS.renamePanel, { kind: 'open', ...input }, 'menu');
+	});
+	const changeMachine = useMemoizedFn(({ level, machine, name }: WorkbenchMachineChoice) => {
+		switch (level.kind) {
+			case 'workspace':
+				actions.invoke(
+					WORKBENCH_ACTION_IDS.setWorkspaceMachine,
+					{ machine, workspaceId: level.workspaceId },
+					'menu',
+				);
+				return;
+			case 'tab':
+				actions.invoke(
+					WORKBENCH_ACTION_IDS.setTabMachine,
+					{ machine, tabId: level.tabId, terminalContextId: level.terminalContextId },
+					'menu',
+				);
+				return;
+			case 'terminal':
+				// A Panel's main terminal goes by its Panel.
+				actions.invoke(
+					WORKBENCH_ACTION_IDS.setTerminalMachine,
+					{
+						machine,
+						machineName: name,
+						panelId: level.panelId,
+						...(level.main ? {} : { presentationId: level.presentationId }),
+						tabId: level.tabId,
+						terminalContextId: level.terminalContextId,
+					},
+					'menu',
+				);
+		}
 	});
 	const setWorkspaceProject = useMemoizedFn((workspaceId: string, projectId: string | null) => {
 		actions.invoke(WORKBENCH_ACTION_IDS.setWorkspaceProject, { workspaceId, projectId }, 'menu');
@@ -1287,6 +1327,7 @@ export function useWorkbench({
 		cancelProjectWorkspaceConfirmation: () => pendingProjectWorkspaceConfirmation.current?.(false),
 		confirmProjectWorkspaceAction: () => pendingProjectWorkspaceConfirmation.current?.(true),
 		chooseAgentConfirmation,
+		changeMachine,
 		closeAgentPanel,
 		renameAgentPanel,
 		setWorkspaceProject,
@@ -1438,7 +1479,6 @@ export function useWorkbench({
 			selectFolder: intl.formatMessage(workbenchMessages.projectSelectFolder),
 		},
 		projectCreation,
-		projectWorkspaceConfirmationFocusRef,
 		projectWorkspaceConfirmation,
 		projectWorkspaceState,
 		removeProject,

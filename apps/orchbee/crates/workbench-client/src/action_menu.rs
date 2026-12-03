@@ -54,8 +54,10 @@ pub enum MenuTarget {
     WorkspaceProjects(crate::workbench_projection::ClientContextLocation),
     /// One Workspace's Open Worktree submenu: the Git Worktrees other than its own checkout.
     WorkspaceWorktrees(crate::workbench_projection::ClientContextLocation),
-    /// One Workspace's Change machine submenu: This computer and every saved machine.
-    WorkspaceMachines(crate::workbench_projection::ClientContextLocation),
+    /// One level's Change machine submenu: This computer and every saved machine. It holds the
+    /// entry of the level it changes: a Workspace, and where remote nodes run also a Tab, a Pane,
+    /// an Agent row or a main terminal row.
+    Machines(Box<Self>),
     /// One Workspace's Start Agent submenu: the Agents the new-Tab menu lists, starting there.
     WorkspaceAgents(crate::workbench_projection::ClientContextLocation),
     /// One Project's New Workspace submenu: a new Worktree, its folders and its Git Worktrees.
@@ -120,7 +122,8 @@ pub use crate::client_actions::{KeyRow, MenuAction};
 pub(crate) use crate::localization::{MenuHeading, MenuRowNote, MenuUnavailable};
 
 /// Copy selection leads; Zoom joins only beside another panel; Type here only while another
-/// window holds the size.
+/// window holds the size. Change machine ▸, which changes the main terminal's, joins only where
+/// remote nodes run, just before Close as at every level.
 pub(crate) const PANE_ACTIONS: &[MenuAction] = &[
     MenuAction::CopySelection,
     MenuAction::FindInTerminal,
@@ -131,13 +134,16 @@ pub(crate) const PANE_ACTIONS: &[MenuAction] = &[
     MenuAction::ChildTerminalCreation,
     MenuAction::Zoom,
     MenuAction::Takeover,
+    MenuAction::ChangeMachine,
     MenuAction::ClosePane,
 ];
-/// Remove Tab from group and Close other Tabs join only when they apply.
+/// Remove Tab from group and Close other Tabs join only when they apply, Change machine ▸ only
+/// where remote nodes run.
 pub(crate) const TAB_ACTIONS: &[MenuAction] = &[
     MenuAction::RenameTab,
     MenuAction::PinTab,
     MenuAction::ManageGroups,
+    MenuAction::ChangeMachine,
     MenuAction::CloseSelectedTabs,
     MenuAction::CloseOtherTabs,
 ];
@@ -156,12 +162,20 @@ pub(crate) const PROJECT_ACTIONS: &[MenuAction] = &[
     MenuAction::DeleteProject,
 ];
 /// Rename and Close address the Agent's Panel, which the menu focuses before either runs. Allow
-/// confirmations joins only for an Agent the Server can answer for.
+/// confirmations joins only for an Agent the Server can answer for, and Change machine ▸, which
+/// changes the Agent's own terminal, only where remote nodes run.
 pub(crate) const AGENT_ACTIONS: &[MenuAction] = &[
     MenuAction::RenamePanel,
     MenuAction::AgentConfirmations,
+    MenuAction::ChangeMachine,
     MenuAction::ClosePane,
     MenuAction::CloseChildTerminal,
+];
+/// A plain main terminal row's: Change machine ▸ joins only where remote nodes run.
+pub(crate) const MAIN_TERMINAL_ACTIONS: &[MenuAction] = &[
+    MenuAction::RenamePanel,
+    MenuAction::ChangeMachine,
+    MenuAction::ClosePane,
 ];
 /// The Tab section acts on the current Tab, keeping selection and movement reachable by keyboard.
 pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
@@ -616,14 +630,27 @@ const fn agent_row(action: &MenuAction) -> bool {
     )
 }
 
+/// The heading of a level's Change machine list: where remote nodes run, a Workspace or a Tab
+/// lists where its later terminals start; a terminal, and a Workspace that moves to another
+/// computer's Session, where it runs.
+fn machines_heading(level: &MenuTarget) -> MenuHeading {
+    if orchbee_machine_hub_client::nodes()
+        && matches!(level, MenuTarget::Workspace(_) | MenuTarget::Tab(_))
+    {
+        MenuHeading::NewTerminalsOpenOn
+    } else {
+        MenuHeading::RunsOn
+    }
+}
+
 fn heading_before(
     source: &MenuTarget,
     actions: &[MenuAction],
     index: usize,
 ) -> Option<MenuHeading> {
     let previous = index.checked_sub(1).map(|index| &actions[index]);
-    if matches!(source, MenuTarget::WorkspaceMachines(_)) {
-        return (index == 0).then_some(MenuHeading::RunsOn);
+    if let MenuTarget::Machines(level) = source {
+        return (index == 0).then(|| machines_heading(level));
     }
     if matches!(
         source,
@@ -1003,7 +1030,7 @@ impl ActionMenu {
             | MenuTarget::WorkspaceAgents(_) => true,
             // Past eight saved machines the list leads with its query row; This computer is the
             // one row that is no saved machine.
-            MenuTarget::WorkspaceMachines(_) => {
+            MenuTarget::Machines(_) => {
                 actions
                     .iter()
                     .filter(|action| matches!(action, MenuAction::MoveToMachine(_)))

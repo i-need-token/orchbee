@@ -19,6 +19,7 @@ const NO_MACHINES: WorkbenchOtherMachinesSnapshot = {
 	machines: [],
 	marks: null,
 	onScreen: null,
+	placement: null,
 };
 /** Past this many saved machines, Change machine's list leads with a query. */
 const LISTED_MACHINES = 8;

@@ -32,6 +32,8 @@ interface WorkbenchActionMenuSubmenu {
 	readonly id: string;
 	readonly kind: 'submenu';
 	readonly label: string;
+	/** Hears the submenu open and close, as a list that reads live facts only while open does. */
+	readonly onOpenChange?: ((open: boolean) => void) | undefined;
 }
 
 /**
@@ -60,6 +62,8 @@ export interface WorkbenchActionMenuSearchSubmenu extends WorkbenchActionMenuCat
 	readonly id: string;
 	readonly kind: 'search-submenu';
 	readonly label: string;
+	/** Hears the submenu open and close, as a list that reads live facts only while open does. */
+	readonly onOpenChange?: ((open: boolean) => void) | undefined;
 	readonly onSelect?: (() => void) | undefined;
 	readonly submenuLabel?: string | undefined;
 }

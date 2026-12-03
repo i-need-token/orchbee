@@ -1,6 +1,6 @@
-//! A Workspace's Change machine: the list's own words, the question a move asks before it stops a
-//! program, and what the status line says while it runs and when it did not just land. Names
-//! arrive sanitized; an empty machine name stands for this computer.
+//! Change machine: the list's own words, the question a Workspace's move or a terminal's restart
+//! asks before it stops a program, and what the status line says while a move runs and when it did
+//! not just land. Names arrive sanitized; an empty machine name stands for this computer.
 
 use super::Locale;
 use crate::machine_change::Notice;
@@ -50,6 +50,42 @@ impl Locale {
         match self {
             Self::EnUs => "Move",
             Self::ZhCn => "移动",
+        }
+    }
+
+    /// How many of the Session's terminals run on a machine, after what it has free.
+    pub(crate) fn machine_change_terminals(self, count: usize) -> String {
+        match self {
+            Self::EnUs if count == 1 => "1 terminal".to_owned(),
+            Self::EnUs => format!("{count} terminals"),
+            Self::ZhCn => format!("{count} 个终端"),
+        }
+    }
+
+    /// The question before a terminal restarts on `to`, empty for this computer.
+    pub(crate) fn machine_restart_title(self, to: &str) -> String {
+        match (self, to.is_empty()) {
+            (Self::EnUs, true) => "Restart this terminal on this computer?".to_owned(),
+            (Self::EnUs, false) => format!("Restart this terminal on {to}?"),
+            (Self::ZhCn, true) => "在这台电脑上重开这个终端？".to_owned(),
+            (Self::ZhCn, false) => format!("在 {to} 上重开这个终端？"),
+        }
+    }
+
+    /// What a terminal's restart stops: the program by `name` where one is known.
+    pub(crate) fn machine_restart_sentence(self, name: Option<&str>) -> String {
+        match (self, name) {
+            (Self::EnUs, Some(name)) => format!("{name} will be stopped."),
+            (Self::EnUs, None) => "The program running in it will be stopped.".to_owned(),
+            (Self::ZhCn, Some(name)) => format!("{name} 会被停止。"),
+            (Self::ZhCn, None) => "其中正在运行的程序会被停止。".to_owned(),
+        }
+    }
+
+    pub(crate) const fn machine_restart_confirm(self) -> &'static str {
+        match self {
+            Self::EnUs => "Restart",
+            Self::ZhCn => "重开",
         }
     }
 

@@ -173,6 +173,11 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	/** The Session negotiated Agent starts and scoped closes for child terminals. */
 	readonly childTerminalActions?: boolean | undefined;
 	/**
+	 * Whether the Session's Server changes the machine each level runs on, as its handshake answer
+	 * lists `machine-placement`. Without it, no level offers Change machine.
+	 */
+	readonly machinePlacement?: boolean | undefined;
+	/**
 	 * Whether the Session's Server answers Agent confirmations, as its handshake answer lists
 	 * `agent-confirmation`. Without it, the window neither reads nor changes them.
 	 */
@@ -196,6 +201,7 @@ export interface CreateServerWorkbenchRuntimeOptions {
 export function createServerWorkbenchRuntime({
 	agentCompletionAcknowledgement = false,
 	childTerminalActions = false,
+	machinePlacement = false,
 	agentConfirmations = false,
 	agentObservations,
 	applicationLocaleSource,
@@ -362,6 +368,7 @@ export function createServerWorkbenchRuntime({
 		: undefined;
 	const authority = createServerWorkbenchAuthority({
 		childTerminalActions,
+		machinePlacement,
 		acknowledgeAgentCompletion: agentCompletionAcknowledgement
 			? (presentationId) => acknowledgeServerAgentCompletion(session, presentationId)
 			: undefined,

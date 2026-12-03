@@ -1,3 +1,4 @@
+import type { WorkbenchSnapshot } from '@orchbee/workbench-client-protocol';
 import { createMemoryHistory, type RouterHistory } from '@tanstack/react-router';
 
 import type { WebApplicationRouting } from '../../application-routing';
@@ -9,11 +10,13 @@ import type {
 	WorkbenchAgentNavigationInput,
 	WorkbenchAgentNavigationSubscription,
 	WorkbenchMachineChangeRow,
+	WorkbenchMachinePlacementRow,
 	WorkbenchOtherMachines,
 	WorkbenchOtherMachinesSnapshot,
 	WorkbenchOtherMachineWorkspaces,
 } from '../../workbench';
 import {
+	serverMachineLevels,
 	serverMachineMarks,
 	serverNavigationRows,
 	type ServerWorkbenchRuntime,
@@ -85,6 +88,7 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 		machines: [],
 		marks: null,
 		onScreen: null,
+		placement: null,
 	};
 	#surface: DesktopWorkbenchSurface | undefined;
 
@@ -418,12 +422,17 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 			view === null || view.placement === null
 				? null
 				: serverMachineMarks(local.session.snapshot, rows, view.placement.here);
+		// There, once a machine is saved, every level changes the machine it runs on.
+		const placement =
+			view === null || view.placement === null || rows.length === 0
+				? null
+				: placementOf(view, view.placement, local.session.snapshot);
 		// Most publications change no name, membership or machine, so the window redraws only when
 		// one does.
-		const key = JSON.stringify({ card, change, list, marks, onScreen });
+		const key = JSON.stringify({ card, change, list, marks, onScreen, placement });
 		if (key === this.#key) return;
 		this.#key = key;
-		this.#snapshot = { card, change, machines: list, marks, onScreen };
+		this.#snapshot = { card, change, machines: list, marks, onScreen, placement };
 		for (const listener of this.#listeners) listener();
 	}
 }
@@ -510,6 +519,38 @@ function changeOf(
 	return {
 		labels: { find, heading, manage, noMatch, note, title },
 		moving: view.move.pending !== null || view.move.question !== null,
+		rows,
+	};
+}
+
+/**
+ * Change machine at every level of this computer's Session where remote nodes run, as the TUI lists
+ * it: each machine's free capacity while it is online, otherwise its state word, and no machine
+ * offered disabled, since a Workspace's or a Tab's new terminals wait for one that connects and a
+ * terminal's change says how to connect it.
+ */
+function placementOf(
+	view: TerminalSettingsMachinesView,
+	placement: NonNullable<TerminalSettingsMachinesView['placement']>,
+	snapshot: WorkbenchSnapshot,
+): NonNullable<WorkbenchOtherMachinesSnapshot['placement']> {
+	const rows: WorkbenchMachinePlacementRow[] = [];
+	for (const { machine } of placement.rows) {
+		const saved =
+			machine === null ? undefined : view.machines.find((row) => row.machine === machine);
+		if (machine !== null && saved === undefined) continue;
+		rows.push({
+			address: saved?.address ?? null,
+			counted: saved === undefined || (saved.state === 'online' && !saved.stopping),
+			machine: machine ?? LOCAL_MACHINE,
+			name: saved?.label ?? placement.labels.thisComputer,
+			trailing: saved === undefined ? view.local.summary : trailingOf(saved),
+		});
+	}
+	const { find, manage, newTerminals, noMatch, note, runsOn, title, worktree } = placement.labels;
+	return {
+		labels: { find, manage, newTerminals, noMatch, note, runsOn, title, worktree },
+		levels: serverMachineLevels(snapshot),
 		rows,
 	};
 }

@@ -1,5 +1,6 @@
-//! A Change machine list's own presentation: each row's free capacity or state word, the column
-//! note above them, and what its query finds.
+//! A Change machine list's own presentation: each row's free capacity or state word, with how many
+//! terminals run there where remote nodes run, the column note above them, and what its query
+//! finds.
 
 use crate::action_menu::{MenuAction, MenuView};
 use crate::localization::{Locale, MachineText};
@@ -10,8 +11,30 @@ use crate::tui_theme::Role;
 use std::borrow::Cow;
 
 /// What a row shows at its end: what the machine has free, `88% · 24 GB · 310 GB` with a low
-/// number in amber, while it can take a Workspace; otherwise the word for its state.
+/// number in amber, and where remote nodes run how many terminals run there, while it can take a
+/// Workspace; otherwise the word for its state.
 pub(super) fn detail(row: &Row, locale: Locale) -> Vec<(Cow<'static, str>, Role)> {
+    let mut spans = free(row, locale);
+    if let Some(count) = row.terminals
+        && !states(row)
+    {
+        spans.push((" · ".into(), Role::TextSecondary));
+        spans.push((
+            locale.machine_change_terminals(count).into(),
+            Role::TextSecondary,
+        ));
+    }
+    spans
+}
+
+/// Whether the row shows its state word rather than numbers.
+fn states(row: &Row) -> bool {
+    row.machine
+        .as_ref()
+        .is_some_and(|machine| machine.state != State::Online || machine.stopping)
+}
+
+fn free(row: &Row, locale: Locale) -> Vec<(Cow<'static, str>, Role)> {
     if let Some(machine) = row
         .machine
         .as_ref()

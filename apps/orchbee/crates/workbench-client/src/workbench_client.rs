@@ -489,6 +489,20 @@ impl WorkbenchClient {
             .and_then(|native| native.take_machine_change_request())
     }
 
+    /// The question a terminal's restart on another machine asks before it stops a program, once.
+    pub fn take_machine_question(&mut self) -> Option<crate::machine_change::Question> {
+        self.backend
+            .native_mut()
+            .and_then(|native| native.take_machine_question())
+    }
+
+    /// The person's answer to the question last taken: whether to restart the terminal.
+    pub fn answer_machine_question(&mut self, confirm: bool) {
+        if let Some(native) = self.backend.native_mut() {
+            native.answer_machine_question(confirm);
+        }
+    }
+
     /// Whether an open menu offers Change machine, so the TUI reads what the machines have free.
     pub fn machine_change_wanted(&self) -> bool {
         match &self.backend {

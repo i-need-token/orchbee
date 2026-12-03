@@ -103,7 +103,29 @@ export type WorkbenchAuthorityChange =
 			readonly type: 'panels-swapped';
 			readonly panelId: string;
 			readonly targetPanelId: string;
-	  });
+	  })
+	| WorkbenchAuthorityMachineChange;
+
+/**
+ * Where remote nodes run, places a level of the Session on `machine`: `local` for this computer,
+ * otherwise a saved machine. A Workspace's and a Tab's later terminals start there while running
+ * ones stay where they run; a terminal starts again there and the one it replaces stops. With
+ * `whenIdle`, a terminal that runs a program stays, and the authority asks to be confirmed.
+ */
+export interface WorkbenchAuthorityMachineChange {
+	readonly type: 'machine-set';
+	readonly level:
+		| { readonly kind: 'workspace'; readonly workspaceId: string }
+		| (WorkbenchAuthorityTabTarget & { readonly kind: 'tab' })
+		| (WorkbenchAuthorityTabTarget & {
+				readonly kind: 'terminal';
+				readonly panelId: string;
+				/** A child terminal; absent for the Panel's main terminal, whose machine is the Panel's. */
+				readonly presentationId?: string | undefined;
+		  });
+	readonly machine: string;
+	readonly whenIdle: boolean;
+}
 
 /** A Workspace with its first terminal. The authority names it and commits it as one change. */
 export type WorkbenchAuthorityCreation =
@@ -344,6 +366,8 @@ export interface WorkbenchHeldRestores {
 export interface WorkbenchAuthority {
 	/** Whether this Server accepts an Agent start on a child target and a close of one child. */
 	readonly childTerminalActions?: boolean | undefined;
+	/** Whether this Server changes the machine each level runs on, where remote nodes run. */
+	readonly machinePlacement?: boolean | undefined;
 	/** The smallest share either side of a split can hold, out of 100. */
 	readonly minimumSplitPercent: number;
 	/**

@@ -325,6 +325,11 @@ describe('useWorkbenchActions', () => {
 						actionId !== WORKBENCH_ACTION_IDS.startAgent &&
 						// Worktree Actions exist only where an authority reaches Git.
 						!actionId.startsWith('workbench.worktree.') &&
+						// Only an authority whose Server changes the machine each level runs on offers these.
+						actionId !== WORKBENCH_ACTION_IDS.setWorkspaceMachine &&
+						actionId !== WORKBENCH_ACTION_IDS.setTabMachine &&
+						actionId !== WORKBENCH_ACTION_IDS.setTerminalMachine &&
+						actionId !== WORKBENCH_ACTION_IDS.setTerminalMachineConfirmed &&
 						// A host that wires no callback lacks these Actions, so no surface lists them.
 						actionId !== WORKBENCH_ACTION_IDS.openSettings &&
 						actionId !== WORKBENCH_ACTION_IDS.openShortcuts &&

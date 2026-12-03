@@ -86,6 +86,56 @@ interface WorkbenchMachineChange {
 	readonly rows: readonly WorkbenchMachineChangeRow[];
 }
 
+/**
+ * Where each level of the Session on screen runs, by identity: `local` for this computer, otherwise
+ * a saved machine. A Workspace runs where its primary Directory is; a Tab and a terminal where they
+ * were placed, else where their Workspace runs.
+ */
+export interface WorkbenchMachineLevels {
+	/** How many of the Session's terminals run on each machine, by machine. */
+	readonly counts: Readonly<Record<string, number>>;
+	/** By Tab ID. */
+	readonly tabs: Readonly<Record<string, string>>;
+	/** By Presentation ID; a Panel runs where its main terminal does. */
+	readonly terminals: Readonly<Record<string, string>>;
+	/** By Workspace ID. */
+	readonly workspaces: Readonly<Record<string, string>>;
+}
+
+/** One row of every level's Change machine list where remote nodes run. */
+export interface WorkbenchMachinePlacementRow {
+	readonly address: string | null;
+	/** Whether `trailing` is what the machine has free, which the Session's terminals there follow. */
+	readonly counted: boolean;
+	/** `local` for this computer, otherwise the saved machine. */
+	readonly machine: string;
+	readonly name: string;
+	/** What it has free, or its state word while it is not connected. */
+	readonly trailing: string;
+}
+
+/**
+ * Where remote nodes run and a machine is saved, Change machine at every level: its words, where
+ * each level runs now, and every machine a level can choose, in the order the host lists them.
+ */
+export interface WorkbenchMachinePlacement {
+	readonly labels: {
+		readonly find: string;
+		readonly manage: string;
+		/** A Workspace's or a Tab's heading: where its new terminals open. */
+		readonly newTerminals: string;
+		readonly noMatch: string;
+		readonly note: string;
+		/** A terminal's heading: where it runs. */
+		readonly runsOn: string;
+		readonly title: string;
+		/** Why a Workspace in a linked worktree keeps its machine. */
+		readonly worktree: string;
+	};
+	readonly levels: WorkbenchMachineLevels;
+	readonly rows: readonly WorkbenchMachinePlacementRow[];
+}
+
 export interface WorkbenchOtherMachinesSnapshot {
 	readonly card: WorkbenchMachineCard | null;
 	/** Null where the host offers no Change machine. */
@@ -95,6 +145,8 @@ export interface WorkbenchOtherMachinesSnapshot {
 	readonly marks: WorkbenchMachineMarks | null;
 	/** The mark of the machine on screen, null while this computer's Session shows. */
 	readonly onScreen: WorkbenchMachineMark | null;
+	/** Every level's Change machine where remote nodes run and a machine is saved; null elsewhere. */
+	readonly placement: WorkbenchMachinePlacement | null;
 }
 
 /**

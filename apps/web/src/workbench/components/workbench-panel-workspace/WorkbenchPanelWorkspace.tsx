@@ -6,6 +6,7 @@ import type { WorkbenchSharedPanelTerminalCreate } from '../../actions/createSha
 import type { PanelWorkspaceStore } from './model/PanelWorkspaceStore';
 import type { WorkbenchAgentStatusView } from '../../utils/formatWorkbenchAgentStatus';
 import type { WorkbenchAuthority } from '../../types/workbench-authority';
+import type { WorkbenchMachineMenu } from '../../types/workbench-machine-menu';
 import type {
 	WorkbenchPanelTerminalFileOpener,
 	WorkbenchTerminalSurface,
@@ -38,6 +39,8 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly closeChildTerminal: WorkbenchChildTerminalClose;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	readonly machineMarks: WorkbenchPanelWorkspaceView['machineMarks'];
+	/** Change machine at every level, where the Session offers it. */
+	readonly machineMenu?: WorkbenchMachineMenu | undefined;
 	/** Opens a followed terminal link's file in the file overlay; absent where it is not offered. */
 	readonly openTerminalFile?: WorkbenchPanelTerminalFileOpener | undefined;
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
@@ -68,6 +71,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	closeChildTerminal,
 	createPanelTerminal,
 	machineMarks,
+	machineMenu,
 	openTerminalFile,
 	panelWorkspaceStore,
 	parentActionScope,
@@ -92,6 +96,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		closeChildTerminal,
 		createPanelTerminal,
 		machineMarks,
+		machineMenu,
 		openTerminalFile,
 		panelWorkspaceStore,
 		parentActionScope,

@@ -5,7 +5,7 @@
 
 use super::add::{Add, Check};
 use crate::{
-    action_menu::MenuHeading,
+    action_menu::{MenuHeading, MenuUnavailable},
     client_actions::MenuAction,
     localization::{Locale, MachineText, ManageText},
     machine_add::Stage,
@@ -55,10 +55,9 @@ pub(super) fn project(
         // a Workspace is never re-created in another computer's Session.
         "joinsSessions": orchbee_machine_hub_client::joins_remote_sessions(),
         "change": orchbee_machine_hub_client::joins_remote_sessions().then(|| change(locale, facts)),
-        // Where remote nodes run, the words each level's machine mark says.
-        "placement": orchbee_machine_hub_client::nodes().then(|| json!({
-            "here": locale.machine_mark_here(),
-        })),
+        // Where remote nodes run, the words each level's machine mark says, and every level's
+        // Change machine.
+        "placement": orchbee_machine_hub_client::nodes().then(|| placement(locale, facts)),
         "add": json!({
             "labels": {
                 "addMachine": locale.machine_manage_text(ManageText::AddMachine),
@@ -251,15 +250,8 @@ pub(super) fn seen(checkpoints: &[(ProfileId, Arc<Checkpoint>)]) -> Value {
     )
 }
 
-/// Change machine's words, and its list as the TUI orders it when it opens: This computer (null),
-/// then every saved machine by band and name.
+/// Change machine's words, and its list as the TUI orders it when it opens.
 fn change(locale: Locale, facts: &Facts) -> Value {
-    let rows = crate::machine_change::rows(&crate::machine_change::Facts {
-        here: None,
-        local: facts.local.clone(),
-        machines: facts.machines.clone(),
-        moving: false,
-    });
     json!({
         "labels": {
             "title": MenuAction::ChangeMachine.title(locale),
@@ -270,7 +262,45 @@ fn change(locale: Locale, facts: &Facts) -> Value {
             "noMatch": locale.machine_change_no_match(),
             "manage": MenuAction::ManageMachines.title(locale),
         },
-        "rows": rows.iter().map(|row| json!({
+        "rows": change_rows(facts),
+    })
+}
+
+/// Where remote nodes run: the word a level's mark says for this computer, and every level's
+/// Change machine, its words and its list as the TUI orders it when it opens. A Workspace's or a
+/// Tab's list says where its new terminals open, a terminal's where it runs.
+fn placement(locale: Locale, facts: &Facts) -> Value {
+    json!({
+        "here": locale.machine_mark_here(),
+        "labels": {
+            "title": MenuAction::ChangeMachine.title(locale),
+            "newTerminals": locale.menu_heading(MenuHeading::NewTerminalsOpenOn),
+            "runsOn": locale.menu_heading(MenuHeading::RunsOn),
+            "note": locale.machine_text(MachineText::ColumnNote),
+            "thisComputer": locale.machine_change_here(),
+            "find": locale.machine_change_find(),
+            "noMatch": locale.machine_change_no_match(),
+            "manage": MenuAction::ManageMachines.title(locale),
+            "worktree": locale
+                .menu_unavailable(MenuUnavailable::WorktreeStays)
+                .unwrap_or_default(),
+        },
+        "rows": change_rows(facts),
+    })
+}
+
+/// Change machine's list in the order it takes when it opens: This computer (null), then every
+/// saved machine by band and name.
+fn change_rows(facts: &Facts) -> Vec<Value> {
+    crate::machine_change::rows(&crate::machine_change::Facts {
+        here: None,
+        local: facts.local.clone(),
+        machines: facts.machines.clone(),
+        moving: false,
+    })
+    .iter()
+    .map(|row| {
+        json!({
             "machine": row.id(),
             "band": match row.band {
                 Band::Room => "room",
@@ -278,6 +308,7 @@ fn change(locale: Locale, facts: &Facts) -> Value {
                 Band::Login => "login",
                 Band::Unusable => "unusable",
             },
-        })).collect::<Vec<_>>(),
+        })
     })
+    .collect()
 }

@@ -9,7 +9,7 @@ import {
 } from '@orchbee/ui/components';
 import * as React from 'react';
 
-import { useArmedChoice } from '../../hooks/useArmedChoice';
+import { useArmedChoice } from '../../../armed-choice';
 import { useTerminalSettingsMachines } from '../../hooks/useTerminalSettingsMachines';
 import type {
 	TerminalSettingsMachineMoveQuestion,

@@ -60,6 +60,10 @@ export function WorkbenchActionMenuSearchSubmenu({
 	const { Sub, SubContent, SubTrigger } = PARTS[menu];
 	const close = useMenuClose();
 	const [open, setOpen] = useState(false);
+	const opened = (next: boolean): void => {
+		setOpen(next);
+		entry.onOpenChange?.(next);
+	};
 	const command = entry.onSelect;
 	const label = (
 		<>
@@ -74,7 +78,7 @@ export function WorkbenchActionMenuSearchSubmenu({
 	);
 	if (command === undefined) {
 		return (
-			<Sub>
+			<Sub onOpenChange={entry.onOpenChange}>
 				<SubTrigger>{label}</SubTrigger>
 				{content}
 			</Sub>
@@ -87,9 +91,9 @@ export function WorkbenchActionMenuSearchSubmenu({
 			open={open}
 			onOpenChange={(next, details) => {
 				// A press on the row itself runs its command, so only →, a right-click or the arrow opens it.
-				if (!next) setOpen(false);
+				if (!next) opened(false);
 				else if (details.reason === 'list-navigation' || onMark(details.event?.target))
-					setOpen(true);
+					opened(true);
 			}}
 		>
 			<SubTrigger
@@ -103,7 +107,7 @@ export function WorkbenchActionMenuSearchSubmenu({
 				}}
 				onContextMenu={(event) => {
 					event.preventDefault();
-					setOpen(true);
+					opened(true);
 				}}
 			>
 				{label}

@@ -80,10 +80,14 @@ export type WorkbenchSidebarWorkspaceCreation =
 export interface WorkspaceMachineMenu {
 	/** The menu that offers it opened or closed: its order is taken on opening. */
 	readonly opened: (open: boolean) => void;
-	readonly submenu: (workspace: {
-		readonly id: string;
-		readonly name: string;
-	}) => WorkbenchActionMenuEntry;
+	/**
+	 * The entry for `workspace`, which `worktree` says opens a linked worktree; none while the
+	 * Session does not hold the Workspace.
+	 */
+	readonly submenu: (
+		workspace: { readonly id: string; readonly name: string },
+		worktree: boolean,
+	) => WorkbenchActionMenuEntry | undefined;
 }
 
 /** The File Bar's items in a Workspace's menu, offered where the window offers the File Bar. */

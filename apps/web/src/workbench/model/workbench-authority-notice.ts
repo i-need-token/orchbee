@@ -379,6 +379,28 @@ export function workbenchChildTerminalFailureNotice(
 	return workbenchNamedFailureNotice(result, workbenchMessages.childTerminalNotCreated);
 }
 
+/**
+ * What a Change machine says when it did not apply, as the TUI says it. A terminal's change that asks
+ * first says nothing, since its question shows; one whose machine is not connected says how to
+ * connect it, as the CLI does, and one the Session has no room for says so.
+ */
+export function workbenchMachineChangeFailureNotice(
+	result: ActionResult<unknown>,
+): WorkbenchAuthorityNotice | null {
+	if (result.kind === 'blocked' && result.code === 'confirmation-required') return null;
+	if (
+		result.kind === 'failed' &&
+		(result.failure.code === 'machine-disconnected' ||
+			result.failure.code === 'no-compatible-worker')
+	) {
+		return { descriptor: workbenchMessages.machineChangeDisconnected, lifetime: 'until-press' };
+	}
+	if (result.kind === 'failed' && result.failure.code === 'terminal-limit-reached') {
+		return { descriptor: workbenchMessages.terminalLimitReached, lifetime: 'until-press' };
+	}
+	return workbenchNamedFailureNotice(result, workbenchMessages.machineChangeFailed);
+}
+
 /** Refusals another surface already explains: a question asks first, and a repeated press or a newer navigation owns the outcome. */
 const ACTION_OUTCOMES_SAID_ELSEWHERE: ReadonlySet<string> = new Set([
 	'confirmation-required',

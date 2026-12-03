@@ -100,6 +100,12 @@ interface ActionFailure {
 }
 
 export interface ActionConfirmation {
+	/**
+	 * Whether the question appears on its own, after the request that raised it left the person's
+	 * hands, as when a Server says a terminal runs a program. The confirm answer then counts only once
+	 * the question has shown for a second, so a key meant for whatever had focus never answers it.
+	 */
+	readonly appearsOnItsOwn?: boolean | undefined;
 	readonly cancelLabel?: ActionMessageDescriptor | undefined;
 	readonly confirmLabel: ActionMessageDescriptor;
 	/**

@@ -226,11 +226,7 @@ export interface TerminalSettingsMachinesView {
 			readonly note: string;
 			readonly title: string;
 		};
-		/** This computer (null), then every saved machine by band and name. */
-		readonly rows: readonly {
-			readonly band: 'login' | 'low' | 'room' | 'unusable';
-			readonly machine: string | null;
-		}[];
+		readonly rows: readonly TerminalSettingsMachineChangeRow[];
 	} | null;
 	/** Why no machine connection is reached, or null. */
 	readonly hub: string | null;
@@ -266,12 +262,36 @@ export interface TerminalSettingsMachinesView {
 	/** Whether saved passwords can be kept, so Saved password applies. */
 	readonly passwords: boolean;
 	/**
-	 * Where remote nodes run, the words of each level's `@machine` mark: `here` names this computer.
-	 * Null elsewhere.
+	 * Where remote nodes run, the word of each level's `@machine` mark that names this computer, and
+	 * every level's Change machine: its words and its list in the order it takes when it opens. Null
+	 * elsewhere.
 	 */
-	readonly placement: { readonly here: string } | null;
+	readonly placement: {
+		readonly here: string;
+		readonly labels: {
+			readonly find: string;
+			readonly manage: string;
+			/** A Workspace's or a Tab's heading: where its new terminals open. */
+			readonly newTerminals: string;
+			readonly noMatch: string;
+			readonly note: string;
+			/** A terminal's heading: where it runs. */
+			readonly runsOn: string;
+			readonly thisComputer: string;
+			readonly title: string;
+			/** Why a Workspace in a linked worktree keeps its machine. */
+			readonly worktree: string;
+		};
+		readonly rows: readonly TerminalSettingsMachineChangeRow[];
+	} | null;
 	/** The Workspaces each enabled machine listed when last read, kept for one not connected. */
 	readonly seen: readonly TerminalSettingsMachineSeen[];
+}
+
+/** A row of Change machine's list: This computer (null), then every saved machine by band and name. */
+interface TerminalSettingsMachineChangeRow {
+	readonly band: 'login' | 'low' | 'room' | 'unusable';
+	readonly machine: string | null;
 }
 
 /** What a move asks before it stops a program, worded as the TUI's question. */

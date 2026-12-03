@@ -280,7 +280,7 @@ pub mod application {
     }
 
     pub mod machine_change {
-        pub use crate::machine_change::{Facts, Name, Notice, Question, Request, Stops};
+        pub use crate::machine_change::{Facts, Name, Notice, Question, Request, Stops, Subject};
     }
 
     pub mod machine_carrier {

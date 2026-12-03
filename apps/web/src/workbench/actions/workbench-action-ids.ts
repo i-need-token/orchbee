@@ -35,6 +35,10 @@ export const WORKBENCH_ACTION_IDS = {
 	decreaseTerminalFontSize: 'workbench.terminal.font-size.decrease',
 	createWorkspace: 'workbench.workspace.create',
 	setWorkspaceProject: 'workbench.workspace.set-project',
+	setWorkspaceMachine: 'workbench.workspace.set-machine',
+	setTabMachine: 'workbench.tab.set-machine',
+	setTerminalMachine: 'workbench.panel.terminal.set-machine',
+	setTerminalMachineConfirmed: 'workbench.panel.terminal.set-machine-confirmed',
 	createWorkspaceProject: 'workbench.workspace.create-project',
 	closeProjectWorkspaces: 'workbench.project.close-all',
 	closeWorkspaceConfirmed: 'workbench.workspace.close-confirmed',
@@ -273,6 +277,28 @@ interface WorkbenchWorkspaceProjectCreateInput extends WorkbenchWorkspaceInput {
 	readonly name: string;
 }
 
+/** Where remote nodes run, the machine a level changes to: `local` for this computer, else a saved machine. */
+interface WorkbenchWorkspaceMachineInput extends WorkbenchWorkspaceInput {
+	readonly machine: string;
+}
+
+interface WorkbenchTabMachineInput {
+	readonly machine: string;
+	readonly tabId: string;
+	readonly terminalContextId: string;
+}
+
+export interface WorkbenchTerminalMachineInput {
+	readonly machine: string;
+	/** The machine's name as its row shows it, which the question before a restart says. */
+	readonly machineName: string;
+	readonly panelId: string;
+	/** A child terminal; absent for the Panel's main terminal, whose machine is the Panel's. */
+	readonly presentationId?: string | undefined;
+	readonly tabId: string;
+	readonly terminalContextId: string;
+}
+
 interface WorkbenchProjectRenameInput extends WorkbenchProjectInput {
 	readonly name: string;
 }
@@ -441,6 +467,10 @@ export type WorkbenchNewUntitledFileInput = void | { readonly at: 'end' };
 export interface WorkbenchActionCatalog
 	extends ExplorerCreateActionCatalog, FileOverlayActionCatalog, SearchEditorOpenActionCatalog {
 	readonly [WORKBENCH_ACTION_IDS.setWorkspaceProject]: ActionSignature<WorkbenchWorkspaceProjectInput>;
+	readonly [WORKBENCH_ACTION_IDS.setWorkspaceMachine]: ActionSignature<WorkbenchWorkspaceMachineInput>;
+	readonly [WORKBENCH_ACTION_IDS.setTabMachine]: ActionSignature<WorkbenchTabMachineInput>;
+	readonly [WORKBENCH_ACTION_IDS.setTerminalMachine]: ActionSignature<WorkbenchTerminalMachineInput>;
+	readonly [WORKBENCH_ACTION_IDS.setTerminalMachineConfirmed]: ActionSignature<WorkbenchTerminalMachineInput>;
 	readonly [WORKBENCH_ACTION_IDS.createWorkspaceProject]: ActionSignature<WorkbenchWorkspaceProjectCreateInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeProjectWorkspaces]: ActionSignature<WorkbenchProjectInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeWorkspaceConfirmed]: ActionSignature<WorkbenchWorkspaceInput>;
@@ -1297,6 +1327,52 @@ export const workbenchWorkspaceProjectInput: ActionInputValidation<WorkbenchWork
 				: { success: false, code: 'expected-workbench-workspace-project-input' };
 		},
 	};
+const levelMachineSchema = z.string().min(1);
+const workspaceMachineSchema = z.strictObject({
+	machine: levelMachineSchema,
+	workspaceId: z.string().min(1),
+});
+export const workbenchWorkspaceMachineInput: ActionInputValidation<WorkbenchWorkspaceMachineInput> =
+	{
+		name: 'WorkbenchWorkspaceMachineInput',
+		parse: (input) => {
+			const result = workspaceMachineSchema.safeParse(input);
+			return result.success
+				? { success: true, data: result.data }
+				: { success: false, code: 'expected-workbench-workspace-machine-input' };
+		},
+	};
+const tabMachineSchema = z.strictObject({
+	machine: levelMachineSchema,
+	tabId: z.string().min(1),
+	terminalContextId: z.string().min(1),
+});
+export const workbenchTabMachineInput: ActionInputValidation<WorkbenchTabMachineInput> = {
+	name: 'WorkbenchTabMachineInput',
+	parse: (input) => {
+		const result = tabMachineSchema.safeParse(input);
+		return result.success
+			? { success: true, data: result.data }
+			: { success: false, code: 'expected-workbench-tab-machine-input' };
+	},
+};
+const terminalMachineSchema = z.strictObject({
+	machine: levelMachineSchema,
+	machineName: z.string(),
+	panelId: z.string().min(1),
+	presentationId: z.string().min(1).optional(),
+	tabId: z.string().min(1),
+	terminalContextId: z.string().min(1),
+});
+export const workbenchTerminalMachineInput: ActionInputValidation<WorkbenchTerminalMachineInput> = {
+	name: 'WorkbenchTerminalMachineInput',
+	parse: (input) => {
+		const result = terminalMachineSchema.safeParse(input);
+		return result.success
+			? { success: true, data: result.data }
+			: { success: false, code: 'expected-workbench-terminal-machine-input' };
+	},
+};
 const workspaceProjectCreateSchema = z.strictObject({
 	workspaceId: z.string().min(1),
 	name: WorkbenchLabelSchema,

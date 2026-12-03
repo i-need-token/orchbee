@@ -1757,6 +1757,12 @@ trait TerminalSurface: crate::terminal_input::TerminalInputPort {
     fn observe_machine_change(&mut self, _facts: crate::machine_change::Facts) -> bool {
         false
     }
+    /// The question a terminal's restart on another machine asks, once.
+    fn take_machine_question(&mut self) -> Option<crate::machine_change::Question> {
+        None
+    }
+    /// The person's answer to the question last taken: whether to restart the terminal.
+    fn answer_machine_question(&mut self, _confirm: bool) {}
 }
 impl TerminalSurface for UnavailableTerminalInputPort {}
 impl TerminalSurface for crate::workbench_client::WorkbenchClient {
@@ -1943,6 +1949,12 @@ impl TerminalSurface for crate::workbench_client::WorkbenchClient {
     }
     fn observe_machine_change(&mut self, facts: crate::machine_change::Facts) -> bool {
         crate::workbench_client::WorkbenchClient::observe_machine_change(self, facts)
+    }
+    fn take_machine_question(&mut self) -> Option<crate::machine_change::Question> {
+        crate::workbench_client::WorkbenchClient::take_machine_question(self)
+    }
+    fn answer_machine_question(&mut self, confirm: bool) {
+        crate::workbench_client::WorkbenchClient::answer_machine_question(self, confirm);
     }
 }
 

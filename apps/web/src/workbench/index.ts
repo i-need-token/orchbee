@@ -26,8 +26,10 @@ export { invokeWorkbenchClientUpdate } from './actions/invokeWorkbenchClientUpda
 export type { WorkbenchEnvironmentMarker } from './types/workbench-environment-marker';
 export type {
 	WorkbenchMachineChangeRow,
+	WorkbenchMachineLevels,
 	WorkbenchMachineMark,
 	WorkbenchMachineMarks,
+	WorkbenchMachinePlacementRow,
 	WorkbenchOtherMachines,
 	WorkbenchOtherMachinesSnapshot,
 	WorkbenchOtherMachineWorkspaces,
@@ -87,6 +89,7 @@ export type {
 	WorkbenchAuthorityCloseContext,
 	WorkbenchAuthorityContext,
 	WorkbenchAuthorityCreation,
+	WorkbenchAuthorityMachineChange,
 	WorkbenchAuthorityPanelTerminalCreation,
 	WorkbenchAuthorityChildTerminalCreation,
 	WorkbenchAuthorityPanelTerminalReceipt,

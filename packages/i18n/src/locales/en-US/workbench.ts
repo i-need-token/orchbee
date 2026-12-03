@@ -5,6 +5,17 @@ export const enUSWorkbenchMessages = {
 		"Couldn't start the terminal; shorten the program's arguments or environment variables in Settings.",
 	'workbench.launch.terminalLimitReached':
 		'This session reached its 1,024-terminal limit. Close some terminals to open new ones.',
+	'workbench.machines.change': 'Change machine',
+	'workbench.machines.changeDisconnected':
+		"That machine is disconnected. To connect it, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'.",
+	'workbench.machines.changeFailed': "Couldn't change the machine.",
+	'workbench.machines.restart': 'Restart',
+	'workbench.machines.restartStops': '{program} will be stopped. Files are not moved.',
+	'workbench.machines.restartStopsProgram':
+		'The program running in it will be stopped. Files are not moved.',
+	'workbench.machines.restartTitle': 'Restart this terminal on {machine}?',
+	'workbench.machines.restartTitleHere': 'Restart this terminal on this computer?',
+	'workbench.machines.terminals': '{count, plural, one {# terminal} other {# terminals}}',
 	'workbench.workspaces.moveToProject': 'Move to Project',
 	'workbench.workspaces.createProject': 'New Project and Move',
 	'workbench.workspaces.ungroup': 'Remove from Project',

@@ -1,17 +1,4 @@
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-	Kbd,
-	ResizableHandle,
-	ResizablePanel,
-	ResizablePanelGroup,
-} from '@orchbee/ui/components';
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@orchbee/ui/components';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import {
 	keyboardShortcutMessages,
@@ -36,7 +23,9 @@ import {
 import { WorkbenchKeyboardScopeContext } from '../workbench-keyboard-scopes';
 import { WorkbenchAgentConfirmationOffer } from './components/workbench-agent-confirmation-offer/WorkbenchAgentConfirmationOffer';
 import { WorkbenchAgentStartDialog } from './components/workbench-agent-start-dialog/WorkbenchAgentStartDialog';
+import { WorkbenchActionContextMenuItems } from './components/workbench-action-context-menu-items/WorkbenchActionContextMenuItems';
 import { WorkbenchColumnToggle } from './components/workbench-column-toggle/WorkbenchColumnToggle';
+import { WorkbenchConfirmationDialog } from './components/workbench-confirmation-dialog/WorkbenchConfirmationDialog';
 import { WorkbenchEmptyWorkspace } from './components/workbench-empty-workspace/WorkbenchEmptyWorkspace';
 import { WorkbenchMachineCard } from './components/workbench-machine-card/WorkbenchMachineCard';
 import { WorkbenchMachineMarkText } from './components/workbench-machine-mark-text/WorkbenchMachineMarkText';
@@ -62,6 +51,7 @@ import { useWorkbench } from './hooks/useWorkbench';
 import { useWorkbenchAgentPresentation } from './hooks/useWorkbenchAgentPresentation';
 import { useWorkbenchSessionAgentNotifications } from './hooks/useWorkbenchSessionAgentNotifications';
 import { useWorkbenchActionShortcutLabel } from './hooks/useWorkbenchActionShortcutLabel';
+import { useWorkbenchMachineMenu } from './hooks/useWorkbenchMachineMenu';
 import { useWorkbenchSessionSwitcher } from './hooks/useWorkbenchSessionSwitcher';
 import { useWorkbenchSessionSwitcherPlace } from './hooks/useWorkbenchSessionSwitcherPlace';
 import type {
@@ -248,7 +238,6 @@ export function Workbench({
 		shortcutPlatform,
 		terminalActionShortcutLabels,
 	});
-	const hostReplacementFocusRef = React.useRef<HTMLButtonElement | null>(null);
 	// Only the File Bar, which is built from the view below, holds what closing a Workspace loses.
 	const leaveWorkspaces = useMemoizedFn(
 		(workspaceIds: readonly string[]): Promise<boolean> =>
@@ -394,16 +383,33 @@ export function Workbench({
 	const chooseAgentConfirmationFromMenu = useMemoizedFn(
 		(input: WorkbenchAgentConfirmationChooseInput) => view.chooseAgentConfirmation(input, 'menu'),
 	);
+	// Where remote nodes run, every level's menu changes the machine it runs on.
+	const machineMenu = useWorkbenchMachineMenu({
+		choose: view.changeMachine,
+		offered: authority.machinePlacement === true,
+		onManageMachines,
+		otherMachines,
+	});
+	const tabMenuItems = React.useMemo(() => {
+		if (machineMenu === undefined || terminalContext === null) return undefined;
+		const { terminalContextId } = terminalContext;
+		return (tabId: string): React.ReactNode => {
+			const entry = machineMenu({ kind: 'tab', tabId, terminalContextId });
+			return entry === undefined ? null : <WorkbenchActionContextMenuItems entries={[entry]} />;
+		};
+	}, [machineMenu, terminalContext]);
 	const agentMenuHandlers = React.useMemo(
 		() => ({
 			canCloseChildTerminal: authority.childTerminalActions === true,
 			chooseAgentConfirmation: chooseAgentConfirmationFromMenu,
 			closeAgentPanel: view.closeAgentPanel,
+			machineMenu,
 			renameAgentPanel: view.renameAgentPanel,
 		}),
 		[
 			authority.childTerminalActions,
 			chooseAgentConfirmationFromMenu,
+			machineMenu,
 			view.closeAgentPanel,
 			view.renameAgentPanel,
 		],
@@ -468,6 +474,7 @@ export function Workbench({
 				onSettings={view.settings}
 				onShortcuts={view.shortcuts}
 				otherMachines={otherMachines}
+				machineMenu={machineMenu}
 				onManageMachines={onManageMachines}
 				reorderModifier={shortcutPlatform === 'apple' ? 'meta' : 'ctrl'}
 				returnToTerminal={view.returnToTerminal}
@@ -516,100 +523,32 @@ export function Workbench({
 	);
 	const projectWorkspaceConfirmationSurface =
 		view.projectWorkspaceConfirmation === null ? null : (
-			<AlertDialog
-				open
-				onOpenChange={(open) => {
-					if (!open) view.cancelProjectWorkspaceConfirmation();
-				}}
-			>
-				<AlertDialogContent
-					className={styles['confirmationContent']}
-					initialFocus={view.projectWorkspaceConfirmationFocusRef}
-				>
-					<AlertDialogHeader className={styles['confirmationHeader']}>
-						<AlertDialogTitle className={styles['confirmationTitle']}>
-							{view.projectWorkspaceConfirmation.title}
-						</AlertDialogTitle>
-						<AlertDialogDescription className={styles['confirmationDescription']}>
-							{view.projectWorkspaceConfirmation.description}
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter className={styles['confirmationFooter']}>
-						{/* A close confirmation focuses Close, so Enter closes as in the TUI. */}
-						<AlertDialogCancel
-							ref={
-								view.projectWorkspaceConfirmation.defaultAnswer === 'cancel'
-									? view.projectWorkspaceConfirmationFocusRef
-									: undefined
-							}
-							onClick={view.cancelProjectWorkspaceConfirmation}
-						>
-							{view.projectWorkspaceConfirmation.cancelLabel}
-							<Kbd aria-hidden='true' className={styles['confirmationShortcut']}>
-								Esc
-							</Kbd>
-						</AlertDialogCancel>
-						<AlertDialogAction
-							ref={
-								view.projectWorkspaceConfirmation.defaultAnswer === 'confirm'
-									? view.projectWorkspaceConfirmationFocusRef
-									: undefined
-							}
-							variant='destructive'
-							onClick={view.confirmProjectWorkspaceAction}
-						>
-							{view.projectWorkspaceConfirmation.confirmLabel}
-							{view.projectWorkspaceConfirmation.defaultAnswer === 'confirm' ? (
-								<Kbd aria-hidden='true' className={styles['confirmationShortcut']}>
-									Enter
-								</Kbd>
-							) : null}
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+			// Each question shows its own second.
+			<WorkbenchConfirmationDialog
+				key={view.projectWorkspaceConfirmation.id}
+				appearsOnItsOwn={view.projectWorkspaceConfirmation.appearsOnItsOwn}
+				cancelLabel={view.projectWorkspaceConfirmation.cancelLabel}
+				confirmLabel={view.projectWorkspaceConfirmation.confirmLabel}
+				defaultAnswer={view.projectWorkspaceConfirmation.defaultAnswer}
+				description={view.projectWorkspaceConfirmation.description}
+				onCancel={view.cancelProjectWorkspaceConfirmation}
+				onConfirm={view.confirmProjectWorkspaceAction}
+				title={view.projectWorkspaceConfirmation.title}
+			/>
 		);
 	const hostReplacementSurface =
 		view.hostReplacement === null ? null : (
-			<AlertDialog
-				open
-				onOpenChange={(open) => {
-					if (!open) view.hostReplacement?.cancel();
-				}}
-			>
-				<AlertDialogContent
-					className={styles['confirmationContent']}
-					initialFocus={hostReplacementFocusRef}
-				>
-					<AlertDialogHeader className={styles['confirmationHeader']}>
-						<AlertDialogTitle className={styles['confirmationTitle']}>
-							{view.hostReplacement.title}
-						</AlertDialogTitle>
-						<AlertDialogDescription className={styles['confirmationDescription']}>
-							{view.hostReplacement.description}
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter className={styles['confirmationFooter']}>
-						<AlertDialogCancel onClick={view.hostReplacement.cancel}>
-							{view.hostReplacement.cancelLabel}
-							<Kbd aria-hidden='true' className={styles['confirmationShortcut']}>
-								Esc
-							</Kbd>
-						</AlertDialogCancel>
-						{/* Restart holds the focus, as in the TUI. */}
-						<AlertDialogAction
-							ref={hostReplacementFocusRef}
-							variant='destructive'
-							onClick={view.hostReplacement.confirm}
-						>
-							{view.hostReplacement.confirmLabel}
-							<Kbd aria-hidden='true' className={styles['confirmationShortcut']}>
-								Enter
-							</Kbd>
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+			// Restart holds the focus, as in the TUI.
+			<WorkbenchConfirmationDialog
+				appearsOnItsOwn={false}
+				cancelLabel={view.hostReplacement.cancelLabel}
+				confirmLabel={view.hostReplacement.confirmLabel}
+				defaultAnswer='confirm'
+				description={view.hostReplacement.description}
+				onCancel={view.hostReplacement.cancel}
+				onConfirm={view.hostReplacement.confirm}
+				title={view.hostReplacement.title}
+			/>
 		);
 	const nameEditorSurface =
 		view.nameEditor === null ? null : (
@@ -681,6 +620,7 @@ export function Workbench({
 				tabModel={terminalContext.tabModel}
 				statusAdornments={agentPresentation.tabStatusAdornments}
 				tabIdentityIcons={agentPresentation.tabIdentityIcons}
+				tabMenuItems={tabMenuItems}
 				tabTitleMarks={tabTitleMarks}
 				tabStripMessages={tabStripMessages}
 			/>
@@ -954,6 +894,7 @@ export function Workbench({
 					open={tabListShown}
 					parentActionScope={view.actionScope}
 					statusAdornments={agentPresentation.tabStatusAdornments}
+					tabMenuItems={tabMenuItems}
 					tabModel={terminalContext.tabModel}
 					tabStripMessages={tabStripMessages}
 					touch={view.touchSizes}
@@ -1034,6 +975,7 @@ export function Workbench({
 												closeChildTerminal={view.closeAgentPanel}
 												createPanelTerminal={view.createPanelTerminal}
 												machineMarks={machineMarks}
+												machineMenu={machineMenu}
 												openTerminalFile={fileBarView?.openTerminalFile}
 												panelWorkspaceStore={terminalContext.panelWorkspaceStore}
 												parentActionScope={view.actionScope}

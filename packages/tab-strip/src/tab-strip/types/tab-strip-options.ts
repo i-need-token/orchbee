@@ -244,6 +244,11 @@ export interface TabStripOptions {
 	 */
 	onTabsChange?: TabStripChangeCallback | undefined;
 	onSetTabTitle?: ((tabId: string) => void) | undefined;
+	/**
+	 * The host's own rows for the Tab a Tab menu opened on, which the menu shows after its group rows
+	 * and before its close rows; a choice among them closes the menu as any row does.
+	 */
+	tabMenuItems?: ((tabId: string) => ReactNode) | undefined;
 	/** Absent, New group… and a group's Rename are not offered. */
 	onNameGroup?: ((request: TabStripGroupNameRequest) => void) | undefined;
 	onNewTabButtonPressed?: () => void;

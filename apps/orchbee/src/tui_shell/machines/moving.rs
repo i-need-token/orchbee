@@ -3,13 +3,15 @@
 //! background thread, and lands the view on the moved Workspace. The child first only reads what
 //! the move would stop; the picker asks when something may be running, and the move runs once the
 //! person confirms, or at once when nothing runs. One move runs at a time, and nothing it waits for
-//! holds the shell's tick. `apps/orchbee/docs/machines.md#change-machine` owns the rules.
+//! holds the shell's tick. Where remote nodes run, the Client changes a machine itself, and the
+//! picker only asks its question before a terminal that runs a program restarts.
+//! `apps/orchbee/docs/machines.md#change-machine` owns the rules.
 
 use super::{Manager, SurfaceSlot};
 use crate::machine_move::{self, CHECK, MOVE, Refusal, Run};
 use crate::{
     client_view::ClientView,
-    machine_change::{Facts, Notice, Question, Request, Stops},
+    machine_change::{Facts, Notice, Question, Request, Stops, Subject},
     machine_picker::Choice,
     machines::ProfileId,
     workbench_client::ClientStartupTarget,
@@ -54,6 +56,8 @@ enum Next {
 #[derive(Default)]
 pub(super) struct Mover {
     under_way: Option<Move>,
+    /// The token of the question the picker asks for the Client's restart of a terminal.
+    restart: Option<u64>,
     /// When the list's facts next refresh while no menu wants them.
     due: Option<Instant>,
     /// Whether the facts handed over last said a move was under way.
@@ -132,8 +136,42 @@ impl Manager {
             redraw = true;
         }
         redraw |= self.drive_move(view);
+        redraw |= self.drive_restart(surface, view);
         redraw |= view.machines.tick_move(now);
         redraw
+    }
+
+    /// Asks the question the Client hands over before it restarts a terminal on another machine,
+    /// and hands the person's answer back. A move under way keeps the picker's question.
+    fn drive_restart(&mut self, surface: &mut SurfaceSlot<'_>, view: &mut ClientView) -> bool {
+        if self.moves.under_way.is_some() {
+            return false;
+        }
+        let mut redraw = false;
+        if let Some(question) = surface.active().take_machine_question() {
+            redraw = true;
+            match view.machines.ask_move(question) {
+                Some(token) => self.moves.restart = Some(token),
+                None => surface.active().answer_machine_question(false),
+            }
+        }
+        let Some(token) = self.moves.restart else {
+            return redraw;
+        };
+        match view.machines.take_move_answer() {
+            Some((answered, confirm)) if answered == token => {
+                self.moves.restart = None;
+                surface.active().answer_machine_question(confirm);
+                true
+            }
+            // The question went without an answer, as when its view was let go.
+            _ if !view.machines.move_shown() => {
+                self.moves.restart = None;
+                surface.active().answer_machine_question(false);
+                true
+            }
+            _ => redraw,
+        }
     }
 
     /// Starts the move `request` asks for with its check.
@@ -206,7 +244,7 @@ impl Manager {
             }
             Next::Ask(stops) => {
                 let question = Question {
-                    workspace: moving.request.label.clone(),
+                    subject: Subject::Workspace(moving.request.label.clone()),
                     to: moving.request.to_label.clone(),
                     stops,
                 };

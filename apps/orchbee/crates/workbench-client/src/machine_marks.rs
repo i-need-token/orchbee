@@ -1,7 +1,8 @@
 //! Where remote nodes run, which machine each level of a Workspace runs on, and which levels name
 //! theirs after their title: a Tab where its machine differs from its Workspace's, a Panel or a main
 //! terminal where theirs differs from their Tab's, and a child terminal where its machine differs
-//! from its main terminal's. Drawing-free: each renderer paints the mark it is handed.
+//! from its main terminal's. It also counts the Session's terminals on each machine, as Change
+//! machine lists them. Drawing-free: each renderer paints the mark it is handed.
 //! `apps/orchbee/docs/machines.md#machine-marks` owns the rules.
 
 // module-layer: values
@@ -150,6 +151,16 @@ impl Placements {
         self.tabs.get(tab)
     }
 
+    /// Where the terminal `presentation` shows runs, and whether it is its Panel's main terminal.
+    pub(crate) fn terminal(
+        &self,
+        presentation: &TerminalPresentationId,
+    ) -> Option<(&WorkbenchPlacement, bool)> {
+        self.terminals
+            .get(presentation)
+            .map(|terminal| (&terminal.machine, terminal.main.is_none()))
+    }
+
     /// The mark after a Tab's title: its machine where it differs from its Workspace's.
     pub(crate) fn tab_mark(&self, tab: &WorkbenchTabId) -> Option<&WorkbenchPlacement> {
         self.tab(tab).filter(|machine| **machine != self.workspace)
@@ -174,4 +185,43 @@ impl Placements {
         let terminal = self.terminals.get(presentation)?;
         (terminal.machine != terminal.tab).then_some(&terminal.machine)
     }
+}
+
+/// How many of the Session's terminals run on each machine: every terminal a Presentation shows.
+pub(crate) fn terminal_counts(snapshot: &Snapshot) -> HashMap<WorkbenchPlacement, usize> {
+    fn count(
+        node: &PanelNode,
+        workspace: &WorkbenchPlacement,
+        counts: &mut HashMap<WorkbenchPlacement, usize>,
+    ) {
+        match node {
+            PanelNode::Panel {
+                primary_presentation,
+                child_presentations,
+                ..
+            } => {
+                for presentation in std::iter::once(primary_presentation)
+                    .chain(child_presentations.iter())
+                    .filter(|presentation| presentation.binding.is_some())
+                {
+                    *counts.entry(presentation.placement(workspace)).or_default() += 1;
+                }
+            }
+            PanelNode::Split { children, .. } => {
+                for child in children.iter() {
+                    count(&child.node, workspace, counts);
+                }
+            }
+        }
+    }
+    let mut counts = HashMap::new();
+    for context in &snapshot.terminal_contexts {
+        let workspace = snapshot
+            .navigation
+            .context_placement(&context.terminal_context_id);
+        for tab in &context.tabs {
+            count(&tab.root, &workspace, &mut counts);
+        }
+    }
+    counts
 }

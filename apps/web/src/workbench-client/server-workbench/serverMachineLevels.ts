@@ -1,0 +1,51 @@
+import type { WorkbenchPanelNode, WorkbenchSnapshot } from '@orchbee/workbench-client-protocol';
+
+import type { WorkbenchMachineLevels } from '../../workbench';
+
+const LOCAL = 'local';
+
+/**
+ * The machine each level of `snapshot` runs on, as the TUI reads the same Snapshot: a Workspace its
+ * primary Directory's, this computer without one; a Tab and a terminal their own, else their
+ * Workspace's. Beside them, how many of the Session's terminals run on each machine: every terminal
+ * a Presentation shows.
+ */
+export function serverMachineLevels(snapshot: WorkbenchSnapshot): WorkbenchMachineLevels {
+	const { navigation } = snapshot;
+	const directories = new Map(
+		navigation.directories.map((directory) => [directory.directoryId, directory]),
+	);
+	const contexts = new Map<string, string>();
+	const workspaces: Record<string, string> = {};
+	const tabs: Record<string, string> = {};
+	const terminals: Record<string, string> = {};
+	const counts: Record<string, number> = {};
+	for (const workspace of navigation.workspaces) {
+		const directory =
+			workspace.primaryDirectoryId === null
+				? undefined
+				: directories.get(workspace.primaryDirectoryId);
+		const machine = directory?.machine ?? LOCAL;
+		contexts.set(workspace.terminalContextId, machine);
+		workspaces[workspace.workspaceId] = machine;
+	}
+	const terminalsIn = (node: WorkbenchPanelNode, workspace: string): void => {
+		if (node.kind === 'split') {
+			for (const slot of node.children) terminalsIn(slot.node, workspace);
+			return;
+		}
+		for (const presentation of [node.primaryPresentation, ...node.childPresentations]) {
+			const machine = presentation.machine ?? workspace;
+			terminals[presentation.presentationId] = machine;
+			if (presentation.binding !== null) counts[machine] = (counts[machine] ?? 0) + 1;
+		}
+	};
+	for (const context of snapshot.terminalContexts) {
+		const workspace = contexts.get(context.terminalContextId) ?? LOCAL;
+		for (const tab of context.tabs) {
+			tabs[tab.tabId] = tab.machine ?? workspace;
+			terminalsIn(tab.root, workspace);
+		}
+	}
+	return { counts, tabs, terminals, workspaces };
+}

@@ -31,12 +31,14 @@ import type {
 	WorkbenchSidebarWorkspaceCreation,
 	WorkbenchWorktreeCommands,
 	WorkspaceFileBarMenu,
+	WorkspaceMachineMenu,
 } from './types/workbench-sidebar-types';
 import type { WorkbenchWorkspaceAgentOverviewView } from '../../types/workbench-agent-overview';
 import type { WorkbenchWorkspaceAgentLaunch } from '../../types/workbench-agent-start';
 import type { WorkbenchLeaveWorkspaces } from '../../types/workbench-leave-workspaces';
 import type { WorkbenchWorkspaceLocationSource } from '../../types/workbench-workspace-location';
 import type { WorkbenchOtherMachines } from '../../types/workbench-other-machines';
+import type { WorkbenchMachineMenu } from '../../types/workbench-machine-menu';
 import styles from './WorkbenchSidebar.module.css';
 
 interface WorkbenchSidebarProps {
@@ -81,6 +83,8 @@ interface WorkbenchSidebarProps {
 	readonly otherMachines?: WorkbenchOtherMachines | undefined;
 	/** Change machine's Manage machines…: Settings on Machines; absent where the window has none. */
 	readonly onManageMachines?: (() => void) | undefined;
+	/** Change machine at every level, where the Session offers it. */
+	readonly machineMenu?: WorkbenchMachineMenu | undefined;
 	readonly projectLabel: string;
 	readonly projectNavigationMessages: WorkbenchProjectNavigationMessages;
 	readonly projectWorkspaceState: ProjectWorkspaceState;
@@ -146,6 +150,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	onShortcuts,
 	otherMachines,
 	onManageMachines,
+	machineMenu,
 	projectLabel,
 	projectNavigationMessages,
 	projectWorkspaceState,
@@ -218,6 +223,19 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 		shownState.workspaces.some((workspace) => workspace.projectId === null),
 		onManageMachines,
 		leaveWorkspaces,
+	);
+	// Where remote nodes run, a Workspace changes the machine it runs on as every level does; its list
+	// says itself when it opens.
+	const workspaceMachineMenu = React.useMemo<WorkspaceMachineMenu | undefined>(
+		() =>
+			machineMenu === undefined
+				? others.machineMenu
+				: {
+						opened: () => undefined,
+						submenu: (workspace, worktree) =>
+							machineMenu({ kind: 'workspace', workspaceId: workspace.id, worktree }),
+					},
+		[machineMenu, others.machineMenu],
 	);
 	const groupExpanded = (project: WorkbenchProject | null, foreign: boolean): boolean => {
 		if (project === null) return projectWorkspaceState.recentsExpanded;
@@ -359,7 +377,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 									toggleWorkspaceAgents={toggleWorkspaceAgents}
 									workspaceAgentOverviews={workspaceAgentOverviews}
 									agentMenu={agentMenu}
-									machineMenu={foreign ? undefined : others.machineMenu}
+									machineMenu={foreign ? undefined : workspaceMachineMenu}
 									fileBarMenu={foreign ? undefined : fileBarMenu}
 									workspaceLocations={workspaceLocations}
 									worktreeMenu={workspaceWorktrees.menu}

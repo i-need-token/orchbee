@@ -51,6 +51,8 @@ interface WorkbenchTabBarProps {
 	readonly reserveFileBarToggleSpace?: boolean | undefined;
 	readonly reserveSidebarToggleSpace: boolean;
 	readonly tabIdentityIcons?: ReadonlyMap<string, ReactNode> | undefined;
+	/** The Workbench's own rows of a Tab's menu, such as Change machine. */
+	readonly tabMenuItems?: ((tabId: string) => ReactNode) | undefined;
 	readonly tabModel: TabModel;
 	/** The machine each Tab names after its title, where it differs from its Workspace's. */
 	readonly tabTitleMarks?: ReadonlyMap<string, TabTitleMark> | undefined;
@@ -77,6 +79,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	reserveFileBarToggleSpace = false,
 	reserveSidebarToggleSpace,
 	tabIdentityIcons,
+	tabMenuItems,
 	tabModel,
 	tabTitleMarks,
 	statusAdornments,
@@ -133,6 +136,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					onNameGroup={groupName.open}
 					onSelectTab={onSelectTab}
 					onSetTabTitle={onSetTabTitle}
+					tabMenuItems={tabMenuItems}
 					onTabsChange={onTabsChange}
 					orientation={orientation}
 					parentActionScope={parentActionScope}

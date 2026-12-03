@@ -97,6 +97,14 @@ const OfferSchema = z.strictObject({
 	machine: z.string(),
 });
 
+/** Change machine's list in the order it takes when it opens: This computer (null), then by band. */
+const ChangeRowsSchema = z.array(
+	z.strictObject({
+		band: z.enum(['login', 'low', 'room', 'unusable']),
+		machine: z.string().nullable(),
+	}),
+);
+
 const ViewSchema = z.strictObject({
 	add: z.strictObject({
 		form: AddSchema.nullable(),
@@ -122,12 +130,7 @@ const ViewSchema = z.strictObject({
 				note: z.string(),
 				title: z.string(),
 			}),
-			rows: z.array(
-				z.strictObject({
-					band: z.enum(['login', 'low', 'room', 'unusable']),
-					machine: z.string().nullable(),
-				}),
-			),
+			rows: ChangeRowsSchema,
 		})
 		.nullable(),
 	hub: z.string().nullable(),
@@ -161,7 +164,23 @@ const ViewSchema = z.strictObject({
 	}),
 	notice: z.strictObject({ number: z.number().int().nonnegative(), text: z.string() }).nullable(),
 	passwords: z.boolean(),
-	placement: z.strictObject({ here: z.string() }).nullable(),
+	placement: z
+		.strictObject({
+			here: z.string(),
+			labels: z.strictObject({
+				find: z.string(),
+				manage: z.string(),
+				newTerminals: z.string(),
+				noMatch: z.string(),
+				note: z.string(),
+				runsOn: z.string(),
+				thisComputer: z.string(),
+				title: z.string(),
+				worktree: z.string(),
+			}),
+			rows: ChangeRowsSchema,
+		})
+		.nullable(),
 	seen: z.array(
 		z.strictObject({
 			machine: z.string(),

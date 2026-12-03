@@ -33,6 +33,7 @@ interface TabStripContextMenuProps {
 	closeAllowed: boolean;
 	onNameGroup: TabStripOptions['onNameGroup'];
 	onSetTabTitle: ((tabId: string) => void) | undefined;
+	tabMenuItems: TabStripOptions['tabMenuItems'];
 	newTabSections: TabStripOptions['newTabSections'];
 	onClose: () => void;
 }
@@ -56,7 +57,8 @@ function colorSwatch(color: TabGroupColor): ReactNode {
  * The Tab and group menus follow the TUI's composition: rows count the selected set only when the
  * menu opened on one of several selected Tabs, close rows are destructive, and rows that act on the
  * active Tab rather than the menu's target live in Search's Actions. Duplicate and Close Tabs to the
- * right act on the menu's target, as a browser's Tab menu does.
+ * right act on the menu's target, as a browser's Tab menu does. The host's own rows for the Tab stand
+ * before the close rows.
  */
 export function TabStripContextMenu({
 	actions,
@@ -66,6 +68,7 @@ export function TabStripContextMenu({
 	closeAllowed,
 	onNameGroup,
 	onSetTabTitle,
+	tabMenuItems,
 	newTabSections,
 	onClose,
 }: TabStripContextMenuProps): ReactNode {
@@ -289,6 +292,7 @@ export function TabStripContextMenu({
 					{messages.formatRemoveTabsFromGroup(count)}
 				</ContextMenuItem>
 			) : null}
+			{tabMenuItems?.(tab.id)}
 			<ContextMenuSeparator />
 			<ContextMenuItem
 				variant='destructive'

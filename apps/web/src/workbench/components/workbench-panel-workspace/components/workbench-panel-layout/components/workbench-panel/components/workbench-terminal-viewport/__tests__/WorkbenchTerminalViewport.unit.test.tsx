@@ -84,6 +84,7 @@ function createView(actionRuntime: ActionRuntime): WorkbenchPanelWorkspaceView {
 		admitTerminalBellEffect: () => true,
 		activeTab: { focusedPanelId: 'panel-1' },
 		childTerminalCreation: () => undefined,
+		panelMachineMenu: () => undefined,
 		closeActiveTerminal: () => undefined,
 		createTerminalTab: () => undefined,
 		maximizedPanelId: null,

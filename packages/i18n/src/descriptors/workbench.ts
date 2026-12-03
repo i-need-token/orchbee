@@ -21,6 +21,59 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.launch.terminalLimitReached',
 		defaultMessage: enUSWorkbenchMessages['workbench.launch.terminalLimitReached'],
 	},
+	machineChange: {
+		description:
+			'Action that changes the machine a Workspace, a Tab or a terminal runs on, within the Session, where remote nodes run.',
+		id: 'workbench.machines.change',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.change'],
+	},
+	machineChangeDisconnected: {
+		description:
+			"A terminal's Change machine chose a machine that is not connected, so nothing changed; the words say where to connect it, as the CLI does.",
+		id: 'workbench.machines.changeDisconnected',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.changeDisconnected'],
+	},
+	machineChangeFailed: {
+		description: 'The Session refused a Change machine, so nothing changed.',
+		id: 'workbench.machines.changeFailed',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.changeFailed'],
+	},
+	machineRestart: {
+		description:
+			'Destructive button that restarts a terminal on the machine chosen in its Change machine list, stopping what it runs.',
+		id: 'workbench.machines.restart',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.restart'],
+	},
+	machineRestartStops: {
+		description:
+			'What restarting a terminal on another machine stops: {program} is the name its Panel or row shows.',
+		id: 'workbench.machines.restartStops',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.restartStops'],
+	},
+	machineRestartStopsProgram: {
+		description:
+			'What restarting a terminal on another machine stops, when nothing names the program it runs.',
+		id: 'workbench.machines.restartStopsProgram',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.restartStopsProgram'],
+	},
+	machineRestartTitle: {
+		description:
+			"Question before a terminal that runs a program restarts on another machine; {machine} is that machine's name.",
+		id: 'workbench.machines.restartTitle',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.restartTitle'],
+	},
+	machineRestartTitleHere: {
+		description:
+			'Question before a terminal that runs a program restarts on this computer, from another machine.',
+		id: 'workbench.machines.restartTitleHere',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.restartTitleHere'],
+	},
+	machineTerminals: {
+		description:
+			"How many of the Session's terminals run on a machine, after what it has free in a Change machine row.",
+		id: 'workbench.machines.terminals',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.terminals'],
+	},
 	workspaceMoveToProject: {
 		description: 'Workspace grouping submenu.',
 		id: 'workbench.workspaces.moveToProject',

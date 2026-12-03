@@ -14,6 +14,7 @@ import {
 	workbenchConfiguredCommandNotice,
 	workbenchCreationFailureNotice,
 	workbenchFailureNotice,
+	workbenchMachineChangeFailureNotice,
 	workbenchNamedFailureNotice,
 	workbenchPanelsFailureNotice,
 	workbenchSplitRatioFailureNotice,
@@ -279,6 +280,7 @@ export function useWorkbenchAuthorityNotice(
 		() => ({
 			minimumSplitPercent: authority.minimumSplitPercent,
 			childTerminalActions: authority.childTerminalActions,
+			machinePlacement: authority.machinePlacement,
 			acknowledgeAgentCompletion: authority.acknowledgeAgentCompletion,
 			agentCatalog: authority.agentCatalog,
 			agentConfirmations: authority.agentConfirmations,
@@ -310,6 +312,8 @@ export function useWorkbenchAuthorityNotice(
 					setNotice(
 						workbenchNamedFailureNotice(result, workbenchMessages.workspaceRenameNotApplied),
 					);
+				} else if (change.type === 'machine-set') {
+					setNotice(workbenchMachineChangeFailureNotice(result));
 				} else {
 					setNotice(workbenchFailureNotice(result));
 				}

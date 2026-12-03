@@ -43,15 +43,16 @@ pub(super) fn target(
 
 fn belongs(entry: &MenuTarget, episode: &Discovery) -> bool {
     match (entry, &episode.source().target) {
+        // Only a Workspace's own list waits on its Git answer.
+        (MenuTarget::Machines(level), _) => {
+            matches!(**level, MenuTarget::Workspace(_)) && belongs(level, episode)
+        }
         (MenuTarget::WorkspaceCreation(project), SidebarWorktreeTarget::Project(id)) => {
             project == id
         }
         (
             MenuTarget::Workspace(ClientContextLocation::Workspace { workspace_id, .. })
             | MenuTarget::WorkspaceWorktrees(ClientContextLocation::Workspace {
-                workspace_id, ..
-            })
-            | MenuTarget::WorkspaceMachines(ClientContextLocation::Workspace {
                 workspace_id, ..
             }),
             SidebarWorktreeTarget::Workspace(id),
@@ -258,14 +259,24 @@ pub(super) fn unavailable(
     action: &MenuAction,
 ) -> Option<crate::action_menu::MenuUnavailable> {
     use crate::action_menu::MenuUnavailable;
-    // A Workspace in a linked worktree stays with its repository; every row of its list says so.
-    // Without Git's answer yet the rows stay choosable, and the move itself refuses a worktree.
-    if matches!(action, MenuAction::MoveToMachine(_)) {
-        return episode
+    // A Workspace in a linked worktree stays with its repository; every row of its list says so,
+    // and where remote nodes run so does its Change machine row. Without Git's answer yet they
+    // stay choosable, and the change itself refuses a worktree.
+    let worktree_stays = |entry: &MenuTarget| {
+        episode
             .filter(|episode| belongs(entry, episode))
             .and_then(Discovery::recognized)
             .is_some_and(|ready| Removal::capture(ready).is_some())
-            .then_some(MenuUnavailable::WorktreeStays);
+            .then_some(MenuUnavailable::WorktreeStays)
+    };
+    if matches!(action, MenuAction::MoveToMachine(_)) {
+        return worktree_stays(entry);
+    }
+    if *action == MenuAction::ChangeMachine
+        && orchbee_machine_hub_client::nodes()
+        && matches!(entry, MenuTarget::Workspace(_))
+    {
+        return worktree_stays(entry);
     }
     // New Worktree… and Open Worktree ▸ wait for the addressed source's Git discovery. A checkout or
     // removal row exists only by an earlier answer, so one chosen while the Workspace leaves it, or
@@ -471,14 +482,17 @@ impl WorkbenchClientUi {
         let state = self.state.as_ref();
         // Only Workspace, Project, and Create entries recompose here; none names a Pane, so the
         // Pane-only Copy selection row stays hidden.
-        let facts = RowFacts::NONE;
+        let facts = RowFacts {
+            machine_placement: self.machine_placement_offered(),
+            ..RowFacts::NONE
+        };
         let (menu, intent, discovery) = self.menus.menu_with_facts();
         let Some(intent) = intent.filter(|intent| matches!(intent.stage(), Stage::Open)) else {
             return false;
         };
         // A Change machine list keeps its rows and their names; Git's answer only says whether a
         // worktree disables them.
-        if matches!(intent.entry(), MenuTarget::WorkspaceMachines(_)) {
+        if matches!(intent.entry(), MenuTarget::Machines(_)) {
             return menu.refresh_availability(|action| {
                 visible_unavailable(intent_availability(intent, state, discovery, action, facts))
             });

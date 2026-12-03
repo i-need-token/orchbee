@@ -24,6 +24,8 @@ pub(crate) enum SessionAction {
     AcknowledgeAgentCompletion,
     /// Starting an Agent in a child shell and closing exactly one child.
     ChildTerminalActions,
+    /// Change machine at every level of a Session where remote nodes run.
+    ChangeMachine,
 }
 
 /// Every capability this build's `client-server` offer lists, with the TUI actions that need it.
@@ -58,7 +60,7 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     (MACHINE_DISCONNECTED, &[]),
     // The TUI names no machine for a new Tab, split or child terminal, which then takes its
     // parent's machine, with or without it.
-    (MACHINE_PLACEMENT, &[]),
+    (MACHINE_PLACEMENT, &[SessionAction::ChangeMachine]),
     // Only a random Project identity joins Projects of different Sessions, and a Session without
     // it allocates none; the TUI names no Project identity of its own.
     (PROJECT_IDENTITY, &[]),

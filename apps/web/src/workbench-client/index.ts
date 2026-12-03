@@ -13,6 +13,7 @@ export {
 	ServerWorkbenchSession,
 	askServerUpdateCheck,
 	loadServerFileSessions,
+	serverMachineLevels,
 	serverMachineMarks,
 	serverNavigationRows,
 	serverSessionServes,

@@ -8,6 +8,7 @@
 /** A window action that only a Session listing a certain capability can serve. */
 type ServerSessionAction =
 	| 'acknowledge-agent-completion'
+	| 'change-machine'
 	| 'check-for-updates'
 	| 'manage-child-terminals'
 	| 'follow-agent-confirmations'
@@ -29,6 +30,8 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// The File Bar opens file sessions only where it is listed, which no build offers until its
 	// Server relays File Bar streams to `orchbee-files`.
 	['files', ['open-file-sessions']],
+	// Every level changes the machine it runs on only where it is listed, which no release offers.
+	['machine-placement', ['change-machine']],
 	// Only the TUI's start in the focused Panel needs it, which the window lacks.
 	['prompt-gated-input', []],
 	// The terminal surface follows the Session's terminal-runtime read only where it is listed.

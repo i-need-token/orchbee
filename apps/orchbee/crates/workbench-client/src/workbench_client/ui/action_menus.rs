@@ -149,6 +149,9 @@ struct RowFacts {
     /// applies.
     find_ready: bool,
     child_terminal_actions: bool,
+    /// Where remote nodes run, the Session changes machines and another machine is saved, so
+    /// every level offers Change machine.
+    machine_placement: bool,
 }
 
 impl RowFacts {
@@ -159,6 +162,7 @@ impl RowFacts {
         disconnected: false,
         find_ready: false,
         child_terminal_actions: false,
+        machine_placement: false,
     };
 }
 
@@ -181,11 +185,15 @@ fn action_availability(
     {
         return ActionAvailability::Hidden;
     }
-    // Where remote nodes run, a Workspace is never re-created in another computer's Session.
-    if matches!(
-        action,
-        MenuAction::ChangeMachine | MenuAction::MoveToMachine(_)
-    ) && !orchbee_machine_hub_client::joins_remote_sessions()
+    // Where remote nodes run, every level changes its machine within its Session, once the
+    // Session serves that and another machine is saved. Elsewhere only a Workspace moves, to
+    // another computer's Session.
+    if action == MenuAction::ChangeMachine
+        && !if orchbee_machine_hub_client::nodes() {
+            facts.machine_placement
+        } else {
+            matches!(target, Target::Workspace { .. } | Target::Global)
+        }
     {
         return ActionAvailability::Hidden;
     }
@@ -526,6 +534,14 @@ fn setup_row(target: &Target, action: &MenuAction) -> bool {
         ))
 }
 
+/// Change machine and the rows of its list, which act on their level wherever it stands.
+const fn machine_row(action: &MenuAction) -> bool {
+    matches!(
+        action,
+        MenuAction::ChangeMachine | MenuAction::MoveToMachine(_) | MenuAction::ManageMachines
+    )
+}
+
 fn visible_unavailable(
     availability: ActionAvailability<MenuUnavailable>,
 ) -> Option<MenuUnavailable> {
@@ -792,6 +808,8 @@ impl WorkbenchClientUi {
             | MenuTarget::TabProfiles(_)
             | MenuTarget::ChildProfiles(_)
             | MenuTarget::PanelTerminals(_) => MenuTarget::Global,
+            // A Change machine list acts on its level, which it resolves as that level's own menu.
+            MenuTarget::Machines(level) => *level,
             target => target,
         };
         let live = self.menu_carrier_live();
@@ -946,7 +964,6 @@ impl WorkbenchClientUi {
             MenuTarget::Workspace(location)
             | MenuTarget::WorkspaceProjects(location)
             | MenuTarget::WorkspaceWorktrees(location)
-            | MenuTarget::WorkspaceMachines(location)
             | MenuTarget::WorkspaceAgents(location) => {
                 if !live {
                     return false;
@@ -1000,7 +1017,7 @@ impl WorkbenchClientUi {
                 (
                     Target::MainTerminal { context, member },
                     String::new(),
-                    vec![MenuAction::RenamePanel, MenuAction::ClosePane],
+                    crate::action_menu::MAIN_TERMINAL_ACTIONS.to_vec(),
                 )
             }
             // The answers run without a Panel taking focus, so the entry alone names the Agent.
@@ -1020,7 +1037,8 @@ impl WorkbenchClientUi {
             | MenuTarget::TabProfiles(_)
             | MenuTarget::ChildProfiles(_)
             | MenuTarget::PanelTerminals(_)
-            | MenuTarget::WorkspaceCreation(_) => {
+            | MenuTarget::WorkspaceCreation(_)
+            | MenuTarget::Machines(_) => {
                 return false;
             }
         };
@@ -1065,8 +1083,8 @@ impl WorkbenchClientUi {
             None
         };
         // The list is the machines in the order it opens with, then Manage machines….
-        let machine_choices = matches!(entry, MenuTarget::WorkspaceMachines(_)).then(|| {
-            let choices = self.machine_choices();
+        let machine_choices = matches!(entry, MenuTarget::Machines(_)).then(|| {
+            let choices = self.machine_choices(&target);
             actions = machines::actions(&choices);
             choices
         });
@@ -1276,6 +1294,7 @@ impl WorkbenchClientUi {
             self.menus.menu.view().map_or(&[][..], |menu| menu.actions),
             self.menus.discovery(),
         );
+        let (level_machine, level_color) = self.level_machine(intent.target());
         self.menus.menu.set_labels(|action| match action {
             MenuAction::JoinWorkspaceProject(id) => intent
                 .project_choices()?
@@ -1305,15 +1324,13 @@ impl WorkbenchClientUi {
                 .rows
                 .get(usize::from(index))
                 .map(machines::row_label),
-            MenuAction::ChangeMachine => Some(machines::here_label(self.machine_facts.as_ref())),
+            MenuAction::ChangeMachine => Some(level_machine.clone()),
             MenuAction::AgentConfirmation(crate::localization::ConfirmationAnswer::AgentType) => {
                 confirmation.as_ref().map(|(agent, _)| agent.clone())
             }
             _ => None,
         });
-        self.menus
-            .menu
-            .set_here_color(machines::here_color(self.machine_facts.as_ref()));
+        self.menus.menu.set_here_color(level_color);
         if let Some(choices) = intent.machines() {
             self.menus.menu.set_machines(choices.rows.clone());
             // The machine the Workspace runs on carries the check.
@@ -1674,6 +1691,7 @@ impl WorkbenchClientUi {
                 .flatten(),
             disconnected,
             child_terminal_actions: self.child_terminal_actions(),
+            machine_placement: self.machine_placement_offered(),
             find_ready: match target {
                 Target::Global => self
                     .state
@@ -1773,6 +1791,8 @@ impl WorkbenchClientUi {
     fn menu_target_selected(&self, target: &Target, action: MenuAction) -> bool {
         match target {
             Target::Global => true,
+            // A level's Change machine and its list act on the level, which takes no focus.
+            _ if machine_row(&action) => true,
             Target::Tab { .. }
                 if matches!(action.client_action(), Some(ClientAction::TabMenu { .. })) =>
             {
@@ -1957,6 +1977,17 @@ impl WorkbenchClientUi {
                 }
                 let next = match intent.target() {
                     Target::Global => Some(Stage::Offered(current.clone(), deadline)),
+                    // A level's Change machine and its list act on the level, which takes no
+                    // focus.
+                    _ if self
+                        .menus
+                        .menu
+                        .confirmed()
+                        .as_ref()
+                        .is_some_and(machine_row) =>
+                    {
+                        Some(Stage::Offered(current.clone(), deadline))
+                    }
                     Target::Project { .. } => self
                         .menus
                         .menu
@@ -2210,15 +2241,25 @@ impl WorkbenchClientUi {
             (Target::Workspace { location, .. }, MenuAction::WorkspaceWorktrees) => {
                 Some(MenuTarget::WorkspaceWorktrees(location.clone()))
             }
-            (Target::Workspace { location, .. }, MenuAction::ChangeMachine) => {
-                Some(MenuTarget::WorkspaceMachines(location.clone()))
+            (Target::Workspace { location, .. }, MenuAction::ChangeMachine) => Some(
+                MenuTarget::Machines(Box::new(MenuTarget::Workspace(location.clone()))),
+            ),
+            // The global row changes the Workspace in use.
+            (Target::Global, MenuAction::ChangeMachine) => {
+                Some(MenuTarget::Machines(Box::new(MenuTarget::Workspace(
+                    Some(self.state.as_ref()?.cache().location().clone()).filter(|location| {
+                        matches!(location, ClientContextLocation::Workspace { .. })
+                    })?,
+                ))))
             }
-            // The global row moves the Workspace in use.
-            (Target::Global, MenuAction::ChangeMachine) => Some(MenuTarget::WorkspaceMachines(
-                Some(self.state.as_ref()?.cache().location().clone()).filter(|location| {
-                    matches!(location, ClientContextLocation::Workspace { .. })
-                })?,
-            )),
+            // Every other level's list resolves as that level's own menu did.
+            (
+                Target::Tab { .. }
+                | Target::Pane { .. }
+                | Target::Agent { .. }
+                | Target::MainTerminal { .. },
+                MenuAction::ChangeMachine,
+            ) => Some(MenuTarget::Machines(Box::new(intent.entry().clone()))),
             (Target::Workspace { location, .. }, MenuAction::WorkspaceAgents) => {
                 Some(MenuTarget::WorkspaceAgents(location.clone()))
             }
@@ -2259,16 +2300,23 @@ impl WorkbenchClientUi {
             self.open_child_action_menu(child, action, pointer_released);
             return None;
         }
-        // The machine manager runs the move; choosing where the Workspace runs changes nothing.
+        // The machine manager runs a move to another computer's Session, and where remote nodes
+        // run this Client changes the level's machine itself; choosing where the level runs
+        // changes nothing.
         if let MenuAction::MoveToMachine(index) = action {
             if machines::unavailable(intent, &action).is_some() {
                 self.fail_action_menu();
                 return None;
             }
+            let change = self.machine_choice(intent, index);
             let request = machines::request(intent, index, self.state.as_ref());
             self.menus.menu.take()?;
             self.menus.end();
-            if request.is_some() {
+            if orchbee_machine_hub_client::nodes() {
+                if let Some(change) = change {
+                    self.change_machine(change);
+                }
+            } else if request.is_some() {
                 self.machine_request = request;
             }
             return None;
@@ -2621,7 +2669,7 @@ impl WorkbenchClientUi {
         };
         let cascade = intent.entry().context_menu();
         // A list of machines filters by machine; what found its parent row is no machine's name.
-        let inherits_query = !cascade && !matches!(child, MenuTarget::WorkspaceMachines(_));
+        let inherits_query = !cascade && !matches!(child, MenuTarget::Machines(_));
         let parent = ParentMenu {
             target: intent.entry().clone(),
             anchor: menu.anchor,

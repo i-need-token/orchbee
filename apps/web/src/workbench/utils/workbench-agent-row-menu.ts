@@ -13,6 +13,7 @@ import type {
 	WorkbenchWorkspaceAgentRowView,
 	WorkbenchWorkspaceTerminalRowView,
 } from '../types/workbench-agent-overview';
+import type { WorkbenchMachineMenu } from '../types/workbench-machine-menu';
 
 /** The terminal a row's menu acts on, wherever the menu opens. */
 export interface WorkbenchAgentRowMenuSubject {
@@ -52,6 +53,8 @@ export interface WorkbenchAgentRowMenuHandlers {
 	readonly canCloseChildTerminal: boolean;
 	readonly chooseAgentConfirmation: (input: WorkbenchAgentConfirmationChooseInput) => void;
 	readonly closeAgentPanel: (input: WorkbenchAgentCloseInput) => void;
+	/** Change machine at every level, where the Session offers it. */
+	readonly machineMenu?: WorkbenchMachineMenu | undefined;
 	readonly renameAgentPanel: (input: WorkbenchPanelTargetInput) => void;
 }
 
@@ -60,10 +63,11 @@ export type WorkbenchAgentRowMenuEntry = WorkbenchActionMenuChoice | WorkbenchAc
 /**
  * The menu of a main Agent row or a sub-Agent row, wherever it opens: the row itself, simple mode's
  * second line, or the Panel's bottom bar. A main Agent row offers Rename, which names its Panel,
- * Allow confirmations where the Server answers them for its Agent, then Close, which ends the whole
- * Panel with its child terminals. A sub-Agent row offers Allow confirmations, then Close, which ends
- * only its child terminal and leaves the main Agent running; a child terminal without an Agent
- * offers that Close alone. Either Close asks first when what it ends runs something.
+ * Allow confirmations where the Server answers them for its Agent, Change machine where the Session
+ * offers it, then Close, which ends the whole Panel with its child terminals. A sub-Agent row offers
+ * Allow confirmations and Change machine, then Close, which ends only its child terminal and leaves
+ * the main Agent running; a child terminal without an Agent offers Change machine and that Close.
+ * Either Close asks first when what it ends runs something.
  */
 export function buildWorkbenchAgentRowMenu(
 	{
@@ -79,10 +83,12 @@ export function buildWorkbenchAgentRowMenu(
 		canCloseChildTerminal,
 		chooseAgentConfirmation,
 		closeAgentPanel,
+		machineMenu,
 		renameAgentPanel,
 	}: WorkbenchAgentRowMenuHandlers,
 ): readonly WorkbenchAgentRowMenuEntry[] {
 	const panel = { panelId, tabId, terminalContextId };
+	const machine = machineMenu?.({ kind: 'terminal', main, ...panel, presentationId });
 	const choose = (answer: WorkbenchAgentConfirmationChooseInput['answer']) => () =>
 		chooseAgentConfirmation({ answer, presentationId });
 	const agentEntries: readonly WorkbenchAgentRowMenuEntry[] = [
@@ -117,6 +123,7 @@ export function buildWorkbenchAgentRowMenu(
 						value: confirmation.choice,
 					} as const,
 				]),
+		...(machine === undefined ? [] : [machine]),
 	];
 	if (!main && !canCloseChildTerminal) return agentEntries;
 	return [

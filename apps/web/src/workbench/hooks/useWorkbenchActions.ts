@@ -40,6 +40,7 @@ import { registerWorkbenchTabSelectionActions } from '../actions/registerWorkben
 import { registerWorkbenchFocusActions } from '../actions/registerWorkbenchFocusActions';
 import { registerWorkbenchLastPanelAction } from '../actions/registerWorkbenchLastPanelAction';
 import type { WorkbenchWorktreeFormRequest } from '../types/workbench-worktree-form';
+import { registerWorkbenchMachineActions } from '../actions/registerWorkbenchMachineActions';
 import { registerWorkbenchWorktreeActions } from '../actions/registerWorkbenchWorktreeActions';
 import {
 	WORKBENCH_ACTION_IDS,
@@ -332,6 +333,15 @@ export function useWorkbenchActions({
 						scope,
 						typedRuntime,
 					})),
+			...(authority.machinePlacement === true
+				? registerWorkbenchMachineActions({
+						authority,
+						leaveWorkspaces,
+						projectWorkspaceRuntime,
+						scope,
+						typedRuntime,
+					})
+				: []),
 			...(authority.worktrees === undefined
 				? []
 				: registerWorkbenchWorktreeActions({

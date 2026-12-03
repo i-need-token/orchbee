@@ -609,7 +609,11 @@ fn title(measured: &Measured<'_>, area: Rect, locale: Locale, theme: &Theme) -> 
             crate::action_menu::MenuAction::NewWorkspace
                 .title(locale)
                 .to_owned()
-        } else if let MenuTarget::MainTerminal { main, .. } = menu.source {
+        } else if let MenuTarget::MainTerminal { main, .. } = match menu.source {
+            // A level's Change machine list names the level as its own menu does.
+            MenuTarget::Machines(level) => level.as_ref(),
+            source => source,
+        } {
             crate::machine_discovery::display_label(&crate::machine_picker::main_label(
                 main, locale,
             ))
@@ -1709,7 +1713,11 @@ fn heading_indent(source: &MenuTarget, theme: &Theme) -> usize {
 
 /// The words a heading ends with, naming the column its rows end with.
 fn heading_note(heading: MenuHeading, locale: Locale) -> Option<&'static str> {
-    (heading == MenuHeading::RunsOn).then(|| machines::column_note(locale))
+    matches!(
+        heading,
+        MenuHeading::RunsOn | MenuHeading::NewTerminalsOpenOn
+    )
+    .then(|| machines::column_note(locale))
 }
 
 fn action_label(
@@ -1835,7 +1843,7 @@ fn check_track_width(source: &MenuTarget, action: &MenuAction, theme: &Theme) ->
         }
         // Manage machines… lines up with the machines' names.
         MenuAction::MoveToMachine(_) | MenuAction::ManageMachines
-            if matches!(source, MenuTarget::WorkspaceMachines(_)) =>
+            if matches!(source, MenuTarget::Machines(_)) =>
         {
             check + 1
         }

@@ -480,7 +480,7 @@ fn panel_menu_keeps_every_action_when_either_side_of_the_pointer_has_room() {
         ),
         1,
     );
-    for (width, height) in [(80, 26), (120, 36)] {
+    for (width, height) in [(80, 27), (120, 36)] {
         for row in [1, 12, height - 2] {
             let mut menu = ActionMenu::default();
             assert!(menu.open_for(

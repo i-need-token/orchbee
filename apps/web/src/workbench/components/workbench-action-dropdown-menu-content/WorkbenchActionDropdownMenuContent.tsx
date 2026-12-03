@@ -103,7 +103,7 @@ export function WorkbenchActionDropdownMenuContent({
 						);
 					case 'submenu':
 						return (
-							<DropdownMenuSub key={entry.id}>
+							<DropdownMenuSub key={entry.id} onOpenChange={entry.onOpenChange}>
 								<DropdownMenuSubTrigger>
 									<ProductIcon name={entry.icon} size='menu-leading' />
 									{entry.label}

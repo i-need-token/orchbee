@@ -23,10 +23,11 @@ interface WorkbenchPanelMenuOptions {
 /**
  * A panel's menu, composed as the TUI's pane menu with no GUI-only section: Rename only in the
  * panel header's menu, which names the panel, then Split right and Split below, New child terminal,
- * unavailable with its reason once the Panel holds sixteen, Maximize only beside another panel and
- * Take control only while another Client holds the panel's size, then the red Close. The other split directions, resizing and equalizing stay in Search and their
- * shortcuts. Opening the menu focuses its panel, so a row's active-panel shortcut does what the row
- * does.
+ * unavailable with its reason once the Panel holds sixteen, Maximize only beside another panel,
+ * Take control only while another Client holds the panel's size and Change machine where the
+ * Session offers it, then the red Close. The other split directions, resizing and equalizing stay in
+ * Search and their shortcuts. Opening the menu focuses its panel, so a row's active-panel shortcut
+ * does what the row does.
  */
 export function buildWorkbenchPanelMenuEntries({
 	panelId,
@@ -37,6 +38,7 @@ export function buildWorkbenchPanelMenuEntries({
 	view,
 }: WorkbenchPanelMenuOptions): readonly WorkbenchActionMenuEntry[] {
 	const isMaximized = view.maximizedPanelId === panelId;
+	const machine = view.panelMachineMenu(panelId);
 	return [
 		...(rename
 			? [
@@ -81,6 +83,7 @@ export function buildWorkbenchPanelMenuEntries({
 					} satisfies WorkbenchActionMenuCommand,
 				]),
 		...(takeControl === undefined ? [] : [takeControl]),
+		...(machine === undefined ? [] : [machine]),
 		{ id: 'panel-close-actions', kind: 'separator' },
 		{
 			destructive: true,

@@ -185,6 +185,8 @@ export function WorkspaceNavigationRow({
 			: (location?.line?.text ?? null);
 	const ahead = location?.ahead ?? 0;
 	const behind = location?.behind ?? 0;
+	// A Workspace Git lists as a linked worktree stays with its repository.
+	const machineEntry = machineMenu?.submenu(startTarget, worktrees.removal.length > 0);
 	const menuEntries: readonly WorkbenchActionMenuEntry[] = [
 		// The File Bar's items lead in a group of their own, as VS Code's navigation group leads.
 		...(fileBarMenu === undefined
@@ -198,7 +200,7 @@ export function WorkspaceNavigationRow({
 			state,
 			workspace,
 		}),
-		...(machineMenu === undefined ? [] : [machineMenu.submenu(startTarget)]),
+		...(machineEntry === undefined ? [] : [machineEntry]),
 		{
 			icon: 'edit',
 			id: 'rename-workspace',

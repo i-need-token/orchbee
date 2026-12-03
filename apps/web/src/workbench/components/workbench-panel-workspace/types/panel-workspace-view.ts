@@ -140,6 +140,8 @@ export interface WorkbenchPanelWorkspaceView {
 	 * leaves the bottom bar's + and the Panel menu's row out.
 	 */
 	readonly childTerminalCreation: (panelId: string) => WorkbenchChildTerminalCreation | undefined;
+	/** A Panel's Change machine entry, where the Session offers one, as its main terminal's. */
+	readonly panelMachineMenu: (panelId: string) => WorkbenchActionMenuEntry | undefined;
 	readonly cancelPanelVisualSelection: (restoreSourceFocus: boolean) => void;
 	readonly cancelClose: () => void;
 	/** Whether the Server closes one child terminal, which gives child items their close button. */

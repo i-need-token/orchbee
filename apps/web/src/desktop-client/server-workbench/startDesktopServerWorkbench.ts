@@ -500,6 +500,7 @@ async function run(
 			bootstrap.negotiatedCapabilities,
 			'follow-agent-confirmations',
 		),
+		machinePlacement: serverSessionServes(bootstrap.negotiatedCapabilities, 'change-machine'),
 		applicationLocaleSource: applicationLocaleController,
 		connection,
 		defaultDirectory: bootstrap.defaultDirectory,

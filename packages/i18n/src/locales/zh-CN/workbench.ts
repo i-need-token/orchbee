@@ -6,6 +6,16 @@ export const zhCNWorkbenchMessages = {
 	'workbench.launch.requestTooLarge': '没能启动终端，请在设置中缩短程序的参数或环境变量。',
 	'workbench.launch.terminalLimitReached':
 		'此会话已达到 1,024 个终端的上限，请关闭一些终端后再打开新终端。',
+	'workbench.machines.change': '更换机器',
+	'workbench.machines.changeDisconnected':
+		'那台机器已断开。要连接它，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。',
+	'workbench.machines.changeFailed': '没能更换机器。',
+	'workbench.machines.restart': '重开',
+	'workbench.machines.restartStops': '{program} 会被停止。文件不会被移动。',
+	'workbench.machines.restartStopsProgram': '其中正在运行的程序会被停止。文件不会被移动。',
+	'workbench.machines.restartTitle': '在 {machine} 上重开这个终端？',
+	'workbench.machines.restartTitleHere': '在这台电脑上重开这个终端？',
+	'workbench.machines.terminals': '{count, plural, other {# 个终端}}',
 	'workbench.workspaces.moveToProject': '移动到项目',
 	'workbench.workspaces.createProject': '新建项目并移入',
 	'workbench.workspaces.ungroup': '移出项目',

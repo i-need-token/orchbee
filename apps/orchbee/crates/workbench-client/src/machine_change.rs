@@ -1,14 +1,18 @@
-//! A Workspace's Change machine: the list it opens and what a move says. The list shows This
+//! Change machine: the list it opens and what a change asks and says. The list shows This
 //! computer, then the saved machines in bands, usable ones with room first, then usable ones low on
 //! something, ones that need a login, and ones that cannot take a Workspace now; inside a band by
-//! name in natural order. Its order is taken once, when it opens. Drawing-free: the action menu
-//! lays the rows out, the machine manager runs the move, and `localization` words both.
-//! `apps/orchbee/docs/machines.md#change-machine` owns the rules.
+//! name in natural order. Its order is taken once, when it opens. A release build moves a Workspace
+//! to another computer's Session; where remote nodes run, each level changes its machine within
+//! the Session, and a terminal's change asks before it restarts a terminal that runs a program.
+//! Drawing-free: the action menu lays the rows out, the machine manager runs a move, and
+//! `localization` words both. `apps/orchbee/docs/machines.md#change-machine` owns the rules.
 
 // module-layer: values
 
 use crate::machine_settings::{Machine, State, natural_order};
 use orchbee_machine_protocol::capacity::Capacity;
+use orchbee_workbench_protocol::WorkbenchPlacement;
+use std::collections::HashMap;
 
 /// What the list is built from, as the machine manager hands it over.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -70,9 +74,11 @@ pub struct Row {
     pub machine: Option<Machine>,
     /// What this computer has free, on its own row.
     pub local: Option<Capacity>,
-    /// The Workspace runs there now.
+    /// The level the list changes runs there now.
     pub current: bool,
     pub band: Band,
+    /// How many of the Session's terminals run there, where remote nodes run; `None` elsewhere.
+    pub terminals: Option<usize>,
 }
 
 impl Row {
@@ -80,6 +86,16 @@ impl Row {
     #[must_use]
     pub fn id(&self) -> Option<&str> {
         self.machine.as_ref().map(|machine| machine.id.as_str())
+    }
+
+    /// Where a level placed on this row runs; `None` for a saved machine whose identity no
+    /// Session names.
+    #[must_use]
+    pub fn placement(&self) -> Option<WorkbenchPlacement> {
+        match &self.machine {
+            None => Some(WorkbenchPlacement::Local),
+            Some(machine) => WorkbenchPlacement::parse(&machine.id).ok(),
+        }
     }
 
     /// What it has free, for a row that shows numbers rather than its state word.
@@ -132,6 +148,7 @@ pub fn rows(facts: &Facts) -> Vec<Row> {
             local: None,
             current: facts.here.as_deref() == Some(machine.id.as_str()),
             band: Band::of(machine),
+            terminals: None,
         })
         .collect();
     machines.sort_by(|left, right| {
@@ -148,8 +165,30 @@ pub fn rows(facts: &Facts) -> Vec<Row> {
         local: facts.local.clone(),
         current: facts.here.is_none(),
         band: Band::Room,
+        terminals: None,
     }];
     rows.extend(machines);
+    rows
+}
+
+/// The list of a level where remote nodes run: the rows [`rows`] gives, with the level's own
+/// machine, `current`, as the current row, and how many of `terminals` run on each machine.
+#[must_use]
+pub fn level_rows(
+    facts: &Facts,
+    current: &WorkbenchPlacement,
+    terminals: &HashMap<WorkbenchPlacement, usize>,
+) -> Vec<Row> {
+    let mut rows = rows(facts);
+    for row in &mut rows {
+        let placement = row.placement();
+        row.current = placement.as_ref() == Some(current);
+        row.terminals = Some(
+            placement
+                .and_then(|placement| terminals.get(&placement).copied())
+                .unwrap_or(0),
+        );
+    }
     rows
 }
 
@@ -165,14 +204,22 @@ pub struct Request {
     pub to_label: String,
 }
 
-/// What a move asks before it stops something.
+/// What a change asks before it stops something.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Question {
-    /// The Workspace's name, as its sidebar row shows it.
-    pub workspace: String,
+    pub subject: Subject,
     /// Where it goes: that machine's name, empty for this computer.
     pub to: String,
     pub stops: Stops,
+}
+
+/// What a question asks about.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Subject {
+    /// A Workspace's move to another computer's Session, by the name its sidebar row shows.
+    Workspace(String),
+    /// A terminal's restart on another machine of its Session, where remote nodes run.
+    Terminal,
 }
 
 /// What a move would stop, as the machine that holds the Workspace read it.
@@ -191,6 +238,8 @@ pub enum Name {
     Agent(String),
     /// Its title, which names it only when it names a program Orchbee knows.
     Title(String),
+    /// The name its Panel shows, as written.
+    Shown(String),
 }
 
 /// A move that did not just land where it was asked to, for the status line.

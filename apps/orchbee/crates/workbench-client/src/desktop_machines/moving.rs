@@ -26,7 +26,9 @@ pub fn move_question(
         Stops::Busy { names, .. } => names
             .iter()
             .filter_map(|name| match name {
-                Name::Agent(agent) => Some(sanitize_terminal_text(agent).into_owned()),
+                Name::Agent(name) | Name::Shown(name) => {
+                    Some(sanitize_terminal_text(name).into_owned())
+                }
                 Name::Title(title) => display_name(&sanitize_terminal_text(title), locale),
             })
             .collect(),

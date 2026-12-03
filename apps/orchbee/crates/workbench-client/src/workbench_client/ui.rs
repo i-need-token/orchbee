@@ -16,6 +16,7 @@ mod control_failure;
 mod held_restore;
 mod last_panel;
 mod launch_profiles;
+mod machine_placement;
 mod pane_graphics;
 mod presentation_facts;
 pub(in crate::workbench_client) mod settings;
@@ -1628,6 +1629,8 @@ pub(super) struct WorkbenchClientUi {
     machine_facts: Option<crate::machine_change::Facts>,
     /// The move the person chose in a Change machine list, until the machine manager takes it.
     machine_request: Option<crate::machine_change::Request>,
+    /// Where remote nodes run, the change of a level's machine under way.
+    machine_placement: machine_placement::MachinePlacement,
     mailbox: Option<Arc<CommandMailbox>>,
     clock: LocalOperationClock,
     outer_focused: Option<bool>,
@@ -1749,6 +1752,7 @@ impl WorkbenchClientUi {
             .chain(pending)
             .chain(self.duplication.wake())
             .chain(self.held_restore.wake())
+            .chain(self.machine_placement.wake())
             .chain(self.agent_confirmations.wake())
             .chain(self.completion_acknowledgements.wake())
             .chain(self.held_intent_wake())
@@ -1802,6 +1806,7 @@ impl WorkbenchClientUi {
             menus: action_menus::MenuEpisode::default(),
             configured_commands: Vec::new(),
             machine_facts: None,
+            machine_placement: machine_placement::MachinePlacement::default(),
             machine_request: None,
             settings: settings::Coordinator::new(capabilities.login_shell),
             duplication: tab_duplication::Duplication::default(),
@@ -2374,6 +2379,7 @@ impl WorkbenchClientUi {
             changed |= self.drive_settings();
             changed |= self.drive_duplication();
             changed |= self.drive_held_restore();
+            changed |= self.drive_machine_placement();
             changed |= self.drive_agent_confirmations();
             self.completion_acknowledgements.drive(self.clock.now());
             changed |= self.attention.tick();

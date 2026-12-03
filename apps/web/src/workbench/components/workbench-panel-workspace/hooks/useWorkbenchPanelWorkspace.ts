@@ -15,6 +15,7 @@ import {
 import type { WorkbenchTerminalPathDrops } from '../../../file-bar-host/WorkbenchTerminalPathDrops';
 import type { WorkbenchTerminalSelections } from '../../../file-bar-host/WorkbenchTerminalSelections';
 import type { WorkbenchPanelTerminalFileOpener } from '../../../types/workbench-terminal-surface';
+import type { WorkbenchMachineMenu } from '../../../types/workbench-machine-menu';
 import type {
 	WorkbenchAuthority,
 	WorkbenchAuthorityContext,
@@ -74,6 +75,8 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly requestTerminalFocus: () => void;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	readonly machineMarks: WorkbenchPanelWorkspaceView['machineMarks'];
+	/** Change machine at every level, where the Session offers it. */
+	readonly machineMenu?: WorkbenchMachineMenu | undefined;
 	/** Opens a followed terminal link's file in the file overlay; absent where it is not offered. */
 	readonly openTerminalFile?: WorkbenchPanelTerminalFileOpener | undefined;
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
@@ -142,6 +145,7 @@ export function useWorkbenchPanelWorkspace({
 	requestTerminalFocus,
 	createPanelTerminal,
 	machineMarks,
+	machineMenu,
 	openTerminalFile,
 	panelWorkspaceStore,
 	parentActionScope,
@@ -828,6 +832,20 @@ export function useWorkbenchPanelWorkspace({
 		onTerminalEdit,
 		openTerminalFile,
 		childTerminalCreation,
+		// A Panel runs where its main terminal runs.
+		panelMachineMenu: (panelId) => {
+			const panel = activeTab === null ? null : findPanel(activeTab.root, panelId);
+			return panel === null || activeTab === null
+				? undefined
+				: machineMenu?.({
+						kind: 'terminal',
+						main: true,
+						panelId,
+						presentationId: panel.primaryPresentation.presentationId,
+						tabId: activeTab.tabId,
+						terminalContextId,
+					});
+		},
 		cancelPanelVisualSelection,
 		cancelClose: () => pendingConfirmationRef.current?.(false),
 		canCloseChildTerminal: authority.childTerminalActions === true,

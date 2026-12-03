@@ -7,8 +7,11 @@ pub(crate) enum MenuHeading {
     Worktrees,
     /// The new-Tab menu's Agents, after its shells.
     Agents,
-    /// The machines a Workspace's Change machine lists.
+    /// The machines a Change machine lists: where a Workspace runs, or where a terminal runs.
     RunsOn,
+    /// The machines a Workspace's or a Tab's Change machine lists where remote nodes run, where its
+    /// later terminals start.
+    NewTerminalsOpenOn,
 }
 
 /// Secondary text that ends a row, such as the default launch profile's mark.
@@ -215,6 +218,8 @@ impl Locale {
             (Self::ZhCn, MenuHeading::Agents) => "智能体",
             (Self::EnUs, MenuHeading::RunsOn) => "Runs on",
             (Self::ZhCn, MenuHeading::RunsOn) => "运行在",
+            (Self::EnUs, MenuHeading::NewTerminalsOpenOn) => "New terminals open on",
+            (Self::ZhCn, MenuHeading::NewTerminalsOpenOn) => "新终端开在",
         }
     }
     /// `[v]` beside the Tab strip's `[+]`, which opens the new-Tab menu.

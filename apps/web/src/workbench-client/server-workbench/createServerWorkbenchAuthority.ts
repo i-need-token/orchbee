@@ -1,9 +1,12 @@
+import type { ActionResult } from '@orchbee/actions';
 import type {
 	WorkbenchAgentCatalogSource,
 	WorkbenchAgentConfirmations,
 	WorkbenchAuthority,
 	WorkbenchAuthorityChange,
+	WorkbenchAuthorityContext,
 	WorkbenchAuthorityCreation,
+	WorkbenchAuthorityMachineChange,
 	WorkbenchAuthorityPanelTerminalReceipt,
 	WorkbenchAuthoritySplitRatioChange,
 	WorkbenchAuthorityTabReceipt,
@@ -39,7 +42,11 @@ import type { ServerLeave } from './ServerLeaving';
 import { serverWorkbenchResult } from './serverWorkbenchResult';
 import { shownPanelTerminal } from './shownPanelTerminal';
 import type { ServerWorkbenchAction } from './ServerWorkbenchSession';
-import { workspaceLaunchAction, type ServerWorkspacePlacement } from './workspace-launch';
+import {
+	DEFAULT_TERMINAL_GEOMETRY,
+	workspaceLaunchAction,
+	type ServerWorkspacePlacement,
+} from './workspace-launch';
 
 /** The Session's saved launch profiles as Settings keeps them current. */
 export interface ServerLaunchProfileSource {
@@ -49,6 +56,8 @@ export interface ServerLaunchProfileSource {
 
 interface ServerWorkbenchAuthorityOptions {
 	readonly childTerminalActions?: boolean;
+	/** The Session changes the machine each level runs on, as its handshake answer lists `machine-placement`. */
+	readonly machinePlacement?: boolean;
 	/** Absent where the Session takes no completion acknowledgement besides typed input. */
 	readonly acknowledgeAgentCompletion?: WorkbenchAuthority['acknowledgeAgentCompletion'];
 	/** The Session's Agent catalog, which Start Agent reads over this window's connection. */
@@ -74,7 +83,10 @@ interface WorkspaceLaunchPlan {
 }
 
 function changeAction(
-	change: Exclude<WorkbenchAuthorityChange, WorkbenchAuthoritySplitRatioChange>,
+	change: Exclude<
+		WorkbenchAuthorityChange,
+		WorkbenchAuthorityMachineChange | WorkbenchAuthoritySplitRatioChange
+	>,
 	snapshot: WorkbenchSnapshot,
 ): ServerWorkbenchAction | null {
 	switch (change.type) {
@@ -156,6 +168,68 @@ function changeAction(
 				kind: 'workspace.rename',
 				label: change.name,
 				workspaceId: change.workspaceId,
+			});
+	}
+}
+
+/** How many times a Change machine is sent while newer Workbenches keep overtaking it. */
+const MACHINE_CHANGE_ATTEMPTS = 3;
+
+/**
+ * Places a level on a machine. The choice means the same on a newer Workbench, so one that another
+ * change overtook is sent again, as the TUI sends it again.
+ */
+async function changeServerMachine(
+	session: ServerWorkbenchAuthorityOptions['session'],
+	context: WorkbenchAuthorityContext,
+	change: WorkbenchAuthorityMachineChange,
+): Promise<ActionResult<void>> {
+	for (let attempt = 1; ; attempt += 1) {
+		const submission = await session.submit(() =>
+			handOverServerWorkbenchAction(context, machineSetAction(change)),
+		);
+		const overtaken =
+			submission.kind === 'settled' &&
+			submission.outcome.kind === 'rejected' &&
+			submission.outcome.reason === 'revision-mismatch';
+		if (!overtaken || attempt === MACHINE_CHANGE_ATTEMPTS) {
+			return serverWorkbenchResult<void>(context, submission, () => ({ kind: 'completed' }));
+		}
+	}
+}
+
+/**
+ * The command that places a level on a machine. The machine goes as chosen, and the Server lets a
+ * Tab follow its Workspace again when that is the Workspace's. A terminal starts again in a usable
+ * first grid, which its surface then sizes to its Panel.
+ */
+function machineSetAction({
+	level,
+	machine,
+	whenIdle,
+}: WorkbenchAuthorityMachineChange): ServerWorkbenchAction | null {
+	switch (level.kind) {
+		case 'workspace':
+			return readServerWorkbenchAction({
+				kind: 'workspace.set-machine',
+				machine,
+				workspaceId: level.workspaceId,
+			});
+		case 'tab':
+			return readServerWorkbenchAction({
+				kind: 'tabs.configure',
+				operation: { kind: 'set-machine', machine, tabId: level.tabId },
+				terminalContextId: level.terminalContextId,
+			});
+		case 'terminal':
+			return readServerWorkbenchAction({
+				geometry: DEFAULT_TERMINAL_GEOMETRY,
+				kind: whenIdle ? 'panel.set-machine-if-idle' : 'panel.set-machine',
+				machine,
+				panelId: level.panelId,
+				...(level.presentationId === undefined ? {} : { presentationId: level.presentationId }),
+				tabId: level.tabId,
+				terminalContextId: level.terminalContextId,
 			});
 	}
 }
@@ -254,11 +328,13 @@ export function createServerWorkbenchAuthority({
 	focusedWorkspaceId,
 	launchProfiles,
 	leave,
+	machinePlacement = false,
 	session,
 }: ServerWorkbenchAuthorityOptions): WorkbenchAuthority {
 	return {
 		...createServerWorkbenchClose(session, leave, childTerminalActions),
 		childTerminalActions,
+		machinePlacement,
 		...(acknowledgeAgentCompletion === undefined ? {} : { acknowledgeAgentCompletion }),
 		...(agentCatalog === undefined ? {} : { agentCatalog }),
 		...(agentConfirmations === undefined ? {} : { agentConfirmations }),
@@ -278,6 +354,8 @@ export function createServerWorkbenchAuthority({
 				case 'panels-equalized':
 				case 'split-ratio-set':
 					return changeServerSplitRatios(session, context, change);
+				case 'machine-set':
+					return changeServerMachine(session, context, change);
 				default:
 					return serverWorkbenchResult<void>(
 						context,
