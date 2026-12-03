@@ -4,7 +4,9 @@
 //! notice names. A later snapshot that still carries a fact never shows it again. The GUI shows
 //! the same facts the same way.
 
-use orchbee_workbench_protocol::{PanelNode, Presentation, Snapshot, TerminalPresentationId};
+use orchbee_workbench_protocol::{
+    PanelNode, Presentation, Snapshot, TerminalContext, TerminalPresentationId,
+};
 use std::{
     collections::BTreeSet,
     time::{SystemTime, UNIX_EPOCH},
@@ -68,6 +70,15 @@ pub(super) fn unix_now() -> Option<u64> {
 
 /// Every Presentation in `snapshot`, primary and child.
 fn presentations(snapshot: &Snapshot) -> Vec<&Presentation> {
+    snapshot
+        .terminal_contexts
+        .iter()
+        .flat_map(context_presentations)
+        .collect()
+}
+
+/// Every Presentation of `context`, primary and child.
+pub(super) fn context_presentations(context: &TerminalContext) -> Vec<&Presentation> {
     fn walk<'a>(node: &'a PanelNode, out: &mut Vec<&'a Presentation>) {
         match node {
             PanelNode::Panel {
@@ -83,11 +94,7 @@ fn presentations(snapshot: &Snapshot) -> Vec<&Presentation> {
         }
     }
     let mut out = Vec::new();
-    for tab in snapshot
-        .terminal_contexts
-        .iter()
-        .flat_map(|context| &context.tabs)
-    {
+    for tab in &context.tabs {
         walk(&tab.root, &mut out);
     }
     out

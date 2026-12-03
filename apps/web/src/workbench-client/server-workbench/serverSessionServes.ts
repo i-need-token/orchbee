@@ -14,7 +14,8 @@ type ServerSessionAction =
 	| 'follow-agent-confirmations'
 	| 'follow-terminal-runtime'
 	| 'follow-update-phases'
-	| 'open-file-sessions';
+	| 'open-file-sessions'
+	| 'release-machines';
 
 /** Every capability this build's `client-server` offer lists, with the window actions that need it. */
 const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] = [
@@ -32,6 +33,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	['files', ['open-file-sessions']],
 	// Every level changes the machine it runs on only where it is listed, which no release offers.
 	['machine-placement', ['change-machine']],
+	// Removing a saved machine asks the Session to release it first only where it is listed;
+	// elsewhere the record goes, and the Session's terminals there keep running.
+	['machine-release', ['release-machines']],
 	// Only the TUI's start in the focused Panel needs it, which the window lacks.
 	['prompt-gated-input', []],
 	// The terminal surface follows the Session's terminal-runtime read only where it is listed.

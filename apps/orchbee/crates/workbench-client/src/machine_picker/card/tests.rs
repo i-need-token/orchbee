@@ -140,6 +140,7 @@ impl Bench {
             explanation: crate::machine_status::Explanation::default(),
             stopping: false,
             color: crate::machine_color::MachineColor::DEFAULT,
+            session_terminals: None,
         }
     }
 

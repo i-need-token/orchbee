@@ -18,8 +18,12 @@ export {
 	serverNavigationRows,
 	serverSessionServes,
 	ServerTerminalAgentSource,
+	countServerMachineTerminals,
+	releaseServerMachine,
 	stopServerSession,
 	workspaceLaunchAction,
+	type ServerMachineRelease,
+	type ServerMachineTerminals,
 } from './server-workbench';
 export { ProjectedTerminalSurface } from './projected-terminal-surface';
 export { WorkbenchClientApplication } from './workbench-client-application';

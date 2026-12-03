@@ -27,7 +27,8 @@ interface MachinePageProps {
  * A saved machine's page, as the TUI's: its name, color, address, status with its one action, what
  * it has free while connected, its saved password, then stopping its terminals where that applies,
  * and removing it.
- * Nothing changes on a machine whose terminals are being stopped.
+ * Nothing changes on a machine whose terminals are being stopped, or that the Session releases for
+ * its removal.
  */
 export function MachinePage({
 	machine,
@@ -36,7 +37,7 @@ export function MachinePage({
 	stops,
 }: MachinePageProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const idle = !machine.stopping;
+	const idle = !machine.stopping && machine.removing !== true;
 	const id = machine.machine;
 	return (
 		<>
@@ -71,6 +72,7 @@ export function MachinePage({
 					<MachineStateWord machine={machine} />
 					{machine.action === null ? null : (
 						<Button
+							disabled={!idle}
 							size='sm'
 							type='button'
 							variant='outline'
@@ -110,21 +112,7 @@ export function MachinePage({
 			</SettingsGroup>
 			<SettingsGroup>
 				{stops ? <StopRow machine={machine} machines={machines} /> : null}
-				<SettingsRow
-					description={machine.removeDescription}
-					label={intl.formatMessage(messages.pageMachinesRemoveLabel)}
-					query=''
-				>
-					<Button
-						disabled={!idle}
-						size='sm'
-						type='button'
-						variant='destructive'
-						onClick={() => machines.request({ act: 'remove', machine: id })}
-					>
-						{intl.formatMessage(messages.pageMachinesRemoveAction)}
-					</Button>
-				</SettingsRow>
+				<RemoveRow machine={machine} machines={machines} />
 			</SettingsGroup>
 		</>
 	);
@@ -161,7 +149,7 @@ function NameRow({
 			<Input
 				aria-label={label}
 				className={styles['name']}
-				disabled={machine.stopping}
+				disabled={machine.stopping || machine.removing === true}
 				spellCheck={false}
 				value={draft}
 				onBlur={commit}
@@ -242,6 +230,75 @@ function StopRow({
 					onClick={() => setConfirming(true)}
 				>
 					{stop}
+				</Button>
+			)}
+		</SettingsRow>
+	);
+}
+
+/**
+ * Remove: where it stops the Session's terminals on the machine, the first press states how many,
+ * and Remove there removes it; otherwise the first press removes it. The row says so while the
+ * Session releases the machine.
+ */
+function RemoveRow({
+	machine,
+	machines,
+}: Omit<MachinePageProps, 'passwords' | 'stops'>): React.ReactNode {
+	const intl = useOrchbeeIntl();
+	const [confirming, setConfirming] = React.useState(false);
+	const removal = machine.removal ?? null;
+	const removing = machine.removing === true;
+	const available = !machine.stopping && !removing;
+	const asks = removal !== null && removal.terminals > 0;
+	if (confirming && (!available || !asks)) setConfirming(false);
+	let description = machine.removeDescription;
+	let tone: 'neutral' | 'warning' = 'neutral';
+	if (confirming && removal !== null) {
+		description = intl.formatMessage(messages.pageMachinesRemoveConfirmation, {
+			machine: machine.label,
+			reach: removal.reachable ? 'reachable' : 'unreachable',
+			terminals: removal.terminals,
+		});
+		tone = 'warning';
+	} else if (removing) {
+		description = intl.formatMessage(messages.pageMachinesRemoving);
+	}
+	const remove = intl.formatMessage(messages.pageMachinesRemoveAction);
+	const request = (): void => machines.request({ act: 'remove', machine: machine.machine });
+	return (
+		<SettingsRow
+			description={description}
+			descriptionTone={tone}
+			label={intl.formatMessage(messages.pageMachinesRemoveLabel)}
+			query=''
+		>
+			{confirming ? (
+				<span className={styles['confirm']}>
+					<Button size='sm' type='button' variant='ghost' onClick={() => setConfirming(false)}>
+						{intl.formatMessage(messages.pageMachinesRemoveNotNow)}
+					</Button>
+					<Button
+						size='sm'
+						type='button'
+						variant='destructive'
+						onClick={() => {
+							setConfirming(false);
+							request();
+						}}
+					>
+						{remove}
+					</Button>
+				</span>
+			) : (
+				<Button
+					disabled={!available}
+					size='sm'
+					type='button'
+					variant='destructive'
+					onClick={() => (asks ? setConfirming(true) : request())}
+				>
+					{remove}
 				</Button>
 			)}
 		</SettingsRow>

@@ -134,7 +134,14 @@ export interface TerminalSettingsMachine {
 	readonly lines: readonly string[];
 	readonly machine: string;
 	readonly notConnected: string;
+	/**
+	 * Where the window's Session runs remote nodes: how many of its terminals run on the machine,
+	 * which removing it stops, and whether its node serves them now. Absent elsewhere.
+	 */
+	readonly removal?: { readonly reachable: boolean; readonly terminals: number } | undefined;
 	readonly removeDescription: string;
+	/** The Session releases the machine for its removal. */
+	readonly removing?: boolean | undefined;
 	/** `online`, `connecting`, `reconnecting`, `offline`, `disabled`, `needs-login`, `needs-update`, `local-needs-update`, or another word's key. */
 	readonly state: string;
 	readonly status: string;
@@ -376,8 +383,18 @@ type TerminalSettingsMachineLoginIntent =
 /** One request about a saved machine, carried out as the TUI's Settings › Machines carries it. */
 export type TerminalSettingsMachineIntent =
 	| {
-			readonly act: 'forget-password' | 'remove' | 'stop' | TerminalSettingsMachineAct;
+			readonly act: 'forget-password' | 'stop' | TerminalSettingsMachineAct;
 			readonly machine: string;
+	  }
+	| {
+			readonly act: 'remove';
+			readonly machine: string;
+			/**
+			 * How the Session's release of the machine ended, where the window asked for one: none of
+			 * its terminals runs there any more, some keep running there, or it refused or did not
+			 * answer, which keeps the machine.
+			 */
+			readonly release?: 'ended' | 'failed' | 'running' | undefined;
 	  }
 	| { readonly act: 'rename'; readonly label: string; readonly machine: string }
 	| {

@@ -17,6 +17,7 @@ mod held_restore;
 mod last_panel;
 mod launch_profiles;
 mod machine_placement;
+mod machine_release;
 mod pane_graphics;
 mod presentation_facts;
 pub(in crate::workbench_client) mod settings;
@@ -1641,6 +1642,7 @@ pub(super) struct WorkbenchClientUi {
     held_restore: held_restore::HeldRestore,
     agent_confirmations: agent_confirmations::AgentConfirmations,
     completion_acknowledgements: agent_completion::CompletionAcknowledgements,
+    machine_release: machine_release::MachineRelease,
     /// The Server's resume facts this Client already decided to show or not.
     agent_not_resumed: agent_not_resumed::AgentNotResumedNotices,
     /// The Server's start facts this Client already decided to show or not.
@@ -1792,6 +1794,7 @@ impl WorkbenchClientUi {
             .chain(self.machine_placement.wake())
             .chain(self.agent_confirmations.wake())
             .chain(self.completion_acknowledgements.wake())
+            .chain(self.machine_release.wake())
             .chain(self.held_intent_wake())
             .chain(self.find_wake())
             .min()
@@ -1851,6 +1854,7 @@ impl WorkbenchClientUi {
             held_restore: held_restore::HeldRestore::default(),
             agent_confirmations: agent_confirmations::AgentConfirmations::default(),
             completion_acknowledgements: agent_completion::CompletionAcknowledgements::default(),
+            machine_release: machine_release::MachineRelease::default(),
             agent_not_resumed: agent_not_resumed::AgentNotResumedNotices::default(),
             agent_start_failure: agent_start_failure::AgentStartFailureNotices::default(),
             notice_timer: Default::default(),

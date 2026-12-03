@@ -2,9 +2,11 @@
 //! and the entries both give. The page never reaches a machine itself: the TUI takes the request
 //! and reports what came of it in the next facts.
 use super::{PageState, PageView, Pane};
+use crate::localization::Locale;
 use crate::machine_color::MachineColor;
 use crate::machine_settings::{
-    FILTER_THRESHOLD, Facts, Lent, Machine, Outcome, Request, State as MachineState,
+    FILTER_THRESHOLD, Facts, Lent, Machine, Outcome, Release, Request, SessionTerminals,
+    State as MachineState,
 };
 use crate::native_settings::{
     Category, Choice, ChoicePicker, Editor, Entry, Group, Page, Row, State,
@@ -19,6 +21,8 @@ pub(crate) struct Machines {
     request: Option<Request>,
     /// How the last request ended, until the next input clears it.
     outcome: Option<Outcome>,
+    /// The machine the Session releases before its removal, while it does.
+    removing: Option<String>,
 }
 
 /// What the open page lists of Settings › Machines; it follows the facts.
@@ -42,19 +46,37 @@ pub(in crate::native_settings) struct Listing {
     lent: Vec<orchbee_local_runtime::NodeName>,
     /// The node whose Lent row the first Enter asked to reclaim; the second reclaims it.
     pub(in crate::native_settings) confirm_reclaim: Option<orchbee_local_runtime::NodeName>,
+    /// What the first Enter on Remove asked; the second removes the machine.
+    confirm_remove: Option<RemoveConfirmation>,
+}
+
+/// The open page's machine and this Session's terminals there, which removing it stops, as Remove's
+/// confirmation states them.
+#[derive(Clone, Debug)]
+struct RemoveConfirmation {
+    label: String,
+    terminals: SessionTerminals,
 }
 
 impl Listing {
-    /// Whether a confirmation holds the keyboard: stopping a machine's terminals, or reclaiming a
-    /// Lent row's.
+    /// Whether a confirmation holds the keyboard: stopping a machine's terminals, removing a
+    /// machine, or reclaiming a Lent row's terminals.
     pub(in crate::native_settings) const fn confirming(&self) -> bool {
-        self.confirm_stop || self.confirm_reclaim.is_some()
+        self.confirm_stop || self.confirm_reclaim.is_some() || self.confirm_remove.is_some()
     }
 
     /// Drops the confirmation the page shows.
     pub(in crate::native_settings) fn cancel_confirmation(&mut self) {
         self.confirm_stop = false;
         self.confirm_reclaim = None;
+        self.confirm_remove = None;
+    }
+
+    /// Remove's confirmation in `locale`, while the first Enter on it asks.
+    pub(in crate::native_settings) fn remove_confirmation(&self, locale: Locale) -> Option<String> {
+        self.confirm_remove
+            .as_ref()
+            .map(|asked| locale.machine_remove_confirmation(&asked.label, asked.terminals))
     }
 
     /// The list row of the machine `id`, while the list shows it.
@@ -67,6 +89,7 @@ impl Listing {
     /// Leaving a machine's page: the list focuses that machine's row wherever it now is.
     pub(in crate::native_settings) fn leave_page(&mut self, row: &mut Row) {
         self.confirm_stop = false;
+        self.confirm_remove = None;
         if let Some(id) = self.machine.take()
             && let Some(listed) = self.row_of(&id)
         {
@@ -150,15 +173,18 @@ pub(in crate::native_settings) fn entries(page: &PageState) -> Option<Vec<Entry>
 
 /// Whether a row of Settings › Machines acts now; `None` for every other row. Status acts while
 /// it offers an action, Saved password while the store can be used, Stop while the machine is
-/// online, nothing acts on a machine whose terminals are being stopped, and a Lent row acts until
-/// its reclaim runs.
+/// online, nothing acts on a machine whose terminals are being stopped or that the Session
+/// releases for its removal, Remove waits while another machine's removal runs, and a Lent row
+/// acts until its reclaim runs.
 pub(in crate::native_settings) fn enabled(
     page: &PageState,
     machines: &Machines,
     row: Row,
 ) -> Option<bool> {
     let shown = machines.machine(page.machines.machine.as_deref());
-    let idle = shown.is_some_and(|machine| !machine.stopping);
+    let idle = shown.is_some_and(|machine| {
+        !machine.stopping && machines.removing.as_deref() != Some(machine.id.as_str())
+    });
     Some(match row {
         Row::AddMachine
         | Row::FindMachine
@@ -171,8 +197,9 @@ pub(in crate::native_settings) fn enabled(
             .lent
             .get(usize::from(index))
             .is_some_and(|lent| !lent.reclaiming),
-        Row::MachineName | Row::MachineColor | Row::MachineRemove => idle,
-        Row::MachineStatus => shown.is_some_and(|machine| machine.action().is_some()),
+        Row::MachineName | Row::MachineColor => idle,
+        Row::MachineRemove => idle && machines.removing.is_none(),
+        Row::MachineStatus => idle && shown.is_some_and(|machine| machine.action().is_some()),
         Row::MachinePassword => idle && machines.facts.passwords,
         Row::MachineStop => {
             idle && shown.is_some_and(|machine| machine.state == MachineState::Online)
@@ -263,6 +290,24 @@ impl PageState {
         {
             listing.confirm_stop = false;
         }
+        // A removal's confirmation states this Session's terminals on the machine as they now
+        // are; once none runs there, Remove asks no more.
+        if let Some(asked) = &mut listing.confirm_remove {
+            match shown
+                .filter(|machine| !machine.stopping)
+                .and_then(|machine| {
+                    machine
+                        .session_terminals
+                        .filter(|terminals| terminals.count > 0)
+                        .map(|terminals| (machine, terminals))
+                }) {
+                Some((machine, terminals)) => {
+                    asked.label.clone_from(&machine.label);
+                    asked.terminals = terminals;
+                }
+                None => listing.confirm_remove = None,
+            }
+        }
         let gone = shown.is_none();
         if let Some(id) = focused
             && let Some(row) = listing.row_of(&id)
@@ -342,6 +387,17 @@ impl Editor {
         self.machines.request.take()
     }
 
+    /// Follows the Session's release of a machine the person removes: `Some` names that machine
+    /// while the release runs. Answers whether a visible page changed.
+    pub(crate) fn observe_machine_release(&mut self, machine: Option<String>) -> bool {
+        if self.machines.removing == machine {
+            return false;
+        }
+        self.machines.removing = machine;
+        self.redraw();
+        self.visible()
+    }
+
     /// The next input clears how the last request ended, as it clears the Settings notice.
     pub(crate) fn clear_machine_outcome(&mut self) {
         self.machines.outcome = None;
@@ -398,6 +454,7 @@ impl Editor {
                 };
                 page.machines.machine = Some(machine.id.clone());
                 page.machines.confirm_stop = false;
+                page.machines.confirm_remove = None;
                 page.enter_page(Page::Machine, Row::MachineName);
                 page.follow_machines(&machines.facts);
             }
@@ -448,9 +505,27 @@ impl Editor {
                     }
                 }
             }
+            // Where removing the machine stops this Session's terminals, the first Enter states how
+            // many; the second removes it, as the first does where none runs there.
             Row::MachineRemove => {
                 if let Some(machine) = shown {
-                    machines.request = Some(Request::Remove(machine.id));
+                    let terminals = machine
+                        .session_terminals
+                        .filter(|terminals| terminals.count > 0);
+                    match (page.machines.confirm_remove.take(), terminals) {
+                        (None, Some(terminals)) => {
+                            page.machines.confirm_remove = Some(RemoveConfirmation {
+                                label: machine.label,
+                                terminals,
+                            });
+                        }
+                        _ => {
+                            machines.request = Some(Request::Remove {
+                                machine: machine.id,
+                                release: Release::Unasked,
+                            });
+                        }
+                    }
                 }
             }
             _ => return false,
@@ -590,6 +665,16 @@ impl<'a> PageView<'a> {
     /// Whether the first Enter on `lent`'s row asked to reclaim its terminals.
     pub(crate) fn confirm_reclaim(self, lent: &Lent) -> bool {
         self.state.machines.confirm_reclaim.as_ref() == Some(&lent.node)
+    }
+
+    /// Remove's confirmation in `locale`, while the first Enter on it asks.
+    pub(crate) fn remove_confirmation(self, locale: Locale) -> Option<String> {
+        self.state.machines.remove_confirmation(locale)
+    }
+
+    /// Whether the Session releases `machine` for its removal now.
+    pub(crate) fn removing(self, machine: &Machine) -> bool {
+        self.machines.removing.as_deref() == Some(machine.id.as_str())
     }
 
     /// The list's committed filter.

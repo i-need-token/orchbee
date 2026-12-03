@@ -30,9 +30,11 @@ export { createServerWorkbenchAuthority } from './createServerWorkbenchAuthority
 export type { ServerLaunchProfileSource } from './createServerWorkbenchAuthority';
 export { createServerWorkspaceLocations } from './createServerWorkspaceLocations';
 export {
+	countServerMachineTerminals,
 	findServerPresentation,
 	findServerPresentationMachine,
 } from './server-presentation-lookup';
+export type { ServerMachineTerminals } from './server-presentation-lookup';
 export { projectServerSnapshot } from './projectServerSnapshot';
 export { serverMachineLevels } from './serverMachineLevels';
 export { serverMachineMarks } from './serverMachineMarks';
@@ -59,5 +61,7 @@ export { mergeServerTerminalTitle } from './mergeServerTerminalTitle';
 export type { ServerTerminalTitle, ServerTerminalTitleCursor } from './mergeServerTerminalTitle';
 export { admitsAutomaticWorkspace, workspaceLaunchAction } from './workspace-launch';
 export { stopServerSession } from './stopServerSession';
+export { releaseServerMachine } from './releaseServerMachine';
+export type { ServerMachineRelease } from './releaseServerMachine';
 export { askServerUpdateCheck } from './askServerUpdateCheck';
 export { serverSessionServes } from './serverSessionServes';

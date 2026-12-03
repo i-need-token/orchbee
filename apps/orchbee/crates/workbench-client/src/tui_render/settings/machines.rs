@@ -12,7 +12,7 @@ use crate::{
     machine_color::MachineColor,
     machine_settings::{Machine, State},
     native_settings::{Choice, PageView, Row},
-    terminal_text::{display_width, sanitize_terminal_text, truncate_display},
+    terminal_text::{display_width, sanitize_terminal_text, truncate_display, wrap_str},
     tui_hit_map::{HitLayer, HitMapBuilder, InteractionTarget, ProjectedPointer},
     tui_render::controls::{QueryField, action_rect, render_action, render_query_field},
     tui_theme::{Role, Theme},
@@ -43,12 +43,12 @@ pub(super) const fn draws(row: Row) -> bool {
 }
 
 /// One row of Settings › Machines in `rect`: a tool line above the card, or a framed row whose
-/// first line is drawn when `first_drawn`.
+/// first `skipped` lines lie above the drawn part.
 #[expect(clippy::too_many_arguments, reason = "one row's drawing inputs")]
 pub(super) fn render_row(
     frame: &mut Frame<'_>,
     rect: Rect,
-    first_drawn: bool,
+    skipped: usize,
     row: Row,
     page: PageView<'_>,
     locale: Locale,
@@ -61,7 +61,7 @@ pub(super) fn render_row(
         }
         _ => {
             if let Some(parts) = parts(row, page, locale) {
-                render_framed(frame, rect, first_drawn, row, page, parts, theme, hits);
+                render_framed(frame, rect, skipped, row, page, parts, theme, hits);
             }
         }
     }
@@ -87,6 +87,9 @@ struct Parts {
     button: Option<(&'static str, ActionTone)>,
     /// The line under the name.
     description: (String, Role),
+    /// The description takes every line it needs under the name, as Remove's confirmation does;
+    /// otherwise it is cut to one.
+    wraps: bool,
 }
 
 impl Parts {
@@ -102,6 +105,7 @@ impl Parts {
             value_color: None,
             button: None,
             description: (description.into(), Role::TextMuted),
+            wraps: false,
         }
     }
 }
@@ -239,20 +243,31 @@ fn parts(row: Row, page: PageView<'_>, locale: Locale) -> Option<Parts> {
                 locale.machine_text(MachineText::Remove),
                 ActionTone::Destructive,
             ));
-            parts.description.0 = locale.machine_remove_description(machine.workspaces);
+            if let Some(confirmation) = page.remove_confirmation(locale) {
+                parts.description = (confirmation, Role::StatusWarning);
+                parts.wraps = true;
+            } else if page.removing(machine) {
+                parts.description = (
+                    locale.machine_text(MachineText::Removing).to_owned(),
+                    Role::StatusPending,
+                );
+            } else {
+                parts.description.0 = locale.machine_remove_description(machine.workspaces);
+            }
         }
         _ => return None,
     }
     Some(parts)
 }
 
-/// A framed two-line row: name, state word and the value or button on the first line, the
-/// description, a confirmation, or the open name field on the second.
+/// A framed row: name, state word and the value or button on the first line, the description, a
+/// confirmation, or the open name field under it. `rect` is the drawn part, after the row's first
+/// `skipped` lines.
 #[expect(clippy::too_many_arguments, reason = "one row's drawing inputs")]
 fn render_framed(
     frame: &mut Frame<'_>,
     rect: Rect,
-    first_drawn: bool,
+    skipped: usize,
     row: Row,
     page: PageView<'_>,
     parts: Parts,
@@ -273,6 +288,7 @@ fn render_framed(
         rect.height,
     );
     let pointer = hits.projected_pointer(HitLayer::Overlay, inner, inner, &target, spec);
+    let first_drawn = skipped == 0;
     let name_x = rect.x + NAME_INSET;
     let end = rect.right().saturating_sub(END_INSET);
     let available = usize::from(end.saturating_sub(name_x));
@@ -391,21 +407,30 @@ fn render_framed(
             }
         }
     }
-    let second = if first_drawn { rect.y + 1 } else { rect.y };
-    if second < rect.bottom() {
-        let width = end.saturating_sub(name_x);
-        if is_focused && let Some((text, cursor)) = page.text() {
-            render_field(
-                frame,
-                Rect::new(name_x, second, width, 1),
-                text,
-                cursor,
-                theme,
-            );
-        } else {
-            let (description, role) = &parts.description;
-            put(frame, name_x, second, width, description, style(*role));
+    // The row's line `line` counts from its name's, of which the first `skipped` are not drawn.
+    let y_of = |line: usize| {
+        line.checked_sub(skipped)
+            .and_then(|drawn| u16::try_from(drawn).ok())
+            .map(|drawn| rect.y.saturating_add(drawn))
+            .filter(|y| *y < rect.bottom())
+    };
+    let width = end.saturating_sub(name_x);
+    let (description, role) = &parts.description;
+    if is_focused && let Some((text, cursor)) = page.text() {
+        if let Some(y) = y_of(1) {
+            render_field(frame, Rect::new(name_x, y, width, 1), text, cursor, theme);
         }
+    } else if parts.wraps {
+        for (index, range) in wrap_str(description, usize::from(width))
+            .into_iter()
+            .enumerate()
+        {
+            if let Some(y) = y_of(1 + index) {
+                put(frame, name_x, y, width, &description[range], style(*role));
+            }
+        }
+    } else if let Some(y) = y_of(1) {
+        put(frame, name_x, y, width, description, style(*role));
     }
     hits.record_interaction(HitLayer::Overlay, inner, inner, target, spec);
 }

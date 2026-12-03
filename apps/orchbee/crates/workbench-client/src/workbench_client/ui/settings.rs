@@ -409,17 +409,6 @@ impl WorkbenchClientUi {
             .visible()
             .then(|| self.settings.editor.machines_visible())
     }
-    pub(in crate::workbench_client) fn take_machine_settings_request(
-        &mut self,
-    ) -> Option<crate::machine_settings::Request> {
-        self.settings.editor.take_machine_request()
-    }
-    pub(in crate::workbench_client) fn observe_machine_settings(
-        &mut self,
-        facts: crate::machine_settings::Facts,
-    ) -> bool {
-        self.settings.editor.observe_machines(facts)
-    }
     pub(in crate::workbench_client) fn settings_active(&self) -> bool {
         self.settings.editor.visible()
     }

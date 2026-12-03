@@ -1,7 +1,7 @@
-import type { WorkbenchPanelNode, WorkbenchSnapshot } from '@orchbee/workbench-client-protocol';
+import type { WorkbenchSnapshot } from '@orchbee/workbench-client-protocol';
 
 import type { ServerTerminalBinding } from '../server-connection';
-import { findServerPresentation } from './server-presentation-lookup';
+import { findServerPresentation, listServerPresentations } from './server-presentation-lookup';
 
 /** The terminal a Presentation is bound to in this snapshot, if it holds one. */
 export function findServerTerminalBinding(
@@ -27,21 +27,10 @@ export function serverTerminalBindingKey(binding: {
 export function listServerTerminalBindings(
 	snapshot: WorkbenchSnapshot,
 ): Map<string, string | null> {
-	const terminals = new Map<string, string | null>();
-	const collect = (node: WorkbenchPanelNode): void => {
-		if (node.kind === 'panel') {
-			for (const { binding, presentationId } of [
-				node.primaryPresentation,
-				...node.childPresentations,
-			]) {
-				terminals.set(presentationId, binding === null ? null : serverTerminalBindingKey(binding));
-			}
-			return;
-		}
-		for (const slot of node.children) collect(slot.node);
-	};
-	for (const context of snapshot.terminalContexts) {
-		for (const tab of context.tabs) collect(tab.root);
-	}
-	return terminals;
+	return new Map(
+		listServerPresentations(snapshot).map(({ binding, presentationId }) => [
+			presentationId,
+			binding === null ? null : serverTerminalBindingKey(binding),
+		]),
+	);
 }

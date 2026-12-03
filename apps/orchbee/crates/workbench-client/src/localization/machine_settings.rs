@@ -1,11 +1,11 @@
 //! The words of Settings › Machines besides its rows' names and descriptions, which
 //! `native_settings::rows` declares: the page's description, a machine's state and Status
-//! sentence, its button, what it has free, the stop's confirmation and the outcomes on the status
-//! line.
+//! sentence, its button, what it has free, the stop's and the removal's confirmations and the
+//! outcomes on the status line.
 
 use super::{Locale, RememberText};
 use crate::machine_capacity::{UNKNOWN, gigabyte_number};
-use crate::machine_settings::{Action, Machine, Outcome, State};
+use crate::machine_settings::{Action, Machine, Outcome, SessionTerminals, State};
 use crate::terminal_text::sanitize_terminal_text;
 use orchbee_machine_protocol::capacity::Capacity;
 
@@ -27,6 +27,8 @@ pub(crate) enum MachineText {
     Reclaim,
     /// A Lent row's line while its terminals are being stopped.
     Reclaiming,
+    /// Remove's line while the Session releases the machine.
+    Removing,
 }
 
 impl Locale {
@@ -50,6 +52,8 @@ impl Locale {
             (Self::ZhCn, MachineText::Reclaim) => "收回",
             (Self::EnUs, MachineText::Reclaiming) => "Reclaiming…",
             (Self::ZhCn, MachineText::Reclaiming) => "正在收回…",
+            (Self::EnUs, MachineText::Removing) => "Removing…",
+            (Self::ZhCn, MachineText::Removing) => "正在移除…",
         }
     }
 
@@ -232,8 +236,17 @@ impl Locale {
         }
     }
 
-    /// What removing a machine leaves, by the Workspaces its Session holds when they are known.
+    /// What removing a machine leaves: where remote nodes run, this Session's terminals there stop
+    /// and its Workspaces stay; otherwise its Workspaces leave the sidebar, by the count its own
+    /// Session holds when it is known.
     pub(crate) fn machine_remove_description(self, workspaces: Option<usize>) -> String {
+        if !orchbee_machine_hub_client::joins_remote_sessions() {
+            return match self {
+                Self::EnUs => "Stops this Session's terminals there; its Workspaces stay.",
+                Self::ZhCn => "这个会话在那里的终端会停止，工作区会留在侧边栏里。",
+            }
+            .to_owned();
+        }
         match (self, workspaces) {
             (Self::EnUs, Some(0)) => "Nothing runs on it from here.".to_owned(),
             (Self::ZhCn, Some(0)) => "这里没有东西运行在它上面。".to_owned(),
@@ -250,6 +263,45 @@ impl Locale {
                 "Its Workspaces leave the sidebar. Their terminals keep running there.".to_owned()
             }
             (Self::ZhCn, None) => "它的工作区会从侧边栏消失，上面的终端继续运行。".to_owned(),
+        }
+    }
+
+    /// What the first Enter on Remove asks where it stops this Session's terminals on `label`:
+    /// how many stop, and, while the machine cannot be reached, that they keep running there.
+    pub(crate) fn machine_remove_confirmation(
+        self,
+        label: &str,
+        terminals: SessionTerminals,
+    ) -> String {
+        let label = sanitize_terminal_text(label);
+        let count = terminals.count;
+        let question = match (self, count) {
+            (Self::EnUs, 1) => format!("Remove {label}? This Session's terminal there will stop."),
+            (Self::EnUs, _) => {
+                format!("Remove {label}? This Session's {count} terminals there will stop.")
+            }
+            (Self::ZhCn, _) => format!("移除 {label}？这个会话在那里的 {count} 个终端会停止。"),
+        };
+        if terminals.reachable {
+            return question;
+        }
+        let kept = match (self, count) {
+            (Self::EnUs, 1) => format!(
+                "{label} can't be reached now, so it keeps running there until it is reclaimed on {label} or {label} restarts."
+            ),
+            (Self::EnUs, _) => format!(
+                "{label} can't be reached now, so they keep running there until they are reclaimed on {label} or {label} restarts."
+            ),
+            (Self::ZhCn, 1) => format!(
+                "{label} 现在连不上，这个终端会继续在那里运行，直到在 {label} 上被收回，或 {label} 重启。"
+            ),
+            (Self::ZhCn, _) => format!(
+                "{label} 现在连不上，这些终端会继续在那里运行，直到在 {label} 上被收回，或 {label} 重启。"
+            ),
+        };
+        match self {
+            Self::EnUs => format!("{question} {kept}"),
+            Self::ZhCn => format!("{question}{kept}"),
         }
     }
 
@@ -324,15 +376,34 @@ impl Locale {
         }
     }
 
+    /// How a removal ended: `ended` is `None` without the Session's release, whose terminals there
+    /// keep running; otherwise whether none of this Session's terminals runs there any more.
+    fn machine_removed(self, label: &str, ended: Option<bool>) -> String {
+        let label = sanitize_terminal_text(label);
+        match (self, ended) {
+            (Self::EnUs, None) => format!("Removed {label}. Its terminals keep running there."),
+            (Self::ZhCn, None) => format!("已移除 {label}。它上面的终端会继续运行。"),
+            (Self::EnUs, Some(true)) => format!("Removed {label}."),
+            (Self::ZhCn, Some(true)) => format!("已移除 {label}。"),
+            (Self::EnUs, Some(false)) => format!(
+                "Removed {label}. This Session's terminals there keep running until they are reclaimed on {label} or {label} restarts."
+            ),
+            (Self::ZhCn, Some(false)) => format!(
+                "已移除 {label}。这个会话在那里的终端会继续运行，直到在 {label} 上被收回，或 {label} 重启。"
+            ),
+        }
+    }
+
     /// How the person's last request ended, for the page's status line.
     pub(crate) fn machine_outcome(self, outcome: &Outcome) -> String {
         match (self, outcome) {
-            (Self::EnUs, Outcome::Removed(label)) => format!(
-                "Removed {}. Its terminals keep running there.",
+            (_, Outcome::Removed { label, ended }) => self.machine_removed(label, *ended),
+            (Self::EnUs, Outcome::RemoveFailed(label)) => format!(
+                "{} wasn't removed: this Session didn't answer. Try again.",
                 sanitize_terminal_text(label)
             ),
-            (Self::ZhCn, Outcome::Removed(label)) => format!(
-                "已移除 {}。它上面的终端会继续运行。",
+            (Self::ZhCn, Outcome::RemoveFailed(label)) => format!(
+                "没有移除 {}：这个会话没有回应，请再试一次。",
                 sanitize_terminal_text(label)
             ),
             (Self::EnUs, Outcome::Stopped(label)) => {

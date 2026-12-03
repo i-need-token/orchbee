@@ -69,6 +69,8 @@ pub(crate) struct SettingsDraw {
     locale: crate::localization::Locale,
     /// The cells a line of a group's description had.
     description_width: u16,
+    /// The cells a line of a row's description had.
+    row_width: u16,
 }
 impl SettingsDraw {
     pub(crate) const fn surface(token: Token) -> Self {
@@ -78,6 +80,7 @@ impl SettingsDraw {
             narrow: false,
             locale: crate::localization::Locale::EnUs,
             description_width: 0,
+            row_width: 0,
         }
     }
     pub(crate) const fn token(self) -> Token {
@@ -361,6 +364,7 @@ impl Editor {
             narrow: false,
             locale: crate::localization::Locale::EnUs,
             description_width: 0,
+            row_width: 0,
             profile: 0,
             argument: 0,
             text: None,
@@ -537,6 +541,7 @@ impl Editor {
             page.narrow = draw.narrow;
             page.locale = draw.locale;
             page.description_width = draw.description_width;
+            page.row_width = draw.row_width;
             if let Some((first, visible)) = draw.lines {
                 page.visible_rows = visible;
                 page.viewport = first;

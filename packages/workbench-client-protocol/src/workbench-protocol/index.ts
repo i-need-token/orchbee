@@ -5,6 +5,7 @@ export {
 	WORKBENCH_PROTOCOL_VERSION,
 	WorkbenchAgentStartProviderSchema,
 	WorkbenchLabelSchema,
+	WorkbenchMachineIdSchema,
 	WorkbenchRequestIdSchema,
 	WorkbenchStopIdSchema,
 	WorkbenchWorkspaceIdSchema,

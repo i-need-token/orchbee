@@ -29,6 +29,7 @@ impl Editor {
                 narrow,
                 super::Measure {
                     width: 72,
+                    row_width: 70,
                     locale: crate::localization::Locale::EnUs,
                 },
             ),

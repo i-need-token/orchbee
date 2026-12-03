@@ -26,11 +26,13 @@ pub(crate) fn agent_yolo_overridden(
         .is_some_and(|arguments| provider.overrides_yolo(&arguments))
 }
 
-/// What a frame lays the right column out by: the cells one line of a group's description has and
-/// the language, which the lines of a wrapping description follow.
+/// What a frame lays the right column out by: the cells one line of a group's description has, the
+/// cells one line of a row's description has, and the language, which the lines of a wrapping
+/// description follow.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Measure {
     pub(crate) width: u16,
+    pub(crate) row_width: u16,
     pub(crate) locale: crate::localization::Locale,
 }
 
@@ -80,6 +82,8 @@ pub(super) struct PageState {
     pub(super) locale: crate::localization::Locale,
     /// The cells a line of a group's description had in the last frame.
     pub(super) description_width: u16,
+    /// The cells a line of a row's description had in the last frame.
+    pub(super) row_width: u16,
     pub(super) profile: usize,
     pub(super) argument: usize,
     pub(super) text: Option<LineEditor>,
@@ -141,6 +145,17 @@ impl PageState {
                 | Row::FindMachine
                 | Row::AgentLaunchProvider(_),
             ) => 1,
+            // Remove's confirmation takes every line it needs under the row's name.
+            Entry::Setting(Row::MachineRemove) => {
+                1 + self
+                    .machines
+                    .remove_confirmation(measure.locale)
+                    .map_or(1, |text| {
+                        crate::terminal_text::wrap_str(&text, usize::from(measure.row_width))
+                            .len()
+                            .max(1)
+                    })
+            }
             Entry::Setting(_) => 2,
             Entry::Option(_) | Entry::Note(_) | Entry::End | Entry::NoResults => 1,
             Entry::ConfigFile => 2,
@@ -181,6 +196,7 @@ impl PageState {
     const fn measure(&self) -> Measure {
         Measure {
             width: self.description_width,
+            row_width: self.row_width,
             locale: self.locale,
         }
     }
@@ -277,6 +293,7 @@ impl PageState {
             narrow,
             locale: measure.locale,
             description_width: measure.width,
+            row_width: measure.row_width,
         }
     }
 

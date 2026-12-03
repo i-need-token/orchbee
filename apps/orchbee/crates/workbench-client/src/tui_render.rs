@@ -2981,7 +2981,11 @@ fn status_overlay_visible(
 const fn machine_outcome_role(outcome: &crate::machine_settings::Outcome) -> Role {
     use crate::machine_settings::Outcome;
     match outcome {
-        Outcome::Removed(_) | Outcome::Stopped(_) | Outcome::PasswordForgotten => {
+        // This Session's terminals there kept running although the Session released the machine.
+        Outcome::Removed {
+            ended: Some(false), ..
+        } => Role::StatusWarning,
+        Outcome::Removed { .. } | Outcome::Stopped(_) | Outcome::PasswordForgotten => {
             Role::StatusSuccess
         }
         Outcome::NotConnected(_) | Outcome::NoPasswordSaved => Role::StatusWarning,
@@ -2989,7 +2993,8 @@ const fn machine_outcome_role(outcome: &crate::machine_settings::Outcome) -> Rol
         | Outcome::NameRefused
         | Outcome::SaveFailed
         | Outcome::ForgetFailed
-        | Outcome::ReclaimFailed(_) => Role::StatusError,
+        | Outcome::ReclaimFailed(_)
+        | Outcome::RemoveFailed(_) => Role::StatusError,
     }
 }
 

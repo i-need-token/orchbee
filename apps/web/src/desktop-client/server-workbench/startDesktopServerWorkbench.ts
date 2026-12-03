@@ -55,6 +55,7 @@ import { TerminalSettingsController } from '../../terminal-settings';
 import {
 	admitsAutomaticWorkspace,
 	askServerUpdateCheck,
+	countServerMachineTerminals,
 	createServerTerminalColorsSource,
 	createServerWorkbenchRuntime,
 	loadServerFileSessions,
@@ -64,6 +65,7 @@ import {
 	ServerTerminalLaunchProfileClient,
 	ServerUserSettingsClient,
 	ServerWorkbenchSession,
+	releaseServerMachine,
 	serverSessionServes,
 	stopServerSession,
 	workspaceLaunchAction,
@@ -71,7 +73,11 @@ import {
 	type ServerWorkbenchRuntime,
 } from '../../workbench-client';
 import { bindDesktopBackgroundStatus, DesktopBackgroundStatusClient } from '../background-status';
-import { DesktopMachinesClient, machinesAskingToLeave } from '../machines';
+import {
+	DesktopMachinesClient,
+	machinesAskingToLeave,
+	machinesReleasingSession,
+} from '../machines';
 import { DesktopWindowUpdateClient } from '../window-update';
 import { DesktopWorkbench } from '../desktop-workbench';
 import { receiveDesktopFileDrops } from '../file-drop';
@@ -546,6 +552,24 @@ async function run(
 		// Electron names the window after its page, which the taskbar and window switcher show.
 		titleWindow: targetWindow,
 	});
+	// Where the Session runs remote nodes, removing a machine stops the Session's terminals there:
+	// the page counts them, and the Session releases the machine before its record goes.
+	const terminalRuntimeSource = runtime.terminalSurfaceCapability.terminalRuntimeSource;
+	const sessionMachines = serverSessionServes(bootstrap.negotiatedCapabilities, 'release-machines')
+		? machinesReleasingSession(machines, {
+				release: (machine) => releaseServerMachine(session, machine),
+				subscribe: (listener) => {
+					const stopSnapshot = session.subscribe(listener);
+					const stopRuntime = terminalRuntimeSource?.subscribe(listener);
+					return () => {
+						stopSnapshot();
+						stopRuntime?.();
+					};
+				},
+				terminals: (machine) =>
+					countServerMachineTerminals(session.snapshot, machine, terminalRuntimeSource),
+			})
+		: machines;
 	const sharedRouting = {
 		applicationLocaleController,
 		clientBuild: { distribution: bootstrap.distribution, version: bootstrap.applicationVersion },
@@ -555,7 +579,7 @@ async function run(
 		keyboardShortcutSettingsController,
 		layoutStorage: storage.preferences,
 		macosTerminalInputSettingsController,
-		machines: machinesAskingToLeave(machines, {
+		machines: machinesAskingToLeave(sessionMachines, {
 			askToLeave: () => fileHost.askToLeave('machine'),
 			shown: () => surfaces?.shown() ?? null,
 		}),

@@ -1780,10 +1780,19 @@ the local Session.
   [Session stop](#stopping-a-session), and Esc asks nothing. A view showing that machine returns to
   this computer as the stop begins, since its terminals end; the record stays, and the result
   shows once the hub answers.
-- **Remove machine.** It deletes the record at once, asks nothing and stops nothing: the machine's
-  Session and terminals keep running, and adding the machine again finds them. Where Stop its
-  terminals is offered, it is the act that ends work, so removing cannot lose any. A view showing
-  the machine returns to this computer.
+- **Remove machine.** Where a saved machine joins that computer's own Session, it deletes the record
+  at once, asks nothing and stops nothing: the machine's Session and terminals keep running, and
+  adding the machine again finds them. Stop its terminals is the act that ends work there, so
+  removing cannot lose any. Where remote nodes run, it ends this Session's terminals on the machine
+  first, as [`machine remove`](#removing-a-machine) does, and their Workspaces stay. The TUI counts
+  them from the Session's snapshot: each bound Presentation whose terminal runs on the machine, by
+  its own machine or else its Workspace's, less those a machine stopped for good. While any run
+  there, the first Enter says how many stop and, while the machine cannot be reached, that they keep
+  running there until they are reclaimed on it or it restarts; the second removes the machine, and
+  Esc asks nothing. With none there, the first Enter removes it. The row says Removing… while the
+  Session releases the machine, and nothing else on its page acts meanwhile; a release that fails
+  keeps the record and says so on the status line, and a Session whose Server does not list
+  `machine-release` is not asked. A view showing the machine returns to this computer.
 - **Names.** A rename follows the [catalog rule](#catalog-and-transitions): at most 128 bytes, no
   control characters, and never `local` in any letter case. The name field takes no more than a
   name may hold.

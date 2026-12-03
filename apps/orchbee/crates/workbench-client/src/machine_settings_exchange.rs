@@ -8,7 +8,9 @@
 use crate::machine_credentials::Remembering;
 use crate::machine_discovery::{Discovery, Forgotten, Observation, SessionStop};
 use crate::machine_lent::Watch;
-use crate::machine_settings::{Action, Facts, Machine, Outcome, Request, State, natural_order};
+use crate::machine_settings::{
+    Action, Facts, Machine, Outcome, Release, Request, State, natural_order,
+};
 use crate::machine_status::Explanation;
 use crate::machines::{
     Catalog, Edit, Error, Profile, ProfileId, Store, names_this_computer, valid_label,
@@ -71,7 +73,7 @@ impl Exchange {
             | Request::ForgetPassword(machine)
             | Request::SetColor { machine, .. }
             | Request::Stop(machine)
-            | Request::Remove(machine) => machine,
+            | Request::Remove { machine, .. } => machine,
         };
         // A machine removed meanwhile takes no request.
         let Some(profile) = profiles
@@ -165,12 +167,22 @@ impl Exchange {
                     self.outcome = Some(Outcome::NotConnected(label));
                 }
             }
-            Request::Remove(_) => {
+            // The Session did not release the machine, whose terminals there may still run: the
+            // record stays.
+            Request::Remove {
+                release: Release::Failed,
+                ..
+            } => self.outcome = Some(Outcome::RemoveFailed(label)),
+            Request::Remove { release, .. } => {
                 if let Some(catalog) = self.commit(store, &Edit::Remove(id.clone())) {
                     discovery.forget_removed(&id);
                     carried.catalog = Some(catalog);
                     carried.left.push(id);
-                    self.outcome = Some(Outcome::Removed(label));
+                    let ended = match release {
+                        Release::Released { ended } => Some(ended),
+                        Release::Unasked | Release::Failed => None,
+                    };
+                    self.outcome = Some(Outcome::Removed { label, ended });
                 }
             }
         }
@@ -320,6 +332,7 @@ impl Exchange {
                     explanation,
                     stopping: self.stopping.contains(id),
                     color: profile.color,
+                    session_terminals: None,
                 }
             })
             .collect();

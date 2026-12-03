@@ -23,6 +23,7 @@ export {
 	WorkbenchAgentStartProviderSchema,
 	WorkbenchLabelSchema,
 	WorkbenchLaunchSelectionSchema,
+	WorkbenchMachineIdSchema,
 	WorkbenchRequestIdSchema,
 	WorkbenchStopIdSchema,
 	WorkbenchWorkspaceIdSchema,

@@ -156,6 +156,10 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.machines.stopping': 'Stopping…',
 	'terminal.settings.page.machines.remove.label': 'Remove machine',
 	'terminal.settings.page.machines.remove.action': 'Remove',
+	'terminal.settings.page.machines.remove.confirmation':
+		'Remove {machine}? {terminals, plural, one {This Session’s terminal there will stop.} other {This Session’s # terminals there will stop.}}{reach, select, unreachable { {machine} can’t be reached now, so {terminals, plural, one {it keeps running there until it is} other {they keep running there until they are}} reclaimed on {machine} or {machine} restarts.} other {}}',
+	'terminal.settings.page.machines.remove.notNow': 'Not now',
+	'terminal.settings.page.machines.removing': 'Removing…',
 	'terminal.settings.page.machines.lent.label': 'Lent',
 	'terminal.settings.page.machines.lent.description':
 		'Terminals other computers run here. Orchbee doesn’t show what’s in them, but people signed in to this computer can still see and end them like any other process.',

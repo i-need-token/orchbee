@@ -256,10 +256,10 @@ fn render_page(
     if let Some(nav) = nav {
         render_nav(frame, nav, top, narrow, page, locale, theme, hits);
     }
+    let column = content.map_or(0, |content| column_width(content.width, narrow));
     let measure = Measure {
-        width: content.map_or(0, |content| {
-            heading_description_width(column_width(content.width, narrow))
-        }),
+        width: heading_description_width(column),
+        row_width: column.saturating_sub(NAME_INSET + END_INSET),
         locale,
     };
     let visible = match content {
@@ -634,8 +634,8 @@ fn render_entries(
             }
             Entry::Setting(row) if machines::draws(row) => {
                 if let Some(rect) = column.rect(line, height) {
-                    let first_drawn = column.y(line).is_some();
-                    machines::render_row(frame, rect, first_drawn, row, page, locale, theme, hits);
+                    let skipped = column.first.saturating_sub(line);
+                    machines::render_row(frame, rect, skipped, row, page, locale, theme, hits);
                 }
             }
             Entry::Setting(row) => {

@@ -150,6 +150,10 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.machines.stopping': '正在停止…',
 	'terminal.settings.page.machines.remove.label': '移除机器',
 	'terminal.settings.page.machines.remove.action': '移除',
+	'terminal.settings.page.machines.remove.confirmation':
+		'移除 {machine}？这个会话在那里的 {terminals} 个终端会停止。{reach, select, unreachable {{machine} 现在连不上，{terminals, plural, =1 {这个终端} other {这些终端}}会继续在那里运行，直到在 {machine} 上被收回，或 {machine} 重启。} other {}}',
+	'terminal.settings.page.machines.remove.notNow': '暂不',
+	'terminal.settings.page.machines.removing': '正在移除…',
 	'terminal.settings.page.machines.lent.label': '借出',
 	'terminal.settings.page.machines.lent.description':
 		'其他电脑在这里运行的终端。Orchbee 不显示其中的内容，但登录这台电脑的用户仍能像其他进程一样看到并结束它们。',

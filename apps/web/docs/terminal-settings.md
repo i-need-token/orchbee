@@ -400,7 +400,14 @@ TUI's Settings › Machines, worded by that process ([contract](../../orchbee/do
 and Manage opens a machine's page. While another computer runs terminals here, the TUI's
 [Lent](../../orchbee/docs/machines.md#lent) group follows the card, its rows worded by that process;
 Reclaim at a row's end first puts what stops in place of the numbers, in the warning tone, with Not
-now and Reclaim.
+now and Reclaim. Where the window's Session runs remote nodes and its Server lists
+`machine-release`, a machine page's Remove counts the Session's terminals on that machine from its
+snapshot and terminal runtime, as the TUI's [Remove machine](../../orchbee/docs/machines.md#machines-in-settings)
+does, and words that question itself, since the machines process does not see the Session: while
+any run there, Remove first says how many stop, and whether they keep running on an unreachable
+machine, in the warning tone, with Not now and Remove. The removal then waits, the row saying
+Removing…, until the Session released the machine, and carries how that ended to the machines
+process.
 Add machine…, the card's last line, opens a Dialog with the TUI's Add
 Machine form: the color before the address, the SSH config hosts below it, which Down and Up
 highlight and Enter or a click takes into the address, and the checks named as they run;

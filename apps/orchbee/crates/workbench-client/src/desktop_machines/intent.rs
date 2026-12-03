@@ -6,7 +6,7 @@
 use crate::{
     localization::Locale,
     machine_color::MachineColor,
-    machine_settings::{Action, Request},
+    machine_settings::{Action, Release, Request},
     machines::ProfileId,
 };
 use orchbee_machine_protocol::{MAXIMUM_ANSWER_BYTES, wipe};
@@ -190,7 +190,19 @@ pub fn parse_intent(value: &mut Value) -> Option<Intent> {
         },
         "forget-password" => Request::ForgetPassword(machine),
         "stop" => Request::Stop(machine),
-        "remove" => Request::Remove(machine),
+        // The window's release of the machine, when it asked the Session for one.
+        "remove" => Request::Remove {
+            machine,
+            release: match value.get("release") {
+                None | Some(Value::Null) => Release::Unasked,
+                Some(release) => match release.as_str()? {
+                    "ended" => Release::Released { ended: true },
+                    "running" => Release::Released { ended: false },
+                    "failed" => Release::Failed,
+                    _ => return None,
+                },
+            },
+        },
         _ => return None,
     };
     Some(Intent::Settings(request))

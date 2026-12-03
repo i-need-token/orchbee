@@ -98,6 +98,20 @@ pub struct Machine {
     pub stopping: bool,
     /// The color its name is shown in.
     pub color: crate::machine_color::MachineColor,
+    /// Where remote nodes run, this Session's terminals on it, as the interface that shows the
+    /// page counts them from its own Session; `None` where it does not count them.
+    pub session_terminals: Option<SessionTerminals>,
+}
+
+/// This Session's terminals on a saved machine where remote nodes run, which removing the machine
+/// stops.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct SessionTerminals {
+    /// How many of them run there.
+    pub count: usize,
+    /// Whether the machine's node serves them now. Those of a machine it cannot reach keep running
+    /// there after a removal, until they are reclaimed there or the machine restarts.
+    pub reachable: bool,
 }
 
 impl Machine {
@@ -205,18 +219,42 @@ pub enum Request {
     },
     /// Stops the machine's terminals; its record stays.
     Stop(String),
-    /// Removes the record without stopping anything.
-    Remove(String),
+    /// Removes the record, after the Session's release of the machine where it can release one.
+    Remove {
+        machine: String,
+        release: Release,
+    },
     /// Reclaims the terminals one Session of another computer runs here, which the Lent group
     /// lists: they stop, and the programs in them end.
     Reclaim(orchbee_local_runtime::NodeName),
 }
 
+/// How the Session's release of a machine ended, which comes before the removal of its record
+/// where it can release one: it then ends its terminals there while the machine's node serves them,
+/// and reaches the machine no more.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Release {
+    /// Not asked: the page's request before the interface asks, or one whose Session cannot release
+    /// a machine, as a release build's.
+    Unasked,
+    /// The Session released the machine; `ended` says whether none of its terminals runs there any
+    /// more.
+    Released { ended: bool },
+    /// The Session refused or did not answer, so the record stays.
+    Failed,
+}
+
 /// How a request ended, for the page's status line.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Outcome {
-    /// The record went; the terminals over there keep running.
-    Removed(String),
+    /// The record went. `ended` is `None` without a release, whose terminals there keep running;
+    /// otherwise whether none of this Session's terminals runs there any more.
+    Removed {
+        label: String,
+        ended: Option<bool>,
+    },
+    /// The record stays: the Session did not release the machine.
+    RemoveFailed(String),
     /// Its Session stopped.
     Stopped(String),
     /// The stop failed or no answer said how it ended.

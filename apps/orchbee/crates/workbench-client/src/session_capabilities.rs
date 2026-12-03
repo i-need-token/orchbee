@@ -62,8 +62,8 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // The TUI names no machine for a new Tab, split or child terminal, which then takes its
     // parent's machine, with or without it.
     (MACHINE_PLACEMENT, &[SessionAction::ChangeMachine]),
-    // Only the command line's `machine remove` asks the Session to release a machine first; the
-    // TUI removes one without asking, with or without it.
+    // Removing a machine reads it itself: without it, the machine's record goes without the
+    // Session's release, and the Session's terminals there keep running.
     (MACHINE_RELEASE, &[]),
     // Only a random Project identity joins Projects of different Sessions, and a Session without
     // it allocates none; the TUI names no Project identity of its own.
