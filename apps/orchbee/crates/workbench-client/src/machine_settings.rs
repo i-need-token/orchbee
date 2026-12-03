@@ -128,7 +128,8 @@ impl Machine {
     }
 
     /// The one action its Status row offers now; none while a connection is being made or its
-    /// terminals are being stopped. A machine this computer can install its Orchbee on offers that.
+    /// terminals are being stopped. A machine this computer can install its Orchbee on offers that;
+    /// one whose Orchbee is newer offers, in a release, to update this computer.
     #[must_use]
     pub const fn action(&self) -> Option<Action> {
         if self.stopping {
@@ -146,6 +147,10 @@ impl Machine {
             State::Reconnecting => Some(Action::RetryNow),
             State::NeedsLogin => Some(Action::LogIn),
             State::Connecting => None,
+            // A development or test build has no update of its own.
+            State::LocalNeedsUpdate if orchbee_local_runtime::is_release() => {
+                Some(Action::UpdateThisComputer)
+            }
             // It keeps trying in the background: the one thing to offer is to stop that.
             State::NeedsUpdate | State::LocalNeedsUpdate | State::Other(_) => {
                 Some(Action::Disconnect)
@@ -196,6 +201,9 @@ pub enum Action {
     Install,
     /// Installs this computer's Orchbee over the older one there, and then connects.
     Update,
+    /// Opens About and checks for an update of this computer's Orchbee, which is older than the
+    /// machine's.
+    UpdateThisComputer,
 }
 
 /// What the person asked on the page.

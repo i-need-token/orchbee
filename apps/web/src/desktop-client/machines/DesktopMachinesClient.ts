@@ -19,7 +19,16 @@ const CountSchema = z.number().int().nonnegative().nullable();
 const MachineSchema = z.strictObject({
 	action: z
 		.strictObject({
-			act: z.enum(['connect', 'disconnect', 'install', 'log-in', 'retry', 'retry-now', 'update']),
+			act: z.enum([
+				'connect',
+				'disconnect',
+				'install',
+				'log-in',
+				'retry',
+				'retry-now',
+				'update',
+				'update-this-computer',
+			]),
 			label: z.string(),
 		})
 		.nullable(),

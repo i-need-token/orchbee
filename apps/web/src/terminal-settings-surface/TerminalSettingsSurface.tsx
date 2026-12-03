@@ -60,6 +60,16 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 
 	const title = intl.formatMessage(terminalSettingsMessages.title);
 	const closeLabel = intl.formatMessage(terminalSettingsMessages.close);
+	// A machine newer than this computer asks for this computer's update, which About owns: it opens
+	// there and checks, unless an update already waits there for the person to take.
+	const about = props.about;
+	const updateThisComputer =
+		about === undefined
+			? undefined
+			: (): void => {
+					page.onCategorySelect('about');
+					if ((about.offer?.getSnapshot() ?? null) === null) about.check?.start();
+				};
 
 	return (
 		<div
@@ -175,7 +185,12 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 											<h2 className={styles['searchCategoryTitle']}>
 												{intl.formatMessage(definition.label)}
 											</h2>
-											<CategoryContent category={definition.id} props={props} query={page.query} />
+											<CategoryContent
+												category={definition.id}
+												props={props}
+												query={page.query}
+												onUpdateThisComputer={updateThisComputer}
+											/>
 										</section>
 									))}
 									<section className={styles['searchCategory']}>
@@ -187,7 +202,12 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 								</div>
 							) : (
 								<div className={styles['page']} hidden={page.childPageOpen}>
-									<CategoryContent category={page.category} props={props} query='' />
+									<CategoryContent
+										category={page.category}
+										props={props}
+										query=''
+										onUpdateThisComputer={updateThisComputer}
+									/>
 									{currentCategory?.configFile === true ? (
 										<ConfigFileRow filePath={filePath} query='' />
 									) : null}
@@ -213,11 +233,18 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 
 interface CategoryContentProps {
 	readonly category: TerminalSettingsCategory;
+	/** Opens About and checks for an update of this computer; absent where Settings has no About. */
+	readonly onUpdateThisComputer: (() => void) | undefined;
 	readonly props: TerminalSettingsSurfaceProps;
 	readonly query: string;
 }
 
-function CategoryContent({ category, props, query }: CategoryContentProps): React.ReactNode {
+function CategoryContent({
+	category,
+	onUpdateThisComputer,
+	props,
+	query,
+}: CategoryContentProps): React.ReactNode {
 	const userSettings = props.controller.userSettings;
 	switch (category) {
 		case 'about':
@@ -268,7 +295,11 @@ function CategoryContent({ category, props, query }: CategoryContentProps): Reac
 			);
 		case 'machines':
 			return props.machines === undefined ? null : (
-				<MachineSettings machines={props.machines} query={query} />
+				<MachineSettings
+					machines={props.machines}
+					query={query}
+					onUpdateThisComputer={onUpdateThisComputer}
+				/>
 			);
 		case 'agents':
 			return (

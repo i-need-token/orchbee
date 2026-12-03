@@ -1,7 +1,8 @@
 //! A Machine's install: the copy carrier that places this computer's Client on the remote, sends
 //! it the release and then starts the installed release on the same login, and the rule that finds
-//! a remote's release older than this computer's. The requests that consent wait through the copy
-//! and the start; the others end as the attempt found the Machine.
+//! a remote's release older than this computer's. Each way the install tries and why it did not
+//! install is kept for the reply. The requests that consent wait through the copy and the start;
+//! the others end as the attempt found the Machine.
 //! `docs/machines.md#installing-on-a-machine` owns the rules.
 
 use super::{
@@ -13,8 +14,8 @@ use orchbee_connection_handshake::{ProductVersion, SourceCommit};
 use orchbee_machine_protocol::{
     Count, Token,
     hub::{
-        ConnectFailure, ConnectResult, InstallFailure, LoginEnd, MachineState, NeedsUpdateCause,
-        Stage, Transfer,
+        ConnectFailure, ConnectResult, InstallFailure, InstallMethod, LoginEnd, MachineState,
+        NeedsUpdateCause, Stage, Transfer, Tried,
     },
     link::Outcome,
 };
@@ -29,6 +30,10 @@ const PUBLISH: Duration = Duration::from_secs(660);
 pub(super) struct Install {
     /// What the attempt that started it found, to which a failed install returns the Machine.
     found: Failure,
+    /// The way it installs now.
+    method: InstallMethod,
+    /// The ways it tried before, each with why it did not install.
+    tried: Vec<Tried>,
     pub(super) step: Step,
     /// When the link next sends `ping` while the helper settles the release, so a link that falls
     /// quiet meanwhile is not ended for it.
@@ -54,6 +59,8 @@ impl Install {
     const fn new(found: Failure) -> Self {
         Self {
             found,
+            method: InstallMethod::Copy,
+            tried: Vec::new(),
             step: Step::Copying {
                 done: 0,
                 total: None,
@@ -180,6 +187,7 @@ impl Machine {
                     outcome: not_online(found.outcome()),
                     state: Some(found.state().name()),
                     install: None,
+                    tried: Vec::new(),
                 },
             });
         }
@@ -288,12 +296,15 @@ impl Machine {
             return Vec::new();
         };
         let found = install.found.clone();
+        let (method, tried) = (install.method, install.tried.clone());
         match outcome {
             Outcome::Installed | Outcome::Present => {
                 let attempt = Attempt {
                     carrier,
                     install: Some(Box::new(Install {
                         found,
+                        method,
+                        tried,
                         step: Step::Starting,
                         ping_at: None,
                     })),
@@ -341,25 +352,31 @@ impl Machine {
     }
 
     /// Answers the requests that consent to an install the Machine, found lacking as `found`,
-    /// cannot get, as no release here suits its system: `remote-install-failed` with
-    /// `platform-mismatch`, the Machine reading as found.
+    /// cannot get, as no way here suits its system: `remote-install-failed` with `no-release`, as a
+    /// copy that finds nothing to copy, the Machine reading as found.
     pub(super) fn unoffered(&mut self, found: &Failure) -> Option<Effect> {
         let (consenting, others): (Vec<_>, Vec<_>) = std::mem::take(&mut self.waiters)
             .into_iter()
             .partition(|waiter| waiter.install);
         self.waiters = others;
+        let tried = Tried {
+            method: InstallMethod::Copy,
+            failure: InstallFailure::NoRelease,
+        };
         (!consenting.is_empty()).then(|| Effect::Reply {
             waiters: consenting,
             result: ConnectResult {
                 outcome: not_online(ConnectFailure::RemoteInstallFailed),
                 state: Some(found.state().name()),
-                install: Some(InstallFailure::PlatformMismatch),
+                install: Some(tried.failure),
+                tried: vec![tried],
             },
         })
     }
 
-    /// Ends the install of `carrier` with `failure`: the Machine reads as the attempt that started
-    /// it found it, and every waiter reads `remote-install-failed`.
+    /// Ends the install of `carrier` with `failure` of the way it tried last: the Machine reads as
+    /// the attempt that started it found it, and every waiter reads `remote-install-failed` with
+    /// each way it tried.
     pub(super) fn give_up(
         &mut self,
         carrier: u64,
@@ -374,6 +391,11 @@ impl Machine {
             return Vec::new();
         };
         let found = install.found.state();
+        let mut tried = install.tried.clone();
+        tried.push(Tried {
+            method: install.method,
+            failure,
+        });
         let mut effects = vec![Effect::End { carrier }];
         effects.extend(self.close_episode(LoginEnd::Unavailable));
         self.last_attempt = Some(time(cx.now.wall));
@@ -387,6 +409,7 @@ impl Machine {
                     outcome: not_online(ConnectFailure::RemoteInstallFailed),
                     state: Some(self.state.name()),
                     install: Some(failure),
+                    tried,
                 },
             });
         }

@@ -4,7 +4,7 @@
 use super::Locale;
 use crate::machine_status::{Action, Explanation, Line, Unreachable};
 use crate::terminal_text::sanitize_terminal_text;
-use orchbee_machine_protocol::hub::InstallFailure;
+use orchbee_machine_protocol::hub::{InstallFailure, InstallMethod, Tried};
 
 impl Locale {
     /// The detail lines of `explanation` for the Machine named `label`.
@@ -17,6 +17,22 @@ impl Locale {
         explanation
             .lines
             .iter()
+            .flat_map(|line| self.machine_status_line(line, &label))
+            .collect()
+    }
+
+    /// The detail lines of `explanation` that say how an install went or why none can be made,
+    /// for the Machine named `label`.
+    pub(crate) fn machine_install_lines(
+        self,
+        explanation: &Explanation,
+        label: &str,
+    ) -> Vec<String> {
+        let label = sanitize_terminal_text(label);
+        explanation
+            .lines
+            .iter()
+            .filter(|line| line.reports_install())
             .flat_map(|line| self.machine_status_line(line, &label))
             .collect()
     }
@@ -116,15 +132,35 @@ impl Locale {
             (Self::ZhCn, Line::StartingInstalled) => {
                 format!("正在启动刚装到 {label} 上的 Orchbee。")
             }
-            (Self::EnUs, Line::Offer { version, bytes }) => format!(
+            (
+                Self::EnUs,
+                Line::Offer {
+                    version,
+                    bytes: Some(bytes),
+                },
+            ) => format!(
                 "This computer can install Orchbee {} there ({} MB).",
                 sanitize_terminal_text(version),
                 bytes.div_ceil(MEGABYTE)
             ),
-            (Self::ZhCn, Line::Offer { version, bytes }) => format!(
+            (
+                Self::ZhCn,
+                Line::Offer {
+                    version,
+                    bytes: Some(bytes),
+                },
+            ) => format!(
                 "这台电脑可以把 Orchbee {} 装到那里（{} MB）。",
                 sanitize_terminal_text(version),
                 bytes.div_ceil(MEGABYTE)
+            ),
+            (Self::EnUs, Line::Offer { version, .. }) => format!(
+                "This computer can install Orchbee {} there.",
+                sanitize_terminal_text(version)
+            ),
+            (Self::ZhCn, Line::Offer { version, .. }) => format!(
+                "这台电脑可以把 Orchbee {} 装到那里。",
+                sanitize_terminal_text(version)
             ),
             (
                 Self::EnUs,
@@ -154,7 +190,10 @@ impl Locale {
             (Self::ZhCn, Line::NoRelease { .. }) => {
                 "这台电脑没有适用于那台机器的 Orchbee 可以装过去。".into()
             }
-            (_, Line::InstallFailed(failure)) => self.install_failed(*failure).into(),
+            (_, Line::InstallTried(tried)) => self.install_tried(*tried, label),
+            (_, Line::InstallYourself { version, platform }) => {
+                return self.install_yourself(version, platform.as_deref(), label);
+            }
             (Self::EnUs, Line::NotInstalled) if orchbee_local_runtime::is_release() => {
                 format!("Orchbee isn't on {label}.")
             }
@@ -227,6 +266,12 @@ impl Locale {
             }
             (Self::EnUs, Line::UpdateLocal) => "Update Orchbee on this computer.".into(),
             (Self::ZhCn, Line::UpdateLocal) => "请更新这台电脑上的 Orchbee。".into(),
+            (Self::EnUs, Line::UpdateLocalFirst) => {
+                "Update Orchbee on this computer first, then add the machine again.".into()
+            }
+            (Self::ZhCn, Line::UpdateLocalFirst) => {
+                "请先更新这台电脑上的 Orchbee，再重新添加这台机器。".into()
+            }
             (Self::EnUs, Line::OtherEnvironment) => {
                 "The remote is an Orchbee of another environment.".into()
             }
@@ -259,6 +304,103 @@ impl Locale {
             (Self::EnUs, Action::Update) => "Update",
             (Self::ZhCn, Action::Update) => "更新",
         }
+    }
+
+    /// Why one way of the install the person asked for did not install, for the Machine `label`.
+    fn install_tried(self, tried: Tried, label: &str) -> String {
+        match (self, tried.method, tried.failure) {
+            (Self::EnUs, InstallMethod::Remote, InstallFailure::Offline) => {
+                format!("{label} couldn't download Orchbee: no connection, or the download failed.")
+            }
+            (Self::ZhCn, InstallMethod::Remote, InstallFailure::Offline) => {
+                format!("{label} 下载不了 Orchbee：上不了网，或者下载失败。")
+            }
+            (Self::EnUs, InstallMethod::Download, InstallFailure::Offline) => {
+                format!("This computer couldn't download Orchbee for {label} either.")
+            }
+            (Self::ZhCn, InstallMethod::Download, InstallFailure::Offline) => {
+                format!("这台电脑也没能下载 {label} 要用的 Orchbee。")
+            }
+            (
+                Self::EnUs,
+                InstallMethod::Remote | InstallMethod::Download,
+                InstallFailure::NoRelease,
+            ) => {
+                format!("This version of Orchbee isn't published for the system on {label}.")
+            }
+            (
+                Self::ZhCn,
+                InstallMethod::Remote | InstallMethod::Download,
+                InstallFailure::NoRelease,
+            ) => {
+                format!("这个版本的 Orchbee 没有发布适用于 {label} 系统的版本。")
+            }
+            (Self::EnUs, InstallMethod::Download, InstallFailure::VerificationFailed) => {
+                "The Orchbee this computer downloaded didn't match its signature.".to_owned()
+            }
+            (Self::ZhCn, InstallMethod::Download, InstallFailure::VerificationFailed) => {
+                "这台电脑下载的 Orchbee 与签名不符。".to_owned()
+            }
+            (Self::EnUs, InstallMethod::Remote, InstallFailure::Unknown) => {
+                format!("Orchbee may not have finished installing on {label}.")
+            }
+            (Self::ZhCn, InstallMethod::Remote, InstallFailure::Unknown) => {
+                format!("{label} 上的 Orchbee 可能没有装完。")
+            }
+            (Self::EnUs, InstallMethod::Remote, _) => {
+                format!("{label} couldn't install Orchbee itself.")
+            }
+            (Self::ZhCn, InstallMethod::Remote, _) => format!("{label} 自己没能装上 Orchbee。"),
+            (_, _, failure) => self.install_failed(failure).to_owned(),
+        }
+    }
+
+    /// How to install Orchbee `version` on the Machine `label` by hand once the ways failed: in a
+    /// release, the official installer's command for its system; otherwise this build.
+    fn install_yourself(self, version: &str, platform: Option<&str>, label: &str) -> Vec<String> {
+        let version = sanitize_terminal_text(version);
+        if !orchbee_local_runtime::is_release() {
+            return vec![match self {
+                Self::EnUs => {
+                    format!(
+                        "Install this build of Orchbee on {label} yourself, then connect again."
+                    )
+                }
+                Self::ZhCn => format!("请自己把这个构建的 Orchbee 装到 {label} 上，再连接。"),
+            }];
+        }
+        let command = match platform {
+            Some("windows") => format!(
+                "& ([scriptblock]::Create((irm https://orchbee.com/install.ps1))) -Version {version}"
+            ),
+            Some("macos" | "darwin" | "linux") => {
+                format!("curl -fsSL https://orchbee.com/install.sh | sh -s -- --version {version}")
+            }
+            _ => {
+                return vec![match self {
+                    Self::EnUs => {
+                        format!("Install Orchbee {version} on {label} yourself, from orchbee.com.")
+                    }
+                    Self::ZhCn => {
+                        format!("请自己在 {label} 上安装 Orchbee {version}，见 orchbee.com。")
+                    }
+                }];
+            }
+        };
+        let shell = platform == Some("windows");
+        vec![
+            match (self, shell) {
+                (Self::EnUs, true) => {
+                    format!("Install it on {label} yourself, in PowerShell there:")
+                }
+                (Self::EnUs, false) => {
+                    format!("Install it on {label} yourself, in a terminal there:")
+                }
+                (Self::ZhCn, true) => format!("请自己在 {label} 的 PowerShell 里安装："),
+                (Self::ZhCn, false) => format!("请自己在 {label} 的终端里安装："),
+            },
+            format!("  {command}"),
+        ]
     }
 
     /// Why the install the person asked for failed.
@@ -300,6 +442,14 @@ impl Locale {
                 "The install may not have finished. Connect again to find out."
             }
             (Self::ZhCn, InstallFailure::Unknown) => "安装可能没有完成，请再连接一次查看。",
+            (Self::EnUs, InstallFailure::Offline) => "The install failed: the download failed.",
+            (Self::ZhCn, InstallFailure::Offline) => "安装失败：下载失败。",
+            (Self::EnUs, InstallFailure::NoRelease) => {
+                "The install failed: there is no Orchbee of this version for that system."
+            }
+            (Self::ZhCn, InstallFailure::NoRelease) => {
+                "安装失败：没有适用于那个系统的这个版本的 Orchbee。"
+            }
             (Self::EnUs, InstallFailure::Failed) => "The install failed.",
             (Self::ZhCn, InstallFailure::Failed) => "安装失败。",
         }

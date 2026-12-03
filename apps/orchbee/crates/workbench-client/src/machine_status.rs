@@ -5,8 +5,8 @@
 //! owns the table.
 use crate::machine_overview::{HubStatus, LoginState, Observation};
 use orchbee_machine_protocol::hub::{
-    InstallFailure, InstallOffer, MachineState, NeedsUpdateCause, OfflineCause, ReconnectCause,
-    Remote, Stage, UnsupportedCause,
+    InstallFailure, InstallMethod, InstallOffer, MachineState, NeedsUpdateCause, OfflineCause,
+    ReconnectCause, Remote, Stage, Tried, UnsupportedCause,
 };
 
 /// The facts the hub last reported with a Machine's state.
@@ -20,8 +20,9 @@ pub struct Facts {
     pub remote: Option<Remote>,
     /// What the hub would install there with the person's consent.
     pub offer: Option<InstallOffer>,
-    /// Why the last install the person asked for failed, until they ask again.
-    pub install: Option<InstallFailure>,
+    /// Each way the last install the person asked for tried, with why it did not install, until
+    /// they ask again; empty while no such install failed.
+    pub install: Vec<Tried>,
 }
 
 /// The one thing a person can do about a Machine's state.
@@ -96,15 +97,22 @@ pub enum Line {
     Copying { done: u64, total: u64 },
     /// The Orchbee just installed there is starting.
     StartingInstalled,
-    /// What this computer can install there: its version and the bytes the copy takes.
-    Offer { version: String, bytes: u64 },
+    /// What this computer can install there: its version, and the bytes a copy takes where this
+    /// computer holds the release.
+    Offer { version: String, bytes: Option<u64> },
     /// This computer has no Orchbee for the remote's system and processor, as far as it said which.
     NoRelease {
         platform: Option<String>,
         architecture: Option<String>,
     },
-    /// Why the install the person asked for failed.
-    InstallFailed(InstallFailure),
+    /// One way the install the person asked for tried, and why it did not install.
+    InstallTried(Tried),
+    /// After the ways failed: how to install Orchbee `version` there by hand, on the remote's
+    /// system as far as it said which.
+    InstallYourself {
+        version: String,
+        platform: Option<String>,
+    },
     /// The remote has no Orchbee of this environment.
     NotInstalled,
     /// The remote's system or processor is not supported, as far as it said which.
@@ -124,12 +132,26 @@ pub enum Line {
     LocalTooOld,
     /// How to update this computer's Orchbee.
     UpdateLocal,
+    /// How to update this computer's Orchbee before adding the machine again, in the add form.
+    UpdateLocalFirst,
     /// The remote is an Orchbee of another environment.
     OtherEnvironment,
     /// A login state's explanation.
     Login(LoginState),
     /// Why no state of the hub's holds now.
     Hub(HubStatus),
+}
+
+impl Line {
+    /// Whether the line says how an install went or why none can be made, which Settings adds to a
+    /// state's own sentence.
+    #[must_use]
+    pub const fn reports_install(&self) -> bool {
+        matches!(
+            self,
+            Self::InstallTried(_) | Self::NoRelease { .. } | Self::InstallYourself { .. }
+        )
+    }
 }
 
 /// A Machine's detail lines and the action offered with them.
@@ -295,7 +317,8 @@ impl Explanation {
                         .map(|version| version.as_str().to_owned()),
                 }];
                 let action = offered(facts, &mut lines, Action::Update);
-                if action.is_none() {
+                // Nothing to install, and no way to install it by hand given: update it there.
+                if action.is_none() && !matches!(lines.last(), Some(Line::InstallYourself { .. })) {
                     lines.push(Line::UpdateRemote);
                 }
                 (lines, action)
@@ -307,32 +330,52 @@ impl Explanation {
     }
 }
 
-/// What a remote lacking this computer's Orchbee is offered after its state's own `lines`: an
-/// install failed a moment ago comes first, then what this computer would install with `action`,
-/// or, outside a release, that it has nothing for that system to install.
+/// What a remote lacking this computer's Orchbee is offered after its state's own `lines`: each
+/// way an install failed a moment ago tried and how to install it by hand instead, or else what
+/// this computer would install with `action`, or, outside a release, that it has nothing for that
+/// system to install and how to install it by hand. A failed install is offered again while the
+/// offer stands.
 fn offered(facts: &Facts, lines: &mut Vec<Line>, action: Action) -> Option<Action> {
-    if let Some(failure) = facts.install {
-        lines.insert(0, Line::InstallFailed(failure));
+    let remote = facts.remote.as_ref();
+    let platform = || {
+        remote
+            .and_then(Remote::platform)
+            .map(|token| token.as_str().to_owned())
+    };
+    let no_release = || Line::NoRelease {
+        platform: platform(),
+        architecture: remote
+            .and_then(Remote::architecture)
+            .map(|token| token.as_str().to_owned()),
+    };
+    let yourself = || Line::InstallYourself {
+        version: facts.offer.as_ref().map_or_else(
+            || env!("CARGO_PKG_VERSION").to_owned(),
+            |offer| offer.version.as_str().to_owned(),
+        ),
+        platform: platform(),
+    };
+    let action = facts.offer.as_ref().map(|_| action);
+    if !facts.install.is_empty() {
+        lines.extend(facts.install.iter().map(|tried| match tried {
+            Tried {
+                method: InstallMethod::Copy,
+                failure: InstallFailure::NoRelease,
+            } => no_release(),
+            tried => Line::InstallTried(*tried),
+        }));
+        lines.push(yourself());
+        return action;
     }
     if let Some(offer) = &facts.offer {
         lines.push(Line::Offer {
             version: offer.version.as_str().to_owned(),
-            bytes: offer.bytes.get(),
+            bytes: offer.bytes.map(|bytes| bytes.get()),
         });
-        return Some(action);
+    } else if !orchbee_local_runtime::is_release() {
+        lines.extend([no_release(), yourself()]);
     }
-    if !orchbee_local_runtime::is_release() {
-        let remote = facts.remote.as_ref();
-        lines.push(Line::NoRelease {
-            platform: remote
-                .and_then(Remote::platform)
-                .map(|token| token.as_str().to_owned()),
-            architecture: remote
-                .and_then(Remote::architecture)
-                .map(|token| token.as_str().to_owned()),
-        });
-    }
-    None
+    action
 }
 
 /// The detail of an `offline` cause.

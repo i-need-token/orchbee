@@ -59,10 +59,10 @@ pub mod hub {
         AnswerEndpoint, Attach, AttachOutcome, CapacityOutcome, Catalog, CatalogParts, Channel,
         ChannelKind, ClaimOutcome, Claimant, Connect, ConnectFailure, ConnectOutcome,
         ConnectResult, ConnectWaiting, DisconnectOutcome, DismissOutcome, Draft, Event, Hub,
-        HubState, InstallFailure, InstallOffer, LoginEnd, LoginEvent, LoginFailedCause, LoginPhase,
-        MAXIMUM_CATALOG_MACHINES, MachineEvent, MachineState, MachineStateName, NeedsLoginCause,
-        NeedsUpdateCause, OfflineCause, Origin, Outcome, Question, QuestionKind, ReconnectCause,
-        ReloadOutcome, Remote, Reply, Request, Stage, StopSessionOutcome, Transfer, Trigger,
-        UnsupportedCause, WaitReason,
+        HubState, InstallFailure, InstallMethod, InstallOffer, LoginEnd, LoginEvent,
+        LoginFailedCause, LoginPhase, MAXIMUM_CATALOG_MACHINES, MAXIMUM_TRIED, MachineEvent,
+        MachineState, MachineStateName, NeedsLoginCause, NeedsUpdateCause, OfflineCause, Origin,
+        Outcome, Question, QuestionKind, ReconnectCause, ReloadOutcome, Remote, Reply, Request,
+        Stage, StopSessionOutcome, Transfer, Tried, Trigger, UnsupportedCause, WaitReason,
     };
 }

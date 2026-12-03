@@ -218,6 +218,7 @@ const fn action(action: Action) -> &'static str {
         Action::LogIn => "log-in",
         Action::Install => "install",
         Action::Update => "update",
+        Action::UpdateThisComputer => "update-this-computer",
     }
 }
 

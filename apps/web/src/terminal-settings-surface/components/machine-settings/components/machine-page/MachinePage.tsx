@@ -18,6 +18,8 @@ const LABEL_BYTES = 128;
 interface MachinePageProps {
 	readonly machine: TerminalSettingsMachine;
 	readonly machines: TerminalSettingsMachines;
+	/** Opens About and checks for an update of this computer; without it that action shows no button. */
+	readonly onUpdateThisComputer?: (() => void) | undefined;
 	readonly passwords: boolean;
 	/** Whether Stop its terminals shows: only while a saved machine joins that computer's own Session. */
 	readonly stops: boolean;
@@ -33,12 +35,17 @@ interface MachinePageProps {
 export function MachinePage({
 	machine,
 	machines,
+	onUpdateThisComputer,
 	passwords,
 	stops,
 }: MachinePageProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const idle = !machine.stopping && machine.removing !== true;
 	const id = machine.machine;
+	const action =
+		machine.action?.act === 'update-this-computer' && onUpdateThisComputer === undefined
+			? null
+			: machine.action;
 	return (
 		<>
 			<SettingsGroup>
@@ -70,18 +77,18 @@ export function MachinePage({
 					query=''
 				>
 					<MachineStateWord machine={machine} />
-					{machine.action === null ? null : (
+					{action === null ? null : (
 						<Button
 							disabled={!idle}
 							size='sm'
 							type='button'
 							variant='outline'
 							onClick={() => {
-								if (machine.action !== null)
-									machines.request({ act: machine.action.act, machine: id });
+								if (action.act === 'update-this-computer') onUpdateThisComputer?.();
+								else machines.request({ act: action.act, machine: id });
 							}}
 						>
-							{machine.action.label}
+							{action.label}
 						</Button>
 					)}
 				</SettingsRow>

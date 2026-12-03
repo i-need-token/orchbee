@@ -559,19 +559,19 @@ commits an edit. `reload-result` has outcome `reloaded` with `revision`, or `inv
 
 The event `machine` replaces everything known about one Machine.
 
-| Member        | Value                                                                                                         | Presence                                                                  |
-| ------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `machine`     | Machine id                                                                                                    | Always                                                                    |
-| `state`       | A state name; _grows_, fallback `unknown`                                                                     | Always                                                                    |
-| `cause`       | A cause name; _grows_, an unknown one read as absent                                                          | Where the state table lists one                                           |
-| `stage`       | `probing`, `authenticating`, `starting`, `copying`; _grows_, read as absent                                   | Optional in `connecting`, `reconnecting`, `installing`                    |
-| `lastAttempt` | Time the last connection attempt ended                                                                        | Optional                                                                  |
-| `nextAttempt` | Time of the next automatic attempt                                                                            | Optional in `reconnecting` and `offline`                                  |
-| `remote`      | Object with at least one of `productVersion`, a product version, and the tokens `platform` and `architecture` | When known                                                                |
-| `hostKey`     | `{algorithm, fingerprint}`: a token, and 1–128 bytes from `!` to `~`                                          | In `untrusted`; optional in `key-changed`                                 |
-| `draft`       | `true`                                                                                                        | Exactly for a draft Machine, sent to its owner only                       |
-| `offer`       | `{version, bytes}`, a product version and a count: the release a `connect` with `install` would copy          | With capability `install`, optional in `not-installed` and `needs-update` |
-| `transfer`    | `{doneBytes, totalBytes}`, counts, `doneBytes` at most `totalBytes`                                           | With capability `install`, optional in `installing`                       |
+| Member        | Value                                                                                                            | Presence                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `machine`     | Machine id                                                                                                       | Always                                                                    |
+| `state`       | A state name; _grows_, fallback `unknown`                                                                        | Always                                                                    |
+| `cause`       | A cause name; _grows_, an unknown one read as absent                                                             | Where the state table lists one                                           |
+| `stage`       | `probing`, `authenticating`, `starting`, `copying`, `remote-download`, `local-download`; _grows_, read as absent | Optional in `connecting`, `reconnecting`, `installing`                    |
+| `lastAttempt` | Time the last connection attempt ended                                                                           | Optional                                                                  |
+| `nextAttempt` | Time of the next automatic attempt                                                                               | Optional in `reconnecting` and `offline`                                  |
+| `remote`      | Object with at least one of `productVersion`, a product version, and the tokens `platform` and `architecture`    | When known                                                                |
+| `hostKey`     | `{algorithm, fingerprint}`: a token, and 1–128 bytes from `!` to `~`                                             | In `untrusted`; optional in `key-changed`                                 |
+| `draft`       | `true`                                                                                                           | Exactly for a draft Machine, sent to its owner only                       |
+| `offer`       | `{version, bytes}`, a product version and an optional count: the release a `connect` with `install` installs     | With capability `install`, optional in `not-installed` and `needs-update` |
+| `transfer`    | `{doneBytes, totalBytes}`, counts, `doneBytes` at most `totalBytes`                                              | With capability `install`, optional in `installing`                       |
 
 | `state`              | Meaning                                                                        | `cause`                                                                                                                                       | `connect` outcome                                                   |
 | -------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
@@ -595,11 +595,18 @@ The event `machine` replaces everything known about one Machine.
 - State and outcome names equal the `error` names of the
   [machine receipt](../../apps/orchbee/docs/machines.md#machine-receipt) wherever one exists.
 - To a client without capability `install` the hub reports `connecting` in place of `installing`,
-  with its `stage`, and omits `offer`, `transfer`, and the `connect-result` member `install`.
+  with its `stage`, and omits `offer`, `transfer`, and the `connect-result` members `install` and
+  `tried`.
 - `offer` is present in `not-installed`, and in `needs-update` with cause `remote-too-old`, while
-  the hub holds a release of this computer's version for the Machine's platform. Without it a
-  `connect` with `install` installs nothing. Its `bytes` and the `transfer` counts are what the
-  copy sends: the Client that starts the helper, once, then every listed file.
+  the hub has a way to install this computer's version on the Machine's platform. Without it a
+  `connect` with `install` installs nothing. Its `bytes`, present while the hub holds that release
+  to copy, and the `transfer` counts of `copying` are what the copy sends: the Client that starts
+  the helper, once, then every listed file. In `local-download` the `transfer` counts are the
+  release archive this computer downloads.
+- In `installing`, `stage` names the step: `authenticating` for the install's login,
+  `remote-download` while the remote downloads and installs the release itself, `local-download`
+  while this computer downloads the remote's release, `copying` while the release is copied, and
+  `starting` while the installed release starts.
 - The hub attempts every enabled Machine silently when a `presence` connection attaches and after
   a lost link. A silent attempt never produces a `login` or `question` event: a question ends it
   in `needs-login`, `untrusted`, or `login-failed`.
@@ -615,7 +622,7 @@ The event `machine` replaces everything known about one Machine.
   ends. Several `connect` requests for one Machine join one attempt. `connect-result` adds `state`,
   the Machine's state name at the reply, whenever the hub knows the Machine, and `remoteVersion`,
   a product version, exactly when `online`. With capability `install` it also adds `install`
-  exactly with outcome `remote-install-failed`.
+  exactly with outcome `remote-install-failed`, and optionally `tried` with that outcome.
 - **`origin`** is `user` or `command`, closed. `answers`, a boolean read as false when absent,
   says the requester itself can show questions and deliver answers. With `origin` `user`,
   `answers` is required and true.
@@ -638,17 +645,28 @@ The event `machine` replaces everything known about one Machine.
   closes, on `disconnect`, or when the catalog holds that id with other content.
 - **`install`**, a boolean with capability `install` read as false when absent, consents in
   advance to installing the Machine's `offer`. When an attempt finds the Machine `not-installed` or
-  `needs-update` with cause `remote-too-old` and an offer stands, the hub copies the release over
-  the link's [`install` channel](#install-channel), reporting `installing`, then connects again
-  within the same request; a Machine already in either state with an offer starts with the copy.
-  Without consent the request ends with that state's outcome. A failed copy ends the request with
-  `remote-install-failed` and returns the Machine to the state the attempt found; a remote whose
-  active version is higher refuses the copy with `downgrade`, and the Machine reads
+  `needs-update` with cause `remote-too-old` and an offer stands, the hub installs the release,
+  reporting `installing`, then connects again within the same request; a Machine already in either
+  state with an offer starts with the install. It tries its ways in the order
+  [`machines.md`](../../apps/orchbee/docs/machines.md#installing-on-a-machine) gives, each after the
+  one before failed; a copy goes over the link's [`install` channel](#install-channel). Without
+  consent the request ends with that state's outcome. When every way failed the request ends with
+  `remote-install-failed` and the Machine returns to the state the attempt found; a remote whose
+  active version is higher refuses a copy with `downgrade`, and the Machine reads
   `local-needs-update`.
-- **`connect-result` member `install`** is a name that _grows_ with fallback `unknown`: the
-  remote's own `install` outcome `verification-failed`, `platform-mismatch`,
-  `foreign-architecture`, `store-unwritable`, `disk-full`, `in-use`, or `failed`, or `unknown`
-  when the release may or may not be active there, such as after a lost link.
+- **`connect-result` member `install`** is a name that _grows_ with fallback `unknown`: why the
+  last way tried did not install. It is the remote's own `install` outcome `verification-failed`,
+  `platform-mismatch`, `foreign-architecture`, `store-unwritable`, `disk-full`, `in-use`, or
+  `failed`; `offline` when the release could not be downloaded, as no connection, a timeout, an
+  HTTP error, or a download that ended early or did not match what was signed, with nothing
+  installed; `no-release` when no release of this version for the remote's system is held to copy
+  or published to download; or `unknown` when the release may or may not be active there, such as
+  after a lost link.
+- **`connect-result` member `tried`** lists each way the hub tried, in order, 1 to 8 entries of
+  `{method, failure}`: `method` is a name that _grows_ with fallback `unknown`, `remote` when the
+  remote downloads and installs the release itself, `download` when this computer downloads it and
+  copies it there, or `copy` when this computer copies a release it holds; `failure` is a name as
+  `install` gives it, and the last entry's equals `install`. A hub that names no way omits it.
 - **`disconnect`** ends the Machine's login and link, ends a running attempt so that pending
   `connect` requests reply `cancelled`, and leaves the remote Session running. The Machine reads
   `needs-login` with cause `disconnected`, or returns to silent attempts when it needs no person.
@@ -819,23 +837,23 @@ one-time code, or any other answer to a login question.
 
 ## Baseline and capabilities
 
-| Part                                                                                                               | Baseline | Capability                       |
-| ------------------------------------------------------------------------------------------------------------------ | -------- | -------------------------------- |
-| Frame, channels, flow control, `message` classes, `unsupported`, `bye`, `ping`, `pong`                             | Yes      | —                                |
-| Link: `facts` with `platform`, `architecture`, `executable`, `storeRoot`                                           | Yes      | —                                |
-| Link: `session`, `route`, `ensure-session`                                                                         | Yes      | —                                |
-| Link: `install` channel; `facts` member `install`                                                                  | No       | `install` on `machine-link`      |
-| Link: `capacity` request                                                                                           | No       | `capacity` on `machine-link`     |
-| Link: `node`, `relay` and `files` channels                                                                         | No       | `node` on `machine-link`         |
-| Hub: `attach`, `hub`, `catalog`, `machine`, `reload`                                                               | Yes      | —                                |
-| Hub: `connect` with `origin`, `answers`, `draft`; `connect-waiting`; `disconnect`                                  | Yes      | —                                |
-| Hub: `login`, `question`, `claim`, `dismiss`; the answer delivery record                                           | Yes      | —                                |
-| Hub: `session`, `route`; `stop-session`                                                                            | Yes      | —                                |
-| Hub: `connect` and `connect-result` member `install`; `machine` members `offer` and `transfer`; state `installing` | No       | `install` on `machine-hub`       |
-| Hub: `capacity` request                                                                                            | No       | `capacity` on `machine-hub`      |
-| Hub: a catalog in parts, `catalog` member `more`                                                                   | No       | `catalog-parts` on `machine-hub` |
-| Hub: `node`, `relay` and `files` channels                                                                          | No       | `node` on `machine-hub`          |
-| Hub: `attach` member `session`; one catalog per local Session                                                      | No       | `sessions` on `machine-hub`      |
+| Part                                                                                                                         | Baseline | Capability                       |
+| ---------------------------------------------------------------------------------------------------------------------------- | -------- | -------------------------------- |
+| Frame, channels, flow control, `message` classes, `unsupported`, `bye`, `ping`, `pong`                                       | Yes      | —                                |
+| Link: `facts` with `platform`, `architecture`, `executable`, `storeRoot`                                                     | Yes      | —                                |
+| Link: `session`, `route`, `ensure-session`                                                                                   | Yes      | —                                |
+| Link: `install` channel; `facts` member `install`                                                                            | No       | `install` on `machine-link`      |
+| Link: `capacity` request                                                                                                     | No       | `capacity` on `machine-link`     |
+| Link: `node`, `relay` and `files` channels                                                                                   | No       | `node` on `machine-link`         |
+| Hub: `attach`, `hub`, `catalog`, `machine`, `reload`                                                                         | Yes      | —                                |
+| Hub: `connect` with `origin`, `answers`, `draft`; `connect-waiting`; `disconnect`                                            | Yes      | —                                |
+| Hub: `login`, `question`, `claim`, `dismiss`; the answer delivery record                                                     | Yes      | —                                |
+| Hub: `session`, `route`; `stop-session`                                                                                      | Yes      | —                                |
+| Hub: `connect` and `connect-result` members `install`, `tried`; `machine` members `offer` and `transfer`; state `installing` | No       | `install` on `machine-hub`       |
+| Hub: `capacity` request                                                                                                      | No       | `capacity` on `machine-hub`      |
+| Hub: a catalog in parts, `catalog` member `more`                                                                             | No       | `catalog-parts` on `machine-hub` |
+| Hub: `node`, `relay` and `files` channels                                                                                    | No       | `node` on `machine-hub`          |
+| Hub: `attach` member `session`; one catalog per local Session                                                                | No       | `sessions` on `machine-hub`      |
 
 A baseline part is in every generation 1 peer and needs no capability name. Generation 1 lists
 `capacity`, `catalog-parts`, `install`, `node`, and `sessions`. While remote installation, remote

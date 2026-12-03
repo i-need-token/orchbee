@@ -42,7 +42,7 @@ pub(super) fn place(
         return None;
     };
     let Some(source) = sources.get(&platform, &architecture) else {
-        fail(shared, carrier, InstallFailure::PlatformMismatch);
+        fail(shared, carrier, InstallFailure::NoRelease);
         return None;
     };
     let total = source.copy_bytes();

@@ -9,6 +9,7 @@ use super::{
     changes::Changes,
 };
 use crate::terminal_text::line_editor::LineEditor;
+pub(crate) use machines::STATUS_LINES;
 use machines::{Listing, Machines};
 use orchbee_workbench_protocol::{
     AgentStartSelector, ApplicationAppearance, SettingChange, UserLaunchCommand, UserLaunchField,
@@ -156,6 +157,8 @@ impl PageState {
                             .max(1)
                     })
             }
+            // How the machine is and what to do about it wraps whole.
+            Entry::Setting(Row::MachineStatus) => 1 + self.machines.status_lines(measure),
             Entry::Setting(_) => 2,
             Entry::Option(_) | Entry::Note(_) | Entry::End | Entry::NoResults => 1,
             Entry::ConfigFile => 2,
@@ -322,6 +325,20 @@ impl PageState {
         self.viewport = 0;
         self.follow_selection = true;
         self.row = self.rows().first().copied().unwrap_or(Row::Back);
+    }
+
+    /// About's Updates row, from the machine page whose Status row asked to update this computer.
+    pub(super) fn show_updates(&mut self) {
+        while self.page.is_child() && self.page != Page::Profiles {
+            self.return_to_parent();
+        }
+        if self.page == Page::General {
+            self.show_category(Category::About);
+            self.pane = Pane::Rows;
+            if self.rows().contains(&Row::Updates) {
+                self.row = Row::Updates;
+            }
+        }
     }
 
     pub(super) fn enter_page(&mut self, page: Page, row: Row) {

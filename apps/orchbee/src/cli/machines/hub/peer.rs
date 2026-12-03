@@ -482,6 +482,7 @@ fn answer(hub: &mut Hub, line: &Line, id: u64, request: Id, body: Request) {
             outcome: ConnectOutcome::NotOnline(ConnectFailure::Stopping),
             state: None,
             install: None,
+            tried: Vec::new(),
         }),
         Request::Reload => Reply::Reload(ReloadOutcome::Stopping),
         Request::StopSession { .. } => Reply::StopSession(StopSessionOutcome::Stopping),
@@ -513,6 +514,7 @@ fn connect_reply(
             outcome: ConnectOutcome::NotOnline(failure),
             state: state.map(MachineState::name),
             install: None,
+            tried: Vec::new(),
         }))
     };
     if closing {

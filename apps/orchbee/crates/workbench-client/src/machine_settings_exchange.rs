@@ -145,6 +145,11 @@ impl Exchange {
                 discovery.install(&id, now);
                 self.login = Some((id, now + LOGIN));
             }
+            // The page itself opens About for it.
+            Request::Act {
+                action: Action::UpdateThisComputer,
+                ..
+            } => {}
             Request::SetColor { color, .. } => {
                 carried.catalog = self.commit(store, &Edit::SetColor { id, color });
             }

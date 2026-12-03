@@ -127,6 +127,54 @@
 			"kind": "message",
 			"payload": "{\"type\":\"connect-result\",\"id\":3,\"outcome\":\"timeout\",\"state\":\"offline\",\"install\":\"failed\"}",
 			"layer": "record"
+		},
+		{
+			"name": "hub-connect-result-tried-empty",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"connect-result\",\"id\":3,\"outcome\":\"remote-install-failed\",\"state\":\"not-installed\",\"install\":\"failed\",\"tried\":[]}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-connect-result-tried-beyond-eight",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"connect-result\",\"id\":3,\"outcome\":\"remote-install-failed\",\"state\":\"not-installed\",\"install\":\"failed\",\"tried\":[{\"method\":\"copy\",\"failure\":\"failed\"},{\"method\":\"copy\",\"failure\":\"failed\"},{\"method\":\"copy\",\"failure\":\"failed\"},{\"method\":\"copy\",\"failure\":\"failed\"},{\"method\":\"copy\",\"failure\":\"failed\"},{\"method\":\"copy\",\"failure\":\"failed\"},{\"method\":\"copy\",\"failure\":\"failed\"},{\"method\":\"copy\",\"failure\":\"failed\"},{\"method\":\"copy\",\"failure\":\"failed\"}]}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-connect-result-tried-with-another-outcome",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"connect-result\",\"id\":3,\"outcome\":\"timeout\",\"state\":\"offline\",\"tried\":[{\"method\":\"copy\",\"failure\":\"failed\"}]}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-connect-result-tried-without-failure",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"connect-result\",\"id\":3,\"outcome\":\"remote-install-failed\",\"state\":\"not-installed\",\"install\":\"failed\",\"tried\":[{\"method\":\"copy\"}]}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-connect-result-tried-extra-member",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"connect-result\",\"id\":3,\"outcome\":\"remote-install-failed\",\"state\":\"not-installed\",\"install\":\"failed\",\"tried\":[{\"method\":\"copy\",\"failure\":\"failed\",\"exitCode\":3}]}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-machine-offer-bytes-not-count",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"not-installed\",\"offer\":{\"version\":\"1.6.0\",\"bytes\":\"27 MB\"}}",
+			"layer": "record"
 		}
 	]
 }

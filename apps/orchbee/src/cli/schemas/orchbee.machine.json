@@ -35,6 +35,7 @@
 				"remoteVersion",
 				"machineState",
 				"installFailure",
+				"installTried",
 				"machines",
 				"error",
 				"interrupted",
@@ -188,7 +189,45 @@
 						"disk-full",
 						"in-use",
 						"failed",
+						"offline",
+						"no-release",
 						"unknown"
+					]
+				},
+				"installTried": {
+					"anyOf": [
+						{
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 8,
+							"items": {
+								"type": "object",
+								"additionalProperties": false,
+								"required": ["method", "failure"],
+								"properties": {
+									"method": {
+										"enum": ["remote", "download", "copy", "unknown"]
+									},
+									"failure": {
+										"enum": [
+											"verification-failed",
+											"platform-mismatch",
+											"foreign-architecture",
+											"store-unwritable",
+											"disk-full",
+											"in-use",
+											"failed",
+											"offline",
+											"no-release",
+											"unknown"
+										]
+									}
+								}
+							}
+						},
+						{
+							"type": "null"
+						}
 					]
 				},
 				"machines": {

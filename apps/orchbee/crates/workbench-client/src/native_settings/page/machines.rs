@@ -5,7 +5,7 @@ use super::{PageState, PageView, Pane};
 use crate::localization::Locale;
 use crate::machine_color::MachineColor;
 use crate::machine_settings::{
-    FILTER_THRESHOLD, Facts, Lent, Machine, Outcome, Release, Request, SessionTerminals,
+    Action, FILTER_THRESHOLD, Facts, Lent, Machine, Outcome, Release, Request, SessionTerminals,
     State as MachineState,
 };
 use crate::native_settings::{
@@ -48,6 +48,9 @@ pub(in crate::native_settings) struct Listing {
     pub(in crate::native_settings) confirm_reclaim: Option<orchbee_local_runtime::NodeName>,
     /// What the first Enter on Remove asked; the second removes the machine.
     confirm_remove: Option<RemoveConfirmation>,
+    /// The open page's machine as the facts last reported it, whose Status description sets that
+    /// row's height.
+    shown: Option<Machine>,
 }
 
 /// The open page's machine and this Session's terminals there, which removing it stops, as Remove's
@@ -57,6 +60,10 @@ struct RemoveConfirmation {
     label: String,
     terminals: SessionTerminals,
 }
+
+/// The most lines a machine's Status description takes; a longer one ends its last line with an
+/// ellipsis.
+pub(crate) const STATUS_LINES: usize = 8;
 
 impl Listing {
     /// Whether a confirmation holds the keyboard: stopping a machine's terminals, removing a
@@ -77,6 +84,19 @@ impl Listing {
         self.confirm_remove
             .as_ref()
             .map(|asked| locale.machine_remove_confirmation(&asked.label, asked.terminals))
+    }
+
+    /// The lines the open page's Status description takes in `measure`: its sentence wrapped, at
+    /// most [`STATUS_LINES`].
+    pub(in crate::native_settings) fn status_lines(&self, measure: super::Measure) -> usize {
+        self.shown.as_ref().map_or(1, |machine| {
+            crate::terminal_text::wrap_str(
+                &measure.locale.machine_status(machine),
+                usize::from(measure.row_width),
+            )
+            .len()
+            .clamp(1, STATUS_LINES)
+        })
     }
 
     /// The list row of the machine `id`, while the list shows it.
@@ -285,6 +305,7 @@ impl PageState {
             .as_ref()
             .and_then(|id| facts.machines.iter().find(|machine| &machine.id == id));
         listing.online = shown.is_some_and(|machine| machine.state == MachineState::Online);
+        listing.shown = shown.cloned();
         // A stop that can no longer happen asks no more.
         if !shown.is_some_and(|machine| machine.state == MachineState::Online && !machine.stopping)
         {
@@ -479,14 +500,20 @@ impl Editor {
                     page.follow_selection = true;
                 }
             }
+            // This computer's update is About's: it opens there and checks, unless an update
+            // already waits there for the person to take.
             Row::MachineStatus => {
-                if let Some(machine) = shown
-                    && let Some(action) = machine.action()
-                {
-                    machines.request = Some(Request::Act {
-                        machine: machine.id,
-                        action,
-                    });
+                match shown.and_then(|machine| Some((machine.action()?, machine.id))) {
+                    Some((Action::UpdateThisComputer, _)) => {
+                        page.show_updates();
+                        if self.about.update().is_none() {
+                            let _ = self.about.press();
+                        }
+                    }
+                    Some((action, machine)) => {
+                        machines.request = Some(Request::Act { machine, action })
+                    }
+                    None => {}
                 }
             }
             Row::MachinePassword => {

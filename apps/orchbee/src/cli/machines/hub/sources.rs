@@ -204,7 +204,7 @@ impl Sources {
                 .filter_map(|(platform, source)| {
                     let offer = InstallOffer {
                         version: source.version.clone(),
-                        bytes: Count::new(source.copy_bytes()).ok()?,
+                        bytes: Some(Count::new(source.copy_bytes()).ok()?),
                     };
                     Some((platform.clone(), offer))
                 })

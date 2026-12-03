@@ -975,7 +975,7 @@ impl Machine {
     /// The attempt of `carrier` found `failure`. A Machine lacking this computer's release is
     /// installed on while a request consents and an offer stands, unless the attempt starts a
     /// release just installed, which the remote then lacks: that install failed. Without an offer
-    /// the consenting requests fail `platform-mismatch`. Otherwise the attempt fails.
+    /// the consenting requests fail `no-release`. Otherwise the attempt fails.
     fn settle(&mut self, carrier: u64, failure: Failure, cx: &mut Context<'_>) -> Vec<Effect> {
         if install::lacking(&failure) {
             if let Phase::Attempting(Attempt {
@@ -1422,6 +1422,7 @@ impl Machine {
                     outcome: not_online(ConnectFailure::NotFound),
                     state: None,
                     install: None,
+                    tried: Vec::new(),
                 },
             });
         }
@@ -1799,6 +1800,7 @@ impl Machine {
                 outcome,
                 state: Some(self.state.name()),
                 install: None,
+                tried: Vec::new(),
             },
         }
     }

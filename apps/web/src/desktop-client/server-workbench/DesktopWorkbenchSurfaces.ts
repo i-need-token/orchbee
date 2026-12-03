@@ -563,16 +563,26 @@ function trailingOf(machine: TerminalSettingsMachinesView['machines'][number]): 
 
 type MachineAction = TerminalSettingsMachinesView['machines'][number]['action'];
 
+/** A machine's action that connects it. */
+type ConnectingAction = NonNullable<MachineAction> & {
+	readonly act: Exclude<
+		NonNullable<MachineAction>['act'],
+		'disconnect' | 'install' | 'update' | 'update-this-computer'
+	>;
+};
+
 /**
  * Whether choosing a Workspace of a machine that is not connected runs its state's action, as the
  * TUI's card does: one that connects it. Disconnect is the button of a machine already online,
- * whose connection is on its way; an install waits for the person's press on the machine's page.
+ * whose connection is on its way; an install waits for the person's press on the machine's page,
+ * and this computer's own update for About.
  */
-function connects(action: MachineAction): action is NonNullable<MachineAction> {
+function connects(action: MachineAction): action is ConnectingAction {
 	return (
 		action !== null &&
 		action.act !== 'disconnect' &&
 		action.act !== 'install' &&
-		action.act !== 'update'
+		action.act !== 'update' &&
+		action.act !== 'update-this-computer'
 	);
 }

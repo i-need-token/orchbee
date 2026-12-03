@@ -19,7 +19,7 @@ use crate::machine_add::{Adding, Proposal, Stage};
 use crate::machine_login::Notice as LoginNotice;
 use crate::machine_login::{Act, Effect, Ending, Logins, Offered, Presented, Token};
 use crate::machine_refusal::Refusal;
-use crate::machine_status::{Explanation, Facts};
+use crate::machine_status::{Explanation, Facts, Line};
 use crate::machines::{Connection as MachineConnection, Profile, ProfileId};
 use crate::ui_wakeup::UiWakeup;
 use credentials::Credentials;
@@ -423,7 +423,12 @@ impl Discovery {
             last_attempt: reported.and_then(|reported| reported.last_attempt),
             remote: reported.and_then(|reported| reported.remote.clone()),
             offer: reported.and_then(|reported| reported.offer.clone()),
-            install: self.hub.installs.get(machine.as_str()).copied(),
+            install: self
+                .hub
+                .installs
+                .get(machine.as_str())
+                .cloned()
+                .unwrap_or_default(),
         }
     }
     /// One explanation per Machine: why it reads its word, and the action that helps.
@@ -475,10 +480,16 @@ impl Discovery {
             let observation = facts.state.as_ref().map(|state| {
                 Observation::reported(state, &crate::machines::known_hosts_name(host))
             });
-            let explanation = observation
+            let mut explanation = observation
                 .as_ref()
                 .map(|observation| Explanation::of(observation, &facts, host))
                 .unwrap_or_default();
+            // An add that finds this computer older ends; the person updates and adds again.
+            for line in &mut explanation.lines {
+                if *line == Line::UpdateLocal {
+                    *line = Line::UpdateLocalFirst;
+                }
+            }
             (observation.as_ref().map(Observation::key), explanation)
         };
         let failed = |stage: Option<MachineStateName>, failure: Option<ConnectFailure>| {

@@ -210,8 +210,10 @@ struct Report {
     remote_version: Option<String>,
     /// The Machine's state when the hub answered a `connect` that did not reach `online`.
     machine_state: Option<&'static str>,
-    /// Why installing failed, with `remote-install-failed`.
+    /// Why installing failed, with `remote-install-failed`: the failure of the last way tried.
     install_failure: Option<&'static str>,
+    /// Each way that install tried, in order, with why it did not install.
+    install_tried: Vec<(&'static str, &'static str)>,
     /// A removed Machine's remembered answers could not all be deleted.
     unforgotten: bool,
     /// `machine list`: this computer, then each saved machine.
@@ -230,6 +232,7 @@ impl Report {
             remote_version: None,
             machine_state: None,
             install_failure: None,
+            install_tried: Vec::new(),
             unforgotten: false,
             machines: None,
             released: None,
@@ -520,6 +523,9 @@ fn emit(
             "changed":report.changed,"committed":report.committed,"remote":report.remote.token(),
             "remoteVersion":report.remote_version,
             "machineState":report.machine_state,"installFailure":report.install_failure,
+            "installTried":(!report.install_tried.is_empty()).then(|| report.install_tried.iter()
+                .map(|(method, failure)| json!({"method":method,"failure":failure}))
+                .collect::<Vec<_>>()),
             "machines":report.machines.as_ref().map(|machines| machines.iter().map(list::Listed::json).collect::<Vec<_>>()),
             "release":report.released.as_ref().map(|released| json!({"terminals":released.terminals,"ended":released.ended})),
             "error":error.map(Error::code),"interrupted":interrupted }});
@@ -575,16 +581,23 @@ fn emit(
             if let Some(error) = error {
                 stderr.push_str(CliText::new(locale).cli_machine_message(error.message()));
                 stderr.push('\n');
-                // Which side is older, and why an install failed, where the hub said.
-                let detail = match error {
-                    Error::VersionIncompatible => report.machine_state,
-                    Error::RemoteInstallFailed => report.install_failure,
-                    _ => None,
+                // Which side is older, and why each way of an install failed and how to install
+                // by hand, where the hub said.
+                let text = CliText::new(locale);
+                let details = match error {
+                    Error::VersionIncompatible => report
+                        .machine_state
+                        .and_then(|code| text.cli_machine_detail(code))
+                        .map(str::to_owned)
+                        .into_iter()
+                        .collect(),
+                    Error::RemoteInstallFailed => {
+                        text.cli_machine_install_details(&report.install_tried)
+                    }
+                    _ => Vec::new(),
                 };
-                if let Some(line) =
-                    detail.and_then(|code| CliText::new(locale).cli_machine_detail(code))
-                {
-                    stderr.push_str(line);
+                for line in details {
+                    stderr.push_str(&line);
                     stderr.push('\n');
                 }
                 if report.committed {

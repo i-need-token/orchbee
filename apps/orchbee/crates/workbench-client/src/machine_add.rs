@@ -64,7 +64,9 @@ impl Stage {
                 match stage {
                     Some(Step::Authenticating) => Self::Login,
                     Some(Step::Starting) => Self::last(),
-                    Some(Step::Copying) => Self::Orchbee,
+                    Some(Step::Copying | Step::RemoteDownload | Step::LocalDownload) => {
+                        Self::Orchbee
+                    }
                     Some(Step::Probing) | None => Self::Reach,
                 }
             }

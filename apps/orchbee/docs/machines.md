@@ -200,10 +200,13 @@ words.
 
 `machineState` is the Machine's [state](../../../schemas/machine/README.md#machine-state) when the
 hub answered a `connect` of `machine connect` or `machine add` that did not reach `online`, and null
-otherwise; `installFailure` is the install's outcome exactly with `remote-install-failed`. Both are
-closed lists that grow, read as `unknown` when not known. In text, a development or test build
-adds a line after the error's own that says which side is older for `version-incompatible`, and
-why the install failed for `remote-install-failed`.
+otherwise. Exactly with `remote-install-failed`, `installFailure` is why the last way of the
+install failed, and `installTried` lists each way it tried, in order, as `{method, failure}`, with
+method `unknown` where the hub named none; both are null otherwise. These names are closed lists
+that grow, read as `unknown` when not known. In text, a line after the error's own says which side
+is older for `version-incompatible`, in a release build only when this computer is, naming
+`orchbee update`; for `remote-install-failed`, a line for each way tried says why it failed, and a
+last line how to install Orchbee on the machine by hand.
 
 ## Adding a machine
 
@@ -295,8 +298,9 @@ machines read as they did before.
   run, and `needs-update` with cause `remote-too-old` when its active release is older than this
   computer's ([versions](#versions)). Either state offers Install or Update while the hub holds a
   [release](#releases-to-install) for the remote's system, with the version and the size of the
-  copy; otherwise it says that this computer has none for that system. A machine whose release is
-  newer reads `local-needs-update`, which this computer's own update answers.
+  copy; otherwise it says that this computer has none for that system, and how to install Orchbee
+  there by hand. A machine whose release is newer reads `local-needs-update`, which this computer's
+  own update answers.
 - **Consent.** Only the person's act installs, and each act sends `connect` with `install` true:
   Install or Update on the machine's Status row in Settings › Machines, in the TUI and on the
   desktop page; the add form's button once a check ended in either state with an offer, which then
@@ -304,17 +308,21 @@ machines read as they did before.
   `machine connect` or `machine add`. A selection, the choice of a Workspace or an Agent of the
   machine, and the hub's own attempts never install, and the machine's card names the state
   without the button. A `connect` without consent ends with the state's own outcome.
+- **Ways.** The hub tries each way it has to install, in order, the next only after the one
+  before failed by its actual result; nothing is probed in advance. Today it has one: copying the
+  release this computer holds for the remote's system.
 - **Progress.** While the copy runs the Machine reads `installing`: the Status row and the add form
   say how many megabytes of the copy reached the machine, then that the release just installed is
   starting. The hub gives the copy up when a mebibyte takes longer than 60 seconds to move, and
   after the last byte it waits up to 11 minutes for the remote to publish the release.
 - **Result.** The Machine comes `online` on the installed release, which stays the remote's active
   one for every later connection. Otherwise the request ends `remote-install-failed`, the Machine
-  returns to the state the attempt found, and the Status row and the add form name why first until
-  the person asks again: the files that arrived did not match the signed list, this computer has no
-  release for that system, the store there holds Orchbee for another processor, the store cannot
-  be written, the disk is full, another build of this version holds its files there, or the install
-  may not have finished, which the next connection finds out. A remote whose active release is
+  returns to the state the attempt found, and until the person asks again the Status row and the
+  add form say why each way tried failed, then how to install Orchbee there by hand: the files that
+  arrived did not match the signed list, this computer has no release for that system, the store
+  there holds Orchbee for another processor, the store cannot be written, the disk is full, another
+  build of this version holds its files there, or the install may not have finished, which the
+  next connection finds out. A remote whose active release is
   higher refuses the copy with `downgrade`, and the Machine reads `local-needs-update`.
 - **Isolation.** The release goes only into the remote's store for this environment, the one the
   [launch line](#adding-a-machine) reads: the `<stem>` folder under `%LOCALAPPDATA%\Programs` on
@@ -1758,9 +1766,13 @@ the local Session.
 - **Status.** The act a machine's page offers follows its state: Connect while it is disconnected,
   Retry while it is offline, Retry now while it waits to reconnect, Log in while it needs a login,
   Install or Update while it lacks this computer's release and this computer has one for its
-  system ([installing on a machine](#installing-on-a-machine)), nothing while it connects or its
-  terminals are stopping, and Disconnect otherwise, which also stops an install under way. The
-  sentence beside it is the state's [explanation](#states-and-details).
+  system ([installing on a machine](#installing-on-a-machine)), in a release build Update this
+  computer while this computer's release is older than the machine's, which opens About on Updates
+  and checks for one, nothing while it connects or its terminals are stopping, and Disconnect
+  otherwise, which also stops an install under way. The sentence beside it is the state's
+  [explanation](#states-and-details), followed by every line on how an install went or why none
+  can be made; the TUI wraps it under the row to at most eight lines, the last ending in an
+  ellipsis when more remains.
 - **Disconnect and Connect.** Disconnect saves the machine disabled and then ends its link, so
   nothing, the hub's own retries included, connects it again until Connect saves it enabled; its
   Session and terminals keep running. The hub connects a machine saved enabled once it reloads the
@@ -1923,7 +1935,8 @@ online machine's Workspaces as the TUI's sidebar reads them, to keep that list. 
 `machine` id, `label`, `address`, `color`, `state` (the [Settings](#machines-in-settings) state:
 `online`, `connecting`, `reconnecting`, `offline`, `disabled`, `needs-login`, `needs-update`,
 `local-needs-update`, or the picker word of another), `stopping`, `word`, `status` and `lines` (the
-TUI's words), `action` (`{act, label}` of its button, or null), `version`, `capacity`,
+TUI's words), `action` (`{act, label}` of its button, or null; the page carries out
+`update-this-computer` itself, opening About and checking for an update), `version`, `capacity`,
 `workspaces`, `terminals`, `agents`, `stopConfirmation`, `notConnected` (what Stop says while the
 machine is not online), `removeDescription` and `card` (`{title, lines, notNow}`, the TUI's
 [machine card](#persistent-tui-connections) for its state). A capacity, this computer's included, is
@@ -2218,9 +2231,9 @@ localization words them, so every interface says the same.
 | `unresponsive`                                            | The link is up but the remote does not answer                                                                                                                                                                                                                                              | Reconnect: end the link and connect                            |
 | `disabled`                                                | None                                                                                                                                                                                                                                                                                       | Enable                                                         |
 | `needs-login`, `login-failed`, `untrusted`, `key-changed` | As [login questions](#login-questions) explain them                                                                                                                                                                                                                                        | Log in, Log in again, Review and trust; none for a changed key |
-| `not-installed`                                           | Why the last install failed, if it did; Orchbee is not on the remote; outside a release, the version and size this computer would [install](#installing-on-a-machine), or that it has none for that system                                                                                 | Install, while this computer has a release for it              |
+| `not-installed`                                           | Orchbee is not on the remote; then why each way of the last install failed, if it did, and how to install it by hand; or outside a release the version and size this computer would [install](#installing-on-a-machine), or that it has none for that system and how to install it by hand | Install, while this computer has a release for it              |
 | `unsupported`                                             | The remote's system and processor where known, and the systems Orchbee runs on; nothing for a connection kind                                                                                                                                                                              | None                                                           |
-| `needs-update`                                            | Why the last install failed, if it did; the remote's Orchbee, with its version, or its running Session is too old; then the version and size this computer would install, or how to update it there                                                                                        | Update, while this computer has a release for it               |
+| `needs-update`                                            | The remote's Orchbee, with its version, or its running Session is too old; then as for `not-installed`, or else how to update it there                                                                                                                                                     | Update, while this computer has a release for it               |
 | `local-needs-update`                                      | This computer's Orchbee is too old for the remote, and to update it here                                                                                                                                                                                                                   | None                                                           |
 | `incompatible`                                            | The remote is an Orchbee of another environment                                                                                                                                                                                                                                            | None                                                           |
 | A holder status                                           | Why no state of the hub's holds now                                                                                                                                                                                                                                                        | None                                                           |

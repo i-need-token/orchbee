@@ -11,7 +11,7 @@ use crate::{
     machine_capacity,
     machine_color::MachineColor,
     machine_settings::{Machine, State},
-    native_settings::{Choice, PageView, Row},
+    native_settings::{Choice, PageView, Row, STATUS_LINES},
     terminal_text::{display_width, sanitize_terminal_text, truncate_display, wrap_str},
     tui_hit_map::{HitLayer, HitMapBuilder, InteractionTarget, ProjectedPointer},
     tui_render::controls::{QueryField, action_rect, render_action, render_query_field},
@@ -420,6 +420,13 @@ fn render_framed(
         if let Some(y) = y_of(1) {
             render_field(frame, Rect::new(name_x, y, width, 1), text, cursor, theme);
         }
+    } else if row == Row::MachineStatus {
+        let lines = status_lines(description, usize::from(width), theme);
+        for (index, line) in lines.iter().enumerate() {
+            if let Some(y) = y_of(1 + index) {
+                put(frame, name_x, y, width, line, style(*role));
+            }
+        }
     } else if parts.wraps {
         for (index, range) in wrap_str(description, usize::from(width))
             .into_iter()
@@ -433,6 +440,26 @@ fn render_framed(
         put(frame, name_x, y, width, description, style(*role));
     }
     hits.record_interaction(HitLayer::Overlay, inner, inner, target, spec);
+}
+
+/// A machine's Status description as its lines show it in `width` cells: wrapped whole, up to
+/// [`STATUS_LINES`], the last of a longer one ending with an ellipsis.
+fn status_lines(description: &str, width: usize, theme: &Theme) -> Vec<String> {
+    let ranges = wrap_str(description, width);
+    if ranges.len() <= 1 {
+        return vec![description.to_owned()];
+    }
+    let mut lines: Vec<String> = ranges
+        .iter()
+        .take(STATUS_LINES)
+        .map(|range| description[range.clone()].trim_end().to_owned())
+        .collect();
+    if ranges.len() > STATUS_LINES
+        && let (Some(last), Some(range)) = (lines.last_mut(), ranges.get(STATUS_LINES - 1))
+    {
+        *last = truncate_display(&description[range.start..], width, theme.glyphs.ellipsis);
+    }
+    lines
 }
 
 /// A one-line tool above the list's card: `Add machine…` as a button at the line's end, or the

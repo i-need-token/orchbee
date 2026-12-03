@@ -559,6 +559,12 @@ impl super::CliText {
             (Locale::ZhCn, "local-needs-update") if !release => {
                 "这台电脑上的 Orchbee 比那台机器上的旧。请先更新这台电脑，再重新连接。"
             }
+            (Locale::EnUs, "local-needs-update") => {
+                "This computer runs an older Orchbee than the machine. Run `orchbee update` here first, then try again."
+            }
+            (Locale::ZhCn, "local-needs-update") => {
+                "这台电脑上的 Orchbee 比那台机器上的旧。请先在这台电脑上运行 `orchbee update`，再重试。"
+            }
             (Locale::EnUs, "verification-failed") => {
                 "The files that arrived did not match the release's signed list."
             }
@@ -589,8 +595,90 @@ impl super::CliText {
                 "The release may or may not be in place on the machine. Connect again to find out."
             }
             (Locale::ZhCn, "unknown") => "不确定那台机器上是否已装好。请再连接一次查看。",
+            (Locale::EnUs, "no-release") => {
+                "This computer has no release of this version for the machine's system."
+            }
+            (Locale::ZhCn, "no-release") => "这台电脑没有适合那台机器系统的这个版本的发布版。",
+            (Locale::EnUs, "offline") => "The download failed.",
+            (Locale::ZhCn, "offline") => "下载失败。",
             _ => return None,
         })
+    }
+
+    /// Why each way of a failed install did not install, as `(method, failure)` names in the
+    /// order tried, and then how to install Orchbee there by hand.
+    pub(crate) fn cli_machine_install_details(self, tried: &[(&str, &str)]) -> Vec<String> {
+        let mut lines: Vec<String> = tried
+            .iter()
+            .filter_map(|(method, failure)| self.cli_machine_install_way(method, failure))
+            .collect();
+        if tried.is_empty() {
+            return lines;
+        }
+        let version = env!("CARGO_PKG_VERSION");
+        if orchbee_local_runtime::is_release() {
+            lines.extend(match self.locale {
+                Locale::EnUs => [
+                    format!("Install Orchbee {version} on the machine yourself:"),
+                    format!("  macOS or Linux: curl -fsSL https://orchbee.com/install.sh | sh -s -- --version {version}"),
+                    format!("  Windows, in PowerShell: & ([scriptblock]::Create((irm https://orchbee.com/install.ps1))) -Version {version}"),
+                ],
+                Locale::ZhCn => [
+                    format!("请自己在那台机器上安装 Orchbee {version}："),
+                    format!("  macOS 或 Linux：curl -fsSL https://orchbee.com/install.sh | sh -s -- --version {version}"),
+                    format!("  Windows（在 PowerShell 里）：& ([scriptblock]::Create((irm https://orchbee.com/install.ps1))) -Version {version}"),
+                ],
+            });
+        } else {
+            lines.push(match self.locale {
+                Locale::EnUs => {
+                    "Install this build of Orchbee on the machine yourself, then connect again."
+                        .to_owned()
+                }
+                Locale::ZhCn => {
+                    "请自己把这个构建的 Orchbee 装到那台机器上，再重新连接。".to_owned()
+                }
+            });
+        }
+        lines
+    }
+
+    /// Why the way `method` of an install did not install, for `failure`.
+    fn cli_machine_install_way(self, method: &str, failure: &str) -> Option<String> {
+        let text = match (self.locale, method, failure) {
+            (Locale::EnUs, "remote", "offline") => {
+                "The machine could not download Orchbee: no connection, or the download failed."
+            }
+            (Locale::ZhCn, "remote", "offline") => {
+                "那台机器下载不了 Orchbee：上不了网，或者下载失败。"
+            }
+            (Locale::EnUs, "download", "offline") => {
+                "This computer could not download Orchbee for the machine either."
+            }
+            (Locale::ZhCn, "download", "offline") => "这台电脑也没能下载那台机器要用的 Orchbee。",
+            (Locale::EnUs, "remote" | "download", "no-release") => {
+                "This version of Orchbee is not published for the machine's system."
+            }
+            (Locale::ZhCn, "remote" | "download", "no-release") => {
+                "这个版本的 Orchbee 没有发布适用于那台机器系统的版本。"
+            }
+            (Locale::EnUs, "download", "verification-failed") => {
+                "The Orchbee this computer downloaded did not match its signature."
+            }
+            (Locale::ZhCn, "download", "verification-failed") => {
+                "这台电脑下载的 Orchbee 与签名不符。"
+            }
+            (Locale::EnUs, "remote", "unknown") => {
+                "Orchbee may not have finished installing on the machine. Connect again to find out."
+            }
+            (Locale::ZhCn, "remote", "unknown") => {
+                "那台机器上的 Orchbee 可能没有装完。请再连接一次查看。"
+            }
+            (Locale::EnUs, "remote", _) => "The machine could not install Orchbee itself.",
+            (Locale::ZhCn, "remote", _) => "那台机器自己没能装上 Orchbee。",
+            _ => return self.cli_machine_detail(failure).map(str::to_owned),
+        };
+        Some(text.to_owned())
     }
 
     /// The machine hub state printer's failure line.

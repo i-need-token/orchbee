@@ -15,8 +15,8 @@ use orchbee_machine_protocol::{
     Id, MachineId,
     hub::{
         AnswerEndpoint, Attach, CapacityOutcome, ClaimOutcome, Claimant, Connect, ConnectFailure,
-        ConnectOutcome, ConnectResult, Draft, Event, HubState, LoginEvent, LoginPhase,
-        MachineStateName, Origin, Reply, Request,
+        ConnectOutcome, ConnectResult, Draft, Event, HubState, InstallMethod, LoginEvent,
+        LoginPhase, MachineStateName, Origin, Reply, Request, Tried,
     },
 };
 use std::{
@@ -860,11 +860,21 @@ fn request_connect(
                 outcome: ConnectOutcome::NotOnline(failure),
                 state,
                 install,
+                tried,
             })) => {
-                if let Some(install) = install {
+                // A hub that names no way gave its failure alone.
+                let tried = match (install, tried.is_empty()) {
+                    (Some(failure), true) => vec![Tried {
+                        method: InstallMethod::Unknown,
+                        failure,
+                    }],
+                    (Some(_), false) => tried,
+                    (None, _) => Vec::new(),
+                };
+                if !tried.is_empty() {
                     shared.update(|state| {
                         if current(state) {
-                            state.view.installs.insert(machine.to_owned(), install);
+                            state.view.installs.insert(machine.to_owned(), tried);
                         }
                     });
                 }

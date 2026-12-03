@@ -3,9 +3,9 @@
 //! login episode and its questions, the channel kinds `session` and `route`, the `node` and `relay`
 //! channels of capability `node`, the `capacity` request of capability `capacity`, and the parts of
 //! capability
-//! `install`: the `connect` and `connect-result` member `install`, the `machine` members `offer`
-//! and `transfer`, and the state `installing`. Without that capability the members are unknown
-//! members and the state an unknown state.
+//! `install`: the `connect` and `connect-result` member `install`, the `connect-result` member
+//! `tried`, the `machine` members `offer` and `transfer`, and the state `installing`. Without that
+//! capability the members are unknown members and the state an unknown state.
 //!
 //! A member whose presence depends on a growable value — a state, outcome, or question kind — is
 //! checked against a known value and admitted, then dropped, with a value this build does not
@@ -338,13 +338,18 @@ pub struct ConnectResult {
     pub outcome: ConnectOutcome,
     /// The Machine's state name at the reply, whenever the hub knows the Machine.
     pub state: Option<MachineStateName>,
-    /// Why installing failed, exactly with outcome `remote-install-failed`; capability `install`.
+    /// Why installing failed, exactly with outcome `remote-install-failed`: the failure of the last
+    /// way the hub tried; capability `install`.
     pub install: Option<InstallFailure>,
+    /// Each way the hub tried to install, in order, with why it did not install; only with outcome
+    /// `remote-install-failed`, at most [`MAXIMUM_TRIED`], and empty when the hub names no way;
+    /// capability `install`.
+    pub tried: Vec<Tried>,
 }
 
 impl ConnectResult {
     /// The reply as a client without capability `install` reads it: `installing` reported as
-    /// `connecting`, and no `install` member.
+    /// `connecting`, and no `install` or `tried` member.
     #[must_use]
     pub fn without_install(self) -> Self {
         Self {
@@ -353,9 +358,36 @@ impl ConnectResult {
                 state => state,
             }),
             install: None,
+            tried: Vec::new(),
             ..self
         }
     }
+}
+
+/// The most ways one `connect-result` lists under `tried`.
+pub const MAXIMUM_TRIED: usize = 8;
+
+name_enum!(
+    /// A way the hub installs Orchbee on a Machine; it grows with fallback `unknown`.
+    pub enum InstallMethod {
+        /// The remote downloads the release and installs it itself, with the official installer.
+        Remote = "remote",
+        /// This computer downloads the remote's release and copies it there.
+        Download = "download",
+        /// This computer copies a release it holds.
+        Copy = "copy",
+        /// A way this build does not know.
+        Unknown = "unknown",
+    }
+);
+
+/// One way the hub tried to install, and why it did not install.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct Tried {
+    /// The way.
+    pub method: InstallMethod,
+    /// Why it did not install.
+    pub failure: InstallFailure,
 }
 
 name_enum!(
@@ -376,6 +408,12 @@ name_enum!(
         InUse = "in-use",
         /// The install failed for a reason no other name gives.
         Failed = "failed",
+        /// The release could not be downloaded: no connection, a timeout, an HTTP error, or a
+        /// download that ended early or did not match what was signed; nothing was installed.
+        Offline = "offline",
+        /// No release of this version for the remote's system: none held to copy, or none
+        /// published to download.
+        NoRelease = "no-release",
         /// The release may or may not be active on the remote, or a reason this build does not
         /// know.
         Unknown = "unknown",
@@ -731,6 +769,10 @@ name_enum!(
         Starting = "starting",
         /// Copying files.
         Copying = "copying",
+        /// The remote downloads the release and installs it itself.
+        RemoteDownload = "remote-download",
+        /// This computer downloads the remote's release, to copy it there.
+        LocalDownload = "local-download",
     }
 );
 
@@ -786,11 +828,12 @@ pub enum MachineState {
     },
     /// The remote has no Orchbee of this environment.
     NotInstalled,
-    /// A release is being copied to the remote or started there; capability `install`.
+    /// A release is being installed on the remote or started there; capability `install`.
     Installing {
-        /// The install's step: `authenticating`, `copying`, or `starting`.
+        /// The install's step: `authenticating`, `remote-download`, `local-download`, `copying`,
+        /// or `starting`.
         stage: Option<Stage>,
-        /// How much of the release is copied.
+        /// How much of the release is downloaded here, in `local-download`, or copied.
         transfer: Option<Transfer>,
     },
     /// The remote system, or the record's connection kind, is not supported.
@@ -922,13 +965,14 @@ impl Transfer {
 }
 
 /// What the hub would install on a Machine that has no Orchbee of this environment or an older
-/// one: this computer's release for the Machine's platform; capability `install`.
+/// one: this computer's release, for the Machine's platform; capability `install`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct InstallOffer {
     /// The release's product version.
     pub version: ProductVersion,
-    /// The bytes the install copies.
-    pub bytes: Count,
+    /// The bytes a copy of the release this computer holds for the Machine's platform sends; none
+    /// when this computer holds none and would download it.
+    pub bytes: Option<Count>,
 }
 
 /// Everything known about one Machine; each event replaces the last.
@@ -1305,6 +1349,15 @@ struct WireConnectResult {
     remote_version: Option<ProductVersion>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     install: Option<Name>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tried: Option<Vec<WireTried>>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct WireTried {
+    method: Name,
+    failure: Name,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -1357,7 +1410,8 @@ struct WireMachine {
 #[serde(deny_unknown_fields)]
 struct WireOffer {
     version: ProductVersion,
-    bytes: Count,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bytes: Option<Count>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -1595,6 +1649,19 @@ fn decode_connect_result(wire: WireConnectResult, gates: Gates) -> Result<Connec
         gates.install,
         gated(gates.install, wire.install)?,
     )?;
+    let tried = member_of(
+        known,
+        failure == Some(ConnectFailure::RemoteInstallFailed),
+        false,
+        gated(gates.install, wire.tried)?,
+    )?
+    .map_or(Ok(Vec::new()), |tried| {
+        if (1..=MAXIMUM_TRIED).contains(&tried.len()) {
+            Ok(tried)
+        } else {
+            Err(Refused)
+        }
+    })?;
     let outcome = match remote_version {
         Some(remote_version) => ConnectOutcome::Online { remote_version },
         None => ConnectOutcome::NotOnline(failure.unwrap_or(ConnectFailure::Unknown)),
@@ -1602,10 +1669,21 @@ fn decode_connect_result(wire: WireConnectResult, gates: Gates) -> Result<Connec
     Ok(ConnectResult {
         outcome,
         state: wire.state.map(|state| state_name(state.as_str(), gates)),
-        install: install.map(|install| {
-            InstallFailure::from_name(install.as_str()).unwrap_or(InstallFailure::Unknown)
-        }),
+        install: install.map(|install| install_failure(&install)),
+        tried: tried
+            .into_iter()
+            .map(|tried| Tried {
+                method: InstallMethod::from_name(tried.method.as_str())
+                    .unwrap_or(InstallMethod::Unknown),
+                failure: install_failure(&tried.failure),
+            })
+            .collect(),
     })
+}
+
+/// An install failure name, read as `unknown` when this build does not know it.
+fn install_failure(name: &Name) -> InstallFailure {
+    InstallFailure::from_name(name.as_str()).unwrap_or(InstallFailure::Unknown)
 }
 
 fn encode_connect_result(result: &ConnectResult) -> WireConnectResult {
@@ -1622,6 +1700,17 @@ fn encode_connect_result(result: &ConnectResult) -> WireConnectResult {
             .install
             .filter(|_| failed)
             .map(|install| Name::literal(install.as_str())),
+        tried: (failed && !result.tried.is_empty()).then(|| {
+            result
+                .tried
+                .iter()
+                .take(MAXIMUM_TRIED)
+                .map(|tried| WireTried {
+                    method: Name::literal(tried.method.as_str()),
+                    failure: Name::literal(tried.failure.as_str()),
+                })
+                .collect()
+        }),
     }
 }
 

@@ -21,8 +21,8 @@ use orchbee_machine_protocol::{
     Id,
     capacity::Capacity,
     hub::{
-        AnswerEndpoint, ConnectFailure, Draft, InstallFailure, InstallOffer, MachineState,
-        MachineStateName, Remote, StopSessionOutcome,
+        AnswerEndpoint, ConnectFailure, Draft, InstallOffer, MachineState, MachineStateName,
+        Remote, StopSessionOutcome, Tried,
     },
 };
 use std::{
@@ -105,8 +105,9 @@ pub(super) struct View {
     pub(super) drafts: HashMap<String, MachineState>,
     /// The other facts of each Machine and draft the hub reported, by id.
     pub(super) reported: HashMap<String, Reported>,
-    /// Why the last install asked for each Machine or draft failed, by id, until it is asked again.
-    pub(super) installs: HashMap<String, InstallFailure>,
+    /// Each way the last install asked for each Machine or draft tried, with why it did not
+    /// install, by id, until it is asked again.
+    pub(super) installs: HashMap<String, Vec<Tried>>,
     /// The add's draft `connect`: the Machine, the ask's number and how it settled.
     pub(super) added: Option<(String, u64, Settled)>,
     pub(super) stops: HashMap<String, Stop>,

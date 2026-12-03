@@ -39,8 +39,8 @@ mod requests {
         MachineId,
         hub::{
             Connect, ConnectFailure, ConnectOutcome, ConnectResult, DisconnectOutcome,
-            InstallFailure, MachineStateName, Origin, ReloadOutcome, Reply, Request,
-            StopSessionOutcome,
+            InstallFailure, InstallMethod, MachineStateName, Origin, ReloadOutcome, Reply, Request,
+            StopSessionOutcome, Tried,
         },
     };
     use orchbee_workbench_client::application::{machine_add::Proposal, machines::hub_target};
@@ -147,10 +147,12 @@ mod requests {
                     outcome: ConnectOutcome::NotOnline(failure),
                     state,
                     install,
+                    tried,
                 })) => {
                     report.remote = remote_after(failure);
                     report.machine_state = state.map(MachineStateName::as_str);
                     report.install_failure = install.map(InstallFailure::as_str);
+                    report.install_tried = tried_ways(install, tried);
                     return Err(connect_error(failure));
                 }
                 Ok(_) => return Err(Error::Internal),
@@ -313,10 +315,12 @@ mod requests {
                     outcome: ConnectOutcome::NotOnline(failure),
                     state,
                     install,
+                    tried,
                 })) => {
                     report.remote = remote_after(failure);
                     report.machine_state = state.map(MachineStateName::as_str);
                     report.install_failure = install.map(InstallFailure::as_str);
+                    report.install_tried = tried_ways(install, tried);
                     return Err(connect_error(failure));
                 }
                 Ok(_) => return Err(Error::Internal),
@@ -617,6 +621,22 @@ mod requests {
             | ConnectFailure::Internal
             | ConnectFailure::Unknown => Remote::NotContacted,
             _ => Remote::Unchanged,
+        }
+    }
+
+    /// Each way an install tried, with why it did not install, as names: a hub that names no way
+    /// gave its failure alone.
+    fn tried_ways(
+        install: Option<InstallFailure>,
+        tried: Vec<Tried>,
+    ) -> Vec<(&'static str, &'static str)> {
+        match (install, tried.is_empty()) {
+            (Some(failure), true) => vec![(InstallMethod::Unknown.as_str(), failure.as_str())],
+            (Some(_), false) => tried
+                .into_iter()
+                .map(|tried| (tried.method.as_str(), tried.failure.as_str()))
+                .collect(),
+            (None, _) => Vec::new(),
         }
     }
 

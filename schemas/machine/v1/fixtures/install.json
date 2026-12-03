@@ -162,6 +162,27 @@
 			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"installing\",\"transfer\":{\"doneBytes\":9007199254740991,\"totalBytes\":9007199254740991}}"
 		},
 		{
+			"name": "hub-machine-not-installed-offer-without-bytes",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"not-installed\",\"remote\":{\"platform\":\"linux\",\"architecture\":\"x86_64\"},\"offer\":{\"version\":\"1.6.0\"}}"
+		},
+		{
+			"name": "hub-machine-installing-remote-download",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"installing\",\"stage\":\"remote-download\"}"
+		},
+		{
+			"name": "hub-machine-installing-local-download",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"machine\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"state\":\"installing\",\"stage\":\"local-download\",\"transfer\":{\"doneBytes\":1048576,\"totalBytes\":30000000}}"
+		},
+		{
 			"name": "hub-machine-unknown-state-drops-offer",
 			"connection": "machine-hub",
 			"direction": "acceptor",
@@ -181,6 +202,20 @@
 			"direction": "acceptor",
 			"kind": "message",
 			"payload": "{\"type\":\"connect-result\",\"id\":3,\"outcome\":\"remote-install-failed\",\"state\":\"needs-update\",\"install\":\"quota-exceeded\"}"
+		},
+		{
+			"name": "hub-connect-result-tried",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"connect-result\",\"id\":3,\"outcome\":\"remote-install-failed\",\"state\":\"not-installed\",\"install\":\"no-release\",\"tried\":[{\"method\":\"remote\",\"failure\":\"offline\"},{\"method\":\"download\",\"failure\":\"offline\"},{\"method\":\"copy\",\"failure\":\"no-release\"}]}"
+		},
+		{
+			"name": "hub-connect-result-tried-unknown-names-read-unknown",
+			"connection": "machine-hub",
+			"direction": "acceptor",
+			"kind": "message",
+			"payload": "{\"type\":\"connect-result\",\"id\":3,\"outcome\":\"remote-install-failed\",\"state\":\"needs-update\",\"install\":\"quota-exceeded\",\"tried\":[{\"method\":\"carrier-pigeon\",\"failure\":\"quota-exceeded\"}]}"
 		},
 		{
 			"name": "hub-connect-result-cancelled-while-installing",

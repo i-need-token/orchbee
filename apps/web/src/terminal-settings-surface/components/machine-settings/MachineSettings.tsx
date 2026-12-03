@@ -20,6 +20,8 @@ import styles from './MachineSettings.module.css';
 
 interface MachineSettingsProps {
 	readonly machines: TerminalSettingsMachines;
+	/** Opens About and checks for an update of this computer; absent where Settings has no About. */
+	readonly onUpdateThisComputer?: (() => void) | undefined;
 	readonly query: string;
 }
 
@@ -30,7 +32,11 @@ interface MachineSettingsProps {
  * terminals run and what they use, and Reclaim stops them. Every sentence about a machine comes
  * worded from the machines process, so both Clients say the same thing.
  */
-export function MachineSettings({ machines, query }: MachineSettingsProps): React.ReactNode {
+export function MachineSettings({
+	machines,
+	onUpdateThisComputer,
+	query,
+}: MachineSettingsProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const view = useTerminalSettingsMachines(machines);
 	const [shown, setShown] = React.useState<string | null>(null);
@@ -118,6 +124,7 @@ export function MachineSettings({ machines, query }: MachineSettingsProps): Reac
 						machines={machines}
 						passwords={view.passwords}
 						stops={view.joinsSessions}
+						onUpdateThisComputer={onUpdateThisComputer}
 					/>
 				</SettingsChildPage>
 			)}

@@ -431,6 +431,7 @@ fn the_catalog_of_two_machines_serves_events_requests_and_a_reload() {
             outcome: ConnectOutcome::NotOnline(failure),
             state,
             install: None,
+            tried: Vec::new(),
         }))
     };
     for (request, expected) in [
@@ -582,6 +583,7 @@ fn each_session_reaches_only_its_own_machines_through_the_one_hub() {
             outcome: ConnectOutcome::NotOnline(ConnectFailure::NotFound),
             state: None,
             install: None,
+            tried: Vec::new(),
         }))
     );
     drop(client);

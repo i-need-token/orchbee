@@ -74,6 +74,8 @@ impl Locale {
             (Self::ZhCn, Action::Install) => "安装",
             (Self::EnUs, Action::Update) => "Update",
             (Self::ZhCn, Action::Update) => "更新",
+            (Self::EnUs, Action::UpdateThisComputer) => "Update this computer",
+            (Self::ZhCn, Action::UpdateThisComputer) => "更新这台电脑",
         }
     }
 
@@ -95,8 +97,25 @@ impl Locale {
         })
     }
 
-    /// The sentence under a machine's Status.
+    /// The sentence under a machine's Status: its state's own, then how the install the person
+    /// asked for went, way by way, or why nothing can be installed there.
     pub(crate) fn machine_status(self, machine: &Machine) -> String {
+        let state = self.machine_state_sentence(machine);
+        let install = self.machine_install_lines(&machine.explanation, &machine.label);
+        if install.is_empty() {
+            return state;
+        }
+        let separator = match self {
+            Self::EnUs => " ",
+            Self::ZhCn => "",
+        };
+        std::iter::once(state)
+            .chain(install.iter().map(|line| line.trim().to_owned()))
+            .collect::<Vec<_>>()
+            .join(separator)
+    }
+
+    fn machine_state_sentence(self, machine: &Machine) -> String {
         let label = sanitize_terminal_text(&machine.label);
         // A host without a local clock shows no time rather than a wrong one.
         let clock = machine

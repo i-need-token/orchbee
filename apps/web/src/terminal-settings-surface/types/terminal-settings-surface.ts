@@ -106,7 +106,8 @@ export type TerminalSettingsMachineColor = MachineColor;
 
 /**
  * What a machine's Status button does. `install` and `update` put this computer's Orchbee there, so
- * only the person's press on that button asks for them.
+ * only the person's press on that button asks for them. `update-this-computer` opens About and
+ * checks for an update of this computer's older Orchbee; the page does it, and no request goes.
  */
 type TerminalSettingsMachineAct =
 	| 'connect'
@@ -115,7 +116,8 @@ type TerminalSettingsMachineAct =
 	| 'log-in'
 	| 'retry'
 	| 'retry-now'
-	| 'update';
+	| 'update'
+	| 'update-this-computer';
 
 /** One saved machine as Settings › Machines shows it; every sentence is already in the page's language. */
 export interface TerminalSettingsMachine {
@@ -383,7 +385,10 @@ type TerminalSettingsMachineLoginIntent =
 /** One request about a saved machine, carried out as the TUI's Settings › Machines carries it. */
 export type TerminalSettingsMachineIntent =
 	| {
-			readonly act: 'forget-password' | 'stop' | TerminalSettingsMachineAct;
+			readonly act:
+				| 'forget-password'
+				| 'stop'
+				| Exclude<TerminalSettingsMachineAct, 'update-this-computer'>;
 			readonly machine: string;
 	  }
 	| {
