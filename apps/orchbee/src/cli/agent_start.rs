@@ -4,9 +4,10 @@
 //! is typed at the Panel's confirmed prompt. The start returns after the early check, or with
 //! `--wait-ready` once the Agent is idle; a canonical Session that an existing hook reports still
 //! confirms readiness.
-//! Every failure retains the independently known effects, including a Panel this invocation
-//! created, which stays. A focus that misses that Panel is reported beside the start, not as a
-//! failure.
+//! A place whose terminal would run on another machine than this computer is refused before
+//! anything is created. Every failure retains the independently known effects, including a Panel
+//! this invocation created, which stays. A focus that misses that Panel is reported beside the
+//! start, not as a failure.
 
 use super::Failure;
 use super::creation::workflow::FocusMiss;
@@ -212,6 +213,15 @@ fn run_local(
                 failure(FailureKind::InvalidUsage, "own-panel"),
             );
         }
+    }
+    if place::elsewhere(&snapshot, &panel, placed.place) {
+        return Report::preflight(
+            request,
+            started,
+            failure(FailureKind::Rejected, "other-machine"),
+        );
+    }
+    if placed.place == AgentStartPlace::Here {
         placed.panel = Some(panel.clone());
         return run_with_prompt_retry(
             &request,

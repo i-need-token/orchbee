@@ -553,5 +553,76 @@ fn new_panel_outcomes_name_their_place_under_both_locales() {
         let document: Value = serde_json::from_slice(&answer.stdout).unwrap();
         assert!(failure_schema.is_valid(&document), "{document}");
         assert!(answer.stderr.contains("--new-tab"), "{}", answer.stderr);
+
+        // A place on another machine is a refusal that names the Panel option to pass instead.
+        let elsewhere = Report::preflight(
+            crate::agent_start::Request::new(
+                None,
+                AgentProviderId::parse("codex").unwrap(),
+                vec![],
+            ),
+            Instant::now(),
+            super::failure(FailureKind::Rejected, "other-machine"),
+        );
+        let answer = project(elsewhere, &placed, OutputFormat::Json, locale, None);
+        assert_eq!(answer.status, 3);
+        let document: Value = serde_json::from_slice(&answer.stdout).unwrap();
+        assert!(failure_schema.is_valid(&document), "{document}");
+        assert_eq!(document["failure"]["details"]["reason"], "other-machine");
+        assert!(answer.stderr.contains("--panel"), "{}", answer.stderr);
+    }
+}
+
+/// Each place is judged by the machine its terminal would run on: a new Tab by its Workspace's, a
+/// split by its Tab's and `--here` by the Panel's main terminal.
+#[test]
+fn a_place_is_judged_by_the_machine_its_terminal_would_run_on() {
+    let id = |number: u64| format!("{number:032x}");
+    // `runs_on` sets a level's own machine; without it the level takes its Workspace's.
+    let with_machine = |mut level: Value, runs_on: Option<&str>| {
+        if let Some(runs_on) = runs_on {
+            level["machine"] = serde_json::json!(runs_on);
+        }
+        level
+    };
+    let panel = |panel: u64, runs_on: Option<&str>| {
+        serde_json::json!({"kind":"panel","panelId":id(panel),"childPresentations":[],
+            "primaryPresentation":with_machine(serde_json::json!({"customLabel":null,
+                "presentationId":id(panel + 1),"label":"shell","binding":null}), runs_on)})
+    };
+    let tab = |tab: u64, runs_on: Option<&str>, root: Value| {
+        with_machine(
+            serde_json::json!({"tabId":id(tab),"label":"shell","pinned":false,"groupId":null,
+                "root":root}),
+            runs_on,
+        )
+    };
+    // A Workspace on a saved machine: a Tab there whose Panel's main terminal runs here, and a Tab
+    // here whose Panel's main terminal runs on the machine.
+    let snapshot: Snapshot = serde_json::from_value(serde_json::json!({
+        "protocolVersion":1,"sessionId":id(2),"revision":"1",
+        "navigation":{"projects":[],"directories":[{"directoryId":id(3),"workerId":id(4),
+            "path":"/work","machine":id(50)}],"workspaces":[{"workspaceId":id(5),
+            "terminalContextId":id(5),"projectId":null,"primaryDirectoryId":id(3),"label":"work"}]},
+        "terminalContexts":[{"terminalContextId":id(5),"groups":[],"tabs":[
+            tab(10, None, panel(11, Some("local"))),
+            tab(20, Some("local"), panel(21, None)),
+        ]}]
+    }))
+    .unwrap();
+    for (reference, at, elsewhere) in [
+        (11, AgentStartPlace::NewTab, true),
+        (11, AgentStartPlace::SplitRight, true),
+        (11, AgentStartPlace::Here, false),
+        (21, AgentStartPlace::NewTab, true),
+        (21, AgentStartPlace::SplitDown, false),
+        (21, AgentStartPlace::Here, true),
+    ] {
+        let reference_id = WorkbenchPanelId::parse(&id(reference)).unwrap();
+        assert_eq!(
+            place::elsewhere(&snapshot, &reference_id, at),
+            elsewhere,
+            "{reference} {at:?}"
+        );
     }
 }

@@ -105,6 +105,7 @@
 								"read-denied",
 								"manage-denied",
 								"own-panel",
+								"other-machine",
 								"place-failed"
 							]
 						},

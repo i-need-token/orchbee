@@ -11,8 +11,8 @@ use crate::{
     local_client::LocalClient,
 };
 use orchbee_workbench_protocol::{
-    AgentStartSelector, LaunchOptions, Snapshot, WorkbenchLabel, WorkbenchPanelId,
-    WorkbenchPanelSplitDirection, WorkbenchTerminalGeometry,
+    AgentStartSelector, LaunchOptions, PanelNode, Presentation, Snapshot, WorkbenchLabel,
+    WorkbenchPanelId, WorkbenchPanelSplitDirection, WorkbenchTerminalGeometry,
 };
 use std::time::Instant;
 
@@ -30,6 +30,50 @@ pub(super) const fn operation(place: AgentStartPlace) -> &'static str {
     match place {
         AgentStartPlace::SplitRight | AgentStartPlace::SplitDown => "panel.split",
         AgentStartPlace::NewTab | AgentStartPlace::Here => "tab.create",
+    }
+}
+
+/// Whether a start at `place` beside the reference Panel `panel` would run on another machine
+/// than this computer, which only a Session that runs remote nodes allows: a new Tab runs on its
+/// Workspace's machine, a split on its Tab's, and `--here` types into the Panel's main terminal.
+/// An Agent starts on this computer only, since nothing reads which Agents another machine has
+/// installed; the TUI's and the desktop window's Start Agent refuse such a place too.
+pub(super) fn elsewhere(
+    snapshot: &Snapshot,
+    panel: &WorkbenchPanelId,
+    place: AgentStartPlace,
+) -> bool {
+    let Some((_, context, tab)) = results::panel_entries(snapshot)
+        .into_iter()
+        .find(|(id, _, _)| *id == panel)
+    else {
+        return false;
+    };
+    let workspace = snapshot
+        .navigation
+        .context_placement(&context.terminal_context_id);
+    let runs_on = match place {
+        AgentStartPlace::NewTab => workspace,
+        AgentStartPlace::SplitRight | AgentStartPlace::SplitDown => tab.placement(&workspace),
+        AgentStartPlace::Here => match main_terminal(&tab.root, panel) {
+            Some(main) => main.placement(&workspace),
+            None => return false,
+        },
+    };
+    runs_on.machine().is_some()
+}
+
+/// The main terminal of the Panel `panel` under `node`.
+fn main_terminal<'a>(node: &'a PanelNode, panel: &WorkbenchPanelId) -> Option<&'a Presentation> {
+    match node {
+        PanelNode::Panel {
+            panel_id,
+            primary_presentation,
+            ..
+        } => (panel_id == panel).then_some(primary_presentation),
+        PanelNode::Split { children, .. } => children
+            .iter()
+            .find_map(|slot| main_terminal(&slot.node, panel)),
     }
 }
 

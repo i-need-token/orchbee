@@ -272,6 +272,12 @@ impl super::CliText {
             (Locale::ZhCn, "own-panel") => {
                 "--here 不能在运行本命令的面板中输入。请改用 --new-tab，或用 --panel <id> 指定另一个面板。"
             }
+            (Locale::EnUs, "other-machine") => {
+                "This place runs on another machine, where Agents cannot start yet. Name a Panel on this computer with --panel <id>; `orchbee panel list --machine local` lists them."
+            }
+            (Locale::ZhCn, "other-machine") => {
+                "这个位置在别的机器上运行，那里暂时不能启动智能体。请用 --panel <id> 指定这台电脑上的面板，`orchbee panel list --machine local` 会列出它们。"
+            }
             (Locale::EnUs, "command-too-long") if cfg!(windows) => {
                 "The encoded Windows launch command exceeds 8000 characters. Reduce the arguments."
             }

@@ -32,7 +32,11 @@ shell. The place flags are mutually exclusive, and `--here` rejects `--cwd`, `--
 `--client` as usage errors. `--here` aimed at the caller's own Panel, whose
 shell is running the command, is refused with `own-panel` (exit 2) before any effect: from the
 caller context alone when `--panel` is absent, or once the Snapshot resolves an explicit `--panel`
-to the caller's Panel. The target is the chosen Panel's primary terminal. For `--new-tab` and
+to the caller's Panel. A place whose terminal would run on another machine than this computer, which
+only a Session that runs remote nodes allows, is refused with `other-machine` (exit 3) before any
+effect: a new Tab by its Workspace's machine, a split by its Tab's, and `--here` by the reference
+Panel's main terminal. Nothing reads which Agents another machine has installed, so an Agent starts
+on this computer only, as in the [Start Agent picker](start-agent-picker.md). The target is the chosen Panel's primary terminal. For `--new-tab` and
 `--split`, `--cwd` sets the initial working directory or directory policy (`follow`, `home`,
 `current`, `workspace`) before creation instead of the Workspace default, and `--focus` resolves one
 ready Client before creation so missing or ambiguous Clients refuse without leaving an orphan Panel,
@@ -398,7 +402,7 @@ then names it and holds the name. It is `observed` when observation confirmed re
 or `--terminal`. Failure is `orchbee.cli.failure.agent-start` v1 with independently retained
 reservation disposition, last observed reservation, bounded upstream cause, input receipt or
 submission failure, `place`, and `createdPanelId`, the Panel this invocation created, which stays
-open, or null. `own-panel` is a usage refusal. `place-failed` follows the creation's own failure
+open, or null. `own-panel` is a usage refusal, and `other-machine` exits 3. `place-failed` follows the creation's own failure
 kind; its cause names the `tab.create` or `panel.split` operation and the Server's reason, or
 `terminal-launch-failed` when the created Panel's shell did not start. Remaining time in the last
 observation is historical. Known partial input retains exit 9; unknown input or a lost mutating
