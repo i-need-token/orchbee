@@ -19,10 +19,13 @@ export const BUILD_GUIDE_URL = `${REPOSITORY_URL}#install`;
 
 export const NPM_INSTALL_COMMAND = 'npm install -g orchbee@next';
 
-// The install script public/install.sh, served at the site root.
+// The install scripts, served at the site root: public/install.sh for macOS and Linux, and
+// public/install.ps1 for Windows, which installs the terminal interface and CLI only.
 const INSTALL_SCRIPT_COMMAND = 'curl -fsSL https://orchbee.com/install.sh | sh';
 
 const INSTALL_SCRIPT_DESKTOP_COMMAND = `${INSTALL_SCRIPT_COMMAND} -s -- --desktop`;
+
+const INSTALL_POWERSHELL_COMMAND = 'irm https://orchbee.com/install.ps1 | iex';
 
 export const SOURCE_COMMANDS = [
 	'git clone https://github.com/i-need-token/orchbee.git',
@@ -176,11 +179,18 @@ const PLATFORMS = [
 				cta: 'downloadForWindows',
 			},
 		],
-		commands: [],
+		commands: [
+			{
+				label: 'downloadScriptCliWindows',
+				install: 'installScriptCli',
+				command: INSTALL_POWERSHELL_COMMAND,
+			},
+		],
 		install: {
 			title: 'installWindowsTitle',
 			detail: 'installWindowsDetail',
 			note: 'installWindowsNote',
+			commands: { title: 'installWindowsScriptTitle', detail: 'installWindowsScriptDetail' },
 		},
 	},
 	{

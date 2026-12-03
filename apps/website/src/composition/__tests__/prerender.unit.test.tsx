@@ -22,6 +22,7 @@ const PUBLISHED_MACOS = {
 	},
 } as const;
 const INSTALL_SCRIPT = 'curl -fsSL https://orchbee.com/install.sh | sh';
+const POWERSHELL_INSTALL = 'irm https://orchbee.com/install.ps1 | iex';
 const UNPUBLISHED = { published: false } as const;
 
 // Every resource a page loads must come from the site itself.
@@ -54,13 +55,17 @@ describe('localized static website', () => {
 		},
 	);
 
-	it.each(LOCALES)('offers the installer and the npm package after a release (%s)', (locale) => {
-		const { markup } = renderPage(locale, 'home', PUBLISHED);
-		expect(markup).toContain(`href="${PUBLISHED.downloads['windows-x86_64']}"`);
-		expect(markup).toContain('npm install -g orchbee@next');
-		expect(markup).toContain(PUBLISHED.version);
-		expect(markup).not.toContain('pnpm desktop');
-	});
+	it.each(LOCALES)(
+		'offers the installer, the PowerShell command and the npm package after a release (%s)',
+		(locale) => {
+			const { markup } = renderPage(locale, 'home', PUBLISHED);
+			expect(markup).toContain(`href="${PUBLISHED.downloads['windows-x86_64']}"`);
+			expect(markup).toContain(POWERSHELL_INSTALL);
+			expect(markup).toContain('npm install -g orchbee@next');
+			expect(markup).toContain(PUBLISHED.version);
+			expect(markup).not.toContain('pnpm desktop');
+		},
+	);
 
 	// Nothing unshipped appears: macOS is offered only by a release that published a macOS row.
 	it.each(PAGES.flatMap((page) => LOCALES.map((locale) => [locale, page] as const)))(

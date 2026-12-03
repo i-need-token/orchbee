@@ -182,6 +182,10 @@ export const websiteShellMessages = defineMessages({
 		'website.shell.download.scriptCliShared',
 		'Label above the install script command that installs only the terminal interface and CLI, when a release offers it for both macOS and Linux.',
 	),
+	downloadScriptCliWindows: message(
+		'website.shell.download.scriptCliWindows',
+		'Label above the Windows PowerShell install command, which installs only the terminal interface and CLI.',
+	),
 	downloadReleaseNotes: message(
 		'website.shell.download.releaseNotes',
 		'Link in the download dialog to the notes of the published release; {version} is its version.',
@@ -206,6 +210,14 @@ export const websiteShellMessages = defineMessages({
 		'website.shell.install.windows.note',
 		'Warning under the install rows about the unsigned installer.',
 	),
+	installWindowsScriptTitle: message(
+		'website.shell.install.windows.scriptTitle',
+		'Row of the PowerShell install command for Windows.',
+	),
+	installWindowsScriptDetail: message(
+		'website.shell.install.windows.scriptDetail',
+		'Where to run the PowerShell install command.',
+	),
 	installMacosTitle: message(
 		'website.shell.install.macos.title',
 		'Row of the macOS disk images: what they contain.',
@@ -228,7 +240,7 @@ export const websiteShellMessages = defineMessages({
 	),
 	installScriptCli: message(
 		'website.shell.install.scriptCli',
-		'Label above the install script command that installs only the terminal interface and CLI, under the macOS or the Linux tab.',
+		'Label above the install command that installs only the terminal interface and CLI, under the Windows, the macOS or the Linux tab.',
 	),
 	installDownloadAppleSilicon: message(
 		'website.shell.install.downloadAppleSilicon',

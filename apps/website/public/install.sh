@@ -162,8 +162,8 @@ ob_detect_platform() {
 		ob_cpu=aarch64
 	fi
 	if [ "$ob_os" = windows ]; then
-		ob_fail 'On Windows, install Orchbee with the installer from https://orchbee.com. Nothing was installed.' \
-			'在 Windows 上，请使用 https://orchbee.com 提供的安装程序安装 Orchbee。未安装任何内容。'
+		ob_fail 'On Windows, install Orchbee with the installer from https://orchbee.com, or in PowerShell with irm https://orchbee.com/install.ps1 | iex. Nothing was installed.' \
+			'在 Windows 上，请使用 https://orchbee.com 提供的安装程序，或在 PowerShell 中运行 irm https://orchbee.com/install.ps1 | iex 安装 Orchbee。未安装任何内容。'
 	fi
 	if [ -z "$ob_os" ] || [ -z "$ob_cpu" ]; then
 		ob_fail "Orchbee has no build for $(uname -s 2>/dev/null) on $(uname -m 2>/dev/null). Nothing was installed." \

@@ -52,6 +52,7 @@ export const zhCNWebsiteShellMessages = {
 	'website.shell.download.scriptCliLinux': 'Linux：仅终端界面与 CLI',
 	'website.shell.download.scriptDesktopShared': 'macOS 与 Linux：桌面应用、终端界面与 CLI（推荐）',
 	'website.shell.download.scriptCliShared': 'macOS 与 Linux：仅终端界面与 CLI',
+	'website.shell.download.scriptCliWindows': 'Windows：仅终端界面与 CLI',
 	'website.shell.download.releaseNotes': '{version} · 发布说明',
 	'website.shell.allInstallOptions': '全部安装方式',
 	'website.shell.getSource': '获取源码',
@@ -60,6 +61,8 @@ export const zhCNWebsiteShellMessages = {
 		'只为当前用户安装，不需要管理员权限。会把 <code>orchbee</code> 命令加入 <code>Path</code>。',
 	'website.shell.install.windows.note':
 		'安装程序暂未做代码签名，Windows SmartScreen 可能会要求你确认。',
+	'website.shell.install.windows.scriptTitle': 'Windows 终端和 CLI',
+	'website.shell.install.windows.scriptDetail': '在 PowerShell 中运行。',
 	'website.shell.install.macos.title': 'macOS 桌面应用',
 	'website.shell.install.macos.detail':
 		'打开磁盘映像，把 Orchbee 拖进“应用程序”。请按 Mac 的芯片选择对应版本。',

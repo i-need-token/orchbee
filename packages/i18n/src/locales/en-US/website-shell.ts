@@ -55,6 +55,7 @@ export const enUSWebsiteShellMessages = {
 	'website.shell.download.scriptDesktopShared':
 		'macOS and Linux: desktop app, terminal and CLI (recommended)',
 	'website.shell.download.scriptCliShared': 'macOS and Linux: terminal interface and CLI only',
+	'website.shell.download.scriptCliWindows': 'Windows: terminal interface and CLI only',
 	'website.shell.download.releaseNotes': '{version} · Release notes',
 	'website.shell.allInstallOptions': 'All install options',
 	'website.shell.getSource': 'Get the source',
@@ -63,6 +64,8 @@ export const enUSWebsiteShellMessages = {
 		'Installs for the current user only; no administrator rights needed. Adds the <code>orchbee</code> command to your <code>Path</code>.',
 	'website.shell.install.windows.note':
 		'The installer is not code-signed yet, so Windows SmartScreen may ask you to confirm.',
+	'website.shell.install.windows.scriptTitle': 'Windows terminal and CLI',
+	'website.shell.install.windows.scriptDetail': 'Run in PowerShell.',
 	'website.shell.install.macos.title': 'macOS desktop app',
 	'website.shell.install.macos.detail':
 		'Open the disk image and drag Orchbee to Applications. Pick the one for your Mac’s chip.',
