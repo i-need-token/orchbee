@@ -138,6 +138,7 @@ export const enUSProjectedTerminalMessages = {
 		"Couldn't start the program. Check that the file exists and is accessible.",
 	'terminal.projected.launch.failed': "Couldn't create the terminal",
 	'terminal.projected.newTab': 'New Tab',
+	'terminal.projected.newChildTerminal': 'New child terminal',
 	'terminal.projected.launch.shellFailed':
 		"Couldn't start the shell. Check its launch profile and working directory.",
 	'terminal.projected.launch.unavailable': 'Terminal unavailable',

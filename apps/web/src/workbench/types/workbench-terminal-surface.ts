@@ -11,6 +11,7 @@ import type { ComponentType, RefObject } from 'react';
 
 import type { TerminalPresentation } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchTerminalBellEffect } from '../model/WorkbenchTerminalBellEffectCoordinator';
+import type { WorkbenchChildTerminalCreationSource } from './workbench-child-terminal-creation';
 import type { WorkbenchPanelTerminal } from './workbench-focused-panel';
 
 export type WorkbenchTerminalPresentation = TerminalPresentation;
@@ -94,6 +95,14 @@ export interface WorkbenchTerminalSurfaceProps {
 	 * child terminal where the Session closes no child terminal alone.
 	 */
 	readonly closeTerminal?: ((source: ActionInvocationSource) => void) | undefined;
+	/**
+	 * Starts another child terminal in a child terminal's Panel, as its bottom bar's + does, which a
+	 * failed child terminal offers in place of New Tab. Absent for a main terminal, and where the
+	 * Panel starts no child terminal here.
+	 */
+	readonly createChildTerminal?:
+		| ((source: WorkbenchChildTerminalCreationSource) => void)
+		| undefined;
 	/** Opens a new Tab as the Workbench's New Tab does. */
 	readonly createTab: (source: ActionInvocationSource) => void;
 	/**

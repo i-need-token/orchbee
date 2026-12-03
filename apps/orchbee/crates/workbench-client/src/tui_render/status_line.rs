@@ -1699,12 +1699,20 @@ fn native_phase_actions(native: &WorkbenchClientView<'_>) -> Vec<StatusAction> {
         DisplayPhase::Ready if native.controller() == Some(DisplayController::ReadOnly) => {
             vec![StatusAction::TakeControl]
         }
-        // A known failed launch is never retried; another Tab is the direct recovery.
+        // A known failed launch is never retried; another Tab is the direct recovery. A failed
+        // child terminal is replaced or closed on its own, from the Actions menu.
         DisplayPhase::SelectedWithoutAttachment
             if native.active_position().is_some()
                 && native.selected_provenance() == Some(DisplayProvenance::Failed) =>
         {
-            vec![StatusAction::CreateTab]
+            if native
+                .focus_panel_id()
+                .is_some_and(|panel| native.shows_child(panel))
+            {
+                vec![StatusAction::ActionMenu]
+            } else {
+                vec![StatusAction::CreateTab]
+            }
         }
         DisplayPhase::ProjectionUnavailable
         | DisplayPhase::PanelProjectionUnavailable

@@ -131,6 +131,7 @@ export const zhCNProjectedTerminalMessages = {
 	'terminal.projected.launch.executableFailed': '没能启动程序。请检查文件是否存在且可访问。',
 	'terminal.projected.launch.failed': '没能创建终端',
 	'terminal.projected.newTab': '新建标签页',
+	'terminal.projected.newChildTerminal': '新建子终端',
 	'terminal.projected.launch.shellFailed': '没能启动 Shell。请检查启动配置和工作目录。',
 	'terminal.projected.launch.unavailable': '终端不可用',
 	'terminal.projected.heldRestore.title': '目录不可用',

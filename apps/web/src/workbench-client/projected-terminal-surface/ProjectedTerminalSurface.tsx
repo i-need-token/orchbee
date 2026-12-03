@@ -61,6 +61,7 @@ function ProjectedTerminalSurfaceContent({
 					<ProjectedTerminalLaunchFailure
 						failure={view.launchFailure}
 						onClose={view.closeTerminal}
+						onCreateChildTerminal={view.createChildTerminal}
 						onCreateTab={view.createTab}
 						onRestore={view.restoreTerminal}
 						rootRef={view.launchFailureRoot}

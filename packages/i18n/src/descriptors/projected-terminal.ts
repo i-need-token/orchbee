@@ -121,6 +121,7 @@ export const projectedTerminalMessages = defineMessages({
 	launchExecutableFailed: message('terminal.projected.launch.executableFailed'),
 	launchFailed: message('terminal.projected.launch.failed'),
 	newTab: message('terminal.projected.newTab'),
+	newChildTerminal: message('terminal.projected.newChildTerminal'),
 	launchShellFailed: message('terminal.projected.launch.shellFailed'),
 	launchUnavailable: message('terminal.projected.launch.unavailable'),
 	heldRestoreTitle: message('terminal.projected.heldRestore.title'),

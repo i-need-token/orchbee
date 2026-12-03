@@ -9,6 +9,11 @@ interface ProjectedTerminalLaunchFailureProps {
 	readonly failure: ProjectedTerminalLaunchFailureView;
 	/** Closes the terminal; null where it cannot be closed from here. */
 	readonly onClose: (() => void) | null;
+	/**
+	 * Starts another child terminal in a child terminal's Panel, which its page offers in place of
+	 * New Tab; null for a main terminal and where the Panel starts none here.
+	 */
+	readonly onCreateChildTerminal: (() => void) | null;
 	readonly onCreateTab: () => void;
 	/** Starts a held restore's terminal; null where this surface cannot. */
 	readonly onRestore: ((directory: 'home' | 'saved') => Promise<void>) | null;
@@ -17,12 +22,14 @@ interface ProjectedTerminalLaunchFailureProps {
 
 /**
  * Takes keyboard focus itself rather than a button, so a key typed as it appears runs nothing.
- * Nothing here retries by itself: a person opens another Tab or closes this terminal, and a held
- * restore starts only when a person asks for it again or in the home folder.
+ * Nothing here retries by itself: a person opens another Tab, or for a child terminal another child
+ * terminal, or closes this terminal, and a held restore starts only when a person asks for it again
+ * or in the home folder.
  */
 export function ProjectedTerminalLaunchFailure({
 	failure,
 	onClose,
+	onCreateChildTerminal,
 	onCreateTab,
 	onRestore,
 	rootRef,
@@ -113,9 +120,18 @@ export function ProjectedTerminalLaunchFailure({
 					<code className={styles['executable']}>{failure.executable}</code>
 				) : null}
 				<div className={styles['actions']}>
-					<Button data-slot='projected-terminal-launch-new-tab' onClick={onCreateTab}>
-						{intl.formatMessage(projectedTerminalMessages.newTab)}
-					</Button>
+					{onCreateChildTerminal === null ? (
+						<Button data-slot='projected-terminal-launch-new-tab' onClick={onCreateTab}>
+							{intl.formatMessage(projectedTerminalMessages.newTab)}
+						</Button>
+					) : (
+						<Button
+							data-slot='projected-terminal-launch-new-child-terminal'
+							onClick={onCreateChildTerminal}
+						>
+							{intl.formatMessage(projectedTerminalMessages.newChildTerminal)}
+						</Button>
+					)}
 					{onClose === null ? null : (
 						<Button data-slot='projected-terminal-launch-close' onClick={onClose} variant='outline'>
 							{intl.formatMessage(projectedTerminalMessages.launchClose)}

@@ -36,6 +36,11 @@ export interface ProjectedTerminalSurfaceView {
 	cancelPaste(): void;
 	/** Closes the terminal this surface shows; null where it cannot be closed from here. */
 	readonly closeTerminal: (() => void) | null;
+	/**
+	 * Starts another child terminal in a child terminal's Panel; null for a main terminal and where
+	 * the Panel starts none here.
+	 */
+	readonly createChildTerminal: (() => void) | null;
 	createTab(): void;
 	/** Starts a held restore's terminal; null where this surface cannot. */
 	readonly restoreTerminal: ((directory: 'home' | 'saved') => Promise<void>) | null;

@@ -31,6 +31,7 @@ function surfaceView(
 		closeTerminal: () => undefined,
 		connectionStatus: null,
 		controlPresentation: 'none',
+		createChildTerminal: null,
 		createTab: () => undefined,
 		launchFailure: null,
 		launchFailureRoot: { current: null },

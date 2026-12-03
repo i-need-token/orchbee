@@ -155,6 +155,9 @@ export function WorkbenchTerminalViewport({
 						}
 						bindActionContextProvider={terminalActions.bindActionContextProvider}
 						closeTerminal={closeTerminal}
+						createChildTerminal={
+							terminalRole === 'child' ? view.childTerminalCreation(panelId)?.create : undefined
+						}
 						createTab={view.createTerminalTab}
 						openFile={
 							openTerminalFile === undefined

@@ -79,6 +79,7 @@ type ProjectedTerminalSurfaceWorkbenchHost = Pick<
 		Pick<
 			WorkbenchTerminalSurfaceProps,
 			| 'closeTerminal'
+			| 'createChildTerminal'
 			| 'createTab'
 			| 'restoreTerminal'
 			| 'focusRequest'
@@ -105,6 +106,7 @@ export function useProjectedTerminalSurface(
 	const autoFocus = workbenchHost?.autoFocus ?? false;
 	const bindActionContextProvider = workbenchHost?.bindActionContextProvider;
 	const closeTerminal = workbenchHost?.closeTerminal;
+	const createChildTerminal = workbenchHost?.createChildTerminal;
 	const createTab = workbenchHost?.createTab;
 	const restoreTerminal = workbenchHost?.restoreTerminal;
 	const focusRequest = workbenchHost?.focusRequest ?? 0;
@@ -487,6 +489,8 @@ export function useProjectedTerminalSurface(
 		closeTerminal: closeTerminal === undefined ? null : () => closeTerminal('button'),
 		connectionStatus,
 		controlPresentation,
+		createChildTerminal:
+			createChildTerminal === undefined ? null : () => createChildTerminal('button'),
 		createTab: () => createTab?.('button'),
 		launchFailure,
 		launchFailureRoot,

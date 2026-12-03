@@ -169,7 +169,8 @@ delivery, and leaving the failed selection cancels undispatched copies. Repairin
 or selecting a working default lets the user create directly from this page, including when it is
 the only Tab. Close keeps its existing confirmation path. A failed child terminal's page names a new
 child terminal and closing that child, which closes it alone, never its Tab or Panel; where the
-Session closes no child terminal alone, it names no close.
+Session closes no child terminal alone, it names no close. Its status line offers the Actions menu,
+which holds both, in place of Create Tab.
 
 ## TUI held restores
 
