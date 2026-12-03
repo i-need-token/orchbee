@@ -36,6 +36,7 @@ interface FileBarExplorerViewProps extends Pick<
 	| 'actionRuntime'
 	| 'actionScope'
 	| 'activeFile'
+	| 'downloads'
 	| 'explorerRequest'
 	| 'fileEditors'
 	| 'fileOperations'
@@ -82,6 +83,7 @@ export function FileBarExplorerView({
 	actionRuntime,
 	actionScope,
 	activeFile,
+	downloads,
 	explorerRequest,
 	fileEditors,
 	fileOperations,
@@ -292,6 +294,7 @@ export function FileBarExplorerView({
 									onToggle: () => change({ foldersCollapsed: !foldersCollapsed }),
 								}
 					}
+					downloads={downloads}
 					fileEditors={fileEditors}
 					fileOperations={fileOperations}
 					findInFolders={findInFolders}

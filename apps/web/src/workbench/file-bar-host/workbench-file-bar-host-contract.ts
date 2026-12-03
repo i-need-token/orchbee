@@ -11,6 +11,7 @@ import type {
 } from '../../file-overlay';
 import type { SearchViewEditors, SearchViews } from '../../file-search';
 import type {
+	DesktopFileDownloads,
 	DesktopFileHostPort,
 	DesktopLocalFileHost,
 	FileRecordStorage,
@@ -79,6 +80,7 @@ export interface WorkbenchFileBarHostOptions {
 		WorkbenchView,
 		| 'actionScope'
 		| 'activateWorkspace'
+		| 'activeWorkspaceElsewhere'
 		| 'closeSurfacesOverContent'
 		| 'coverTerminal'
 		| 'keyboardScopeRegistry'
@@ -112,7 +114,15 @@ export interface WorkbenchFileBarHostView {
 	readonly gitSessions: SourceControlGitSessions;
 	/** Asks about the Workspaces' running file operations and unsaved files before they close. */
 	readonly leaveWorkspaces: WorkbenchLeaveWorkspaces;
-	/** This computer's file manager, which reveals the Workbench's files; null where it cannot. */
+	/**
+	 * Downloads to this computer, for the active Workspace's files on another machine; null where they
+	 * are on this computer, or no Desktop reaches it.
+	 */
+	readonly downloads: DesktopFileDownloads | null;
+	/**
+	 * This computer's file manager, which reveals the active Workspace's files on this computer; null
+	 * where they are on another machine, or no Desktop reaches it.
+	 */
 	readonly localFileHost: DesktopLocalFileHost | null;
 	/** The window's commands on local history entries. */
 	readonly localHistory: LocalHistoryCommands;

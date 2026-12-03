@@ -205,7 +205,10 @@ export function useWorkbenchFileBarHost({
 	);
 	const fileBarShortcutBindings =
 		scopedShortcutBindings ?? defaultWorkbenchScopedShortcutBindings(shortcutPlatform);
-	const localFileHost = desktopFileHost?.local ?? null;
+	// The files of a Workspace that runs on another machine are there: they download to this computer,
+	// and its file manager and Save As dialog do not reach them.
+	const localFileHost = view.activeWorkspaceElsewhere ? null : (desktopFileHost?.local ?? null);
+	const downloads = localFileHost === null ? (desktopFileHost?.downloads ?? null) : null;
 	const heldEdits = desktopFileHost?.edits;
 	const focusWindow = useMemoizedFn(() => {
 		if (desktopFileHost === undefined) window.focus();
@@ -340,10 +343,9 @@ export function useWorkbenchFileBarHost({
 		quickInput,
 		workspaceId,
 	});
-	const downloads = desktopFileHost?.downloads ?? null;
 	const fileOperations = React.useMemo(
-		() => new WorkbenchFileOperations({ contentsOf, downloads, focusWindow, sessions, tabsOf }),
-		[contentsOf, downloads, focusWindow, sessions, tabsOf],
+		() => new WorkbenchFileOperations({ contentsOf, focusWindow, sessions, tabsOf }),
+		[contentsOf, focusWindow, sessions, tabsOf],
 	);
 	const openTexts = useMemoizedFn((id: string) => {
 		const { store } = tabsOf(id);
@@ -550,6 +552,7 @@ export function useWorkbenchFileBarHost({
 	return {
 		breadcrumbs,
 		codeEditor,
+		downloads,
 		fileBar,
 		fileEditors,
 		fileOperations,

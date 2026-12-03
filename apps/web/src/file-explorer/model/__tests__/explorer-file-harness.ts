@@ -137,7 +137,6 @@ export async function createExplorerFiles(files: readonly string[]): Promise<Exp
 	const operations: ExplorerFileOperations = {
 		begin: () => () => undefined,
 		clipboard: { get: () => null, set: () => undefined, subscribe: () => () => undefined },
-		downloads: null,
 		focusWindow: () => undefined,
 		hold: () => ({ release: () => undefined, session }),
 		tabs: {

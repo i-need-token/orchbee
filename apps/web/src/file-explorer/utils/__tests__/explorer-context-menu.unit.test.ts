@@ -265,7 +265,6 @@ async function createHarness() {
 	const operations: ExplorerFileOperations = {
 		begin: () => () => undefined,
 		clipboard: { get: () => null, set: () => undefined, subscribe: () => () => undefined },
-		downloads: null,
 		focusWindow: () => undefined,
 		hold: () => null,
 		tabs: { deleted: () => undefined, moved: () => undefined, unsaved: () => [] },

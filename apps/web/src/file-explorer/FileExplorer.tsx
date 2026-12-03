@@ -15,6 +15,7 @@ import {
 
 import type { FileOverlayOpenFile } from '../file-overlay';
 import type {
+	DesktopFileDownloads,
 	DesktopLocalFileHost,
 	FileRecordStorage,
 	FileResource,
@@ -76,6 +77,11 @@ export interface FileExplorerProps {
 	/** What collapses the Explorer to its header; null while it is the view's only section. */
 	readonly disclosure: ViewSectionDisclosure | null;
 	/**
+	 * Downloads to this computer, where Download... saves items: only Desktop does, for files on another
+	 * machine. Null hides the command.
+	 */
+	readonly downloads: DesktopFileDownloads | null;
+	/**
 	 * The window's editors, where the context menu's compare commands and Open With show files: the
 	 * one file to compare others with, and the editors a file can open in.
 	 */
@@ -92,7 +98,7 @@ export interface FileExplorerProps {
 	readonly findInFolders: (includes: string) => void;
 	/**
 	 * This computer's file manager, where Reveal in File Explorer shows items: only Desktop reaches
-	 * it, for a Workbench of this computer's Session. Null hides the command.
+	 * it, for files on this computer. Null hides the command.
 	 */
 	readonly localFileHost: DesktopLocalFileHost | null;
 	/** Where a folder that could not be listed is reported. */
@@ -175,6 +181,7 @@ export function FileExplorer({
 	actionScope,
 	activeFile,
 	disclosure,
+	downloads,
 	fileEditors,
 	fileOperations,
 	findInFolders,
@@ -260,6 +267,7 @@ export function FileExplorer({
 		return ownerDocument === undefined ? null : markClipboard(ownerDocument);
 	});
 	const files = useExplorerFileCommands({
+		downloads,
 		edit,
 		focusTree,
 		markClipboard: markSystemClipboard,

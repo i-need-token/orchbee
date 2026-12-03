@@ -246,6 +246,8 @@ export interface WorkbenchView {
 	readonly renameAgentPanel: (input: WorkbenchPanelTargetInput) => void;
 	/** Places a level of the Session on the machine a Change machine row chose. */
 	readonly changeMachine: (choice: WorkbenchMachineChoice) => void;
+	/** Whether the active Workspace runs on another machine than the Session's, which holds its files. */
+	readonly activeWorkspaceElsewhere: boolean;
 	readonly actionScope: ActionScope;
 	readonly cancelProjectWorkspaceConfirmation: () => void;
 	readonly confirmProjectWorkspaceAction: () => void;
@@ -988,6 +990,8 @@ export function useWorkbench({
 		projectWorkspaceState.activeLocation.kind === 'workspace'
 			? projectWorkspaceState.activeLocation.workspaceId
 			: null;
+	const activeWorkspaceElsewhere =
+		activeWorkspaceId !== null && runsElsewhere(machineLevels?.workspaces[activeWorkspaceId]);
 	// A new Tab runs on its Workspace's machine, and a child terminal on its Panel's main terminal's.
 	const newTerminalsElsewhere = React.useMemo(
 		(): WorkbenchNewTerminalsElsewhere => ({
@@ -1003,10 +1007,9 @@ export function useWorkbench({
 				}
 				return false;
 			},
-			tab:
-				activeWorkspaceId !== null && runsElsewhere(machineLevels?.workspaces[activeWorkspaceId]),
+			tab: activeWorkspaceElsewhere,
 		}),
-		[activeWorkspaceId, machineLevels, projectWorkspaceRuntime],
+		[activeWorkspaceElsewhere, machineLevels, projectWorkspaceRuntime],
 	);
 	const startAgentInNewTab = useMemoizedFn((providerId: WorkbenchAgentStartProvider) => {
 		actions.invoke(
@@ -1412,6 +1415,7 @@ export function useWorkbench({
 		confirmProjectWorkspaceAction: () => pendingProjectWorkspaceConfirmation.current?.(true),
 		chooseAgentConfirmation,
 		changeMachine,
+		activeWorkspaceElsewhere,
 		closeAgentPanel,
 		renameAgentPanel,
 		setWorkspaceProject,

@@ -657,6 +657,7 @@ export function Workbench({
 						activeFile={fileBarView.fileOverlay.activeFile}
 						activeSide={fileBarView.fileOverlay.activeSide}
 						activeView={fileBarContent.activeView}
+						downloads={fileBarView.downloads}
 						explorerRequest={fileBarContent.explorerRequest}
 						fileEditors={fileBarView.fileEditors}
 						fileOperations={fileBarView.fileOperations}

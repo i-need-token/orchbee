@@ -34,11 +34,12 @@ interface MachineHeldEdit extends DesktopHeldEdit {
 
 /**
  * The page's end of the file-host port, where the File Bar asks Desktop for what only it does: a
- * Workbench of this computer's Session reaches this computer's file manager through it, and one of
- * another machine's Session downloads to this computer. Either answers Desktop's question about a
- * quit through it, and leaves its unsaved edits to the File Bar that shows its machine next, as after
- * a reload. The page asks the same question before it leaves the Session, and before a reload that
- * cannot keep the edits.
+ * Workbench of this computer's Session reaches this computer's file manager through it for the
+ * Workspaces that run here, and downloads to this computer the files of those that run on another
+ * machine, as one of another machine's Session does all of its. Either answers Desktop's question
+ * about a quit through it, and leaves its unsaved edits to the File Bar that shows its machine next,
+ * as after a reload. The page asks the same question before it leaves the Session, and before a
+ * reload that cannot keep the edits.
  */
 export class DesktopFileHostClient {
 	/** Edits hold a reload back, which the disconnected status says; its functions keep their identity. */
@@ -110,7 +111,7 @@ export class DesktopFileHostClient {
 	/** What a Workbench of this computer's Session, null, or of a saved machine's, may ask for. */
 	portFor(machine: string | null): DesktopFileHostPort {
 		return {
-			downloads: machine === null ? null : this.#downloads,
+			downloads: this.#downloads,
 			edits: this.#editsOf(machine),
 			focusWindow: this.#focusWindow,
 			local: machine === null ? this.#local : null,

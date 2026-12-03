@@ -91,13 +91,14 @@ export interface DesktopFileDownloads {
 /** What only Desktop does for the File Bar, as VS Code's native host service does for its window. */
 export interface DesktopFileHostPort {
 	/**
-	 * Downloads to this computer, for a Workbench of another machine's Session; null in a Workbench of
-	 * this computer's Session, whose files are already on it.
+	 * Downloads to this computer, for the files of a Workspace that runs on another machine, as all of
+	 * another machine's Session's do.
 	 */
-	readonly downloads: DesktopFileDownloads | null;
+	readonly downloads: DesktopFileDownloads;
 	/**
-	 * This computer's file manager, for a Workbench of this computer's Session; null in a Workbench
-	 * of another machine's Session, whose files are not on this computer.
+	 * This computer's file manager, for the files of a Workspace that runs on this computer in a
+	 * Workbench of its Session; null in a Workbench of another machine's Session, whose files are not
+	 * on this computer.
 	 */
 	readonly local: DesktopLocalFileHost | null;
 	/** Unsaved edits that wait for the File Bar of their Workspace, whichever machine's files they are. */

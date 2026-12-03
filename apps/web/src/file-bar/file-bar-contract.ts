@@ -94,6 +94,8 @@ export interface FileBarColumnProps {
 	readonly fileOperations: FileBarFileOperations;
 	/** The sessions whose Git asks this window, which Source Control's operations keep. */
 	readonly gitSessions: SourceControlGitSessions;
+	/** Downloads to this computer, where the Explorer downloads items; null where it cannot. */
+	readonly downloads: FileExplorerProps['downloads'];
 	/** This computer's file manager, where the Explorer reveals items; null where it cannot. */
 	readonly localFileHost: FileExplorerProps['localFileHost'];
 	/** The window's commands on local history entries, which the timeline offers. */

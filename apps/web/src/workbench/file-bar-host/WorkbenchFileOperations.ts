@@ -11,7 +11,6 @@ import {
 } from '../../file-overlay';
 import {
 	filePathKey,
-	type DesktopFileDownloads,
 	type FilePathRules,
 	type FileSessionHold,
 	type FileSessionRegistry,
@@ -34,8 +33,6 @@ interface RunningFileOperation {
 interface WorkbenchFileOperationsOptions {
 	/** The content behind a Workspace's tabs in its overlay `store`, once anything asked for it. */
 	readonly contentsOf: (workspaceId: string, store: FileOverlayStore) => FileTabContents | null;
-	/** Downloads to this computer; null where the files are on it, or no Desktop reaches it. */
-	readonly downloads: DesktopFileDownloads | null;
 	/** Brings the window to the front. */
 	readonly focusWindow: () => void;
 	/** The Client's file sessions, which an undo holds while it runs; null without a file backend. */
@@ -80,7 +77,6 @@ function makeWay(
  * run, and each Workspace's undo stack and replace previews, which live while the Workspace does.
  */
 export class WorkbenchFileOperations implements FileBarFileOperations {
-	readonly downloads: DesktopFileDownloads | null;
 	readonly focusWindow: () => void;
 	#copied: CopiedFiles | null = null;
 	readonly #listeners = new Set<() => void>();
@@ -150,7 +146,6 @@ export class WorkbenchFileOperations implements FileBarFileOperations {
 	};
 
 	constructor(options: WorkbenchFileOperationsOptions) {
-		this.downloads = options.downloads;
 		this.focusWindow = options.focusWindow;
 		this.#options = options;
 	}

@@ -40,6 +40,7 @@ export function FileBarColumn({
 	activeFile,
 	activeSide,
 	activeView,
+	downloads,
 	explorerRequest,
 	fileEditors,
 	fileOperations,
@@ -178,6 +179,7 @@ export function FileBarColumn({
 							actionRuntime={actionRuntime}
 							actionScope={actionScope}
 							activeFile={activeFile}
+							downloads={downloads}
 							explorerRequest={explorerRequest}
 							fileEditors={fileEditors}
 							fileOperations={fileOperations}

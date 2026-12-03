@@ -4,6 +4,7 @@ import { useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
 import * as React from 'react';
 
 import type { FileOverlayOpenFile } from '../../file-overlay';
+import type { DesktopFileDownloads } from '../../file-session';
 import type { UserSettingsControl } from '../../user-settings';
 import type { ExplorerEdit } from '../model/ExplorerEdit';
 import { ExplorerFileCommands } from '../model/ExplorerFileCommands';
@@ -19,6 +20,8 @@ import type { ExplorerFileOperations } from '../types/explorer-file-operations';
 import type { FileExplorerNotifications } from '../types/file-explorer-notifications';
 
 interface ExplorerFileCommandsOptions {
+	/** Downloads to this computer, for files on another machine; null where there are none. */
+	readonly downloads: DesktopFileDownloads | null;
 	readonly edit: ExplorerEdit;
 	/** Gives the keys back to the tree. */
 	readonly focusTree: () => void;
@@ -51,6 +54,7 @@ interface ExplorerTreeFiles {
  * changes they make stay on the Workspace's stack to undo.
  */
 export function useExplorerFileCommands({
+	downloads,
 	edit,
 	focusTree,
 	markClipboard,
@@ -97,7 +101,6 @@ export function useExplorerFileCommands({
 			focusTree,
 			markClipboard,
 		});
-		const { downloads } = operations;
 		setFiles({
 			commands,
 			downloads: downloads === null ? null : new ExplorerFileDownloads({ context, downloads }),
@@ -110,6 +113,7 @@ export function useExplorerFileCommands({
 			context.dispose();
 		};
 	}, [
+		downloads,
 		edit,
 		focusTree,
 		formatMessage,
