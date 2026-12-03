@@ -15,7 +15,7 @@ use super::{
     environment::Environment,
     lifetime::{Lifetime, Moment, ReadDue},
     machine, peer, relay,
-    sources::Sources,
+    sources::{Downloads, Sources},
     state::{CANDIDATES, CONTROLS, Hub, Line, PEERS, Shared, shows_offers},
 };
 use orchbee_connection_handshake::{
@@ -125,10 +125,13 @@ pub(super) fn serve() -> u8 {
     let Some((asking, questions)) = askpass::bind() else {
         return CANNOT_SERVE;
     };
-    // The releases a copy sends, found once; a release build finds none.
+    // The releases a copy sends, found once, and where it downloads one it lacks; a release build
+    // has neither. The hub holds its lock, so what an earlier hub downloaded is removed.
     let sources = Arc::new(Sources::find(environment.releases()));
-    let offers = Arc::new(sources.offers(environment.remote_install().is_some()));
-    let Some(launch) = Launch::new(&environment, asking, sources).map(Arc::new) else {
+    let downloads = Downloads::new(environment.download_feed(), &root.machines());
+    let offers =
+        Arc::new(sources.offers(environment.remote_install().is_some(), downloads.is_some()));
+    let Some(launch) = Launch::new(&environment, asking, sources, downloads).map(Arc::new) else {
         return CANNOT_SERVE;
     };
     let question = environment.question().unwrap_or(machine::QUESTION);

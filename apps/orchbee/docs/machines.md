@@ -298,10 +298,10 @@ machines read as they did before.
   run, and `needs-update` with cause `remote-too-old` when its active release is older than this
   computer's ([versions](#versions)). Either state offers Install or Update while the hub holds a
   [release](#releases-to-install) for the remote's system, with the version and the size of the
-  copy, or while the remote can install the release itself, with the version alone; otherwise it
-  says that this computer has none for that system, and how to install Orchbee there by hand. A
-  machine whose release is newer reads `local-needs-update`, which this computer's own update
-  answers.
+  copy, or while the remote can install the release itself or this computer can download it, with
+  the version alone; otherwise it says that this computer has none for that system, and how to
+  install Orchbee there by hand. A machine whose release is newer reads `local-needs-update`, which
+  this computer's own update answers.
 - **Consent.** Only the person's act installs, and each act sends `connect` with `install` true:
   Install or Update on the machine's Status row in Settings › Machines, in the TUI and on the
   desktop page; the add form's button once a check ended in either state with an offer, which then
@@ -314,23 +314,28 @@ machines read as they did before.
   test hub names an installer script and its feed ([environment](#environment)), a macOS or Linux
   remote downloads this computer's version with that script and installs it itself; a remote that
   cannot download it goes on to the next way, and any other failure ends the install. Then the hub
-  copies the release this computer holds for the remote's system.
+  copies the release this computer holds for the remote's system; where it holds none and a
+  development or test hub names a feed ([environment](#environment)), this computer first
+  downloads its own version for that system and copies that, except a Windows release on Linux,
+  whose zip archive Linux's `tar` does not read.
 - **Progress.** While the install runs the Machine reads `installing`: the Status row and the add
-  form say that the remote is downloading and installing Orchbee itself, or how many megabytes of
-  the copy reached the machine, then that the release just installed is starting. The hub gives the
-  remote's own install up after 15 minutes and the copy when a mebibyte takes longer than 60
-  seconds to move, and after the copy's last byte it waits up to 11 minutes for the remote to
-  publish the release.
+  form say that the remote is downloading and installing Orchbee itself, or that this computer is
+  downloading Orchbee for it and how many megabytes arrived, or how many megabytes of the copy
+  reached the machine, then that the release just installed is starting. The hub gives the
+  remote's own install up after 15 minutes, this computer's download when no byte arrives for 60
+  seconds, and the copy when a mebibyte takes longer than 60 seconds to move, and after the copy's
+  last byte it waits up to 11 minutes for the remote to publish the release.
 - **Result.** The Machine comes `online` on the installed release, which stays the remote's active
   one for every later connection. Otherwise the request ends `remote-install-failed`, the Machine
   returns to the state the attempt found, and until the person asks again the Status row and the
   add form say why each way tried failed, then how to install Orchbee there by hand: the remote
-  could not download the release, or could not install it itself, the files that arrived did not
-  match the signed list, this computer has no release for that system, the store there holds
-  Orchbee for another processor, the store cannot be written, the disk is full, another build of
-  this version holds its files there, or the install may not have finished, which the next
-  connection finds out. A remote whose active release is higher refuses the copy with `downgrade`,
-  and the Machine reads `local-needs-update`.
+  could not download the release, or could not install it itself, this computer could not download
+  it, this version is not published for that system, the release this computer downloaded did not
+  match its signature, the files that arrived did not match the signed list, this computer has no
+  release for that system, the store there holds Orchbee for another processor, the store cannot be
+  written, the disk is full, another build of this version holds its files there, or the install
+  may not have finished, which the next connection finds out. A remote whose active release is
+  higher refuses the copy with `downgrade`, and the Machine reads `local-needs-update`.
 - **Isolation.** The release goes only into the remote's store for this environment, the one the
   [launch line](#adding-a-machine) reads: the `<stem>` folder under `%LOCALAPPDATA%\Programs` on
   Windows and under `$HOME/.local/share` on macOS and Linux, or `ORCHBEE_INSTALL_DIR` where the
@@ -361,28 +366,43 @@ computer update: the newer one installs its release there, and the older one the
 
 ### Releases to install
 
-The hub finds the releases it can copy once, as it starts, and only of its own product version:
+The hub finds the releases it holds to copy once, as it starts, and only of its own product
+version; a download brings one as a copy needs it:
 
 | Source           | Release                                                                                                                                                                                                                                                                    |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Its own folder   | A store version folder, as a packaged test build installs it, holding `release.json`, `release.json.sig` and every listed file at its listed size: copied as it is                                                                                                         |
 | Its own cohort   | A folder with `cohort.json`, as `pnpm desktop` and native staging stage a development or test cohort: every regular file below it, in path order, for this build's platform, under a manifest the hub writes over each file's size and SHA-256 and signs with the test key |
 | Further releases | Each signed release folder directly below `ORCHBEE_MACHINE_INSTALL_RELEASES`, an absolute folder, such as one packaged for another platform; the hub's own folder wins for its own platform                                                                                |
+| A download       | The release a copy downloads for a remote's system none of the others holds, from the feed `ORCHBEE_MACHINE_DOWNLOAD_FEED` names, as the next paragraphs say                                                                                                               |
 
 A release platform names one release, `<platform>-<architecture>`, which the remote's report or
 `facts` picks. A source holds at most 4,096 files and 2 GiB under release paths, its Client among
 them, or it offers nothing. A plain Cargo build has neither a signed folder nor a cohort, so it
-offers nothing unless `ORCHBEE_MACHINE_INSTALL_RELEASES` names a release of its version. The test
-key's private half is public in the repository and only development and test builds hold it; a
+holds nothing to copy unless `ORCHBEE_MACHINE_INSTALL_RELEASES` names a release of its version. The
+test key's private half is public in the repository and only development and test builds hold it; a
 development or test helper trusts that key alone and a release helper only the release keys, so
 such a signature proves only that the files are the ones the hub listed, and a development or test
 build can install only into its own environment's store. The remote verifies a release as
 `orchbee update` verifies one, its Agent observation adapter capsule included, and the new Client
 must answer `--version` before the release activates.
 
+A download fills `{platform}` and `{version}` in the feed's address with the remote's release
+platform and this computer's version; the address is an HTTPS address, an absolute local path or,
+in a test build, a loopback address. Before anything in it is read, the feed must verify with this
+build's keys as `orchbee update` verifies one and name that version; a feed that is not there, or
+names another version, reads as a version not published for that system. The archive it names
+must match its size and SHA-256 before this computer's `tar` unpacks it, and the signed manifest
+inside must verify and name the feed's release. The download runs in
+`internal/machines/downloads/<carrier>` under the data root, a private folder removed once the
+copy no longer needs the release, and the hub empties `downloads` as it starts. A copy carrier that
+ends gives its download up. Only a development or test hub downloads; a release build's hub never
+does.
+
 `offer.bytes` and the copy's total count what the copy sends: the Client once to start the helper,
 then every listed file. Where the hub holds no release for a remote that can install one itself,
-its offer names this computer's version without `bytes`.
+or that this computer can download one for, its offer names this computer's version without
+`bytes`.
 
 ### The copy line
 
@@ -401,8 +421,9 @@ no Orchbee, or an older one, can take the release.
    offer as on the helper's `bye`; `OBLR1 offline` when the script or the release could not be
    downloaded, `curl` missing or the script's status 10, and the copy goes on; and
    `OBLR1 failed <status>` with the script's status otherwise, then exits 1.
-3. The hub picks the release for that system and writes its Client's size in decimal digits and an
-   LF, then the Client.
+3. The hub picks the release for that system, downloading it first where it holds none
+   ([releases to install](#releases-to-install)), and writes its Client's size in decimal digits
+   and an LF, then the Client.
 4. The copy line reads exactly that many bytes into `.bootstrap/<stem>`, with `.exe` on Windows,
    under the store root, through a `.part` file it then renames, writes `OBLR1 ready`, and runs that
    Client with `--machine-link` on the same standard streams; it exits 125 when it cannot place or
@@ -425,6 +446,8 @@ install. The Client in `.bootstrap` stays until the next copy replaces it; only 
 Until its helper answers, a copy carrier that ends reads as a launch carrier would where `ssh`
 failed or the copy line exited 124, `store-unwritable` where the copy line exited 125, and `failed`
 otherwise; after that it reads `failed` before the release's last byte went and `unknown` after.
+A download here reads `offline` when it could not reach the feed or the archive, or when no byte
+arrived for 60 seconds, `no-release` and `verification-failed` as above, and `failed` otherwise.
 A remote's own install that has not answered within 15 minutes reads `unknown`, and its
 `OBLR1 failed` reads `unknown` for status 8, with which `orchbee install` leaves the release's
 activation unsettled, and `failed` otherwise.
@@ -1421,6 +1444,7 @@ variable from the view and nothing from the process environment afterwards:
 | `ORCHBEE_MACHINE_INSTALL_RELEASES`                           | Unchanged in a development or test build, naming the folder of [further releases](#releases-to-install); never in a release                                                   |
 | `ORCHBEE_MACHINE_INSTALL_SCRIPT`                             | Unchanged in a development or test build, naming the installer script a remote [installs itself](#installing-on-a-machine) with, as the remote reaches it; never in a release |
 | `ORCHBEE_MACHINE_INSTALL_FEED`                               | Unchanged in a development or test build, naming the feed that script reads, as the remote reaches it; the remote installs itself only with both; never in a release          |
+| `ORCHBEE_MACHINE_DOWNLOAD_FEED`                              | Unchanged in a development or test build, naming the feed this computer [downloads](#releases-to-install) a remote's release from; never in a release                         |
 | Every other `ORCHBEE_*`                                      | Never: `ORCHBEE_RUNTIME_SCOPE`, `ORCHBEE_ENVIRONMENT`, `ORCHBEE_SESSION`, terminal, Worker, Workspace, Tab, Panel, command, Agent, plugin, Desktop, TUI and test variables    |
 | Every other variable                                         | Unchanged                                                                                                                                                                     |
 

@@ -1,8 +1,12 @@
-//! An install whose remote installs the release itself: each answer of its copy line, and the
-//! reasons a failed install gives for every way it tried.
+//! An install whose remote installs the release itself, or whose release this computer downloads
+//! first: each answer of its copy line or end of the download, and the reasons a failed install
+//! gives for every way it tried.
 
 use super::*;
-use orchbee_machine_protocol::hub::{InstallMethod, Tried};
+use orchbee_machine_protocol::{
+    hub::{InstallMethod, Transfer, Tried},
+    link::Outcome,
+};
 use std::collections::BTreeMap;
 
 /// How the remote's own install ends.
@@ -24,14 +28,34 @@ fn token(text: &str) -> Token {
 /// release on a Linux remote and the copy line reported it: the hub offers this computer's
 /// version, which the remote installs itself.
 fn installing(hub: &mut Hub, machine: &mut Machine) -> u64 {
-    hub.offers = Offers::new(BTreeMap::new(), Some(own()));
+    hub.offers = Offers::new(BTreeMap::new(), true, false);
+    let copy = copying(hub, machine);
+    machine.installing_itself(copy, token("linux"), token("x86_64"), &hub.cx());
+    copy
+}
+
+/// The copy carrier of a request that consents to an install, once the launch line found no
+/// release on a Linux remote.
+fn copying(hub: &mut Hub, machine: &mut Machine) -> u64 {
     let launch = started(&machine.connect(waiter(1).with_install(true), &mut hub.cx())).unwrap();
     let missing = End::Exited {
         code: Some(machine_ssh::PROGRAM_NOT_FOUND),
         stderr: b"OBLR1 linux x86_64\n".to_vec(),
     };
-    let copy = started(&machine.ended(launch, &missing, &mut hub.cx())).unwrap();
-    machine.installing_itself(copy, token("linux"), token("x86_64"), &hub.cx());
+    started(&machine.ended(launch, &missing, &mut hub.cx())).unwrap()
+}
+
+/// The copy carrier of such a request once its copy line reported the remote, for which this
+/// computer holds no release and downloads one, after the remote could not download it `itself`
+/// where it tried first.
+fn downloading(hub: &mut Hub, machine: &mut Machine, itself: bool) -> u64 {
+    hub.offers = Offers::new(BTreeMap::new(), itself, true);
+    let copy = copying(hub, machine);
+    if itself {
+        machine.installing_itself(copy, token("linux"), token("x86_64"), &hub.cx());
+        machine.offline_itself(copy);
+    }
+    machine.downloading(copy, token("linux"), token("x86_64"), &hub.cx());
     copy
 }
 
@@ -116,5 +140,99 @@ fn a_remote_that_installs_itself_says_why_each_way_did_not_install() {
             "{answer:?}"
         );
         assert_eq!(machine.state(), &MachineState::NotInstalled, "{answer:?}");
+    }
+}
+
+/// How an install whose release this computer downloads ends.
+#[derive(Clone, Copy, Debug)]
+enum Downloaded {
+    /// The download failed so.
+    Failed(InstallFailure),
+    /// No byte arrives before the attempt's deadline.
+    Silent,
+    /// The download brought the release, and the remote's helper refused it so.
+    Refused(Outcome),
+}
+
+/// A copy whose release this computer downloads first reads `installing` at `local-download`, with
+/// the archive's transfer once it started, then copies what the download brought. A download that
+/// fails or stalls, and a copy of a downloaded release that fails, end the install naming the
+/// download as the way that failed, after the remote's own way where it tried that first.
+#[test]
+fn a_failed_install_names_the_download_here_as_its_way() {
+    let (mut hub, mut downloads) = (Hub::new(false), machine());
+    let copy = downloading(&mut hub, &mut downloads, false);
+    assert_eq!(
+        downloads.state(),
+        &MachineState::Installing {
+            stage: Some(Stage::LocalDownload),
+            transfer: None,
+        }
+    );
+    downloads.downloaded(copy, 4, 10, &hub.cx());
+    assert_eq!(
+        downloads.state(),
+        &MachineState::Installing {
+            stage: Some(Stage::LocalDownload),
+            transfer: Transfer::new(Count::new(4).unwrap(), Count::new(10).unwrap()).ok(),
+        }
+    );
+    downloads.copying(copy, token("linux"), token("x86_64"), 20, &hub.cx());
+    assert_eq!(
+        downloads.state(),
+        &MachineState::Installing {
+            stage: Some(Stage::Copying),
+            transfer: Transfer::new(Count::new(0).unwrap(), Count::new(20).unwrap()).ok(),
+        }
+    );
+
+    let download = |failure| Tried {
+        method: InstallMethod::Download,
+        failure,
+    };
+    for (itself, end, expected) in [
+        (
+            false,
+            Downloaded::Failed(InstallFailure::NoRelease),
+            vec![download(InstallFailure::NoRelease)],
+        ),
+        (
+            true,
+            Downloaded::Failed(InstallFailure::Offline),
+            vec![
+                Tried {
+                    method: InstallMethod::Remote,
+                    failure: InstallFailure::Offline,
+                },
+                download(InstallFailure::Offline),
+            ],
+        ),
+        (
+            false,
+            Downloaded::Silent,
+            vec![download(InstallFailure::Offline)],
+        ),
+        (
+            false,
+            Downloaded::Refused(Outcome::DiskFull),
+            vec![download(InstallFailure::DiskFull)],
+        ),
+    ] {
+        let (mut hub, mut machine) = (Hub::new(false), machine());
+        let copy = downloading(&mut hub, &mut machine, itself);
+        let effects = match end {
+            Downloaded::Failed(failure) => machine.install_failed(copy, failure, &hub.cx()),
+            Downloaded::Silent => {
+                let deadline = machine.next_wake().unwrap() - hub.start;
+                machine.tick(&mut hub.at(deadline).cx())
+            }
+            Downloaded::Refused(outcome) => {
+                machine.copying(copy, token("linux"), token("x86_64"), 20, &hub.cx());
+                machine.installed(copy, outcome, &mut hub.cx())
+            }
+        };
+        assert!(ends(&effects, copy), "{end:?}: {effects:?}");
+        assert_eq!(tried(&effects), Some(&expected[..]), "{end:?}");
+        assert_eq!(machine.state(), &MachineState::NotInstalled, "{end:?}");
     }
 }

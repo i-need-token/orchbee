@@ -18,6 +18,8 @@ const EXPIRY_OVERRIDE: &str = "ORCHBEE_MACHINE_HUB_EXPIRY_MS";
 const QUESTION_OVERRIDE: &str = "ORCHBEE_MACHINE_HUB_QUESTION_MS";
 /// The development and test folder of further releases a copy may send, one per folder in it.
 const RELEASES: &str = "ORCHBEE_MACHINE_INSTALL_RELEASES";
+/// The development and test feed this computer downloads a remote's release from.
+const DOWNLOAD_FEED: &str = "ORCHBEE_MACHINE_DOWNLOAD_FEED";
 /// Describe the terminal the client ran in, which a carrier child does not run in.
 const TERMINAL: [&str; 6] = [
     "TERM",
@@ -46,9 +48,10 @@ pub(super) enum StandIn {
 impl Environment {
     /// The view the hub keeps of this process's environment: every variable outside Orchbee's,
     /// the three that select shared folders, the runtime base when it applies to this build, and
-    /// the expiry and question overrides, the `ssh` stand-in, the releases folder and the remote's
-    /// installer script and feed in a development or test build. Names compare as the platform
-    /// compares them, see [`canonical`]; a variable that is not valid Unicode is left out.
+    /// the expiry and question overrides, the `ssh` stand-in, the releases folder, the remote's
+    /// installer script and feed and the feed this computer downloads from in a development or
+    /// test build. Names compare as the platform compares them, see [`canonical`]; a variable that
+    /// is not valid Unicode is left out.
     pub(super) fn take() -> Self {
         let variables = std::env::vars_os()
             .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))
@@ -74,6 +77,7 @@ impl Environment {
                             RELEASES,
                             INSTALL_SCRIPT,
                             INSTALL_FEED,
+                            DOWNLOAD_FEED,
                         ]
                         .contains(&name.as_str()))
             })
@@ -128,6 +132,18 @@ impl Environment {
             value(INSTALL_SCRIPT).as_deref(),
             value(INSTALL_FEED).as_deref(),
         )
+    }
+
+    /// The development or test feed this computer downloads a remote's release from, in which
+    /// `{platform}` and `{version}` are filled; a release has none yet.
+    pub(super) fn download_feed(&self) -> Option<String> {
+        if orchbee_local_runtime::is_release() {
+            return None;
+        }
+        self.get(DOWNLOAD_FEED)?
+            .into_string()
+            .ok()
+            .filter(|feed| !feed.trim().is_empty())
     }
 
     /// The development or test `ssh` stand-in; a release has none.

@@ -99,6 +99,9 @@ pub enum Line {
     StartingInstalled,
     /// The remote downloads and installs Orchbee itself.
     InstallingItself,
+    /// This computer downloads Orchbee for the remote: how much of the archive arrived, in bytes,
+    /// once its transfer started.
+    Downloading { transfer: Option<(u64, u64)> },
     /// What this computer can install there: its version, and the bytes a copy takes where this
     /// computer holds the release.
     Offer { version: String, bytes: Option<u64> },
@@ -240,6 +243,11 @@ impl Explanation {
                 vec![match (stage, transfer) {
                     (Some(Stage::Starting), _) => Line::StartingInstalled,
                     (Some(Stage::RemoteDownload), _) => Line::InstallingItself,
+                    (Some(Stage::LocalDownload), transfer) => Line::Downloading {
+                        transfer: transfer.map(|transfer| {
+                            (transfer.done_bytes().get(), transfer.total_bytes().get())
+                        }),
+                    },
                     (_, Some(transfer)) => Line::Copying {
                         done: transfer.done_bytes().get(),
                         total: transfer.total_bytes().get(),

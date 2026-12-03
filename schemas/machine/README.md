@@ -657,10 +657,11 @@ The event `machine` replaces everything known about one Machine.
 - **`connect-result` member `install`** is a name that _grows_ with fallback `unknown`: why the
   last way tried did not install. It is the remote's own `install` outcome `verification-failed`,
   `platform-mismatch`, `foreign-architecture`, `store-unwritable`, `disk-full`, `in-use`, or
-  `failed`; `offline` when the release could not be downloaded, as no connection, a timeout, an
-  HTTP error, or a download that ended early or did not match what was signed, with nothing
-  installed; `no-release` when no release of this version for the remote's system is held to copy
-  or published to download; or `unknown` when the release may or may not be active there, such as
+  `failed`, where `verification-failed` also names a release this computer downloaded whose feed,
+  archive or manifest did not verify; `offline` when the release could not be downloaded, as no
+  connection, a timeout, an HTTP error, or a download that ended early, with nothing installed;
+  `no-release` when no release of this version for the remote's system is held to copy or
+  published to download; or `unknown` when the release may or may not be active there, such as
   after a lost link.
 - **`connect-result` member `tried`** lists each way the hub tried, in order, 1 to 8 entries of
   `{method, failure}`: `method` is a name that _grows_ with fallback `unknown`, `remote` when the

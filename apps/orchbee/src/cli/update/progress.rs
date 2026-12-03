@@ -7,7 +7,9 @@
 //! `{"schema":"orchbee.update.progress","version":1,"phase":"install","releaseVersion":…}` once
 //! nothing more downloads. Every record names the version the run's first part named, the release
 //! the run brings. A download record follows the one before it by at least [`INTERVAL`] unless a
-//! transfer starts or ends. A failed write is ignored: progress never changes a run.
+//! transfer starts or ends. A failed write is ignored: progress never changes a run. A machine hub
+//! that downloads a release for a remote observes each transfer's byte counts instead, and nothing
+//! is written for it.
 use serde_json::{Value, json};
 use std::{
     fs::File,
@@ -24,6 +26,9 @@ const INTERVAL: Duration = Duration::from_millis(250);
 pub(super) struct Progress {
     /// Where the records go: the automatic helper's standard error; none for every other run.
     sink: Option<Box<dyn Write>>,
+    /// Hears the current transfer's received bytes and its signed size, as a machine hub follows a
+    /// release it downloads for a remote; it hears nothing of the install.
+    observer: Option<Box<dyn FnMut(u64, u64)>>,
     /// The version every record names, once a part named one.
     version: Option<String>,
     download: Option<Download>,
@@ -53,10 +58,20 @@ impl Progress {
         self.sink.is_some()
     }
 
+    /// The run's transfers are told to `observer` as their bytes arrive.
+    pub(super) fn observe(&mut self, observer: Box<dyn FnMut(u64, u64)>) {
+        self.observer = Some(observer);
+    }
+
+    /// Whether anyone follows the transfers: the sink or an observer.
+    const fn follows(&self) -> bool {
+        self.sink.is_some() || self.observer.is_some()
+    }
+
     /// A part's archive transfer of `size` bytes of `version` starts, and the run expects `later`
     /// bytes of later parts' archives after it.
     pub(super) fn transfer(&mut self, version: &str, size: u64, later: u64) {
-        if !self.reporting() {
+        if !self.follows() {
             return;
         }
         self.version.get_or_insert_with(|| version.to_owned());
@@ -74,8 +89,8 @@ impl Progress {
 
     /// The current transfer has received `received` bytes.
     pub(super) fn received(&mut self, received: u64) {
-        let reporting = self.reporting();
-        let Some(download) = self.download.as_mut().filter(|_| reporting) else {
+        let follows = self.follows();
+        let Some(download) = self.download.as_mut().filter(|_| follows) else {
             return;
         };
         let received = received.min(download.size);
@@ -83,7 +98,11 @@ impl Progress {
             return;
         }
         download.received = received;
-        if received == download.size || self.written.is_none_or(|at| at.elapsed() >= INTERVAL) {
+        let size = download.size;
+        if let Some(observer) = self.observer.as_mut() {
+            observer(received, size);
+        }
+        if received == size || self.written.is_none_or(|at| at.elapsed() >= INTERVAL) {
             self.write_download();
         }
     }
@@ -91,7 +110,7 @@ impl Progress {
     /// Reads how far the current transfer's output `file`, which another program writes, has
     /// grown, at most once per [`INTERVAL`].
     pub(super) fn poll(&mut self, file: &File) {
-        if !self.reporting()
+        if !self.follows()
             || self.download.is_none()
             || self.polled.is_some_and(|at| at.elapsed() < INTERVAL)
         {
@@ -120,7 +139,9 @@ impl Progress {
     }
 
     fn write_download(&mut self) {
-        let (Some(download), Some(version)) = (&self.download, &self.version) else {
+        let (Some(download), Some(version), true) =
+            (&self.download, &self.version, self.reporting())
+        else {
             return;
         };
         let record = json!({

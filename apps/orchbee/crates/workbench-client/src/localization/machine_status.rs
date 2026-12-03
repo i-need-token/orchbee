@@ -140,6 +140,32 @@ impl Locale {
             }
             (
                 Self::EnUs,
+                Line::Downloading {
+                    transfer: Some((done, total)),
+                },
+            ) => format!(
+                "This computer is downloading Orchbee for {label}: {} of {} MB.",
+                done / MEGABYTE,
+                total.div_ceil(MEGABYTE)
+            ),
+            (
+                Self::ZhCn,
+                Line::Downloading {
+                    transfer: Some((done, total)),
+                },
+            ) => format!(
+                "这台电脑正在下载 {label} 要用的 Orchbee：{} / {} MB。",
+                done / MEGABYTE,
+                total.div_ceil(MEGABYTE)
+            ),
+            (Self::EnUs, Line::Downloading { .. }) => {
+                format!("This computer is downloading Orchbee for {label}.")
+            }
+            (Self::ZhCn, Line::Downloading { .. }) => {
+                format!("这台电脑正在下载 {label} 要用的 Orchbee。")
+            }
+            (
+                Self::EnUs,
                 Line::Offer {
                     version,
                     bytes: Some(bytes),
@@ -322,10 +348,10 @@ impl Locale {
                 format!("{label} 下载不了 Orchbee：上不了网，或者下载失败。")
             }
             (Self::EnUs, InstallMethod::Download, InstallFailure::Offline) => {
-                format!("This computer couldn't download Orchbee for {label} either.")
+                format!("This computer couldn't download Orchbee for {label}.")
             }
             (Self::ZhCn, InstallMethod::Download, InstallFailure::Offline) => {
-                format!("这台电脑也没能下载 {label} 要用的 Orchbee。")
+                format!("这台电脑没能下载 {label} 要用的 Orchbee。")
             }
             (
                 Self::EnUs,

@@ -1,9 +1,14 @@
-//! The releases the hub can install on a remote, found once when it starts, in a development or
-//! test build only: its own folder, signed as it was packaged or, for a development cohort, signed
+//! The releases the hub can install on a remote, in a development or test build only: found once
+//! when it starts, its own folder, signed as it was packaged or, for a development cohort, signed
 //! by the hub itself with the public test key, and each signed release folder directly below
-//! `ORCHBEE_MACHINE_INSTALL_RELEASES`. `docs/machines.md#releases-to-install` owns the rules.
+//! `ORCHBEE_MACHINE_INSTALL_RELEASES`; and, for a remote's system it holds none for, the signed
+//! release it downloads from `ORCHBEE_MACHINE_DOWNLOAD_FEED`.
+//! `docs/machines.md#releases-to-install` owns the rules.
 
-use crate::release_store::valid_release_path;
+use crate::{
+    cli::update::{MachineRelease, unpacks_machine_release},
+    release_store::valid_release_path,
+};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signer as _, SigningKey};
 use orchbee_connection_handshake::ProductVersion;
@@ -36,6 +41,8 @@ const TOTAL_LIMIT: u64 = MAXIMUM_INSTALL_BYTES;
 /// The most bytes of `release.json` and of `release.json.sig` the hub reads.
 const MANIFEST_LIMIT: u64 = MAXIMUM_INSTALL_MANIFEST_BYTES;
 const SIGNATURE_LIMIT: u64 = MAXIMUM_INSTALL_SIGNATURE_BYTES;
+/// The folder in the hub's own folder that holds one folder for each download under way.
+const DOWNLOADS: &str = "downloads";
 /// The documents an installation keeps beside the listed files.
 const MANIFEST: &str = "release.json";
 const SIGNATURE: &str = "release.json.sig";
@@ -70,6 +77,9 @@ pub(super) struct Source {
     files: Vec<(String, u64)>,
     /// The release path of its Client, which a copy runs first.
     client: String,
+    /// The download whose folder holds a downloaded release's files, removed once the source
+    /// drops.
+    _kept: Option<MachineRelease>,
 }
 
 impl Source {
@@ -198,10 +208,10 @@ impl Sources {
     }
 
     /// What a `connect` with `install` would install on a remote of each release platform: the
-    /// release held for it, with the bytes its copy sends, and with `itself`, where the remote
-    /// [installs](RemoteInstall) the release itself, this computer's version on every system that
-    /// does so.
-    pub(super) fn offers(&self, itself: bool) -> Offers {
+    /// release held for it, with the bytes its copy sends, and, where the remote
+    /// [installs](RemoteInstall) the release `itself` or this computer [`downloads`](Downloads) it,
+    /// this computer's version on every system that way reaches.
+    pub(super) fn offers(&self, itself: bool, download: bool) -> Offers {
         let held = self
             .0
             .iter()
@@ -213,11 +223,7 @@ impl Sources {
                 Some((platform.clone(), offer))
             })
             .collect();
-        let version = itself.then(|| {
-            ProductVersion::new(env!("CARGO_PKG_VERSION"))
-                .expect("the package version is printable ASCII")
-        });
-        Offers::new(held, version)
+        Offers::new(held, itself, download)
     }
 }
 
@@ -226,34 +232,41 @@ impl Sources {
 pub(super) struct Offers {
     /// The releases held here, with the bytes each copy sends.
     held: BTreeMap<String, InstallOffer>,
-    /// This computer's version, where the remote installs the release itself.
-    itself: Option<ProductVersion>,
+    /// The remote installs the release itself, where its system can.
+    itself: bool,
+    /// This computer downloads the release for the remote's system, where it can unpack it.
+    download: bool,
 }
 
 impl Offers {
-    /// The offers of the releases `held` here, by release platform, and of `itself`, the version a
-    /// remote that can installs itself.
+    /// The offers of the releases `held` here, by release platform, and of this computer's version
+    /// on a remote that installs it `itself` or for which this computer can `download` it.
     pub(super) const fn new(
         held: BTreeMap<String, InstallOffer>,
-        itself: Option<ProductVersion>,
+        itself: bool,
+        download: bool,
     ) -> Self {
-        Self { held, itself }
+        Self {
+            held,
+            itself,
+            download,
+        }
     }
 
     /// The offer for a remote of `platform` and `architecture`, the tokens its `facts` or its
-    /// launch line name: the release held for it, or else the one the remote installs itself,
-    /// whose size is not known here.
+    /// launch line name: the release held for it, or else this computer's version where the remote
+    /// installs it itself or this computer downloads it, whose size is not known here.
     pub(super) fn get(&self, platform: &Token, architecture: &Token) -> Option<InstallOffer> {
         self.held
             .get(&release_platform(platform, architecture))
             .cloned()
             .or_else(|| {
-                let version = self
-                    .itself
-                    .as_ref()
-                    .filter(|_| RemoteInstall::runs_on(platform.as_str()))?;
-                Some(InstallOffer {
-                    version: version.clone(),
+                let system = platform.as_str();
+                ((self.itself && RemoteInstall::runs_on(system))
+                    || (self.download && unpacks_machine_release(system)))
+                .then(|| InstallOffer {
+                    version: ProductVersion::new(env!("CARGO_PKG_VERSION"))
+                        .expect("the package version is printable ASCII"),
                     bytes: None,
                 })
             })
@@ -262,7 +275,38 @@ impl Offers {
 
 impl FromIterator<(String, InstallOffer)> for Offers {
     fn from_iter<Offered: IntoIterator<Item = (String, InstallOffer)>>(offered: Offered) -> Self {
-        Self::new(offered.into_iter().collect(), None)
+        Self::new(offered.into_iter().collect(), false, false)
+    }
+}
+
+/// Where this computer downloads a release for a remote whose system it holds none for.
+#[derive(Debug)]
+pub(super) struct Downloads {
+    /// The feed's address, with `{platform}` and `{version}` to fill.
+    feed: String,
+    /// The folder that holds one private folder for each download under way.
+    folder: PathBuf,
+}
+
+impl Downloads {
+    /// Downloads from `feed`, when one is named, into a folder of `machines`, the hub's own
+    /// folder, which no other process uses: what a hub that ended early left there is removed.
+    pub(super) fn new(feed: Option<String>, machines: &Path) -> Option<Self> {
+        let folder = machines.join(DOWNLOADS);
+        let _removed = fs::remove_dir_all(&folder);
+        Some(Self {
+            feed: feed?,
+            folder,
+        })
+    }
+
+    pub(super) fn feed(&self) -> &str {
+        &self.feed
+    }
+
+    /// The private folder of the download for the carrier `carrier`.
+    pub(super) fn folder(&self, carrier: u64) -> PathBuf {
+        self.folder.join(carrier.to_string())
     }
 }
 
@@ -293,8 +337,20 @@ fn signed(folder: &Path) -> Option<Source> {
         signed: Some((manifest, signature)),
         files,
         client,
+        _kept: None,
     };
     admissible(&source).then_some(source)
+}
+
+/// The signed release this computer `downloaded` for a remote, of this build's version; its folder
+/// stays while the source lives.
+pub(super) fn downloaded(release: MachineRelease) -> Option<Source> {
+    let source = signed(release.directory())
+        .filter(|source| source.version.as_str() == env!("CARGO_PKG_VERSION"))?;
+    Some(Source {
+        _kept: Some(release),
+        ..source
+    })
 }
 
 /// The development cohort in `folder`, the hub's own: every regular file below it, in path order,
@@ -314,6 +370,7 @@ fn cohort(folder: &Path) -> Option<Source> {
         files: files.into_iter().collect(),
         client,
         platform,
+        _kept: None,
     };
     admissible(&source).then_some(source)
 }

@@ -1,7 +1,7 @@
 //! A Machine's install: the copy carrier, whose line may first have the remote install the release
-//! itself, and otherwise places this computer's Client on the remote, sends it the release and then
-//! starts the installed release on the same login, and the rule that finds a remote's release older
-//! than this computer's. Each way the install tries and why it did not install is kept for the
+//! itself, and otherwise places this computer's Client on the remote, sends it the release, which
+//! this computer may first download, and then starts the installed release on the same login, and
+//! the rule that finds a remote's release older than this computer's. Each way the install tries and why it did not install is kept for the
 //! reply. The requests that consent wait through the install and the start; the others end as the
 //! attempt found the Machine.
 //! `docs/machines.md#installing-on-a-machine` owns the rules.
@@ -59,6 +59,9 @@ pub(super) enum Step {
     /// The copy carrier's line named the remote system, and the remote downloads and installs the
     /// release itself.
     Itself,
+    /// The copy carrier's line named the remote system, for which this computer downloads the
+    /// release, `done` of `total` bytes of its archive once the transfer started.
+    Downloading { done: u64, total: Option<u64> },
     /// The release is the remote's active one, and the copy carrier's line starts it on the same
     /// login.
     Starting,
@@ -81,7 +84,10 @@ impl Install {
 
     /// Whether this is the copy carrier's step, before any release starts.
     pub(super) const fn copying(&self) -> bool {
-        matches!(self.step, Step::Copying { .. } | Step::Itself)
+        matches!(
+            self.step,
+            Step::Copying { .. } | Step::Itself | Step::Downloading { .. }
+        )
     }
 
     /// The state an attempt of this install reads at `stage`.
@@ -106,6 +112,15 @@ impl Install {
                 stage: Some(Stage::RemoteDownload),
                 transfer: None,
             },
+            Step::Downloading { done, total } => MachineState::Installing {
+                stage: Some(Stage::LocalDownload),
+                transfer: total.and_then(|total| {
+                    Count::new(done.min(total))
+                        .ok()
+                        .zip(Count::new(total).ok())
+                        .and_then(|(done, total)| Transfer::new(done, total).ok())
+                }),
+            },
             Step::Starting => MachineState::Installing {
                 stage: stage.or(Some(Stage::Starting)),
                 transfer: None,
@@ -118,18 +133,22 @@ impl Install {
     /// release itself. None outside the copy.
     pub(super) const fn lost(&self) -> Option<InstallFailure> {
         match self.step {
-            Step::Copying { sent: false, .. } => Some(InstallFailure::Failed),
+            Step::Copying { sent: false, .. } | Step::Downloading { .. } => {
+                Some(InstallFailure::Failed)
+            }
             Step::Copying { sent: true, .. } | Step::Itself => Some(InstallFailure::Unknown),
             Step::Starting => None,
         }
     }
 
     /// What the install reads as at the attempt's deadline: a copy that stopped moving once its
-    /// line named the remote system, or a remote that did not finish installing the release itself.
-    /// Before that the deadline reads as any attempt's.
+    /// line named the remote system, a remote that did not finish installing the release itself,
+    /// or a download here that stopped moving, which reads as one that could not download. Before
+    /// that the deadline reads as any attempt's.
     pub(super) const fn stalled(&self) -> Option<InstallFailure> {
         match self.step {
             Step::Copying { total: Some(_), .. } | Step::Itself => self.lost(),
+            Step::Downloading { .. } => Some(InstallFailure::Offline),
             Step::Copying { total: None, .. } | Step::Starting => None,
         }
     }
@@ -284,9 +303,50 @@ impl Machine {
         self.install_failed(carrier, failure, cx)
     }
 
+    /// The copy line of `carrier` named the remote system, `platform` and `architecture`, for which
+    /// this computer downloads the release: `ssh` logged in, unless the remote tried to install the
+    /// release itself first.
+    pub(in super::super) fn downloading(
+        &mut self,
+        carrier: u64,
+        platform: Token,
+        architecture: Token,
+        cx: &Context<'_>,
+    ) -> Vec<Effect> {
+        let step = Step::Downloading {
+            done: 0,
+            total: None,
+        };
+        self.reported(carrier, platform, architecture, step, ATTEMPT, cx)
+    }
+
+    /// The download for `carrier` received `done` of the archive's `total` bytes; its deadline
+    /// moves on.
+    pub(in super::super) fn downloaded(
+        &mut self,
+        carrier: u64,
+        done: u64,
+        total: u64,
+        cx: &Context<'_>,
+    ) -> Vec<Effect> {
+        if let Phase::Attempting(attempt) = &mut self.phase
+            && attempt.carrier == carrier
+            && let Some(install) = &mut attempt.install
+            && let Step::Downloading { .. } = install.step
+        {
+            install.step = Step::Downloading {
+                done,
+                total: Some(total),
+            };
+            self.state = install.state(None);
+            attempt.deadline = cx.now.at + ATTEMPT;
+        }
+        Vec::new()
+    }
+
     /// The copy line of `carrier` named the remote system, `platform` and `architecture`, whose
     /// release copies `total` bytes, the Client it runs counted: `ssh` logged in, unless the remote
-    /// tried to install the release itself first.
+    /// tried to install the release itself first or this computer downloaded the release.
     pub(in super::super) fn copying(
         &mut self,
         carrier: u64,
@@ -304,8 +364,9 @@ impl Machine {
     }
 
     /// The copy line of `carrier` named the remote system, and the install's step is now `step`,
-    /// by the remote [itself](Step::Itself) or a copy, with `bound` until the attempt's deadline:
-    /// `ssh` logged in.
+    /// by the remote [itself](Step::Itself), a [download](Step::Downloading) here or a copy, with
+    /// `bound` until the attempt's deadline: `ssh` logged in. A copy goes on with the way that
+    /// brought its release.
     fn reported(
         &mut self,
         carrier: u64,
@@ -325,8 +386,10 @@ impl Machine {
             return Vec::new();
         };
         install.step = step;
-        if step == Step::Itself {
-            install.method = InstallMethod::Remote;
+        match step {
+            Step::Itself => install.method = InstallMethod::Remote,
+            Step::Downloading { .. } => install.method = InstallMethod::Download,
+            Step::Copying { .. } | Step::Starting => {}
         }
         self.state = install.state(None);
         attempt.deadline = cx.now.at + bound;

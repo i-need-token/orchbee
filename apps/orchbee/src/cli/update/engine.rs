@@ -136,7 +136,7 @@ pub(super) fn run(
     }
     let source = Source::configured(inputs.feed_source.as_deref(), selected, inputs.loopback)?;
     report.phase = "manifest";
-    let feed = admit_feed(&source, inputs.keys, context)?;
+    let feed = admit_feed(&source, inputs.keys, &manifest::own_platform(), context)?;
     if feed.channel != selected {
         return Err(Error::ManifestInvalid);
     }
@@ -223,14 +223,17 @@ fn runtime(
                 let unpacked = download.unpack(verified, inputs.unpack, context)?;
                 report.phase = "verify";
                 context.progress.install(&feed.version, later);
-                let (release, signature) =
-                    admit(&Source::release_directory(&unpacked)?, inputs.keys, context).map_err(
-                        |error| match error {
-                            // The archive's one folder is not a signed release directory.
-                            Error::LocalSourceRead => Error::ManifestInvalid,
-                            other => other,
-                        },
-                    )?;
+                let (release, signature) = admit(
+                    &Source::release_directory(&unpacked)?,
+                    inputs.keys,
+                    &manifest::own_platform(),
+                    context,
+                )
+                .map_err(|error| match error {
+                    // The archive's one folder is not a signed release directory.
+                    Error::LocalSourceRead => Error::ManifestInvalid,
+                    other => other,
+                })?;
                 (unpacked, release, signature)
             }
         };
@@ -338,11 +341,11 @@ pub(super) fn install(
     }
     let source = Source::release_directory(&inputs.directory.clone()?)?;
     report.phase = "manifest";
-    let (mut release, document) =
-        admit(&source, inputs.keys, context).map_err(|error| match error {
-            Error::LocalSourceRead => Error::NotReleaseDirectory,
-            other => other,
-        })?;
+    let (mut release, document) = admit(&source, inputs.keys, &manifest::own_platform(), context)
+        .map_err(|error| match error {
+        Error::LocalSourceRead => Error::NotReleaseDirectory,
+        other => other,
+    })?;
     directory_files(&mut release);
     report.channel = Some(release.channel);
     report.version = Some(release.version.clone());
@@ -440,26 +443,33 @@ fn directory_files(release: &mut Release) {
 }
 
 /// Reads the feed and its signature document into memory, verifies the signature under the feed
-/// domain before parsing, and admits the feed for this platform. Nothing touches the disk.
-fn admit_feed(source: &Source, keys: &[TrustedKey], context: &mut Context) -> Result<Feed, Error> {
+/// domain before parsing, and admits the feed for the release platform `platform`, this updater's
+/// own or, for a machine hub, a remote's. Nothing touches the disk.
+pub(super) fn admit_feed(
+    source: &Source,
+    keys: &[TrustedKey],
+    platform: &str,
+    context: &mut Context,
+) -> Result<Feed, Error> {
     let bytes = source.feed(context)?;
     let document = source.signature(context)?;
     let trusted = signature::verify_feed(&document, &bytes, keys).map_err(refused)?;
-    Feed::parse(trusted, &manifest::own_platform()).ok_or(Error::ManifestInvalid)
+    Feed::parse(trusted, platform).ok_or(Error::ManifestInvalid)
 }
 
 /// Reads the manifest and its signature document, verifies the signature before parsing, and
-/// admits the manifest for this platform. Returns the release and the signature document.
-fn admit(
+/// admits the manifest for the release platform `platform`. Returns the release and the signature
+/// document.
+pub(super) fn admit(
     source: &Source,
     keys: &[TrustedKey],
+    platform: &str,
     context: &mut Context,
 ) -> Result<(Release, Vec<u8>), Error> {
     let bytes = source.manifest(context)?;
     let document = source.signature(context)?;
     let trusted = signature::verify(&document, &bytes, keys).map_err(refused)?;
-    let release =
-        Release::parse(trusted, &manifest::own_platform()).ok_or(Error::ManifestInvalid)?;
+    let release = Release::parse(trusted, platform).ok_or(Error::ManifestInvalid)?;
     Ok((release, document))
 }
 

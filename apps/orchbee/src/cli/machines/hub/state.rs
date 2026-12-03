@@ -543,7 +543,7 @@ impl Hub {
                 }
             }
             Effect::StartInstalled { carrier } => {
-                if let Some(handle) = self.carriers.get(&carrier) {
+                if let Some(handle) = self.carriers.get_mut(&carrier) {
                     handle.start_installed();
                 }
             }

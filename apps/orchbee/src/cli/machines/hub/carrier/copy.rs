@@ -1,11 +1,17 @@
 //! The start of a copy carrier, in its owner thread before the link threads run: the copy line's
 //! report names the remote system, the remote may install the release itself, and otherwise the
-//! hub picks its release for that system, writes the Client's byte count and the Client itself,
-//! and reads the copy line's [`READY`] before the writer sends the offer.
-//! `docs/machines.md#the-copy-line` owns the rules.
+//! hub picks its release for that system, downloading one where it holds none, writes the Client's
+//! byte count and the Client itself, and reads the copy line's [`READY`] before the writer sends
+//! the offer. `docs/machines.md#the-copy-line` owns the rules.
 
 use super::{Launch, LinkLine};
-use crate::cli::machines::hub::state::Shared;
+use crate::cli::{
+    machines::hub::{
+        sources::{self, Downloads, Source},
+        state::Shared,
+    },
+    update::{self, MachineDownloadFailure},
+};
 use orchbee_machine_protocol::{Token, hub::InstallFailure};
 use orchbee_workbench_client::application::machine_ssh::{
     READY, RemoteAnswer, RemoteInstall, reported,
@@ -13,6 +19,7 @@ use orchbee_workbench_client::application::machine_ssh::{
 use std::{
     fs::File,
     io::{self, PipeReader, PipeWriter, Read, Write},
+    sync::{Arc, atomic::AtomicBool},
     time::{Duration, Instant},
 };
 
@@ -23,16 +30,19 @@ const CHUNK: usize = 64 * 1024;
 /// The Machine hears of the copy's progress at most this often, and once this many bytes went.
 const PROGRESS_EVERY: Duration = Duration::from_millis(250);
 const PROGRESS_BYTES: u64 = 1024 * 1024;
+/// The Machine hears of a download that keeps moving at least this often, however few bytes came,
+/// so its deadline passes only once the transfer stalled.
+const DOWNLOAD_EVERY: Duration = Duration::from_secs(5);
 
 /// Has the remote install the release itself or places the Client there, and returns the
 /// carrier's input and output once the copy line runs the installed release's helper or the
-/// Client; `None` when the copy ended first, after which the carrier's end says why, or when it
-/// failed here, which the Machine has heard.
+/// Client; `None` when the copy ended first, after which the carrier's end says why, when it
+/// failed here, which the Machine has heard, or when the carrier `ended` during a download.
 pub(super) fn place(
-    shared: &Shared,
+    shared: &Arc<Shared>,
     launch: &Launch,
     carrier: u64,
-    line: &LinkLine,
+    (line, ended): (&LinkLine, &Arc<AtomicBool>),
     mut input: PipeWriter,
     mut output: PipeReader,
 ) -> Option<(PipeWriter, PipeReader)> {
@@ -89,9 +99,25 @@ pub(super) fn place(
         drop(hub);
         shared.wake();
     }
-    let Some(source) = launch.sources.get(&platform, &architecture) else {
-        fail(shared, carrier, InstallFailure::NoRelease);
-        return None;
+    let source = match launch.sources.get(&platform, &architecture) {
+        Some(source) => source,
+        None => match launch
+            .downloads
+            .as_ref()
+            .filter(|_| update::unpacks_machine_release(platform.as_str()))
+        {
+            Some(downloads) => download(
+                shared,
+                downloads,
+                carrier,
+                (&platform, &architecture),
+                ended,
+            )?,
+            None => {
+                fail(shared, carrier, InstallFailure::NoRelease);
+                return None;
+            }
+        },
     };
     let total = source.copy_bytes();
     let (client, size) = source.client();
@@ -149,6 +175,61 @@ pub(super) fn place(
         return None;
     }
     Some((input, output))
+}
+
+/// Downloads this computer's version of the release for a remote of `platform` and
+/// `architecture`, the tokens its copy line reported, as the Machine of `carrier` hears; `None`
+/// when the download failed, which the Machine heard, or the carrier `ended`.
+fn download(
+    shared: &Arc<Shared>,
+    downloads: &Downloads,
+    carrier: u64,
+    (platform, architecture): (&Token, &Token),
+    ended: &Arc<AtomicBool>,
+) -> Option<Arc<Source>> {
+    let (named, kind) = (platform.clone(), architecture.clone());
+    shared.lock().machine_of(carrier, |machine, cx| {
+        machine.downloading(carrier, named, kind, cx)
+    });
+    shared.wake();
+    let observer = {
+        let shared = shared.clone();
+        let (mut told, mut at) = (0, Instant::now());
+        move |done: u64, total: u64| {
+            let moved = done > told
+                && ((done - told >= PROGRESS_BYTES && at.elapsed() >= PROGRESS_EVERY)
+                    || at.elapsed() >= DOWNLOAD_EVERY
+                    || done == total);
+            if moved {
+                (told, at) = (done, Instant::now());
+                shared.lock().machine_of(carrier, |machine, cx| {
+                    machine.downloaded(carrier, done, total, cx)
+                });
+                shared.wake();
+            }
+        }
+    };
+    let failure = match update::download_machine_release(
+        downloads.feed(),
+        &format!("{}-{}", platform.as_str(), architecture.as_str()),
+        env!("CARGO_PKG_VERSION"),
+        &downloads.folder(carrier),
+        ended.clone(),
+        Box::new(observer),
+    ) {
+        // A verified release this hub cannot copy, such as one without this build's Client.
+        Ok(release) => match sources::downloaded(release) {
+            Some(source) => return Some(Arc::new(source)),
+            None => InstallFailure::Failed,
+        },
+        Err(MachineDownloadFailure::Cancelled) => return None,
+        Err(MachineDownloadFailure::Offline) => InstallFailure::Offline,
+        Err(MachineDownloadFailure::NoRelease) => InstallFailure::NoRelease,
+        Err(MachineDownloadFailure::VerificationFailed) => InstallFailure::VerificationFailed,
+        Err(MachineDownloadFailure::Failed) => InstallFailure::Failed,
+    };
+    fail(shared, carrier, failure);
+    None
 }
 
 /// Tells the Machine of `carrier` that its install failed with `failure`.

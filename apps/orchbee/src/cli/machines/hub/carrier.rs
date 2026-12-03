@@ -8,7 +8,8 @@
 //! copy carrier first places this computer's Client on the remote, later sends the release on the
 //! link's `install` channel, and then starts that release on the same login: after the copied
 //! helper's `bye` its copy line runs the installed release's helper, which the writer offers a new
-//! link. `docs/machines.md#the-carrier-child` owns the rules.
+//! link. A copy carrier whose remote has no release here may first download one; ending the carrier
+//! gives that download up. `docs/machines.md#the-carrier-child` owns the rules.
 
 use super::super::{
     askpass::{Pairing, TICKET_BYTES, VARIABLE},
@@ -17,7 +18,7 @@ use super::super::{
 use super::{
     environment::{Environment, StandIn},
     machine::{End, Failure, Program, Route, refusal},
-    sources::{Source, Sources},
+    sources::{Downloads, Source, Sources},
     state::Shared,
 };
 use orchbee_connection_handshake::{
@@ -37,7 +38,10 @@ use std::{
     io::{self, PipeReader, PipeWriter, Read, Write},
     path::PathBuf,
     process::Command,
-    sync::{Arc, OnceLock},
+    sync::{
+        Arc, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
     time::Duration,
 };
@@ -125,8 +129,11 @@ pub(super) struct Handle {
     pub(super) ticket: [u8; TICKET_BYTES],
     /// The helper serves `node` channels: its answer listed `node`.
     pub(super) node: bool,
-    /// The release a copy carrier sends, once its copy line named the remote system.
+    /// The release a copy carrier sends, once its copy line named the remote system, until the
+    /// remote installed it.
     source: Option<Arc<Source>>,
+    /// Set once the carrier ends, which gives up a download its copy line waits for.
+    ended: Arc<AtomicBool>,
     line: Arc<LinkLine>,
     /// The root process, held to end it; set once the child exists and cleared before it is
     /// reaped, after which its ID may be given away.
@@ -147,6 +154,7 @@ impl Handle {
             ticket,
             node: false,
             source: None,
+            ended: Arc::new(AtomicBool::new(false)),
             line: Arc::new(LinkLine::new(LinkWire {
                 connection: Connection::<Link>::initiator(),
                 open: true,
@@ -165,6 +173,7 @@ impl Handle {
     /// exists.
     pub(super) fn end(&mut self) {
         self.ending = true;
+        self.ended.store(true, Ordering::Release);
         self.line.lock().open = false;
         self.line.wake();
         if let Some(root) = &self.root {
@@ -175,6 +184,7 @@ impl Handle {
     /// Stops the writer, which closes the child's input, and leaves the root process to exit by
     /// itself; its owner then reports the end with the root's own exit status.
     pub(super) fn finish(&self) {
+        self.ended.store(true, Ordering::Release);
         self.line.lock().open = false;
         self.line.wake();
     }
@@ -245,7 +255,9 @@ impl Handle {
 
     /// Ends a copy carrier's link with `bye` `done` once its install settled, so that the copy line
     /// starts the installed release's helper on the same login and the link starts again with it.
-    pub(super) fn start_installed(&self) {
+    /// The release is no longer needed, and a downloaded one leaves this computer's disk.
+    pub(super) fn start_installed(&mut self) {
+        self.source = None;
         let mut wire = self.line.lock();
         if wire.open && wire.connection.bye(ByeReason::Done).is_ok() {
             wire.follow = Follow::Installed;
@@ -262,7 +274,7 @@ impl Handle {
 }
 
 /// How every carrier starts: the program, the child environment, the askpass settings, the working
-/// folder, the offer and the releases a copy sends.
+/// folder, the offer, and the releases a copy sends or downloads.
 pub(super) struct Launch {
     stand_in: StandIn,
     environment: Vec<(String, String)>,
@@ -277,6 +289,8 @@ pub(super) struct Launch {
     sources: Arc<Sources>,
     /// How a copy line has the remote install the release itself first.
     remote: Option<RemoteInstall>,
+    /// Where a copy downloads the release for a remote's system the hub holds none for.
+    downloads: Option<Downloads>,
 }
 
 impl Launch {
@@ -286,6 +300,7 @@ impl Launch {
         environment: &Environment,
         endpoint: String,
         sources: Arc<Sources>,
+        downloads: Option<Downloads>,
     ) -> Option<Self> {
         let offer = Offer::local(
             ConnectionKind::MachineLink,
@@ -308,6 +323,7 @@ impl Launch {
             recalls: OnceLock::new(),
             sources,
             remote: environment.remote_install(),
+            downloads,
         })
     }
 
@@ -432,12 +448,14 @@ pub(super) fn start(shared: &Arc<Shared>, launch: &Arc<Launch>, carrier: u64, ro
 
 /// Runs the carrier until it ends and returns how it ended.
 fn carry(shared: &Arc<Shared>, launch: &Launch, carrier: u64, route: &Route) -> End {
-    let Some((line, ticket, program)) = shared
-        .lock()
-        .carriers
-        .get(&carrier)
-        .map(|handle| (handle.line.clone(), handle.ticket, handle.program))
-    else {
+    let Some((line, ended, ticket, program)) = shared.lock().carriers.get(&carrier).map(|handle| {
+        (
+            handle.line.clone(),
+            handle.ended.clone(),
+            handle.ticket,
+            handle.program,
+        )
+    }) else {
         return End::NotStarted { missing: false };
     };
     // Without a ticket the hub could not tell this carrier's helpers apart, nor end the carrier
@@ -475,7 +493,7 @@ fn carry(shared: &Arc<Shared>, launch: &Launch, carrier: u64, route: &Route) -> 
         launch,
         carrier,
         program,
-        &line,
+        (&line, &ended),
         (input, output, errors),
     );
     if threads.as_ref().is_none_or(|threads| threads.ending)
@@ -533,7 +551,7 @@ fn start_threads(
     launch: &Launch,
     carrier: u64,
     program: Program,
-    line: &Arc<LinkLine>,
+    (line, ended): (&Arc<LinkLine>, &Arc<AtomicBool>),
     (input, output, errors): (PipeWriter, PipeReader, PipeReader),
 ) -> Option<Threads> {
     let tail = thread::Builder::new()
@@ -542,7 +560,7 @@ fn start_threads(
         .ok()?;
     let placed = match program {
         Program::Launch => Some((input, output)),
-        Program::Copy => copy::place(shared, launch, carrier, line, input, output),
+        Program::Copy => copy::place(shared, launch, carrier, (line, ended), input, output),
     };
     // A copy that ended first, or failed here, leaves the child to exit or the Machine to end it.
     let Some((input, output)) = placed else {

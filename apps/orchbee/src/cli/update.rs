@@ -1,8 +1,9 @@
 //! Native release installation: `install` from the signed release directory the running Client
 //! sits in, cohort updates with their window part, save-then-update channel
 //! changes on Windows, the automatic helper the Session Server runs, the completion helper a
-//! published copy runs, the Client-failure helper a launcher runs, and the window installer helper
-//! Setup and install.sh run; none starts a Session. This entry layer owns the build checks and
+//! published copy runs, the Client-failure helper a launcher runs, the window installer helper
+//! Setup and install.sh run, and the release a machine hub downloads for a remote; none starts a
+//! Session. This entry layer owns the build checks and
 //! reads the release environment; the engine below it receives every location, key and command as
 //! a value.
 use crate::cli_text::CliText;
@@ -15,6 +16,7 @@ mod engine;
 mod feed;
 mod install;
 mod installed;
+mod machine_release;
 mod manifest;
 #[cfg(target_os = "linux")]
 mod menu_entry;
@@ -49,6 +51,10 @@ pub(crate) use automatic::run as automatic_update;
 pub(crate) use client_failure::run as record_client_failure;
 pub(crate) use complete::run as complete_install;
 pub(in crate::cli) use installed::{VerifiedRelease, observe as observe_installation};
+pub(in crate::cli) use machine_release::{
+    DownloadFailure as MachineDownloadFailure, MachineRelease,
+    download as download_machine_release, unpacks as unpacks_machine_release,
+};
 pub(in crate::cli) use received::{
     Admission as ReceivedAdmission, Declared as ReceivedDeclaration, Expected as ReceivedFile,
     Readiness as ReceptionReadiness, Reception, Refusal as ReceivedRefusal,

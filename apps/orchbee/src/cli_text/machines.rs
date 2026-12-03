@@ -653,9 +653,9 @@ impl super::CliText {
                 "那台机器下载不了 Orchbee：上不了网，或者下载失败。"
             }
             (Locale::EnUs, "download", "offline") => {
-                "This computer could not download Orchbee for the machine either."
+                "This computer could not download Orchbee for the machine."
             }
-            (Locale::ZhCn, "download", "offline") => "这台电脑也没能下载那台机器要用的 Orchbee。",
+            (Locale::ZhCn, "download", "offline") => "这台电脑没能下载那台机器要用的 Orchbee。",
             (Locale::EnUs, "remote" | "download", "no-release") => {
                 "This version of Orchbee is not published for the machine's system."
             }
