@@ -112,6 +112,28 @@ fn results_join_their_folder_and_stop_rg_at_the_limit() {
     assert_eq!(script.seen()[0].ended, Ended::Stopped);
 }
 
+/// macOS volumes find a name in either Unicode form, so there a result names its file composed,
+/// as Quick Open and the Explorer name it; elsewhere the forms are two names, and each result is
+/// named as rg printed it.
+#[test]
+fn results_compose_names_only_on_macos() {
+    let scratch = Scratch::new("search-forms");
+    let folder = folder(scratch.path());
+    let script =
+        Script::new([Run::new().stdout(matched("Cafe\u{301}/a.txt", 1, "foo", &[(0, 3)]))]);
+    let (batches, ended) = run(&request(&folder), &script);
+    assert!(ended.is_ok());
+    let name = if cfg!(target_os = "macos") {
+        "Caf\u{e9}"
+    } else {
+        "Cafe\u{301}"
+    };
+    assert_eq!(
+        matches(&batches, &folder),
+        [(format!("{name}/a.txt"), 0, 1)]
+    );
+}
+
 #[test]
 fn exceptions_add_what_they_reinclude_up_to_the_search_limit() {
     let scratch = Scratch::new("search-exceptions");

@@ -159,13 +159,13 @@ pub(super) fn files(folder: &FolderOptions<'_>, exceptions: Option<&[String]>) -
         );
     }
     match exceptions {
-        Some(exceptions) => push_globs(&mut arguments, exception_globs(exceptions)),
+        Some(exceptions) => push_listing_globs(&mut arguments, exception_globs(exceptions)),
         None => {
             let includes = listing_globs(folder.includes).map(|include| anchor(&include));
-            push_globs(&mut arguments, includes);
+            push_listing_globs(&mut arguments, includes);
             let excludes =
                 listing_globs(folder.excludes).map(|exclude| format!("!{}", anchor(&exclude)));
-            push_globs(&mut arguments, excludes);
+            push_listing_globs(&mut arguments, excludes);
         }
     }
     if exceptions.is_some() || !folder.use_ignore_files {
@@ -184,6 +184,18 @@ fn push_globs(arguments: &mut Vec<String>, globs: impl IntoIterator<Item = Strin
     for glob in globs {
         arguments.push("-g".to_owned());
         arguments.push(glob);
+    }
+}
+
+/// A file listing's `pushGlob`: each glob, and on macOS after it the glob decomposed where that
+/// differs, since rg matches names as the disk stores them.
+fn push_listing_globs(arguments: &mut Vec<String>, globs: impl IntoIterator<Item = String>) {
+    for glob in globs {
+        #[cfg(target_os = "macos")]
+        let decomposed = crate::scope::path::decomposed(&glob);
+        push_globs(arguments, [glob]);
+        #[cfg(target_os = "macos")]
+        push_globs(arguments, decomposed);
     }
 }
 

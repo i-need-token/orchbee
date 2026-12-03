@@ -24,6 +24,11 @@ sha2.workspace = true
 signal-hook.workspace = true
 trash = { version = "5.4.0", default-features = false, features = ["freedesktop", "jiff"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# Composes the names the service takes in on macOS, as VS Code does there; the standard library has
+# no Unicode normalization.
+unicode-normalization = { version = "0.1.26", default-features = false }
+
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = ["Win32_System_Com", "Win32_UI_Shell"] }
 # The Recycle Bin adapter's progress sink uses `#[implement]`, whose expansion names `windows_core`.

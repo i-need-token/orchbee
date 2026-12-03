@@ -100,6 +100,60 @@ fn a_folder_nested_in_another_is_listed_on_its_own() {
     assert_eq!(seen[1].folder, scratch.path().join("sub"));
 }
 
+/// macOS volumes find a name in either Unicode form, so there the list names each file composed,
+/// as VS Code composes rg's output, which Quick Open's composed queries then match; elsewhere the
+/// forms are two names, and each is listed as rg printed it.
+#[test]
+fn a_listing_composes_names_only_on_macos() {
+    let scratch = Scratch::new("search-listing-forms");
+    let request = request(vec![folder(scratch.path())]);
+    let script = Script::new([Run::new().stdout(listed(&["Cafe\u{301}/a.ts"]))]);
+    let name = if cfg!(target_os = "macos") {
+        "Caf\u{e9}"
+    } else {
+        "Cafe\u{301}"
+    };
+    assert_eq!(
+        files(&list(&request, &script), &request.folders),
+        [(0, format!("{name}/a.ts"))]
+    );
+}
+
+/// rg matches globs against names as the disk stores them, so on macOS each glob that a
+/// decomposed spelling changes also reaches rg decomposed, as VS Code passes it.
+#[cfg(target_os = "macos")]
+#[test]
+fn on_macos_a_glob_also_reaches_rg_decomposed() {
+    let scratch = Scratch::new("search-listing-globs");
+    let mut request = request(vec![folder(scratch.path())]);
+    request.includes = vec!["Caf\u{e9}/**".to_owned()];
+    request.excludes = vec!["**/*.j\u{e9}".to_owned()];
+    let script = Script::new([Run::new().stdout(listed(&["Cafe\u{301}/a.ts"]))]);
+    let list = list(&request, &script);
+    assert_eq!(
+        files(&list, &request.folders),
+        [(0, "Caf\u{e9}/a.ts".to_owned())]
+    );
+    let arguments = &script.seen()[0].arguments;
+    let globs: Vec<&str> = arguments
+        .windows(2)
+        .filter(|pair| pair[0] == "-g")
+        .map(|pair| pair[1].as_str())
+        .collect();
+    let composed: Vec<usize> = (0..globs.len())
+        .filter(|&index| globs[index].contains('\u{e9}'))
+        .collect();
+    assert_eq!(composed.len(), 2, "{globs:?}");
+    for index in composed {
+        let decomposed = globs[index].replace('\u{e9}', "e\u{301}");
+        assert_eq!(
+            globs.get(index + 1),
+            Some(&decomposed.as_str()),
+            "{globs:?}"
+        );
+    }
+}
+
 #[test]
 fn too_many_link_loops_list_the_folder_again_without_following_links() {
     let scratch = Scratch::new("search-listing-loops");

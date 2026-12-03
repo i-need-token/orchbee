@@ -15,7 +15,11 @@ use std::{
 use orchbee_files_protocol::{CreateKind, Entry, ErrorCode, FileName, FilesError, Operation};
 
 use super::names;
-use crate::{blocking::Helpers, entry, error, scope::path::NativePath};
+use crate::{
+    blocking::Helpers,
+    entry, error,
+    scope::path::{self, NativePath},
+};
 
 /// `fs.create` of `path`, with the folders above it.
 ///
@@ -71,15 +75,17 @@ pub(super) fn rename(
 }
 
 /// Renames `from` to `to`, the same location by this machine's comparison in another spelling.
-/// A folder that lists `to`'s exact name besides `from`'s compares names case-sensitively, so
-/// there they are two items; one that lists `to`'s name alone already spells the item so.
+/// A folder that lists `to`'s exact name besides `from`'s, each [`path::composed`], compares names
+/// case-sensitively, so there they are two items; one that lists `to`'s name alone already spells
+/// the item so.
 fn respell(from: &NativePath, to: &NativePath) -> io::Result<()> {
     let folder = to.as_path().parent().unwrap_or(to.as_path());
     let (mut spelled, mut listed) = (false, false);
     for item in fs::read_dir(folder)? {
         let name = item?.file_name();
-        spelled |= name == OsStr::new(to.name());
-        listed |= name == OsStr::new(from.name());
+        let name = name.to_str().map(path::composed);
+        spelled |= name.as_deref() == Some(to.name());
+        listed |= name.as_deref() == Some(from.name());
     }
     match (spelled, listed) {
         (false, _) => fs::rename(from.as_path(), to.as_path()),

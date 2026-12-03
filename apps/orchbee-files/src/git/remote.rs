@@ -13,6 +13,7 @@ use super::{
     reads,
     runner::{self, Ran},
 };
+use crate::scope::path::composed;
 use orchbee_files_protocol::{ErrorCode, PushForce};
 use orchbee_git_process::canonical_path;
 use std::{fs, io, path::Path, time::Duration};
@@ -159,7 +160,7 @@ pub(super) fn clone(cloning: &Cloning, context: &Context<'_>) -> Result<String, 
     }
     ran?.checked(Classifier::General)?;
     canonical_path(target)
-        .map(|canonical| canonical.as_native().to_owned())
+        .map(|canonical| composed(canonical.as_native()).into_owned())
         .map_err(|_| GitError::new(ErrorCode::Failed))
 }
 

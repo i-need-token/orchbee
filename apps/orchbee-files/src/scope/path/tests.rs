@@ -113,6 +113,19 @@ fn containment_compares_whole_segments_by_the_machine_rule() {
     );
 }
 
+/// macOS volumes find a name in either Unicode form, and HFS+ and some programs store names
+/// decomposed, so there a path names one location in both; elsewhere the forms are two names.
+#[test]
+fn a_path_names_one_location_in_either_unicode_form_only_on_macos() {
+    let root = if cfg!(windows) { r"C:\w" } else { "/w" };
+    let separator = std::path::MAIN_SEPARATOR;
+    let composed = path(&format!("{root}{separator}Caf\u{e9}"));
+    let decomposed = path(&format!("{root}{separator}Cafe\u{301}{separator}a"));
+    let macos = cfg!(target_os = "macos");
+    assert_eq!(decomposed.is_within(&composed), macos);
+    assert_eq!(decomposed.parent().unwrap().key() == composed.key(), macos);
+}
+
 #[test]
 fn real_locations_compare_whole_components_as_the_machine_spells_them() {
     #[cfg(windows)]

@@ -15,6 +15,7 @@
 
 mod endpoint;
 
+use crate::scope::path::composed;
 use endpoint::Endpoint;
 use orchbee_files_protocol::PromptKind;
 use orchbee_git_process::canonical_path;
@@ -212,7 +213,7 @@ fn serve(stream: &LocalStream, asks: &(dyn Fn(Ask) + Send + Sync)) -> io::Result
     let (answer, answered) = mpsc::channel();
     let (text, path) = match asked {
         Asked::Editor => match canonical_path(Path::new(&text)) {
-            Ok(real) => (String::new(), Some(real.as_native().to_owned())),
+            Ok(real) => (String::new(), Some(composed(real.as_native()).into_owned())),
             Err(_) => return write_answer(stream, &Answer::Cancelled),
         },
         Asked::Askpass | Asked::Confirm => (truncated(text, PROMPT_TEXT_LIMIT), None),

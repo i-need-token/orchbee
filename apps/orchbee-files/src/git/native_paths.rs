@@ -1,5 +1,9 @@
 //! Paths as this machine spells them: the separator, whether names compare without case, as VS Code
-//! compares them, and the lexical form a Client's path must have before it names anything.
+//! compares them, and the lexical form a Client's path must have before it names anything. Every
+//! path the engine takes in, from a Client, the disk or Git, is
+//! [`composed`](crate::scope::path::composed) first, as the File Bar's paths are.
+
+use crate::scope::path::composed;
 
 /// The separator of a native path.
 pub(super) const SEPARATOR: char = if cfg!(windows) { '\\' } else { '/' };
@@ -35,11 +39,12 @@ pub(super) fn same(left: &str, right: &str) -> bool {
 
 /// `relative`, a path Git printed below the repository with `/` separators, joined to `toplevel`.
 pub(super) fn join(toplevel: &str, relative: &str) -> String {
+    let relative = composed(relative);
     let mut path = String::with_capacity(toplevel.len() + 1 + relative.len());
     path.push_str(toplevel.trim_end_matches(SEPARATOR));
     path.push(SEPARATOR);
     if SEPARATOR == '/' {
-        path.push_str(relative);
+        path.push_str(&relative);
     } else {
         path.extend(
             relative

@@ -566,6 +566,37 @@ fn invalid_name() -> std::ffi::OsString {
     std::ffi::OsString::from_wide(&[u16::from(b'f'), 0xd800])
 }
 
+/// macOS volumes find a name in either Unicode form, so there a name is listed composed, as VS
+/// Code lists it, and the composed path reaches what the disk stores decomposed; elsewhere the
+/// forms are two names, and each is listed as stored.
+#[test]
+fn a_name_stored_decomposed_is_listed_composed_only_on_macos() {
+    let scratch = Scratch::new("forms");
+    let folder = scratch.path().join("Cafe\u{301}");
+    fs::create_dir(&folder).unwrap();
+    File::create(folder.join("U\u{308}ni\u{308}code.md")).unwrap();
+    let (name, file) = if cfg!(target_os = "macos") {
+        ("Caf\u{e9}", "\u{dc}n\u{ef}code.md")
+    } else {
+        ("Cafe\u{301}", "U\u{308}ni\u{308}code.md")
+    };
+    let never = AtomicBool::new(false);
+    let page = listings()
+        .page(
+            connection(1),
+            scratch.path(),
+            None,
+            Some(&mut |_: &Path| true),
+            &budget(usize::MAX),
+            &never,
+        )
+        .unwrap();
+    assert_eq!(names(std::slice::from_ref(&page)), [name]);
+    assert_eq!(page.descendants.len(), 1);
+    assert_eq!(page.descendants[0].path, scratch.path().join(name));
+    assert_eq!(page.descendants[0].entries[0].name.as_str(), file);
+}
+
 #[test]
 fn write_protection_follows_vs_code() {
     let scratch = Scratch::new("readonly");

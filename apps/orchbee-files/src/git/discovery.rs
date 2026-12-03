@@ -12,6 +12,7 @@ use super::{
     output::GitOutput,
     runner::{self, Limits},
 };
+use crate::scope::path::composed;
 use orchbee_files_protocol::ErrorCode;
 use orchbee_git_process::canonical_path;
 use std::{
@@ -125,7 +126,8 @@ pub(super) fn discover(
     let Ok(canonical) = canonical_path(Path::new(root)) else {
         return discovered;
     };
-    let root = canonical.as_native();
+    let root = composed(canonical.as_native());
+    let root = root.as_ref();
     let limits = Limits::new("rev-parse", DEADLINE, Arc::clone(cancel));
     let trusted = holder(Path::new(root));
     match probe(Path::new(root), trusted.as_deref(), &limits, output) {
@@ -166,9 +168,9 @@ pub(super) fn discover(
             // A folder whose `.git` belongs to the repository around it is not a repository of its
             // own: only a toplevel at the folder itself counts.
             Probe::Repository(found)
-                if folder
-                    .to_str()
-                    .is_some_and(|folder| native_paths::same(&found.toplevel, folder)) =>
+                if folder.to_str().is_some_and(|folder| {
+                    native_paths::same(&found.toplevel, &composed(folder))
+                }) =>
             {
                 discovered.nested.push(found);
             }
@@ -226,7 +228,7 @@ pub(super) fn probe(
         .filter(|trusted| *trusted == toplevel.git_spelling())
         .map(str::to_owned);
     Probe::Repository(Found {
-        toplevel: toplevel.as_native().to_owned(),
+        toplevel: composed(toplevel.as_native()).into_owned(),
         git_dir: real(directory.join(git_dir)),
         common_dir: real(directory.join(common_dir)),
         safe_directory,
@@ -234,9 +236,13 @@ pub(super) fn probe(
 }
 
 /// `path` at its real location in native spelling, or as Git printed it when that does not
-/// resolve.
+/// resolve, [`composed`].
 fn real(path: PathBuf) -> PathBuf {
-    canonical_path(&path).map_or(path, |real| PathBuf::from(real.as_native()))
+    let path = canonical_path(&path).map_or(path, |real| PathBuf::from(real.as_native()));
+    match path.to_str() {
+        Some(text) => PathBuf::from(composed(text).as_ref()),
+        None => path,
+    }
 }
 
 /// The `safe.directory` value of the nearest folder at or above `root` that holds `.git`, in
@@ -281,7 +287,7 @@ fn unsafe_path(stderr: &[u8]) -> Option<String> {
     let rest = text.get(start..)?;
     let path = rest.get(..rest.find('\'')?)?;
     let native = if native_paths::SEPARATOR == '/' {
-        path.to_owned()
+        composed(path).into_owned()
     } else {
         path.replace('/', "\\")
     };

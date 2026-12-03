@@ -2,7 +2,8 @@
 //! to rather than the link itself, with the link flagged; a link whose target cannot be read as
 //! `unknown` with the link's own size and time; and `readonly` from the owner's write bit on macOS
 //! and Linux and the read-only attribute on Windows. Junctions and every other name-surrogate
-//! reparse point count as links, as the standard library's file type reports them.
+//! reparse point count as links, as the standard library's file type reports them. A name is
+//! [`composed`] as the machine's paths are.
 
 use std::{
     ffi::OsStr,
@@ -13,6 +14,8 @@ use std::{
 };
 
 use orchbee_files_protocol::{Entry, EntryKind, MAXIMUM_SAFE_INTEGER, SafeInteger, Signed, Text};
+
+use crate::scope::path::composed;
 
 /// The entry of the item at `path`, whose final segment is `name`. It reads the filesystem, so it
 /// runs where waiting is allowed.
@@ -50,7 +53,7 @@ pub(crate) fn describe(
         EntryKind::Unknown
     };
     let (name, unrepresentable) = match name.to_str() {
-        Some(name) => (name.to_owned(), false),
+        Some(name) => (composed(name).into_owned(), false),
         None => (name.to_string_lossy().into_owned(), true),
     };
     Ok(Entry {

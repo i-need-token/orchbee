@@ -3,8 +3,9 @@
 //! with the request's globs and the request's folders nested in it excluded; with exclude
 //! exceptions, a second run that lists only what they re-include; a folder listed again without
 //! following links when they form too many loops; and each path checked against the request's
-//! includes. Globs match case-sensitively, as Quick Open's query asks. Folders run one after
-//! another, where VS Code runs them at once.
+//! includes. Globs match case-sensitively, as Quick Open's query asks, and each path is
+//! [`composed`] as VS Code composes rg's output on macOS. Folders run one after another, where VS
+//! Code runs them at once.
 
 use std::{
     collections::HashSet,
@@ -21,7 +22,7 @@ use super::{
     rg::{self, Ended, Feed, Launch, Stderr},
     slots::Slots,
 };
-use crate::scope::path::NativePath;
+use crate::scope::path::{NativePath, composed};
 
 /// A list's folders and how they are listed, its globs as the user wrote them.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -275,7 +276,7 @@ impl Feed for Listed<'_, '_, '_, '_> {
             let line = std::mem::take(&mut self.pending);
             // A path that is not UTF-8 cannot be named on the wire.
             if let Ok(line) = std::str::from_utf8(&line) {
-                self.path(&js::units(line));
+                self.path(&js::units(&composed(line)));
             }
             self.pending = line;
             self.pending.clear();
@@ -304,7 +305,7 @@ impl Listed<'_, '_, '_, '_> {
         if let Ok(last) = std::str::from_utf8(&pending)
             && self.more()
         {
-            self.path(&js::units(js::trim(last)));
+            self.path(&js::units(&composed(js::trim(last))));
         }
     }
 

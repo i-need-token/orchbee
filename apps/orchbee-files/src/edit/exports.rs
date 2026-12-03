@@ -6,7 +6,7 @@
 //! its target lies in the boundary, as a change to it would have to; each is otherwise skipped,
 //! as is an entry whose metadata or folder cannot be read, or that is neither a file nor a
 //! directory. An entry whose path a record cannot carry, such as a name that is not UTF-8, is left
-//! out with what it holds.
+//! out with what it holds. Names are [`composed`](path::composed) as the machine's paths are.
 //!
 //! A page holds at most 2,000 entries within a Result's bound and names the next page's cursor,
 //! which the next request must name. An export numbers at most 100,000 entries; the page past them
@@ -31,7 +31,10 @@ use super::names;
 use crate::{
     blocking::Helpers,
     entry,
-    scope::{Change, View, path::NativePath},
+    scope::{
+        Change, View,
+        path::{self, NativePath},
+    },
 };
 
 /// How long an export lives without a request.
@@ -334,7 +337,7 @@ impl Walk {
             return Some(entry(ExportKind::Directory, None));
         };
         let below = children.into_iter().rev().filter_map(|name| {
-            let name = name.into_string().ok()?;
+            let name = path::composed(name.to_str()?).into_owned();
             let child = names::child(&path, &name).ok()?;
             Some(Pending {
                 path: child,

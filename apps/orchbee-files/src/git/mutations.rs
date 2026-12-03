@@ -13,6 +13,7 @@ use super::{
     ports::{Scope, Trash, TrashError},
     runner::{self, Limits, Ran},
 };
+use crate::scope::path::composed;
 use orchbee_files_protocol::{CleanMode, CommitAll, ErrorCode};
 use orchbee_git_process::canonical_path;
 use std::{
@@ -454,7 +455,7 @@ pub(super) fn init(
     runner::run(command, Vec::new(), context.limits, context.output)?
         .checked(Classifier::General)?;
     canonical_path(directory)
-        .map(|canonical| canonical.as_native().to_owned())
+        .map(|canonical| composed(canonical.as_native()).into_owned())
         .map_err(|_| GitError::new(ErrorCode::Failed))
 }
 

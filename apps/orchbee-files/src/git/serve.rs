@@ -19,7 +19,10 @@ use super::{
 };
 use crate::{
     calls::{Call, Events},
-    scope::{Change, Scopes, View, path::NativePath},
+    scope::{
+        Change, Scopes, View,
+        path::{NativePath, composed},
+    },
 };
 use orchbee_files_protocol::{
     CallClose, ClientFocus, CommitMessage, ConnectionId, Counter, ErrorCode, FetchRemotes,
@@ -77,7 +80,7 @@ impl Service {
     /// becomes a candidate.
     pub(crate) fn opened(&self, workspace: WorkspaceId, path: &FilePath) {
         if let Some(git) = &self.git {
-            git.opened(workspace, path.as_str().to_owned());
+            git.opened(workspace, native(path));
         }
     }
 
@@ -129,7 +132,7 @@ impl Service {
         };
         git.status_page(
             request.workspace_id,
-            request.repository.as_str().to_owned(),
+            native(&request.repository),
             request.revision.get(),
             request.cursor.map_or(0, records::page_index),
             replying(call, records::status_page),
@@ -144,7 +147,7 @@ impl Service {
         let cancel = call.cancellation();
         git.check_ignore(
             request.workspace_id,
-            request.repository.as_str().to_owned(),
+            native(&request.repository),
             strings(request.paths.as_slice()),
             cancel,
             replying(call, records::check_ignore),
@@ -159,7 +162,7 @@ impl Service {
         let cancel = call.cancellation();
         git.check_rebased(
             request.workspace_id,
-            request.repository.as_str().to_owned(),
+            native(&request.repository),
             cancel,
             replying(call, records::check_rebased),
         );
@@ -173,7 +176,7 @@ impl Service {
         let cancel = call.cancellation();
         git.refs(
             request.workspace_id,
-            request.repository.as_str().to_owned(),
+            native(&request.repository),
             request.details,
             request.cursor.map(records::page_index),
             cancel,
@@ -206,9 +209,9 @@ impl Service {
         };
         git.show(
             request.workspace_id,
-            request.repository.as_str().to_owned(),
+            native(&request.repository),
             reference,
-            request.path.as_str().to_owned(),
+            native(&request.path),
             Box::new(read),
         );
     }
@@ -221,7 +224,7 @@ impl Service {
         let cancel = call.cancellation();
         git.user_config(
             request.workspace_id,
-            request.repository.as_str().to_owned(),
+            native(&request.repository),
             cancel,
             replying(call, records::user_config),
         );
@@ -235,7 +238,7 @@ impl Service {
         let cancel = call.cancellation();
         git.commit_template(
             request.workspace_id,
-            request.repository.as_str().to_owned(),
+            native(&request.repository),
             cancel,
             replying(call, records::commit_template),
         );
@@ -260,7 +263,7 @@ impl Service {
         };
         git.refresh(
             request.workspace_id,
-            request.repository.as_str().to_owned(),
+            native(&request.repository),
             replying(call, records::empty),
         );
     }
@@ -272,7 +275,7 @@ impl Service {
         };
         git.consent(
             request.workspace_id,
-            request.repository.as_str().to_owned(),
+            native(&request.repository),
             replying(call, records::empty),
         );
     }
@@ -284,7 +287,7 @@ impl Service {
         };
         git.close(
             request.workspace_id,
-            request.repository.as_str().to_owned(),
+            native(&request.repository),
             replying(call, records::empty),
         );
     }
@@ -324,7 +327,7 @@ impl Service {
         content: Vec<u8>,
     ) {
         let mutation = Mutation::StageContent {
-            path: request.path.as_str().to_owned(),
+            path: native(&request.path),
             content,
         };
         self.mutate(
@@ -473,11 +476,7 @@ impl Service {
             return;
         };
         let caller = caller(&call, view, request.workspace_id, request.request_id);
-        git.init(
-            caller,
-            request.path.as_str().to_owned(),
-            replying(call, records::done),
-        );
+        git.init(caller, native(&request.path), replying(call, records::done));
     }
 
     /// `git.mark-safe`.
@@ -486,11 +485,7 @@ impl Service {
             return;
         };
         let caller = caller(&call, view, request.workspace_id, request.request_id);
-        git.mark_safe(
-            caller,
-            request.path.as_str().to_owned(),
-            replying(call, records::done),
-        );
+        git.mark_safe(caller, native(&request.path), replying(call, records::done));
     }
 
     /// `relay.answer`.
@@ -541,7 +536,7 @@ impl Service {
         let caller = caller(&call, view, workspace, request);
         git.mutate(
             caller,
-            repository.as_str().to_owned(),
+            native(repository),
             mutation,
             replying(call, records::done),
         );
@@ -612,7 +607,12 @@ impl Scope for View {
 }
 
 fn strings(paths: &[FilePath]) -> Vec<String> {
-    paths.iter().map(|path| path.as_str().to_owned()).collect()
+    paths.iter().map(native).collect()
+}
+
+/// A Client's path as the engine spells it, [`composed`] as the File Bar's paths are.
+fn native(path: &FilePath) -> String {
+    composed(path.as_str()).into_owned()
 }
 
 /// A subscription on its way through the engine: the first frame it carries becomes the Snapshot

@@ -13,7 +13,7 @@ use super::{
         records,
         remote::Cloning,
     },
-    Service, caller, finish, replying,
+    Service, caller, finish, native, replying,
 };
 use crate::{
     calls::Call,
@@ -41,7 +41,7 @@ impl Service {
                     revisions.as_slice().iter().map(name).collect()
                 }),
             all: request.all,
-            path: request.path.as_ref().map(|path| path.as_str().to_owned()),
+            path: request.path.as_ref().map(native),
             follow: request.follow,
             author: request
                 .author
@@ -56,7 +56,7 @@ impl Service {
         let cancel = call.cancellation();
         git.log(
             request.workspace_id,
-            request.repository.as_str().to_owned(),
+            native(&request.repository),
             query,
             cancel,
             replying(call, records::log),
@@ -69,7 +69,7 @@ impl Service {
             return;
         };
         let query = BlameQuery {
-            path: request.path.as_str().to_owned(),
+            path: native(&request.path),
             commit: request
                 .commit
                 .as_ref()
@@ -79,7 +79,7 @@ impl Service {
         let cancel = call.cancellation();
         git.blame(
             request.workspace_id,
-            request.repository.as_str().to_owned(),
+            native(&request.repository),
             query,
             request.cursor.map_or(0, records::page_index),
             cancel,
@@ -102,7 +102,7 @@ impl Service {
         let cancel = call.cancellation();
         git.changes(
             request.workspace_id,
-            request.repository.as_str().to_owned(),
+            native(&request.repository),
             query,
             request.cursor.map_or(0, records::page_index),
             cancel,
@@ -118,7 +118,7 @@ impl Service {
         let cancel = call.cancellation();
         git.merge_base(
             request.workspace_id,
-            request.repository.as_str().to_owned(),
+            native(&request.repository),
             name(&request.first),
             name(&request.second),
             cancel,
@@ -134,7 +134,7 @@ impl Service {
         let cancel = call.cancellation();
         git.stashes(
             request.workspace_id,
-            request.repository.as_str().to_owned(),
+            native(&request.repository),
             request.cursor.map_or(0, records::page_index),
             cancel,
             replying(call, records::stashes),
@@ -150,7 +150,7 @@ impl Service {
         let start = request.cursor.map_or(0, records::page_index);
         git.remote_tags(
             caller,
-            request.repository.as_str().to_owned(),
+            native(&request.repository),
             name(&request.remote),
             Box::new(move |ended| finish(call, &records::remote_tags(ended, start))),
         );

@@ -501,8 +501,9 @@ fn kind_of(path: &NativePath) -> Option<bool> {
         .map(|metadata| metadata.is_dir())
 }
 
-/// Whether an entry with exactly `path`'s name exists, as a directory or not. Where names ignore
-/// case, a name differing only in case, such as a case-only rename's old name, does not count.
+/// Whether an entry with exactly `path`'s name, [`path::composed`], exists, as a directory or not.
+/// Where names ignore case, a name differing only in case, such as a case-only rename's old name,
+/// does not count.
 fn present(path: &NativePath) -> Option<bool> {
     let directory = kind_of(path)?;
     if path::CASE_SENSITIVE {
@@ -512,7 +513,12 @@ fn present(path: &NativePath) -> Option<bool> {
     let named = std::fs::read_dir(parent.as_path())
         .ok()?
         .flatten()
-        .any(|entry| entry.file_name().to_str() == Some(path.name()));
+        .any(|entry| {
+            entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| path::composed(name) == path.name())
+        });
     named.then_some(directory)
 }
 

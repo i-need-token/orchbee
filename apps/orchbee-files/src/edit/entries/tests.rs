@@ -63,16 +63,11 @@ fn a_name_in_another_case_is_taken_where_the_machine_ignores_case() {
 
 #[cfg(target_os = "macos")]
 #[test]
-fn macos_takes_a_name_in_either_unicode_form_and_keeps_the_one_it_was_given() {
+fn macos_takes_a_name_in_either_unicode_form() {
     let (scratch, helpers) = (Scratch::new("edit-unicode"), Helpers::new());
     let folder = native(scratch.path());
     let (decomposed, composed) = ("cafe\u{301}", "caf\u{e9}");
-    create(
-        &helpers,
-        &names::child(&folder, decomposed).unwrap(),
-        CreateKind::File,
-    )
-    .unwrap();
+    File::create(scratch.path().join(decomposed)).unwrap();
     let again = create(
         &helpers,
         &names::child(&folder, composed).unwrap(),

@@ -5,11 +5,14 @@
 //! than the named file, such as a device or an alternate data stream. A UNC path is refused as
 //! unsupported, as the Worker refuses one. Segments compare as the machine's default volumes do:
 //! bytewise on Linux, and on Windows and macOS ignoring case by simple per-character folding.
-//! Names are never normalized.
+//! macOS volumes also find a name in either Unicode form, so there every path and name the service
+//! takes in, from a Client, the disk, rg or Git, is [`composed`] first, and one spelling names each
+//! location; elsewhere names keep their spelling.
 
 #[cfg(windows)]
 use std::path::Prefix;
 use std::{
+    borrow::Cow,
     ffi::OsStr,
     io,
     path::{Component, Path},
@@ -22,14 +25,15 @@ use orchbee_files_protocol::{ErrorCode, FilesError, OperatingSystem, Separator};
 pub(crate) struct NativePath(String);
 
 impl NativePath {
-    /// Admits `path` when its form is one a Client may name here.
+    /// Admits `path` when its form is one a Client may name here, [`composed`].
     ///
     /// # Errors
     ///
     /// `unsupported-location` for a UNC path, and `invalid-request` for any other form this
     /// machine does not admit.
     pub(crate) fn parse(path: &str) -> Result<Self, FilesError> {
-        form(path).map(|()| Self(path.to_owned()))
+        let path = composed(path);
+        form(&path).map(|()| Self(path.into_owned()))
     }
 
     /// The path as the machine spells it.
@@ -139,7 +143,7 @@ pub(crate) fn real(path: &NativePath) -> io::Result<NativePath> {
 /// exactly: that spelling is `GetFinalPathNameByHandleW`'s, which resolves junctions, 8.3 names and
 /// case, and only a drive letter's case may differ. On macOS names compare ignoring case, as
 /// [`NativePath::is_within`] compares them, and on Linux bytewise; a name that is not UTF-8
-/// compares bytewise everywhere. Names are never normalized.
+/// compares bytewise everywhere. Neither is [`composed`], since both come from the disk alike.
 pub(crate) fn real_within(path: &Path, member: &Path) -> bool {
     let mut components = path.components();
     member.components().all(|expected| {
@@ -183,6 +187,38 @@ fn same_prefix(actual: Prefix<'_>, expected: Prefix<'_>) -> bool {
         ) => actual.eq_ignore_ascii_case(&expected),
         (actual, expected) => actual == expected,
     }
+}
+
+/// `text`, a path or name the service takes in, as it spells it: on macOS composed (NFC), as VS
+/// Code composes every name it reads there. HFS+ and many programs store names decomposed and
+/// macOS volumes find a name in either form, so a name from the disk, rg or Git and the same name
+/// typed in Quick Open, held in a key or reported in a reply then spell one location alike.
+/// Elsewhere two forms name two files, and a name keeps its spelling.
+#[cfg(target_os = "macos")]
+pub(crate) fn composed(text: &str) -> Cow<'_, str> {
+    use unicode_normalization::{IsNormalized, UnicodeNormalization, is_nfc_quick};
+    if is_nfc_quick(text.chars()) == IsNormalized::Yes {
+        Cow::Borrowed(text)
+    } else {
+        Cow::Owned(text.nfc().collect())
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) const fn composed(text: &str) -> Cow<'_, str> {
+    Cow::Borrowed(text)
+}
+
+/// `text` decomposed (NFD), the form HFS+ and many programs store names in, where that differs
+/// from `text`.
+#[cfg(target_os = "macos")]
+pub(crate) fn decomposed(text: &str) -> Option<String> {
+    use unicode_normalization::{IsNormalized, UnicodeNormalization, is_nfd_quick};
+    if is_nfd_quick(text.chars()) == IsNormalized::Yes {
+        return None;
+    }
+    let decomposed: String = text.nfd().collect();
+    (decomposed != text).then_some(decomposed)
 }
 
 /// Whether this machine's default volumes compare names case-sensitively, as the root facts
