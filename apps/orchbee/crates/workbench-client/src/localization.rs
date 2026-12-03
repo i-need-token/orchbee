@@ -34,6 +34,7 @@ pub(crate) use machines::SidebarActionLabel;
 pub(crate) use machines::{MachineControlLabel, SidebarPlacementLabel};
 mod navigator;
 mod notification;
+pub(crate) use notification::NotificationTerminal;
 mod presentation;
 mod release_update;
 mod tab_menu;

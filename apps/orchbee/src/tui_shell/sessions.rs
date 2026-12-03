@@ -596,6 +596,7 @@ fn agent_for(agent: SessionAgent) -> Option<Agent> {
         completion: agent.completion,
         workspace: agent.workspace,
         tab: agent.tab,
-        label: agent.label,
+        panel: agent.panel,
+        child: agent.child,
     })
 }

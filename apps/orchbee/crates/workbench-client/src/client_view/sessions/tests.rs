@@ -73,7 +73,8 @@ fn agent(state: PanelAgentState, sequence: u64) -> Agent {
         completion: AgentCompletion::None,
         workspace: "Blog".to_owned(),
         tab: "Login".to_owned(),
-        label: "cmd".to_owned(),
+        panel: 1,
+        child: None,
     }
 }
 

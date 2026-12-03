@@ -9,7 +9,7 @@ use crate::agent_notifications::{
     AgentNotificationIdentity, AgentNotificationKind, AgentNotificationObservation,
     AgentNotificationPolicy, AgentNotificationScheduler, AgentNotificationState,
 };
-use crate::localization::Locale;
+use crate::localization::{Locale, NotificationTerminal};
 use crate::machine_agents::{Target, checkpoint::Observation};
 use crate::startup_directory::ClientStartupTarget;
 use orchbee_local_runtime::{NotificationDelivery, NotificationSettings};
@@ -24,6 +24,30 @@ pub(super) struct RemoteNotifications {
     origin: Option<Instant>,
     /// The Agent rows and the machine on screen the scheduler last observed.
     observed: Option<(u64, Choice)>,
+}
+
+/// The name an Agent row's terminal shows, as the Panel chrome names a terminal: a name the person
+/// chose, then an explicit title, then the title its program set. Unlike the row's own title, it
+/// never falls back to the label the terminal was given at creation.
+fn terminal_name(row: &crate::machine_agents::checkpoint::Row, locale: Locale) -> Option<String> {
+    use crate::terminal_title::ChromeName;
+    use orchbee_workbench_protocol::TerminalTitleObservation;
+    let explicit = row
+        .label_custom
+        .then_some(row.label.as_str())
+        .or_else(|| row.metadata.title.as_ref().map(|title| title.as_str()))
+        .map(ChromeName::Text);
+    let observed = match &row.terminal_title {
+        TerminalTitleObservation::Observed {
+            title: Some(title), ..
+        } => ChromeName::of_title(title),
+        TerminalTitleObservation::Observed { title: None, .. }
+        | TerminalTitleObservation::Unavailable {} => None,
+    };
+    let name = locale.chrome_name(explicit.or(observed)?);
+    let name = crate::machine_overview::display_label(&name);
+    let name = name.trim();
+    (!name.is_empty()).then(|| name.to_owned())
 }
 
 /// One Agent's identity among every machine's: the machine, then its Presentation.
@@ -142,11 +166,22 @@ impl Picker {
             &command.agent,
             matches!(command.kind, AgentNotificationKind::Request),
         );
+        let name = terminal_name(row, locale);
+        let terminal = if row.primary.is_some() {
+            NotificationTerminal::Child {
+                panel: None,
+                name: name.as_deref(),
+            }
+        } else {
+            NotificationTerminal::Main {
+                panel: name.as_deref(),
+            }
+        };
         let body = locale.agent_notification_context(
             Some(&workspace),
             None,
             row.tab_label.as_deref(),
-            &row.label,
+            terminal,
         );
         let body = match (choice, session) {
             (Choice::Local, Some(session)) => {

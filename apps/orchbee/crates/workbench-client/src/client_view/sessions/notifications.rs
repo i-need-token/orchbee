@@ -127,11 +127,16 @@ impl Switcher {
             &command.agent,
             matches!(command.kind, AgentNotificationKind::Request),
         );
+        // The Server lists no title for another Session's terminal, so the terminal goes by its
+        // place, as the GUI locates it, never by the label it was given at creation.
         let context = locale.agent_notification_context(
             Some(&agent.workspace),
             None,
             Some(&agent.tab),
-            &agent.label,
+            crate::localization::NotificationTerminal::Place {
+                panel: agent.panel,
+                child: agent.child,
+            },
         );
         let body = Locale::agent_notification_in_session(
             Self::label(row, self.default_label),

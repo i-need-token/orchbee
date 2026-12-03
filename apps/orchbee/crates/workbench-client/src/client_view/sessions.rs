@@ -75,8 +75,10 @@ pub struct Agent {
     pub completion: AgentCompletion,
     pub workspace: String,
     pub tab: String,
-    /// The terminal's own label.
-    pub label: String,
+    /// The Panel's place among its Tab's Panels, from 1.
+    pub panel: u32,
+    /// The terminal's place among its Panel's child terminals, from 1; none for the main one.
+    pub child: Option<u32>,
 }
 
 impl Agent {

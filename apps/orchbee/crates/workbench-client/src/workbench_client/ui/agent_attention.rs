@@ -233,19 +233,40 @@ impl WorkbenchClientUi {
                     .find(|panel| panel.panel_id() == &placement.panel_id)?;
                 Some(view.panel_label(tab, panel, locale))
             });
+            let titles: &dyn crate::agent_board::LivePlacementNames = &view;
             let panel_label = live.unwrap_or_else(|| {
-                let titles: &dyn crate::agent_board::LivePlacementNames = &view;
                 super::panel_label(
                     placement.panel_name.chrome(Some(titles)),
                     placement.panel_position,
                     locale,
                 )
             });
+            // A child terminal goes by its own name, as the Panel's bottom bar shows it.
+            let terminal =
+                if placement.presentation_name.presentation == placement.panel_name.presentation {
+                    None
+                } else {
+                    Some(
+                        placement
+                            .presentation_name
+                            .chrome(Some(titles))
+                            .map(|name| locale.chrome_name(name)),
+                    )
+                };
+            let terminal_name = terminal.as_ref().map(|name| name.as_deref());
             locale.agent_notification_context(
                 placement.workspace_label.as_deref(),
                 placement.project_label.as_deref(),
                 Some(&placement.tab_label),
-                &panel_label,
+                terminal_name.map_or(
+                    crate::localization::NotificationTerminal::Main {
+                        panel: Some(&panel_label),
+                    },
+                    |name| crate::localization::NotificationTerminal::Child {
+                        panel: Some(&panel_label),
+                        name,
+                    },
+                ),
             )
         });
         let body = match session {
