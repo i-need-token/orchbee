@@ -6,7 +6,9 @@
 
 **A modern, multiplexed terminal for running and orchestrating AI agents.**
 
-Sessions persist in the background and remain accessible from the terminal, the desktop, and the command line simultaneously, giving people and agents a shared environment to work in.
+Run Claude Code, Codex, Gemini CLI and more than 30 other agents side by side. See which one needs you, close the window without stopping them, and let agents hand work to each other.
+
+Free and open source · Windows, macOS, and Linux · No telemetry
 
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE) [![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org) [![Zig](https://img.shields.io/badge/Zig-F7A41D?style=flat-square&logo=zig&logoColor=white)](https://ziglang.org) [![TypeScript](https://img.shields.io/badge/TypeScript-blue?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org) [![Electron](https://img.shields.io/badge/Electron-47848C?style=flat-square&logo=electron&logoColor=white)](https://www.electronjs.org)
 
@@ -31,7 +33,7 @@ Orchbee recognizes more than 30 agent CLIs, presents the status of each at a gla
 The name combines **orch**estrator with **bee**—independent workers coordinating as one.
 
 > [!NOTE]
-> Orchbee does not replace your existing CLI agents; it provides the terminal environment in which they can work together. It shifts your role from **human-in-the-loop** to **human-on-the-loop**: instead of driving every step, you supervise the system and step in when needed.
+> Orchbee does not replace your agents. It gives them a terminal where they run side by side and work together, so you move from **human-in-the-loop** to **human-on-the-loop**: you supervise, and step in only when needed. You keep the agents you use, with your own accounts and settings.
 
 ## Features
 
@@ -39,7 +41,7 @@ The name combines **orch**estrator with **bee**—independent workers coordinati
 
 <!-- TODO: Add GIF showing fast rendering with heavy output (e.g. build logs, large git diffs) -->
 
-Terminal emulation runs in a lightweight native process built on the core of Ghostty. The terminal interface and the desktop application receive the finished screen from that process and only draw it. The desktop application renders with WebGPU, with a Canvas 2D fallback.
+The terminal is built on the core of Ghostty, with 24-bit color, ligatures, Kitty graphics, clickable links, input method composition and 16 built-in themes, chosen separately for light and dark. Terminal emulation runs in a lightweight native process; the terminal interface and the desktop application receive the finished screen from that process and only draw it. The desktop application renders with WebGPU, with a Canvas 2D fallback, and bundles JetBrains Mono and Nerd Font symbols, so glyphs render without installing a font.
 
 ### Multiplexed Sessions
 
@@ -47,13 +49,15 @@ Terminal emulation runs in a lightweight native process built on the core of Gho
 
 A Session keeps running in the background after its window is closed, along with the shells and agents in it. The terminal interface, the desktop application, and the command line can attach to the same Session at the same time, and input from one is visible in the others.
 
+Like tmux, Orchbee keeps Sessions running in the background and splits them into Panels. It also knows which programs are agents and what state each one is in, lets agents drive each other from the command line, and comes with a desktop app as well as the terminal interface.
+
 ### Agent-to-Agent Collaboration
 
 ![An agent started, prompted, awaited, and read with orchbee commands from a shell Panel](resources/readme/agents-cli.gif)
 
 Stop managing agents one terminal at a time. Agents can prompt and spawn other agents, read each other's output, send commands across terminals, delegate tasks, and coordinate work—while you stay in control from one place.
 
-Each step is one `orchbee` command:
+Each step is one `orchbee` command. Claude Code, for example, can run them through its shell tool to hand a task to Codex while you watch:
 
 ```bash
 orchbee agent start codex --split right
@@ -63,13 +67,25 @@ orchbee agent wait @panel:0x36 --until idle --timeout 120000
 orchbee agent read @panel:0x36 --source recent --lines 40
 ```
 
-`orchbee agent list` prints the handle of each agent, such as `@panel:0x36`.
+1. Starts Codex in a new Panel.
+2. Prints the handle of each agent, such as `@panel:0x36`.
+3. Submits the prompt to that agent.
+4. Blocks until the agent is idle again, for two minutes at most.
+5. Reads the last 40 lines of its terminal.
 
 ### Agent Status and Organization
 
 ![The Orchbee desktop application: the sidebar lists agents by project and Workspace with their states](resources/readme/desktop.png)
 
-Orchbee recognizes more than 30 agent CLIs without any setup and shows the state of each one: working, needs attention, or done. The sidebar lists every agent across all projects and organizes work by project, Workspace, and Git worktree.
+Orchbee recognizes more than 30 agent CLIs, such as Claude Code, Codex, Gemini CLI, GitHub Copilot CLI, Cursor, OpenCode, Amp and Grok, and reads the state of each from its screen. There is nothing to install or configure in the agents themselves. The sidebar lists every agent in every project with its state: working, waiting for you, done or idle. You know which one needs you without opening each terminal. Work is organized by project, Workspace, and Git worktree.
+
+### One Session, Three Ways In
+
+The desktop app, the terminal interface and the command line show and control the same Session. Use whichever fits the moment.
+
+- **Terminal interface.** Runs inside the terminal you already use, with a sidebar, Tabs, and split Panels. Press `Ctrl+b`, then `Space`: a menu you can search lists every action with its key. The mouse works too. A new Git worktree opens as a Workspace beside the current one, so parallel work stays on separate branches.
+- **Desktop application.** Presents the same Session in its own window, with a Tab strip, a sidebar, and Panels you arrange with the mouse. One search covers agents, actions, and settings. Closing the window is not quitting: while terminals are running, Orchbee keeps running with its icon in the notification area on Windows, the menu bar on macOS, or the panel on Linux, and an agent that needs attention opens directly from the icon's menu.
+- **Command line.** Every operation available to a person is equally available to an agent through the `orchbee` command line. Commands print handles such as `@panel:0x36` and take them, so the output of one command is the input of the next; add `--format json` where a command supports it to get a document for scripts. `orchbee --skill` prints an offline guide written for agents, and `orchbee completion` generates scripts for bash, elvish, fish, PowerShell, and zsh.
 
 ### Remote Machines
 
@@ -98,11 +114,17 @@ Download `Orchbee-<version>-windows-x86_64-setup.exe` from the
 
 ### macOS: desktop app, terminal and CLI
 
-Install from a terminal:
+Download the disk image for your Mac's chip from the
+[releases page](https://github.com/i-need-token/orchbee/releases):
+`Orchbee-<version>-macos-aarch64.dmg` for Apple silicon, `Orchbee-<version>-macos-x86_64.dmg` for
+Intel. Open it and drag **Orchbee** to Applications. Its first start installs the `orchbee` command
+as the terminal install below does.
+
+Or install from a terminal; the script detects Apple silicon or Intel automatically:
 
 ```sh
-curl -fsSL https://orchbee.com/install.sh | sh                  # terminal interface and CLI
-curl -fsSL https://orchbee.com/install.sh | sh -s -- --desktop  # the desktop app as well
+curl -fsSL https://orchbee.com/install.sh | sh -s -- --desktop  # desktop app, terminal and CLI (recommended)
+curl -fsSL https://orchbee.com/install.sh | sh                  # terminal interface and CLI only
 ```
 
 - The desktop app goes into `/Applications` when you can write to it, otherwise into
@@ -112,13 +134,6 @@ curl -fsSL https://orchbee.com/install.sh | sh -s -- --desktop  # the desktop ap
   use `orchbee`; `orchbee uninstall` removes those lines. For another shell it prints the line to
   add.
 
-Or download the disk image from the
-[releases page](https://github.com/i-need-token/orchbee/releases):
-`Orchbee-<version>-macos-aarch64.dmg` for Apple silicon, `Orchbee-<version>-macos-x86_64.dmg` for
-Intel. Open it and drag **Orchbee** to Applications. Its first start installs the command the same way.
-
-- Terminals inside Orchbee find `orchbee`; for other terminals, run the first command above.
-
 Known limits on macOS:
 
 - Intel Macs are tested in CI only.
@@ -127,11 +142,18 @@ Known limits on macOS:
 
 ### Linux: desktop app, terminal and CLI
 
-Install from a terminal:
+Download the AppImage or the Debian package for your processor from the
+[releases page](https://github.com/i-need-token/orchbee/releases):
+`Orchbee-<version>-linux-x86_64.AppImage` or `Orchbee-<version>-linux-x86_64.deb`, and
+`linux-aarch64` for ARM64. Make the AppImage executable and open it, or install the package on
+Debian or Ubuntu with `sudo apt install ./Orchbee-<version>-linux-x86_64.deb`. Its first start
+installs the `orchbee` command as the terminal install below does.
+
+Or install from a terminal; the script detects x86_64 or ARM64 automatically:
 
 ```sh
-curl -fsSL https://orchbee.com/install.sh | sh                  # terminal interface and CLI
-curl -fsSL https://orchbee.com/install.sh | sh -s -- --desktop  # the desktop app as well
+curl -fsSL https://orchbee.com/install.sh | sh -s -- --desktop  # desktop app, terminal and CLI (recommended)
+curl -fsSL https://orchbee.com/install.sh | sh                  # terminal interface and CLI only
 ```
 
 - Everything goes into your home folder; no root needed. The desktop app is added to your
@@ -140,13 +162,6 @@ curl -fsSL https://orchbee.com/install.sh | sh -s -- --desktop  # the desktop ap
   new terminals: two lines in `~/.bashrc` for bash, or in `~/.zshenv` for zsh. Open a new terminal
   to use `orchbee`; `orchbee uninstall` removes those lines. For another shell it prints the line
   to add.
-
-Or download the AppImage or the Debian package from the
-[releases page](https://github.com/i-need-token/orchbee/releases):
-`Orchbee-<version>-linux-x86_64.AppImage` or `Orchbee-<version>-linux-x86_64.deb`, and
-`linux-aarch64` for ARM64. Make the AppImage executable and open it, or install the package with
-`sudo apt install ./Orchbee-<version>-linux-x86_64.deb`. Its first start installs the command the
-same way.
 
 Known limits on Linux:
 

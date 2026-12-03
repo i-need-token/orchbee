@@ -6,7 +6,9 @@
 
 **一个运行和编排 AI Agent 的现代多路复用终端。**
 
-会话在后台持续运行，可同时从终端界面、桌面应用和命令行访问，为人与 Agent 提供共同的工作环境。
+并排运行 Claude Code、Codex、Gemini CLI 等 30 多种 Agent。哪个需要你一眼就能看到；关掉窗口，它们照常运行；Agent 之间还能互相派活。
+
+免费开源 · Windows、macOS 与 Linux · 不做遥测
 
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE) [![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org) [![Zig](https://img.shields.io/badge/Zig-F7A41D?style=flat-square&logo=zig&logoColor=white)](https://ziglang.org) [![TypeScript](https://img.shields.io/badge/TypeScript-blue?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org) [![Electron](https://img.shields.io/badge/Electron-47848C?style=flat-square&logo=electron&logoColor=white)](https://www.electronjs.org)
 
@@ -26,12 +28,12 @@ Orchbee 是为 AI Agent 时代打造的现代终端。它首先是一个完整�
 
 **由此，Orchbee 成为人与 Agent 共享的工作环境。** 人可以执行的每一项操作，Agent 都可以通过 `orchbee` 命令行完成。Claude Code、Codex、OpenCode、Pi 等 CLI Agent 以原有方式运行，并获得一项自身不具备的能力：**协同工作**。
 
-Orchbee 可识别 30 余种 CLI Agent，直观呈现每个 Agent 的状态，并在侧边栏按项目组织工作。
+Orchbee 可识别 30 多种 CLI Agent，直观呈现每个 Agent 的状态，并在侧边栏按项目组织工作。
 
 名字由 **orch**estrator（编排者）和 **bee**（蜜蜂）组合而来，寓意独立个体协同如一。
 
 > [!NOTE]
-> Orchbee 不替代你现有的 CLI Agent，而是提供让它们协同工作的终端环境。它让你的角色从 **human-in-the-loop** 转向 **human-on-the-loop**：不再亲自推动每一步，而是监督整个系统，并在必要时介入。
+> Orchbee 不替代你的 Agent，而是给它们一个可以并排运行、互相协作的终端。你的角色从 **human-in-the-loop** 变成 **human-on-the-loop**：只需监督全局，在必要时介入。你继续使用现有的 Agent、账号和设置。
 
 ## 核心特性
 
@@ -39,7 +41,7 @@ Orchbee 可识别 30 余种 CLI Agent，直观呈现每个 Agent 的状态，并
 
 <!-- TODO: 添加 GIF 展示大量输出（如构建日志、大型 git diff）下的流畅渲染 -->
 
-终端模拟运行在一个基于 Ghostty 核心构建的轻量原生进程中。终端界面与桌面应用从该进程接收处理好的画面，只负责绘制。桌面应用使用 WebGPU 渲染，并提供 Canvas 2D 后备。
+终端基于 Ghostty 核心构建，支持 24 位真彩色、连字、Kitty 图形协议、可点击链接和输入法组合输入，内置 16 个主题，浅色和深色可以分别选择。终端模拟运行在一个轻量原生进程中，终端界面与桌面应用从该进程接收处理好的画面，只负责绘制。桌面应用使用 WebGPU 渲染，并提供 Canvas 2D 后备；它内置 JetBrains Mono 和 Nerd Font 符号，不用另装字体。
 
 ### 会话多路复用
 
@@ -47,13 +49,15 @@ Orchbee 可识别 30 余种 CLI Agent，直观呈现每个 Agent 的状态，并
 
 会话在窗口关闭后继续在后台运行，其中的 Shell 与 Agent 不会中断。终端界面、桌面应用与命令行可以同时接入同一个会话，在一处输入，其他各处同步可见。
 
+和 tmux 一样，Orchbee 让会话在后台持续运行，并能把会话分成多个面板。此外，它能识别哪些程序是 Agent、各自处于什么状态，让 Agent 通过命令行互相驱动，而且除了终端界面还提供桌面应用。
+
 ### Agent 间协作
 
 ![在 Shell 面板中用 orchbee 命令启动 Agent、发送 prompt、等待并读取输出](resources/readme/agents-cli.gif)
 
 不再逐个盯着彼此孤立的终端。Agent 可以 prompt 和拉起其他 Agent、读取彼此的输出、跨终端发送命令、分派任务并协同推进；你只需在一个地方掌握全局。
 
-每一步都是一条 `orchbee` 命令：
+每一步都是一条 `orchbee` 命令。比如 Claude Code 可以通过自己的 Shell 工具执行这些命令，把任务交给 Codex，你在一旁看着就行：
 
 ```bash
 orchbee agent start codex --split right
@@ -63,13 +67,25 @@ orchbee agent wait @panel:0x36 --until idle --timeout 120000
 orchbee agent read @panel:0x36 --source recent --lines 40
 ```
 
-`orchbee agent list` 会列出每个 Agent 的句柄，例如 `@panel:0x36`。
+1. 在新面板中启动 Codex。
+2. 列出每个 Agent 的句柄，例如 `@panel:0x36`。
+3. 把 prompt 提交给这个 Agent。
+4. 等到这个 Agent 回到空闲状态，最多等两分钟。
+5. 读取它的终端最近 40 行输出。
 
 ### Agent 状态与组织
 
 ![Orchbee 桌面应用：侧边栏按项目和工作区列出 Agent 及其状态](resources/readme/desktop.png)
 
-Orchbee 无需任何配置即可识别 30 余种 CLI Agent，并显示每个 Agent 的状态：运行中、需要处理或完成。侧边栏列出所有项目中的每个 Agent，并按项目、工作区和 Git 工作树组织工作。
+Orchbee 可识别 30 多种 CLI Agent，例如 Claude Code、Codex、Gemini CLI、GitHub Copilot CLI、Cursor、OpenCode、Amp 和 Grok，直接从屏幕上读取每个 Agent 的状态，无需在 Agent 里安装或配置任何东西。侧边栏列出所有项目里的每个 Agent 及其状态：工作中、等你处理、已完成或空闲。不用逐个打开终端，就知道该看哪一个。工作按项目、工作区和 Git 工作树组织。
+
+### 一个会话，三种接入方式
+
+桌面应用、终端界面和命令行呈现并控制同一个会话，按场景选用即可。
+
+- **终端界面。** 运行在你已有的终端里，带侧边栏、标签页与分屏面板。按 `Ctrl+b`，再按空格：一个可以搜索的菜单列出每项操作和它的按键。鼠标同样能用。新建的 Git 工作树会作为相邻的工作区打开，并行的工作各在各的分支上。
+- **桌面应用。** 在独立窗口中呈现同一个会话：标签栏、侧边栏，以及可以用鼠标排布的面板。一次搜索就能覆盖 Agent、操作和设置。关闭窗口不等于退出：只要还有终端在运行，Orchbee 就会带着图标继续留在 Windows 的通知区域、macOS 的菜单栏或 Linux 的面板中，可以从图标菜单直接打开需要处理的 Agent。
+- **命令行。** 人可以执行的每一项操作，Agent 都可以通过 `orchbee` 命令行完成。命令会输出句柄（例如 `@panel:0x36`），也接受句柄，上一条命令的输出就是下一条命令的输入；在支持的命令上加 `--format json`，即可得到供脚本使用的文档。`orchbee --skill` 输出一份写给 Agent 的离线指南，`orchbee completion` 为 bash、elvish、fish、PowerShell 和 zsh 生成补全脚本。
 
 ### 远程机器
 
@@ -98,23 +114,21 @@ Orchbee 终端现在和以后都不做遥测。我们不上传使用数据做统
 
 ### macOS：桌面应用、终端和 CLI
 
-在终端中安装：
+从[发布页](https://github.com/i-need-token/orchbee/releases)下载对应 Mac 芯片的磁盘映像：Apple 芯片下载
+`Orchbee-<version>-macos-aarch64.dmg`，Intel 下载 `Orchbee-<version>-macos-x86_64.dmg`。打开后把
+**Orchbee** 拖到“应用程序”。首次启动时会像下面的终端安装一样安装 `orchbee` 命令。
+
+也可以在终端中安装，脚本会自动识别 Apple 芯片与 Intel：
 
 ```sh
-curl -fsSL https://orchbee.com/install.sh | sh                  # 终端界面和 CLI
-curl -fsSL https://orchbee.com/install.sh | sh -s -- --desktop  # 同时安装桌面应用
+curl -fsSL https://orchbee.com/install.sh | sh -s -- --desktop  # 桌面应用、终端界面与 CLI（推荐）
+curl -fsSL https://orchbee.com/install.sh | sh                  # 仅终端界面与 CLI
 ```
 
 - 桌面应用装进 `/Applications`（有写权限时），否则装进 `~/Applications`。
 - 命令链接在 `~/.local/bin/orchbee`，安装程序会把这个文件夹加入新终端的 `PATH`：zsh 写在
   `~/.zshenv`，bash 写在它的登录文件中，各两行。新开一个终端即可使用 `orchbee`；`orchbee uninstall`
   会移除这两行。其他 shell 会打印要加入的那一行。
-
-也可以从[发布页](https://github.com/i-need-token/orchbee/releases)下载磁盘映像：Apple 芯片下载
-`Orchbee-<version>-macos-aarch64.dmg`，Intel 下载 `Orchbee-<version>-macos-x86_64.dmg`。打开后把
-**Orchbee** 拖到“应用程序”。首次启动时会以同样方式安装命令。
-
-- Orchbee 里的终端能找到 `orchbee`；要在其他终端中使用，请运行上面的第一条命令。
 
 macOS 上的已知限制：
 
@@ -124,22 +138,23 @@ macOS 上的已知限制：
 
 ### Linux：桌面应用、终端和 CLI
 
-在终端中安装：
+从[发布页](https://github.com/i-need-token/orchbee/releases)下载对应处理器的 AppImage 或 Debian 软件包：
+`Orchbee-<version>-linux-x86_64.AppImage` 或 `Orchbee-<version>-linux-x86_64.deb`，ARM64 下载
+`linux-aarch64` 的版本。给 AppImage 加上可执行权限后打开，或在 Debian、Ubuntu 上用
+`sudo apt install ./Orchbee-<version>-linux-x86_64.deb` 安装软件包。首次启动时会像下面的终端安装一样安装
+`orchbee` 命令。
+
+也可以在终端中安装，脚本会自动识别 x86_64 与 ARM64：
 
 ```sh
-curl -fsSL https://orchbee.com/install.sh | sh                  # 终端界面和 CLI
-curl -fsSL https://orchbee.com/install.sh | sh -s -- --desktop  # 同时安装桌面应用
+curl -fsSL https://orchbee.com/install.sh | sh -s -- --desktop  # 桌面应用、终端界面与 CLI（推荐）
+curl -fsSL https://orchbee.com/install.sh | sh                  # 仅终端界面与 CLI
 ```
 
 - 全部装在你的主目录里，不需要 root 权限。桌面应用会加入应用程序菜单。
 - 命令链接在 `~/.local/bin/orchbee`，安装程序会把这个文件夹加入新终端的 `PATH`：bash 写在
   `~/.bashrc`，zsh 写在 `~/.zshenv`，各两行。新开一个终端即可使用 `orchbee`；`orchbee uninstall`
   会移除这两行。其他 shell 会打印要加入的那一行。
-
-也可以从[发布页](https://github.com/i-need-token/orchbee/releases)下载 AppImage 或 Debian 软件包：
-`Orchbee-<version>-linux-x86_64.AppImage` 或 `Orchbee-<version>-linux-x86_64.deb`，ARM64 下载
-`linux-aarch64` 的版本。给 AppImage 加上可执行权限后打开，或用
-`sudo apt install ./Orchbee-<version>-linux-x86_64.deb` 安装软件包。首次启动时会以同样方式安装命令。
 
 Linux 上的已知限制：
 
