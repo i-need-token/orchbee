@@ -1,11 +1,13 @@
 // Proves a built Windows release on a fresh machine, one step per subcommand so that a workflow shows
-// which step failed: the installer route, the npm route, a scan for anything of the build's
-// identity left behind, and the real window's Update. It installs and removes for real, so run it only on a disposable machine,
-// such as a fresh CI runner, never on one whose Orchbee installation matters.
+// which step failed: the installer route, the website's install.ps1, the npm route, a scan for
+// anything of the build's identity left behind, and the real window's Update. It installs and
+// removes for real, so run it only on a disposable machine, such as a fresh CI runner, never on one
+// whose Orchbee installation matters.
 //
 //   node scripts/release-smoke-windows.mjs install   <artifacts> --logs <absolute directory>
 //   node scripts/release-smoke-windows.mjs command   <artifacts>
 //   node scripts/release-smoke-windows.mjs uninstall <artifacts> --logs <absolute directory>
+//   node scripts/release-smoke-windows.mjs install-script <artifacts> --work <absolute new directory>
 //   node scripts/release-smoke-windows.mjs npm       <artifacts> --prefix <absolute new directory>
 //   node scripts/release-smoke-windows.mjs leftovers <artifacts>
 //   node scripts/release-smoke-windows.mjs update    v<version> --release <assets address>
@@ -29,6 +31,13 @@
 //   each withheld command with exit 4.
 // - uninstall: the registered uninstaller with the silent switches exits 0, and its copy that keeps
 //   running after the exit code has finished.
+// - install-script: the website's install.ps1, given a copy of the row's feed that names the
+//   archive beside it and is signed with the test key, runs as a script block with `-NoPath` in
+//   Windows PowerShell 5.1 and then in PowerShell 7, each with its own store root, data root and
+//   temporary folder in the work folder. Each exits 0; the pointer names the version with
+//   `noPath`, the version's program answers `--version`, no launcher and no user `Path` entry are
+//   added, the temporary folder is empty and nothing runs from the work folder. A row of another
+//   platform passes without running it, since install.ps1 installs windows-x86_64 only.
 // - npm: `npm install -g --offline` of the tarballs into the prefix; the first start installs the
 //   carried version, `--version` answers it twice, the program's uninstall exits 0, and
 //   `npm rm -g` removes the carrier.
@@ -96,6 +105,7 @@
 // Exit codes: 0 the step passed; 1 it failed; 2 malformed arguments.
 import { spawnSync } from 'node:child_process';
 import {
+	copyFileSync,
 	existsSync,
 	mkdirSync,
 	readFileSync,
@@ -105,9 +115,10 @@ import {
 	writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { readRelease } from './package-npm.mjs';
+import { feedName, gateFeed } from './release-feed.mjs';
 import {
 	diagnosticLogTail,
 	gateFailureAdvice,
@@ -127,14 +138,23 @@ import {
 	windowUpdateCheck,
 	windowUpdateFailureAdvice,
 } from './release-window-update.mjs';
+import { FEED_DOMAIN, loadKey, signatureDocument } from './sign-release-manifest.mjs';
 
 const usage =
 	'Usage: node scripts/release-smoke-windows.mjs <install|uninstall> <artifacts> --logs <absolute directory>\n' +
 	'       node scripts/release-smoke-windows.mjs <command|leftovers> <artifacts>\n' +
+	'       node scripts/release-smoke-windows.mjs install-script <artifacts> --work <absolute new directory>\n' +
 	'       node scripts/release-smoke-windows.mjs npm <artifacts> --prefix <absolute new directory>\n' +
 	'       node scripts/release-smoke-windows.mjs update v<version> --release <assets address> --work <absolute new directory> [--stem <stem>] [--current <absolute folder>]\n' +
 	'       node scripts/release-smoke-windows.mjs gate v<older version> --release <assets address> --feed <absolute gate feed> --work <absolute new directory> [--stem <stem>]\n' +
 	'       node scripts/release-smoke-windows.mjs window-update <packaged Test window> --work <absolute new directory> [--diagnostics <absolute directory>]';
+const installScript = fileURLToPath(new URL('../apps/website/public/install.ps1', import.meta.url));
+const testSigningKey = fileURLToPath(
+	new URL(
+		'../apps/orchbee/src/cli/update/tests/fixtures/test-only-signing-key.pem',
+		import.meta.url,
+	),
+);
 // Each command a person runs gets this long; an install or a removal gets longer.
 const commandDeadline = 120_000;
 // A new terminal's first shell on a fresh machine gets this long to appear, and then to answer.
@@ -204,6 +224,7 @@ function readIdentity(artifacts) {
 		version,
 		stem,
 		release,
+		platform: manifest.platform,
 		displayName,
 		setup: path.join(artifacts, setups[0].name),
 		tarballs: entries
@@ -623,6 +644,91 @@ function uninstall(identity, logs) {
 	log(logTail(logFile, 20));
 }
 
+/**
+ * The website's install.ps1 against a local copy of the row's feed, as a remote install runs it: a
+ * script block with `-NoPath`, once in Windows PowerShell 5.1 and once in PowerShell 7, each into
+ * its own store root, data root and temporary folder under the work folder.
+ */
+function installScriptStep(identity, work) {
+	if (identity.platform !== updatePlatform) {
+		log(`install.ps1 installs ${updatePlatform} only, so ${identity.platform} has nothing to run.`);
+		return;
+	}
+	const served = path.join(work, 'served');
+	mkdirSync(served);
+	// The gate copy names the archive by its bare name, served beside it. The test key signs it,
+	// which install.ps1 accepts only from the test feed it is given.
+	const feed = gateFeed(
+		readFileSync(
+			path.join(identity.artifacts, feedName(identity.stem, identity.version, updatePlatform)),
+		),
+	);
+	writeFileSync(path.join(served, 'feed.json'), feed);
+	writeFileSync(
+		path.join(served, 'feed.json.sig'),
+		signatureDocument(feed, [loadKey(readFileSync(testSigningKey, 'utf8'))], FEED_DOMAIN),
+	);
+	const archive = `${identity.stem}-${identity.version}-${updatePlatform}.zip`;
+	copyFileSync(path.join(identity.artifacts, archive), path.join(served, archive));
+	const userPathBefore = userPath(identity);
+	const shells = [
+		['Windows PowerShell 5.1', system32(path.join('WindowsPowerShell', 'v1.0', 'powershell.exe'))],
+		['PowerShell 7', 'pwsh.exe'],
+	];
+	for (const [index, [name, shell]] of shells.entries()) {
+		const folder = path.join(work, `run-${index + 1}`);
+		const storeRoot = path.join(folder, 'store');
+		const temporary = path.join(folder, 'tmp');
+		mkdirSync(temporary, { recursive: true });
+		const env = {
+			...process.env,
+			ORCHBEE_INSTALL_DIR: storeRoot,
+			ORCHBEE_HOME: path.join(folder, 'home'),
+			ORCHBEE_INSTALL_PS1_FEED: pathToFileURL(path.join(served, 'feed.json')).href,
+			TEMP: temporary,
+			TMP: temporary,
+			OB_INSTALL_SCRIPT: installScript,
+		};
+		log(`> ${name}: install.ps1 -NoPath`);
+		expectStatus(
+			run(
+				shell,
+				[
+					'-NoLogo',
+					'-NoProfile',
+					'-NonInteractive',
+					'-Command',
+					'& ([scriptblock]::Create([System.IO.File]::ReadAllText($env:OB_INSTALL_SCRIPT))) -NoPath; exit $LASTEXITCODE',
+				],
+				{ env, deadline: setupDeadline },
+			),
+			0,
+			`install.ps1 in ${name}`,
+		);
+		const pointer = JSON.parse(readFileSync(path.join(storeRoot, 'active.json'), 'utf8'));
+		if (pointer?.active?.product !== identity.version || pointer?.extensions?.noPath !== true)
+			throw new StepFailure(
+				`active.json in ${storeRoot} must name ${identity.version} with noPath, not ${JSON.stringify(pointer)}`,
+			);
+		const client = path.join(storeRoot, 'versions', identity.version, `${identity.stem}.exe`);
+		expectVersion(identity, run(client, ['--version'], { env }), `${identity.stem}.exe --version`);
+		const launcher = path.join(storeRoot, 'bin', `${identity.stem}.exe`);
+		if (existsSync(launcher)) throw new StepFailure(`install.ps1 -NoPath left ${launcher}`);
+		if (userPath(identity) !== userPathBefore)
+			throw new StepFailure(
+				`install.ps1 -NoPath changed the user Path in ${identity.environmentKey}`,
+			);
+		const left = readdirSync(temporary);
+		if (left.length > 0)
+			throw new StepFailure(`install.ps1 left ${left.join(', ')} in its temporary folder`);
+		const running = processesIn(folder);
+		if (running.length > 0)
+			throw new StepFailure(`${running.length} processes still run from ${folder}`);
+		rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
+		log(`install.ps1 in ${name} installed ${identity.version}.`);
+	}
+}
+
 function npm(identity, prefix) {
 	if (!path.isAbsolute(prefix)) throw new UsageError('The npm prefix must be absolute');
 	if (existsSync(prefix)) throw new StepFailure(`Refusing to install into an existing ${prefix}`);
@@ -975,13 +1081,14 @@ function parseArguments(argv) {
 	const options = {};
 	for (let index = 0; index < rest.length; index += 2) {
 		const [option, value] = [rest[index], rest[index + 1]];
-		if (!['--logs', '--prefix'].includes(option) || value === undefined)
+		if (!['--logs', '--prefix', '--work'].includes(option) || value === undefined)
 			throw new UsageError(usage);
 		options[option.slice(2)] = value;
 	}
 	const needs = {
 		install: 'logs',
 		uninstall: 'logs',
+		'install-script': 'work',
 		npm: 'prefix',
 		command: null,
 		leftovers: null,
@@ -992,6 +1099,7 @@ function parseArguments(argv) {
 	if (given.length !== (allowed === null ? 0 : 1) || (allowed !== null && !given.includes(allowed)))
 		throw new UsageError(usage);
 	if (options.logs !== undefined && !path.isAbsolute(options.logs)) throw new UsageError(usage);
+	if (options.work !== undefined && !path.isAbsolute(options.work)) throw new UsageError(usage);
 	return { step, artifacts: path.resolve(artifacts), ...options };
 }
 
@@ -1026,6 +1134,12 @@ if (
 				install: () => install(identity, options.logs),
 				command: () => command(identity),
 				uninstall: () => uninstall(identity, options.logs),
+				'install-script': () => {
+					if (existsSync(options.work))
+						throw new StepFailure(`Refusing to work in an existing ${options.work}`);
+					mkdirSync(options.work, { recursive: true });
+					installScriptStep(identity, options.work);
+				},
 				npm: () => npm(identity, options.prefix),
 				leftovers: () => leftovers(identity),
 			};

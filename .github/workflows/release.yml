@@ -204,6 +204,9 @@ jobs:
       - name: Check the release artifacts
         run: node scripts/release-artifacts.mjs check "$env:RUNNER_TEMP\release-artifacts"
 
+      - name: Install the archive through install.ps1
+        run: node scripts/release-smoke-windows.mjs install-script "$env:RUNNER_TEMP\release-artifacts" --work "$env:RUNNER_TEMP\smoke-install-script"
+
       - name: Install silently
         run: node scripts/release-smoke-windows.mjs install "$env:RUNNER_TEMP\release-artifacts" --logs "$env:RUNNER_TEMP\smoke-logs"
 
@@ -1305,6 +1308,9 @@ jobs:
 
       - name: Check the release artifacts
         run: node scripts/release-artifacts.mjs check "$env:RUNNER_TEMP\release-artifacts"
+
+      - name: Install the archive through install.ps1
+        run: node scripts/release-smoke-windows.mjs install-script "$env:RUNNER_TEMP\release-artifacts" --work "$env:RUNNER_TEMP\smoke-install-script"
 
       - name: Install silently
         run: node scripts/release-smoke-windows.mjs install "$env:RUNNER_TEMP\release-artifacts" --logs "$env:RUNNER_TEMP\smoke-logs"
