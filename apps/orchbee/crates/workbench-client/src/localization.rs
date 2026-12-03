@@ -10,7 +10,7 @@ mod agent_confirmation;
 pub(crate) use agent_confirmation::ConfirmationAnswer;
 mod parameters;
 pub use parameters::Notice;
-pub(crate) use parameters::{BackendAction, PanelDirection};
+pub(crate) use parameters::{BackendAction, LaunchProfileName, PanelDirection};
 mod control_takeover;
 mod data_versions;
 pub(crate) use control_takeover::TakeoverStatus;

@@ -42,7 +42,7 @@ pub(crate) enum SettingsValue<'a> {
     Toggle(bool),
     Seconds(u64),
     ScrollbackMegabytes(String),
-    ProfileName(Option<&'a str>),
+    ProfileName(crate::localization::LaunchProfileName),
     SystemShell,
     CustomExecutable,
     Required,
@@ -54,10 +54,12 @@ pub(crate) enum SettingsValue<'a> {
 }
 
 /// Selected profile name/fallback only; no launch configuration or profile identity is retained.
+/// An unnamed profile is called by the kind of command it starts.
 #[derive(Clone, Copy)]
 pub(crate) enum SettingsProfileLabel<'a> {
     Text(&'a str),
-    SystemDefault,
+    SystemShell,
+    CustomExecutable,
 }
 
 /// The exact field rule selected by validation and current profile context.

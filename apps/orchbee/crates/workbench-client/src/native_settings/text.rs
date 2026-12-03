@@ -86,10 +86,17 @@ impl<'a> From<PageView<'a>> for SettingsDetail<'a> {
             if let Some((index, field)) = field
                 && let Some(profile) = page.values().launch_profiles.profiles.get(index)
             {
-                let name = match profile.name.as_deref() {
-                    Some(name) => SettingsProfileLabel::Text(name),
-                    None if profile.id == "system-default" => SettingsProfileLabel::SystemDefault,
-                    None => SettingsProfileLabel::Text(&profile.id),
+                let name = match (profile.name.as_deref(), &profile.command) {
+                    (Some(name), _) => SettingsProfileLabel::Text(name),
+                    (None, _) if profile.id != "system-default" => {
+                        SettingsProfileLabel::Text(&profile.id)
+                    }
+                    (None, UserLaunchCommand::SystemShell { .. }) => {
+                        SettingsProfileLabel::SystemShell
+                    }
+                    (None, UserLaunchCommand::CustomExecutable { .. }) => {
+                        SettingsProfileLabel::CustomExecutable
+                    }
                 };
                 let requirement = match field {
                     UserLaunchField::Name if profile.id == "system-default" => {
@@ -148,10 +155,10 @@ impl<'a> From<(PageView<'a>, Row)> for SettingsValue<'a> {
                 .iter()
                 .find(|p| p.id == values.launch_profiles.default_profile_id)
             {
-                Some(profile) => Self::ProfileName(profile.name.as_deref()),
+                Some(profile) => Self::ProfileName(profile.into()),
                 None => Self::Empty,
             },
-            Row::Profile | Row::ProfileName => Self::ProfileName(profile.name.as_deref()),
+            Row::Profile | Row::ProfileName => Self::ProfileName(profile.into()),
             Row::CommandType => match &profile.command {
                 UserLaunchCommand::SystemShell { .. } => Self::SystemShell,
                 UserLaunchCommand::CustomExecutable { .. } => Self::CustomExecutable,

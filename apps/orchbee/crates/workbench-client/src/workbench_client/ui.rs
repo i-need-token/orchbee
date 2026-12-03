@@ -426,10 +426,7 @@ impl<'a> WorkbenchClientView<'a> {
         // the executable, so a Tab created elsewhere never claims a profile identity.
         Some(match (state.launch_description(panel), observed) {
             (Some(description), _) => LaunchFailure {
-                profile: description
-                    .profile_name
-                    .as_deref()
-                    .map_or(LaunchProfile::SystemDefault, LaunchProfile::Named),
+                profile: LaunchProfile::Saved(&description.profile),
                 executable: description.executable.as_deref(),
             },
             (None, Some(observed)) => LaunchFailure {
@@ -707,6 +704,7 @@ impl<'a> WorkbenchClientView<'a> {
         metadata.or_else(|| self.presentation_fallback(panel, panel.primary()))
     }
 
+    /// The name a Panel's terminal shows, else its place among the Panel's terminals.
     pub(crate) fn presentation_label(
         &self,
         panel: &'a super::ClientPanel,
@@ -718,15 +716,16 @@ impl<'a> WorkbenchClientView<'a> {
                 locale.panel_terminal_label(
                     panel
                         .presentation_index(member.presentation_id())
-                        .unwrap_or_default()
-                        + 1,
-                    member.presentation_label().as_str(),
+                        .unwrap_or_default(),
                 )
             },
             |name| locale.chrome_name(name),
         )
     }
 
+    /// The Presentation's custom label, then the title its program set, then the program it
+    /// launched, as the GUI names each terminal of a Panel; a creation label names none of them,
+    /// so two children running one program both show its name.
     fn presentation_display_name(
         &self,
         panel: &'a super::ClientPanel,
@@ -743,18 +742,7 @@ impl<'a> WorkbenchClientView<'a> {
                     .map(|title| ChromeName::Text(title.as_str())),
                 _ => None,
             })
-            .or_else(|| {
-                let child = member.presentation_id() != panel.presentation_id();
-                self.presentation_fallback(panel, member)
-                    .filter(|name| {
-                        !child || !matches!(name, ChromeName::Program { command: None, .. })
-                    })
-                    .or_else(|| {
-                        let label = member.presentation_label().as_str();
-                        (child && label.parse::<usize>().is_err())
-                            .then_some(ChromeName::Text(label))
-                    })
-            })
+            .or_else(|| self.presentation_fallback(panel, member))
     }
 
     fn presentation_name(
@@ -3636,7 +3624,7 @@ impl WorkbenchClientUi {
             return (None, None);
         };
         let description = crate::workbench_state::LaunchDescription {
-            profile_name: profile.name.clone(),
+            profile: profile.into(),
             executable: Some(launch.executable().to_owned()),
         };
         (Some(launch), Some(description))

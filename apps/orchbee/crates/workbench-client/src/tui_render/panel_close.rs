@@ -22,11 +22,12 @@ pub(super) struct PanelModalDraw {
 
 /// The localized decision a Panel close presents, resolved before geometry.
 struct PanelCloseCopy {
-    target: String,
-    tab: String,
+    title: String,
+    /// The closed Panel and its Tab, as target and context rows. A child terminal's question
+    /// names the terminal itself and has neither, as the GUI asks it.
+    target: Option<(String, String)>,
     dissolves_tab: bool,
     consequence: String,
-    child: bool,
 }
 
 pub(super) fn render(
@@ -36,20 +37,24 @@ pub(super) fn render(
     theme: &Theme,
     hits: &mut HitMapBuilder,
 ) -> PanelModalDraw {
+    let (title, target) = match confirmation.child_name(locale) {
+        Some(name) => (locale.child_terminal_close_title(&name), None),
+        None => (
+            locale.panel_close_title().to_owned(),
+            Some((
+                locale.panel_close_target(
+                    confirmation.panel_position(),
+                    &confirmation.panel_label(locale),
+                ),
+                locale.panel_close_tab(&confirmation.tab_label(locale)),
+            )),
+        ),
+    };
     let copy = PanelCloseCopy {
-        target: if confirmation.is_child() {
-            crate::terminal_text::sanitize_terminal_text(&confirmation.panel_label(locale))
-                .into_owned()
-        } else {
-            locale.panel_close_target(
-                confirmation.panel_position(),
-                &confirmation.panel_label(locale),
-            )
-        },
-        tab: locale.panel_close_tab(&confirmation.tab_label(locale)),
+        title,
+        target,
         dissolves_tab: confirmation.dissolves_tab(),
         consequence: locale.close_warning(confirmation.impact()),
-        child: confirmation.is_child(),
     };
     render_prepared(frame, locale, confirmation.token(), &copy, theme, hits)
 }
@@ -63,11 +68,14 @@ fn render_prepared(
     theme: &Theme,
     hits: &mut HitMapBuilder,
 ) -> PanelModalDraw {
-    let mut rows = vec![
-        DialogRow::Target(copy.target.as_str().into()),
-        DialogRow::Context(copy.tab.as_str().into()),
-        DialogRow::Blank,
-    ];
+    let mut rows = Vec::new();
+    if let Some((target, tab)) = &copy.target {
+        rows.extend([
+            DialogRow::Target(target.as_str().into()),
+            DialogRow::Context(tab.as_str().into()),
+            DialogRow::Blank,
+        ]);
+    }
     if copy.dissolves_tab {
         rows.push(DialogRow::Prose(locale.panel_close_last_panel().into()));
     }
@@ -92,11 +100,7 @@ fn render_prepared(
         .focused(true),
     ];
     let dialog = Dialog {
-        title: if copy.child {
-            locale.child_terminal_close_title()
-        } else {
-            locale.panel_close_title()
-        },
+        title: &copy.title,
         class: DialogClass::Narrow,
         rows,
         footer: DialogFooter::Actions(&actions),

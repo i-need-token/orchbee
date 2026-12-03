@@ -10,9 +10,11 @@ const TOKEN: PanelCloseConfirmationToken = PanelCloseConfirmationToken::for_test
 
 fn copy(locale: Locale) -> PanelCloseCopy {
     PanelCloseCopy {
-        child: false,
-        target: locale.panel_close_target(2, "git"),
-        tab: locale.panel_close_tab("build"),
+        title: locale.panel_close_title().to_owned(),
+        target: Some((
+            locale.panel_close_target(2, "git"),
+            locale.panel_close_tab("build"),
+        )),
         dissolves_tab: true,
         consequence: locale.close_warning(CloseImpact {
             running: 1,
@@ -72,12 +74,13 @@ fn panel_close_confirmation_is_centered_and_localized_with_the_primary_last() {
         assert_eq!(draw.area.x, (100 - draw.area.width) / 2);
         assert_eq!(draw.area.y, (30 - draw.area.height) / 2);
         let copy = copy(locale);
+        let (target, tab) = copy.target.as_ref().unwrap();
         for expected in [
             title,
             cancel,
             primary,
-            &copy.target,
-            &copy.tab,
+            target,
+            tab,
             &copy.consequence,
             locale.panel_close_last_panel(),
         ] {

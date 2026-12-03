@@ -85,16 +85,14 @@ impl Locale {
         }
     }
 
-    pub(crate) fn panel_terminal_label(
-        self,
-        position: usize,
-        label: &str,
-    ) -> std::borrow::Cow<'static, str> {
-        match (self, position) {
-            (Self::EnUs, 1) => "Main terminal".into(),
-            (Self::ZhCn, 1) => "主终端".into(),
-            (Self::EnUs, _) => format!("Terminal {label}").into(),
-            (Self::ZhCn, _) => format!("终端 {label}").into(),
+    /// A Panel's terminal by its place among the Panel's terminals, from 0: the Main terminal,
+    /// else a child counted from 1 in their current order, as the GUI locates a child terminal.
+    pub(crate) fn panel_terminal_label(self, index: usize) -> std::borrow::Cow<'static, str> {
+        match (self, index) {
+            (Self::EnUs, 0) => "Main terminal".into(),
+            (Self::ZhCn, 0) => "主终端".into(),
+            (Self::EnUs, child) => format!("Terminal {child}").into(),
+            (Self::ZhCn, child) => format!("终端 {child}").into(),
         }
     }
 
@@ -137,13 +135,19 @@ impl Locale {
         }
     }
 
-    /// Saved names are user data; the missing built-in name is localized here.
-    pub(crate) fn launch_profile_label(self, name: Option<&str>) -> String {
-        crate::terminal_text::sanitize_terminal_text(name.unwrap_or(match self {
-            Self::EnUs => "System default",
-            Self::ZhCn => "系统默认",
-        }))
-        .into_owned()
+    /// A saved launch profile's name, which is user data, else the kind of command it starts, as
+    /// the GUI names it.
+    pub(crate) fn launch_profile_label(self, profile: &super::LaunchProfileName) -> String {
+        use super::LaunchProfileName;
+        match (self, profile) {
+            (_, LaunchProfileName::Named(name)) => {
+                crate::terminal_text::sanitize_terminal_text(name).into_owned()
+            }
+            (Self::EnUs, LaunchProfileName::SystemShell) => "System shell".to_owned(),
+            (Self::ZhCn, LaunchProfileName::SystemShell) => "系统 Shell".to_owned(),
+            (Self::EnUs, LaunchProfileName::CustomExecutable) => "Custom executable".to_owned(),
+            (Self::ZhCn, LaunchProfileName::CustomExecutable) => "自定义可执行文件".to_owned(),
+        }
     }
     pub(crate) const fn menu_back_button(self) -> &'static str {
         match self {

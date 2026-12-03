@@ -186,8 +186,7 @@ pub enum DisplayRetirement {
 
 /// Display context for one local notice; it retains no executable text or launch authority.
 pub(crate) enum NoticeContext {
-    /// A missing name is the localized built-in System default label.
-    LaunchProfile(Option<String>),
+    LaunchProfile(super::super::LaunchProfileName),
     ConfiguredCommand(String),
     /// The command or path of a confirmation Orchbee answered.
     Confirmation(String),
@@ -203,8 +202,7 @@ pub(crate) struct LaunchFailure<'a> {
 /// Display-only profile description for a failed terminal launch.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum LaunchProfile<'a> {
-    Named(&'a str),
-    SystemDefault,
+    Saved(&'a super::super::LaunchProfileName),
     Unknown,
 }
 

@@ -215,7 +215,7 @@ impl Locale {
     fn with_notice_context(self, message: &str, context: &NoticeContext) -> String {
         match context {
             NoticeContext::LaunchProfile(name) => {
-                format!("{message} · {}", self.launch_profile_label(name.as_deref()))
+                format!("{message} · {}", self.launch_profile_label(name))
             }
             NoticeContext::ConfiguredCommand(id) => format!(
                 "{} · {message}",

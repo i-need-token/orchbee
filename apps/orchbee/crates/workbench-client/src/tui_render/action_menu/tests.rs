@@ -419,9 +419,9 @@ fn saved_launch_rows_localize_names_and_keep_existing_menu_geometry_and_cancel()
                             .filter(|character| !character.is_whitespace())
                             .collect();
                         let system: String = locale
-                            .launch_profile_label(
-                                UserLaunchProfiles::default().profiles[0].name.as_deref(),
-                            )
+                            .launch_profile_label(&crate::localization::LaunchProfileName::from(
+                                &UserLaunchProfiles::default().profiles[0],
+                            ))
                             .chars()
                             .filter(|character| !character.is_whitespace())
                             .collect();

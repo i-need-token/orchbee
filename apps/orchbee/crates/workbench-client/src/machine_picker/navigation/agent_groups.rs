@@ -133,5 +133,5 @@ pub(crate) fn main_label(main: &MainTerminal, locale: crate::localization::Local
                     .into_owned(),
             )
         })
-        .unwrap_or_else(|| locale.panel_terminal_label(1, "").into_owned())
+        .unwrap_or_else(|| locale.panel_terminal_label(0).into_owned())
 }

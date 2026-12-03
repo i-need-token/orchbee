@@ -351,7 +351,7 @@ fn single_terminal_chrome_keeps_settings_in_the_sidebar_and_matches_the_live_geo
                         .collect();
                     assert!(
                         row.replace(' ', "")
-                            .contains(&locale.panel_terminal_label(1, "").replace(' ', "")),
+                            .contains(&locale.panel_terminal_label(0).replace(' ', "")),
                         "terminal title: {row}"
                     );
                     assert!(

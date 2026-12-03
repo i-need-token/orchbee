@@ -66,6 +66,8 @@ pub(crate) struct PanelCloseSelection {
     panel_label: String,
     tab_label: WorkbenchLabel,
     panel_position: usize,
+    /// The closed child's place among its Panel's terminals when the question opened.
+    child_index: Option<usize>,
     tab_position: usize,
     binding: Option<ClientTerminalBinding>,
     dissolves_tab: bool,
@@ -106,6 +108,10 @@ impl<'a> PanelCloseConfirmationView<'a> {
     }
     pub(crate) const fn panel_position(&self) -> usize {
         self.confirmation.selection.panel_position
+    }
+    /// The closed child's place among its Panel's terminals when the question opened.
+    pub(crate) const fn child_index(&self) -> Option<usize> {
+        self.confirmation.selection.child_index
     }
     #[cfg(test)]
     pub(crate) const fn tab_position(&self) -> usize {
@@ -253,6 +259,7 @@ impl WorkbenchClientState {
             tab_label: WorkbenchLabel::parse(&tab.display_label(selected.index()))
                 .map_err(|_| PanelCloseStateError::Busy)?,
             panel_position: selected.panel_index() + 1,
+            child_index: child.and_then(|id| panel.presentation_index(id)),
             tab_position: selected.index() + 1,
             binding: self.selected_presentation(panel).binding().cloned(),
             dissolves_tab: child.is_none() && tab.panel_count() == 1,

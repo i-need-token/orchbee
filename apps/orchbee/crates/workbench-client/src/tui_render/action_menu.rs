@@ -1703,7 +1703,8 @@ fn action_label(
     if let MenuAction::NewTabWithProfile(profile) | MenuAction::NewChildTerminal(Some(profile)) =
         action
     {
-        let name = locale.launch_profile_label(profile.name.as_deref());
+        let name =
+            locale.launch_profile_label(&crate::localization::LaunchProfileName::from(&**profile));
         // The new-Tab button's own menu lists only the profile each row opens.
         return if matches!(
             source,

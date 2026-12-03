@@ -12,7 +12,7 @@ use crate::workbench_projection::ValidatedCreatedProjection;
 /// Safe creation facts for failure feedback; arguments and environment are never retained here.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct LaunchDescription {
-    pub(crate) profile_name: Option<String>,
+    pub(crate) profile: crate::localization::LaunchProfileName,
     pub(crate) executable: Option<String>,
 }
 

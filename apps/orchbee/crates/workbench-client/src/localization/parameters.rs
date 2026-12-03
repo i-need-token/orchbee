@@ -87,3 +87,23 @@ pub enum Notice {
     /// queue overflowed or its bounded wait expired.
     PointerInputDropped,
 }
+
+/// What a saved launch profile is called: its name, else the kind of command it starts, as both
+/// Clients call an unnamed one. It keeps no command text.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum LaunchProfileName {
+    Named(String),
+    SystemShell,
+    CustomExecutable,
+}
+
+impl From<&orchbee_workbench_protocol::UserLaunchProfile> for LaunchProfileName {
+    fn from(profile: &orchbee_workbench_protocol::UserLaunchProfile) -> Self {
+        use orchbee_workbench_protocol::UserLaunchCommand;
+        match (&profile.name, &profile.command) {
+            (Some(name), _) => Self::Named(name.clone()),
+            (None, UserLaunchCommand::SystemShell { .. }) => Self::SystemShell,
+            (None, UserLaunchCommand::CustomExecutable { .. }) => Self::CustomExecutable,
+        }
+    }
+}

@@ -30,10 +30,12 @@ impl Locale {
         }
     }
 
-    pub(crate) const fn child_terminal_close_title(self) -> &'static str {
+    /// The question that closes one child terminal, which it names as its Panel shows it.
+    pub(crate) fn child_terminal_close_title(self, name: &str) -> String {
+        let name = crate::terminal_text::sanitize_terminal_text(name);
         match self {
-            Self::EnUs => "Close child terminal?",
-            Self::ZhCn => "关闭子终端？",
+            Self::EnUs => format!("Close child terminal {name}?"),
+            Self::ZhCn => format!("关闭子终端 {name}？"),
         }
     }
 

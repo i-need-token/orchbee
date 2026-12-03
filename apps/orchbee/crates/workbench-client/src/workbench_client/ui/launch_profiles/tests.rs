@@ -277,7 +277,12 @@ fn failed_default_and_one_shot_launches_keep_their_exact_created_presentation_de
         let created_panel = state.cache().tabs()[2].panel(0).unwrap();
         let view = ui.view();
         let failure = view.launch_failure(created_panel).unwrap();
-        assert_eq!(failure.profile, LaunchProfile::Named(&expected_name));
+        assert_eq!(
+            failure.profile,
+            LaunchProfile::Saved(&crate::localization::LaunchProfileName::Named(
+                expected_name.clone()
+            ))
+        );
         assert_eq!(failure.executable, Some(expected_executable.as_str()));
         for locale in [Locale::EnUs, Locale::ZhCn] {
             let text = locale.terminal_launch_failure(failure);
@@ -289,24 +294,25 @@ fn failed_default_and_one_shot_launches_keep_their_exact_created_presentation_de
 }
 
 #[test]
-fn unknown_launch_profile_is_distinct_from_known_system_default_in_both_locales() {
-    use crate::localization::LaunchFailure;
+fn unknown_launch_profile_is_distinct_from_the_known_unnamed_profile_in_both_locales() {
+    use crate::localization::{LaunchFailure, LaunchProfileName};
     use crate::workbench_client::LaunchProfile;
-    for (locale, unknown_name, system_name, obsolete_guidance) in [
+    for (locale, unknown_name, obsolete_guidance) in [
         (
             Locale::EnUs,
             "Launch profile: Unknown",
-            "System default",
             "repair the default program",
         ),
-        (Locale::ZhCn, "启动配置：未知", "系统默认", "修复默认程序"),
+        (Locale::ZhCn, "启动配置：未知", "修复默认程序"),
     ] {
+        let system_name = locale.launch_profile_label(&LaunchProfileName::SystemShell);
+        let system_name = system_name.as_str();
         let unknown = locale.terminal_launch_failure(LaunchFailure {
             profile: LaunchProfile::Unknown,
             executable: None,
         });
         let known = locale.terminal_launch_failure(LaunchFailure {
-            profile: LaunchProfile::SystemDefault,
+            profile: LaunchProfile::Saved(&LaunchProfileName::SystemShell),
             executable: None,
         });
         assert!(unknown.contains(unknown_name));

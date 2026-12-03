@@ -193,9 +193,7 @@ impl Locale {
                 Self::ZhCn => format!("{value} 秒"),
             },
             SettingsValue::ScrollbackMegabytes(value) => format!("{value} MB"),
-            SettingsValue::ProfileName(name) => name
-                .unwrap_or_else(|| self.setting("System default", "系统默认"))
-                .into(),
+            SettingsValue::ProfileName(name) => self.launch_profile_label(&name),
             SettingsValue::SystemShell => self.setting("System shell", "系统 Shell").into(),
             SettingsValue::CustomExecutable => {
                 self.setting("Custom executable", "自定义可执行文件").into()
@@ -243,12 +241,15 @@ impl Locale {
         match detail.into() {
             SettingsDetail::Field { name, requirement } => {
                 let name = match name {
-                    SettingsProfileLabel::Text(name) => name,
-                    SettingsProfileLabel::SystemDefault => {
-                        self.setting("System default", "系统默认")
+                    SettingsProfileLabel::Text(name) => sanitize_terminal_text(name).into_owned(),
+                    SettingsProfileLabel::SystemShell => {
+                        self.launch_profile_label(&super::LaunchProfileName::SystemShell)
+                    }
+                    SettingsProfileLabel::CustomExecutable => {
+                        self.launch_profile_label(&super::LaunchProfileName::CustomExecutable)
                     }
                 };
-                let name = truncate_display(&sanitize_terminal_text(name), 18, "…");
+                let name = truncate_display(&name, 18, "…");
                 let requirement = match requirement {
                     SettingsFieldRequirement::SystemName => self.setting(
                         "Name: max 512 UTF-8 bytes; trim spaces; blank uses system name.",

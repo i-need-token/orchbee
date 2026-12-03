@@ -679,7 +679,8 @@ fn the_panel_route_and_hidden_presentations_decide_from_the_real_facts() {
 
 #[test]
 fn the_child_terminal_menu_creates_a_shell_and_confirms_only_that_childs_close() {
-    const CHILD_DIALOG: &str = "Close child terminal?";
+    // The question names the child; the row that asks it ends in an ellipsis instead.
+    const CHILD_DIALOG: &str = "Close child terminal ";
     let (mut driver, _) = Driver::start("orchbee-child-terminal-menu-", "child menu");
     let initial = driver.tabs("child menu");
     let main = initial[0]["root"]["primaryPresentation"]["presentationId"].clone();
@@ -701,10 +702,10 @@ fn the_child_terminal_menu_creates_a_shell_and_confirms_only_that_childs_close()
         driver.click(column, row);
     };
     click_label(&mut driver, "+ Child terminal");
-    click_label(&mut driver, "System default");
+    click_label(&mut driver, "System shell");
     driver.await_screen("the selected child and its prompt", |screen| {
         let title = screen.lines().next().unwrap_or_default();
-        title.contains("[2/2]") && title.contains("Terminal 2") && screen.contains("PS ")
+        title.contains("[2/2]") && screen.contains("PS ")
     });
     let current = driver.tabs("child menu");
     let children = current[0]["root"]["childPresentations"].as_array().unwrap();
@@ -723,13 +724,7 @@ fn the_child_terminal_menu_creates_a_shell_and_confirms_only_that_childs_close()
     driver.assert_asks_and_cancel("the running child", CHILD_DIALOG);
     assert_eq!(driver.tabs("child menu"), current);
     close_child(&mut driver);
-    driver.await_screen(CHILD_DIALOG, |screen| {
-        screen.contains(CHILD_DIALOG)
-            && screen
-                .lines()
-                .skip(1)
-                .any(|line| line.contains("Terminal 2"))
-    });
+    driver.await_screen(CHILD_DIALOG, |screen| screen.contains(CHILD_DIALOG));
     driver.control.input(b"\r");
     driver.await_screen("the main terminal after the child closes", |screen| {
         let title = screen.lines().next().unwrap_or_default();

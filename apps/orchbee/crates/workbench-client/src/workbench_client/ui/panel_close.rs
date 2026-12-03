@@ -20,6 +20,8 @@ pub(crate) struct PanelCloseConfirmationView<'a> {
     impact: crate::localization::CloseImpact,
     tab: Option<super::ClientTabView<'a>>,
     panel_name: Option<crate::terminal_title::ChromeName<'a>>,
+    /// The closed child's place among its Panel's terminals, live or else as the question opened.
+    child_index: Option<usize>,
 }
 
 impl<'a> PanelCloseConfirmationView<'a> {
@@ -30,16 +32,22 @@ impl<'a> PanelCloseConfirmationView<'a> {
     pub(crate) const fn token(&self) -> PanelCloseConfirmationToken {
         self.inner.token()
     }
+    /// The closed child terminal's name as its Panel shows it; `None` while the question closes
+    /// the whole Panel.
+    pub(crate) fn child_name(
+        &self,
+        locale: crate::localization::Locale,
+    ) -> Option<std::borrow::Cow<'a, str>> {
+        let index = self.child_index?;
+        Some(self.panel_name.map_or_else(
+            || locale.panel_terminal_label(index),
+            |name| locale.chrome_name(name),
+        ))
+    }
     pub(crate) fn panel_label(
         &self,
         locale: crate::localization::Locale,
     ) -> std::borrow::Cow<'a, str> {
-        if self.is_child() {
-            return self.panel_name.map_or_else(
-                || locale.panel_terminal_label(2, self.inner.panel_label()),
-                |name| locale.chrome_name(name),
-            );
-        }
         if self.tab.is_some() {
             super::panel_label(self.panel_name, self.inner.panel_position(), locale)
         } else {
@@ -54,9 +62,6 @@ impl<'a> PanelCloseConfirmationView<'a> {
     }
     pub(crate) const fn panel_position(&self) -> usize {
         self.inner.panel_position()
-    }
-    pub(crate) fn is_child(&self) -> bool {
-        self.inner.child().is_some()
     }
     pub(crate) const fn dissolves_tab(&self) -> bool {
         self.inner.dissolves_tab()
@@ -78,23 +83,28 @@ impl<'a> WorkbenchClientView<'a> {
         let inner = state.panel_close_confirmation()?;
         let impact = state.panel_close_impact(&|pane| self.pane_settled(pane))?;
         let tab = self.tab_by_id(inner.tab_id());
-        let panel_name = tab.as_ref().and_then(|tab| {
-            let panel = (0..tab.panel_count())
+        let panel = tab.as_ref().and_then(|tab| {
+            (0..tab.panel_count())
                 .filter_map(|index| tab.panel(index))
-                .find(|panel| panel.panel_id() == inner.panel_id())?;
-            match inner.child() {
-                Some(child) => {
-                    let member = panel.presentation(panel.presentation_index(child)?)?;
-                    self.presentation_display_name(panel, member)
-                }
-                None => self.panel_name(panel),
+                .find(|panel| panel.panel_id() == inner.panel_id())
+        });
+        let live_child = inner
+            .child()
+            .zip(panel)
+            .and_then(|(child, panel)| panel.presentation_index(child));
+        let panel_name = panel.and_then(|panel| match inner.child() {
+            Some(_) => {
+                let member = panel.presentation(live_child?)?;
+                self.presentation_display_name(panel, member)
             }
+            None => self.panel_name(panel),
         });
         Some(PanelCloseConfirmationView {
             inner,
             impact,
             tab,
             panel_name,
+            child_index: inner.child().and(live_child.or(inner.child_index())),
         })
     }
 }

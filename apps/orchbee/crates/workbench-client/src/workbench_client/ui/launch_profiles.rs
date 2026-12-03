@@ -62,7 +62,7 @@ impl WorkbenchClientUi {
         profile: &UserLaunchProfile,
     ) -> ClientActionDisposition {
         self.command_notice
-            .set_context(NoticeContext::LaunchProfile(profile.name.clone()));
+            .set_context(NoticeContext::LaunchProfile(profile.into()));
         // A removed or edited profile cannot be silently replaced by the new default.
         let launch = self.saved_launch_profile(profile);
         let Some(launch) = launch.filter(|_| !self.view().no_current_workspace()) else {
@@ -73,7 +73,7 @@ impl WorkbenchClientUi {
             return ClientActionDisposition::KeepNavigator;
         };
         let description = crate::workbench_state::LaunchDescription {
-            profile_name: profile.name.clone(),
+            profile: profile.into(),
             executable: Some(launch.executable().to_owned()),
         };
         let disposition = self.create_tab_launch(None, Some(launch), Some(description), None);

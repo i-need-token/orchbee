@@ -130,7 +130,8 @@ mode's word. A key row is always disabled, because it works in keyboard copy mod
 has the keyboard, or only as a key; it shows no reason, and choosing one changes nothing. A copy key
 that needs the clipboard, and the sidebar's search key without sidebar search, are hidden as their
 keys are. The new-Tab submenu retains quick default creation and also lists the confirmed device
-launch profiles, including System default. Each saved choice names its profile and creates one Tab
+launch profiles, calling one without a name by the command it starts, System shell or Custom
+executable, as the GUI does. Each saved choice names its profile and creates one Tab
 with that profile's literal executable and arguments; it never changes the shared default. System
 shell uses the native system-shell resolver only after the current origin establishes a direct local
 Session, independently of the configured default profile. A remote or unknown origin refuses that

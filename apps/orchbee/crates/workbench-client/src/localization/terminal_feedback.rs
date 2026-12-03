@@ -108,9 +108,7 @@ impl Locale {
     ) -> String {
         use crate::localization::LaunchProfile;
         let name = match (self, failure.profile) {
-            (_, LaunchProfile::Named(name)) => crate::terminal_text::sanitize_terminal_text(name),
-            (Self::EnUs, LaunchProfile::SystemDefault) => "System default".into(),
-            (Self::ZhCn, LaunchProfile::SystemDefault) => "系统默认".into(),
+            (_, LaunchProfile::Saved(profile)) => self.launch_profile_label(profile),
             (Self::EnUs, LaunchProfile::Unknown) => "Unknown".into(),
             (Self::ZhCn, LaunchProfile::Unknown) => "未知".into(),
         };

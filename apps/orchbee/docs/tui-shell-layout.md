@@ -387,12 +387,13 @@ It is disjoint from the content, title and split-divider hit regions. A one-colu
 the gutter; a track shorter than two rows has no thumb. Split leaves and maximized Panels use the same
 content-width deduction in native geometry, drawing, input coordinates and layout queries.
 Leaf titles sit on the frame or divider line above each leaf, after one rule cell, so they take no
-terminal row. They prefer custom metadata, then the stable creation label. Numeric creation labels
-use the localized Terminal prefix and never a current layout ordinal. A reported Agent's state glyph
-leads the title and an unread dot follows it. The focused title uses the bold focus accent without a
+terminal row. They name the Panel as [Panel labels](native-panel-labels.md#client-projection)
+describe. A shown child follows that name after `›`, named as the GUI's bottom bar names it: its
+custom label, the title its program set, then the program it launched. Only a child with none of
+these shows `Terminal N`, its place among the Panel's children from 1; a creation label names no
+terminal. A reported Agent's state glyph leads the title and an unread dot follows it. The focused title uses the bold focus accent without a
 marker; its complete perimeter is emphasized after divider glyphs are painted, including shared
 edges, and every title paints after that emphasis. Sidebar navigation suppresses terminal focus cues.
-A shown child follows the main terminal's name in the title, separated by `›`.
 Multiple-Presentation arrows and their count end the leaf's title line in split and maximized views.
 A bare pane uses the selector at the end of the top strip. Selectors on a divider line take pointer precedence
 over that divider; other title cells keep the divider's drag target. A pointer resting on a title's
@@ -442,8 +443,9 @@ Tab, unless a single profile is all it would hold. The profile menu
 retains the same exact `DrawnTabCreate` context proof. See [Tab menus](native-tab-groups.md#pointer-arrangement-and-menu-navigation).
 
 With one Tab, the horizontal strip instead names the focused Panel's shown terminal and Agent,
-when present. A child without an explicit or program-set title shows its creation label, which
-distinguishes multiple shells using the same program. The strip offers **+ Child terminal** and
+when present, as `main › child` while a child shows. Terminals are named as in leaf titles, so two
+children running one shell both read, for example, `Zsh`, and the `[n/m]` position tells them
+apart. The strip offers **+ Child terminal** and
 **+ Tab** through their creation menus. A right
 press on the shown name opens the Tab menu. Two or more Tabs use the usual strip. Mobile uses
 the existing vertical Tab list and reaches child actions through Actions.

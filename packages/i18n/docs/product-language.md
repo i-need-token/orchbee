@@ -80,7 +80,9 @@ A person who uses Windows Terminal, iTerm2, Ghostty or the VS Code terminal ever
 | What Type here does, when the holder is not known | Send your typing to this terminal. | 把键盘输入发到这个终端。 | Take control、接管         |
 | A view smaller than the terminal                  | Only part is shown                 | 只显示了一部分           | Live crop、实时裁切        |
 | A Panel's first terminal                          | Main terminal                      | 主终端                   | Primary terminal           |
-| A Panel's further terminals                       | Terminal N                         | 终端 N                   | Child terminal、子终端     |
+| A Panel's further terminals                       | Child terminal                     | 子终端                   | Secondary terminal、副终端 |
+| One child terminal                                | Its terminal's title               | 终端的标题               | Its creation number        |
+| A child terminal's place, in a location           | Terminal N                         | 终端 N                   | Child terminal N、子终端 N |
 | Fill the Tab with one Panel, and undo it          | Maximize / Restore                 | 最大化 / 还原            | Toggle maximization, zoom  |
 | Remove a Project, keep its Workspaces             | Ungroup                            | 取消分组                 | Dissolve、解散             |
 | Sidebar heading over Workspaces without a Project | Workspaces                         | 工作区                   | Recents、最近              |
