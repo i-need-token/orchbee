@@ -47,6 +47,7 @@ import type {
 	WorkbenchTerminalFontSizeChangeCallback,
 } from '../types/workbench-host-actions';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
+import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
 import { WORKBENCH_SEARCH_FILTERS, type WorkbenchSearchFilter } from '../types/workbench-search';
 import type { WorkbenchSearchProviderArgumentPicker } from '../types/workbench-search-provider';
 import type {
@@ -148,7 +149,10 @@ import {
 	type WorkbenchAuthorityNoticeView,
 } from './useWorkbenchAuthorityNotice';
 import { useWorkbenchFocusRouting } from './useWorkbenchFocusRouting';
-import { useWorkbenchNewTabChoices } from './useWorkbenchNewTabChoices';
+import {
+	type WorkbenchNewTerminalsElsewhere,
+	useWorkbenchNewTabChoices,
+} from './useWorkbenchNewTabChoices';
 import type { WorkbenchTerminalFocusRequest } from '../model/resolveWorkbenchFocusTarget';
 import {
 	useWorkbenchShortcuts,
@@ -422,6 +426,9 @@ export interface WorkbenchView {
 
 const NO_SCOPED_SHORTCUT_BINDINGS: readonly WorkbenchScopedShortcutBinding[] = Object.freeze([]);
 
+/** How a level's machine names this computer. */
+const THIS_COMPUTER = 'local';
+
 interface UseWorkbenchOptions {
 	readonly actionRuntime: ActionRuntime;
 	readonly agentObservationSource?: WorkbenchAgentSource | undefined;
@@ -442,6 +449,8 @@ interface UseWorkbenchOptions {
 	readonly onSettings: WorkbenchHostActionCallback | undefined;
 	readonly onShortcuts?: WorkbenchHostActionCallback | undefined;
 	readonly onTerminalFontSizeChange?: WorkbenchTerminalFontSizeChangeCallback | undefined;
+	/** Where the Session's levels run, where remote nodes run and a machine is saved. */
+	readonly otherMachines?: WorkbenchOtherMachines | undefined;
 	readonly projectFolderAcquisition?: WorkbenchProjectFolderAcquisition | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	/**
@@ -472,6 +481,7 @@ export function useWorkbench({
 	onSettings,
 	onShortcuts,
 	onTerminalFontSizeChange,
+	otherMachines,
 	projectFolderAcquisition,
 	projectWorkspaceRuntime,
 	searchOffered,
@@ -930,6 +940,37 @@ export function useWorkbench({
 	const createTabWithProfile = useMemoizedFn((profile: UserLaunchProfile) => {
 		actions.invoke(WORKBENCH_ACTION_IDS.createTerminal, { groupId: null, profile }, 'context-menu');
 	});
+	const createDefaultTab = useMemoizedFn(() => {
+		actions.invoke(WORKBENCH_ACTION_IDS.createTerminal, { groupId: null }, 'context-menu');
+	});
+	const readMachineLevels = () => otherMachines?.getSnapshot().placement?.levels ?? null;
+	const machineLevels = React.useSyncExternalStore(
+		otherMachines?.subscribe ?? subscribeToNothing,
+		readMachineLevels,
+		readMachineLevels,
+	);
+	const activeWorkspaceId =
+		projectWorkspaceState.activeLocation.kind === 'workspace'
+			? projectWorkspaceState.activeLocation.workspaceId
+			: null;
+	// A new Tab runs on its Workspace's machine, and a child terminal on its Panel's main terminal's.
+	const newTerminalsElsewhere = React.useMemo((): WorkbenchNewTerminalsElsewhere => {
+		const elsewhere = (machine: string | undefined): boolean =>
+			machine !== undefined && machine !== THIS_COMPUTER;
+		return {
+			child: (panelId) => {
+				const context = projectWorkspaceRuntime.getActiveTerminalContext();
+				for (const tab of context?.panelWorkspaceStore.getSnapshot().tabs ?? []) {
+					const panel = findPanel(tab.root, panelId);
+					if (panel !== null) {
+						return elsewhere(machineLevels?.terminals[panel.primaryPresentation.presentationId]);
+					}
+				}
+				return false;
+			},
+			tab: activeWorkspaceId !== null && elsewhere(machineLevels?.workspaces[activeWorkspaceId]),
+		};
+	}, [activeWorkspaceId, machineLevels, projectWorkspaceRuntime]);
 	const startAgentInNewTab = useMemoizedFn((providerId: WorkbenchAgentStartProvider) => {
 		actions.invoke(
 			WORKBENCH_ACTION_IDS.startAgent,
@@ -953,7 +994,9 @@ export function useWorkbench({
 		childTerminalActions: authorityNotice.authority.childTerminalActions === true,
 		agentCatalog: authorityNotice.authority.agentCatalog,
 		createChildTerminal: createChildTerminalWith,
+		createDefaultTab,
 		createTab: createTabWithProfile,
+		elsewhere: newTerminalsElsewhere,
 		inWorkspace: projectWorkspaceState.activeLocation.kind === 'workspace',
 		launchProfiles: authorityNotice.authority.launchProfiles,
 		startAgentInNewTab,

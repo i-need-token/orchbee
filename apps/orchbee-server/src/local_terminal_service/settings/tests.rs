@@ -182,3 +182,63 @@ fn launch_capture_reads_the_session_settings_and_refuses_before_configuration() 
     assert_eq!(explicit.colors(), default.colors());
     assert_eq!(explicit.scrollback_bytes(), default.scrollback_bytes());
 }
+
+#[test]
+fn another_machine_starts_a_system_shell_in_place_of_a_custom_default_profile() {
+    let executable = if cfg!(windows) {
+        "C:/tools/nu.exe"
+    } else {
+        "/usr/local/bin/nu"
+    };
+    let mut values = UserSettingsValues::default();
+    let unusual_shell = UserLaunchCommand::SystemShell {
+        login: !cfg!(target_os = "macos"),
+    };
+    values.launch_profiles.profiles.extend([
+        orchbee_workbench_protocol::UserLaunchProfile {
+            id: "nu".into(),
+            name: Some("Nu".into()),
+            command: UserLaunchCommand::CustomExecutable {
+                executable: executable.into(),
+                arguments: Vec::new(),
+            },
+        },
+        orchbee_workbench_protocol::UserLaunchProfile {
+            id: "shell".into(),
+            name: Some("Shell".into()),
+            command: unusual_shell,
+        },
+    ]);
+    let machine =
+        orchbee_workbench_protocol::WorkbenchMachineId::parse(&format!("{:032x}", 7)).unwrap();
+    let program = |values: &UserSettingsValues, machine| match launch_capture(values)
+        .placed_on(machine)
+        .preferences(None)
+    {
+        LaunchPreferences::Available(preferences) => preferences.program().cloned(),
+        LaunchPreferences::Unavailable | LaunchPreferences::Absent => {
+            panic!("valid settings capture a launch")
+        }
+    };
+    // A custom default profile names a program of this computer, so another machine starts the
+    // built-in System shell profile in its place.
+    values.launch_profiles.default_profile_id = "nu".into();
+    assert!(matches!(
+        program(&values, None),
+        Some(DefaultLaunchProgram::Custom(_))
+    ));
+    assert_eq!(
+        program(&values, Some(&machine)),
+        Some(DefaultLaunchProgram::SystemShell {
+            login: cfg!(target_os = "macos")
+        })
+    );
+    // A System shell default profile starts there as it is.
+    values.launch_profiles.default_profile_id = "shell".into();
+    assert_eq!(
+        program(&values, Some(&machine)),
+        Some(DefaultLaunchProgram::SystemShell {
+            login: !cfg!(target_os = "macos")
+        })
+    );
+}

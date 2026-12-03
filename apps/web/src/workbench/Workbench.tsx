@@ -257,6 +257,7 @@ export function Workbench({
 		onSettings,
 		onShortcuts,
 		onTerminalFontSizeChange,
+		otherMachines,
 		projectFolderAcquisition,
 		projectWorkspaceRuntime,
 		searchOffered,

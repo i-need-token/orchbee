@@ -592,9 +592,13 @@ impl WorkbenchClientView<'_> {
         self.new_tab_menu
     }
 
-    /// Whether a child terminal's creation menu offers more than `[+ Child terminal]`'s own click.
-    pub(crate) const fn child_menu(&self) -> bool {
+    /// Whether `panel`'s child creation menu offers more than `[+ Child terminal]`'s own click. On
+    /// another machine than this computer it holds that machine's System shell alone, the click's.
+    pub(crate) fn child_menu(&self, panel: &super::super::ClientPanel) -> bool {
         self.child_menu
+            && !self.placements().is_some_and(|placements| {
+                super::launch_profiles::child_elsewhere(&placements, panel.presentation_id())
+            })
     }
 
     /// Creation uses the painted context even when it contains no Tabs.
@@ -1118,28 +1122,35 @@ impl WorkbenchClientUi {
             });
         }
         if tab_creation {
+            let place = super::launch_profiles::NewTerminal::Tab;
             actions = vec![MenuAction::NewTab];
             actions.extend(
-                self.preferences
-                    .launch_profiles
-                    .profiles
-                    .iter()
-                    .map(|profile| MenuAction::NewTabWithProfile(Box::new(profile.clone()))),
+                self.creation_profiles(place)
+                    .into_iter()
+                    .map(|profile| MenuAction::NewTabWithProfile(Box::new(profile))),
             );
-            // The Agents follow, as in the strip's `[v]` menu.
-            if let Some(agents) = &agents {
+            // The Agents follow, as in the strip's `[v]` menu; another machine starts only its
+            // System shell.
+            if let Some(agents) = agents.as_ref().filter(|_| !self.starts_elsewhere(place)) {
                 actions.extend(agents.iter().copied().map(MenuAction::StartAgentInTab));
             }
         }
         let profiles = &self.preferences.launch_profiles;
         if tab_profiles || child_profiles {
+            let place = match &entry {
+                MenuTarget::ChildProfiles(drawn) => {
+                    super::launch_profiles::NewTerminal::Child(drawn)
+                }
+                _ => super::launch_profiles::NewTerminal::Tab,
+            };
             // Both creation controls list saved profiles in the same order.
-            let mut saved: Vec<_> = profiles.profiles.iter().collect();
+            let mut saved = self.creation_profiles(place);
             saved.sort_by_key(|profile| profile.id != profiles.default_profile_id);
+            let agents = agents.filter(|_| !self.starts_elsewhere(place));
             actions = saved
                 .into_iter()
                 .map(|profile| {
-                    let profile = Box::new(profile.clone());
+                    let profile = Box::new(profile);
                     if child_profiles {
                         MenuAction::NewChildTerminal(Some(profile))
                     } else {
@@ -1220,17 +1231,17 @@ impl WorkbenchClientUi {
         let search_children = if matches!(&entry, MenuTarget::Global)
             && let Some(drawn) = self.view().tab_create_target()
         {
+            let place = super::launch_profiles::NewTerminal::Tab;
             let child_actions = [MenuAction::NewTab]
                 .into_iter()
                 .chain(
-                    self.preferences
-                        .launch_profiles
-                        .profiles
-                        .iter()
-                        .map(|profile| MenuAction::NewTabWithProfile(Box::new(profile.clone()))),
+                    self.creation_profiles(place)
+                        .into_iter()
+                        .map(|profile| MenuAction::NewTabWithProfile(Box::new(profile))),
                 )
                 .chain(
                     self.new_tab_menu_agents()
+                        .filter(|_| !self.starts_elsewhere(place))
                         .unwrap_or_default()
                         .into_iter()
                         .map(MenuAction::StartAgentInTab),
@@ -2616,7 +2627,8 @@ impl WorkbenchClientUi {
         self.panel_operation_starting(
             crate::workbench_state::PanelRequestKind::CreateChild,
             None,
-            self.default_create_launch().0,
+            self.default_create_launch(super::launch_profiles::NewTerminal::Child(drawn))
+                .0,
         )
     }
 
@@ -2629,7 +2641,10 @@ impl WorkbenchClientUi {
             self.note_action_menu_unavailable();
             return;
         }
+        let place = super::launch_profiles::NewTerminal::Child(drawn);
         let (provider, launch) = match choice {
+            // Another machine starts its own System shell, the one choice it offers.
+            MenuAction::NewChildTerminal(Some(_)) if self.starts_elsewhere(place) => (None, None),
             MenuAction::NewChildTerminal(Some(profile)) => {
                 let Some(launch) = self.saved_launch_profile(&profile) else {
                     self.note_action_menu_unavailable();
@@ -2637,9 +2652,9 @@ impl WorkbenchClientUi {
                 };
                 (None, Some(launch))
             }
-            MenuAction::NewChildTerminal(None) => (None, self.default_create_launch().0),
+            MenuAction::NewChildTerminal(None) => (None, self.default_create_launch(place).0),
             MenuAction::StartAgentInChild(provider) if self.child_terminal_actions() => {
-                (Some(provider), self.default_create_launch().0)
+                (Some(provider), self.default_create_launch(place).0)
             }
             _ => return,
         };

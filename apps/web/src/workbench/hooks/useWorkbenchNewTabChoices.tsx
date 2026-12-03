@@ -27,6 +27,17 @@ interface WorkbenchNewTabChoices {
 	readonly newTabSections: readonly TabStripNewTabSection[] | undefined;
 }
 
+/**
+ * Where a new terminal runs on another machine than this computer, which starts only that machine's
+ * System shell: the saved profiles and Agents name programs of this computer.
+ */
+export interface WorkbenchNewTerminalsElsewhere {
+	/** Whether a new child terminal of the Panel runs elsewhere. */
+	readonly child: (panelId: string) => boolean;
+	/** Whether a new Tab of the current Workspace runs elsewhere. */
+	readonly tab: boolean;
+}
+
 interface UseWorkbenchNewTabChoicesOptions {
 	readonly childTerminalActions: boolean;
 	/** Absent where no Server publishes the Session's Agent catalog. */
@@ -43,7 +54,10 @@ interface UseWorkbenchNewTabChoicesOptions {
 			| null,
 		source: WorkbenchChildTerminalCreationSource,
 	) => void;
+	/** Creates a Tab with the default launch profile, as the New Tab button does. */
+	readonly createDefaultTab: () => void;
 	readonly createTab: (profile: UserLaunchProfile) => void;
+	readonly elsewhere: WorkbenchNewTerminalsElsewhere;
 	readonly inWorkspace: boolean;
 	readonly launchProfiles: WorkbenchLaunchProfiles | undefined;
 	/** Runs `workbench.agent.start-provider` with the new-Tab place. */
@@ -55,13 +69,16 @@ interface UseWorkbenchNewTabChoicesOptions {
  * Default, then, while the Session can start an Agent, an Agents section with every installed Agent
  * by product name, the Recent then Installed rows of Start Agent. A profile starts one Tab with it
  * and never changes the default; an Agent starts in a new Tab without a question. Without a
- * Workspace there is nowhere to put that Tab, so the button offers no menu.
+ * Workspace there is nowhere to put that Tab, so the button offers no menu. Where the new terminal
+ * runs on another machine than this computer, the list holds only that machine's System shell.
  */
 export function useWorkbenchNewTabChoices({
 	agentCatalog,
 	childTerminalActions,
 	createChildTerminal,
+	createDefaultTab,
 	createTab,
+	elsewhere,
 	inWorkspace,
 	launchProfiles,
 	startAgentInNewTab,
@@ -83,11 +100,24 @@ export function useWorkbenchNewTabChoices({
 	const newTabSections = React.useMemo(
 		() =>
 			buildNewTabSections(
-				{ agents, inWorkspace, intl, markPrefix, profileCatalog },
-				createTab,
-				startAgentInNewTab,
+				{ agents, elsewhere: elsewhere.tab, inWorkspace, intl, markPrefix, profileCatalog },
+				{
+					chooseAgent: startAgentInNewTab,
+					chooseDefault: createDefaultTab,
+					chooseProfile: createTab,
+				},
 			),
-		[agents, createTab, inWorkspace, intl, markPrefix, profileCatalog, startAgentInNewTab],
+		[
+			agents,
+			createDefaultTab,
+			createTab,
+			elsewhere.tab,
+			inWorkspace,
+			intl,
+			markPrefix,
+			profileCatalog,
+			startAgentInNewTab,
+		],
 	);
 	const createChild = useMemoizedFn(createChildTerminal);
 	// A new identity whenever the Agents or launch profiles change, so the memoized Panels that offer
@@ -98,13 +128,17 @@ export function useWorkbenchNewTabChoices({
 				const sections = buildNewTabSections(
 					{
 						agents: childTerminalActions ? agents : null,
+						elsewhere: elsewhere.child(panelId),
 						inWorkspace,
 						intl,
 						markPrefix,
 						profileCatalog,
 					},
-					(profile) => createChild(panelId, { profile }, 'menu'),
-					(agentStart) => createChild(panelId, { agentStart }, 'menu'),
+					{
+						chooseAgent: (agentStart) => createChild(panelId, { agentStart }, 'menu'),
+						chooseDefault: () => createChild(panelId, null, 'menu'),
+						chooseProfile: (profile) => createChild(panelId, { profile }, 'menu'),
+					},
 				);
 				if (sections === undefined) return undefined;
 				const create = (source: WorkbenchChildTerminalCreationSource) =>
@@ -142,7 +176,16 @@ export function useWorkbenchNewTabChoices({
 					create,
 				};
 			},
-		[agents, childTerminalActions, createChild, inWorkspace, intl, markPrefix, profileCatalog],
+		[
+			agents,
+			childTerminalActions,
+			createChild,
+			elsewhere,
+			inWorkspace,
+			intl,
+			markPrefix,
+			profileCatalog,
+		],
 	);
 	return React.useMemo(
 		() => ({ childTerminalCreation, newTabSections }),
@@ -152,20 +195,41 @@ export function useWorkbenchNewTabChoices({
 
 interface NewTabChoiceSources {
 	readonly agents: ReturnType<WorkbenchAgentCatalogSource['getSnapshot']> | null;
+	/** The new terminal runs on another machine than this computer. */
+	readonly elsewhere: boolean;
 	readonly inWorkspace: boolean;
 	readonly intl: ReturnType<typeof useOrchbeeIntl>;
 	readonly markPrefix: string;
 	readonly profileCatalog: ReturnType<WorkbenchLaunchProfiles['getSnapshot']> | undefined;
 }
 
-/** The New Tab menu's sections, each choice starting what `chooseProfile` or `chooseAgent` starts. */
+interface NewTabChoiceStarts {
+	readonly chooseAgent: (providerId: WorkbenchAgentStartProvider) => void;
+	/** Starts the default launch profile, which another machine starts as its own System shell. */
+	readonly chooseDefault: () => void;
+	readonly chooseProfile: (profile: UserLaunchProfile) => void;
+}
+
+/**
+ * The New Tab menu's sections, each choice starting what one of `starts` starts. On another machine
+ * the only choice is that machine's System shell, its default there.
+ */
 function buildNewTabSections(
-	{ agents, inWorkspace, intl, markPrefix, profileCatalog }: NewTabChoiceSources,
-	chooseProfile: (profile: UserLaunchProfile) => void,
-	chooseAgent: (providerId: WorkbenchAgentStartProvider) => void,
+	{ agents, elsewhere, inWorkspace, intl, markPrefix, profileCatalog }: NewTabChoiceSources,
+	{ chooseAgent, chooseDefault, chooseProfile }: NewTabChoiceStarts,
 ): TabStripNewTabSection[] | undefined {
 	if (profileCatalog === undefined || !inWorkspace) return undefined;
 	const { defaultProfileId, profiles } = profileCatalog;
+	if (elsewhere) {
+		const systemShell: TabStripNewTabChoice = {
+			icon: 'terminal',
+			id: defaultProfileId,
+			label: intl.formatMessage(workbenchTabMessages.newTabProfileSystemShell),
+			note: intl.formatMessage(workbenchTabMessages.newTabProfileDefault),
+			select: chooseDefault,
+		};
+		return [{ choices: [systemShell], id: 'profiles' }];
+	}
 	const profileChoices = [
 		...profiles.filter((profile) => profile.id === defaultProfileId),
 		...profiles.filter((profile) => profile.id !== defaultProfileId),

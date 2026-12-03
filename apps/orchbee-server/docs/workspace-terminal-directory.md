@@ -74,7 +74,11 @@ terminal's. One on its Workspace's machine reaches that Workspace's node, or run
 computer's Worker, as the Directory's exact Worker constraint requires. One elsewhere reaches that
 machine's node, or this computer's Worker, outside every gate, and starts in the Workspace's folder
 at the same place under that machine's home, else in the same folder where that machine has it,
-else in its home; a creation that names its own folder starts there. It records the machine on its
+else in its home; a creation that names its own folder starts there. On another machine than this
+computer a terminal that names no program starts the default profile only where that is a System
+shell profile: a custom default profile names a program of this computer, so the built-in System
+shell profile starts there in its place, for a Workspace's first terminal, a later one, one started
+again there and one whose machine changes to it. It records the machine on its
 Presentation, and a Tab created there records it on the Tab, each only while it differs from the
 Workspace's; a Panel moved to another Workspace keeps its terminals where they run, naming each
 machine that differs from its new Workspace's. A machine whose node cannot serve refuses the

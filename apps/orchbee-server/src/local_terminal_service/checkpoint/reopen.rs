@@ -59,7 +59,7 @@ impl LocalTerminalService {
             return 0;
         };
         let riders = Riders::current(self);
-        let capture = self.launch_capture();
+        let capture = self.launch_capture().placed_on(Some(machine));
         let mut started = 0;
         for target in targets {
             // A Worker whose channel ended starts nothing more; the node's next one does.

@@ -7,6 +7,7 @@
 use orchbee_capability_node_protocol::{DefaultLaunchProgram, LaunchPreferences, LaunchSelection};
 use orchbee_workbench_protocol::{
     AgentStartSelector, PresentationLaunchProgram, UserAgentLaunch, UserAgentLaunchSettings,
+    WorkbenchMachineId,
 };
 
 #[derive(Clone, Debug)]
@@ -15,6 +16,8 @@ pub(crate) struct LaunchCapture {
     explicit: LaunchPreferences,
     /// What a default launch carries, including the default profile's program.
     default: LaunchPreferences,
+    /// What a default launch carries on another machine than this computer, where that differs.
+    other_machine: Option<LaunchPreferences>,
     agent_launch: UserAgentLaunchSettings,
     system_shell: Option<PresentationLaunchProgram>,
     /// The program an explicit launch presents in place of the adapter it dispatches.
@@ -26,6 +29,7 @@ impl LaunchCapture {
         Self {
             explicit,
             default,
+            other_machine: None,
             agent_launch: UserAgentLaunchSettings::new(),
             system_shell: None,
             presented: None,
@@ -34,6 +38,25 @@ impl LaunchCapture {
 
     pub(crate) fn with_agent_launch(mut self, settings: UserAgentLaunchSettings) -> Self {
         self.agent_launch = settings;
+        self
+    }
+
+    /// Adds what a default launch carries on another machine than this computer.
+    #[must_use]
+    pub(crate) fn with_other_machine(mut self, preferences: LaunchPreferences) -> Self {
+        self.other_machine = Some(preferences);
+        self
+    }
+
+    /// The capture of a terminal that runs on `machine`, none for this computer: there a default
+    /// launch carries what [`with_other_machine`](Self::with_other_machine) added.
+    #[must_use]
+    pub(crate) fn placed_on(mut self, machine: Option<&WorkbenchMachineId>) -> Self {
+        if machine.is_some()
+            && let Some(preferences) = self.other_machine.take()
+        {
+            self.default = preferences;
+        }
         self
     }
 

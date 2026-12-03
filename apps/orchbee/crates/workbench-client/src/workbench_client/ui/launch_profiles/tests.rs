@@ -75,7 +75,7 @@ fn system_one_shot_requires_local_origin_while_ordinary_defaults_stay_unpinned()
             let profile = ui.preferences.launch_profiles.profiles[0].clone();
             assert_eq!(profile.command, UserLaunchCommand::BUILT_IN);
             let saved = ui.preferences.clone();
-            let (launch, description) = ui.default_create_launch();
+            let (launch, description) = ui.default_create_launch(NewTerminal::Tab);
             assert!(launch.is_none());
             assert!(description.is_none());
             let disposition = if one_shot {

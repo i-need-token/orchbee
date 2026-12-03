@@ -42,7 +42,8 @@ requests a machine or context switch on opening or cancellation.
 
 The Panel menu offers **New child terminal** after Split down. The row starts a child terminal
 with the default launch profile, and its submenu lists the saved Launch Profiles and available
-Agents in the same order as the New Tab menu. An Agent starts as the new shell's first command.
+Agents in the same order as the New Tab menu, or, where the child would open on another machine
+than this computer, that machine's System shell alone. An Agent starts as the new shell's first command.
 The action shows a full-Panel reason at sixteen children.
 The global Actions menu also offers **Panel terminals** for a Panel with children. Its Panel
 group holds **Select next child terminal** and **Select previous child terminal** (`Ctrl+b )` and
@@ -94,7 +95,10 @@ so a catalog that arrives later reorders nothing. While a lookup runs the sectio
 known, and a provider still being checked or not found is never listed. Where the picker could not
 start an Agent in a new Tab — no Agent launch on this host, a Session that cannot start Agents, no
 catalog, or no current Workspace — the section is absent and the profiles stand alone. With a single profile and no section it opens no
-menu, because a click already creates a Tab with the default. These menus open through the
+menu, because a click already creates a Tab with the default. Where the new Tab would open on
+another machine than this computer, this menu and the global menu's new-Tab submenu hold that
+machine's System shell alone, marked Default, without the section, as
+[Remote machines](machines.md#change-machine) states. These menus open through the
 [group configuration owner](native-tab-groups.md#pointer-arrangement-and-menu-navigation).
 A pane menu, titled with the panel's name, leads with Copy for the focused panel, then holds
 Find in terminal, Clear terminal, Rename, Split right and Split down, Maximize / Restore only beside another panel and Type here only while another window

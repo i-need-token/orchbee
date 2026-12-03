@@ -86,7 +86,7 @@ impl LocalTerminalService {
         let cwd = self
             .folder_moved(&target, worker, folder, from, change.target())
             .and_then(|path| WorkingDirectory::parse(path.as_str()).ok());
-        let capture = self.launch_capture();
+        let capture = self.launch_capture().placed_on(change.target().machine());
         let (pending, handle) = {
             let Ok(workers) = self.workers.lock() else {
                 return Ok(busy(&command));

@@ -3248,7 +3248,7 @@ fn sole_tab_child(
     Some(sole_tab_child::SoleTabChild {
         target,
         full: !panel.can_add_child(),
-        menu: native.child_menu(),
+        menu: native.child_menu(panel),
     })
 }
 

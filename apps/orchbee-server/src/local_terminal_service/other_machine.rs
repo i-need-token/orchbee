@@ -5,7 +5,7 @@
 //! as before. It holds no gate while it reaches a machine or asks its Worker about a folder.
 
 use super::{LocalTerminalService, placement, workspace_directory::validation_identity};
-use crate::terminal_coordinator::WorkerPlacement;
+use crate::terminal_coordinator::{LaunchCapture, WorkerPlacement};
 use crate::worker_obcn_carrier::WorkerRequestHandle;
 use orchbee_capability_node_protocol::{
     AbsoluteCwd, TerminalCwdValidationOutcome, TerminalCwdValidationRequest,
@@ -30,6 +30,21 @@ impl LocalTerminalService {
             .map_err(|_| WorkbenchCommandUnavailableReason::ServerBusy)?
             .creation_machine(action);
         self.reach_other_machine(creation, folder_named(action))
+    }
+
+    /// `capture` for the new terminal `action` starts, on the machine that terminal runs on.
+    pub(super) fn placed_capture(
+        &self,
+        action: &WorkbenchAction,
+        capture: LaunchCapture,
+    ) -> LaunchCapture {
+        let target = self
+            .coordinator
+            .lock()
+            .ok()
+            .and_then(|coordinator| coordinator.creation_machine(action))
+            .map(|creation| creation.target);
+        capture.placed_on(target.as_ref().and_then(WorkbenchPlacement::machine))
     }
 
     /// Reaches the machine `creation` places a new terminal on when that is not its Workspace's,

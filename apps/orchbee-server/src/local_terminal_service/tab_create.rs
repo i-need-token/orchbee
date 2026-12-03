@@ -34,6 +34,7 @@ impl LocalTerminalService {
         expiry: Option<LeaseExpiresAtUnixMilliseconds>,
         capture: LaunchCapture,
     ) -> Result<WorkbenchCommandResult, PostcommitCoordinationError> {
+        let capture = self.placed_capture(&command.action, capture);
         // A terminal on a machine other than its Workspace's reaches that machine instead.
         let elsewhere = match self.other_machine(&command.action) {
             Ok(elsewhere) => elsewhere,

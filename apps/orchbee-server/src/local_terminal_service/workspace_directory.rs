@@ -154,7 +154,9 @@ impl LocalTerminalService {
         };
         let candidate = super::create_reference();
         let expiry = super::lease_expiry();
-        let capture = self.launch_capture();
+        let capture = self
+            .launch_capture()
+            .placed_on(super::remote_nodes::launch_machine(&command));
         let (prepared, handle) = {
             let Ok(workers) = self.workers.lock() else {
                 return Ok(unavailable(

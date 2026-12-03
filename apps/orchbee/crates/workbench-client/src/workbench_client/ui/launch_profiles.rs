@@ -43,7 +43,73 @@ impl Coordinator {
     }
 }
 
+/// Whether a new child terminal of the Panel whose main terminal `main` shows runs on another
+/// machine than this computer, where remote nodes run: it runs on that main terminal's machine.
+pub(super) fn child_elsewhere(
+    placements: &crate::machine_marks::Placements,
+    main: &orchbee_workbench_protocol::TerminalPresentationId,
+) -> bool {
+    orchbee_machine_hub_client::nodes()
+        && placements
+            .terminal(main)
+            .is_some_and(|(machine, _)| machine.machine().is_some())
+}
+
+/// Where a new terminal opens, which decides what it may start with.
+#[derive(Clone, Copy)]
+pub(super) enum NewTerminal<'a> {
+    /// A new Tab of the current Workspace, on that Workspace's machine.
+    Tab,
+    /// A child terminal of the painted Panel, on its main terminal's machine.
+    Child(&'a crate::tui_hit_map::DrawnPresentationTarget),
+}
+
 impl WorkbenchClientUi {
+    /// Whether a new terminal of `place` runs on another machine than this computer, where remote
+    /// nodes run. Only that machine's System shell starts there, since the saved profiles name
+    /// programs of this computer; a launch that names no program starts it.
+    pub(super) fn starts_elsewhere(&self, place: NewTerminal<'_>) -> bool {
+        if !orchbee_machine_hub_client::nodes() {
+            return false;
+        }
+        let Some(state) = self.state.as_ref() else {
+            return false;
+        };
+        let Some(context) = state.cache().terminal_context_id() else {
+            return false;
+        };
+        let snapshot = state.cache().canonical_snapshot();
+        match place {
+            NewTerminal::Tab => snapshot
+                .navigation
+                .context_placement(context)
+                .machine()
+                .is_some(),
+            NewTerminal::Child(drawn) => {
+                self.resolve_drawn_panel(drawn).is_some_and(|(_, panel)| {
+                    child_elsewhere(
+                        &crate::machine_marks::Placements::of(snapshot, context),
+                        panel.presentation_id(),
+                    )
+                })
+            }
+        }
+    }
+
+    /// The saved profiles a new terminal of `place` may start with, in their saved order; on
+    /// another machine, that machine's System shell alone, in the default's place.
+    pub(super) fn creation_profiles(&self, place: NewTerminal<'_>) -> Vec<UserLaunchProfile> {
+        let profiles = &self.preferences.launch_profiles;
+        if self.starts_elsewhere(place) {
+            return vec![UserLaunchProfile {
+                id: profiles.default_profile_id.clone(),
+                name: None,
+                command: UserLaunchCommand::BUILT_IN,
+            }];
+        }
+        profiles.profiles.clone()
+    }
+
     pub(super) fn saved_launch_profile(
         &self,
         profile: &UserLaunchProfile,
@@ -61,6 +127,10 @@ impl WorkbenchClientUi {
         &mut self,
         profile: &UserLaunchProfile,
     ) -> ClientActionDisposition {
+        // Another machine starts its own System shell, the one choice it offers.
+        if self.starts_elsewhere(NewTerminal::Tab) {
+            return self.create_tab_launch(None, None, None, None);
+        }
         self.command_notice
             .set_context(NoticeContext::LaunchProfile(profile.into()));
         // A removed or edited profile cannot be silently replaced by the new default.

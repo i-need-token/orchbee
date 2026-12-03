@@ -102,6 +102,7 @@ impl Driver<'_> {
                 &self.plan.terminal_context_id,
                 &self.plan.members[index].tab_id,
             );
+        let capture = capture.placed_on(source.as_ref().and_then(|source| source.target.machine()));
         let elsewhere = service
             .reach_other_machine(source, false)
             .map_err(|_| Failure::CopyRefused)?;

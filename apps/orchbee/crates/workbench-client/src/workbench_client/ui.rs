@@ -369,7 +369,8 @@ pub struct WorkbenchClientView<'a> {
     terminal_machines: &'a [TerminalRuntimeMachine],
     /// Whether the new-Tab menu offers more than `[+]`'s own click, so `[v]` beside it opens it.
     new_tab_menu: bool,
-    /// Whether the child creation menu offers more than `[+ Child terminal]`'s own click.
+    /// Whether the child creation menu offers more than `[+ Child terminal]`'s own click on this
+    /// computer.
     child_menu: bool,
 }
 
@@ -1940,10 +1941,12 @@ impl WorkbenchClientUi {
             terminal_runtime: self.terminal_runtime_state,
             terminal_machines: &self.terminal_machines,
             // `[v]` is painted only beside a current Workspace's `[+]`, so this skips the
-            // new-Tab menu's own Workspace check, which reads this view.
-            new_tab_menu: self.preferences.launch_profiles.profiles.len()
-                + self.menu_agents().map_or(0, |agents| agents.len())
-                > 1,
+            // new-Tab menu's own Workspace check, which reads this view. On another machine the
+            // menu holds that machine's System shell alone, `[+]`'s own click.
+            new_tab_menu: !self.starts_elsewhere(launch_profiles::NewTerminal::Tab)
+                && self.preferences.launch_profiles.profiles.len()
+                    + self.menu_agents().map_or(0, |agents| agents.len())
+                    > 1,
             // The child menu lists the same profiles, the default when none is saved, and the
             // Agents only where the Server starts them in a child terminal.
             child_menu: self.preferences.launch_profiles.profiles.len().max(1)
@@ -3604,23 +3607,28 @@ impl WorkbenchClientUi {
         &mut self,
         placement: Option<orchbee_workbench_protocol::TabCreationPlacement>,
     ) -> ClientActionDisposition {
-        let (launch, description) = self.default_create_launch();
+        let (launch, description) = self.default_create_launch(launch_profiles::NewTerminal::Tab);
         self.create_tab_launch(placement, launch, description, None)
     }
 
     /// A new Tab in the current Workspace whose default shell runs `provider` as its first
     /// command.
     pub(super) fn create_agent_tab(&mut self, provider: &'static str) -> ClientActionDisposition {
-        let (launch, description) = self.default_create_launch();
+        let (launch, description) = self.default_create_launch(launch_profiles::NewTerminal::Tab);
         self.create_tab_launch(None, launch, description, Some(provider))
     }
 
     fn default_create_launch(
         &self,
+        place: launch_profiles::NewTerminal<'_>,
     ) -> (
         Option<orchbee_workbench_protocol::LaunchSelection>,
         Option<crate::workbench_state::LaunchDescription>,
     ) {
+        // Another machine starts its own System shell, which a launch that names no program starts.
+        if self.starts_elsewhere(place) {
+            return (None, None);
+        }
         let profile = self
             .preferences
             .launch_profiles
