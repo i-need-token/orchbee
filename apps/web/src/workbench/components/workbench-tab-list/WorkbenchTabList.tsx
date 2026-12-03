@@ -10,7 +10,7 @@ import {
 	type TabStatusAdornment,
 	type TabStripChangeCallback,
 	type TabStripCloseCallback,
-	TabStripNewTabMenuItems,
+	TabStripNewTabSearch,
 	type TabStripMessages,
 	type TabStripNewTabSection,
 	type TabStripNewTabRequest,
@@ -59,7 +59,7 @@ interface WorkbenchTabListProps {
 }
 
 /**
- * The mobile layout's Tab list (D21): New Tab first, as in the TUI, with the strip's New Tab menu,
+ * The mobile layout's Tab list (D21): New Tab first, as in the TUI, with ⌄ for the strip's New Tab menu,
  * then the Workspace's vertical Tab strip at the window's full width, with its order, pins, groups,
  * menus and drags. `Tabs 8` stays at the top end, pressed, and closes the list; choosing a row,
  * the current one included, or Esc closes it too.
@@ -99,6 +99,10 @@ export function WorkbenchTabList({
 		getTabCreationAvailability({ groupId: null, kind: 'new-tab' }).kind === 'enabled';
 	const newTabMenuAvailable =
 		newTabAvailable && (newTabSections ?? []).some((section) => section.choices.length > 0);
+	// One choice is what New Tab's own press already does, so ⌄ needs two.
+	const newTabMenuButton =
+		newTabAvailable &&
+		(newTabSections ?? []).reduce((total, section) => total + section.choices.length, 0) > 1;
 	const title = intl.formatMessage(workbenchMessages.mobileTabs);
 	const onListKeyDown = (event: KeyboardEvent<HTMLElement>) => {
 		onKeyDown(event);
@@ -142,13 +146,16 @@ export function WorkbenchTabList({
 				{/* A desktop window's own controls at the top end, where they draw over the page. */}
 				<span className={styles['trailing']} data-slot='workbench-tab-list-trailing' />
 			</div>
-			{/* Right click or a long press offers the strip's New Tab menu: how the Tab starts. */}
+			{/* ⌄, a right click or a long press offers the strip's New Tab menu: how the Tab starts. */}
 			<ContextMenu
 				disabled={!newTabMenuAvailable}
 				open={newTabMenuOpen}
 				onOpenChange={setNewTabMenuOpen}
 			>
-				<ContextMenuTrigger className={styles['actions']}>
+				<ContextMenuTrigger
+					className={styles['actions']}
+					data-split={newTabMenuButton || undefined}
+				>
 					<Button
 						aria-disabled={!newTabAvailable}
 						className={styles['action']}
@@ -172,9 +179,35 @@ export function WorkbenchTabList({
 							<Kbd className={styles['shortcut']}>{newTabShortcutLabel}</Kbd>
 						)}
 					</Button>
+					{newTabMenuButton ? (
+						<Button
+							aria-expanded={newTabMenuOpen}
+							aria-haspopup='menu'
+							aria-label={tabStripMessages.newTabMenu}
+							className={styles['menuButton']}
+							data-slot='workbench-tab-list-new-tab-menu'
+							size='sm'
+							variant='ghost'
+							onClick={(event) => {
+								// The menu opens below ⌄, as the strip's ⌄ opens it.
+								const bounds = event.currentTarget.getBoundingClientRect();
+								event.currentTarget.dispatchEvent(
+									new MouseEvent('contextmenu', {
+										bubbles: true,
+										cancelable: true,
+										clientX: bounds.left,
+										clientY: bounds.bottom,
+									}),
+								);
+							}}
+						>
+							<ProductIcon name='chevron-down' />
+						</Button>
+					) : null}
 				</ContextMenuTrigger>
 				<ContextMenuContent aria-label={tabStripMessages.newTabMenu}>
-					<TabStripNewTabMenuItems
+					<TabStripNewTabSearch
+						messages={tabStripMessages}
 						sections={newTabSections}
 						onChoose={(newTabChoice) => {
 							newTabChoice.select();

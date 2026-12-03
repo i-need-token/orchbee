@@ -19,12 +19,15 @@ const BOTTOM_BAR_ITEM_CLOSE_MIN_WIDTH_PX = 102;
 const BOTTOM_BAR_SHOWN_ITEM_CLOSE_MIN_WIDTH_PX = 48;
 /** The `+N` item's width, `--ob-ref-size-control-lg`. */
 const BOTTOM_BAR_OVERFLOW_WIDTH_PX = 36;
-/** The + button's width, `--ob-ref-size-control-sm`. */
-const BOTTOM_BAR_ADD_WIDTH_PX = 28;
+/** + alone, `--ob-ref-size-control-sm`, and + with ⌄ after it, as the Tab strip's + ⌄. */
+const BOTTOM_BAR_ADD_WIDTH_PX = { button: 28, none: 0, split: 56 } as const;
 /** The gap between the bar's items, `--ob-ref-space-0-5`. */
 const BOTTOM_BAR_GAP_PX = 2;
 /** The divider after the main item, `--ob-ref-border-width-default`. */
 const BOTTOM_BAR_DIVIDER_WIDTH_PX = 1;
+
+/** What follows the last item: nothing, + alone, or + with ⌄ after it. */
+export type PanelBottomBarAddControl = keyof typeof BOTTOM_BAR_ADD_WIDTH_PX;
 
 export interface PanelBottomBarLayout {
 	/** Whether each child item is wide enough for its close button. */
@@ -44,19 +47,18 @@ export interface PanelBottomBarLayout {
  * How a bottom bar's items share its width: the main item at position 0, the divider after it,
  * then the child items. Each item takes an equal share between 22 px and 164 px. When even glyphs do
  * not fit, the trailing items leave the bar for a `+N` item; the main item and the shown terminal's
- * item always stay. The + button, where the bar has one, follows the last item. A width not yet
+ * item always stay. The + control, where the bar has one, follows the last item. A width not yet
  * measured is treated as unlimited.
  */
 export function layoutPanelBottomBar(
 	barWidth: number | null,
 	count: number,
 	shownPosition: number,
-	addButton: boolean,
+	addControl: PanelBottomBarAddControl,
 ): PanelBottomBarLayout {
+	const addWidth = BOTTOM_BAR_ADD_WIDTH_PX[addControl];
 	const layout = shareBottomBar(
-		barWidth === null
-			? null
-			: barWidth - (addButton ? BOTTOM_BAR_ADD_WIDTH_PX + BOTTOM_BAR_GAP_PX : 0),
+		barWidth === null ? null : barWidth - (addWidth === 0 ? 0 : addWidth + BOTTOM_BAR_GAP_PX),
 		count,
 		shownPosition,
 	);

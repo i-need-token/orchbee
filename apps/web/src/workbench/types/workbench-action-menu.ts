@@ -34,15 +34,34 @@ interface WorkbenchActionMenuSubmenu {
 	readonly label: string;
 }
 
-/** A submenu listing a whole catalog under a search field: the rows `commands` matches. */
-export interface WorkbenchActionMenuSearchSubmenu {
-	readonly commands: (query: string) => readonly WorkbenchActionMenuCommand[];
+/**
+ * A whole catalog under a search field: the groups `groups` finds for a query, which leave out a group
+ * with no row. A group's label heads its rows and a separator stands between groups.
+ */
+export interface WorkbenchActionMenuCatalog {
 	readonly emptyLabel: (query: string) => string;
+	readonly groups: (query: string) => readonly WorkbenchActionMenuGroup[];
+	readonly searchLabel: string;
+}
+
+/** A catalog that is a menu's whole content, as the menu of a split button's arrow is. */
+interface WorkbenchActionMenuCatalogContent extends WorkbenchActionMenuCatalog {
+	readonly id: string;
+	readonly kind: 'catalog';
+}
+
+/**
+ * A submenu listing a whole catalog. With `onSelect` its row is a command too, as a split button is: a
+ * press, Enter or Space runs the command and closes the menu, and →, a right-click or the arrow the row
+ * shows opens the submenu, which `submenuLabel` names.
+ */
+export interface WorkbenchActionMenuSearchSubmenu extends WorkbenchActionMenuCatalog {
 	readonly icon: ProductIconName;
 	readonly id: string;
 	readonly kind: 'search-submenu';
 	readonly label: string;
-	readonly searchLabel: string;
+	readonly onSelect?: (() => void) | undefined;
+	readonly submenuLabel?: string | undefined;
 }
 
 /**
@@ -63,6 +82,7 @@ export interface WorkbenchActionMenuChoice {
 }
 
 export type WorkbenchActionMenuEntry =
+	| WorkbenchActionMenuCatalogContent
 	| WorkbenchActionMenuCommand
 	| (WorkbenchActionMenuGroup & { readonly kind: 'group' })
 	| WorkbenchActionMenuSearchSubmenu

@@ -531,9 +531,9 @@ export const enUSWorkbenchMessages = {
 		'same confirmation keeps coming back, waiting for you',
 	'workbench.agentConfirmation.wait.hostTooOld':
 		'terminal started by an older Orchbee, waiting for you',
-	'workbench.tabs.titleRow.childTerminal': 'Child terminal',
-	'workbench.tabs.titleRow.tab': 'Tab',
+	'workbench.tabs.childTerminal': 'Child terminal',
 	'workbench.panels.actions.newChildTerminal': 'New child terminal',
+	'workbench.panels.actions.newChildTerminalMenu': 'New child terminal menu',
 	'workbench.panels.childTerminals.full': 'This Panel is full',
 	'workbench.panels.childTerminals.close': 'Close {name}',
 	'workbench.panels.childTerminals.closeTitle': 'Close child terminal {name}?',

@@ -9,8 +9,8 @@ import type { WorkbenchPanelTerminalFileOpener } from '../../../types/workbench-
 import type {
 	WorkbenchActionMenuChoice,
 	WorkbenchActionMenuEntry,
-	WorkbenchActionMenuGroup,
 } from '../../../types/workbench-action-menu';
+import type { WorkbenchChildTerminalCreation } from '../../../types/workbench-child-terminal-creation';
 import type {
 	PanelLayoutNode,
 	PanelSplitDirection,
@@ -57,6 +57,8 @@ export interface PanelWorkspaceMessages {
 	readonly restore: string;
 	/** The bottom bar's + and the Panel menu's New child terminal. */
 	readonly newChildTerminal: string;
+	/** The arrow beside them that opens every launch profile and Agent to start one with. */
+	readonly newChildTerminalMenu: string;
 	/** Why a Panel with sixteen child terminals takes no more. */
 	readonly panelFull: string;
 	/** The bottom bar's +N item and what it is named. */
@@ -133,12 +135,10 @@ export interface WorkbenchPanelWorkspaceView {
 	) => void;
 	readonly activeTab: TabPanelWorkspace | null;
 	/**
-	 * The new-Tab menu's choices for a new child terminal of a Panel; absent where the New Tab button
-	 * offers no menu, which leaves the bottom bar's + and the Panel menu's row out.
+	 * How a new child terminal of a Panel starts; absent where the New Tab button offers no menu, which
+	 * leaves the bottom bar's + and the Panel menu's row out.
 	 */
-	readonly childTerminalChoices: (
-		panelId: string,
-	) => readonly WorkbenchActionMenuGroup[] | undefined;
+	readonly childTerminalCreation: (panelId: string) => WorkbenchChildTerminalCreation | undefined;
 	readonly cancelPanelVisualSelection: (restoreSourceFocus: boolean) => void;
 	readonly cancelClose: () => void;
 	/** Whether the Server closes one child terminal, which gives child items their close button. */

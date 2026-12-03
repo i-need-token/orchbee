@@ -22,10 +22,9 @@ interface WorkbenchPanelMenuOptions {
 
 /**
  * A panel's menu, composed as the TUI's pane menu with no GUI-only section: Rename only in the
- * panel header's menu, which names the panel, then Split right and Split below, New child terminal
- * with the new-Tab menu's choices, unavailable with its reason once the Panel holds sixteen,
- * Maximize only beside another panel and Take control only while another Client holds the panel's size, then the
- * red Close. The other split directions, resizing and equalizing stay in Search and their
+ * panel header's menu, which names the panel, then Split right and Split below, New child terminal,
+ * unavailable with its reason once the Panel holds sixteen, Maximize only beside another panel and
+ * Take control only while another Client holds the panel's size, then the red Close. The other split directions, resizing and equalizing stay in Search and their
  * shortcuts. Opening the menu focuses its panel, so a row's active-panel shortcut does what the row
  * does.
  */
@@ -66,7 +65,7 @@ export function buildWorkbenchPanelMenuEntries({
 			onSelect: () => split('below'),
 			shortcut: view.shortcutLabelForAction(WORKBENCH_ACTION_IDS.splitActivePanelBelow),
 		},
-		...childTerminalEntries(panelId, view),
+		...childTerminalEntries(panelId, source, view),
 		...(view.panelCount < 2
 			? []
 			: [
@@ -95,13 +94,18 @@ export function buildWorkbenchPanelMenuEntries({
 	];
 }
 
-/** New child terminal ▸, where the New Tab button offers choices; a full Panel says why it takes none. */
+/**
+ * New child terminal, where the New Tab button offers choices: the row starts one with the default
+ * launch profile, and where there is more to choose its arrow opens every launch profile and Agent
+ * under a search field. A full Panel says why it takes none.
+ */
 function childTerminalEntries(
 	panelId: string,
+	source: WorkbenchPanelMenuOptions['source'],
 	view: WorkbenchPanelWorkspaceView,
 ): readonly WorkbenchActionMenuEntry[] {
-	const groups = view.childTerminalChoices(panelId);
-	if (groups === undefined) return [];
+	const creation = view.childTerminalCreation(panelId);
+	if (creation === undefined) return [];
 	const panel = view.activeTab === null ? null : findPanel(view.activeTab.root, panelId);
 	if ((panel?.childPresentations.length ?? 0) >= WORKBENCH_MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL) {
 		return [
@@ -116,13 +120,24 @@ function childTerminalEntries(
 			},
 		];
 	}
+	const create = () => creation.create(source);
 	return [
-		{
-			groups,
-			icon: 'add',
-			id: 'new-child-terminal',
-			kind: 'submenu',
-			label: view.messages.newChildTerminal,
-		},
+		creation.catalog === undefined
+			? {
+					icon: 'add',
+					id: 'new-child-terminal',
+					kind: 'command',
+					label: view.messages.newChildTerminal,
+					onSelect: create,
+				}
+			: {
+					...creation.catalog,
+					icon: 'add',
+					id: 'new-child-terminal',
+					kind: 'search-submenu',
+					label: view.messages.newChildTerminal,
+					onSelect: create,
+					submenuLabel: view.messages.newChildTerminalMenu,
+				},
 	];
 }

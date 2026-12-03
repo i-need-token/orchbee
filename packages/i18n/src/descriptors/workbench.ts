@@ -1922,21 +1922,23 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Why a confirmation waits: the terminal was started by an Orchbee that cannot check the screen before typing.',
 	},
-	titleRowChildTerminal: {
-		id: 'workbench.tabs.titleRow.childTerminal',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.titleRow.childTerminal'],
-		description: 'Label after the add icon for a child terminal of the focused Panel.',
-	},
-	titleRowTab: {
-		id: 'workbench.tabs.titleRow.tab',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.titleRow.tab'],
-		description: 'Label after the add icon for a Tab in the Workspace.',
+	tabBarChildTerminal: {
+		id: 'workbench.tabs.childTerminal',
+		defaultMessage: enUSWorkbenchMessages['workbench.tabs.childTerminal'],
+		description:
+			"Label after the add icon of the button that follows the New Tab button while the Workspace has one Tab; it starts a child terminal of that Tab's focused Panel.",
 	},
 	panelNewChildTerminal: {
 		id: 'workbench.panels.actions.newChildTerminal',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.newChildTerminal'],
 		description:
-			'Panel menu submenu and Action that add a child terminal to a Panel, after its main terminal and every child it holds.',
+			'Panel menu row, button name and Action that add a child terminal to a Panel, after its main terminal and every child it holds.',
+	},
+	panelNewChildTerminalMenu: {
+		id: 'workbench.panels.actions.newChildTerminalMenu',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.newChildTerminalMenu'],
+		description:
+			'Name of the arrow beside a New child terminal button or menu row that opens every launch profile and Agent to start the child terminal with.',
 	},
 	panelChildTerminalClose: {
 		id: 'workbench.panels.childTerminals.close',
@@ -1994,7 +1996,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panels.childTerminals.shownTitle',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.shownTitle'],
 		description:
-			"A Panel header's or the title row's name while a child terminal is shown: the main terminal's name, then the child's.",
+			"A Panel header's name while a child terminal is shown: the main terminal's name, then the child's.",
 	},
 	workspaceSubAgentsFold: {
 		id: 'workbench.workspaces.agents.actions.foldSubAgents',

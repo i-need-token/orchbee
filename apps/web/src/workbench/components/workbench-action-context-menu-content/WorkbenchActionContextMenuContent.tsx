@@ -12,14 +12,16 @@ import {
 	ContextMenuSubTrigger,
 	ProductIcon,
 } from '@orchbee/ui/components';
-import type * as React from 'react';
+import * as React from 'react';
 
 import type {
 	WorkbenchActionMenuChoice,
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuEntry,
+	WorkbenchActionMenuGroup,
 } from '../../types/workbench-action-menu';
 import { WorkbenchActionMenuSearchList } from '../workbench-action-menu-search-list/WorkbenchActionMenuSearchList';
+import { WorkbenchActionMenuSearchSubmenu } from '../workbench-action-menu-search-submenu/WorkbenchActionMenuSearchSubmenu';
 
 interface WorkbenchActionContextMenuContentProps {
 	/** A choice shows only here: no ellipsis menu holds one. */
@@ -45,6 +47,16 @@ export function WorkbenchActionContextMenuContent({
 			)}
 		</ContextMenuItem>
 	);
+	const groupItems = (groups: readonly WorkbenchActionMenuGroup[]) =>
+		groups.map((group, index) => (
+			<React.Fragment key={group.id}>
+				{index === 0 ? null : <ContextMenuSeparator />}
+				<ContextMenuGroup>
+					{group.label === undefined ? null : <ContextMenuLabel>{group.label}</ContextMenuLabel>}
+					{group.commands.map(commandItem)}
+				</ContextMenuGroup>
+			</React.Fragment>
+		));
 	return (
 		<ContextMenuContent finalFocus={finalFocus}>
 			{entries.map((entry) => {
@@ -85,17 +97,22 @@ export function WorkbenchActionContextMenuContent({
 						);
 					case 'separator':
 						return <ContextMenuSeparator key={entry.id} />;
+					case 'catalog':
+						return (
+							<WorkbenchActionMenuSearchList
+								key={entry.id}
+								catalog={entry}
+								renderGroups={groupItems}
+							/>
+						);
 					case 'search-submenu':
 						return (
-							<ContextMenuSub key={entry.id}>
-								<ContextMenuSubTrigger>
-									<ProductIcon name={entry.icon} size='menu-leading' />
-									{entry.label}
-								</ContextMenuSubTrigger>
-								<ContextMenuSubContent>
-									<WorkbenchActionMenuSearchList entry={entry} renderCommand={commandItem} />
-								</ContextMenuSubContent>
-							</ContextMenuSub>
+							<WorkbenchActionMenuSearchSubmenu
+								key={entry.id}
+								entry={entry}
+								menu='context'
+								renderGroups={groupItems}
+							/>
 						);
 					case 'submenu':
 						return (

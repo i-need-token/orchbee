@@ -10,7 +10,7 @@ import {
 	ContextMenuSubTrigger,
 	ProductIcon,
 } from '@orchbee/ui/components';
-import { useRef, type CSSProperties, type ReactNode } from 'react';
+import { type CSSProperties, type ReactNode } from 'react';
 import { type TabGroupColor, type TabModelSnapshot } from '../../../../model/tab-model';
 import { getGroupCloseTabIds, getTabCloseTargets } from '../../../../model/tab-close-targets';
 import { TabStripOrientation } from '../../../../types/tab-strip-types';
@@ -34,7 +34,6 @@ interface TabStripContextMenuProps {
 	onNameGroup: TabStripOptions['onNameGroup'];
 	onSetTabTitle: ((tabId: string) => void) | undefined;
 	newTabSections: TabStripOptions['newTabSections'];
-	focusContent: (() => void) | undefined;
 	onClose: () => void;
 }
 
@@ -69,23 +68,17 @@ export function TabStripContextMenu({
 	onSetTabTitle,
 	newTabSections,
 	onClose,
-	focusContent,
 }: TabStripContextMenuProps): ReactNode {
 	const messages = useTabStripMessages();
-	const selected = useRef(false);
-	// The title row hands focus to the terminal after a choice. Dismissing the menu returns to its trigger.
-	const finalFocus = focusContent === undefined ? undefined : () => !selected.current;
 	const run = (action: () => void) => () => {
-		selected.current = true;
 		action();
 		onClose();
-		focusContent?.();
 	};
 
 	if (state.kind === 'new-tab') {
 		// Grouped and other new-Tab variants are Search Actions; this menu only picks how the Tab starts.
 		return (
-			<ContextMenuContent aria-label={messages.newTabMenu} finalFocus={finalFocus}>
+			<ContextMenuContent aria-label={messages.newTabMenu}>
 				<TabStripNewTabSearch
 					sections={newTabSections}
 					onChoose={(choice) => run(choice.select)()}
@@ -214,7 +207,7 @@ export function TabStripContextMenu({
 	const groupChoices = otherGroups.length > 0 || nameNewGroup !== null;
 
 	return (
-		<ContextMenuContent aria-label={messages.tabOptions} finalFocus={finalFocus}>
+		<ContextMenuContent aria-label={messages.tabOptions}>
 			{onSetTabTitle === undefined ? null : (
 				<ContextMenuItem onClick={run(() => onSetTabTitle(tab.id))}>
 					<ProductIcon name='edit' size='menu-leading' />

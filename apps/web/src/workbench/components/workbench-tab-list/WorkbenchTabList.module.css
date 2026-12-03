@@ -50,6 +50,33 @@
 	padding: var(--ob-ref-space-0) var(--ob-ref-space-2);
 }
 
+/* ⌄ follows New Tab on its row, as the strip's ⌄ follows +. */
+.actions[data-split] {
+	grid-template-columns: minmax(var(--ob-ref-space-0), 1fr) auto;
+	column-gap: var(--ob-ref-space-0-5);
+}
+
+.menuButton {
+	width: var(--ob-ref-size-control-navigation);
+	height: var(--ob-ref-size-control-navigation);
+	padding: var(--ob-ref-space-0);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-lg);
+	color: var(--ob-sys-color-icon-secondary);
+}
+
+.root[data-touch] .menuButton {
+	width: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+	height: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+}
+
+.menuButton:hover,
+.menuButton:focus-visible,
+.menuButton[aria-expanded='true'] {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-icon-primary);
+}
+
 /* New Tab is a sidebar action row. */
 .action {
 	height: var(--ob-ref-size-control-navigation);

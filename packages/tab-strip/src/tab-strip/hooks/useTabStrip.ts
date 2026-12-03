@@ -70,7 +70,12 @@ import {
 import { requireDefined } from '../utils/requireDefined';
 import { TabStripOrientation, VerticalTabStripCollapseState } from '../types/tab-strip-types';
 import { DEFAULT_TAB_STYLE_METRICS } from '../layout/tab-style-metrics';
-import { LAYOUT_CONSTANTS, NEW_TAB_MENU_EXTRA_WIDTH } from '../layout/layout-constants';
+import { horizontalControlsWidth } from '../layout/horizontalControlsWidth';
+import {
+	HORIZONTAL_CONTROL_GAP,
+	HORIZONTAL_CONTROLS_END_SPACE,
+	LAYOUT_CONSTANTS,
+} from '../layout/layout-constants';
 import { TabGroupEditorBubbleTracker } from '../model/TabGroupEditorBubbleTracker';
 import { TabCollectionAnimationRuntime } from '../utils/TabCollectionAnimationRuntime';
 import { useElementSize } from './useElementSize';
@@ -142,19 +147,20 @@ export function useTabStrip(
 		onNewTabButtonPressed,
 		parentActionScope,
 		newTabSections,
-		singleTabTitle,
+		singleTabActions,
 	}: TabStripOptions,
 	messages: TabStripMessages = DEFAULT_TAB_STRIP_MESSAGES,
 ): TabStripViewModel {
 	const snapshot = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
 	const horizontal = orientation === TabStripOrientation.Horizontal;
-	const title =
-		horizontal && snapshot.tabs.length === 1 && snapshot.activeTabId === singleTabTitle?.tabId
-			? singleTabTitle
+	const shownSingleTabActions =
+		horizontal && snapshot.tabs.length === 1 && snapshot.tabs[0]?.id === singleTabActions?.tabId
+			? singleTabActions
 			: undefined;
 	const [stripRef, stripSize] = useElementSize<HTMLDivElement>();
-	const [horizontalTrackRef, horizontalTrackSize] = useElementSize<HTMLDivElement>(
-		horizontal && title === undefined,
+	const [horizontalTrackRef, horizontalTrackSize] = useElementSize<HTMLDivElement>(horizontal);
+	const [singleTabActionsRef, measuredSingleTabActions] = useElementSize<HTMLDivElement>(
+		shownSingleTabActions !== undefined,
 	);
 	const size = horizontal ? horizontalTrackSize : stripSize;
 	const items = useMemo(() => buildVisualItems(snapshot), [snapshot]);
@@ -754,9 +760,40 @@ export function useTabStrip(
 	// One choice is what the button's own click already does.
 	const newTabMenuAvailable =
 		(newTabSections ?? []).reduce((count, section) => count + section.choices.length, 0) > 1;
+	// The measure outlives the actions, so it counts only while they show. They give way first: a
+	// strip that could not keep its Tab at its smallest beside them hides them instead.
+	const measuredSingleTabActionsWidth =
+		shownSingleTabActions === undefined ? 0 : measuredSingleTabActions.width;
+	const smallestTabsWidth = items.reduce((total, item) => {
+		const sizeInfo = sizeInfoForItem(item);
+		return (
+			total +
+			(item.type === 'tab' && item.tab.pinned ? sizeInfo.pinnedTabWidth : sizeInfo.minActiveWidth)
+		);
+	}, 0);
+	const singleTabActionsHidden =
+		measuredSingleTabActionsWidth > 0 &&
+		size.width -
+			HORIZONTAL_CONTROL_GAP -
+			horizontalControlsWidth({
+				newTabButton: showNewTabButton,
+				newTabMenu: newTabMenuAvailable,
+				singleTabActionsWidth: measuredSingleTabActionsWidth,
+			}) -
+			HORIZONTAL_CONTROLS_END_SPACE <
+			smallestTabsWidth;
+	const singleTabActionsWidth = singleTabActionsHidden ? 0 : measuredSingleTabActionsWidth;
+	const controlsWidth = horizontalControlsWidth({
+		newTabButton: showNewTabButton,
+		newTabMenu: newTabMenuAvailable,
+		singleTabActionsWidth,
+	});
 	const layoutWidth = Math.max(
 		0,
-		size.width - (showNewTabButton ? 42 + (newTabMenuAvailable ? NEW_TAB_MENU_EXTRA_WIDTH : 0) : 0),
+		size.width -
+			(controlsWidth === 0
+				? 0
+				: HORIZONTAL_CONTROL_GAP + controlsWidth + HORIZONTAL_CONTROLS_END_SPACE),
 	);
 	const effectiveLayoutWidth = Math.min(layoutWidth, tabClosingMode?.width ?? layoutWidth);
 	const expandedHeaderDragGroupId =
@@ -2452,7 +2489,10 @@ export function useTabStrip(
 		onNameGroup,
 		newTabSections,
 		newTabMenuAvailable,
-		singleTabTitle: title,
+		singleTabActions: shownSingleTabActions,
+		singleTabActionsHidden,
+		singleTabActionsRef,
+		singleTabActionsWidth,
 		ariaLabel: ariaLabel ?? messages.tabStripLabel,
 		snapshot,
 		verticalTabCountTransitionSuppressed: tabCountChanged || verticalTabCountTransitionSuppressed,

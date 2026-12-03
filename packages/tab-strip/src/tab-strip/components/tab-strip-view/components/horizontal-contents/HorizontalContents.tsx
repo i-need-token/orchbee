@@ -22,18 +22,18 @@ import { GroupHeader } from '../group-header/GroupHeader';
 import { useTabStripMessages } from '../../../../hooks/useTabStripMessages';
 import type { TabStripViewModel } from '../../../../types/tab-strip-view-model';
 import {
+	HORIZONTAL_CONTROL_GAP,
+	HORIZONTAL_CONTROLS_END_SPACE,
 	LAYOUT_CONSTANTS,
-	NEW_TAB_MENU_EXTRA_WIDTH,
 	NEW_TAB_SPLIT_BUTTON_WIDTH,
 } from '../../../../layout/layout-constants';
+import { horizontalControlsWidth } from '../../../../layout/horizontalControlsWidth';
 import { DEFAULT_TAB_STYLE_METRICS } from '../../../../layout/tab-style-metrics';
 import { tabCollectionEaseOut } from '../../../../layout/tab-collection-animating-layout-manager';
 import {
 	clampDraggedViewPosition,
 	getAnimatedDraggedViewPosition,
 } from '../../../../dragging/dragged-tabs-container-layout';
-
-import { SingleTabTitle } from '../single-tab-title/SingleTabTitle';
 
 export function HorizontalContents({
 	horizontalLeadingActions,
@@ -51,11 +51,7 @@ export function HorizontalContents({
 					{horizontalLeadingActions}
 				</div>
 			)}
-			{view.singleTabTitle === undefined ? (
-				<HorizontalTrack view={view} />
-			) : (
-				<SingleTabTitle title={view.singleTabTitle} view={view} />
-			)}
+			<HorizontalTrack view={view} />
 			{horizontalTrailingActions === null ? null : (
 				<div
 					className={styles['ct-horizontal-trailing-actions']}
@@ -109,6 +105,10 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 		finishHorizontalDragSettle,
 		paintedHorizontalBounds,
 		settleTargetLeft,
+		singleTabActions,
+		singleTabActionsHidden,
+		singleTabActionsRef,
+		singleTabActionsWidth,
 	} = view;
 	const newTabCreationEnabled =
 		actions.getCreationAvailability({ groupId: null, kind: 'new-tab' }).kind === 'enabled';
@@ -231,10 +231,28 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 				: null,
 	});
 
+	const newTabControlWidth = horizontalControlsWidth({
+		newTabButton: showNewTabButton,
+		newTabMenu: newTabMenuShown,
+		singleTabActionsWidth: 0,
+	});
 	const newTabButtonStart = Math.min(
-		newTabButtonTrailingEdge + 4,
-		Math.max(0, size.width - 38 - (newTabMenuShown ? NEW_TAB_MENU_EXTRA_WIDTH : 0)),
+		newTabButtonTrailingEdge + HORIZONTAL_CONTROL_GAP,
+		Math.max(
+			0,
+			size.width -
+				HORIZONTAL_CONTROLS_END_SPACE -
+				horizontalControlsWidth({
+					newTabButton: showNewTabButton,
+					newTabMenu: newTabMenuShown,
+					singleTabActionsWidth,
+				}),
+		),
 	);
+	// The host's actions for the only Tab follow the New Tab control, or stand in its place.
+	const singleTabActionsStart =
+		newTabButtonStart +
+		(newTabControlWidth === 0 ? 0 : newTabControlWidth + HORIZONTAL_CONTROL_GAP);
 
 	return (
 		<div
@@ -573,6 +591,19 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 					inlineStart={newTabButtonStart + NEW_TAB_SPLIT_BUTTON_WIDTH}
 				/>
 			) : null}
+			{singleTabActions === undefined ? null : (
+				<div
+					ref={singleTabActionsRef}
+					className={styles['ct-single-tab-actions']}
+					data-frame-condensed={horizontalFrameCondensed || undefined}
+					data-hidden={singleTabActionsHidden || undefined}
+					data-tab-strip-single-tab-actions=''
+					inert={singleTabActionsHidden}
+					style={{ '--ob-comp-tab-strip-inline-start': `${singleTabActionsStart}px` }}
+				>
+					{singleTabActions.content}
+				</div>
+			)}
 		</div>
 	);
 }

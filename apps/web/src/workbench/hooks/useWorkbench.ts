@@ -36,7 +36,10 @@ import {
 import type { ProjectWorkspaceState, WorkbenchActiveLocation } from '../../project-workspace';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import type { WorkbenchAgentSource } from '../types/workbench-agent-observation';
-import type { WorkbenchActionMenuGroup } from '../types/workbench-action-menu';
+import type {
+	WorkbenchChildTerminalCreation,
+	WorkbenchChildTerminalCreationSource,
+} from '../types/workbench-child-terminal-creation';
 import type {
 	WorkbenchHostActionCallback,
 	WorkbenchNavigationPort,
@@ -272,10 +275,8 @@ export interface WorkbenchView {
 	readonly leftPanelSize: string;
 	readonly newTab: ((request: TabStripNewTabRequest) => ActionExecution) | undefined;
 	readonly newTabSections: readonly TabStripNewTabSection[] | undefined;
-	/** The New Tab menu's choices for a new child terminal of a Panel. */
-	readonly childTerminalChoices: (
-		panelId: string,
-	) => readonly WorkbenchActionMenuGroup[] | undefined;
+	/** How a new child terminal of a Panel starts, with the New Tab menu's choices. */
+	readonly childTerminalCreation: (panelId: string) => WorkbenchChildTerminalCreation | undefined;
 	readonly onCloseTabs: TabStripCloseCallback;
 	/** Present when an authority decides the Tabs, which then show only as it answers. */
 	readonly onTabsChange: TabStripChangeCallback;
@@ -936,12 +937,14 @@ export function useWorkbench({
 			panelId: string,
 			launch:
 				| { readonly profile: UserLaunchProfile }
-				| { readonly agentStart: WorkbenchAgentStartProvider },
+				| { readonly agentStart: WorkbenchAgentStartProvider }
+				| null,
+			source: WorkbenchChildTerminalCreationSource,
 		) => {
-			actions.invoke(WORKBENCH_ACTION_IDS.createChildTerminal, { panelId, ...launch }, 'menu');
+			actions.invoke(WORKBENCH_ACTION_IDS.createChildTerminal, { panelId, ...launch }, source);
 		},
 	);
-	const { childTerminalChoices, newTabSections } = useWorkbenchNewTabChoices({
+	const { childTerminalCreation, newTabSections } = useWorkbenchNewTabChoices({
 		childTerminalActions: authorityNotice.authority.childTerminalActions === true,
 		agentCatalog: authorityNotice.authority.agentCatalog,
 		createChildTerminal: createChildTerminalWith,
@@ -1335,7 +1338,7 @@ export function useWorkbench({
 		leftPanelSize: `${defaultLeftPanelWidth}px`,
 		newTab,
 		newTabSections,
-		childTerminalChoices,
+		childTerminalCreation,
 		onCloseTabs: closeTabs,
 		createPanelTerminal,
 		onTabsChange: changeSharedTabs,

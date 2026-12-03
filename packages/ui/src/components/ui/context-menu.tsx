@@ -6,10 +6,22 @@ import { ContextMenu as ContextMenuPrimitive } from '@base-ui/react/context-menu
 import { cn } from '#lib';
 import { ChevronRightIcon, CheckIcon } from 'lucide-react';
 
+import { MenuCloseContext } from '../../menu-close';
 import { usePopupCollisionPadding } from '../../popup-top-inset-provider';
 
-function ContextMenu({ ...props }: ContextMenuPrimitive.Root.Props) {
-	return <ContextMenuPrimitive.Root data-slot='context-menu' {...props} />;
+function ContextMenu({ actionsRef, ...props }: ContextMenuPrimitive.Root.Props) {
+	// Orchbee adaptation: a row inside reaches `close` through `useMenuClose`.
+	const actions = React.useRef<ContextMenuPrimitive.Root.Actions>(null);
+	React.useImperativeHandle(actionsRef, () => ({
+		close: () => actions.current?.close(),
+		unmount: () => actions.current?.unmount(),
+	}));
+	const [close] = React.useState(() => () => actions.current?.close());
+	return (
+		<MenuCloseContext value={close}>
+			<ContextMenuPrimitive.Root data-slot='context-menu' actionsRef={actions} {...props} />
+		</MenuCloseContext>
+	);
 }
 
 function ContextMenuTrigger({ className, ...props }: ContextMenuPrimitive.Trigger.Props) {
@@ -114,10 +126,16 @@ function ContextMenuSub({ ...props }: ContextMenuPrimitive.SubmenuRoot.Props) {
 function ContextMenuSubTrigger({
 	className,
 	inset,
+	disclosure = true,
 	children,
 	...props
 }: ContextMenuPrimitive.SubmenuTrigger.Props & {
 	inset?: boolean;
+	/**
+	 * Orchbee adaptation: `false` drops the trailing arrow, for a row whose own command runs on a
+	 * press and whose submenu opens from a mark the row shows itself.
+	 */
+	disclosure?: boolean;
 }) {
 	return (
 		<ContextMenuPrimitive.SubmenuTrigger
@@ -130,7 +148,7 @@ function ContextMenuSubTrigger({
 			{...props}
 		>
 			{children}
-			<ChevronRightIcon className='ml-auto' />
+			{disclosure ? <ChevronRightIcon className='ml-auto' /> : null}
 		</ContextMenuPrimitive.SubmenuTrigger>
 	);
 }

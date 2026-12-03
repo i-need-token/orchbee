@@ -10,20 +10,22 @@ import {
 	DropdownMenuSubTrigger,
 	ProductIcon,
 } from '@orchbee/ui/components';
-import type * as React from 'react';
+import * as React from 'react';
 
 import type {
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuEntry,
+	WorkbenchActionMenuGroup,
 } from '../../types/workbench-action-menu';
 import { WorkbenchActionMenuSearchList } from '../workbench-action-menu-search-list/WorkbenchActionMenuSearchList';
+import { WorkbenchActionMenuSearchSubmenu } from '../workbench-action-menu-search-submenu/WorkbenchActionMenuSearchSubmenu';
 
 interface WorkbenchActionDropdownMenuContentProps {
 	readonly align?: 'end' | 'start';
 	readonly alignOffset?: number | undefined;
 	readonly entries: readonly WorkbenchActionMenuEntry[];
 	readonly finalFocus?: React.ComponentProps<typeof DropdownMenuContent>['finalFocus'];
-	readonly side?: 'bottom' | 'right';
+	readonly side?: 'bottom' | 'right' | 'top';
 	readonly sideOffset?: number | undefined;
 }
 
@@ -49,6 +51,16 @@ export function WorkbenchActionDropdownMenuContent({
 			)}
 		</DropdownMenuItem>
 	);
+	const groupItems = (groups: readonly WorkbenchActionMenuGroup[]) =>
+		groups.map((group, index) => (
+			<React.Fragment key={group.id}>
+				{index === 0 ? null : <DropdownMenuSeparator />}
+				<DropdownMenuGroup>
+					{group.label === undefined ? null : <DropdownMenuLabel>{group.label}</DropdownMenuLabel>}
+					{group.commands.map(commandItem)}
+				</DropdownMenuGroup>
+			</React.Fragment>
+		));
 	return (
 		<DropdownMenuContent
 			align={align}
@@ -72,17 +84,22 @@ export function WorkbenchActionDropdownMenuContent({
 						);
 					case 'separator':
 						return <DropdownMenuSeparator key={entry.id} />;
+					case 'catalog':
+						return (
+							<WorkbenchActionMenuSearchList
+								key={entry.id}
+								catalog={entry}
+								renderGroups={groupItems}
+							/>
+						);
 					case 'search-submenu':
 						return (
-							<DropdownMenuSub key={entry.id}>
-								<DropdownMenuSubTrigger>
-									<ProductIcon name={entry.icon} size='menu-leading' />
-									{entry.label}
-								</DropdownMenuSubTrigger>
-								<DropdownMenuSubContent>
-									<WorkbenchActionMenuSearchList entry={entry} renderCommand={commandItem} />
-								</DropdownMenuSubContent>
-							</DropdownMenuSub>
+							<WorkbenchActionMenuSearchSubmenu
+								key={entry.id}
+								entry={entry}
+								menu='dropdown'
+								renderGroups={groupItems}
+							/>
 						);
 					case 'submenu':
 						return (

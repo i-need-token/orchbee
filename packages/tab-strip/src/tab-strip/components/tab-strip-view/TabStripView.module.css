@@ -858,6 +858,26 @@
 	border-start-start-radius: 0;
 	border-end-start-radius: 0;
 }
+/* The host's controls for the only Tab follow the New Tab control on one line, at its height. */
+.ct-single-tab-actions {
+	position: absolute;
+	top: var(--ob-comp-tab-strip-length-4);
+	display: flex;
+	width: max-content;
+	height: var(--ob-comp-tab-strip-length-28);
+	align-items: center;
+	white-space: nowrap;
+}
+/* Measured still, so they return once the strip can keep its Tab beside them. */
+.ct-single-tab-actions[data-hidden] {
+	visibility: hidden;
+}
+.ct-single-tab-actions[data-frame-condensed] {
+	top: 0;
+	height: var(--ob-comp-tab-strip-length-35);
+	padding-top: var(--ob-comp-tab-strip-length-7);
+	align-items: flex-start;
+}
 .ct-new-tab[data-frame-condensed],
 .ct-new-tab-menu[data-frame-condensed] {
 	top: 0;

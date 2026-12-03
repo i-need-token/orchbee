@@ -36,6 +36,8 @@ Dropdown, context, and submenu surfaces use the shared `250px` menu width and sh
 
 Portaled floating content sits in `--ob-ref-layer-modal`, above a dialog or an overlay it opens from or over. A host keeps a band along the window's top edge, such as the strip a desktop window's own controls draw over, clear of menu, select and combobox popups with `PopupTopInsetProvider`: a popup that would reach into the band moves below it and scrolls within the height left.
 
+A submenu trigger can also run a command of its own on a press, as a split button does: it drops its arrow with `disclosure={false}`, shows a mark that opens the submenu, and closes its whole menu after the command through `useMenuClose`.
+
 Default Dialog and Alert Dialog surfaces use the shared `480px` width, constrained by the viewport, and shadow without an outer outline. Their action footers share the content surface and rely on spacing instead of a divider or tinted footer band.
 
 ## Product icons
@@ -64,7 +66,7 @@ Use the package's `component:add` script only for checked-in components or expli
 
 The snapshot uses `@orchbee/foundation/react` where generated event callbacks need the repository's stable-identity and latest-render-value contract. Preserve that focused adaptation when refreshing the affected registry components unless upstream provides the same contract.
 
-The snapshot also maps dropdown and context menu geometry to the shared Orchbee menu-width token, and a context submenu keeps its shadow beside a consumer's class as a dropdown submenu does. Menu, select and combobox positioners take their collision padding from `PopupTopInsetProvider`. It also omits the upstream tooltip arrow so every shared Tooltip surface keeps the Orchbee visual contract, and normalizes generated primitive icon defaults to `14px`. Preserve these focused adaptations when refreshing those primitives.
+The snapshot also maps dropdown and context menu geometry to the shared Orchbee menu-width token, and a context submenu keeps its shadow beside a consumer's class as a dropdown submenu does. Menu, select and combobox positioners take their collision padding from `PopupTopInsetProvider`, dropdown and context submenu triggers take `disclosure`, and dropdown and context menu roots give their rows `useMenuClose`. It also omits the upstream tooltip arrow so every shared Tooltip surface keeps the Orchbee visual contract, and normalizes generated primitive icon defaults to `14px`. Preserve these focused adaptations when refreshing those primitives.
 
 Generated Tailwind utilities remain part of the component source. [`src/styles.css`](src/styles.css) contains the Tailwind/shadcn imports, maps shadcn's compatibility variables to `@orchbee/design-tokens`, and owns the base layer required by those utilities, including the application-wide CSS-native scrollbar normalization. It does not define the Orchbee token vocabulary. The full workflow lives in [`docs/frontend/styling.md`](../../docs/frontend/styling.md).
 

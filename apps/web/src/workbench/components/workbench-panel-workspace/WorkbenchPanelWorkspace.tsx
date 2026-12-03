@@ -34,7 +34,7 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly onTerminalEdit?: ((presentationId: string) => void) | undefined;
 	readonly actionRuntime: ActionRuntime;
 	readonly authority: WorkbenchAuthority;
-	readonly childTerminalChoices: WorkbenchPanelWorkspaceView['childTerminalChoices'];
+	readonly childTerminalCreation: WorkbenchPanelWorkspaceView['childTerminalCreation'];
 	readonly closeChildTerminal: WorkbenchChildTerminalClose;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	/** Opens a followed terminal link's file in the file overlay; absent where it is not offered. */
@@ -63,7 +63,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	onTerminalEdit,
 	actionRuntime,
 	authority,
-	childTerminalChoices,
+	childTerminalCreation,
 	closeChildTerminal,
 	createPanelTerminal,
 	openTerminalFile,
@@ -86,7 +86,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		onTerminalEdit,
 		actionRuntime,
 		authority,
-		childTerminalChoices,
+		childTerminalCreation,
 		closeChildTerminal,
 		createPanelTerminal,
 		openTerminalFile,

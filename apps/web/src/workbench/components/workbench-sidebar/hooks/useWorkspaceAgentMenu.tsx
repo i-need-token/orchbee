@@ -86,18 +86,22 @@ export function useWorkspaceAgentMenu(
 		searchLabel,
 		start: launch.start,
 		submenu: (workspace) => ({
-			commands: (query) =>
-				choices(query).map(
-					(choice): WorkbenchActionMenuCommand => ({
-						icon: 'agent',
-						id: choice.providerId,
-						kind: 'command',
-						label: choice.label,
-						leadingMark: mark(workspace.id, choice.providerId),
-						onSelect: () => launch.start(workspace.id, choice.providerId),
-					}),
-				),
 			emptyLabel,
+			groups: (query) => [
+				{
+					commands: choices(query).map(
+						(choice): WorkbenchActionMenuCommand => ({
+							icon: 'agent',
+							id: choice.providerId,
+							kind: 'command',
+							label: choice.label,
+							leadingMark: mark(workspace.id, choice.providerId),
+							onSelect: () => launch.start(workspace.id, choice.providerId),
+						}),
+					),
+					id: 'agents',
+				},
+			],
 			icon: 'agent',
 			id: 'start-workspace-agent',
 			kind: 'search-submenu',

@@ -1,0 +1,22 @@
+/* A command row's arrow, where the submenu disclosure arrow stands: its press opens the submenu
+   while a press elsewhere runs the row's command. Muted at rest, primary while directly hovered or
+   while the submenu is open. */
+.mark {
+	display: inline-flex;
+	width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	margin-inline: auto calc(var(--ob-ref-space-0-5) * -1);
+	border-radius: var(--ob-ref-radius-ui-sm);
+}
+
+.mark [data-icon] {
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.mark:hover [data-icon],
+.row[data-popup-open] .mark [data-icon] {
+	color: var(--ob-sys-color-icon-primary);
+}

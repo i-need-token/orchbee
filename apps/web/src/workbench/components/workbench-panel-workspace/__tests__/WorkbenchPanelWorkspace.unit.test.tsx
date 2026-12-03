@@ -107,7 +107,7 @@ function renderWorkspace(projectWorkspaceRuntime: WorkbenchProjectWorkspaceRunti
 				<WorkbenchPanelWorkspace
 					actionRuntime={actionRuntime}
 					authority={authority}
-					childTerminalChoices={() => undefined}
+					childTerminalCreation={() => undefined}
 					closeChildTerminal={() => undefined}
 					requestTerminalFocus={() => true}
 					createPanelTerminal={unexpected}

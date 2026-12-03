@@ -9,20 +9,21 @@ import * as React from 'react';
 
 import { AgentProviderMark } from '../../agent-provider-mark';
 import { projectWorkbenchAgentLaunchChoices } from '../components/workbench-agent-start-dialog/model/projectWorkbenchAgentLaunchChoices';
-import type { WorkbenchActionMenuGroup } from '../types/workbench-action-menu';
+import type {
+	WorkbenchChildTerminalCreation,
+	WorkbenchChildTerminalCreationSource,
+} from '../types/workbench-child-terminal-creation';
 import type { WorkbenchAgentCatalogSource } from '../types/workbench-agent-start';
 import type { WorkbenchLaunchProfiles } from '../types/workbench-authority';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
 
 interface WorkbenchNewTabChoices {
 	/**
-	 * The same choices for a new child terminal of a Panel, as the bottom bar's +, the title row's
-	 * Child terminal and the Panel menu's New child terminal list them; absent where the New Tab
-	 * button offers no menu.
+	 * How a Panel's new child terminal starts, as the bottom bar's + ⌄, the + Child terminal ⌄ beside
+	 * a lone Tab and the Panel menu's New child terminal offer it; absent where the New Tab button
+	 * offers no menu.
 	 */
-	readonly childTerminalChoices: (
-		panelId: string,
-	) => readonly WorkbenchActionMenuGroup[] | undefined;
+	readonly childTerminalCreation: (panelId: string) => WorkbenchChildTerminalCreation | undefined;
 	readonly newTabSections: readonly TabStripNewTabSection[] | undefined;
 }
 
@@ -30,12 +31,17 @@ interface UseWorkbenchNewTabChoicesOptions {
 	readonly childTerminalActions: boolean;
 	/** Absent where no Server publishes the Session's Agent catalog. */
 	readonly agentCatalog: WorkbenchAgentCatalogSource | undefined;
-	/** Creates a child terminal of a Panel with a profile or an Agent, as `workbench.panel.child-terminal.create` does. */
+	/**
+	 * Creates a child terminal of a Panel, as `workbench.panel.child-terminal.create` does: with the
+	 * default launch profile, or with the profile or Agent chosen.
+	 */
 	readonly createChildTerminal: (
 		panelId: string,
 		launch:
 			| { readonly profile: UserLaunchProfile }
-			| { readonly agentStart: WorkbenchAgentStartProvider },
+			| { readonly agentStart: WorkbenchAgentStartProvider }
+			| null,
+		source: WorkbenchChildTerminalCreationSource,
 	) => void;
 	readonly createTab: (profile: UserLaunchProfile) => void;
 	readonly inWorkspace: boolean;
@@ -84,12 +90,12 @@ export function useWorkbenchNewTabChoices({
 		[agents, createTab, inWorkspace, intl, markPrefix, profileCatalog, startAgentInNewTab],
 	);
 	const createChild = useMemoizedFn(createChildTerminal);
-	// A new identity whenever the Agents or launch profiles change, so the memoized Panels that list
+	// A new identity whenever the Agents or launch profiles change, so the memoized Panels that offer
 	// these choices draw them again.
-	const childTerminalChoices = React.useMemo(
+	const childTerminalCreation = React.useMemo(
 		() =>
-			(panelId: string): readonly WorkbenchActionMenuGroup[] | undefined =>
-				buildNewTabSections(
+			(panelId: string): WorkbenchChildTerminalCreation | undefined => {
+				const sections = buildNewTabSections(
 					{
 						agents: childTerminalActions ? agents : null,
 						inWorkspace,
@@ -97,28 +103,50 @@ export function useWorkbenchNewTabChoices({
 						markPrefix,
 						profileCatalog,
 					},
-					(profile) => createChild(panelId, { profile }),
-					(agentStart) => createChild(panelId, { agentStart }),
-				)?.map(
-					(section): WorkbenchActionMenuGroup => ({
-						commands: section.choices.map((choice) => ({
-							icon: choice.icon,
-							id: choice.id,
-							kind: 'command',
-							label: choice.label,
-							...(choice.leadingMark === undefined ? {} : { leadingMark: choice.leadingMark }),
-							onSelect: choice.select,
-							detail: choice.note,
-						})),
-						id: section.id,
-						label: section.label,
-					}),
-				),
+					(profile) => createChild(panelId, { profile }, 'menu'),
+					(agentStart) => createChild(panelId, { agentStart }, 'menu'),
+				);
+				if (sections === undefined) return undefined;
+				const create = (source: WorkbenchChildTerminalCreationSource) =>
+					createChild(panelId, null, source);
+				// One choice is what the + already starts.
+				if (sections.reduce((count, section) => count + section.choices.length, 0) < 2) {
+					return { catalog: undefined, create };
+				}
+				return {
+					catalog: {
+						emptyLabel: () => intl.formatMessage(workbenchTabMessages.newTabMenuNoMatch),
+						groups: (query) => {
+							// As the New Tab menu matches its choices: by name, ignoring case.
+							const needle = query.trim().toLocaleLowerCase();
+							return sections.map((section) => ({
+								commands: section.choices
+									.filter((choice) => choice.label.toLocaleLowerCase().includes(needle))
+									.map((choice) => ({
+										icon: choice.icon,
+										id: choice.id,
+										kind: 'command',
+										label: choice.label,
+										...(choice.leadingMark === undefined
+											? {}
+											: { leadingMark: choice.leadingMark }),
+										onSelect: choice.select,
+										detail: choice.note,
+									})),
+								id: section.id,
+								label: section.label,
+							}));
+						},
+						searchLabel: intl.formatMessage(workbenchTabMessages.newTabMenuSearch),
+					},
+					create,
+				};
+			},
 		[agents, childTerminalActions, createChild, inWorkspace, intl, markPrefix, profileCatalog],
 	);
 	return React.useMemo(
-		() => ({ childTerminalChoices, newTabSections }),
-		[childTerminalChoices, newTabSections],
+		() => ({ childTerminalCreation, newTabSections }),
+		[childTerminalCreation, newTabSections],
 	);
 }
 

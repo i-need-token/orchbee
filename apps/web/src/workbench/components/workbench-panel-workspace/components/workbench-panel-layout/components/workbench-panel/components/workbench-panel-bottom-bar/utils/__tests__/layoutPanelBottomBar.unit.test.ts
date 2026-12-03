@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { layoutPanelBottomBar, type PanelBottomBarLayout } from '../layoutPanelBottomBar';
+import {
+	layoutPanelBottomBar,
+	type PanelBottomBarAddControl,
+	type PanelBottomBarLayout,
+} from '../layoutPanelBottomBar';
 
 const WIDTHS = Array.from({ length: 141 }, (_, step) => step * 10);
 const COUNTS = [2, 3, 5, 9, 17];
+const ADD_CONTROLS: readonly PanelBottomBarAddControl[] = ['none', 'button', 'split'];
 
 interface BarCase {
-	readonly addButton: boolean;
+	readonly addControl: PanelBottomBarAddControl;
 	readonly count: number;
 	readonly layout: PanelBottomBarLayout;
 	readonly shown: number;
@@ -17,10 +22,10 @@ interface BarCase {
 const CASES: readonly BarCase[] = COUNTS.flatMap((count) =>
 	[0, 1, count - 1].flatMap((shown) =>
 		WIDTHS.flatMap((width) =>
-			[false, true].map((addButton) => ({
-				addButton,
+			ADD_CONTROLS.map((addControl) => ({
+				addControl,
 				count,
-				layout: layoutPanelBottomBar(width, count, shown, addButton),
+				layout: layoutPanelBottomBar(width, count, shown, addControl),
 				shown,
 				width,
 			})),
@@ -30,8 +35,8 @@ const CASES: readonly BarCase[] = COUNTS.flatMap((count) =>
 
 /** The cases a rule fails, by their inputs. */
 function failing(rule: (barCase: BarCase) => boolean) {
-	return CASES.filter((barCase) => !rule(barCase)).map(({ addButton, count, shown, width }) => ({
-		addButton,
+	return CASES.filter((barCase) => !rule(barCase)).map(({ addControl, count, shown, width }) => ({
+		addControl,
 		count,
 		shown,
 		width,
@@ -44,7 +49,7 @@ function ascending(values: readonly number[]): boolean {
 
 describe('layoutPanelBottomBar', () => {
 	it('shows every item with its name and close button before the bar is measured', () => {
-		expect(layoutPanelBottomBar(null, 5, 3, true)).toMatchObject({
+		expect(layoutPanelBottomBar(null, 5, 3, 'split')).toMatchObject({
 			closable: true,
 			hidden: [],
 			named: true,
@@ -103,9 +108,9 @@ describe('layoutPanelBottomBar', () => {
 
 	it('gives up nothing as the bar widens, and keeps no more room with + than without', () => {
 		expect(
-			failing(({ addButton, count, layout, shown, width }) => {
-				const narrower = layoutPanelBottomBar(Math.max(width - 10, 0), count, shown, addButton);
-				const withoutAdd = layoutPanelBottomBar(width, count, shown, false);
+			failing(({ addControl, count, layout, shown, width }) => {
+				const narrower = layoutPanelBottomBar(Math.max(width - 10, 0), count, shown, addControl);
+				const withoutAdd = layoutPanelBottomBar(width, count, shown, 'none');
 				return (
 					layout.itemWidth <= withoutAdd.itemWidth &&
 					layout.itemWidth >= narrower.itemWidth &&

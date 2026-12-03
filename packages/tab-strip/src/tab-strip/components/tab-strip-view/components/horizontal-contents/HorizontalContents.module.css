@@ -33,3 +33,7 @@
 .ct-horizontal-drag-underline {
 	composes: ct-horizontal-drag-underline from '../../TabStripView.module.css';
 }
+
+.ct-single-tab-actions {
+	composes: ct-single-tab-actions from '../../TabStripView.module.css';
+}

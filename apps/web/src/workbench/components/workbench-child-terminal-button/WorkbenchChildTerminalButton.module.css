@@ -1,12 +1,86 @@
-.button {
+/* The Tab strip's + ⌄: + alone, or + as a split button's wide part with the narrower ⌄ after it, the
+   two meeting with square inner corners so either one lit reads as half of one button. Words after
+   + widen it. */
+.root {
+	display: inline-flex;
 	flex: none;
+	align-items: center;
+	white-space: nowrap;
 }
 
-.button[aria-disabled='true'] {
-	color: var(--ob-sys-color-text-disabled);
+.add,
+.menu {
+	display: inline-flex;
+	box-sizing: border-box;
+	height: var(--ob-ref-size-control-sm);
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	gap: var(--ob-ref-space-1);
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background-color: transparent;
+	color: var(--ob-sys-color-icon-secondary);
 	cursor: default;
+	font: var(--ob-sys-typography-control-sm);
+	transition:
+		color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard),
+		background-color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
 }
 
-.button[aria-disabled='true']:hover {
-	background: none;
+.add {
+	width: var(--ob-ref-size-control-sm);
+}
+
+.add:has(+ .menu) {
+	width: var(--ob-ref-size-control-lg);
+	border-start-end-radius: 0;
+	border-end-end-radius: 0;
+}
+
+.root[data-labelled] .add {
+	width: auto;
+	padding-inline: var(--ob-ref-space-2);
+}
+
+.label {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+/* The arrow and 3 px either side, as the Tab strip's menu button. */
+.menu {
+	width: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
+	border-start-start-radius: 0;
+	border-end-start-radius: 0;
+}
+
+.add:hover:not([aria-disabled]),
+.menu:hover:not([aria-disabled]) {
+	background-color: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-icon-hover);
+}
+
+.add:hover:not([aria-disabled]) .label {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.add:active:not([aria-disabled]),
+.menu:active:not([aria-disabled]),
+.menu[data-popup-open] {
+	background-color: var(--ob-sys-color-surface-pressed);
+	color: var(--ob-sys-color-icon-primary);
+}
+
+.add:focus-visible,
+.menu:focus-visible {
+	outline: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-ref-border-width-strong) * -1);
+}
+
+.add[aria-disabled],
+.add[aria-disabled] .label,
+.menu[aria-disabled] {
+	color: var(--ob-sys-color-text-disabled);
 }

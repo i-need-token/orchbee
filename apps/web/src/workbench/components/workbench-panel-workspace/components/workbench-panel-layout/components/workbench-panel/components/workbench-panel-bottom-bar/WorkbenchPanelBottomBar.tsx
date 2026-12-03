@@ -22,7 +22,7 @@ import {
 } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import { usePanelBottomBarWidth } from './hooks/usePanelBottomBarWidth';
-import { layoutPanelBottomBar } from './utils/layoutPanelBottomBar';
+import { layoutPanelBottomBar, type PanelBottomBarAddControl } from './utils/layoutPanelBottomBar';
 import styles from './WorkbenchPanelBottomBar.module.css';
 
 interface WorkbenchPanelBottomBarProps {
@@ -45,8 +45,9 @@ interface BottomBarTerminal {
  * Server closes one child terminal, a child item's close button closes it, asking first when it runs
  * something; as in a Tab strip, every child item wide enough shows it, and the selected item keeps it
  * longest. The items share the bar's width and
- * never scroll, as `layoutPanelBottomBar` lays them out. + opens the new-Tab menu's choices for a new
- * child terminal, and is unavailable once the Panel holds sixteen.
+ * never scroll, as `layoutPanelBottomBar` lays them out. + starts a child terminal with the default
+ * launch profile and ⌄ after it offers the New Tab menu's choices; both are unavailable once the
+ * Panel holds sixteen.
  */
 export function WorkbenchPanelBottomBar({
 	panel,
@@ -72,13 +73,10 @@ export function WorkbenchPanelBottomBar({
 		0,
 		terminals.findIndex((terminal) => terminal.presentationId === shownId),
 	);
-	const choices = view.childTerminalChoices(panel.id);
-	const layout = layoutPanelBottomBar(
-		barWidth,
-		terminals.length,
-		shownPosition,
-		choices !== undefined,
-	);
+	const creation = view.childTerminalCreation(panel.id);
+	let addControl: PanelBottomBarAddControl = 'none';
+	if (creation !== undefined) addControl = creation.catalog === undefined ? 'button' : 'split';
+	const layout = layoutPanelBottomBar(barWidth, terminals.length, shownPosition, addControl);
 	const { closable, named, shownClosable } = layout;
 	const show = (terminal: BottomBarTerminal) => {
 		if (terminal.primary) view.showPrimaryTerminal(panel.id, 'button');
@@ -238,8 +236,12 @@ export function WorkbenchPanelBottomBar({
 					</Tooltip>
 				)}
 			</div>
-			{choices === undefined ? null : (
-				<WorkbenchChildTerminalButton choices={choices} count={panel.childPresentations.length} />
+			{creation === undefined ? null : (
+				<WorkbenchChildTerminalButton
+					count={panel.childPresentations.length}
+					creation={creation}
+					side='top'
+				/>
 			)}
 		</div>
 	);

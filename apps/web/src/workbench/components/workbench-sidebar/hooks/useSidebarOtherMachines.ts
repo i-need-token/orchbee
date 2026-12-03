@@ -153,11 +153,16 @@ export function useSidebarOtherMachines(
 									];
 						if (rows.length - 1 > LISTED_MACHINES) {
 							return {
-								commands: (query) => [
-									...rows.filter((row) => matches(row, query)).map(command),
-									...manage,
-								],
 								emptyLabel: () => change.labels.noMatch,
+								groups: (query) => [
+									{
+										commands: [
+											...rows.filter((row) => matches(row, query)).map(command),
+											...manage,
+										],
+										id: 'machines',
+									},
+								],
 								icon: 'machine',
 								id: 'workspace-machine',
 								kind: 'search-submenu',

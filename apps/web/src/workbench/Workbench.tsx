@@ -45,7 +45,7 @@ import { WorkbenchPanelWorkspace } from './components/workbench-panel-workspace/
 import { WorkbenchSearchSurface } from './components/workbench-search-surface/WorkbenchSearchSurface';
 import { WorkbenchSessionDialogs } from './components/workbench-session-dialogs/WorkbenchSessionDialogs';
 import { WorkbenchSessionSwitcher } from './components/workbench-session-switcher/WorkbenchSessionSwitcher';
-import { useWorkbenchSingleTabTitle } from './components/workbench-tab-bar/hooks/useWorkbenchSingleTabTitle';
+import { useWorkbenchSingleTabActions } from './components/workbench-tab-bar/hooks/useWorkbenchSingleTabActions';
 import { WorkbenchTabBar } from './components/workbench-tab-bar/WorkbenchTabBar';
 import { WorkbenchMobileBar } from './components/workbench-mobile-bar/WorkbenchMobileBar';
 import { WorkbenchTabList } from './components/workbench-tab-list/WorkbenchTabList';
@@ -354,10 +354,8 @@ export function Workbench({
 		root: view.shortcutScopeReference,
 		terminalContext,
 	});
-	const singleTabTitle = useWorkbenchSingleTabTitle({
-		agentRows: agentPresentation.agentRows,
-		childTerminalChoices: view.childTerminalChoices,
-		focusTerminal: view.requestTerminalFocus,
+	const singleTabActions = useWorkbenchSingleTabActions({
+		childTerminalCreation: view.childTerminalCreation,
 		terminalContext: view.mobileLayout ? null : terminalContext,
 	});
 	const confirmationOffer = agentPresentation.confirmationOffer;
@@ -645,8 +643,7 @@ export function Workbench({
 		tabChrome = (
 			<WorkbenchTabBar
 				actionRuntime={actionRuntime}
-				singleTabTitle={singleTabTitle}
-				newTabShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.createTerminal)}
+				singleTabActions={singleTabActions}
 				newTabSections={view.newTabSections}
 				onNewTerminal={view.newTab}
 				onCloseTabs={view.onCloseTabs}
@@ -1009,7 +1006,7 @@ export function Workbench({
 											<WorkbenchPanelWorkspace
 												actionRuntime={actionRuntime}
 												authority={view.authority}
-												childTerminalChoices={view.childTerminalChoices}
+												childTerminalCreation={view.childTerminalCreation}
 												closeChildTerminal={view.closeAgentPanel}
 												createPanelTerminal={view.createPanelTerminal}
 												openTerminalFile={fileBarView?.openTerminalFile}

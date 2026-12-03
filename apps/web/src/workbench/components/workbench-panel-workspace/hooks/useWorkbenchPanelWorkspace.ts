@@ -68,7 +68,7 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly onTerminalEdit?: ((presentationId: string) => void) | undefined;
 	readonly actionRuntime: ActionRuntime;
 	readonly authority: WorkbenchAuthority;
-	readonly childTerminalChoices: WorkbenchPanelWorkspaceView['childTerminalChoices'];
+	readonly childTerminalCreation: WorkbenchPanelWorkspaceView['childTerminalCreation'];
 	readonly closeChildTerminal: WorkbenchChildTerminalClose;
 	/** Gives the keyboard back to the focused Panel's shown terminal. */
 	readonly requestTerminalFocus: () => void;
@@ -136,7 +136,7 @@ export function useWorkbenchPanelWorkspace({
 	onTerminalEdit,
 	actionRuntime,
 	authority,
-	childTerminalChoices,
+	childTerminalCreation,
 	closeChildTerminal,
 	requestTerminalFocus,
 	createPanelTerminal,
@@ -211,6 +211,7 @@ export function useWorkbenchPanelWorkspace({
 			maximize: intl.formatMessage(workbenchMessages.panelMenuMaximize),
 			more: intl.formatMessage(workbenchMessages.panelMore),
 			newChildTerminal: intl.formatMessage(workbenchMessages.panelNewChildTerminal),
+			newChildTerminalMenu: intl.formatMessage(workbenchMessages.panelNewChildTerminalMenu),
 			overflow: (count) =>
 				intl.formatMessage(workbenchMessages.panelChildTerminalsOverflow, { count }),
 			overflowLabel: (count) =>
@@ -824,7 +825,7 @@ export function useWorkbenchPanelWorkspace({
 		activeTab,
 		onTerminalEdit,
 		openTerminalFile,
-		childTerminalChoices,
+		childTerminalCreation,
 		cancelPanelVisualSelection,
 		cancelClose: () => pendingConfirmationRef.current?.(false),
 		canCloseChildTerminal: authority.childTerminalActions === true,

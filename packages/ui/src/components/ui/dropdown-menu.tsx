@@ -4,10 +4,22 @@ import { Menu as MenuPrimitive } from '@base-ui/react/menu';
 import { cn } from '#lib';
 import { CheckIcon, ChevronRightIcon } from 'lucide-react';
 
+import { MenuCloseContext } from '../../menu-close';
 import { usePopupCollisionPadding } from '../../popup-top-inset-provider';
 
-function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
-	return <MenuPrimitive.Root data-slot='dropdown-menu' {...props} />;
+function DropdownMenu({ actionsRef, ...props }: MenuPrimitive.Root.Props) {
+	// Orchbee adaptation: a row inside reaches `close` through `useMenuClose`.
+	const actions = React.useRef<MenuPrimitive.Root.Actions>(null);
+	React.useImperativeHandle(actionsRef, () => ({
+		close: () => actions.current?.close(),
+		unmount: () => actions.current?.unmount(),
+	}));
+	const [close] = React.useState(() => () => actions.current?.close());
+	return (
+		<MenuCloseContext value={close}>
+			<MenuPrimitive.Root data-slot='dropdown-menu' actionsRef={actions} {...props} />
+		</MenuCloseContext>
+	);
 }
 
 function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {

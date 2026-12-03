@@ -12,7 +12,7 @@ export type {
 	TabStripMessages,
 	TabStripNewTabRequest,
 	TabStripTabCreationIntent,
-	TabStripSingleTabTitle,
+	TabStripSingleTabActions,
 	TabStripSelectCallback,
 	TabStripNewTabChoice,
 	TabStripNewTabSection,
@@ -25,5 +25,5 @@ export { getTabCloseTargets } from './model/tab-close-targets';
 // A host that draws one Tab outside the strip draws its icon and title as the strip does.
 export { TabIcon } from './components/tab-strip-view/components/tab-button/components/tab-icon/TabIcon';
 export { getVisibleTabTitle } from './components/tab-strip-view/components/tab-button/utils/getVisibleTabTitle';
-// A host that offers the New Tab menu outside the strip draws its sections as the strip does.
-export { TabStripNewTabMenuItems } from './components/tab-strip-view/components/tab-strip-context-menu/components/tab-strip-new-tab-menu-items/TabStripNewTabMenuItems';
+// A host that offers the New Tab menu outside the strip draws it as the strip does.
+export { TabStripNewTabSearch } from './components/tab-strip-view/components/tab-strip-context-menu/components/tab-strip-new-tab-search/TabStripNewTabSearch';

@@ -49,7 +49,7 @@ function HookProjection({
 	const view = useWorkbenchPanelWorkspace({
 		actionRuntime,
 		authority: inertWorkbenchAuthority(),
-		childTerminalChoices: () => undefined,
+		childTerminalCreation: () => undefined,
 		closeChildTerminal: () => undefined,
 		requestTerminalFocus: () => true,
 		createPanelTerminal,
@@ -87,7 +87,7 @@ function InteractiveHarness({
 	const view = useWorkbenchPanelWorkspace({
 		actionRuntime,
 		authority,
-		childTerminalChoices: () => undefined,
+		childTerminalCreation: () => undefined,
 		closeChildTerminal: () => undefined,
 		requestTerminalFocus: () => true,
 		createPanelTerminal,
