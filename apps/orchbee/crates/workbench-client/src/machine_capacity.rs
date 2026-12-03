@@ -1,6 +1,7 @@
 //! What a machine has free, in the one short form every list of machines shows in every language:
 //! the free processor share, memory and disk, as in `88% · 24 GB · 310 GB`, with `—` for a fact
-//! its source could not read. A gigabyte is 2³⁰ bytes, the unit Windows and macOS show memory in.
+//! its source could not read, and the memory processes hold, as the Lent group shows it. A gigabyte
+//! is 2³⁰ bytes, the unit Windows and macOS show memory in.
 
 // module-layer: values
 
@@ -54,6 +55,19 @@ pub fn summary(capacity: Option<&Capacity>) -> String {
     };
     let [cpu, memory, disk] = parts(capacity);
     format!("{} · {} · {}", cpu.text, memory.text, disk.text)
+}
+
+/// Memory that processes hold: whole megabytes (2²⁰ bytes) below a gigabyte, as in `180 MB`, and
+/// gigabytes from there, as [`gigabytes`] writes them.
+#[must_use]
+pub fn held(bytes: u64) -> String {
+    const MEGABYTE: u128 = 1 << 20;
+    let megabytes = (u128::from(bytes) + MEGABYTE / 2) / MEGABYTE;
+    if megabytes < 1024 {
+        format!("{megabytes} MB")
+    } else {
+        gigabytes(bytes)
+    }
 }
 
 /// `bytes` in gigabytes with the unit, as [`gigabyte_number`] rounds them.

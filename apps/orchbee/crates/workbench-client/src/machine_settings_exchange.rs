@@ -7,6 +7,7 @@
 
 use crate::machine_credentials::Remembering;
 use crate::machine_discovery::{Discovery, Forgotten, Observation, SessionStop};
+use crate::machine_lent::Watch;
 use crate::machine_settings::{Action, Facts, Machine, Outcome, Request, State, natural_order};
 use crate::machine_status::Explanation;
 use crate::machines::{
@@ -32,6 +33,8 @@ pub struct Exchange {
     login: Option<(ProfileId, Instant)>,
     /// The machine Add Machine saved for the page, until the facts list it.
     added: Option<ProfileId>,
+    /// The terminals other computers run here, read while the page shows.
+    lent: Watch,
 }
 
 /// What one request changed in the machine records.
@@ -219,6 +222,12 @@ impl Exchange {
         }
     }
 
+    /// Settings › Machines shows: reads again, every two seconds at most, which terminals other
+    /// computers run here; the interface wakes when the read ends.
+    pub fn sample_lent(&mut self, discovery: &Discovery, now: Instant) {
+        self.lent.sample(now, discovery.wakeup());
+    }
+
     /// The machine whose login the page asked for, while the wait for it lasts.
     pub fn login(&self) -> Option<&ProfileId> {
         self.login.as_ref().map(|(machine, _)| machine)
@@ -246,6 +255,7 @@ impl Exchange {
                 .is_some_and(|remembering| remembering != Remembering::Unavailable),
             outcome: self.outcome.take(),
             added,
+            lent: self.lent.lent(),
         }
     }
 

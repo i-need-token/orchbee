@@ -354,19 +354,26 @@ Requires capability `node`. A remote node is the Worker and the Terminal Host th
 another computer runs on the helper's machine, with no Server there. The channel carries the
 connection between that Worker and the Session's Server.
 
-| Member         | Value                                                                                       | Presence                          |
-| -------------- | ------------------------------------------------------------------------------------------- | --------------------------------- |
-| `installation` | 32 lowercase hexadecimal digits: the installation of the Session's computer                 | Always                            |
-| `session`      | 32 lowercase hexadecimal digits: the Session, as that computer names it                     | Always                            |
-| `worker`       | 32 lowercase hexadecimal digits: the ID the node's Worker connects with                     | Always                            |
-| `version`      | The product version the node must run: the opener's own                                     | Always                            |
-| `commit`       | 40 lowercase hexadecimal digits: the source commit the opener's build names, as `OBHS` does | When the opener's build names one |
+| Member         | Value                                                                                       | Presence                                    |
+| -------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `installation` | 32 lowercase hexadecimal digits: the installation of the Session's computer                 | Always                                      |
+| `session`      | 32 lowercase hexadecimal digits: the Session, as that computer names it                     | Always                                      |
+| `worker`       | 32 lowercase hexadecimal digits: the ID the node's Worker connects with                     | Always                                      |
+| `version`      | The product version the node must run: the opener's own                                     | Always                                      |
+| `commit`       | 40 lowercase hexadecimal digits: the source commit the opener's build names, as `OBHS` does | When the opener's build names one           |
+| `computer`     | A display name: the name of the Session's computer, as its system names it                  | When that computer can read it              |
+| `label`        | A display name: the Session's display name, or else its Session name                        | Except for `default` without a display name |
 
 - **Name.** `installation` and `session` name one node. The helper keeps the node's runtime files
   under `internal/nodes/<installation>/<session>/` in its own data root, never under `sessions/`,
   so none of the machine's own Sessions lists the node. The Session's Server chooses `worker` and
   sends the same one on every open for the node, so each Worker the node starts, a replacement
   included, keeps the ID the Session's records of its terminals name.
+- **Names.** A display name is 1 to 64 characters, not only spaces, without control characters.
+  The helper keeps the last open's `computer` and `label` with the node, so the machine's Orchbee
+  can say whose terminals it runs; it words an absent `computer` as another computer and an absent
+  `label` as its own name for `default`, and cleans both before it shows them, since another
+  computer wrote them.
 - **Release.** The helper resets the channel with `version-mismatch` unless `version` is its own
   product version and, outside the release environment, `commit` names the commit its own build
   names, or both name none. A node therefore runs the opener's release, built for the helper's

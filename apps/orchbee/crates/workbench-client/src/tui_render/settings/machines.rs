@@ -1,6 +1,6 @@
 //! Settings › Machines' rows: the list's two tool lines above its card, this computer, each saved
-//! machine, and a machine's page. Their words come from the machine facts the page mirrors; the
-//! parent draws frames, headings and notes.
+//! machine, a machine's page, and the Lent group's Sessions. Their words come from the machine
+//! facts the page mirrors; the parent draws frames, headings and notes.
 use super::{
     BASE, BUTTON_NAME_MINIMUM, END_INSET, NAME_INSET, fill, focused, interaction_spec, on,
     paint_sides, pointer_surface, put, render_field, update_action_spec,
@@ -38,6 +38,7 @@ pub(super) const fn draws(row: Row) -> bool {
             | Row::MachinePassword
             | Row::MachineStop
             | Row::MachineRemove
+            | Row::Lent(_)
     )
 }
 
@@ -145,6 +146,12 @@ fn parts(row: Row, page: PageView<'_>, locale: Locale) -> Option<Parts> {
         parts.value = Some(end);
         parts.opens = true;
         parts.name_color = Some(machine.color);
+        return Some(parts);
+    }
+    if let Row::Lent(index) = row {
+        let lent = page.listed_lent(index)?;
+        let mut parts = Parts::new(locale.lent_name(lent), locale.lent_summary(lent));
+        parts.name_always = true;
         return Some(parts);
     }
     if row == Row::ThisComputer {

@@ -1,11 +1,12 @@
 //! The remote node a `node` channel reaches, the `open` members both connections give that channel
-//! kind of capability `node`: the node's name on the Session's computer, its Worker's ID and the
-//! release it must run; and the node a `relay` channel serves, named alone.
+//! kind of capability `node`: the node's name on the Session's computer, its Worker's ID, the
+//! release it must run, and what that computer calls itself and the Session; and the node a
+//! `relay` channel serves, named alone.
 
 use orchbee_connection_handshake::{ProductVersion, SourceCommit};
 use serde::{Deserialize, Serialize};
 
-use crate::{InstallationId, SessionId, WorkerId};
+use crate::{DisplayName, InstallationId, SessionId, WorkerId};
 
 /// A remote node: the Worker and Terminal Host one Session of another computer runs on the
 /// helper's machine, named by that computer, with the release the node must run.
@@ -21,6 +22,11 @@ pub struct Node {
     pub version: ProductVersion,
     /// The source commit the opener's build names, when it names one.
     pub commit: Option<SourceCommit>,
+    /// The name of the Session's computer, as its system names it, when that can be read.
+    pub computer: Option<DisplayName>,
+    /// The name the Session's computer shows for the Session: its display name, or else its
+    /// Session name; none for `default` without a display name, which each computer words itself.
+    pub label: Option<DisplayName>,
 }
 
 /// The node members of an `open`, without any other.
@@ -33,6 +39,10 @@ pub(crate) struct WireNode {
     version: ProductVersion,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     commit: Option<SourceCommit>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    computer: Option<DisplayName>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    label: Option<DisplayName>,
 }
 
 impl From<WireNode> for Node {
@@ -43,6 +53,8 @@ impl From<WireNode> for Node {
             worker: wire.worker,
             version: wire.version,
             commit: wire.commit,
+            computer: wire.computer,
+            label: wire.label,
         }
     }
 }
@@ -55,6 +67,8 @@ impl From<&Node> for WireNode {
             worker: node.worker.clone(),
             version: node.version.clone(),
             commit: node.commit,
+            computer: node.computer.clone(),
+            label: node.label.clone(),
         }
     }
 }

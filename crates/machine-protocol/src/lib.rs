@@ -33,9 +33,9 @@ pub use record::{
     node::{Node, Relay},
 };
 pub use value::{
-    AnswerToken, Count, HostKey, Id, InstallationId, InvalidValue, KeyFingerprint, MAXIMUM_COUNT,
-    MachineId, Name, PathText, Prompt, ResetReason, SessionId, SessionName, Target, Time, Token,
-    WorkerId,
+    AnswerToken, Count, DisplayName, HostKey, Id, InstallationId, InvalidValue, KeyFingerprint,
+    MAXIMUM_COUNT, MachineId, Name, PathText, Prompt, ResetReason, SessionId, SessionName, Target,
+    Time, Token, WorkerId,
 };
 
 /// A machine's free capacity, shared by both connections' `capacity` replies.

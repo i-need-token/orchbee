@@ -156,6 +156,9 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.machines.stopping': 'Stopping…',
 	'terminal.settings.page.machines.remove.label': 'Remove machine',
 	'terminal.settings.page.machines.remove.action': 'Remove',
+	'terminal.settings.page.machines.lent.label': 'Lent',
+	'terminal.settings.page.machines.lent.description':
+		'Terminals other computers run here. Orchbee doesn’t show what’s in them, but people signed in to this computer can still see and end them like any other process.',
 	'terminal.settings.page.about.version.label': 'Version',
 	'terminal.settings.page.about.build.release': 'Release build',
 	'terminal.settings.page.about.build.test': 'Test build',

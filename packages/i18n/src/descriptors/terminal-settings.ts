@@ -162,6 +162,8 @@ export const terminalSettingsMessages = defineMessages({
 	pageMachinesStopping: message('terminal.settings.page.machines.stopping'),
 	pageMachinesRemoveLabel: message('terminal.settings.page.machines.remove.label'),
 	pageMachinesRemoveAction: message('terminal.settings.page.machines.remove.action'),
+	pageMachinesLentLabel: message('terminal.settings.page.machines.lent.label'),
+	pageMachinesLentDescription: message('terminal.settings.page.machines.lent.description'),
 	pageAboutVersionLabel: message('terminal.settings.page.about.version.label'),
 	pageAboutBuildRelease: message('terminal.settings.page.about.build.release'),
 	pageAboutBuildTest: message('terminal.settings.page.about.build.test'),

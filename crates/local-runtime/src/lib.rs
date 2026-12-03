@@ -28,8 +28,8 @@ pub use host_system::WindowsVersion;
 pub use host_system::read_windows_version;
 mod installed_shells;
 pub use installed_shells::{InstalledShell, InstalledShellKind, installed_shells};
-#[cfg(unix)]
 mod host_name;
+pub use host_name::computer_name;
 #[cfg(unix)]
 pub use host_name::local_host_name;
 mod civil_date;
@@ -193,7 +193,9 @@ pub use durable_sessions::{
 mod exact_process;
 pub use exact_process::ExactProcess;
 mod remote_node;
-pub use remote_node::{NodeGeneration, NodeName, is_node_base};
+pub use remote_node::{
+    Borrower, HostUsage, LentNode, NodeGeneration, NodeName, is_node_base, lent_nodes,
+};
 mod successor_record;
 pub use successor_record::{
     RestartCleared, RestartRefusal, RestartReservation, SuccessorRecord, clear_restart,
@@ -213,7 +215,7 @@ mod time_name;
 pub use session_catalog::{
     NamedSessionDeleteFailure, NamedSessionDeleteOutcome, NamedSessionDeleteReason,
     NamedSessionEntry, SESSION_LABEL_LIMIT, SessionCatalog, SessionChangeFailure, SessionLabel,
-    UnrecognizedRecord, UnrecognizedRecordKind, UnrecognizedRecordReason,
+    UnrecognizedRecord, UnrecognizedRecordKind, UnrecognizedRecordReason, session_label,
 };
 pub use session_name::SessionName;
 pub mod private_filesystem;

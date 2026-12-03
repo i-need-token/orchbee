@@ -84,3 +84,10 @@ mod catalog;
 pub(crate) mod details;
 pub use catalog::{NamedSessionEntry, SessionCatalog};
 pub use details::{SESSION_LABEL_LIMIT, SessionLabel};
+
+/// The display name a person gave `session`, or `None` when it has none or its details cannot be
+/// read. It reads without a lock and creates nothing.
+#[must_use]
+pub fn session_label(root: &crate::DataRoot, session: &crate::SessionName) -> Option<SessionLabel> {
+    details::label(root, session)
+}

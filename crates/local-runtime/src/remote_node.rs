@@ -4,7 +4,13 @@
 //! `internal/nodes/<installation>/<session>/`, holds its record and is its runtime folder, so none
 //! of this machine's Sessions lists it. The record has a Session record's format: the process that
 //! begins a generation, which creates the Worker, holds the slot where a Session's record names
-//! its Server, the parent every Worker registration requires.
+//! its Server, the parent every Worker registration requires. The record also keeps what the
+//! Session's computer calls itself and the Session, which [`lent`] reads for this machine's Lent
+//! list.
+
+mod lent;
+
+pub use lent::{HostUsage, LentNode, lent_nodes};
 
 use crate::{
     DataRoot, ModeCheckedLocalSessionRendezvous as Rendezvous, RetainedChild, SessionName,
@@ -35,6 +41,85 @@ impl NodeName {
             session: session.to_owned(),
         })
     }
+
+    /// The installation of the Session's computer.
+    #[must_use]
+    pub fn installation(&self) -> &str {
+        &self.installation
+    }
+
+    /// The Session, as its computer names it.
+    #[must_use]
+    pub fn session(&self) -> &str {
+        &self.session
+    }
+
+    /// The node's one-word ID, which commands print and take: the installation's 32 digits
+    /// followed by the Session's.
+    #[must_use]
+    pub fn id(&self) -> String {
+        format!("{}{}", self.installation, self.session)
+    }
+
+    /// The node an [`id`](Self::id) names, or `None` when `id` is not one.
+    #[must_use]
+    pub fn from_id(id: &str) -> Option<Self> {
+        if id.len() != 64 || !id.is_ascii() {
+            return None;
+        }
+        let (installation, session) = id.split_at(32);
+        Self::parse(installation, session)
+    }
+}
+
+/// What the computer whose Session a node serves calls itself and the Session, as that computer's
+/// open gave them: each 1 to 64 characters, not only spaces, without control characters.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Borrower {
+    /// The computer's name, as its system names it.
+    pub computer: Option<String>,
+    /// The Session's display name, or else its Session name; none for `default` without a display
+    /// name.
+    pub label: Option<String>,
+}
+
+/// The most characters one of a [`Borrower`]'s names holds.
+const NAME_CHARACTERS: usize = 64;
+
+impl Borrower {
+    /// The names a node's record keeps, each kept only when it follows the rule.
+    fn read(record: &Record) -> Self {
+        let name = |member: &str| {
+            record
+                .borrower()
+                .and_then(|names| names.get(member))
+                .and_then(serde_json::Value::as_str)
+                .filter(|name| valid_name(name))
+                .map(str::to_owned)
+        };
+        Self {
+            computer: name("computer"),
+            label: name("label"),
+        }
+    }
+
+    /// The record members naming these names, each left out when it breaks the rule.
+    fn members(&self) -> serde_json::Map<String, serde_json::Value> {
+        [("computer", &self.computer), ("label", &self.label)]
+            .into_iter()
+            .filter_map(|(member, name)| {
+                name.as_deref()
+                    .filter(|name| valid_name(name))
+                    .map(|name| (member.to_owned(), name.into()))
+            })
+            .collect()
+    }
+}
+
+fn valid_name(name: &str) -> bool {
+    !name.trim().is_empty()
+        && name.chars().count() <= NAME_CHARACTERS
+        && !name.chars().any(char::is_control)
 }
 
 /// Whether `base`, the runtime base a Client was given, holds one installation's remote nodes in
@@ -57,9 +142,9 @@ pub struct NodeGeneration {
 }
 
 impl NodeGeneration {
-    /// Begins the generation `activation_id` of `name`'s node, creating the node's folder on first
-    /// use; `activation_id` is a fresh identifier the caller drew, and this process, which starts
-    /// the generation's Worker, is recorded as its parent. The Worker an earlier generation
+    /// Begins the generation `activation_id` of `name`'s node for `borrower`, creating the node's
+    /// folder on first use; `activation_id` is a fresh identifier the caller drew, and this process,
+    /// which starts the generation's Worker, is recorded as its parent. The Worker an earlier generation
     /// recorded is ended first, by its process ID and creation time: a node serves one channel,
     /// and the earlier Worker's is gone or going. Every Host and Keeper still running stays
     /// registered for the new Worker to adopt, and none is ended.
@@ -72,6 +157,7 @@ impl NodeGeneration {
     pub fn begin(
         root: &DataRoot,
         name: &NodeName,
+        borrower: &Borrower,
         activation_id: [u8; 16],
         deadline: Instant,
     ) -> io::Result<Self> {
@@ -116,6 +202,7 @@ impl NodeGeneration {
             &kept,
             keepers,
         )?;
+        record.name_borrower(borrower.members());
         let parent = current_identity()?;
         record
             .processes

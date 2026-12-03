@@ -76,7 +76,7 @@ impl Category {
                 Group::QuotaResume,
                 Group::AgentLaunch,
             ],
-            Self::Machines => &[Group::MachineList],
+            Self::Machines => &[Group::MachineList, Group::Lent],
             Self::About => &[Group::About],
         }
     }
@@ -135,6 +135,9 @@ pub enum Group {
     Machine,
     /// A machine's page: what ends its terminals or its record.
     MachineEnd,
+    /// Settings › Machines: the terminals other computers run here, one row per Session, while
+    /// any runs.
+    Lent,
 }
 
 /// A group's own lines: its heading, the line under the heading, and the line it ends with.
@@ -180,6 +183,10 @@ impl Group {
                 UNNAMED
             }
             Self::MachineList => UNNAMED.noted("No machine matches.", "没有匹配的机器。"),
+            Self::Lent => titled("Lent", "借出").described(
+                "Terminals other computers run here. Orchbee doesn’t show what’s in them, but people signed in to this computer can still see and end them like any other process.",
+                "其他电脑在这里运行的终端。Orchbee 不显示其中的内容，但登录这台电脑的用户仍能像其他进程一样看到并结束它们。",
+            ),
             Self::AfterRestart => titled("After a restart", "重启之后"),
             Self::AppAppearance => titled("App appearance", "应用外观"),
             Self::TerminalColors => titled("Terminal colors", "终端颜色"),
@@ -289,7 +296,15 @@ impl Group {
                 Row::MachinePassword,
             ],
             Self::MachineEnd => vec![Row::MachineStop, Row::MachineRemove],
+            // Its rows come from the facts the TUI reports.
+            Self::Lent => Vec::new(),
         }
+    }
+
+    /// A group whose description is longer than a line, which wraps over as many as it needs
+    /// instead of being shortened.
+    pub(crate) const fn wraps(self) -> bool {
+        matches!(self, Self::Lent)
     }
 
     pub(crate) const fn is_theme_list(self) -> bool {

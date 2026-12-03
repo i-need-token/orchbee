@@ -77,6 +77,7 @@ impl Manager {
         if let Some(visible) = shown {
             if visible {
                 self.discovery.sample_capacity(now);
+                self.settings.sample_lent(&self.discovery, now);
             }
             let machines = &view.machines;
             let facts = self.settings.facts(

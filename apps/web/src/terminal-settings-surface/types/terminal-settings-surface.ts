@@ -189,6 +189,13 @@ interface TerminalSettingsMachineOffer {
 	readonly machine: string;
 }
 
+/** One Session of another computer that runs terminals here, worded by the machines process. */
+interface TerminalSettingsLent {
+	readonly name: string;
+	readonly node: string;
+	readonly summary: string;
+}
+
 /** The saved machines, this computer's capacity, and how the last request ended. */
 export interface TerminalSettingsMachinesView {
 	/** Add Machine's words, and its form while the page shows it. */
@@ -232,6 +239,11 @@ export interface TerminalSettingsMachinesView {
 	 * machine's Session, and Stop its terminals and Quit All stop it. False where remote nodes run.
 	 */
 	readonly joinsSessions: boolean;
+	/**
+	 * The terminals other computers' Sessions run on this computer, one entry per Session in the
+	 * order the Lent group lists them: its node, its name as `Luna-PC · Default`, and its numbers.
+	 */
+	readonly lent: readonly TerminalSettingsLent[];
 	readonly local: TerminalSettingsMachineCapacity;
 	/** The login question the person waits on, or null. */
 	readonly login: TerminalSettingsMachineLogin | null;

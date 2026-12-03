@@ -122,6 +122,15 @@ pub(crate) fn read(root: &DataRoot, session: &SessionName, folder: &Path) -> Det
     }
 }
 
+/// `session`'s display name alone, as [`read`] reads it.
+pub(crate) fn label(root: &DataRoot, session: &SessionName) -> Option<SessionLabel> {
+    let record = match file(root, session).read(LIMIT, admits) {
+        Ok(OpenedRecord::Readable(bytes)) => parse(&bytes)?,
+        _ => return None,
+    };
+    record.label.as_deref().and_then(SessionLabel::parse)
+}
+
 fn folder_created(folder: &Path) -> Option<u64> {
     let created = std::fs::metadata(folder).ok()?.created().ok()?;
     milliseconds(created)

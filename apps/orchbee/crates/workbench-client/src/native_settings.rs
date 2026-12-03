@@ -23,7 +23,7 @@ use page::machines::{self, Machines};
 mod metadata;
 mod page;
 use page::PageState;
-pub(crate) use page::{PageView, Pane, agent_yolo_overridden};
+pub(crate) use page::{Measure, PageView, Pane, agent_yolo_overridden};
 mod rows;
 #[cfg(any(test, feature = "test-support"))]
 mod test_support;
@@ -67,6 +67,8 @@ pub(crate) struct SettingsDraw {
     lines: Option<(usize, usize)>,
     narrow: bool,
     locale: crate::localization::Locale,
+    /// The cells a line of a group's description had.
+    description_width: u16,
 }
 impl SettingsDraw {
     pub(crate) const fn surface(token: Token) -> Self {
@@ -75,6 +77,7 @@ impl SettingsDraw {
             lines: None,
             narrow: false,
             locale: crate::localization::Locale::EnUs,
+            description_width: 0,
         }
     }
     pub(crate) const fn token(self) -> Token {
@@ -357,6 +360,7 @@ impl Editor {
             drawn: false,
             narrow: false,
             locale: crate::localization::Locale::EnUs,
+            description_width: 0,
             profile: 0,
             argument: 0,
             text: None,
@@ -532,6 +536,7 @@ impl Editor {
             page.drawn = true;
             page.narrow = draw.narrow;
             page.locale = draw.locale;
+            page.description_width = draw.description_width;
             if let Some((first, visible)) = draw.lines {
                 page.visible_rows = visible;
                 page.viewport = first;

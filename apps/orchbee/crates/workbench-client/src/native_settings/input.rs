@@ -188,6 +188,7 @@ pub(crate) fn footer_bindings(view: View<'_>) -> Vec<SettingsFooterBinding> {
         | Row::ThisComputer
         | Row::MachineAddress
         | Row::MachineFree
+        | Row::Lent(_)
         | Row::AgentCommand(_) => false,
         Row::AgentYolo(_) => page.enabled(selected),
         Row::Updates => page.about().actionable(),

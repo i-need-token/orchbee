@@ -36,6 +36,9 @@ const MOVED_TO: &str = "moved_to";
 /// computer names the Session to the machines it borrows. The first Server that needs one records
 /// it, and every later generation keeps it; a Session created again under its name gets another.
 const SESSION_ID: &str = "id";
+/// The `extensions` member of a remote node's record naming what the computer whose Session the
+/// node serves calls itself and the Session, as its generation's open gave them.
+const BORROWER: &str = "borrower";
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "kebab-case", deny_unknown_fields)]
@@ -86,6 +89,22 @@ impl Record {
     pub(crate) fn keep_session_id(&mut self, previous: &Self) {
         if let Some(id) = previous.session_id() {
             self.extensions.insert(SESSION_ID.to_owned(), id.into());
+        }
+    }
+    /// What a remote node's borrower calls itself and the Session: `extensions.borrower`, an object
+    /// whose members only [`crate::remote_node`] gives meaning.
+    pub(crate) fn borrower(&self) -> Option<&serde_json::Map<String, serde_json::Value>> {
+        self.extensions
+            .get(BORROWER)
+            .and_then(serde_json::Value::as_object)
+    }
+    /// Names this node generation's borrower; an empty object names none.
+    pub(crate) fn name_borrower(&mut self, names: serde_json::Map<String, serde_json::Value>) {
+        if names.is_empty() {
+            self.extensions.remove(BORROWER);
+        } else {
+            self.extensions
+                .insert(BORROWER.to_owned(), serde_json::Value::Object(names));
         }
     }
     /// Whether an `exit` ended this generation: `extensions.exited` names its activation.
@@ -190,6 +209,28 @@ pub(crate) fn is_nodes_folder(root: &DataRoot, folder: &Path) -> bool {
         }
 }
 
+/// The installations whose Sessions run remote nodes on this machine, by the folder names
+/// `internal/nodes/` lists, in the order the listing gives them; none while the folder is absent.
+/// A name that cannot name an installation is left out. Listing creates nothing.
+pub(crate) fn node_installations(root: &DataRoot) -> io::Result<Vec<String>> {
+    let entries = match fs::read_dir(root.internal().join(NODES)) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error),
+    };
+    let mut installations = Vec::new();
+    for entry in entries {
+        if let Some(name) = entry?
+            .file_name()
+            .to_str()
+            .filter(|name| crate::digest_hex::is_identity(name))
+        {
+            installations.push(name.to_owned());
+        }
+    }
+    Ok(installations)
+}
+
 /// The catalog record's name: `session.json`, beside `session.lock` and `session.pending`.
 const RECORD_FILE: &str = "session.json";
 const RECORD_LOCK: &str = "session.lock";
@@ -267,6 +308,14 @@ impl Directory {
             None => Self::open(root)?,
         };
         Ok(directory.map(|directory| (directory, scope)))
+    }
+    /// The existing folder of the remote nodes that Sessions of the installation `installation` run
+    /// on this machine, or `None` when it is absent. Opening creates nothing.
+    pub(crate) fn open_nodes(root: &DataRoot, installation: &str) -> io::Result<Option<Self>> {
+        if !crate::session_name::valid(installation) {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        Self::open_at(root, root.internal().join(NODES).join(installation))
     }
     fn open_at(root: &DataRoot, path: PathBuf) -> io::Result<Option<Self>> {
         let Some(mut pins) = crate::data_root::open_state_root(root.path())? else {

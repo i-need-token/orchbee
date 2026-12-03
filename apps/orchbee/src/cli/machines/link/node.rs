@@ -6,7 +6,7 @@
 
 use super::super::shared_carrier::source_commit;
 use crate::diagnostic_events::NodeStart;
-use orchbee_local_runtime::{Cohort, CohortArtifact, DataRoot, NodeGeneration, NodeName};
+use orchbee_local_runtime::{Borrower, Cohort, CohortArtifact, DataRoot, NodeGeneration, NodeName};
 use orchbee_machine_hub_client::{LocalListener, LocalStream};
 use orchbee_machine_protocol::{Node, ResetReason};
 use std::{
@@ -57,8 +57,9 @@ fn runs(node: &Node) -> bool {
             || node.commit == source_commit())
 }
 
-/// Begins the node's generation, binds the endpoint its Worker connects to, starts that Worker as
-/// a restart's Server starts its own, and waits for its connection. A failure names its step.
+/// Begins the node's generation, which keeps what the Session's computer calls itself and the
+/// Session, binds the endpoint its Worker connects to, starts that Worker as a restart's Server
+/// starts its own, and waits for its connection. A failure names its step.
 fn connect(
     node: &Node,
     deadline: Instant,
@@ -71,8 +72,12 @@ fn connect(
         .executable(CohortArtifact::Worker);
     let root = DataRoot::resolve(|variable| std::env::var_os(variable))
         .map_err(|_| ("record", io::Error::from(io::ErrorKind::NotFound)))?;
+    let borrower = Borrower {
+        computer: node.computer.as_ref().map(|name| name.as_str().to_owned()),
+        label: node.label.as_ref().map(|name| name.as_str().to_owned()),
+    };
     let generation = fresh()
-        .and_then(|activation| NodeGeneration::begin(&root, &name, activation, deadline))
+        .and_then(|activation| NodeGeneration::begin(&root, &name, &borrower, activation, deadline))
         .map_err(|error| ("record", error))?;
     let session = generation.rendezvous();
     let commands = session.client_socket_path().to_owned();

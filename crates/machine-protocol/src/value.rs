@@ -24,6 +24,7 @@ impl Error for InvalidValue {}
 pub const MAXIMUM_COUNT: u64 = 9_007_199_254_740_991;
 
 const MAXIMUM_NAME_BYTES: usize = 64;
+const MAXIMUM_DISPLAY_NAME_CHARACTERS: usize = 64;
 const MAXIMUM_PATH_BYTES: usize = 4_096;
 const MAXIMUM_PROMPT_BYTES: usize = 4_096;
 const MAXIMUM_TARGET_BYTES: usize = 1_024;
@@ -68,6 +69,12 @@ fn is_path(text: &str) -> bool {
         && !text
             .chars()
             .any(|character| character <= '\u{1f}' || character == '\u{7f}')
+}
+
+fn is_display_name(text: &str) -> bool {
+    !text.trim().is_empty()
+        && text.chars().count() <= MAXIMUM_DISPLAY_NAME_CHARACTERS
+        && !text.chars().any(char::is_control)
 }
 
 fn is_visible_ascii(text: &str, maximum: usize) -> bool {
@@ -164,6 +171,13 @@ text_value!(
     /// nor ending in `.`. Whether the remote platform accepts it is the remote helper's check.
     SessionName,
     is_session_name
+);
+text_value!(
+    /// A name one computer shows another, such as its own name or a Session's: 1–64 characters,
+    /// not only spaces, without control characters. The computer that shows it cleans it again,
+    /// since another computer wrote it.
+    DisplayName,
+    is_display_name
 );
 text_value!(
     /// A path: 1–4,096 bytes of UTF-8 without U+0000–U+001F or U+007F. Its meaning depends on the

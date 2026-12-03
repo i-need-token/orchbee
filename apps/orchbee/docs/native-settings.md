@@ -129,7 +129,10 @@ or button first and its description below; the description is always visible. A 
 as Updates' is, whole at the row's end, and Stop its terminals and Remove machine take the destructive
 tone. The first Enter on Stop its terminals puts what stops on the description line in the warning
 tone; until the second Enter or Esc, no other key acts. Esc on the list first clears its filter. How
-a request ended shows on the status line until the next input.
+a request ended shows on the status line until the next input. While another computer runs terminals
+here, the [Lent](machines.md#lent) group follows the list, its description wrapped over as many lines
+as the column needs; each of its rows names a computer and its Session over the numbers, and offers
+nothing to activate, so the status line names no primary key on it.
 
 ## About
 

@@ -1145,6 +1145,8 @@ fn a_node_channel_through_the_hub_reaches_the_node_worker_which_ends_once_its_cl
             version: ProductVersion::new(env!("CARGO_PKG_VERSION")).unwrap(),
             commit: option_env!("ORCHBEE_SOURCE_COMMIT")
                 .and_then(|commit| SourceCommit::parse(commit).ok()),
+            computer: None,
+            label: None,
         },
     });
     let mut received = Vec::new();

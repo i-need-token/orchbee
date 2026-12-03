@@ -204,7 +204,10 @@ fn every_description_fits_its_row_at_the_reference_width_in_both_locales() {
             .flat_map(|category| category.groups())
             .chain(&pages);
         for group in groups {
-            if let Some(description) = group.description(locale) {
+            // A wrapping description takes as many lines as it needs.
+            if let Some(description) = group.description(locale)
+                && !group.wraps()
+            {
                 assert!(
                     crate::terminal_text::display_width(description) <= budget + 2,
                     "{locale:?} {group:?}: {description}"

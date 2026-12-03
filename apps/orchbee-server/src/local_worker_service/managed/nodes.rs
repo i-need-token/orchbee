@@ -42,7 +42,8 @@ use orchbee_machine_hub_client::{
     pair,
 };
 use orchbee_machine_protocol::{
-    InstallationId, MachineId, Node, Relay, ResetReason, SessionId, WorkerId as NodeWorkerId,
+    DisplayName, InstallationId, MachineId, Node, Relay, ResetReason, SessionId,
+    WorkerId as NodeWorkerId,
     hub::{
         Channel, Connect, ConnectFailure, ConnectOutcome, Event, MachineState, Origin, Reply,
         Request,
@@ -218,6 +219,17 @@ impl Nodes {
         }))
     }
 
+    /// The name the machine shows for this Session beside the node's terminals: its display name,
+    /// read again for each start so a rename reaches the next one, or else its Session name; none
+    /// for `default` without a display name, which the machine words itself.
+    fn label(&self) -> Option<DisplayName> {
+        let session = &self.target.session;
+        let label = orchbee_local_runtime::session_label(&self.target.root, session)
+            .map(|label| label.as_str().to_owned())
+            .or_else(|| (!session.is_default()).then(|| session.as_str().to_owned()))?;
+        DisplayName::new(label).ok()
+    }
+
     /// Whether the Session stops, or its Server's owners ended, so no node is reached again.
     fn ending(&self) -> bool {
         self.shutdown
@@ -364,6 +376,9 @@ impl Nodes {
                 worker: worker.clone(),
                 version: self.version.clone(),
                 commit: self.commit,
+                computer: orchbee_local_runtime::computer_name()
+                    .and_then(|name| DisplayName::new(name).ok()),
+                label: self.label(),
             },
         };
         let (hub, handle) = self.open_channel(machine, &channel, deadline)?;

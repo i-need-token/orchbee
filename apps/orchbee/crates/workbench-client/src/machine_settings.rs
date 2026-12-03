@@ -25,6 +25,52 @@ pub struct Facts {
     pub outcome: Option<Outcome>,
     /// The machine the person just added from Settings, which the list focuses once.
     pub added: Option<String>,
+    /// The terminals other computers' Sessions run on this computer, in [`Lent::order`]; none in a
+    /// release build, which runs no such terminals.
+    pub lent: Vec<Lent>,
+}
+
+/// The terminals one Session of another computer runs on this computer, as the Lent group lists
+/// them: one remote node.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Lent {
+    /// The node: that computer's installation and the Session's ID there.
+    pub node: orchbee_local_runtime::NodeName,
+    /// What that computer calls itself; `None` reads as another computer.
+    pub computer: Option<String>,
+    /// The Session's name there; `None` for its `default` Session without a display name.
+    pub label: Option<String>,
+    /// How many terminals run here, at least 1.
+    pub terminals: u32,
+    /// The share of this computer's processor time they used between the last two reads, in whole
+    /// percent.
+    pub processor: Option<u8>,
+    /// The memory their processes hold for themselves, in bytes.
+    pub memory: Option<u64>,
+}
+
+impl Lent {
+    /// The Lent group's order: computers by name in natural order, an unnamed one after the
+    /// named, and within one computer its `default` Session without a display name first and then
+    /// the others by name. Numbers never move a row.
+    #[must_use]
+    pub fn order(&self, other: &Self) -> Ordering {
+        self.computer
+            .is_none()
+            .cmp(&other.computer.is_none())
+            .then_with(|| named_order(self.computer.as_deref(), other.computer.as_deref()))
+            .then_with(|| self.label.is_some().cmp(&other.label.is_some()))
+            .then_with(|| named_order(self.label.as_deref(), other.label.as_deref()))
+            .then_with(|| self.node.installation().cmp(other.node.installation()))
+            .then_with(|| self.node.session().cmp(other.node.session()))
+    }
+}
+
+fn named_order(left: Option<&str>, right: Option<&str>) -> Ordering {
+    match (left, right) {
+        (Some(left), Some(right)) => natural_order(left, right),
+        _ => Ordering::Equal,
+    }
 }
 
 /// One saved machine.

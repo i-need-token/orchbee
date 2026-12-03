@@ -391,13 +391,15 @@ The categories keep a stable product-outcome order instead of exposing implement
 | Notifications | When to notify; Sound and delivery                                                     |
 | Keyboard      | Window and panel shortcuts                                                             |
 | Agents        | Allow routine confirmations: one switch per Agent type                                 |
-| Machines      | This computer and the saved machines (unnamed card); a machine's page                  |
+| Machines      | This computer and the saved machines (unnamed card); Lent; a machine's page            |
 | About         | Version; Updates; Automatic updates (unnamed card)                                     |
 
 Machines appears only where the host reports saved machines, which today is the desktop window
 once its machines process sends a first view; its rows and every sentence about a machine are the
 TUI's Settings › Machines, worded by that process ([contract](../../orchbee/docs/machines.md#desktop-machines-process)),
-and Manage opens a machine's page. Add machine…, the card's last line, opens a Dialog with the TUI's Add
+and Manage opens a machine's page. While another computer runs terminals here, the TUI's
+[Lent](../../orchbee/docs/machines.md#lent) group follows the card, its rows worded by that process.
+Add machine…, the card's last line, opens a Dialog with the TUI's Add
 Machine form: the color before the address, the SSH config hosts below it, which Down and Up
 highlight and Enter or a click takes into the address, and the checks named as they run;
 editing the address after a failure hides it. The machine takes its host's name, which its page

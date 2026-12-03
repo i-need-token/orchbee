@@ -360,7 +360,7 @@ impl Locale {
 }
 
 /// `count` of `noun`, English plural by `s`.
-fn plural(count: usize, noun: &str) -> String {
+pub(super) fn plural(count: usize, noun: &str) -> String {
     if count == 1 {
         format!("1 {noun}")
     } else {

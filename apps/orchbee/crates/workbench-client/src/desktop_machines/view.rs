@@ -71,6 +71,15 @@ pub(super) fn project(
             .iter()
             .map(|machine| self::machine(locale, machine))
             .collect::<Vec<_>>(),
+        "lent": facts
+            .lent
+            .iter()
+            .map(|lent| json!({
+                "node": lent.node.id(),
+                "name": locale.lent_name(lent),
+                "summary": locale.lent_summary(lent),
+            }))
+            .collect::<Vec<_>>(),
     })
 }
 

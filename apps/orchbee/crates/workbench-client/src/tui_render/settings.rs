@@ -5,13 +5,13 @@ use crate::{
     client_view::{Binding, KeyLabelGlyphs, LabelStyle, format_binding_with_glyphs},
     localization::Locale,
     native_settings::{
-        Category, Choice, Control, Entry, Group, Page, PageView, Pane, Row, SettingsDraw, View,
-        footer_bindings,
+        Category, Choice, Control, Entry, Group, Measure, Page, PageView, Pane, Row, SettingsDraw,
+        View, footer_bindings,
     },
     release_update::UpdateCheck,
     terminal_text::{
         display_width, project_terminal_text, sanitize_terminal_text, truncate_display,
-        truncate_display_start,
+        truncate_display_start, wrap_str,
     },
     tui_hit_map::{
         HitLayer, HitMapBuilder, HitTarget, InteractionSpec, InteractionTarget, ListScrollTarget,
@@ -88,6 +88,12 @@ fn column_width(width: u16, narrow: bool) -> u16 {
     } else {
         CONTENT_WIDTH.min(width.saturating_sub(4))
     }
+}
+
+/// The cells a line of a group's description has in a right column `column` cells wide: it starts
+/// two cells into the group's frame and ends two before its edge.
+const fn heading_description_width(column: u16) -> u16 {
+    column.saturating_sub(4)
 }
 
 /// The cells a row's description line has on a page `width` cells wide that shows two columns.
@@ -250,11 +256,17 @@ fn render_page(
     if let Some(nav) = nav {
         render_nav(frame, nav, top, narrow, page, locale, theme, hits);
     }
+    let measure = Measure {
+        width: content.map_or(0, |content| {
+            heading_description_width(column_width(content.width, narrow))
+        }),
+        locale,
+    };
     let visible = match content {
-        Some(content) => render_content(frame, content, top, narrow, page, locale, theme, hits),
+        Some(content) => render_content(frame, content, top, narrow, page, measure, theme, hits),
         None => 1,
     };
-    page.presentation(visible, narrow, locale)
+    page.presentation(visible, narrow, measure)
 }
 
 /// The left column: search and the seven categories.
@@ -376,10 +388,11 @@ fn render_content(
     top: u16,
     narrow: bool,
     page: PageView<'_>,
-    locale: Locale,
+    measure: Measure,
     theme: &Theme,
     hits: &mut HitMapBuilder,
 ) -> usize {
+    let locale = measure.locale;
     let token = page.token();
     let width = column_width(region.width, narrow);
     let x = region.x + (region.width - width) / 2;
@@ -480,14 +493,14 @@ fn render_content(
         return 1;
     }
     let visible = usize::from(list.height);
-    let first = page.first_visible(visible);
+    let first = page.first_visible(visible, measure);
     let column = Column {
         area: list,
         first,
         visible,
     };
-    render_entries(frame, column, page, locale, theme, hits);
-    let total = total_lines(page);
+    render_entries(frame, column, page, measure, theme, hits);
+    let total = total_lines(page, measure);
     if total > visible {
         render_scrollbar(frame, list, region, first, visible, total, theme);
     }
@@ -505,11 +518,11 @@ fn render_content(
     visible
 }
 
-fn total_lines(page: PageView<'_>) -> usize {
+fn total_lines(page: PageView<'_>, measure: Measure) -> usize {
     page.entries()
         .iter()
         .enumerate()
-        .map(|(index, entry)| page.height(*entry, index == 0))
+        .map(|(index, entry)| page.height(*entry, index == 0, measure))
         .sum()
 }
 
@@ -585,15 +598,16 @@ fn render_entries(
     frame: &mut Frame<'_>,
     column: Column,
     page: PageView<'_>,
-    locale: Locale,
+    measure: Measure,
     theme: &Theme,
     hits: &mut HitMapBuilder,
 ) {
+    let locale = measure.locale;
     let entries = page.entries();
     let child = page.page().one_line_rows();
     let mut line = 0;
     for (index, entry) in entries.iter().copied().enumerate() {
-        let height = page.height(entry, index == 0);
+        let height = page.height(entry, index == 0, measure);
         let gap = usize::from(index != 0);
         match entry {
             Entry::Heading(group) if child => {
@@ -611,7 +625,7 @@ fn render_entries(
                 }
             }
             Entry::Heading(group) => {
-                render_heading(frame, column, line + gap, group, page, locale, theme);
+                render_heading(frame, column, line + gap, group, page, measure, theme);
             }
             Entry::Setting(row) if child => {
                 if let Some(rect) = column.rect(line, 1) {
@@ -716,9 +730,10 @@ fn render_heading(
     line: usize,
     group: Group,
     page: PageView<'_>,
-    locale: Locale,
+    measure: Measure,
     theme: &Theme,
 ) {
+    let locale = measure.locale;
     let frames = frames(theme);
     let area = column.area;
     let width = usize::from(area.width);
@@ -793,19 +808,31 @@ fn render_heading(
         }
         put(frame, area.right() - 1, y, 1, frames.top_right, frame_style);
     }
-    if page.described(group)
-        && let Some(y) = column.y(line + 1)
-    {
-        paint_sides(frame, area, y, theme);
-        if let Some(description) = group.description(locale) {
-            put(
-                frame,
-                area.x + 2,
-                y,
-                area.width.saturating_sub(4),
-                description,
-                theme.style(Role::TextMuted),
-            );
+    // The description takes the lines the layout gave it: a wrapping one each of its lines, any
+    // other one line that `put` shortens.
+    let description = group.description(locale).unwrap_or_default();
+    let width = heading_description_width(area.width);
+    let lines: Vec<&str> = if group.wraps() {
+        wrap_str(description, usize::from(width))
+            .into_iter()
+            .filter_map(|range| description.get(range))
+            .collect()
+    } else {
+        vec![description]
+    };
+    for index in 0..page.description_lines(group, measure) {
+        if let Some(y) = column.y(line + 1 + index) {
+            paint_sides(frame, area, y, theme);
+            if let Some(text) = lines.get(index) {
+                put(
+                    frame,
+                    area.x + 2,
+                    y,
+                    width,
+                    text,
+                    theme.style(Role::TextMuted),
+                );
+            }
         }
     }
 }

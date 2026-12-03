@@ -286,6 +286,8 @@ fn a_node_channel_starts_the_node_worker_and_a_later_one_replaces_it() {
             version: ProductVersion::new(version).unwrap(),
             commit: option_env!("ORCHBEE_SOURCE_COMMIT")
                 .and_then(|commit| SourceCommit::parse(commit).ok()),
+            computer: None,
+            label: None,
         })
     };
     let mut hub = Hub::start_in_connection_job(&fixture);

@@ -26,6 +26,14 @@ pub(crate) fn agent_yolo_overridden(
         .is_some_and(|arguments| provider.overrides_yolo(&arguments))
 }
 
+/// What a frame lays the right column out by: the cells one line of a group's description has and
+/// the language, which the lines of a wrapping description follow.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct Measure {
+    pub(crate) width: u16,
+    pub(crate) locale: crate::localization::Locale,
+}
+
 /// The column that holds keyboard focus.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Pane {
@@ -70,6 +78,8 @@ pub(super) struct PageState {
     pub(super) narrow: bool,
     /// The language the last frame showed, which names a profile Add profile makes.
     pub(super) locale: crate::localization::Locale,
+    /// The cells a line of a group's description had in the last frame.
+    pub(super) description_width: u16,
     pub(super) profile: usize,
     pub(super) argument: usize,
     pub(super) text: Option<LineEditor>,
@@ -115,7 +125,7 @@ impl PageState {
 
     /// Lines an entry takes in the right column. A described heading adds its description; a
     /// heading after another group, and the settings-file line, start with a blank line.
-    pub(super) fn height(&self, entry: Entry, first: bool) -> usize {
+    pub(super) fn height(&self, entry: Entry, first: bool, measure: Measure) -> usize {
         let gap = usize::from(!first);
         if self.page.one_line_rows() {
             return match entry {
@@ -124,7 +134,7 @@ impl PageState {
             };
         }
         match entry {
-            Entry::Heading(group) => gap + 1 + usize::from(self.described(group)),
+            Entry::Heading(group) => gap + 1 + self.description_lines(group, measure),
             Entry::Setting(
                 Row::ThemeOption(_)
                 | Row::AddMachine
@@ -137,27 +147,52 @@ impl PageState {
         }
     }
 
-    /// A group whose heading carries a description line.
+    /// A group whose heading carries a description.
     pub(super) fn described(&self, group: Group) -> bool {
         match group {
             Group::LaunchProfiles
             | Group::AgentConfirmations
             | Group::QuotaResume
-            | Group::AgentLaunch => true,
+            | Group::AgentLaunch
+            | Group::Lent => true,
             Group::LightThemes => self.values.application_theme == ApplicationAppearance::Dark,
             Group::DarkThemes => self.values.application_theme == ApplicationAppearance::Light,
             _ => false,
         }
     }
 
+    /// The lines a group's description takes under its heading: none where the page shows it
+    /// without one, every line a wrapping description needs, or else one.
+    pub(super) fn description_lines(&self, group: Group, measure: Measure) -> usize {
+        if !self.described(group) {
+            return 0;
+        }
+        match group.description(measure.locale) {
+            Some(description) if group.wraps() => {
+                crate::terminal_text::wrap_str(description, usize::from(measure.width))
+                    .len()
+                    .max(1)
+            }
+            _ => 1,
+        }
+    }
+
+    /// How the last frame laid the right column out.
+    const fn measure(&self) -> Measure {
+        Measure {
+            width: self.description_width,
+            locale: self.locale,
+        }
+    }
+
     /// Each entry's first line and height.
-    fn spans(&self, entries: &[Entry]) -> Vec<(usize, usize)> {
+    fn spans(&self, entries: &[Entry], measure: Measure) -> Vec<(usize, usize)> {
         let mut line = 0;
         entries
             .iter()
             .enumerate()
             .map(|(index, entry)| {
-                let height = self.height(*entry, index == 0);
+                let height = self.height(*entry, index == 0, measure);
                 let span = (line, height);
                 line += height;
                 span
@@ -186,15 +221,15 @@ impl PageState {
 
     pub(super) fn total_lines(&self) -> usize {
         let entries = self.entries();
-        self.spans(&entries)
+        self.spans(&entries, self.measure())
             .last()
             .map_or(0, |(start, height)| start + height)
     }
 
-    pub(super) fn first_visible(&self, visible: usize) -> usize {
+    pub(super) fn first_visible(&self, visible: usize, measure: Measure) -> usize {
         let visible = visible.max(1);
         let entries = self.entries();
-        let spans = self.spans(&entries);
+        let spans = self.spans(&entries, measure);
         let total = spans.last().map_or(0, |(start, height)| start + height);
         let requested = self.viewport.min(total.saturating_sub(visible));
         if !self.follow_selection {
@@ -215,7 +250,7 @@ impl PageState {
     /// Whether the focused row is wholly inside the drawn lines.
     pub(super) fn focus_drawn(&self, first: usize, visible: usize) -> bool {
         let entries = self.entries();
-        let spans = self.spans(&entries);
+        let spans = self.spans(&entries, self.measure());
         let index = match self.picker {
             Some(picker) => entries
                 .iter()
@@ -234,13 +269,14 @@ impl PageState {
         &self,
         visible: usize,
         narrow: bool,
-        locale: crate::localization::Locale,
+        measure: Measure,
     ) -> SettingsDraw {
         SettingsDraw {
             token: self.token,
-            lines: Some((self.first_visible(visible), visible)),
+            lines: Some((self.first_visible(visible, measure), visible)),
             narrow,
-            locale,
+            locale: measure.locale,
+            description_width: measure.width,
         }
     }
 
@@ -650,11 +686,11 @@ impl<'a> PageView<'a> {
     pub(crate) fn entries(self) -> Vec<Entry> {
         self.state.entries()
     }
-    pub(crate) fn height(self, entry: Entry, first: bool) -> usize {
-        self.state.height(entry, first)
+    pub(crate) fn height(self, entry: Entry, first: bool, measure: Measure) -> usize {
+        self.state.height(entry, first, measure)
     }
-    pub(crate) fn described(self, group: Group) -> bool {
-        self.state.described(group)
+    pub(crate) fn description_lines(self, group: Group, measure: Measure) -> usize {
+        self.state.description_lines(group, measure)
     }
     pub(crate) fn enabled(self, row: Row) -> bool {
         self.state.enabled(self.about, self.machines, row)
@@ -686,15 +722,15 @@ impl<'a> PageView<'a> {
             _ => false,
         }
     }
-    pub(crate) fn first_visible(self, visible: usize) -> usize {
-        self.state.first_visible(visible)
+    pub(crate) fn first_visible(self, visible: usize, measure: Measure) -> usize {
+        self.state.first_visible(visible, measure)
     }
     pub(crate) fn presentation(
         self,
         visible: usize,
         narrow: bool,
-        locale: crate::localization::Locale,
+        measure: Measure,
     ) -> SettingsDraw {
-        self.state.presentation(visible, narrow, locale)
+        self.state.presentation(visible, narrow, measure)
     }
 }

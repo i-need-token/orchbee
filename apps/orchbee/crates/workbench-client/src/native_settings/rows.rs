@@ -97,6 +97,9 @@ pub enum Row {
     MachineStop,
     /// Removes the machine's record; nothing stops.
     MachineRemove,
+    /// Settings › Machines' Lent group: the terminals one Session of another computer runs here,
+    /// at this place in the facts' order; its name is that computer's and the Session's.
+    Lent(u16),
 }
 
 /// Reads and writes the on/off value of a row's setting.
@@ -495,6 +498,7 @@ impl Row {
                 "结束那里的所有终端和智能体；机器仍保留。",
             ),
             Self::MachineRemove => row("Remove machine", "移除机器"),
+            Self::Lent(_) => row("Lent terminals", "借出的终端"),
         }
     }
 

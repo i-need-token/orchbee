@@ -24,8 +24,10 @@ interface MachineSettingsProps {
 
 /**
  * Settings › Machines, as the TUI's: this computer, then each saved machine with its address and
- * either what it has free or its state word; Manage opens the machine's page. Every sentence about a
- * machine comes worded from the machines process, so both Clients say the same thing.
+ * either what it has free or its state word; Manage opens the machine's page. Below them, while
+ * another computer runs terminals here, the Lent group lists each of its Sessions with how many
+ * terminals run and what they use. Every sentence about a machine comes worded from the machines
+ * process, so both Clients say the same thing.
  */
 export function MachineSettings({ machines, query }: MachineSettingsProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
@@ -94,6 +96,22 @@ export function MachineSettings({ machines, query }: MachineSettingsProps): Reac
 					</button>
 				)}
 			</SettingsGroup>
+			{view.lent.length === 0 ? null : (
+				<SettingsGroup
+					description={intl.formatMessage(messages.pageMachinesLentDescription)}
+					label={intl.formatMessage(messages.pageMachinesLentLabel)}
+				>
+					{view.lent.map((entry) => (
+						<SettingsRow
+							key={entry.node}
+							description={entry.summary}
+							label={entry.name}
+							query={query}
+							settingId={`machines.lent.${entry.node}`}
+						/>
+					))}
+				</SettingsGroup>
+			)}
 			{machine === undefined ? null : (
 				<SettingsChildPage
 					machineColor={machine.color}

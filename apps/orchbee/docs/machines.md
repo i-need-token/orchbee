@@ -655,9 +655,11 @@ reset `version-mismatch` before anything starts. Otherwise the helper begins the
 generation in its record in `internal/nodes/<installation>/<session>/`, which is also the node's
 runtime folder: under the record's writer lock it ends the Worker the earlier generation recorded,
 by its process ID and creation time, and keeps every Host and Keeper still running registered for
-the new Worker to adopt. It then binds a Worker endpoint named by a fresh ticket and starts the
-node's Worker as a restart's Server starts its own, with that ticket and the Worker ID the open
-names, so the Worker connects to the helper and adopts what the node keeps. A Worker registers only in the
+the new Worker to adopt. The record also keeps the names the open gives for the Session's computer
+and the Session, which this machine's [Lent](#lent) group shows. It then binds a Worker endpoint
+named by a fresh ticket and starts the node's Worker as a restart's Server starts its own, with
+that ticket and the Worker ID the open names, so the Worker connects to the helper and adopts what
+the node keeps. A Worker registers only in the
 generation its helper began, so of two helpers that start one node at once, the later one's Worker
 serves. The Worker is created as `ensure-session` creates a Server, outside Win32-OpenSSH's Job
 when the Job allows it, and each start writes `node-job` as `server-job` is written; on macOS and
@@ -1735,6 +1737,31 @@ the local Session.
   the machine, it closes and the list focuses the new machine.
 - **Outcomes.** How a request ended shows on the page's status line until the next input; one that
   ends while Settings is closed shows when it opens again.
+
+### Lent
+
+In development and test builds, while Sessions of other computers run terminals on this computer's
+[remote nodes](#link-helper), a Lent group follows the machine list. It says that Orchbee shows
+nothing of what runs in those terminals, while people signed in to this computer can still see and
+end their processes like any other. It is read on this computer alone, so a Session whose computer
+is offline is still listed.
+
+- **Rows.** One row per node whose Terminal Hosts hold terminals: the computer's name and the
+  Session's, as its Server gave them when it opened the node, then how many terminals run, the share
+  of this whole computer's processor time its Hosts and their terminals' processes used, and the
+  memory those processes hold for themselves. A computer that gave no name reads as another
+  computer, and a `default` Session without a display name takes the name the Session switcher gives
+  it. Nothing else of the terminals shows.
+- **Order.** Computers by name as the machine list orders names, one without a name last, then within
+  one computer a `default` Session without a display name first and the others by name. The numbers
+  never move a row.
+- **Reading.** While the page shows, a thread of its own reads the nodes at most every 2 seconds:
+  each node's record names its running Hosts, and each Host answers a
+  [`query`](../../../schemas/connection/README.md#messages) that asks for `usage` within a second. The
+  processor share is the growth of the Hosts' processor time between the last two reads, at most
+  10 seconds apart, over the time between them on every logical processor, so one busy core of eight
+  reads 13%. A number not read yet, or one a Host did not report, reads "—". A node with no terminal
+  left is not listed.
 
 ## Desktop machines process
 

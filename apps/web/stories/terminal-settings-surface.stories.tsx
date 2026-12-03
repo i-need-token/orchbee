@@ -593,6 +593,7 @@ function createMachinesStorySource(
 		catalog: 'read' as const,
 		hub: null,
 		joinsSessions: false,
+		lent: [],
 		local: capacity(
 			'62% · 9.4 GB · 120 GB',
 			english

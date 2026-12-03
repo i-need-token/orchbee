@@ -33,6 +33,7 @@ mod machine_change;
 mod machine_color;
 mod machine_credentials;
 mod machine_discovery;
+mod machine_lent;
 mod machine_login;
 mod machine_notifications;
 mod machine_observation;

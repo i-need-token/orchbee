@@ -46,7 +46,7 @@ pub struct DesktopMachines {
     discovery: Discovery,
     settings: Exchange,
     locale: Locale,
-    /// The page shows what the machines have free.
+    /// The page shows what the machines have free and which terminals other computers run here.
     capacity: bool,
     /// How the last request ended, worded, and its number; the page says each number once.
     notice: Option<(u64, String)>,
@@ -154,7 +154,8 @@ impl DesktopMachines {
         self.discovery.set_asks(exists);
     }
 
-    /// Whether the page shows what the machines have free, which is asked only meanwhile.
+    /// Whether the page shows what the machines have free and which terminals other computers
+    /// run here, which are read only meanwhile.
     pub fn watch_capacity(&mut self, watching: bool) {
         self.capacity = watching;
     }
@@ -185,6 +186,7 @@ impl DesktopMachines {
         self.discovery.wait_for(self.settings.login());
         if self.capacity {
             self.discovery.sample_capacity(now);
+            self.settings.sample_lent(&self.discovery, now);
         }
         let facts = self
             .settings

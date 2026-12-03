@@ -4,7 +4,7 @@
 use super::{PageState, PageView, Pane};
 use crate::machine_color::MachineColor;
 use crate::machine_settings::{
-    FILTER_THRESHOLD, Facts, Machine, Outcome, Request, State as MachineState,
+    FILTER_THRESHOLD, Facts, Lent, Machine, Outcome, Request, State as MachineState,
 };
 use crate::native_settings::{
     Category, Choice, ChoicePicker, Editor, Entry, Group, Page, Row, State,
@@ -38,6 +38,8 @@ pub(in crate::native_settings) struct Listing {
     online: bool,
     /// The system password store can be used, so a machine's page shows Saved password.
     passwords: bool,
+    /// Every node the Lent group lists, in the facts' order.
+    lent: Vec<orchbee_local_runtime::NodeName>,
 }
 
 impl Listing {
@@ -116,6 +118,16 @@ pub(in crate::native_settings) fn entries(page: &PageState) -> Option<Vec<Entry>
                 entries.push(Entry::Note(Group::MachineList));
             }
             entries.push(Entry::End);
+            // Shown only while another computer runs terminals here.
+            if !listing.lent.is_empty() {
+                entries.push(Entry::Heading(Group::Lent));
+                entries.extend(
+                    (0..listing.lent.len())
+                        .filter_map(|index| u16::try_from(index).ok())
+                        .map(|index| Entry::Setting(Row::Lent(index))),
+                );
+                entries.push(Entry::End);
+            }
             Some(entries)
         }
         _ => None,
@@ -138,7 +150,8 @@ pub(in crate::native_settings) fn enabled(
         | Row::ThisComputer
         | Row::Machine(_)
         | Row::MachineAddress
-        | Row::MachineFree => true,
+        | Row::MachineFree
+        | Row::Lent(_) => true,
         Row::MachineName | Row::MachineColor | Row::MachineRemove => idle,
         Row::MachineStatus => shown.is_some_and(|machine| machine.action().is_some()),
         Row::MachinePassword => idle && machines.facts.passwords,
@@ -184,6 +197,14 @@ impl PageState {
             Row::Machine(index) => self.machines.ids.get(usize::from(index)).cloned(),
             _ => None,
         };
+        let focused_lent = match self.row {
+            Row::Lent(index) => self
+                .machines
+                .lent
+                .get(usize::from(index))
+                .map(|node| (index, node.clone())),
+            _ => None,
+        };
         let query = match (&self.text, self.row) {
             (Some(text), Row::FindMachine) => text.text().to_owned(),
             _ => self.machines.query.clone(),
@@ -203,6 +224,7 @@ impl PageState {
             .filter_map(|(index, _)| u16::try_from(index).ok())
             .collect();
         listing.passwords = facts.passwords;
+        listing.lent = facts.lent.iter().map(|lent| lent.node.clone()).collect();
         let shown = listing
             .machine
             .as_ref()
@@ -218,6 +240,29 @@ impl PageState {
             && let Some(row) = listing.row_of(&id)
         {
             self.row = row;
+        }
+        // A focused Lent row stays on its Session's terminals wherever they now are; once they
+        // ended here, focus takes the row that followed them, or else the last row before them.
+        if let Some((was, node)) = focused_lent {
+            let index = listing
+                .lent
+                .iter()
+                .position(|listed| *listed == node)
+                .or_else(|| {
+                    listing
+                        .lent
+                        .len()
+                        .checked_sub(1)
+                        .map(|last| last.min(usize::from(was)))
+                })
+                .and_then(|index| u16::try_from(index).ok());
+            self.row = match index {
+                Some(index) => Row::Lent(index),
+                None => listing
+                    .rows
+                    .last()
+                    .map_or(Row::ThisComputer, |index| Row::Machine(*index)),
+            };
         }
         if self.page == Page::Machine && gone {
             self.text = None;
@@ -302,7 +347,7 @@ impl Editor {
                     ));
                 }
             }
-            Row::ThisComputer | Row::MachineAddress | Row::MachineFree => {}
+            Row::ThisComputer | Row::MachineAddress | Row::MachineFree | Row::Lent(_) => {}
             Row::Machine(index) => {
                 let Some(machine) = machines.facts.machines.get(usize::from(index)) else {
                     return true;
@@ -487,6 +532,11 @@ impl<'a> PageView<'a> {
     /// The saved machine at `index` in the facts' order.
     pub(crate) fn listed_machine(self, index: u16) -> Option<&'a Machine> {
         self.machines.facts.machines.get(usize::from(index))
+    }
+
+    /// The Lent group's Session at `index` in the facts' order.
+    pub(crate) fn listed_lent(self, index: u16) -> Option<&'a Lent> {
+        self.machines.facts.lent.get(usize::from(index))
     }
 
     pub(crate) const fn confirm_stop(self) -> bool {

@@ -150,6 +150,9 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.machines.stopping': '正在停止…',
 	'terminal.settings.page.machines.remove.label': '移除机器',
 	'terminal.settings.page.machines.remove.action': '移除',
+	'terminal.settings.page.machines.lent.label': '借出',
+	'terminal.settings.page.machines.lent.description':
+		'其他电脑在这里运行的终端。Orchbee 不显示其中的内容，但登录这台电脑的用户仍能像其他进程一样看到并结束它们。',
 	'terminal.settings.page.about.version.label': '版本',
 	'terminal.settings.page.about.build.release': '正式版',
 	'terminal.settings.page.about.build.test': '测试版',

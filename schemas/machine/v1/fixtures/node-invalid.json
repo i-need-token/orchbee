@@ -89,6 +89,46 @@
 			"layer": "record"
 		},
 		{
+			"name": "link-node-computer-empty",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"worker\":\"9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f\",\"version\":\"0.1.0-beta.27\",\"computer\":\"\"}",
+			"layer": "record"
+		},
+		{
+			"name": "link-node-label-only-spaces",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"worker\":\"9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f\",\"version\":\"0.1.0-beta.27\",\"label\":\"   \"}",
+			"layer": "record"
+		},
+		{
+			"name": "link-node-label-65-characters",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"worker\":\"9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f\",\"version\":\"0.1.0-beta.27\",\"label\":\"界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界\"}",
+			"layer": "record"
+		},
+		{
+			"name": "link-node-computer-with-a-control-character",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"node\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"worker\":\"9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f\",\"version\":\"0.1.0-beta.27\",\"computer\":\"Luna\\u0007PC\"}",
+			"layer": "record"
+		},
+		{
+			"name": "hub-node-label-not-a-string",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"node\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\",\"worker\":\"9b2c4e6f8a1d3b5c7e9f0a2b4c6d8e1f\",\"version\":\"0.1.0-beta.27\",\"label\":7}",
+			"layer": "record"
+		},
+		{
 			"name": "link-relay-open-without-session",
 			"connection": "machine-link",
 			"direction": "initiator",
