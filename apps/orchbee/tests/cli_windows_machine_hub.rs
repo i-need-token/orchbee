@@ -1114,8 +1114,19 @@ fn routed_commands_share_one_carrier_answer_as_the_far_side_and_end_definitely_w
     let endpoint = carried.endpoint();
     assert!(!orchbee_local_ipc::endpoint_exists(&endpoint).unwrap());
 
+    // The first routed command starts the hub and connects the Machine before it runs, and the
+    // connection starts the far Session.
+    let first = carried.run(&["--machine", FIRST, "terminal", "list"]);
+    assert_eq!(first.code, Some(0), "{first}");
+    let hub = Hub::observe(query_pid(&endpoint));
+    let child = one_child(&hub, None);
+    let relaunched = standard_helper(&child);
+    let helper = relaunched.as_ref().unwrap_or(&child);
+
     // A Workspace of the far Session gives the routed commands a terminal to read there. A routed
-    // `workspace create` would create it in this Session on the Machine's node instead.
+    // `workspace create` would create it in this Session on the Machine's node instead. It comes
+    // only now: this test's own commands run with its token, so on an elevated runner a far Session
+    // they started first would be an elevated one, which refuses the standard helper.
     let work = carried.fixture.path("work");
     let mut words = vec![
         "workspace",
@@ -1131,15 +1142,6 @@ fn routed_commands_share_one_carrier_answer_as_the_far_side_and_end_definitely_w
     let created = carried.far(&words);
     assert_eq!(created.code, Some(0), "{created}");
     let panel = created.document["result"]["workspace"]["result"]["panelId"].clone();
-    assert!(!orchbee_local_ipc::endpoint_exists(&endpoint).unwrap());
-
-    // The first routed command starts the hub and connects the Machine before it runs.
-    let first = carried.run(&["--machine", FIRST, "terminal", "list"]);
-    assert_eq!(first.code, Some(0), "{first}");
-    let hub = Hub::observe(query_pid(&endpoint));
-    let child = one_child(&hub, None);
-    let relaunched = standard_helper(&child);
-    let helper = relaunched.as_ref().unwrap_or(&child);
 
     // A routed command reads the far Session as the same command run there does.
     let routed = carried.run(&["--machine", FIRST, "terminal", "list"]);
