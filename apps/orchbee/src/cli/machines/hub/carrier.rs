@@ -31,7 +31,7 @@ use orchbee_machine_protocol::{
     hub::OfflineCause,
     link::{self, Channel, InstallOpen, Link, Outcome},
 };
-use orchbee_workbench_client::application::machine_ssh;
+use orchbee_workbench_client::application::machine_ssh::{self, RemoteInstall};
 use std::{
     ffi::OsString,
     io::{self, PipeReader, PipeWriter, Read, Write},
@@ -275,6 +275,8 @@ pub(super) struct Launch {
     /// Whether the program is known to be OpenSSH 8.5 or later, once read.
     recalls: OnceLock<bool>,
     sources: Arc<Sources>,
+    /// How a copy line has the remote install the release itself first.
+    remote: Option<RemoteInstall>,
 }
 
 impl Launch {
@@ -305,6 +307,7 @@ impl Launch {
                 .expect("this build's offer fits one frame"),
             recalls: OnceLock::new(),
             sources,
+            remote: environment.remote_install(),
         })
     }
 
@@ -346,7 +349,7 @@ impl Launch {
         let version = env!("CARGO_PKG_VERSION");
         let remote = match program {
             Program::Launch => Some(machine_ssh::link_program()),
-            Program::Copy => machine_ssh::copy_program(version),
+            Program::Copy => machine_ssh::copy_program(version, self.remote.as_ref()),
         };
         let mut command = match (&self.stand_in, program) {
             (StandIn::Program(program), Program::Launch) => {
@@ -358,8 +361,9 @@ impl Launch {
             // copy line on the remote, so a stand-in may set the remote's environment first.
             (StandIn::Program(program), Program::Copy) => {
                 let system = self.view("SystemRoot").map(PathBuf::from);
-                let copy = machine_ssh::local_copy(system.as_deref(), version)
-                    .ok_or(End::NotStarted { missing: true })?;
+                let copy =
+                    machine_ssh::local_copy(system.as_deref(), version, self.remote.as_ref())
+                        .ok_or(End::NotStarted { missing: true })?;
                 let mut command = Command::new(program);
                 command.arg(copy.get_program()).args(copy.get_args());
                 command
@@ -538,7 +542,7 @@ fn start_threads(
         .ok()?;
     let placed = match program {
         Program::Launch => Some((input, output)),
-        Program::Copy => copy::place(shared, &launch.sources, carrier, line, input, output),
+        Program::Copy => copy::place(shared, launch, carrier, line, input, output),
     };
     // A copy that ended first, or failed here, leaves the child to exit or the Machine to end it.
     let Some((input, output)) = placed else {

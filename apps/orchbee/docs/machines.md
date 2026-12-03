@@ -298,9 +298,10 @@ machines read as they did before.
   run, and `needs-update` with cause `remote-too-old` when its active release is older than this
   computer's ([versions](#versions)). Either state offers Install or Update while the hub holds a
   [release](#releases-to-install) for the remote's system, with the version and the size of the
-  copy; otherwise it says that this computer has none for that system, and how to install Orchbee
-  there by hand. A machine whose release is newer reads `local-needs-update`, which this computer's
-  own update answers.
+  copy, or while the remote can install the release itself, with the version alone; otherwise it
+  says that this computer has none for that system, and how to install Orchbee there by hand. A
+  machine whose release is newer reads `local-needs-update`, which this computer's own update
+  answers.
 - **Consent.** Only the person's act installs, and each act sends `connect` with `install` true:
   Install or Update on the machine's Status row in Settings › Machines, in the TUI and on the
   desktop page; the add form's button once a check ended in either state with an offer, which then
@@ -309,21 +310,27 @@ machines read as they did before.
   machine, and the hub's own attempts never install, and the machine's card names the state
   without the button. A `connect` without consent ends with the state's own outcome.
 - **Ways.** The hub tries each way it has to install, in order, the next only after the one
-  before failed by its actual result; nothing is probed in advance. Today it has one: copying the
-  release this computer holds for the remote's system.
-- **Progress.** While the copy runs the Machine reads `installing`: the Status row and the add form
-  say how many megabytes of the copy reached the machine, then that the release just installed is
-  starting. The hub gives the copy up when a mebibyte takes longer than 60 seconds to move, and
-  after the last byte it waits up to 11 minutes for the remote to publish the release.
+  before failed by its actual result; nothing is probed in advance. First, where a development or
+  test hub names an installer script and its feed ([environment](#environment)), a macOS or Linux
+  remote downloads this computer's version with that script and installs it itself; a remote that
+  cannot download it goes on to the next way, and any other failure ends the install. Then the hub
+  copies the release this computer holds for the remote's system.
+- **Progress.** While the install runs the Machine reads `installing`: the Status row and the add
+  form say that the remote is downloading and installing Orchbee itself, or how many megabytes of
+  the copy reached the machine, then that the release just installed is starting. The hub gives the
+  remote's own install up after 15 minutes and the copy when a mebibyte takes longer than 60
+  seconds to move, and after the copy's last byte it waits up to 11 minutes for the remote to
+  publish the release.
 - **Result.** The Machine comes `online` on the installed release, which stays the remote's active
   one for every later connection. Otherwise the request ends `remote-install-failed`, the Machine
   returns to the state the attempt found, and until the person asks again the Status row and the
-  add form say why each way tried failed, then how to install Orchbee there by hand: the files that
-  arrived did not match the signed list, this computer has no release for that system, the store
-  there holds Orchbee for another processor, the store cannot be written, the disk is full, another
-  build of this version holds its files there, or the install may not have finished, which the
-  next connection finds out. A remote whose active release is
-  higher refuses the copy with `downgrade`, and the Machine reads `local-needs-update`.
+  add form say why each way tried failed, then how to install Orchbee there by hand: the remote
+  could not download the release, or could not install it itself, the files that arrived did not
+  match the signed list, this computer has no release for that system, the store there holds
+  Orchbee for another processor, the store cannot be written, the disk is full, another build of
+  this version holds its files there, or the install may not have finished, which the next
+  connection finds out. A remote whose active release is higher refuses the copy with `downgrade`,
+  and the Machine reads `local-needs-update`.
 - **Isolation.** The release goes only into the remote's store for this environment, the one the
   [launch line](#adding-a-machine) reads: the `<stem>` folder under `%LOCALAPPDATA%\Programs` on
   Windows and under `$HOME/.local/share` on macOS and Linux, or `ORCHBEE_INSTALL_DIR` where the
@@ -374,7 +381,8 @@ build can install only into its own environment's store. The remote verifies a r
 must answer `--version` before the release activates.
 
 `offer.bytes` and the copy's total count what the copy sends: the Client once to start the helper,
-then every listed file.
+then every listed file. Where the hub holds no release for a remote that can install one itself,
+its offer names this computer's version without `bytes`.
 
 ### The copy line
 
@@ -384,21 +392,30 @@ no Orchbee, or an older one, can take the release.
 
 1. The copy line writes `OBLR1 <platform> <architecture>` on standard output, or exits 124 on a
    system or processor no release runs on.
-2. The hub picks the release for that system and writes its Client's size in decimal digits and an
+2. Where the remote installs the release itself, on macOS and Linux, the hub writes one line, an
+   `sh` program the copy line runs, which stays out of the remote command's length. It downloads
+   the installer script with `curl` into a private temporary folder and runs it with
+   `--version <version> --no-path` and the feed in `ORCHBEE_INSTALL_SH_FEED`, under the login's own
+   file mode mask and apart from the line's standard streams. It writes `OBLR1 installed` when the
+   script exits 0, then runs `versions/<version>/<stem>` as step 6 does and the hub writes its
+   offer as on the helper's `bye`; `OBLR1 offline` when the script or the release could not be
+   downloaded, `curl` missing or the script's status 10, and the copy goes on; and
+   `OBLR1 failed <status>` with the script's status otherwise, then exits 1.
+3. The hub picks the release for that system and writes its Client's size in decimal digits and an
    LF, then the Client.
-3. The copy line reads exactly that many bytes into `.bootstrap/<stem>`, with `.exe` on Windows,
+4. The copy line reads exactly that many bytes into `.bootstrap/<stem>`, with `.exe` on Windows,
    under the store root, through a `.part` file it then renames, writes `OBLR1 ready`, and runs that
    Client with `--machine-link` on the same standard streams; it exits 125 when it cannot place or
    start it.
-4. On `OBLR1 ready` the hub writes its `OBHS` offer, and the link runs as any other: after `facts`
+5. On `OBLR1 ready` the hub writes its `OBHS` offer, and the link runs as any other: after `facts`
    the hub opens the `install` channel and sends the release.
-5. When the helper answers `installed` or `present`, the hub ends the link with `bye` `done`, and
+6. When the helper answers `installed` or `present`, the hub ends the link with `bye` `done`, and
    the helper answers with its own `bye`, its last frame, reads nothing more and exits 0. The copy
    line then runs `versions/<version>/<stem>` of the version it installed, with `.exe` on Windows,
    with `--machine-link` on the same standard streams, on macOS and Linux under the login's own
    file mode mask rather than the copy's; it exits 125 when that program is missing. A Client that
    exits otherwise ends the line with its status.
-6. On the helper's `bye` the hub writes its offer again, and the installed release's helper answers
+7. On the helper's `bye` the hub writes its offer again, and the installed release's helper answers
    it as a launch carrier's would, so the copy's one login also starts the release.
 
 Each line is at most 64 bytes; a longer one, such as text a remote shell writes first, fails the
@@ -408,6 +425,9 @@ install. The Client in `.bootstrap` stays until the next copy replaces it; only 
 Until its helper answers, a copy carrier that ends reads as a launch carrier would where `ssh`
 failed or the copy line exited 124, `store-unwritable` where the copy line exited 125, and `failed`
 otherwise; after that it reads `failed` before the release's last byte went and `unknown` after.
+A remote's own install that has not answered within 15 minutes reads `unknown`, and its
+`OBLR1 failed` reads `unknown` for status 8, with which `orchbee install` leaves the release's
+activation unsettled, and `failed` otherwise.
 `facts` that offer no install read `foreign-architecture` or `store-unwritable` by their reason.
 Once the installed release's helper follows, the carrier reads as a launch carrier's attempt does,
 except that a release it then finds missing or older fails the install.
@@ -1391,16 +1411,18 @@ carries no client's route or context. A client starts the hub with its own envir
 starts any detached helper; at start the hub takes one view of that environment, reads every
 variable from the view and nothing from the process environment afterwards:
 
-| Variable                                                     | In the hub's view                                                                                                                                                          |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ORCHBEE_HOME`, `ORCHBEE_INSTALL_DIR`, `ORCHBEE_CONFIG_FILE` | Unchanged: they select the data root, the store, and the device settings file, which every client shares                                                                   |
-| `ORCHBEE_RUNTIME_BASE`                                       | Only when it applies to this build, as a Session route does; the hub reads its Sessions there                                                                              |
-| `ORCHBEE_MACHINE_HUB_EXPIRY_MS`                              | Unchanged in a development or test build; never in a release                                                                                                               |
-| `ORCHBEE_MACHINE_HUB_QUESTION_MS`                            | Unchanged in a development or test build; never in a release                                                                                                               |
-| `ORCHBEE_MACHINE_HUB_SSH_STAND_IN`                           | Unchanged in a development or test build, naming the [stand-in](#the-carrier-child); never in a release                                                                    |
-| `ORCHBEE_MACHINE_INSTALL_RELEASES`                           | Unchanged in a development or test build, naming the folder of [further releases](#releases-to-install); never in a release                                                |
-| Every other `ORCHBEE_*`                                      | Never: `ORCHBEE_RUNTIME_SCOPE`, `ORCHBEE_ENVIRONMENT`, `ORCHBEE_SESSION`, terminal, Worker, Workspace, Tab, Panel, command, Agent, plugin, Desktop, TUI and test variables |
-| Every other variable                                         | Unchanged                                                                                                                                                                  |
+| Variable                                                     | In the hub's view                                                                                                                                                             |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ORCHBEE_HOME`, `ORCHBEE_INSTALL_DIR`, `ORCHBEE_CONFIG_FILE` | Unchanged: they select the data root, the store, and the device settings file, which every client shares                                                                      |
+| `ORCHBEE_RUNTIME_BASE`                                       | Only when it applies to this build, as a Session route does; the hub reads its Sessions there                                                                                 |
+| `ORCHBEE_MACHINE_HUB_EXPIRY_MS`                              | Unchanged in a development or test build; never in a release                                                                                                                  |
+| `ORCHBEE_MACHINE_HUB_QUESTION_MS`                            | Unchanged in a development or test build; never in a release                                                                                                                  |
+| `ORCHBEE_MACHINE_HUB_SSH_STAND_IN`                           | Unchanged in a development or test build, naming the [stand-in](#the-carrier-child); never in a release                                                                       |
+| `ORCHBEE_MACHINE_INSTALL_RELEASES`                           | Unchanged in a development or test build, naming the folder of [further releases](#releases-to-install); never in a release                                                   |
+| `ORCHBEE_MACHINE_INSTALL_SCRIPT`                             | Unchanged in a development or test build, naming the installer script a remote [installs itself](#installing-on-a-machine) with, as the remote reaches it; never in a release |
+| `ORCHBEE_MACHINE_INSTALL_FEED`                               | Unchanged in a development or test build, naming the feed that script reads, as the remote reaches it; the remote installs itself only with both; never in a release          |
+| Every other `ORCHBEE_*`                                      | Never: `ORCHBEE_RUNTIME_SCOPE`, `ORCHBEE_ENVIRONMENT`, `ORCHBEE_SESSION`, terminal, Worker, Workspace, Tab, Panel, command, Agent, plugin, Desktop, TUI and test variables    |
+| Every other variable                                         | Unchanged                                                                                                                                                                     |
 
 Names compare without letter case on Windows, as Windows does, and exactly on macOS and Linux. A variable whose name or value is not valid
 Unicode is left out of the view.

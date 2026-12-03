@@ -1,12 +1,15 @@
 //! The start of a copy carrier, in its owner thread before the link threads run: the copy line's
-//! report names the remote system, the hub picks its release for that system, writes the Client's
-//! byte count and the Client itself, and reads the copy line's [`READY`] before the writer sends
-//! the offer. `docs/machines.md#the-copy-line` owns the rules.
+//! report names the remote system, the remote may install the release itself, and otherwise the
+//! hub picks its release for that system, writes the Client's byte count and the Client itself,
+//! and reads the copy line's [`READY`] before the writer sends the offer.
+//! `docs/machines.md#the-copy-line` owns the rules.
 
-use super::{super::sources::Sources, LinkLine};
+use super::{Launch, LinkLine};
 use crate::cli::machines::hub::state::Shared;
 use orchbee_machine_protocol::{Token, hub::InstallFailure};
-use orchbee_workbench_client::application::machine_ssh::{READY, reported};
+use orchbee_workbench_client::application::machine_ssh::{
+    READY, RemoteAnswer, RemoteInstall, reported,
+};
 use std::{
     fs::File,
     io::{self, PipeReader, PipeWriter, Read, Write},
@@ -21,12 +24,13 @@ const CHUNK: usize = 64 * 1024;
 const PROGRESS_EVERY: Duration = Duration::from_millis(250);
 const PROGRESS_BYTES: u64 = 1024 * 1024;
 
-/// Places the Client on the remote and returns the carrier's input and output once the copy line
-/// runs it; `None` when the copy ended first, after which the carrier's end says why, or when it
+/// Has the remote install the release itself or places the Client there, and returns the
+/// carrier's input and output once the copy line runs the installed release's helper or the
+/// Client; `None` when the copy ended first, after which the carrier's end says why, or when it
 /// failed here, which the Machine has heard.
 pub(super) fn place(
     shared: &Shared,
-    sources: &Sources,
+    launch: &Launch,
     carrier: u64,
     line: &LinkLine,
     mut input: PipeWriter,
@@ -41,7 +45,51 @@ pub(super) fn place(
         fail(shared, carrier, InstallFailure::Failed);
         return None;
     };
-    let Some(source) = sources.get(&platform, &architecture) else {
+    if let Some(remote) = launch
+        .remote
+        .as_ref()
+        .filter(|_| RemoteInstall::runs_on(platform.as_str()))
+    {
+        let (named, kind) = (platform.clone(), architecture.clone());
+        shared.lock().machine_of(carrier, |machine, cx| {
+            machine.installing_itself(carrier, named, kind, cx)
+        });
+        shared.wake();
+        // A copy installs only this build's own version, as its line was made for.
+        let program = remote.program(env!("CARGO_PKG_VERSION"));
+        if input.write_all(program.as_bytes()).is_err() {
+            return None;
+        }
+        let answer = text(shared, carrier, &mut output)?;
+        let mut hub = shared.lock();
+        match RemoteAnswer::read(&answer) {
+            Some(RemoteAnswer::Installed) => {
+                hub.machine_of(carrier, |machine, cx| machine.installed_itself(carrier, cx));
+                drop(hub);
+                shared.wake();
+                return Some((input, output));
+            }
+            Some(RemoteAnswer::Offline) => {
+                hub.machine_of(carrier, |machine, _| machine.offline_itself(carrier));
+            }
+            Some(RemoteAnswer::Failed(status)) => {
+                hub.machine_of(carrier, |machine, cx| {
+                    machine.failed_itself(carrier, status, cx)
+                });
+                drop(hub);
+                shared.wake();
+                return None;
+            }
+            None => {
+                drop(hub);
+                fail(shared, carrier, InstallFailure::Failed);
+                return None;
+            }
+        }
+        drop(hub);
+        shared.wake();
+    }
+    let Some(source) = launch.sources.get(&platform, &architecture) else {
         fail(shared, carrier, InstallFailure::NoRelease);
         return None;
     };

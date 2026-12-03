@@ -97,6 +97,8 @@ pub enum Line {
     Copying { done: u64, total: u64 },
     /// The Orchbee just installed there is starting.
     StartingInstalled,
+    /// The remote downloads and installs Orchbee itself.
+    InstallingItself,
     /// What this computer can install there: its version, and the bytes a copy takes where this
     /// computer holds the release.
     Offer { version: String, bytes: Option<u64> },
@@ -237,6 +239,7 @@ impl Explanation {
             MachineState::Installing { stage, transfer } => (
                 vec![match (stage, transfer) {
                     (Some(Stage::Starting), _) => Line::StartingInstalled,
+                    (Some(Stage::RemoteDownload), _) => Line::InstallingItself,
                     (_, Some(transfer)) => Line::Copying {
                         done: transfer.done_bytes().get(),
                         total: transfer.total_bytes().get(),

@@ -2,7 +2,9 @@
 //! view, and every carrier child receives the view less Orchbee's and the terminal's variables.
 //! `docs/machines.md#environment` owns the rule.
 
-use orchbee_workbench_client::application::machine_ssh::STAND_IN;
+use orchbee_workbench_client::application::machine_ssh::{
+    INSTALL_FEED, INSTALL_SCRIPT, RemoteInstall, STAND_IN,
+};
 use std::{ffi::OsString, path::PathBuf, time::Duration};
 
 const PREFIX: &str = "ORCHBEE_";
@@ -44,9 +46,9 @@ pub(super) enum StandIn {
 impl Environment {
     /// The view the hub keeps of this process's environment: every variable outside Orchbee's,
     /// the three that select shared folders, the runtime base when it applies to this build, and
-    /// the expiry and question overrides, the `ssh` stand-in and the releases folder in a
-    /// development or test build. Names compare as the platform compares them, see
-    /// [`canonical`]; a variable that is not valid Unicode is left out.
+    /// the expiry and question overrides, the `ssh` stand-in, the releases folder and the remote's
+    /// installer script and feed in a development or test build. Names compare as the platform
+    /// compares them, see [`canonical`]; a variable that is not valid Unicode is left out.
     pub(super) fn take() -> Self {
         let variables = std::env::vars_os()
             .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))
@@ -65,8 +67,15 @@ impl Environment {
                     || SHARED.contains(&name.as_str())
                     || (name == RUNTIME_BASE && applies)
                     || (!release
-                        && [EXPIRY_OVERRIDE, QUESTION_OVERRIDE, STAND_IN, RELEASES]
-                            .contains(&name.as_str()))
+                        && [
+                            EXPIRY_OVERRIDE,
+                            QUESTION_OVERRIDE,
+                            STAND_IN,
+                            RELEASES,
+                            INSTALL_SCRIPT,
+                            INSTALL_FEED,
+                        ]
+                        .contains(&name.as_str()))
             })
             .collect();
         Self { variables }
@@ -109,6 +118,16 @@ impl Environment {
             return None;
         }
         self.get(RELEASES)
+    }
+
+    /// How a development or test copy has the remote install the release itself first; a release
+    /// has none yet.
+    pub(super) fn remote_install(&self) -> Option<RemoteInstall> {
+        let value = |name| self.get(name).and_then(|value| value.into_string().ok());
+        RemoteInstall::configured(
+            value(INSTALL_SCRIPT).as_deref(),
+            value(INSTALL_FEED).as_deref(),
+        )
     }
 
     /// The development or test `ssh` stand-in; a release has none.

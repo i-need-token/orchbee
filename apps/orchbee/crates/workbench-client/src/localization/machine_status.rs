@@ -132,6 +132,12 @@ impl Locale {
             (Self::ZhCn, Line::StartingInstalled) => {
                 format!("正在启动刚装到 {label} 上的 Orchbee。")
             }
+            (Self::EnUs, Line::InstallingItself) => {
+                format!("{label} is downloading and installing Orchbee itself.")
+            }
+            (Self::ZhCn, Line::InstallingItself) => {
+                format!("正在让 {label} 自己下载并安装 Orchbee。")
+            }
             (
                 Self::EnUs,
                 Line::Offer {

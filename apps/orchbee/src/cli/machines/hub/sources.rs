@@ -16,6 +16,7 @@ use orchbee_machine_protocol::{
         MAXIMUM_INSTALL_MANIFEST_BYTES, MAXIMUM_INSTALL_SIGNATURE_BYTES,
     },
 };
+use orchbee_workbench_client::application::machine_ssh::RemoteInstall;
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use std::{
@@ -196,40 +197,72 @@ impl Sources {
             .cloned()
     }
 
-    /// What a `connect` with `install` would copy to a remote of each release platform.
-    pub(super) fn offers(&self) -> Offers {
-        Offers(
-            self.0
-                .iter()
-                .filter_map(|(platform, source)| {
-                    let offer = InstallOffer {
-                        version: source.version.clone(),
-                        bytes: Some(Count::new(source.copy_bytes()).ok()?),
-                    };
-                    Some((platform.clone(), offer))
-                })
-                .collect(),
-        )
+    /// What a `connect` with `install` would install on a remote of each release platform: the
+    /// release held for it, with the bytes its copy sends, and with `itself`, where the remote
+    /// [installs](RemoteInstall) the release itself, this computer's version on every system that
+    /// does so.
+    pub(super) fn offers(&self, itself: bool) -> Offers {
+        let held = self
+            .0
+            .iter()
+            .filter_map(|(platform, source)| {
+                let offer = InstallOffer {
+                    version: source.version.clone(),
+                    bytes: Some(Count::new(source.copy_bytes()).ok()?),
+                };
+                Some((platform.clone(), offer))
+            })
+            .collect();
+        let version = itself.then(|| {
+            ProductVersion::new(env!("CARGO_PKG_VERSION"))
+                .expect("the package version is printable ASCII")
+        });
+        Offers::new(held, version)
     }
 }
 
-/// What a `connect` with `install` would copy to a remote, by release platform.
+/// What a `connect` with `install` would install on a remote, by release platform.
 #[derive(Debug, Default)]
-pub(super) struct Offers(BTreeMap<String, InstallOffer>);
+pub(super) struct Offers {
+    /// The releases held here, with the bytes each copy sends.
+    held: BTreeMap<String, InstallOffer>,
+    /// This computer's version, where the remote installs the release itself.
+    itself: Option<ProductVersion>,
+}
 
 impl Offers {
+    /// The offers of the releases `held` here, by release platform, and of `itself`, the version a
+    /// remote that can installs itself.
+    pub(super) const fn new(
+        held: BTreeMap<String, InstallOffer>,
+        itself: Option<ProductVersion>,
+    ) -> Self {
+        Self { held, itself }
+    }
+
     /// The offer for a remote of `platform` and `architecture`, the tokens its `facts` or its
-    /// launch line name.
+    /// launch line name: the release held for it, or else the one the remote installs itself,
+    /// whose size is not known here.
     pub(super) fn get(&self, platform: &Token, architecture: &Token) -> Option<InstallOffer> {
-        self.0
+        self.held
             .get(&release_platform(platform, architecture))
             .cloned()
+            .or_else(|| {
+                let version = self
+                    .itself
+                    .as_ref()
+                    .filter(|_| RemoteInstall::runs_on(platform.as_str()))?;
+                Some(InstallOffer {
+                    version: version.clone(),
+                    bytes: None,
+                })
+            })
     }
 }
 
 impl FromIterator<(String, InstallOffer)> for Offers {
     fn from_iter<Offered: IntoIterator<Item = (String, InstallOffer)>>(offered: Offered) -> Self {
-        Self(offered.into_iter().collect())
+        Self::new(offered.into_iter().collect(), None)
     }
 }
 

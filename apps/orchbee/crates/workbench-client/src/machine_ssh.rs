@@ -35,8 +35,128 @@ const EARLIER_LINK_HELPER: &str = "--machine-link-v1";
 pub const REPORT: &str = "OBLR1";
 /// The line a copy's launch line writes once the copied Client is in place, just before it runs it.
 pub const READY: &str = "OBLR1 ready";
+/// The line a copy line writes once the remote [installed](RemoteInstall) the release itself, just
+/// before it runs that release's link helper.
+pub const INSTALLED: &str = "OBLR1 installed";
+/// The line a copy line writes when the remote could not download the release itself, before it
+/// waits for the copy's count.
+pub const OFFLINE: &str = "OBLR1 offline";
+/// The first words of the line a copy line writes when the remote's own install failed otherwise,
+/// then the installer's exit status.
+pub const FAILED: &str = "OBLR1 failed";
+/// The exit status of the installer scripts when the release could not be downloaded, and nothing
+/// was installed.
+const DOWNLOAD_FAILED: i32 = 10;
+/// The development and test variable naming the installer script a remote downloads, as the remote
+/// reaches it; the remote installs itself only with [`INSTALL_FEED`] too.
+pub const INSTALL_SCRIPT: &str = "ORCHBEE_MACHINE_INSTALL_SCRIPT";
+/// The development and test variable naming the feed that installer script reads in place of the
+/// published one, as the remote reaches it.
+pub const INSTALL_FEED: &str = "ORCHBEE_MACHINE_INSTALL_FEED";
 /// The folder under the remote store root that keeps the Client a copy runs.
 pub const COPY_FOLDER: &str = ".bootstrap";
+
+/// How a copy line has the remote install the release itself before anything is copied: the
+/// installer script it downloads, and the feed that script reads in place of the published one.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RemoteInstall {
+    script: String,
+    feed: String,
+}
+
+impl RemoteInstall {
+    /// The remote install a development or test hub asks for, from its [`INSTALL_SCRIPT`] and
+    /// [`INSTALL_FEED`]: both are needed, since the published feed installs the release
+    /// environment, and each must be an address a line can carry. A release build asks for none
+    /// yet.
+    #[must_use]
+    pub fn configured(script: Option<&str>, feed: Option<&str>) -> Option<Self> {
+        if orchbee_local_runtime::is_release() {
+            return None;
+        }
+        let (script, feed) = (script?, feed?);
+        (address(script) && address(feed)).then(|| Self {
+            script: script.to_owned(),
+            feed: feed.to_owned(),
+        })
+    }
+
+    /// Whether the copy line of a remote that reports `platform` has the remote install the
+    /// release itself first: macOS and Linux.
+    #[must_use]
+    pub fn runs_on(platform: &str) -> bool {
+        matches!(platform, "macos" | "linux")
+    }
+
+    /// The line the hub writes to a copy line of `version` on macOS or Linux after its report, and
+    /// that line runs: an `sh` program that downloads the installer script with `curl` into a
+    /// private temporary folder and runs it with `--version` and `--no-path` under the login's own
+    /// file mode mask, apart from the line's input and output. A script that could not be
+    /// downloaded, `curl` missing, or the script's own [`DOWNLOAD_FAILED`] answers [`OFFLINE`];
+    /// success answers [`INSTALLED`] and runs the installed release's link helper, exiting
+    /// [`PROGRAM_NOT_FOUND`] without it; any other status answers [`FAILED`] and ends the line.
+    #[must_use]
+    pub fn program(&self, version: &str) -> String {
+        let Self { script, feed } = self;
+        format!(
+            "x={DOWNLOAD_FAILED};w=$(mktemp -d 2>/dev/null) || w=;\
+            if [ ${{#w}} -gt 0 ] && command -v curl >/dev/null 2>&1 \
+            && curl -fsSL -o $w/i {script} </dev/null >/dev/null 2>&1;then \
+            (umask $u;ORCHBEE_INSTALL_SH_FEED={feed} /bin/sh $w/i --version {version} --no-path \
+            </dev/null >/dev/null 2>&1);x=$?;fi;\
+            [ ${{#w}} -gt 0 ] && rm -rf $w;\
+            case $x in 0) echo {INSTALLED};c=$r/versions/{version}/$n;\
+            [ -f $c ] && [ -x $c ] || exit {PROGRAM_NOT_FOUND};umask $u;exec $c {LINK_HELPER};;\
+            {DOWNLOAD_FAILED}) echo {OFFLINE};;*) echo {FAILED} $x;exit 1;; esac\n"
+        )
+    }
+}
+
+/// Whether `value` is an address the remote's [program](RemoteInstall::program) carries as one
+/// word: `https://`, `http://127.0.0.1:` or `file:///`, then only letters, digits and `-._/:%+=,@`,
+/// which `sh` does not expand, at most 512 bytes.
+fn address(value: &str) -> bool {
+    value.len() <= 512
+        && ["https://", "http://127.0.0.1:", "file:///"]
+            .iter()
+            .any(|scheme| value.starts_with(scheme))
+        && value.bytes().all(|byte| {
+            byte.is_ascii_alphanumeric()
+                || matches!(
+                    byte,
+                    b'-' | b'.' | b'_' | b'/' | b':' | b'%' | b'+' | b'=' | b',' | b'@'
+                )
+        })
+}
+
+/// What a copy line whose remote [installed](RemoteInstall) the release itself answered.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RemoteAnswer {
+    /// The release is installed, and the line runs its link helper.
+    Installed,
+    /// Nothing could be downloaded there, and the line waits for the copy.
+    Offline,
+    /// The installer exited with this status, and the line ends.
+    Failed(i32),
+}
+
+impl RemoteAnswer {
+    /// The answer a copy line's `line` gives, without its LF; none for any other line.
+    #[must_use]
+    pub fn read(line: &[u8]) -> Option<Self> {
+        let line = std::str::from_utf8(line).ok()?;
+        match line {
+            INSTALLED => Some(Self::Installed),
+            OFFLINE => Some(Self::Offline),
+            line => line
+                .strip_prefix(FAILED)?
+                .strip_prefix(' ')?
+                .parse()
+                .ok()
+                .map(Self::Failed),
+        }
+    }
+}
 
 /// An OpenSSH release, as `ssh -V` names it.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -137,19 +257,22 @@ pub fn link_program() -> String {
 }
 
 /// The remote command of a copy, in a development or test build only: it writes [`REPORT`] with
-/// the remote's platform and architecture on standard output, reads one line holding a decimal
-/// byte count and then exactly that many bytes, the Client to run, into [`COPY_FOLDER`] under
-/// the remote store root, writes [`READY`], and runs that Client as the link helper on the same
-/// standard input and output. Once that helper exits 0, as it does after the hub's `bye`, the line
-/// runs the link helper of `version`, the release the copy installs, from the store's `versions`
-/// folder on the same input and output, so the copy's login also starts what it installed. It
-/// exits 124 on a system or processor no release runs on, 125 when it cannot place or start the
-/// Client or finds no installed program, and otherwise as the program it ran last. Reading only
-/// the stated count before it answers keeps every later byte for the helpers, so the hub sends its
-/// offer only after [`READY`]. None for a `version` a release store could not name.
-pub fn copy_program(version: &str) -> Option<String> {
+/// the remote's platform and architecture on standard output. With `remote`, on a system it
+/// [runs on](RemoteInstall::runs_on), it then reads one line and runs it, the
+/// [program](RemoteInstall::program) with which the remote installs `version` itself. Unless that
+/// ends the line, it reads one line holding a decimal byte count and then exactly that many bytes,
+/// the Client to run, into [`COPY_FOLDER`] under the remote store root, writes [`READY`], and runs
+/// that Client as the link helper on the same standard input and output. Once that helper exits
+/// 0, as it does after the hub's `bye`, the line runs the link helper of `version`, the release
+/// the copy installs, from the store's `versions` folder on the same input and output, so the
+/// copy's login also starts what it installed. It exits 124 on a system or processor no release
+/// runs on, 125 when it cannot place or start the Client or finds no installed program, and
+/// otherwise as the program it ran last. Reading only the stated count before it answers keeps
+/// every later byte for the helpers, so the hub sends its offer only after [`READY`]. None for a
+/// `version` a release store could not name.
+pub fn copy_program(version: &str, remote: Option<&RemoteInstall>) -> Option<String> {
     (!orchbee_local_runtime::is_release() && store_version(version))
-        .then(|| line(&copy_powershell(version), &copy_posix(version)))
+        .then(|| line(&copy_powershell(version), &copy_posix(version, remote)))
 }
 
 /// Whether `version` can name a folder in a release store's `versions` exactly as the launch line
@@ -167,12 +290,18 @@ fn store_version(version: &str) -> bool {
 /// PowerShell below `system_root` on Windows, and `/bin/sh` elsewhere. A development or test
 /// hub's `ssh` [stand-in](STAND_IN) runs it in place of the remote's shell. None in a release
 /// build, for a `version` no copy line names, and on Windows without the system folder.
-pub fn local_copy(system_root: Option<&Path>, version: &str) -> Option<Command> {
+pub fn local_copy(
+    system_root: Option<&Path>,
+    version: &str,
+    remote: Option<&RemoteInstall>,
+) -> Option<Command> {
     if orchbee_local_runtime::is_release() || !store_version(version) {
         return None;
     }
     #[cfg(windows)]
     {
+        // Windows does not install itself yet.
+        let _unused = remote;
         let program = system_root?
             .join("System32")
             .join("WindowsPowerShell")
@@ -189,7 +318,7 @@ pub fn local_copy(system_root: Option<&Path>, version: &str) -> Option<Command> 
     {
         let _unused = system_root;
         let mut command = Command::new("/bin/sh");
-        command.arg("-c").arg(copy_posix(version));
+        command.arg("-c").arg(copy_posix(version, remote));
         Some(command)
     }
 }
@@ -369,12 +498,19 @@ fn posix_store(named: bool) -> String {
 /// Cygwin shell: `read` takes the count line byte by byte, `head -c` stops at the count, and the
 /// hub sends nothing more before [`READY`], so no byte meant for the helper is read here. The
 /// installed release's helper starts with the mask of files the login began with, as the launch
-/// line's does, rather than the copy's own.
-fn copy_posix(version: &str) -> String {
+/// line's does, rather than the copy's own. With `remote`, on macOS and Linux, `read` first takes
+/// the program with which the remote installs the release itself, which the hub writes once it
+/// read the report, so that program and its addresses stay out of the line `cmd.exe` bounds.
+fn copy_posix(version: &str, remote: Option<&RemoteInstall>) -> String {
     let store = posix_store(true);
+    let itself = if remote.is_some() {
+        format!("case $o in macos|linux) read -r p || exit {PROGRAM_NOT_FOUND};eval $p;; esac;")
+    } else {
+        String::new()
+    };
     format!(
         "u=$(umask);umask 077;{store}\
-        echo {REPORT} $o $a;read -r s || exit {PROGRAM_NOT_FOUND};\
+        echo {REPORT} $o $a;{itself}read -r s || exit {PROGRAM_NOT_FOUND};\
         [ ${{#s}} -ge 1 ] && [ ${{#s}} -le 10 ] && [ x$(printf %s $s | tr -cd 0-9) = x$s ] || exit {PROGRAM_NOT_FOUND};\
         d=$r/{COPY_FOLDER};mkdir -p $d || exit {PROGRAM_NOT_FOUND};f=$d/$n;rm -f $f.part;\
         head -c $s >$f.part && [ $(($(wc -c <$f.part))) -eq $s ] && chmod 700 $f.part && mv -f $f.part $f || {{ rm -f $f.part;exit {PROGRAM_NOT_FOUND}; }};\

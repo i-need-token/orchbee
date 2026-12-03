@@ -127,7 +127,7 @@ pub(super) fn serve() -> u8 {
     };
     // The releases a copy sends, found once; a release build finds none.
     let sources = Arc::new(Sources::find(environment.releases()));
-    let offers = Arc::new(sources.offers());
+    let offers = Arc::new(sources.offers(environment.remote_install().is_some()));
     let Some(launch) = Launch::new(&environment, asking, sources).map(Arc::new) else {
         return CANNOT_SERVE;
     };

@@ -42,7 +42,13 @@ fn a_development_or_test_build_runs_only_its_own_environment_on_the_far_computer
 
 #[test]
 fn the_launch_line_parses_alike_in_every_remote_shell() {
-    for line in [link_program(), copy_program(VERSION).unwrap()] {
+    let address = "https://example.invalid/install.sh";
+    let remote = RemoteInstall::configured(Some(address), Some(address)).unwrap();
+    for line in [
+        link_program(),
+        copy_program(VERSION, None).unwrap(),
+        copy_program(VERSION, Some(&remote)).unwrap(),
+    ] {
         // `cmd.exe` refuses a command line over 8191 characters; Win32-OpenSSH passes the line to
         // PowerShell without escaping double quotes; the POSIX program sits in one single-quoted
         // word.
@@ -137,7 +143,7 @@ fn the_launch_line_reports_and_the_copy_line_places_the_client_on_windows() {
     let client = std::fs::read(system.join("cmd.exe")).unwrap();
     let first = [format!("{}\n", client.len()).as_bytes(), &client].concat();
     let (code, output, _) = drive(
-        powershell(copy_program(VERSION).unwrap()),
+        powershell(copy_program(VERSION, None).unwrap()),
         &first,
         b"echo continued\r\nexit 7\r\n",
     );
@@ -208,7 +214,7 @@ fn the_copy_line_places_and_runs_the_counted_client_on_macos_and_linux() {
             let mut command = Command::new(shell);
             command
                 .arg("-c")
-                .arg(copy_program(VERSION).unwrap())
+                .arg(copy_program(VERSION, None).unwrap())
                 .env("HOME", &home)
                 .env_remove("ORCHBEE_INSTALL_DIR");
             let (code, output, _) = drive(command, &first, then);
@@ -235,6 +241,102 @@ fn the_copy_line_places_and_runs_the_counted_client_on_macos_and_linux() {
                 .join(stem);
             assert_eq!(std::fs::read(placed).unwrap(), client);
         }
+    }
+    std::fs::remove_dir_all(&home).unwrap();
+}
+
+/// With a remote install, a copy line on macOS or Linux first runs the program the hub writes after
+/// the report, which downloads the installer script and runs it with this version and the feed,
+/// under the login's own mask and apart from the link's input: a script that installs answers
+/// `installed` and runs the installed release's helper; one that could not download, or that
+/// cannot be downloaded itself, answers `offline`, and the copy goes on; any other status answers
+/// `failed` with it and ends the line.
+#[cfg(unix)]
+#[test]
+fn the_copy_line_has_the_remote_install_itself_first_on_macos_and_linux() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let home = std::env::temp_dir().join(format!("ob-remote-install-{}", std::process::id()));
+    let stem = orchbee_local_runtime::environment_stem();
+    let installed = home
+        .join(".local/share")
+        .join(stem)
+        .join("versions")
+        .join(VERSION);
+    std::fs::create_dir_all(&installed).unwrap();
+    let program = installed.join(stem);
+    std::fs::write(
+        &program,
+        "#!/bin/sh\nread -r line\n\
+        printf 'installed %s %s|%s' \"$(umask)\" \"$*\" \"$line\"\nexit 7\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let script = |name: &str, status: i32| {
+        let path = home.join(name);
+        std::fs::write(
+            &path,
+            format!(
+                "printf '%s|%s|%s|%s' \"$*\" \"$ORCHBEE_INSTALL_SH_FEED\" \"$(umask)\" \"$(cat)\" \
+                >\"$HOME/asked\"\nexit {status}\n"
+            ),
+        )
+        .unwrap();
+        format!("file://{}", path.display())
+    };
+    let feed = "file:///feed/feed.json";
+    let mask = Command::new("/bin/sh")
+        .args(["-c", "umask"])
+        .output()
+        .unwrap();
+    let mask = String::from_utf8_lossy(&mask.stdout).trim().to_owned();
+    let client = b"#!/bin/sh\nprintf '%s|' \"$*\"\ncat\nexit 7\n".as_slice();
+    let copied = [format!("{}\n", client.len()).as_bytes(), client].concat();
+    let copies = (
+        copied.as_slice(),
+        b"after".as_slice(),
+        7,
+        format!("{OFFLINE}\n{READY}\n--machine-link|after"),
+    );
+    for (address, (input, then, code, answered)) in [
+        (
+            script("installs", 0),
+            (
+                b"after\n".as_slice(),
+                b"".as_slice(),
+                7,
+                format!("{INSTALLED}\ninstalled {mask} --machine-link|after"),
+            ),
+        ),
+        (script("offline", 10), copies.clone()),
+        (
+            script("refuses", 3),
+            (b"".as_slice(), b"".as_slice(), 1, format!("{FAILED} 3\n")),
+        ),
+        (format!("file://{}", home.join("missing").display()), copies),
+    ] {
+        let _ = std::fs::remove_file(home.join("asked"));
+        let remote = RemoteInstall::configured(Some(&address), Some(feed)).unwrap();
+        let first = [remote.program(VERSION).as_bytes(), input].concat();
+        let mut command = Command::new("/bin/sh");
+        command
+            .arg("-c")
+            .arg(copy_program(VERSION, Some(&remote)).unwrap())
+            .env("HOME", &home)
+            .env_remove("ORCHBEE_INSTALL_DIR");
+        let (status, output, _) = drive(command, &first, then);
+        let output = String::from_utf8_lossy(&output).into_owned();
+        let (platform, architecture) = reported(output.as_bytes()).unwrap();
+        assert_eq!(status, Some(code), "{address}: {output}");
+        assert_eq!(
+            output,
+            format!("{REPORT} {platform} {architecture}\n{answered}"),
+            "{address}"
+        );
+        // The script ran with the pinned version and the feed, and read none of the link's input.
+        let asked = std::fs::read_to_string(home.join("asked")).ok();
+        let expected = (!address.ends_with("missing"))
+            .then(|| format!("--version {VERSION} --no-path|{feed}|{mask}|"));
+        assert_eq!(asked, expected, "{address}");
     }
     std::fs::remove_dir_all(&home).unwrap();
 }

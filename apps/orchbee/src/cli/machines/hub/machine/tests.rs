@@ -2,6 +2,7 @@ use super::*;
 use orchbee_connection_handshake::RejectionReason;
 use orchbee_machine_protocol::{AnswerToken, HostKey, KeyFingerprint, PathText};
 
+mod installing;
 mod remembered;
 mod waiting;
 
