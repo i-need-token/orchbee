@@ -177,19 +177,21 @@ is 4 ms.
   Sidebar never moves. Its width commits on release, while the terminals follow its divider as it
   moves, a resize per column, as they follow the Sidebar's. Where there is no room it steps aside as
   the Sidebar does, and only a docked choice persists, so regained room docks it as it was left.
-- Where the File Bar is offered, the window's title bar is one strip: the Sidebar's top row, then the
-  Tab bar, which spans the docked File Bar as well as the terminal area, so the File Bar's surface and
-  divider start below it, as the Sidebar's do, and opened over the terminal area it starts there too.
-  Only while it fills the window does the column keep a top row of its own in the strip, which holds
-  only the places of the buttons floating over it.
+- The Tab bar spans the docked File Bar as well as the terminal area, on either side, so the File
+  Bar's surface and divider start below it, and opened over the terminal area the File Bar starts
+  there too. The Sidebar keeps its own top row, surface and divider from the window's top to its
+  bottom, so the Tab bar starts after it whichever side the File Bar takes. Only while it fills the
+  window does the column keep a top row of its own, which holds only the places of the buttons
+  floating over it.
 - The view toggles sit at the column's top as tabs, in the toggles row, as tall as a Panel's title row
   and level with it, so none reads as a second File Bar button.
 - The File Bar button is one element in every state rather than one per row, so it keeps focus as it
   toggles. It stays at the window's top end, before the caption buttons, and follows the layout and
   the File Bar over it in the document because Electron folds app regions in document order and its
   no-drag region must come after the drag region beneath it.
-- In Desktop the strip's empty space, above the File Bar included, is the window's drag region. The
-  toggles row is not one, so a drag from anywhere in it moves the File Bar to the other side.
+- In Desktop the Tab bar's empty space, above the File Bar included, is the window's drag region, as
+  the Sidebar's top row is. The toggles row is not one, so a drag from anywhere in it moves the File
+  Bar to the other side.
 
 ## File overlay
 

@@ -332,11 +332,11 @@ export function Workbench({
 	const FileOverlayHost = fileOverlayHost?.content ?? null;
 	// The save question asked before a quit or a Workspace's close.
 	const FileSaveQuestion = fileOverlay?.SaveQuestion ?? null;
-	// Where the File Bar is offered, the window's title bar is one strip: the Sidebar's top row, then the
-	// Tab bar, which spans the File Bar docked on either side of the terminal area as well as that area,
-	// so both start below it. The mobile layout keeps its bar over the terminal area alone.
-	const titleStrip = fileBar !== undefined;
-	const tabBarSpans = titleStrip && !view.mobileLayout;
+	// Where the File Bar is offered, the Tab bar spans the File Bar docked on either side of the terminal
+	// area as well as that area, so both start below it, while the Sidebar beside them keeps its own top
+	// row, surface and divider from the window's top. The mobile layout keeps its bar over the terminal
+	// area alone.
+	const tabBarSpans = fileBar !== undefined && !view.mobileLayout;
 	const notificationSession = useMemoizedFn(() =>
 		notificationSessionLabel(
 			sessions?.getSnapshot() ?? null,
@@ -608,7 +608,7 @@ export function Workbench({
 
 	// The surfaces over the layout come before it in the document, which keeps them first in the
 	// focus order; the layout marks itself covered while one of them lies over its title bar. The File
-	// Bar opened over the terminal area starts below the title bar, which keeps its drag region.
+	// Bar opened over the terminal area starts below the Tab bar, which keeps its drag region.
 	const layoutCovered =
 		tabListShown ||
 		view.sidebarPresentation === 'overlay' ||
@@ -667,8 +667,8 @@ export function Workbench({
 	}
 
 	// The File Bar's landmark, docked in its panel, opened over the terminal area or filling the window.
-	// Docked or over the terminal area it starts below the title bar; filling the window, its own top
-	// row takes the title bar's place and holds the places of the buttons floating over it.
+	// Docked or over the terminal area it starts below the Tab bar; filling the window, its own top row
+	// takes the Tab bar's place and holds the places of the buttons floating over it.
 	const fileBarLandmark =
 		fileBarView === null || fileBarContent === null ? null : (
 			<aside
@@ -846,7 +846,6 @@ export function Workbench({
 	const workbench = (
 		<div
 			className={styles['root']}
-			data-title-strip={titleStrip || undefined}
 			data-workbench-touch={view.touchSizes || undefined}
 			onBlurCapture={view.onRootBlurCapture}
 			onFocusCapture={view.onRootFocusCapture}
@@ -967,7 +966,6 @@ export function Workbench({
 							</ResizablePanel>
 							<ResizableHandle
 								className={styles['resizeHandle']}
-								data-below-title-strip={titleStrip || undefined}
 								onDoubleClick={view.resetSidebarWidth}
 								onKeyDown={view.onSidebarDividerKeyDown}
 							/>
@@ -976,7 +974,7 @@ export function Workbench({
 					{/* The terminal area and the File Bar share their own group, so resizing the Sidebar or the
 					    window leaves the File Bar's width as it was, whichever side it takes. */}
 					<ResizablePanel
-						className={tabBarSpans ? styles['titleStripArea'] : undefined}
+						className={tabBarSpans ? styles['tabBarSpanArea'] : undefined}
 						id='workbench-main'
 					>
 						<ResizablePanelGroup
@@ -997,7 +995,7 @@ export function Workbench({
 									{/* Spanning, the Tab bar lies over the top of the whole group while it stays here in
 									    the document, so the focus order and its mounting stay as they are. */}
 									{tabBarSpans ? (
-										<div className={styles['titleStripTabs']}>{tabChrome}</div>
+										<div className={styles['tabBarSpan']}>{tabChrome}</div>
 									) : (
 										tabChrome
 									)}
