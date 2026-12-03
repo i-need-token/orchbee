@@ -14,7 +14,7 @@ pub(crate) struct StatusText {
     pub(crate) disconnected: &'static str,
     /// The Server is replacing a lost Worker, or reaching a machine's node again.
     pub(crate) reconnecting: &'static str,
-    /// A person disconnected the shown Workspace's machine.
+    /// A person disconnected the focused terminal's machine.
     pub(crate) machine_disconnected: &'static str,
     /// The Server gave up replacing a lost Worker, or reaching a machine's node.
     pub(crate) cant_reconnect: &'static str,
@@ -155,12 +155,12 @@ pub(crate) enum PersistentStatus {
     /// placeholder offers the actions.
     DirectoryUnavailable,
     Disconnected,
-    /// The Server is replacing a lost Worker, or reaching the shown Workspace's machine again.
+    /// The Server is replacing a lost Worker, or reaching the focused terminal's machine again.
     Reconnecting,
-    /// A person disconnected the shown Workspace's machine, whose node serves none of its
-    /// terminals.
+    /// A person disconnected the focused terminal's machine, whose node serves none of the
+    /// Session's terminals.
     MachineDisconnected,
-    /// The Server stopped reaching the shown Workspace's machine.
+    /// The Server stopped reaching the focused terminal's machine.
     MachineGivenUp,
     TerminalEnded(super::TerminalEnd),
 }

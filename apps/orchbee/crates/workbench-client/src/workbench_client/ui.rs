@@ -411,14 +411,24 @@ impl<'a> WorkbenchClientView<'a> {
         self.state.as_ref()?.placements()
     }
 
-    /// Why the shown Workspace's machine serves none of its terminals, while its remote node does
-    /// not; `None` on this computer, for a node that serves, or where the Server names no machine.
-    pub(crate) fn machine_runtime(&self) -> Option<TerminalRuntimeMachineState> {
-        let machine = self.state.as_ref()?.workspace_machine()?;
+    /// Why the machine the terminal `panel` shows runs on serves none of the Session's terminals,
+    /// while its remote node does not; `None` on this computer, for a node that serves, or where
+    /// the Server names no machine.
+    pub(crate) fn panel_machine_runtime(
+        &self,
+        panel: &WorkbenchPanelId,
+    ) -> Option<TerminalRuntimeMachineState> {
+        let machine = self.state.as_ref()?.shown_machine(panel)?;
         self.terminal_machines
             .iter()
-            .find(|named| &named.machine == machine)
+            .find(|named| named.machine == machine)
             .map(|named| named.state)
+    }
+
+    /// Why the machine the focused terminal runs on serves none of the Session's terminals, as
+    /// [`panel_machine_runtime`](Self::panel_machine_runtime) says it.
+    pub(crate) fn machine_runtime(&self) -> Option<TerminalRuntimeMachineState> {
+        self.panel_machine_runtime(self.focus_panel_id()?)
     }
 
     /// The stop of the terminal the active Tab's `panel` shows, once a machine stopped it for good;
@@ -2765,12 +2775,23 @@ impl WorkbenchClientUi {
         self.retired_peer_attempt.is_some()
     }
 
-    /// Whether the shown Workspace's machine serves none of its terminals now.
+    /// Whether the machine the focused terminal runs on, its own or else its Workspace's, serves
+    /// none of the Session's terminals now.
     fn shown_machine_unreachable(&self) -> bool {
-        self.state
-            .as_ref()
-            .and_then(|state| state.cache().directory())
-            .and_then(|directory| directory.machine.as_ref())
+        let Some(state) = self.state.as_ref() else {
+            return false;
+        };
+        let (Some(presentation), Some(context)) = (
+            state
+                .focus_panel_id()
+                .and_then(|panel| state.shown_presentation_id(panel)),
+            state.cache().terminal_context_id(),
+        ) else {
+            return false;
+        };
+        crate::machine_marks::Placements::of(state.cache().canonical_snapshot(), context)
+            .terminal(presentation)
+            .and_then(|(machine, _)| machine.machine())
             .is_some_and(|machine| {
                 self.terminal_machines
                     .iter()
@@ -2797,10 +2818,10 @@ impl WorkbenchClientUi {
         if let Some(consumed) = self.held_restore_key(input) {
             return consumed;
         }
-        // While the Server replaces its Worker, or once it gave up, or while the shown Workspace's
-        // machine serves none of its terminals, or once a machine stopped the focused terminal for
-        // good, what is typed is dropped, never held or sent; the status already says why, so no
-        // refusal notice follows.
+        // While the Server replaces its Worker, or once it gave up, or while the focused
+        // terminal's machine serves none of its terminals, or once a machine stopped the focused
+        // terminal for good, what is typed is dropped, never held or sent; the status already says
+        // why, so no refusal notice follows.
         if self.terminal_runtime_state != TerminalRuntimeState::Serving
             || self.shown_machine_unreachable()
             || self.focused_machine_stopped()

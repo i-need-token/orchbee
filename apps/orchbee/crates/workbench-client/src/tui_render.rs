@@ -2961,8 +2961,8 @@ fn status_overlay_visible(
                             .and_then(|panel| native.terminal_end(panel))
                             .is_some()
                         || native.controller() == Some(DisplayController::ReadOnly));
-                // While the Server replaces its Worker, or once it gave up, or while the shown
-                // Workspace's machine serves none of its terminals, the status says so.
+                // While the Server replaces its Worker, or once it gave up, or while the focused
+                // terminal's machine serves none of its terminals, the status says so.
                 let visible = automatic
                     || native.terminal_runtime()
                         != orchbee_workbench_protocol::TerminalRuntimeState::Serving

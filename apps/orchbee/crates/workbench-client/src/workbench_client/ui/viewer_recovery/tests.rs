@@ -902,3 +902,66 @@ fn reconnecting_and_given_up_name_their_state_in_each_locale() {
         }
     }
 }
+
+/// Each terminal follows its own machine's node rather than its Workspace's: on a Workspace of this
+/// computer, the focused terminal on a disconnected machine says so and drops what is typed there,
+/// while its neighbor on this computer shows nothing.
+#[test]
+fn each_terminal_follows_its_own_machine() {
+    use crate::localization::{Locale, PersistentStatus};
+    use orchbee_workbench_protocol::{
+        PanelNode, TerminalRuntimeMachine, TerminalRuntimeMachineState, WorkbenchMachineId,
+        WorkbenchPlacement,
+    };
+    let machine = WorkbenchMachineId::parse(&format!("{:032x}", 4_001)).unwrap();
+    let mut snapshot = split_snapshot(1);
+    let PanelNode::Split { children, .. } = &mut snapshot.terminal_contexts[0].tabs[0].root else {
+        unreachable!("the fixture splits its Tab");
+    };
+    let [first, peer] = &mut **children;
+    let (
+        PanelNode::Panel {
+            panel_id: placed,
+            primary_presentation,
+            ..
+        },
+        PanelNode::Panel {
+            panel_id: neighbor, ..
+        },
+    ) = (&mut first.node, &peer.node)
+    else {
+        unreachable!("the fixture's slots are Panels");
+    };
+    primary_presentation.machine = Some(WorkbenchPlacement::Machine(machine.clone()));
+    let (placed, neighbor) = (placed.clone(), neighbor.clone());
+    let controller = ControllerMode::Controlling(ControllerId::parse(&"33".repeat(16)).unwrap());
+    let (mut ui, mailbox, _clock, _elapsed) = ready_ui_over(&snapshot, controller);
+    while let Some(lease) = mailbox.try_recv().unwrap() {
+        mailbox.finish_lease(lease).unwrap();
+    }
+    assert_eq!(ui.state.as_ref().unwrap().focus_panel_id(), Some(&placed));
+
+    ui.terminal_runtime
+        .observe_machines(vec![TerminalRuntimeMachine {
+            machine,
+            state: TerminalRuntimeMachineState::Disconnected,
+        }]);
+    ui.tick();
+    assert_eq!(
+        ui.view().panel_machine_runtime(&placed),
+        Some(TerminalRuntimeMachineState::Disconnected)
+    );
+    assert_eq!(ui.view().panel_machine_runtime(&neighbor), None);
+    assert_eq!(
+        ui.view().status(Locale::EnUs, 120).persistent,
+        Some(PersistentStatus::MachineDisconnected)
+    );
+    assert!(ui.forward(b"typed on the disconnected machine"));
+    while let Some(lease) = mailbox.try_recv().unwrap() {
+        assert!(
+            !matches!(lease.record(), QueuedCommand::Input(_)),
+            "nothing typed while the terminal's machine is disconnected is sent"
+        );
+        mailbox.finish_lease(lease).unwrap();
+    }
+}

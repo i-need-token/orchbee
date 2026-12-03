@@ -518,14 +518,14 @@ impl Locale {
     }
 
     /// The state every terminal shows once the Server gave up replacing a lost Worker, or
-    /// reaching the node of the Workspace's machine, after its Tab's label when it has one.
+    /// reaching the node of the terminal's machine, after its Tab's label when it has one.
     pub(crate) fn terminal_cant_reconnect(self, label: Option<&str>) -> String {
         let state = self.status().cant_reconnect;
         label.map_or_else(|| state.to_owned(), |label| format!("{label} · {state}"))
     }
 
-    /// The state every terminal of a Workspace shows while a person disconnected its machine,
-    /// after its Tab's label when it has one.
+    /// The state a terminal shows while a person disconnected the machine it runs on, after its
+    /// Tab's label when it has one.
     pub(crate) fn terminal_machine_disconnected(self, label: Option<&str>) -> String {
         let state = self.status().machine_disconnected;
         label.map_or_else(|| state.to_owned(), |label| format!("{label} · {state}"))
@@ -586,8 +586,8 @@ impl Locale {
     }
 
     /// What it means for the programs and for what the person types while the node of the
-    /// Workspace's machine serves none of its terminals: the Server reaches it again, a person
-    /// disconnected the machine, which the words say how to connect, or the Server gave up.
+    /// terminal's machine serves none of the Session's terminals: the Server reaches it again, a
+    /// person disconnected the machine, which the words say how to connect, or the Server gave up.
     pub(crate) const fn terminal_machine_description(
         self,
         state: orchbee_workbench_protocol::TerminalRuntimeMachineState,
@@ -595,10 +595,10 @@ impl Locale {
         use orchbee_workbench_protocol::TerminalRuntimeMachineState as State;
         match (self, state) {
             (Self::EnUs, State::Reconnecting) => {
-                "Orchbee lost contact with this Workspace's machine and is reconnecting. Programs keep running there; anything you type until then isn't sent."
+                "Orchbee lost contact with this terminal's machine and is reconnecting. Programs keep running there; anything you type until then isn't sent."
             }
             (Self::ZhCn, State::Reconnecting) => {
-                "Orchbee 与此工作区所在的机器失去联系，正在重新连接。程序会在那里继续运行；在此之前输入的内容不会发送。"
+                "Orchbee 与此终端所在的机器失去联系，正在重新连接。程序会在那里继续运行；在此之前输入的内容不会发送。"
             }
             (Self::EnUs, State::Disconnected) => {
                 "Programs keep running there; anything you type isn't sent. To connect the machine, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'."
@@ -607,10 +607,10 @@ impl Locale {
                 "程序会在那里继续运行；输入的内容不会发送。要连接这台机器，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。"
             }
             (Self::EnUs, State::GivenUp) => {
-                "Orchbee stopped reconnecting to this Workspace's machine and can't reach its terminals. A new terminal on the machine tries again."
+                "Orchbee stopped reconnecting to this terminal's machine and can't reach its terminals. A new terminal on the machine tries again."
             }
             (Self::ZhCn, State::GivenUp) => {
-                "Orchbee 已停止重新连接此工作区所在的机器，无法连接那里的终端。在这台机器上新建终端时会再试一次。"
+                "Orchbee 已停止重新连接此终端所在的机器，无法连接那里的终端。在这台机器上新建终端时会再试一次。"
             }
         }
     }

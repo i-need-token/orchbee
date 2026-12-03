@@ -269,12 +269,13 @@ the capability is checked again every two seconds, because a reconnect may reach
 ### Unreachable machine
 
 The same read names each machine whose remote node serves none of the Session's terminals, to a
-Client whose handshake answer lists `terminal-runtime-machines`. While it names the machine of the
-shown Workspace's Directory, every running terminal there shows the state after its label and a
-description across its top rows, and the status line shows the state:
+Client whose handshake answer lists `terminal-runtime-machines`. While it names the machine a
+running terminal of the shown Tab runs on, its own machine or else its Workspace's, that terminal
+shows the state after its label and a description across its top rows, and while it is the focused
+terminal the status line shows the state:
 
 - `reconnecting`: `{label} · Reconnecting…`, while the Server reaches the node again; the
-  description says that the programs keep running on the Workspace's machine.
+  description says that the programs keep running on the terminal's machine.
 - `disconnected`: `{label} · Machine disconnected`, while a person disconnected the machine; the
   description says how to connect it, with Connect in Settings › Machines or
   `orchbee machine connect`.
@@ -287,7 +288,7 @@ there asks first, since the Server cannot read its terminals, and once confirmed
 programs end on the machine when its node serves again, before anything there re-attaches
 ([remote node loss](../../orchbee-server/README.md#remote-node-loss)). Once the node serves again,
 the shown Tab re-attaches at once through the same switch, and nothing announces the return. A
-Workspace on this computer or on another machine is unaffected, and the Session's own state, when it
+terminal on this computer or on another machine is unaffected, and the Session's own state, when it
 is not serving, speaks over the machine's.
 
 ### Stopped terminal

@@ -241,7 +241,7 @@ impl WorkbenchClientView<'_> {
                     return locale.terminal_cant_reconnect(view.safe_tab_label(locale).as_deref());
                 }
             }
-            // The shown Workspace's machine speaks for each of its terminals in the same way.
+            // The focused terminal's own machine speaks for it in the same way.
             let label = || view.safe_tab_label(locale);
             // A terminal its machine stopped for good says so whatever its machine does now.
             if let Some(stop) = view.focused_machine_stop() {
@@ -255,17 +255,8 @@ impl WorkbenchClientView<'_> {
                     }
                 };
             }
-            match view.machine_runtime() {
-                None => {}
-                Some(TerminalRuntimeMachineState::Reconnecting) => {
-                    return locale.terminal_reconnecting(label().as_deref());
-                }
-                Some(TerminalRuntimeMachineState::Disconnected) => {
-                    return locale.terminal_machine_disconnected(label().as_deref());
-                }
-                Some(TerminalRuntimeMachineState::GivenUp) => {
-                    return locale.terminal_cant_reconnect(label().as_deref());
-                }
+            if let Some(machine) = view.machine_runtime() {
+                return view.machine_status_text(machine, locale);
             }
         }
         if view.retirement().is_none()
@@ -306,6 +297,27 @@ impl WorkbenchClientView<'_> {
     }
 
     /// The shown Tab's label, safe to draw, which a phase status names first.
+    /// The state a terminal shows while the node of the machine it runs on serves none of the
+    /// Session's terminals, after the Tab's label when it has one.
+    pub(crate) fn machine_status_text(
+        &self,
+        machine: TerminalRuntimeMachineState,
+        locale: Locale,
+    ) -> String {
+        let label = self.safe_tab_label(locale);
+        match machine {
+            TerminalRuntimeMachineState::Reconnecting => {
+                locale.terminal_reconnecting(label.as_deref())
+            }
+            TerminalRuntimeMachineState::Disconnected => {
+                locale.terminal_machine_disconnected(label.as_deref())
+            }
+            TerminalRuntimeMachineState::GivenUp => {
+                locale.terminal_cant_reconnect(label.as_deref())
+            }
+        }
+    }
+
     pub(crate) fn safe_tab_label(&self, locale: Locale) -> Option<String> {
         self.active_position()
             .and_then(|position| self.tab(position - 1))

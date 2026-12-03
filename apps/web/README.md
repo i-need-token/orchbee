@@ -115,8 +115,8 @@ existing [Quit All confirmation](../desktop/docs/window-lifecycle.md); where Des
 All, the button is absent. A closed or refused stream counts as serving and opens again after two seconds.
 
 To a Session whose handshake answer lists `terminal-runtime-machines`, the same read also names each
-machine whose remote node serves none of the Session's terminals, and a terminal whose Workspace's
-Directory names that machine follows it as the TUI's [unreachable
+machine whose remote node serves none of the Session's terminals, and a terminal that runs there,
+on its own machine or else its Workspace's, follows it as the TUI's [unreachable
 machine](../orchbee/docs/native-panel-lifecycle.md#unreachable-machine) does: Reconnecting… while
 the Server reaches the node again, Machine disconnected while a person disconnected the machine,
 with how to connect it, and Can't reconnect once the Server gave up, each with its description. The

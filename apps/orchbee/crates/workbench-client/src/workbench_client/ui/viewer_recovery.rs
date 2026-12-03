@@ -8,7 +8,7 @@
 //! While the Session's Server replaces a lost Worker, or once it gave up, no attach can succeed,
 //! so no attempt starts. When it serves again, the shown Tab re-attaches at once under a fresh
 //! recovery deadline, the attempt budget starts over, and the Agent streams the Server closed open
-//! again; nothing announces the return. The same holds while the shown Workspace's machine serves
+//! again; nothing announces the return. The same holds while the focused terminal's machine serves
 //! none of its terminals: once its node serves again, the shown Tab re-attaches as it would. A
 //! terminal a machine stopped for good never runs again, so its pane keeps what it last showed and
 //! no attempt starts for it.

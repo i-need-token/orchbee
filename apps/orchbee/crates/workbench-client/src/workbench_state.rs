@@ -4424,12 +4424,18 @@ impl<'a> WorkbenchClientView<'a> {
         ))
     }
 
-    /// The machine whose remote node serves the current Workspace's Directory; `None` on this
-    /// computer.
-    pub(crate) fn workspace_machine(
+    /// The machine whose remote node runs the terminal `panel` shows: its own machine, else its
+    /// Workspace's; `None` on this computer.
+    pub(crate) fn shown_machine(
         &self,
-    ) -> Option<&'a orchbee_workbench_protocol::WorkbenchMachineId> {
-        self.state.cache.directory()?.machine.as_ref()
+        panel: &WorkbenchPanelId,
+    ) -> Option<orchbee_workbench_protocol::WorkbenchMachineId> {
+        let presentation = self.shown_presentation_id(panel)?;
+        self.placements()?
+            .terminal(presentation)?
+            .0
+            .machine()
+            .cloned()
     }
 
     pub(crate) fn unbound_panel_key(

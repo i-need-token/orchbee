@@ -2,9 +2,10 @@
 //! Worker or once it gave up, painted over the terminal's last frame as the window paints its
 //! status row: the state after the Tab's label, then, while reconnecting, what it means for the
 //! programs and for what the person types. Once the Server gave up, the status line explains. The
-//! same rows cover each running terminal of a Workspace whose machine's remote node serves none of
-//! them, and say what it means there: while the Server reaches the node again, while a person
-//! disconnected the machine, with how to connect it, and once the Server gave up. A terminal its
+//! same rows cover each running terminal whose own machine's remote node serves none of the
+//! Session's terminals, and say what it means there: while the Server reaches the node again, while
+//! a person disconnected the machine, with how to connect it, and once the Server gave up. A
+//! terminal its
 //! machine stopped for good keeps its last frame under rows that name that machine and say that its
 //! program ended there, whatever the machine does now, or under a row that says its machine was
 //! removed from the Session.
@@ -22,8 +23,8 @@ use ratatui::{
 };
 
 /// Paints the rows over `content` when `panel` holds a running terminal and the Server, or the
-/// node of the Workspace's machine, does not serve it; `state` is the phase status, which names
-/// the runtime state then.
+/// node of the machine that terminal runs on, does not serve it; `state` is the phase status, which
+/// names the Server's state then.
 pub(super) fn render<'a>(
     frame: &mut Frame<'_>,
     content: Rect,
@@ -69,13 +70,19 @@ pub(super) fn render<'a>(
         );
         return;
     }
-    let (role, description) = match (native.terminal_runtime(), native.machine_runtime()) {
+    let Some(panel) = panel else {
+        return;
+    };
+    let machine = native.panel_machine_runtime(panel.panel_id());
+    let (role, description, state) = match (native.terminal_runtime(), machine) {
         (TerminalRuntimeState::Serving, None) => return,
         (TerminalRuntimeState::Reconnecting, _) => (
             Role::StatusWarning,
             Some(locale.terminal_reconnecting_description()),
+            state.to_owned(),
         ),
-        (TerminalRuntimeState::GivenUp, _) => (Role::StatusError, None),
+        (TerminalRuntimeState::GivenUp, _) => (Role::StatusError, None, state.to_owned()),
+        // The terminal's own machine names its state, whatever the focused terminal's does.
         (TerminalRuntimeState::Serving, Some(machine)) => (
             match machine {
                 TerminalRuntimeMachineState::Reconnecting
@@ -83,10 +90,8 @@ pub(super) fn render<'a>(
                 TerminalRuntimeMachineState::GivenUp => Role::StatusError,
             },
             Some(locale.terminal_machine_description(machine)),
+            native.machine_status_text(machine, locale),
         ),
-    };
-    let Some(panel) = panel else {
-        return;
     };
     // A Panel without a running terminal shows what it shows today: nothing there reaches a
     // Worker.
@@ -101,7 +106,7 @@ pub(super) fn render<'a>(
     paint(
         frame,
         content,
-        state,
+        &state,
         role,
         description.unwrap_or_default(),
         theme,

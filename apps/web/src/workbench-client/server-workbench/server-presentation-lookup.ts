@@ -55,23 +55,32 @@ export function findServerPresentation(
 }
 
 /**
- * The machine whose remote node runs a Presentation's terminal, as its Workspace's Directory names
- * it; null when it runs on this computer or this snapshot holds no such Presentation.
+ * The machine whose remote node runs a Presentation's terminal: its own machine, else its
+ * Workspace's, as the Workspace's Directory names it; null when it runs on this computer or this
+ * snapshot holds no such Presentation.
  */
 export function findServerPresentationMachine(
 	snapshot: WorkbenchSnapshot,
 	presentationId: string,
 ): string | null {
-	const context = snapshot.terminalContexts.find((candidate) =>
-		candidate.tabs.some((tab) => findInNode(tab.root, presentationId) !== null),
-	);
-	if (context === undefined) return null;
+	for (const context of snapshot.terminalContexts) {
+		for (const tab of context.tabs) {
+			const presentation = findInNode(tab.root, presentationId);
+			if (presentation === null) continue;
+			const machine = presentation.machine ?? workspaceMachine(snapshot, context);
+			return machine === 'local' ? null : machine;
+		}
+	}
+	return null;
+}
+
+/** The machine whose remote node serves the Directory of `context`'s Workspace; `local` there is none. */
+function workspaceMachine(snapshot: WorkbenchSnapshot, context: WorkbenchTerminalContext): string {
 	const { directories, workspaces } = snapshot.navigation;
 	const directoryId = workspaces.find(
 		(workspace) => workspace.terminalContextId === context.terminalContextId,
 	)?.primaryDirectoryId;
-	if (directoryId === null || directoryId === undefined) return null;
-	return directories.find((directory) => directory.directoryId === directoryId)?.machine ?? null;
+	return directories.find((directory) => directory.directoryId === directoryId)?.machine ?? 'local';
 }
 
 function findInNode(
@@ -102,15 +111,10 @@ export function countServerMachineTerminals(
 	machine: string,
 	runtime: ServerMachineRuntime | undefined,
 ): ServerMachineTerminals {
-	const { directories, workspaces } = snapshot.navigation;
 	let terminals = 0;
 	let reachable = true;
 	for (const context of snapshot.terminalContexts) {
-		const directoryId = workspaces.find(
-			(workspace) => workspace.terminalContextId === context.terminalContextId,
-		)?.primaryDirectoryId;
-		const workspace =
-			directories.find((directory) => directory.directoryId === directoryId)?.machine ?? null;
+		const workspace = workspaceMachine(snapshot, context);
 		for (const presentation of listContextPresentations(context)) {
 			const { binding, presentationId } = presentation;
 			if (binding === null || (presentation.machine ?? workspace) !== machine) continue;
