@@ -2,7 +2,6 @@ import type { TabModel } from '@orchbee/tab-strip/model';
 
 import {
 	findPanel,
-	getDisplayedTerminal,
 	getTerminalDisplayTitle,
 	transitionPanelWorkspace,
 	type PanelWorkspaceEvent,
@@ -31,8 +30,9 @@ export interface WorkbenchTabTitlePolicy {
 
 /**
  * Holds this Client's view of the published Panels and keeps each Tab strip title current: a Tab a
- * person named shows that name, and any other Tab shows the title of the terminal its focused
- * Panel displays, which changes with what that terminal reports.
+ * person named shows that name, and any other Tab shows the title of its focused Panel's main
+ * terminal, which changes with what that terminal reports. A child terminal the Panel's drawer
+ * shows never names the Tab.
  */
 export class PanelWorkspaceStore {
 	private readonly listeners = new Set<Listener>();
@@ -118,7 +118,7 @@ export class PanelWorkspaceStore {
 		const panel = findPanel(tab.root, tab.focusedPanelId);
 		return panel === null
 			? policy.fallbackTitle
-			: getTerminalDisplayTitle(getDisplayedTerminal(panel));
+			: getTerminalDisplayTitle(panel.primaryPresentation);
 	}
 
 	private syncTabTitles(): void {

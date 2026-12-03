@@ -25,7 +25,9 @@ Native Tab-strip, navigator, status, Tab-menu and close-confirmation chrome and 
 exact. An automatic name comes from one Panel of the Tab: the focused Panel while the Tab is selected,
 otherwise the Panel selecting it would focus, which is the one this Client last left focused, else the first.
 Selecting another Tab therefore never changes a Tab's name; moving focus inside the selected Tab does.
-Automatic names prefer that Panel's selected Presentation's custom label, then the title its program set
+Automatic names come from that Panel's primary Presentation, even while the Panel shows a child
+terminal, so opening or switching a child never renames the Tab. They prefer its custom label, the
+name a person gave the Panel, then the title its program set
 for the Presentation's current binding, by the [background title rule](#background-terminal-titles):
 the live OSC title of a frame this Client draws or the title the Server publishes, whichever changed
 last. A console

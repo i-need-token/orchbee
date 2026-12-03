@@ -4,7 +4,6 @@ import { workbenchMessages, type sessionSwitcherMessages } from '@orchbee/i18n';
 import {
 	collectPanelLeaves,
 	findPanel,
-	getDisplayedTerminal,
 	getTerminalDisplayTitle,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type {
@@ -114,7 +113,7 @@ function panelSubject(
 	const panel = tab === undefined ? null : findPanel(tab.root, panelId);
 	return {
 		kind: 'panel',
-		label: panel === null ? '' : getTerminalDisplayTitle(getDisplayedTerminal(panel)),
+		label: panel === null ? '' : getTerminalDisplayTitle(panel.primaryPresentation),
 	};
 }
 

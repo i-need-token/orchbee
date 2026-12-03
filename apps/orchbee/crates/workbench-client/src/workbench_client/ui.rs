@@ -731,11 +731,12 @@ impl<'a> WorkbenchClientView<'a> {
         })
     }
 
-    /// The selected Presentation's custom label, then the title its program set by the shared
-    /// title rule, then the program the Server committed with its binding, then the launched
-    /// program from this Client's failed-creation record or the Server's launch failure.
+    /// The main terminal's custom label, the name a person gave the Panel, then the title its
+    /// program set by the shared title rule, then the program the Server committed with its
+    /// binding, then the launched program from this Client's failed-creation record or the
+    /// Server's launch failure. A child terminal the Panel shows never names the Tab.
     fn automatic_name(&self, panel: &'a super::ClientPanel) -> Option<ChromeName<'a>> {
-        self.presentation_name(panel, self.selected_presentation(panel))
+        self.presentation_name(panel, panel.primary())
     }
 
     pub(crate) fn panel_label(
