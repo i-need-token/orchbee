@@ -9,6 +9,7 @@ use crate::{
 use orchbee_workbench_protocol::WorkbenchLabel;
 
 pub(super) mod directory;
+pub(super) mod placement;
 mod receipt;
 mod targeting;
 pub(in crate::cli) mod workflow;

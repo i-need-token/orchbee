@@ -287,6 +287,7 @@ export function useWorkbenchPanelWorkspace({
 		activeTab,
 		authority,
 		createPanelTerminal,
+		machineMarks,
 		operations,
 		panelCount,
 		parentScope: parentActionScope,

@@ -15,6 +15,7 @@ import {
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchTerminalHandover } from '../types/workbench-focus-routing';
+import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
 import { createSharedChildTerminal } from './createSharedChildTerminal';
 import {
 	WORKBENCH_ACTION_IDS,
@@ -26,6 +27,8 @@ import {
 interface RegisterWorkbenchChildTerminalActionOptions {
 	readonly authority: WorkbenchAuthority;
 	readonly beginTerminalHandover: () => WorkbenchTerminalHandover;
+	/** Where the Session's terminals run, which a new terminal's directory follows. */
+	readonly otherMachines: WorkbenchOtherMachines | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly scope: ActionScope;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
@@ -46,12 +49,14 @@ type ChildTerminalTarget =
 /**
  * New child terminal: adds a terminal to a Panel of the active Tab, after its main terminal and every
  * child it holds, and shows it there. It starts in the directory the Panel's shown terminal reported,
- * as a split does. A Panel holds at most sixteen child terminals, and a full Panel
+ * as a split does, unless that terminal runs on another machine than the main terminal, where the
+ * new one runs. A Panel holds at most sixteen child terminals, and a full Panel
  * says so instead of asking. An Agent start needs a Session that can start Agents.
  */
 export function registerWorkbenchChildTerminalAction({
 	authority,
 	beginTerminalHandover,
+	otherMachines,
 	projectWorkspaceRuntime,
 	scope,
 	typedRuntime,
@@ -68,16 +73,20 @@ export function registerWorkbenchChildTerminalAction({
 			return { kind: 'unavailable' };
 		}
 		const panel = findPanel(tab.root, input?.panelId ?? targetPanelId ?? tab.focusedPanelId);
-		return panel === null
-			? { kind: 'unavailable' }
-			: {
-					childCount: panel.childPresentations.length,
-					cwd: getDisplayedTerminal(panel).currentCwd ?? undefined,
-					kind: 'ready',
-					panelId: panel.id,
-					tabId,
-					terminalContextId: terminalContext.terminalContextId,
-				};
+		if (panel === null) return { kind: 'unavailable' };
+		const shown = getDisplayedTerminal(panel);
+		// A directory on another machine names nothing on the main terminal's.
+		const elsewhere =
+			shown.presentationId !== panel.primaryPresentation.presentationId &&
+			otherMachines?.getSnapshot().marks?.terminals[shown.presentationId] !== undefined;
+		return {
+			childCount: panel.childPresentations.length,
+			cwd: elsewhere ? undefined : (shown.currentCwd ?? undefined),
+			kind: 'ready',
+			panelId: panel.id,
+			tabId,
+			terminalContextId: terminalContext.terminalContextId,
+		};
 	};
 	const availability = (
 		input: WorkbenchChildTerminalCreateInput,

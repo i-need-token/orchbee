@@ -23,6 +23,7 @@ import type {
 	WorkbenchAuthority,
 	WorkbenchAuthorityClosure,
 } from '../../../types/workbench-authority';
+import type { WorkbenchMachineMarks } from '../../../types/workbench-other-machines';
 import {
 	PANEL_ACTION_IDS,
 	panelChildTerminalInput,
@@ -65,6 +66,8 @@ interface UseWorkbenchPanelActionsOptions {
 	/** Decides the shared Workbench structure. */
 	readonly authority: WorkbenchAuthority;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
+	/** Where the Session's terminals run, which a split's directory follows; null without marks. */
+	readonly machineMarks: WorkbenchMachineMarks | null;
 	readonly operations: PanelActionOperations;
 	readonly panelCount: number;
 	readonly parentScope: ActionScope;
@@ -85,6 +88,7 @@ export function useWorkbenchPanelActions({
 	activeTab,
 	authority,
 	createPanelTerminal,
+	machineMarks,
 	operations,
 	panelCount,
 	parentScope,
@@ -162,10 +166,18 @@ export function useWorkbenchPanelActions({
 		/** What a shared change names, because it can settle after this Client has moved elsewhere. */
 		const sharedTabTarget =
 			activeTab === null ? null : { tabId: activeTab.tabId, terminalContextId };
-		/** A new terminal follows the directory its terminal reported, and otherwise the authority chooses. */
+		/**
+		 * A new terminal follows the directory its terminal reported, and otherwise the authority
+		 * chooses. A split runs on its Tab's machine, and a directory on another machine names nothing
+		 * there, so it never follows a terminal marked with another machine.
+		 */
 		const reportedDirectory = (panelId: string) => {
 			const panel = findTarget(panelId);
-			return panel === null ? undefined : (getDisplayedTerminal(panel).currentCwd ?? undefined);
+			if (panel === null) return undefined;
+			const shown = getDisplayedTerminal(panel);
+			return machineMarks?.shown[shown.presentationId] === undefined
+				? (shown.currentCwd ?? undefined)
+				: undefined;
 		};
 		const targetAvailability = (panelId: string) =>
 			findTarget(panelId) === null ? disabled : { kind: 'enabled' as const };
@@ -468,6 +480,7 @@ export function useWorkbenchPanelActions({
 		activeTab,
 		authority,
 		createPanelTerminal,
+		machineMarks,
 		operations,
 		panelCount,
 		scope,

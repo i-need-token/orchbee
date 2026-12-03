@@ -128,10 +128,19 @@ impl ClientExecutor {
                     .ok_or(CarrierFailure::Protocol)?
                     .clone();
                 let panel_id = operation.panel_id().clone();
+                // A folder names a place on one machine only, so the new child terminal, which
+                // runs on its Panel's main terminal's machine, starts where the Server places it
+                // when the terminal shown runs elsewhere.
+                let beside_main = crate::machine_marks::Placements::of(
+                    baseline.canonical_snapshot(),
+                    &terminal_context_id,
+                )
+                .beside_main(source);
                 let cwd = if let crate::workbench_projection::ClientContextLocation::Workspace {
                     workspace_id,
                     ..
                 } = baseline.location()
+                    && beside_main
                 {
                     self.read_current_directory(
                         baseline.session_id(),

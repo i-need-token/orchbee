@@ -1,11 +1,14 @@
 //! Resolve a creation directory before the single canonical submission.
+use super::placement::{self, Parent};
 use crate::{
     cli::{Failure, FailureKind, console_interrupt::SignalWatch, query},
     invocation::{CreationCommand, CreationDirectory, MutationCommand, TabContext, Target},
     local_client::LocalClient,
 };
 use orchbee_terminal_protocol::TerminalProcessInfo;
-use orchbee_workbench_protocol::{ClientViewRecord, Snapshot, WorkbenchDirectoryPath};
+use orchbee_workbench_protocol::{
+    ClientViewRecord, Snapshot, WorkbenchDirectoryPath, WorkbenchPlacement,
+};
 use serde_json::{Value, json};
 use std::{path::Path, time::Instant};
 
@@ -47,27 +50,30 @@ pub(super) fn resolve(
     } else {
         None
     };
-    let options = match canonical {
-        MutationCommand::TabCreate { options, .. }
-        | MutationCommand::PanelSplit { options, .. } => options,
+    let (options, parent) = match canonical {
+        MutationCommand::TabCreate { options, .. } => (options, Parent::Workspace),
+        MutationCommand::PanelSplit { options, .. } => (options, Parent::Tab),
         _ => return Err(Failure::new(FailureKind::InternalFailure)),
     };
     resolve_options(
         command.directory,
         options,
         snapshot,
-        panel.as_ref(),
+        panel.as_ref().map(|panel| (panel, parent)),
         client,
         deadline,
         signals,
     )
 }
 
+/// Resolve `directory` into `options`. A followed directory is read from the main terminal of the
+/// Panel `panel` names, which the new terminal takes its machine from at that Panel's level when it
+/// names none.
 pub(in crate::cli) fn resolve_options(
     directory: CreationDirectory,
     options: &mut orchbee_workbench_protocol::LaunchOptions,
     snapshot: &Snapshot,
-    panel: Option<&Target>,
+    panel: Option<(&Target, Parent<'_>)>,
     client: &mut LocalClient,
     deadline: Instant,
     signals: &mut impl SignalWatch,
@@ -105,7 +111,7 @@ pub(in crate::cli) fn resolve_options(
                 Some(absolute(path.to_str().ok_or_else(unavailable)?).ok_or_else(unavailable)?);
         }
         CreationDirectory::Default | CreationDirectory::Follow => {
-            let Some(panel) = panel else {
+            let Some((panel, parent)) = panel else {
                 return Ok(result);
             };
             result.source_panel_id = Some(panel.text().to_owned());
@@ -114,6 +120,11 @@ pub(in crate::cli) fn resolve_options(
                 Err(error) if error.kind == FailureKind::NotFound => return Ok(result),
                 Err(error) => return Err(error),
             };
+            // A folder names a place on one machine only. A new terminal elsewhere starts where
+            // the Server places it there.
+            if !follows(snapshot, panel, parent, options.machine.as_ref()) {
+                return Ok(result);
+            }
             let sample = query::read_terminal_processes_cancellable(
                 client,
                 deadline,
@@ -137,6 +148,20 @@ pub(in crate::cli) fn resolve_options(
     }
     options.cwd = result.path.clone();
     Ok(result)
+}
+
+/// Whether a new terminal that takes its machine from `parent` of the Panel `panel`, unless it
+/// names `named`, runs on the machine that Panel's main terminal runs on.
+fn follows(
+    snapshot: &Snapshot,
+    panel: &Target,
+    parent: Parent<'_>,
+    named: Option<&WorkbenchPlacement>,
+) -> bool {
+    super::targeting::panel(snapshot, panel)
+        .ok()
+        .and_then(|(panel, _, _)| placement::machines(snapshot, panel, parent))
+        .is_some_and(|machines| named.unwrap_or(&machines.new_terminal) == &machines.main_terminal)
 }
 
 fn unavailable() -> Failure {

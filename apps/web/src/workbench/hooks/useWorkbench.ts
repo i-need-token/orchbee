@@ -859,6 +859,7 @@ export function useWorkbench({
 		openSearch,
 		openTabTitleEditor: openNameEditor,
 		openPanelNameEditor: openNameEditor,
+		otherMachines,
 		projectWorkspaceRuntime,
 		projectWorkspaceState,
 		reportActionOutcome: authorityNotice.reportActionOutcome,

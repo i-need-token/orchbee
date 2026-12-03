@@ -106,9 +106,13 @@ Follow uses the exact split source Panel. For a Tab it uses only the validated c
 selected Client's Panel in the destination context. Explicit headless Tab creation does not select
 a Client to invent a source. A read-only viewer samples the exact primary Terminal's Windows Job;
 only the row matching its root PID supplies cwd. It never uses an arbitrary child/Agent process.
-A missing source or known unavailable/unusable root cwd retains launch defaults. Denial, invalid
-protocol, lost transport, interruption and timeout stop before creation. No failed read causes a
-canonical retry. Attachment drop/detach, reads and mutation share the command deadline.
+A missing source or known unavailable/unusable root cwd retains launch defaults, and so does a
+source whose main terminal runs on another machine than the new terminal: a folder names a place on
+one machine only. The new terminal runs on the machine its creation names, otherwise a Tab on its
+Workspace's, a split on its Tab's, and a child terminal on its Panel's main terminal's; such a
+source is not sampled. Denial, invalid protocol, lost transport, interruption and timeout stop
+before creation. No failed read causes a canonical retry. Attachment drop/detach, reads and mutation
+share the command deadline.
 
 | State     | Permitted transition and evidence                                                                                   |
 | --------- | ------------------------------------------------------------------------------------------------------------------- |

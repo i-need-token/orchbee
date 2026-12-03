@@ -161,6 +161,17 @@ impl Placements {
             .map(|terminal| (&terminal.machine, terminal.main.is_none()))
     }
 
+    /// Whether the terminal `presentation` shows runs where its Panel's main terminal does; a
+    /// main terminal always does.
+    pub(crate) fn beside_main(&self, presentation: &TerminalPresentationId) -> bool {
+        self.terminals.get(presentation).is_none_or(|terminal| {
+            terminal
+                .main
+                .as_ref()
+                .is_none_or(|main| *main == terminal.machine)
+        })
+    }
+
     /// The mark after a Tab's title: its machine where it differs from its Workspace's.
     pub(crate) fn tab_mark(&self, tab: &WorkbenchTabId) -> Option<&WorkbenchPlacement> {
         self.tab(tab).filter(|machine| **machine != self.workspace)

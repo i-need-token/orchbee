@@ -1,7 +1,10 @@
 //! The new Tab or split an Agent start opens beside its reference Panel, through the same
 //! creation operations and stale-view retry as `tab create` and `panel split`. Only the closed
 //! catalog id ever names the Agent; the Server resolves the command the new shell runs first.
-use super::super::creation::workflow::{FocusHalt, FocusMiss, focus_new_panel};
+use super::super::creation::{
+    placement::{self, Parent},
+    workflow::{FocusHalt, FocusMiss, focus_new_panel},
+};
 use crate::{
     cli::{
         Failure, FailureKind, caller_context::PanelTarget, command_interrupt::ArmedSignals,
@@ -11,8 +14,8 @@ use crate::{
     local_client::LocalClient,
 };
 use orchbee_workbench_protocol::{
-    AgentStartSelector, LaunchOptions, PanelNode, Presentation, Snapshot, WorkbenchLabel,
-    WorkbenchPanelId, WorkbenchPanelSplitDirection, WorkbenchTerminalGeometry,
+    AgentStartSelector, LaunchOptions, Snapshot, WorkbenchLabel, WorkbenchPanelId,
+    WorkbenchPanelSplitDirection, WorkbenchTerminalGeometry,
 };
 use std::time::Instant;
 
@@ -43,37 +46,16 @@ pub(super) fn elsewhere(
     panel: &WorkbenchPanelId,
     place: AgentStartPlace,
 ) -> bool {
-    let Some((_, context, tab)) = results::panel_entries(snapshot)
-        .into_iter()
-        .find(|(id, _, _)| *id == panel)
-    else {
-        return false;
-    };
-    let workspace = snapshot
-        .navigation
-        .context_placement(&context.terminal_context_id);
-    let runs_on = match place {
-        AgentStartPlace::NewTab => workspace,
-        AgentStartPlace::SplitRight | AgentStartPlace::SplitDown => tab.placement(&workspace),
-        AgentStartPlace::Here => match main_terminal(&tab.root, panel) {
-            Some(main) => main.placement(&workspace),
-            None => return false,
-        },
-    };
-    runs_on.machine().is_some()
+    placement::machines(snapshot, panel, parent(place))
+        .is_some_and(|machines| machines.new_terminal.machine().is_some())
 }
 
-/// The main terminal of the Panel `panel` under `node`.
-fn main_terminal<'a>(node: &'a PanelNode, panel: &WorkbenchPanelId) -> Option<&'a Presentation> {
-    match node {
-        PanelNode::Panel {
-            panel_id,
-            primary_presentation,
-            ..
-        } => (panel_id == panel).then_some(primary_presentation),
-        PanelNode::Split { children, .. } => children
-            .iter()
-            .find_map(|slot| main_terminal(&slot.node, panel)),
+/// The level of the reference Panel a start at `place` takes its machine from.
+const fn parent(place: AgentStartPlace) -> Parent<'static> {
+    match place {
+        AgentStartPlace::NewTab => Parent::Workspace,
+        AgentStartPlace::SplitRight | AgentStartPlace::SplitDown => Parent::Tab,
+        AgentStartPlace::Here => Parent::MainTerminal,
     }
 }
 
@@ -115,7 +97,7 @@ pub(super) fn create(
             placement.directory,
             &mut options,
             snapshot,
-            Some(&resolved_reference),
+            Some((&resolved_reference, parent(placement.place))),
             client,
             deadline,
             signals,

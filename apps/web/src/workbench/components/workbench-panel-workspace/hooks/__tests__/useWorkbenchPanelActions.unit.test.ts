@@ -96,6 +96,7 @@ function Harness({
 		activeTab: activeTabOverride,
 		authority,
 		createPanelTerminal,
+		machineMarks: null,
 		operations: {
 			activateChildTerminal: () => appliedTransition,
 			focusPanel,

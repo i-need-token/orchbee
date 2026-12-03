@@ -75,6 +75,7 @@ import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchConfiguredCommand } from '../types/workbench-configured-commands';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
+import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
 import type { WorkbenchSearchFilter } from '../types/workbench-search';
 import { WORKBENCH_SHORTCUTS, type WorkbenchShortcutBinding } from '../utils/workbench-shortcuts';
 import type { WorkbenchAuthorityNoticeView } from './useWorkbenchAuthorityNotice';
@@ -109,6 +110,7 @@ interface UseWorkbenchActionsOptions {
 	readonly searchFilters: readonly WorkbenchSearchFilter[];
 	readonly openTabTitleEditor: (request: WorkbenchTabTitleEditorRequest) => void;
 	readonly openPanelNameEditor: (request: WorkbenchPanelNameEditorRequest) => void;
+	readonly otherMachines?: WorkbenchOtherMachines | undefined;
 	readonly onSettings: WorkbenchHostActionCallback | undefined;
 	readonly onShortcuts?: WorkbenchHostActionCallback | undefined;
 	readonly onTerminalFontSizeChange?: WorkbenchTerminalFontSizeChangeCallback | undefined;
@@ -162,6 +164,7 @@ export function useWorkbenchActions({
 	openSearch,
 	openTabTitleEditor,
 	openPanelNameEditor,
+	otherMachines,
 	onSettings,
 	onShortcuts,
 	onTerminalFontSizeChange,
@@ -272,6 +275,7 @@ export function useWorkbenchActions({
 			registerWorkbenchChildTerminalAction({
 				authority,
 				beginTerminalHandover: focusRouting.beginTerminalHandover,
+				otherMachines,
 				projectWorkspaceRuntime,
 				scope,
 				typedRuntime,
@@ -566,6 +570,7 @@ export function useWorkbenchActions({
 		openSearch,
 		openTabTitleEditor,
 		openPanelNameEditor,
+		otherMachines,
 		panelFocusTrail,
 		projectWorkspaceRuntime,
 		projectWorkspaceState,

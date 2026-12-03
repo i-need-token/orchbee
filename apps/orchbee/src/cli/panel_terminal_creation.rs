@@ -7,7 +7,7 @@ use super::{
     client_control::{exchange::exchange, selection},
     command_interrupt::{ArmedSignals, Finish},
     console_interrupt::SignalWatch,
-    creation::directory,
+    creation::{directory, placement::Parent},
     failure_output, query,
 };
 use crate::{
@@ -171,11 +171,17 @@ fn execute(
         )?
     };
     let resolved = targeting::resolve(&snapshot, &panel, command)?;
+    let parent = match &resolved.target {
+        WorkbenchPanelTerminalTarget::Child { .. } => Parent::MainTerminal,
+        WorkbenchPanelTerminalTarget::Unbound { presentation_id } => {
+            Parent::Presentation(presentation_id)
+        }
+    };
     let directory = directory::resolve_options(
         requested,
         &mut options,
         &snapshot,
-        Some(&Target::Id(resolved.panel.to_string())),
+        Some((&Target::Id(resolved.panel.to_string()), parent)),
         &mut client,
         deadline,
         signals,
