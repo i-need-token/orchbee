@@ -89,6 +89,10 @@ const SESSION_FILES: &[&str] = &[
     "details.json",
     "details.lock",
     "details.pending",
+    // Which installed plugins the Session enables, with its lock and staging file.
+    "plugins.json",
+    "plugins.lock",
+    "plugins.pending",
 ];
 /// What `create` may have written in a new Session's folder before a later step failed.
 const CREATED_FILES: &[&str] = &[
@@ -100,6 +104,9 @@ const CREATED_FILES: &[&str] = &[
     "machines.json",
     "machines.lock",
     "machines.pending",
+    "plugins.json",
+    "plugins.lock",
+    "plugins.pending",
 ];
 const TUI_POSITION_LOCK: &str = "tui-position.lock";
 
@@ -185,9 +192,10 @@ impl SessionCatalog {
     }
 
     /// Makes the stopped Session `name`, with `label` as its display name when given. A copy of
-    /// `copy` starts with its settings and saved machines, whose IDs stay the same, and none of
-    /// its Projects, Workspaces or terminals. A name another Session has in any letter case,
-    /// `default` included, is refused, and when a step fails nothing the earlier ones wrote stays.
+    /// `copy` starts with its settings, its saved machines, whose IDs stay the same, and the
+    /// plugins it enables, and none of its Projects, Workspaces or terminals. A name another
+    /// Session has in any letter case, `default` included, is refused, and when a step fails
+    /// nothing the earlier ones wrote stays.
     pub fn create(
         &self,
         name: &SessionName,
@@ -211,6 +219,8 @@ impl SessionCatalog {
             if let Some(source) = &source {
                 crate::copy_session_settings(source, name, env).map_err(Failure::Settings)?;
                 copy_machines(root, source, name)?;
+                crate::plugins::copy_session_plugins(root, source, name)
+                    .map_err(|error| Failure::storage(&error))?;
             }
             Ok(())
         })();

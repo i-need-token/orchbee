@@ -133,7 +133,7 @@ orchbee panel split <panel-id> --direction right
 
 ## 插件
 
-使用 `plugin list`、`plugin action list` 和 `plugin panel open --help` 发现已安装能力。`plugin link` 注册本地清单；`plugin install` 和 `plugin update` 的 `--yes` 用于声明的非交互信任流程。已启用插件的启动命令和事件命令会在之后的 Session 中自动运行。注册表命令不启动 Session；调用操作和 panel 命令需要已有 Session。
+使用 `plugin list`、`plugin action list` 和 `plugin panel open --help` 发现已安装能力。`plugin link` 注册本地清单；`plugin install` 和 `plugin update` 的 `--yes` 用于声明的非交互信任流程。插件按电脑安装，每个 Session 各自启用：`plugin enable`、`plugin disable` 和 `plugin link` 只改目标 Session 的选择，插件的启动命令和事件命令会在启用它的 Session 之后启动时自动运行。注册表命令不启动 Session；调用操作和 panel 命令需要已有 Session。
 
 `plugin action invoke <action-id> --context <json>` 接受 `{"selectedText":"example"}` 等展示覆盖。输入结构见 `api schema orchbee.plugin.runtime` 的 `$defs/context`；字段使用 camelCase，拒绝未知字段。CLI 退出后，已接纳的插件任务可继续运行。`plugin log list` 查看保留日志。
 

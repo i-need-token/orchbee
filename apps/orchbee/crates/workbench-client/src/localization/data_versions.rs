@@ -131,6 +131,14 @@ impl Locale {
                 || "此会话的显示名称".into(),
                 |session| format!("会话 {session} 的显示名称"),
             ),
+            (Self::EnUs, VersionedRecord::SessionPlugins) => session.map_or_else(
+                || "This Session's plugin choices".into(),
+                |session| format!("The plugin choices of Session {session}"),
+            ),
+            (Self::ZhCn, VersionedRecord::SessionPlugins) => session.map_or_else(
+                || "此会话的插件启用选择".into(),
+                |session| format!("会话 {session} 的插件启用选择"),
+            ),
         }
     }
 
@@ -173,6 +181,12 @@ impl Locale {
             }
             (Self::ZhCn, VersionedRecord::SessionDetails) => {
                 "该会话按名称列出，也无法更改其显示名称。"
+            }
+            (Self::EnUs, VersionedRecord::SessionPlugins) => {
+                "The Session doesn't use its plugin choices, and plugins can't be enabled or disabled in it."
+            }
+            (Self::ZhCn, VersionedRecord::SessionPlugins) => {
+                "该会话不会使用其插件启用选择，也无法在其中启用或禁用插件。"
             }
         }
     }

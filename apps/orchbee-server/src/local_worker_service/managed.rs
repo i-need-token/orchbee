@@ -100,6 +100,10 @@ pub(super) fn run(
     let cohort = Cohort::current(deadline)?;
     let session = ModeCheckedLocalSessionRendezvous::from_runtime_directory(runtime)
         .map_err(io::Error::other)?;
+    // What the Session chose for itself, such as the plugins it enables, is read for it.
+    if let Ok(name) = session.session_name() {
+        orchbee_server::serve_session(name);
+    }
     if !session.activation_started()? {
         return Err(io::Error::other("Session activation was not committed"));
     }

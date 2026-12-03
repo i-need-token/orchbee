@@ -20,15 +20,13 @@ pub(super) fn resolve(
     command: &WorkbenchCommand,
     selector: &PluginPaneSelector,
 ) -> Result<PluginPaneLaunch, WorkbenchCommandUnavailableReason> {
-    let registry =
-        orchbee_local_runtime::PluginRegistry::from_environment(|name| std::env::var_os(name))
-            .map_err(|error| match error {
-                // A platform without the plugin store has no Worker that can run the Pane.
-                orchbee_local_runtime::PluginRegistryError::Unsupported => {
-                    WorkbenchCommandUnavailableReason::NoCompatibleWorker
-                }
-                _ => WorkbenchCommandUnavailableReason::ServiceUnavailable,
-            })?;
+    let registry = crate::plugin_registry().map_err(|error| match error {
+        // A platform without the plugin store has no Worker that can run the Pane.
+        orchbee_local_runtime::PluginRegistryError::Unsupported => {
+            WorkbenchCommandUnavailableReason::NoCompatibleWorker
+        }
+        _ => WorkbenchCommandUnavailableReason::ServiceUnavailable,
+    })?;
     resolve_from(&registry, snapshot, command, selector)
 }
 
@@ -171,9 +169,7 @@ impl super::WorkbenchAuthority {
         }
         let snapshot = self.snapshot();
         let context = source::observed(snapshot, popup_id, &spec.context)?;
-        let registry =
-            orchbee_local_runtime::PluginRegistry::from_environment(|name| std::env::var_os(name))
-                .map_err(|_| unavailable)?;
+        let registry = crate::plugin_registry().map_err(|_| unavailable)?;
         freeze(&registry, &spec.selector, context)
     }
 }

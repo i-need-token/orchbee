@@ -46,11 +46,13 @@ pub enum VersionedRecord {
     TuiPosition,
     /// `sessions/<session>/details.json`: the Session's display name and creation time.
     SessionDetails,
+    /// `sessions/<session>/plugins.json`: which installed plugins the Session enables.
+    SessionPlugins,
 }
 
 impl VersionedRecord {
     /// Every native record, in the order `config check` lists them.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Machines,
         Self::MachineSpaces,
         Self::GitParentRepositories,
@@ -58,6 +60,7 @@ impl VersionedRecord {
         Self::SessionLifecycle,
         Self::TuiPosition,
         Self::SessionDetails,
+        Self::SessionPlugins,
     ];
 
     /// The record's stable machine name, as logs and machine-readable output spell it.
@@ -70,6 +73,7 @@ impl VersionedRecord {
             Self::SessionLifecycle => "session",
             Self::TuiPosition => "tui-position",
             Self::SessionDetails => "session-details",
+            Self::SessionPlugins => "session-plugins",
         }
     }
 
@@ -94,6 +98,7 @@ impl VersionedRecord {
             Self::SessionLifecycle => "session",
             Self::TuiPosition => "tui-position",
             Self::SessionDetails => "details",
+            Self::SessionPlugins => "plugins",
         }
     }
 
@@ -114,6 +119,7 @@ impl VersionedRecord {
             Self::SessionLifecycle => "session.json",
             Self::TuiPosition => "tui-position.json",
             Self::SessionDetails => "details.json",
+            Self::SessionPlugins => "plugins.json",
         }
     }
 

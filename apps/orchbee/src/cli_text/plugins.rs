@@ -138,8 +138,8 @@ impl super::CliText {
         let (usage, english, chinese) = match path {
             C::PluginInstall => (
                 "orchbee plugin install <owner/repo[/subdir]> --yes [--ref <ref>] [--timeout <ms>] [--format text|json]",
-                "Download plugin source from GitHub and run its Windows build steps. Git must be available in PATH. --yes is required because the downloaded code will run, including the plugin's startup and event commands, which run automatically in later sessions while it is enabled.\n\nThe work deadline defaults to 600000 ms (maximum 3600000), with up to five additional seconds to settle an active build. A failed build preserves the previous registration. Incomplete cleanup is reported for the next explicit install, update or uninstall. This command does not start a session.",
-                "从 GitHub 下载插件源码并执行其 Windows 构建步骤。PATH 中必须有 Git；必须指定 --yes，以允许执行下载的代码，包括插件的启动命令和事件命令：插件启用期间，它们会在之后的会话中自动运行。\n\n工作时限默认 600000 毫秒，最大 3600000 毫秒；结束正在运行的构建最多再等待五秒。构建失败时保留原注册；未完成的清理会报告给下一次显式安装、更新或卸载。本命令不启动会话。",
+                "Download plugin source from GitHub and run its Windows build steps. Git must be available in PATH. --yes is required because the downloaded code will run, including the plugin's startup and event commands, which run automatically at later starts of each session that enables it. A new plugin is enabled only in the session this command targets.\n\nThe work deadline defaults to 600000 ms (maximum 3600000), with up to five additional seconds to settle an active build. A failed build preserves the previous registration. Incomplete cleanup is reported for the next explicit install, update or uninstall. This command does not start a session.",
+                "从 GitHub 下载插件源码并执行其 Windows 构建步骤。PATH 中必须有 Git；必须指定 --yes，以允许执行下载的代码，包括插件的启动命令和事件命令：它们会在启用该插件的会话之后启动时自动运行。新插件只在本命令的目标会话中启用。\n\n工作时限默认 600000 毫秒，最大 3600000 毫秒；结束正在运行的构建最多再等待五秒。构建失败时保留原注册；未完成的清理会报告给下一次显式安装、更新或卸载。本命令不启动会话。",
             ),
             C::PluginUninstall => (
                 "orchbee plugin uninstall <plugin-id|owner/repo[/subdir]> [--format text|json]",
@@ -153,23 +153,23 @@ impl super::CliText {
             ),
             C::PluginLink => (
                 "orchbee plugin link <path> [--enabled|--disabled] [--format text|json]",
-                "Register a local manifest file or a directory containing orchbee-plugin.toml. Registration does not run plugin commands or start a session; while the plugin is enabled, its startup and event commands run automatically in later sessions.",
-                "注册本地清单文件，或包含 orchbee-plugin.toml 的目录。注册不运行插件命令，也不启动会话；插件启用期间，其启动命令和事件命令会在之后的会话中自动运行。",
+                "Register a local manifest file or a directory containing orchbee-plugin.toml, enabled (the default) or disabled in the session this command targets. Registration does not run plugin commands or start a session; in each session that enables the plugin, its startup and event commands run automatically at later starts.",
+                "注册本地清单文件，或包含 orchbee-plugin.toml 的目录，并在本命令的目标会话中启用（默认）或禁用。注册不运行插件命令，也不启动会话；在启用该插件的每个会话中，其启动命令和事件命令会在之后启动时自动运行。",
             ),
             C::PluginUnlink => (
                 "orchbee plugin unlink <plugin-id> [--format text|json]",
-                "Remove the registration; keep source, configuration and state files. This command does not start a session.",
-                "移除注册，保留源码、配置和状态文件。本命令不启动会话。",
+                "Remove the registration; keep source, configuration and state files, and each session's choice to enable the plugin. This command does not start a session.",
+                "移除注册，保留源码、配置和状态文件，以及各会话是否启用该插件的选择。本命令不启动会话。",
             ),
             C::PluginEnable => (
                 "orchbee plugin enable <plugin-id> [--format text|json]",
-                "Enable the registered plugin. This command does not start a session.",
-                "启用已注册的插件。本命令不启动会话。",
+                "Enable the registered plugin in the session this command targets; other sessions keep their own choice. This command does not start a session.",
+                "在本命令的目标会话中启用已注册的插件；其他会话保留各自的选择。本命令不启动会话。",
             ),
             C::PluginDisable => (
                 "orchbee plugin disable <plugin-id> [--format text|json]",
-                "Disable the registered plugin. This command does not start a session.",
-                "禁用已注册的插件。本命令不启动会话。",
+                "Disable the registered plugin in the session this command targets; other sessions keep their own choice. This command does not start a session.",
+                "在本命令的目标会话中禁用已注册的插件；其他会话保留各自的选择。本命令不启动会话。",
             ),
             C::PluginConfigDir => (
                 "orchbee plugin config-dir <plugin-id> [--format text|json]",
@@ -178,13 +178,13 @@ impl super::CliText {
             ),
             C::PluginList => (
                 "orchbee plugin list [<plugin-id> | --plugin <id>] [--format text|json]",
-                "List registered plugins, or inspect one plugin. This command does not start a session.",
-                "列出已注册的插件，或查看指定插件。本命令不启动会话。",
+                "List registered plugins, or inspect one plugin, showing whether the session this command targets enables each. This command does not start a session.",
+                "列出已注册的插件，或查看指定插件，并显示本命令的目标会话是否启用它们。本命令不启动会话。",
             ),
             C::PluginActionList => (
                 "orchbee plugin action list [<plugin-id>] [--plugin <id>] [--format text|json]",
-                "List enabled, available Windows plugin actions. This command does not start a session.",
-                "列出已启用且可用的 Windows 插件操作。本命令不启动会话。",
+                "List the available Windows actions of the plugins the session this command targets enables. This command does not start a session.",
+                "列出本命令的目标会话所启用插件中可用的 Windows 操作。本命令不启动会话。",
             ),
             C::PluginActionInvoke => (
                 "orchbee plugin action invoke <action-id> [--plugin <id>] [--client <id>] [--context <json>] [--format text|json]",
@@ -258,10 +258,10 @@ impl super::CliText {
             }
             (Locale::ZhCn, Error::InvalidRegistry) => "插件目录无效；保留现有数据。",
             (Locale::EnUs, Error::UnusableRegistry) => {
-                "The plugin registry was saved by a different version of Orchbee; plugins can't be changed with this version."
+                "The plugin registry, or this session's plugin choices, was saved by a different version of Orchbee; plugins can't be changed with this version."
             }
             (Locale::ZhCn, Error::UnusableRegistry) => {
-                "插件注册表由其他版本的 Orchbee 保存；无法用此版本更改插件。"
+                "插件注册表或此会话的插件启用选择由其他版本的 Orchbee 保存；无法用此版本更改插件。"
             }
             (Locale::EnUs, Error::ManifestUnavailable) => {
                 "Plugin source is unavailable; retained metadata cannot authorize execution."

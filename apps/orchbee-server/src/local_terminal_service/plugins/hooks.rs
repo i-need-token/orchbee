@@ -122,7 +122,7 @@ fn run(
     stop: &AtomicBool,
     signal: &SessionChangeSignal,
 ) {
-    let Ok(registry) = PluginRegistry::from_environment(|name| std::env::var_os(name)) else {
+    let Ok(registry) = orchbee_server::plugin_registry() else {
         report("start", "registry-unavailable", None, None);
         return;
     };

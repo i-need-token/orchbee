@@ -133,7 +133,7 @@ Typed filters own their scopes and conditions and cannot mix with shorthand sele
 
 ## Plugins
 
-Use `plugin list`, `plugin action list` and `plugin panel open --help` to discover installed capabilities. `plugin link` registers a local manifest; `plugin install` and `plugin update` support `--yes` for the declared noninteractive trust flow. Enabled plugins' startup and event commands run automatically in later Sessions. Registry commands do not start a Session; action invocation and panel commands require an existing Session.
+Use `plugin list`, `plugin action list` and `plugin panel open --help` to discover installed capabilities. `plugin link` registers a local manifest; `plugin install` and `plugin update` support `--yes` for the declared noninteractive trust flow. Plugins are installed for the computer, and each Session enables its own: `plugin enable`, `plugin disable` and `plugin link` change the targeted Session's choice, and a plugin's startup and event commands run automatically in later starts of the Sessions that enable it. Registry commands do not start a Session; action invocation and panel commands require an existing Session.
 
 `plugin action invoke <action-id> --context <json>` accepts display overrides such as `{"selectedText":"example"}`. Inspect `api schema orchbee.plugin.runtime` at `$defs/context`; fields use camelCase and unknown fields are refused. Accepted plugin work can continue after the CLI exits. Use `plugin log list` for retained logs.
 

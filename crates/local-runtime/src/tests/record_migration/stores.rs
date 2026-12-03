@@ -178,6 +178,7 @@ fn every_store_persists_a_migration_only_in_its_writer() {
         VersionedRecord::SessionLifecycle,
         VersionedRecord::TuiPosition,
         VersionedRecord::SessionDetails,
+        VersionedRecord::SessionPlugins,
     ];
     assert_eq!(covered, VersionedRecord::ALL);
     for record in [
@@ -200,6 +201,7 @@ fn every_store_persists_a_migration_only_in_its_writer() {
     for record in [
         VersionedRecord::TuiPosition,
         VersionedRecord::SessionDetails,
+        VersionedRecord::SessionPlugins,
     ] {
         scenario(record, |root| {
             File::open(VersionedFile::session(

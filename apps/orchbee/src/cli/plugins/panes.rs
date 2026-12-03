@@ -5,7 +5,7 @@ use crate::{
     invocation::{CreationKind, OutputFormat, plugins::panes::Open},
     localization::Locale,
 };
-use orchbee_local_runtime::{PluginPanePlacement, PluginRegistry};
+use orchbee_local_runtime::PluginPanePlacement;
 use orchbee_workbench_protocol::WorkbenchLabel;
 
 pub(super) fn open(mut command: Open, format: OutputFormat, locale: Locale) -> Output {
@@ -17,8 +17,7 @@ pub(super) fn open(mut command: Open, format: OutputFormat, locale: Locale) -> O
             .plugin_panel
             .as_ref()
             .ok_or_else(|| Reason::SelectorUnavailable.failure())?;
-        let registry = PluginRegistry::from_environment(|name| std::env::var_os(name))
-            .map_err(|_| Reason::RegistryUnavailable.failure())?;
+        let registry = super::registry().map_err(|_| Reason::RegistryUnavailable.failure())?;
         let catalog = registry
             .list(Some(&selector.plugin_id))
             .map_err(|_| Reason::RegistryUnavailable.failure())?;

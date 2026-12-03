@@ -8,12 +8,14 @@ pub use pane_graphics::{
     DecodedGraphicsImage, PaneGraphicsAuthority, PaneGraphicsFrameCommit, PaneGraphicsOpen,
     PaneGraphicsOpenPreparation,
 };
+mod served_session;
 mod workbench_authority;
 mod workbench_projection;
 pub use semantic_events::{
     SessionChangeSignal, SessionChangeSource, SessionEventJournal, SessionEventPage,
     matches_filter, semantic_pane, semantic_panes_for_binding,
 };
+pub use served_session::{plugin_registry, serve_session};
 
 pub use workbench_authority::{
     AgentResumeProvider, CloseContinuationNext, CloseStepObservation, CloseStepPrequeueFailure,

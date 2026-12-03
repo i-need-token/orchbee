@@ -905,7 +905,7 @@ terminal title clear` returns to the live `appearance.window_title` template (fa
 See [title ownership and restoration](docs/windows-terminal-title.md) for configured templates and
 physical-host limits.
 
-Windows `plugin link/unlink/enable/disable/list/config-dir` and `plugin action list` manage the shared user catalog offline. `plugin action invoke` submits owned commands to an existing Session; `plugin log list` reads retained results. See [Windows plugins](docs/windows-plugins.md) for context, process ownership, bounded output, startup and event hooks, managed install/update/uninstall and Pane integration. A start receipt confirms admission; logs report execution results.
+Windows `plugin link/unlink/enable/disable/list/config-dir` and `plugin action list` manage the shared user catalog offline; each Session keeps which installed plugins it enables, and `enable`, `disable` and `link` change the targeted Session's choice. `plugin action invoke` submits owned commands to an existing Session; `plugin log list` reads retained results. See [Windows plugins](docs/windows-plugins.md) for context, process ownership, bounded output, startup and event hooks, managed install/update/uninstall and Pane integration. A start receipt confirms admission; logs report execution results.
 
 ## Panel graphics commands
 

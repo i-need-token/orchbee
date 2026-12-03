@@ -3,7 +3,7 @@
 //! its version's name before it builds, so every name it lives under is known before creation.
 use super::{
     Catalog, Error, FILE, Generation, MAX_REVISION, PluginRegistry, PluginRegistryEntry,
-    REGISTRY_RECORD, encode, load, naming, platform, storage,
+    REGISTRY_RECORD, enabled_ids, encode, known, load, naming, platform, session_plugins, storage,
 };
 use crate::{
     CommandFailure, CommandOutput, PluginGithubSource, PluginManagedSource, PrivateCache,
@@ -448,19 +448,44 @@ impl<'a> Provision<'a> {
         self.report.stage = PluginProvisionStage::Commit;
         entry.source = Some(provenance);
         let saved = self.catalog.clone();
+        // The Session that installs a new plugin enables it, and the plugin's shared flag starts
+        // unset, so `default` and earlier releases enable it only by their own choice. The choice
+        // is saved before the registry commits, so one this build cannot change refuses the
+        // install, and a commit that then fails leaves only a choice that names the plugin.
+        let mut choice = None;
         if let Some(index) = existing {
             entry.enabled = self.catalog.plugins[index].enabled;
             let old = self.generation(&self.catalog.plugins[index])?;
             self.queue(&old)?;
             self.catalog.plugins[index] = entry.clone();
         } else {
+            if let Some((root, session)) = self.registry.session_scope() {
+                let catalog = &self.catalog;
+                choice = Some(session_plugins::Choice::open(root, session, || {
+                    enabled_ids(catalog)
+                })?);
+                entry.enabled = false;
+            }
             self.catalog.plugins.push(entry.clone());
         }
         self.catalog
             .plugins
             .sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
         self.dequeue(&generation);
-        if let Err(error) = self.bump_revision().and_then(|()| self.persist()) {
+        let chosen = match choice {
+            Some(choice) => {
+                let catalog = &self.catalog;
+                choice
+                    .set(&entry.manifest.id, true, |named| known(catalog, named))
+                    .map(|_changed| ())
+            }
+            None => Ok(()),
+        };
+        if let Err(error) = chosen
+            .map_err(PluginProvisionFailure::from)
+            .and_then(|()| self.bump_revision())
+            .and_then(|()| self.persist())
+        {
             self.catalog = saved;
             return Err(error);
         }
@@ -620,6 +645,11 @@ impl<'a> Provision<'a> {
         } else {
             failed_stage
         };
+        // The plugin reads as the Session sees it; a choice that cannot be read leaves its shared
+        // flag showing.
+        if let Some(plugin) = self.report.plugin.as_mut() {
+            let _ = self.registry.apply_session(std::slice::from_mut(plugin));
+        }
         self.report
     }
 }

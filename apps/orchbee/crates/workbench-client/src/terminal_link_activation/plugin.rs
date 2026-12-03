@@ -225,9 +225,16 @@ impl Activation {
     }
 }
 
+/// The plugin store as the Session this process targets sees it.
+fn session_registry() -> Result<PluginRegistry, PluginRegistryError> {
+    PluginRegistry::from_environment(
+        |name| std::env::var_os(name),
+        crate::local_activation::target_session_name(),
+    )
+}
+
 fn registry<E>() -> Result<PluginRegistry, Error<E>> {
-    PluginRegistry::from_environment(|name| std::env::var_os(name))
-        .map_err(|_| Error::RegistryUnavailable)
+    session_registry().map_err(|_| Error::RegistryUnavailable)
 }
 
 /// Select the first matching enabled Windows handler from a supplied registry snapshot.
@@ -313,7 +320,7 @@ fn select_in<G: Guard>(
     storeless_selects_none: bool,
 ) -> Result<SelectionSnapshot, Error<G::Error>> {
     guard.check(deadline).map_err(Error::Gate)?;
-    let registry = match PluginRegistry::from_environment(|name| std::env::var_os(name)) {
+    let registry = match session_registry() {
         Ok(registry) => registry,
         Err(PluginRegistryError::Unsupported) if storeless_selects_none => {
             return Ok(SelectionSnapshot {

@@ -5,14 +5,14 @@
 
 use super::{
     PluginManagedSource, PluginManifest, PluginRegistryError as Error, manifest::MANIFEST_LIMIT,
-    plugin_identifier,
+    plugin_identifier, session_plugins,
 };
-use crate::{DataRoot, PrivateCache, data_root::PluginStorePaths};
+use crate::{DataRoot, PrivateCache, SessionName, data_root::PluginStorePaths};
 use naming::Generation;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs::{self, File},
     io::{self, Read},
     path::{Component, Path, PathBuf},
@@ -108,14 +108,23 @@ pub struct PluginRegistry {
     /// migrated registry. A store opened at another folder has none, so it never migrates a
     /// registry.
     data_root: Option<DataRoot>,
+    /// The Session whose choice of enabled plugins stands in for the shared flags.
+    session: Option<SessionName>,
 }
 impl PluginRegistry {
+    /// The plugin store of the data root `env` names, as `session` sees it: the Session an
+    /// invocation targets, or the one a Server serves. Each entry's `enabled` says whether that
+    /// Session enables the plugin, and enabling or disabling one changes only that Session's
+    /// choice, which `sessions/<session>/plugins.json` keeps. Without a Session, or in a build
+    /// whose Session settings are not live, each entry's shared flag stands for every Session, as
+    /// it did before each Session chose its plugins.
     pub fn from_environment(
         env: impl Fn(&str) -> Option<std::ffi::OsString>,
+        session: Option<SessionName>,
     ) -> Result<Self, Error> {
         platform::require()?;
         let root = DataRoot::resolve(env).map_err(|_| Error::InvalidPath)?;
-        Self::in_data_root(&root)
+        Ok(Self::in_data_root(&root)?.in_session(session))
     }
     /// The plugin store of `root`, `internal/plugins/`.
     pub(crate) fn in_data_root(root: &DataRoot) -> Result<Self, Error> {
@@ -139,7 +148,35 @@ impl PluginRegistry {
         Ok(Self {
             paths: PluginStorePaths::new(root),
             data_root: None,
+            session: None,
         })
+    }
+    /// This store as `session` sees it, as [`Self::from_environment`] describes; a store opened
+    /// outside a data root keeps only the shared flags.
+    #[must_use]
+    pub(crate) fn in_session(mut self, session: Option<SessionName>) -> Self {
+        self.session = session;
+        self
+    }
+    /// The data root and Session whose choice stands in for the shared flags, when one does.
+    fn session_scope(&self) -> Option<(&DataRoot, &SessionName)> {
+        if !crate::session_settings_live() {
+            return None;
+        }
+        Some((self.data_root.as_ref()?, self.session.as_ref()?))
+    }
+    /// Sets each entry's `enabled` to the Session's choice, when one stands in for the shared
+    /// flags.
+    fn apply_session(&self, plugins: &mut [PluginRegistryEntry]) -> Result<(), Error> {
+        let Some((root, session)) = self.session_scope() else {
+            return Ok(());
+        };
+        if let Some(enabled) = session_plugins::chosen(root, session)? {
+            for entry in plugins {
+                entry.enabled = enabled.contains(&entry.manifest.id);
+            }
+        }
+        Ok(())
     }
     pub fn root(&self) -> &Path {
         self.paths.root()
@@ -155,6 +192,7 @@ impl PluginRegistry {
         catalog
             .plugins
             .retain(|entry| id.as_ref().is_none_or(|id| *id == entry.manifest.id));
+        self.apply_session(&mut catalog.plugins)?;
         Ok(PluginRegistryResult {
             revision: catalog.revision,
             changed: false,
@@ -168,10 +206,11 @@ impl PluginRegistry {
         }
         let read = PrivateCache::read_existing_pinned(self.root(), FILE, REGISTRY_LIMIT)
             .map_err(storage)?;
-        let catalog = decode_for_reading(
+        let mut catalog = decode_for_reading(
             self.open_to_read(read.bytes().map(<[u8]>::to_vec)),
             &self.paths,
         )?;
+        self.apply_session(&mut catalog.plugins)?;
         let fingerprint = registered_fingerprint(catalog.revision, &catalog.plugins)?;
         Ok(PluginRegisteredCatalog {
             revision: catalog.revision,
@@ -299,11 +338,35 @@ impl PluginRegistry {
         };
         let mut store = PrivateCache::acquire(self.root(), REGISTRY_RECORD).map_err(storage)?;
         let mut catalog = self.open_locked(&mut store)?;
+        let wanted = match &mutation {
+            PluginRegistryMutation::Link { enabled, .. }
+            | PluginRegistryMutation::SetEnabled { enabled, .. } => Some(*enabled),
+            PluginRegistryMutation::Unlink { .. } => None,
+        };
+        // The choice of the Session that stands in for the shared flags opens under the registry's
+        // writer lock before anything is written, so a choice this build cannot change refuses the
+        // whole change. Unlinking leaves every choice as it is.
+        let choice = match (self.session_scope(), wanted) {
+            (Some((root, session)), Some(_)) => {
+                Some(session_plugins::Choice::open(root, session, || {
+                    enabled_ids(&catalog)
+                })?)
+            }
+            _ => None,
+        };
+        let scoped = choice.is_some();
         let before = catalog.plugins.clone();
         match mutation {
             PluginRegistryMutation::Link { .. } => {
-                let entry = linked.expect("link was validated");
-                if let Some(existing) = catalog.plugins.iter_mut().find(|e| e.manifest.id == id) {
+                let mut entry = linked.expect("link was validated");
+                let existing = catalog.plugins.iter_mut().find(|e| e.manifest.id == id);
+                if scoped {
+                    // The shared flag keeps what it said, and a plugin new to the computer starts
+                    // disabled there, so `default` and earlier releases enable it only by their
+                    // own choice.
+                    entry.enabled = existing.as_ref().is_some_and(|existing| existing.enabled);
+                }
+                if let Some(existing) = existing {
                     *existing = entry;
                 } else {
                     catalog.plugins.push(entry);
@@ -319,14 +382,15 @@ impl PluginRegistry {
                     .find(|e| e.manifest.id == id)
                     .ok_or(Error::PluginNotFound)?;
                 if enabled {
-                    let current = load(Path::new(&entry.manifest_path), true)?;
+                    // Enabling reads the manifest again, wherever the choice is kept.
+                    let current = load(Path::new(&entry.manifest_path), !scoped || entry.enabled)?;
                     if current.manifest.id != id {
                         return Err(Error::InvalidManifest);
                     }
                     let source = entry.source.take();
                     *entry = current;
                     entry.source = source;
-                } else {
+                } else if !scoped {
                     entry.enabled = false;
                 }
             }
@@ -334,8 +398,8 @@ impl PluginRegistry {
         catalog
             .plugins
             .sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
-        let changed = catalog.plugins != before;
-        if changed {
+        let mut changed = catalog.plugins != before;
+        let encoded = if changed {
             catalog.revision = catalog
                 .revision
                 .checked_add(1)
@@ -353,17 +417,57 @@ impl PluginRegistry {
             if let Some(folder) = linked_folder {
                 self.prepare_user_directories(&folder)?;
             }
+            Some(encoded)
+        } else {
+            None
+        };
+        // The choice is saved before the registry, so a registry that then cannot be saved leaves
+        // at most a plugin the choice names before it is registered, as one that was unlinked.
+        if let (Some(choice), Some(enabled)) = (choice, wanted) {
+            changed |= choice.set(&id, enabled, |named| known(&catalog, named))?;
+        }
+        if let Some(encoded) = encoded {
             store.replace(FILE, &encoded).map_err(storage)?;
         }
         for entry in &mut catalog.plugins {
             refresh(entry);
         }
+        self.apply_session(&mut catalog.plugins)?;
         Ok(PluginRegistryResult {
             revision: catalog.revision,
             changed,
             plugins: catalog.plugins,
         })
     }
+}
+
+/// The plugins the shared flags of `root`'s registry enable: what `default` enables until it saves
+/// a choice of its own. None on a platform that keeps no plugins, while the registry is absent,
+/// or when this build cannot use it; a registry that cannot be admitted is `InvalidData`.
+pub(super) fn shared_flags(root: &DataRoot) -> io::Result<BTreeSet<String>> {
+    let registry = match PluginRegistry::in_data_root(root) {
+        Ok(registry) => registry,
+        Err(Error::Unsupported) => return Ok(BTreeSet::new()),
+        Err(_) => return Err(io::ErrorKind::InvalidInput.into()),
+    };
+    let bytes = PrivateCache::read_existing(registry.root(), FILE, REGISTRY_LIMIT)?;
+    let catalog = decode_for_reading(registry.open_to_read(bytes), &registry.paths)
+        .map_err(|_| io::Error::from(io::ErrorKind::InvalidData))?;
+    Ok(enabled_ids(&catalog))
+}
+/// The plugins whose shared flag enables them.
+fn enabled_ids(catalog: &Catalog) -> BTreeSet<String> {
+    catalog
+        .plugins
+        .iter()
+        .filter(|entry| entry.enabled)
+        .map(|entry| entry.manifest.id.clone())
+        .collect()
+}
+/// Whether the registry still knows the plugin `id`: registered, or holding the folder it keeps
+/// for the plugin's return.
+fn known(catalog: &Catalog, id: &str) -> bool {
+    registered(catalog, id) || catalog.folders.contains_key(id)
 }
 
 fn fixed_local_volume(path: &Path) -> bool {

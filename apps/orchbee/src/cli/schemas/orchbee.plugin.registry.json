@@ -340,6 +340,7 @@
 				"invalid-identifier",
 				"invalid-path",
 				"invalid-registry",
+				"unusable-registry",
 				"manifest-unavailable",
 				"plugin-not-found",
 				"limit-exceeded",

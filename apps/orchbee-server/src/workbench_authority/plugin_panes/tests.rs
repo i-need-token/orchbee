@@ -265,7 +265,7 @@ fn admission_witness(root: PathBuf) {
         WorkbenchProtocolDocument, WorkerId,
     };
     use serde_json::json;
-    let registry = PluginRegistry::from_environment(|name| std::env::var_os(name)).unwrap();
+    let registry = PluginRegistry::from_environment(|name| std::env::var_os(name), None).unwrap();
     registry
         .mutate(PluginRegistryMutation::Link {
             path: root.join("orchbee-plugin.toml"),

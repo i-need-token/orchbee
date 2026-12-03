@@ -102,6 +102,10 @@ pub(in crate::local_worker_service) fn run(
     let deadline = started + CHECK;
     let cohort = Cohort::current(deadline)?;
     let session = Rendezvous::from_runtime_directory(runtime).map_err(io::Error::other)?;
+    // What the Session chose for itself, such as the plugins it enables, is read for it.
+    if let Ok(name) = session.session_name() {
+        orchbee_server::serve_session(name);
+    }
     let root = DataRoot::resolve(|name| std::env::var_os(name))
         .map_err(|_| io::Error::from(io::ErrorKind::NotFound))?;
     let environment = orchbee_local_runtime::environment_name();

@@ -63,8 +63,7 @@ pub(crate) fn run(command: PluginCommand, format: OutputFormat, locale: Locale) 
             "disable"
         }
     };
-    let result = PluginRegistry::from_environment(|name| std::env::var_os(name))
-        .and_then(|registry| execute(&registry, command));
+    let result = registry().and_then(|registry| execute(&registry, command));
     let (status, result, text) = match result {
         Ok(result) => (0, result.clone(), render(&result, locale)),
         Err(reason) => (
@@ -94,6 +93,13 @@ pub(crate) fn run(command: PluginCommand, format: OutputFormat, locale: Locale) 
             locale,
         ),
     }
+}
+/// The plugin store as the Session this invocation targets sees it.
+fn registry() -> Result<PluginRegistry, PluginRegistryError> {
+    PluginRegistry::from_environment(
+        |name| std::env::var_os(name),
+        crate::local_activation::target_session_name(),
+    )
 }
 fn execute(
     registry: &PluginRegistry,

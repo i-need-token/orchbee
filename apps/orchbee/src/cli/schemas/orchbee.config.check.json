@@ -153,7 +153,8 @@
 											"plugin-registry",
 											"session",
 											"tui-position",
-											"session-details"
+											"session-details",
+											"session-plugins"
 										]
 									},
 									"problem": {

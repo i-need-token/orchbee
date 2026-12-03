@@ -29,7 +29,8 @@ const fn samples_owner(record: VersionedRecord) -> &'static str {
     match record {
         VersionedRecord::PluginRegistry
         | VersionedRecord::SessionLifecycle
-        | VersionedRecord::SessionDetails => "local-runtime",
+        | VersionedRecord::SessionDetails
+        | VersionedRecord::SessionPlugins => "local-runtime",
         VersionedRecord::Machines
         | VersionedRecord::MachineSpaces
         | VersionedRecord::TuiPosition => "workbench-client",
@@ -104,6 +105,10 @@ fn every_stored_sample_opens_through_todays_opener() {
                 versioned.push((VersionedRecord::PluginRegistry, version(&bytes)));
                 open_plugin_registry(&root, &bytes)
             }
+            Some("session-plugins") => {
+                versioned.push((VersionedRecord::SessionPlugins, version(&bytes)));
+                open_session_plugins(&root, &bytes)
+            }
             _ => panic!("unknown sample {name}"),
         };
         assert!(opened, "{name} opens");
@@ -132,6 +137,22 @@ fn open_details(root: &crate::DataRoot, bytes: &[u8]) -> bool {
     crate::session_catalog::details::read(root, &session, &folder)
         .label
         .is_some()
+}
+
+/// Stores a sample of the plugins a Session enables as the choice of the Session `SCOPE` and reads
+/// it as the plugin store does, which counts only a choice it can use.
+fn open_session_plugins(root: &crate::DataRoot, bytes: &[u8]) -> bool {
+    let folder = root.sessions().join(SCOPE);
+    let _pins = create_state_directory(&folder).unwrap();
+    write_private(
+        folder.join(VersionedRecord::SessionPlugins.file_name()),
+        bytes,
+    )
+    .unwrap();
+    let session = crate::SessionName::parse(SCOPE).unwrap();
+    crate::plugins::session_plugins::saved(root, &session)
+        .unwrap()
+        .is_some_and(|enabled| !enabled.is_empty())
 }
 
 #[cfg(windows)]

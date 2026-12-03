@@ -5,13 +5,16 @@ use std::sync::atomic::Ordering;
 pub(super) fn enter_isolated_catalog() -> bool {
     const KEY: &str = "ORCHBEE_OVERLAY_SERVER_FIXTURE";
     if let Some(root) = std::env::var_os(KEY) {
-        orchbee_local_runtime::PluginRegistry::from_environment(|name| std::env::var_os(name))
-            .unwrap()
-            .mutate(orchbee_local_runtime::PluginRegistryMutation::Link {
-                path: std::path::PathBuf::from(root).join("orchbee-plugin.toml"),
-                enabled: true,
-            })
-            .unwrap();
+        orchbee_local_runtime::PluginRegistry::from_environment(
+            |name| std::env::var_os(name),
+            None,
+        )
+        .unwrap()
+        .mutate(orchbee_local_runtime::PluginRegistryMutation::Link {
+            path: std::path::PathBuf::from(root).join("orchbee-plugin.toml"),
+            enabled: true,
+        })
+        .unwrap();
         return true;
     }
     struct Root(std::path::PathBuf);

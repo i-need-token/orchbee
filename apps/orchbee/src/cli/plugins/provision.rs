@@ -11,7 +11,7 @@ use crate::{
 };
 use orchbee_local_runtime::{
     CommandFailure, CommandOutput, PluginProvisionCommand, PluginProvisionExecutor,
-    PluginProvisionFailure, PluginProvisionReport, PluginProvisionStage, PluginRegistry,
+    PluginProvisionFailure, PluginProvisionReport, PluginProvisionStage,
 };
 use std::{
     fmt::Write,
@@ -89,7 +89,7 @@ pub(super) fn run(command: PluginCommand, format: OutputFormat, locale: Locale) 
         signals,
         deadline: Instant::now() + Duration::from_millis(u64::from(timeout)),
     };
-    let result = PluginRegistry::from_environment(|name| std::env::var_os(name));
+    let result = super::registry();
     let report = match result {
         Ok(registry) => match command {
             PluginCommand::Install {

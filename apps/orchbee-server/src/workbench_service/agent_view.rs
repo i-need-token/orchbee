@@ -75,10 +75,9 @@ impl Registry {
     }
 }
 fn plugin(id: &str) -> Result<(), Failure> {
-    use orchbee_local_runtime::{PluginRegistry, plugin_identifier};
+    use orchbee_local_runtime::plugin_identifier;
     plugin_identifier(id).map_err(|_| Failure::InvalidRequest)?;
-    let registry = PluginRegistry::from_environment(|name| std::env::var_os(name))
-        .map_err(|_| Failure::SourceUnavailable)?;
+    let registry = orchbee_server::plugin_registry().map_err(|_| Failure::SourceUnavailable)?;
     plugin_from_registry(&registry, id)
 }
 fn plugin_from_registry(

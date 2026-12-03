@@ -92,6 +92,7 @@ pub fn inspect_records(root: &DataRoot, session: Option<&str>) -> Vec<RecordNoti
             VersionedRecord::Machines,
             VersionedRecord::MachineSpaces,
             VersionedRecord::SessionDetails,
+            VersionedRecord::SessionPlugins,
         ] {
             found.push((record, folder.clone(), record.file_name()));
         }

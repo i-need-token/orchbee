@@ -83,8 +83,8 @@ impl LocalTerminalService {
                 context,
                 link_catalog,
             } => {
-                let registry = PluginRegistry::from_environment(|name| std::env::var_os(name))
-                    .map_err(|_| Failure::SourceUnavailable)?;
+                let registry =
+                    orchbee_server::plugin_registry().map_err(|_| Failure::SourceUnavailable)?;
                 let intent = resolve(
                     &registry,
                     plugin_id.as_deref(),
