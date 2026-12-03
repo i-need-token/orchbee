@@ -5,7 +5,8 @@ import { useId, type ReactNode } from 'react';
 import styles from './ProjectedTerminalDisplayFailure.module.css';
 
 interface ProjectedTerminalDisplayFailureProps {
-	readonly onClose: () => void;
+	/** Closes the terminal; null where it cannot be closed from here. */
+	readonly onClose: (() => void) | null;
 	readonly onRetry: () => void;
 }
 
@@ -37,9 +38,15 @@ export function ProjectedTerminalDisplayFailure({
 					<Button data-slot='projected-terminal-display-retry' onClick={onRetry}>
 						{intl.formatMessage(projectedTerminalMessages.displayRetry)}
 					</Button>
-					<Button data-slot='projected-terminal-display-close' onClick={onClose} variant='outline'>
-						{intl.formatMessage(projectedTerminalMessages.launchClose)}
-					</Button>
+					{onClose === null ? null : (
+						<Button
+							data-slot='projected-terminal-display-close'
+							onClick={onClose}
+							variant='outline'
+						>
+							{intl.formatMessage(projectedTerminalMessages.launchClose)}
+						</Button>
+					)}
 				</div>
 			</div>
 		</section>

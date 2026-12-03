@@ -77,7 +77,8 @@ last complete draw; that draw can only overstate running work.
 A close that ends no running program does not ask. This covers every route to one Tab, the key, its
 `[x]`, and a Tab menu or group action that resolves to one Tab, the Panel route and a
 [set](#set-close) of several Tabs. A ReadOnly Client always presents the confirmation and sends
-nothing conditional.
+nothing conditional, except to close alone a child terminal with no terminal of its own, failed or
+held, which no Client controls.
 
 The Server decides, by the rules of its
 [conditional Tab and Panel Close](../../orchbee-server/docs/terminal-tab-close.md#tab-and-panel)

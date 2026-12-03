@@ -377,19 +377,23 @@ pub struct WorkbenchClientView<'a> {
     /// Whether a press on an `@machine` mark opens its level's Change machine list: where remote
     /// nodes run and every level offers Change machine.
     machine_marks: bool,
+    /// Whether the Session closes one child terminal without its Panel.
+    child_closes_alone: bool,
 }
 
-pub(crate) use crate::localization::LaunchFailure;
+pub(crate) use crate::localization::{FailedMember, LaunchFailure};
 
 /// What a held restore's placeholder paints: the Panel and Presentation its actions address, the
-/// saved directory it waits for, its keyboard focus while the Panel holds focus, and whether a
-/// restore is in flight.
+/// saved directory it waits for, its keyboard focus while the Panel holds focus, whether a
+/// restore is in flight, and whether it offers Close, which a child terminal offers only where
+/// it closes alone.
 pub(crate) struct HeldRestoreView<'a> {
     pub(crate) panel: &'a WorkbenchPanelId,
     pub(crate) presentation: &'a orchbee_workbench_protocol::TerminalPresentationId,
     pub(crate) directory: &'a orchbee_workbench_protocol::WorkbenchDirectoryPath,
     pub(crate) focused: Option<crate::localization::HeldRestoreAction>,
     pub(crate) pending: bool,
+    pub(crate) closable: bool,
 }
 
 pub(crate) use crate::localization::LaunchProfile;
@@ -461,7 +465,8 @@ impl<'a> WorkbenchClientView<'a> {
         panel: &'a super::ClientPanel,
     ) -> Option<LaunchFailure<'a>> {
         let state = self.state.as_ref()?;
-        let observed = state.selected_presentation(panel).creation_failure();
+        let selected = state.selected_presentation(panel);
+        let observed = selected.creation_failure();
         let failed = observed.is_some()
             || state.pane_by_panel(panel.panel_id()).is_some_and(|record| {
                 matches!(record.provenance(), CreateTerminalProvenance::Failed(_))
@@ -471,20 +476,30 @@ impl<'a> WorkbenchClientView<'a> {
         if !failed || self.retirement.is_some() {
             return None;
         }
+        let member = if selected.presentation_id() == panel.presentation_id() {
+            FailedMember::Main
+        } else {
+            FailedMember::Child {
+                closes_alone: self.child_closes_alone,
+            }
+        };
         // This Client's captured description names the profile; the Server fact names only
         // the executable, so a Tab created elsewhere never claims a profile identity.
         Some(match (state.launch_description(panel), observed) {
             (Some(description), _) => LaunchFailure {
                 profile: LaunchProfile::Saved(&description.profile),
                 executable: description.executable.as_deref(),
+                member,
             },
             (None, Some(observed)) => LaunchFailure {
                 profile: LaunchProfile::Unknown,
                 executable: observed.executable.as_deref(),
+                member,
             },
             (None, None) => LaunchFailure {
                 profile: LaunchProfile::Unknown,
                 executable: None,
+                member,
             },
         })
     }
@@ -500,12 +515,21 @@ impl<'a> WorkbenchClientView<'a> {
         let (directory, _) = member.held_directory()?;
         let owner = self.held_restore?;
         let presentation = member.presentation_id();
+        let closable = presentation == panel.presentation_id() || self.child_closes_alone;
+        // Focus left on a Close no longer offered rests on the first action, as the keys find it.
+        let focused = match owner.focused(presentation) {
+            crate::localization::HeldRestoreAction::Close if !closable => {
+                crate::localization::HeldRestoreAction::Retry
+            }
+            focused => focused,
+        };
         Some(HeldRestoreView {
             panel: panel.panel_id(),
             presentation,
             directory,
-            focused: (self.focus == Some(panel.panel_id())).then(|| owner.focused(presentation)),
+            focused: (self.focus == Some(panel.panel_id())).then_some(focused),
             pending: owner.pending(presentation),
+            closable,
         })
     }
     /// The Agent whose open offer to answer its routine confirmations the status line states, by
@@ -1513,6 +1537,7 @@ impl<'a> WorkbenchClientView<'a> {
             machines: None,
             new_tab_menu: false,
             machine_marks: false,
+            child_closes_alone: false,
         }
     }
 
@@ -1566,6 +1591,7 @@ impl<'a> WorkbenchClientView<'a> {
             machines: None,
             new_tab_menu: false,
             machine_marks: false,
+            child_closes_alone: false,
         }
     }
 }
@@ -2018,6 +2044,7 @@ impl WorkbenchClientUi {
                     + self.menu_agents().map_or(0, |agents| agents.len())
                     > 1,
             machine_marks: self.machine_placement_offered(),
+            child_closes_alone: self.child_terminal_actions(),
             worktree: Some(&self.worktrees.launcher),
             menu: Some(&self.menus),
             settings: Some(&self.settings),

@@ -17,11 +17,12 @@ import { useProjectedTerminalSurface } from './hooks/useProjectedTerminalSurface
  * projection of the same terminal.
  */
 export function ProjectedTerminalSurface(props: WorkbenchTerminalSurfaceProps): ReactNode {
+	const { closeTerminal } = props;
 	return (
 		<WorkbenchRenderBoundary
 			fallback={(retry) => (
 				<ProjectedTerminalDisplayFailure
-					onClose={() => props.closeTerminal('button')}
+					onClose={closeTerminal === undefined ? null : () => closeTerminal('button')}
 					onRetry={retry}
 				/>
 			)}

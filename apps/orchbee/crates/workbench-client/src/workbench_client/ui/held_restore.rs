@@ -1,7 +1,9 @@
 //! A Panel a restore held because its saved directory was unavailable shows a placeholder with
 //! Retry, Start in home folder and Close. This owner keeps the placeholder's keyboard focus, sends
 //! one restore request at a time and answers its outcome with a short notice. The Server decides
-//! whether the directory is back; this Client never retries on its own.
+//! whether the directory is back; this Client never retries on its own. Close closes the held
+//! terminal: a main terminal with its Panel, a child terminal alone, which a Session that closes no
+//! child terminal alone does not offer.
 
 use super::{ClientActionDisposition, WorkbenchClientUi};
 use crate::{
@@ -22,7 +24,8 @@ use std::time::{Duration, Instant};
 const REPLY: Duration = Duration::from_secs(30);
 /// How long an outcome notice shows.
 const NOTICE: Duration = Duration::from_secs(5);
-/// The placeholder's actions in reading order.
+/// The placeholder's actions in reading order; Close is last, so the actions without it are the
+/// others.
 const ACTIONS: [HeldRestoreAction; 3] = [
     HeldRestoreAction::Retry,
     HeldRestoreAction::StartInHome,
@@ -54,6 +57,8 @@ struct Held {
     panel_id: WorkbenchPanelId,
     presentation_id: TerminalPresentationId,
     agent_resume: bool,
+    /// Whether the held terminal is one of the Panel's child terminals.
+    child: bool,
 }
 
 /// One key the focused placeholder owns.
@@ -101,9 +106,10 @@ impl WorkbenchClientUi {
             .clone();
         let held = self.held(&panel)?;
         let keys = keys(input)?;
+        let actions = self.held_actions(&held);
         for key in keys {
             let current = self.held_restore.focused(&held.presentation_id);
-            let index = ACTIONS
+            let index = actions
                 .iter()
                 .position(|action| *action == current)
                 .unwrap_or(0);
@@ -112,14 +118,14 @@ impl WorkbenchClientUi {
                     let step = if matches!(key, Key::Next) {
                         1
                     } else {
-                        ACTIONS.len() - 1
+                        actions.len() - 1
                     };
-                    let action = ACTIONS[(index + step) % ACTIONS.len()];
+                    let action = actions[(index + step) % actions.len()];
                     self.held_restore.focus = Some((held.presentation_id.clone(), action));
                     self.held_restore.changed = true;
                 }
                 Key::Activate => {
-                    let _disposition = self.run_held_restore(&panel, current);
+                    let _disposition = self.run_held_restore(&panel, actions[index]);
                     break;
                 }
             }
@@ -132,9 +138,10 @@ impl WorkbenchClientUi {
         &mut self,
         target: &HeldRestoreTarget,
     ) -> ClientActionDisposition {
-        let current = self
-            .held(&target.panel)
-            .is_some_and(|held| held.presentation_id == target.presentation);
+        let current = self.held(&target.panel).is_some_and(|held| {
+            held.presentation_id == target.presentation
+                && self.held_actions(&held).contains(&target.action)
+        });
         if !current {
             return ClientActionDisposition::KeepNavigator;
         }
@@ -150,8 +157,15 @@ impl WorkbenchClientUi {
         let directory = match action {
             HeldRestoreAction::Retry => WorkbenchRestoreDirectory::Saved,
             HeldRestoreAction::StartInHome => WorkbenchRestoreDirectory::Home,
-            // Close is the ordinary Panel close of this Panel.
+            // Close is the ordinary Panel close of this Panel for its main terminal, and closes a
+            // child terminal alone, as its own Close child terminal does.
             HeldRestoreAction::Close => {
+                let Some(held) = self.held(panel) else {
+                    return ClientActionDisposition::KeepNavigator;
+                };
+                if !self.held_actions(&held).contains(&action) {
+                    return ClientActionDisposition::KeepNavigator;
+                }
                 let focused = |ui: &Self| {
                     ui.state
                         .as_ref()
@@ -163,8 +177,21 @@ impl WorkbenchClientUi {
                         super::held_intent::StructureAction::FocusPanel(panel.clone()),
                     );
                 }
-                return if focused(self) {
-                    self.request_panel_close_confirmation()
+                if !focused(self) {
+                    return ClientActionDisposition::KeepNavigator;
+                }
+                if !held.child {
+                    return self.request_panel_close_confirmation();
+                }
+                return if self
+                    .request_close_from_intent(
+                        super::held_intent::CloseRequestIntent::CloseFocusedChild(
+                            held.presentation_id,
+                        ),
+                    )
+                    .accepted()
+                {
+                    ClientActionDisposition::DismissNavigator
                 } else {
                     ClientActionDisposition::KeepNavigator
                 };
@@ -279,6 +306,16 @@ impl WorkbenchClientUi {
         self.command_notice.set(Some((notice, now + NOTICE)));
     }
 
+    /// The actions `held`'s placeholder offers: all of them, except Close for a child terminal
+    /// where the Session closes no child terminal alone.
+    fn held_actions(&self, held: &Held) -> &'static [HeldRestoreAction] {
+        if held.child && !self.child_terminal_actions() {
+            &ACTIONS[..ACTIONS.len() - 1]
+        } else {
+            &ACTIONS
+        }
+    }
+
     /// The hold of `panel` in the active Tab, while this Client may act on it.
     fn held(&self, panel: &WorkbenchPanelId) -> Option<Held> {
         if self.retirement_failure.is_some() {
@@ -302,6 +339,7 @@ impl WorkbenchClientUi {
             panel_id: panel.panel_id().clone(),
             presentation_id: member.presentation_id().clone(),
             agent_resume,
+            child: member.presentation_id() != panel.presentation_id(),
         })
     }
 }

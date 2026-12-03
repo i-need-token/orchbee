@@ -1,9 +1,9 @@
 //! The placeholder of a Panel a restore held because its saved directory was unavailable: its
-//! title, the saved directory, and the Retry, Start in home folder and Close buttons. Buttons that
-//! no longer fit beside the previous one move to the next row; a button that fits nowhere is not
-//! painted and so cannot be clicked. The focused button shows its focus only while the Panel owns
-//! keyboard input, so a sidebar, navigator or overlay that holds the keys is the only region
-//! showing focus.
+//! title, the saved directory, and the Retry, Start in home folder and Close buttons, Close where
+//! the held terminal closes from here. Buttons that no longer fit beside the previous one move to
+//! the next row; a button that fits nowhere is not painted and so cannot be clicked. The focused
+//! button shows its focus only while the Panel owns keyboard input, so a sidebar, navigator or
+//! overlay that holds the keys is the only region showing focus.
 
 use super::controls::{
     ActionKind, ActionSpec, Availability, CheckedState, ControlSurface, CurrentState, FocusState,
@@ -61,6 +61,9 @@ pub(super) fn render(
     let mut row = area.y.saturating_add(text_rows).saturating_add(1);
     let mut column = area.x;
     for action in ACTIONS {
+        if action == HeldRestoreAction::Close && !held.closable {
+            continue;
+        }
         let target = InteractionTarget::HeldRestore(HeldRestoreTarget {
             panel: held.panel.clone(),
             presentation: held.presentation.clone(),

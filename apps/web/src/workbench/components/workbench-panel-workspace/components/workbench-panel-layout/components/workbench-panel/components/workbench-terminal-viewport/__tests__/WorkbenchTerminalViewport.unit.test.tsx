@@ -77,6 +77,15 @@ function TestTerminalSurface({
 	return <textarea aria-label='Terminal input' />;
 }
 
+/** A surface whose terminal failed to start, which offers Close in its place. */
+function FailedTerminalSurface({ closeTerminal }: WorkbenchTerminalSurfaceProps): React.ReactNode {
+	return closeTerminal === undefined ? null : (
+		<button onClick={() => closeTerminal('button')} type='button'>
+			Close
+		</button>
+	);
+}
+
 function createView(actionRuntime: ActionRuntime): WorkbenchPanelWorkspaceView {
 	return {
 		actionRuntime,
@@ -140,6 +149,75 @@ describe('WorkbenchTerminalViewport', () => {
 
 		rendered.unmount();
 		actionRuntime.dispose();
+	});
+
+	it('closes the terminal a failed surface shows: a child alone, the main terminal with its Panel', () => {
+		const child: TerminalPresentation = {
+			...terminal,
+			presentationId: terminalPresentationId('child-1'),
+			title: 'Child 1',
+		};
+		// A child never closes the Panel; where it cannot close alone, nothing offers Close.
+		const cases = [
+			{
+				canCloseChildTerminal: false,
+				expected: { childCloses: [], offered: true, panelCloses: [['panel-1', 'button']] },
+				role: 'primary',
+				shown: terminal,
+			},
+			{
+				canCloseChildTerminal: true,
+				expected: {
+					childCloses: [['panel-1', child.presentationId]],
+					offered: true,
+					panelCloses: [],
+				},
+				role: 'child',
+				shown: child,
+			},
+			{
+				canCloseChildTerminal: false,
+				expected: { childCloses: [], offered: false, panelCloses: [] },
+				role: 'child',
+				shown: child,
+			},
+		] as const;
+		for (const { canCloseChildTerminal, expected, role, shown } of cases) {
+			const actionRuntime = new ActionRuntime();
+			const closeActiveTerminal = vi.fn<WorkbenchPanelWorkspaceView['closeActiveTerminal']>();
+			const closeChildTerminal = vi.fn<WorkbenchPanelWorkspaceView['closeChildTerminal']>();
+			const rendered = render(
+				<OrchbeeI18nProvider locale='en-US'>
+					<WorkbenchTerminalViewport
+						displayed
+						layer={layer}
+						layoutSettled
+						panelId='panel-1'
+						terminal={shown}
+						terminalAutoFocusAllowed
+						terminalFocusRequest={null}
+						terminalRole={role}
+						terminalSurface={FailedTerminalSurface}
+						view={{
+							...createView(actionRuntime),
+							canCloseChildTerminal,
+							closeActiveTerminal,
+							closeChildTerminal,
+						}}
+					/>
+				</OrchbeeI18nProvider>,
+			);
+			const close = screen.queryByRole('button', { name: 'Close' });
+			close?.click();
+
+			expect({
+				childCloses: closeChildTerminal.mock.calls,
+				offered: close !== null,
+				panelCloses: closeActiveTerminal.mock.calls,
+			}).toEqual(expected);
+			rendered.unmount();
+			actionRuntime.dispose();
+		}
 	});
 
 	it('restores the same terminal input focus after Clear closes the product context menu', async () => {

@@ -88,10 +88,12 @@ export interface WorkbenchTerminalSurfaceProps {
 		provider: WorkbenchTerminalActionContextProvider,
 	) => ActionDisposable;
 	/**
-	 * Closes this surface's Panel as the Panel's own Close does, which closes the Tab when the Panel
-	 * is its last. A surface that cannot show a terminal offers it.
+	 * Closes the terminal this surface shows, which a surface that cannot show it offers: a main
+	 * terminal closes its Panel as the Panel's own Close does, which closes the Tab when the Panel is
+	 * its last, and a child terminal closes alone, as its bottom bar item's close does. Absent for a
+	 * child terminal where the Session closes no child terminal alone.
 	 */
-	readonly closeTerminal: (source: ActionInvocationSource) => void;
+	readonly closeTerminal?: ((source: ActionInvocationSource) => void) | undefined;
 	/** Opens a new Tab as the Workbench's New Tab does. */
 	readonly createTab: (source: ActionInvocationSource) => void;
 	/**

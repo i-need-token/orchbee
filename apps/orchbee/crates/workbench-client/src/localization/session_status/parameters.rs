@@ -201,6 +201,17 @@ pub(crate) enum NoticeContext {
 pub(crate) struct LaunchFailure<'a> {
     pub(crate) profile: LaunchProfile<'a>,
     pub(crate) executable: Option<&'a str>,
+    pub(crate) member: FailedMember,
+}
+
+/// Which terminal of its Panel failed, which decides what replaces or closes it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum FailedMember {
+    /// The Panel's main terminal, which a new Tab replaces.
+    Main,
+    /// A child terminal, which a new child terminal replaces; `closes_alone` while the Session
+    /// closes one child terminal without its Panel.
+    Child { closes_alone: bool },
 }
 
 /// Display-only profile description for a failed terminal launch.

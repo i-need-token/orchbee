@@ -106,7 +106,7 @@ impl Locale {
         self,
         failure: crate::localization::LaunchFailure<'_>,
     ) -> String {
-        use crate::localization::LaunchProfile;
+        use crate::localization::{FailedMember, LaunchProfile};
         let name = match (self, failure.profile) {
             (_, LaunchProfile::Saved(profile)) => self.launch_profile_label(profile),
             (Self::EnUs, LaunchProfile::Unknown) => "Unknown".into(),
@@ -118,12 +118,38 @@ impl Locale {
             (Self::EnUs, None) => "The configured shell could not be started. Check its launch profile and working directory.".into(),
             (Self::ZhCn, None) => "无法启动所配置的 Shell。请检查启动配置和工作目录。".into(),
         };
+        // A child terminal is replaced and closed on its own; closing its Tab would end the main
+        // terminal with it.
+        let next = match (self, failure.member) {
+            (Self::EnUs, FailedMember::Main) => {
+                "Create a new tab with that profile, or close this failed tab."
+            }
+            (Self::ZhCn, FailedMember::Main) => "再用该配置新建标签页。也可以关闭此失败标签页。",
+            (Self::EnUs, FailedMember::Child { closes_alone: true }) => {
+                "Start a new child terminal with that profile, or close this failed child terminal."
+            }
+            (Self::ZhCn, FailedMember::Child { closes_alone: true }) => {
+                "再用该配置新建子终端。也可以关闭此失败子终端。"
+            }
+            (
+                Self::EnUs,
+                FailedMember::Child {
+                    closes_alone: false,
+                },
+            ) => "Start a new child terminal with that profile.",
+            (
+                Self::ZhCn,
+                FailedMember::Child {
+                    closes_alone: false,
+                },
+            ) => "再用该配置新建子终端。",
+        };
         match self {
             Self::EnUs => format!(
-                "Terminal creation failed\nLaunch profile: {name}\n\n{reason}\n\nOpen Settings → Launch profiles to repair or choose a profile. Create a new tab with that profile, or close this failed tab."
+                "Terminal creation failed\nLaunch profile: {name}\n\n{reason}\n\nOpen Settings → Launch profiles to repair or choose a profile. {next}"
             ),
             Self::ZhCn => format!(
-                "终端创建失败\n启动配置：{name}\n\n{reason}\n\n打开设置 → 启动配置，修复或选择要使用的配置，再用该配置新建标签页。也可以关闭此失败标签页。"
+                "终端创建失败\n启动配置：{name}\n\n{reason}\n\n打开设置 → 启动配置，修复或选择要使用的配置，{next}"
             ),
         }
     }

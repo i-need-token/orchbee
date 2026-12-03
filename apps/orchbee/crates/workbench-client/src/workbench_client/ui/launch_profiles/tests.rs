@@ -295,7 +295,7 @@ fn failed_default_and_one_shot_launches_keep_their_exact_created_presentation_de
 
 #[test]
 fn unknown_launch_profile_is_distinct_from_the_known_unnamed_profile_in_both_locales() {
-    use crate::localization::{LaunchFailure, LaunchProfileName};
+    use crate::localization::{FailedMember, LaunchFailure, LaunchProfileName};
     use crate::workbench_client::LaunchProfile;
     for (locale, unknown_name, obsolete_guidance) in [
         (
@@ -310,10 +310,12 @@ fn unknown_launch_profile_is_distinct_from_the_known_unnamed_profile_in_both_loc
         let unknown = locale.terminal_launch_failure(LaunchFailure {
             profile: LaunchProfile::Unknown,
             executable: None,
+            member: FailedMember::Main,
         });
         let known = locale.terminal_launch_failure(LaunchFailure {
             profile: LaunchProfile::Saved(&LaunchProfileName::SystemShell),
             executable: None,
+            member: FailedMember::Main,
         });
         assert!(unknown.contains(unknown_name));
         assert!(!unknown.contains(system_name));

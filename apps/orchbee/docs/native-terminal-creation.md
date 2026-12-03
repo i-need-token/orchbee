@@ -162,7 +162,9 @@ steps. It displays effective Settings and copy-mode bindings; invoking copy mode
 diagnostic text through the existing bounded clipboard queue. Its exact pane identity fences queued
 delivery, and leaving the failed selection cancels undispatched copies. Repairing a launch profile
 or selecting a working default lets the user create directly from this page, including when it is
-the only Tab. Close keeps its existing confirmation path.
+the only Tab. Close keeps its existing confirmation path. A failed child terminal's page names a new
+child terminal and closing that child, which closes it alone, never its Tab or Panel; where the
+Session closes no child terminal alone, it names no close.
 
 ## TUI held restores
 
@@ -180,8 +182,9 @@ Retry while the directory is still missing shows "Couldn't find the folder."; St
 folder for a Panel whose Agent conversation was waiting shows "Couldn't resume the Agent
 conversation."; any other refusal shows "Couldn't start the terminal.". A failed launch then shows
 the ordinary failed
-page. Close is the ordinary Panel close, with its confirmation path. Nothing retries
-automatically. The [checkpoint owner](../../orchbee-server/docs/workbench-checkpoint.md#held-restore)
+page. For a main terminal Close is the ordinary Panel close, with its confirmation path; for a child
+terminal it closes that child alone, as Close child terminal does, and a Session that closes no
+child terminal alone shows no Close. Nothing retries automatically. The [checkpoint owner](../../orchbee-server/docs/workbench-checkpoint.md#held-restore)
 owns what the hold keeps.
 
 ## Executable names

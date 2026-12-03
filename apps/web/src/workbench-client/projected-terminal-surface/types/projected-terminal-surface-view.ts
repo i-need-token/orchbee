@@ -34,7 +34,8 @@ export interface ProjectedTerminalSurfaceView {
 	readonly terminalOutcome: ProjectedTerminalOutcome | null;
 	approvePaste(): void;
 	cancelPaste(): void;
-	closeTerminal(): void;
+	/** Closes the terminal this surface shows; null where it cannot be closed from here. */
+	readonly closeTerminal: (() => void) | null;
 	createTab(): void;
 	/** Starts a held restore's terminal; null where this surface cannot. */
 	readonly restoreTerminal: ((directory: 'home' | 'saved') => Promise<void>) | null;

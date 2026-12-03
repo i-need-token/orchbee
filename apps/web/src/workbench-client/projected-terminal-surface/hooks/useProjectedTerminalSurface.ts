@@ -484,7 +484,7 @@ export function useProjectedTerminalSurface(
 	return {
 		approvePaste: () => settlePasteReview(true),
 		cancelPaste: () => settlePasteReview(false),
-		closeTerminal: () => closeTerminal?.('button'),
+		closeTerminal: closeTerminal === undefined ? null : () => closeTerminal('button'),
 		connectionStatus,
 		controlPresentation,
 		createTab: () => createTab?.('button'),

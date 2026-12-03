@@ -7,7 +7,8 @@ import styles from './ProjectedTerminalLaunchFailure.module.css';
 
 interface ProjectedTerminalLaunchFailureProps {
 	readonly failure: ProjectedTerminalLaunchFailureView;
-	readonly onClose: () => void;
+	/** Closes the terminal; null where it cannot be closed from here. */
+	readonly onClose: (() => void) | null;
 	readonly onCreateTab: () => void;
 	/** Starts a held restore's terminal; null where this surface cannot. */
 	readonly onRestore: ((directory: 'home' | 'saved') => Promise<void>) | null;
@@ -69,13 +70,15 @@ export function ProjectedTerminalLaunchFailure({
 								</Button>
 							</>
 						)}
-						<Button
-							data-slot='projected-terminal-held-restore-close'
-							onClick={onClose}
-							variant='outline'
-						>
-							{intl.formatMessage(projectedTerminalMessages.launchClose)}
-						</Button>
+						{onClose === null ? null : (
+							<Button
+								data-slot='projected-terminal-held-restore-close'
+								onClick={onClose}
+								variant='outline'
+							>
+								{intl.formatMessage(projectedTerminalMessages.launchClose)}
+							</Button>
+						)}
 					</div>
 				</div>
 			</section>
@@ -113,9 +116,11 @@ export function ProjectedTerminalLaunchFailure({
 					<Button data-slot='projected-terminal-launch-new-tab' onClick={onCreateTab}>
 						{intl.formatMessage(projectedTerminalMessages.newTab)}
 					</Button>
-					<Button data-slot='projected-terminal-launch-close' onClick={onClose} variant='outline'>
-						{intl.formatMessage(projectedTerminalMessages.launchClose)}
-					</Button>
+					{onClose === null ? null : (
+						<Button data-slot='projected-terminal-launch-close' onClick={onClose} variant='outline'>
+							{intl.formatMessage(projectedTerminalMessages.launchClose)}
+						</Button>
+					)}
 				</div>
 			</div>
 		</section>

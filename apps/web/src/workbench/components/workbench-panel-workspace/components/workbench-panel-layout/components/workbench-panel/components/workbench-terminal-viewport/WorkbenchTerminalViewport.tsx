@@ -9,7 +9,10 @@ import {
 } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import type { TerminalTabPresentationLayer } from '../../../../../../types/terminal-tab-presentation-layer';
-import type { WorkbenchTerminalSurface } from '../../../../../../../../types/workbench-terminal-surface';
+import type {
+	WorkbenchTerminalSurface,
+	WorkbenchTerminalSurfaceProps,
+} from '../../../../../../../../types/workbench-terminal-surface';
 import type { WorkbenchTerminalFocusRequest } from '../../../../../../../../model/resolveWorkbenchFocusTarget';
 import { buildWorkbenchPanelMenuEntries } from '../../utils/buildWorkbenchPanelMenuEntries';
 import { useWorkbenchTerminalContextMenu } from './hooks/useWorkbenchTerminalContextMenu';
@@ -91,6 +94,13 @@ export function WorkbenchTerminalViewport({
 					{ id: 'terminal-product-actions', kind: 'separator' },
 					...panelEntries,
 				];
+	// A failed child terminal's Close closes that child alone, never the main terminal with its Panel.
+	let closeTerminal: WorkbenchTerminalSurfaceProps['closeTerminal'];
+	if (terminalRole === 'primary') {
+		closeTerminal = (source) => view.closeActiveTerminal(panelId, source);
+	} else if (view.canCloseChildTerminal) {
+		closeTerminal = () => view.closeChildTerminal(panelId, terminal.presentationId);
+	}
 
 	return (
 		<ContextMenu
@@ -141,7 +151,7 @@ export function WorkbenchTerminalViewport({
 								: 0
 						}
 						bindActionContextProvider={terminalActions.bindActionContextProvider}
-						closeTerminal={(source) => view.closeActiveTerminal(panelId, source)}
+						closeTerminal={closeTerminal}
 						createTab={view.createTerminalTab}
 						openFile={
 							openTerminalFile === undefined

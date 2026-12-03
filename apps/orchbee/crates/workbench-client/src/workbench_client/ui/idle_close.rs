@@ -6,13 +6,14 @@
 //! the close goes on as a confirmed one; when the Server answers that the user must confirm, the
 //! armed confirmation presents. A set of several Tabs asks the same way with one conditional Start
 //! of the whole set. The rules are the Server's; see `docs/native-tab-close-sets.md`. A ReadOnly
-//! Client always presents the confirmation and sends nothing.
+//! Client always presents the confirmation and sends nothing, except for the close of a child
+//! terminal alone that has no terminal of its own, failed or held, which no Client controls.
 
 use super::{ActionBuildError, WorkbenchClientUi};
 use crate::workbench_client::mailbox::{CloseAdmissionError, MutationAdmissionError};
 use crate::workbench_state::{
-    CloseConfirmationToken, ControllerMode, OPERATION_TOTAL, PanelCloseConfirmationToken,
-    WorkbenchClientState,
+    ClientPhaseKind, CloseConfirmationToken, ControllerMode, OPERATION_TOTAL,
+    PanelCloseConfirmationToken, WorkbenchClientState,
 };
 use std::sync::Arc;
 
@@ -26,13 +27,18 @@ impl WorkbenchClientUi {
     /// Asks the Server whether the just-opened confirmation of `target` may close unasked, keeping
     /// it hidden until the answer. A close the Client cannot send presents the confirmation.
     pub(super) fn begin_idle_close(&mut self, target: Target) {
-        let controlling = self.state.as_ref().is_some_and(|state| {
+        let asks = self.state.as_ref().is_some_and(|state| {
             matches!(
                 state.controller_mode(),
                 Some(ControllerMode::Controlling(_))
-            )
+            ) || (matches!(target, Target::Panel(_))
+                && state.phase_kind() == ClientPhaseKind::SelectedWithoutAttachment
+                && state
+                    .view()
+                    .panel_close_confirmation()
+                    .is_some_and(|confirmation| confirmation.child().is_some()))
         });
-        if !self.idle_close || !controlling {
+        if !self.idle_close || !asks {
             return;
         }
         let Some(deadline) = self.clock.now().checked_add(OPERATION_TOTAL) else {
