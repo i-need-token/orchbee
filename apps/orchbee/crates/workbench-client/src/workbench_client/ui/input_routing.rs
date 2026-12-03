@@ -262,6 +262,7 @@ impl WorkbenchClientUi {
             }
             SurfaceAction::Layout(LayoutAction::Divider { .. }) => None,
             SurfaceAction::Presentation(target) => Some(self.activate_drawn_presentation(target)),
+            SurfaceAction::ChildCreate(target) => Some(self.create_drawn_child(target)),
             SurfaceAction::HeldRestore(target) => Some(self.activate_held_restore(target)),
             SurfaceAction::PopupClose(target) => accepted(self.activate_drawn_popup_close(target)),
         }

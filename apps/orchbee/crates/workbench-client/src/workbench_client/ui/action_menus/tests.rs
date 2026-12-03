@@ -288,6 +288,56 @@ fn activate_row(ui: &mut WorkbenchClientUi, token: MenuToken, row: usize) {
     ui.activate_action_menu_row(&source, token, row);
 }
 
+/// A click on a split row's `▸`.
+fn activate_mark(ui: &mut WorkbenchClientUi, token: MenuToken, row: usize) {
+    ui.drive_action_menu();
+    let Some(source) = ui.view().action_menu().map(|menu| menu.source.clone()) else {
+        return;
+    };
+    ui.activate_action_menu_control(&source, token, MenuControl::OpenSubmenu(row));
+}
+
+/// New Tab is a command as well as a submenu: Enter or a click on the row starts a Tab with the
+/// default profile, while Right or a click on its `▸` opens the choices.
+#[test]
+fn split_new_tab_row_runs_on_enter_or_click_and_opens_on_right_or_its_mark() {
+    use crate::client_view::{KeyCode, KeyEvent, Modifiers};
+
+    for (route, opens) in [
+        ("Enter", false),
+        ("click", false),
+        ("Right", true),
+        ("mark", true),
+    ] {
+        let (mut ui, _, _, _) = tests::ready::ready_ui();
+        assert!(ui.open_action_menu(MenuTarget::Global, None, false));
+        arm(&mut ui);
+        ui.menus.menu.select_action(MenuAction::TabCreation);
+        let token = arm(&mut ui);
+        let row = action_row(&ui, MenuAction::TabCreation);
+        match route {
+            "Enter" => ui.capture_action_menu_key(KeyEvent::press(KeyCode::Enter, Modifiers::NONE)),
+            "Right" => ui.capture_action_menu_key(KeyEvent::press(KeyCode::Right, Modifiers::NONE)),
+            "click" => activate_row(&mut ui, token, row),
+            _ => activate_mark(&mut ui, token, row),
+        }
+        let taken = ui.take_action_menu_action(false);
+        if opens {
+            assert_eq!(taken, None, "{route}");
+            assert!(
+                matches!(
+                    ui.view().action_menu().unwrap().source,
+                    MenuTarget::TabCreate(_)
+                ),
+                "{route}"
+            );
+        } else {
+            assert_eq!(taken, Some(ClientAction::CreateTab.into()), "{route}");
+            assert!(ui.view().action_menu().is_none(), "{route}");
+        }
+    }
+}
+
 #[test]
 fn global_menu_groups_existing_tab_panel_workspace_and_client_actions_and_dispatches_them() {
     use crate::client_view::PanelDirection as Direction;
@@ -814,7 +864,7 @@ fn first_geometry_block_refuses_but_an_admitted_child_resumes_with_parent_state(
     assert!(ui.open_action_menu(MenuTarget::Global, Some((7, 4).into()), false));
     let token = arm(&mut ui);
     let child_row = action_row(&ui, MenuAction::TabCreation);
-    activate_row(&mut ui, token, child_row);
+    activate_mark(&mut ui, token, child_row);
     assert_eq!(ui.take_action_menu_action(false), None);
     assert_eq!(ui.menus.parent_count(), 1);
     arm(&mut ui);

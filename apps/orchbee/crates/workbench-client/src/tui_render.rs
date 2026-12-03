@@ -102,7 +102,7 @@ mod presentation_selector;
 mod recovery;
 mod selection;
 mod sessions;
-mod terminal_title_row;
+mod sole_tab_child;
 pub use agent_sidebar::render_width_preview;
 pub use divider_resize::render_divider_preview;
 pub use tabs::render_tab_drag_preview;
@@ -1616,16 +1616,20 @@ fn render_native_workbench(
     }
     // The Mobile tier's bar stands for the strip and its end controls.
     if areas.tier != ViewportTier::Mobile {
-        let sole = active_tab
+        let sole_child = active_tab
             .as_ref()
-            .filter(|_| native.tab_count() == 1 && !native.no_current_workspace());
-        if let Some(title) = sole.and_then(|tab| {
-            terminal_title(tab, native, locale, client_view.machines.working_frame())
-        }) {
-            terminal_title_row::paint(frame, tabs_area, title, locale, theme, hits);
-        } else {
-            render_tab_strip(frame, tabs_area, native, client_view, locale, theme, hits);
-        }
+            .filter(|_| native.tab_count() == 1 && !native.no_current_workspace())
+            .and_then(|tab| sole_tab_child(tab, native));
+        render_tab_strip(
+            frame,
+            tabs_area,
+            native,
+            client_view,
+            locale,
+            theme,
+            hits,
+            sole_child,
+        );
     }
     if let Some(selector) = strip_selector
         .as_ref()
@@ -2206,6 +2210,10 @@ fn render_raster(
     }
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the only Tab's child controls join the strip's own inputs"
+)]
 fn render_tab_strip(
     frame: &mut Frame<'_>,
     tabs_area: Rect,
@@ -2214,6 +2222,7 @@ fn render_tab_strip(
     locale: Locale,
     theme: &Theme,
     hits: &mut HitMapBuilder,
+    sole_child: Option<sole_tab_child::SoleTabChild>,
 ) {
     let machines = &view.machines;
     let text = locale.shell();
@@ -2233,8 +2242,19 @@ fn render_tab_strip(
         (Some(_), None) => 4,
         (None, _) => 0,
     };
+    // The only Tab's `[+ Child terminal]` and `[v]` follow `[+]` and `[v]`.
+    let sole_child =
+        sole_child.filter(|child| child.fits(strip.width, create_width, locale, theme));
+    let child_width = sole_child
+        .as_ref()
+        .map_or(0, |child| child.width(locale, theme));
 
-    let tab_area = Rect::new(strip.x, strip.y, strip.width - create_width, strip.height);
+    let tab_area = Rect::new(
+        strip.x,
+        strip.y,
+        strip.width - create_width - child_width,
+        strip.height,
+    );
     frame
         .buffer_mut()
         .set_style(strip, theme.style(Role::SurfaceStrip));
@@ -2368,7 +2388,7 @@ fn render_tab_strip(
         )
     };
     if let Some(target) = tab_source {
-        let start = (create_offset + create_width).min(strip.width);
+        let start = (create_offset + create_width + child_width).min(strip.width);
         let blank = Rect::new(strip.x + start, strip.y, strip.width - start, strip.height);
         hits.record_interaction(
             HitLayer::Foreground,
@@ -2379,7 +2399,12 @@ fn render_tab_strip(
         );
     }
     let controls_width = if menu_target.is_some() { 6 } else { 3 };
-    let offset = create_offset.min(strip.width.saturating_sub(controls_width));
+    let offset = create_offset.min(
+        strip
+            .width
+            .saturating_sub(controls_width)
+            .saturating_sub(child_width),
+    );
     if let Some(target) = create_target {
         render_tab_create_control(
             frame,
@@ -2389,6 +2414,7 @@ fn render_tab_strip(
             PrimaryContract::ActivateOnRelease,
             controls::IconActionGlyph::Add,
             tabs::create_tooltip(view, locale, theme),
+            true,
             theme,
         );
     }
@@ -2402,7 +2428,18 @@ fn render_tab_strip(
             PrimaryContract::Specialized,
             controls::IconActionGlyph::Down,
             tabs::create_menu_tooltip(locale),
+            true,
             theme,
+        );
+    }
+    if let Some(child) = sole_child {
+        let x = strip.x + offset + controls_width + 1;
+        child.paint(
+            frame,
+            Rect::new(x, strip.y, strip.right().saturating_sub(x), 1),
+            locale,
+            theme,
+            hits,
         );
     }
 }
@@ -2410,7 +2447,7 @@ fn render_tab_strip(
 /// One of the Tab strip's creation controls, `[+]` or `[v]`, with its hover, tooltip and target.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the two controls differ in target, contract, glyph and tooltip"
+    reason = "the controls differ in target, contract, glyph, tooltip and availability"
 )]
 fn render_tab_create_control(
     frame: &mut Frame<'_>,
@@ -2420,12 +2457,17 @@ fn render_tab_create_control(
     primary: PrimaryContract,
     glyph: controls::IconActionGlyph,
     tooltip: crate::tui_hit_map::TooltipContent,
+    enabled: bool,
     theme: &Theme,
 ) {
     let Some(rect) = controls::icon_action_rect(frame.area(), offered) else {
         return;
     };
-    let spec = InteractionSpec::enabled(primary);
+    let spec = if enabled {
+        InteractionSpec::enabled(primary)
+    } else {
+        InteractionSpec::disabled(primary)
+    };
     let pointer = tabs::pointer_presentation(hits.projected_pointer(
         HitLayer::Foreground,
         rect,
@@ -2439,7 +2481,11 @@ fn render_tab_create_control(
         controls::IconActionSpec::new(
             glyph,
             controls::ControlSurface::Strip,
-            controls::Availability::Enabled,
+            if enabled {
+                controls::Availability::Enabled
+            } else {
+                controls::Availability::Disabled
+            },
             pointer,
         ),
         theme,
@@ -3150,35 +3196,19 @@ fn clear_crossing_wide_buffer_cells(buffer: &mut ratatui::buffer::Buffer, area: 
     }
 }
 
-/// Project what the sole Tab's strip needs before laying out its hit targets.
-fn terminal_title<'a>(
-    tab: &'a ClientTabView<'a>,
-    native: &WorkbenchClientView<'a>,
-    locale: Locale,
-    working_frame: usize,
-) -> Option<terminal_title_row::Title<'a>> {
+/// The only Tab's focused Panel, which its strip's child controls address.
+fn sole_tab_child(
+    tab: &ClientTabView<'_>,
+    native: &WorkbenchClientView<'_>,
+) -> Option<sole_tab_child::SoleTabChild> {
     let panel = tab.panel(tab.active_panel()?)?;
     let selected = native.selected_presentation(panel);
-    let report = native.presentation_report(panel, selected);
-    let name = native.presentation_label(panel, selected, locale);
-    let name = if selected.presentation_id() == panel.presentation_id() {
-        name
-    } else {
-        let primary = native.presentation_label(panel, panel.primary(), locale);
-        format!("{primary} › {name}").into()
-    };
-    let child_target = panel
-        .presentation_index(selected.presentation_id())
-        .and_then(|index| native.drawn_presentation_target(panel, index));
-    Some(terminal_title_row::Title {
-        name,
-        state: panel_reports::agent_state(report),
-        provider: panel_reports::provider(report),
-        tab: tab.tab_id(),
-        tab_create: native.tab_create_target(),
-        child_target,
+    let target = native
+        .drawn_presentation_target(panel, panel.presentation_index(selected.presentation_id())?)?;
+    Some(sole_tab_child::SoleTabChild {
+        target,
         full: !panel.can_add_child(),
-        working_frame,
+        menu: native.child_menu(),
     })
 }
 

@@ -442,12 +442,13 @@ Right-clicking the Tab-strip `+` lists the saved launch profiles and the Agents 
 Tab, unless a single profile is all it would hold. The profile menu
 retains the same exact `DrawnTabCreate` context proof. See [Tab menus](native-tab-groups.md#pointer-arrangement-and-menu-navigation).
 
-With one Tab, the horizontal strip instead names the focused Panel's shown terminal and Agent,
-when present, as `main › child` while a child shows. Terminals are named as in leaf titles, so two
-children running one shell both read, for example, `Zsh`, and the `[n/m]` position tells them
-apart. The strip offers **+ Child terminal** and
-**+ Tab** through their creation menus. A right
-press on the shown name opens the Tab menu. Two or more Tabs use the usual strip. Mobile uses
+With one Tab, the strip follows its `+` and `[v]` with **+ Child terminal** and a `[v]` of its
+own for the focused Panel's shown terminal, as the GUI strip does. A release on
+**+ Child terminal** starts a child terminal with the default launch profile, and a press on its
+`[v]`, or a right press on either, opens the Panel menu's New child terminal submenu below it; the
+`[v]` is painted only while that menu holds more than one row. At sixteen children both stay,
+dimmed, with the full-Panel reason as their tooltip. They give way first: a strip that could not
+keep twelve cells for the Tab beside them omits them, and a second Tab removes them. Mobile uses
 the existing vertical Tab list and reaches child actions through Actions.
 
 Tab-create gestures cancel on changed identity, geometry, covering capture, released pointer
@@ -462,7 +463,7 @@ menus. These controls own no new business state, terminal identity or persistenc
 The unified sidebar joins the existing eligible Agent projection to exact owners.
 A Workspace groups its Agent rows by Panel in canonical Tab and Panel order. Each group opens its
 main terminal. If that terminal runs no Agent, the terminal mark `>` (`$` in ASCII) and its name
-stand for it; the one-Tab strip and a Panel's terminal list mark such a terminal the same way. Sub-Agents
+stand for it; a Panel's terminal list marks such a terminal the same way. Sub-Agents
 sit one level deeper. The main row's state cell becomes a disclosure on hover or keyboard focus.
 A folded main row shows its sub-Agents' glyphs in urgency order. A folded Workspace gives each
 main a line, with the sub-Agents after a `│` divider. Wrapped glyphs align after the divider.

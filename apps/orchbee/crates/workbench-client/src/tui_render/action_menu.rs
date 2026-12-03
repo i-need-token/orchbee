@@ -1358,6 +1358,7 @@ fn render_row(
         theme.glyphs.ellipsis,
     );
     let label_width = u16::try_from(display_width(&label)).unwrap_or(u16::MAX);
+    let split_mark = action.split() && label.ends_with(theme.glyphs.disclosure_closed);
     // An unread terminal's bullet follows its name in a band of its own, so the primary track ends
     // before it.
     let bullet = unread
@@ -1405,8 +1406,44 @@ fn render_row(
         row: result_position,
     };
     let spec = interaction_spec(enabled);
+    // A split row's painted `▸` opens its submenu, as a Session switcher row's does; the rest of
+    // the row runs it. A label cut short of its `▸` leaves the row whole.
+    let mark_width = u16::try_from(display_width(theme.glyphs.disclosure_closed)).unwrap_or(1);
+    let mark = (live && split_mark)
+        .then(|| {
+            let x = label_left
+                .saturating_add(label_width)
+                .saturating_sub(mark_width);
+            Rect::new(x, row.y, mark_width, 1).intersection(row)
+        })
+        .filter(|rect| !rect.is_empty());
+    let mut mark_pointer = PointerPresentation::Rest;
+    if let Some(rect) = mark {
+        let mark_target = InteractionTarget::ActionMenuControl {
+            source: menu.source.clone(),
+            token: menu.token,
+            control: MenuControl::OpenSubmenu(result_position),
+        };
+        mark_pointer = pointer_presentation(hits.projected_pointer(
+            HitLayer::Overlay,
+            rect,
+            rect,
+            &mark_target,
+            spec,
+        ));
+        hits.record_interaction(HitLayer::Overlay, rect, rect, mark_target, spec);
+    }
     let pointer = if live {
-        pointer_presentation(hits.projected_pointer(HitLayer::Overlay, row, row, &target, spec))
+        match pointer_presentation(hits.projected_pointer(
+            HitLayer::Overlay,
+            row,
+            row,
+            &target,
+            spec,
+        )) {
+            PointerPresentation::Rest => mark_pointer,
+            pointer => pointer,
+        }
     } else {
         PointerPresentation::Rest
     };

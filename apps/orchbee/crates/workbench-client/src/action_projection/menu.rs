@@ -329,8 +329,9 @@ impl MenuAction {
             Self::NewTabWithProfile(_) => {
                 declared(words("New Tab", "新建标签页"), operation::CREATE_TAB)
             }
+            // The row starts a Tab with the default profile; its `▸` lists the others.
             Self::TabCreation => declared(
-                words("New Tab options", "新建标签页选项"),
+                words("New Tab", "新建标签页"),
                 built_in("orchbee.native.tab-create.open", C::Tab, ACTIONS),
             ),
             Self::NewTabToRight => declared(

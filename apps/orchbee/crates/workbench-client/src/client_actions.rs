@@ -326,6 +326,11 @@ impl MenuAction {
                 | Self::AgentConfirmations
         )
     }
+    /// A submenu row that is also a command, as a Session switcher row is: Enter or a click
+    /// starts one with the default launch profile, and Right or its `▸` opens the choices.
+    pub(crate) const fn split(&self) -> bool {
+        matches!(self, Self::TabCreation | Self::ChildTerminalCreation)
+    }
     /// Addressed sidebar choices require their menu's frozen source owner.
     /// They cannot fall back to an action on the current Workspace.
     pub(crate) fn client_action(&self) -> Option<ClientAction> {

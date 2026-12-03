@@ -106,7 +106,7 @@ the selection surface and accent text.
 The new-Tab button's right-click menu lists the saved launch profiles, the default first and
 marked Default, then its [Agents section](native-action-menus.md); with a single profile and no
 Agents section it opens no menu. The global menu's new-Tab submenu holds
-New Tab and the profiles.
+New Tab, the profiles and the same Agents section.
 A group header's right-click opens the exact group menu: in-group creation, rename and a
 nine-color submenu, then Ungroup and Close. Ungroup explicitly keeps Tabs; Close targets every
 canonical group member. Header clicks fold and dragging moves, so neither is a menu row.

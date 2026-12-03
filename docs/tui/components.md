@@ -131,9 +131,11 @@ bold. An open action menu updates its provisional
 candidate on real unmodified, button-free movement over an enabled painted row, using the same
 full-row selection fill and navigation marker as keyboard navigation. This never executes an
 action. A cascaded submenu row also opens its child after the pointer rests on it briefly, as a
-click does at once. While a child is open, coming to rest on another parent row returns to the
-parent with that row as the candidate; the return waits for a short stillness that every movement
-restarts, so a diagonal path toward the child may cross parent rows. Leaving retains the
+click does at once. A submenu row that is also a command is the exception: a click or `Enter` runs
+the command, `→` or a click on its painted `▸` cell opens the child, and a rest opens nothing.
+While a child is open, coming to rest on another parent row returns to the parent with that row as
+the candidate; the return waits for a short stillness that every movement restarts, so a diagonal
+path toward the child may cross parent rows. Leaving retains the
 candidate; arrows continue from it. Disabled rows, separators and group headings do not become pointer candidates. A
 menu opened by the pointer, and a submenu opened by a click, starts without a candidate. The first
 navigation or confirmation key only reveals one: Up and End reveal the last row; Down, Home, Right

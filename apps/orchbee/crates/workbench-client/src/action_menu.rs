@@ -362,6 +362,8 @@ pub enum MenuControl {
     Back,
     /// Returns from a cascaded submenu to its parent with this other parent row as the candidate.
     ParentRow(usize),
+    /// A split row's `▸`: opens the row's submenu instead of running the row.
+    OpenSubmenu(usize),
     Close,
 }
 
@@ -622,7 +624,7 @@ fn heading_before(
     }
     if matches!(
         source,
-        MenuTarget::TabProfiles(_) | MenuTarget::ChildProfiles(_)
+        MenuTarget::TabCreate(_) | MenuTarget::TabProfiles(_) | MenuTarget::ChildProfiles(_)
     ) {
         return (agent_row(&actions[index]) && !previous.is_some_and(agent_row))
             .then_some(MenuHeading::Agents);
@@ -790,6 +792,8 @@ pub(crate) struct ActionMenu {
     confirmed: Option<MenuAction>,
     /// A click confirmed the action; a child it opens starts without a candidate.
     confirmed_by_pointer: bool,
+    /// Right or the row's `▸` confirmed a split row, so it opens its submenu instead of running.
+    confirmed_opening: bool,
     presentation: PresentationPhase,
 }
 
@@ -848,7 +852,7 @@ impl ActionMenu {
                 self.select(MenuSelection::First);
                 return false;
             }
-            return self.confirm();
+            return self.confirm_as(false);
         }
         let searchable = self.menu.as_ref().is_some_and(|menu| menu.query.is_some());
         if searchable && let Some(key) = LineKey::for_key(event) {
@@ -926,7 +930,7 @@ impl ActionMenu {
                     })
                     .is_some_and(MenuAction::submenu) =>
             {
-                return self.confirm();
+                return self.confirm_as(true);
             }
             KeyCode::Up | KeyCode::Char('k') => self.select(MenuSelection::Previous),
             KeyCode::Down | KeyCode::Char('j') => self.select(MenuSelection::Next),
@@ -1606,7 +1610,13 @@ impl ActionMenu {
         true
     }
 
+    #[cfg(test)]
     pub(crate) fn confirm(&mut self) -> bool {
+        self.confirm_as(false)
+    }
+
+    /// Confirms the selected row; `opening` says Right chose it rather than Enter.
+    fn confirm_as(&mut self, opening: bool) -> bool {
         if self.confirmed.is_some() {
             return false;
         }
@@ -1625,6 +1635,7 @@ impl ActionMenu {
         }
         self.confirmed = Some(menu.actions[action_index].clone());
         self.confirmed_by_pointer = false;
+        self.confirmed_opening = opening;
         true
     }
 
@@ -1688,10 +1699,17 @@ impl ActionMenu {
         if !self.clicked_enabled_row(token, row) {
             return false;
         }
-        self.activate_row(row)
+        self.activate_row(row, false)
     }
 
-    fn activate_row(&mut self, row: usize) -> bool {
+    /// A click on a split row's `▸` opens its submenu as Right does.
+    pub(crate) fn click_open(&mut self, token: MenuToken, row: usize) -> bool {
+        self.row_action(row).is_some_and(MenuAction::split)
+            && self.clicked_enabled_row(token, row)
+            && self.activate_row(row, true)
+    }
+
+    fn activate_row(&mut self, row: usize, opening: bool) -> bool {
         let Some(menu) = &mut self.menu else {
             return false;
         };
@@ -1699,18 +1717,22 @@ impl ActionMenu {
         menu.candidate_hidden = false;
         self.confirmed = Some(menu.actions[menu.result_actions[row]].clone());
         self.confirmed_by_pointer = true;
+        self.confirmed_opening = opening;
         true
     }
 
+    fn row_action(&self, row: usize) -> Option<&MenuAction> {
+        let menu = self.menu.as_ref()?;
+        menu.actions.get(*menu.result_actions.get(row)?)
+    }
+
     /// A pointer resting on a drawn submenu row opens it as a click would; any other row ignores
-    /// the rest.
+    /// the rest, and so does a split row, whose click runs it.
     pub(crate) fn rest(&mut self, token: MenuToken, row: usize) -> bool {
-        let submenu = self.menu.as_ref().is_some_and(|menu| {
-            menu.result_actions
-                .get(row)
-                .is_some_and(|index| menu.actions[*index].submenu())
-        });
-        submenu && self.drawn_enabled_row(token, row) && self.activate_row(row)
+        self.row_action(row)
+            .is_some_and(|action| action.submenu() && !action.split())
+            && self.drawn_enabled_row(token, row)
+            && self.activate_row(row, false)
     }
 
     pub(crate) fn confirmed(&self) -> Option<MenuAction> {
@@ -1721,10 +1743,26 @@ impl ActionMenu {
         self.confirmed_by_pointer
     }
 
+    /// Whether the confirmed split row opens its submenu rather than running: Right or its `▸`
+    /// chose it, or a query found it, which a choice inside it may have matched.
+    pub(crate) fn confirmed_opening(&self) -> bool {
+        self.confirmed_opening
+            || self.menu.as_ref().is_some_and(|menu| {
+                menu.query
+                    .as_ref()
+                    .is_some_and(|query| !query.text().is_empty())
+                    && menu
+                        .search_children
+                        .iter()
+                        .any(|child| self.confirmed.as_ref() == Some(&child.parent))
+            })
+    }
+
     pub(crate) fn take(&mut self) -> Option<MenuAction> {
         let action = self.confirmed.take()?;
         self.menu = None;
         self.confirmed_by_pointer = false;
+        self.confirmed_opening = false;
         self.presentation = PresentationPhase::Pending;
         Some(action)
     }
@@ -1733,6 +1771,7 @@ impl ActionMenu {
         self.menu = None;
         self.confirmed = None;
         self.confirmed_by_pointer = false;
+        self.confirmed_opening = false;
         self.presentation = PresentationPhase::Pending;
     }
 }

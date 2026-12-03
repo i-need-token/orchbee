@@ -576,6 +576,11 @@ impl WorkbenchClientView<'_> {
         self.new_tab_menu
     }
 
+    /// Whether a child terminal's creation menu offers more than `[+ Child terminal]`'s own click.
+    pub(crate) const fn child_menu(&self) -> bool {
+        self.child_menu
+    }
+
     /// Creation uses the painted context even when it contains no Tabs.
     pub(crate) fn tab_create_target(&self) -> Option<crate::action_menu::DrawnTabCreate> {
         Some(crate::action_menu::DrawnTabCreate {
@@ -795,11 +800,12 @@ impl WorkbenchClientUi {
         }
         // Fixed now: a lookup result that arrives while the menu is open changes no row.
         let child_profiles = matches!(entry, MenuTarget::ChildProfiles(_));
-        let agents = if tab_profiles || child_profiles && self.child_terminal_actions() {
-            self.new_tab_menu_agents()
-        } else {
-            None
-        };
+        let agents =
+            if tab_profiles || tab_creation || child_profiles && self.child_terminal_actions() {
+                self.new_tab_menu_agents()
+            } else {
+                None
+            };
         let state = self.state.as_ref();
         let group_menu = match &target {
             MenuTarget::TabGroups { colors: true, .. } => Some(super::tab_groups::MenuPage::Colors),
@@ -1102,6 +1108,10 @@ impl WorkbenchClientUi {
                     .iter()
                     .map(|profile| MenuAction::NewTabWithProfile(Box::new(profile.clone()))),
             );
+            // The Agents follow, as in the strip's `[v]` menu.
+            if let Some(agents) = &agents {
+                actions.extend(agents.iter().copied().map(MenuAction::StartAgentInTab));
+            }
         }
         let profiles = &self.preferences.launch_profiles;
         if tab_profiles || child_profiles {
@@ -1200,6 +1210,12 @@ impl WorkbenchClientUi {
                         .profiles
                         .iter()
                         .map(|profile| MenuAction::NewTabWithProfile(Box::new(profile.clone()))),
+                )
+                .chain(
+                    self.new_tab_menu_agents()
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(MenuAction::StartAgentInTab),
                 )
                 .filter(|action| {
                     !action_availability(
@@ -1531,6 +1547,11 @@ impl WorkbenchClientUi {
                     .is_some_and(|context| context.readiness() != MenuInputReadiness::Recovery)
                 {
                     let _ = self.return_to_parent_action_menu(Some(row));
+                }
+            }
+            MenuControl::OpenSubmenu(row) => {
+                if self.menus.menu.click_open(token, row) {
+                    self.confirm_action_menu();
                 }
             }
             MenuControl::Close => self.cancel_action_menu(),
@@ -2139,37 +2160,41 @@ impl WorkbenchClientUi {
             self.fail_action_menu();
             return None;
         }
+        // A split row starts one with the default launch profile, as its submenu's first row
+        // does, unless Right, its `▸` or a query chose it. New Tab without a default to start
+        // opens its choices.
+        if action.split()
+            && !self.menus.menu.confirmed_opening()
+            && (action == MenuAction::ChildTerminalCreation
+                || action_availability(
+                    self.capabilities,
+                    self.state.as_ref(),
+                    intent.target(),
+                    MenuAction::NewTab,
+                    pointer_released,
+                    self.row_facts(intent.target()),
+                )
+                .is_enabled())
+        {
+            if action == MenuAction::ChildTerminalCreation {
+                let drawn = self.child_creation_target(intent.target(), intent.entry())?;
+                self.menus.menu.take()?;
+                self.menus.end();
+                self.create_child_from_menu(&drawn, MenuAction::NewChildTerminal(None));
+                return None;
+            }
+            self.view().tab_create_target()?;
+            let run = MenuAction::NewTab.client_action()?;
+            self.menus.menu.take()?;
+            self.menus.end();
+            return Some(run.into());
+        }
         let child = match (intent.target(), &action) {
             (
-                Target::Pane {
-                    pane, presentation, ..
-                },
+                Target::Pane { .. } | Target::Global,
                 MenuAction::ChildTerminalCreation | MenuAction::PanelTerminals,
             ) => {
-                let drawn = crate::tui_hit_map::DrawnPresentationTarget::Attached {
-                    pane: pane.clone(),
-                    presentation: presentation.clone(),
-                };
-                Some(if action == MenuAction::ChildTerminalCreation {
-                    MenuTarget::ChildProfiles(drawn)
-                } else {
-                    MenuTarget::PanelTerminals(drawn)
-                })
-            }
-            (Target::Global, MenuAction::ChildTerminalCreation | MenuAction::PanelTerminals) => {
-                let drawn = match intent.entry() {
-                    MenuTarget::PanelTerminals(drawn) => drawn.clone(),
-                    _ => {
-                        let view = self.view();
-                        let tab = view.tab(view.active_position()?.checked_sub(1)?)?;
-                        let panel = tab.panel(tab.active_panel()?)?;
-                        let selected = view.selected_presentation(panel);
-                        view.drawn_presentation_target(
-                            panel,
-                            panel.presentation_index(selected.presentation_id())?,
-                        )?
-                    }
-                };
+                let drawn = self.child_creation_target(intent.target(), intent.entry())?;
                 Some(if action == MenuAction::ChildTerminalCreation {
                     MenuTarget::ChildProfiles(drawn)
                 } else {
@@ -2484,6 +2509,38 @@ impl WorkbenchClientUi {
         Some(action)
     }
 
+    /// The terminal a Panel menu row addresses: the Pane menu's own, the Panel terminals list's,
+    /// else the focused Panel's shown terminal.
+    fn child_creation_target(
+        &self,
+        target: &Target,
+        entry: &MenuTarget,
+    ) -> Option<crate::tui_hit_map::DrawnPresentationTarget> {
+        match (target, entry) {
+            (
+                Target::Pane {
+                    pane, presentation, ..
+                },
+                _,
+            ) => Some(crate::tui_hit_map::DrawnPresentationTarget::Attached {
+                pane: pane.clone(),
+                presentation: presentation.clone(),
+            }),
+            (Target::Global, MenuTarget::PanelTerminals(drawn)) => Some(drawn.clone()),
+            (Target::Global, _) => {
+                let view = self.view();
+                let tab = view.tab(view.active_position()?.checked_sub(1)?)?;
+                let panel = tab.panel(tab.active_panel()?)?;
+                let selected = view.selected_presentation(panel);
+                view.drawn_presentation_target(
+                    panel,
+                    panel.presentation_index(selected.presentation_id())?,
+                )
+            }
+            _ => None,
+        }
+    }
+
     fn drawn_terminal_focused(&self, drawn: &crate::tui_hit_map::DrawnPresentationTarget) -> bool {
         self.resolve_drawn_panel(drawn).is_some_and(|(_, panel)| {
             self.state.as_ref().is_some_and(|state| {
@@ -2493,6 +2550,26 @@ impl WorkbenchClientUi {
                     && state.selected_presentation(panel).presentation_id() == drawn.presentation()
             })
         })
+    }
+
+    /// `[+ Child terminal]` starts a child terminal with the default launch profile in its painted
+    /// Panel, as the creation menu's default choice does.
+    pub(in crate::workbench_client) fn create_drawn_child(
+        &mut self,
+        drawn: &crate::tui_hit_map::DrawnPresentationTarget,
+    ) -> crate::client_view::ClientActionDisposition {
+        if !self.drawn_terminal_focused(drawn)
+            || self
+                .resolve_drawn_panel(drawn)
+                .is_none_or(|(_, panel)| !panel.can_add_child())
+        {
+            return crate::client_view::ClientActionDisposition::KeepNavigator;
+        }
+        self.panel_operation_starting(
+            crate::workbench_state::PanelRequestKind::CreateChild,
+            None,
+            self.default_create_launch().0,
+        )
     }
 
     fn create_child_from_menu(

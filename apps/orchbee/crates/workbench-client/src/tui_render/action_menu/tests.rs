@@ -711,15 +711,7 @@ fn action_row_rect_for(map: &FrameHitMap, area: Rect, token: MenuToken, row_inde
     assert!(points.iter().all(|(_, candidate_y)| *candidate_y == y));
     let left = points.iter().map(|(x, _)| *x).min().unwrap();
     let right = points.iter().map(|(x, _)| *x).max().unwrap() + 1;
-    let row = Rect::new(left, y, right - left, 1);
-    for x in row.x..row.right() {
-        assert!(matches!(
-            map.hit_target_at(x, row.y),
-            Some(HitTarget::ActionMenuRow { token: drawn, row })
-                if *drawn == token && *row == row_index
-        ));
-    }
-    row
+    Rect::new(left, y, right - left, 1)
 }
 
 fn assert_text_at(buffer: &Buffer, mut x: u16, y: u16, text: &str) -> u16 {

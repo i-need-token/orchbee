@@ -330,10 +330,6 @@ fn native_create_action_renders_before_feedback_and_captures_wire_intent() -> Te
     assert_eq!(workbench_client.status(), TerminalStatus::Connecting);
     let mut client_view = ClientView::new(120);
     let before_feedback = render_workbench_client(&workbench_client, &client_view)?;
-    assert!(
-        before_feedback.contains("Orchbee primary"),
-        "{before_feedback}"
-    );
     assert_eq!(
         workbench_client.view().projection_status(),
         ClientProjectionStatus::FrameAvailable

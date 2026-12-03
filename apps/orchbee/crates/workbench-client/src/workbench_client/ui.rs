@@ -368,6 +368,8 @@ pub struct WorkbenchClientView<'a> {
     terminal_machines: &'a [TerminalRuntimeMachine],
     /// Whether the new-Tab menu offers more than `[+]`'s own click, so `[v]` beside it opens it.
     new_tab_menu: bool,
+    /// Whether the child creation menu offers more than `[+ Child terminal]`'s own click.
+    child_menu: bool,
 }
 
 pub(crate) use crate::localization::LaunchFailure;
@@ -1441,6 +1443,7 @@ impl<'a> WorkbenchClientView<'a> {
             terminal_runtime: TerminalRuntimeState::Serving,
             terminal_machines: &[],
             new_tab_menu: false,
+            child_menu: false,
         }
     }
 
@@ -1491,6 +1494,7 @@ impl<'a> WorkbenchClientView<'a> {
             terminal_runtime: TerminalRuntimeState::Serving,
             terminal_machines: &[],
             new_tab_menu: false,
+            child_menu: false,
         }
     }
 }
@@ -1929,6 +1933,15 @@ impl WorkbenchClientUi {
             // new-Tab menu's own Workspace check, which reads this view.
             new_tab_menu: self.preferences.launch_profiles.profiles.len()
                 + self.menu_agents().map_or(0, |agents| agents.len())
+                > 1,
+            // The child menu lists the same profiles, the default when none is saved, and the
+            // Agents only where the Server starts them in a child terminal.
+            child_menu: self.preferences.launch_profiles.profiles.len().max(1)
+                + if self.child_terminal_actions() {
+                    self.menu_agents().map_or(0, |agents| agents.len())
+                } else {
+                    0
+                }
                 > 1,
             worktree: Some(&self.worktrees.launcher),
             menu: Some(&self.menus),
