@@ -179,7 +179,7 @@ const NODES: &str = "nodes";
 
 /// Whether `folder` is `root`'s `internal/nodes/` folder, spelled as a runtime folder is: through
 /// the canonical path on Windows and through the data root's canonical path elsewhere.
-fn is_nodes_folder(root: &DataRoot, folder: &Path) -> bool {
+pub(crate) fn is_nodes_folder(root: &DataRoot, folder: &Path) -> bool {
     folder.file_name() == Some(OsStr::new(NODES))
         && match (
             fs::canonicalize(folder),

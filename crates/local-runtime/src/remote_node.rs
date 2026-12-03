@@ -9,7 +9,7 @@
 use crate::{
     DataRoot, ModeCheckedLocalSessionRendezvous as Rendezvous, RetainedChild, SessionName,
     SessionScope,
-    durable_sessions::{Directory, Lifecycle, Record},
+    durable_sessions::{Directory, Lifecycle, Record, is_nodes_folder},
     process_observation::{current_identity, running_hosts, running_keepers},
     process_registration::{Creator, KeptKeepers, ProcessRole},
     registered_child::{Generation, spawn_in_generation},
@@ -35,6 +35,16 @@ impl NodeName {
             session: session.to_owned(),
         })
     }
+}
+
+/// Whether `base`, the runtime base a Client was given, holds one installation's remote nodes in
+/// `root`: `internal/nodes/<installation>/`, which the terminals of those nodes name. A command
+/// such a terminal runs reaches its Session through the link that serves the node, and never
+/// starts a Session there.
+#[must_use]
+pub fn is_node_base(root: &DataRoot, base: &Path) -> bool {
+    base.parent()
+        .is_some_and(|nodes| is_nodes_folder(root, nodes))
 }
 
 /// One generation of a node: its record names the Worker about to start, beside the Hosts and

@@ -178,9 +178,9 @@ pub mod application {
         pub use crate::local_activation::restart_cohort_directory;
         pub use crate::local_activation::{
             ActivationCause, ActivationFailure, Rejoined, StartedSession, StartupFailure,
-            activate_local_session, check_deadline, pause, prepared_runtime_base, refusal,
-            rejoin_local_session, runtime_base_unstarted, runtime_location, selected_session_name,
-            target_session_name,
+            activate_local_session, check_deadline, in_remote_node, pause, prepared_runtime_base,
+            refusal, rejoin_local_session, runtime_base_unstarted, runtime_location,
+            selected_session_name, target_session_name,
         };
         pub use crate::local_activation::{
             activate_named_session, activate_switched_session, inside_selected_session,

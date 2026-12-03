@@ -411,6 +411,12 @@ impl Locale {
             (Self::ZhCn, StartupFailure::SessionStopping) => {
                 "本地会话仍在完成先前的停止。请稍后重试；若一直如此，请运行 orchbee doctor。\n"
             }
+            (Self::EnUs, StartupFailure::NodeUnreachable) => {
+                "This terminal belongs to a Session on another computer, which can't be reached right now. Try again once that computer is connected.\n"
+            }
+            (Self::ZhCn, StartupFailure::NodeUnreachable) => {
+                "此终端属于另一台电脑上的会话，现在连不上它。请在那台电脑重新连上后再试。\n"
+            }
             (Self::EnUs, StartupFailure::TerminalUnavailable) => {
                 "The local terminal is unavailable. No terminal creation was retried.\n"
             }

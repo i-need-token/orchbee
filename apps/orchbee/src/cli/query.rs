@@ -824,6 +824,7 @@ fn session_preamble(
     settle()?;
     match socket_exists {
         Ok(true) => Ok((cohort, session)),
+        Ok(false) if crate::local_activation::in_remote_node() => Err(node_unreachable()),
         Ok(false) => {
             Err(Failure::new(FailureKind::ServiceUnavailable).details(stage_details("discovery")))
         }
@@ -2063,6 +2064,15 @@ fn rendezvous_path(error: &RendezvousError) -> Option<&std::path::Path> {
 
 pub(crate) fn classify_connect(error: crate::local_client::LocalClientConnectError) -> Failure {
     use orchbee_local_client_protocol::{ProtocolError, RejectionReason};
+    // A remote node's endpoint ends a connection no relay took, before any answer.
+    if let crate::local_client::LocalClientConnectError::Admission(
+        ConnectClientError::ConnectFailed(source) | ConnectClientError::Io(source),
+    ) = &error
+        && source.kind() != std::io::ErrorKind::TimedOut
+        && crate::local_activation::in_remote_node()
+    {
+        return node_unreachable();
+    }
     match error {
         crate::local_client::LocalClientConnectError::Admission(connect) => match connect {
             // A Session started as administrator keeps the kind; only the text names it.
@@ -2130,6 +2140,14 @@ fn classify_refusal(rejection: &orchbee_connection_handshake::Rejection) -> Fail
             Failure::new(FailureKind::ProtocolInvalid).details(stage_details("admission"))
         }
     }
+}
+
+/// A remote node's terminal whose node no link serves now: its Session runs on another computer,
+/// which cannot be reached from here, and nothing starts one here.
+pub(super) fn node_unreachable() -> Failure {
+    Failure::new(FailureKind::ServiceUnavailable)
+        .details(stage_reason_details("discovery", "node-unreachable"))
+        .startup_display(crate::local_activation::StartupFailure::NodeUnreachable)
 }
 
 /// A Session that is draining, stopping or exiting accepts no new Client.

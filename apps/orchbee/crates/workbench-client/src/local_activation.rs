@@ -274,6 +274,13 @@ fn activate(
     let scope = SessionScope::parse(&scope_text)
         .map_err(|_| ActivationFailure::bare(StartupFailure::Runtime))?;
     let scope_directory = base.join(&scope_text);
+    let root = orchbee_local_runtime::DataRoot::resolve(|name| std::env::var_os(name))
+        .map_err(|_| runtime_location_failure(io::ErrorKind::NotFound.into()))?;
+    // A remote node's terminal names its Session's folder in the node, and that Session runs on
+    // another computer, which nothing here starts.
+    if orchbee_local_runtime::is_node_base(&root, &base) {
+        return join_node(&base, scope, scope_text, &cohort, deadline);
+    }
     // Each pass ends joined, failed, or at a Server ending by a stop, which the next pass outlasts.
     loop {
         // A start the store's Client takes runs before the catalog lock, which that Client's own
@@ -287,8 +294,6 @@ fn activate(
         )?;
         // Every Session is one catalog entry, named by its folders.
         let catalog = {
-            let root = orchbee_local_runtime::DataRoot::resolve(|name| std::env::var_os(name))
-                .map_err(|_| runtime_location_failure(io::ErrorKind::NotFound.into()))?;
             let catalog = loop {
                 check_deadline(deadline)?;
                 match orchbee_local_runtime::SessionCatalog::try_lock(&base, &root) {
@@ -351,6 +356,50 @@ fn activate(
             restore_notice,
         });
     }
+}
+
+/// Joins the Session a remote node's terminal runs for through the node's Client endpoint, which
+/// the link helper serves while a link serves the node and relays to that Session; it only
+/// connects. A node no link serves now, or a relay that ends unanswered, is unreachable.
+fn join_node(
+    base: &Path,
+    scope: SessionScope,
+    scope_text: String,
+    cohort: &Cohort,
+    deadline: Instant,
+) -> Result<StartedSession, ActivationFailure> {
+    let unreachable = || ActivationFailure::bare(StartupFailure::NodeUnreachable);
+    let session = ModeCheckedLocalSessionRendezvous::validate_mode_checked(base, scope)
+        .map_err(|_| unreachable())?;
+    match connect(&session, cohort, deadline) {
+        Ok(Reached::Client(client)) => Ok(StartedSession {
+            client: *client,
+            spawned: false,
+            scope: scope_text,
+            runtime_base: base.to_owned(),
+            runtime_directory: session.runtime_directory().to_owned(),
+            restore_notice: None,
+        }),
+        Ok(Reached::Absent) => Err(unreachable()),
+        Ok(Reached::Stopping) => Err(ActivationFailure::bare(StartupFailure::SessionStopping)),
+        // The helper ends a connection no relay took within its hold, before any answer.
+        Err(failed) if unanswered(&failed) => Err(unreachable()),
+        Err(failed) => Err(failed),
+    }
+}
+
+/// Whether a connection ended or failed before its Server answered, rather than at a refusal or
+/// at the deadline.
+fn unanswered(failed: &ActivationFailure) -> bool {
+    failed.failure != StartupFailure::TimedOut
+        && matches!(
+            &failed.cause,
+            Some(ActivationCause::Connect(
+                LocalClientConnectError::Admission(
+                    ConnectClientError::ConnectFailed(_) | ConnectClientError::Io(_)
+                )
+            ))
+        )
 }
 
 /// What a Client that lost its local Server found while it waited.
@@ -934,6 +983,18 @@ pub fn runtime_location() -> io::Result<(PathBuf, String)> {
     let location = session_selection::location()?;
     let scope = location.scope().to_owned();
     Ok((location.base, scope))
+}
+
+/// Whether [`runtime_location`] is a remote node's, whose Session runs on another computer: its
+/// endpoint is served only while a link serves the node.
+pub fn in_remote_node() -> bool {
+    let (Ok(location), Ok(root)) = (
+        session_selection::location(),
+        orchbee_local_runtime::DataRoot::resolve(|name| std::env::var_os(name)),
+    ) else {
+        return false;
+    };
+    orchbee_local_runtime::is_node_base(&root, &location.base)
 }
 
 /// The runtime base [`runtime_location`] names, made first when it is this environment's default

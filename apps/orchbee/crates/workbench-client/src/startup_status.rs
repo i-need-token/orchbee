@@ -42,6 +42,9 @@ pub enum StartupFailure {
     /// The Session was still ending an earlier stop when the start's time ran out. A Windows
     /// Server ends a stop that keeps failing by itself, so a later start goes on.
     SessionStopping,
+    /// A terminal of a remote node asked for its Session, which runs on another computer, and no
+    /// link from that computer serves the node now. Nothing starts a Session there.
+    NodeUnreachable,
     TerminalUnavailable,
     OutcomeUnknown,
     Interface,
