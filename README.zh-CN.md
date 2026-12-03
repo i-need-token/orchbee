@@ -112,6 +112,12 @@ Orchbee 终端现在和以后都不做遥测。我们不上传使用数据做统
 - 会把 `orchbee` 命令加入 `Path`，新开一个终端即可使用。
 - 安装程序暂未做代码签名，Windows SmartScreen 可能会要求你确认。
 
+也可以在 PowerShell 中只安装终端界面与 CLI：
+
+```powershell
+irm https://orchbee.com/install.ps1 | iex
+```
+
 ### macOS：桌面应用、终端和 CLI
 
 从[发布页](https://github.com/i-need-token/orchbee/releases)下载对应 Mac 芯片的磁盘映像：Apple 芯片下载

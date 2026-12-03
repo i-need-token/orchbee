@@ -112,6 +112,12 @@ Download `Orchbee-<version>-windows-x86_64-setup.exe` from the
 - Adds the `orchbee` command to your `Path`. Open a new terminal to use it.
 - The installer is not code-signed yet, so Windows SmartScreen may ask you to confirm.
 
+Or install the terminal interface and CLI only from PowerShell:
+
+```powershell
+irm https://orchbee.com/install.ps1 | iex
+```
+
 ### macOS: desktop app, terminal and CLI
 
 Download the disk image for your Mac's chip from the
