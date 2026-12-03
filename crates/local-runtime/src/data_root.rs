@@ -249,6 +249,12 @@ impl DataRoot {
         self.internal().join("state")
     }
 
+    /// The claims each Client of this root makes before it raises an Agent notification, so that
+    /// one notifies for each event; [`crate::claim_notification`] places them.
+    pub fn notified(&self) -> PathBuf {
+        self.internal().join("notified")
+    }
+
     /// Desktop Main's Electron folder, which its bundled Client creates before the window opens.
     pub fn desktop(&self) -> PathBuf {
         self.internal().join("desktop")

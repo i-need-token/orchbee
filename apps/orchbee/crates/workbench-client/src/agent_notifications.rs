@@ -123,6 +123,20 @@ pub(crate) struct AgentNotificationCommand {
     pub(crate) sound: bool,
 }
 
+impl AgentNotificationCommand {
+    /// The Agent state this command raises, as every Client of this computer names it;
+    /// `presentation` is the terminal's own Presentation, without a qualifier the identity carries.
+    pub(crate) fn event(&self, presentation: &str) -> orchbee_local_runtime::NotificationEvent {
+        orchbee_local_runtime::NotificationEvent::new(
+            presentation,
+            &self.identity.generation,
+            &self.identity.host_epoch,
+            &self.identity.host_terminal_id,
+            self.sequence,
+        )
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct Candidate {
     identity: AgentNotificationIdentity,

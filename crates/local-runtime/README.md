@@ -89,6 +89,18 @@ decoding accepts the declared current keys; TUI observation and card scheduling 
 portable type. Its complete private notification profile carries the current effective delivery
 and global sound policy, including the values the common setting keys set.
 
+## Agent notification claims
+
+`claim_notification` lets one Client of a computer raise each Agent notification. Before a TUI or a
+desktop window raises a notification about an Agent state, it creates `internal/notified/<claim>`
+exclusively, where `<claim>` is the first 32 lowercase hexadecimal digits of the SHA-256 of
+`<presentation>\0<generation>:<host epoch>:<host terminal>\0<sequence>`, with the sequence in
+decimal, and only the Client whose create succeeds raises it. Every Client names a state alike,
+whether it reads the Agent through the Session it shows, a Session in the background or another
+machine. A claim that cannot be made counts as won, since a second notification costs less than a
+missing one. Desktop Main claims the same way for its window, and each process removes the claims
+older than a day at most once an hour.
+
 ## Windows host appearance fallback
 
 `read_windows_apps_use_light_theme` performs a read-only current-user lookup of
@@ -418,6 +430,7 @@ file; an empty or relative `ORCHBEE_HOME` is `invalid-path` and never falls back
 | `internal/cache/agent-detection/`                    | Downloaded detection rules and `catalog.json`, which names the URL                                                                                                |
 | `internal/cache/cohort/<key>.txt`                    | What the last full check of one native cohort found; `cohort.lock` guards every record                                                                            |
 | `internal/desktop/`                                  | Desktop's Electron `userData`, which its bundled Client creates; [Desktop](../../apps/desktop/docs/data-root.md) owns what it holds                               |
+| `internal/notified/<claim>`                          | One empty file per Agent state a Client of the root raised a notification about ([claims](#agent-notification-claims)), removed after a day                       |
 | `internal/backups/<date>-upgrade-<version>/`         | Originals of the records one product version migrated, at their paths relative to the root; the three newest folders stay                                         |
 | `internal/local-history/`                            | Local History, which [`orchbee-files`](../../apps/orchbee-files/README.md#local-history) places and keeps                                                         |
 | `internal/plugins/registry.json`                     | Plugin registry, folder assignments, and recorded cleanup                                                                                                         |

@@ -1,0 +1,1 @@
+export { DesktopNotificationClaimClient } from './DesktopNotificationClaimClient';

@@ -76,6 +76,7 @@ import { DesktopWindowUpdateClient } from '../window-update';
 import { DesktopWorkbench } from '../desktop-workbench';
 import { receiveDesktopFileDrops } from '../file-drop';
 import { DesktopFileHostClient } from '../file-host';
+import { DesktopNotificationClaimClient } from '../notification-claims';
 import { DesktopProjectFolderAcquisitionClient } from '../project-folder-acquisition';
 import { SessionUnavailable, type DesktopSystem } from '../session-unavailable';
 import { DesktopSessionsClient, sessionsAskingToLeave } from '../sessions';
@@ -102,6 +103,7 @@ interface DesktopServerConnectionAnnouncement {
 	readonly connectionPort: MessagePort;
 	readonly fileHostPort: MessagePort;
 	readonly machinesPort: MessagePort;
+	readonly notificationClaimsPort: MessagePort;
 	readonly projectFolderPort: MessagePort;
 	readonly sessionsPort: MessagePort;
 	readonly windowUpdatePort: MessagePort;
@@ -121,6 +123,7 @@ function receiveConnection(targetWindow: Window): Promise<DesktopServerConnectio
 			const machinesPort = portFor('machines');
 			const sessionsPort = portFor('sessions');
 			const fileHostPort = portFor('file-host');
+			const notificationClaimsPort = portFor('notification-claims');
 			const message = DesktopServerConnectionWindowMessageSchema.safeParse(event.data);
 			if (
 				message.success &&
@@ -131,7 +134,8 @@ function receiveConnection(targetWindow: Window): Promise<DesktopServerConnectio
 				windowUpdatePort !== undefined &&
 				machinesPort !== undefined &&
 				sessionsPort !== undefined &&
-				fileHostPort !== undefined
+				fileHostPort !== undefined &&
+				notificationClaimsPort !== undefined
 			) {
 				resolve({
 					backgroundStatusPort,
@@ -139,6 +143,7 @@ function receiveConnection(targetWindow: Window): Promise<DesktopServerConnectio
 					connectionPort,
 					fileHostPort,
 					machinesPort,
+					notificationClaimsPort,
 					projectFolderPort,
 					sessionsPort,
 					windowUpdatePort,
@@ -270,10 +275,13 @@ async function run(
 		connectionPort,
 		fileHostPort,
 		machinesPort,
+		notificationClaimsPort,
 		projectFolderPort,
 		sessionsPort,
 		windowUpdatePort,
 	} = await receiveConnection(targetWindow);
+	const notificationClaims = new DesktopNotificationClaimClient(notificationClaimsPort);
+	targetWindow.addEventListener('unload', () => notificationClaims.dispose(), { once: true });
 	const backgroundStatus = new DesktopBackgroundStatusClient(backgroundStatusPort);
 	targetWindow.addEventListener('unload', () => backgroundStatus.dispose(), { once: true });
 	const takeFileDrop = receiveDesktopFileDrops(targetWindow);
@@ -423,6 +431,7 @@ async function run(
 		userSettings,
 	);
 	const terminalFeedbackSettingsController = new TerminalFeedbackSettingsController({
+		claimAgentNotification: notificationClaims.claim,
 		// A page cannot show a window Main hid, so a notification click asks Main to show it first.
 		notificationCapability: createBrowserTerminalNotificationCapability({
 			focus: () => {

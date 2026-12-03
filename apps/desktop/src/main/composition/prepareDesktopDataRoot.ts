@@ -19,6 +19,7 @@ const INTERNAL_DIRECTORY_NAME = 'internal';
 const DEVELOPMENT_SCOPE_MARKER_NAME = 'development-checkout.json';
 const ELECTRON_DIRECTORY_NAME = 'desktop';
 const LOG_DIRECTORY_NAME = 'logs';
+const NOTIFIED_DIRECTORY_NAME = 'notified';
 const STATE_DIRECTORY_NAME = 'state';
 const TRAY_STATE_FILE_NAME = 'desktop-tray.json';
 const WINDOW_STATE_FILE_NAME = 'desktop-window.json';
@@ -46,6 +47,8 @@ interface DesktopDataRootLocations {
 	readonly electronDirectory: string;
 	/** The daily diagnostic logs, created by the first record. */
 	readonly logDirectory: string;
+	/** The claims this computer's Clients make on Agent notifications, created by the first. */
+	readonly notifiedDirectory: string;
 	readonly path: string;
 	/** Whether the one-time notification-area notice has been shown, created when it first shows. */
 	readonly trayStateFile: string;
@@ -124,6 +127,7 @@ function resolveDesktopDataRoot(input: DesktopDataRootInput): DesktopDataRoot {
 	const locations: DesktopDataRootLocations = {
 		electronDirectory: platformPath.join(internal, ELECTRON_DIRECTORY_NAME),
 		logDirectory: platformPath.join(root, LOG_DIRECTORY_NAME),
+		notifiedDirectory: platformPath.join(internal, NOTIFIED_DIRECTORY_NAME),
 		path: root,
 		trayStateFile: platformPath.join(internal, STATE_DIRECTORY_NAME, TRAY_STATE_FILE_NAME),
 		windowStateFile: platformPath.join(internal, STATE_DIRECTORY_NAME, WINDOW_STATE_FILE_NAME),

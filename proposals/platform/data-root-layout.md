@@ -57,6 +57,7 @@
     ├── backups/<date>-<reason>/
     ├── local-history/
     ├── cache/agent-detection/
+    ├── notified/
     ├── machines/hub.lock
     ├── runtime/<session>/
     ├── tmp/

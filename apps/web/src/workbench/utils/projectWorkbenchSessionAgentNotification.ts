@@ -28,7 +28,7 @@ export function projectWorkbenchSessionAgentNotification({
 	const { name } = row;
 	const binding = `${agent.generation}:${agent.hostEpoch}:${agent.hostTerminalId}`;
 	return {
-		key: `orchbee-session:${name}\0${agent.presentationId}\0${binding}\0${agent.sequence}`,
+		key: `${agent.presentationId}\0${binding}\0${agent.sequence}`,
 		notification: {
 			body: intl.formatMessage(agentObservationMessages.notificationSessionBody, {
 				location: formatWorkbenchAgentLocation(intl, {

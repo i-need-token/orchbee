@@ -719,7 +719,7 @@ impl WorkbenchClient {
             let session = session.as_deref();
             // The Session on screen first, then the Agents on the other machines, then those of
             // this computer's Sessions in the background.
-            if let Some((delivery, message, target)) = native
+            if let Some((delivery, message, target, event)) = native
                 .take_agent_notification(locale, automatic_accepting, session)
                 .or_else(|| {
                     view.machines.take_remote_notification(
@@ -729,8 +729,8 @@ impl WorkbenchClient {
                         session,
                     )
                 })
-                .map(|(delivery, message, target)| {
-                    (delivery, message, target.map(CardTarget::Agent))
+                .map(|(delivery, message, target, event)| {
+                    (delivery, message, target.map(CardTarget::Agent), event)
                 })
                 .or_else(|| {
                     view.sessions
@@ -739,10 +739,13 @@ impl WorkbenchClient {
                             automatic_accepting,
                             std::time::Instant::now(),
                         )
-                        .map(|(delivery, message, opening)| {
-                            (delivery, message, opening.map(CardTarget::Session))
+                        .map(|(delivery, message, opening, event)| {
+                            (delivery, message, opening.map(CardTarget::Session), event)
                         })
                 })
+                // Another Client of this computer that claimed the same Agent state first raises
+                // it instead.
+                && crate::notifications::claim::claimed(&event)
             {
                 changed |= view.notifications.install_automatic(
                     message,

@@ -99,7 +99,10 @@ acknowledgement, valid configuration replacement or Client retirement cancels th
 manual card, dialog, blocking overlay or other user-owned blocking surface makes the sink busy; an
 ordinary transient status notice does not; the bounded automatic candidate waits and never replaces
 it. One accepted candidate produces effects at most once and is
-not persisted across Client exit.
+not persisted across Client exit. Before it produces them, the Client claims the Agent state for
+this computer, and when another Client, a TUI or a desktop window, claimed it first, this one
+produces nothing for it
+([claims](../../../crates/local-runtime/README.md#agent-notification-claims)).
 
 The Session publishes keys, sidebar settings and this complete notification profile atomically. An
 unreadable, oversized, non-UTF-8 or malformed-TOML startup/reload source retains the previous

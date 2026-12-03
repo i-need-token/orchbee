@@ -26,6 +26,7 @@ runtime; a relative value fails startup instead of falling back. Desktop keeps i
 | `internal/desktop/`                  | Electron `userData`: browser storage, Chromium caches, and lock |
 | `internal/state/desktop-window.json` | Window bounds and state, created by the first save              |
 | `internal/state/desktop-tray.json`   | Whether the one-time notification-area notice has been shown    |
+| `internal/notified/`                 | The window's claims on Agent notifications, shared with the TUI |
 | `internal/development-checkout.json` | Development scope marker                                        |
 | `internal/version.json`              | Layout record and the newest version that opened the root       |
 

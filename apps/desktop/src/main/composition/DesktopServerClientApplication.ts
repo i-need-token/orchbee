@@ -48,6 +48,10 @@ import {
 } from '../file-host';
 import { detectInstalledShells } from '../installed-shells';
 import {
+	type DesktopNotificationClaims,
+	serveDesktopNotificationClaims,
+} from '../notification-claims';
+import {
 	containListenerFault,
 	DesktopWindowFaultLog,
 	type DesktopDiagnosticRecorder,
@@ -103,6 +107,11 @@ export interface DesktopServerClientApplicationOptions {
 	 * offers no remote machines, when Main closes that port at once.
 	 */
 	readonly machines: Pick<DesktopMachinesProcess, 'attach' | 'setWindow'> | undefined;
+	/**
+	 * The claims each document makes before it raises a notification about an Agent, which this
+	 * computer's other Clients share, so one of them raises each Agent state.
+	 */
+	readonly notificationClaims: DesktopNotificationClaims;
 	/** Appends one record to the daily diagnostic log; text values must be tokens. */
 	readonly recordEvent: DesktopDiagnosticRecorder;
 	readonly platform: NodeJS.Platform;
@@ -258,8 +267,8 @@ function hideWindow(window: BrowserWindow, platform: NodeJS.Platform): void {
 /**
  * What Main holds for one document: its Client connection, the folder picker it may open, its
  * background-status port, its window-update port, its machines port, its remote Session
- * connections, which exist only while Desktop offers remote machines, its sessions port, and its
- * file-host port.
+ * connections, which exist only while Desktop offers remote machines, its sessions port, its
+ * file-host port, and its notification-claims port.
  */
 interface DocumentConnection {
 	readonly backgroundStatus: DesktopBackgroundStatusPort;
@@ -268,6 +277,7 @@ interface DocumentConnection {
 	readonly folderAcquisition: DesktopProjectFolderAcquisitionBroker;
 	readonly machineSessions: DesktopMachineSessions | undefined;
 	readonly machines: DesktopMachinesAttachment;
+	readonly notificationClaims: { close(): void };
 	readonly relay: ServerConnectionRelay;
 	readonly sessions: DesktopSessionsAttachment;
 	readonly windowUpdate: { close(): void };
@@ -560,6 +570,7 @@ export class DesktopServerClientApplication {
 			current?.machines.close();
 			current?.machineSessions?.close();
 			current?.sessions.close();
+			current?.notificationClaims.close();
 			current?.fileHost.dispose();
 			if (this.#document === current) this.#document = undefined;
 			// A folder made for a Project the document never confirmed is reported to the person here.
@@ -752,6 +763,7 @@ export class DesktopServerClientApplication {
 		const machines = new MessageChannelMain();
 		const sessions = new MessageChannelMain();
 		const files = new MessageChannelMain();
+		const claims = new MessageChannelMain();
 		let lost = (): void => undefined;
 		const relay = new ServerConnectionRelay(
 			relayProcess,
@@ -782,6 +794,7 @@ export class DesktopServerClientApplication {
 			},
 		});
 		let backgroundStatusPort: DesktopBackgroundStatusPort | undefined;
+		let notificationClaimsPort: { close(): void } | undefined;
 		let windowUpdatePort: { close(): void } | undefined;
 		let machinesAttachment: DesktopMachinesAttachment | undefined;
 		let sessionsAttachment: DesktopSessionsAttachment | undefined;
@@ -803,6 +816,11 @@ export class DesktopServerClientApplication {
 				options.recordEvent,
 			);
 			windowUpdatePort = options.windowUpdate.serve(windowUpdate.port1, windowFocus(window));
+			notificationClaimsPort = serveDesktopNotificationClaims(
+				claims.port1,
+				options.notificationClaims,
+				options.recordEvent,
+			);
 			if (options.machines === undefined) {
 				machines.port1.close();
 				machinesAttachment = { close: () => undefined };
@@ -819,6 +837,7 @@ export class DesktopServerClientApplication {
 				'background-status': backgroundStatus.port2,
 				'file-host': files.port2,
 				machines: machines.port2,
+				'notification-claims': claims.port2,
 				'project-folder-acquisition': folders.port2,
 				'server-connection': connection.port2,
 				sessions: sessions.port2,
@@ -833,6 +852,7 @@ export class DesktopServerClientApplication {
 			relay.close();
 			backgroundStatusPort?.close();
 			windowUpdatePort?.close();
+			notificationClaimsPort?.close();
 			machinesAttachment?.close();
 			sessionsAttachment?.close();
 			machineSessions?.close();
@@ -847,6 +867,7 @@ export class DesktopServerClientApplication {
 			folderAcquisition,
 			machineSessions,
 			machines: machinesAttachment,
+			notificationClaims: notificationClaimsPort,
 			relay,
 			sessions: sessionsAttachment,
 			windowUpdate: windowUpdatePort,

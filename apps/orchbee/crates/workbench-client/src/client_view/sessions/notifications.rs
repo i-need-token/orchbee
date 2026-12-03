@@ -14,7 +14,7 @@ use orchbee_agent_observation_protocol::{
     AgentAttachmentGeneration, AgentHostEpoch, AgentHostTerminalId, AgentLaunchBinding,
     AgentPresentationId,
 };
-use orchbee_local_runtime::{NotificationDelivery, NotificationSettings};
+use orchbee_local_runtime::{NotificationDelivery, NotificationEvent, NotificationSettings};
 use orchbee_workbench_protocol::{Notification, NotificationSound};
 use std::time::Instant;
 
@@ -114,7 +114,12 @@ impl Switcher {
         locale: Locale,
         sink_available: bool,
         now: Instant,
-    ) -> Option<(NotificationDelivery, Notification, Option<AgentOpening>)> {
+    ) -> Option<(
+        NotificationDelivery,
+        Notification,
+        Option<AgentOpening>,
+        NotificationEvent,
+    )> {
         let now_millis = self.notifications.millis(now)?;
         let command = self
             .notifications
@@ -153,6 +158,7 @@ impl Switcher {
             physical,
             agent: command.agent.clone(),
         });
-        Some((self.notifications.delivery, message, opening))
+        let event = command.event(&agent.presentation_id);
+        Some((self.notifications.delivery, message, opening, event))
     }
 }

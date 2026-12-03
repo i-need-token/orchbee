@@ -49,6 +49,15 @@ export {
 } from './desktop-file-host-contract';
 
 export {
+	DesktopNotificationClaimMainMessageSchema,
+	DesktopNotificationClaimRendererMessageSchema,
+} from './desktop-notification-claim-contract';
+export type {
+	DesktopNotificationClaimMainMessage,
+	DesktopNotificationClaimRendererMessage,
+} from './desktop-notification-claim-contract';
+
+export {
 	DESKTOP_WINDOW_CAPTION_IPC_CHANNEL,
 	DESKTOP_WINDOW_CAPTION_WINDOW_MESSAGE,
 	DesktopWindowCaptionColorSchema,

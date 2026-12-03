@@ -34,7 +34,7 @@ that stops the Session, and it asks first.
 
 ## Server connection
 
-Each document gets one `orchbee server connect` process and seven transferred ports, in the order
+Each document gets one `orchbee server connect` process and eight transferred ports, in the order
 `DESKTOP_SERVER_CONNECTION_PORT_ROLES` fixes. `ServerConnectionRelay` moves bytes between the
 process and the first port without reading any, bounded both ways: the page reports each chunk
 it has read, and Main pauses the process's output while 4 MiB it relayed are unread, until half is
@@ -77,6 +77,11 @@ The seventh is its file-host port, over which `src/main/file-host/` does what th
 downloads, and the questions and held edits of
 [Unsaved edits](docs/window-lifecycle.md#unsaved-edits). Only a faulty page sends a message that does
 not parse or a path that is not absolute, so either ends the port.
+
+The eighth is its notification-claims port. Before the page raises a notification about an Agent,
+`src/main/notification-claims/` claims that Agent state among this computer's Clients
+([claims](../../crates/local-runtime/README.md#agent-notification-claims)) and answers whether the
+window raises it; a claim Main leaves unanswered for two seconds counts as won.
 
 Besides its connections, the page reaches other servers only for the web images of a
 [Markdown preview](../web/docs/markdown-preview.md#links-and-images), and Main keeps cookies and client

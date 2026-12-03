@@ -58,7 +58,7 @@ export type TerminalCompletionObservationResult =
 type AgentNotificationResult =
 	| {
 			readonly kind: 'ignored';
-			readonly reason: 'duplicate' | 'turned-off';
+			readonly reason: 'claimed-elsewhere' | 'duplicate' | 'turned-off';
 	  }
 	| {
 			readonly kind: 'notify';
@@ -70,6 +70,12 @@ export type TerminalFeedbackUpdateResult =
 	| { readonly kind: 'pending' };
 
 export interface TerminalFeedbackSettingsControllerOptions {
+	/**
+	 * Claims an Agent state among this computer's Clients before this one raises a notification about
+	 * it; false when another Client claimed it first and raises it instead. Absent where no other
+	 * Client shares claims, as in a browser.
+	 */
+	readonly claimAgentNotification?: (event: string) => Promise<boolean>;
 	readonly clock?: () => number;
 	readonly notificationCapability: TerminalNotificationCapability;
 	readonly userSettings: UserSettingsControl;
@@ -87,6 +93,7 @@ export class TerminalFeedbackSettingsController
 	get userSettings(): UserSettingsControl {
 		return this.#userSettings;
 	}
+	readonly #claimAgentNotification: ((event: string) => Promise<boolean>) | undefined;
 	readonly #clock: () => number;
 	readonly #agentEventKeys: string[] = [];
 	readonly #agentEventKeySet = new Set<string>();
@@ -101,10 +108,12 @@ export class TerminalFeedbackSettingsController
 	#snapshot: TerminalFeedbackSettingsSnapshot;
 
 	constructor({
+		claimAgentNotification,
 		clock = Date.now,
 		notificationCapability,
 		userSettings,
 	}: TerminalFeedbackSettingsControllerOptions) {
+		this.#claimAgentNotification = claimAgentNotification;
 		this.#clock = clock;
 		this.#notificationCapability = notificationCapability;
 		this.#userSettings = userSettings;
@@ -227,10 +236,10 @@ export class TerminalFeedbackSettingsController
 	}
 
 	/** The Workbench already withheld states the person saw; this owns preference and permission. */
-	observeAgentNotification({
+	async observeAgentNotification({
 		key,
 		notification,
-	}: WorkbenchAgentNotification): AgentNotificationResult {
+	}: WorkbenchAgentNotification): Promise<AgentNotificationResult> {
 		if (this.#disposed) return { kind: 'ignored', reason: 'turned-off' };
 		// Delivery stays idempotent per exact state, however many Workbench views observe it.
 		if (this.#agentEventKeySet.has(key)) return { kind: 'ignored', reason: 'duplicate' };
@@ -246,6 +255,12 @@ export class TerminalFeedbackSettingsController
 		if (this.#snapshot.notificationPermission !== 'granted') {
 			return { kind: 'notify', notification: 'unavailable' };
 		}
+		// One Client of this computer raises each Agent state; a claim that fails counts as won.
+		const claim = this.#claimAgentNotification;
+		if (claim !== undefined && !(await claim(key).catch(() => true))) {
+			return { kind: 'ignored', reason: 'claimed-elsewhere' };
+		}
+		if (this.#disposed) return { kind: 'ignored', reason: 'turned-off' };
 		let shown = false;
 		try {
 			shown = this.#notificationCapability.show({

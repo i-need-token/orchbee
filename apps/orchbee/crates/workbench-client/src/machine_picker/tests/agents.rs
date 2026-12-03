@@ -559,7 +559,7 @@ fn another_machines_agent_notifies_as_a_local_one_and_its_card_chooses_it() {
             .take_remote_notification(Locale::EnUs, true, due - Duration::from_millis(1), None)
             .is_none()
     );
-    let (_, message, target) = picker
+    let (_, message, target, _) = picker
         .take_remote_notification(Locale::EnUs, true, due, None)
         .expect("the Agent on devbox finished its turn");
     assert!(message.body.unwrap().contains("@devbox"));

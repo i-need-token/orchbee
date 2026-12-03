@@ -12,7 +12,7 @@ use crate::agent_notifications::{
 use crate::localization::{Locale, NotificationTerminal};
 use crate::machine_agents::{Target, checkpoint::Observation};
 use crate::startup_directory::ClientStartupTarget;
-use orchbee_local_runtime::{NotificationDelivery, NotificationSettings};
+use orchbee_local_runtime::{NotificationDelivery, NotificationEvent, NotificationSettings};
 use orchbee_workbench_protocol::{Notification, NotificationSound};
 use std::time::Instant;
 
@@ -149,7 +149,12 @@ impl Picker {
         sink_available: bool,
         now: Instant,
         session: Option<&str>,
-    ) -> Option<(NotificationDelivery, Notification, Option<Target>)> {
+    ) -> Option<(
+        NotificationDelivery,
+        Notification,
+        Option<Target>,
+        NotificationEvent,
+    )> {
         let now_millis = self.remote_notifications.millis(now)?;
         let command = self
             .remote_notifications
@@ -199,6 +204,7 @@ impl Picker {
             self.remote_notifications.delivery,
             message,
             Some(row.target.clone()),
+            command.event(row.target.member.as_str()),
         ))
     }
 

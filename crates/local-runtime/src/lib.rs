@@ -6,6 +6,8 @@
 
 mod admission_refusal;
 pub use admission_refusal::{AdmissionRefusal, RefusalReason};
+mod notification_claims;
+pub use notification_claims::{NotificationEvent, claim_notification};
 mod notification_policy;
 pub use notification_policy::{AgentSoundSetting, NotificationDelivery, NotificationSettings};
 mod plugins;

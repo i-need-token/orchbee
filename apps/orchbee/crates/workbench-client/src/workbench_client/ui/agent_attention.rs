@@ -203,6 +203,7 @@ impl WorkbenchClientUi {
         orchbee_local_runtime::NotificationDelivery,
         orchbee_workbench_protocol::Notification,
         Option<crate::machine_agents::Target>,
+        orchbee_local_runtime::NotificationEvent,
     )> {
         use crate::agent_notifications::AgentNotificationKind;
         use orchbee_workbench_protocol::NotificationSound;
@@ -292,7 +293,8 @@ impl WorkbenchClientUi {
         )
         .ok()?;
         let target = self.agent_notification_target(&command);
-        Some((delivery, message, target))
+        let event = command.event(&command.identity.presentation_id);
+        Some((delivery, message, target, event))
     }
 
     /// The exact Agent a notification announces, read from the canonical Workbench as it is raised:

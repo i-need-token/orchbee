@@ -182,26 +182,50 @@ describe('TerminalFeedbackSettingsController', () => {
 			},
 		};
 
-		expect(controller.observeAgentNotification(notification)).toEqual({
+		await expect(controller.observeAgentNotification(notification)).resolves.toEqual({
 			kind: 'ignored',
 			reason: 'turned-off',
 		});
 		controller.update({ agentNotificationMode: 'when-hidden' });
 		await Promise.resolve();
-		expect(controller.observeAgentNotification({ ...notification, key: 'next' })).toEqual({
-			kind: 'notify',
-			notification: 'shown',
-		});
-		expect(controller.observeAgentNotification({ ...notification, key: 'next' })).toEqual({
-			kind: 'ignored',
-			reason: 'duplicate',
-		});
+		await expect(
+			controller.observeAgentNotification({ ...notification, key: 'next' }),
+		).resolves.toEqual({ kind: 'notify', notification: 'shown' });
+		await expect(
+			controller.observeAgentNotification({ ...notification, key: 'next' }),
+		).resolves.toEqual({ kind: 'ignored', reason: 'duplicate' });
 		expect(notifications.show).toHaveBeenCalledOnce();
 		expect(notifications.show).toHaveBeenCalledWith({ ...notification.notification, silent: true });
 		expect(notifications.requestPermission).not.toHaveBeenCalled();
 	});
 
-	it('never implicitly asks for Agent notification permission', () => {
+	it('raises nothing for an Agent state another Client of the computer claimed first', async () => {
+		const notifications = notificationCapability('granted');
+		const claimed = new Set<string>(['state-3']);
+		const controller = new TerminalFeedbackSettingsController({
+			claimAgentNotification: (event) => Promise.resolve(!claimed.has(event)),
+			notificationCapability: notifications,
+			userSettings: memoryUserSettings({
+				values: { 'notifications.agent_reminder': 'when-hidden' },
+			}),
+		});
+		const notification = {
+			body: 'Workspace · Tab',
+			onActivate: () => undefined,
+			tag: 'orchbee-agent:presentation-1',
+			title: 'Codex finished',
+		};
+
+		await expect(
+			controller.observeAgentNotification({ key: 'state-3', notification }),
+		).resolves.toEqual({ kind: 'ignored', reason: 'claimed-elsewhere' });
+		await expect(
+			controller.observeAgentNotification({ key: 'state-4', notification }),
+		).resolves.toEqual({ kind: 'notify', notification: 'shown' });
+		expect(notifications.show).toHaveBeenCalledOnce();
+	});
+
+	it('never implicitly asks for Agent notification permission', async () => {
 		const notifications = notificationCapability('prompt');
 		const controller = new TerminalFeedbackSettingsController({
 			notificationCapability: notifications,
@@ -210,7 +234,7 @@ describe('TerminalFeedbackSettingsController', () => {
 			}),
 		});
 
-		expect(
+		await expect(
 			controller.observeAgentNotification({
 				key: 'presentation-1:binding-1:4',
 				notification: {
@@ -220,7 +244,7 @@ describe('TerminalFeedbackSettingsController', () => {
 					title: 'Codex needs attention',
 				},
 			}),
-		).toEqual({ kind: 'notify', notification: 'unavailable' });
+		).resolves.toEqual({ kind: 'notify', notification: 'unavailable' });
 		expect(notifications.requestPermission).not.toHaveBeenCalled();
 		expect(notifications.show).not.toHaveBeenCalled();
 	});

@@ -104,7 +104,7 @@ fn an_agent_of_a_session_in_the_background_notifies_and_its_card_switches_there(
             .take_background_notification(Locale::EnUs, true, due - Duration::from_millis(1))
             .is_none()
     );
-    let (_, message, opening) = switcher
+    let (_, message, opening, _) = switcher
         .take_background_notification(Locale::EnUs, true, due)
         .expect("the Agent in work asks for the person");
     assert!(message.body.unwrap().starts_with("Personal · "));

@@ -34,6 +34,7 @@ import {
 	type DesktopDiagnosticRecorder,
 } from '../diagnostics';
 import { DesktopQuitVeto } from '../file-host';
+import { DesktopNotificationClaims } from '../notification-claims';
 import {
 	DESKTOP_RENDERER_URL,
 	installDesktopRendererScheme,
@@ -815,6 +816,7 @@ async function start(): Promise<void> {
 		},
 		machineEnvironment: helperEnvironment,
 		machines,
+		notificationClaims: new DesktopNotificationClaims(dataRoot.notifiedDirectory),
 		platform: process.platform,
 		preloadPath: path.join(__dirname, '..', 'preload', 'preload.cjs'),
 		quitVeto,

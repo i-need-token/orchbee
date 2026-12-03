@@ -263,7 +263,7 @@ export class DesktopBackgroundSessions {
 		const label = machines.getSnapshot()?.machines.find((row) => row.machine === machine)?.label;
 		const { agent, binding, sequence } = candidate.observation;
 		observer.observeAgentNotification({
-			key: `${machine}\0${candidate.presentationId}\0${binding}\0${sequence}`,
+			key: `${candidate.presentationId}\0${binding}\0${sequence}`,
 			notification: {
 				body: intl.formatMessage(agentObservationMessages.notificationBody, {
 					location: formatWorkbenchAgentLocation(intl, destination),
