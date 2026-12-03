@@ -681,7 +681,7 @@ fn the_panel_route_and_hidden_presentations_decide_from_the_real_facts() {
 }
 
 #[test]
-fn the_child_terminal_menu_creates_a_shell_and_confirms_only_that_childs_close() {
+fn a_child_terminal_started_from_the_strip_confirms_only_its_own_close() {
     // The question names the child; the row that asks it ends in an ellipsis instead.
     const CHILD_DIALOG: &str = "Close child terminal ";
     let (mut driver, _) = Driver::start("orchbee-child-terminal-menu-", "child menu");
@@ -704,8 +704,8 @@ fn the_child_terminal_menu_creates_a_shell_and_confirms_only_that_childs_close()
         let (column, row) = label_cell(&screen, label);
         driver.click(column, row);
     };
+    // A click on + Child terminal starts a child with the default profile, a shell here.
     click_label(&mut driver, "+ Child terminal");
-    click_label(&mut driver, "System shell");
     driver.await_screen("the selected child and its prompt", |screen| {
         let title = screen.lines().next().unwrap_or_default();
         title.contains("[2/2]") && screen.contains("PS ")
