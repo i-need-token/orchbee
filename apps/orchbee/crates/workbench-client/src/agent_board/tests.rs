@@ -11,7 +11,7 @@ use orchbee_workbench_protocol::{
 
 fn opened() -> AgentBoard {
     let mut board = AgentBoard::new(true);
-    board.open_picker(None, false);
+    board.open_picker(None, false, Default::default());
     board.install_start_catalog_t(&["codex"]);
     board
 }
@@ -145,7 +145,7 @@ fn first_geometry_block_refuses_and_a_stale_episode_cannot_reopen() {
     assert!(!board.is_open());
     assert!(!board.owns_input());
 
-    board.open_picker(None, false);
+    board.open_picker(None, false, Default::default());
     let replacement = board.episode();
     assert_ne!(replacement, refused);
     assert_eq!(

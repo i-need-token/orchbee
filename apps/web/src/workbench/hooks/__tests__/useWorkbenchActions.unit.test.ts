@@ -44,6 +44,7 @@ const unavailableFocusRouting = {
 };
 const worktreeTestLabel = (ordinal: number) => `Worktree ${ordinal}`;
 const closeWarningTestText = () => 'Ends its terminals.';
+const startsHere = () => false;
 
 function createTerminalRuntime(): WorkbenchProjectWorkspaceRuntime {
 	return createSnapshotRuntime(oneWorkspaceSnapshot(1, [snapshotTab(1)]));
@@ -97,6 +98,7 @@ function WorkbenchActionsHarness({
 		projectWorkspaceRuntime.getSnapshot,
 	);
 	const actions = useWorkbenchActions({
+		agentStartElsewhere: startsHere,
 		authority,
 		configuredCommandCatalog: [],
 		configuredCommandKeys: NO_CONFIGURED_COMMAND_KEYS,

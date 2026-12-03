@@ -95,13 +95,14 @@ impl Jobs {
     }
 
     /// Accepts one start of `provider` in `panel` and runs its workflow on the current origin.
-    /// Only a workflow still running in the same Panel refuses it. A start moves to a new Tab when
-    /// its prompt refuses it.
+    /// Only a workflow still running in the same Panel refuses it. With `fallback`, a start moves
+    /// to a new Tab when its prompt refuses it.
     pub(crate) fn start(
         &mut self,
         state: &mut State,
         provider: &'static str,
         place: Place,
+        fallback: bool,
         clock: LocalOperationClock,
     ) -> bool {
         let Place::Panel(panel) = place;
@@ -114,7 +115,7 @@ impl Jobs {
         let Some(deadline) = Instant::now().checked_add(START_DEADLINE) else {
             return false;
         };
-        let Some(operation) = state.begin_start(provider, panel, true, deadline) else {
+        let Some(operation) = state.begin_start(provider, panel, fallback, deadline) else {
             return false;
         };
         #[cfg(test)]

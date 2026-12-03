@@ -180,6 +180,7 @@ export function WorkspaceNavigationRow({
 	// A row whose directory just moved keeps its old name until its new location settles.
 	const name = location?.heldName ?? workspace.name;
 	const startTarget = { id: workspace.id, name };
+	const agentsUnavailable = agentMenu?.unavailable(workspace.id);
 	// A branch that repeats the name, as a worktree named after its branch does, gives way to the
 	// folder, as in the TUI.
 	const line =
@@ -401,7 +402,28 @@ export function WorkspaceNavigationRow({
 							</span>
 						) : null}
 						<span className={styles['tools']}>
-							{agentMenu === undefined ? null : (
+							{agentMenu !== undefined && agentsUnavailable !== undefined ? (
+								// Dimmed, it says why no Agent starts here and opens nothing.
+								<Tooltip>
+									<TooltipTrigger
+										render={
+											<button
+												aria-disabled
+												aria-label={`${agentMenu.label}: ${name}`}
+												className={styles['tool']}
+												data-navigation-reorder-excluded='true'
+												data-workspace-agent-launch=''
+												tabIndex={-1}
+												type='button'
+											/>
+										}
+									>
+										<ProductIcon name='add' />
+									</TooltipTrigger>
+									<TooltipContent side='bottom'>{agentsUnavailable}</TooltipContent>
+								</Tooltip>
+							) : null}
+							{agentMenu !== undefined && agentsUnavailable === undefined ? (
 								<Tooltip>
 									<WorkspaceAgentLaunchMenu
 										menu={agentMenu}
@@ -424,7 +446,7 @@ export function WorkspaceNavigationRow({
 									/>
 									<TooltipContent side='bottom'>{agentMenu.label}</TooltipContent>
 								</Tooltip>
-							)}
+							) : null}
 							<Tooltip>
 								<WorkbenchSidebarDropdownMenu
 									onOpenChange={(open) => {

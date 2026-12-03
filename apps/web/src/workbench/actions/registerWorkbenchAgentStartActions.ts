@@ -15,6 +15,7 @@ import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProject
 import {
 	WORKBENCH_AGENT_START_PLACES,
 	type WorkbenchAgentCatalogSource,
+	type WorkbenchAgentStartElsewhere,
 	type WorkbenchAgentStartPlace,
 } from '../types/workbench-agent-start';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
@@ -31,6 +32,7 @@ interface RegisterWorkbenchAgentStartActionsOptions {
 	readonly agentCatalog: WorkbenchAgentCatalogSource;
 	readonly authority: WorkbenchAuthority;
 	readonly beginTerminalHandover: () => WorkbenchTerminalHandover;
+	readonly elsewhere: WorkbenchAgentStartElsewhere;
 	readonly navigation?: WorkbenchNavigationPort | undefined;
 	/** Opens the dialog offering the places a start can use now. */
 	readonly openAgentStart: (places: readonly WorkbenchAgentStartPlace[]) => void;
@@ -40,6 +42,11 @@ interface RegisterWorkbenchAgentStartActionsOptions {
 }
 
 const HIDDEN = { kind: 'hidden' } as const;
+/** The catalog lists this computer's Agents, which another machine may not have. */
+const OTHER_MACHINE = {
+	kind: 'disabled',
+	reason: agentStartMessages.unavailableOtherMachine,
+} as const satisfies ActionAvailability;
 
 /** The existing Action each place delegates to, which owns its availability and focus. */
 const SPLIT_ACTIONS = {
@@ -59,12 +66,15 @@ function withoutValue<Value>(result: ActionResult<Value>): ActionResult<void> {
  * splits create a terminal whose first command the Server delivers, and New Worktree… runs New
  * Worktree from the focused Panel: its form opens with a branch proposed for the Agent, and once it is
  * submitted the Server starts the Agent in the Workspace the Worktree opens; cancelling it starts
- * nothing. Each place keeps the availability and focus handover of the command it delegates to.
+ * nothing. Each place keeps the availability and focus handover of the command it delegates to, and
+ * one that opens on another machine than this computer is unavailable, so the dialog leaves it out.
+ * While every place that could serve opens there, Start Agent is unavailable and says why.
  */
 export function registerWorkbenchAgentStartActions({
 	agentCatalog,
 	authority,
 	beginTerminalHandover,
+	elsewhere,
 	navigation,
 	openAgentStart,
 	projectWorkspaceRuntime,
@@ -73,7 +83,7 @@ export function registerWorkbenchAgentStartActions({
 }: RegisterWorkbenchAgentStartActionsOptions): readonly ActionDisposable[] {
 	const category = { id: 'terminal', title: workbenchMessages.actionCategoryTerminal };
 	const startable = (): boolean => agentCatalog.getSnapshot()?.startable === true;
-	const placeAvailability = (
+	const servingAvailability = (
 		place: WorkbenchAgentStartPlace,
 		invocation: ActionInvocation,
 	): ActionAvailability => {
@@ -98,6 +108,13 @@ export function registerWorkbenchAgentStartActions({
 						)?.availability ?? HIDDEN);
 		}
 	};
+	const placeAvailability = (
+		place: WorkbenchAgentStartPlace,
+		invocation: ActionInvocation,
+	): ActionAvailability => {
+		const availability = servingAvailability(place, invocation);
+		return availability.kind === 'enabled' && elsewhere(place) ? OTHER_MACHINE : availability;
+	};
 
 	return [
 		typedRuntime.register(
@@ -109,7 +126,15 @@ export function registerWorkbenchAgentStartActions({
 					concurrencyKey: () => 'agent-start-open',
 					mode: 'foreground',
 				},
-				getAvailability: () => (startable() ? { kind: 'enabled' } : HIDDEN),
+				getAvailability: (context) => {
+					if (!startable()) return HIDDEN;
+					const places = WORKBENCH_AGENT_START_PLACES.map((place) =>
+						placeAvailability(place, context),
+					);
+					return places.every((place) => place.kind !== 'enabled') && places.includes(OTHER_MACHINE)
+						? OTHER_MACHINE
+						: { kind: 'enabled' };
+				},
 				handler: {
 					execute: (context) => {
 						context.markCommitted();
@@ -144,12 +169,15 @@ export function registerWorkbenchAgentStartActions({
 						projectWorkspaceRuntime.getSnapshot(),
 						input.workspaceId,
 					);
-					return workspace !== undefined &&
-						catalog.agents.some(
+					if (
+						workspace === undefined ||
+						!catalog.agents.some(
 							(agent) => agent.providerId === input.providerId && agent.state === 'found',
 						)
-						? { kind: 'enabled' }
-						: { kind: 'disabled' };
+					) {
+						return { kind: 'disabled' };
+					}
+					return elsewhere('new-tab', input.workspaceId) ? OTHER_MACHINE : { kind: 'enabled' };
 				},
 				handler: {
 					execute: async (context, { place, providerId, workspaceId }) => {

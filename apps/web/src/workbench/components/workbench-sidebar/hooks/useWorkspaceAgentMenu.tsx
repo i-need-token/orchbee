@@ -39,12 +39,15 @@ export interface WorkspaceAgentMenu {
 	readonly submenu: (workspace: WorkbenchAgentStartWorkspace) => WorkbenchActionMenuEntry;
 	/** The list's accessible name, which names the Workspace it starts in. */
 	readonly title: (workspace: WorkbenchAgentStartWorkspace) => string;
+	/** Why no Agent starts in the Workspace, while its new Tabs open on another machine. */
+	readonly unavailable: (workspaceId: string) => string | undefined;
 }
 
 /**
  * Start Agent on a Workspace row: every installed Agent, the Recent first, each starting in a new Tab
  * of that Workspace. The row's + and its menu's submenu both list them under a search
- * field; while none is found, the list says why.
+ * field; while none is found, the list says why. Where the Workspace's new Tabs open on another
+ * machine, which may not have this computer's Agents, both are unavailable and say why.
  */
 export function useWorkspaceAgentMenu(
 	launch: WorkbenchWorkspaceAgentLaunch | undefined,
@@ -77,6 +80,33 @@ export function useWorkspaceAgentMenu(
 	);
 	const label = intl.formatMessage(agentStartMessages.title);
 	const searchLabel = intl.formatMessage(agentStartMessages.search);
+	const unavailable = (workspaceId: string): string | undefined =>
+		launch.elsewhere(workspaceId)
+			? intl.formatMessage(agentStartMessages.unavailableOtherMachine)
+			: undefined;
+	const agentSubmenu = (workspace: WorkbenchAgentStartWorkspace): WorkbenchActionMenuEntry => ({
+		emptyLabel,
+		groups: (query) => [
+			{
+				commands: choices(query).map(
+					(choice): WorkbenchActionMenuCommand => ({
+						icon: 'agent',
+						id: choice.providerId,
+						kind: 'command',
+						label: choice.label,
+						leadingMark: mark(workspace.id, choice.providerId),
+						onSelect: () => launch.start(workspace.id, choice.providerId),
+					}),
+				),
+				id: 'agents',
+			},
+		],
+		icon: 'agent',
+		id: 'start-workspace-agent',
+		kind: 'search-submenu',
+		label,
+		searchLabel,
+	});
 	return {
 		choices,
 		emptyLabel,
@@ -85,30 +115,22 @@ export function useWorkspaceAgentMenu(
 		refresh: launch.catalog.refresh,
 		searchLabel,
 		start: launch.start,
-		submenu: (workspace) => ({
-			emptyLabel,
-			groups: (query) => [
-				{
-					commands: choices(query).map(
-						(choice): WorkbenchActionMenuCommand => ({
-							icon: 'agent',
-							id: choice.providerId,
-							kind: 'command',
-							label: choice.label,
-							leadingMark: mark(workspace.id, choice.providerId),
-							onSelect: () => launch.start(workspace.id, choice.providerId),
-						}),
-					),
-					id: 'agents',
-				},
-			],
-			icon: 'agent',
-			id: 'start-workspace-agent',
-			kind: 'search-submenu',
-			label,
-			searchLabel,
-		}),
+		submenu: (workspace) => {
+			const reason = unavailable(workspace.id);
+			return reason === undefined
+				? agentSubmenu(workspace)
+				: {
+						detail: reason,
+						disabled: true,
+						icon: 'agent',
+						id: 'start-workspace-agent',
+						kind: 'command',
+						label,
+						onSelect: () => undefined,
+					};
+		},
 		title: (workspace) =>
 			intl.formatMessage(agentStartMessages.titleInWorkspace, { name: workspace.name }),
+		unavailable,
 	};
 }

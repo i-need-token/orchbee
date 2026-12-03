@@ -87,8 +87,9 @@ A start the picker cannot make leaves it open and says why: the status row on a 
 cannot start Agents, otherwise "Couldn't start the Agent." in the status line.
 
 The place row names where the Agent opens before `Enter`. The place is automatic and nothing is
-asked: the focused Panel when its shell is idle — no Agent the sidebar shows holds it and none of
-this Client's starts guards it — else a new Tab. `Tab` moves to the next offered place and
+asked: the first available place before new Worktree, which is the focused Panel when its shell is
+idle — no Agent the sidebar shows holds it and none of this Client's starts guards it — else a new
+Tab, and a new Tab when none is available. `Tab` moves to the next offered place and
 `Shift+Tab` to the previous one, wrapping, in the order this Panel, new Tab, split right, split
 down, new Worktree; a click on the place row acts like `Tab`. This Panel is offered only while the
 focused Panel is idle, the two splits only while a Panel is focused, and new Worktree only while the
@@ -99,11 +100,18 @@ offered but unavailable: the automatic place is a new Tab, and while this Panel 
 is painted `text-disabled`, the status row says the Session is too old to start an Agent there,
 and `Enter` starts nothing. The workflow still checks the answer again before it types; the one
 table from a `client-server` capability to the TUI actions that need it is
-`crates/workbench-client/src/session_capabilities.rs`. The chosen place holds
-while the picker stays open, also across filtering, and is forgotten when it closes. The place row
-is never removed under height pressure; a row too narrow for the label and the place drops the
-label "Opens in" first, then truncates the place name, and the hint row drops `Tab place` before
-its other hints.
+`crates/workbench-client/src/session_capabilities.rs`. Where remote nodes run, a place whose
+terminal runs on another machine than this computer is offered but unavailable the same way, since
+nothing reads which Agents that machine has installed: this Panel by the machine of its main
+terminal, which the start types into, a new Tab by its Workspace's and a split by its Tab's. While
+such a place is shown the picker lists no Agent, the status row says "This opens on another
+machine, where Agents can’t start yet.", and `Enter` starts nothing. A new Worktree's Workspace
+runs on this computer, so it stays available. Each key or click reads these machines again before
+it starts anything, so a place that moved since the picker opened is judged as it stands. The
+chosen place holds while the picker stays open, also across filtering, and is forgotten when it
+closes. The place row is never removed under height pressure; a row too narrow for the label and
+the place drops the label "Opens in" first, then truncates the place name, and the hint row drops
+`Tab place` before its other hints.
 
 In the focused Panel the provider is typed through the same single-submission workflow as the CLI,
 which keeps its named start. A new Tab comes from the ordinary Tab creation in the focused
@@ -126,9 +134,10 @@ never for a fact found before this Client attached, so attaching or reconnecting
 launch profile that takes no start command — shows "Codex not started · this shell takes no start
 command", and `prompt-unconfirmed` and `terminal-too-old` show the not-at-prompt and older-terminal
 "Nothing was typed" notices. A Host refusal because the focused Panel is no longer at an idle prompt
-starts in a new Tab instead and says "Panel busy · opened a new Tab". The workflow never installs a
-provider, inspects an integration or changes configuration. Success shows no notice; the Panel's
-Agent row shows the Agent opening. A failure is a short status notice, such as
+starts in a new Tab instead and says "Panel busy · opened a new Tab", unless that new Tab would
+open on another machine; then the refusal's own "Nothing was typed" notice stands. The workflow
+never installs a provider, inspects an integration or changes configuration. Success shows no
+notice; the Panel's Agent row shows the Agent opening. A failure is a short status notice, such as
 "Codex not found · Ctrl+b Shift+G choose another" or "Codex exited · see its Tab"; the key it names
 is the effective Start Agent binding's label, and its shorter form drops the key. A provider not
 found is listed under not found afterwards: the Server marks its catalog row for a new Panel, and
@@ -167,12 +176,12 @@ or by a Session or terminal too old to confirm one, typed nothing
 ([prompt-gated input](windows-agent-start.md#prompt-gated-input)); the next choice in the picker
 starts afresh, since there is no retry state.
 
-| Transition  | Guard and result                                                                                                                                                                                                                                                                                                                                                          |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Open        | A modal- and confirmation-free Client admits a fresh episode, computes the offered places and asks the Server for a new catalog lookup.                                                                                                                                                                                                                                   |
-| Draw settle | The first evaluated paint either admits the episode or refuses it. A later geometry block suspends an admitted episode without destroying the query, cursor, place or accepted work; cover revokes current-frame visibility and exact activation proof. Resume requires a complete exact-episode paint. A stale receipt cannot mutate or reopen another episode.          |
-| Start Agent | A current successful picker draw admits one canonical provider and the shown place: the focused idle Panel unless a running or unknown start guards it (then a new Tab), or a new Tab or split whose shell runs the Agent as its first command. The workflow submits input at most once and ends after its early check; a generation/Panel mismatch drops the completion. |
-| Close       | Invalidate the episode. Accepted startup tasks remain Session-owned and keep running; only Session teardown wakes them.                                                                                                                                                                                                                                                   |
+| Transition  | Guard and result                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open        | A modal- and confirmation-free Client admits a fresh episode, computes the offered places and asks the Server for a new catalog lookup.                                                                                                                                                                                                                                                                                                                        |
+| Draw settle | The first evaluated paint either admits the episode or refuses it. A later geometry block suspends an admitted episode without destroying the query, cursor, place or accepted work; cover revokes current-frame visibility and exact activation proof. Resume requires a complete exact-episode paint. A stale receipt cannot mutate or reopen another episode.                                                                                               |
+| Start Agent | A current successful picker draw admits one canonical provider and the shown place, unless that place runs on another machine: the focused idle Panel unless a running or unknown start guards it (then a new Tab, unless that Tab opens on another machine), or a new Tab or split whose shell runs the Agent as its first command. The workflow submits input at most once and ends after its early check; a generation/Panel mismatch drops the completion. |
+| Close       | Invalidate the episode. Accepted startup tasks remain Session-owned and keep running; only Session teardown wakes them.                                                                                                                                                                                                                                                                                                                                        |
 
 ## Correctness evidence
 

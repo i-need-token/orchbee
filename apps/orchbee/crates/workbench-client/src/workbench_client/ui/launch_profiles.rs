@@ -43,9 +43,9 @@ impl Coordinator {
     }
 }
 
-/// Whether a new child terminal of the Panel whose main terminal `main` shows runs on another
-/// machine than this computer, where remote nodes run: it runs on that main terminal's machine.
-pub(super) fn child_elsewhere(
+/// Whether the main terminal `main` shows runs on another machine than this computer, where remote
+/// nodes run. Its Panel's new child terminals run there too, and a start in that Panel types there.
+pub(super) fn main_elsewhere(
     placements: &crate::machine_marks::Placements,
     main: &orchbee_workbench_protocol::TerminalPresentationId,
 ) -> bool {
@@ -60,6 +60,8 @@ pub(super) fn child_elsewhere(
 pub(super) enum NewTerminal<'a> {
     /// A new Tab of the current Workspace, on that Workspace's machine.
     Tab,
+    /// A split of the focused Panel, on its Tab's machine.
+    Split,
     /// A child terminal of the painted Panel, on its main terminal's machine.
     Child(&'a crate::tui_hit_map::DrawnPresentationTarget),
 }
@@ -85,15 +87,52 @@ impl WorkbenchClientUi {
                 .context_placement(context)
                 .machine()
                 .is_some(),
+            NewTerminal::Split => state
+                .active()
+                .and_then(|active| state.cache().tabs().get(active.index()))
+                .is_some_and(|tab| {
+                    crate::machine_marks::Placements::of(snapshot, context)
+                        .tab(tab.tab_id())
+                        .is_some_and(|machine| machine.machine().is_some())
+                }),
             NewTerminal::Child(drawn) => {
                 self.resolve_drawn_panel(drawn).is_some_and(|(_, panel)| {
-                    child_elsewhere(
+                    main_elsewhere(
                         &crate::machine_marks::Placements::of(snapshot, context),
                         panel.presentation_id(),
                     )
                 })
             }
         }
+    }
+
+    /// Whether the focused Panel's main terminal, which a start in this Panel types into, runs on
+    /// another machine than this computer, where remote nodes run.
+    pub(super) fn focused_main_elsewhere(&self) -> bool {
+        let Some(state) = self.state.as_ref() else {
+            return false;
+        };
+        let (Some(context), Some(focus), Some(active)) = (
+            state.cache().terminal_context_id(),
+            state.focus_panel_id(),
+            state.active(),
+        ) else {
+            return false;
+        };
+        state
+            .cache()
+            .tabs()
+            .get(active.index())
+            .and_then(|tab| tab.panel_by_id(focus))
+            .is_some_and(|panel| {
+                main_elsewhere(
+                    &crate::machine_marks::Placements::of(
+                        state.cache().canonical_snapshot(),
+                        context,
+                    ),
+                    panel.presentation_id(),
+                )
+            })
     }
 
     /// The saved profiles a new terminal of `place` may start with, in their saved order; on

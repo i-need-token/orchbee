@@ -1,8 +1,9 @@
 //! Where a picked start opens: the places one picker offers and the `Tab` cycle through them.
 //!
-//! The offer is fixed when the picker opens, from the focused Panel and the Session's handshake
-//! answer at that moment. The automatic place is the first available one, so nothing is asked
-//! unless the person cycles.
+//! The offer is fixed when the picker opens, from the focused Panel, the Session's handshake
+//! answer and the machine each place's terminal runs on at that moment; the machines are read
+//! again before each key or click. The automatic place is the first available one, so nothing is
+//! asked unless the person cycles.
 
 use orchbee_workbench_protocol::WorkbenchPanelId;
 
@@ -22,6 +23,30 @@ pub(crate) struct Places {
     /// Whether the Session can type a start line at a confirmed prompt. Without it this Panel is
     /// still offered, but unavailable.
     typed: bool,
+    elsewhere: Elsewhere,
+}
+
+/// The places whose terminal runs on another machine than this computer, where remote nodes run.
+/// Each is still offered, but unavailable. A new Worktree's Workspace runs on this computer, so it
+/// is never one of them.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct Elsewhere {
+    /// This Panel's main terminal, which a start here types into.
+    pub(crate) this_panel: bool,
+    /// A new Tab of the current Workspace, on that Workspace's machine.
+    pub(crate) new_tab: bool,
+    /// A split of the focused Panel, on its Tab's machine.
+    pub(crate) split: bool,
+}
+
+/// Why an offered place starts nothing.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Unavailable {
+    /// The Session lacks the action the place needs.
+    Session(SessionAction),
+    /// The place's terminal runs on another machine, whose installed Agents nothing reads yet, so
+    /// the picker lists none of this computer's there.
+    OtherMachine,
 }
 
 impl Places {
@@ -37,6 +62,7 @@ impl Places {
             focused: focus.is_some(),
             worktree: false,
             typed: true,
+            elsewhere: Elsewhere::default(),
         }
     }
 
@@ -55,10 +81,27 @@ impl Places {
         self
     }
 
-    /// The Session action an offered `place` needs and the Session lacks, if any.
-    pub(crate) const fn unavailable(&self, place: &StartPlace) -> Option<SessionAction> {
+    /// Marks the places `elsewhere` names unavailable.
+    #[must_use]
+    pub(crate) const fn with_elsewhere(mut self, elsewhere: Elsewhere) -> Self {
+        self.elsewhere = elsewhere;
+        self
+    }
+
+    /// Why an offered `place` starts nothing, if it does not. Another machine comes first, since
+    /// the picker then lists nothing for the place.
+    pub(crate) const fn unavailable(&self, place: &StartPlace) -> Option<Unavailable> {
         match place {
-            StartPlace::ThisPanel(_) if !self.typed => Some(SessionAction::StartInThisPanel),
+            StartPlace::ThisPanel(_) if self.elsewhere.this_panel => {
+                Some(Unavailable::OtherMachine)
+            }
+            StartPlace::ThisPanel(_) if !self.typed => {
+                Some(Unavailable::Session(SessionAction::StartInThisPanel))
+            }
+            StartPlace::NewTab if self.elsewhere.new_tab => Some(Unavailable::OtherMachine),
+            StartPlace::SplitRight | StartPlace::SplitDown if self.elsewhere.split => {
+                Some(Unavailable::OtherMachine)
+            }
             _ => None,
         }
     }
@@ -76,12 +119,14 @@ impl Places {
         places
     }
 
-    /// This Panel when it is offered and available, otherwise a new Tab.
+    /// The first available place before a new Worktree, otherwise a new Tab. A new Worktree opens
+    /// its form first, so only cycling chooses it.
     pub(crate) fn automatic(&self) -> StartPlace {
-        self.idle
-            .clone()
-            .filter(|_| self.typed)
-            .map_or(StartPlace::NewTab, StartPlace::ThisPanel)
+        self.offered()
+            .into_iter()
+            .filter(|place| *place != StartPlace::NewWorktree)
+            .find(|place| self.unavailable(place).is_none())
+            .unwrap_or(StartPlace::NewTab)
     }
 
     /// The place after `current`, wrapping; `forward` is `Tab`, otherwise `Shift+Tab`.

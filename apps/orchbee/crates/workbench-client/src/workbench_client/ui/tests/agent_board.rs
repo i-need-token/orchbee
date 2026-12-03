@@ -164,10 +164,10 @@ fn an_accepted_refresh_rebuilds_but_an_unaccepted_snapshot_never_feeds() {
 #[test]
 fn exact_board_capture_is_fail_closed_during_pending_and_suspended_recovery() {
     let (mut ui, _mailbox, _clock) = fixture();
-    ui.board.open_picker(None, false);
+    ui.board.open_picker(None, false, Default::default());
     let stale = ui.board.episode();
     ui.board.close();
-    ui.board.open_picker(None, false);
+    ui.board.open_picker(None, false, Default::default());
     let episode = ui.board.episode();
     assert_ne!(episode, stale);
 

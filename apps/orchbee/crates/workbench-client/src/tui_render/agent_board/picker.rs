@@ -18,7 +18,7 @@ use super::super::modal::{
     paint_dialog,
 };
 use super::{interaction_state, pointer_presentation, render_header_close};
-use crate::agent_board::picker::{Group, Holds, Item, Meta, Status};
+use crate::agent_board::picker::{Group, Holds, Item, Meta, Status, Unavailable};
 use crate::agent_board::start::StartPlace;
 use crate::agent_board::{AgentBoardControl, AgentBoardDraw, AgentBoardView};
 use crate::client_view::{Binding, KeyCode, Modifiers};
@@ -64,11 +64,14 @@ pub(super) fn render(
             copy.unsupported.into(),
             Role::StatusWarning,
         )),
-        // Enter starts nothing in a place the Session cannot serve, so its reason comes next.
-        (_, Some(SessionAction::StartInThisPanel)) => Some(DialogRow::Status(
-            copy.this_panel_session_too_old.into(),
+        // Enter starts nothing in an unavailable place, so its reason comes next.
+        (_, Some(Unavailable::OtherMachine)) => Some(DialogRow::Status(
+            copy.other_machine.into(),
             Role::StatusWarning,
         )),
+        (_, Some(Unavailable::Session(SessionAction::StartInThisPanel))) => Some(
+            DialogRow::Status(copy.this_panel_session_too_old.into(), Role::StatusWarning),
+        ),
         // A provider still being checked is listed nowhere yet, so an empty list while checking
         // is not "no match".
         (Some(Status::Looking), None) => {

@@ -28,4 +28,5 @@ export const zhCNAgentStartMessages = {
 	'agentStart.status.unsupported': '此平台尚不支持启动智能体。',
 	'agentStart.title': '启动智能体',
 	'agentStart.titleInWorkspace': '在 {name} 中启动智能体',
+	'agentStart.unavailable.otherMachine': '暂时不能在别的机器上启动智能体',
 } as const satisfies Readonly<Record<AgentStartMessageId, string>>;

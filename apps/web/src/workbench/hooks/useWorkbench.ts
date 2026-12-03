@@ -107,6 +107,7 @@ import {
 } from '../utils/workbench-focus-dom';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type {
+	WorkbenchAgentStartElsewhere,
 	WorkbenchAgentStartInput,
 	WorkbenchWorkspaceAgentLaunch,
 } from '../types/workbench-agent-start';
@@ -428,6 +429,11 @@ const NO_SCOPED_SHORTCUT_BINDINGS: readonly WorkbenchScopedShortcutBinding[] = O
 
 /** How a level's machine names this computer. */
 const THIS_COMPUTER = 'local';
+
+/** Whether a level's `machine` is another machine than this computer. */
+function runsElsewhere(machine: string | undefined): boolean {
+	return machine !== undefined && machine !== THIS_COMPUTER;
+}
 
 interface UseWorkbenchOptions {
 	readonly actionRuntime: ActionRuntime;
@@ -802,8 +808,37 @@ export function useWorkbench({
 			? { kind: 'cancelled' }
 			: closeSharedTabs(context, authorityNotice.authority, request),
 	);
+	// A start opens where its new terminal runs: a new Tab on its Workspace's machine and a split on
+	// its Tab's. A new Worktree's Workspace runs on this computer.
+	const agentStartElsewhere = useMemoizedFn<
+		undefined,
+		Parameters<WorkbenchAgentStartElsewhere>,
+		boolean
+	>((place, workspaceId) => {
+		const levels = otherMachines?.getSnapshot().placement?.levels;
+		if (levels === undefined) return false;
+		switch (place) {
+			case 'new-tab': {
+				const location = projectWorkspaceRuntime.getSnapshot().activeLocation;
+				const id =
+					workspaceId ?? (location.kind === 'workspace' ? location.workspaceId : undefined);
+				return id !== undefined && runsElsewhere(levels.workspaces[id]);
+			}
+			case 'split-down':
+			case 'split-right': {
+				const tabId =
+					projectWorkspaceRuntime
+						.getActiveTerminalContext()
+						?.panelWorkspaceStore.getActiveTabId() ?? null;
+				return tabId !== null && runsElsewhere(levels.tabs[tabId]);
+			}
+			case 'new-worktree':
+				return false;
+		}
+	});
 	const actions = useWorkbenchActions({
 		agentObservationSource,
+		agentStartElsewhere,
 		authority: authorityNotice.authority,
 		configuredCommandCatalog,
 		configuredCommandKeys,
@@ -954,23 +989,25 @@ export function useWorkbench({
 			? projectWorkspaceState.activeLocation.workspaceId
 			: null;
 	// A new Tab runs on its Workspace's machine, and a child terminal on its Panel's main terminal's.
-	const newTerminalsElsewhere = React.useMemo((): WorkbenchNewTerminalsElsewhere => {
-		const elsewhere = (machine: string | undefined): boolean =>
-			machine !== undefined && machine !== THIS_COMPUTER;
-		return {
+	const newTerminalsElsewhere = React.useMemo(
+		(): WorkbenchNewTerminalsElsewhere => ({
 			child: (panelId) => {
 				const context = projectWorkspaceRuntime.getActiveTerminalContext();
 				for (const tab of context?.panelWorkspaceStore.getSnapshot().tabs ?? []) {
 					const panel = findPanel(tab.root, panelId);
 					if (panel !== null) {
-						return elsewhere(machineLevels?.terminals[panel.primaryPresentation.presentationId]);
+						return runsElsewhere(
+							machineLevels?.terminals[panel.primaryPresentation.presentationId],
+						);
 					}
 				}
 				return false;
 			},
-			tab: activeWorkspaceId !== null && elsewhere(machineLevels?.workspaces[activeWorkspaceId]),
-		};
-	}, [activeWorkspaceId, machineLevels, projectWorkspaceRuntime]);
+			tab:
+				activeWorkspaceId !== null && runsElsewhere(machineLevels?.workspaces[activeWorkspaceId]),
+		}),
+		[activeWorkspaceId, machineLevels, projectWorkspaceRuntime],
+	);
 	const startAgentInNewTab = useMemoizedFn((providerId: WorkbenchAgentStartProvider) => {
 		actions.invoke(
 			WORKBENCH_ACTION_IDS.startAgent,
@@ -1168,11 +1205,15 @@ export function useWorkbench({
 	// callbacks and message sets handed to them stay the same object from render to render.
 	const workspaceAgentCatalog = authorityNotice.authority.agentCatalog;
 	const workspaceAgentLaunch = React.useMemo(
-		() =>
+		(): WorkbenchWorkspaceAgentLaunch | undefined =>
 			workspaceAgentCatalog === undefined
 				? undefined
-				: { catalog: workspaceAgentCatalog, start: startWorkspaceAgent },
-		[startWorkspaceAgent, workspaceAgentCatalog],
+				: {
+						catalog: workspaceAgentCatalog,
+						elsewhere: (workspaceId) => runsElsewhere(machineLevels?.workspaces[workspaceId]),
+						start: startWorkspaceAgent,
+					},
+		[machineLevels, startWorkspaceAgent, workspaceAgentCatalog],
 	);
 	const navigateAgentClosingOverlay = useMemoizedFn((input: WorkbenchAgentNavigationInput) => {
 		closeSidebarOverlay();
@@ -1615,7 +1656,12 @@ export function useWorkbench({
 		emptyWorkspace:
 			tabCount > 0
 				? null
-				: projectWorkbenchEmptyWorkspace(projectWorkspaceState, intl, agentDialogs.startOffered),
+				: projectWorkbenchEmptyWorkspace(
+						projectWorkspaceState,
+						intl,
+						// Without a Panel only a new Tab serves Start Agent, which another machine cannot.
+						agentDialogs.startOffered && !newTerminalsElsewhere.tab,
+					),
 		onEmptyContentDoubleClick: (event) => {
 			if (!isPlainPrimaryPress(event) || tabCount > 0) return;
 			actions.invoke(WORKBENCH_ACTION_IDS.createTerminal, { groupId: null }, 'pointer');

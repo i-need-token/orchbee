@@ -25,6 +25,16 @@ export const WORKBENCH_AGENT_START_PLACES = [
 
 export type WorkbenchAgentStartPlace = (typeof WORKBENCH_AGENT_START_PLACES)[number];
 
+/**
+ * Whether a start in `place` opens on another machine than this computer, where remote nodes run,
+ * which may not have this computer's Agents. `workspaceId` names the Workspace a new-Tab start opens
+ * in, else the current one.
+ */
+export type WorkbenchAgentStartElsewhere = (
+	place: WorkbenchAgentStartPlace,
+	workspaceId?: string,
+) => boolean;
+
 /** The Workspace a sidebar start opens its new Tab in, and the name its row shows. */
 export interface WorkbenchAgentStartWorkspace {
 	readonly id: string;
@@ -34,6 +44,11 @@ export interface WorkbenchAgentStartWorkspace {
 /** Sidebar entry points backed by the Session's own Agent catalog. */
 export interface WorkbenchWorkspaceAgentLaunch {
 	readonly catalog: WorkbenchAgentCatalogSource;
+	/**
+	 * Whether a new Tab of the Workspace opens on another machine than this computer, which may not
+	 * have this computer's Agents.
+	 */
+	readonly elsewhere: (workspaceId: string) => boolean;
 	readonly start: (workspaceId: string, providerId: WorkbenchAgentStartProvider) => void;
 }
 

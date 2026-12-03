@@ -112,7 +112,7 @@ fn admit_board(
 
 /// Opens the picker with providers to list, so a short host cannot paint its list.
 fn open_listing_picker(ui: &mut WorkbenchClientUi) {
-    ui.board.open_picker(None, false);
+    ui.board.open_picker(None, false, Default::default());
     ui.board.install_start_catalog_t(&["codex", "amp"]);
     ui.board.accept_start_without_task_t();
 }

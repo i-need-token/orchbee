@@ -73,9 +73,21 @@ impl WorkbenchClientUi {
         }
         let focus = self.focused_panel();
         let worktree = self.worktree_place_available();
+        let elsewhere = self.picker_elsewhere();
         self.observe_session_capabilities();
-        self.board.open_picker(focus.as_ref(), worktree);
+        self.board.open_picker(focus.as_ref(), worktree, elsewhere);
         ClientActionDisposition::DismissNavigator
+    }
+
+    /// The picker's places whose terminal runs on another machine than this computer, where
+    /// remote nodes run. That machine may not have this computer's Agents.
+    fn picker_elsewhere(&self) -> crate::agent_board::picker::Elsewhere {
+        use super::launch_profiles::NewTerminal;
+        crate::agent_board::picker::Elsewhere {
+            this_panel: self.focused_main_elsewhere(),
+            new_tab: self.starts_elsewhere(NewTerminal::Tab),
+            split: self.starts_elsewhere(NewTerminal::Split),
+        }
     }
 
     /// Hands the picker the Session's current handshake answer, which a reconnect may have
@@ -198,24 +210,42 @@ impl WorkbenchClientUi {
         if !context.interactive() {
             return true;
         }
+        self.observe_picker_elsewhere();
         if let PickerOutcome::Start(picked) = self.board.picker_key(*event) {
             self.run_picked_start(picked);
         }
         true
     }
 
+    /// A place may have moved to another machine since the picker opened, so a key or click reads
+    /// the machines again before it starts anything.
+    fn observe_picker_elsewhere(&mut self) {
+        let elsewhere = self.picker_elsewhere();
+        self.board.observe_elsewhere(elsewhere);
+    }
+
     /// Runs a start the picker accepted in the place it showed.
     fn run_picked_start(&mut self, picked: PickedStart) {
         match picked.place {
             StartPlace::ThisPanel(panel) => {
+                // A start this Panel refuses moves to a new Tab, unless that Tab opens on another
+                // machine.
+                let fallback = !self.starts_elsewhere(super::launch_profiles::NewTerminal::Tab);
                 let clock = self.clock.clone();
                 if !self.start_jobs.start(
                     self.board.start_state(),
                     picked.provider,
                     Place::Panel(panel),
+                    fallback,
                     clock,
                 ) {
-                    self.start_in_new_tab(picked.provider);
+                    if fallback {
+                        self.start_in_new_tab(picked.provider);
+                    } else {
+                        self.board
+                            .start_state()
+                            .set_notice(crate::localization::AgentStartStatus::Failed);
+                    }
                 }
             }
             StartPlace::NewTab => self.start_in_new_tab(picked.provider),
@@ -314,6 +344,7 @@ impl WorkbenchClientUi {
         if !self.board.drawn(target) {
             return false;
         }
+        self.observe_picker_elsewhere();
         if let PickerOutcome::Start(picked) = self.board.picker_control(target) {
             self.run_picked_start(picked);
         }

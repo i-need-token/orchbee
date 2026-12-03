@@ -298,15 +298,19 @@
 }
 
 .chevron:hover,
-.tool:hover,
+.tool:hover:not([aria-disabled]),
 .tool[aria-expanded='true'] {
 	background: var(--ob-sys-color-surface-hovered);
 	color: var(--ob-sys-color-icon-primary);
 }
 
 .chevron:active,
-.tool:active {
+.tool:active:not([aria-disabled]) {
 	background: var(--ob-sys-color-surface-pressed);
+}
+
+.tool[aria-disabled] {
+	color: var(--ob-sys-color-icon-disabled);
 }
 
 .chevron:focus-visible,

@@ -26,6 +26,7 @@ export const enUSAgentStartMessages = {
 	'agentStart.status.unsupported': 'Starting an Agent is not supported on this platform.',
 	'agentStart.title': 'Start Agent',
 	'agentStart.titleInWorkspace': 'Start Agent in {name}',
+	'agentStart.unavailable.otherMachine': 'Agents can’t start on another machine yet',
 } as const;
 
 export type AgentStartMessageId = keyof typeof enUSAgentStartMessages;

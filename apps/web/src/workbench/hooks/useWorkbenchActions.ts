@@ -59,7 +59,10 @@ import type { TerminalCloseImpact } from '../model/terminal-close-impact';
 import { WorkbenchPanelFocusTrail } from '../model/WorkbenchPanelFocusTrail';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAgentSource } from '../types/workbench-agent-observation';
-import type { WorkbenchAgentStartPlace } from '../types/workbench-agent-start';
+import type {
+	WorkbenchAgentStartElsewhere,
+	WorkbenchAgentStartPlace,
+} from '../types/workbench-agent-start';
 import type {
 	WorkbenchHostActionCallback,
 	WorkbenchNavigationPort,
@@ -78,6 +81,8 @@ import type { WorkbenchAuthorityNoticeView } from './useWorkbenchAuthorityNotice
 
 interface UseWorkbenchActionsOptions {
 	readonly agentObservationSource?: WorkbenchAgentSource | undefined;
+	/** Keep it stable across renders. */
+	readonly agentStartElsewhere: WorkbenchAgentStartElsewhere;
 	readonly authority: WorkbenchAuthority;
 	/** The configured commands as the window last read them, and what its keys do with them. */
 	readonly configuredCommandCatalog: readonly WorkbenchConfiguredCommand[];
@@ -141,6 +146,7 @@ interface WorkbenchActions {
 
 export function useWorkbenchActions({
 	agentObservationSource,
+	agentStartElsewhere,
 	authority,
 	configuredCommandCatalog,
 	configuredCommandKeys,
@@ -327,6 +333,7 @@ export function useWorkbenchActions({
 						agentCatalog: authority.agentCatalog,
 						authority,
 						beginTerminalHandover: focusRouting.beginTerminalHandover,
+						elsewhere: agentStartElsewhere,
 						navigation,
 						openAgentStart,
 						projectWorkspaceRuntime,
@@ -542,6 +549,7 @@ export function useWorkbenchActions({
 		};
 	}, [
 		agentObservationSource,
+		agentStartElsewhere,
 		authority,
 		focusAfterTabClose,
 		focusRouting,

@@ -20,7 +20,7 @@ use crate::session_capabilities::SessionAction;
 use crate::terminal_text::line_editor::{LengthLimit, LineEditor, LineKey};
 
 mod place;
-pub(crate) use place::Places;
+pub(crate) use place::{Elsewhere, Places, Unavailable};
 
 #[cfg(test)]
 mod tests;
@@ -385,8 +385,8 @@ impl Picker {
         &self.place
     }
 
-    /// The Session action the shown place needs and the Session lacks, if any.
-    pub(crate) const fn place_unavailable(&self) -> Option<SessionAction> {
+    /// Why the shown place starts nothing, if it does not.
+    pub(crate) const fn place_unavailable(&self) -> Option<Unavailable> {
         self.places.unavailable(&self.place)
     }
 
@@ -525,6 +525,20 @@ impl AgentBoard {
             crate::session_capabilities::serves(answer, SessionAction::StartInThisPanel);
     }
 
+    /// Where the open picker's places run now: one that has moved to another machine since the
+    /// picker opened starts nothing, and one that has moved back starts again. The shown place
+    /// stays, since it is the place Enter uses.
+    pub(crate) fn observe_elsewhere(&mut self, elsewhere: Elsewhere) {
+        let Some(picker) = self.picker.as_mut() else {
+            return;
+        };
+        let places = picker.places.clone().with_elsewhere(elsewhere);
+        if places != picker.places {
+            picker.places = places;
+            picker.touch();
+        }
+    }
+
     /// What the picker lists from, while a catalog is held.
     fn sources(&self) -> Option<Sources<'_>> {
         self.start
@@ -532,11 +546,15 @@ impl AgentBoard {
             .map(|catalog| Sources::new(catalog, self.start.missing()))
     }
 
-    /// The picker's current rows; none until the Session's catalog arrives.
+    /// The picker's current rows; none until the Session's catalog arrives, and none of this
+    /// computer's Agents while the shown place runs on another machine.
     pub(crate) fn picker_items(&self) -> Vec<Item> {
         let Some(picker) = self.picker.as_ref() else {
             return Vec::new();
         };
+        if picker.place_unavailable() == Some(Unavailable::OtherMachine) {
+            return Vec::new();
+        }
         self.sources().map_or_else(Vec::new, |sources| {
             items(&sources, picker.query(), picker.expanded)
         })
@@ -590,17 +608,29 @@ impl AgentBoard {
         self.start.can_start()
     }
 
-    fn places(&self, focus: Option<&WorkbenchPanelId>, worktree: bool) -> Places {
+    fn places(
+        &self,
+        focus: Option<&WorkbenchPanelId>,
+        worktree: bool,
+        elsewhere: Elsewhere,
+    ) -> Places {
         Places::new(focus, |panel| {
             self.session_agents.holds(panel) || self.start.guards(panel)
         })
         .with_worktree(worktree)
         .with_typed_start(self.typed_start)
+        .with_elsewhere(elsewhere)
     }
 
-    /// `Ctrl+B G`: opens the picker. `worktree` offers New Worktree.
-    pub(crate) fn open_picker(&mut self, focus: Option<&WorkbenchPanelId>, worktree: bool) {
-        let places = self.places(focus, worktree);
+    /// `Ctrl+B G`: opens the picker. `worktree` offers New Worktree, and `elsewhere` names the
+    /// places whose terminal runs on another machine.
+    pub(crate) fn open_picker(
+        &mut self,
+        focus: Option<&WorkbenchPanelId>,
+        worktree: bool,
+        elsewhere: Elsewhere,
+    ) {
+        let places = self.places(focus, worktree, elsewhere);
         self.open_with(Picker::new(places));
         // Each opening asks the composition to have the Server look for installed Agents again;
         // the new-Tab menu never asks.
@@ -706,14 +736,19 @@ impl AgentBoard {
                 let Some(picker) = self.picker.as_ref() else {
                     return PickerOutcome::Handled;
                 };
-                // A place the Session cannot serve starts nothing; the status row says why.
+                // An unavailable place starts nothing; the status row says why.
                 if picker.place_unavailable().is_some() {
                     return PickerOutcome::Handled;
                 }
                 // The place shown is the place used, unless one of this Client's own starts
-                // claimed the Panel meanwhile.
+                // claimed the Panel meanwhile and a new Tab can take the start.
                 let place = match &picker.place {
-                    StartPlace::ThisPanel(panel) if self.start.guards(panel) => StartPlace::NewTab,
+                    StartPlace::ThisPanel(panel)
+                        if self.start.guards(panel)
+                            && picker.places.unavailable(&StartPlace::NewTab).is_none() =>
+                    {
+                        StartPlace::NewTab
+                    }
                     place => place.clone(),
                 };
                 // The New Worktree form opens over the picker, which keeps its query, cursor and

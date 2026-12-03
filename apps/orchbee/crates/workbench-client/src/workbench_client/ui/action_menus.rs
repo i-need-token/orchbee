@@ -166,6 +166,27 @@ impl RowFacts {
     };
 }
 
+/// Whether `target`'s Agent rows start in a new Tab on another machine than this computer, where
+/// remote nodes run: a Workspace row's in that Workspace, any other's in the current one.
+fn agents_elsewhere(state: Option<&WorkbenchClientState>, target: &Target) -> bool {
+    let Some(state) = state.filter(|_| orchbee_machine_hub_client::nodes()) else {
+        return false;
+    };
+    let context = match target {
+        Target::Workspace { location, .. } => location.terminal_context_id(),
+        _ => state.cache().terminal_context_id(),
+    };
+    context.is_some_and(|context| {
+        state
+            .cache()
+            .canonical_snapshot()
+            .navigation
+            .context_placement(context)
+            .machine()
+            .is_some()
+    })
+}
+
 fn action_availability(
     capabilities: crate::tui_capabilities::Capabilities,
     state: Option<&WorkbenchClientState>,
@@ -224,6 +245,14 @@ fn action_availability(
         .is_some_and(|capability| !capabilities.supports(capability))
     {
         return ActionAvailability::Hidden;
+    }
+    // These rows list this computer's Agents, which another machine may not have.
+    if matches!(
+        action,
+        MenuAction::WorkspaceAgents | MenuAction::StartAgentInTab(_)
+    ) && agents_elsewhere(state, target)
+    {
+        return ActionAvailability::Disabled(MenuUnavailable::OtherMachine);
     }
     if action == MenuAction::NewTab
         && !capabilities.supports(crate::tui_capabilities::Capability::DirectoryInput)
@@ -602,7 +631,7 @@ impl WorkbenchClientView<'_> {
     pub(crate) fn child_menu(&self, panel: &super::super::ClientPanel) -> bool {
         self.child_menu
             && !self.placements().is_some_and(|placements| {
-                super::launch_profiles::child_elsewhere(&placements, panel.presentation_id())
+                super::launch_profiles::main_elsewhere(&placements, panel.presentation_id())
             })
     }
 

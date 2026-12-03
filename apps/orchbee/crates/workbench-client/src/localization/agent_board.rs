@@ -103,6 +103,9 @@ pub(crate) struct AgentPickerText {
     pub(crate) unsupported: &'static str,
     /// Why this Panel is unavailable as a place: the Session cannot type at a confirmed prompt.
     pub(crate) this_panel_session_too_old: &'static str,
+    /// Why a place is unavailable when its terminal runs on another machine than this computer,
+    /// whose installed Agents nothing reads yet.
+    pub(crate) other_machine: &'static str,
     pub(crate) start_hint: &'static str,
     /// The footer verb for `Tab`, which moves to the next place.
     pub(crate) place_hint: &'static str,
@@ -148,6 +151,7 @@ const EN_US_BOARD: AgentBoardText = AgentBoardText {
         couldnt_check: "Couldn’t check installed Agents",
         unsupported: "Starting an Agent is not supported on this platform.",
         this_panel_session_too_old: "This Session is too old to start an Agent in this Panel.",
+        other_machine: "This opens on another machine, where Agents can’t start yet.",
         start_hint: "start",
         place_hint: "place",
     },
@@ -202,6 +206,7 @@ const ZH_CN_BOARD: AgentBoardText = AgentBoardText {
         couldnt_check: "无法检查已安装的智能体",
         unsupported: "此平台尚不支持启动智能体。",
         this_panel_session_too_old: "这个会话版本太旧，无法在当前面板启动智能体。",
+        other_machine: "这会开在别的机器上，那里暂时不能启动智能体。",
         start_hint: "启动",
         place_hint: "位置",
     },

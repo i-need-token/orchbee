@@ -100,4 +100,8 @@ export const agentStartMessages = defineMessages({
 		'agentStart.titleInWorkspace',
 		'Accessible name of a Workspace row’s Agent list, whose Agents start in a new Tab there. {name} is the Workspace name.',
 	),
+	unavailableOtherMachine: message(
+		'agentStart.unavailable.otherMachine',
+		'Why Start Agent is unavailable where its new terminal opens on another machine than this computer: the listed Agents are this computer’s, and nothing reads what that machine has installed yet.',
+	),
 });

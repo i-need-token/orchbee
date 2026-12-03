@@ -375,6 +375,9 @@ Change machine ▸ where the TUI reaches saved machines, Rename Workspace (shown
 separated Worktree section and a separated close section. Start Agent ▸ lists the new-Tab menu's
 Agents, fixed when the menu opens; a row starts that Agent in a new Tab of the addressed Workspace,
 which it selects first when another Workspace is current. The row is absent while no Agent is found.
+Where the addressed Workspace's new Tabs open on another machine than this computer, Start Agent ▸
+is grey and its candidate words say "Agents can’t start on another machine yet", since the list is
+this computer's; the [machines](machines.md) document owns the rule.
 The Worktree section holds
 New Worktree…, which opens the New Worktree form with its defaults for the sidebar Create route
 and creates only on that form's Create, and Open

@@ -3,8 +3,8 @@ use serde::Deserialize;
 
 use super::super::start::{Phase, StartPlace, place_after, test_catalog};
 use super::{
-    Group, Holds, Item, Meta, PickedStart, Picker, PickerOutcome, Places, Sources, Status, items,
-    menu_agents, status,
+    Elsewhere, Group, Holds, Item, Meta, PickedStart, Picker, PickerOutcome, Places, Sources,
+    Status, Unavailable, items, menu_agents, status,
 };
 use crate::client_view::{KeyCode, KeyEvent, Modifiers};
 use crate::localization::AgentStartRefusal;
@@ -156,7 +156,7 @@ fn the_cursor_rests_on_the_most_recent_provider_else_the_first_installed() {
 #[test]
 fn a_late_lookup_result_never_moves_the_cursor() {
     let mut board = super::super::AgentBoard::new(true);
-    board.open_picker(None, false);
+    board.open_picker(None, false, Default::default());
     board.install_start_catalog_t(&["gemini"]);
     let cursor = |board: &super::super::AgentBoard| {
         let rows = board.picker_items();
@@ -248,7 +248,7 @@ fn a_session_without_the_prompt_gate_disables_only_this_panel() {
     let open = |answer: &orchbee_connection_handshake::CapabilitySet| {
         let mut board = super::super::AgentBoard::new(true);
         board.observe_session_capabilities(Some(answer));
-        board.open_picker(Some(&focused), true);
+        board.open_picker(Some(&focused), true, Default::default());
         board.install_start_catalog_t(&["codex"]);
         board
     };
@@ -282,6 +282,69 @@ fn a_session_without_the_prompt_gate_disables_only_this_panel() {
 
     let mut board = open(&offer);
     assert_eq!(board.picker().unwrap().place_unavailable(), None);
+    assert_eq!(
+        board.picker_key(enter),
+        PickerOutcome::Start(PickedStart {
+            provider: "codex",
+            place: ThisPanel(focused.clone()),
+        })
+    );
+}
+
+/// A place whose terminal runs on another machine, which may not have this computer's Agents,
+/// stays offered but unavailable: it lists none of them and starts nothing. A new Worktree, whose
+/// Workspace runs on this computer, still starts, and a place that moves back starts again.
+#[test]
+fn a_place_on_another_machine_lists_and_starts_nothing() {
+    use StartPlace::{NewTab, NewWorktree, ThisPanel};
+    let enter = KeyEvent::press(KeyCode::Enter, Modifiers::NONE);
+    let back = KeyEvent::press(KeyCode::Tab, Modifiers::NONE.with_shift());
+    let focused = panel(7);
+    let everywhere = Elsewhere {
+        this_panel: true,
+        new_tab: true,
+        split: true,
+    };
+    let mut board = super::super::AgentBoard::new(true);
+    board.open_picker(Some(&focused), true, everywhere);
+    board.install_start_catalog_t(&["codex"]);
+
+    let picker = board.picker().unwrap();
+    for place in picker.places.offered() {
+        assert_eq!(
+            picker.places.unavailable(&place),
+            (place != NewWorktree).then_some(Unavailable::OtherMachine),
+            "{place:?}"
+        );
+    }
+    assert_eq!(
+        picker.place(),
+        &NewTab,
+        "only cycling chooses a new Worktree"
+    );
+    assert!(board.picker_items().is_empty());
+    assert_eq!(board.picker_key(enter), PickerOutcome::Handled);
+    assert!(board.is_open(), "an unavailable place starts nothing");
+
+    let _ = board.picker_key(back);
+    let _ = board.picker_key(back);
+    assert_eq!(board.picker().unwrap().place(), &NewWorktree);
+    assert_eq!(
+        board.picker_key(enter),
+        PickerOutcome::Start(PickedStart {
+            provider: "codex",
+            place: NewWorktree,
+        })
+    );
+
+    let mut board = super::super::AgentBoard::new(true);
+    board.open_picker(Some(&focused), false, everywhere);
+    board.install_start_catalog_t(&["codex"]);
+    board.observe_elsewhere(Elsewhere {
+        this_panel: false,
+        ..everywhere
+    });
+    let _ = board.picker_key(back);
     assert_eq!(
         board.picker_key(enter),
         PickerOutcome::Start(PickedStart {
@@ -349,7 +412,7 @@ fn tab_cycles_the_places_forward_and_shift_tab_backward_wrapping() {
 #[test]
 fn esc_clears_the_query_then_leaves_the_picker() {
     let mut board = super::super::AgentBoard::new(true);
-    board.open_picker(None, false);
+    board.open_picker(None, false, Default::default());
     let _ = board.picker_key(KeyEvent::press(KeyCode::Char('c'), Modifiers::NONE));
     assert_eq!(board.picker().unwrap().query(), "c");
     assert!(!board.picker_escape(), "Esc clears the query first");

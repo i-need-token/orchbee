@@ -66,6 +66,9 @@ pub(crate) enum MenuUnavailable {
     WorktreeStays,
     /// The machine cannot take a Workspace now; its row shows the state word that says why.
     MachineUnavailable,
+    /// An Agent would start on another machine than this computer, whose installed Agents
+    /// nothing reads yet.
+    OtherMachine,
 }
 
 impl Locale {
@@ -195,6 +198,10 @@ impl Locale {
             (Self::ZhCn, MenuUnavailable::NoSelection) => "请先选中文本",
             (Self::EnUs, MenuUnavailable::WorktreeStays) => "A worktree stays with its repository",
             (Self::ZhCn, MenuUnavailable::WorktreeStays) => "工作树跟着它的仓库，不能换机器",
+            (Self::EnUs, MenuUnavailable::OtherMachine) => {
+                "Agents can’t start on another machine yet"
+            }
+            (Self::ZhCn, MenuUnavailable::OtherMachine) => "暂时不能在别的机器上启动智能体",
             _ => return None,
         })
     }
