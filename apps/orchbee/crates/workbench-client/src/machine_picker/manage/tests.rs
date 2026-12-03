@@ -1,6 +1,6 @@
 //! Each way into managing a saved Machine, as raw bytes through the real dispatcher: the Add row,
-//! the form's submit and Esc, the action menu, and the remove-and-stop confirmation; and a stop
-//! that fails, which keeps the record. No real host, store or SSH configuration is read.
+//! the form's submit and Esc, and the action menu. No real host, store or SSH configuration is
+//! read.
 
 use super::*;
 use crate::client_view::{ClientActionDisposition, ClientView};
@@ -12,12 +12,10 @@ use crate::terminal_input::{
     TerminalInputUnavailable,
 };
 use crate::workbench_client::input::InputAction;
-use orchbee_machine_protocol::hub::StopSessionOutcome;
 use std::time::Instant;
 
 const MACHINE: &str = "0123456789abcdef0123456789abcdef";
 const DOWN: &[u8] = b"\x1b[B";
-const END: &[u8] = b"\x1b[F";
 const ESC: &[u8] = b"\x1b[27u";
 const F2: &[u8] = b"\x1bOQ";
 
@@ -317,7 +315,7 @@ fn an_adds_login_names_the_machine_by_its_host_never_by_its_draft_id() {
 #[test]
 fn the_menu_opens_on_f2_and_its_items_act_on_the_machine() {
     let mut bench = Bench::open(None);
-    // Rename, Disable, Disconnect, Remove, Remove and stop.
+    // Rename, Disable, Disconnect, Remove.
     bench.choose(2);
     assert_eq!(bench.manage().page, Page::List);
     assert_eq!(bench.manage().work, [Work::Disconnect(machine())]);
@@ -334,49 +332,6 @@ fn the_menu_opens_on_f2_and_its_items_act_on_the_machine() {
             machine: machine(),
             label: "lab".into(),
         }]
-    );
-    // A Machine that is not online cannot have its Session stopped.
-    bench.send(b"\x1b[A");
-    bench.send(DOWN);
-    bench.send(F2);
-    bench.send(END);
-    bench.send(b"\r");
-    assert!(matches!(bench.manage().page, Page::Menu { .. }));
-}
-
-#[test]
-fn the_confirmation_stops_on_enter_and_goes_back_on_esc() {
-    let mut bench = Bench::online();
-    bench.choose(4);
-    assert!(matches!(bench.manage().page, Page::Confirm { .. }));
-    bench.send(ESC);
-    assert_eq!(bench.manage().page, Page::List);
-    assert!(bench.manage().work.is_empty());
-    bench.send(b"\x1b[A");
-    bench.choose(4);
-    bench.send(b"\r");
-    assert_eq!(bench.manage().work, [Work::Stop(machine())]);
-    assert!(bench.manage().stopping(&machine()));
-}
-
-#[test]
-fn a_failed_stop_keeps_the_record() {
-    let mut bench = Bench::online();
-    bench.choose(4);
-    bench.send(b"\r");
-    // The first exchange asks the hub to stop the Session; the hub reports it failed.
-    assert!(bench.exchange().catalog.is_none());
-    bench
-        .discovery
-        .settle_stop(&machine(), Some(StopSessionOutcome::Failed));
-    let managed = bench.exchange();
-    assert!(managed.catalog.is_none(), "nothing was committed");
-    assert!(bench.manage().work.is_empty());
-    assert!(bench.manage().record(&machine()).is_some());
-    assert_eq!(bench.manage().page, Page::List);
-    assert_eq!(
-        bench.manage().notice,
-        Some(Notice::StopFailed("devbox".into()))
     );
 }
 
@@ -436,27 +391,8 @@ fn each_page_names_what_it_acts_on_in_both_locales() {
     let text = bench.paint(Locale::EnUs);
     assert!(text.contains("user@devbox"), "the row names its address");
     assert!(text.contains("Actions"));
-    // Remove and stop is unavailable while devbox is not online, and the menu says why.
-    bench.send(F2);
-    bench.send(END);
-    for locale in [Locale::EnUs, Locale::ZhCn] {
-        assert!(
-            bench
-                .paint(locale)
-                .contains(&squeezed(&locale.machine_cannot_stop("devbox")))
-        );
-    }
     let mut online = Bench::online();
-    online.choose(4);
-    for locale in [Locale::EnUs, Locale::ZhCn] {
-        let text = online.paint(locale);
-        assert!(text.contains(&squeezed(
-            locale.machine_manage_text(ManageText::ConfirmTitle)
-        )));
-        // No overview counts devbox's terminals, so the line names none.
-        assert!(text.contains(&squeezed(&locale.machine_ends_terminals(None, "devbox"))));
-    }
-    online.send(ESC);
+    online.send(DOWN);
     online.send(DOWN);
     online.send(b"\r");
     for locale in [Locale::EnUs, Locale::ZhCn] {

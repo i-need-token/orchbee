@@ -1,5 +1,6 @@
-//! The TUI's hold on the machine hub, the hub's state of each saved machine, and one read-only
-//! observer per Machine the hub reads `online`. The UI alone owns selection.
+//! The TUI's hold on the machine hub, the hub's state of each saved machine, and, where a saved
+//! machine still joins that computer's own Session, one read-only observer per Machine the hub
+//! reads `online`. The UI alone owns selection.
 
 // module-layer: workflow
 
@@ -309,6 +310,10 @@ impl Discovery {
                 }
                 entry.retiring = false;
             }
+        }
+        // Where remote nodes run, no machine's own Session is observed.
+        if !orchbee_machine_hub_client::joins_remote_sessions() {
+            return;
         }
         let link = self.holder.as_ref().map(|h| h.link(self.hub.epoch));
         self.start_due(now, |profile, generation| match &link {
@@ -632,13 +637,6 @@ impl Discovery {
             Some(StopSessionOutcome::NotOnline) => SessionStop::NotOnline,
             _ => SessionStop::Failed,
         })
-    }
-    /// Settles the stop of `machine`'s Session as the hub would have, for a test without a hub.
-    #[cfg(test)]
-    pub(crate) fn settle_stop(&mut self, machine: &ProfileId, outcome: Option<StopSessionOutcome>) {
-        self.hub
-            .stops
-            .insert(machine.as_str().to_owned(), hub::Stop::Done(outcome));
     }
     /// A removed Machine's remembered answers go with it, as `machine remove` deletes them, unless
     /// another Session still saves it. No one waits for the outcome: answers the store keeps under

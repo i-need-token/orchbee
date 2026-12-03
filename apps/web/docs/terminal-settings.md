@@ -531,7 +531,8 @@ Each semantic event identity is considered once. Activating the notification foc
 application and selects its exact Tab and Panel but cannot answer a question or grant approval.
 
 The desktop window keeps notifying for the Sessions it holds but does not show, under the same
-rules: this computer's while another machine is on screen, and every connected saved machine's.
+rules: this computer's while another machine is on screen, and every connected saved machine's
+where a saved machine joins that computer's own Session.
 Such a notification names its Workspace with `@` and the machine's name, and activating it opens
 that Workspace on its machine.
 

@@ -105,8 +105,8 @@ icon on Windows, the menu-bar icon on macOS and the panel icon on Linux.
 - The icon's image marks the most urgent Agent state the page reports while the window is shown or
   hidden. Its tooltip counts the Agents in the menu, with the window's Session label where two or
   more Sessions exist ([Session switching](../README.md#session-switching)).
-- The menu lists the Agents waiting for attention or in error on this computer and its connected
-  machines. Selecting one brings the window forward and uses the sidebar's Agent navigation to
+- The menu lists the Agents waiting for attention or in error on this computer and, where a saved
+  machine joins that computer's own Session, its connected machines. Selecting one brings the window forward and uses the sidebar's Agent navigation to
   open its Workspace, Tab, Panel and terminal. The page resolves the target's terminal binding
   and applies the usual unsaved-edit decision when switching machines. This entry point belongs
   to Desktop's system tray. The TUI opens Agents through its sidebar. Open Orchbee follows the list,
@@ -116,7 +116,8 @@ icon on Windows, the menu-bar icon on macOS and the panel icon on Linux.
   way, and an item that is not offered is left out rather than disabled.
 - When the last terminal ends while the window is hidden, Desktop quits, unless a Quit All is
   stopping the Session, which ends every terminal before it completes, or has failed. A connected
-  machine's terminals count too, since the icon and notifications follow them.
+  machine's terminals count too where its own Session is joined, since the icon and notifications
+  follow them.
 - The first hide shows a notice: from the icon on Windows, which withholds it during Do Not
   Disturb, and as a notification on Linux. Only a notice the system reports as shown is recorded in
   `internal/state/desktop-tray.json`, so a withheld one is shown at a later hide. Each distribution profile records its own.
@@ -131,10 +132,11 @@ icon on Windows, the menu-bar icon on macOS and the panel icon on Linux.
   Esc; its body counts the terminals that stop and the Agents working in them. Cancel changes
   nothing. Only a confirmation stops the Session, once unsaved edits let it
   ([Unsaved edits](#unsaved-edits)): Main chooses a stop identity and asks the page
-  over the background-status port. The page first asks the hub to stop the Session of every saved
-  machine it reads online, as Settings › Machines' Stop its terminals does, and waits up to three
-  seconds for the hub to take each stop, which the hub then carries out on its own, unproven by
-  Desktop. It then sends `workbench.session-stop` once through its Server connection and answers, and Main then reads `operation status` every half second. Desktop quits
+  over the background-status port. Where a saved machine joins that computer's own Session, the
+  page first asks the hub to stop the Session of every saved machine it reads online, as Settings ›
+  Machines' Stop its terminals does, and waits up to three seconds for the hub to take each stop,
+  which the hub then carries out on its own, unproven by Desktop; a build where remote nodes run, a
+  development or test build today, asks no such stop. It then sends `workbench.session-stop` once through its Server connection and answers, and Main then reads `operation status` every half second. Desktop quits
   only once a stopped receipt proves the stop, which also ends every Client, an attached TUI
   included. A stop that was refused, never sent, failed, or not proven within 75 seconds shows the
   window with the reason in plain words, records the reason in the diagnostic log, and nothing

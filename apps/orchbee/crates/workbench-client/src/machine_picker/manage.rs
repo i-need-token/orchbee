@@ -403,7 +403,10 @@ impl Picker {
             items.push((MenuItem::ForgetPassword, true));
         }
         items.push((MenuItem::Remove, true));
-        items.push((MenuItem::RemoveAndStop, self.machine_online(machine)));
+        // Where remote nodes run, the machine's own Session is not this one's to stop.
+        if orchbee_machine_hub_client::joins_remote_sessions() {
+            items.push((MenuItem::RemoveAndStop, self.machine_online(machine)));
+        }
         items
     }
 

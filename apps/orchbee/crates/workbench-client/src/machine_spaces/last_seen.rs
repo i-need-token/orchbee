@@ -159,8 +159,13 @@ pub struct LastSeen {
 
 impl LastSeen {
     /// The list of the Session this invocation targets, in the data root its environment names;
-    /// without either, nothing is read or written.
+    /// without either, nothing is read or written. Where a saved machine no longer joins that
+    /// computer's own Session, nothing is either, and the list an earlier release wrote stays for
+    /// that release to read.
     pub fn configured() -> Self {
+        if !orchbee_machine_hub_client::joins_remote_sessions() {
+            return Self::open(None);
+        }
         let root = DataRoot::resolve(|name| std::env::var_os(name)).ok();
         let session = crate::local_activation::target_session_name();
         Self::open(

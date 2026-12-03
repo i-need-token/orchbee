@@ -129,6 +129,7 @@ const ViewSchema = z.strictObject({
 		),
 	}),
 	hub: z.string().nullable(),
+	joinsSessions: z.boolean(),
 	local: CapacitySchema,
 	login: LoginSchema.nullable(),
 	offer: OfferSchema.nullable(),

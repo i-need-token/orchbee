@@ -119,7 +119,9 @@ default; it has no menu and is neither held nor a destination of a drag. Activat
 here, opens its Project or Recents.
 
 A host that holds several machines' Sessions supplies `otherMachines` (`WorkbenchOtherMachines`):
-the other machines' Workspaces, which the sidebar merges into these groups as the TUI's does.
+the other machines' Workspaces, which the sidebar merges into these groups as the TUI's does. The
+desktop window holds them only where a saved machine joins that computer's own Session, which a
+build where remote nodes run, a development or test build today, no longer does.
 Projects merge by ID; a Project only other machines hold follows the Session's own, its heading
 folding in this sidebar alone, with no menu, tools or drag. In each group this computer's Workspaces
 come first, then each saved machine's in saved order, and a Workspace on another computer, the one

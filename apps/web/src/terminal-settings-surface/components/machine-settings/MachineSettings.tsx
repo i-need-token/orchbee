@@ -100,7 +100,12 @@ export function MachineSettings({ machines, query }: MachineSettingsProps): Reac
 					title={machine.label}
 					onBack={() => setShown(null)}
 				>
-					<MachinePage machine={machine} machines={machines} passwords={view.passwords} />
+					<MachinePage
+						machine={machine}
+						machines={machines}
+						passwords={view.passwords}
+						stops={view.joinsSessions}
+					/>
 				</SettingsChildPage>
 			)}
 			{adding ? <MachineAddDialog add={view.add} machines={machines} onClose={closeAdd} /> : null}

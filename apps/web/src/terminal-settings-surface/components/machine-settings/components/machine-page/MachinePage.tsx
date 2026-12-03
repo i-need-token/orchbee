@@ -19,14 +19,22 @@ interface MachinePageProps {
 	readonly machine: TerminalSettingsMachine;
 	readonly machines: TerminalSettingsMachines;
 	readonly passwords: boolean;
+	/** Whether Stop its terminals shows: only while a saved machine joins that computer's own Session. */
+	readonly stops: boolean;
 }
 
 /**
  * A saved machine's page, as the TUI's: its name, color, address, status with its one action, what
- * it has free while connected, its saved password, then stopping its terminals and removing it.
+ * it has free while connected, its saved password, then stopping its terminals where that applies,
+ * and removing it.
  * Nothing changes on a machine whose terminals are being stopped.
  */
-export function MachinePage({ machine, machines, passwords }: MachinePageProps): React.ReactNode {
+export function MachinePage({
+	machine,
+	machines,
+	passwords,
+	stops,
+}: MachinePageProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const idle = !machine.stopping;
 	const id = machine.machine;
@@ -101,7 +109,7 @@ export function MachinePage({ machine, machines, passwords }: MachinePageProps):
 				) : null}
 			</SettingsGroup>
 			<SettingsGroup>
-				<StopRow machine={machine} machines={machines} />
+				{stops ? <StopRow machine={machine} machines={machines} /> : null}
 				<SettingsRow
 					description={machine.removeDescription}
 					label={intl.formatMessage(messages.pageMachinesRemoveLabel)}
@@ -123,7 +131,10 @@ export function MachinePage({ machine, machines, passwords }: MachinePageProps):
 }
 
 /** The name field: Enter or leaving it renames the machine; Escape puts the saved name back. */
-function NameRow({ machine, machines }: Omit<MachinePageProps, 'passwords'>): React.ReactNode {
+function NameRow({
+	machine,
+	machines,
+}: Omit<MachinePageProps, 'passwords' | 'stops'>): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const label = intl.formatMessage(messages.pageMachinesNameLabel);
 	const [draft, setDraft] = React.useState(machine.label);
@@ -178,7 +189,10 @@ function NameRow({ machine, machines }: Omit<MachinePageProps, 'passwords'>): Re
  * Stop its terminals: the first press states what stops, and Stop there stops it. The row says
  * so while the machine is not connected, and while its terminals are being stopped.
  */
-function StopRow({ machine, machines }: Omit<MachinePageProps, 'passwords'>): React.ReactNode {
+function StopRow({
+	machine,
+	machines,
+}: Omit<MachinePageProps, 'passwords' | 'stops'>): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const [confirming, setConfirming] = React.useState(false);
 	const online = machine.state === 'online';

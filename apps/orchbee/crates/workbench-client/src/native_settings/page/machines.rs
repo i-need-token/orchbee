@@ -91,13 +91,12 @@ pub(in crate::native_settings) fn entries(page: &PageState) -> Option<Vec<Entry>
             if listing.passwords {
                 entries.push(Entry::Setting(Row::MachinePassword));
             }
-            entries.extend([
-                Entry::End,
-                Entry::Heading(Group::MachineEnd),
-                Entry::Setting(Row::MachineStop),
-                Entry::Setting(Row::MachineRemove),
-                Entry::End,
-            ]);
+            entries.extend([Entry::End, Entry::Heading(Group::MachineEnd)]);
+            // Where remote nodes run, the machine's own Session is not this one's to stop.
+            if orchbee_machine_hub_client::joins_remote_sessions() {
+                entries.push(Entry::Setting(Row::MachineStop));
+            }
+            entries.extend([Entry::Setting(Row::MachineRemove), Entry::End]);
             Some(entries)
         }
         Page::General if page.category == Category::Machines && page.filter.text().is_empty() => {

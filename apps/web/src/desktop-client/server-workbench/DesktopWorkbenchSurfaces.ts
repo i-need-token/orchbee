@@ -301,14 +301,17 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 		if (surface.machine !== null) surface.runtime.dispose();
 	}
 
-	/** Connects every machine the hub reads online. */
+	/** Connects every machine the hub reads online, while a saved machine joins its own Session. */
 	#follow(): void {
 		const { machines, remoteSessions } = this.#options;
+		const view = machines.getSnapshot();
 		remoteSessions.follow(
 			new Set(
-				(machines.getSnapshot()?.machines ?? [])
-					.filter((machine) => machine.state === 'online')
-					.map((machine) => machine.machine),
+				view?.joinsSessions === true
+					? view.machines
+							.filter((machine) => machine.state === 'online')
+							.map((machine) => machine.machine)
+					: [],
 			),
 		);
 	}

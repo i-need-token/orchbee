@@ -51,6 +51,8 @@ pub(super) fn project(
         "login": projected.login,
         "offer": projected.offer,
         "seen": projected.seen,
+        // Where remote nodes run, the window neither follows nor stops a machine's own Session.
+        "joinsSessions": orchbee_machine_hub_client::joins_remote_sessions(),
         "change": change(locale, facts),
         "add": json!({
             "labels": {

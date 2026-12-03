@@ -123,7 +123,8 @@ reach the Server's settings; the TUI carries out what the person asks there unde
 Find a machine once more than eight machines are saved, then a framed list of this computer and every
 saved machine. A machine's row opens its page, titled with its name: Name, Address, Status, Free now
 while the machine is online and Saved password while the system's password store can be used, then
-a closing group of Stop its terminals and Remove machine. Every row takes two lines, its name with its value
+a closing group of Stop its terminals, only where a saved machine joins that computer's own Session,
+and Remove machine. Every row takes two lines, its name with its value
 or button first and its description below; the description is always visible. A button is drawn
 as Updates' is, whole at the row's end, and Stop its terminals and Remove machine take the destructive
 tone. The first Enter on Stop its terminals puts what stops on the description line in the warning

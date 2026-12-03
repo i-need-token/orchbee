@@ -547,7 +547,8 @@ compose every entry point. The TUI leaves out the fixed Search row, whose plain-
 joins the list while a touch-spaced list leaves its lines blank, and the `/` key, which then
 behaves as an unbound sidebar key and leaves the action menu's search. Without New workspace either, the toggle keeps the
 first row on its own. Remote machines are not withheld: `Ctrl+b Shift+M` and its action-menu row,
-`Machines…` (`机器…`), open Settings › Machines, and the sidebar lists every machine's Workspaces.
+`Machines…` (`机器…`), open Settings › Machines, and the sidebar lists every machine's Workspaces
+where a saved machine joins that computer's own Session.
 The GUI withholds its Search too; see the
 [Web Workbench](../../web/docs/workbench.md#release-withheld-search).
 
@@ -575,7 +576,9 @@ from [the last-seen list](machines.md#catalog-and-transitions): each of its rows
 name line muted and the machine's state word, such as `Offline`, beneath it, with no location,
 folded Agent states or Close; choosing one shows the machine's
 [card](machines.md#persistent-tui-connections). A machine whose Workspaces answer again is
-connected whatever the hub last said.
+connected whatever the hub last said. A build where remote nodes run, a development or test build
+today, lists no other machine's Workspaces: a saved machine no longer joins that computer's own
+Session, and the Workspaces this Session runs on a machine are its own.
 Grouped ordinary and Git-worktree-backed Workspaces share the same level; every Workspace
 owns its Agent children. `machine_spaces::Checkpoint` retains Project IDs and labels from
 the same fenced Snapshot as Workspaces, including empty Projects with their own menu and

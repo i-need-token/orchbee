@@ -148,11 +148,13 @@ export class DesktopBackgroundSessions {
 	/**
 	 * Quit All's part on the other machines: asks the hub to stop every online machine's Session, as
 	 * Stop its terminals does, and resolves once the hub has taken each stop or a few seconds passed.
-	 * The hub carries each stop out on its own, after the window has gone.
+	 * The hub carries each stop out on its own, after the window has gone. Where a saved machine no
+	 * longer joins its own Session, there is nothing to stop there.
 	 */
 	async stopMachines(): Promise<void> {
 		const { machines } = this.#options;
-		const asked = (machines.getSnapshot()?.machines ?? [])
+		const view = machines.getSnapshot();
+		const asked = (view?.joinsSessions === true ? view.machines : [])
 			.filter((row) => row.state === 'online' && !row.stopping)
 			.map((row) => row.machine);
 		for (const machine of asked) machines.request({ act: 'stop', machine });

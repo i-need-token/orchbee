@@ -224,6 +224,11 @@ export interface TerminalSettingsMachinesView {
 	};
 	/** Why no machine connection is reached, or null. */
 	readonly hub: string | null;
+	/**
+	 * Whether a saved machine joins that computer's own Session: the window follows each online
+	 * machine's Session, and Stop its terminals and Quit All stop it. False where remote nodes run.
+	 */
+	readonly joinsSessions: boolean;
 	readonly local: TerminalSettingsMachineCapacity;
 	/** The login question the person waits on, or null. */
 	readonly login: TerminalSettingsMachineLogin | null;

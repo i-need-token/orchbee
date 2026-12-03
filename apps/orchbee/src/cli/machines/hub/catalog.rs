@@ -280,11 +280,16 @@ impl Machines {
                     .map_err(|_| ReloadOutcome::InvalidCatalog)
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let preferred = LastSeen::in_session(root.clone(), &session)
-            .machines_with_workspaces()
-            .iter()
-            .filter_map(|id| MachineId::new(id).ok())
-            .collect();
+        // Where remote nodes run, no last-seen list is kept, and no machine goes first.
+        let preferred = if orchbee_machine_hub_client::joins_remote_sessions() {
+            LastSeen::in_session(root.clone(), &session)
+                .machines_with_workspaces()
+                .iter()
+                .filter_map(|id| MachineId::new(id).ok())
+                .collect()
+        } else {
+            Vec::new()
+        };
         Ok(Self {
             revision,
             entries,

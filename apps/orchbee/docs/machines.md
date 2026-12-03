@@ -66,7 +66,10 @@ machine that has not answered yet, write the whole list two seconds after an ans
 and drop the entries of machines no longer saved, so a machine that is not connected still lists
 its Workspaces after a restart. The last writer wins; a change in the two seconds before either
 exits is not kept, and a catalog that could not be read drops nothing. A list this build cannot use reads as empty and is never
-rewritten; at most 1 MiB is admitted.
+rewritten; at most 1 MiB is admitted. A build where remote nodes run, a development or test build
+today, keeps no last-seen list: a saved machine no longer joins that computer's own Session, so
+neither process reads or writes the file, and the list an earlier release wrote stays as it was for
+that release to read.
 
 Every command that names a saved machine takes `<id|label>` and resolves it with the one rule
 that `--machine` uses: an exact ID first, otherwise the only machine with that exact,
@@ -425,7 +428,8 @@ each answer may take 120 seconds.
 
 An interrupt ends the command with `cancelled` and the record kept; once `stop-session` may have
 been sent, the stop itself goes on. The TUI's "Remove and stop remote Session" asks its
-own confirmation and is offered only while the Machine is `online`.
+own confirmation and is offered only while the Machine is `online`, and only where a saved machine
+joins that computer's own Session.
 
 ## Command routing contract
 
@@ -869,7 +873,7 @@ itself.
   attached, queue each idle Machine of its Session instead of starting it. The hub starts a
   Session's queued Machines while fewer than four of that Session's attempts of any kind run:
   first those whose entry in the Session's last-seen list, read with the catalog, lists a
-  Workspace, then catalog order. A `connect` request and a retry start at once. A queued Machine
+  Workspace, where a build keeps that list, then catalog order. A `connect` request and a retry start at once. A queued Machine
   reads as an idle one does until its attempt starts.
 - **Retry policy.** The workbench Client crate's `machine_retry` owns it; the TUI uses the same
   schedule for its own attachment and its Session observers. After the n-th consecutive failure,
@@ -1687,16 +1691,18 @@ the local Session.
   this TUI for 60 seconds, and for as long as its question is open or its install runs, since only
   a login the person waits for may [ask](#login-questions); an install logs in again for its copy,
   which also starts the release it installed.
-- **Stop its terminals.** Offered while the machine is online. The first Enter says what stops: the
+- **Stop its terminals.** Offered while the machine is online, and only where a saved machine joins
+  that computer's own Session: not in a build where remote nodes run, a development or test build
+  today, since that Session is not this one's to stop. The first Enter says what stops: the
   machine's terminals and the working Agents among them as it last reported them, or every terminal
   when it has not said, as Quit All counts this computer's. The second asks the hub's
   [Session stop](#stopping-a-session), and Esc asks nothing. A view showing that machine returns to
   this computer as the stop begins, since its terminals end; the record stays, and the result
   shows once the hub answers.
 - **Remove machine.** It deletes the record at once, asks nothing and stops nothing: the machine's
-  Session and terminals keep running, and adding the machine again finds them. Stop its terminals
-  is the act that ends work, so removing cannot lose any. A view showing the machine returns to this
-  computer.
+  Session and terminals keep running, and adding the machine again finds them. Where Stop its
+  terminals is offered, it is the act that ends work, so removing cannot lose any. A view showing
+  the machine returns to this computer.
 - **Names.** A rename follows the [catalog rule](#catalog-and-transitions): at most 128 bytes, no
   control characters, and never `local` in any letter case. The name field takes no more than a
   name may hold.
@@ -1750,9 +1756,11 @@ or null), `local` (this computer's capacity), `passwords` (whether answers can b
 request ended, worded once per number), `login` (the question below, or null), `offer` (the
 command login notice below, or null), `add` (Add Machine below), `seen` (each enabled machine's
 entry in the last-seen list: `machine`, `projects` as `{id, name}` and `workspaces` as
-`{id, name, projectId}`, in its Session's order), and
-`machines` in catalog order. The process reads each online machine's Workspaces as the TUI's
-sidebar reads them, to keep that list. A machine is its
+`{id, name, projectId}`, in its Session's order), `joinsSessions` (whether a saved machine joins
+that computer's own Session, false where remote nodes run: the window then follows no machine's
+Session, offers no Stop its terminals and stops no machine at Quit All), and
+`machines` in catalog order. Where a saved machine joins its own Session, the process reads each
+online machine's Workspaces as the TUI's sidebar reads them, to keep that list. A machine is its
 `machine` id, `label`, `address`, `color`, `state` (the [Settings](#machines-in-settings) state:
 `online`, `connecting`, `reconnecting`, `offline`, `disabled`, `needs-login`, `needs-update`,
 `local-needs-update`, or the picker word of another), `stopping`, `word`, `status` and `lines` (the
@@ -1838,7 +1846,7 @@ refusal `other-environment`, `client-too-old`, `session-too-old` or `development
 `transient` for a Session at capacity, stopping or out of time, `protocol` for an answer outside its
 contract, or `link-lost` when the channel ended before admission. After `admitted` it copies every
 byte both ways without reading any, until either side ends; ending it never stops the remote
-Session.
+Session. The window asks for one only while the machines process reports `joinsSessions`.
 
 ## Persistent TUI connections
 
@@ -1849,7 +1857,9 @@ profile identity, not row index or label. Local remains
 available. A disabled, removed, ambiguous, or corrupt entry cannot silently
 become another machine. Enabled machines the hub reads `online` are observed for read-only
 discovery; only an explicit selection opens a terminal surface. Saved enabled state is never online
-evidence.
+evidence. A build where remote nodes run, a development or test build today, retires this path: a
+saved machine no longer joins that computer's own Session, so no machine is observed, the sidebar
+lists only this Session's Workspaces, and no other machine's surface opens.
 The current surface stays usable until the candidate reaches a drawable state;
 cancellation or failure keeps the current surface. Successful switching preserves
 per-machine views and invalidates pointer/input state before accepting new input.
@@ -1895,7 +1905,7 @@ and stopping its terminals returns to Local as the stop begins, since its termin
 record goes; the page shows the change. When another process removes the machine on screen, the TUI
 returns to Local and the status line says the switch did not happen.
 
-Disable saves the Machine disabled and then disconnects it, so nothing connects it again; a save that fails leaves it as it was. Disconnect ends the link without asking; the record and the remote Session stay. Remove and stop asks first and keeps the Machine in the catalog and list while the hub answers `stop-session`, removing the record only once the Session stopped (`stopped` or `not-running`); a stop that fails or finds the Machine gone keeps the record and says so. It is offered only while the Machine is `online`.
+Disable saves the Machine disabled and then disconnects it, so nothing connects it again; a save that fails leaves it as it was. Disconnect ends the link without asking; the record and the remote Session stay. Remove and stop asks first and keeps the Machine in the catalog and list while the hub answers `stop-session`, removing the record only once the Session stopped (`stopped` or `not-running`); a stop that fails or finds the Machine gone keeps the record and says so. It is offered only while the Machine is `online`, and only where a saved machine joins that computer's own Session.
 
 ### Login questions
 
@@ -2061,7 +2071,7 @@ another. Times are local hours and minutes; a system without a local clock shows
 
 ### Observers
 
-For each Machine the hub reads `online`, one observer connects through the [Session carrier](#session-carrier) and keeps one Workbench state subscription. It accepts the initial correlated snapshot and subsequent pushed values; it does not reread on a timer. A summary supplies the Machine's Workspaces only while the shared connection's application-progress deadline remains current. The [carrier contract](../../orchbee-server/README.md#multiplexed-client-delivery) owns the read probe and its resource and correlation bounds. Probe failure withdraws freshness without proving that the Server has died. Gap/Disconnected withdraw the summary and retain the same observer while the actor rebuilds its subscription; only a fresh snapshot restores it.
+Where a saved machine joins that computer's own Session, which a build where remote nodes run no longer does, for each Machine the hub reads `online`, one observer connects through the [Session carrier](#session-carrier) and keeps one Workbench state subscription. It accepts the initial correlated snapshot and subsequent pushed values; it does not reread on a timer. A summary supplies the Machine's Workspaces only while the shared connection's application-progress deadline remains current. The [carrier contract](../../orchbee-server/README.md#multiplexed-client-delivery) owns the read probe and its resource and correlation bounds. Probe failure withdraws freshness without proving that the Server has died. Gap/Disconnected withdraw the summary and retain the same observer while the actor rebuilds its subscription; only a fresh snapshot restores it.
 
 Workspace navigation and its count use canonical ordered Workspaces, including empty Workspaces.
 Local sidebar checkpoints and remote summaries preserve those same Workspace identities.
