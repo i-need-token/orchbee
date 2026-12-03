@@ -108,18 +108,20 @@ fn captured_runs_return_each_commands_own_output_and_status() {
     }
 
     // A run that times out leaves the command running with the output so far, and its end
-    // marker still arrives for `wait-output`.
+    // marker still arrives for `wait-output`. The deadline counts from this CLI's own start, and
+    // output so far exists only once the shell printed the begin marker, so the deadline leaves
+    // seconds for both on a loaded runner; the command outlasts it.
     let run = fixture.run(&[
         "terminal",
         "run",
         "--panel",
         &cmd,
-        "ping -n 5 127.0.0.1 >nul& echo late",
+        "ping -n 14 127.0.0.1 >nul& echo late",
         "--capture",
         "--shell",
         "cmd",
         "--timeout",
-        "2000",
+        "8000",
     ]);
     assert_eq!(run.code, Some(7), "{run}");
     assert_eq!(
