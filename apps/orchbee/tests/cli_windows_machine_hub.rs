@@ -1634,6 +1634,7 @@ fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() 
     // start a hub again once the fixture ends this one.
     let closed = carried.run(&["panel", "close", &node.panel, "--confirm"]);
     assert_eq!(closed.code, Some(0), "{closed}");
+    await_closed(&carried, &node.panel);
     let stopped = carried.run(&["server", "stop", "--confirm"]);
     assert_eq!(stopped.code, Some(0), "{stopped}");
     let started = carried.run(&["server", "start"]);
@@ -1835,13 +1836,14 @@ fn a_server_ended_without_its_stop_leaves_the_node_running_and_the_next_reaches_
 }
 
 /// Closes `node`'s Panel, which ends its terminal through `worker`, the Worker that serves the
-/// node, so the Session's next start keeps nothing to start there; then stops the Session, which
-/// ends that Worker and the node's Host, and the Server's hold on the hub, which would otherwise
-/// start a hub again once the fixture ends this one; and starts it again for the fixture's own
-/// stop.
+/// node, so the Session's next start keeps nothing to start there once the close is done; then
+/// stops the Session, which ends that Worker and the node's Host, and the Server's hold on the
+/// hub, which would otherwise start a hub again once the fixture ends this one; and starts it
+/// again for the fixture's own stop.
 fn end_with_nothing_on_the_node(carried: &Carried, node: &NodeWorkspace, worker: &Hub) {
     let closed = carried.run(&["panel", "close", &node.panel, "--confirm"]);
     assert_eq!(closed.code, Some(0), "{closed}");
+    await_closed(carried, &node.panel);
     let stopped = carried.run(&["server", "stop", "--confirm"]);
     assert_eq!(stopped.code, Some(0), "{stopped}");
     node.host.wait_exit(WAIT);
@@ -1890,6 +1892,27 @@ fn crash_and_return(carried: &Carried, node: &NodeWorkspace, worker: &Hub) -> Hu
     );
     assert_eq!(bound_terminal(carried, &node.panel), node.terminal);
     returned
+}
+
+/// Waits until the Workbench no longer shows `panel`. The CLI answers a close once the Session
+/// accepted it; the close ends only after the Worker that runs the Panel's terminal ended it, and a
+/// Session stopped before then keeps the Panel, whose terminal its next start runs again.
+fn await_closed(carried: &Carried, panel: &str) {
+    let deadline = Instant::now() + WAIT;
+    loop {
+        let snapshot = carried.run(&["api", "snapshot"]);
+        assert_eq!(snapshot.code, Some(0), "{snapshot}");
+        let contexts = &snapshot.document["result"]["snapshot"]["terminalContexts"];
+        assert!(contexts.is_array(), "{snapshot}");
+        if !contexts.to_string().contains(panel) {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the Panel never closed: {contexts}"
+        );
+        thread::sleep(Duration::from_millis(200));
+    }
 }
 
 /// Waits until this computer's Session saved what a crash must not lose: a checkpoint that names
