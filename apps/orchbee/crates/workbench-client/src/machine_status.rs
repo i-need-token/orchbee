@@ -80,7 +80,7 @@ pub enum Line {
     SshFailed { host: String },
     /// The remote end broke the link protocol.
     RemoteProtocol,
-    /// The remote Session did not report ready.
+    /// The remote end answered but did not get ready in time.
     NotStarted,
     /// The link was lost.
     LinkLost,

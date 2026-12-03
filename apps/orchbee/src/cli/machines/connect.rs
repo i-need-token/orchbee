@@ -110,7 +110,7 @@ mod requests {
                 answers: console.is_some(),
             };
             let request = proposal.request(origin, install).ok_or(Error::Internal)?;
-            report.remote = Remote::PossiblyStarted;
+            report.remote = Remote::sent();
             let answered = asking::converse(
                 client,
                 request,
@@ -276,7 +276,7 @@ mod requests {
                 Reloaded::Stopping | Reloaded::Lost => continue,
                 Reloaded::Gone => return Err(Error::HubUnavailable),
             }
-            report.remote = Remote::PossiblyStarted;
+            report.remote = Remote::sent();
             let request = Request::Connect(Connect {
                 machine: machine.clone(),
                 origin: Origin::Command {
@@ -603,11 +603,11 @@ mod requests {
     }
 
     /// What the remote side may hold after a connect that did not reach `online`.
-    const fn remote_after(failure: ConnectFailure) -> Remote {
+    fn remote_after(failure: ConnectFailure) -> Remote {
         match failure {
             ConnectFailure::RemoteNotReady
             | ConnectFailure::Timeout
-            | ConnectFailure::Cancelled => Remote::PossiblyStarted,
+            | ConnectFailure::Cancelled => Remote::sent(),
             ConnectFailure::NotFound
             | ConnectFailure::DisabledMachine
             | ConnectFailure::UnsupportedMachine

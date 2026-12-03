@@ -399,7 +399,7 @@ once its machines process sends a first view; its rows and every sentence about 
 TUI's Settings › Machines, worded by that process ([contract](../../orchbee/docs/machines.md#desktop-machines-process)),
 and Manage opens a machine's page. Add machine…, the card's last line, opens a Dialog with the TUI's Add
 Machine form: the color before the address, the SSH config hosts below it, which Down and Up
-highlight and Enter or a click takes into the address, and the eight checks named as they run;
+highlight and Enter or a click takes into the address, and the checks named as they run;
 editing the address after a failure hides it. The machine takes its host's name, which its page
 changes. A login that Connect, Retry or Log in starts asks in the
 window's login Dialog, which stays over whatever holds the window, Settings closed or not, until the

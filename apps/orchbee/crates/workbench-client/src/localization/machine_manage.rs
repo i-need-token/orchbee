@@ -186,9 +186,10 @@ impl Locale {
     /// The form's status while `stage` runs.
     pub(crate) fn machine_checking(self, stage: Stage) -> String {
         let (position, name) = (stage_position(stage), self.machine_stage(stage));
+        let count = Stage::count();
         match self {
-            Self::EnUs => format!("Checking {position} of 8: {name}…"),
-            Self::ZhCn => format!("检查第 {position}/8 步：{name}…"),
+            Self::EnUs => format!("Checking {position} of {count}: {name}…"),
+            Self::ZhCn => format!("检查第 {position}/{count} 步：{name}…"),
         }
     }
 
@@ -196,13 +197,15 @@ impl Locale {
     pub(crate) fn machine_check_failed(self, stage: Option<Stage>) -> String {
         match (self, stage) {
             (Self::EnUs, Some(stage)) => format!(
-                "Check {} of 8 failed: {}.",
+                "Check {} of {} failed: {}.",
                 stage_position(stage),
+                Stage::count(),
                 self.machine_stage(stage)
             ),
             (Self::ZhCn, Some(stage)) => format!(
-                "第 {}/8 步未通过：{}。",
+                "第 {}/{} 步未通过：{}。",
                 stage_position(stage),
+                Stage::count(),
                 self.machine_stage(stage)
             ),
             (Self::EnUs, None) => "The machine couldn't be added.".to_owned(),
@@ -264,7 +267,7 @@ impl Locale {
     }
 }
 
-/// The check's place in the design's order of eight.
+/// The check's place in the design's order, of [`Stage::count`].
 const fn stage_position(stage: Stage) -> u8 {
     match stage {
         Stage::Ssh => 1,

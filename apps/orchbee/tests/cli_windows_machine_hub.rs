@@ -925,7 +925,8 @@ fn a_draft_is_its_owners_alone_until_saved_and_saving_it_keeps_its_link() {
     );
     drop(other);
 
-    // Remove and stop: the far Session stops first, then the record goes; Orchbee stays there.
+    // Remove and stop: the far Session, which connecting did not start, is found not running, and
+    // the record goes; Orchbee stays there.
     let stopped = carried.run(&[
         "machine",
         "remove",
@@ -1105,6 +1106,19 @@ fn a_session_stream_through_the_hub_carries_both_ways_and_its_client_leaving_kee
     let endpoint = carried.endpoint();
     let hub = Hub::observe(query_pid(&endpoint));
     let child = one_child(&hub, None);
+    // Where remote nodes run, as in a test build, connecting starts no Session there, so the far
+    // Session, which lives in the default runtime base, is started as a person there would start it.
+    let started = carried
+        .fixture
+        .command(&["server", "start", "--session", "far"])
+        .env_remove("ORCHBEE_RUNTIME_BASE")
+        .output()
+        .unwrap();
+    assert!(
+        started.status.success(),
+        "{}",
+        String::from_utf8_lossy(&started.stderr)
+    );
 
     // The far Session's Client endpoint answers an offer sent through the hub and the link.
     let mut client = Client::connect(&endpoint);

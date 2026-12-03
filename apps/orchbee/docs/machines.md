@@ -168,8 +168,8 @@ words.
   before it resolves the operand, so a record that was removed or changed without telling the hub
   ends there too, then sends `disconnect`; a hub whose catalog does not list the machine carries
   nothing for it, and a closing hub, or one that went with no other in its place, ends every
-  carrier, so all read as disconnected. The deadline is 15 seconds. The remote Session keeps
-  running.
+  carrier, so all read as disconnected. The deadline is 15 seconds. The machine's terminals keep
+  running, and so does the remote Session where a saved machine joins it.
 - A `reload` answered `invalid-catalog` or `storage` leaves the hub on the catalog it had, which
   may name a record as it was, so the command ends with that code and asks for nothing more.
 - A reply `stopping`, or a connection lost with the request in flight, is asked once more through
@@ -186,7 +186,10 @@ words.
   side runs anything; a reply settles it: `ready` once
   online, `possibly-started` after `remote-not-ready`, `timeout`, or `cancelled`, `not-contacted` when
   the hub never tried the machine (`not-found`, `disabled-machine`, `unsupported-machine`,
-  `ssh-unavailable`, or a failure of the hub itself), and `unchanged` otherwise.
+  `ssh-unavailable`, or a failure of the hub itself), and `unchanged` otherwise. A build where
+  remote nodes run starts no Session there, and nothing else there outlives the link, so it reads
+  `unchanged` wherever another build reads `possibly-started`, and says nothing of a remote
+  Session when the command fails.
 
 ## Machine receipt
 
@@ -858,7 +861,10 @@ input and output are the Machine's [`machine-link`](../../../schemas/machine/REA
 connection, with the hub as initiator. The record is a state machine that takes the time and each
 carrier event as arguments and returns its effects (start a carrier, end one, open
 `ensure-session`, reply to waiters) for the hub to apply; it reads no clock and starts nothing
-itself.
+itself. It opens `ensure-session` only where a saved machine still joins that computer's own
+Session: in a build where remote nodes run, a development or test build today, the helper's
+`facts` of a matching release are the last check, so the Machine is `online` once they arrive and
+nothing starts a Session there; a terminal's node starts when one is placed on the machine.
 
 | Phase        | Carrier | Reports                                                                                                                                                                                                                        |
 | ------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -1465,8 +1471,9 @@ wakes only the threads of the two sides it touches.
   activation record that `server stop` reads for its receipt, so a Session that ends after the
   request was submitted reads `stopped` whatever ended it, and a stop still pending after 65
   seconds reads `unknown`, although it may still finish.
-- **A reconnect can start the Session again.** A carrier that ends and reconnects during or after
-  a stop sends `ensure-session`, which starts the record's Session again.
+- **A reconnect can start the Session again.** Where the hub opens `ensure-session`, a carrier
+  that ends and reconnects during or after a stop sends it, which starts the record's Session
+  again.
 - **A connection Job that keeps its processes ends the Session with the connection.** A remote
   `sshd` whose Job refuses `CREATE_BREAKAWAY_FROM_JOB`, which none of the Win32-OpenSSH releases
   read, 7.7.2 to 10.4, does, gets the Server [inside it](#link-helper); the Machine still comes
@@ -1812,7 +1819,7 @@ Not now, and either closes an ended notice; a choice on a notice no longer shown
 Log in claims the login, whose question then asks as `login`. The page counts a choice only once
 the notice has shown for a second with no other key pressed on it.
 
-Add Machine on the page adds as the TUI's form adds: the same address rule and name, the eight
+Add Machine on the page adds as the TUI's form adds: the same address rule and name, the same
 checks on one draft connection, a failed check giving the add up unless it offers to
 [install](#installing-on-a-machine), and the record saved once every check passed. `add` is the
 form's worded `labels` and its `form` while the page shows it, or null: `hosts` (the SSH config

@@ -716,10 +716,10 @@ impl Machine {
         self.close_episode(LoginEnd::Succeeded)
     }
 
-    /// The helper's `facts`. A supported platform opens `ensure-session` for a release that
-    /// matches this computer's, outside the release environment, and an older one is installed
-    /// over or ends the attempt `needs-update`, a newer one `local-needs-update`. A copy
-    /// carrier's helper is sent the release when it can install it.
+    /// The helper's `facts`. A supported platform with a release that matches this computer's is
+    /// `online`, once its Session is ready where a saved machine still joins that computer's own
+    /// Session, and an older one is installed over or ends the attempt `needs-update`, a newer one
+    /// `local-needs-update`. A copy carrier's helper is sent the release when it can install it.
     pub(super) fn facts(
         &mut self,
         carrier: u64,
@@ -766,7 +766,12 @@ impl Machine {
             };
         }
         match release {
-            Ordering::Equal => vec![Effect::EnsureSession { carrier, session }],
+            Ordering::Equal if orchbee_machine_hub_client::joins_remote_sessions() => {
+                vec![Effect::EnsureSession { carrier, session }]
+            }
+            // Where remote nodes run, a terminal's node starts when one is placed there, so the
+            // matching release was the last check.
+            Ordering::Equal => self.online(carrier, cx),
             Ordering::Less => self.settle(
                 carrier,
                 Failure::NeedsUpdate(NeedsUpdateCause::RemoteTooOld),
@@ -785,7 +790,7 @@ impl Machine {
     ) -> Vec<Effect> {
         let Phase::Attempting(Attempt {
             carrier: current,
-            answered: Some(version),
+            answered: Some(_),
             ..
         }) = &self.phase
         else {
@@ -797,6 +802,19 @@ impl Machine {
         if !ready {
             return self.fail(carrier, Failure::Offline(OfflineCause::RemoteNotReady), cx);
         }
+        self.online(carrier, cx)
+    }
+
+    /// The attempt on `carrier`, whose helper answered, passed its last check: the Machine is
+    /// `online` and every waiter is answered.
+    fn online(&mut self, carrier: u64, cx: &mut Context<'_>) -> Vec<Effect> {
+        let Phase::Attempting(Attempt {
+            answered: Some(version),
+            ..
+        }) = &self.phase
+        else {
+            return Vec::new();
+        };
         let version = version.clone();
         self.phase = Phase::Online(Link {
             carrier,

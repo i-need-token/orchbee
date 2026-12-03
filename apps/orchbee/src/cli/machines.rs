@@ -177,6 +177,16 @@ enum Remote {
     Ready,
 }
 impl Remote {
+    /// What the remote may hold once `connect` was sent: the Session the hub starts there, where a
+    /// saved machine still joins that computer's own Session; otherwise nothing that outlives the
+    /// link.
+    fn sent() -> Self {
+        if orchbee_machine_hub_client::joins_remote_sessions() {
+            Self::PossiblyStarted
+        } else {
+            Self::Unchanged
+        }
+    }
     fn token(self) -> &'static str {
         match self {
             Self::NotContacted => "not-contacted",
@@ -567,7 +577,9 @@ fn emit(
                     stderr.push_str(CliText::new(locale).cli_machine_message("already-committed"));
                     stderr.push('\n');
                 }
-                if matches!(report.remote, Remote::PossiblyStarted | Remote::Ready) {
+                if orchbee_machine_hub_client::joins_remote_sessions()
+                    && matches!(report.remote, Remote::PossiblyStarted | Remote::Ready)
+                {
                     stderr.push_str(CliText::new(locale).cli_machine_message("remote-retained"));
                     stderr.push('\n');
                 }

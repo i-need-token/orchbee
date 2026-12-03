@@ -32,18 +32,38 @@ pub enum Stage {
     Orchbee,
     /// The two Orchbee builds can work together.
     Compatibility,
-    /// The remote Session is ready.
+    /// The remote Session is ready: a check only where a saved machine still joins that
+    /// computer's own Session.
     Session,
 }
 
 impl Stage {
+    /// How many checks an add runs: the remote Session is the eighth only where a saved machine
+    /// still joins that computer's own Session.
+    pub fn count() -> u8 {
+        if orchbee_machine_hub_client::joins_remote_sessions() {
+            8
+        } else {
+            7
+        }
+    }
+
+    /// The last check, which the hub's `starting` stage runs once the remote's helper answered.
+    fn last() -> Self {
+        if orchbee_machine_hub_client::joins_remote_sessions() {
+            Self::Session
+        } else {
+            Self::Compatibility
+        }
+    }
+
     /// The check a draft that reads `state` is running.
     pub fn running(state: &MachineState) -> Self {
         match state {
             MachineState::Connecting { stage, .. } | MachineState::Reconnecting { stage, .. } => {
                 match stage {
                     Some(Step::Authenticating) => Self::Login,
-                    Some(Step::Starting) => Self::Session,
+                    Some(Step::Starting) => Self::last(),
                     Some(Step::Copying) => Self::Orchbee,
                     Some(Step::Probing) | None => Self::Reach,
                 }
@@ -74,7 +94,7 @@ impl Stage {
             ConnectFailure::VersionIncompatible | ConnectFailure::RemoteOtherEnvironment => {
                 Self::Compatibility
             }
-            ConnectFailure::RemoteNotReady | ConnectFailure::RemoteProtocol => Self::Session,
+            ConnectFailure::RemoteNotReady | ConnectFailure::RemoteProtocol => Self::last(),
             // The attempt's bound passed: the state says which check was running.
             ConnectFailure::Timeout => match state? {
                 MachineStateName::NeedsLogin | MachineStateName::LoginFailed => Self::Login,

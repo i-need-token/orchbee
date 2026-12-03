@@ -57,10 +57,11 @@ pub fn nodes() -> bool {
         .contains(NODE)
 }
 
-/// Whether a saved machine still joins that computer's own Session: its Workspaces listed in the
-/// sidebar through read-only observers, their last-seen list kept, that Session stopped from here,
-/// a command `--machine` forwards run there, and a Workspace Change machine re-creates made there.
-/// Remote nodes retire that path, so it holds only where they do not run yet.
+/// Whether a saved machine still joins that computer's own Session: that Session started when the
+/// hub connects the machine, its Workspaces listed in the sidebar through read-only observers,
+/// their last-seen list kept, that Session stopped from here, a command `--machine` forwards run
+/// there, and a Workspace Change machine re-creates made there. Remote nodes retire that path, so
+/// it holds only where they do not run yet.
 pub fn joins_remote_sessions() -> bool {
     !nodes()
 }

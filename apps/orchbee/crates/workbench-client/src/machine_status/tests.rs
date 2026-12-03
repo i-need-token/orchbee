@@ -213,11 +213,12 @@ fn each_failed_check_reads_as_its_state_detail_and_action() {
             lines: vec![Line::OtherEnvironment],
             action: None,
         },
+        // Where remote nodes run, as in a test build, the remote Session is no check of its own.
         Case {
             failure: ConnectFailure::RemoteNotReady,
             state: offline(OfflineCause::RemoteNotReady),
             remote: None,
-            check: Check::Session,
+            check: Check::Compatibility,
             word: "offline",
             lines: vec![Line::NotStarted, Line::LastAttempt(7)],
             action: Some(Action::Retry),

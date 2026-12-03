@@ -211,18 +211,17 @@ fn own() -> ProductVersion {
     ProductVersion::new(env!("CARGO_PKG_VERSION")).unwrap()
 }
 
-/// Brings the attempt of `carrier` to `online`.
+/// Brings the attempt of `carrier` to `online`: where remote nodes run, as in a test build, the
+/// helper's facts of a matching release are the last check.
 fn reach_online(machine: &mut Machine, hub: &mut Hub, carrier: u64) -> Vec<Effect> {
     machine.answered(carrier, own(), None);
-    let effects = machine.facts(
+    machine.facts(
         carrier,
         Token::new("windows").unwrap(),
         Token::new("x86_64").unwrap(),
         None,
         &mut hub.cx(),
-    );
-    assert!(matches!(effects[..], [Effect::EnsureSession { .. }]));
-    machine.session(carrier, true, &mut hub.cx())
+    )
 }
 
 fn refused() -> End {

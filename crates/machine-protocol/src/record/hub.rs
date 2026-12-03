@@ -268,7 +268,8 @@ name_enum!(
         SshFailed = "ssh-failed",
         /// The remote end broke the link protocol.
         RemoteProtocol = "remote-protocol",
-        /// The remote Session did not report ready.
+        /// The remote end answered but did not get ready in time: its Session, where the hub starts
+        /// one.
         RemoteNotReady = "remote-not-ready",
         /// A person must answer a question.
         AuthRequired = "auth-required",
@@ -580,7 +581,8 @@ name_enum!(
         Disabled = "disabled",
         /// A first attempt is running.
         Connecting = "connecting",
-        /// The link is up and the Machine's Session answered ready.
+        /// The link is up and every check passed, its Session answering ready where the hub starts
+        /// one.
         Online = "online",
         /// The hub retries by itself.
         Reconnecting = "reconnecting",
@@ -630,7 +632,8 @@ name_enum!(
         SshFailed = "ssh-failed",
         /// The remote end broke the link protocol.
         RemoteProtocol = "remote-protocol",
-        /// The remote Session did not report ready.
+        /// The remote end answered but did not get ready in time: its Session, where the hub starts
+        /// one.
         RemoteNotReady = "remote-not-ready",
     }
 );
@@ -653,7 +656,8 @@ name_enum!(
         SshFailed = "ssh-failed",
         /// The remote end broke the link protocol.
         RemoteProtocol = "remote-protocol",
-        /// The remote Session did not report ready.
+        /// The remote end answered but did not get ready in time: its Session, where the hub starts
+        /// one.
         RemoteNotReady = "remote-not-ready",
         /// The link was lost.
         LinkLost = "link-lost",
@@ -711,7 +715,8 @@ name_enum!(
         Probing = "probing",
         /// Logging in.
         Authenticating = "authenticating",
-        /// Starting the remote helper or Session.
+        /// The remote helper answered and its last checks run, starting its Session where the hub
+        /// starts one.
         Starting = "starting",
         /// Copying files.
         Copying = "copying",
@@ -728,7 +733,7 @@ pub enum MachineState {
         /// The attempt's step.
         stage: Option<Stage>,
     },
-    /// The link is up and the Session answered ready.
+    /// The link is up and every check passed, its Session answering ready where the hub starts one.
     Online,
     /// The link was lost or an attempt failed, and the hub retries by itself.
     Reconnecting {
