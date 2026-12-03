@@ -12,6 +12,11 @@ pub fn Type(comptime Runtime: type) type {
             return pty_process.sampleProcesses(&stateFrom(self).process, allocator);
         }
 
+        /// The processor time and memory of the processes the terminal contains.
+        pub fn sampleUsage(self: *Runtime) pty_process.Usage {
+            return pty_process.sampleUsage(&stateFrom(self).process);
+        }
+
         /// How the Host started the root process; fixed for the runtime's life.
         pub fn launchKind(self: *const Runtime) pty_process.LaunchKind {
             return stateFromConst(self).process.launch_kind;

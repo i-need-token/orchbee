@@ -53,7 +53,7 @@ fn handshakeFixtureModule(builder: *std.Build) *std.Build.Module {
     _ = files.addCopyFile(.{ .cwd_relative = builder.pathFromRoot(
         "../../schemas/connection/v1/connections.json",
     ) }, "connections.json");
-    for ([_][]const u8{ "admission", "boundary", "dispatch-progress", "host-handover", "invalid", "valid" }) |name| {
+    for ([_][]const u8{ "admission", "boundary", "dispatch-progress", "host-handover", "host-usage", "invalid", "valid" }) |name| {
         _ = files.addCopyFile(.{ .cwd_relative = builder.pathFromRoot(builder.fmt(
             "../../schemas/connection/v1/fixtures/{s}.json",
             .{name},
@@ -65,6 +65,7 @@ fn handshakeFixtureModule(builder: *std.Build) *std.Build.Module {
         \\pub const boundary: []const u8 = @embedFile("boundary.json");
         \\pub const dispatch_progress: []const u8 = @embedFile("dispatch-progress.json");
         \\pub const host_handover: []const u8 = @embedFile("host-handover.json");
+        \\pub const host_usage: []const u8 = @embedFile("host-usage.json");
         \\pub const invalid: []const u8 = @embedFile("invalid.json");
         \\pub const valid: []const u8 = @embedFile("valid.json");
         \\
@@ -680,6 +681,10 @@ pub fn build(builder: *std.Build) void {
                     .file = builder.path("src/platform/process_query_posix.c"),
                     .flags = authored_c_flags,
                 });
+                platform_module.addCSourceFile(.{
+                    .file = builder.path("src/platform/process_usage_posix.c"),
+                    .flags = authored_c_flags,
+                });
             }
             const pty_c = builder.addTranslateC(.{
                 .root_source_file = ghostty.path("src/pty.c"),
@@ -739,6 +744,10 @@ pub fn build(builder: *std.Build) void {
             });
             platform_module.addCSourceFile(.{
                 .file = builder.path("src/platform/process_query_windows.c"),
+                .flags = authored_c_flags,
+            });
+            platform_module.addCSourceFile(.{
+                .file = builder.path("src/platform/process_usage_windows.c"),
                 .flags = authored_c_flags,
             });
             platform_module.addCSourceFile(.{

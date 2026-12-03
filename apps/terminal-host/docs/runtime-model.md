@@ -2349,6 +2349,18 @@ completes wherever control requests take effect: each turn of the accept loop an
 loop, and each wait for the Worker to send or take a record. A dispatch thread held inside one step
 stops the count, and a Worker that is slow to send or take a record does not.
 
+A `query` that asks for `usage` is also answered with the processor time and memory of the Host and
+of the processes its terminals contain. Only the dispatch thread samples them: on the control
+connection itself without a broker session, and during one wherever it applies posted requests,
+for every lane that asked since its last sample. A lane waits at most 500 ms for a sample taken
+after it asked and otherwise answers without `usage`. A terminal counts what its containment holds:
+on Windows its Job, whose accounting also keeps the time of members that ended, and private commit
+of the members listed now; on macOS and Linux the session its root leads, each member with the
+children it reaped, and each member's physical footprint on macOS or its resident memory less the
+shared pages on Linux. Members are read at most 256 per terminal, a member that cannot be read adds
+nothing, and the Host's own time includes the children it reaped, so the total grows while the Host
+runs. The Worker and the Keeper are not counted.
+
 When the state ends the Host, the dispatch thread stops reading Worker requests, waits at most one
 second for the broker to read what was already written and close, and closes the session; without
 a broker it returns at once. The process then runs its ordinary teardown, which ends every retained

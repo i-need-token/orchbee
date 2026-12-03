@@ -32,9 +32,16 @@ pub const Facts = struct {
     dispatch_turns: u64,
 };
 
-/// The largest `dispatch-progress` a reply reports: the largest integer every reader holds exactly.
-const maximum_dispatch_progress: u64 = (1 << 53) - 1;
+/// The processor time and memory a `query` that asks for `usage` reports.
+pub const Usage = platform.process.Usage;
+
+/// The largest integer a reply reports, such as `dispatch-progress`: the largest every reader holds
+/// exactly.
+const maximum_wire_integer: u64 = (1 << 53) - 1;
 const dispatch_progress_name = "dispatch-progress";
+/// The `query` extension that asks a Host for its usage, and the `query-result` extension that
+/// reports it.
+const usage_name = "usage";
 
 /// TH-003 handoff between the control lanes and the dispatch thread. The dispatch thread
 /// publishes its latest `Facts`, and a lane replies from them, never from `HostService`, so a
@@ -48,6 +55,14 @@ pub const LaneHandoff = struct {
     dispatch_turns: std.atomic.Value(u64) = .init(0),
     /// One bit per request; lanes set them and only the dispatch thread clears them.
     posted: std.atomic.Value(u8) = .init(0),
+    /// How many `usage` samples lanes have asked for; each ask's ticket is its count.
+    usage_asked: std.atomic.Value(u64) = .init(0),
+    /// Guards `usage_answered` and `usage_sample`, which only the dispatch thread writes and lanes
+    /// read together.
+    usage_lock: platform.thread_sync.Mutex = .{},
+    /// The tickets the latest sample answers: every ask up to this count.
+    usage_answered: u64 = 0,
+    usage_sample: Usage = .{},
 
     /// Called only by the dispatch thread.
     pub fn publish(self: *LaneHandoff, facts: Facts) void {
@@ -72,6 +87,30 @@ pub const LaneHandoff = struct {
     /// Takes every posted request. Called only by the dispatch thread.
     pub fn take(self: *LaneHandoff) Posted {
         return .{ .bits = self.posted.swap(0, .acq_rel) };
+    }
+
+    /// Asks the dispatch thread for a usage sample; the ticket names this ask.
+    pub fn askUsage(self: *LaneHandoff) u64 {
+        return self.usage_asked.fetchAdd(1, .acq_rel) + 1;
+    }
+
+    /// The latest sample once it was taken after the ask `ticket`, or null until one is.
+    pub fn usageAnswering(self: *LaneHandoff, ticket: u64) ?Usage {
+        self.usage_lock.lock();
+        defer self.usage_lock.unlock();
+        return if (self.usage_answered >= ticket) self.usage_sample else null;
+    }
+
+    /// Takes one sample from `service` for every ask since the last sample. Called only by the
+    /// dispatch thread, which alone writes `usage_answered`, so its unlocked read here is current.
+    pub fn answerUsage(self: *LaneHandoff, service: anytype) void {
+        const asked = self.usage_asked.load(.acquire);
+        if (asked == self.usage_answered) return;
+        const sample = service.usage();
+        self.usage_lock.lock();
+        defer self.usage_lock.unlock();
+        self.usage_answered = asked;
+        self.usage_sample = sample;
     }
 };
 
@@ -117,6 +156,9 @@ pub const Judgment = union(enum) {
     /// A `drain` or `exit` request passed admission. Have the dispatch thread apply it, then send
     /// `performed` with the state that shows it applied.
     perform: host_lifecycle.Request,
+    /// A `query` that asks for `usage` passed admission. Have the dispatch thread sample the Host's
+    /// usage, then send `queried` with that sample, or with none when no sample came in time.
+    sample_usage,
 };
 
 pub const RespondError = error{ OutOfMemory, InvalidReply };
@@ -140,46 +182,20 @@ pub fn respond(
             .kind = .offer_refused,
         } },
     };
-    const state = facts.state.processState();
     const decision = try host.decide(arena, candidate, .{
         .session_slot_free = session_slot_free,
         .control_slot_free = true,
-        .state = state,
+        .state = facts.state.processState(),
     });
-    // The Host lists only the connection kind it accepts; it takes part in no delivery.
-    const connections = [_]message.ConnectionEntry{.{
-        .kind = handshake.registry.worker_host.name,
-        .generations = handshake.registry.worker_host.generations,
-        .capabilities = host.capabilities,
-    }};
-    const processes = [_]message.ProcessEntry{.{
-        .role = .terminal_host,
-        .product_version = product_version,
-        .build = build,
-        .environment = environment,
-        .pid = processId(),
-        .state = state,
-        .terminals = facts.terminals,
-        .connections = &connections,
-    }};
-    const progress = [_]handshake.json.Member{.{
-        .name = dispatch_progress_name,
-        .value = .{ .number = try std.fmt.allocPrint(
-            arena,
-            "{d}",
-            .{@min(facts.dispatch_turns, maximum_dispatch_progress)},
-        ) },
-    }};
     const reply: message.AcceptorMessage = switch (decision) {
         .accept => |answer| .{ .answer = answer },
         .reject => |refusal| .{ .rejection = refusal },
         .unsupported => |unsupported| .{ .unsupported = unsupported },
         .serve => |request| switch (request) {
-            .query => .{ .query_result = .{
-                .processes = &processes,
-                .restart_keeps_terminals = null,
-                .extensions = &progress,
-            } },
+            .query => return if (asksUsage(candidate))
+                .sample_usage
+            else
+                .{ .reply = try queried(allocator, facts, null) },
             .drain => return .{ .perform = .drain },
             .exit => return .{ .perform = .exit },
         },
@@ -203,6 +219,68 @@ pub fn respond(
         .recovery = lists(negotiated, "recovery"),
         .programs = lists(negotiated, "background-programs"),
     } };
+}
+
+/// The one reply to a `query`: the Host's own entry and its `dispatch-progress`, with `usage` when
+/// a sample is given.
+pub fn queried(allocator: std.mem.Allocator, facts: Facts, usage: ?Usage) RespondError!Reply {
+    var arena_state = std.heap.ArenaAllocator.init(allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const host = profile();
+    // The Host lists only the connection kind it accepts; it takes part in no delivery.
+    const connections = [_]message.ConnectionEntry{.{
+        .kind = handshake.registry.worker_host.name,
+        .generations = handshake.registry.worker_host.generations,
+        .capabilities = host.capabilities,
+    }};
+    const processes = [_]message.ProcessEntry{.{
+        .role = .terminal_host,
+        .product_version = product_version,
+        .build = build,
+        .environment = environment,
+        .pid = processId(),
+        .state = facts.state.processState(),
+        .terminals = facts.terminals,
+        .connections = &connections,
+    }};
+    const sample = usage orelse Usage{};
+    // Members in bytewise name order, as every `extensions` object keeps them.
+    const sample_members = [_]handshake.json.Member{
+        .{ .name = "memory", .value = .{ .number = try wireInteger(arena, sample.memory_bytes) } },
+        .{ .name = "processor", .value = .{ .number = try wireInteger(arena, sample.processor_us) } },
+    };
+    const members = [_]handshake.json.Member{
+        .{ .name = dispatch_progress_name, .value = .{ .number = try wireInteger(arena, facts.dispatch_turns) } },
+        .{ .name = usage_name, .value = .{ .object = &sample_members } },
+    };
+    const reply: message.AcceptorMessage = .{ .query_result = .{
+        .processes = &processes,
+        .restart_keeps_terminals = null,
+        .extensions = if (usage == null) members[0..1] else &members,
+    } };
+    return .{ .frame = try encodeReply(allocator, reply), .kind = .request_answered };
+}
+
+/// Whether `candidate` is a request whose `extensions` hold `usage` as `true`.
+fn asksUsage(candidate: message.InitiatorMessage) bool {
+    const request = switch (candidate) {
+        .request => |request| request,
+        .offer, .unknown_request => return false,
+    };
+    for (request.extensions) |member| {
+        if (!std.mem.eql(u8, member.name, usage_name)) continue;
+        return switch (member.value) {
+            .boolean => |asked| asked,
+            else => false,
+        };
+    }
+    return false;
+}
+
+/// `value` as a JSON integer no larger than every reader holds exactly.
+fn wireInteger(arena: std.mem.Allocator, value: u64) error{OutOfMemory}![]const u8 {
+    return std.fmt.allocPrint(arena, "{d}", .{@min(value, maximum_wire_integer)});
 }
 
 fn lists(capabilities: []const []const u8, name: []const u8) bool {

@@ -28,6 +28,7 @@ const HOST_HANDOVER: &str =
     include_str!("../../../schemas/connection/v1/fixtures/host-handover.json");
 const DISPATCH_PROGRESS: &str =
     include_str!("../../../schemas/connection/v1/fixtures/dispatch-progress.json");
+const HOST_USAGE: &str = include_str!("../../../schemas/connection/v1/fixtures/host-usage.json");
 const SERVER_HANDOVER: &str =
     include_str!("../../../schemas/connection/v1/fixtures/server-handover.json");
 const SERVER_HANDOVER_INVALID: &str =
@@ -85,6 +86,7 @@ fn valid_and_boundary_payloads_satisfy_the_schema_and_round_trip_in_their_direct
         BOUNDARY,
         HOST_HANDOVER,
         DISPATCH_PROGRESS,
+        HOST_USAGE,
         SERVER_HANDOVER,
     ] {
         let fixtures: Cases<AcceptedCase> = serde_json::from_str(source)?;

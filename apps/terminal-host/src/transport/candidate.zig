@@ -19,6 +19,10 @@ pub const reply_linger_ns = std.time.ns_per_s;
 /// dispatch thread applies posted requests between two Worker requests and whenever it waits for
 /// the Worker to send or take a record, so only one dispatch turn delays a request.
 pub const request_apply_deadline_ns = 2 * connection.record_read_timeout_ns;
+/// How long a control lane waits for the dispatch thread's usage sample. A sample comes within one
+/// dispatch turn and the time the reads take; a dispatch thread held longer is answered without
+/// usage rather than holding the query.
+pub const usage_deadline_ns = 500 * std.time.ns_per_ms;
 
 pub const Outcome = enum {
     /// The offer was answered; the connection continues as the Worker session.
@@ -64,6 +68,21 @@ pub const HostAccess = union(enum) {
             monotonic.sleep(std.time.ns_per_ms);
         }
     }
+    /// The Host's usage: the dispatch thread samples it at once, and a lane waits for a sample the
+    /// dispatch thread took after the lane asked; null when none came before `usage_deadline_ns`.
+    fn usage(self: HostAccess) ?candidate_admission.Usage {
+        const handoff = switch (self) {
+            .service => |service| return service.usage(),
+            .lane => |handoff| handoff,
+        };
+        const ticket = handoff.askUsage();
+        var timer = monotonic.Timer.start() catch return null;
+        while (true) {
+            if (handoff.usageAnswering(ticket)) |sample| return sample;
+            if (timer.read() >= usage_deadline_ns) return null;
+            monotonic.sleep(std.time.ns_per_ms);
+        }
+    }
 };
 
 pub const Options = struct {
@@ -93,13 +112,15 @@ pub fn admit(allocator: std.mem.Allocator, transport: anytype, options: Options)
         else => return err,
     };
     defer allocator.free(payload);
+    const facts = options.host.facts();
     const reply = switch (try candidate_admission.respond(
         allocator,
         payload,
-        options.host.facts(),
+        facts,
         options.session_slot_free,
     )) {
         .reply => |reply| reply,
+        .sample_usage => try candidate_admission.queried(allocator, facts, options.host.usage()),
         .perform => |request| performed: {
             const state = options.host.perform(request) orelse {
                 std.log.warn("terminal Host {s} request was not applied before its deadline", .{@tagName(request)});

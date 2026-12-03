@@ -56,6 +56,17 @@ pub fn sampleTerminalProcesses(
     };
 }
 
+/// The processor time and memory of every retained terminal's processes; a terminal without a
+/// runtime, or whose processes cannot be read, adds none.
+pub fn sampleUsage(self: anytype) @import("terminal-host-platform").process.Usage {
+    var total: @import("terminal-host-platform").process.Usage = .{};
+    for (self.core_state.terminalValues()) |session| {
+        const runtime = self.runtimeFor(session.terminal_id) orelse continue;
+        total.add(runtime.sampleUsage());
+    }
+    return total;
+}
+
 pub fn historyAccess(
     self: anytype,
     connection_id: core_module.ConnectionId,

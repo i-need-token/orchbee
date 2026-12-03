@@ -14,6 +14,9 @@ pub const ReadMode = process_types.ReadMode;
 pub const Read = process_types.Read;
 pub const ProcessSample = @import("process_sample.zig").Sample;
 pub const ProcessConsole = @import("process_sample.zig").Console;
+pub const Usage = @import("process_usage.zig").Usage;
+/// The Host process's own usage.
+pub const hostUsage = @import("process_usage.zig").ofHost;
 pub const environmentVariableOwned = process_common.environmentVariableOwned;
 /// Windows Host startup clears inherited signal suppression before any child launch.
 pub const prepareWindowsTerminalChildren = windows_process.prepareTerminalChildren;
@@ -39,6 +42,16 @@ pub fn sampleProcesses(process: *Process, allocator: @import("std").mem.Allocato
         else
             process.sampleProcesses(allocator),
         else => error.ProcessSampleUnsupported,
+    };
+}
+
+/// The usage of the processes the terminal contains; none for a settled terminal restored from a
+/// record, or where the platform has no reader.
+pub fn sampleUsage(process: *Process) Usage {
+    return switch (builtin.os.tag) {
+        .windows => if (process.inert) .{} else @import("process_usage.zig").ofJob(process.job_handle),
+        .linux, .macos => if (process.inert) .{} else process.sampleUsage(),
+        else => .{},
     };
 }
 

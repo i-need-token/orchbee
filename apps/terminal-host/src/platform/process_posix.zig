@@ -4,6 +4,7 @@ const builtin = @import("builtin");
 const fork_launch = @import("fork_launch_posix.zig");
 const process_common = @import("process_common.zig");
 const process_sample = @import("process_sample.zig");
+const process_usage = @import("process_usage.zig");
 const posix_compat = @import("posix_compat.zig");
 const process_session = @import("process_session.zig");
 const process_types = @import("process_types.zig");
@@ -229,6 +230,19 @@ pub const Process = if (builtin.os.tag == .windows) void else struct {
         if (!self.sessionNamed()) return .{ .allocator = allocator, .root_pid = root_pid, .processes = &.{} };
         return try self.identity.observe(process_sample.Sample, self.child_id, Sampler{ .allocator = allocator }) orelse
             .{ .allocator = allocator, .root_pid = root_pid, .processes = &.{} };
+    }
+
+    /// The usage of the session the root leads, read inside the identity fence; none once the
+    /// leader is reaped, when the session's identifier may name a later session.
+    pub fn sampleUsage(self: *Process) process_usage.Usage {
+        const Sampler = struct {
+            pub fn observe(_: @This(), session_id: posix.pid_t) error{}!process_usage.Usage {
+                return process_usage.ofSession(session_id);
+            }
+        };
+        if (!self.sessionNamed()) return .{};
+        const observed = self.identity.observe(process_usage.Usage, self.child_id, Sampler{}) catch |err| switch (err) {};
+        return observed orelse .{};
     }
 
     pub fn hasActiveCommand(self: *const Process) !bool {

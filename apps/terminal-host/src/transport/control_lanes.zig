@@ -1,7 +1,8 @@
 //! TH-003 control lanes: while the Worker session holds the dispatch thread, four lane threads
 //! each accept one connection at a time on the broker endpoint, answer its control request, and
 //! close it. A lane never touches `HostService`; it replies from the facts the dispatch thread
-//! publishes and posts `drain` or `exit` for the dispatch thread to apply. An offer a lane receives
+//! publishes, posts `drain` or `exit` for the dispatch thread to apply, and asks it for the usage
+//! sample a `query` wants. An offer a lane receives
 //! is rejected with `capacity` until every lane has stopped, even after the session ended, so the
 //! offer's retry reaches the dispatch thread.
 
@@ -55,13 +56,15 @@ pub fn ControlLanes(comptime Endpoint: type) type {
             }
         }
 
-        /// Applies every request a lane posted, then publishes the facts lanes reply from. Only
-        /// the dispatch thread calls it, between two Worker requests.
+        /// Applies every request a lane posted and samples the usage lanes asked for, then
+        /// publishes the facts lanes reply from. Only the dispatch thread calls it, between two
+        /// Worker requests.
         pub fn serve(self: *Self, service: anytype) void {
             const posted = self.handoff.take();
             for ([_]host_lifecycle.Request{ .drain, .exit }) |request| {
                 if (posted.contains(request)) _ = service.applyControlRequest(request);
             }
+            self.handoff.answerUsage(service);
             self.handoff.publish(service.candidateFacts());
         }
 

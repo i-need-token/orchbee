@@ -154,6 +154,9 @@
 			"path": "schemas/connection/v1/fixtures/host-handover.json"
 		},
 		{
+			"path": "schemas/connection/v1/fixtures/host-usage.json"
+		},
+		{
 			"path": "schemas/connection/v1/fixtures/invalid.json",
 			"sha256": "3d6d9a0fb8864e6fa35c6e3cbab8de4e4469ab9644743512030e95a2f83fe12d"
 		},

@@ -168,5 +168,6 @@ pub const HostRuntimeAggregate = struct {
     pub const graphicsDecodeTarget = interaction_access.graphicsDecodeTarget;
     pub const historyAccess = interaction_access.historyAccess;
     pub const sampleTerminalProcesses = interaction_access.sampleTerminalProcesses;
+    pub const sampleUsage = interaction_access.sampleUsage;
     pub const selectionAccess = interaction_access.selectionAccess;
 };

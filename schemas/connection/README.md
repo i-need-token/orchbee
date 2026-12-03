@@ -113,6 +113,13 @@ decoders only.
   to 9,007,199,254,740,991 counting the turns its dispatch loop has completed, which grows while the
   loop is not stopped, including while it waits on a Worker that is slow to send or take a record.
   A reader that does not know it ignores it.
+- A `query` whose `extensions` hold `usage` as `true` asks a Terminal Host for its usage, which it
+  adds to its `query-result`'s `extensions` as `usage`: an object with exactly `memory` and
+  `processor`, integers from 0 to 9,007,199,254,740,991. `processor` counts the microseconds of
+  processor time the Host and the processes its terminals contain have used, a count that only
+  grows while the Host runs; `memory` counts the bytes those processes hold for themselves now. A
+  Host that cannot sample in time answers without it, and an acceptor that does not know the
+  request member ignores it.
 - A Server adds `clients` to its `query-result`'s `extensions`: one object per admitted Client
   connection with exactly `productVersion`, `generations` (the `client-server` range that Client
   offered) and `capabilities` (every capability it offered, not only those both sides share). When
@@ -226,7 +233,8 @@ dropped. The first automatic-update release, 0.1.0-beta.14, sealed the first lis
   [`schemas/workbench`](../workbench/README.md) and the File Bar under
   [`schemas/files`](../files/README.md).
 - A fixture file that only a new capability or extension serves, such as `host-handover.json`,
-  `dispatch-progress.json`, or a group of the [Keeper contract](../keeper/README.md#freezing),
+  `dispatch-progress.json`, `host-usage.json`, or a group of the
+  [Keeper contract](../keeper/README.md#freezing),
   joins the list with the change that makes a Host offer or report it, and the next release seals
   it. Its names, such as a capability's `addedIn` or a connection kind's generation, are final
   from the change that registers them, so bytes that no released Host speaks are never sealed
@@ -262,6 +270,7 @@ bytes. `direction` names the sender, `initiator` or `acceptor`.
 | [`invalid.json`](v1/fixtures/invalid.json)                                 | Each fails to decode in its direction. `layer` names the first layer that refuses it: `frame`, `encoding`, `schema` (the schema also refuses it), or `decoder`. Frame cases add `reader`: `closed`, `foreign`, `malformed`, or `message` when a stream reader returns the frame and leaves the trailing bytes |
 | [`host-handover.json`](v1/fixtures/host-handover.json)                     | Valid cases of the `keeper` connection and the `keeper` role, held to the claim of `valid.json`                                                                                                                                                                                                               |
 | [`dispatch-progress.json`](v1/fixtures/dispatch-progress.json)             | Valid cases of a Host's query result with `dispatch-progress`, held to the claim of `valid.json`                                                                                                                                                                                                              |
+| [`host-usage.json`](v1/fixtures/host-usage.json)                           | Valid cases of a `query` that asks for `usage` and a Host's query result with it, held to the claim of `valid.json`                                                                                                                                                                                           |
 | [`server-handover.json`](v1/fixtures/server-handover.json)                 | Valid cases of `handover` and `handover-result`, held to the claim of `valid.json`                                                                                                                                                                                                                            |
 | [`server-handover-invalid.json`](v1/fixtures/server-handover-invalid.json) | Refused cases of `handover` and `handover-result`, held to the claim of `invalid.json`                                                                                                                                                                                                                        |
 | [`admission.json`](v1/fixtures/admission.json)                             | `cases` give an acceptor, its load, a frame, and the decision; `replies` and `requestReplies` give the initiator's verdict on a reply                                                                                                                                                                         |

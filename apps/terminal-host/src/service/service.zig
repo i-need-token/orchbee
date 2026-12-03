@@ -190,6 +190,14 @@ pub const HostService = struct {
         };
     }
 
+    /// The processor time and memory of the Host and of every process its terminals contain, which
+    /// a `query` that asks for `usage` reports; read on the dispatch thread.
+    pub fn usage(self: *HostService) candidate_admission.Usage {
+        var total = @import("terminal-host-platform").process.hostUsage();
+        total.add(self.runtime_aggregate.sampleUsage());
+        return total;
+    }
+
     /// Counts one completed turn of the dispatch loop, so a query can tell a Host whose dispatch
     /// thread is held from one that is turning.
     pub fn completeDispatchTurn(self: *HostService) void {

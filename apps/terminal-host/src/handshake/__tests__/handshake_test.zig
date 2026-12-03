@@ -63,7 +63,7 @@ test "valid and boundary payloads decode only in their direction and round-trip"
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     var cases_seen: usize = 0;
-    for ([_][]const u8{ fixtures.valid, fixtures.boundary, fixtures.host_handover, fixtures.dispatch_progress }) |source| {
+    for ([_][]const u8{ fixtures.valid, fixtures.boundary, fixtures.host_handover, fixtures.dispatch_progress, fixtures.host_usage }) |source| {
         for (field(try parse(arena, source), "cases").array.items) |case| {
             cases_seen += 1;
             const name = text(case, "name");

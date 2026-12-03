@@ -1,0 +1,19 @@
+{
+	"cases": [
+		{
+			"name": "query-asks-usage",
+			"direction": "initiator",
+			"payload": "{\"type\":\"query\",\"environment\":\"ob-dev-0123456789abcdef\",\"extensions\":{\"usage\":true}}"
+		},
+		{
+			"name": "query-result-host-usage",
+			"direction": "acceptor",
+			"payload": "{\"type\":\"query-result\",\"processes\":[{\"role\":\"terminal-host\",\"productVersion\":\"0.1.0-beta.27\",\"build\":{\"commit\":\"0123456789abcdef0123456789abcdef01234567\"},\"environment\":\"ob-dev-0123456789abcdef\",\"pid\":4200,\"state\":\"ready\",\"terminals\":3,\"connections\":[{\"kind\":\"worker-host\",\"generations\":{\"lowest\":1,\"highest\":1},\"capabilities\":[\"handover\",\"keeper\",\"prompt-gated-input\"]}]}],\"extensions\":{\"dispatch-progress\":1234,\"usage\":{\"memory\":188743680,\"processor\":2750000}}}"
+		},
+		{
+			"name": "query-result-host-usage-bounds",
+			"direction": "acceptor",
+			"payload": "{\"type\":\"query-result\",\"processes\":[{\"role\":\"terminal-host\",\"productVersion\":\"0.1.0-beta.27\",\"build\":{},\"environment\":\"orchbee\",\"pid\":4200,\"state\":\"draining\",\"terminals\":0,\"connections\":[{\"kind\":\"worker-host\",\"generations\":{\"lowest\":1,\"highest\":1},\"capabilities\":[\"prompt-gated-input\"]}]}],\"extensions\":{\"dispatch-progress\":0,\"usage\":{\"memory\":9007199254740991,\"processor\":0}}}"
+		}
+	]
+}

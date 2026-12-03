@@ -37,6 +37,7 @@ pub const HandoverImport = HandoverHandle.Imported;
 
 pub const TerminalRuntime = opaque {
     pub const sampleProcesses = ProcessHandle.sampleProcesses;
+    pub const sampleUsage = ProcessHandle.sampleUsage;
     pub const launchKind = ProcessHandle.launchKind;
     pub const completion = ProcessHandle.completion;
     pub const waitForCompletion = ProcessHandle.waitForCompletion;
