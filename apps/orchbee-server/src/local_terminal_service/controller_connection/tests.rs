@@ -200,6 +200,80 @@ fn reservation_excludes_competitors_and_stale_cleanup_cannot_release_a_new_grant
     Ok(())
 }
 
+#[test]
+fn each_worker_keeps_its_own_reservations() -> Result<(), Box<dyn std::error::Error>> {
+    let local = ControlTarget {
+        worker: [1; 16],
+        generation: 1,
+        host_epoch: [2; 16],
+        terminal: [3; 16],
+    };
+    let node = ControlTarget {
+        worker: [7; 16],
+        ..local
+    };
+    let mut owners = BTreeMap::new();
+    let node_grant = reservation(OperationId::from_bytes([4; 16])?);
+    assert_eq!(reserve(&mut owners, node, node_grant, false), Ok(None));
+    assert_eq!(
+        reserve(
+            &mut owners,
+            local,
+            reservation(OperationId::from_bytes([5; 16])?),
+            false
+        ),
+        Ok(None)
+    );
+    // A controller of this computer's Worker's next generation keeps the node's reservation and
+    // drops only the one of the generation that ended.
+    let replaced = ControlTarget {
+        generation: 2,
+        ..local
+    };
+    drop_ended_generations(&mut owners, replaced);
+    assert_eq!(owners.get(&node), Some(&node_grant));
+    assert_eq!(owners.get(&local), None);
+    // Eight reservations on the node leave room on this computer's Worker.
+    for terminal in 10..17 {
+        let target = ControlTarget {
+            terminal: [terminal; 16],
+            ..node
+        };
+        assert!(
+            reserve(
+                &mut owners,
+                target,
+                reservation(OperationId::from_bytes([terminal + 40; 16])?),
+                false
+            )
+            .is_ok()
+        );
+    }
+    let ninth = ControlTarget {
+        terminal: [9; 16],
+        ..node
+    };
+    assert_eq!(
+        reserve(
+            &mut owners,
+            ninth,
+            reservation(OperationId::from_bytes([30; 16])?),
+            false
+        ),
+        Err(())
+    );
+    assert_eq!(
+        reserve(
+            &mut owners,
+            replaced,
+            reservation(OperationId::from_bytes([31; 16])?),
+            false
+        ),
+        Ok(None)
+    );
+    Ok(())
+}
+
 fn reservation(controller_id: OperationId) -> ControllerReservation {
     ControllerReservation {
         controller_id,

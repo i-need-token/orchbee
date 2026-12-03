@@ -492,9 +492,7 @@ pub(super) fn acquire<'service>(
             return unavailable(Unavailable::ServerBusy);
         };
         let selected = ControlTarget::from(viewer.target);
-        owners.retain(|target, _| {
-            target.worker == selected.worker && target.generation == selected.generation
-        });
+        drop_ended_generations(&mut owners, selected);
         let reservation = ControllerReservation {
             controller_id,
             viewer_id: template.attachment_id,
@@ -734,6 +732,21 @@ impl LocalTerminalService {
         Ok(())
     }
 }
+/// Drops the reservations of `selected`'s Worker's earlier generations, whose grants ended with
+/// them. The Session's other Workers, this computer's and each remote node's, keep theirs: a
+/// reservation dropped while its grant stands leaves that grant with no Release, and the Worker then
+/// refuses every later controller of the terminal as busy.
+fn drop_ended_generations(
+    owners: &mut BTreeMap<ControlTarget, ControllerReservation>,
+    selected: ControlTarget,
+) {
+    owners.retain(|target, _| {
+        target.worker != selected.worker || target.generation == selected.generation
+    });
+}
+
+/// Reserves `target` for `candidate`. Each Worker holds at most eight reservations, so the
+/// terminals of one machine never use up another's.
 fn reserve(
     owners: &mut BTreeMap<ControlTarget, ControllerReservation>,
     target: ControlTarget,
@@ -741,8 +754,12 @@ fn reserve(
     takeover: bool,
 ) -> Result<Option<ControllerReservation>, ()> {
     let previous = owners.get(&target).copied();
+    let held = owners
+        .keys()
+        .filter(|held| held.worker == target.worker)
+        .count();
     if previous.is_some_and(|owner| !takeover || owner.phase != ReservationPhase::Active)
-        || (previous.is_none() && owners.len() >= 8)
+        || (previous.is_none() && held >= 8)
     {
         return Err(());
     }
