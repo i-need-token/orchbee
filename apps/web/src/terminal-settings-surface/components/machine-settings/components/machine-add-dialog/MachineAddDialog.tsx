@@ -66,6 +66,15 @@ export function MachineAddDialog({
 		if (saved !== null) onClose();
 	}, [onClose, saved]);
 	const running = form?.running ?? false;
+	// The address gives up the keyboard while the checks run, as a disabled field does. Once they end
+	// it takes the keyboard back unless something else holds it, so Enter runs what the form offers
+	// then, such as Install.
+	React.useEffect(() => {
+		const field = addressField.current;
+		if (running || field === null) return;
+		const { activeElement, body } = field.ownerDocument;
+		if (activeElement === null || activeElement === body) field.focus();
+	}, [running]);
 	const hosts = form?.hosts ?? [];
 	// What the process reports describes the address last added, not one edited since.
 	const current = form !== null && submitted !== null && submitted === address;
