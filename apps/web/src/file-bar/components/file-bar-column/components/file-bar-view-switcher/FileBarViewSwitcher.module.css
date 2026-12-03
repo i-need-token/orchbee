@@ -30,29 +30,16 @@
 	color: var(--ob-sys-color-icon-hover);
 }
 
-/* The selected toggle is the column's current view, marked as the Tab bar marks its active Tab: the
-   current fill on the raised surface, framed, with the selection accent along its bottom edge over
-   the row's baseline. */
+/* The selected toggle is the column's current view, marked only by its primary icon and the
+   selection accent along its bottom edge over the row's baseline. It takes no fill or frame: the row
+   sits under the Tab bar's bottom border, so a frame would double that line. */
 .tab[aria-selected='true'] {
-	background-color: var(--ob-sys-color-surface-raised);
-	background-image: linear-gradient(
-		var(--ob-sys-color-surface-selected),
-		var(--ob-sys-color-surface-selected)
-	);
 	color: var(--ob-sys-color-icon-primary);
-}
-
-.tab[aria-selected='true']:hover {
-	background-image: linear-gradient(
-		var(--ob-sys-color-surface-selected-hover),
-		var(--ob-sys-color-surface-selected-hover)
-	);
 }
 
 .tab[aria-selected='true']::after {
 	position: absolute;
 	inset: var(--ob-ref-space-0);
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
 	border-block-end: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-selected);
 	content: '';
 	pointer-events: none;
