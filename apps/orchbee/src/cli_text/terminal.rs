@@ -112,22 +112,18 @@ pub(super) const HELP_TERMINAL_WAIT_OUTPUT_ZH: crate::cli_text::HelpDetails =
 
 impl super::CliText {
     pub(crate) fn cli_terminal_run_result(self, terminal: &str, completed: bool) -> String {
-        // The managed shells that advertise readiness on this host.
-        let (shell_en, shell_zh) = if cfg!(windows) {
-            ("PowerShell", "PowerShell")
-        } else {
-            ("zsh or bash", "zsh 或 bash")
-        };
+        // The shell a wait needs is the one the terminal's machine manages, which need not be this
+        // computer's: a terminal can run on another machine.
         match (self.locale, completed) {
             (Locale::EnUs, true) => {
                 format!("Command completed successfully in terminal {terminal}.\n")
             }
             (Locale::ZhCn, true) => format!("终端 {terminal} 中的命令已成功完成。\n"),
             (Locale::EnUs, false) => format!(
-                "Command did not complete successfully in terminal {terminal}. Submission and completion evidence requires selecting --format json before the original invocation. Never replay accepted or unknown input. Waiting requires an idle managed {shell_en} shell.\n"
+                "Command did not complete successfully in terminal {terminal}. Submission and completion evidence requires selecting --format json before the original invocation. Never replay accepted or unknown input. Waiting requires an idle managed shell: PowerShell on Windows, zsh or bash on macOS and Linux.\n"
             ),
             (Locale::ZhCn, false) => format!(
-                "终端 {terminal} 中的命令未成功完成。提交和完成证据须在原调用前选择 --format json；不要重放已接受或结果未知的输入。等待功能需要处于空闲状态的受管 {shell_zh}。\n"
+                "终端 {terminal} 中的命令未成功完成。提交和完成证据须在原调用前选择 --format json；不要重放已接受或结果未知的输入。等待功能需要处于空闲状态的受管 Shell：Windows 上为 PowerShell，macOS 与 Linux 上为 zsh 或 bash。\n"
             ),
         }
     }
