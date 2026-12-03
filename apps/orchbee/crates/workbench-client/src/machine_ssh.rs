@@ -33,6 +33,9 @@ const EARLIER_LINK_HELPER: &str = "--machine-link-v1";
 /// <architecture>` on standard error when it finds no Orchbee to run, and on standard output as a
 /// copy's first line, then `OBLR1 ready` once the copied Client is in place.
 pub const REPORT: &str = "OBLR1";
+/// The word a copy line's PowerShell adds to its report when it reads the program with which the
+/// remote installs the release itself, which a Windows MSYS or Cygwin shell never reads.
+const POWERSHELL_READS: &str = "powershell";
 /// The line a copy's launch line writes once the copied Client is in place, just before it runs it.
 pub const READY: &str = "OBLR1 ready";
 /// The line a copy line writes once the remote [installed](RemoteInstall) the release itself, just
@@ -47,57 +50,77 @@ pub const FAILED: &str = "OBLR1 failed";
 /// The exit status of the installer scripts when the release could not be downloaded, and nothing
 /// was installed.
 const DOWNLOAD_FAILED: i32 = 10;
-/// The development and test variable naming the installer script a remote downloads, as the remote
-/// reaches it; the remote installs itself only with [`INSTALL_FEED`] too.
-pub const INSTALL_SCRIPT: &str = "ORCHBEE_MACHINE_INSTALL_SCRIPT";
-/// The development and test variable naming the feed that installer script reads in place of the
-/// published one, as the remote reaches it.
+/// The test variable naming the folder, ending in `/`, of the installer scripts a remote
+/// downloads, `install.sh` and `install.ps1`, as the remote reaches it; the remote installs itself
+/// only with [`INSTALL_FEED`] too.
+pub const INSTALL_SCRIPTS: &str = "ORCHBEE_MACHINE_INSTALL_SCRIPTS";
+/// The test variable naming the feed those installer scripts read in place of the published one,
+/// as the remote reaches it.
 pub const INSTALL_FEED: &str = "ORCHBEE_MACHINE_INSTALL_FEED";
 /// The folder under the remote store root that keeps the Client a copy runs.
 pub const COPY_FOLDER: &str = ".bootstrap";
 
 /// How a copy line has the remote install the release itself before anything is copied: the
-/// installer script it downloads, and the feed that script reads in place of the published one.
+/// folder of the installer scripts it downloads, and the feed those scripts read in place of the
+/// published one.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RemoteInstall {
-    script: String,
+    scripts: String,
     feed: String,
 }
 
 impl RemoteInstall {
-    /// The remote install a development or test hub asks for, from its [`INSTALL_SCRIPT`] and
-    /// [`INSTALL_FEED`]: both are needed, since the published feed installs the release
-    /// environment, and each must be an address a line can carry. A release build asks for none
-    /// yet.
+    /// The remote install a test hub asks for, from its [`INSTALL_SCRIPTS`] and [`INSTALL_FEED`]:
+    /// both are needed, since the published feed installs the release environment, and each must
+    /// be an address a line can carry. A development build asks for none, since `orchbee install`
+    /// refuses a development release, and a release build asks for none yet.
     #[must_use]
-    pub fn configured(script: Option<&str>, feed: Option<&str>) -> Option<Self> {
-        if orchbee_local_runtime::is_release() {
+    pub fn configured(scripts: Option<&str>, feed: Option<&str>) -> Option<Self> {
+        if orchbee_local_runtime::environment_kind() != orchbee_local_runtime::EnvironmentKind::Test
+        {
             return None;
         }
-        let (script, feed) = (script?, feed?);
-        (address(script) && address(feed)).then(|| Self {
-            script: script.to_owned(),
+        let (scripts, feed) = (scripts?, feed?);
+        // `install.ps1` is the longer of the two script addresses.
+        let carried =
+            scripts.ends_with('/') && address(&format!("{scripts}install.ps1")) && address(feed);
+        carried.then(|| Self {
+            scripts: scripts.to_owned(),
             feed: feed.to_owned(),
         })
     }
 
-    /// Whether the copy line of a remote that reports `platform` has the remote install the
-    /// release itself first: macOS and Linux.
+    /// Whether a remote that reports `platform` can install the release itself: macOS and Linux,
+    /// and Windows where PowerShell runs the copy line.
     #[must_use]
     pub fn runs_on(platform: &str) -> bool {
-        matches!(platform, "macos" | "linux")
+        matches!(platform, "macos" | "linux" | "windows")
     }
 
-    /// The line the hub writes to a copy line of `version` on macOS or Linux after its report, and
-    /// that line runs: an `sh` program that downloads the installer script with `curl` into a
-    /// private temporary folder and runs it with `--version` and `--no-path` under the login's own
-    /// file mode mask, apart from the line's input and output. A script that could not be
-    /// downloaded, `curl` missing, or the script's own [`DOWNLOAD_FAILED`] answers [`OFFLINE`];
-    /// success answers [`INSTALLED`] and runs the installed release's link helper, exiting
-    /// [`PROGRAM_NOT_FOUND`] without it; any other status answers [`FAILED`] and ends the line.
+    /// The line the hub writes to a copy line of `version` whose last line is its `report`, and
+    /// that line runs: `sh` on macOS and Linux, PowerShell on a Windows whose report says
+    /// PowerShell reads it. None where the copy line reads no program, as on a Windows whose
+    /// OpenSSH shell is MSYS or Cygwin.
     #[must_use]
-    pub fn program(&self, version: &str) -> String {
-        let Self { script, feed } = self;
+    pub fn program(&self, version: &str, report: &[u8]) -> Option<String> {
+        let (platform, _, powershell) = report_words(report)?;
+        match platform {
+            "macos" | "linux" => Some(self.posix(version)),
+            "windows" if powershell => Some(self.powershell(version)),
+            _ => None,
+        }
+    }
+
+    /// The `sh` program with which a macOS or Linux remote installs `version` itself: it downloads
+    /// `install.sh` with `curl` into a private temporary folder and runs it with `--version` and
+    /// `--no-path` under the login's own file mode mask, apart from the line's input and output.
+    /// A script that could not be downloaded, `curl` missing, or the script's own
+    /// [`DOWNLOAD_FAILED`] answers [`OFFLINE`]; success answers [`INSTALLED`] and runs the
+    /// installed release's link helper, exiting [`PROGRAM_NOT_FOUND`] without it; any other status
+    /// answers [`FAILED`] and ends the line.
+    fn posix(&self, version: &str) -> String {
+        let Self { scripts, feed } = self;
+        let script = format!("{scripts}install.sh");
         format!(
             "x={DOWNLOAD_FAILED};w=$(mktemp -d 2>/dev/null) || w=;\
             if [ ${{#w}} -gt 0 ] && command -v curl >/dev/null 2>&1 \
@@ -108,6 +131,37 @@ impl RemoteInstall {
             case $x in 0) echo {INSTALLED};c=$r/versions/{version}/$n;\
             [ -f $c ] && [ -x $c ] || exit {PROGRAM_NOT_FOUND};umask $u;exec $c {LINK_HELPER};;\
             {DOWNLOAD_FAILED}) echo {OFFLINE};;*) echo {FAILED} $x;exit 1;; esac\n"
+        )
+    }
+
+    /// The PowerShell program with which a Windows remote installs `version` itself, which the
+    /// copy line runs in its own scope: it downloads `install.ps1` with `curl.exe` into a private
+    /// temporary folder and runs it with `-Version` and `-NoPath` in a Windows PowerShell of its
+    /// own, whose input is empty and whose output stays apart from the line's. It answers as
+    /// [`posix`](Self::posix) does, and a script that arrived but could not start answers
+    /// [`FAILED`] with status 1.
+    fn powershell(&self, version: &str) -> String {
+        let Self { scripts, feed } = self;
+        let (_, stem) = store_names();
+        let installed = literal(&format!("versions\\{version}\\{stem}.exe"));
+        format!(
+            "&{{$ErrorActionPreference=2;$x={DOWNLOAD_FAILED};\
+            $t=Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid());\
+            try{{[void][IO.Directory]::CreateDirectory($t);$f=Join-Path $t 'install.ps1';\
+            $null=& curl.exe -fsL -o $f '{scripts}install.ps1';\
+            if(!$LASTEXITCODE){{$x=1;$n=Join-Path $t 'n';[IO.File]::WriteAllBytes($n,[byte[]]@());\
+            $env:ORCHBEE_INSTALL_PS1_FEED='{feed}';\
+            $p=Start-Process (Join-Path $PSHOME 'powershell.exe') \
+            ('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',\
+            ('\"'+$f+'\"'),'-Version','{version}','-NoPath') -NoNewWindow -PassThru \
+            -RedirectStandardInput $n -RedirectStandardOutput (Join-Path $t 'o') \
+            -RedirectStandardError (Join-Path $t 'e');$h=$p.Handle;$p.WaitForExit();\
+            $x=$p.ExitCode}}}}catch{{}}finally{{Remove-Item Env:ORCHBEE_INSTALL_PS1_FEED -ErrorAction 0;\
+            Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction 0}};\
+            if($x -eq 0){{w '{INSTALLED}';$c=Join-Path $r {installed};\
+            if(!(Test-Path -LiteralPath $c -PathType Leaf)){{exit {PROGRAM_NOT_FOUND}}};\
+            & $c '{LINK_HELPER}';exit $LASTEXITCODE}};\
+            if($x -eq {DOWNLOAD_FAILED}){{w '{OFFLINE}'}}else{{w ('{FAILED} '+$x);exit 1}}}}\n"
         )
     }
 }
@@ -257,8 +311,8 @@ pub fn link_program() -> String {
 }
 
 /// The remote command of a copy, in a development or test build only: it writes [`REPORT`] with
-/// the remote's platform and architecture on standard output. With `remote`, on a system it
-/// [runs on](RemoteInstall::runs_on), it then reads one line and runs it, the
+/// the remote's platform and architecture on standard output. With `remote`, on macOS and Linux
+/// and in Windows PowerShell, whose report then says so, it then reads one line and runs it, the
 /// [program](RemoteInstall::program) with which the remote installs `version` itself. Unless that
 /// ends the line, it reads one line holding a decimal byte count and then exactly that many bytes,
 /// the Client to run, into [`COPY_FOLDER`] under the remote store root, writes [`READY`], and runs
@@ -271,8 +325,12 @@ pub fn link_program() -> String {
 /// every later byte for the helpers, so the hub sends its offer only after [`READY`]. None for a
 /// `version` a release store could not name.
 pub fn copy_program(version: &str, remote: Option<&RemoteInstall>) -> Option<String> {
-    (!orchbee_local_runtime::is_release() && store_version(version))
-        .then(|| line(&copy_powershell(version), &copy_posix(version, remote)))
+    (!orchbee_local_runtime::is_release() && store_version(version)).then(|| {
+        line(
+            &copy_powershell(version, remote.is_some()),
+            &copy_posix(version, remote),
+        )
+    })
 }
 
 /// Whether `version` can name a folder in a release store's `versions` exactly as the launch line
@@ -300,8 +358,6 @@ pub fn local_copy(
     }
     #[cfg(windows)]
     {
-        // Windows does not install itself yet.
-        let _unused = remote;
         let program = system_root?
             .join("System32")
             .join("WindowsPowerShell")
@@ -311,7 +367,7 @@ pub fn local_copy(
         command
             .args(POWERSHELL_OPTIONS.split(' '))
             .arg("-EncodedCommand")
-            .arg(encoded(&copy_powershell(version)));
+            .arg(encoded(&copy_powershell(version, remote.is_some())));
         Some(command)
     }
     #[cfg(not(windows))]
@@ -326,6 +382,12 @@ pub fn local_copy(
 /// The platform and architecture the last [`REPORT`] line in `text` names, when both are ones a
 /// release is built for: `windows`, `macos` or `linux`, and `x86_64` or `aarch64`.
 pub fn reported(text: &[u8]) -> Option<(&'static str, &'static str)> {
+    report_words(text).map(|(platform, architecture, _)| (platform, architecture))
+}
+
+/// The platform and architecture [`reported`] reads, and whether a Windows copy line's PowerShell
+/// added [`POWERSHELL_READS`] after them.
+fn report_words(text: &[u8]) -> Option<(&'static str, &'static str, bool)> {
     text.split(|byte| *byte == b'\n').rev().find_map(|line| {
         let line = line.strip_suffix(b"\r").unwrap_or(line);
         let mut words = std::str::from_utf8(line).ok()?.split(' ');
@@ -340,7 +402,15 @@ pub fn reported(text: &[u8]) -> Option<(&'static str, &'static str)> {
         let architecture = ["x86_64", "aarch64"]
             .into_iter()
             .find(|known| *known == architecture)?;
-        words.next().is_none().then_some((platform, architecture))
+        let powershell = match words.next() {
+            None => false,
+            Some(POWERSHELL_READS) if platform == "windows" => true,
+            Some(_) => return None,
+        };
+        words
+            .next()
+            .is_none()
+            .then_some((platform, architecture, powershell))
     })
 }
 /// The remote command that runs the program the remote store's pointer names with `argument`, a
@@ -415,33 +485,39 @@ fn powershell(argument: &str, earlier: &str) -> String {
 /// `aarch64`, or nothing on any other, read through a 32-bit PowerShell's own view.
 const POWERSHELL_ARCHITECTURE: &str = "$m=$env:PROCESSOR_ARCHITEW6432;if(!$m){$m=$env:PROCESSOR_ARCHITECTURE};\
     $a=switch($m){'AMD64'{'x86_64'}'ARM64'{'aarch64'}};";
-/// The PowerShell program of a [copy](copy_program) of `version` on Windows. Its names are short:
-/// the line carries it twice, in Base64 of its UTF-16 text, within `cmd.exe`'s 8191 characters.
-/// It reads standard input through a `FileStream` over the console stream's private handle
-/// (binding flags 36: non-public instance), with a one-byte buffer so no read takes a byte past
-/// the Client: Win32-OpenSSH hands its programs overlapped pipes, and on those Windows
-/// PowerShell's console stream never finishes a read begun before the bytes arrive, which the hub
-/// sends only after the report.
-fn copy_powershell(version: &str) -> String {
+/// The PowerShell program of a [copy](copy_program) of `version` on Windows. Its names are short
+/// and its preferences numbers, 1 for `Stop` and 0 for `SilentlyContinue`: the line carries it
+/// twice, in Base64 of its UTF-16 text, within `cmd.exe`'s 8191 characters. It reads standard
+/// input through a `FileStream` over the console stream's private handle (binding flags 36:
+/// non-public instance), with a one-byte buffer so no read takes a byte past the line it reads:
+/// Win32-OpenSSH hands its programs overlapped pipes, and on those Windows PowerShell's console
+/// stream never finishes a read begun before the bytes arrive, which the hub sends only after the
+/// report. With `remote` the report adds [`POWERSHELL_READS`], and the line first reads and runs
+/// the [program](RemoteInstall::program) with which the remote installs `version` itself.
+fn copy_powershell(version: &str, remote: bool) -> String {
     let (folder, stem) = store_names();
     let (folder, client) = (literal(folder), literal(&format!("{stem}.exe")));
     let (copy, helper) = (literal(COPY_FOLDER), literal(LINK_HELPER));
     let installed = literal(&format!("versions\\{version}\\"));
+    let (reads, itself) = if remote {
+        (format!("+' {POWERSHELL_READS}'"), "iex(l);")
+    } else {
+        (String::new(), "")
+    };
     format!(
-        "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';\
+        "$ErrorActionPreference=1;$ProgressPreference=0;\
         try{{{POWERSHELL_ARCHITECTURE}if(!$a){{exit {PLATFORM_UNSUPPORTED}}};\
         $r=$env:ORCHBEE_INSTALL_DIR;if(!$r){{$r=Join-Path $env:LOCALAPPDATA ('Programs\\'+{folder})}};\
         $i=[Console]::OpenStandardInput();\
         $i=New-Object IO.FileStream($i.GetType().GetField('_handle',36).GetValue($i),'Read',1);\
         $o=[Console]::OpenStandardOutput();\
         function w($t){{$b=[Text.Encoding]::ASCII.GetBytes($t+[char]10);$o.Write($b,0,$b.Length);$o.Flush()}};\
-        w ('{REPORT} windows '+$a);\
-        $s=[long]0;$k=0;while(($c=$i.ReadByte()) -ne 10){{\
-        if($c -lt 48 -or $c -gt 57 -or $k -ge 10){{exit {PROGRAM_NOT_FOUND}}};$s=$s*10+$c-48;$k++}};\
-        if(!$k){{exit {PROGRAM_NOT_FOUND}}};\
+        function l{{$t='';while(($c=$i.ReadByte()) -ne 10){{if($c -lt 0){{exit {PROGRAM_NOT_FOUND}}};$t+=[char]$c}};$t}};\
+        w ('{REPORT} windows '+$a{reads});{itself}\
+        $s=l;if($s -notmatch '^\\d{{1,10}}$'){{exit {PROGRAM_NOT_FOUND}}};\
         $e={client};$d=Join-Path $r {copy};[void][IO.Directory]::CreateDirectory($d);\
         $f=Join-Path $d $e;$p=$f+'.part';$h=[IO.File]::Create($p);\
-        try{{$u=New-Object byte[] 65536;$l=$s;while($l -gt 0){{\
+        try{{$u=New-Object byte[] 65536;$l=[long]$s;while($l -gt 0){{\
         $n=$i.Read($u,0,[Math]::Min($l,65536));if($n -le 0){{exit {PROGRAM_NOT_FOUND}}};\
         $h.Write($u,0,$n);$l-=$n}}}}finally{{$h.Close()}};\
         Move-Item -LiteralPath $p -Destination $f -Force;w '{READY}';\

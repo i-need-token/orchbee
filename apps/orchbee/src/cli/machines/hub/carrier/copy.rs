@@ -13,9 +13,7 @@ use crate::cli::{
     update::{self, MachineDownloadFailure},
 };
 use orchbee_machine_protocol::{Token, hub::InstallFailure};
-use orchbee_workbench_client::application::machine_ssh::{
-    READY, RemoteAnswer, RemoteInstall, reported,
-};
+use orchbee_workbench_client::application::machine_ssh::{READY, RemoteAnswer, reported};
 use std::{
     fs::File,
     io::{self, PipeReader, PipeWriter, Read, Write},
@@ -55,18 +53,17 @@ pub(super) fn place(
         fail(shared, carrier, InstallFailure::Failed);
         return None;
     };
-    if let Some(remote) = launch
+    // A copy installs only this build's own version, as its line was made for.
+    if let Some(program) = launch
         .remote
         .as_ref()
-        .filter(|_| RemoteInstall::runs_on(platform.as_str()))
+        .and_then(|remote| remote.program(env!("CARGO_PKG_VERSION"), &report))
     {
         let (named, kind) = (platform.clone(), architecture.clone());
         shared.lock().machine_of(carrier, |machine, cx| {
             machine.installing_itself(carrier, named, kind, cx)
         });
         shared.wake();
-        // A copy installs only this build's own version, as its line was made for.
-        let program = remote.program(env!("CARGO_PKG_VERSION"));
         if input.write_all(program.as_bytes()).is_err() {
             return None;
         }

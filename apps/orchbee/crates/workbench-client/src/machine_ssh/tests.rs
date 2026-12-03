@@ -42,12 +42,10 @@ fn a_development_or_test_build_runs_only_its_own_environment_on_the_far_computer
 
 #[test]
 fn the_launch_line_parses_alike_in_every_remote_shell() {
-    let address = "https://example.invalid/install.sh";
-    let remote = RemoteInstall::configured(Some(address), Some(address)).unwrap();
     for line in [
         link_program(),
         copy_program(VERSION, None).unwrap(),
-        copy_program(VERSION, Some(&remote)).unwrap(),
+        copy_program(VERSION, Some(&remote())).unwrap(),
     ] {
         // `cmd.exe` refuses a command line over 8191 characters; Win32-OpenSSH passes the line to
         // PowerShell without escaping double quotes; the POSIX program sits in one single-quoted
@@ -65,6 +63,15 @@ fn the_launch_line_parses_alike_in_every_remote_shell() {
         let first = line.lines().next().unwrap_or_default();
         assert!(!first.contains(['*', '?', '[', '^', '~', '#']), "{first}");
     }
+}
+
+/// A remote install from addresses no test reaches.
+fn remote() -> RemoteInstall {
+    RemoteInstall::configured(
+        Some("https://example.invalid/"),
+        Some("https://example.invalid/feed.json"),
+    )
+    .unwrap()
 }
 
 /// The program `line` runs in PowerShell, decoded from its first line.
@@ -271,17 +278,18 @@ fn the_copy_line_has_the_remote_install_itself_first_on_macos_and_linux() {
     )
     .unwrap();
     std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let script = |name: &str, status: i32| {
-        let path = home.join(name);
+    let scripts = |name: &str, status: i32| {
+        let folder = home.join(name);
+        std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(
-            &path,
+            folder.join("install.sh"),
             format!(
                 "printf '%s|%s|%s|%s' \"$*\" \"$ORCHBEE_INSTALL_SH_FEED\" \"$(umask)\" \"$(cat)\" \
                 >\"$HOME/asked\"\nexit {status}\n"
             ),
         )
         .unwrap();
-        format!("file://{}", path.display())
+        format!("file://{}/", folder.display())
     };
     let feed = "file:///feed/feed.json";
     let mask = Command::new("/bin/sh")
@@ -299,7 +307,7 @@ fn the_copy_line_has_the_remote_install_itself_first_on_macos_and_linux() {
     );
     for (address, (input, then, code, answered)) in [
         (
-            script("installs", 0),
+            scripts("installs", 0),
             (
                 b"after\n".as_slice(),
                 b"".as_slice(),
@@ -307,16 +315,21 @@ fn the_copy_line_has_the_remote_install_itself_first_on_macos_and_linux() {
                 format!("{INSTALLED}\ninstalled {mask} --machine-link|after"),
             ),
         ),
-        (script("offline", 10), copies.clone()),
+        (scripts("offline", 10), copies.clone()),
         (
-            script("refuses", 3),
+            scripts("refuses", 3),
             (b"".as_slice(), b"".as_slice(), 1, format!("{FAILED} 3\n")),
         ),
-        (format!("file://{}", home.join("missing").display()), copies),
+        (
+            format!("file://{}/", home.join("missing").display()),
+            copies,
+        ),
     ] {
         let _ = std::fs::remove_file(home.join("asked"));
         let remote = RemoteInstall::configured(Some(&address), Some(feed)).unwrap();
-        let first = [remote.program(VERSION).as_bytes(), input].concat();
+        let report = format!("{REPORT} linux x86_64");
+        let program = remote.program(VERSION, report.as_bytes()).unwrap();
+        let first = [program.as_bytes(), input].concat();
         let mut command = Command::new("/bin/sh");
         command
             .arg("-c")
@@ -334,11 +347,124 @@ fn the_copy_line_has_the_remote_install_itself_first_on_macos_and_linux() {
         );
         // The script ran with the pinned version and the feed, and read none of the link's input.
         let asked = std::fs::read_to_string(home.join("asked")).ok();
-        let expected = (!address.ends_with("missing"))
+        let expected = (!address.ends_with("missing/"))
             .then(|| format!("--version {VERSION} --no-path|{feed}|{mask}|"));
         assert_eq!(asked, expected, "{address}");
     }
     std::fs::remove_dir_all(&home).unwrap();
+}
+
+/// The copy line's PowerShell has the remote install the release itself first, toward a store
+/// under a temporary `LOCALAPPDATA`: its report says that it reads the program, which downloads
+/// `install.ps1` and runs it with the pinned version, `-NoPath` and the feed in a Windows
+/// PowerShell of its own, apart from the link's input, and leaves no temporary folder behind. A
+/// script that installs answers `installed` and runs the installed release's helper, here the
+/// system's `cmd.exe`, on the link's input; one that could not download, or that cannot be
+/// downloaded itself, answers `offline`, and the copy goes on; any other status answers `failed`
+/// with it and ends the line.
+#[cfg(windows)]
+#[test]
+fn the_copy_line_has_the_remote_install_itself_first_on_windows() {
+    let local = std::env::temp_dir().join(format!("ob-remote-install-{}", std::process::id()));
+    let temporary = local.join("temporary");
+    let stem = orchbee_local_runtime::environment_stem();
+    let installed = local
+        .join("Programs")
+        .join(stem)
+        .join("versions")
+        .join(VERSION);
+    std::fs::create_dir_all(&installed).unwrap();
+    std::fs::create_dir_all(&temporary).unwrap();
+    let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32");
+    let client = std::fs::read(system.join("cmd.exe")).unwrap();
+    std::fs::write(installed.join(format!("{stem}.exe")), &client).unwrap();
+    let scripts = |name: &str, status: i32| {
+        let folder = local.join(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(
+            folder.join("install.ps1"),
+            format!(
+                "[IO.File]::WriteAllText((Join-Path $env:LOCALAPPDATA 'asked'),($args -join ' ')+'|'+\
+                $env:ORCHBEE_INSTALL_PS1_FEED+'|'+[Console]::In.ReadToEnd())\nexit {status}\n"
+            ),
+        )
+        .unwrap();
+        file_address(&folder)
+    };
+    let feed = "file:///feed/feed.json";
+    let architecture = if cfg!(target_arch = "aarch64") {
+        "aarch64"
+    } else {
+        "x86_64"
+    };
+    let link = b"echo continued\r\nexit 7\r\n".as_slice();
+    let copied = [format!("{}\n", client.len()).as_bytes(), &client].concat();
+    let copies = (copied.as_slice(), link, 7, format!("{OFFLINE}\n{READY}\n"));
+    for (address, (input, then, code, answered)) in [
+        (
+            scripts("installs", 0),
+            (link, b"".as_slice(), 7, format!("{INSTALLED}\n")),
+        ),
+        (scripts("offline", 10), copies.clone()),
+        (
+            scripts("refuses", 3),
+            (b"".as_slice(), b"".as_slice(), 1, format!("{FAILED} 3\n")),
+        ),
+        (file_address(&local.join("missing")), copies),
+    ] {
+        let _ = std::fs::remove_file(local.join("asked"));
+        let remote = RemoteInstall::configured(Some(&address), Some(feed)).unwrap();
+        let report = format!("{REPORT} windows {architecture} {POWERSHELL_READS}");
+        let program = remote.program(VERSION, report.as_bytes()).unwrap();
+        let first = [program.as_bytes(), input].concat();
+        let mut command = Command::new(system.join("WindowsPowerShell/v1.0/powershell.exe"));
+        command
+            .args(POWERSHELL_OPTIONS.split(' '))
+            .args([
+                "-EncodedCommand",
+                &encoded(&copy_program(VERSION, Some(&remote)).unwrap()),
+            ])
+            .env("LOCALAPPDATA", &local)
+            .env("TEMP", &temporary)
+            .env("TMP", &temporary)
+            .env_remove("ORCHBEE_INSTALL_DIR")
+            .env_remove("ORCHBEE_INSTALL_PS1_FEED");
+        let (status, output, _) = drive(command, &first, then);
+        let output = String::from_utf8_lossy(&output).into_owned();
+        assert_eq!(status, Some(code), "{address}: {output}");
+        assert!(
+            output.starts_with(&format!("{report}\n{answered}")),
+            "{address}: {output}"
+        );
+        assert_eq!(
+            code == 7,
+            output.contains("\ncontinued"),
+            "{address}: {output}"
+        );
+        // The script ran with the pinned version and the feed, and read none of the link's input.
+        let asked = std::fs::read_to_string(local.join("asked")).ok();
+        let expected =
+            (!address.ends_with("missing/")).then(|| format!("-Version {VERSION} -NoPath|{feed}|"));
+        assert_eq!(asked, expected, "{address}");
+        let left = std::fs::read_dir(&temporary).unwrap().count();
+        assert_eq!(left, 0, "{address}");
+    }
+    std::fs::remove_dir_all(&local).unwrap();
+}
+
+/// `folder` as the `file:` address of a folder a copy line carries, each byte it cannot carry
+/// percent-encoded, as in a runner's `RUNNER~1`.
+#[cfg(windows)]
+fn file_address(folder: &Path) -> String {
+    let mut address = String::from("file:///");
+    for byte in folder.to_str().unwrap().replace('\\', "/").bytes() {
+        if byte.is_ascii_alphanumeric() || b"-._/:".contains(&byte) {
+            address.push(char::from(byte));
+        } else {
+            address.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    address + "/"
 }
 
 /// The version the copy lines in these tests start once their Client exits 0.
@@ -452,9 +578,29 @@ fn a_report_names_every_system_a_release_is_built_for() {
         format!("{REPORT} linux riscv64"),
         format!("{REPORT} freebsd x86_64"),
         format!("{REPORT} linux x86_64 extra"),
+        format!("{REPORT} linux x86_64 {POWERSHELL_READS}"),
         format!("{REPORT} linux"),
     ] {
         assert_eq!(reported(text.as_bytes()), None, "{text}");
+    }
+    // A remote installs itself with the script its report reads: `sh` on macOS and Linux, and
+    // PowerShell only where its report says so, as a Windows MSYS or Cygwin shell's never does.
+    for (text, script) in [
+        (format!("{REPORT} macos aarch64"), Some("install.sh")),
+        (format!("{REPORT} linux x86_64"), Some("install.sh")),
+        (
+            format!("{REPORT} windows aarch64 {POWERSHELL_READS}"),
+            Some("install.ps1"),
+        ),
+        (format!("{REPORT} windows x86_64"), None),
+    ] {
+        let program = remote().program(VERSION, text.as_bytes());
+        assert_eq!(program.is_some(), script.is_some(), "{text}");
+        if let (Some(program), Some(script)) = (program, script) {
+            let address = format!("https://example.invalid/{script}");
+            assert!(program.contains(&address), "{text}: {program}");
+            assert!(reported(text.as_bytes()).is_some(), "{text}");
+        }
     }
 }
 #[test]
