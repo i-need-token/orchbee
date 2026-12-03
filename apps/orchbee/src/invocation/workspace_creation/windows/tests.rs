@@ -61,6 +61,28 @@ fn explicit_operands_retain_raw_spelling_until_the_executing_context_is_supplied
     }
 }
 
+// The machine that runs the Workspace reads its path: an absolute one in either system's form
+// goes as written, where this computer's grammar would refuse it or start it here.
+#[test]
+fn another_machines_absolute_path_goes_as_written() {
+    for path in ["/Users/person/remote", r"D:\remote"] {
+        let Request::WorkspaceCreation { command, .. } =
+            parse(&["--machine=work", "workspace", "create", "--cwd", path]).unwrap()
+        else {
+            panic!("workspace creation command")
+        };
+        let resolved = command
+            .into_resolved(
+                OutputFormat::Json,
+                |_| panic!("an absolute path reads no home"),
+                || panic!("an absolute path reads no current directory"),
+            )
+            .unwrap();
+        assert_eq!(resolved.directory, CreationDirectory::Explicit);
+        assert_eq!(resolved.options.cwd.unwrap().as_str(), path);
+    }
+}
+
 #[test]
 fn directory_policies_keep_their_meaning_without_acquiring_path_context() {
     for (value, expected) in [

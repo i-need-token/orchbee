@@ -1,9 +1,11 @@
-//! Resolve the explicit Workspace path in the host's grammar after execution admission.
+//! Resolve the explicit Workspace path in the host's grammar after execution admission, or take an
+//! absolute one as written for a Workspace on another machine.
 use super::{
     CreationDirectory, OutputFormat, ParseFailure, ParsedWorkspaceCreationCommand,
     ParsedWorkspaceCreationDirectory, UsageContext, WorkspaceCreationCommand, path_failure,
 };
 use crate::invocation::selection_envelope;
+use orchbee_workbench_protocol::WorkbenchDirectoryPath;
 impl ParsedWorkspaceCreationCommand {
     /// Resolves explicit paths in the final process, before configuration or runtime access.
     ///
@@ -18,6 +20,12 @@ impl ParsedWorkspaceCreationCommand {
         let mut options = self.options;
         // Parsed directory intent is the sole path authority, including policy defaults.
         options.cwd = None;
+        // A path on another machine is that machine's: an absolute one goes as written, in either
+        // system's form, and the Worker that runs the Workspace there validates it.
+        let elsewhere = self
+            .machine
+            .as_deref()
+            .is_some_and(|selector| !crate::machines::names_this_computer(selector));
         let directory = match self.directory {
             ParsedWorkspaceCreationDirectory::Default => CreationDirectory::Default,
             ParsedWorkspaceCreationDirectory::Follow => CreationDirectory::Follow,
@@ -25,8 +33,12 @@ impl ParsedWorkspaceCreationCommand {
             ParsedWorkspaceCreationDirectory::Current => CreationDirectory::Current,
             ParsedWorkspaceCreationDirectory::Workspace => CreationDirectory::Workspace,
             ParsedWorkspaceCreationDirectory::Explicit(path) => {
-                options.cwd = Some(
-                    crate::invocation::user_path::resolve(
+                let literal = WorkbenchDirectoryPath::parse(path.as_str())
+                    .ok()
+                    .filter(|_| elsewhere);
+                options.cwd = Some(match literal {
+                    Some(literal) => literal,
+                    None => crate::invocation::user_path::resolve(
                         path.as_str(),
                         crate::invocation::user_path::HOST_GRAMMAR,
                         environment,
@@ -35,7 +47,7 @@ impl ParsedWorkspaceCreationCommand {
                     .map_err(|failure| {
                         path_failure(path.as_str(), failure, selection_envelope(Some(format)))
                     })?,
-                );
+                });
                 CreationDirectory::Explicit
             }
         };
