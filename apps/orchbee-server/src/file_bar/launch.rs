@@ -277,9 +277,23 @@ fn hello(
         )?,
         Judgement::Ignore => {}
     }
-    stream.set_read_timeout(None)?;
-    stream.set_write_timeout(None)?;
+    unless_shut(stream.set_read_timeout(None))?;
+    unless_shut(stream.set_write_timeout(None))?;
     Ok(judgement)
+}
+
+/// Accepts a cleared hello timeout that a shut connection refuses. macOS refuses every socket
+/// option with `EINVAL` once a connection is shut in both directions, so a process that closes
+/// right after reading its answer would otherwise lose an admission that has completed. A shut
+/// connection never waits, so the timeout no longer matters, and the relay finds the closure as it
+/// does on Linux.
+fn unless_shut(cleared: io::Result<()>) -> io::Result<()> {
+    match cleared {
+        Err(error) if cfg!(target_os = "macos") && error.kind() == io::ErrorKind::InvalidInput => {
+            Ok(())
+        }
+        cleared => cleared,
+    }
 }
 
 #[cfg(test)]
