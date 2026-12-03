@@ -673,7 +673,9 @@ rests on its free activation and lifetime locks, a free Host lock, and its regis
 gone, except running Hosts the binding record names, which the next generation adopts
 ([cold adoption](docs/windows-crash-recovery.md#cold-adoption)). A socket outlives its listener
 until its owner removes it, unlike a Windows pipe, so socket files never count as a live process: the Server removes the Session's stale ones under its lifetime lock
-before it binds, and its own once its stop completes, and a held Host lock refuses recovery,
+before it binds, and its own once its stop completes; a remote node, which has no Server, has the
+process that begins each generation remove its free Host slots' sockets before that generation's
+Worker starts. A held Host lock refuses recovery,
 activation and deletion; each slot's Host keeps its own lock, and only a kept Host's may be held. `host_lock_held` is that probe of one slot for other processes: a replacement Worker requires the lock held before it dials the
 Host it adopts, and waits for it to come free when it stops that Host. A free lock is taken for the
 instant of the probe, so only a caller that no Host of the Session can be starting beside may ask.

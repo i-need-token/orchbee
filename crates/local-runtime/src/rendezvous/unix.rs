@@ -689,6 +689,17 @@ impl ModeCheckedLocalSessionRendezvous {
         }
     }
 
+    /// Removes the socket of each Host slot no Terminal Host holds, for a remote node, which has no
+    /// Session lifetime owner: the process that begins a generation removes them after the earlier
+    /// generation's Worker ended and before its own starts, so a Host the reclaim or a crash ended
+    /// leaves nothing the next Host start in its slot would meet.
+    pub(crate) fn remove_free_host_endpoints(&self) -> std::io::Result<()> {
+        match &self.sockets {
+            Some(sockets) => self.remove_free_host_socket(sockets),
+            None => Ok(()),
+        }
+    }
+
     fn remove_free_host_socket(&self, sockets: &OwnedFd) -> std::io::Result<()> {
         HostSlot::ALL
             .into_iter()

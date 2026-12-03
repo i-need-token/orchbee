@@ -212,6 +212,11 @@ impl NodeGeneration {
             .map_or_else(KeptKeepers::default, |record| {
                 running_keepers(&record.processes)
             });
+        // A socket outlives the Host that bound it, and with no Server here to remove it, a Host
+        // that ended unstopped would refuse every later start in its slot. The earlier Worker has
+        // ended, so no Host starts beside the probe, and a kept Host holds its slot's lock.
+        #[cfg(unix)]
+        rendezvous.remove_free_host_endpoints()?;
         let mut record = Record::registered(
             rendezvous.runtime_directory(),
             &session,
