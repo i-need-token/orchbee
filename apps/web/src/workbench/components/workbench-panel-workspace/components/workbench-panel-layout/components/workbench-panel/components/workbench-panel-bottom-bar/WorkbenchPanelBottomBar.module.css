@@ -1,5 +1,6 @@
 /* The bar never scrolls: its items share the width left of +, which follows the last item. */
 .root {
+	position: relative;
 	box-sizing: border-box;
 	display: flex;
 	height: var(--ob-comp-workbench-child-terminal-strip-height);
@@ -7,8 +8,19 @@
 	align-items: center;
 	gap: var(--ob-ref-space-0-5);
 	overflow: hidden;
-	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	padding-inline: var(--ob-ref-space-1-5);
+}
+
+/* The rule above the bar overlays its first row of pixels, as the Tab strip's rule overlays its
+   last, so the items keep 4 px above and below on whole pixels. */
+.root::before {
+	position: absolute;
+	inset-inline: 0;
+	inset-block-start: 0;
+	height: var(--ob-ref-border-width-default);
+	background: var(--ob-sys-color-border-subtle);
+	pointer-events: none;
+	content: '';
 }
 
 /* The items' row, which the bar sizes from its own width less +, so + follows the last item. */
