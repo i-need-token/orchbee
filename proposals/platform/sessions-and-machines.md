@@ -95,6 +95,7 @@ Verified at `6cb8a5e3c`:
 
 Slice 1 landed. [Device and Session settings](../../crates/local-runtime/README.md#device-and-session-settings) names the settings that belong to the computer and says how `default` reads the root files until it saves its own, [Remote machines](../../apps/orchbee/docs/machines.md#catalog-and-transitions) keeps each Session's saved machines, and the [Session catalog](../../crates/local-runtime/README.md#named-session-lifecycle) creates a Session from defaults or as a copy and names it. Still to come:
 
+- Release builds keep Sessions apart. Until then, a release build keeps every setting in the root `config.toml` and one list of saved machines for every Session, its hub lists no `sessions`, and it withholds `session create` and `session rename`.
 - Each Session keeps which installed plugins it enables (decision 5). Until then, enabling a plugin reaches every Session.
 - A Session owns its remote nodes ([Borrowed machines](#borrowed-machines)).
 - New Session… in the [switcher](#switcher) asks for a name, an optional display name and a starting point: Defaults, or Copy of an existing Session (decision 4).
@@ -138,7 +139,7 @@ Chosen, except where marked:
 
 ### CLI
 
-Slice 1 landed `session create`, `session rename` and display names in `session list`; their help owns the grammar. `--session <name>` keeps selecting a Session, and its first use still creates one from defaults.
+Slice 1 landed `session create`, `session rename` and display names in `session list` in development and test builds; their help owns the grammar. `--session <name>` keeps selecting a Session, and its first use still creates one from defaults.
 
 ## Borrowed machines
 

@@ -30,7 +30,7 @@ pub use owner::{
 };
 pub use sessions::{SessionRead, read_sessions, runtime_base};
 
-use orchbee_connection_handshake::{ConnectionKind, NODE};
+use orchbee_connection_handshake::{ConnectionKind, NODE, SESSIONS};
 use orchbee_local_runtime::{DataRoot, SessionName};
 use orchbee_machine_protocol::hub::HubState;
 use std::path::PathBuf;
@@ -55,6 +55,15 @@ pub fn nodes() -> bool {
     ConnectionKind::MachineHub
         .capabilities_in(&orchbee_local_runtime::environment_name())
         .contains(NODE)
+}
+
+/// Whether each Session keeps its own saved machines and their last-seen list: where this build's
+/// machine hub names Sessions. A build for the release environment does not yet, so its Sessions
+/// share the copies in `internal/state/`, and its hub serves every client that one catalog.
+pub fn per_session() -> bool {
+    ConnectionKind::MachineHub
+        .capabilities_in(&orchbee_local_runtime::environment_name())
+        .contains(SESSIONS)
 }
 
 /// What a client is to the hub, as `attach` states it.

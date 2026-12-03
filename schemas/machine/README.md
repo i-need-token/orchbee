@@ -773,13 +773,13 @@ one-time code, or any other answer to a login question.
 | Hub: `attach` member `session`; one catalog per local Session                                                      | No       | `sessions` on `machine-hub`      |
 
 A baseline part is in every generation 1 peer and needs no capability name. Generation 1 lists
-`capacity`, `catalog-parts`, `install`, `node`, and `sessions`. While remote installation and
-remote nodes are unfinished, only development and test builds offer `install` and `node`. A hub
-without `sessions` serves every connection one catalog, and a client without it belongs to
-`default`. A later channel kind, request, event, or member arrives under its own capability name,
-and a peer without it answers `unsupported` or ignores the event. A record of `install` whose
-capability the answer did not list decodes as it would in a build without that capability: an
-unknown kind, state, or member.
+`capacity`, `catalog-parts`, `install`, `node`, and `sessions`. While remote installation, remote
+nodes and per-Session saved machines are unfinished, only development and test builds offer
+`install`, `node` and `sessions`. A hub without `sessions` serves every connection one catalog, and
+a client without it belongs to `default`. A later channel kind, request, event, or member arrives
+under its own capability name, and a peer without it answers `unsupported` or ignores the event. A
+record of `install` whose capability the answer did not list decodes as it would in a build without
+that capability: an unknown kind, state, or member.
 
 ## Fixtures and conformance
 

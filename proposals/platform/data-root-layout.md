@@ -333,7 +333,9 @@ veto). Every other row applies from the first public release:
 - `default` reads `internal/state/machines.json` and `internal/state/machine-spaces.json`, the
   lists every Session shared before each kept its own, until its first write creates
   `sessions/default/machines.json` or `machine-spaces.json`. That write leaves the shared copy as it
-  was, so an earlier release still reads it, and no other Session reads it.
+  was, so an earlier release still reads it, and no other Session reads it. Until Session settings
+  ship complete, a build for the release environment reads and writes only the shared copy, for
+  every Session.
 - Records that two installed versions read at once, `internal/state/*.json`,
   `internal/plugins/registry.json`, `session.json`, and a Session's machine lists, follow
   [message evolution](versioning-and-upgrade.md#message-evolution): strictly parsed known fields plus

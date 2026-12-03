@@ -1495,6 +1495,10 @@ rest from its own file:
   the copy with the defaults.
 - An explicit `ORCHBEE_CONFIG_FILE`, or a read without a Session, is one file that holds every key
   for every Session, as `config.toml` was before Sessions kept their own settings.
+- Session settings are unfinished, so a build for the release environment keeps every key in
+  `config.toml` for every Session until they ship complete (`session_settings_live`), and its
+  Sessions share one list of saved machines
+  ([machines](../../apps/orchbee/docs/machines.md#catalog-and-transitions)).
 
 An edit writes each key to the file that holds it, under the one `internal/config.lock`. An edit
 that names keys of both files validates both before it writes either, then writes the device file

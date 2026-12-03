@@ -307,8 +307,9 @@ impl ConnectionKind {
     }
 
     /// The capability names this build offers and accepts in `environment`: [`Self::capabilities`]
-    /// less [`INSTALL`], [`MACHINE_DISCONNECTED`], [`NODE`] and [`TERMINAL_RUNTIME_MACHINES`] in
-    /// the release environment, whose remote installation and remote nodes are unfinished.
+    /// less [`INSTALL`], [`MACHINE_DISCONNECTED`], [`NODE`], [`SESSIONS`] and
+    /// [`TERMINAL_RUNTIME_MACHINES`] in the release environment, whose remote installation, remote
+    /// nodes and per-Session saved machines are unfinished.
     #[must_use]
     pub fn capabilities_in(self, environment: &EnvironmentName) -> CapabilitySet {
         let capabilities = self.capabilities();
@@ -317,6 +318,7 @@ impl ConnectionKind {
                 .without(INSTALL)
                 .without(MACHINE_DISCONNECTED)
                 .without(NODE)
+                .without(SESSIONS)
                 .without(TERMINAL_RUNTIME_MACHINES)
         } else {
             capabilities

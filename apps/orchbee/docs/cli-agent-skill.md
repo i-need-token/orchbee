@@ -157,7 +157,11 @@ Stop a Server or Session only when the user asks for that stop in the current co
 
 On Windows, the release build's `server stop`, `session stop` and `session delete` must be run by a person: they run only in an interactive console after the person types the Session name, and they refuse `--confirm` and every Agent, script or pipe. Do not try to run them there; give the user the command to run by hand. Development and test builds keep `--confirm`. Every request, accepted or refused, is logged.
 
+<!-- unreleased -->
+
 `session create <name> [--label <label>] [--copy <session>]` makes a stopped Session; `--copy` starts it with another Session's settings and saved machines, not its Projects, Workspaces or terminals. `session rename <name> --label <label>` sets a display name of up to 64 characters in any language; the name never changes. Create or rename a Session only when the user asks.
+
+<!-- /unreleased -->
 
 `session delete <name> --confirm` removes only proven stopped, unused owned state. It refuses the default Session and live or uncertain ownership, and does not delete project directories. Repeat an interrupted delete only after resolving its reported cause.
 

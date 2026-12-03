@@ -157,7 +157,11 @@ Popup 放置要求当前已就绪客户端和焦点。请移除 `--no-focus`，�
 
 在 Windows 上，正式版的 `server stop`、`session stop` 和 `session delete` 必须由人执行：只有在交互式控制台中由人输入 Session 名称后才会运行，并拒绝 `--confirm` 以及任何智能体、脚本或管道调用。不要在正式版中尝试执行它们，应把需要亲自运行的命令告诉用户。开发版和测试版保留 `--confirm`。每次请求无论接受或拒绝都会记录。
 
+<!-- unreleased -->
+
 `session create <name> [--label <label>] [--copy <session>]` 创建一个已停止的 Session；`--copy` 让它带上另一个 Session 的设置和已保存的机器，不包括其项目、工作区和终端。`session rename <name> --label <label>` 设置最多 64 个字符、可用任何语言的显示名称；名称本身不会改变。只在用户要求时创建或重命名 Session。
+
+<!-- /unreleased -->
 
 `session delete <name> --confirm` 仅删除已证明停止且无使用者的自有状态。它拒绝默认 Session、存活或所有权不确定的状态，不删除项目目录。中断删除必须先解决报告的原因，再重复该操作。
 
