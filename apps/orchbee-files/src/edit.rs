@@ -10,7 +10,7 @@
 //! - `fs.move` and `fs.copy` ([`transfer`]) take each source into a folder.
 //! - `fs.delete` and `fs.restore` ([`delete`]) remove items, to the trash or permanently, and
 //!   recreate what a delete kept.
-//! - `picker.*` ([`pickers`]) browse the whole machine for a Save As or clone dialog, and
+//! - `picker.*` ([`pickers`]) browse the whole machine for a Save As dialog, and
 //!   `fs.clipboard` ([`clipboard`]) keeps what a paste may take from beyond the root.
 //! - `fs.export-begin` and `fs.export-entries` ([`exports`]) number what a download takes, whose
 //!   files `fs.read` then reads.
@@ -377,13 +377,13 @@ impl Service {
 
     /// The picker grant: `path`, anywhere on the machine, for what the person chose through
     /// `picker`, which `connection` must hold open in `workspace`. Each use keeps the picker open
-    /// for ten more minutes. `picker.list` and any target chosen in a picker pass it.
+    /// for ten more minutes. `picker.list` passes it.
     ///
     /// # Errors
     ///
     /// `invalid-request` when the picker is not open there, and the error of a form this machine
     /// does not admit.
-    pub(crate) fn picked(
+    fn picked(
         &self,
         connection: ConnectionId,
         workspace: WorkspaceId,

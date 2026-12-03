@@ -25,7 +25,7 @@ use super::{
     ports::{Change, Members, Report, RootReport, Scope, ShowRead, Trash, Watches},
     reads::{self, CommitTemplate, RefsPage, UserConfig},
     relay::{self, Answer, Ask, Relay, Token},
-    remote::{self, Cloning, Fetch, Push, RemoteTag, Upstream},
+    remote::{self, Fetch, Push, RemoteTag, Upstream},
     runner::{self, Limits},
     show::{self, Reference, Shows},
     status::{self, Snapshot},
@@ -686,22 +686,6 @@ impl Git {
         });
     }
 
-    /// `git.clone` into a folder the picker granted, which no Workspace needs to contain.
-    pub(super) fn clone_repository(&self, call: Call, cloning: Cloning, reply: Reply<Done>) {
-        if !native_paths::well_formed(&cloning.parent)
-            || !native_paths::well_formed(&cloning.target)
-        {
-            reply(Err(GitError::new(ErrorCode::InvalidRequest)));
-            return;
-        }
-        self.send(Message::Mutate {
-            call,
-            repository: cloning.target.clone(),
-            work: Work::Clone(cloning),
-            reply,
-        });
-    }
-
     /// `request.outcome`.
     pub(super) fn outcome(
         &self,
@@ -889,7 +873,6 @@ enum Work {
     Mutation(Mutation),
     Init(String),
     MarkSafe(String),
-    Clone(Cloning),
     /// Lists the tags of this remote.
     RemoteTags(String),
 }
@@ -901,8 +884,8 @@ struct Caller {
     reply: Reply<Done>,
 }
 
-/// A queued or running write, or a running initialization, trust, clone, listing of tags or
-/// background fetch.
+/// A queued or running write, or a running initialization, trust, listing of tags or background
+/// fetch.
 struct Job {
     id: u64,
     /// The repository it runs in; none for a folder's job.
@@ -956,11 +939,9 @@ struct RelaySubscriber {
 /// One operation whose helpers may prompt, by its token.
 struct Operation {
     workspace: WorkspaceId,
-    /// The repository its prompts name: its toplevel, or the folder a clone fills.
-    repository: String,
-    /// The repository, whose Git directories hold every file a write's editor prompts may name; a
-    /// clone starts no editor.
-    found: Option<Found>,
+    /// The repository, whose toplevel its prompts name and whose Git directories hold every file a
+    /// write's editor prompts may name.
+    found: Found,
     connection: ConnectionId,
     background: bool,
     /// Its open prompts, during which the idle watchdog waits.
@@ -1657,8 +1638,6 @@ impl Actor {
             Work::MarkSafe(path) => {
                 (!space.workspace.lists_unsafe(path)).then_some(ErrorCode::NotFound)
             }
-            // The picker granted the clone's folder.
-            Work::Clone(_) => None,
         };
         if let Some(code) = refused {
             finish(space, caller, Err(GitError::new(code)), now);
@@ -1744,7 +1723,7 @@ impl Actor {
             .and_then(|space| waiting(&mut space.queues, &mut space.loose, repository, id))
             .is_some_and(|job| match &job.work {
                 Some(Work::Mutation(mutation)) => mutation.prompts(),
-                Some(Work::Clone(_) | Work::RemoteTags(_)) => true,
+                Some(Work::RemoteTags(_)) => true,
                 _ => false,
             });
         let relay = if prompts { self.relay() } else { None };
@@ -1788,19 +1767,6 @@ impl Actor {
                 };
                 mutations::mark_safe(&path, &context).map(|()| Done::Empty)
             }),
-            Work::Clone(cloning) => {
-                let remote = Remote {
-                    workspace,
-                    kind: "clone",
-                    repository: cloning.target.clone(),
-                    relay,
-                    cancel,
-                    output,
-                };
-                remote.run(&mut self.tokens, job, move |context| {
-                    remote::clone(&cloning, context).map(Done::Initialized)
-                })
-            }
             Work::RemoteTags(name) => {
                 let Some(found) = job.found.clone() else {
                     // The repository closed as its remote was asked for.
@@ -1814,7 +1780,7 @@ impl Actor {
                 let remote = Remote {
                     workspace,
                     kind: "remote-tags",
-                    repository: found.toplevel.clone(),
+                    found: found.clone(),
                     relay,
                     cancel,
                     output,
@@ -1848,8 +1814,7 @@ impl Actor {
                 let prompts = Arc::new(AtomicUsize::new(0));
                 let operation = Operation {
                     workspace,
-                    repository: found.toplevel.clone(),
-                    found: Some(found.clone()),
+                    found: found.clone(),
                     connection: job.connection,
                     background: job
                         .fetch
@@ -2200,13 +2165,7 @@ impl Actor {
             return;
         };
         let admitted = match ask.path.as_deref() {
-            Some(path) => {
-                path.len() <= PATH_LIMIT
-                    && operation
-                        .found
-                        .as_ref()
-                        .is_some_and(|found| found.in_git_directories(path))
-            }
+            Some(path) => path.len() <= PATH_LIMIT && operation.found.in_git_directories(path),
             None => ask.kind != PromptKind::Editor,
         };
         if !admitted {
@@ -2232,7 +2191,7 @@ impl Actor {
             id,
             kind: ask.kind,
             text: ask.text,
-            repository: operation.repository.clone(),
+            repository: operation.found.toplevel.clone(),
             path: ask.path,
         };
         let expires = now
@@ -2502,8 +2461,8 @@ fn waiting<'a>(
 struct Remote {
     workspace: WorkspaceId,
     kind: &'static str,
-    /// The repository its prompts name.
-    repository: String,
+    /// The repository whose remote it reaches.
+    found: Found,
     relay: Option<(OsString, OsString)>,
     cancel: Arc<AtomicBool>,
     output: Arc<Mutex<GitOutput>>,
@@ -2521,8 +2480,7 @@ impl Remote {
         let prompts = Arc::new(AtomicUsize::new(0));
         let operation = Operation {
             workspace: self.workspace,
-            repository: self.repository,
-            found: job.found.clone(),
+            found: self.found,
             connection: job.connection,
             background: false,
             prompts: Arc::clone(&prompts),

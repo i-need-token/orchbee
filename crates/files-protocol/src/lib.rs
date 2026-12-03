@@ -61,7 +61,7 @@ pub use reply::{
 };
 pub use request::{
     AbortOperation, GitAbort, GitBlame, GitBranchCreate, GitBranchDelete, GitBranchUpstream,
-    GitChanges, GitCheckout, GitClone, GitLog, GitMergeBase, GitMessage, GitNamed, GitRemoteAdd,
+    GitChanges, GitCheckout, GitLog, GitMergeBase, GitMessage, GitNamed, GitRemoteAdd,
     GitRemoteRef, GitRemoteTags, GitRevision, GitStashApply, GitStashDrop, GitStashPush,
     GitStashes, GitTagCreate, GitUndoCommit, HistoryDelete, HistoryFiles, HistoryLabel,
     HistoryLocate, HistoryRename, HistoryRestore, HistoryTarget, LogLimit, LogPattern,

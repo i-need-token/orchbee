@@ -16,7 +16,7 @@ pub use edit::{
 };
 pub use history::{
     AbortOperation, GitAbort, GitBlame, GitBranchCreate, GitBranchDelete, GitBranchUpstream,
-    GitChanges, GitCheckout, GitClone, GitLog, GitMergeBase, GitMessage, GitNamed, GitRemoteAdd,
+    GitChanges, GitCheckout, GitLog, GitMergeBase, GitMessage, GitNamed, GitRemoteAdd,
     GitRemoteRef, GitRemoteTags, GitRevision, GitStashApply, GitStashDrop, GitStashPush,
     GitStashes, GitTagCreate, GitUndoCommit, HistoryDelete, HistoryFiles, HistoryLabel,
     HistoryLocate, HistoryRename, HistoryRestore, HistoryTarget, LogLimit, LogPattern,
@@ -402,8 +402,6 @@ operations! {
     GitRemoteAdd(GitRemoteAdd) = "git.remote-add", FilesHistory, Request, Lifecycle, false;
     /// Removes a remote.
     GitRemoteRemove(GitNamed) = "git.remote-remove", FilesHistory, Request, Lifecycle, false;
-    /// Clones a repository into a folder chosen in a picker.
-    GitClone(GitClone) = "git.clone", FilesHistory, Request, Lifecycle, false;
     /// A file's Local History entries.
     HistoryList(PathRequest) = "history.list", FilesHistory, Request, TerminalCreate, true;
     /// One page of the files in scope that have Local History.

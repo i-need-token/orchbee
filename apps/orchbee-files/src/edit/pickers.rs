@@ -1,4 +1,4 @@
-//! Picker sessions, which let a Save As or clone dialog browse the whole machine. `picker.open`
+//! Picker sessions, which let a Save As dialog browse the whole machine. `picker.open`
 //! opens one under the session the Client chose and answers the home directory and the filesystem
 //! roots, `picker.list` pages any directory's entries as `fs.list` pages them, without loading the
 //! directory for change delivery, and `picker.close`, ten minutes without a request or the
