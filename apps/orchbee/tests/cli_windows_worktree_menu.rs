@@ -568,7 +568,8 @@ fn worktrees_enable(fixture: &Fixture, tui: &Tui) {
     }
 }
 
-/// Closes the open menu.
+/// Closes the open menu and waits for a frame without it: until that frame the closed menu keeps
+/// the input that follows, so a click sent sooner never reaches the sidebar.
 fn close_menu(fixture: &Fixture, tui: &Tui, control: &mut Control) {
     control.input(b"\x1b");
     let deadline = Instant::now() + DISCOVERY;
@@ -841,9 +842,10 @@ fn menu_row(screen: &str, text: &str) -> Option<(usize, usize)> {
     })
 }
 
-/// Whether the Workspace menu has closed.
+/// Whether the Workspace menu has closed. Move to Project shows in every one; a menu outside Git
+/// never shows worktree rows, so their absence proves nothing.
 fn menu_closed(screen: &str) -> bool {
-    !screen.contains(OPEN_WORKTREE)
+    !screen.contains("Move to Project")
 }
 
 /// Whether the New Worktree form shows its Branch and Base fields, which follow source discovery.
