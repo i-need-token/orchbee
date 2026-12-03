@@ -178,12 +178,15 @@ fn absolute(value: &str) -> Option<WorkbenchDirectoryPath> {
         .flatten()
 }
 
+/// The folder of the sample's root process. The source is sampled only when the new terminal runs
+/// on its machine, so the folder is that machine's: absolute in either system's form, which this
+/// computer's grammar may not read, and that machine's Worker validates it.
 fn root_directory(info: &TerminalProcessInfo) -> Option<WorkbenchDirectoryPath> {
     info.processes
         .iter()
         .find(|row| row.pid == info.root_pid)
         .and_then(|row| row.current_directory.as_deref())
-        .and_then(absolute)
+        .and_then(|path| WorkbenchDirectoryPath::parse(path).ok())
 }
 
 fn source(

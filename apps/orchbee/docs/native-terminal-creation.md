@@ -110,9 +110,10 @@ A missing source or known unavailable/unusable root cwd retains launch defaults,
 source whose main terminal runs on another machine than the new terminal: a folder names a place on
 one machine only. The new terminal runs on the machine its creation names, otherwise a Tab on its
 Workspace's, a split on its Tab's, and a child terminal on its Panel's main terminal's; such a
-source is not sampled. Denial, invalid protocol, lost transport, interruption and timeout stop
-before creation. No failed read causes a canonical retry. Attachment drop/detach, reads and mutation
-share the command deadline.
+source is not sampled. A sampled cwd is usable when it is absolute in either system's form, since
+it names a folder on the new terminal's machine, whose Worker validates it. Denial, invalid
+protocol, lost transport, interruption and timeout stop before creation. No failed read causes a
+canonical retry. Attachment drop/detach, reads and mutation share the command deadline.
 
 | State     | Permitted transition and evidence                                                                                   |
 | --------- | ------------------------------------------------------------------------------------------------------------------- |
