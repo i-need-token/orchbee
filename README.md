@@ -83,15 +83,15 @@ Orchbee recognizes more than 30 agent CLIs, such as Claude Code, Codex, Gemini C
 
 The desktop app, the terminal interface and the command line show and control the same Session. Use whichever fits the moment.
 
-- **Terminal interface.** Runs inside the terminal you already use, with a sidebar, Tabs, and split Panels. Press `Ctrl+b`, then `Space`: a menu you can search lists every action with its key. The mouse works too. A new Git worktree opens as a Workspace beside the current one, so parallel work stays on separate branches.
-- **Desktop application.** Presents the same Session in its own window, with a Tab strip, a sidebar, and Panels you arrange with the mouse. One search covers agents, actions, and settings. Closing the window is not quitting: while terminals are running, Orchbee keeps running with its icon in the notification area on Windows, the menu bar on macOS, or the panel on Linux, and an agent that needs attention opens directly from the icon's menu.
+- **Terminal interface.** Runs inside the terminal you already use, with a sidebar, Tabs, and split Panels. Press `Ctrl+b`, then `Space`: a menu you can search lists every action with its key. The mouse works too. A new Git worktree opens as a Workspace beside the current one, so parallel work stays on separate branches. A Panel can hold child terminals beside its main terminal for side work, such as a dev server or a second agent. Separate Sessions on one computer each keep their own Workspaces, settings, and machines, and `Ctrl+b s` switches between them.
+- **Desktop application.** Presents the same Session in its own window, with a Tab strip, a sidebar, and Panels you arrange with the mouse. One search covers agents, actions, and settings. The File Bar has Explorer, Search, and Source Control for the Workspace's folder, as in VS Code, and files open over the terminals, where you edit and save them, review changes, and preview Markdown. Closing the window is not quitting: while terminals are running, Orchbee keeps running with its icon in the notification area on Windows, the menu bar on macOS, or the panel on Linux, and an agent that needs attention opens directly from the icon's menu.
 - **Command line.** Every operation available to a person is equally available to an agent through the `orchbee` command line. Commands print handles such as `@panel:0x36` and take them, so the output of one command is the input of the next; add `--format json` where a command supports it to get a document for scripts. `orchbee --skill` prints an offline guide written for agents, and `orchbee completion` generates scripts for bash, elvish, fish, PowerShell, and zsh.
 
 ### Remote Machines
 
 <!-- TODO: Add a visual showing the local machine connected to several remote machines -->
 
-When local resources are not enough, other computers can be added over SSH to extend the compute and execution environments available to agents. Remote machines act as an extension of the local machine, and agents use them without changing their workflow. This feature is in development and is planned for the first release.
+Add a computer you reach over SSH in Settings › Machines, then choose where a Workspace, a Tab, or a single terminal runs; the list shows what each computer has free. The computer can run any system Orchbee supports, and Orchbee can install itself there. Terminals there keep running when the connection drops. From the command line, `orchbee machine add` saves a computer you reach over SSH, `--machine` opens a Workspace, a Tab, or a terminal there, and `set-machine` changes where each one runs.
 
 ## Privacy
 
