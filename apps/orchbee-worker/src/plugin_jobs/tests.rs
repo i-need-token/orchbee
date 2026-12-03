@@ -11,10 +11,14 @@ struct ConfiguredFixture {
 }
 impl ConfiguredFixture {
     fn new() -> Self {
+        static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let root = std::env::temp_dir().canonicalize().unwrap();
+        // Fixtures that start together can read the same time, so a serial keeps them apart; the
+        // time keeps a later process with this ID away from a folder an interrupted run left.
         let directory = root.join(format!(
-            "orchbee-configured-command-test-{}-{}",
+            "orchbee-configured-command-test-{}-{}-{}",
             std::process::id(),
+            SERIAL.fetch_add(1, Ordering::Relaxed),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
