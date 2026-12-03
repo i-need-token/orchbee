@@ -9,7 +9,8 @@ pub(crate) enum Withheld {
     Popup,
     Channel,
     /// `session create` and `session rename`, until each Session keeps its own settings and
-    /// saved machines in a release.
+    /// saved machines in a release. A Session `session create` makes keeps its own from the start
+    /// rather than reading the copies every Session shared, so it opens only together with them.
     SessionCreate,
     SessionRename,
     /// The `lent` family, while remote nodes run only in development and test builds.

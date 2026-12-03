@@ -207,8 +207,9 @@ impl Catalogs {
     }
 }
 
-/// Every Machine that some catalog in `root` saves, the copy `default` inherits included; none
-/// when any of them cannot be read, since a draft that one of them saved keeps its answers.
+/// Every Machine that some catalog in `root` saves, the device copy in `internal/state/`
+/// included; none when any of them cannot be read, since a draft that one of them saved keeps its
+/// answers.
 pub(super) fn saved_everywhere(root: &DataRoot) -> Option<BTreeSet<MachineId>> {
     let mut saved = BTreeSet::new();
     for store in Store::every(root) {
@@ -244,9 +245,9 @@ impl Machines {
     }
 
     /// Reads the `machines.json` of `session` in `root` as the read at `order`, or the
-    /// `reload-result` failure that keeps the catalog in use. `default` reads the copy an
-    /// earlier release kept in `internal/state/` until it saves its own; any other Session
-    /// without a list has none.
+    /// `reload-result` failure that keeps the catalog in use. `default`, and each Session
+    /// `session create` did not make, reads the copy an earlier release kept in `internal/state/`
+    /// until it saves its own; a Session `session create` made without a list has none.
     pub(super) fn read(
         root: &DataRoot,
         session: &LocalSession,

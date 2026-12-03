@@ -191,11 +191,13 @@ impl SessionCatalog {
         }
     }
 
-    /// Makes the stopped Session `name`, with `label` as its display name when given. A copy of
-    /// `copy` starts with its settings, its saved machines, whose IDs stay the same, and the
-    /// plugins it enables, and none of its Projects, Workspaces or terminals. A name another
-    /// Session has in any letter case, `default` included, is refused, and when a step fails
-    /// nothing the earlier ones wrote stays.
+    /// Makes the stopped Session `name`, with `label` as its display name when given. It keeps its
+    /// own settings, saved machines and enabled plugins from the start, so it never reads the
+    /// copies every Session shared: it has the defaults, or a copy of `copy` starts with that
+    /// Session's settings, its saved machines, whose IDs stay the same, and the plugins it
+    /// enables, and none of its Projects, Workspaces or terminals. A name another Session has in
+    /// any letter case, `default` included, is refused, and when a step fails nothing the earlier
+    /// ones wrote stays.
     pub fn create(
         &self,
         name: &SessionName,

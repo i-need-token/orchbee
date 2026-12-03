@@ -1,7 +1,8 @@
 //! The last-seen list: what this computer last read of each saved machine's Workspaces, kept per
 //! Session in `sessions/<name>/machine-spaces.json` so a machine that is not connected still lists
-//! them, also after a restart. `default` reads `internal/state/machine-spaces.json`, an earlier
-//! release's list, which every Session uses where Sessions share saved machines
+//! them, also after a restart. A Session that reads the shared copies, `default` or one
+//! `session create` did not make, reads `internal/state/machine-spaces.json`, an earlier release's
+//! list, which every Session uses where Sessions share saved machines
 //! ([`crate::machines::per_session`]), until it writes its own. Any Client of the Session writes
 //! the whole list; the last writer wins. A list this build cannot read counts as empty and is
 //! never rewritten.

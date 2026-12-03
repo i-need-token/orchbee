@@ -12,7 +12,7 @@ The native plugin catalog is shared user configuration, independent of a Session
 
 The local-runtime plugin boundary owns bounded TOML validation and the persistent catalog. A directory resolves `orchbee-plugin.toml`. An explicit manifest file is also accepted. Identifiers are trimmed, case-sensitive ASCII, at most 120 characters; plugin IDs admit letters, digits, colon, dot, underscore and hyphen, while action IDs exclude dots. Arguments stay separate argv elements. Unknown fields, duplicate entry IDs, invalid commands and invalid platform names fail before registration.
 
-Manifest files are limited to 128 KiB, catalogs to 32 entries and 1 MiB. Entries retain canonical source paths, the enabled flag that `default` reads until it keeps its own choice, and the last valid manifest. Reads refresh manifests; unavailable or invalid sources retain inspection metadata with an explicit warning and cannot authorize command execution. Entry platform lists override the plugin platform list; absent lists admit Windows. Other platform labels are metadata only.
+Manifest files are limited to 128 KiB, catalogs to 32 entries and 1 MiB. Entries retain canonical source paths, the enabled flag that `default`, and each Session `session create` did not make, reads until it keeps its own choice, and the last valid manifest. Reads refresh manifests; unavailable or invalid sources retain inspection metadata with an explicit warning and cannot authorize command execution. Entry platform lists override the plugin platform list; absent lists admit Windows. Other platform labels are metadata only.
 
 ## Persistence and transitions
 

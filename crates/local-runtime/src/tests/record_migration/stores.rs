@@ -213,21 +213,24 @@ fn every_store_persists_a_migration_only_in_its_writer() {
     }
 }
 
-/// `default`'s machine records read the device copy that releases before per-Session records
-/// kept, migrated in memory, until the first write creates the Session's own file from it. The
-/// copy stays as an earlier release left it, so nothing is backed up and a downgrade still reads
-/// it; reading creates nothing, and no other Session reads the copy.
+/// The machine records of `default`, and of a Session `session create` did not make, read the
+/// device copy that releases before per-Session records kept, migrated in memory, until the first
+/// write creates the Session's own file from it. The copy stays as an earlier release left it, so
+/// nothing is backed up and a downgrade still reads it; reading creates nothing, and a Session
+/// `session create` made never reads the copy.
 #[test]
-fn default_reads_the_device_copy_of_its_machine_records_until_it_writes_its_own() {
+fn sessions_made_before_read_the_device_copy_of_their_machine_records_until_they_write_their_own() {
     for record in [VersionedRecord::Machines, VersionedRecord::MachineSpaces] {
         let fixture = Fixture::new();
         let root = fixture.root();
         let device = File::open(VersionedFile::device(root.clone(), record));
         let copy = make_earlier(&device.path());
         let _steps = inject(record, MIGRATE);
+        let name = |text: &str| SessionName::parse(text).unwrap();
+        crate::session_catalog::details::create(&root, &name("work"), None).unwrap();
         let default = VersionedFile::session(root.clone(), record, &SessionName::default_session());
-        let work =
-            VersionedFile::session(root.clone(), record, &SessionName::parse("work").unwrap());
+        let started = VersionedFile::session(root.clone(), record, &name("started"));
+        let work = VersionedFile::session(root.clone(), record, &name("work"));
         let migrated = json!({"version": 1, "saved": 1});
         let readable = |opened: io::Result<OpenedRecord>| match opened {
             Ok(OpenedRecord::Readable(bytes)) => serde_json::from_slice::<Value>(&bytes).ok(),
@@ -239,12 +242,17 @@ fn default_reads_the_device_copy_of_its_machine_records_until_it_writes_its_own(
             "{record:?}: default reads the copy"
         );
         assert_eq!(
+            readable(started.read(1024, admits_current)),
+            Some(migrated.clone()),
+            "{record:?}: so does a Session an earlier release started"
+        );
+        assert_eq!(
             work.read(1024, admits_current).unwrap(),
             OpenedRecord::Absent,
-            "{record:?}: another Session has none"
+            "{record:?}: a Session session create made has none"
         );
         assert!(
-            !root.sessions().exists(),
+            !default.folder().exists() && !started.folder().exists() && !work.path().exists(),
             "{record:?}: reading creates nothing"
         );
 

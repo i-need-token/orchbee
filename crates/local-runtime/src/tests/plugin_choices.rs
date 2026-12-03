@@ -29,12 +29,13 @@ fn set(registry: &PluginRegistry, enabled: bool) -> bool {
         .changed
 }
 
-// `default` enables what the registry's shared flags enable until it saves a choice of its own,
-// and saving leaves the flags as an earlier release reads them. Any other Session starts with no
-// plugin enabled and changes only its own choice. Unlinking keeps every choice, so a plugin linked
-// again is enabled where it was, and `session create --copy` gives the copy its source's choice.
+// `default`, and a Session `session create` did not make, enable what the registry's shared flags
+// enable until they save a choice of their own, and saving leaves the flags as an earlier release
+// reads them. A Session `session create` makes starts with no plugin enabled and changes only its
+// own choice. Unlinking keeps every choice, so a plugin linked again is enabled where it was, and
+// `session create --copy` gives the copy its source's choice.
 #[test]
-fn each_session_enables_its_own_plugins_and_default_starts_from_the_shared_flags() {
+fn each_session_enables_its_own_plugins_and_sessions_made_before_start_from_the_shared_flags() {
     let base = Fixture::new();
     let local = Fixture::new();
     let root = local.root();
@@ -60,6 +61,11 @@ fn each_session_enables_its_own_plugins_and_default_starts_from_the_shared_flags
         })
         .unwrap();
     assert_eq!(enabled(&store(Some("default"))), [ID]);
+    assert_eq!(
+        enabled(&store(Some("started"))),
+        [ID],
+        "a Session made before"
+    );
     assert!(enabled(&store(Some("work"))).is_empty());
 
     assert!(set(&store(Some("work")), true));

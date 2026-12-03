@@ -13,6 +13,7 @@
 //! store, with its backup, without further wiring. Stores keep the record's meaning; this module
 //! owns the steps, the backups and their retention, and the once-per-process report.
 use crate::{DataRoot, LogValue, PrivateCache, SessionName};
+use serde::Deserialize;
 use serde_json::Value;
 use std::{
     io,
@@ -30,10 +31,11 @@ pub(crate) use backup::{back_up, persist_migration};
 /// notice and kept terminal output carry theirs in their frame header instead.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum VersionedRecord {
-    /// `sessions/<session>/machines.json`; `default` reads `internal/state/machines.json`, which
-    /// releases before per-Session lists kept, until it saves its own.
+    /// `sessions/<session>/machines.json`; a Session that reads the shared copies reads
+    /// `internal/state/machines.json`, which releases before per-Session lists kept, until it
+    /// saves its own.
     Machines,
-    /// `sessions/<session>/machine-spaces.json`; `default` reads
+    /// `sessions/<session>/machine-spaces.json`; a Session that reads the shared copies reads
     /// `internal/state/machine-spaces.json` until it saves its own.
     MachineSpaces,
     /// `internal/state/git-parent-repositories.json`.
@@ -102,9 +104,9 @@ impl VersionedRecord {
         }
     }
 
-    /// Whether the record moved from `internal/state/` into each Session's folder, so `default`
-    /// reads the copy an earlier release left there until it writes its own, and that copy stays
-    /// as it is for a downgrade.
+    /// Whether the record moved from `internal/state/` into each Session's folder, so a Session
+    /// that [reads the shared copies](reads_shared_copies) reads the copy an earlier release left
+    /// there until it writes its own, and that copy stays as it is for a downgrade.
     pub const fn inherits_device_copy(self) -> bool {
         matches!(self, Self::Machines | Self::MachineSpaces)
     }
@@ -392,6 +394,34 @@ fn unusable(
     OpenedRecord::Unusable(notice)
 }
 
+/// The largest Session details record read: a display name and a time take well under a kibibyte.
+pub(crate) const SESSION_DETAILS_LIMIT: usize = 16 * 1024;
+
+/// Whether `session` reads the copies every Session shared before each kept its own until it
+/// writes its own: `config.toml`'s Session keys, the device copy of each record that
+/// [inherits](VersionedRecord::inherits_device_copy) one, and the plugin registry's enabled flags.
+/// `default` does, and so does every Session `session create` did not make, such as one an earlier
+/// release started by name, since it shared them. A Session `session create` makes keeps its own
+/// from the start, and the time its details record marks it; details this build cannot read leave
+/// the Session reading the shared copies, which shows what it had rather than hiding it.
+pub(crate) fn reads_shared_copies(root: &DataRoot, session: &SessionName) -> bool {
+    /// The field of a Session's details that `session create` writes.
+    #[derive(Deserialize)]
+    struct Made {
+        created: Option<u64>,
+    }
+    if session.is_default() {
+        return true;
+    }
+    let details = VersionedFile::session(root.clone(), VersionedRecord::SessionDetails, session);
+    match details.read(SESSION_DETAILS_LIMIT, |_| true) {
+        Ok(OpenedRecord::Readable(bytes)) => serde_json::from_slice::<Made>(&bytes)
+            .ok()
+            .is_none_or(|made| made.created.is_none()),
+        Ok(OpenedRecord::Absent | OpenedRecord::Unusable(_)) | Err(_) => true,
+    }
+}
+
 /// A versioned record kept as one private JSON file whose writer lock and staging file sit beside
 /// it, named after [`VersionedRecord::name`]: the device records in `internal/state/` and a
 /// Session's records in its folder. A read takes no lock and keeps a migration in
@@ -401,10 +431,12 @@ pub struct VersionedFile {
     root: DataRoot,
     record: VersionedRecord,
     folder: PathBuf,
-    /// The folder of the device copy that stands in while the record's own file is absent: for
-    /// `default`, `internal/state/` when the record [inherits](VersionedRecord::inherits_device_copy)
-    /// it. It is only read; the first write creates the record's own file.
-    inherited: Option<PathBuf>,
+    /// The Session whose record this is, when the record
+    /// [inherits](VersionedRecord::inherits_device_copy) the device copy: while the record's own
+    /// file is absent, a Session that [reads the shared copies](reads_shared_copies) reads the copy
+    /// in `internal/state/` instead. That copy is only read; the first write creates the record's
+    /// own file.
+    inheriting: Option<SessionName>,
 }
 
 impl VersionedFile {
@@ -415,23 +447,29 @@ impl VersionedFile {
             root,
             record,
             folder,
-            inherited: None,
+            inheriting: None,
         }
     }
 
     /// `record` in the folder of `session`, `sessions/<session>/`, spelled as the caller gives
-    /// it. For `default`, a record that [inherits](VersionedRecord::inherits_device_copy) the
-    /// device copy reads that copy until its own file exists.
+    /// it. For a Session that [reads the shared copies](reads_shared_copies), a record that
+    /// [inherits](VersionedRecord::inherits_device_copy) the device copy reads that copy until its
+    /// own file exists.
     pub fn session(root: DataRoot, record: VersionedRecord, session: &SessionName) -> Self {
         let folder = root.sessions().join(session.as_str());
-        let inherited =
-            (session.is_default() && record.inherits_device_copy()).then(|| root.state());
+        let inheriting = record.inherits_device_copy().then(|| session.clone());
         Self {
             root,
             record,
             folder,
-            inherited,
+            inheriting,
         }
+    }
+
+    /// The folder of the device copy that stands in while the record's own file is absent.
+    fn inherited(&self) -> Option<PathBuf> {
+        let session = self.inheriting.as_ref()?;
+        reads_shared_copies(&self.root, session).then(|| self.root.state())
     }
 
     /// The folder that holds the record, its writer lock, and its staging file.
@@ -448,10 +486,12 @@ impl VersionedFile {
     /// [`open_to_read`].
     pub fn read(&self, maximum: usize, admits: impl Fn(&[u8]) -> bool) -> io::Result<OpenedRecord> {
         let bytes = PrivateCache::read_existing(&self.folder, self.record.file_name(), maximum)?;
-        match (bytes, &self.inherited) {
-            (None, Some(inherited)) => self.read_inherited(inherited, maximum, admits),
-            (bytes, _) => Ok(open_to_read(self.record, &self.path(), bytes, admits)),
+        if bytes.is_none()
+            && let Some(inherited) = self.inherited()
+        {
+            return self.read_inherited(&inherited, maximum, admits);
         }
+        Ok(open_to_read(self.record, &self.path(), bytes, admits))
     }
 
     /// Reads the device copy in `folder` as a process that never writes it, so a migration stays
@@ -481,18 +521,20 @@ impl VersionedFile {
             file: self.record.file_name(),
         };
         let opened = writer.cache.read(writer.file, maximum).and_then(|bytes| {
-            match (bytes, &self.inherited) {
-                // The first write starts from the device copy and creates the record's own file.
-                (None, Some(inherited)) => self.read_inherited(inherited, maximum, &admits),
-                (bytes, _) => Ok(open_to_write(
-                    &self.root,
-                    self.record,
-                    &self.path(),
-                    bytes,
-                    &admits,
-                    |migrated| writer.replace(migrated),
-                )),
+            // The first write starts from the device copy and creates the record's own file.
+            if bytes.is_none()
+                && let Some(inherited) = self.inherited()
+            {
+                return self.read_inherited(&inherited, maximum, &admits);
             }
+            Ok(open_to_write(
+                &self.root,
+                self.record,
+                &self.path(),
+                bytes,
+                &admits,
+                |migrated| writer.replace(migrated),
+            ))
         });
         Ok((writer, opened))
     }

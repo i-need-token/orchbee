@@ -1,8 +1,13 @@
 //! A Session's details, `sessions/<session>/details.json`: the display name a person gives it and
 //! when `session create` made it. The name stays the Session's identity, its folder and runtime
-//! name; the display name is only shown, in any language.
+//! name; the display name is only shown, in any language. A Session whose details hold that time
+//! keeps its own settings from the start, while one made otherwise reads the copies every Session
+//! shared until it writes its own (`record_migration::reads_shared_copies`).
 
-use crate::{DataRoot, OpenedRecord, SessionName, VersionedFile, VersionedRecord};
+use crate::{
+    DataRoot, OpenedRecord, SessionName, VersionedFile, VersionedRecord,
+    record_migration::SESSION_DETAILS_LIMIT as LIMIT,
+};
 use serde::{Deserialize, Serialize};
 use std::{
     cmp::Ordering,
@@ -13,9 +18,6 @@ use std::{
 
 /// The most characters a Session's display name holds.
 pub const SESSION_LABEL_LIMIT: usize = 64;
-
-/// The largest `details.json` read: a display name and a time take well under a kibibyte.
-const LIMIT: usize = 16 * 1024;
 
 /// A Session's display name: 1 to [`SESSION_LABEL_LIMIT`] characters, not only spaces, and no
 /// control characters.

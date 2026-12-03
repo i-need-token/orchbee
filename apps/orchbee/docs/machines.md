@@ -11,12 +11,13 @@ OpenSSH owns credentials, keys, ports, host trust, and SSH configuration.
 Each Session keeps its own saved machines in `sessions/<session>/machines.json`, a private, atomic
 document in the data root; an explicit `ORCHBEE_CONFIG_FILE` does not move it. A process reads and
 edits the catalog of the Session it targets, the one `--session`, `ORCHBEE_RUNTIME_SCOPE` or
-`ORCHBEE_SESSION` selects, and `default` otherwise; no Session reads another's. `default` reads
-`internal/state/machines.json`, where releases before per-Session catalogs kept the one catalog
-every Session shared, until its first committed edit saves its own; that copy stays as it was, so
-an earlier release still reads it, and no other Session reads it. A Session without a catalog has
-no saved machines. `session create --copy` gives the new Session a copy of its source's catalog,
-whose machines keep their IDs, so both Sessions use the answers this computer
+`ORCHBEE_SESSION` selects, and `default` otherwise; no Session reads another's. `default`, and
+every Session that `session create` did not make, such as one an earlier release started by name,
+reads `internal/state/machines.json`, where releases before per-Session catalogs kept the one
+catalog every Session shared, until its first committed edit saves its own; that copy stays as it
+was, so an earlier release still reads it. A Session `session create` made never reads it and has
+no saved machines until it saves one. `session create --copy` gives the new Session a copy of its
+source's catalog, whose machines keep their IDs, so both Sessions use the answers this computer
 [remembers](#remembered-answers) for them. Per-Session catalogs are unfinished: a build for the
 release environment keeps `internal/state/machines.json` and its last-seen list as the one catalog
 every Session shares, and its hub neither offers nor lists `sessions`. A read keeps a record of an
@@ -58,7 +59,8 @@ have distinct IDs. It holds as many machines as the person saves; a read admits 
 guard against a damaged file that no person's machines reach.
 
 `sessions/<session>/machine-spaces.json`, the last-seen list of the Session's catalog, which
-`default` reads from `internal/state/machine-spaces.json` until it writes its own, keeps what each
+`default`, and every Session `session create` did not make, reads from
+`internal/state/machine-spaces.json` until it writes its own, keeps what each
 enabled saved machine last answered of its Workspaces: its Session ID, Projects by ID and label, and Workspaces by ID,
 terminal context, label and Project. The TUI and the [desktop machines
 process](#desktop-machines-process) read it once when they start, list an entry for an enabled

@@ -76,19 +76,22 @@ impl Drop for Remembered {
     }
 }
 
-/// Makes `MINE` the fixture's only Machine, for the hub that starts next.
+/// Makes `MINE` the only Machine of `default`, for the hub that starts next.
 fn adopt(carried: &Carried) {
     adopt_as(carried, &id(MINE));
 }
 
-/// Makes `id` the fixture's only Machine, for the hub that starts next.
+/// Makes `id` the only Machine of `default`, the Session these tests' clients and commands use,
+/// for the hub that starts next. It goes in that Session's own catalog: the copy in
+/// `internal/state/` is also the catalog of the fixture's `host` Session, which `session create`
+/// did not make, so a Machine there stays saved, with its answers, after `default` removes it.
 fn adopt_as(carried: &Carried, id: &str) {
     exit_hub(&carried.endpoint());
     let document = json!({"version": 1, "revision": 2, "profiles": [{
         "id": id, "label": "Mine",
         "connection": {"kind": "ssh", "target": "user@host.invalid"},
         "session": "far", "enabled": true, "remoteInstall": "manual"}]});
-    PrivateCache::acquire(&carried.root.state(), "machines")
+    PrivateCache::acquire(&carried.root.sessions().join("default"), "machines")
         .unwrap()
         .replace("machines.json", &serde_json::to_vec(&document).unwrap())
         .unwrap();

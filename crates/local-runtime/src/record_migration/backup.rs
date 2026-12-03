@@ -55,7 +55,8 @@ pub(crate) fn back_up(root: &DataRoot, path: &Path, original: &[u8]) -> io::Resu
 /// use. `config check` lists them, and a Client shows what the Server's records hold.
 pub fn inspect_records(root: &DataRoot, session: Option<&str>) -> Vec<RecordNotice> {
     let mut found = vec![
-        // The copies `default` reads until it saves its own, which a downgrade reads too.
+        // The copies a Session that reads the shared copies reads until it saves its own, which a
+        // downgrade reads too.
         (VersionedRecord::Machines, root.state(), "machines.json"),
         (
             VersionedRecord::MachineSpaces,

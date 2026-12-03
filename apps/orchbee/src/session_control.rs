@@ -36,7 +36,8 @@ const MACHINE_ROWS: usize = 64;
 
 /// Whether this build offers the Session switcher, which the desktop window reaches through
 /// `--desktop-sessions` and the TUI through `Ctrl+b s`: development and test builds only, until the
-/// owner opens it in a release.
+/// owner opens it in a release. Its New Session… makes a Session that keeps its own settings from
+/// the start, so it opens only where each Session keeps its own settings.
 pub(crate) fn switcher_offered() -> bool {
     !orchbee_local_runtime::is_release()
 }

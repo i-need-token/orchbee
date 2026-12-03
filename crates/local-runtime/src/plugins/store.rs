@@ -441,9 +441,10 @@ impl PluginRegistry {
     }
 }
 
-/// The plugins the shared flags of `root`'s registry enable: what `default` enables until it saves
-/// a choice of its own. None on a platform that keeps no plugins, while the registry is absent,
-/// or when this build cannot use it; a registry that cannot be admitted is `InvalidData`.
+/// The plugins the shared flags of `root`'s registry enable: what a Session that reads the shared
+/// copies enables until it saves a choice of its own. None on a platform that keeps no plugins,
+/// while the registry is absent, or when this build cannot use it; a registry that cannot be
+/// admitted is `InvalidData`.
 pub(super) fn shared_flags(root: &DataRoot) -> io::Result<BTreeSet<String>> {
     let registry = match PluginRegistry::in_data_root(root) {
         Ok(registry) => registry,

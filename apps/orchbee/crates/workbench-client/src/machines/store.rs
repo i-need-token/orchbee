@@ -1,5 +1,6 @@
 //! The only writer of the private saved-machine catalogs: each Session keeps its own in
-//! `sessions/<name>/machines.json`, and `default` reads the copy an earlier release kept in
+//! `sessions/<name>/machines.json`, and a Session that reads the shared copies, `default` or one
+//! `session create` did not make, reads the copy an earlier release kept in
 //! `internal/state/machines.json` until it saves its own, leaving that copy as it was. Where
 //! Sessions do not keep their own yet ([`super::per_session`]), every Session uses that copy.
 use super::{Catalog, Edit, Error, ProfileId};
@@ -67,10 +68,10 @@ impl Store {
         stores.push(device);
         stores
     }
-    /// Whether a Session catalog of `root` saves the Machine `id`: each Session folder's, and
-    /// `default`'s, which is the copy in `internal/state/` until it saves its own; that copy no
-    /// longer counts once it does. A catalog, or a listing of the Session folders, that cannot
-    /// be read counts as saving it.
+    /// Whether a Session catalog of `root` saves the Machine `id`: each Session folder's and
+    /// `default`'s, where a Session that reads the shared copies reads the copy in
+    /// `internal/state/` until it saves its own; that copy no longer counts for it once it does.
+    /// A catalog, or a listing of the Session folders, that cannot be read counts as saving it.
     pub fn still_saved(root: &DataRoot, id: &str) -> bool {
         Self::sessions(root).is_none_or(|sessions| {
             sessions

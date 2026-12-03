@@ -231,7 +231,7 @@ pub struct SettingsLocation {
     /// The Session's own `sessions/<session>/config.toml`.
     pub session: Option<PathBuf>,
     /// Whether the Session reads its Session keys from `device` until `session` exists, as
-    /// `default` does.
+    /// `default` and every Session that `session create` did not make do.
     pub inherits: bool,
 }
 
@@ -273,7 +273,7 @@ impl SettingsLocation {
             device,
             explicit: false,
             session: Some(file),
-            inherits: session.is_default(),
+            inherits: crate::record_migration::reads_shared_copies(&root, session),
         })
     }
 }

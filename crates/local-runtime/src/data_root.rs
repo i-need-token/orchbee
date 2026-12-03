@@ -200,8 +200,9 @@ impl DataRoot {
         &self.path
     }
 
-    /// The device settings file, which also holds `default`'s Session settings until that Session
-    /// keeps its own. `ORCHBEE_CONFIG_FILE` replaces it without moving anything else.
+    /// The device settings file, which also holds the Session settings of `default`, and of each
+    /// Session `session create` did not make, until that Session keeps its own.
+    /// `ORCHBEE_CONFIG_FILE` replaces it without moving anything else.
     pub fn config_file(&self) -> PathBuf {
         self.path.join(CONFIG_FILE)
     }

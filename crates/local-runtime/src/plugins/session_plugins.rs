@@ -1,8 +1,9 @@
 //! Which installed plugins a Session enables, `sessions/<session>/plugins.json`. Plugins are
 //! installed for the computer in `internal/plugins/registry.json`, whose `enabled` flags hold the
-//! choice every Session shared before each kept its own. `default` reads those flags until it saves
-//! a choice of its own, and that save leaves them as they were, so an earlier release still reads
-//! them; every other Session starts with no plugin enabled. A plugin that leaves the computer stays
+//! choice every Session shared before each kept its own. A Session that reads the shared copies,
+//! `default` or one `session create` did not make, reads those flags until it saves a choice of its
+//! own, and that save leaves them as they were, so an earlier release still reads them; a Session
+//! `session create` makes starts with no plugin enabled. A plugin that leaves the computer stays
 //! in the lists that name it, as its folders stay, so it is enabled again where it was when it
 //! returns; the registry forgetting its folder drops it at the list's next save. A build whose
 //! Session settings are not live reads and writes only the shared flags, for every Session.
@@ -64,8 +65,8 @@ fn storage(error: &io::Error) -> Error {
 
 /// Whether `session`, while it has saved no choice of its own, enables what the registry's shared
 /// flags enable rather than nothing.
-fn reads_shared_flags(session: &SessionName) -> bool {
-    session.is_default()
+fn reads_shared_flags(root: &DataRoot, session: &SessionName) -> bool {
+    crate::record_migration::reads_shared_copies(root, session)
 }
 
 /// The choice `session` saved, without a lock or creating anything; `None` while it has saved
@@ -93,7 +94,7 @@ pub(super) fn chosen(
 ) -> Result<Option<BTreeSet<String>>, Error> {
     Ok(match saved(root, session)? {
         Some(enabled) => Some(enabled),
-        None if reads_shared_flags(session) => None,
+        None if reads_shared_flags(root, session) => None,
         None => Some(BTreeSet::new()),
     })
 }
@@ -117,7 +118,7 @@ impl Choice {
             .acquire(LIMIT, admits)
             .map_err(|error| storage(&error))?;
         let record = match opened.map_err(|error| storage(&error))? {
-            OpenedRecord::Absent if reads_shared_flags(session) => Record::new(shared()),
+            OpenedRecord::Absent if reads_shared_flags(root, session) => Record::new(shared()),
             OpenedRecord::Absent => Record::new(BTreeSet::new()),
             OpenedRecord::Readable(bytes) => parse(&bytes).ok_or(Error::InvalidRegistry)?,
             OpenedRecord::Unusable(_) => return Err(Error::UnusableRegistry),
@@ -169,7 +170,7 @@ pub(crate) fn copy(
     let enabled = match file(root, from).read(LIMIT, admits)? {
         OpenedRecord::Readable(bytes) => parse(&bytes).ok_or(io::ErrorKind::InvalidData)?.enabled,
         OpenedRecord::Unusable(_) => return Err(io::ErrorKind::InvalidData.into()),
-        OpenedRecord::Absent if reads_shared_flags(from) => shared()?,
+        OpenedRecord::Absent if reads_shared_flags(root, from) => shared()?,
         OpenedRecord::Absent => BTreeSet::new(),
     };
     if enabled.is_empty() {
