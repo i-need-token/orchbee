@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import {
 	chmodSync,
@@ -10,9 +10,10 @@ import {
 	rmSync,
 	writeFileSync,
 } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
@@ -699,5 +700,152 @@ describe('install.sh --desktop live hot-swap', { timeout: 2 * RUN_DEADLINE_MS },
 		expect(hung.openTargets).toEqual([]);
 		expect(hung.installedVersion).toBe('0.1.0');
 		expect(hung.appsEntries).toEqual(['Orchbee.app']);
+	});
+});
+
+interface ProcessResult {
+	readonly status: number | null;
+	readonly stdout: string;
+	readonly stderr: string;
+}
+
+/**
+ * Runs `program` with its standard input at its end, to its exit or to the run deadline. It runs
+ * beside the test, so a loopback server the test holds can answer it.
+ */
+function runProcess(
+	program: string,
+	args: readonly string[],
+	env: NodeJS.ProcessEnv,
+): Promise<ProcessResult> {
+	return new Promise((resolve, reject) => {
+		const child = spawn(program, args, {
+			env,
+			stdio: ['ignore', 'pipe', 'pipe'],
+			windowsHide: true,
+		});
+		let stdout = '';
+		let stderr = '';
+		child.stdout.setEncoding('utf8');
+		child.stderr.setEncoding('utf8');
+		child.stdout.on('data', (chunk: string) => {
+			stdout += chunk;
+		});
+		child.stderr.on('data', (chunk: string) => {
+			stderr += chunk;
+		});
+		const deadline = setTimeout(() => child.kill(), RUN_DEADLINE_MS);
+		child.on('error', (error) => {
+			clearTimeout(deadline);
+			reject(error);
+		});
+		child.on('close', (status) => {
+			clearTimeout(deadline);
+			resolve({ status, stdout, stderr });
+		});
+	});
+}
+
+/** This process's environment without Orchbee, proxy or locale variables, with `extra` added. */
+function isolatedEnvironment(extra: Readonly<Record<string, string>>): NodeJS.ProcessEnv {
+	const env: NodeJS.ProcessEnv = {};
+	for (const [name, value] of Object.entries(process.env)) {
+		const upper = name.toUpperCase();
+		if (
+			upper.startsWith('ORCHBEE_') ||
+			upper.endsWith('_PROXY') ||
+			['LC_ALL', 'LC_MESSAGES', 'LANG'].includes(upper)
+		) {
+			continue;
+		}
+		env[name] = value;
+	}
+	return { ...env, ...extra };
+}
+
+/**
+ * Answers each path of `statuses` with its status, and every other path with 404, on a loopback
+ * port for as long as `body` runs.
+ */
+async function withLoopbackServer<T>(
+	statuses: Readonly<Record<string, number>>,
+	body: (origin: string) => Promise<T>,
+): Promise<T> {
+	const server = createServer((request, response) => {
+		response.writeHead(statuses[request.url ?? ''] ?? 404);
+		response.end();
+	});
+	await new Promise<void>((resolve) => {
+		server.listen(0, '127.0.0.1', resolve);
+	});
+	try {
+		const address = server.address();
+		if (address === null || typeof address === 'string') {
+			throw new Error('Expected the loopback server to listen on a TCP port.');
+		}
+		return await body(`http://127.0.0.1:${address.port}`);
+	} finally {
+		await new Promise<void>((resolve) => {
+			server.close(() => resolve());
+		});
+	}
+}
+
+/**
+ * Runs the whole install.sh with the test feed `feedUrl` and a `uname` that names Linux on x86_64,
+ * so that it reaches its downloads on any host.
+ */
+async function runInstallShMain(
+	toolchain: PosixShellToolchain,
+	feedUrl: string,
+): Promise<ProcessResult> {
+	const scratch = mkdtempSync(path.join(tmpdir(), 'orchbee-install-sh-main-test-'));
+	try {
+		const stubBin = path.join(scratch, 'stub-bin');
+		mkdirSync(stubBin);
+		writeExecutableScript(
+			path.join(stubBin, 'uname'),
+			'#!/bin/sh\nif [ "${1:-}" = -m ]; then echo x86_64; else echo Linux; fi\n',
+		);
+		const pathEnv = prependPath(stubBin, toolchain.pathEnv);
+		return await runProcess(
+			toolchain.sh,
+			[toPosixPath(INSTALL_SCRIPT)],
+			isolatedEnvironment({
+				LC_ALL: 'en_US.UTF-8',
+				ORCHBEE_INSTALL_SH_FEED: feedUrl,
+				TMPDIR: toPosixPath(scratch),
+				PATH: pathEnv,
+				...(process.platform === 'win32' ? { Path: pathEnv } : {}),
+			}),
+		);
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
+	}
+}
+
+// A 403 rather than a 5xx answer, which curl's --retry would repeat after waiting.
+describe('install.sh downloads', { timeout: 3 * RUN_DEADLINE_MS }, () => {
+	it('exits 10 when a download fails and 1 when the feed names no release', async () => {
+		const toolchain = requirePosixShellToolchain();
+		const scratch = mkdtempSync(path.join(tmpdir(), 'orchbee-install-sh-feed-test-'));
+		try {
+			const missing = await runInstallShMain(
+				toolchain,
+				pathToFileURL(path.join(scratch, 'missing', 'feed.json')).href,
+			);
+			expect(missing.status).toBe(10);
+			expect(missing.stderr).toContain('Could not download the feed document');
+		} finally {
+			rmSync(scratch, { recursive: true, force: true });
+		}
+		await withLoopbackServer({ '/refused/feed.json': 403 }, async (origin) => {
+			const absent = await runInstallShMain(toolchain, `${origin}/absent/feed.json`);
+			expect(absent.status).toBe(1);
+			expect(absent.stderr).toContain('has no release');
+			const refused = await runInstallShMain(toolchain, `${origin}/refused/feed.json`);
+			expect(refused.status).toBe(10);
+			expect(refused.stderr).toContain('answered 403');
+		});
 	});
 });

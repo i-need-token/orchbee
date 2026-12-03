@@ -56,7 +56,10 @@
 #   ORCHBEE_INSTALL_SH_APPLICATIONS  the absolute folder --desktop copies the application into
 #
 # Exit codes: 0 installed; 1 nothing or not everything was installed, with the reason; 2 malformed
-# arguments; otherwise the exit code of `orchbee install`, or 128 + the signal on an interruption.
+# arguments; 10 a download failed and nothing was installed: no connection, a transfer that broke
+# off or stalled, an answer over its size bound, or an HTTP status other than 200 (a feed's 404 is a
+# missing release, 1); otherwise the exit code of `orchbee install`, or 128 + the signal on an
+# interruption.
 #
 # The whole script is a set of functions called on its last line, so a download cut short runs
 # nothing.
@@ -116,6 +119,12 @@ ob_say() {
 ob_fail() {
 	ob_say "$1" "$2" >&2
 	exit 1
+}
+
+# ob_fail_download <en-US> <zh-CN>: as ob_fail, for a download that did not arrive whole: exit 10.
+ob_fail_download() {
+	ob_say "$1" "$2" >&2
+	exit 10
 }
 
 ob_cleanup() {
@@ -188,13 +197,13 @@ ob_fetch() {
 # ob_download <url> <file> <byte limit> <what>: fails unless the whole answer arrived.
 ob_download() {
 	if ! ob_fetch "$1" "$2" "$3"; then
-		ob_fail "Could not download $4 from $1. Check the connection and run this again. Nothing was installed." \
+		ob_fail_download "Could not download $4 from $1. Check the connection and run this again. Nothing was installed." \
 			"无法从 $1 下载$4。请检查网络后重新运行。未安装任何内容。"
 	fi
 	case $ob_status in
 	200 | 000) ;;
 	*)
-		ob_fail "$1 answered $ob_status. Nothing was installed." \
+		ob_fail_download "$1 answered $ob_status. Nothing was installed." \
 			"$1 返回了 ${ob_status}。未安装任何内容。"
 		;;
 	esac
@@ -838,7 +847,7 @@ ob_main() {
 		ob_fail 'Could not create a temporary folder. Nothing was installed.' '无法创建临时文件夹。未安装任何内容。'
 
 	if ! ob_fetch "$ob_feed_url" "$ob_tmp/feed.json" "$ob_feed_limit"; then
-		ob_fail "Could not download the feed document from $ob_feed_url. Check the connection and run this again. Nothing was installed." \
+		ob_fail_download "Could not download the feed document from $ob_feed_url. Check the connection and run this again. Nothing was installed." \
 			"无法从 $ob_feed_url 下载发布源文档。请检查网络后重新运行。未安装任何内容。"
 	fi
 	case $ob_status in
@@ -852,17 +861,17 @@ ob_main() {
 			"Orchbee 还没有适用于 $ob_platform 的发布版本。未安装任何内容。"
 		;;
 	*)
-		ob_fail "$ob_feed_url answered $ob_status. Nothing was installed." "$ob_feed_url 返回了 ${ob_status}。未安装任何内容。"
+		ob_fail_download "$ob_feed_url answered $ob_status. Nothing was installed." "$ob_feed_url 返回了 ${ob_status}。未安装任何内容。"
 		;;
 	esac
 	if ! ob_fetch "$ob_feed_url.sig" "$ob_tmp/feed.json.sig" "$ob_signature_limit"; then
-		ob_fail "Could not download the feed signature from $ob_feed_url.sig. Check the connection and run this again. Nothing was installed." \
+		ob_fail_download "Could not download the feed signature from $ob_feed_url.sig. Check the connection and run this again. Nothing was installed." \
 			"无法从 $ob_feed_url.sig 下载发布源签名。请检查网络后重新运行。未安装任何内容。"
 	fi
 	case $ob_status in
 	200 | 000) ;;
 	*)
-		ob_fail "$ob_feed_url.sig answered $ob_status. Nothing was installed." \
+		ob_fail_download "$ob_feed_url.sig answered $ob_status. Nothing was installed." \
 			"$ob_feed_url.sig 返回了 ${ob_status}。未安装任何内容。"
 		;;
 	esac
