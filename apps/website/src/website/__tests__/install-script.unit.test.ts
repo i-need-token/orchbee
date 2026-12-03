@@ -1,7 +1,14 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+import {
+	createHash,
+	createPrivateKey,
+	createPublicKey,
+	generateKeyPairSync,
+	sign,
+} from 'node:crypto';
 import {
 	chmodSync,
+	copyFileSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -15,9 +22,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 const INSTALL_SCRIPT = fileURLToPath(new URL('../../../public/install.sh', import.meta.url));
+const INSTALL_PS1 = fileURLToPath(new URL('../../../public/install.ps1', import.meta.url));
 const SIGNATURE_SOURCE = fileURLToPath(
 	new URL('../../../../orchbee/src/cli/update/signature.rs', import.meta.url),
 );
@@ -29,6 +38,12 @@ const TRACKED_MACOS_FEED = fileURLToPath(
 );
 const TRACKED_MACOS_SIG = fileURLToPath(
 	new URL('../../../public/update/stable/macos-aarch64/feed.json.sig', import.meta.url),
+);
+const TRACKED_WINDOWS_FEED = fileURLToPath(
+	new URL('../../../public/update/stable/windows-x86_64/feed.json.signed', import.meta.url),
+);
+const TRACKED_WINDOWS_SIG = fileURLToPath(
+	new URL('../../../public/update/stable/windows-x86_64/feed.json.sig', import.meta.url),
 );
 
 function rustKeyTable(source: string, name: 'RELEASE_KEYS' | 'TEST_KEYS'): string[] {
@@ -849,3 +864,525 @@ describe('install.sh downloads', { timeout: 3 * RUN_DEADLINE_MS }, () => {
 		});
 	});
 });
+
+function powerShellKeyTable(script: string, variable: 'ReleaseKeys' | 'TestKeys'): string[] {
+	const table = new RegExp(`^\\$${variable} = @\\(\\n([\\s\\S]*?)^\\)$`, 'mu').exec(script);
+	return [...(table?.[1] ?? '').matchAll(/'([0-9a-f]{64})'/gu)].flatMap((match) =>
+		match[1] === undefined ? [] : [match[1]],
+	);
+}
+
+/**
+ * The PowerShell programs on PATH: Windows PowerShell 5.1 and PowerShell 7 on Windows, PowerShell 7
+ * elsewhere.
+ */
+function findPowerShells(): string[] {
+	const names = process.platform === 'win32' ? ['powershell.exe', 'pwsh.exe'] : ['pwsh'];
+	const folders = (process.env['Path'] ?? process.env['PATH'] ?? '')
+		.split(path.delimiter)
+		.map((folder) => folder.trim().replace(/^"(.*)"$/u, '$1'))
+		.filter((folder) => folder !== '');
+	return names.flatMap((name) => {
+		const found = folders
+			.map((folder) => path.join(folder, name))
+			.find((candidate) => existsSync(candidate));
+		return found === undefined ? [] : [found];
+	});
+}
+
+interface InstallPs1Run extends ProcessResult {
+	/** The stub client's record of its arguments and of the input it read, when it ran. */
+	readonly record: string | undefined;
+	/** What the run left in its temporary folder. */
+	readonly leftovers: readonly string[];
+}
+
+/**
+ * Runs install.ps1 with the test feed `feed` and the arguments `args`: as a script block made from
+ * its text, the way `irm` delivers it, or with `asFile` as a script file. The stub client exits
+ * with `stubExit`.
+ */
+async function runInstallPs1(
+	powershell: string,
+	{
+		feed,
+		args = [],
+		asFile = false,
+		stubExit = 0,
+	}: {
+		readonly feed: string;
+		readonly args?: readonly string[];
+		readonly asFile?: boolean;
+		readonly stubExit?: number;
+	},
+): Promise<InstallPs1Run> {
+	const scratch = mkdtempSync(path.join(tmpdir(), 'orchbee-install-ps1-test-'));
+	try {
+		const temporary = path.join(scratch, 'tmp');
+		mkdirSync(temporary);
+		const record = path.join(scratch, 'record.txt');
+		const argv = asFile
+			? [
+					'-NoProfile',
+					'-NonInteractive',
+					'-ExecutionPolicy',
+					'Bypass',
+					'-File',
+					INSTALL_PS1,
+					...args,
+				]
+			: [
+					'-NoProfile',
+					'-NonInteractive',
+					'-Command',
+					`& ([scriptblock]::Create([System.IO.File]::ReadAllText($env:OB_TEST_SCRIPT))) ${args.join(' ')}; exit $LASTEXITCODE`,
+				];
+		const result = await runProcess(
+			powershell,
+			argv,
+			isolatedEnvironment({
+				ORCHBEE_INSTALL_PS1_FEED: feed,
+				OB_TEST_SCRIPT: INSTALL_PS1,
+				OB_STUB_RECORD: record,
+				OB_STUB_EXIT: String(stubExit),
+				TEMP: temporary,
+				TMP: temporary,
+			}),
+		);
+		return {
+			...result,
+			record: existsSync(record) ? readFileSync(record, 'utf8') : undefined,
+			leftovers: readdirSync(temporary),
+		};
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
+	}
+}
+
+// The stand-in for a release's own client, named in the test family rather than with a release image
+// name: it records its arguments and the input it read, then exits with OB_STUB_EXIT.
+const STUB_CLIENT_STEM = 'ob-test-install-stub';
+const STUB_CLIENT_SOURCE = `using System;
+using System.IO;
+public static class Program {
+	public static int Main(string[] args) {
+		string input = Console.In.ReadToEnd();
+		File.WriteAllText(Environment.GetEnvironmentVariable("OB_STUB_RECORD"), string.Join("\\n", args) + "\\nstdin " + input.Length);
+		return int.Parse(Environment.GetEnvironmentVariable("OB_STUB_EXIT"));
+	}
+}
+`;
+
+/** Compiles the stub client with Windows PowerShell 5.1, whose Add-Type writes console programs. */
+function buildStubClient(powershell: string, directory: string): string {
+	mkdirSync(directory, { recursive: true });
+	const source = path.join(directory, 'stub.cs');
+	const program = path.join(directory, `${STUB_CLIENT_STEM}.exe`);
+	writeFileSync(source, STUB_CLIENT_SOURCE, 'utf8');
+	const result = spawnSync(
+		powershell,
+		[
+			'-NoProfile',
+			'-NonInteractive',
+			'-Command',
+			'Add-Type -OutputType ConsoleApplication -OutputAssembly $env:OB_STUB_PROGRAM -TypeDefinition ([System.IO.File]::ReadAllText($env:OB_STUB_SOURCE))',
+		],
+		{
+			env: { ...process.env, OB_STUB_PROGRAM: program, OB_STUB_SOURCE: source },
+			encoding: 'utf8',
+			timeout: RUN_DEADLINE_MS,
+			windowsHide: true,
+		},
+	);
+	if (result.status !== 0 || !existsSync(program)) {
+		throw new Error(`Could not build the stub client: ${result.stderr}`);
+	}
+	return program;
+}
+
+const SignatureDocument = z.object({
+	signatures: z.array(
+		z.object({ keyId: z.string(), algorithm: z.string(), signature: z.string() }),
+	),
+});
+
+/** A feed signature document holding `signatures`. */
+function signatureBytes(signatures: readonly unknown[]): Buffer {
+	return Buffer.from(`${JSON.stringify({ signatures })}\n`, 'utf8');
+}
+
+/** A feed signature document over `feed` by the test key of signature.rs. */
+function signWithTestKey(feed: Buffer): Buffer {
+	const file = readFileSync(path.join(FIXTURES_DIRECTORY, 'test-only-signing-key.pem'), 'utf8');
+	const pem = file.slice(file.indexOf('-----BEGIN'));
+	const privateKey = createPrivateKey(pem);
+	const spki = createPublicKey(pem).export({ format: 'der', type: 'spki' });
+	const keyId = createHash('sha256')
+		.update(spki.subarray(spki.length - 32))
+		.digest('hex')
+		.slice(0, 16);
+	const signature = sign(
+		null,
+		Buffer.concat([Buffer.from('orchbee-update-feed-v1\n', 'utf8'), feed]),
+		privateKey,
+	).toString('base64');
+	return signatureBytes([{ keyId, algorithm: 'ed25519', signature }]);
+}
+
+/**
+ * Writes the windows-x86_64 release `version` into `directory` as a test profile publishes it: the
+ * zip holding `client` in its release folder, and the feed pair signed by the test key, naming the
+ * archive beside it. Returns the feed's file address.
+ */
+function writeWindowsRelease(directory: string, client: string, version: string): string {
+	const folder = `${STUB_CLIENT_STEM}-${version}-windows-x86_64`;
+	const build = path.join(directory, 'build');
+	mkdirSync(path.join(build, folder), { recursive: true });
+	copyFileSync(client, path.join(build, folder, path.basename(client)));
+	const archive = path.join(directory, `${folder}.zip`);
+	const tar = spawnSync(
+		path.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'tar.exe'),
+		['--format', 'zip', '-c', '-f', archive, '-C', build, folder],
+		{ encoding: 'utf8', windowsHide: true },
+	);
+	if (tar.status !== 0) throw new Error(`tar exited ${tar.status}: ${tar.stderr}`);
+	rmSync(build, { recursive: true, force: true });
+	const bytes = readFileSync(archive);
+	const feed = Buffer.from(
+		JSON.stringify({
+			schemaVersion: 1,
+			product: 'orchbee',
+			channel: 'stable',
+			platform: 'windows-x86_64',
+			version,
+			buildId: 'test.1',
+			manifest: { sha256: '0'.repeat(64) },
+			archive: {
+				format: 'zip',
+				url: `${folder}.zip`,
+				size: bytes.length,
+				sha256: createHash('sha256').update(bytes).digest('hex'),
+			},
+		}),
+		'utf8',
+	);
+	writeFileSync(path.join(directory, 'feed.json'), feed);
+	writeFileSync(path.join(directory, 'feed.json.sig'), signWithTestKey(feed));
+	return pathToFileURL(path.join(directory, 'feed.json')).href;
+}
+
+interface FeedSignatureCase {
+	readonly feed: Buffer;
+	readonly signature: Buffer;
+	/** ORCHBEE_INSTALL_PS1_FEED as the script read it: empty for orchbee.com's feed. */
+	readonly testFeed: string;
+	readonly chinese?: boolean;
+}
+
+const FeedSignatureOutcomes = z.array(z.object({ code: z.number(), line: z.string() }));
+
+/**
+ * Runs install.ps1's own feed signature check on every case with `verifier`, in one PowerShell, and
+ * returns each case's exit code and line. The script up to its main part defines its steps; the
+ * cases run in place of the main part.
+ */
+function runFeedSignatureChecks(
+	powershell: string,
+	verifier: { readonly kind: 'openssl' | 'node'; readonly program: string },
+	cases: readonly FeedSignatureCase[],
+): z.infer<typeof FeedSignatureOutcomes> {
+	const scratch = mkdtempSync(path.join(tmpdir(), 'orchbee-install-ps1-signature-test-'));
+	try {
+		const folders = cases.map((signatureCase, index) => {
+			const folder = path.join(scratch, String(index));
+			mkdirSync(folder);
+			writeFileSync(path.join(folder, 'feed.json'), signatureCase.feed);
+			writeFileSync(path.join(folder, 'feed.json.sig'), signatureCase.signature);
+			return { folder, testFeed: signatureCase.testFeed, chinese: signatureCase.chinese ?? false };
+		});
+		const source = readFileSync(INSTALL_PS1, 'utf8');
+		const main = source.indexOf('\n$Outcome = @{');
+		if (main < 0) throw new Error('Expected the main part of install.ps1 to start at $Outcome.');
+		const harness = path.join(scratch, 'harness.ps1');
+		const casesFile = path.join(scratch, 'cases.json');
+		const resultsFile = path.join(scratch, 'results.json');
+		writeFileSync(casesFile, JSON.stringify(folders), 'utf8');
+		writeFileSync(
+			harness,
+			`${source.slice(0, main)}
+$verifier = @{ Kind = $env:OB_TEST_VERIFIER; Path = $env:OB_TEST_VERIFIER_PROGRAM }
+$cases = ConvertFrom-Json ([System.IO.File]::ReadAllText($env:OB_TEST_CASES))
+$results = @(foreach ($case in $cases) {
+    $Run.Temporary = $case.folder
+    $Run.FeedUrl = 'https://orchbee.com/update/stable/windows-x86_64/feed.json'
+    $TestFeed = $case.testFeed
+    $Chinese = $case.chinese
+    try {
+        Test-FeedSignature $verifier
+        @{ code = 0; line = '' }
+    } catch {
+        $failure = $_.TargetObject
+        if ($null -ne $failure -and $null -ne $failure.PSObject.Properties['OrchbeeInstallCode']) {
+            @{ code = $failure.OrchbeeInstallCode; line = $failure.Line }
+        } else {
+            @{ code = -1; line = $_.Exception.Message }
+        }
+    }
+})
+[System.IO.File]::WriteAllText($env:OB_TEST_RESULTS, (ConvertTo-Json -InputObject $results), (New-Object System.Text.UTF8Encoding $false))
+} $args
+`,
+			'utf8',
+		);
+		const result = spawnSync(
+			powershell,
+			[
+				'-NoProfile',
+				'-NonInteractive',
+				'-Command',
+				'& ([scriptblock]::Create([System.IO.File]::ReadAllText($env:OB_TEST_SCRIPT)))',
+			],
+			{
+				env: isolatedEnvironment({
+					OB_TEST_SCRIPT: harness,
+					OB_TEST_CASES: casesFile,
+					OB_TEST_RESULTS: resultsFile,
+					OB_TEST_VERIFIER: verifier.kind,
+					OB_TEST_VERIFIER_PROGRAM: verifier.program,
+				}),
+				encoding: 'utf8',
+				timeout: RUN_DEADLINE_MS,
+				windowsHide: true,
+			},
+		);
+		if (result.error !== undefined) throw result.error;
+		if (!existsSync(resultsFile)) {
+			throw new Error(`The signature checks wrote no results: ${result.stderr}`);
+		}
+		return FeedSignatureOutcomes.parse(JSON.parse(readFileSync(resultsFile, 'utf8')));
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
+	}
+}
+
+const powerShells = findPowerShells();
+const windowsPowerShells = process.platform === 'win32' ? powerShells : [];
+const windowsPowerShell = windowsPowerShells.find(
+	(program) => path.basename(program).toLowerCase() === 'powershell.exe',
+);
+
+function requireWindowsPowerShell(): string {
+	if (windowsPowerShell === undefined) {
+		throw new Error('Expected Windows PowerShell 5.1 on this host.');
+	}
+	return windowsPowerShell;
+}
+
+describe('install.ps1', { timeout: 6 * RUN_DEADLINE_MS }, () => {
+	it('embeds the exact RELEASE_KEYS and TEST_KEYS from signature.rs', () => {
+		const rustSource = readFileSync(SIGNATURE_SOURCE, 'utf8');
+		const script = readFileSync(INSTALL_PS1, 'utf8');
+		const expectedRelease = rustKeyTable(rustSource, 'RELEASE_KEYS');
+		const expectedTest = rustKeyTable(rustSource, 'TEST_KEYS');
+		expect(expectedRelease.length).toBeGreaterThan(0);
+		expect(expectedTest.length).toBeGreaterThan(0);
+		expect(powerShellKeyTable(script, 'ReleaseKeys')).toEqual(expectedRelease);
+		expect(powerShellKeyTable(script, 'TestKeys')).toEqual(expectedTest);
+	});
+
+	// Windows PowerShell 5.1 reads a download without a character set as ISO-8859-1 and a script file
+	// without a byte order mark in the ANSI code page; there, another byte can decode to a quotation
+	// mark and end a string early.
+	it('is printable ASCII, which every PowerShell reads alike', () => {
+		const outside = [...readFileSync(INSTALL_PS1)].findIndex(
+			(byte) => byte !== 0x09 && byte !== 0x0a && byte !== 0x0d && (byte < 0x20 || byte > 0x7e),
+		);
+		expect(outside).toBe(-1);
+	});
+
+	it.skipIf(powerShells.length === 0)(
+		'exits 2 on malformed arguments before anything else',
+		async () => {
+			for (const powershell of powerShells) {
+				for (const args of [['-Bogus'], ['-Version'], ['-Version', "'../x'"]]) {
+					const malformed = await runInstallPs1(powershell, {
+						feed: 'file:///unused/feed.json',
+						args,
+					});
+					expect({ status: malformed.status, stdout: malformed.stdout }).toEqual({
+						status: 2,
+						stdout: '',
+					});
+					expect(malformed.stderr).toContain('Usage:');
+				}
+			}
+		},
+	);
+
+	it.skipIf(process.platform === 'win32' || powerShells.length === 0)(
+		'refuses macOS and Linux before downloading anything',
+		async () => {
+			for (const powershell of powerShells) {
+				const refused = await runInstallPs1(powershell, { feed: 'file:///unused/feed.json' });
+				expect(refused.status).toBe(1);
+				expect(refused.stderr).toContain('install.sh');
+			}
+		},
+	);
+});
+
+describe.skipIf(windowsPowerShell === undefined)(
+	'install.ps1 on Windows',
+	{ timeout: 8 * RUN_DEADLINE_MS },
+	() => {
+		let scratch = '';
+		let feedUrl = '';
+		beforeAll(() => {
+			scratch = mkdtempSync(path.join(tmpdir(), 'orchbee-install-ps1-release-'));
+			const client = buildStubClient(requireWindowsPowerShell(), path.join(scratch, 'stub'));
+			feedUrl = writeWindowsRelease(path.join(scratch, 'release'), client, '0.1.0');
+		}, RUN_DEADLINE_MS);
+		afterAll(() => {
+			if (scratch !== '') rmSync(scratch, { recursive: true, force: true });
+		});
+
+		it('checks the feed signature against the compiled keys and fails closed', () => {
+			const fixtureFeed = readFileSync(path.join(FIXTURES_DIRECTORY, 'feed.json.signed'));
+			const fixtureSig = readFileSync(path.join(FIXTURES_DIRECTORY, 'feed.json.sig'));
+			const trustedEntry = SignatureDocument.parse(JSON.parse(fixtureSig.toString('utf8')))
+				.signatures[0];
+			expect(trustedEntry).toBeDefined();
+			const tamperedFeed = Buffer.from(
+				fixtureFeed.toString('utf8').replace('"fixture.1"', '"fixture.2"'),
+				'utf8',
+			);
+			const testFeed = 'file:///test/feed.json';
+			const cases: FeedSignatureCase[] = [
+				{ feed: fixtureFeed, signature: fixtureSig, testFeed },
+				{
+					feed: readFileSync(TRACKED_WINDOWS_FEED),
+					signature: readFileSync(TRACKED_WINDOWS_SIG),
+					testFeed: '',
+				},
+				{
+					feed: fixtureFeed,
+					signature: signatureBytes([
+						signBytes(fixtureFeed, 'orchbee-update-feed-v1'),
+						trustedEntry,
+					]),
+					testFeed,
+				},
+				{ feed: fixtureFeed, signature: fixtureSig, testFeed: '' },
+				{ feed: tamperedFeed, signature: fixtureSig, testFeed },
+				{ feed: tamperedFeed, signature: fixtureSig, testFeed, chinese: true },
+				{
+					feed: fixtureFeed,
+					signature: signatureBytes([signBytes(fixtureFeed, 'orchbee-update-feed-v1')]),
+					testFeed,
+				},
+				{
+					feed: fixtureFeed,
+					signature: signatureBytes([
+						{
+							keyId: trustedEntry?.keyId,
+							algorithm: 'ed25519',
+							signature: signBytes(fixtureFeed, 'orchbee-release-manifest-v2').signature,
+						},
+					]),
+					testFeed,
+				},
+				{ feed: fixtureFeed, signature: signatureBytes([]), testFeed },
+				{
+					feed: fixtureFeed,
+					signature: Buffer.from(
+						`{"signatures":[${JSON.stringify(trustedEntry)}],"extra":1}\n`,
+						'utf8',
+					),
+					testFeed,
+				},
+				{ feed: fixtureFeed, signature: Buffer.from(' '.repeat(4097), 'utf8'), testFeed },
+			];
+			const verifiers: { readonly kind: 'openssl' | 'node'; readonly program: string }[] = [
+				{ kind: 'node', program: process.execPath },
+			];
+			if (posixToolchain?.hasEd25519Openssl === true) {
+				verifiers.push({
+					kind: 'openssl',
+					program: path.join(path.dirname(posixToolchain.sh), 'openssl.exe'),
+				});
+			}
+			for (const powershell of windowsPowerShells) {
+				for (const verifier of verifiers) {
+					const outcomes = runFeedSignatureChecks(powershell, verifier, cases);
+					expect(outcomes.map((outcome) => outcome.code)).toEqual([
+						0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1,
+					]);
+					for (const [index, outcome] of outcomes.entries()) {
+						if (index < 3) continue;
+						expect(outcome.line).toContain(
+							index === 5 ? '未安装任何内容。' : 'Nothing was installed.',
+						);
+					}
+				}
+			}
+		});
+
+		it("installs through the release's own install, passes -NoPath on and leaves no temporary folder", async () => {
+			for (const powershell of windowsPowerShells) {
+				const pinned = await runInstallPs1(powershell, {
+					feed: feedUrl,
+					args: ['-Version', '0.1.0', '-NoPath'],
+				});
+				expect(pinned).toMatchObject({
+					status: 0,
+					stderr: '',
+					record: 'install\n--no-path\nstdin 0',
+					leftovers: [],
+				});
+				const fromFile = await runInstallPs1(powershell, { feed: feedUrl, asFile: true });
+				expect(fromFile).toMatchObject({
+					status: 0,
+					stderr: '',
+					record: 'install\nstdin 0',
+					leftovers: [],
+				});
+			}
+		});
+
+		it("ends with the exit code of the release's own install", async () => {
+			for (const powershell of windowsPowerShells) {
+				const failed = await runInstallPs1(powershell, { feed: feedUrl, stubExit: 5 });
+				expect(failed).toMatchObject({ status: 5, record: 'install\nstdin 0', leftovers: [] });
+				expect(failed.stderr).toContain('orchbee install exited 5');
+			}
+		});
+
+		// A 403 rather than a 5xx answer, which curl's --retry would repeat after waiting.
+		it('exits 10 when a download fails and 1 when the feed names no release', async () => {
+			const withoutArchive = path.join(scratch, 'without-archive');
+			mkdirSync(withoutArchive, { recursive: true });
+			for (const name of ['feed.json', 'feed.json.sig']) {
+				copyFileSync(path.join(scratch, 'release', name), path.join(withoutArchive, name));
+			}
+			await withLoopbackServer({ '/refused/feed.json': 403 }, async (origin) => {
+				for (const powershell of windowsPowerShells) {
+					const missingFeed = await runInstallPs1(powershell, {
+						feed: pathToFileURL(path.join(scratch, 'missing', 'feed.json')).href,
+					});
+					expect(missingFeed.status).toBe(10);
+					expect(missingFeed.stderr).toContain('Could not download the feed document');
+					const missingArchive = await runInstallPs1(powershell, {
+						feed: pathToFileURL(path.join(withoutArchive, 'feed.json')).href,
+					});
+					expect(missingArchive).toMatchObject({ status: 10, record: undefined, leftovers: [] });
+					const absent = await runInstallPs1(powershell, { feed: `${origin}/absent/feed.json` });
+					expect(absent.status).toBe(1);
+					expect(absent.stderr).toContain('has no release');
+					const refused = await runInstallPs1(powershell, { feed: `${origin}/refused/feed.json` });
+					expect(refused.status).toBe(10);
+					expect(refused.stderr).toContain('answered 403');
+				}
+			});
+		});
+	},
+);

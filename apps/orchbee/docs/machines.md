@@ -269,7 +269,8 @@ development or test build reads only its own `<stem>` store and looks only for `
 and nothing is written into their data folder; a remote without its own installation reads as
 `remote-not-installed`, whose sentence in a development or test build says that this environment's
 Orchbee is not there. A macOS or Linux store is filled by `install.sh`, or by the desktop application
-the first time it starts a Session, and a development or test store also by an
+the first time it starts a Session, a Windows store by Setup or `install.ps1`, and a development or
+test store also by an
 [install from another computer](#installing-on-a-machine). See
 [Windows release installation](windows-cli-configuration.md#windows-release-installation).
 A release build compares no protocol version, product version, or cohort across machines beyond

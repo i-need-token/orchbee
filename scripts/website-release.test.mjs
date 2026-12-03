@@ -336,7 +336,7 @@ test('the strict path whitelist admits only release.ts and update feed pairs', (
 	);
 });
 
-test('live verification checks every tracked feed pair and install.sh byte for byte with retries', () => {
+test('live verification checks every tracked feed pair and both install scripts byte for byte with retries', () => {
 	const root = fileURLToPath(new URL('..', import.meta.url));
 	let calls = 0;
 	const okAfterRetry = verifyLiveWebsite({
@@ -362,7 +362,7 @@ test('live verification checks every tracked feed pair and install.sh byte for b
 	});
 	assert.deepEqual(okAfterRetry.problems, []);
 	assert.equal(okAfterRetry.attempts, 2);
-	assert.ok(okAfterRetry.verified >= 3);
+	assert.ok(okAfterRetry.verified >= 4);
 
 	const challenged = verifyLiveWebsite({
 		root,
@@ -371,7 +371,7 @@ test('live verification checks every tracked feed pair and install.sh byte for b
 		retryDelayMs: 0,
 		sleepImpl: () => {},
 		fetchRemote(url) {
-			if (url.endsWith('/install.sh')) {
+			if (url.endsWith('/install.sh') || url.endsWith('/install.ps1')) {
 				return {
 					ok: true,
 					status: 200,
@@ -383,5 +383,12 @@ test('live verification checks every tracked feed pair and install.sh byte for b
 	});
 	assert.equal(challenged.attempts, 2);
 	assert.match(challenged.problems.join('\n'), /HTTP 403.*Bot Fight Mode/u);
-	assert.match(challenged.problems.join('\n'), /HTML page.*\/install\.sh/su);
+	assert.match(
+		challenged.problems.join('\n'),
+		/^https:\/\/orchbee\.com\/install\.sh \(.*HTML page/mu,
+	);
+	assert.match(
+		challenged.problems.join('\n'),
+		/^https:\/\/orchbee\.com\/install\.ps1 \(.*HTML page/mu,
+	);
 });

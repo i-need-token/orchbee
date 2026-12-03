@@ -41,8 +41,9 @@ repository>`. Print each public half with the command in
        (`contents: write`). That works while `main` has no branch protection; protecting `main`
        later needs a push credential for this job.
    - On Cloudflare, keep Bot Fight Mode, Browser Integrity Check, and challenge rules off for
-     `/update/*` and `/install.sh`, because CLI clients and `install.sh` fetch them anonymously with
-     `curl` and fail closed on any 403 or HTML challenge page.
+     `/update/*`, `/install.sh` and `/install.ps1`, because CLI clients, the install scripts and the
+     commands that run them fetch these anonymously and fail closed on any 403 or HTML challenge
+     page.
 4. **Apple Developer ID.** Create a Developer ID Application certificate and export it with its
    private key as a password-protected PKCS #12 file. In the GitHub `release` environment, set
    `MACOS_SIGNING_CERTIFICATE_BASE64` to the base64-encoded file as one line and
@@ -148,9 +149,9 @@ repository>`. Print each public half with the command in
    `apps/website/public/update/<channel>/<platform>/feed.json.{signed,sig}` can change, runs website
    tests and `pnpm website:build`, commits and pushes to `main` as `i-need-token`, deploys to
    Cloudflare via `wrangler deploy`, and runs `node scripts/website-release.mjs verify-live` to
-   anonymously fetch every tracked `/update/<channel>/<platform>/feed.json`, `.sig` and
-   `/install.sh` with system `curl` and compare them byte for byte against the tracked repository
-   files. When a release also changes website copy in `packages/i18n/src/locales/*/website-*.ts`,
+   anonymously fetch every tracked `/update/<channel>/<platform>/feed.json`, `.sig`, `/install.sh`
+   and `/install.ps1` with system `curl` and compare them byte for byte against the tracked
+   repository files. When a release also changes website copy in `packages/i18n/src/locales/*/website-*.ts`,
    or when moving the website manually, you can still run `pnpm website:release <version>`, build,
    deploy as [its README](../apps/website/README.md#static-delivery) says, and verify live with
    `node scripts/website-release.mjs verify-live`. The rollout deploys main as it stands, so website changes merged to main go live with the next release.
@@ -215,8 +216,8 @@ repository>`. Print each public half with the command in
   already landed before a transient deploy or edge failure, "Re-run failed jobs" on the same
   `update-check.yml` run detects that `main` already names the version while the live edge lags and
   resumes the Cloudflare deploy and `verify-live` without creating another commit. If `verify-live`
-  reports 403 or HTML challenge content, exempt `/update/*` and `/install.sh` from Cloudflare
-  challenges and re-run.
+  reports 403 or HTML challenge content, exempt `/update/*`, `/install.sh` and `/install.ps1` from
+  Cloudflare challenges and re-run.
 
 ## Release directory per platform
 
@@ -262,16 +263,19 @@ row of `RELEASE_PLATFORMS` in `.github/workflows/release.yml`.
   archive.
 - A published archive stays at its address for as long as a channel's feed names it. A feed is
   signed with a key every client still in use trusts; while rotating keys, sign with the old and
-  the new one, and keep `RELEASE_KEYS` in `apps/orchbee/src/cli/update/signature.rs` and
-  `ob_release_keys` in `apps/website/public/install.sh` identical (verified by
+  the new one, and keep `RELEASE_KEYS` in `apps/orchbee/src/cli/update/signature.rs`,
+  `ob_release_keys` in `apps/website/public/install.sh` and `$ReleaseKeys` in
+  `apps/website/public/install.ps1` identical (verified by
   `apps/website/src/website/__tests__/install-script.unit.test.ts`).
-- `apps/website/public/install.sh` fetches `feed.json.sig` beside `feed.json` (bounded to 4096
-  bytes) and verifies the signature under `orchbee-update-feed-v1` against `ob_release_keys` before
-  reading the feed or downloading any archive, using an Ed25519-capable `openssl` (`pkeyutl -rawin`)
-  or Node.js >= 18. When neither exists, as on a stock Mac (LibreSSL has no `-rawin`), it prints one
-  line saying the signature could not be checked and continues over HTTPS; `orchbee install` still
-  verifies the signed `release.json`. When a verifier exists and no trusted key verifies, it exits 1
-  with nothing installed.
+- `apps/website/public/install.sh` and `apps/website/public/install.ps1` fetch `feed.json.sig`
+  beside `feed.json` (bounded to 4096 bytes) and verify the signature under
+  `orchbee-update-feed-v1` against their release keys before reading the feed or downloading any
+  archive, using an Ed25519-capable `openssl` (`pkeyutl -rawin`; `install.ps1` also tries the one
+  Git for Windows carries) or Node.js >= 18. When neither exists, as on a stock Mac (LibreSSL has
+  no `-rawin`) or a Windows computer without Git for Windows or Node.js, each prints one line saying
+  the signature could not be checked and continues over HTTPS; `orchbee install` still verifies the
+  signed `release.json`. When a verifier exists and no trusted key verifies, each exits 1 with
+  nothing installed.
 - Breaking feed or archive formats: `apps/website/public/update/<channel>/` is frozen at
   `schemaVersion: 1`, and `scripts/website-release.mjs` refuses to write any feed whose
   `schemaVersion` is not `1` there. To introduce an incompatible `v2` feed or archive format

@@ -75,7 +75,8 @@ import { FEED_DOMAIN, keyTable, verifySignature } from './sign-release-manifest.
 const repository = fileURLToPath(new URL('..', import.meta.url));
 const signatureSource = 'apps/orchbee/src/cli/update/signature.rs';
 const releaseModule = 'apps/website/src/website/release.ts';
-const installScriptPath = 'apps/website/public/install.sh';
+// The install scripts, each served at the site root under its own name.
+const installScriptPaths = ['apps/website/public/install.sh', 'apps/website/public/install.ps1'];
 const updateRoot = 'apps/website/public/update';
 const defaultLiveOrigin = 'https://orchbee.com';
 // Each platform the website offers downloads for, with each download's key in `ReleaseDownloads` of
@@ -739,8 +740,8 @@ function sha256HexOf(bytes) {
 }
 
 /**
- * Every live URL that clients and the install script fetch, paired with the tracked repository
- * bytes each must match byte for byte.
+ * Every live URL that clients, the install scripts and the commands that run them fetch, paired
+ * with the tracked repository bytes each must match byte for byte.
  */
 export function liveTargets(root = repository) {
 	const pairs = trackedPairs(root).toSorted();
@@ -772,22 +773,24 @@ export function liveTargets(root = repository) {
 			},
 		);
 	}
-	const installFile = path.join(root, ...installScriptPath.split('/'));
-	if (!existsSync(installFile)) {
-		throw new Error(`${installScriptPath} is missing.`);
+	for (const installScriptPath of installScriptPaths) {
+		const installFile = path.join(root, ...installScriptPath.split('/'));
+		if (!existsSync(installFile)) {
+			throw new Error(`${installScriptPath} is missing.`);
+		}
+		targets.push({
+			remotePath: `/${path.posix.basename(installScriptPath)}`,
+			localPath: installScriptPath,
+			expected: readFileSync(installFile),
+			limit: installScriptLimit,
+		});
 	}
-	targets.push({
-		remotePath: '/install.sh',
-		localPath: installScriptPath,
-		expected: readFileSync(installFile),
-		limit: installScriptLimit,
-	});
 	return targets;
 }
 
 /**
- * Fetches one live asset anonymously with `--fail`, matching how clients and `install.sh` invoke
- * system `curl`.
+ * Fetches one live asset anonymously with `--fail`, matching how clients and the install scripts
+ * invoke `curl`.
  */
 function curlLive(originKind, url, output, limit) {
 	const protocol = originKind === 'loopback' ? '=http' : '=https';
@@ -840,12 +843,12 @@ function curlLive(originKind, url, output, limit) {
 }
 
 const challengeAdvice =
-	'Keep Cloudflare Bot Fight Mode, Browser Integrity Check and challenge rules disabled for /update/* and /install.sh.';
+	'Keep Cloudflare Bot Fight Mode, Browser Integrity Check and challenge rules disabled for /update/*, /install.sh and /install.ps1.';
 
 /**
- * Verifies every tracked `/update/<channel>/<platform>/feed.json`, `.sig` and `/install.sh` on the
- * live origin byte for byte against the repository's tracked files, with bounded retries for brief
- * CDN edge propagation.
+ * Verifies every tracked `/update/<channel>/<platform>/feed.json`, `.sig`, `/install.sh` and
+ * `/install.ps1` on the live origin byte for byte against the repository's tracked files, with
+ * bounded retries for brief CDN edge propagation.
  */
 export function verifyLiveWebsite({
 	root = repository,
