@@ -106,7 +106,7 @@ Slice 1 landed. [Device and Session settings](../../crates/local-runtime/README.
 Decided placement; the owner reviewed the visual design on 2026-11-28 and decided its details (decisions 22 to 33).
 
 - GUI with the sidebar shown: the switcher follows the sidebar button, the Session's display name and a chevron. On macOS the button starts after the room the traffic lights keep, and neither moves when the sidebar shows or hides (decision 22).
-- GUI with the sidebar hidden: it follows the sidebar toggle and comes before the Tab Strip or the [title row](../../apps/web/docs/workbench.md#single-tab-title-row).
+- GUI with the sidebar hidden: it follows the sidebar toggle and comes before the Tab Strip.
 - TUI with the sidebar shown: a new first row holds the switcher and the hide toggle `[«]`, and New workspace and Search move down one row.
 - TUI with the sidebar hidden: the Tab strip leads with `[»]`, then the switcher, then the Tabs ([sidebar toggle](../../apps/orchbee/docs/tui-shell-layout.md#sidebar-toggle-and-help)).
 - A long display name truncates. The switcher shows even while `default` is the only Session, since it holds New Session….
@@ -220,7 +220,7 @@ Decided (decision 19): a node without a machine of its own takes its parent's. A
 Decided (decision 9), with Chosen details:
 
 - While the Session has more than one machine, each Workspace row shows `@name` after its name. With this computer alone, no level shows a machine.
-- A lower level shows `@name` only where its machine differs from its parent's: after the Tab's title in the Tab Strip and the title row, in the Panel header, and in bottom bar items and the Sidebar's main Agent and sub-Agent rows. It is styled as a machine, never as an Agent type.
+- A lower level shows `@name` only where its machine differs from its parent's: after the Tab's title in the Tab Strip, in the Panel header, and in bottom bar items and the Sidebar's main Agent and sub-Agent rows. It is styled as a machine, never as an Agent type.
 - A click on an `@name` opens the machine picker for that level. The Workspace, Tab, Panel, main Agent row and sub-Agent row menus each gain Change machine…, whether or not the level shows `@name`, and the TUI's menus gain the same entries.
 - After each machine's name the picker shows its free processor, memory and disk and how many of the Session's terminals run there (decision 10).
 
