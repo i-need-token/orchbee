@@ -3,8 +3,15 @@
 //! `internal/state/machines.json` until it saves its own, leaving that copy as it was. Where
 //! Sessions do not keep their own yet ([`super::per_session`]), every Session uses that copy.
 use super::{Catalog, Edit, Error, ProfileId};
-use orchbee_local_runtime::{DataRoot, OpenedRecord, SessionName, VersionedFile, VersionedRecord};
-use std::{io, sync::Mutex};
+use orchbee_local_runtime::{
+    DataRoot, OpenedRecord, SessionName, VersionedFile, VersionedRecord, VersionedWriter,
+};
+use std::{
+    io,
+    sync::Mutex,
+    thread,
+    time::{Duration, Instant},
+};
 
 /// The catalog this process keeps while the record's version is one it cannot use: such a record
 /// is never rewritten, so the store starts empty and keeps changes here until the process ends.
@@ -12,6 +19,15 @@ static MEMORY: Mutex<Option<Catalog>> = Mutex::new(None);
 
 /// The largest `machines.json` read or written, which a copy of a Session's catalog keeps too.
 const MAX_BYTES: usize = orchbee_local_runtime::MACHINES_RECORD_LIMIT;
+
+/// How long a commit waits while another writer holds the writer lock. A writer holds it for one
+/// read and replacement, so writers that start together, such as two `machine connect`s of one
+/// machine, each commit in turn; a lock still held after the wait has an owner that is not
+/// finishing, and the commit is refused `busy`.
+const WRITER_WAIT: Duration = Duration::from_secs(1);
+
+/// How often a waiting commit tries the writer lock again.
+const WRITER_POLL: Duration = Duration::from_millis(10);
 
 pub struct Store {
     record: VersionedFile,
@@ -125,7 +141,7 @@ impl Store {
         &self,
         edit: impl FnOnce(&Catalog) -> Result<Edit, Error>,
     ) -> Result<(Catalog, bool), Error> {
-        let (mut writer, opened) = self.record.acquire(MAX_BYTES, admits).map_err(storage)?;
+        let (mut writer, opened) = self.acquire()?;
         let current = match decode(opened.map_err(storage)?)? {
             Stored::Current(catalog) => catalog,
             Stored::Unusable => {
@@ -146,6 +162,21 @@ impl Store {
             writer.replace(&bytes).map_err(storage)?;
         }
         Ok((next, changed))
+    }
+    /// Takes the writer lock and opens the record under it, outlasting another writer's hold for
+    /// at most [`WRITER_WAIT`].
+    fn acquire(&self) -> Result<(VersionedWriter, io::Result<OpenedRecord>), Error> {
+        let deadline = Instant::now() + WRITER_WAIT;
+        loop {
+            match self.record.acquire(MAX_BYTES, admits) {
+                Err(error)
+                    if error.kind() == io::ErrorKind::WouldBlock && Instant::now() < deadline =>
+                {
+                    thread::sleep(WRITER_POLL);
+                }
+                acquired => return acquired.map_err(storage),
+            }
+        }
     }
 }
 enum Stored {

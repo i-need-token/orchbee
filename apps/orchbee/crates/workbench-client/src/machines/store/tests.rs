@@ -1,7 +1,7 @@
 use super::*;
 use crate::machines::{Draft, ProfileId};
 use orchbee_local_runtime::PrivateCache;
-use std::{fs, path::PathBuf};
+use std::{fs, path::PathBuf, thread, time::Duration};
 
 const RECORD: VersionedRecord = VersionedRecord::Machines;
 const FILE: &str = RECORD.file_name();
@@ -60,21 +60,26 @@ fn store_reloads_concurrent_changes_and_preserves_corruption_under_real_private_
     };
     let (catalog, _) = store.commit(&first).unwrap();
     assert_eq!(catalog.revision, 1);
+    // A writer that keeps the lock refuses a commit `busy`; one that lets it go after its own
+    // commit, as two commands that save at once do, only delays it.
     let lock = PrivateCache::acquire(store.record.folder(), RECORD.name()).unwrap();
     assert_eq!(
         store.commit(&Edit::Remove(id.clone())).unwrap_err(),
         Error::Busy
     );
     assert_eq!(store.read().unwrap().revision, 1);
-    drop(lock);
+    let released = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(100));
+        drop(lock);
+    });
     // A preparation reader becomes stale while a different invocation renames.
     let before = store.read().unwrap();
-    store
-        .commit(&Edit::Rename {
-            id: id.clone(),
-            label: "Concurrent".into(),
-        })
-        .unwrap();
+    let renamed = store.commit(&Edit::Rename {
+        id: id.clone(),
+        label: "Concurrent".into(),
+    });
+    released.join().unwrap();
+    renamed.unwrap();
     let other = ProfileId::generate().unwrap();
     store
         .commit(&Edit::Add {
