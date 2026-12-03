@@ -6,10 +6,6 @@ changes for the `session` commands and the switcher alike, so a Session the swit
 deletes ends as `session stop` and `session delete` end it. Rename sets only the display name; a
 Session's name is its folder and runtime name and never changes.
 
-Development and test builds offer the switcher, and a release build withholds it; see
-[release-withheld surfaces](../README.md#release-withheld-surfaces). Offering it in a release is a
-change to `session_control::switcher_offered()` alone.
-
 ## Desktop sessions process
 
 The desktop window reaches this computer's Sessions through `orchbee --desktop-sessions`, which its
@@ -25,7 +21,7 @@ ends it.
 
 | From    | `kind`     | Members                        | Meaning                                                                                                                          |
 | ------- | ---------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| Process | `started`  | `available`, `session`         | Its first line; `available` is `false` where the build withholds the switcher, and the process exits                             |
+| Process | `started`  | `session`                      | Its first line                                                                                                                   |
 | Process | `sessions` | `sessions`                     | Every Session but one being deleted, `default` first and the rest in the order they were made, whenever the list changes         |
 | Process | `answer`   | `request`, `outcome`, `reason` | How a request ended: `done`, `refused` with the reason `session` gives, or `failed` with the stage that failed                   |
 | Main    | `refresh`  |                                | Read the list again at once, as the menu asks when it opens                                                                      |

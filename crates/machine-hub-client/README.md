@@ -24,7 +24,7 @@ going away, sends requests, takes events and notices, and opens, writes, ends an
 its question's own endpoint, and `read_sessions` tells whether a local Session lives, as the hub
 reads it for its lifetime. `carry` copies one open channel to and from a local stream, of which
 `pair` makes two connected ends, and `nodes` tells whether this build's hub carries `node`
-channels, which the release environment's capabilities withhold.
+channels.
 
 The endpoints are private named pipes on Windows and Unix sockets in this environment's socket
 folder elsewhere. Every accepted or connected stream has proved its peer is this user before a byte

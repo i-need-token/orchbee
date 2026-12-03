@@ -536,16 +536,7 @@
 					"const": "withheld-in-release"
 				},
 				"feature": {
-					"enum": [
-						"plugin",
-						"popup",
-						"update",
-						"channel",
-						"session-create",
-						"session-rename",
-						"lent",
-						"machine-placement"
-					]
+					"enum": ["plugin", "popup", "update", "channel"]
 				}
 			}
 		},

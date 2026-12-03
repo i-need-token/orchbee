@@ -37,8 +37,8 @@ struct Flight {
 
 /// Why a removal does not wait for a release.
 enum Unsent {
-    /// The Session cannot release a machine, as a release build's cannot: the record goes, and its
-    /// terminals there keep running, as removing a record always left them.
+    /// The Session cannot release a machine, as an earlier release's cannot: the record goes, and
+    /// its terminals there keep running, as removing a record always left them.
     Unserved,
     /// The request did not go out, so the record stays.
     Failed,

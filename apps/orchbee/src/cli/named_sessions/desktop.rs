@@ -59,16 +59,15 @@ enum Event {
 }
 
 pub(crate) fn serve() -> Output {
-    let available = session_control::switcher_offered();
     // The Session this process's environment names, which the window shows until it switches.
     let session =
         crate::local_activation::target_session_name().map(|name| name.as_str().to_owned());
     let mut out = io::stdout().lock();
     let started = write(
         &mut out,
-        &json!({ "version": 1, "kind": "started", "available": available, "session": session }),
+        &json!({ "version": 1, "kind": "started", "session": session }),
     );
-    if started.is_err() || !available {
+    if started.is_err() {
         return finished(0);
     }
     let (events, received) = mpsc::channel();

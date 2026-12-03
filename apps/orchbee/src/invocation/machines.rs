@@ -4,8 +4,7 @@
 
 use super::{
     ExpectedValue, FailureEnvelope, Options, OutputFormat, ParseFailure, Request, UsageContext,
-    UsageReason, check_scope, grammar::withholds_unreleased, missing_command, missing_required,
-    unexpected_argument, usage_with,
+    UsageReason, check_scope, missing_command, missing_required, unexpected_argument, usage_with,
 };
 use crate::machines::{Draft, MachineColor, default_label, valid_label, valid_target};
 
@@ -162,7 +161,7 @@ pub(super) fn parse(
         // reads.
         let draft = Draft::parse(&label, arg, "default")
             .ok_or_else(|| invalid("<ssh-target>", arg, ExpectedValue::SshTarget))?;
-        if seen("--no-install") || (seen("--install") && withholds_unreleased()) {
+        if seen("--no-install") {
             MachineCommand::NotYetAvailable("add")
         } else {
             MachineCommand::Add {
@@ -194,9 +193,6 @@ pub(super) fn parse(
                 machine,
                 enabled: verb == "enable",
             },
-            "connect" if seen("--install") && withholds_unreleased() => {
-                MachineCommand::NotYetAvailable("connect")
-            }
             "connect" => MachineCommand::Connect {
                 machine,
                 remember: seen("--remember"),

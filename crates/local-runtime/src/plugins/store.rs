@@ -160,9 +160,6 @@ impl PluginRegistry {
     }
     /// The data root and Session whose choice stands in for the shared flags, when one does.
     fn session_scope(&self) -> Option<(&DataRoot, &SessionName)> {
-        if !crate::session_settings_live() {
-            return None;
-        }
         Some((self.data_root.as_ref()?, self.session.as_ref()?))
     }
     /// Sets each entry's `enabled` to the Session's choice, when one stands in for the shared

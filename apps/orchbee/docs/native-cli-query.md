@@ -26,8 +26,7 @@ Unlisted surfaces stay accepted, but help directories, usage advice and completi
 `server connect` (the byte relay Client shells run), `install`, and `status client` and
 `status server` (which `machine add` runs on a remote computer that may have an older build; see
 [runtime status](native-runtime-status.md)) are unlisted commands whose own `--help` still answers, and `machine add --no-install` is an
-unlisted option while it does nothing; a release build leaves `--install` of `machine add` and
-`machine connect` unlisted and refuses it as not yet available. The terminal geometry group `--cols`, `--rows`,
+unlisted option while it does nothing. The terminal geometry group `--cols`, `--rows`,
 `--cell-width` and `--cell-height` is unlisted on the creation commands (`workspace create`,
 `tab create`, `panel split`, `panel create-terminal`, `worktree create|open`, `plugin panel open`):
 the Client sizes new terminals, and a test harness may still pin the grid. `--cols` and `--rows`

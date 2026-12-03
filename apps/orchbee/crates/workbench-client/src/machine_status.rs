@@ -315,9 +315,8 @@ impl Explanation {
 
 /// What a remote lacking this computer's Orchbee is offered after its state's own `lines`: each
 /// way an install failed a moment ago tried and how to install it by hand instead, or else what
-/// this computer would install with `action`, or, outside a release, that it has nothing for that
-/// system to install and how to install it by hand. A failed install is offered again while the
-/// offer stands.
+/// this computer would install with `action`, or that it has nothing for that system to install
+/// and how to install it by hand. A failed install is offered again while the offer stands.
 fn offered(facts: &Facts, lines: &mut Vec<Line>, action: Action) -> Option<Action> {
     let remote = facts.remote.as_ref();
     let platform = || {
@@ -355,7 +354,7 @@ fn offered(facts: &Facts, lines: &mut Vec<Line>, action: Action) -> Option<Actio
             version: offer.version.as_str().to_owned(),
             bytes: offer.bytes.map(|bytes| bytes.get()),
         });
-    } else if !orchbee_local_runtime::is_release() {
+    } else {
         lines.extend([no_release(), yourself()]);
     }
     action

@@ -125,8 +125,8 @@ pub(super) fn serve() -> u8 {
     let Some((asking, questions)) = askpass::bind() else {
         return CANNOT_SERVE;
     };
-    // The releases a copy sends, found once, and where it downloads one it lacks; a release build
-    // has neither. The hub holds its lock, so what an earlier hub downloaded is removed.
+    // The releases a copy sends, found once, and where it downloads one it lacks. The hub holds its
+    // lock, so what an earlier hub downloaded is removed.
     let sources = Arc::new(Sources::find(environment.releases()));
     let downloads = Downloads::new(environment.download_feed(), &root.machines());
     let offers =

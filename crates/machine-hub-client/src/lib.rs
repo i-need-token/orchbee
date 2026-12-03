@@ -50,20 +50,15 @@ pub struct Target {
 }
 
 /// Whether this build's hub carries `node` channels, through which a Session's Server runs remote
-/// nodes on the machines it borrows. A build for the release environment does not yet.
+/// nodes on the machines it borrows.
 pub fn nodes() -> bool {
-    ConnectionKind::MachineHub
-        .capabilities_in(&orchbee_local_runtime::environment_name())
-        .contains(NODE)
+    ConnectionKind::MachineHub.capabilities().contains(NODE)
 }
 
 /// Whether each Session keeps its own saved machines and their last-seen list: where this build's
-/// machine hub names Sessions. A build for the release environment does not yet, so its Sessions
-/// share the copies in `internal/state/`, and its hub serves every client that one catalog.
+/// machine hub names Sessions.
 pub fn per_session() -> bool {
-    ConnectionKind::MachineHub
-        .capabilities_in(&orchbee_local_runtime::environment_name())
-        .contains(SESSIONS)
+    ConnectionKind::MachineHub.capabilities().contains(SESSIONS)
 }
 
 /// What a client is to the hub, as `attach` states it.

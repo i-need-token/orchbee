@@ -99,6 +99,11 @@ const LOOPBACK: bool = matches!(environment_kind(), EnvironmentKind::Test);
 /// platform or channel without a release answers 404 there, which the update reports as
 /// `no-release`.
 const RELEASE_FEED: &str = "https://orchbee.com/update/{channel}/{platform}/feed.json";
+/// The feed of one published version for one release platform, with `{version}` and `{platform}`
+/// filled: the one the release workflow attaches to that version's GitHub release, which the
+/// installer scripts read for `--version`. A release build's machine hub downloads a remote's
+/// release from it.
+pub(in crate::cli) const RELEASE_VERSION_FEED: &str = "https://github.com/i-need-token/orchbee/releases/download/v{version}/orchbee-{version}-{platform}.feed.json";
 /// The public variable that names another feed: an absolute local path or an HTTPS address without
 /// a query. Frozen with the address.
 const FEED_VARIABLE: &str = "ORCHBEE_UPDATE_FEED";

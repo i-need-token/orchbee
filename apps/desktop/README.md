@@ -58,9 +58,7 @@ The sixth is its sessions port, which `src/main/session-switcher/` connects to t
 Sessions' process, `orchbee --desktop-sessions`
 ([contract](../orchbee/docs/session-switcher.md#desktop-sessions-process)), which Main starts once
 for Desktop's life; the page's Session switcher reads it. A page's request reaches the process under
-a number of Main's own, so its answer reaches only the document that asked. Where the process
-answers that the build withholds the switcher, Main closes the port, so no list arrives and the page
-shows no switcher.
+a number of Main's own, so its answer reaches only the document that asked.
 
 The seventh is its file-host port, over which `src/main/file-host/` does what the
 [File Bar](../web/docs/file-bar.md) asks of this computer: its file manager, save dialogs and

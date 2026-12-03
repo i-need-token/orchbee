@@ -1,9 +1,9 @@
-//! The releases the hub can install on a remote, in a development or test build only: found once
-//! when it starts, its own folder, signed as it was packaged or, for a development cohort, signed
-//! by the hub itself with the public test key, and each signed release folder directly below
+//! The releases the hub can install on a remote: found once when it starts, its own folder, signed
+//! as it was packaged or, for a development or test cohort, signed by the hub itself with the
+//! public test key, and in a development or test build each signed release folder directly below
 //! `ORCHBEE_MACHINE_INSTALL_RELEASES`; and, for a remote's system it holds none for, the signed
-//! release it downloads from `ORCHBEE_MACHINE_DOWNLOAD_FEED`.
-//! `docs/machines.md#releases-to-install` owns the rules.
+//! release it downloads from the published feed, or from `ORCHBEE_MACHINE_DOWNLOAD_FEED` in a
+//! development or test build. `docs/machines.md#releases-to-install` owns the rules.
 
 use crate::{
     cli::update::{MachineRelease, unpacks_machine_release},
@@ -50,17 +50,11 @@ const SIGNATURE: &str = "release.json.sig";
 const MANIFEST_DOMAIN: &[u8] = b"orchbee-release-manifest-v2\n";
 /// The test key's PKCS #8 document, whose private half is public in the repository: a development
 /// or test build trusts it and no other, and a release build holds none.
-const TEST_KEY: &str = if copies() {
-    include_str!("../../update/tests/fixtures/test-only-signing-key.pem")
-} else {
+const TEST_KEY: &str = if orchbee_local_runtime::is_release() {
     ""
+} else {
+    include_str!("../../update/tests/fixtures/test-only-signing-key.pem")
 };
-
-/// Whether this build copies releases to remotes: outside the release environment only, until
-/// remote installation is complete.
-pub(super) const fn copies() -> bool {
-    !orchbee_local_runtime::is_release()
-}
 
 /// One release the hub can copy.
 #[derive(Debug)]
@@ -163,13 +157,11 @@ impl Source {
 pub(super) struct Sources(BTreeMap<String, Arc<Source>>);
 
 impl Sources {
-    /// Finds the releases this hub can copy, in a development or test build only: each signed
-    /// release folder directly below `releases`, an absolute folder, and the hub's own folder,
-    /// which wins for its own platform. Only releases of this build's version count.
+    /// Finds the releases this hub can copy: each signed release folder directly below
+    /// `releases`, an absolute folder, and the hub's own folder, which wins for its own platform.
+    /// A release build copies only a signed folder of its own, since it holds no key to sign a
+    /// cohort with. Only releases of this build's version count.
     pub(super) fn find(releases: Option<OsString>) -> Self {
-        if !copies() {
-            return Self::default();
-        }
         let mut found = BTreeMap::new();
         let own = env!("CARGO_PKG_VERSION");
         if let Some(folder) = releases
@@ -191,7 +183,11 @@ impl Sources {
             .ok()
             .and_then(|executable| {
                 let folder = executable.parent()?;
-                signed(folder).or_else(|| cohort(folder))
+                signed(folder).or_else(|| {
+                    (!orchbee_local_runtime::is_release())
+                        .then(|| cohort(folder))
+                        .flatten()
+                })
             })
             .filter(|source| source.version.as_str() == own)
         {

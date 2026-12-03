@@ -175,22 +175,21 @@ pub(super) const fn lacking(failure: &Failure) -> bool {
 }
 
 /// How the release a helper answered with, `version` and `commit`, compares with this computer's.
-/// Outside the release environment a Session's Server and its remote Workers run one release, so a
-/// lower product version, or another source commit of the same version where both builds name
-/// one, reads as older, and a higher version as newer. A release build keeps today's rule, in
-/// which every release the handshake admits connects.
+/// A Session's Server and its remote Workers run one release, so a lower product version reads as
+/// older and a higher one as newer. Outside the release environment, where builds of one version
+/// differ, another source commit of the same version where both builds name one also reads as
+/// older, as a node's own check reads it.
 pub(super) fn compare(version: &ProductVersion, commit: Option<&SourceCommit>) -> Ordering {
-    if orchbee_local_runtime::is_release() {
-        return Ordering::Equal;
-    }
     match orchbee_local_runtime::compare_product_versions(
         version.as_str(),
         env!("CARGO_PKG_VERSION"),
     ) {
-        Ordering::Equal => match (commit, source_commit()) {
-            (Some(remote), Some(own)) if *remote != own => Ordering::Less,
-            _ => Ordering::Equal,
-        },
+        Ordering::Equal if !orchbee_local_runtime::is_release() => {
+            match (commit, source_commit()) {
+                (Some(remote), Some(own)) if *remote != own => Ordering::Less,
+                _ => Ordering::Equal,
+            }
+        }
         ordering => ordering,
     }
 }

@@ -86,8 +86,8 @@ export interface DesktopBackgroundState {
 	/** The page's latest summary; all zero until it reports one. */
 	readonly summary: DesktopBackgroundStatusSummary;
 	/**
-	 * The window's Session while the build offers the Session switcher; null in a release, and until
-	 * the Sessions' process says the build offers it.
+	 * The window's Session while the window offers the Session switcher: null until the Sessions'
+	 * process has started, and after it ends.
 	 */
 	readonly switcher: DesktopBackgroundSwitcher | null;
 	readonly window: DesktopBackgroundWindow;

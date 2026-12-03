@@ -144,14 +144,12 @@ Popup 放置要求当前已就绪客户端和焦点。请移除 `--no-focus`，�
 ## 已保存机器
 
 `machine list` 先以 `local` 列出这台电脑，再列出每台已保存机器的颜色、状态及空闲的 CPU、内存和磁盘；机器读不到的数据在 JSON 中为 `"unknown"`。`machine add/rename/set-color/enable/disable/remove` 管理已保存的远程机器；机器名称以其颜色显示，即预设颜色（`cyan`、`teal`、`sky`、`blue`、`indigo`、`violet`、`purple`、`magenta`、`pink`、`brown`、`slate` 或 `grey`）或自定义的 `#rrggbb`，`add` 不加 `--color` 时自动选择；rename、set-color、remove、enable 和 disable 用 `<id|label>` 指定机器，多台机器同名时须改用 ID。`machine connect <id|label>` 通过后台连接进程连接机器，机器上线后返回，或返回未能上线的原因；命令结束后连接仍保持。登录需要回答而有 Orchbee TUI 在运行时，命令会在标准错误写一行提示，并最多等待 120 秒，由用户在 TUI 中登录；用户选择暂不登录时，命令以 `auth-required` 结束，此后该机器的命令立即结束，直到有人登录这台机器。没有 TUI 在运行时，标准输入和标准错误都是控制台的命令会在控制台提出每个登录问题；其他命令（例如将标准输入重定向自空设备的 Agent）立即以 `auth-required` 结束（请先配置密钥登录）。`machine disconnect <id|label>` 断开连接；那里正在运行的终端继续运行，并显示无法连接到这台机器，直到再次连接。`machine remove <id|label> --confirm` 会先结束这个 Session 在那台机器上的终端；仅当用户要求时才删除机器，不要自行添加 `--confirm`。`--machine local` 表示这台电脑。
-<!-- unreleased -->
 
-机器上没有这个版本时，`machine connect` 以 `remote-not-installed` 结束；机器上的版本较旧时，以 `version-incompatible` 结束，`machineState` 为 `needs-update`。仅当用户同意在那台机器上安装 Orchbee 时才加 `--install`：命令会把这台电脑的版本复制到那台机器上这个环境自己的安装位置（可能需要几分钟），然后连接；安装失败时 `installFailure` 说明原因，`installTried` 说明试过的每种方式各自为什么失败。`machineState` 为 `local-needs-update` 表示这台电脑的版本较旧，应改为在这台电脑上运行 `update`。
+机器上没有这个版本时，`machine connect` 以 `remote-not-installed` 结束；机器上的版本较旧时，以 `version-incompatible` 结束，`machineState` 为 `needs-update`。仅当用户同意在那台机器上安装 Orchbee 时才加 `--install`：命令会在那台机器上这个环境自己的安装位置装上这台电脑的版本（可能需要几分钟），然后连接；安装失败时 `installFailure` 说明原因，`installTried` 说明试过的每种方式各自为什么失败。`machineState` 为 `local-needs-update` 表示这台电脑的版本较旧，应改为在这台电脑上运行 `update`。
 
 `lent list` 显示其他电脑的会话在这台电脑上运行的终端，每个会话一条：它的 64 位 `id`、那台电脑给的名字、终端数，以及它们的 CPU 占比和内存。`lent close <id> --confirm` 收回其中一个会话的终端：这些终端会停止，里面的程序会结束，那台电脑会显示它们已被停止。仅当用户要求时才收回，不要自行添加 `--confirm`。在其他电脑在这里运行的终端里，这两条命令都会被拒绝。
 
 这个版本把每台已保存机器上的终端都放在这台电脑的 Session 里运行，所以不转发任何命令，`workspace list` 和 `agent list` 不询问其他机器，也不移动工作区：`--machine <name-or-id|local>` 让 `workspace create`、`tab create`、`panel split` 和 `panel create-terminal --child` 新建的内容运行在那台机器上；`workspace list`、`tab list`、`panel list` 和 `terminal list` 带 `--machine` 时只列出运行在那台机器上的内容，`machine list` 增加 `terminals`，即这个 Session 在每台机器上运行的终端数（Session 没有应答时为 `"unknown"`）；其他命令只接受 `--machine local`。`workspace set-machine <workspace> --to <name-or-id|local>` 和 `tab set-machine <tab> --to <name-or-id|local>` 选择那里的新终端开在哪台机器上；已经在运行的终端留在原处，可以选择已断开的机器，链接工作树中的工作区不能换机器。`panel set-machine <panel> --to <name-or-id|local> --confirm` 和 `terminal set-machine <terminal> --to <name-or-id|local> --confirm` 在那台机器上重开这个终端，从相对主目录的同一文件夹开始，否则从主目录开始，这会结束其中运行的内容；文件不会被移动，面板里的其他终端继续运行，已断开的机器要先连接。仅当用户要求时才更换机器，不要自行添加 `--confirm`。`agent start` 暂时不能在别的机器上启动智能体：运行在别的机器上的位置会以 `other-machine` 拒绝，不创建任何内容，新标签页看其工作区的机器，拆分看其标签页的机器，`--here` 看面板主终端的机器，所以请用 `--panel` 指定这台电脑上的面板。
-<!-- /unreleased -->
 
 ## 关闭、停止与恢复
 
@@ -161,11 +159,7 @@ Popup 放置要求当前已就绪客户端和焦点。请移除 `--no-focus`，�
 
 在 Windows 上，正式版的 `server stop`、`session stop` 和 `session delete` 必须由人执行：只有在交互式控制台中由人输入 Session 名称后才会运行，并拒绝 `--confirm` 以及任何智能体、脚本或管道调用。不要在正式版中尝试执行它们，应把需要亲自运行的命令告诉用户。开发版和测试版保留 `--confirm`。每次请求无论接受或拒绝都会记录。
 
-<!-- unreleased -->
-
 `session create <name> [--label <label>] [--copy <session>]` 创建一个已停止的 Session；`--copy` 让它带上另一个 Session 的设置和已保存的机器，不包括其项目、工作区和终端。`session rename <name> --label <label>` 设置最多 64 个字符、可用任何语言的显示名称；名称本身不会改变。只在用户要求时创建或重命名 Session。
-
-<!-- /unreleased -->
 
 `session delete <name> --confirm` 仅删除已证明停止且无使用者的自有状态。它拒绝默认 Session、存活或所有权不确定的状态，不删除项目目录。中断删除必须先解决报告的原因，再重复该操作。
 

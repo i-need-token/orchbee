@@ -124,8 +124,9 @@ impl Environment {
         self.get(RELEASES)
     }
 
-    /// How a test copy has the remote install the release itself first; a development copy, whose
-    /// release `orchbee install` refuses, has none, and a release none yet.
+    /// How a copy has the remote install the release itself first: a release's with orchbee.com's
+    /// installer scripts, a test copy's as its variables name; a development copy, whose release
+    /// `orchbee install` refuses, has none.
     pub(super) fn remote_install(&self) -> Option<RemoteInstall> {
         let value = |name| self.get(name).and_then(|value| value.into_string().ok());
         RemoteInstall::configured(
@@ -134,11 +135,12 @@ impl Environment {
         )
     }
 
-    /// The development or test feed this computer downloads a remote's release from, in which
-    /// `{platform}` and `{version}` are filled; a release has none yet.
+    /// The feed this computer downloads a remote's release from, in which `{platform}` and
+    /// `{version}` are filled: a release's published feed of each version, or the development or
+    /// test feed its variable names.
     pub(super) fn download_feed(&self) -> Option<String> {
         if orchbee_local_runtime::is_release() {
-            return None;
+            return Some(crate::cli::update::RELEASE_VERSION_FEED.to_owned());
         }
         self.get(DOWNLOAD_FEED)?
             .into_string()

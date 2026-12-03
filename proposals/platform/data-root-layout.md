@@ -338,10 +338,9 @@ veto). Every other row applies from the first public release:
   `session create` did not make, such as one an earlier release started by name, reads each of
   these shared copies until its first write creates its own file in `sessions/<session>/`. That
   write leaves the shared copy as it was, so an earlier release still reads it. A Session that
-  `session create` makes records the time in its `details.json` and never reads them, and since a
-  build for the release environment withholds `session create` until Session settings ship, every
-  Session a release made reads them then. Until that release, a build for the release environment
-  reads and writes only the shared copies, for every Session.
+  `session create` makes records the time in its `details.json` and never reads them. Releases up
+  to 0.1.0-beta.26 offered no `session create` and read and wrote only the shared copies, for every
+  Session, so every Session such a release made reads them.
 - Records that two installed versions read at once, `internal/state/*.json`,
   `internal/plugins/registry.json`, `session.json`, and a Session's details, machine lists and
   enabled plugins, follow

@@ -52,7 +52,7 @@ pub enum Decision {
 
 impl AcceptorProfile {
     /// This build's profile for `connection`: the registry's generations, the capability names
-    /// this build accepts in `environment`, and the environment identity `environment` implies.
+    /// this build accepts, and the environment identity `environment` implies.
     #[must_use]
     pub fn local(
         connection: ConnectionKind,
@@ -63,7 +63,7 @@ impl AcceptorProfile {
         Self {
             connection,
             generations: connection.supported_generations(),
-            capabilities: connection.capabilities_in(&environment),
+            capabilities: connection.capabilities(),
             product_version,
             build,
             environment: BuildEnvironment::for_build(
@@ -185,7 +185,7 @@ impl AcceptorProfile {
 
 impl Offer {
     /// This build's offer for `connection`: the registry's generations, the capability names this
-    /// build offers in `environment`, and the environment identity `environment` implies.
+    /// build offers, and the environment identity `environment` implies.
     #[must_use]
     pub fn local(
         connection: ConnectionKind,
@@ -196,7 +196,7 @@ impl Offer {
         Self {
             connection: connection.contract_name(),
             generations: connection.supported_generations(),
-            capabilities: connection.capabilities_in(&environment),
+            capabilities: connection.capabilities(),
             product_version,
             build,
             environment: BuildEnvironment::for_build(

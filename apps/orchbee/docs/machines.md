@@ -18,8 +18,7 @@ catalog every Session shared, until its first committed edit saves its own; that
 was, so an earlier release still reads it. A Session `session create` made never reads it and has
 no saved machines until it saves one. `session create --copy` gives the new Session a copy of its
 source's catalog, whose machines keep their IDs, so both Sessions use the answers this computer
-[remembers](#remembered-answers) for them. Per-Session catalogs are unfinished: a build for the
-release environment keeps `internal/state/machines.json` as the one catalog every Session shares, and its hub neither offers nor lists `sessions`. A read keeps a record of an
+[remembers](#remembered-answers) for them. A read keeps a record of an
 earlier version migrated in memory; the first committed edit backs the original up under
 `internal/backups/` and saves the migration before applying the edit. A record with a version this
 build cannot use, saved by a newer version or not updated from an earlier one, is never rewritten:
@@ -93,10 +92,7 @@ A form that adds a machine may offer the host aliases of the person's OpenSSH cl
 
 `machine connect <id|label>` and `machine disconnect <id|label>` resolve the operand in the
 catalog, then ask the [machine hub](#machine-hub) through one attachment that holds nothing and
-watches nothing. In a release build neither writes the catalog, so the receipt reports `changed`
-and `committed` false, with the resolved `profileId` and the catalog it was read from. Where
-remote nodes run, in development and test builds, each first saves the machine as
-[Settings](#machines-in-settings) does: connect saves it enabled and disconnect disabled, under
+watches nothing. Each first saves the machine as [Settings](#machines-in-settings) does: connect saves it enabled and disconnect disabled, under
 the writer lock and before the hub is asked, so a machine a person disconnected stays
 disconnected, whatever needs it, until someone connects it. The receipt reports that save, and a
 save that fails ends the command before the hub is asked. A `--machine` command that places on such
@@ -146,11 +142,10 @@ words.
   that they can be with OpenSSH 8.5 or later; it then asks as without the option. Without a
   console nothing is typed, so nothing is remembered. Whatever the option, a question marked `remembered: rejected` is preceded
   by a line saying that the saved password no longer works.
-- **`--install`.** A development or test build sends `connect` with `install` true, the person's
+- **`--install`.** The command sends `connect` with `install` true, the person's
   consent to [installing](#installing-on-a-machine) this computer's release on a machine that
   lacks it or holds an older one before it connects, within the same request. The deadline is then
-  30 minutes. A release build refuses the option as not yet available, and its discovery does not
-  name it.
+  30 minutes.
 - **Agents in a Panel.** An Orchbee Panel gives a command a console on both streams, so an Agent
   that runs `machine connect` there is asked and waits for a person. An Agent that cannot answer
   redirects standard input away from the console, for example from the null device; the command
@@ -194,8 +189,8 @@ otherwise. Exactly with `remote-install-failed`, `installFailure` is why the las
 install failed, and `installTried` lists each way it tried, in order, as `{method, failure}`, with
 method `unknown` where the hub named none; both are null otherwise. These names are closed lists
 that grow, read as `unknown` when not known. In text, a line after the error's own says which side
-is older for `version-incompatible`, in a release build only when this computer is, naming
-`orchbee update`; for `remote-install-failed`, a line for each way tried says why it failed, and a
+is older for `version-incompatible` and how to update it: the machine with `--install`, or this
+computer, in a release with `orchbee update`; for `remote-install-failed`, a line for each way tried says why it failed, and a
 last line how to install Orchbee on the machine by hand.
 
 ## Adding a machine
@@ -262,14 +257,11 @@ development or test build reads only its own `<stem>` store and looks only for `
 and nothing is written into their data folder; a remote without its own installation reads as
 `remote-not-installed`, whose sentence in a development or test build says that this environment's
 Orchbee is not there. A macOS or Linux store is filled by `install.sh`, or by the desktop application
-the first time it starts a Session, a Windows store by Setup or `install.ps1`, and a development or
-test store also by an
-[install from another computer](#installing-on-a-machine). See
+the first time it starts a Session, a Windows store by Setup or `install.ps1`, and every store
+also by an [install from another computer](#installing-on-a-machine). See
 [Windows release installation](windows-cli-configuration.md#windows-release-installation).
-A release build compares no protocol version, product version, or cohort across machines beyond
-what the link's offer and the remote Session's handshake admit; a development or test build also
-requires the machine's release to be its own ([versions](#versions)). Outside a release the launch
-line first writes one report line on standard error, `OBLR1 <platform> <architecture>` with the
+Every build requires the machine's release to be its own ([versions](#versions)). The launch line
+first writes one report line on standard error, `OBLR1 <platform> <architecture>` with the
 remote's system as a release names it, so a hub that finds no Orchbee to run there, or one it
 cannot use, knows which release to offer; the hub reads only that line of standard error into a
 record.
@@ -279,10 +271,9 @@ Session.
 
 ## Installing on a machine
 
-A development or test build installs its own release on a machine that lacks it, over the link's
+Every build installs its own release on a machine that lacks it, over the link's
 [`install` channel](../../../schemas/machine/README.md#install-channel), and only with the person's
-consent. A release build offers nothing to install: its hub lists no `install` capability, and its
-machines read as they did before.
+consent.
 
 - **When.** A Machine reads `not-installed` when its store for this environment names no program to
   run, and `needs-update` with cause `remote-too-old` when its active release is older than this
@@ -299,16 +290,18 @@ machines read as they did before.
   `machine connect` or `machine add`. The hub's own attempts and a terminal placed on the machine
   never install. A `connect` without consent ends with the state's own outcome.
 - **Ways.** The hub tries each way it has to install, in order, the next only after the one
-  before failed by its actual result; nothing is probed in advance. First, where a test hub names
-  the installer scripts and their feed ([environment](#environment)), the remote downloads this
-  computer's version with `install.sh` on macOS and Linux, or with `install.ps1` where Windows
-  PowerShell runs the [copy line](#the-copy-line), and installs it itself; a remote that cannot
-  download it goes on to the next way, and any other failure ends the install. A development hub
-  skips this way, since `orchbee install` refuses a development release. Then
-  the hub copies the release this computer holds for the remote's system; where it holds none and
-  a development or test hub names a feed ([environment](#environment)), this computer first
-  downloads its own version for that system and copies that, except a Windows release on Linux,
-  whose zip archive Linux's `tar` does not read.
+  before failed by its actual result; nothing is probed in advance. First the remote downloads
+  this computer's version with `install.sh` on macOS and Linux, or with `install.ps1` where Windows
+  PowerShell runs the [copy line](#the-copy-line), and installs it itself: in a release it fetches
+  the scripts from orchbee.com, which read the feed published with that version, and from a test
+  hub only where the hub names the installer scripts and their feed ([environment](#environment)).
+  A remote that cannot download it goes on to the next way, and any other failure ends the install.
+  A development hub skips this way, since `orchbee install` refuses a development release. Then the
+  hub copies the release this computer holds for the remote's system; where it holds none, this
+  computer first downloads its own version for that system and copies that, a release from the feed
+  published with that version and a development or test hub only from a feed it names
+  ([environment](#environment)), except a Windows release on Linux, whose zip archive Linux's `tar`
+  does not read.
 - **Progress.** While the install runs the Machine reads `installing`: the Status row and the add
   form say that the remote is downloading and installing Orchbee itself, or that this computer is
   downloading Orchbee for it and how many megabytes arrived, or how many megabytes of the copy
@@ -338,13 +331,12 @@ machines read as they did before.
 
 ### Versions
 
-A Session's Server and its remote Workers run one release, and the older side updates. A
-development or test hub therefore reads the release each helper answers with against its own: a
-lower product version, or another source commit of the same version where both builds name one,
-reads `needs-update` with cause `remote-too-old`, and so does a helper that refuses this build's
+A Session's Server and its remote Workers run one release, and the older side updates. The hub
+therefore reads the release each helper answers with against its own: a lower product version reads
+`needs-update` with cause `remote-too-old`, and so, in a development or test build, do another
+source commit of the same version where both builds name one and a helper that refuses this build's
 fingerprint, another build of this environment, so this computer's build replaces it; a higher
-version reads `local-needs-update`. A release build keeps the rule that every release the handshake
-admits connects.
+version reads `local-needs-update`.
 
 `local-needs-update` asks this computer to update itself through its own path: automatic updates,
 About's Check for updates or `orchbee update` put the newer release in its store, and the Update
@@ -362,10 +354,10 @@ version; a download brings one as a copy needs it:
 
 | Source           | Release                                                                                                                                                                                                                                                                    |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Its own folder   | A store version folder, as a packaged test build installs it, holding `release.json`, `release.json.sig` and every listed file at its listed size: copied as it is                                                                                                         |
+| Its own folder   | A store version folder, as an installed release or a packaged test build holds it, or the cohort a desktop application bundles, holding `release.json`, `release.json.sig` and every listed file at its listed size: copied as it is                                       |
 | Its own cohort   | A folder with `cohort.json`, as `pnpm desktop` and native staging stage a development or test cohort: every regular file below it, in path order, for this build's platform, under a manifest the hub writes over each file's size and SHA-256 and signs with the test key |
 | Further releases | Each signed release folder directly below `ORCHBEE_MACHINE_INSTALL_RELEASES`, an absolute folder, such as one packaged for another platform; the hub's own folder wins for its own platform                                                                                |
-| A download       | The release a copy downloads for a remote's system none of the others holds, from the feed `ORCHBEE_MACHINE_DOWNLOAD_FEED` names, as the next paragraphs say                                                                                                               |
+| A download       | The release a copy downloads for a remote's system none of the others holds, from the feed published with this version, or in a development or test build the feed `ORCHBEE_MACHINE_DOWNLOAD_FEED` names, as the next paragraphs say                                       |
 
 A release platform names one release, `<platform>-<architecture>`, which the remote's report or
 `facts` picks. A source holds at most 4,096 files and 2 GiB under release paths, its Client among
@@ -387,8 +379,7 @@ must match its size and SHA-256 before this computer's `tar` unpacks it, and the
 inside must verify and name the feed's release. The download runs in
 `internal/machines/downloads/<carrier>` under the data root, a private folder removed once the
 copy no longer needs the release, and the hub empties `downloads` as it starts. A copy carrier that
-ends gives its download up. Only a development or test hub downloads; a release build's hub never
-does.
+ends gives its download up.
 
 `offer.bytes` and the copy's total count what the copy sends: the Client once to start the helper,
 then every listed file. Where the hub holds no release for a remote that can install one itself,
@@ -473,9 +464,8 @@ A saved machine joins no Session of the machine's own, so nothing names one or s
 the record joins, and `machine remove` takes no `--stop-session`. Each is a usage failure, as an
 option the command does not take.
 
-Where remote nodes run, a development or test build today, removing a machine ends the Session's
-terminals on it, so `machine remove` waits up to 30 seconds; a release build removes the record at
-once. Before the record goes, a running Session whose Server lists
+Removing a machine ends the Session's terminals on it, so `machine remove` requires
+`--confirm` and waits up to 30 seconds. Before the record goes, a running Session whose Server lists
 `machine-release` [releases the machine](../../orchbee-server/README.md#remote-node-loss): its
 terminals there end while the machine's node serves, and otherwise keep running there until they
 are reclaimed on the machine or it restarts, which a warning on standard error then says. Their
@@ -494,8 +484,7 @@ another computer: the prefix places what a command creates, and narrows what a l
 computer's Session, so `--session` still names this computer's Session beside it, and that
 Session's catalog resolves the selector.
 
-Where remote nodes run, a development or test build today, `workspace create` makes a Workspace that
-runs on the machine's
+With the prefix, `workspace create` makes a Workspace that runs on the machine's
 [remote node](../../orchbee-server/docs/workspace-terminal-directory.md#remote-nodes), which the
 Session's Server starts through the hub, connecting the Machine; `tab create`, `panel split` and
 `panel create-terminal --child` make a terminal that runs there the same way, whatever machine its
@@ -505,8 +494,7 @@ not, or on this computer for `local`: a Workspace by its own machine, a Tab by t
 terminals open on, a Panel by its main terminal's and a terminal by its own. `machine list` adds
 `terminals`, how many of the selected Session's terminals run on each machine as that Session's
 Server counts them, or `unknown` when the Session does not answer within two seconds, as when it is
-not running. A release build's Server does not list `machine-placement` yet, so it refuses what the
-prefix would place on a saved machine before anything is created.
+not running.
 
 A selector the catalog cannot resolve, or that names a disabled or unsupported machine, fails before
 anything is submitted with a failure document `orchbee.cli.failure.machine-route`, which names its
@@ -526,11 +514,11 @@ the exit status, bounded, never reconstructed from SSH diagnostics.
 
 ## Changing a Workspace's machine
 
-Where remote nodes run, a development or test build today, `workspace set-machine <workspace> --to <machine|local>` changes, within its Session, the machine a Workspace opens new terminals on, and `tab set-machine`, `panel set-machine` and `terminal set-machine` do the same one level down; the [Server](../../orchbee-server/docs/workspace-terminal-directory.md#remote-nodes) owns what each change keeps and refuses. A Workspace or Tab change keeps every running terminal where it runs and takes neither `--confirm` nor `--dry-run`; it may name a disconnected machine, whose new terminals are refused until it connects. A Panel or terminal change starts that terminal again on the machine, ending what runs in it, so it requires `--confirm`, and it refuses a disconnected machine with the words that say how to connect it. A Workspace in a linked worktree keeps its machine: the command refuses it with `rejected` and reason `worktree` once Git answers, and when Git cannot say the change goes ahead. Each answers `orchbee.mutation.result` with its action, the `machine` it names, `local` or a machine ID, and the identities it touched; a Session that does not list `machine-placement` is refused with `incompatible` before anything is sent. A release build's Server does not list `machine-placement` yet, and a release withholds the lower levels' commands. No build re-creates a Workspace in another computer's Session, as releases up to 0.1.0-beta.26 did.
+`workspace set-machine <workspace> --to <machine|local>` changes, within its Session, the machine a Workspace opens new terminals on, and `tab set-machine`, `panel set-machine` and `terminal set-machine` do the same one level down; the [Server](../../orchbee-server/docs/workspace-terminal-directory.md#remote-nodes) owns what each change keeps and refuses. A Workspace or Tab change keeps every running terminal where it runs and takes neither `--confirm` nor `--dry-run`; it may name a disconnected machine, whose new terminals are refused until it connects. A Panel or terminal change starts that terminal again on the machine, ending what runs in it, so it requires `--confirm`, and it refuses a disconnected machine with the words that say how to connect it. A Workspace in a linked worktree keeps its machine: the command refuses it with `rejected` and reason `worktree` once Git answers, and when Git cannot say the change goes ahead. Each answers `orchbee.mutation.result` with its action, the `machine` it names, `local` or a machine ID, and the identities it touched; a Session that does not list `machine-placement` is refused with `incompatible` before anything is sent. No build re-creates a Workspace in another computer's Session, as releases up to 0.1.0-beta.26 did.
 
 ### Change machine
 
-There the TUI and the desktop window offer `Change machine ▸` at every level once the Session has saved another machine, and the change runs the same command a level's `set-machine` runs:
+The TUI and the desktop window offer `Change machine ▸` at every level once the Session has saved another machine, and the change runs the same command a level's `set-machine` runs:
 
 - **Where.** A Workspace's menu offers it after Move to Project; a Tab's after its group rows; a Panel's, for its main terminal, before Close; a main Agent row's and a sub-Agent row's after Allow confirmations, the menu a desktop terminal bar item opens included; and the TUI's main terminal row after Rename. The global action menu offers it for the Workspace in use, and a press on a level's [machine mark](#machine-marks) opens the same list beneath the mark.
 - **The list.** The heading says what the level's machine decides: `New terminals open on` for a Workspace or a Tab, `Runs on` for a Panel or a terminal, each with the column note `free CPU · memory · disk`. This computer leads, then every saved machine: usable ones with room first, then usable ones low on something, ones that need a login, and ones that cannot take a terminal now (not connected, connecting or of another version), each band by name as Settings orders it, the order taken once when the list opens, so a row never moves under the pointer. A row ends with what the machine has free and how many of the Session's terminals run there, `88% · 24 GB · 310 GB · 3 terminals`, read as Settings reads it while the list is open, or with its state word alone; a number turns amber below 20% CPU, 4 GB of memory or 25 GB of disk, a value its source cannot give reads "—", and no row is disabled. The level's machine carries the check, and choosing it changes nothing; choosing the machine of the level above makes the level follow that level again. Past eight saved machines a `Find a machine` query leads, and `Manage machines…` ends the list.
@@ -543,7 +531,7 @@ Start Agent lists this computer's Agents too, and nothing reads which Agents ano
 
 ## Machine marks
 
-Where remote nodes run, a development or test build today, a level of a Workspace names the machine it runs on with a mark one space after its title: `@` and the machine's name, the name in the machine's color at the title's regular weight, this computer as `@local`. A machine no longer saved is named by the first eight characters of its ID. Once the Session has saved a machine, every Workspace row names the machine its primary Directory is on, this computer included, so each Workspace says where it runs. A lower level names its machine only where it differs from the level shown above it:
+A level of a Workspace names the machine it runs on with a mark one space after its title: `@` and the machine's name, the name in the machine's color at the title's regular weight, this computer as `@local`. A machine no longer saved is named by the first eight characters of its ID. Once the Session has saved a machine, every Workspace row names the machine its primary Directory is on, this computer included, so each Workspace says where it runs. A lower level names its machine only where it differs from the level shown above it:
 
 - a Tab, against its Workspace;
 - the terminal a Panel shows, in the Panel's title, against its Tab;
@@ -888,7 +876,7 @@ placed on the machine.
 | Process        | No console window (`CREATE_NO_WINDOW`) on Windows, the system folder as working directory (`/` on macOS and Linux), an empty signal mask, which on macOS the launch gives the child itself (the owner thread clears its own mask before every start), standard input and output the link, standard error a pipe the hub reads, the [child environment](#environment)                                                                                                                                                                                                                                                                                                                                                                |
 | Descriptors    | On macOS the child inherits no descriptor but its three standard streams, even while other hub threads create descriptors, because the child starts through the native launch. Linux closes every other descriptor in the launch; Windows is unchanged                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Job or group   | On Windows each carrier starts suspended inside its own Job, which ends every process in it when its last handle closes. Only the hub holds the handle, so the hub's exit, however it happens, a kill or a panic included, ends every carrier and whatever it started. On macOS and Linux each carrier leads its own process group, which the hub ends with `SIGKILL`; when the hub is killed outright, `ssh` ends once its input closes, while an askpass helper waiting on a question keeps its 250-second bound                                                                                                                                                                                                                  |
-| Standard error | The last 4 KiB are kept only to classify an end and are never copied into a record, an event, a log or product copy; outside a release the hub also reads the platform and architecture of the launch line's last `OBLR1` report there, nothing else of it                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Standard error | The last 4 KiB are kept only to classify an end and are never copied into a record, an event, a log or product copy; the hub also reads the platform and architecture of the launch line's last `OBLR1` report there, nothing else of it                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Reaping        | Each carrier has one owner thread, its only reaper: it starts the child, waits for the root process, then terminates whatever is left in the Job or group, takes the exit status, and reports the end once the carrier's reader, writer and standard-error threads have ended. Ending a carrier stops its writer, which closes the child's input, and terminates the root process; the owner does the rest. An output that ends before the helper answered only stops the writer and lets the root exit by itself, so its exit status tells what happened: OpenSSH on macOS closes its output a few milliseconds before it exits. One that has not exited 5 seconds later is ended and reads `remote-protocol`                      |
 
 The link client writes its `OBHS` offer the moment the child starts, since the helper counts its
@@ -1630,16 +1618,15 @@ the local Session.
   nothing, the hub's own retries included, connects it again until Connect saves it enabled. The
   hub connects a machine saved enabled once it reloads the
   catalog, as it keeps every enabled machine while the TUI holds it. A save that fails leaves the
-  machine as it was and says so. In development and test builds, the terminals this Session runs
-  on the machine's remote node keep running too and show the machine
+  machine as it was and says so. The terminals this Session runs on the machine's remote node
+  keep running too and show the machine
   [unreachable](native-panel-lifecycle.md#unreachable-machine) until it is connected.
 - **Logins.** Connect, Retry, Retry now, Log in, Install and Update let that machine's login ask
   this TUI for 60 seconds, and for as long as its question is open or its install runs, since only
   a login the person waits for may [ask](#login-questions); an install logs in again for its copy,
   which also starts the release it installed.
-- **Remove machine.** Where remote nodes run, a development or test build today, it ends this
-  Session's terminals on the machine first, as [`machine remove`](#removing-a-machine) does, and
-  their Workspaces stay; a release build deletes the record at once and asks nothing. The TUI counts
+- **Remove machine.** It ends this Session's terminals on the machine first, as
+  [`machine remove`](#removing-a-machine) does, and their Workspaces stay. The TUI counts
   them from the Session's snapshot: each bound Presentation whose terminal runs on the machine, by
   its own machine or else its Workspace's, less those a machine stopped for good. While any run
   there, the first Enter says how many stop and, while the machine cannot be reached, that they keep
@@ -1662,7 +1649,7 @@ the local Session.
 
 ### Lent
 
-In development and test builds, while Sessions of other computers run terminals on this computer's
+While Sessions of other computers run terminals on this computer's
 [remote nodes](#link-helper), a Lent group follows the machine list. It says that Orchbee shows
 nothing of what runs in those terminals, while people signed in to this computer can still see and
 end their processes like any other. It is read on this computer alone, so a Session whose computer
@@ -1701,15 +1688,14 @@ is offline is still listed.
 
 ## Lent commands
 
-In development and test builds, `orchbee lent list` lists what the [Lent](#lent) group lists, read
+`orchbee lent list` lists what the [Lent](#lent) group lists, read
 the same way and in the same order: when the first read finds anything, a second read follows a
 second later, and each processor share covers the time between them. It starts nothing and
 connects to no machine. `orchbee lent close <ID> --confirm` reclaims the node `lent list` printed
 as `<ID>`, as the group's Reclaim does, and waits at most 10 seconds for its processes to end; it
 too acts on this computer alone. Without `--confirm` it is refused as invalid usage before
 anything is read. An interrupt during the reclaim waits for it and then ends the command as
-interrupted, and `lent list` shows what still runs. A release build withholds the `lent` family
-with `feature: "lent"`.
+interrupted, and `lent list` shows what still runs.
 
 In text each node is a labeled record: its ID, the computer's and the Session's names quoted as
 that computer gave them, how many terminals run, the processor share and the memory; a computer
@@ -1904,7 +1890,7 @@ Reconnecting… meanwhile. A Session the automatic update's idle move ended name
 to: a TUI whose update to that version is ready leaves for it as a click on Update does, and any
 other starts the Session within 20 seconds. A person's stop, or a crash nobody follows with a start,
 leaves the lost connection's status once the wait ends; a selection the person makes ends it. Where
-the build offers the [Session switcher](session-switcher.md#in-the-tui), a Session read as stopped
+the TUI offers the [Session switcher](session-switcher.md#in-the-tui), a Session read as stopped
 shows its stopped page instead, with no status, while the wait goes on beneath it.
 
 ## Automatic machine discovery
@@ -1939,7 +1925,7 @@ localization words them, so every interface says the same.
 | `unresponsive`                                            | The link is up but the remote does not answer                                                                                                                                                                                                                                              | Reconnect: end the link and connect                            |
 | `disabled`                                                | None                                                                                                                                                                                                                                                                                       | Enable                                                         |
 | `needs-login`, `login-failed`, `untrusted`, `key-changed` | As [login questions](#login-questions) explain them                                                                                                                                                                                                                                        | Log in, Log in again, Review and trust; none for a changed key |
-| `not-installed`                                           | Orchbee is not on the remote; then why each way of the last install failed, if it did, and how to install it by hand; or outside a release the version and size this computer would [install](#installing-on-a-machine), or that it has none for that system and how to install it by hand | Install, while this computer has a release for it              |
+| `not-installed`                                           | Orchbee is not on the remote; then why each way of the last install failed, if it did, and how to install it by hand; or the version and size this computer would [install](#installing-on-a-machine), or that it has none for that system and how to install it by hand                   | Install, while this computer has a release for it              |
 | `unsupported`                                             | The remote's system and processor where known, and the systems Orchbee runs on; nothing for a connection kind                                                                                                                                                                              | None                                                           |
 | `needs-update`                                            | The remote's Orchbee, with its version, or its running Session is too old; then as for `not-installed`, or else how to update it there                                                                                                                                                     | Update, while this computer has a release for it               |
 | `local-needs-update`                                      | This computer's Orchbee is too old for the remote, and to update it here                                                                                                                                                                                                                   | None                                                           |

@@ -1528,12 +1528,6 @@ rest from its own file:
   that returns is enabled where it was. `session create --copy` gives the copy the plugins its
   source enables. `PluginRegistry::from_environment` takes the Session whose choice its readers see
   and its changes write: the Session a Client invocation targets, or the one a Server serves.
-- Session settings are unfinished, so a build for the release environment keeps every key in
-  `config.toml` for every Session until they ship complete (`session_settings_live`), its
-  Sessions share one list of saved machines
-  ([machines](../../apps/orchbee/docs/machines.md#catalog-and-transitions)), and they enable the
-  plugins the registry's flags enable. It withholds `session create` until then, so every Session
-  a release made reads the shared copies once they ship.
 
 An edit writes each key to the file that holds it, under the one `internal/config.lock`. An edit
 that names keys of both files validates both before it writes either, then writes the device file

@@ -22,8 +22,6 @@ enum Unlisted {
     Everywhere,
     /// On these commands; the others name it.
     On(&'static [CommandPath]),
-    /// On every command that admits it, in a build that withholds unreleased surfaces.
-    Unreleased,
 }
 
 /// Creation commands whose terminal grid the Client sizes; a harness may still pin it.
@@ -41,7 +39,6 @@ const CREATION_GEOMETRY: &[CommandPath] = &[
 /// help option tables, usage advice and completion leave them out.
 const UNLISTED_OPTIONS: &[(&str, Unlisted)] = &[
     ("--no-install", Unlisted::Everywhere),
-    ("--install", Unlisted::Unreleased),
     ("--cols", Unlisted::On(CREATION_GEOMETRY)),
     ("--rows", Unlisted::On(CREATION_GEOMETRY)),
     ("--cell-width", Unlisted::Everywhere),
@@ -57,7 +54,6 @@ pub(crate) fn option_listed(command: CommandPath, spelling: &str) -> bool {
             && match place {
                 Unlisted::Everywhere => true,
                 Unlisted::On(commands) => commands.contains(&command),
-                Unlisted::Unreleased => withholds_unreleased(),
             }
     })
 }

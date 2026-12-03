@@ -568,9 +568,8 @@ cancelled requests follow [machine navigation](machines.md#cross-machine-workspa
 The native sidebar renders Workspaces and optional Project groups from the active Client's
 canonical snapshot: Projects first, then one Recents heading over the Workspaces outside any
 Project. A saved machine runs terminals of this Session, so the sidebar lists no other machine's
-Workspaces; releases up to 0.1.0-beta.26 merged in those of each saved machine's own Session. Where
-remote nodes run, a development or test build today, once a machine is
-saved, every Workspace row names the machine it runs on, this computer's as `@local`, one blank cell
+Workspaces; releases up to 0.1.0-beta.26 merged in those of each saved machine's own Session. Once a
+machine is saved, every Workspace row names the machine it runs on, this computer's as `@local`, one blank cell
 after its own name in regular weight; when the line is short, a machine name over twelve cells
 shortens first, then the Workspace name down to four cells, then the machine name down to `@` and
 four cells, always in its middle so that its last three cells stay. An Agent row or a main
@@ -689,7 +688,7 @@ actions through global chrome, so no binding, action identity or surface is new:
 
 - The hide toggle `[«]` ends the visible sidebar's first fixed-action row, after
   `[ New workspace ]`, at the list's last column before the right padding cell, or the
-  [Session switcher control](#session-switcher-control)'s row before it where a build offers one.
+  [Session switcher control](#session-switcher-control)'s row before it where the TUI offers one.
   It invokes `ToggleBusinessSidebar` (`Ctrl+b b`), which closes a docked sidebar or an overlay
   alike.
 - While an available sidebar is hidden at Full or Compact, the show toggle `[»]` leads the Tab
@@ -769,7 +768,7 @@ the same marker after Settings, before Update while it shows.
 
 ## Session switcher control
 
-Where a build offers the [Session switcher](session-switcher.md#in-the-tui), its control names the
+Where the TUI offers the [Session switcher](session-switcher.md#in-the-tui), its control names the
 Session this TUI shows, by its display name, `Default` (`默认`) for an unnamed `default`, or its
 name, followed by `▾`. While a [Session in the background](session-switcher.md#sessions-in-the-background)
 asks for the person, the unread `•` precedes the `▾` after a blank, as it follows that Session's
@@ -832,7 +831,7 @@ cell, and line B the window's last:
 | 6 to B-3 | the list; each entry is its text and one touch line below it                                                        | the entry's own columns over its text and touch line                              |
 | B-2, B-1 | Line B-2: `[ Settings ]`, any [Update](#update-control) and [marker](#environment-marker), then `[ ? ]` at R-5..R-1 | Settings from the left edge to R-7, or to its brackets before Update; Help R-6..R |
 
-Where a build offers the [Session switcher](#session-switcher-control), its control and `[ « ]`
+Where the TUI offers the [Session switcher](#session-switcher-control), its control and `[ « ]`
 take line 1 as New workspace would, and New workspace, Search and the list each start two lines
 lower. A group after the first keeps one inert blank line before it, and touch spacing replaces the
 configured item gaps. On overflow the scrollbar runs down column R beside lines 6 to B-3. Hover

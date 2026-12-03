@@ -142,12 +142,11 @@ pub(super) struct Sessions {
 }
 
 impl Sessions {
-    /// The switcher of this TUI's Session, offered where the build offers it and the Session is
-    /// known.
+    /// The switcher of this TUI's Session, offered where the Session is known.
     pub(super) fn new(view: &mut ClientView, wakeup: UiWakeup) -> Self {
         let current = crate::local_activation::target_session_name();
         view.sessions = crate::client_view::sessions::Switcher::new(
-            crate::session_control::switcher_offered() && current.is_some(),
+            current.is_some(),
             current.map_or_else(String::new, |name| name.as_str().to_owned()),
         );
         Self {

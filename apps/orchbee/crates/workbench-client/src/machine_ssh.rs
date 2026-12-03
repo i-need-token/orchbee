@@ -29,9 +29,9 @@ const VERSION_DEADLINE: Duration = Duration::from_secs(5);
 const LINK_HELPER: &str = "--machine-link";
 /// The link helper's earlier spelling, the only one releases 0.1.0-beta.1 to 0.1.0-beta.24 read.
 const EARLIER_LINK_HELPER: &str = "--machine-link-v1";
-/// The first word of every line a development or test launch line reports: `OBLR1 <platform>
-/// <architecture>` on standard error when it finds no Orchbee to run, and on standard output as a
-/// copy's first line, then `OBLR1 ready` once the copied Client is in place.
+/// The first word of every line a launch line reports: `OBLR1 <platform> <architecture>` on
+/// standard error when it finds no Orchbee to run, and on standard output as a copy's first line,
+/// then `OBLR1 ready` once the copied Client is in place.
 pub const REPORT: &str = "OBLR1";
 /// The word a copy line's PowerShell adds to its report when it reads the program with which the
 /// remote installs the release itself, which a Windows MSYS or Cygwin shell never reads.
@@ -57,37 +57,48 @@ pub const INSTALL_SCRIPTS: &str = "ORCHBEE_MACHINE_INSTALL_SCRIPTS";
 /// The test variable naming the feed those installer scripts read in place of the published one,
 /// as the remote reaches it.
 pub const INSTALL_FEED: &str = "ORCHBEE_MACHINE_INSTALL_FEED";
+/// The folder of the installer scripts a release's remote downloads: orchbee.com's, which install
+/// the published release of the version they are given.
+const RELEASE_SCRIPTS: &str = "https://orchbee.com/";
 /// The folder under the remote store root that keeps the Client a copy runs.
 pub const COPY_FOLDER: &str = ".bootstrap";
 
 /// How a copy line has the remote install the release itself before anything is copied: the
 /// folder of the installer scripts it downloads, and the feed those scripts read in place of the
-/// published one.
+/// published one, if any.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RemoteInstall {
     scripts: String,
-    feed: String,
+    feed: Option<String>,
 }
 
 impl RemoteInstall {
-    /// The remote install a test hub asks for, from its [`INSTALL_SCRIPTS`] and [`INSTALL_FEED`]:
-    /// both are needed, since the published feed installs the release environment, and each must
-    /// be an address a line can carry. A development build asks for none, since `orchbee install`
-    /// refuses a development release, and a release build asks for none yet.
+    /// The remote install a hub asks for. A release build's runs orchbee.com's installer scripts,
+    /// which read the published feed. A test build's comes from its [`INSTALL_SCRIPTS`] and
+    /// [`INSTALL_FEED`]: both are needed, since the published feed installs the release
+    /// environment, and each must be an address a line can carry. A development build asks for
+    /// none, since `orchbee install` refuses a development release.
     #[must_use]
     pub fn configured(scripts: Option<&str>, feed: Option<&str>) -> Option<Self> {
-        if orchbee_local_runtime::environment_kind() != orchbee_local_runtime::EnvironmentKind::Test
-        {
-            return None;
+        use orchbee_local_runtime::EnvironmentKind;
+        match orchbee_local_runtime::environment_kind() {
+            EnvironmentKind::Release => Some(Self {
+                scripts: RELEASE_SCRIPTS.to_owned(),
+                feed: None,
+            }),
+            EnvironmentKind::Development => None,
+            EnvironmentKind::Test => {
+                let (scripts, feed) = (scripts?, feed?);
+                // `install.ps1` is the longer of the two script addresses.
+                let carried = scripts.ends_with('/')
+                    && address(&format!("{scripts}install.ps1"))
+                    && address(feed);
+                carried.then(|| Self {
+                    scripts: scripts.to_owned(),
+                    feed: Some(feed.to_owned()),
+                })
+            }
         }
-        let (scripts, feed) = (scripts?, feed?);
-        // `install.ps1` is the longer of the two script addresses.
-        let carried =
-            scripts.ends_with('/') && address(&format!("{scripts}install.ps1")) && address(feed);
-        carried.then(|| Self {
-            scripts: scripts.to_owned(),
-            feed: feed.to_owned(),
-        })
     }
 
     /// Whether a remote that reports `platform` can install the release itself: macOS and Linux,
@@ -113,13 +124,14 @@ impl RemoteInstall {
 
     /// The `sh` program with which a macOS or Linux remote installs `version` itself: it downloads
     /// `install.sh` with `curl` into a private temporary folder and runs it with `--version` and
-    /// `--no-path` under the login's own file mode mask, apart from the line's input and output.
-    /// A script that could not be downloaded, `curl` missing, or the script's own
-    /// [`DOWNLOAD_FAILED`] answers [`OFFLINE`]; success answers [`INSTALLED`] and runs the
-    /// installed release's link helper, exiting [`PROGRAM_NOT_FOUND`] without it; any other status
-    /// answers [`FAILED`] and ends the line.
+    /// `--no-path` under the login's own file mode mask, apart from the line's input and output,
+    /// with the feed the script reads, or with none set, so it reads the published one. A script
+    /// that could not be downloaded, `curl` missing, or the script's own [`DOWNLOAD_FAILED`]
+    /// answers [`OFFLINE`]; success answers [`INSTALLED`] and runs the installed release's link
+    /// helper, exiting [`PROGRAM_NOT_FOUND`] without it; any other status answers [`FAILED`] and
+    /// ends the line.
     fn posix(&self, version: &str) -> String {
-        let Self { scripts, feed } = self;
+        let (scripts, feed) = (&self.scripts, self.feed.as_deref().unwrap_or_default());
         let script = format!("{scripts}install.sh");
         format!(
             "x={DOWNLOAD_FAILED};w=$(mktemp -d 2>/dev/null) || w=;\
@@ -141,7 +153,7 @@ impl RemoteInstall {
     /// [`posix`](Self::posix) does, and a script that arrived but could not start answers
     /// [`FAILED`] with status 1.
     fn powershell(&self, version: &str) -> String {
-        let Self { scripts, feed } = self;
+        let (scripts, feed) = (&self.scripts, self.feed.as_deref().unwrap_or_default());
         let (_, stem) = store_names();
         let installed = literal(&format!("versions\\{version}\\{stem}.exe"));
         format!(
@@ -302,16 +314,16 @@ pub fn literal(value: &str) -> String {
 }
 /// The remote command the machine hub's carrier runs: the remote link helper of the active version
 /// a remote store's pointer names, spelled as that version reads it, with exit 125 when there is
-/// none. An unreadable pointer names none, and nothing is inferred from `PATH`. Outside release the
-/// line first writes a [`REPORT`] line on standard error naming the remote system, which
+/// none. An unreadable pointer names none, and nothing is inferred from `PATH`. The line first
+/// writes a [`REPORT`] line on standard error naming the remote system, which
 /// [`reported`] reads, so a hub that finds no helper there, or one it cannot use, knows which
 /// release to offer.
 pub fn link_program() -> String {
     launch(LINK_HELPER, EARLIER_LINK_HELPER)
 }
 
-/// The remote command of a copy, in a development or test build only: it writes [`REPORT`] with
-/// the remote's platform and architecture on standard output. With `remote`, on macOS and Linux
+/// The remote command of a copy: it writes [`REPORT`] with the remote's platform and architecture
+/// on standard output. With `remote`, on macOS and Linux
 /// and in Windows PowerShell, whose report then says so, it then reads one line and runs it, the
 /// [program](RemoteInstall::program) with which the remote installs `version` itself. Unless that
 /// ends the line, it reads one line holding a decimal byte count and then exactly that many bytes,
@@ -325,7 +337,7 @@ pub fn link_program() -> String {
 /// every later byte for the helpers, so the hub sends its offer only after [`READY`]. None for a
 /// `version` a release store could not name.
 pub fn copy_program(version: &str, remote: Option<&RemoteInstall>) -> Option<String> {
-    (!orchbee_local_runtime::is_release() && store_version(version)).then(|| {
+    store_version(version).then(|| {
         line(
             &copy_powershell(version, remote.is_some()),
             &copy_posix(version, remote),
@@ -445,8 +457,8 @@ fn encoded(script: &str) -> String {
     )
 }
 /// The PowerShell program that resolves the program on Windows and runs it with `argument`, or with
-/// `earlier` when the pointer names a release up to 0.1.0-beta.24. Outside release it first
-/// [reports](REPORT) the remote system on standard error.
+/// `earlier` when the pointer names a release up to 0.1.0-beta.24. It first [reports](REPORT) the
+/// remote system on standard error.
 fn powershell(argument: &str, earlier: &str) -> String {
     let resolve = {
         let (folder, stem) = store_names();
@@ -464,13 +476,9 @@ fn powershell(argument: &str, earlier: &str) -> String {
         )
     };
     let (argument, earlier) = (literal(argument), literal(earlier));
-    let report = if orchbee_local_runtime::is_release() {
-        String::new()
-    } else {
-        format!(
-            "{POWERSHELL_ARCHITECTURE}if($a){{[Console]::Error.WriteLine('{REPORT} windows '+$a)}};"
-        )
-    };
+    let report = format!(
+        "{POWERSHELL_ARCHITECTURE}if($a){{[Console]::Error.WriteLine('{REPORT} windows '+$a)}};"
+    );
     // The loop ends at the root whose pointer named the program, so `$version` is that program's.
     format!(
         "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';\
@@ -530,16 +538,12 @@ fn copy_powershell(version: &str, remote: bool) -> String {
 /// for a release up to 0.1.0-beta.24; it exits [`PLATFORM_UNSUPPORTED`] on any other system or
 /// processor. It holds no quote, so it can sit inside the single quotes of every shell: an empty
 /// `IFS` and `set -f` keep each expansion one unglobbed word, and `tr` turns the pointer into
-/// `_`-separated words, which only the store's own member order matches. Outside release it first
+/// `_`-separated words, which only the store's own member order matches. It first
 /// [reports](REPORT) the remote system on standard error.
 fn posix(argument: &str, earlier: &str) -> String {
-    let store = if orchbee_local_runtime::is_release() {
-        posix_store(false)
-    } else {
-        format!("{}echo {REPORT} $o $a >&2;", posix_store(true))
-    };
+    let store = posix_store();
     format!(
-        "{store}\
+        "{store}echo {REPORT} $o $a >&2;\
         p=$(tr -cs [:alnum:].- _ 2>/dev/null <$r/active.json) || exit {PROGRAM_NOT_FOUND};\
         case $p in _version_1_active_product_[0-9]*) ;; *) exit {PROGRAM_NOT_FOUND};; esac;\
         v=${{p#_version_1_active_product_}};v=${{v%%_*}};[ ${{#v}} -le 64 ] || exit {PROGRAM_NOT_FOUND};\
@@ -548,25 +552,17 @@ fn posix(argument: &str, earlier: &str) -> String {
         exec $c {argument}"
     )
 }
-/// The `sh` lines that set the store root `r` and the Client's name `n` on macOS, Linux and a
-/// Windows MSYS or Cygwin shell, and exit [`PLATFORM_UNSUPPORTED`] anywhere else. With `named`
-/// they also set the platform `o` and the architecture `a` a [report](REPORT) names.
-fn posix_store(named: bool) -> String {
+/// The `sh` lines that set the store root `r`, the Client's name `n`, and the platform `o` and the
+/// architecture `a` a [report](REPORT) names on macOS, Linux and a Windows MSYS or Cygwin shell,
+/// and exit [`PLATFORM_UNSUPPORTED`] anywhere else.
+fn posix_store() -> String {
     let (folder, stem) = store_names();
-    let (architecture, darwin_linux, windows) = if named {
-        (
-            "x86_64|amd64) a=x86_64;; aarch64|arm64) a=aarch64;;",
-            "case $(uname -s) in Darwin) o=macos;; *) o=linux;; esac;",
-            "o=windows;a=$(uname -m);",
-        )
-    } else {
-        ("x86_64|amd64|aarch64|arm64) ;;", "", "")
-    };
     format!(
         "IFS=;set -f;case $(uname -s) in \
-        Darwin|Linux) case $(uname -m) in {architecture} *) exit {PLATFORM_UNSUPPORTED};; esac;{darwin_linux}\
+        Darwin|Linux) case $(uname -m) in x86_64|amd64) a=x86_64;; aarch64|arm64) a=aarch64;; *) exit {PLATFORM_UNSUPPORTED};; esac;\
+        case $(uname -s) in Darwin) o=macos;; *) o=linux;; esac;\
         r=${{ORCHBEE_INSTALL_DIR:-$HOME/.local/share/{stem}}};n={stem};;\
-        MINGW*|MSYS*|CYGWIN*) {windows}r=$(cygpath -u ${{ORCHBEE_INSTALL_DIR:-$LOCALAPPDATA/Programs/{folder}}}) || exit {PROGRAM_NOT_FOUND};n={stem}.exe;;\
+        MINGW*|MSYS*|CYGWIN*) o=windows;a=$(uname -m);r=$(cygpath -u ${{ORCHBEE_INSTALL_DIR:-$LOCALAPPDATA/Programs/{folder}}}) || exit {PROGRAM_NOT_FOUND};n={stem}.exe;;\
         *) exit {PLATFORM_UNSUPPORTED};; esac;"
     )
 }
@@ -578,7 +574,7 @@ fn posix_store(named: bool) -> String {
 /// the program with which the remote installs the release itself, which the hub writes once it
 /// read the report, so that program and its addresses stay out of the line `cmd.exe` bounds.
 fn copy_posix(version: &str, remote: Option<&RemoteInstall>) -> String {
-    let store = posix_store(true);
+    let store = posix_store();
     let itself = if remote.is_some() {
         format!("case $o in macos|linux) read -r p || exit {PROGRAM_NOT_FOUND};eval $p;; esac;")
     } else {

@@ -491,7 +491,7 @@ nothing to adopt; a start refused before that learns of the reclaim again.
 
 A Client removing a saved machine first asks the Session to release it with
 [`workbench.machine-release`](../../schemas/workbench/README.md#machine-release), once the handshake
-lists `machine-release`, which a build for the release environment neither offers nor lists. The
+lists `machine-release`. The
 Server then reaches the machine no more while it runs: placement refuses it, and a start already
 under way serves nothing and ends what it adopted. The bindings the node's last Worker served read
 unavailable and are marked stopped by the machine, the machine is no longer named, and each
@@ -1850,11 +1850,11 @@ machines, never commits or terminal output; a change wakes every watching connec
 rereads the state once and sends a frame only when the bytes changed, so a slow Client receives the
 latest state rather than a backlog. The Server advertises the read as the `client-server`
 capability `terminal-runtime`, and names the machines only to a Client whose handshake answer lists
-`terminal-runtime-machines`, which release builds withhold; for any other Client the connection
+`terminal-runtime-machines`; for any other Client the connection
 leaves them out. It also names each Presentation whose terminal a machine stopped for good, at most
 1,024, which [remote node loss](#remote-node-loss) records on the Workbench: a change of them wakes
 the watchers and keeps the revision, and only a Client whose handshake answer lists
-`terminal-runtime-stops`, which release builds withhold as well, is sent them.
+`terminal-runtime-stops` is sent them.
 
 ## Agent start delivery
 

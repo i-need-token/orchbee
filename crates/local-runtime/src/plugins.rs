@@ -42,16 +42,12 @@ impl std::fmt::Display for PluginRegistryError {
 }
 impl std::error::Error for PluginRegistryError {}
 
-/// Gives the Session `to`, which `session create --copy` makes, the plugins `from` enables. A
-/// build whose Session settings are not live keeps one choice for every Session and copies none.
+/// Gives the Session `to`, which `session create --copy` makes, the plugins `from` enables.
 pub(crate) fn copy_session_plugins(
     root: &crate::DataRoot,
     from: &crate::SessionName,
     to: &crate::SessionName,
 ) -> std::io::Result<()> {
-    if !crate::session_settings_live() {
-        return Ok(());
-    }
     session_plugins::copy(root, from, to, || store::shared_flags(root))
 }
 

@@ -21,7 +21,6 @@ const PROCESS_LINE_BYTES = 1024 * 1024;
 
 const ProcessLineSchema = z.discriminatedUnion('kind', [
 	z.strictObject({
-		available: z.boolean(),
 		kind: z.literal('started'),
 		/** The Session the process's environment names, which the window shows until it switches. */
 		session: DesktopSessionNameSchema.nullable(),
@@ -82,7 +81,7 @@ export class DesktopSessionsProcess {
 	#attached: { readonly document: string; readonly port: MessagePortMain } | undefined;
 	#child: ChildProcessWithoutNullStreams | undefined;
 	#nextRequest = 1;
-	/** Whether the process said this build offers the switcher, while it runs. */
+	/** Whether the process said it started, while it runs. */
 	#offered = false;
 	readonly #options: DesktopSessionsProcessOptions;
 	readonly #pending = new Map<number, PendingRequest>();
@@ -99,7 +98,7 @@ export class DesktopSessionsProcess {
 		return this.#options.current() ?? this.#reported;
 	}
 
-	/** Whether this build offers the Session switcher, as the running process said. */
+	/** Whether the window offers the Session switcher: while the process runs, once it started. */
 	get offered(): boolean {
 		return this.#offered;
 	}
@@ -240,9 +239,7 @@ export class DesktopSessionsProcess {
 		switch (line.data.kind) {
 			case 'started':
 				this.#reported = line.data.session;
-				this.#offered = line.data.available;
-				// The process exits itself; until then no document is attached.
-				if (!line.data.available) this.#attached?.port.close();
+				this.#offered = true;
 				this.#options.changed();
 				return;
 			case 'sessions':

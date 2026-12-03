@@ -8,16 +8,6 @@ pub(crate) enum Withheld {
     Plugin,
     Popup,
     Channel,
-    /// `session create` and `session rename`, until each Session keeps its own settings and
-    /// saved machines in a release. A Session `session create` makes keeps its own from the start
-    /// rather than reading the copies every Session shared, so it opens only together with them.
-    SessionCreate,
-    SessionRename,
-    /// The `lent` family, while remote nodes run only in development and test builds.
-    Lent,
-    /// `tab`, `panel` and `terminal set-machine`, until a release places terminals on other
-    /// machines.
-    MachinePlacement,
 }
 
 impl Withheld {
@@ -27,10 +17,6 @@ impl Withheld {
             Self::Plugin => "plugin",
             Self::Popup => "popup",
             Self::Channel => "channel",
-            Self::SessionCreate => "session-create",
-            Self::SessionRename => "session-rename",
-            Self::Lent => "lent",
-            Self::MachinePlacement => "machine-placement",
         }
     }
 }
@@ -59,10 +45,6 @@ fn reached(words: &[&str]) -> Option<Withheld> {
         ["plugin", ..] => Some(Withheld::Plugin),
         ["popup", ..] => Some(Withheld::Popup),
         ["channel", ..] => Some(Withheld::Channel),
-        ["session", "create", ..] => Some(Withheld::SessionCreate),
-        ["session", "rename", ..] => Some(Withheld::SessionRename),
-        ["lent", ..] => Some(Withheld::Lent),
-        ["tab" | "panel" | "terminal", "set-machine", ..] => Some(Withheld::MachinePlacement),
         _ => None,
     }
 }

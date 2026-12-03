@@ -2,9 +2,7 @@
 //! by the registry conformance test, and this build's development fingerprints, which `build.rs`
 //! computes from the registry's input directories.
 
-use crate::{
-    CapabilityName, CapabilitySet, ContractName, EnvironmentName, Fingerprint, GenerationRange,
-};
+use crate::{CapabilityName, CapabilitySet, ContractName, Fingerprint, GenerationRange};
 
 include!(concat!(env!("OUT_DIR"), "/fingerprints.rs"));
 
@@ -46,13 +44,11 @@ pub const COMPATIBILITY_WINDOW: &str = "compatibility-window";
 pub const TERMINAL_RUNTIME: &str = "terminal-runtime";
 /// The `client-server` capability before a Server's `workbench.terminal-runtime` answers name each
 /// machine whose remote node serves none of the Session's terminals there now, with why. A Client
-/// without it reads the Session's state alone. As for [`NODE`], a build for the release
-/// environment neither offers nor lists it.
+/// without it reads the Session's state alone.
 pub const TERMINAL_RUNTIME_MACHINES: &str = "terminal-runtime-machines";
 /// The `client-server` capability before a Server's `workbench.terminal-runtime` answers name each
 /// Presentation whose terminal a machine stopped for good, such as one whose remote node that
-/// machine's person reclaimed. A Client without it reads the runtime without them. As for
-/// [`NODE`], a build for the release environment neither offers nor lists it.
+/// machine's person reclaimed. A Client without it reads the runtime without them.
 pub const TERMINAL_RUNTIME_STOPS: &str = "terminal-runtime-stops";
 /// The `client-server` capability before a Client may send `workbench.update-check`, which asks the
 /// Session Server to run its automatic-update job now. A Client shows Check for updates as
@@ -112,21 +108,17 @@ pub const TERMINAL_LIMIT_REACHED: &str = "terminal-limit-reached";
 /// The `client-server` capability before a Server may refuse a terminal create with
 /// `machine-disconnected`, when a person disconnected the machine whose remote node would run
 /// it. A Client without it reads `no-compatible-worker` for that refusal, as its own release did.
-/// Remote nodes are unfinished, so a build for the release environment neither offers nor lists
-/// it.
 pub const MACHINE_DISCONNECTED: &str = "machine-disconnected";
 /// The `client-server` capability before a Client may name the machine a new Tab, split or child
 /// terminal runs on with launch option `machine`, `local` for this computer, or change the machine a
 /// Workspace, Tab or terminal uses with `workspace.set-machine`, the `tabs.configure` operation
 /// `set-machine`, or `panel.set-machine` and `panel.set-machine-if-idle`: a Server without it
-/// refuses the option there, as a Workspace launch alone took it, and has no such actions. As for
-/// [`NODE`], a build for the release environment neither offers nor lists it.
+/// refuses the option there, as a Workspace launch alone took it, and has no such actions.
 pub const MACHINE_PLACEMENT: &str = "machine-placement";
 
 /// The `client-server` capability before a Client may send `workbench.machine-release`, which asks
 /// the Session to end its terminals on a saved machine and reach that machine no more before the
-/// Client removes it. A Client whose Server lacks it removes the machine without asking. As for
-/// [`NODE`], a build for the release environment neither offers nor lists it.
+/// Client removes it. A Client whose Server lacks it removes the machine without asking.
 pub const MACHINE_RELEASE: &str = "machine-release";
 
 /// The `client-server` capability before a Client may read or change how a Server answers an
@@ -179,22 +171,18 @@ pub const CATALOG_PARTS: &str = "catalog-parts";
 
 /// The `machine-hub` and `machine-link` capability before a client may open a `node` channel to a
 /// Machine, and the hub a `node` channel to its helper, which carries the connection between a
-/// Session's Server and the Worker of its remote node on that machine. Remote nodes are unfinished,
-/// so a build for the release environment neither offers nor lists it.
+/// Session's Server and the Worker of its remote node on that machine.
 pub const NODE: &str = "node";
 
 /// The `machine-hub` capability before a client names its local Session in `attach`, and the hub
 /// gives the connection only that Session's catalog. A hub without it serves one catalog to every
-/// client; a client without it belongs to `default`. Per-Session saved machines are unfinished, so
-/// a build for the release environment neither offers nor lists it, and its Sessions share one
-/// catalog.
+/// client; a client without it belongs to `default`.
 pub const SESSIONS: &str = "sessions";
 
 /// The `machine-hub` and `machine-link` capability before the hub may install this computer's
 /// release on a remote machine: a client consents with `connect` member `install` and reads the
 /// `installing` state, the offer and the transfer, and the hub opens the link's `install` channel
-/// to a helper that reports whether it can install. A peer without it never sees an offer. Remote
-/// installation is unfinished, so a build for the release environment neither offers nor lists it.
+/// to a helper that reports whether it can install. A peer without it never sees an offer.
 pub const INSTALL: &str = "install";
 
 /// The `worker-host` capability before a Worker may ask a Host to run a program without a terminal,
@@ -325,29 +313,6 @@ impl ConnectionKind {
             Self::Keeper => &[PROGRAMS, PTY, RECOVERY, REEXEC],
         };
         capability_set(names)
-    }
-
-    /// The capability names this build offers and accepts in `environment`: [`Self::capabilities`]
-    /// less [`INSTALL`], [`MACHINE_DISCONNECTED`], [`MACHINE_PLACEMENT`], [`MACHINE_RELEASE`],
-    /// [`NODE`], [`SESSIONS`], [`TERMINAL_RUNTIME_MACHINES`] and [`TERMINAL_RUNTIME_STOPS`] in the
-    /// release environment, whose remote installation, remote nodes and per-Session saved machines
-    /// are unfinished.
-    #[must_use]
-    pub fn capabilities_in(self, environment: &EnvironmentName) -> CapabilitySet {
-        let capabilities = self.capabilities();
-        if environment.is_release() {
-            capabilities
-                .without(INSTALL)
-                .without(MACHINE_DISCONNECTED)
-                .without(MACHINE_PLACEMENT)
-                .without(MACHINE_RELEASE)
-                .without(NODE)
-                .without(SESSIONS)
-                .without(TERMINAL_RUNTIME_MACHINES)
-                .without(TERMINAL_RUNTIME_STOPS)
-        } else {
-            capabilities
-        }
     }
 
     /// Every capability name the registry declares for this connection, including names this

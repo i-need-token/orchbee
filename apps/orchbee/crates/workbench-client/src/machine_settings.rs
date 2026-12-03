@@ -25,8 +25,7 @@ pub struct Facts {
     pub outcome: Option<Outcome>,
     /// The machine the person just added from Settings, which the list focuses once.
     pub added: Option<String>,
-    /// The terminals other computers' Sessions run on this computer, in [`Lent::order`]; none in a
-    /// release build, which runs no such terminals.
+    /// The terminals other computers' Sessions run on this computer, in [`Lent::order`].
     pub lent: Vec<Lent>,
 }
 
@@ -230,7 +229,7 @@ pub enum Request {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Release {
     /// Not asked: the page's request before the interface asks, or one whose Session cannot release
-    /// a machine, as a release build's.
+    /// a machine, as an earlier release's.
     Unasked,
     /// The Session released the machine; `ended` says whether none of its terminals runs there any
     /// more.

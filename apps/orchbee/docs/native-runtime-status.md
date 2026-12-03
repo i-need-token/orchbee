@@ -36,7 +36,7 @@ When the Session's handshake answer lists `terminal-runtime`, `status` also read
 [terminal-runtime state](../../../schemas/workbench/README.md#session-terminal-runtime-reads) on the
 snapshot's connection: text adds a Terminals line (Ready, Reconnecting… or Can't reconnect) and the
 document `result.terminalRuntime`. When that state names machines whose remote node serves none of
-the Session's terminals, which it does only in development and test builds, text adds a Machine line
+the Session's terminals, text adds a Machine line
 for each, with the label the Session's saved machines give it, or its ID, and its state
 (Reconnecting…, Disconnected or Can't reconnect), and `result.terminalMachines` lists them, empty
 while none is named.

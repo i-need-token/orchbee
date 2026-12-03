@@ -80,7 +80,7 @@ Main keeps the latest report across document replacement. A Session that ends re
 `desktop-background-lifecycle.ts` holds the model: the window as `absent`, `shown`, or `hidden`; the
 application as running, `quitting`, or `session-ending`; Quit All as `idle`, `confirming`,
 `asking`, `stopping`, or `failed` with its reason; the latest summary; whether the one-time notice
-has been shown; where the build offers the Session switcher, the window's Session and whether the
+has been shown; where the window offers the Session switcher, the window's Session and whether the
 window shows that Session after a Quit All stopped it; and the platform's release, what ends a
 hidden window that nothing is left to reopen for (`quit` on Windows and Linux, `close-window` on
 macOS). `transitionDesktopBackground` applies
@@ -118,7 +118,7 @@ icon on Windows, the menu-bar icon on macOS and the panel icon on Linux.
   way, and an item that is not offered is left out rather than disabled.
 - When the last terminal ends while the window is hidden, Desktop quits, unless a Quit All is
   stopping the Session, which ends every terminal before it completes, or has failed, or, where the
-  build offers the Session switcher, the window shows the Session a Quit All stopped.
+  window offers the Session switcher, the window shows the Session a Quit All stopped.
 - The first hide shows a notice: from the icon on Windows, which withholds it during Do Not
   Disturb, and as a notification on Linux. Only a notice the system reports as shown is recorded in
   `internal/state/desktop-tray.json`, so a withheld one is shown at a later hide. Each distribution profile records its own.
@@ -138,7 +138,7 @@ icon on Windows, the menu-bar icon on macOS and the panel icon on Linux.
   only once a stopped receipt proves the stop, which also ends every Client, an attached TUI
   included. A stop that was refused, never sent, failed, or not proven within 75 seconds shows the
   window with the reason in plain words, records the reason in the diagnostic log, and nothing
-  quits. Where the build offers the Session switcher, the dialog is titled Stop Session?, its body
+  quits. Where the window offers the Session switcher, the dialog is titled Stop Session?, its body
   leaves out terminal windows, whose TUI stays on its stopped page, and its button is Stop; a proven
   stop ends only that Session: Desktop, the icon and the window stay, shown or hidden, the window
   showing the stopped Session, whose page keeps the other Sessions' notifications, until that

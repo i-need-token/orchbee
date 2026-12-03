@@ -839,7 +839,6 @@ impl Machine {
                 if install::lacking(&failure)
                     && attempt.install.is_none()
                     && self.offer.is_none()
-                    && super::sources::copies()
                     && self.waiters.iter().any(|waiter| waiter.install)
                 {
                     attempt.refused = Some(failure);
@@ -969,9 +968,9 @@ impl Machine {
         self.fail(carrier, failure, cx)
     }
 
-    /// Outside the release environment the launch line of `carrier`, the latest, reports the
-    /// remote system on standard error before it runs anything, so a Machine whose helper never
-    /// answered still knows the release to offer.
+    /// The launch line of `carrier`, the latest, reports the remote system on standard error
+    /// before it runs anything, so a Machine whose helper never answered still knows the release to
+    /// offer.
     fn learn(&mut self, carrier: u64, end: &End, cx: &Context<'_>) {
         let End::Exited { stderr, .. } = end else {
             return;

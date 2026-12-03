@@ -164,8 +164,6 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         help: None,
         apply: |_, _, _| Ok(()),
     },
-    // A release build parses `--install` and refuses it as not yet available until remote
-    // installation is complete; discovery leaves it out there.
     OptionSpec {
         spelling: "--install",
         values: &[],
