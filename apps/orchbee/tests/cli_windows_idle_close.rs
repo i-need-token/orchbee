@@ -716,7 +716,7 @@ fn a_child_terminal_started_from_the_pane_menu_confirms_only_its_own_close() {
     click_label(&mut driver, "New child terminal");
     driver.await_screen("the selected child and its prompt", |screen| {
         let title = screen.lines().next().unwrap_or_default();
-        title.contains("[2/2]") && screen.contains("PS ")
+        title.contains("[1/1]") && screen.contains("PS ")
     });
     let current = driver.tabs("child menu");
     let children = current[0]["root"]["childPresentations"].as_array().unwrap();
@@ -728,7 +728,7 @@ fn a_child_terminal_started_from_the_pane_menu_confirms_only_its_own_close() {
     });
 
     let close_child = |driver: &mut Driver| {
-        click_label(driver, "[2/2]");
+        click_label(driver, "[1/1]");
         click_label(driver, "Close child terminal…");
     };
     close_child(&mut driver);
@@ -739,7 +739,7 @@ fn a_child_terminal_started_from_the_pane_menu_confirms_only_its_own_close() {
     driver.control.input(b"\r");
     driver.await_screen("the main terminal after the child closes", |screen| {
         let title = screen.lines().next().unwrap_or_default();
-        !title.contains("[2/2]") && screen.contains("PS ")
+        !title.contains("[1/1]") && screen.contains("PS ")
     });
     let finished = driver.tabs("child menu");
     assert_eq!(finished.len(), 1, "{finished:?}");

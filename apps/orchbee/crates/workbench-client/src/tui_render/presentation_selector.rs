@@ -15,6 +15,22 @@ use crate::tui_hit_map::{
 };
 use crate::workbench_projection::ClientPanel;
 
+/// The count a Panel with child terminals shows: the shown child's place among them, or `-` while
+/// the Panel shows its main terminal, as the GUI's bottom bar fills the shown child's item and no
+/// item while its drawer is collapsed.
+pub(super) fn count(panel: &ClientPanel, native: &WorkbenchClientView<'_>) -> Option<String> {
+    let children = panel
+        .presentation_count()
+        .checked_sub(1)
+        .filter(|children| *children > 0)?;
+    let selected =
+        panel.presentation_index(native.selected_presentation(panel).presentation_id())?;
+    Some(match selected {
+        0 => format!("[-/{children}]"),
+        child => format!("[{child}/{children}]"),
+    })
+}
+
 pub(super) struct PresentationSelector {
     pub(super) area: Rect,
     count: String,
@@ -41,7 +57,7 @@ impl PresentationSelector {
         }
         let selected =
             panel.presentation_index(native.selected_presentation(panel).presentation_id())?;
-        let count = format!("[{}/{}]", selected + 1, panel.presentation_count());
+        let count = count(panel, native)?;
         let count_width = u16::try_from(display_width(&count)).ok()?;
         // Leading gap, two complete three-cell actions, and the spaces around
         // the count are all reserved before any selector cell is painted.
@@ -89,13 +105,10 @@ impl PresentationSelector {
         panel: &ClientPanel,
         native: &WorkbenchClientView<'_>,
     ) -> Option<(Rect, String)> {
-        let total = panel.presentation_count();
-        if total < 2 || native.retirement().is_some() {
+        if native.retirement().is_some() {
             return None;
         }
-        let position =
-            panel.presentation_index(native.selected_presentation(panel).presentation_id())? + 1;
-        let count = format!(" [{position}/{total}] ");
+        let count = format!(" {} ", count(panel, native)?);
         let width = u16::try_from(display_width(&count)).ok()?;
         if strip.height == 0 || strip.width.checked_sub(width)? < 12 {
             return None;

@@ -283,7 +283,7 @@ pub(super) fn paint(
 }
 
 /// A Panel names its primary Presentation by the Tab rule. Without room for the selector, the
-/// displayed member still shows its position alongside that name.
+/// selector's count still follows that name.
 fn name(
     panel: &crate::workbench_projection::ClientPanel,
     native: &WorkbenchClientView<'_>,
@@ -305,12 +305,8 @@ fn name(
     };
     let name = super::panel_reports::title(&label, native.panel_report(panel), separator);
 
-    if selector || panel.presentation_count() < 2 {
-        return name;
+    match super::presentation_selector::count(panel, native).filter(|_| !selector) {
+        Some(count) => format!("{name} {count}"),
+        None => name,
     }
-    let position = panel
-        .presentation_index(presentation.presentation_id())
-        .unwrap_or(0)
-        + 1;
-    format!("{name} [{position}/{}]", panel.presentation_count())
 }

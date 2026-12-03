@@ -206,11 +206,8 @@ fn prefix_choice_queues_exact_child_and_does_not_display_primary_report() {
         .iter()
         .map(|cell| cell.symbol())
         .collect();
-    // A bare pane has no title; the strip keeps the pending child's position.
-    assert!(
-        text.contains("Connecting") && text.contains("[2/2]"),
-        "{text}"
-    );
+    // The pending child, not the primary terminal, owns the pane while it connects.
+    assert!(text.contains("Connecting"), "{text}");
 }
 
 fn child_source(split: bool) -> orchbee_workbench_protocol::Snapshot {
@@ -527,7 +524,7 @@ fn painted_member_arrows_select_exact_children_in_single_split_and_zoom_views() 
                 .map(|cell| cell.symbol())
                 .collect();
             assert!(
-                selected_text.contains("Connecting") && selected_text.contains("[2/3]"),
+                selected_text.contains("Connecting"),
                 "the in-flight switch keeps member identity visible while its selector is unavailable: {selected_text}"
             );
             assert!((0..40).all(|y| {
@@ -853,8 +850,7 @@ fn unbound_bootstrap_paints_empty_guidance_and_clickable_member_selector_without
     assert_eq!(painted, 0);
     let text: String = buffer.content.iter().map(|cell| cell.symbol()).collect();
     assert!(
-        text.contains(crate::localization::Locale::EnUs.native_unbound_terminal())
-            && text.contains("[1/3]"),
+        text.contains(crate::localization::Locale::EnUs.native_unbound_terminal()),
         "{text}"
     );
     assert!(

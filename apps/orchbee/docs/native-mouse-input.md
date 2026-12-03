@@ -604,7 +604,8 @@ The right button belongs to the Client in every Panel. A fresh unmodified right 
 
 When the Session is ready or has selected an unbound terminal, a Panel with children shows
 `[<] [position/count] [>]` at the end of its border title, or in the top strip for a bare Panel.
-Each arrow has a three-cell target. The count opens a list of the Panel's child terminals in
+The count is the Panel's child terminals and the position the shown child's place among them, `-`
+while the Panel shows its main terminal. Each arrow has a three-cell target. The count opens a list of the Panel's child terminals in
 canonical order, with their names, Agent states, unread activity and the shown child marked;
 choosing the shown child returns to the main terminal. For the focused Panel the list then offers
 New child terminal and Start in new child terminal ▸ as a group, and Close child terminal while a
