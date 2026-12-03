@@ -99,6 +99,47 @@ fn frame(stream: &mut LocalStream, sequence: u64, ready: bool, command: Option<(
     reply(stream, &req, TerminalViewerOutcome::FeedbackAccepted {});
 }
 
+/// The Host's process record for the attached terminal, read through the same viewer after the
+/// readiness check: it launched managed PowerShell, so `--wait` types PowerShell's run prefix.
+fn launched_shell(stream: &mut LocalStream, viewer: &ViewerId) {
+    let route = obtp::inspect_terminal_frame_route(FRAME).unwrap();
+    let req = request(stream);
+    assert!(matches!(
+        req.action(),
+        TerminalViewerAction::ReadProcessInfo { attachment_id } if attachment_id == viewer
+    ));
+    let control = obtp::encode_process_info_control(&obtp::ProcessInfoControl::ProcessInfo(
+        obtp::TerminalProcessInfo {
+            attachment_id: route.attachment_id,
+            terminal_id: obtp::TerminalId::from_bytes([7; 16]).unwrap(),
+            root_pid: 10,
+            processes: vec![obtp::TerminalProcess {
+                pid: 10,
+                parent_pid: None,
+                creation_time: 10,
+                console: obtp::TerminalProcessConsole::Attached,
+                image: Some("pwsh.exe".into()),
+                command_line: Some("pwsh.exe".into()),
+                current_directory: Some("C:\\".into()),
+            }],
+            launch_kind: Some(obtp::TerminalLaunchKind::ManagedPowershell),
+        },
+    ))
+    .unwrap();
+    let record = obtp::encode_transport_envelope(&obtp::Envelope {
+        protocol: obtp::CURRENT_PROTOCOL_VERSION,
+        role: obtp::MessageRole::Response,
+        kind: control.kind,
+        optional_message: false,
+        payload_encoding: obtp::PayloadEncoding::ControlJson,
+        correlation_id: Some(obtp::CorrelationId::from_bytes([9; 16]).unwrap()),
+        host_epoch: Some(route.host_epoch),
+        payload: &control.payload,
+    })
+    .unwrap();
+    reply(stream, &req, TerminalViewerOutcome::Record(record));
+}
+
 fn detach(stream: &mut LocalStream, viewer: &ViewerId) {
     let req = request(stream);
     assert!(
@@ -126,6 +167,7 @@ fn correlated_wait_ignores_old_completion_and_keeps_the_single_submission() {
                 true,
                 Some(("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 0)),
             );
+            launched_shell(&mut stream, &viewer);
             let ClientMessage::TerminalSend(req) = read_client_message(&mut stream).unwrap() else {
                 panic!("exactly one paste/Enter request")
             };
