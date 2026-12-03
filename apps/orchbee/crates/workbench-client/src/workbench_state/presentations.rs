@@ -89,8 +89,58 @@ impl WorkbenchClientState {
         self.pane_by_panel(panel.panel_id())
             .and_then(|record| panel.bound_presentation(record.binding()))
             .unwrap_or_else(|| {
-                self.navigation_memory
-                    .presentation(self.cache.location(), panel)
+                let remembered = self
+                    .navigation_memory
+                    .presentation(self.cache.location(), panel);
+                if self.child_leaving(panel, remembered) {
+                    panel.primary()
+                } else {
+                    remembered
+                }
+            })
+    }
+
+    /// Whether `member` is a child terminal leaving `panel` with the close the Server accepted. As a
+    /// closing Tab leaves the strip, the child leaves its Panel's count, list and member keys from
+    /// that acceptance, and a Panel that shows it shows its main terminal instead; a close that
+    /// stops shows it again with its report, and the publication that removes it ends its follow.
+    pub(crate) fn child_leaving(&self, panel: &ClientPanel, member: &ClientPresentation) -> bool {
+        member.presentation_id() != panel.presentation_id()
+            && self
+                .close
+                .child_leaving(panel.panel_id(), member.presentation_id())
+    }
+
+    /// The terminals of `panel` this Client lists, in canonical order: its main terminal and each
+    /// child terminal but those leaving, unless the Panel still shows one.
+    pub(crate) fn listed_members<'p>(&self, panel: &'p ClientPanel) -> Vec<&'p ClientPresentation> {
+        let shown = self.selected_presentation(panel).presentation_id();
+        panel
+            .presentations()
+            .filter(|member| {
+                member.presentation_id() == shown || !self.child_leaving(panel, member)
+            })
+            .collect()
+    }
+
+    /// A Panel of the active Tab that still shows a child terminal leaving with its accepted close,
+    /// the focused Panel first, with that Panel's main terminal, which it shows instead.
+    pub(crate) fn leaving_child_shown(
+        &self,
+    ) -> Option<(usize, WorkbenchPanelId, TerminalPresentationId)> {
+        let active = self.active()?;
+        let tab = self.cache.tabs().get(active.index())?;
+        let focused = active.panel_index();
+        std::iter::once(focused)
+            .chain((0..tab.panel_count()).filter(|index| *index != focused))
+            .filter_map(|index| tab.panel(index))
+            .find(|panel| self.child_leaving(panel, self.selected_presentation(panel)))
+            .map(|panel| {
+                (
+                    active.index(),
+                    panel.panel_id().clone(),
+                    panel.presentation_id().clone(),
+                )
             })
     }
 
@@ -193,6 +243,9 @@ impl WorkbenchClientState {
         let panel_index = tab.panel_index(panel_id)?;
         let panel = tab.panel(panel_index)?;
         let member = panel.presentation(panel.presentation_index(presentation_id)?)?;
+        if self.child_leaving(panel, member) {
+            return None;
+        }
         let binding = member.binding().cloned();
         let provenance = self.member_provenance(tab_index, panel, member);
         let key = AttachmentKey::new(generation, tab.tab_id().clone());
@@ -213,12 +266,15 @@ impl WorkbenchClientState {
             .tabs()
             .get(active.index())?
             .panel(active.panel_index())?;
-        let count = panel.presentation_count();
-        if count == 1 {
+        let members = self.listed_members(panel);
+        let count = members.len();
+        if count < 2 {
             return None;
         }
-        let current =
-            panel.presentation_index(self.selected_presentation(panel).presentation_id())?;
+        let shown = self.selected_presentation(panel).presentation_id();
+        let current = members
+            .iter()
+            .position(|member| member.presentation_id() == shown)?;
         let next = if forward {
             (current + 1) % count
         } else {
@@ -227,7 +283,7 @@ impl WorkbenchClientState {
         Some((
             active.index(),
             panel.panel_id().clone(),
-            panel.presentation(next)?.presentation_id().clone(),
+            members.get(next)?.presentation_id().clone(),
         ))
     }
 }

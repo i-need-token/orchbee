@@ -4479,6 +4479,15 @@ impl<'a> WorkbenchClientView<'a> {
     ) -> &'a crate::workbench_projection::ClientPresentation {
         self.state.selected_presentation(panel)
     }
+
+    /// The terminals of `panel` this Client lists: its main terminal and each child terminal but
+    /// those leaving with their accepted closes.
+    pub(crate) fn listed_members(
+        &self,
+        panel: &'a crate::workbench_projection::ClientPanel,
+    ) -> Vec<&'a crate::workbench_projection::ClientPresentation> {
+        self.state.listed_members(panel)
+    }
     pub(crate) const fn phase(&self) -> ClientPhaseKind {
         self.state.phase_kind()
     }

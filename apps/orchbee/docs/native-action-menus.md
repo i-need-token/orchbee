@@ -62,7 +62,9 @@ offers **Close child terminal**, which resolves that exact child before it asks.
 run and the Session has saved another machine, Change machine ▸ for the row's terminal stands just
 before the close rows of each of these rows, as [machines.md](machines.md#change-machine) describes. Session support
 for scoped child actions gates both starting an Agent in a child and closing an individual child.
-The confirmation is scoped to the child, and the main terminal appears when the shown child closes.
+The confirmation is scoped to the child, and once the Server accepts the close the child leaves its
+Panel and a Panel that showed it shows its main terminal, as the
+[Panel lifecycle](native-panel-lifecycle.md#state-and-transition-contract) sets out.
 
 Allow confirmations opens beside the row without moving focus and lists Off, This Agent only and Always for the Agent's type, with a check on the choice the Server reports; the check moves when the Server's row does. `Ctrl+b y` and the global menu's Allow confirmations row open the same answers under an "Allow confirmations" heading for the Agent in view: the focused Panel's, else another the active Tab shows. While the Server offers to answer that Agent's confirmations, they list This Agent only, Always for the Agent's type and No instead, with no check; No ends the offers for every Agent. The key has no `[keys]` name, the global row shows only while there is such an Agent, and a menu whose Agent's row leaves closes. The rest of a pasted packet after `Ctrl+b y` reaches no terminal.
 

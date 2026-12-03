@@ -271,7 +271,7 @@ fn action_availability(
                 .cache()
                 .tab_index(pane.anchor().tab_id())
                 .and_then(|index| state.cache().tabs()[index].panel_by_id(pane.pane().panel()))
-                .is_none_or(|panel| panel.presentation_count() < 2),
+                .is_none_or(|panel| state.listed_members(panel).len() < 2),
             MenuAction::ChildTerminalChoices if !facts.child_choices => true,
             MenuAction::ChildTerminalCreation | MenuAction::ChildTerminalChoices
                 if state
@@ -341,7 +341,9 @@ fn action_availability(
         });
         match (action.clone(), panel) {
             (MenuAction::PanelTerminals, panel)
-                if panel.is_none_or(|panel| panel.presentation_count() < 2) =>
+                if panel.is_none_or(|panel| {
+                    state.is_none_or(|state| state.listed_members(panel).len() < 2)
+                }) =>
             {
                 return ActionAvailability::Hidden;
             }
@@ -363,7 +365,7 @@ fn action_availability(
             }
             // The keys walk the main terminal and its child terminals, so one alone has no other.
             (MenuAction::NextChildTerminal | MenuAction::PreviousChildTerminal, Some(panel))
-                if panel.presentation_count() < 2 =>
+                if state.is_none_or(|state| state.listed_members(panel).len() < 2) =>
             {
                 return ActionAvailability::Disabled(MenuUnavailable::NoChildTerminals);
             }
@@ -1209,8 +1211,9 @@ impl WorkbenchClientUi {
             let view = self.view();
             // The child terminals alone, as the GUI's bottom bar lists them; the main terminal is
             // what the Panel shows with none of them.
-            actions = panel
-                .presentations()
+            actions = view
+                .listed_members(panel)
+                .into_iter()
                 .filter(|member| member.presentation_id() != panel.presentation_id())
                 .map(|member| {
                     let presentation = member.presentation_id().clone();

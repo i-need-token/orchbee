@@ -17,14 +17,17 @@ use crate::workbench_projection::ClientPanel;
 
 /// The count a Panel with child terminals shows: the shown child's place among them, or `-` while
 /// the Panel shows its main terminal, as the GUI's bottom bar fills the shown child's item and no
-/// item while its drawer is collapsed.
+/// item while its drawer is collapsed. A child leaving with its accepted close is not counted.
 pub(super) fn count(panel: &ClientPanel, native: &WorkbenchClientView<'_>) -> Option<String> {
-    let children = panel
-        .presentation_count()
+    let members = native.listed_members(panel);
+    let children = members
+        .len()
         .checked_sub(1)
         .filter(|children| *children > 0)?;
-    let selected =
-        panel.presentation_index(native.selected_presentation(panel).presentation_id())?;
+    let shown = native.selected_presentation(panel).presentation_id();
+    let selected = members
+        .iter()
+        .position(|member| member.presentation_id() == shown)?;
     Some(match selected {
         0 => format!("[-/{children}]"),
         child => format!("[{child}/{children}]"),
@@ -45,8 +48,9 @@ impl PresentationSelector {
         panel: &ClientPanel,
         native: &WorkbenchClientView<'_>,
     ) -> Option<Self> {
+        let members = native.listed_members(panel);
         if header.is_empty()
-            || panel.presentation_count() < 2
+            || members.len() < 2
             || !matches!(
                 native.phase(),
                 DisplayPhase::Ready | DisplayPhase::SelectedWithoutAttachment
@@ -55,8 +59,10 @@ impl PresentationSelector {
         {
             return None;
         }
-        let selected =
-            panel.presentation_index(native.selected_presentation(panel).presentation_id())?;
+        let shown = native.selected_presentation(panel).presentation_id();
+        let selected = members
+            .iter()
+            .position(|member| member.presentation_id() == shown)?;
         let count = count(panel, native)?;
         let count_width = u16::try_from(display_width(&count)).ok()?;
         // Leading gap, two complete three-cell actions, and the spaces around
@@ -81,20 +87,22 @@ impl PresentationSelector {
         {
             return None;
         }
-        let total = panel.presentation_count();
+        // The arrows walk the listed terminals, which leave out a child leaving with its close.
+        let total = members.len();
+        let current = native.drawn_presentation_target(panel, panel.presentation_index(shown)?)?;
+        let previous = current.showing(
+            members
+                .get((selected + total - 1) % total)?
+                .presentation_id(),
+        );
+        let next = current.showing(members.get((selected + 1) % total)?.presentation_id());
         Some(Self {
             area,
             count,
             count_area,
-            current: native.drawn_presentation_target(panel, selected)?,
-            previous: (
-                previous_area,
-                native.drawn_presentation_target(panel, (selected + total - 1) % total)?,
-            ),
-            next: (
-                next_area,
-                native.drawn_presentation_target(panel, (selected + 1) % total)?,
-            ),
+            current,
+            previous: (previous_area, previous),
+            next: (next_area, next),
         })
     }
 

@@ -492,6 +492,22 @@ impl CloseState {
         self.set_leaving(tab_id) || self.records.iter().any(|record| record.leaving(tab_id))
     }
 
+    /// Whether this child terminal is leaving its Panel: the Server accepted its close, which is
+    /// progressing normally. A close that stops shows the child again with its report.
+    pub(super) fn child_leaving(
+        &self,
+        panel_id: &WorkbenchPanelId,
+        child: &orchbee_workbench_protocol::TerminalPresentationId,
+    ) -> bool {
+        self.records.iter().any(|record| {
+            let target = &record.selection.target;
+            target.panel_id.as_ref() == Some(panel_id)
+                && target.child.as_ref() == Some(child)
+                && record.operation.is_some()
+                && !record.stopped()
+        })
+    }
+
     /// Whether the Server accepted the close of this leaving Tab, so the selection may move off it.
     pub(crate) fn tab_close_accepted(&self, tab_id: &WorkbenchTabId) -> bool {
         self.set_leaving(tab_id)

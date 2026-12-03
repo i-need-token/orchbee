@@ -2397,8 +2397,10 @@ impl WorkbenchClientUi {
             changed |= self.drive_terminal_runtime();
             // A lost focused viewer re-attaches before a background read can take the slot.
             changed |= self.drive_viewer_recovery(&mailbox);
-            // So does the selection leaving a Tab whose close the Server accepted.
+            // So does the selection leaving a Tab whose close the Server accepted, and a Panel
+            // leaving a child terminal whose close it accepted.
             changed |= self.follow_leaving_selection(&mailbox);
+            changed |= self.follow_leaving_child();
             if crate::tui_composition::project_capture(client_capture, self.capture_claims())
                 .is_none()
             {

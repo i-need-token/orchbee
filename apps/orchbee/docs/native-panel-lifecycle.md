@@ -129,6 +129,17 @@ re-closed Tab does. Which Panel is last follows the cached canonical tree: while
 other Panels of the Tab are still leaving, the Server closes the last drawn one as a Panel too, and
 the Tab leaves with all of them as above.
 
+The accepted close of one child terminal is followed the same way, by its operation, and the child
+leaves its Panel at once, as in the GUI: from that acceptance it leaves the Panel's count, its list
+of child terminals and the member keys and arrows, and a Panel of the active Tab that shows it shows
+its main terminal instead, through the ordinary member switch, which takes its
+[drawer](tui-shell-layout.md#child-terminal-drawer) away and gives that Panel the keyboard. A switch
+that cannot start yet starts at a later tick while the close is on its way, and a Panel of another
+Tab that would return to the child returns to its main terminal. A close that stops lists the child
+again, with its report naming it, while its Panel keeps showing its main terminal; closed again, it
+stays listed until a read finds the close `closing` again. The publication that removes the child
+ends its follow.
+
 ## Invariants and temporal rules
 
 The single-operation implementation contract requires one selected attachment per operation; exact request/serial/baseline correlation; structural exclusion while a panel flight freezes its baseline; and retention of every known committed fact. Invalid grafts must not apply. A legal superseding leaf removal repairs membership instead of fabricating divergence.

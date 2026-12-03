@@ -140,6 +140,25 @@ impl WorkbenchClientUi {
         self.select_presentation_with_host(index, panel, presentation, None)
     }
 
+    /// Shows the main terminal of a Panel whose shown child terminal is leaving with the close the
+    /// Server accepted, in the tick that applies the acceptance, as the selection follows a leaving
+    /// Tab: the child's drawer goes at once and the keyboard returns to that Panel's main terminal.
+    /// A refused admission reports nothing, and a later tick tries again while the close is on its
+    /// way.
+    pub(super) fn follow_leaving_child(&mut self) -> bool {
+        if self.retirement_failure.is_some() {
+            return false;
+        }
+        let Some((index, panel, main)) = self
+            .state
+            .as_ref()
+            .and_then(|state| state.leaving_child_shown())
+        else {
+            return false;
+        };
+        self.select_presentation(index, &panel, &main)
+    }
+
     pub(super) fn select_presentation_with_host(
         &mut self,
         index: usize,
@@ -255,6 +274,18 @@ impl<'a> WorkbenchClientView<'a> {
         self.state.as_ref().map_or_else(
             || panel.primary(),
             |state| state.selected_presentation(panel),
+        )
+    }
+
+    /// The terminals of `panel` this Client lists, in canonical order: its main terminal and each
+    /// child terminal but those leaving with their accepted closes.
+    pub(crate) fn listed_members(
+        &self,
+        panel: &'a super::super::ClientPanel,
+    ) -> Vec<&'a super::super::ClientPresentation> {
+        self.state.as_ref().map_or_else(
+            || panel.presentations().collect(),
+            |state| state.listed_members(panel),
         )
     }
 }
