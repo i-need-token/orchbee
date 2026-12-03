@@ -14,6 +14,7 @@ import * as React from 'react';
 
 import {
 	INITIAL_KEYBOARD_SHORTCUT_SEARCH_STATE,
+	defaultKeyboardShortcutBindings,
 	formatKeyboardShortcutActionName,
 	isKeyboardShortcutId,
 	keyboardShortcutSearchQueryValue,
@@ -42,8 +43,9 @@ interface KeyboardShortcutSettingsRowView {
 	readonly description: string | null;
 	readonly error: string | null;
 	/**
-	 * Says which configured command runs this shortcut's default keys instead of it, or which wider
-	 * shortcut's keys this one takes while focus is inside its scope.
+	 * Says which shortcut the person set, or which configured command, runs this shortcut's default
+	 * keys instead of it; whose default keys this one took; or which wider shortcut's keys this one
+	 * takes while focus is inside its scope.
 	 */
 	readonly note: string | null;
 	readonly recording: boolean;
@@ -250,8 +252,46 @@ export function useKeyboardShortcutSettingsView({
 			scope: scopeNameFor(declaration.scope),
 		};
 	};
+	const listed = new Set<KeyboardShortcutAnyId>(
+		[...controller.declarations, ...controller.scopedDeclarations].map(
+			(declaration) => declaration.shortcutId,
+		),
+	);
+	// The defaults that gave their keys to a shortcut the person set, with it, both listed here.
+	const yields = [...snapshot.yields].filter(
+		([yielded, holder]) => listed.has(yielded) && listed.has(holder),
+	);
+	const holders = new Map(yields);
+	const firstYielded = new Map<KeyboardShortcutAnyId, KeyboardShortcutAnyId>();
+	for (const [yielded, holder] of yields) {
+		if (!firstYielded.has(holder)) firstYielded.set(holder, yielded);
+	}
+	/** Which shortcut the person set holds this default's keys, or whose default keys this one took. */
+	const precedenceNote = (shortcutId: KeyboardShortcutAnyId, chord: string): string | null => {
+		const holder = holders.get(shortcutId);
+		if (holder !== undefined) {
+			const other = describeShortcut(holder);
+			return other === null
+				? null
+				: intl.formatMessage(keyboardShortcutMessages.usedByCustomShortcut, {
+						action: other.action,
+						shortcut: chord,
+					});
+		}
+		const yielded = firstYielded.get(shortcutId);
+		const other = yielded === undefined ? null : describeShortcut(yielded);
+		return other === null
+			? null
+			: intl.formatMessage(keyboardShortcutMessages.takesDefaultShortcut, {
+					action: other.action,
+					shortcut: chord,
+				});
+	};
+	const defaultChords = defaultKeyboardShortcutBindings(platform);
 	const windowRows = controller.declarations.map((declaration) => {
-		const binding = snapshot.bindings[declaration.shortcutId];
+		// A default that gave its keys to a shortcut the person set still shows them.
+		const binding =
+			snapshot.bindings[declaration.shortcutId] ?? defaultChords[declaration.shortcutId];
 		const configuredCommand = takenByConfiguredCommands?.get(declaration.shortcutId);
 		const chord = formatKeyboardShortcutChord(binding, platform);
 		return {
@@ -261,7 +301,7 @@ export function useKeyboardShortcutSettingsView({
 			description: null,
 			note:
 				configuredCommand === undefined
-					? null
+					? precedenceNote(declaration.shortcutId, chord)
 					: intl.formatMessage(keyboardShortcutMessages.takenByConfiguredCommand, {
 							command: configuredCommand,
 							shortcut: chord,
@@ -278,28 +318,22 @@ export function useKeyboardShortcutSettingsView({
 			declaration.definition.scope,
 			declaration.definition.yieldsToTerminal,
 		);
-		const shadowedShortcutId =
-			controller.scopedRules?.findShadow(
-				snapshot.bindings,
-				controller.scopedDeclarations,
-				snapshot.scopedOverrides,
-				declaration,
-				platform,
-			) ?? null;
-		const shadowed = shadowedShortcutId === null ? null : describeShortcut(shadowedShortcutId);
+		const shadowedShortcutId = snapshot.shadows.get(declaration.shortcutId);
+		const shadowed = shadowedShortcutId === undefined ? null : describeShortcut(shadowedShortcutId);
 		return {
 			actionName: actionNameFor(declaration),
 			availability,
 			chord,
 			description: availability,
 			note:
-				shadowed === null
+				precedenceNote(declaration.shortcutId, chord) ??
+				(shadowed === null
 					? null
 					: intl.formatMessage(keyboardShortcutMessages.takesWiderShortcut, {
 							action: shadowed.action,
 							availability,
 							shortcut: chord,
-						}),
+						})),
 			scope: scopedScopeNameFor(declaration.definition.scope),
 			steps: sequence,
 			target: { declaration, kind: 'scoped' } satisfies KeyboardShortcutRowTarget,

@@ -117,23 +117,15 @@ describe('keyboard shortcut storage', () => {
 			}),
 		],
 		[
-			'default stored as custom',
+			'two overrides on one chord',
 			JSON.stringify({
 				overrides: [
 					{
-						chord: { code: 'KeyK', modifiers: ['mod', 'shift'] },
-						shortcutId: 'workbench.search.all.open',
+						chord: { code: 'KeyY', modifiers: ['mod', 'shift'] },
+						shortcutId: 'terminal.search.open',
 					},
-				],
-				version: 1,
-			}),
-		],
-		[
-			'effective conflict',
-			JSON.stringify({
-				overrides: [
 					{
-						chord: { code: 'KeyF', modifiers: ['mod', 'shift'] },
+						chord: { code: 'KeyY', modifiers: ['mod', 'shift'] },
 						shortcutId: 'workbench.search.all.open',
 					},
 				],
@@ -144,6 +136,24 @@ describe('keyboard shortcut storage', () => {
 		expect(
 			readKeyboardShortcutOverrides(storageWith({ [STORAGE_KEY]: serialized }), 'standard'),
 		).toEqual({ issue: 'invalid-record', overrides: [] });
+	});
+
+	it("keeps an override on a default's keys and one whose keys became its own default", () => {
+		// Find in terminal has Ctrl+Shift+F by default, and Clear terminal Ctrl+Shift+L.
+		const takesDefault = {
+			chord: { code: 'KeyF', modifiers: ['mod', 'shift'] },
+			shortcutId: 'workbench.search.all.open',
+		} as const;
+		const serialized = JSON.stringify({
+			overrides: [
+				{ chord: { code: 'KeyL', modifiers: ['mod', 'shift'] }, shortcutId: 'terminal.clear' },
+				takesDefault,
+			],
+			version: 1,
+		});
+		expect(
+			readKeyboardShortcutOverrides(storageWith({ [STORAGE_KEY]: serialized }), 'standard'),
+		).toEqual({ issue: null, overrides: [takesDefault] });
 	});
 
 	it('never consults older records when an invalid v1 record exists', () => {
@@ -300,18 +310,15 @@ describe('keyboard shortcut steps storage', () => {
 			[{ shortcutId: 'workbench.file-bar.toggle.in-file-bar', steps: [FILE_BAR_SEQUENCE[0]] }],
 			// A window shortcut has one step.
 			[{ shortcutId: 'workbench.search.all.open', steps: FILE_BAR_SEQUENCE }],
-			// A default is never stored.
-			[
-				{
-					shortcutId: 'workbench.file-bar.toggle.in-file-bar',
-					steps: [{ code: 'KeyB', modifiers: ['mod'] }],
-				},
-			],
-			// The window scope holds Search actions' keys already.
+			// The window scope holds one shortcut the person set on these keys already.
 			[
 				{
 					shortcutId: 'workbench.file-bar.toggle',
-					steps: [{ code: 'KeyP', modifiers: ['mod', 'shift'] }],
+					steps: [{ code: 'KeyJ', modifiers: ['mod', 'alt'] }],
+				},
+				{
+					shortcutId: 'workbench.search.all.open',
+					steps: [{ code: 'KeyJ', modifiers: ['mod', 'alt'] }],
 				},
 			],
 			[

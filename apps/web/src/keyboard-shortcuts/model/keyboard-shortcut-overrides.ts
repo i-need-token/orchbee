@@ -8,7 +8,7 @@ import { WORKBENCH_SHORTCUTS } from '../../workbench';
 import { PROJECTED_TERMINAL_SHORTCUTS } from '../../projected-terminal-keyboard-shortcuts';
 import {
 	defaultKeyboardShortcutBindings,
-	type KeyboardShortcutBindings,
+	type KeyboardShortcutAssignedBindings,
 	type KeyboardShortcutId,
 } from './keyboard-shortcut-catalog';
 
@@ -17,17 +17,25 @@ export interface KeyboardShortcutOverride {
 	readonly shortcutId: KeyboardShortcutId;
 }
 
+/** Each window shortcut's own keys: the person's, else its default. */
 export function createKeyboardShortcutBindings(
 	platform: KeyboardShortcutPlatform,
 	overrides: readonly KeyboardShortcutOverride[],
-): KeyboardShortcutBindings {
+): KeyboardShortcutAssignedBindings {
 	const defaults = defaultKeyboardShortcutBindings(platform);
 	const overrideByShortcutId = new Map(
 		overrides.map((override) => [override.shortcutId, override.chord]),
 	);
-	const bindingFor = (shortcutId: KeyboardShortcutId): KeyboardShortcutChord =>
-		overrideByShortcutId.get(shortcutId) ?? defaults[shortcutId];
+	return mapKeyboardShortcutBindings(
+		(shortcutId): KeyboardShortcutChord =>
+			overrideByShortcutId.get(shortcutId) ?? defaults[shortcutId],
+	);
+}
 
+/** One value for every window shortcut, by its ID. */
+export function mapKeyboardShortcutBindings<Value>(
+	bindingFor: (shortcutId: KeyboardShortcutId) => Value,
+): Readonly<Record<KeyboardShortcutId, Value>> {
 	return Object.freeze({
 		[WORKBENCH_SHORTCUTS.actionsSearch.shortcutId]: bindingFor(
 			WORKBENCH_SHORTCUTS.actionsSearch.shortcutId,

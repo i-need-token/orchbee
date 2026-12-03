@@ -477,9 +477,15 @@ export const WORKBENCH_SHORTCUTS = {
 type WorkbenchShortcutAction = keyof typeof WORKBENCH_SHORTCUTS;
 export type WorkbenchShortcutId =
 	(typeof WORKBENCH_SHORTCUTS)[WorkbenchShortcutAction]['shortcutId'];
+/**
+ * The keys each window shortcut has now. A default has none while a shortcut the person set holds
+ * its keys.
+ */
 export type WorkbenchShortcutBindings = Readonly<
-	Record<WorkbenchShortcutId, KeyboardShortcutChord>
+	Record<WorkbenchShortcutId, KeyboardShortcutChord | null>
 >;
+/** Each window shortcut's default keys, which every one has. */
+type WorkbenchShortcutDefaults = Readonly<Record<WorkbenchShortcutId, KeyboardShortcutChord>>;
 
 export interface WorkbenchShortcutBinding {
 	readonly action: WorkbenchShortcutAction;
@@ -589,8 +595,8 @@ const CODE_EDITOR_WIDER_SCOPES: readonly WorkbenchScopedShortcutScope[] = Object
 /**
  * The scopes a key pressed inside `scope` reaches next when that scope binds nothing for it, from
  * narrower to wider. Widgets sit in the File Bar and a code editor in the file overlay, which
- * counts as inside the File Bar; a picker stands on its own; `shell` is the window itself, where
- * every walk ends.
+ * counts as inside the File Bar; `shell` is the window itself, where every other walk ends. A
+ * picker stands on its own: the dialog it opens in keeps every key the picker does not bind.
  */
 export function widerWorkbenchShortcutScopes(
 	scope: WorkbenchScopedShortcutScope,
@@ -602,7 +608,6 @@ export function widerWorkbenchShortcutScopes(
 		case 'file-overlay':
 			return FILE_OVERLAY_WIDER_SCOPES;
 		case 'file-bar':
-		case 'quick-input':
 			return WINDOW_SCOPE;
 		default:
 			return NO_WIDER_SCOPES;
@@ -708,7 +713,7 @@ function positionalTabShortcut<const Position extends WorkbenchTabPositionInput[
 }
 
 const DEFAULT_WORKBENCH_SHORTCUT_BINDINGS: Readonly<
-	Record<WorkbenchShortcutPlatform, WorkbenchShortcutBindings>
+	Record<WorkbenchShortcutPlatform, WorkbenchShortcutDefaults>
 > = Object.freeze({
 	apple: defaultBindingsFor('apple'),
 	standard: defaultBindingsFor('standard'),
@@ -716,17 +721,18 @@ const DEFAULT_WORKBENCH_SHORTCUT_BINDINGS: Readonly<
 
 export function defaultWorkbenchShortcutBindings(
 	platform: WorkbenchShortcutPlatform,
-): WorkbenchShortcutBindings {
+): WorkbenchShortcutDefaults {
 	return DEFAULT_WORKBENCH_SHORTCUT_BINDINGS[platform];
 }
 
+/** The label of a shortcut's keys, or null while it has none. */
 export function formatWorkbenchShortcut(
 	action: WorkbenchShortcutAction,
 	platform: WorkbenchShortcutPlatform,
 	bindings: WorkbenchShortcutBindings = defaultWorkbenchShortcutBindings(platform),
-): string {
-	const shortcut = WORKBENCH_SHORTCUTS[action];
-	return formatKeyboardShortcutChord(bindings[shortcut.shortcutId], platform);
+): string | null {
+	const current = bindings[WORKBENCH_SHORTCUTS[action].shortcutId];
+	return current === null ? null : formatKeyboardShortcutChord(current, platform);
 }
 
 export function formatWorkbenchActionShortcut(
@@ -829,7 +835,7 @@ export function resolveWorkbenchShortcut(
 		const definition = WORKBENCH_SHORTCUTS[action];
 		const shortcutId: WorkbenchShortcutId = definition.shortcutId;
 		const currentChord = bindings[shortcutId];
-		if (matchesKeyboardShortcutChord(event, currentChord, platform)) {
+		if (currentChord !== null && matchesKeyboardShortcutChord(event, currentChord, platform)) {
 			return {
 				action,
 				chord: currentChord,
@@ -840,7 +846,7 @@ export function resolveWorkbenchShortcut(
 	return null;
 }
 
-function defaultBindingsFor(platform: WorkbenchShortcutPlatform): WorkbenchShortcutBindings {
+function defaultBindingsFor(platform: WorkbenchShortcutPlatform): WorkbenchShortcutDefaults {
 	return Object.freeze({
 		[WORKBENCH_SHORTCUTS.actionsSearch.shortcutId]:
 			WORKBENCH_SHORTCUTS.actionsSearch.defaults[platform],

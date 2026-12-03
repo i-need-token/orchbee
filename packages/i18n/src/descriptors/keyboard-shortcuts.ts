@@ -161,5 +161,13 @@ export const keyboardShortcutMessages = defineMessages({
 		'keyboard.shortcuts.takenByConfiguredCommand',
 		'Inline note on a default shortcut a configured command now runs instead. shortcut is a localized chord; command is the configured command name as written.',
 	),
+	takesDefaultShortcut: message(
+		'keyboard.shortcuts.takesDefaultShortcut',
+		"Inline note on a shortcut the person set to another shortcut's default keys, which that shortcut gives up. shortcut is a localized key combination; action is the action name of the shortcut whose default they are.",
+	),
 	title: message('keyboard.shortcuts.title'),
+	usedByCustomShortcut: message(
+		'keyboard.shortcuts.usedByCustomShortcut',
+		'Inline note on a default shortcut whose keys a shortcut the person set uses instead, so it has none. shortcut is a localized key combination; action is the action name of the shortcut the person set.',
+	),
 });

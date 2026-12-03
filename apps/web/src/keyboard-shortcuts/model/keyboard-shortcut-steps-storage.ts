@@ -6,13 +6,12 @@ import { z } from 'zod';
 
 import { KEYBOARD_SHORTCUT_IDS, isKeyboardShortcutId } from './keyboard-shortcut-catalog';
 import {
-	createKeyboardShortcutBindings,
 	keyboardShortcutOverridesEqual,
 	type KeyboardShortcutOverride,
 } from './keyboard-shortcut-overrides';
 import {
-	findKeyboardShortcutScopedConflict,
 	normalizeKeyboardShortcutScopedSequence,
+	resolveKeyboardShortcutScopedBindings,
 } from './keyboard-shortcut-scoped-catalog';
 import {
 	keyboardShortcutScopedDeclaration,
@@ -67,8 +66,8 @@ interface StoredKeyboardShortcutSteps {
  * Restores the overrides of a window that offers the File Bar, whose family's shortcuts are
  * `scopedDeclarations`: the v2 record when one exists, otherwise the v1 record read as one-step
  * bindings. A valid v1 record whose window overrides differ from v2's was written since by a window
- * that reads only v1, so its window overrides replace v2's, with v2's scoped overrides unless those
- * bring a conflict. Reading never writes, so both records stay as they were.
+ * that reads only v1, so its window overrides replace v2's, with each of v2's scoped overrides that
+ * brings no conflict with them. Reading never writes, so both records stay as they were.
  */
 export function readKeyboardShortcutSteps(
 	storage: KeyboardShortcutStorage,
@@ -97,16 +96,22 @@ export function readKeyboardShortcutSteps(
 	) {
 		return steps;
 	}
-	const bindings = createKeyboardShortcutBindings(platform, windowRecord.overrides);
-	const conflicts = (scopedOverrides: readonly KeyboardShortcutScopedOverride[]): boolean =>
-		findKeyboardShortcutScopedConflict(bindings, scopedDeclarations, scopedOverrides, platform) !==
-		null;
-	// Scoped overrides that bring a conflict yield to the window overrides set after them.
-	const scopedOverrides =
-		conflicts(steps.scopedOverrides) && !conflicts(NO_SCOPED_OVERRIDES)
-			? NO_SCOPED_OVERRIDES
-			: steps.scopedOverrides;
-	return { issue: null, overrides: windowRecord.overrides, scopedOverrides };
+	// A scoped override that conflicts with a window override set after it gives way to that one.
+	// Overrides conflict only in pairs, and v2's scoped overrides never conflicted among themselves.
+	const scopedOverrides = steps.scopedOverrides.filter(
+		(override) =>
+			resolveKeyboardShortcutScopedBindings(platform, windowRecord.overrides, scopedDeclarations, [
+				override,
+			]).conflict === null,
+	);
+	return {
+		issue: null,
+		overrides: windowRecord.overrides,
+		scopedOverrides:
+			scopedOverrides.length === steps.scopedOverrides.length
+				? steps.scopedOverrides
+				: Object.freeze(scopedOverrides),
+	};
 }
 
 /**
@@ -178,23 +183,27 @@ function validateCurrentSteps(
 			!sequence.every((normalized, index) => {
 				const original = entry.steps[index];
 				return original !== undefined && chordIsCanonical(original, normalized);
-			}) ||
-			keyboardShortcutSequenceKey(sequence, platform) ===
-				keyboardShortcutSequenceKey(declaration.defaultSequence, platform)
+			})
 		) {
 			return null;
 		}
-		scopedOverrides.push(Object.freeze({ sequence, shortcutId: declaration.shortcutId }));
+		// Keys that have since become the shortcut's own default leave it at its default.
+		if (
+			keyboardShortcutSequenceKey(sequence, platform) !==
+			keyboardShortcutSequenceKey(declaration.defaultSequence, platform)
+		) {
+			scopedOverrides.push(Object.freeze({ sequence, shortcutId: declaration.shortcutId }));
+		}
 	}
 	const overrides = validateCurrentOverrides(windowOverrides, platform);
 	if (overrides === null) return null;
 	const frozenScoped = Object.freeze(scopedOverrides);
-	return findKeyboardShortcutScopedConflict(
-		createKeyboardShortcutBindings(platform, overrides),
+	return resolveKeyboardShortcutScopedBindings(
+		platform,
+		overrides,
 		scopedDeclarations,
 		frozenScoped,
-		platform,
-	) === null
+	).conflict === null
 		? { issue: null, overrides, scopedOverrides: frozenScoped }
 		: null;
 }

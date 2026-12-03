@@ -17,11 +17,22 @@ import {
 
 import {
 	KEYBOARD_SHORTCUT_CATALOG,
-	type KeyboardShortcutBindings,
-	type KeyboardShortcutScope,
+	type KeyboardShortcutAssignedBindings,
 } from './keyboard-shortcut-catalog';
 import {
-	keyboardShortcutScopedDeclaration,
+	createKeyboardShortcutBindings,
+	type KeyboardShortcutOverride,
+} from './keyboard-shortcut-overrides';
+import {
+	NO_KEYBOARD_SHORTCUT_YIELDS,
+	keyboardShortcutBindingsAfterYields,
+	personalKeyboardShortcutIds,
+	type KeyboardShortcutResolution,
+	type KeyboardShortcutShadows,
+	type KeyboardShortcutYields,
+} from './keyboard-shortcut-precedence';
+import {
+	createKeyboardShortcutScopedBindings,
 	keyboardShortcutScopedSequence,
 	type KeyboardShortcutAnyId,
 	type KeyboardShortcutScopedDeclaration,
@@ -86,111 +97,182 @@ type KeySpace = WorkbenchScopedShortcutScope | 'terminal';
 const WINDOW_KEY_SPACES: readonly KeySpace[] = Object.freeze(['shell', 'terminal']);
 const TERMINAL_KEY_SPACES: readonly KeySpace[] = Object.freeze(['terminal']);
 const OUTSIDE_TERMINAL_KEY_SPACES: readonly KeySpace[] = Object.freeze(['shell']);
+const NO_SCOPES: readonly WorkbenchScopedShortcutScope[] = Object.freeze([]);
 
-/** Whether a window shortcut applies only while focus is in a terminal or its find bar. */
-function terminalOnly(scope: KeyboardShortcutScope): boolean {
-	return scope === 'focused-terminal' || scope === 'focused-terminal-or-find';
-}
-
-/** Where a scoped shortcut's key presses reach it. */
-function scopedKeySpaces(definition: WorkbenchScopedShortcutDefinition): readonly KeySpace[] {
-	if (definition.scope !== 'shell') return [definition.scope];
-	return definition.yieldsToTerminal === true ? OUTSIDE_TERMINAL_KEY_SPACES : WINDOW_KEY_SPACES;
+/** Where a binding stands in the scope walk, for meeting another binding. */
+interface PlacedBinding {
+	readonly exclusiveWith: string | undefined;
+	readonly keys: string;
+	/** The scope a press inside a narrower scope reaches it in; null where none ever does. */
+	readonly reachedIn: WorkbenchScopedShortcutScope | null;
+	/** The wider scopes a press inside its own scope reaches after it, narrowest first. */
+	readonly reaches: readonly WorkbenchScopedShortcutScope[];
+	readonly shortcutId: KeyboardShortcutAnyId;
+	/** Where a press reaches it at its own step. */
+	readonly spaces: readonly KeySpace[];
 }
 
 /**
- * Two bindings conflict when one key press reaches both at the same step of the scope walk: the
- * same keys in the same scope, where the window scope holds every window shortcut as well, unless
- * one names the other as never offered together with it. A terminal's own shortcut and a window
- * shortcut that yields to terminals never reach the same press. A narrower scope's binding for a
- * wider one's keys is a shadow, not a conflict.
+ * What window and scoped overrides come to where the window lists the File Bar family's shortcuts
+ * too. `recorded`, whose keys were just recorded, counts as the person's even when they are its
+ * default.
  */
-export function findKeyboardShortcutScopedConflict(
-	bindings: KeyboardShortcutBindings,
-	declarations: readonly KeyboardShortcutScopedDeclaration[],
-	overrides: readonly KeyboardShortcutScopedOverride[],
+export function resolveKeyboardShortcutScopedBindings(
 	platform: KeyboardShortcutPlatform,
-): {
-	readonly firstShortcutId: KeyboardShortcutAnyId;
-	readonly secondShortcutId: KeyboardShortcutAnyId;
-} | null {
-	const holdersByKey = new Map<string, readonly KeyboardShortcutAnyId[]>();
-	const hold = (key: string, shortcutId: KeyboardShortcutAnyId): void => {
-		holdersByKey.set(key, [...(holdersByKey.get(key) ?? []), shortcutId]);
+	overrides: readonly KeyboardShortcutOverride[],
+	declarations: readonly KeyboardShortcutScopedDeclaration[],
+	scopedOverrides: readonly KeyboardShortcutScopedOverride[],
+	recorded?: KeyboardShortcutAnyId,
+): KeyboardShortcutResolution {
+	const assigned = createKeyboardShortcutBindings(platform, overrides);
+	const placed = placeBindings(assigned, declarations, scopedOverrides, platform);
+	const yields = findYields(
+		placed,
+		personalKeyboardShortcutIds([...overrides, ...scopedOverrides], recorded),
+	);
+	const holding =
+		yields.size === 0 ? placed : placed.filter((binding) => !yields.has(binding.shortcutId));
+	return {
+		bindings: keyboardShortcutBindingsAfterYields(assigned, yields),
+		conflict: findConflict(holding),
+		scopedBindings: createKeyboardShortcutScopedBindings(
+			declarations.filter((declaration) => !yields.has(declaration.shortcutId)),
+			scopedOverrides,
+		),
+		shadows: findShadows(holding),
+		yields,
 	};
-	for (const declaration of KEYBOARD_SHORTCUT_CATALOG) {
-		const chordKey = keyboardShortcutChordKey(bindings[declaration.shortcutId], platform);
-		const spaces = terminalOnly(declaration.scope) ? TERMINAL_KEY_SPACES : WINDOW_KEY_SPACES;
-		for (const space of spaces) hold(scopedKey(space, chordKey), declaration.shortcutId);
-	}
-	for (const declaration of declarations) {
-		const sequenceKey = keyboardShortcutSequenceKey(
-			keyboardShortcutScopedSequence(declaration, overrides),
-			platform,
-		);
-		const keys = scopedKeySpaces(declaration.definition).map((space) =>
-			scopedKey(space, sequenceKey),
-		);
-		const firstShortcutId = keys
-			.flatMap((key) => holdersByKey.get(key) ?? [])
-			.find((holder) => !scopedShortcutsExclusive(declarations, declaration, holder));
-		if (firstShortcutId !== undefined) {
-			return { firstShortcutId, secondShortcutId: declaration.shortcutId };
-		}
-		for (const key of keys) hold(key, declaration.shortcutId);
-	}
-	return null;
 }
 
-/** Whether either of two shortcuts names the other as never offered together with it. */
-function scopedShortcutsExclusive(
+/** Every binding: the window's shortcuts in catalog order, then the File Bar family's in order. */
+function placeBindings(
+	assigned: KeyboardShortcutAssignedBindings,
 	declarations: readonly KeyboardShortcutScopedDeclaration[],
-	declaration: KeyboardShortcutScopedDeclaration,
-	otherShortcutId: KeyboardShortcutAnyId,
-): boolean {
-	return (
-		declaration.definition.exclusiveWith === otherShortcutId ||
-		keyboardShortcutScopedDeclaration(declarations, otherShortcutId)?.definition.exclusiveWith ===
-			declaration.shortcutId
-	);
+	overrides: readonly KeyboardShortcutScopedOverride[],
+	platform: KeyboardShortcutPlatform,
+): readonly PlacedBinding[] {
+	const placed = KEYBOARD_SHORTCUT_CATALOG.map((declaration): PlacedBinding => {
+		// A shortcut that applies only while focus is in a terminal or its find bar; focus inside a
+		// scope is never there, so no scope reaches it.
+		const terminalOnly =
+			declaration.scope === 'focused-terminal' || declaration.scope === 'focused-terminal-or-find';
+		return {
+			exclusiveWith: undefined,
+			keys: keyboardShortcutChordKey(assigned[declaration.shortcutId], platform),
+			reachedIn: terminalOnly ? null : 'shell',
+			reaches: NO_SCOPES,
+			shortcutId: declaration.shortcutId,
+			spaces: terminalOnly ? TERMINAL_KEY_SPACES : WINDOW_KEY_SPACES,
+		};
+	});
+	for (const declaration of declarations) {
+		const { definition } = declaration;
+		let spaces: readonly KeySpace[] = [definition.scope];
+		if (definition.scope === 'shell') {
+			spaces =
+				definition.yieldsToTerminal === true ? OUTSIDE_TERMINAL_KEY_SPACES : WINDOW_KEY_SPACES;
+		}
+		placed.push({
+			exclusiveWith: definition.exclusiveWith,
+			keys: keyboardShortcutSequenceKey(
+				keyboardShortcutScopedSequence(declaration, overrides),
+				platform,
+			),
+			reachedIn: definition.scope,
+			reaches: widerWorkbenchShortcutScopes(definition.scope),
+			shortcutId: declaration.shortcutId,
+			spaces,
+		});
+	}
+	return placed;
 }
 
 /**
- * The wider binding whose keys `declaration` takes while focus is inside its scope, if any. Focus
- * inside a scope is never in a terminal, so a terminal's own shortcut is never taken.
+ * Whether one key press reaches two bindings on the same keys at the same step of the scope walk:
+ * they share a key space, where the window scope holds every window shortcut as well, and neither
+ * names the other as never offered together with it. A terminal's own shortcut and a window
+ * shortcut that yields to terminals never reach the same press.
  */
-export function findKeyboardShortcutScopedShadow(
-	bindings: KeyboardShortcutBindings,
-	declarations: readonly KeyboardShortcutScopedDeclaration[],
-	overrides: readonly KeyboardShortcutScopedOverride[],
-	declaration: KeyboardShortcutScopedDeclaration,
-	platform: KeyboardShortcutPlatform,
-): KeyboardShortcutAnyId | null {
-	const key = keyboardShortcutSequenceKey(
-		keyboardShortcutScopedSequence(declaration, overrides),
-		platform,
+function meetAtSameStep(first: PlacedBinding, second: PlacedBinding): boolean {
+	return (
+		first.spaces.some((space) => second.spaces.includes(space)) &&
+		first.exclusiveWith !== second.shortcutId &&
+		second.exclusiveWith !== first.shortcutId
 	);
-	for (const scope of widerWorkbenchShortcutScopes(declaration.definition.scope)) {
-		const wider = declarations.find(
-			(candidate) =>
-				candidate.definition.scope === scope &&
-				keyboardShortcutSequenceKey(
-					keyboardShortcutScopedSequence(candidate, overrides),
-					platform,
-				) === key,
-		);
-		if (wider !== undefined) return wider.shortcutId;
-		if (scope !== 'shell') continue;
-		const windowShortcut = KEYBOARD_SHORTCUT_CATALOG.find(
-			(candidate) =>
-				!terminalOnly(candidate.scope) &&
-				keyboardShortcutChordKey(bindings[candidate.shortcutId], platform) === key,
-		);
-		if (windowShortcut !== undefined) return windowShortcut.shortcutId;
+}
+
+/** Whether a press inside `narrower`'s scope reaches `wider` once that scope binds nothing for it. */
+function reachesAfter(narrower: PlacedBinding, wider: PlacedBinding): boolean {
+	return wider.reachedIn !== null && narrower.reaches.includes(wider.reachedIn);
+}
+
+/** Bindings by their keys, each group in placement order. */
+function groupByKeys(bindings: readonly PlacedBinding[]): ReadonlyMap<string, PlacedBinding[]> {
+	const groups = new Map<string, PlacedBinding[]>();
+	for (const binding of bindings) {
+		const group = groups.get(binding.keys);
+		if (group === undefined) groups.set(binding.keys, [binding]);
+		else group.push(binding);
+	}
+	return groups;
+}
+
+/**
+ * The defaults that give their keys up to a shortcut the person set, each with the first such
+ * shortcut it meets: one a press reaches at the same step, which would be a conflict, or after the
+ * default from a narrower scope, which would be a shadow over the person's keys.
+ */
+function findYields(
+	placed: readonly PlacedBinding[],
+	personal: ReadonlySet<KeyboardShortcutAnyId>,
+): KeyboardShortcutYields {
+	if (personal.size === 0) return NO_KEYBOARD_SHORTCUT_YIELDS;
+	const holders = groupByKeys(placed.filter((binding) => personal.has(binding.shortcutId)));
+	const yields = new Map<KeyboardShortcutAnyId, KeyboardShortcutAnyId>();
+	for (const binding of placed) {
+		if (personal.has(binding.shortcutId)) continue;
+		const holder = holders
+			.get(binding.keys)
+			?.find((candidate) => meetAtSameStep(binding, candidate) || reachesAfter(binding, candidate));
+		if (holder !== undefined) yields.set(binding.shortcutId, holder.shortcutId);
+	}
+	return yields;
+}
+
+/**
+ * The first two bindings that hold keys and that one key press reaches at the same step of the
+ * scope walk. A narrower scope's binding for a wider one's keys is a shadow, not a conflict.
+ */
+function findConflict(holding: readonly PlacedBinding[]): KeyboardShortcutResolution['conflict'] {
+	const earlierByKeys = new Map<string, PlacedBinding[]>();
+	for (const binding of holding) {
+		const earlier = earlierByKeys.get(binding.keys);
+		if (earlier === undefined) {
+			earlierByKeys.set(binding.keys, [binding]);
+			continue;
+		}
+		const first = earlier.find((other) => meetAtSameStep(other, binding));
+		if (first !== undefined) {
+			return { firstShortcutId: first.shortcutId, secondShortcutId: binding.shortcutId };
+		}
+		earlier.push(binding);
 	}
 	return null;
 }
 
-function scopedKey(space: KeySpace, keys: string): string {
-	return `${space}\u0000${keys}`;
+/** Each binding that holds keys a wider one holds too, with the nearest such wider binding. */
+function findShadows(holding: readonly PlacedBinding[]): KeyboardShortcutShadows {
+	const groups = groupByKeys(holding);
+	const shadows = new Map<KeyboardShortcutAnyId, KeyboardShortcutAnyId>();
+	for (const binding of holding) {
+		const group = groups.get(binding.keys) ?? [];
+		for (const scope of binding.reaches) {
+			const wider = group.find((other) => other.reachedIn === scope);
+			if (wider !== undefined) {
+				shadows.set(binding.shortcutId, wider.shortcutId);
+				break;
+			}
+		}
+	}
+	return shadows;
 }

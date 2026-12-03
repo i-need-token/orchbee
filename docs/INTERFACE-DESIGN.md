@@ -83,9 +83,11 @@ not assign product defaults. A prefix is an input layer, not an action mnemonic.
 - When a collision or host limitation prevents the common mnemonic, first use an existing scope
   or qualifier that remains discoverable. Otherwise record the reason and alternative with the
   owning binding; do not let each Client silently choose an unrelated key.
-- Bindings and user overrides refer to semantic actions and their scopes. Preserve valid explicit
-  overrides when defaults change. If a setting supports cross-client transfer, validate its target
-  mapping and report conflicts or unsupported bindings; never silently remap or drop them.
+- Bindings and user overrides refer to semantic actions and their scopes. A user override takes
+  precedence over every default it meets: the default gives its keys up while the override holds
+  them, so only two overrides can conflict. Preserve valid explicit overrides when defaults change.
+  If a setting supports cross-client transfer, validate its target mapping and report conflicts or
+  unsupported bindings; never silently remap or drop them.
 - Help, menus, tooltips, and command results show the effective binding, including user overrides,
   using the adapter's formatter. Derive any displayed counterpart binding from the owning binding
   data; do not maintain a second handwritten shortcut chart or show unsupported actions as usable.

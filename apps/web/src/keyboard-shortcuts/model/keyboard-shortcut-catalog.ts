@@ -20,8 +20,16 @@ import {
 } from '../../projected-terminal-keyboard-shortcuts';
 
 export type KeyboardShortcutId = WorkbenchShortcutId | ProjectedTerminalShortcutId;
+/**
+ * The keys each window shortcut has now. A default has none while a shortcut the person set holds
+ * its keys.
+ */
 export type KeyboardShortcutBindings = WorkbenchShortcutBindings &
 	ProjectedTerminalShortcutBindings;
+/** Each window shortcut's own keys: the person's, else its default. */
+export type KeyboardShortcutAssignedBindings = Readonly<
+	Record<KeyboardShortcutId, KeyboardShortcutChord>
+>;
 type KeyboardShortcutFeature = 'terminal' | 'workbench';
 export type KeyboardShortcutScope =
 	| 'active-panel'
@@ -773,7 +781,7 @@ const SHORTCUTS_WITHOUT_SEARCH: readonly KeyboardShortcutDeclaration[] = Object.
 
 /**
  * The shortcuts a window lists and offers, in catalog order. A withheld shortcut keeps its default
- * chord reserved, so a later build that offers it again meets no conflicting personal chord.
+ * chord, which yields to a shortcut the person sets on it as every default does.
  */
 export function offeredKeyboardShortcutDeclarations(
 	searchOffered: boolean,
@@ -810,20 +818,26 @@ export function isKeyboardShortcutId(value: string): value is KeyboardShortcutId
 
 export function defaultKeyboardShortcutBindings(
 	platform: KeyboardShortcutPlatform,
-): KeyboardShortcutBindings {
+): KeyboardShortcutAssignedBindings {
 	return Object.freeze({
 		...defaultWorkbenchShortcutBindings(platform),
 		...defaultProjectedTerminalShortcutBindings(platform),
 	});
 }
 
+/**
+ * The first two window shortcuts on one chord, which the window scope holds once: a default that
+ * yields has no chord and meets none.
+ */
 export function findKeyboardShortcutConflict(
 	bindings: KeyboardShortcutBindings,
 	platform: KeyboardShortcutPlatform,
 ): KeyboardShortcutConflictPair | null {
 	const firstIdByChord = new Map<string, KeyboardShortcutId>();
 	for (const declaration of KEYBOARD_SHORTCUT_CATALOG) {
-		const key = keyboardShortcutChordKey(bindings[declaration.shortcutId], platform);
+		const chord = bindings[declaration.shortcutId];
+		if (chord === null) continue;
+		const key = keyboardShortcutChordKey(chord, platform);
 		const firstShortcutId = firstIdByChord.get(key);
 		if (firstShortcutId !== undefined) {
 			return { firstShortcutId, secondShortcutId: declaration.shortcutId };

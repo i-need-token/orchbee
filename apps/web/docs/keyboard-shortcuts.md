@@ -491,9 +491,13 @@ key code 229), repeats, unsupported codes, and modifier-only events. Formatting 
 identity come from the same normalized chord.
 
 All catalog declarations can overlap: a Workbench shortcut and the shortcut for its focused
-terminal can both be applicable. Their effective chords must therefore be globally unique. A
-conflicting edit changes neither memory nor storage and identifies, on the Settings notice line, the
-conflicting Action, scope, binding source, and availability condition. During dispatch, the owning Action adapter resolves
+terminal can both be applicable. Their effective chords must therefore be globally unique, which a
+shortcut the person set keeps by taking precedence: a default on its chord has none while that
+shortcut holds it and gets it back once the shortcut leaves it. The default's row keeps its chord,
+recorder and height with a warning marker whose tooltip names that shortcut, whose own row names
+the default in turn; menus and Action search show no keys for the default. Only an edit onto a chord
+another shortcut the person set holds conflicts. It changes neither memory nor storage and identifies, on the
+Settings notice line, the conflicting Action, scope, binding source, and availability condition. During dispatch, the owning Action adapter resolves
 current availability before execution or `preventDefault()`; an unavailable binding falls through
 to the terminal or browser.
 
@@ -501,7 +505,10 @@ Where the File Bar is offered, Settings also lists the File Bar family's rows wi
 availability, and records each under its scope's rule. Their conflicts follow the resolution walk
 instead of global uniqueness: the same keys in the same scope conflict, where the window scope holds
 every catalog chord and every `shell` row, and a narrower row with a wider binding's keys is a
-shadow that the row notes. A `shell` row that yields to terminals, `yieldsToTerminal`, applies
+shadow that the row notes. A default gives way, as above, wherever it would conflict with a binding
+the person set or shadow it, so a File Bar default never blocks a window shortcut that a release
+without the File Bar stored on its keys. A picker's dialog keeps every key the picker does not bind,
+so a picker's row neither shadows nor gives way to a wider binding. A `shell` row that yields to terminals, `yieldsToTerminal`, applies
 everywhere in the window but a focused terminal and its find bar, which the listener leaves it out
 for; it therefore shares its keys with a terminal's own shortcut, which applies only there, as
 Standard Find in Files shares `Ctrl+Shift+F` with Find in terminal, and Settings names that
@@ -541,8 +548,10 @@ A window without the File Bar's offer reads and writes
 ```
 
 Only Custom values are stored, ordered by shortcut ID. Unknown fields or IDs, duplicates, unsorted
-entries, noncanonical modifiers, unsupported codes, stored defaults, excessive entries, and an
-effective conflict invalidate the complete v1 record and restore platform defaults. A write
+entries, noncanonical modifiers, unsupported codes, excessive entries, and two overrides that
+conflict invalidate the complete v1 record and restore platform defaults. An entry whose chord has
+since become its shortcut's default leaves that shortcut at its default, so no change of defaults
+discards what the person set. A write
 failure keeps the immutable session binding active, reports that it was not saved, and retries on
 the next legal change. Restoring one item removes its override.
 
@@ -558,8 +567,8 @@ chords per entry, ordered by shortcut ID. Each write first stores the window ove
 v1 record and only then v2, so v1 is never older than v2 and a window that reads only v1, as every
 release up to 0.1.0-beta.26 does, keeps what this one set. A read prefers v2; without one it reads
 v1 as one-step bindings in memory and writes nothing. A valid v1 whose window overrides differ from
-v2's was written since by such a window, so the read takes v1's window overrides, with v2's File Bar
-overrides unless those bring a conflict. Both records are kept this way with no end set; ending v1
+v2's was written since by such a window, so the read takes v1's window overrides, with each of v2's
+File Bar overrides that does not conflict with them. Both records are kept this way with no end set; ending v1
 is a decision of its own. A v2 record is invalid under the v1 rules and also when a window entry has
 two steps or a File Bar entry holds keys its scope could never reach.
 

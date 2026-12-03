@@ -167,7 +167,15 @@ type ProjectedTerminalShortcutActionId =
 	(typeof PROJECTED_TERMINAL_SHORTCUTS)[ProjectedTerminalShortcutAction]['actionId'];
 export type ProjectedTerminalShortcutId =
 	(typeof PROJECTED_TERMINAL_SHORTCUTS)[ProjectedTerminalShortcutAction]['shortcutId'];
+/**
+ * The keys each terminal shortcut has now. A default has none while a shortcut the person set holds
+ * its keys.
+ */
 export type ProjectedTerminalShortcutBindings = Readonly<
+	Record<ProjectedTerminalShortcutId, KeyboardShortcutChord | null>
+>;
+/** Each terminal shortcut's default keys, which every one has. */
+type ProjectedTerminalShortcutDefaults = Readonly<
 	Record<ProjectedTerminalShortcutId, KeyboardShortcutChord>
 >;
 
@@ -200,7 +208,7 @@ const PROJECTED_TERMINAL_SHORTCUT_ACTIONS = Object.freeze([
 ] as const satisfies readonly ProjectedTerminalShortcutAction[]);
 
 const DEFAULT_PROJECTED_TERMINAL_SHORTCUT_BINDINGS: Readonly<
-	Record<ProjectedTerminalShortcutPlatform, ProjectedTerminalShortcutBindings>
+	Record<ProjectedTerminalShortcutPlatform, ProjectedTerminalShortcutDefaults>
 > = Object.freeze({
 	apple: defaultBindingsFor('apple'),
 	standard: defaultBindingsFor('standard'),
@@ -208,7 +216,7 @@ const DEFAULT_PROJECTED_TERMINAL_SHORTCUT_BINDINGS: Readonly<
 
 export function defaultProjectedTerminalShortcutBindings(
 	platform: ProjectedTerminalShortcutPlatform,
-): ProjectedTerminalShortcutBindings {
+): ProjectedTerminalShortcutDefaults {
 	return DEFAULT_PROJECTED_TERMINAL_SHORTCUT_BINDINGS[platform];
 }
 
@@ -223,7 +231,8 @@ export function resolveProjectedTerminalShortcut(
 		const definition = PROJECTED_TERMINAL_SHORTCUTS[action];
 		if (focus === 'find' && definition.focus !== 'terminal-or-find') continue;
 		const shortcutId: ProjectedTerminalShortcutId = definition.shortcutId;
-		if (!matchesKeyboardShortcutChord(event, bindings[shortcutId], platform)) continue;
+		const current = bindings[shortcutId];
+		if (current === null || !matchesKeyboardShortcutChord(event, current, platform)) continue;
 		return {
 			action,
 			actionId: definition.actionId,
@@ -268,7 +277,7 @@ export function matchesProjectedTerminalSelectionCopyKey(
 
 function defaultBindingsFor(
 	platform: ProjectedTerminalShortcutPlatform,
-): ProjectedTerminalShortcutBindings {
+): ProjectedTerminalShortcutDefaults {
 	return Object.freeze({
 		[PROJECTED_TERMINAL_SHORTCUTS.clear.shortcutId]:
 			PROJECTED_TERMINAL_SHORTCUTS.clear.defaults[platform],
@@ -301,16 +310,7 @@ function defaultBindingsFor(
 	});
 }
 
-export function formatProjectedTerminalActionShortcut(
-	actionId: ProjectedTerminalShortcutActionId,
-	platform: ProjectedTerminalShortcutPlatform,
-	bindings?: ProjectedTerminalShortcutBindings,
-): string;
-export function formatProjectedTerminalActionShortcut(
-	actionId: string,
-	platform: ProjectedTerminalShortcutPlatform,
-	bindings?: ProjectedTerminalShortcutBindings,
-): string | null;
+/** The label of an Action's terminal shortcut keys, or null when it has none. */
 export function formatProjectedTerminalActionShortcut(
 	actionId: string,
 	platform: ProjectedTerminalShortcutPlatform,
@@ -319,7 +319,8 @@ export function formatProjectedTerminalActionShortcut(
 	for (const action of PROJECTED_TERMINAL_SHORTCUT_ACTIONS) {
 		const definition = PROJECTED_TERMINAL_SHORTCUTS[action];
 		if (definition.actionId !== actionId) continue;
-		return formatKeyboardShortcutChord(bindings[definition.shortcutId], platform);
+		const current = bindings[definition.shortcutId];
+		return current === null ? null : formatKeyboardShortcutChord(current, platform);
 	}
 	return null;
 }

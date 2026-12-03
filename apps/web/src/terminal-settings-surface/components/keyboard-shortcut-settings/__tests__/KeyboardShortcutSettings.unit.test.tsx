@@ -119,7 +119,7 @@ describe('KeyboardShortcutSettings', () => {
 		await harness.dispose();
 	});
 
-	it('records a File Bar sequence a step at a time and notes the wider keys a line takes', async () => {
+	it('records a File Bar sequence a step at a time and notes the keys a line takes', async () => {
 		const harness = await createHarness('en-US', { fileBarOffered: true, platform: 'apple' });
 		const inFileBarId = 'workbench.file-bar.toggle.in-file-bar';
 		const inFileBar = shortcutRecorder(harness.container, inFileBarId);
@@ -144,12 +144,25 @@ describe('KeyboardShortcutSettings', () => {
 		);
 		expect(document.getElementById(`keyboard-shortcuts.${inFileBarId}.note`)).toBeNull();
 
+		// A default's keys go to the line that records them, and both lines name the other.
 		const windowLine = shortcutRecorder(harness.container, 'workbench.file-bar.toggle');
 		await act(async () => windowLine.click());
 		await pressKey(windowLine, { code: 'KeyK', key: 'k', metaKey: true });
-		expect(windowLine.getAttribute('aria-invalid')).toBe('true');
-		expect(harness.container.textContent).toContain('⌘K conflicts with Clear terminal');
-		expect(harness.setItem).toHaveBeenCalledTimes(2);
+		expect(windowLine.getAttribute('aria-invalid')).toBeNull();
+		expect(windowLine.textContent).toBe('⌘K');
+		const noteOf = (shortcutId: string): string | null | undefined =>
+			document.getElementById(`keyboard-shortcuts.${shortcutId}.note`)?.textContent;
+		expect(noteOf('workbench.file-bar.toggle')).toContain('Clear terminal');
+		expect(noteOf('terminal.clear')).toContain('Toggle File Bar');
+		expect(harness.setItem).toHaveBeenCalledTimes(4);
+
+		// Keys another line the person set holds are refused.
+		const searchLine = shortcutRecorder(harness.container, 'workbench.search.all.open');
+		await act(async () => searchLine.click());
+		await pressKey(searchLine, { code: 'KeyK', key: 'k', metaKey: true });
+		expect(searchLine.getAttribute('aria-invalid')).toBe('true');
+		expect(harness.container.textContent).toContain('⌘K conflicts with Toggle File Bar');
+		expect(harness.setItem).toHaveBeenCalledTimes(4);
 		await harness.dispose();
 	});
 

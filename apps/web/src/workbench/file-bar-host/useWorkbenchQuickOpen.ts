@@ -164,7 +164,7 @@ export function useWorkbenchQuickOpen({
 				return shortcutLabelForAction(FILE_OVERLAY_ACTION_IDS.goToLine);
 			case '>': {
 				const keys = formatWorkbenchShortcut('actionsSearch', shortcutPlatform, shortcutBindings);
-				return keys === '' ? undefined : keys;
+				return keys === null || keys === '' ? undefined : keys;
 			}
 			case '%':
 			case '::':

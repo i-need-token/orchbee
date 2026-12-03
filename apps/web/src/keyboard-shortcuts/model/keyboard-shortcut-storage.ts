@@ -9,13 +9,10 @@ import { z } from 'zod';
 import {
 	KEYBOARD_SHORTCUT_IDS,
 	defaultKeyboardShortcutBindings,
-	findKeyboardShortcutConflict,
 	isKeyboardShortcutId,
 } from './keyboard-shortcut-catalog';
-import {
-	createKeyboardShortcutBindings,
-	type KeyboardShortcutOverride,
-} from './keyboard-shortcut-overrides';
+import type { KeyboardShortcutOverride } from './keyboard-shortcut-overrides';
+import { resolveKeyboardShortcutBindings } from './keyboard-shortcut-precedence';
 
 const KEYBOARD_SHORTCUT_STORAGE_KEY = 'orchbee:web:keyboard-shortcut-overrides:v1';
 
@@ -106,6 +103,11 @@ function readStoredOverrides(
 	}
 }
 
+/**
+ * The window overrides a stored record holds, or null when it is invalid. Keys that have since
+ * become the shortcut's own default leave it at its default; only two overrides on one chord
+ * conflict, since every default on a chord the person set gives it up.
+ */
 export function validateCurrentOverrides(
 	storedOverrides: readonly StoredKeyboardShortcutOverride[],
 	platform: KeyboardShortcutPlatform,
@@ -120,22 +122,18 @@ export function validateCurrentOverrides(
 		) {
 			return null;
 		}
+		previousShortcutId = stored.shortcutId;
 		const normalized = normalizeKeyboardShortcutChord(stored.chord, platform);
 		if (normalized === null || !chordIsCanonical(stored.chord, normalized)) return null;
 		if (
-			keyboardShortcutChordKey(normalized, platform) ===
+			keyboardShortcutChordKey(normalized, platform) !==
 			keyboardShortcutChordKey(defaults[stored.shortcutId], platform)
 		) {
-			return null;
+			overrides.push(Object.freeze({ chord: normalized, shortcutId: stored.shortcutId }));
 		}
-		overrides.push(Object.freeze({ chord: normalized, shortcutId: stored.shortcutId }));
-		previousShortcutId = stored.shortcutId;
 	}
 	const frozenOverrides = Object.freeze(overrides);
-	return findKeyboardShortcutConflict(
-		createKeyboardShortcutBindings(platform, frozenOverrides),
-		platform,
-	) === null
+	return resolveKeyboardShortcutBindings(platform, frozenOverrides).conflict === null
 		? frozenOverrides
 		: null;
 }

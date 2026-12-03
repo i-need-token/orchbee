@@ -125,9 +125,12 @@ export const enUSKeyboardShortcutMessages = {
 	'keyboard.shortcuts.source.default': 'Default',
 	'keyboard.shortcuts.takenByConfiguredCommand':
 		'{shortcut} is used by configured command "{command}".',
+	'keyboard.shortcuts.takesDefaultShortcut':
+		'{shortcut} runs this instead of {action}, which has it by default.',
 	'keyboard.shortcuts.takesWiderShortcut':
 		'{shortcut} runs this instead of {action} while focus is there.',
 	'keyboard.shortcuts.title': 'Keyboard shortcuts',
+	'keyboard.shortcuts.usedByCustomShortcut': '{shortcut} is used by {action}, which you set.',
 } as const;
 
 export type KeyboardShortcutMessageId = keyof typeof enUSKeyboardShortcutMessages;

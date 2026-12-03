@@ -97,7 +97,8 @@ export function useWorkbenchCodeEditor({
 	});
 	// VS Code's menu shows Command Palette's keys, which are Search actions' in Orchbee.
 	const shortcut = formatWorkbenchShortcut('actionsSearch', shortcutPlatform, shortcutBindings);
-	const searchActionsShortcut = heldLabels.has(shortcut) ? undefined : shortcut;
+	const searchActionsShortcut =
+		shortcut === null || heldLabels.has(shortcut) ? undefined : shortcut;
 	return React.useMemo(
 		() => ({
 			actionRuntime,

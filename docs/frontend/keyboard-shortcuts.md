@@ -78,9 +78,16 @@ Before adding a binding, search all scopes for the same canonical chord. Conditi
 - Recording follows the row's scope: it accepts the keys that scope admits, and where sequences
   apply it records `Mod+K` and then a second step. Tab is never recorded; Escape or moving focus
   away cancels.
-- Conflicts follow the resolution walk. The same keys in the same scope conflict and are refused. A
-  narrower binding for a wider binding's keys is a shadow, which the narrower row notes. Keys no
-  press could reach, such as a lone `Mod+K` where it starts a sequence, are refused.
+- A binding the person set takes precedence over every default, as VS Code's user keybindings do.
+  A default that one press would reach at the same step of the resolution walk as that binding,
+  or before it from a narrower scope, gives its keys up while the binding holds them and has them
+  back once it leaves them; both rows name the other. A default therefore never refuses a recorded
+  binding, and a stored binding stays valid when a new or changed default meets it.
+- Conflicts follow the resolution walk and arise only between bindings the person set. The same
+  keys in the same scope conflict and are refused, including a default's own keys recorded back
+  while another binding holds them. A narrower binding for a wider binding's keys is a shadow, which
+  the narrower row notes. Keys no press could reach, such as a lone `Mod+K` where it starts a
+  sequence, are refused.
 - A code editor, or a tree or list widget, declares the keys it handles itself. While focus is
   inside it, and for a widget not in a text field inside it, the resolver yields those keys once the
   scope's own bindings have passed, and no wider scope takes them; `Mod+K` and a sequence's second

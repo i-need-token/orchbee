@@ -64,6 +64,14 @@ const BROWSER_LOCAL_FONT_CATALOG = createBrowserLocalFontCatalog();
 const ORCHBEE_INSTALL_URL = 'https://orchbee.com/#install';
 /** Where a person asks for another Agent's routine confirmations to be answered. */
 const ORCHBEE_ISSUES_URL = 'https://github.com/i-need-token/orchbee/issues';
+/** The terminal Actions whose keys the Workbench's menus show. */
+const LABELED_TERMINAL_ACTION_IDS = Object.freeze([
+	PROJECTED_TERMINAL_SHORTCUTS.clear.actionId,
+	PROJECTED_TERMINAL_SHORTCUTS.copySelection.actionId,
+	PROJECTED_TERMINAL_SHORTCUTS.findOpen.actionId,
+	PROJECTED_TERMINAL_SHORTCUTS.paste.actionId,
+	PROJECTED_TERMINAL_SHORTCUTS.selectAll.actionId,
+] as const);
 
 export interface WebApplicationProps {
 	readonly actionRuntime: ActionRuntime;
@@ -219,33 +227,17 @@ export const WebApplication = React.memo(function WebApplication({
 		commands: authority.configuredCommands,
 		platform: shortcutPlatform,
 	});
-	const terminalActionShortcutLabels: WorkbenchTerminalActionShortcutLabels = {
-		[PROJECTED_TERMINAL_SHORTCUTS.clear.actionId]: formatProjectedTerminalActionShortcut(
-			PROJECTED_TERMINAL_SHORTCUTS.clear.actionId,
-			shortcutPlatform,
-			keyboardShortcuts.bindings,
-		),
-		[PROJECTED_TERMINAL_SHORTCUTS.copySelection.actionId]: formatProjectedTerminalActionShortcut(
-			PROJECTED_TERMINAL_SHORTCUTS.copySelection.actionId,
-			shortcutPlatform,
-			keyboardShortcuts.bindings,
-		),
-		[PROJECTED_TERMINAL_SHORTCUTS.findOpen.actionId]: formatProjectedTerminalActionShortcut(
-			PROJECTED_TERMINAL_SHORTCUTS.findOpen.actionId,
-			shortcutPlatform,
-			keyboardShortcuts.bindings,
-		),
-		[PROJECTED_TERMINAL_SHORTCUTS.paste.actionId]: formatProjectedTerminalActionShortcut(
-			PROJECTED_TERMINAL_SHORTCUTS.paste.actionId,
-			shortcutPlatform,
-			keyboardShortcuts.bindings,
-		),
-		[PROJECTED_TERMINAL_SHORTCUTS.selectAll.actionId]: formatProjectedTerminalActionShortcut(
-			PROJECTED_TERMINAL_SHORTCUTS.selectAll.actionId,
-			shortcutPlatform,
-			keyboardShortcuts.bindings,
-		),
-	};
+	// A shortcut whose keys the person gave another shortcut shows none.
+	const terminalActionShortcutLabels: WorkbenchTerminalActionShortcutLabels = Object.fromEntries(
+		LABELED_TERMINAL_ACTION_IDS.flatMap((actionId) => {
+			const label = formatProjectedTerminalActionShortcut(
+				actionId,
+				shortcutPlatform,
+				keyboardShortcuts.bindings,
+			);
+			return label === null ? [] : [[actionId, label] as const];
+		}),
+	);
 	return (
 		<div className={styles['root']} ref={view.applicationReference}>
 			<div

@@ -473,8 +473,8 @@ export function useWorkbench({
 	terminalSurfaceAvailable,
 }: UseWorkbenchOptions): WorkbenchView {
 	const intl = useOrchbeeIntl();
-	const visibleShortcutLabel = (label: string): string | undefined =>
-		configuredCommandKeys.heldLabels.has(label) ? undefined : label;
+	const visibleShortcutLabel = (label: string | null): string | undefined =>
+		label === null || configuredCommandKeys.heldLabels.has(label) ? undefined : label;
 	const startAgentShortcutLabel = visibleShortcutLabel(
 		formatWorkbenchShortcut('startAgent', shortcutPlatform, shortcutBindings),
 	);

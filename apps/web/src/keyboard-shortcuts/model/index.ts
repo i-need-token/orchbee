@@ -2,7 +2,11 @@ export {
 	KeyboardShortcutSettingsController,
 	keyboardShortcutBindingSource,
 } from './keyboard-shortcut-settings-controller';
-export { isKeyboardShortcutId, keyboardShortcutDeclaration } from './keyboard-shortcut-catalog';
+export {
+	defaultKeyboardShortcutBindings,
+	isKeyboardShortcutId,
+	keyboardShortcutDeclaration,
+} from './keyboard-shortcut-catalog';
 export {
 	keyboardShortcutScopedDeclaration,
 	keyboardShortcutScopedSequence,

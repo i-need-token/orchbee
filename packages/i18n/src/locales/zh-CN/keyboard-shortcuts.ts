@@ -120,7 +120,10 @@ export const zhCNKeyboardShortcutMessages = {
 	'keyboard.shortcuts.source.custom': '自定义',
 	'keyboard.shortcuts.source.default': '默认',
 	'keyboard.shortcuts.takenByConfiguredCommand': '{shortcut} 已被配置的命令“{command}”占用。',
+	'keyboard.shortcuts.takesDefaultShortcut':
+		'{shortcut} 会执行此操作，而不是默认使用它的“{action}”。',
 	'keyboard.shortcuts.takesWiderShortcut':
 		'焦点在此范围内时，{shortcut} 会执行此操作，而不是“{action}”。',
 	'keyboard.shortcuts.title': '键盘快捷键',
+	'keyboard.shortcuts.usedByCustomShortcut': '{shortcut} 已被你设置的“{action}”占用。',
 } as const satisfies Readonly<Record<KeyboardShortcutMessageId, string>>;

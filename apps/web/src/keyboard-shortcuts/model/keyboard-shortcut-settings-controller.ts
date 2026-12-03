@@ -14,20 +14,23 @@ import type {
 } from '../../workbench';
 import {
 	defaultKeyboardShortcutBindings,
-	findKeyboardShortcutConflict,
 	offeredKeyboardShortcutDeclarations,
 	type KeyboardShortcutBindings,
 	type KeyboardShortcutDeclaration,
 	type KeyboardShortcutId,
 } from './keyboard-shortcut-catalog';
 import {
-	createKeyboardShortcutBindings,
 	keyboardShortcutOverridesEqual,
 	replaceKeyboardShortcutOverride,
 	type KeyboardShortcutOverride,
 } from './keyboard-shortcut-overrides';
 import {
-	createKeyboardShortcutScopedBindings,
+	resolveKeyboardShortcutBindings,
+	type KeyboardShortcutResolution,
+	type KeyboardShortcutShadows,
+	type KeyboardShortcutYields,
+} from './keyboard-shortcut-precedence';
+import {
 	keyboardShortcutScopedDeclaration,
 	keyboardShortcutScopedOverridesEqual,
 	replaceKeyboardShortcutScopedOverride,
@@ -45,12 +48,22 @@ import {
 import { KeyboardShortcutWriteQueue } from './KeyboardShortcutWriteQueue';
 
 export interface KeyboardShortcutSettingsSnapshot {
+	/** The keys each window shortcut has now; a default that yields has none. */
 	readonly bindings: KeyboardShortcutBindings;
 	readonly overrides: readonly KeyboardShortcutOverride[];
 	readonly persistenceIssue: KeyboardShortcutPersistenceIssue | null;
-	/** The File Bar family's current keys; none where the File Bar is not offered. */
+	/**
+	 * The File Bar family's shortcuts that have keys now; none where the File Bar is not offered.
+	 */
 	readonly scopedBindings: readonly WorkbenchScopedShortcutBinding[];
 	readonly scopedOverrides: readonly KeyboardShortcutScopedOverride[];
+	/**
+	 * Each File Bar family shortcut that takes a wider binding's keys while focus is inside its
+	 * scope, with the nearest such binding.
+	 */
+	readonly shadows: KeyboardShortcutShadows;
+	/** Each default that has no keys while a shortcut the person set holds them, with that shortcut. */
+	readonly yields: KeyboardShortcutYields;
 }
 
 interface KeyboardShortcutConflict {
@@ -88,7 +101,6 @@ interface KeyboardShortcutSettingsControllerOptions {
 type Listener = () => void;
 
 const NO_SCOPED_DECLARATIONS: readonly KeyboardShortcutScopedDeclaration[] = Object.freeze([]);
-const NO_SCOPED_BINDINGS: readonly WorkbenchScopedShortcutBinding[] = Object.freeze([]);
 const NO_SCOPED_OVERRIDES: readonly KeyboardShortcutScopedOverride[] = Object.freeze([]);
 
 export class KeyboardShortcutSettingsController implements ProjectedTerminalShortcutBindingSource {
@@ -96,11 +108,11 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 	readonly declarations: readonly KeyboardShortcutDeclaration[];
 	/** The File Bar family's shortcuts this window lists; none without the File Bar. */
 	readonly scopedDeclarations: readonly KeyboardShortcutScopedDeclaration[];
-	/** The rules for the File Bar family's shortcuts, which come with them; none without the File Bar. */
-	readonly scopedRules: KeyboardShortcutScopedRules | undefined;
 	readonly #listeners = new Set<Listener>();
 	readonly #platform: KeyboardShortcutPlatform;
 	readonly #persistence = new KeyboardShortcutWriteQueue();
+	/** The rules for the File Bar family's shortcuts, which come with them; none without the File Bar. */
+	readonly #scopedRules: KeyboardShortcutScopedRules | undefined;
 	readonly #storage: KeyboardShortcutStorage;
 	#disposed = false;
 	#revision = 0;
@@ -113,7 +125,7 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 		storage,
 	}: KeyboardShortcutSettingsControllerOptions) {
 		this.declarations = offeredKeyboardShortcutDeclarations(searchOffered);
-		this.scopedRules = scopedShortcuts?.rules;
+		this.#scopedRules = scopedShortcuts?.rules;
 		this.scopedDeclarations =
 			scopedShortcuts === undefined
 				? NO_SCOPED_DECLARATIONS
@@ -128,9 +140,8 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 					}
 				: scopedShortcuts.rules.readSteps(storage, this.scopedDeclarations, platform);
 		this.#snapshot = createSnapshot(
-			createKeyboardShortcutBindings(platform, restored.overrides),
+			this.#resolve(restored.overrides, restored.scopedOverrides),
 			restored.overrides,
-			this.#scopedBindings(restored.scopedOverrides),
 			restored.scopedOverrides,
 			restored.issue,
 		);
@@ -159,7 +170,7 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 			shortcutId,
 			isDefault ? null : chord,
 		);
-		return this.#apply(shortcutId, [chord], overrides, this.#snapshot.scopedOverrides);
+		return this.#apply(shortcutId, [chord], overrides, this.#snapshot.scopedOverrides, true);
 	}
 
 	resetShortcut(shortcutId: KeyboardShortcutId): KeyboardShortcutUpdateResult {
@@ -170,6 +181,7 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 			[defaultKeyboardShortcutBindings(this.#platform)[shortcutId]],
 			overrides,
 			this.#snapshot.scopedOverrides,
+			false,
 		);
 	}
 
@@ -180,8 +192,8 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 	): KeyboardShortcutUpdateResult {
 		if (this.#disposed) return { kind: 'disposed' };
 		const declaration = this.#scopedDeclaration(shortcutId);
-		if (declaration === undefined || this.scopedRules === undefined) return { kind: 'invalid' };
-		const sequence = this.scopedRules.normalize(declaration, input, this.#platform);
+		if (declaration === undefined || this.#scopedRules === undefined) return { kind: 'invalid' };
+		const sequence = this.#scopedRules.normalize(declaration, input, this.#platform);
 		if (sequence === null) return { kind: 'invalid' };
 		const isDefault =
 			keyboardShortcutSequenceKey(sequence, this.#platform) ===
@@ -191,7 +203,7 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 			shortcutId,
 			isDefault ? null : sequence,
 		);
-		return this.#apply(shortcutId, sequence, this.#snapshot.overrides, scopedOverrides);
+		return this.#apply(shortcutId, sequence, this.#snapshot.overrides, scopedOverrides, true);
 	}
 
 	resetScopedShortcut(shortcutId: WorkbenchScopedShortcutId): KeyboardShortcutUpdateResult {
@@ -208,6 +220,7 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 			declaration.defaultSequence,
 			this.#snapshot.overrides,
 			scopedOverrides,
+			false,
 		);
 	}
 
@@ -223,30 +236,43 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 		return keyboardShortcutScopedDeclaration(this.scopedDeclarations, shortcutId);
 	}
 
-	#scopedBindings(
+	/**
+	 * What overrides come to. `recorded`, whose keys were just recorded, counts as the person's even
+	 * when they are its default and so stored nowhere.
+	 */
+	#resolve(
+		overrides: readonly KeyboardShortcutOverride[],
 		scopedOverrides: readonly KeyboardShortcutScopedOverride[],
-	): readonly WorkbenchScopedShortcutBinding[] {
-		return this.scopedRules === undefined
-			? NO_SCOPED_BINDINGS
-			: createKeyboardShortcutScopedBindings(this.scopedDeclarations, scopedOverrides);
+		recorded?: KeyboardShortcutAnyId,
+	): KeyboardShortcutResolution {
+		return this.#scopedRules === undefined
+			? resolveKeyboardShortcutBindings(this.#platform, overrides, recorded)
+			: this.#scopedRules.resolve(
+					this.#platform,
+					overrides,
+					this.scopedDeclarations,
+					scopedOverrides,
+					recorded,
+				);
 	}
 
+	/**
+	 * Applies overrides unless keys just recorded meet another shortcut the person set. Every default
+	 * they meet gives its keys up instead, so a reset never conflicts.
+	 */
 	#apply(
 		shortcutId: KeyboardShortcutAnyId,
 		sequence: KeyboardShortcutSequence,
 		overrides: readonly KeyboardShortcutOverride[],
 		scopedOverrides: readonly KeyboardShortcutScopedOverride[],
+		recorded: boolean,
 	): KeyboardShortcutUpdateResult {
-		const bindings = createKeyboardShortcutBindings(this.#platform, overrides);
-		const conflictPair =
-			findKeyboardShortcutConflict(bindings, this.#platform) ??
-			this.scopedRules?.findConflict(
-				bindings,
-				this.scopedDeclarations,
-				scopedOverrides,
-				this.#platform,
-			) ??
-			null;
+		// What applies is what a later read restores, where keys recorded as their own default are not
+		// the person's.
+		const resolution = this.#resolve(overrides, scopedOverrides);
+		const conflictPair = recorded
+			? this.#resolve(overrides, scopedOverrides, shortcutId).conflict
+			: resolution.conflict;
 		if (conflictPair !== null) {
 			const conflictingShortcutId =
 				conflictPair.firstShortcutId === shortcutId
@@ -267,24 +293,21 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 		if (!changed && this.#snapshot.persistenceIssue === null) return { kind: 'unchanged' };
 
 		const revision = ++this.#revision;
-		const scopedBindings = this.#scopedBindings(scopedOverrides);
 		this.#snapshot = createSnapshot(
-			bindings,
+			resolution,
 			overrides,
-			scopedBindings,
 			scopedOverrides,
 			this.#snapshot.persistenceIssue,
 		);
 		this.#persistence.write(() => {
 			const saved =
-				this.scopedRules === undefined
+				this.#scopedRules === undefined
 					? writeKeyboardShortcutOverrides(this.#storage, overrides)
-					: this.scopedRules.writeSteps(this.#storage, overrides, scopedOverrides);
+					: this.#scopedRules.writeSteps(this.#storage, overrides, scopedOverrides);
 			if (this.#disposed || this.#revision !== revision) return;
 			this.#snapshot = createSnapshot(
-				bindings,
+				resolution,
 				overrides,
-				scopedBindings,
 				scopedOverrides,
 				saved ? null : 'write-failed',
 			);
@@ -320,11 +343,18 @@ export function keyboardShortcutBindingSource(
 }
 
 function createSnapshot(
-	bindings: KeyboardShortcutBindings,
+	{ bindings, scopedBindings, shadows, yields }: KeyboardShortcutResolution,
 	overrides: readonly KeyboardShortcutOverride[],
-	scopedBindings: readonly WorkbenchScopedShortcutBinding[],
 	scopedOverrides: readonly KeyboardShortcutScopedOverride[],
 	persistenceIssue: KeyboardShortcutPersistenceIssue | null,
 ): KeyboardShortcutSettingsSnapshot {
-	return Object.freeze({ bindings, overrides, persistenceIssue, scopedBindings, scopedOverrides });
+	return Object.freeze({
+		bindings,
+		overrides,
+		persistenceIssue,
+		scopedBindings,
+		scopedOverrides,
+		shadows,
+		yields,
+	});
 }

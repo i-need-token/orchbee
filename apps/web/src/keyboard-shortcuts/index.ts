@@ -2,6 +2,7 @@ export { useKeyboardShortcutSettings } from './hooks';
 export {
 	INITIAL_KEYBOARD_SHORTCUT_SEARCH_STATE,
 	KeyboardShortcutSettingsController,
+	defaultKeyboardShortcutBindings,
 	formatKeyboardShortcutActionName,
 	isKeyboardShortcutId,
 	keyboardShortcutBindingSource,
