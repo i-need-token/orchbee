@@ -19,6 +19,7 @@
 //! terminals run reach the Session through `relay` channels.
 
 mod commands;
+mod files;
 
 use super::replacement::{Adoption, Class, adoptable, send_pages};
 use crate::{
@@ -53,7 +54,7 @@ use orchbee_workbench_protocol::{WorkbenchMachineId, WorkerId};
 use std::{
     collections::{BTreeMap, BTreeSet},
     io,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc, Condvar, Mutex, Weak,
         atomic::{AtomicBool, Ordering},
@@ -829,6 +830,21 @@ impl Nodes {
 }
 
 impl RemoteNodes for Nodes {
+    fn files(
+        &self,
+        machine: &WorkbenchMachineId,
+        endpoint: &Path,
+        deadline: Instant,
+    ) -> Option<String> {
+        let machine = MachineId::new(machine.as_str()).ok()?;
+        let hub = self.hub(deadline, false).ok()?;
+        let relay = Relay {
+            installation: self.installation.clone(),
+            session: self.session.clone(),
+        };
+        files::tunnel(hub, machine, relay, endpoint, deadline)
+    }
+
     fn reach(
         &self,
         machine: &WorkbenchMachineId,

@@ -1,6 +1,7 @@
 //! The port through which Workspace placement reaches the Session's remote nodes, which the managed
-//! Server runs: a launch that names a machine runs on that machine's node, and a terminal created in
-//! a Workspace there reaches the node first. A Server that runs no nodes refuses such a launch. It
+//! Server runs: a launch that names a machine runs on that machine's node, a terminal created in a
+//! Workspace there reaches the node first, and the File Bar of a Workspace there runs its process
+//! on the node. A Server that runs no nodes refuses such a launch. It
 //! does not start a node or choose the machine a launch names. A creation refused because a person
 //! disconnected the node's machine says so, so the person learns how to connect it.
 
@@ -10,7 +11,7 @@ use orchbee_workbench_protocol::{
     WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
     WorkbenchCommandUnavailableReason, WorkbenchMachineId, WorkbenchTerminalContextId, WorkerId,
 };
-use std::sync::Arc;
+use std::{path::Path, sync::Arc, time::Instant};
 
 /// Why a remote node does not serve.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -42,6 +43,15 @@ pub(crate) trait RemoteNodes: Send + Sync {
         machine: &WorkbenchMachineId,
         worker: Option<&WorkerId>,
     ) -> Result<WorkerRequestHandle, NodeUnreached>;
+
+    /// Carries the File Bar endpoint at `endpoint` on this computer to `machine`'s node, and names
+    /// where a process there dials it; `None` when that fails before `deadline`.
+    fn files(
+        &self,
+        machine: &WorkbenchMachineId,
+        endpoint: &Path,
+        deadline: Instant,
+    ) -> Option<String>;
 }
 
 impl LocalTerminalService {

@@ -76,6 +76,20 @@
 			"direction": "initiator",
 			"kind": "open",
 			"payload": "{\"kind\":\"relay\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\"}"
+		},
+		{
+			"name": "link-open-files",
+			"connection": "machine-link",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"files\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\"}"
+		},
+		{
+			"name": "hub-open-files",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "open",
+			"payload": "{\"kind\":\"files\",\"machine\":\"0f1e2d3c4b5a69788796a5b4c3d2e1f0\",\"installation\":\"5d41402abc4b2a76b9719d911017c592\",\"session\":\"7d793037a0760186574b0282f2f435e7\"}"
 		}
 	]
 }

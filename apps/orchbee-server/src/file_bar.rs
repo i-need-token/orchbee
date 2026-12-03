@@ -1,9 +1,11 @@
 //! The Server's side of the File Bar: it has the Worker start `orchbee-files` on a Client's first
 //! File Bar call, admits the process's one link, relays every connection's File Bar streams over
 //! it, states each Workspace's scope from the Session's Navigation, passes on each Agent
-//! completion, and drains the process after ten idle minutes or when the Session stops. A build
-//! for the release environment never starts the process.
+//! completion, and drains the process after ten idle minutes or when the Session stops. Each
+//! machine whose Workspaces it serves has a bar of its own, whose process runs on that machine. A
+//! build for the release environment never starts the process.
 
+mod bars;
 mod completion;
 mod launch;
 mod lifecycle;
@@ -12,6 +14,7 @@ mod mailbox;
 mod relay;
 mod scope;
 
+pub(crate) use bars::FileBars;
 pub(crate) use mailbox::Outbound;
 pub(crate) use relay::Relay;
 
@@ -19,7 +22,6 @@ use crate::worker_obcn_carrier::WorkerRequestHandle;
 use lifecycle::{Demand, Lifecycle, Refusal, StartFailure, Step};
 use link::{Event, Link, Route};
 use mailbox::Mailbox;
-use orchbee_connection_handshake::CapabilitySet;
 use orchbee_files_protocol::{
     CallId, ConnectionId, DrainReason, ErrorCode, FilesError, FilesRecord, FilesReply, GrantClass,
     LaneId, LinkMessage, LinkRequest, Token, WorkspaceId, WorkspaceScope, encode_files_record,
@@ -32,7 +34,7 @@ use std::{
     collections::{HashSet, VecDeque},
     io,
     num::NonZeroU64,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicU64, Ordering},
@@ -47,11 +49,32 @@ const STOP_GRACE: Duration = Duration::from_secs(5);
 /// The scopes of these Workspaces, in order; `None` for one the Session does not have.
 pub(crate) type Scopes = dyn Fn(&[WorkspaceId]) -> Vec<Option<WorkspaceScope>> + Send + Sync;
 
+/// Carries the endpoint a start bound on this computer to the machine whose node starts the
+/// process, and names where the process dials it there; `None` when it cannot before the deadline.
+pub(crate) type Tunnel = dyn Fn(&Path, Instant) -> Option<String> + Send + Sync;
+
+/// The Worker a bar's start asks.
+pub(crate) type Reach = dyn Fn() -> Option<WorkerRequestHandle> + Send + Sync;
+
+/// Where a bar's process runs.
+pub(crate) enum Placement {
+    /// This computer: a start asks the Worker that serves now, and the process dials the endpoint
+    /// itself.
+    Local,
+    /// A machine's remote node: a start reaches the node's Worker first, starting the node when
+    /// none serves, and the process dials the endpoint through the tunnel.
+    Node {
+        reach: Box<Reach>,
+        tunnel: Box<Tunnel>,
+    },
+}
+
 /// What the File Bar reads from the rest of the Server.
 pub(crate) struct Host {
     /// The Worker that serves now, while it is active.
     pub(crate) worker: Box<dyn Fn() -> Option<WorkerRequestHandle> + Send + Sync>,
     pub(crate) scopes: Box<Scopes>,
+    pub(crate) placement: Placement,
 }
 
 /// One call a Client connection opened.
@@ -104,7 +127,7 @@ struct State {
     stopping: bool,
 }
 
-/// The File Bar of this Server's Session.
+/// The File Bar of one machine of this Server's Session.
 pub(crate) struct FileBar {
     runtime_directory: PathBuf,
     host: Host,
@@ -159,17 +182,6 @@ impl FileBar {
             .spawn(move || supervising.supervise())?;
         *bar.lock_supervisor() = Some(handle);
         Ok(bar)
-    }
-
-    /// The File Bar streams of the Client connection `connection`, which holds `grant` and whose
-    /// handshake answer lists `capabilities`.
-    pub(crate) fn relay(
-        self: &Arc<Self>,
-        connection: ConnectionId,
-        grant: Option<GrantClass>,
-        capabilities: CapabilitySet,
-    ) -> Relay {
-        Relay::new(Arc::clone(self), connection, grant, capabilities)
     }
 
     /// Stops for the Session's end: calls are refused from now on, and a running process is
@@ -429,12 +441,15 @@ impl FileBar {
     }
 
     fn start_process(self: &Arc<Self>) {
-        let worker = (self.host.worker)();
+        let (worker, tunnel) = match &self.host.placement {
+            Placement::Local => ((self.host.worker)(), None),
+            Placement::Node { reach, tunnel } => (reach(), Some(&**tunnel)),
+        };
         let launched = match &worker {
             None => Err(StartFailure::NoWorker),
             Some(worker) => {
                 self.lock().generation = Some(worker.generation());
-                launch::launch(&self.runtime_directory, worker).map_err(|error| {
+                launch::launch(&self.runtime_directory, worker, tunnel).map_err(|error| {
                     let (stage, failure) = match error {
                         launch::LaunchError::BuildMismatch => {
                             ("build-mismatch", StartFailure::BuildMismatch)

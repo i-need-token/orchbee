@@ -13,6 +13,7 @@ use super::{
 use orchbee_machine_hub_client::{LocalListener, LocalStream};
 use orchbee_machine_protocol::{Relay, ResetReason};
 use std::{
+    collections::VecDeque,
     io,
     net::Shutdown,
     path::{Path, PathBuf},
@@ -75,9 +76,22 @@ impl Drop for Serving {
 }
 
 /// Serves the endpoint of the node `key` names, at `endpoint`, until the answer drops; `None` when
-/// no thread starts, and the node's terminals then reach nothing.
-pub(super) fn serve(link: &Arc<Shared>, key: Key, endpoint: PathBuf) -> Option<Serving> {
-    link.lock().nodes.insert(key.clone(), Waiting::default());
+/// no thread starts, and the node's terminals then reach nothing. Its `files` channels bind their
+/// endpoints for `runtime`, the node's runtime folder, meanwhile.
+pub(super) fn serve(
+    link: &Arc<Shared>,
+    key: Key,
+    endpoint: PathBuf,
+    runtime: PathBuf,
+) -> Option<Serving> {
+    link.lock().nodes.insert(
+        key.clone(),
+        Waiting {
+            runtime,
+            commands: VecDeque::new(),
+            channels: VecDeque::new(),
+        },
+    );
     let stop = Arc::new(AtomicBool::new(false));
     let thread = {
         let link = link.clone();

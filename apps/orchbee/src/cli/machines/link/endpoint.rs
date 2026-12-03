@@ -66,7 +66,29 @@ pub(super) fn relay(link: &Arc<Shared>, channel: u32, stream: Result<LocalStream
             return;
         }
     };
-    if !adopt(link, channel, &stream) {
+    if !accept(link, channel) {
+        let _closed = stream.shutdown(Shutdown::Both);
+        link.lock().channels.release(channel);
+        link.wake();
+        return;
+    }
+    carry(link, channel, &stream);
+}
+
+/// Accepts `channel`; false when it ended first.
+pub(super) fn accept(link: &Shared, channel: u32) -> bool {
+    let mut state = link.lock();
+    let accepted =
+        state.channels.live(channel).is_some() && state.connection.accept(channel).is_ok();
+    drop(state);
+    link.wake();
+    accepted
+}
+
+/// Relays `stream`'s bytes over the accepted `channel` in both directions until either ends, and
+/// settles the channel.
+pub(super) fn carry(link: &Arc<Shared>, channel: u32, mut stream: &LocalStream) {
+    if !attach(link, channel, stream) {
         let _closed = stream.shutdown(Shutdown::Both);
         link.lock().channels.release(channel);
         link.wake();
@@ -74,7 +96,7 @@ pub(super) fn relay(link: &Arc<Shared>, channel: u32, stream: Result<LocalStream
     }
     let mut buffer = vec![0; CHUNK_BYTES];
     let outcome = loop {
-        match (&stream).read(&mut buffer) {
+        match stream.read(&mut buffer) {
             Ok(0) => break link::Outcome::Ended,
             Ok(read) => {
                 if !buffer
@@ -94,19 +116,19 @@ pub(super) fn relay(link: &Arc<Shared>, channel: u32, stream: Result<LocalStream
     link.wake();
 }
 
-/// Accepts the connected channel and starts its second worker, which writes the hub's bytes to
-/// the endpoint. False when the channel ended while connecting or no thread starts.
-fn adopt(link: &Arc<Shared>, channel: u32, stream: &LocalStream) -> bool {
-    let Ok(writer) = stream.try_clone() else {
-        return false;
-    };
-    let Ok(closer) = stream.try_clone() else {
-        return false;
-    };
+/// Starts the accepted channel's second worker, which writes the hub's bytes to the endpoint.
+/// False when the channel ended first or no worker starts, which resets it.
+fn attach(link: &Arc<Shared>, channel: u32, stream: &LocalStream) -> bool {
     let mut state = link.lock();
-    if state.channels.live(channel).is_none() || state.connection.accept(channel).is_err() {
+    if state.channels.live(channel).is_none() {
         return false;
     }
+    let (Ok(writer), Ok(closer)) = (stream.try_clone(), stream.try_clone()) else {
+        // No byte reached the endpoint, so the reset still claims no effect truthfully.
+        let _reset = state.connection.reset(channel, ResetReason::Unavailable);
+        state.channels.finish(channel);
+        return false;
+    };
     let worker = link.clone();
     let started = thread::Builder::new()
         .name("orchbee-link-channel".into())

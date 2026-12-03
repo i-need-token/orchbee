@@ -4,20 +4,22 @@
 //! connection's handshake answer did not list closes as unsupported, as on a Server without it. A
 //! connection holds at most 24 File Bar streams, 16 of them carrying Puts or read chunks. Its
 //! dispatcher writes a File Bar record only when no terminal or Workbench record waits, but at
-//! least one every 100 milliseconds, so neither starves the other.
+//! least one every 100 milliseconds, so neither starves the other. A request goes to the bar of
+//! its Workspace's machine, and a Put to the bar of the request that brings its transfer.
 
-use super::{Call, FileBar, answer, mailbox::Mailbox, mailbox::Outbound};
+use super::{Call, FileBar, FileBars, answer, mailbox::Mailbox, mailbox::Outbound};
 use orchbee_connection_handshake::CapabilitySet;
 use orchbee_files_protocol::{
-    CallId, ConnectionId, ErrorCode, FilesError, FilesRecord, GrantClass, LaneId, Operation,
-    OperationStream, RecordPlace, RequestError, decode_files_record, parse_request,
+    CallId, ConnectionId, ErrorCode, FilesError, FilesRecord, FilesRequest, GrantClass, LaneId,
+    Operation, OperationStream, RecordPlace, RequestError, TransferId, decode_files_record,
+    parse_request,
 };
 use orchbee_server::SessionChangeSignal;
 use orchbee_workbench_protocol::{
     MultiplexLaneId, MultiplexStreamId, StreamCloseReason, StreamMode,
 };
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -30,17 +32,21 @@ const MAXIMUM_DATA_STREAMS: usize = 16;
 const PRIORITY_INTERVAL: Duration = Duration::from_millis(100);
 /// The record bytes one pass of the dispatcher writes while nothing else waits.
 const PASS_BYTES: usize = 1024 * 1024;
+/// The transfers on a machine's bar whose Puts a connection still routes there, the latest kept.
+const MAXIMUM_TRANSFERS: usize = 64;
 
 struct Open {
     call: CallId,
     lane: MultiplexLaneId,
     data: bool,
+    /// The bar the call went to.
+    bar: Arc<FileBar>,
 }
 
 /// The File Bar streams of one Client connection, owned by its dispatcher. Dropping it ends
 /// everything the connection held in `orchbee-files`.
 pub(crate) struct Relay {
-    bar: Arc<FileBar>,
+    bars: Arc<FileBars>,
     connection: ConnectionId,
     grant: Option<GrantClass>,
     /// The capabilities the connection's handshake answer lists.
@@ -48,28 +54,45 @@ pub(crate) struct Relay {
     mailbox: Arc<Mailbox>,
     streams: BTreeMap<MultiplexStreamId, Open>,
     lanes: BTreeSet<MultiplexLaneId>,
-    /// Whether a call went to the File Bar, which then holds state for this connection.
-    used: bool,
+    /// The bars a call went to, which then hold state for this connection.
+    used: Vec<Arc<FileBar>>,
+    /// The transfers whose Puts go to a machine's bar, with that bar; any other goes to this
+    /// computer's.
+    transfers: VecDeque<(TransferId, Arc<FileBar>)>,
     last_delivery: Option<Instant>,
     yielded: bool,
 }
 
+impl FileBars {
+    /// The File Bar streams of the Client connection `connection`, which holds `grant` and whose
+    /// handshake answer lists `capabilities`.
+    pub(crate) fn relay(
+        self: &Arc<Self>,
+        connection: ConnectionId,
+        grant: Option<GrantClass>,
+        capabilities: CapabilitySet,
+    ) -> Relay {
+        Relay::new(Arc::clone(self), connection, grant, capabilities)
+    }
+}
+
 impl Relay {
-    pub(super) fn new(
-        bar: Arc<FileBar>,
+    fn new(
+        bars: Arc<FileBars>,
         connection: ConnectionId,
         grant: Option<GrantClass>,
         capabilities: CapabilitySet,
     ) -> Self {
         Self {
-            bar,
+            bars,
             connection,
             grant,
             capabilities,
             mailbox: Arc::default(),
             streams: BTreeMap::new(),
             lanes: BTreeSet::new(),
-            used: false,
+            used: Vec::new(),
+            transfers: VecDeque::new(),
             last_delivery: None,
             yielded: false,
         }
@@ -99,7 +122,7 @@ impl Relay {
                 return Err(StreamCloseReason::InvalidRequest);
             }
         };
-        let (workspace, needed, data) = match decode_files_record(&record, place) {
+        let (bar, workspace, needed, data) = match decode_files_record(&record, place) {
             Ok(FilesRecord::Request(json)) => {
                 let request = parse_request(&json).map_err(|error| match error {
                     RequestError::Unsupported => StreamCloseReason::Unsupported,
@@ -112,26 +135,37 @@ impl Relay {
                 if (operation.stream() == OperationStream::Events) != events {
                     return Err(StreamCloseReason::InvalidRequest);
                 }
+                let bar = self.bars.of(request.workspace());
+                if let Some(transfer) = brought(&request) {
+                    self.remember(transfer, &bar);
+                }
                 (
+                    bar,
                     Some(request.workspace()),
                     operation.grant(),
                     operation == Operation::FsReadChunk,
                 )
             }
-            Ok(FilesRecord::Put(_)) => (None, GrantClass::Lifecycle, true),
+            Ok(FilesRecord::Put(put)) => (
+                self.put_bar(put.transfer),
+                None,
+                GrantClass::Lifecycle,
+                true,
+            ),
             Ok(_) | Err(_) => return Err(StreamCloseReason::InvalidRequest),
         };
         if data && self.streams.values().filter(|open| open.data).count() >= MAXIMUM_DATA_STREAMS {
             return Err(StreamCloseReason::Capacity);
         }
         let lane_id = LaneId::new(lane.value()).ok_or(StreamCloseReason::InvalidRequest)?;
-        let id = self.bar.next_call();
+        let id = bar.next_call();
         self.streams.insert(
             stream,
             Open {
                 call: id,
                 lane,
                 data,
+                bar: Arc::clone(&bar),
             },
         );
         self.lanes.insert(lane);
@@ -143,8 +177,10 @@ impl Relay {
             answer(&self.mailbox, stream, FilesError::new(ErrorCode::Denied));
             return Ok(());
         };
-        self.used = true;
-        self.bar.submit(Call {
+        if !self.used.iter().any(|used| Arc::ptr_eq(used, &bar)) {
+            self.used.push(Arc::clone(&bar));
+        }
+        bar.submit(Call {
             id,
             connection: self.connection,
             lane: lane_id,
@@ -167,7 +203,7 @@ impl Relay {
             return false;
         };
         self.mailbox.forget(stream);
-        self.bar.cancel(open.call);
+        open.bar.cancel(open.call);
         true
     }
 
@@ -186,9 +222,31 @@ impl Relay {
         if self.lanes.remove(&lane)
             && let Some(lane) = LaneId::new(lane.value())
         {
-            self.bar.lane_closed(self.connection, lane);
+            for bar in &self.used {
+                bar.lane_closed(self.connection, lane);
+            }
         }
         closed
+    }
+
+    /// Routes the Puts of `transfer` to `bar` from now on, when that is a machine's.
+    fn remember(&mut self, transfer: TransferId, bar: &Arc<FileBar>) {
+        self.transfers.retain(|(known, _)| *known != transfer);
+        if Arc::ptr_eq(bar, self.bars.local()) {
+            return;
+        }
+        if self.transfers.len() >= MAXIMUM_TRANSFERS {
+            self.transfers.pop_front();
+        }
+        self.transfers.push_back((transfer, Arc::clone(bar)));
+    }
+
+    /// The bar the request that brings `transfer` went to.
+    fn put_bar(&self, transfer: TransferId) -> Arc<FileBar> {
+        self.transfers
+            .iter()
+            .find(|(known, _)| *known == transfer)
+            .map_or_else(|| Arc::clone(self.bars.local()), |(_, bar)| Arc::clone(bar))
     }
 
     /// The File Bar frames and closes to write now: everything that fits one pass when nothing
@@ -240,10 +298,25 @@ impl Relay {
 
 impl Drop for Relay {
     fn drop(&mut self) {
-        if self.used {
-            let calls: Vec<_> = self.streams.values().map(|open| open.call).collect();
-            self.bar.connection_lost(self.connection, &calls);
+        for bar in &self.used {
+            let calls: Vec<_> = self
+                .streams
+                .values()
+                .filter(|open| Arc::ptr_eq(&open.bar, bar))
+                .map(|open| open.call)
+                .collect();
+            bar.connection_lost(self.connection, &calls);
         }
+    }
+}
+
+/// The transfer whose Puts follow `request`, for a request that brings any.
+const fn brought(request: &FilesRequest) -> Option<TransferId> {
+    match request {
+        FilesRequest::FsWrite(write) => Some(write.transfer),
+        FilesRequest::FsImportFile(file) => Some(file.transfer),
+        FilesRequest::GitStageContent(stage) => Some(stage.transfer),
+        _ => None,
     }
 }
 

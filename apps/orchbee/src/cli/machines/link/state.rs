@@ -1,5 +1,5 @@
 //! The link's shared state: the connection state machine, the table of live channels, the remote
-//! nodes whose terminals' commands it relays, and why the link ended, under one lock that no thread
+//! nodes whose terminals' commands and File Bar processes it relays, and why the link ended, under one lock that no thread
 //! holds across I/O. The carrier's threads wait on one signal; each channel's workers wait on
 //! their channel's own.
 
@@ -9,6 +9,7 @@ use orchbee_machine_protocol::{ByeReason, Connection, ResetReason, link};
 use std::{
     collections::{BTreeMap, VecDeque},
     net::Shutdown,
+    path::PathBuf,
     sync::{
         Arc, Condvar, PoisonError,
         atomic::{AtomicBool, Ordering},
@@ -34,9 +35,11 @@ pub(super) enum End {
 /// A node as this link's table names it: its installation and Session.
 pub(super) type Key = (String, String);
 
-/// The connections and channels one served node holds, each oldest first.
-#[derive(Default)]
+/// What one served node holds: its runtime folder, and its connections and channels, each oldest
+/// first.
 pub(super) struct Waiting {
+    /// The node's runtime folder, which names the endpoints its `files` channels bind.
+    pub(super) runtime: PathBuf,
     /// Commands that connected, with when they did.
     pub(super) commands: VecDeque<(LocalStream, Instant)>,
     /// `relay` channels the hub opened that no command took yet.
@@ -127,6 +130,7 @@ pub(super) enum Work {
     Start,
     Node,
     Relay,
+    Files,
     Install,
 }
 

@@ -138,13 +138,17 @@ impl Relays {
 /// How a pair ends when its carrier ends: `link-lost` only where no effect can have started.
 pub(super) const fn carrier_end(kind: ChannelKind, accepted: bool, dispatched: bool) -> Ending {
     match kind {
-        ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay if accepted => {
+        ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay | ChannelKind::Files
+            if accepted =>
+        {
             Ending::Close(Outcome::Lost)
         }
         ChannelKind::Route if dispatched => Ending::Close(Outcome::Lost),
-        ChannelKind::Session | ChannelKind::Route | ChannelKind::Node | ChannelKind::Relay => {
-            Ending::Reset(ResetReason::LinkLost)
-        }
+        ChannelKind::Session
+        | ChannelKind::Route
+        | ChannelKind::Node
+        | ChannelKind::Relay
+        | ChannelKind::Files => Ending::Reset(ResetReason::LinkLost),
     }
 }
 
@@ -174,10 +178,12 @@ pub(super) fn closing(
     now: Instant,
 ) -> Ending {
     match kind {
-        ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay if accepted => {
+        ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay | ChannelKind::Files
+            if accepted =>
+        {
             Ending::Close(Outcome::Lost)
         }
-        ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay => {
+        ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay | ChannelKind::Files => {
             Ending::Reset(ResetReason::Stopping)
         }
         ChannelKind::Route if now < began + ALLOWANCE => Ending::Keep,
@@ -194,12 +200,14 @@ pub(super) fn closing_done(routes: usize, reloads: usize, began: Instant, now: I
 /// The hub channel outcome a link `close` relays as.
 const fn relayed(kind: ChannelKind, outcome: &link::Outcome) -> Outcome {
     match (kind, outcome) {
-        (ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay, link::Outcome::Ended) => {
-            Outcome::Ended
-        }
-        (ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay, link::Outcome::Failed) => {
-            Outcome::Failed
-        }
+        (
+            ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay | ChannelKind::Files,
+            link::Outcome::Ended,
+        ) => Outcome::Ended,
+        (
+            ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay | ChannelKind::Files,
+            link::Outcome::Failed,
+        ) => Outcome::Failed,
         (ChannelKind::Route, link::Outcome::Replied) => Outcome::Replied,
         _ => Outcome::Lost,
     }
@@ -229,10 +237,13 @@ impl Hub {
     /// the connection's Session is there for it.
     pub(super) fn open_channel(&mut self, peer: u64, channel: u32, open: &hub::Channel) {
         let session = self.session_of(peer, None);
-        let reason = if matches!(open, hub::Channel::Node { .. } | hub::Channel::Relay { .. })
-            && !self.peers.get(&peer).is_some_and(|peer| peer.node)
+        let reason = if matches!(
+            open,
+            hub::Channel::Node { .. } | hub::Channel::Relay { .. } | hub::Channel::Files { .. }
+        ) && !self.peers.get(&peer).is_some_and(|peer| peer.node)
         {
-            // A `node` or `relay` open needs capability `node` on the client's connection too.
+            // A `node`, `relay` or `files` open needs capability `node` on the client's connection
+            // too.
             ResetReason::Unsupported
         } else if self.lifetime.is_closing() {
             ResetReason::Stopping
@@ -249,6 +260,7 @@ impl Hub {
                 hub::Channel::Route { .. } => Some(link::Channel::Route),
                 hub::Channel::Node { node, .. } => Some(link::Channel::Node(node.clone())),
                 hub::Channel::Relay { relay, .. } => Some(link::Channel::Relay(relay.clone())),
+                hub::Channel::Files { relay, .. } => Some(link::Channel::Files(relay.clone())),
             };
             match self.open_link(&session, open.machine(), link) {
                 Ok((carrier, link)) => {
@@ -349,7 +361,7 @@ impl Hub {
         let handle = self.carriers.get(&carrier).ok_or(ResetReason::NotOnline)?;
         if matches!(
             channel,
-            Some(link::Channel::Node(_) | link::Channel::Relay(_))
+            Some(link::Channel::Node(_) | link::Channel::Relay(_) | link::Channel::Files(_))
         ) && !handle.node
         {
             return Err(ResetReason::Unsupported);

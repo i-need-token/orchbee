@@ -63,6 +63,9 @@ name_enum!(
         /// Bytes relayed unread between the Session and one command a terminal of a remote node
         /// runs, accepted once that command connects; capability `node`.
         Relay = "relay",
+        /// Bytes relayed unread between the Session's File Bar and the `orchbee-files` of one
+        /// remote node, which dials an endpoint the helper binds for it; capability `node`.
+        Files = "files",
         /// Installs the release its data carries into the helper's store; capability `install`.
         Install = "install",
     }
@@ -87,6 +90,8 @@ pub enum Channel {
     Node(Node),
     /// Relay the next command a terminal of the node runs that connects to it.
     Relay(Relay),
+    /// Relay the File Bar process of the node, which dials the endpoint the helper answers.
+    Files(Relay),
     /// Install the release the data carries; capability `install`.
     Install(InstallOpen),
 }
@@ -101,6 +106,7 @@ impl Channel {
             Self::EnsureSession { .. } => ChannelKind::EnsureSession,
             Self::Node(_) => ChannelKind::Node,
             Self::Relay(_) => ChannelKind::Relay,
+            Self::Files(_) => ChannelKind::Files,
             Self::Install(_) => ChannelKind::Install,
         }
     }
@@ -285,6 +291,7 @@ const NODE_REASONS: [ResetReason; 6] = [
     ResetReason::VersionMismatch,
 ];
 const RELAY_REASONS: [ResetReason; 5] = SHARED_RESET_REASONS;
+const FILES_REASONS: [ResetReason; 5] = SHARED_RESET_REASONS;
 const ALL_REASONS: [ResetReason; 9] = [
     SHARED_RESET_REASONS[0],
     SHARED_RESET_REASONS[1],
@@ -408,6 +415,7 @@ impl Codec for Link {
             },
             Some(ChannelKind::Node) => Channel::Node(closed::<WireNode>(members)?.into()),
             Some(ChannelKind::Relay) => Channel::Relay(closed::<WireRelay>(members)?.into()),
+            Some(ChannelKind::Files) => Channel::Files(closed::<WireRelay>(members)?.into()),
         }))
     }
 
@@ -420,7 +428,7 @@ impl Codec for Link {
             }
             Channel::Route => Map::new(),
             Channel::Node(node) => members_of(&WireNode::from(node)),
-            Channel::Relay(relay) => members_of(&WireRelay::from(relay)),
+            Channel::Relay(relay) | Channel::Files(relay) => members_of(&WireRelay::from(relay)),
             Channel::Install(open) => members_of(&WireInstallOpen {
                 version: open.version.clone(),
                 platform: open.platform.clone(),
@@ -437,7 +445,9 @@ impl Codec for Link {
 
     fn rules(kind: ChannelKind) -> KindRules {
         match kind {
-            ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay => KindRules::STREAM,
+            ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay | ChannelKind::Files => {
+                KindRules::STREAM
+            }
             ChannelKind::Route => KindRules::ROUTE,
             ChannelKind::EnsureSession => KindRules::NONE,
             ChannelKind::Install => KindRules {
@@ -454,6 +464,7 @@ impl Codec for Link {
             ChannelKind::EnsureSession => &ENSURE_SESSION_REASONS,
             ChannelKind::Node => &NODE_REASONS,
             ChannelKind::Relay => &RELAY_REASONS,
+            ChannelKind::Files => &FILES_REASONS,
             ChannelKind::Install => &INSTALL_REASONS,
         }
     }
@@ -517,7 +528,7 @@ impl Codec for Link {
         matches!(
             (kind, outcome),
             (
-                ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay,
+                ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay | ChannelKind::Files,
                 Outcome::Ended | Outcome::Failed
             ) | (ChannelKind::Route, Outcome::Replied)
                 | (

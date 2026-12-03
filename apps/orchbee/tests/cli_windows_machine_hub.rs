@@ -47,7 +47,7 @@ use orchbee_local_runtime::{CohortArtifact, DataRoot, PrivateCache, machine_hub_
 use orchbee_local_worker_protocol::{LocalWorkerMessage, read_message, write_message};
 use orchbee_machine_protocol::{
     ByeReason, Connection, Delivery, FrameDecoder, Id, InstallationId, MachineId, Message, Node,
-    ResetReason, SessionId, SessionName, Target, WorkerId,
+    Relay, ResetReason, SessionId, SessionName, Target, WorkerId,
     hub::{
         self, Attach, AttachOutcome, Channel, ClaimOutcome, Connect, ConnectFailure,
         ConnectOutcome, Draft, Event, HubState, MachineState, MachineStateName, Origin,
@@ -1125,10 +1125,14 @@ fn a_session_stream_through_the_hub_carries_both_ways_and_its_client_leaving_kee
 
 /// A `node` channel through the hub and the link reaches the node's Worker on the Machine: its
 /// hello comes back through both, and the answer a Server gives goes the other way, so the Worker
-/// keeps serving past its own 2-second wait for it. Once the client leaves, the channel ends at the
-/// helper, and the Worker its node's record names, by process ID and creation time, exits.
+/// keeps serving past its own 2-second wait for it. While it serves, a `files` channel answers the
+/// address of an endpoint for the node's File Bar process and carries the one connection made
+/// there both ways, closing `ended` once that connection does. Once the client leaves, the channel
+/// ends at the helper, and the Worker its node's record names, by process ID and creation time,
+/// exits.
 #[test]
-fn a_node_channel_through_the_hub_reaches_the_node_worker_which_ends_once_its_client_leaves() {
+fn a_node_channel_through_the_hub_reaches_the_node_worker_and_its_files_endpoint_and_ends_once_its_client_leaves()
+ {
     let carried = Carried::new("rn2-node-", false);
     let connected = carried.run(&["machine", "connect", FIRST]);
     assert_eq!(connected.code, Some(0), "{connected}");
@@ -1213,11 +1217,73 @@ fn a_node_channel_through_the_hub_reaches_the_node_worker_which_ends_once_its_cl
         None,
         "the answered Worker still serves its channel"
     );
+
+    let files = client.open(Channel::Files {
+        machine: machine(FIRST),
+        relay: Relay {
+            installation: InstallationId::new(installation).unwrap(),
+            session: SessionId::new(session).unwrap(),
+        },
+    });
+    let mut answered = Vec::new();
+    let address = client.until(WAIT, "the files endpoint's address", |client| {
+        answered.extend(received_on(client, files));
+        let end = answered.iter().position(|byte| *byte == 0)?;
+        Some(String::from_utf8(answered[..end].to_vec()).unwrap())
+    });
+    assert_eq!(
+        answered.len(),
+        address.len() + 1,
+        "nothing follows the address before a process connects"
+    );
+    let mut process = LocalStream::connect(Path::new(&address)).unwrap();
+    process.write_all(b"hello").unwrap();
+    let mut relayed = Vec::new();
+    client.until(WAIT, "the process's bytes", |client| {
+        relayed.extend(received_on(client, files));
+        (relayed == b"hello").then_some(())
+    });
+    assert_eq!(client.connection.write(files, b"admitted").unwrap(), 8);
+    client.flush();
+    let mut back = [0; 8];
+    process.read_exact(&mut back).unwrap();
+    assert_eq!(&back, b"admitted");
+    drop(process);
+    let outcome = client.until(WAIT, "the files channel's close", |client| {
+        client.take(|delivery| match delivery {
+            Delivery::Close {
+                channel: on,
+                outcome,
+                ..
+            } if *on == files => Some(*outcome),
+            Delivery::Reset {
+                channel: on,
+                reason,
+                ..
+            } if *on == files => panic!("the hub reset the files channel: {reason:?}"),
+            _ => None,
+        })
+    });
+    assert_eq!(outcome, hub::Outcome::Ended);
     drop(client);
     assert!(
         worker.exited(WAIT).is_some(),
         "the node's Worker ends once its client leaves"
     );
+}
+
+/// The bytes the hub delivered on `channel` so far, with their credit returned.
+fn received_on(client: &mut Client, channel: u32) -> Vec<u8> {
+    let mut received = Vec::new();
+    while let Some(data) = client.take(|delivery| match delivery {
+        Delivery::Data { channel: on, bytes } if *on == channel => Some(bytes.clone()),
+        _ => None,
+    }) {
+        client.connection.take(channel, data.len()).unwrap();
+        received.extend_from_slice(&data);
+    }
+    client.flush();
+    received
 }
 
 /// A machine without this build reads `not-installed`, and `machine connect --install` copies this

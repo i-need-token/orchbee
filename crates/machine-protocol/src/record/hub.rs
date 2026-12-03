@@ -47,6 +47,8 @@ name_enum!(
         Node = "node",
         /// Relayed to a link `relay` channel; capability `node`.
         Relay = "relay",
+        /// Relayed to a link `files` channel; capability `node`.
+        Files = "files",
     }
 );
 
@@ -78,6 +80,13 @@ pub enum Channel {
         /// The node.
         relay: Relay,
     },
+    /// The File Bar process of one remote node on the Machine, through the link.
+    Files {
+        /// The Machine.
+        machine: MachineId,
+        /// The node.
+        relay: Relay,
+    },
 }
 
 impl Channel {
@@ -89,6 +98,7 @@ impl Channel {
             Self::Route { .. } => ChannelKind::Route,
             Self::Node { .. } => ChannelKind::Node,
             Self::Relay { .. } => ChannelKind::Relay,
+            Self::Files { .. } => ChannelKind::Files,
         }
     }
 
@@ -99,7 +109,8 @@ impl Channel {
             Self::Session { machine }
             | Self::Route { machine }
             | Self::Node { machine, .. }
-            | Self::Relay { machine, .. } => machine,
+            | Self::Relay { machine, .. }
+            | Self::Files { machine, .. } => machine,
         }
     }
 }
@@ -1146,6 +1157,7 @@ const RELAY_REASONS: [ResetReason; 8] = [
     ResetReason::NotOnline,
     ResetReason::LinkLost,
 ];
+const FILES_REASONS: [ResetReason; 8] = RELAY_REASONS;
 /// The reasons of every hub channel kind, which a `reset` is read against before its channel's
 /// kind narrows them.
 const ALL_REASONS: [ResetReason; 12] = [
@@ -1933,6 +1945,14 @@ impl Codec for Hub {
                     relay: closed::<WireRelay>(members)?.into(),
                 }
             }
+            Some(ChannelKind::Files) => {
+                let mut members = members;
+                let machine = members.remove(MACHINE_MEMBER).ok_or(Refused)?;
+                Channel::Files {
+                    machine: serde_json::from_value(machine).map_err(|_| Refused)?,
+                    relay: closed::<WireRelay>(members)?.into(),
+                }
+            }
         }))
     }
 
@@ -1940,7 +1960,9 @@ impl Codec for Hub {
         let mut members = match channel {
             Channel::Session { .. } | Channel::Route { .. } => Members::new(),
             Channel::Node { node, .. } => members_of(&WireNode::from(node)),
-            Channel::Relay { relay, .. } => members_of(&WireRelay::from(relay)),
+            Channel::Relay { relay, .. } | Channel::Files { relay, .. } => {
+                members_of(&WireRelay::from(relay))
+            }
         };
         members.extend(members_of(&WireMachineMember {
             machine: channel.machine().clone(),
@@ -1954,7 +1976,9 @@ impl Codec for Hub {
 
     fn rules(kind: ChannelKind) -> KindRules {
         match kind {
-            ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay => KindRules::STREAM,
+            ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay | ChannelKind::Files => {
+                KindRules::STREAM
+            }
             ChannelKind::Route => KindRules::ROUTE,
         }
     }
@@ -1965,6 +1989,7 @@ impl Codec for Hub {
             ChannelKind::Route => &ROUTE_REASONS,
             ChannelKind::Node => &NODE_REASONS,
             ChannelKind::Relay => &RELAY_REASONS,
+            ChannelKind::Files => &FILES_REASONS,
         }
     }
 
@@ -1991,7 +2016,7 @@ impl Codec for Hub {
         matches!(
             (kind, outcome),
             (
-                ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay,
+                ChannelKind::Session | ChannelKind::Node | ChannelKind::Relay | ChannelKind::Files,
                 Outcome::Ended | Outcome::Failed | Outcome::Lost
             ) | (ChannelKind::Route, Outcome::Replied | Outcome::Lost)
         )

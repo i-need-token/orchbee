@@ -6,7 +6,7 @@
 //! commit link data only below a per-channel mark and wait on their channel's signal.
 
 use super::{
-    commands, endpoint, node,
+    commands, endpoint, files, node,
     state::{End, Entry, Shared, State, Work},
 };
 use crate::{
@@ -44,7 +44,7 @@ pub(super) fn deliver(link: &Arc<Shared>, state: &mut State, delivery: Delivery<
             let length = bytes.len();
             if let Some(entry) = state.channels.live(channel) {
                 match entry.work {
-                    Work::Session | Work::Node | Work::Relay | Work::Install => {
+                    Work::Session | Work::Node | Work::Relay | Work::Files | Work::Install => {
                         entry.inbound.push_back(bytes);
                         entry.signal.notify_all();
                     }
@@ -61,7 +61,7 @@ pub(super) fn deliver(link: &Arc<Shared>, state: &mut State, delivery: Delivery<
                 return;
             };
             match entry.work {
-                Work::Session | Work::Node | Work::Relay | Work::Install => {
+                Work::Session | Work::Node | Work::Relay | Work::Files | Work::Install => {
                     entry.opener_ended = true;
                     entry.signal.notify_all();
                 }
@@ -143,8 +143,9 @@ fn open_channel(link: &Arc<Shared>, state: &mut State, channel: u32, open: link:
             });
         }
         link::Channel::Relay(relay) if state.node => commands::open(link, state, channel, &relay),
+        link::Channel::Files(relay) if state.node => files::open(link, state, channel, &relay),
         // The hub negotiated no capability `node`.
-        link::Channel::Node(_) | link::Channel::Relay(_) => {
+        link::Channel::Node(_) | link::Channel::Relay(_) | link::Channel::Files(_) => {
             let _reset = state.connection.reset(channel, ResetReason::Unsupported);
         }
         link::Channel::Install(open) => {
@@ -207,13 +208,14 @@ fn relay_node(link: &Arc<Shared>, channel: u32, node: &orchbee_machine_protocol:
         link.lock().channels.live(channel).is_some()
     });
     let (stream, _serving) = match started {
-        Ok((stream, endpoint)) => {
+        Ok(started) => {
             let relay = orchbee_machine_protocol::Relay {
                 installation: node.installation.clone(),
                 session: node.session.clone(),
             };
-            let serving = commands::serve(link, commands::key(&relay), endpoint);
-            (Ok(stream), serving)
+            let key = commands::key(&relay);
+            let serving = commands::serve(link, key, started.commands, started.runtime);
+            (Ok(started.worker), serving)
         }
         Err(reason) => (Err(reason), None),
     };

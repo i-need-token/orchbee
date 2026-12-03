@@ -7,6 +7,7 @@ mod carrier;
 mod channels;
 mod commands;
 mod endpoint;
+mod files;
 mod install;
 mod node;
 mod state;

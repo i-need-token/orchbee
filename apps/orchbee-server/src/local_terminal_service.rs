@@ -121,7 +121,7 @@ pub(crate) struct LocalTerminalService {
     worktree_discovery: worktree_list::DiscoveryGate,
     terminal_output: std::sync::OnceLock<Arc<crate::terminal_output::TerminalOutput>>,
     terminal_runtime: Arc<crate::terminal_runtime::TerminalRuntime>,
-    file_bar: std::sync::OnceLock<Arc<crate::file_bar::FileBar>>,
+    file_bar: std::sync::OnceLock<Arc<crate::file_bar::FileBars>>,
     remote_nodes: std::sync::OnceLock<Arc<dyn RemoteNodes>>,
     workers: Arc<Mutex<WorkerRegistry>>,
     coordinator: RecordedLock<SessionCoordinator>,

@@ -20,8 +20,18 @@ use std::{
 /// How often the wait for the Worker's connection looks again.
 const POLL: Duration = Duration::from_millis(10);
 
+/// A node whose Worker connected.
+pub(super) struct Started {
+    /// The Worker's connection.
+    pub(super) worker: LocalStream,
+    /// The node's Client endpoint, which its terminals' commands find.
+    pub(super) commands: PathBuf,
+    /// The node's runtime folder.
+    pub(super) runtime: PathBuf,
+}
+
 /// Starts `node` and answers its Worker's connection, made before `deadline` while `live` holds,
-/// with the node's Client endpoint, or the reason to reset the channel with. A node that runs
+/// with the node's paths, or the reason to reset the channel with. A node that runs
 /// another release is refused before anything changes. Every later failure leaves the node's
 /// terminals as they were, and a Worker that started without connecting exits once this helper no
 /// longer serves its endpoint.
@@ -29,7 +39,7 @@ pub(super) fn start(
     node: &Node,
     deadline: Instant,
     live: impl Fn() -> bool,
-) -> Result<(LocalStream, PathBuf), ResetReason> {
+) -> Result<Started, ResetReason> {
     if !runs(node) {
         crate::diagnostic_events::node_started(NodeStart::VersionMismatch);
         return Err(ResetReason::VersionMismatch);
@@ -64,7 +74,7 @@ fn connect(
     node: &Node,
     deadline: Instant,
     live: impl Fn() -> bool,
-) -> Result<(LocalStream, PathBuf), (&'static str, io::Error)> {
+) -> Result<Started, (&'static str, io::Error)> {
     let name = NodeName::parse(node.installation.as_str(), node.session.as_str())
         .ok_or_else(|| ("name", io::Error::from(io::ErrorKind::InvalidInput)))?;
     let executable = Cohort::current(deadline)
@@ -118,7 +128,13 @@ fn connect(
     // The Worker keeps running once this child handle drops; it ends with its connection.
     loop {
         match listener.accept() {
-            Ok((stream, ())) => return Ok((stream, commands)),
+            Ok((worker, ())) => {
+                return Ok(Started {
+                    worker,
+                    commands,
+                    runtime: session.runtime_directory().to_owned(),
+                });
+            }
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
             Err(error) => return Err(("connect", error)),
         }

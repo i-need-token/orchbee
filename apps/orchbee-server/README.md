@@ -1587,11 +1587,14 @@ The protocol codec tests reject untrusted lengths, versions, identifiers and tag
 
 ## File Bar
 
-The File Bar's file and Git effects run in one `orchbee-files` process per Session, which the
-Server has the serving Worker start on the first File Bar call
-([Worker](../orchbee-worker/README.md#orchbee-files-process)). `file_bar::FileBar`, owned by
-`LocalTerminalService`, starts with a managed Session before its Client listener opens and stops
-with its background jobs. An unmanaged Server lists none of the `files`, `files-edit`,
+The File Bar's file and Git effects run in one `orchbee-files` process for each machine whose
+Workspaces it serves. This computer's process is the one the Server has the serving Worker start on
+the first File Bar call ([Worker](../orchbee-worker/README.md#orchbee-files-process)); a machine's
+runs on the Session's remote node there, whose Worker starts it on the first call for a Workspace
+on that machine, reaching the node first when none serves. `file_bar::FileBars`, owned by
+`LocalTerminalService`, holds a `file_bar::FileBar` for each: this computer's starts with a managed
+Session before its Client listener opens, a machine's with its first call, and all stop with the
+Session's background jobs. An unmanaged Server lists none of the `files`, `files-edit`,
 `files-history` and `files-search` capabilities.
 
 Each start binds a one-shot endpoint in the runtime directory, a pipe on Windows and a `0600`
@@ -1600,7 +1603,11 @@ the Worker. The endpoint admits the one same-user connection whose hello present
 hello with any other token gets no answer; one with the token from another build is refused, and
 every call is then answered `unavailable{build-mismatch}` until the Worker is replaced. A start
 without an admitted link within 10 seconds has the Worker end the process it started and counts as
-a crash. The endpoint closes when the start ends.
+a crash. The endpoint closes when the start ends. A process on a remote node dials instead an
+endpoint that the node's helper binds on its machine and names through a
+[`files` channel](../../schemas/machine/README.md#files-channel); the Server connects that channel
+to the endpoint its start bound and carries the link there unread, so the process is admitted as a
+local one is.
 
 Calls that arrive while the process starts, or while a restart waits, wait for it. A process that
 served no call and held no work for ten minutes is drained, and the next call starts a fresh one.
@@ -1614,7 +1621,8 @@ to end its link.
 
 Before a call that names a Workspace goes out, the link states that Workspace's scope as
 Navigation has it: the root is where the Workspace stands while its primary Directory is on the
-serving Worker, and there is none otherwise. A Workspace the Session does not have and the link
+bar's machine, on this computer's serving Worker for this computer's bar, and there is none
+otherwise. A Workspace the Session does not have and the link
 never heard of is `denied`; one the Session no longer has is closed for good. Each Workbench commit
 restates every open Workspace the link heard of. When an Agent finishes a turn, its completion
 starting to await input, the link tells the process `agent-settled` once for each open Workspace it
@@ -1624,7 +1632,9 @@ once; a turn that finishes while no process serves is not passed on.
 A connection whose handshake answer lists `files` admits OBFB records on its carrier and relays its
 File Bar streams; on any other connection such a record ends the connection. The Server reads a
 stream's request only for its operation, the capability it needs, its Workspace and its grant
-class, never parses a Put, and passes the record on unchanged. A request that needs a capability the
+class, never parses a Put, and passes the record on unchanged. A request goes to the bar of its
+Workspace's machine, and a Put to the bar of the write, import or staging request that names its
+transfer. A request that needs a capability the
 connection's answer does not list, `files-edit`, `files-history` or `files-search`, closes as
 unsupported. Reads need the connection's terminal-create grant, and mutations, Puts and prompt
 answers its lifecycle grant as well; a call without them is answered `denied`. A connection holds at
@@ -1639,8 +1649,8 @@ A malformed frame from the process, a frame for a call never sent, or a write th
 take within 30 seconds ends the link. Its open streams then close as the process would have closed
 them: a relayed answer completes, a mutation's outcome is unknown, an unanswered call answers
 `unavailable{restarting}`, and a subscription stops. A Client's lane close ends that lane's
-transfers in the process, and the end of its connection ends everything the connection held there,
-opened-file grants included.
+transfers in each process the connection used, and the end of its connection ends everything the
+connection held there, opened-file grants included.
 
 ## Verification
 

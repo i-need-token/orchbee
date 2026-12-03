@@ -165,7 +165,7 @@ Chosen:
 
 - The Session's launch settings travel as intent and the machine resolves its own facts, as the [capability node protocol](../../crates/capability-node-protocol/README.md)'s launch capture already allows. A setting that names a program path is kept per platform; without one for the machine's platform, the machine's default applies.
 - `orchbee` inside a terminal on the machine reaches the Session, never the machine's own Sessions: the Worker points the terminal at a relay that carries commands to the Server over the link. An Agent there orchestrates the whole Session, not only that machine. Landed in development and test builds for the commands that ask the Session, through [`relay` channels](../../schemas/machine/README.md#relay-channel); a Client there never starts a Session, and says the Session's computer cannot be reached while no link serves the node. Commands that read the computer's own data, such as `session` and `machine`, still read the machine's.
-- The machine's Worker serves its terminals' File Bar, Git and Agent observation, as a local Worker does. Landed in development and test builds for Git and Agent observation; the File Bar still reads the Session's computer.
+- The machine's Worker serves its terminals' File Bar, Git and Agent observation, as a local Worker does. Landed in development and test builds.
 
 ### What the machine's person sees
 
@@ -236,7 +236,7 @@ Chosen:
 
 ### File Bar
 
-Decided (decision 11): the File Bar shows the Workspace's starting directory on the Workspace's machine. Its `orchbee-files` runs in that machine's remote node, so a remote folder opens, saves and searches as a local one does.
+Decided (decision 11): the File Bar shows the Workspace's starting directory on the Workspace's machine. Its `orchbee-files` runs in that machine's remote node, so a remote folder opens, saves and searches as a local one does. Landed in development and test builds, through [`files` channels](../../schemas/machine/README.md#files-channel).
 
 ## Computers without a screen
 

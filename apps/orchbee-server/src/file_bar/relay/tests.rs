@@ -1,5 +1,5 @@
 use super::{MAXIMUM_DATA_STREAMS, MAXIMUM_STREAMS, PRIORITY_INTERVAL, Relay};
-use crate::file_bar::{FileBar, Host, Outbound, lifecycle::Step, link::Link};
+use crate::file_bar::{FileBar, FileBars, Host, Outbound, Placement, lifecycle::Step, link::Link};
 use orchbee_capability_node_protocol::FilesProcessIdentity;
 use orchbee_connection_handshake::{ConnectionKind, FILES_EDIT, FILES_SEARCH};
 use orchbee_files_protocol::{
@@ -27,6 +27,7 @@ fn file_bar() -> Arc<FileBar> {
     let host = Host {
         worker: Box::new(|| None),
         scopes: Box::new(|workspaces| vec![None; workspaces.len()]),
+        placement: Placement::Local,
     };
     FileBar::start(std::env::temp_dir(), host, None).unwrap()
 }
@@ -37,6 +38,7 @@ fn linked_file_bar() -> (Arc<FileBar>, LocalStream) {
     let host = Host {
         worker: Box::new(|| None),
         scopes: Box::new(|workspaces| vec![Some(WorkspaceScope::NoRoot); workspaces.len()]),
+        placement: Placement::Local,
     };
     let bar = FileBar::start(std::env::temp_dir(), host, None).unwrap();
     let (server, files) = LocalStream::pair().unwrap();
@@ -63,6 +65,15 @@ fn linked_file_bar() -> (Arc<FileBar>, LocalStream) {
     (bar, files)
 }
 
+/// The bars of a Session whose every Workspace is on this computer, served by `bar`.
+fn bars(bar: &Arc<FileBar>) -> Arc<FileBars> {
+    FileBars::new(
+        Arc::clone(bar),
+        Box::new(|_| None),
+        Box::new(|_| Err(std::io::ErrorKind::Unsupported.into())),
+    )
+}
+
 /// The next request the Server relays to the process, past the other messages before it.
 fn relayed(files: &mut LocalStream) -> LinkRequest {
     loop {
@@ -74,7 +85,7 @@ fn relayed(files: &mut LocalStream) -> LinkRequest {
 
 fn relay(bar: &Arc<FileBar>, grant: Option<GrantClass>) -> Relay {
     let capabilities = ConnectionKind::ClientServer.capabilities();
-    bar.relay(ConnectionId::new(1).unwrap(), grant, capabilities)
+    bars(bar).relay(ConnectionId::new(1).unwrap(), grant, capabilities)
 }
 
 fn stream(id: u64) -> MultiplexStreamId {
@@ -246,8 +257,8 @@ fn a_connection_without_files_edit_has_every_request_that_needs_it_closed_as_uns
     let bar = file_bar();
     let all = ConnectionKind::ClientServer.capabilities();
     // Without a grant the relay answers what it admits itself, so no call reaches the File Bar.
-    let mut viewer = bar.relay(ConnectionId::new(1).unwrap(), None, all.without(FILES_EDIT));
-    let mut editor = bar.relay(ConnectionId::new(2).unwrap(), None, all);
+    let mut viewer = bars(&bar).relay(ConnectionId::new(1).unwrap(), None, all.without(FILES_EDIT));
+    let mut editor = bars(&bar).relay(ConnectionId::new(2).unwrap(), None, all);
     for (id, json) in (1..).zip(&edits) {
         assert_eq!(
             open(&mut viewer, id, StreamMode::Request, request(json)),
@@ -287,12 +298,12 @@ fn a_connection_without_files_search_has_every_request_that_needs_it_closed_as_u
     let bar = file_bar();
     let all = ConnectionKind::ClientServer.capabilities();
     // Without a grant the relay answers what it admits itself, so no call reaches the File Bar.
-    let mut browser = bar.relay(
+    let mut browser = bars(&bar).relay(
         ConnectionId::new(1).unwrap(),
         None,
         all.without(FILES_SEARCH),
     );
-    let mut searcher = bar.relay(ConnectionId::new(2).unwrap(), None, all);
+    let mut searcher = bars(&bar).relay(ConnectionId::new(2).unwrap(), None, all);
     for (id, json) in (1..).zip(&searches) {
         assert_eq!(
             open(&mut browser, id, StreamMode::Request, request(json)),
@@ -322,7 +333,7 @@ fn a_relayed_call_carries_the_grant_its_connection_holds_rather_than_the_one_it_
     // subscriber whose connection may answer them.
     for (id, grant) in (1..).zip([GrantClass::Lifecycle, GrantClass::TerminalCreate]) {
         let connection = ConnectionId::new(id).unwrap();
-        let mut relay = bar.relay(connection, Some(grant), capabilities.clone());
+        let mut relay = bars(&bar).relay(connection, Some(grant), capabilities.clone());
         assert_eq!(
             open(&mut relay, 1, StreamMode::Events, request(RELAY)),
             Ok(())

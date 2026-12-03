@@ -1,8 +1,11 @@
 //! One start of the `orchbee-files` process: a one-shot endpoint and a fresh 256-bit token, the
 //! Worker's start, and the admission of the one same-user connection whose hello presents the
-//! token. A start without an admitted link within 10 seconds, or whose process comes from another
-//! build, has the Worker end the process it started. The endpoint closes as the start ends.
+//! token. A process on a remote node dials an endpoint on its machine, which a tunnel carries to
+//! this one. A start without an admitted link within 10 seconds, or whose process comes from
+//! another build, has the Worker end the process it started. The endpoint closes as the start
+//! ends.
 
+use super::Tunnel;
 use crate::worker_obcn_carrier::{ExchangeWait, WorkerOperationResult, WorkerRequestHandle};
 use orchbee_capability_node_protocol::{
     self as node, FilesEndpoint, FilesProcessAction, FilesProcessIdentity, FilesProcessOutcome,
@@ -59,20 +62,24 @@ pub(super) enum Judgement {
     Ignore,
 }
 
-/// Starts the process through `worker` with an endpoint under `runtime_directory`.
+/// Starts the process through `worker` with an endpoint under `runtime_directory`, which
+/// `tunnel` carries to the process's machine when it runs on another.
 pub(super) fn launch(
     runtime_directory: &Path,
     worker: &WorkerRequestHandle,
+    tunnel: Option<&Tunnel>,
 ) -> Result<Launched, LaunchError> {
     let deadline = Instant::now() + READY_DEADLINE;
     let token: [u8; 32] = random().ok_or(LaunchError::Failed("random"))?;
     let nonce: [u8; 4] = random().ok_or(LaunchError::Failed("random"))?;
     let path = ModeCheckedLocalSessionRendezvous::files_endpoint_path(runtime_directory, nonce);
     let endpoint = Endpoint::bind(&path).map_err(|_| LaunchError::Failed("bind"))?;
-    let address = path
-        .to_str()
-        .and_then(|address| FilesEndpoint::new(address.to_owned()).ok())
-        .ok_or(LaunchError::Failed("endpoint"))?;
+    let address = match tunnel {
+        None => path.to_str().map(str::to_owned),
+        Some(tunnel) => Some(tunnel(&path, deadline).ok_or(LaunchError::Failed("tunnel"))?),
+    }
+    .and_then(|address| FilesEndpoint::new(address).ok())
+    .ok_or(LaunchError::Failed("endpoint"))?;
     let action = FilesProcessAction::Start {
         endpoint: address,
         token: FilesToken::from_bytes(token),

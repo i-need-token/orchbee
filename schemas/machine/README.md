@@ -277,14 +277,15 @@ channels without waiting for it.
 
 ### Link channel kinds
 
-| Kind             | `open` members                          | Opener data                                     | Responder data           | `accept` members |
-| ---------------- | --------------------------------------- | ----------------------------------------------- | ------------------------ | ---------------- |
-| `session`        | `session`                               | Bytes for the Session's Client endpoint         | Bytes from that endpoint | None             |
-| `route`          | None                                    | One request packet, then `end`                  | One reply packet         | None             |
-| `ensure-session` | `session`                               | None                                            | None                     | None             |
-| `install`        | `version`, `platform`, `files`, `bytes` | [Release records](#install-channel), then `end` | None                     | None             |
-| `node`           | [Node members](#node-channel)           | Bytes for the node's Worker                     | Bytes from that Worker   | None             |
-| `relay`          | [Relay members](#relay-channel)         | Bytes for one command of the node               | Bytes from that command  | None             |
+| Kind             | `open` members                          | Opener data                                     | Responder data                                       | `accept` members |
+| ---------------- | --------------------------------------- | ----------------------------------------------- | ---------------------------------------------------- | ---------------- |
+| `session`        | `session`                               | Bytes for the Session's Client endpoint         | Bytes from that endpoint                             | None             |
+| `route`          | None                                    | One request packet, then `end`                  | One reply packet                                     | None             |
+| `ensure-session` | `session`                               | None                                            | None                                                 | None             |
+| `install`        | `version`, `platform`, `files`, `bytes` | [Release records](#install-channel), then `end` | None                                                 | None             |
+| `node`           | [Node members](#node-channel)           | Bytes for the node's Worker                     | Bytes from that Worker                               | None             |
+| `relay`          | [Relay members](#relay-channel)         | Bytes for one command of the node               | Bytes from that command                              | None             |
+| `files`          | [Relay members](#relay-channel)         | Bytes for the node's File Bar process           | The endpoint's address, then bytes from that process | None             |
 
 | Kind             | `close` outcomes (_grow_, fallback `unknown`)                                                                                                                           | `reset` reasons of its own                              |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
@@ -294,6 +295,7 @@ channels without waiting for it.
 | `install`        | `installed`, `present`, `verification-failed`, `platform-mismatch`, `foreign-architecture`, `downgrade`, `store-unwritable`, `disk-full`, `in-use`, `failed`, `unknown` | `too-large`                                             |
 | `node`           | `ended`, `failed`                                                                                                                                                       | `version-mismatch`                                      |
 | `relay`          | `ended`, `failed`                                                                                                                                                       | None                                                    |
+| `files`          | `ended`, `failed`                                                                                                                                                       | None                                                    |
 
 - **`session`.** The helper connects to the Client endpoint of that Session of its own user and
   environment and sends `accept` once connected. It relays bytes unread in both directions; the
@@ -423,6 +425,25 @@ the [node channel](#node-channel) names them.
 - **End.** As for `session`: on the opener's `end` the helper delivers what it holds and closes the
   command's connection; when that connection closes, the helper sends what it read and then
   `close` with `ended`. `failed` reports an I/O error of that connection.
+
+### Files channel
+
+Requires capability `node`. A `files` channel carries the link of the File Bar process,
+`orchbee-files`, that a remote node's Worker starts for the Session the node serves, so the
+Session's File Bar reads and changes that machine's files. Its members are the
+[relay members](#relay-channel), which name the node.
+
+- **Endpoint.** The helper binds a fresh one-shot endpoint for the node that only its own user may
+  dial, sends `accept`, and sends the endpoint's address as its first data: the UTF-8 bytes of an
+  absolute path or pipe name of at most 512 bytes, then one NUL byte. The opener has the node's
+  Worker start the process with that address. The helper resets the channel with `unavailable` when
+  no `node` channel serves the node or the endpoint cannot be bound.
+- **Relay.** The helper relays the bytes of the first connection made to the endpoint unread in
+  both directions and then closes the endpoint. They are the process's link of the
+  [files protocol](../../crates/files-protocol/README.md), which the opener admits as a Server
+  admits a process on its own computer. A channel that no connection reaches within 30 seconds
+  closes with `failed`.
+- **End.** As for `relay`.
 
 ### Capacity
 
@@ -694,18 +715,19 @@ The event `question` goes to the claimant only.
 | `route`   | `machine`                                         | A link `route` channel                             | `replied`, `lost`         | `not-found`, `not-online`, `link-lost`, `too-large`                              |
 | `node`    | `machine` and the [node members](#node-channel)   | A link `node` channel for that node                | `ended`, `failed`, `lost` | `not-found`, `not-online`, `link-lost`, `version-mismatch`                       |
 | `relay`   | `machine` and the [relay members](#relay-channel) | A link `relay` channel for that node               | `ended`, `failed`, `lost` | `not-found`, `not-online`, `link-lost`                                           |
+| `files`   | `machine` and the [relay members](#relay-channel) | A link `files` channel for that node               | `ended`, `failed`, `lost` | `not-found`, `not-online`, `link-lost`                                           |
 
 - The hub opens a channel only for a Machine that is `online`; it never starts a login for an
   `open`. A client that may need one sends `connect` first.
 - The hub sends `accept` after the link channel was accepted, relays data, `end`, and the link's
   `close` unchanged, and passes on a link `reset` with its reason. `session-not-running` and
   `invalid-session` are the link `session` channel's own reasons, passed on as they came.
-- `node` and `relay` require capability `node` on both connections. The hub opens the link channel
+- `node`, `relay` and `files` require capability `node` on both connections. The hub opens the link channel
   of the same kind with the open's members other than `machine` and relays it as it relays
   `session`, passing on the link's `version-mismatch` as it came. When the Machine's link lacks
   capability `node`, the hub resets the channel with `unsupported`.
 - `link-lost` as a `reset` reason keeps the no-effect rule: the hub sends it for a `session`,
-  `node`, or `relay` channel only before `accept`, and for a `route` channel only when it had not
+  `node`, `relay` or `files` channel only before `accept`, and for a `route` channel only when it had not
   yet written the opener's `end` to the link. When the link is lost later, the hub sends `close`
   with `lost`, which a `route` opener reads as an unknown outcome.
 
@@ -795,7 +817,7 @@ one-time code, or any other answer to a login question.
 | Link: `session`, `route`, `ensure-session`                                                                         | Yes      | —                                |
 | Link: `install` channel; `facts` member `install`                                                                  | No       | `install` on `machine-link`      |
 | Link: `capacity` request                                                                                           | No       | `capacity` on `machine-link`     |
-| Link: `node` and `relay` channels                                                                                  | No       | `node` on `machine-link`         |
+| Link: `node`, `relay` and `files` channels                                                                         | No       | `node` on `machine-link`         |
 | Hub: `attach`, `hub`, `catalog`, `machine`, `reload`                                                               | Yes      | —                                |
 | Hub: `connect` with `origin`, `answers`, `draft`; `connect-waiting`; `disconnect`                                  | Yes      | —                                |
 | Hub: `login`, `question`, `claim`, `dismiss`; the answer delivery record                                           | Yes      | —                                |
@@ -803,7 +825,7 @@ one-time code, or any other answer to a login question.
 | Hub: `connect` and `connect-result` member `install`; `machine` members `offer` and `transfer`; state `installing` | No       | `install` on `machine-hub`       |
 | Hub: `capacity` request                                                                                            | No       | `capacity` on `machine-hub`      |
 | Hub: a catalog in parts, `catalog` member `more`                                                                   | No       | `catalog-parts` on `machine-hub` |
-| Hub: `node` and `relay` channels                                                                                   | No       | `node` on `machine-hub`          |
+| Hub: `node`, `relay` and `files` channels                                                                          | No       | `node` on `machine-hub`          |
 | Hub: `attach` member `session`; one catalog per local Session                                                      | No       | `sessions` on `machine-hub`      |
 
 A baseline part is in every generation 1 peer and needs no capability name. Generation 1 lists

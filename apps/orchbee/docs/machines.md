@@ -684,6 +684,13 @@ a node's terminal never starts a Session in the node's folder: it only connects,
 listens there, or the connection ends before any answer, it says that the Session's computer cannot
 be reached.
 
+While it serves a node, the helper also answers the node's
+[`files` channels](../../../schemas/machine/README.md#files-channel), which carry the File Bar
+process the node's Worker starts for the Session. Each binds a fresh one-shot endpoint that the
+node's runtime folder names, for this user alone, accepts the channel with the endpoint's address,
+relays the first connection made there as a `session` channel's connection is, and closes the
+endpoint. A channel that no connection reaches within 30 seconds closes `failed`.
+
 An `install` channel, which the helper serves only when the hub negotiated capability `install`
 and its `facts` offered installs, installs the release its records carry into this environment's
 store, as the [install channel](../../../schemas/machine/README.md#install-channel) states; while
@@ -705,7 +712,8 @@ inside the folder holds it, as that build's
 pseudoconsole files for as long as each of its terminals runs.
 
 A channel is begun once an effect may have started on it: a `session`, a `node` or a `relay`
-from its `accept`, once its pipe writer runs; a `route` from the opener's `end`, once its command worker
+from its `accept`, once its pipe writer runs; a `files` once its process connected and its pipe
+writer runs; a `route` from the opener's `end`, once its command worker
 runs; an `install` from the opener's `end`, once publication may change the store; an
 `ensure-session` from its `accept`, since its start runs at once. The contract lets a responder's
 `reset` say only that nothing happened, so the helper never resets a begun channel: it ends with
@@ -721,6 +729,7 @@ received frame; each of the three ends every channel alike:
 | `ensure-session` | Never the case   | The start runs to its own 30-second deadline unobserved; no further frame              |
 | `node`           | Reset `stopping` | The Worker's connection closes and the Worker exits; no further frame                  |
 | `relay`          | Reset `stopping` | The command's connection closes; no further frame                                      |
+| `files`          | Reset `stopping` | The process's connection closes and the process exits; no further frame                |
 | `install`        | Reset `stopping` | The install stops at its next check, which may come after activation; no further frame |
 
 Frames committed before the end, a begun channel's data and a `close` included, are written ahead
@@ -1272,9 +1281,9 @@ client end is the run instead of a client's channel.
   that may have run.
 - **Carrier ends reach every pair.** A lost link, `disconnect`, a reload that changes or removes the
   record, and a failed attempt all end the carrier, and each ends its pairs the same way.
-- **A node needs both answers.** The hub relays a `node` only from a client whose answer listed
-  `node` and over a link whose helper's answer listed it, and resets it `unsupported` otherwise. It
-  relays it as a `session`, without reading its bytes, and passes on the helper's
+- **A node needs both answers.** The hub relays a `node`, `relay` or `files` channel only from a
+  client whose answer listed `node` and over a link whose helper's answer listed it, and resets it
+  `unsupported` otherwise. It relays it as a `session`, without reading its bytes, and passes on the helper's
   `version-mismatch` as it came.
 
 ### Stopping a Session
