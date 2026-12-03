@@ -580,14 +580,16 @@ fn failed_subscription_admission_and_first_read_recover_without_successful_state
     let (closed, released) = mpsc::sync_channel(1);
     let server = FakeServer::start(move |mut peer| {
         admit(&mut peer, 1)?;
-        let mut last = None;
+        let mut opened = Vec::new();
         for _ in 0..63 {
-            last = Some(read_open(&mut peer)?.id);
+            opened.push(read_open(&mut peer)?.id);
         }
         full.send(()).unwrap();
-        assert!(
-            matches!(read_multiplex_message(&mut peer)?, MultiplexMessage::StreamClose { stream_id, .. } if Some(stream_id) == last)
-        );
+        for _ in 0..3 {
+            assert!(
+                matches!(read_multiplex_message(&mut peer)?, MultiplexMessage::StreamClose { stream_id, .. } if opened[60..].contains(&stream_id))
+            );
+        }
         closed.send(()).unwrap();
         for (mode, available) in [
             (StreamMode::Invalidations, true),
@@ -657,10 +659,11 @@ fn failed_subscription_admission_and_first_read_recover_without_successful_state
         .watch_retry
         .expect("capacity failure schedules bounded admission recovery");
     assert!(retry > now);
-    drop(held.pop());
+    // The subscription and its one-shot domain read after admission each need a free stream. The
+    // client frees a dropped stream only after writing its close, which the Server may read first,
+    // and writes the next close only after that, so two are free once the third close arrives.
+    held.truncate(60);
     released.recv_timeout(Duration::from_secs(2)).unwrap();
-    // Leave room for the subscription and its one-shot domain read after admission succeeds.
-    drop(held.pop());
     let deadline = bound();
     loop {
         collector.tick(sources(&source, 1), retry, read_revision);
