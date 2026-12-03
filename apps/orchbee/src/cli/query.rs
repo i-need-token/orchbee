@@ -1439,7 +1439,35 @@ pub(super) fn poll_applied_frame(
     projection: &mut TerminalProjection,
     wake: Option<BorrowedFd<'_>>,
 ) -> Result<(), Failure> {
+    poll_frame(client, None, deadline, viewer_id, projection, wake)
+}
+
+/// [`poll_applied_frame`] that sends no poll once `stop` has passed, while an exchange already
+/// sent may finish until `deadline`. A deadline that cuts an exchange short retires the
+/// connection, so a caller that still reads after `stop` polls this way.
+pub(super) fn poll_applied_frame_until(
+    client: &mut LocalClient,
+    stop: Instant,
+    deadline: Instant,
+    viewer_id: &ViewerId,
+    projection: &mut TerminalProjection,
+    wake: Option<BorrowedFd<'_>>,
+) -> Result<(), Failure> {
+    poll_frame(client, Some(stop), deadline, viewer_id, projection, wake)
+}
+
+fn poll_frame(
+    client: &mut LocalClient,
+    stop: Option<Instant>,
+    deadline: Instant,
+    viewer_id: &ViewerId,
+    projection: &mut TerminalProjection,
+    wake: Option<BorrowedFd<'_>>,
+) -> Result<(), Failure> {
     loop {
+        if stop.is_some_and(|stop| Instant::now() >= stop) {
+            return Err(Failure::new(FailureKind::Timeout));
+        }
         let poll = TerminalViewerRequest::new(
             obcs_request_id()?,
             TerminalViewerAction::Poll {

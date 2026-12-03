@@ -408,8 +408,9 @@ impl Observer<'_> {
         let allowance =
             (deadline.saturating_duration_since(Instant::now()) / 5).min(Duration::from_secs(2));
         let observe = deadline - allowance;
+        let settle = deadline - allowance / 2;
         let ended = loop {
-            if let Err(failure) = self.next_frame(observe) {
+            if let Err(failure) = self.next_frame(observe, settle) {
                 break failure;
             }
             let frame = self
@@ -447,7 +448,6 @@ impl Observer<'_> {
             return Err(ended);
         }
         let timeout = error(FailureKind::Timeout, "timeout");
-        let settle = deadline - allowance / 2;
         loop {
             let frame = self
                 .projection
@@ -470,23 +470,26 @@ impl Observer<'_> {
                     *captured = Some(found);
                     return if finished { Ok(()) } else { Err(timeout) };
                 }
-                Ok(None) if self.next_frame(settle).is_ok() => {}
+                Ok(None) if self.next_frame(settle, deadline).is_ok() => {}
                 Ok(None) | Err(_) => return Err(timeout),
             }
         }
     }
 
-    /// Wait for and acknowledge the next applied frame before `deadline`.
-    fn next_frame(&mut self, deadline: Instant) -> Result<(), Failure> {
-        check(self.signals, deadline)?;
-        if let Err(failure) = query::poll_applied_frame(
+    /// Wait for and acknowledge the next applied frame, polling until `stop`. An exchange sent
+    /// before it may finish until `deadline`: one cut short would retire the connection that the
+    /// reads after `stop` and the viewer's release still need.
+    fn next_frame(&mut self, stop: Instant, deadline: Instant) -> Result<(), Failure> {
+        check(self.signals, stop)?;
+        if let Err(failure) = query::poll_applied_frame_until(
             self.client,
+            stop,
             deadline,
             self.viewer,
             self.projection,
             self.signals.poll_fd(),
         ) {
-            return Err(check(self.signals, deadline).err().unwrap_or(failure));
+            return Err(check(self.signals, stop).err().unwrap_or(failure));
         }
         check(self.signals, deadline)?;
         let frame = self
