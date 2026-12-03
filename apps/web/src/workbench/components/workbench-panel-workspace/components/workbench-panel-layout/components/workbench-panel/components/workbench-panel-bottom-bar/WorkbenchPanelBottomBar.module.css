@@ -21,8 +21,9 @@
 	overflow: hidden;
 }
 
-/* One terminal: its glyph, its name, which truncates, and the unread dot. The selected item takes
-   the current fill, as a Sidebar row does. */
+/* One terminal: its glyph, its name, which truncates, and the unread dot. An item reads as a Tab
+   does: secondary text at rest, primary under the pointer and while selected, and the selected
+   item takes the current fill, as a Sidebar row does. */
 .item {
 	position: relative;
 	box-sizing: border-box;
@@ -33,16 +34,16 @@
 	flex: none;
 	align-items: center;
 	justify-content: flex-start;
-	gap: var(--ob-ref-space-1);
+	gap: var(--ob-ref-space-1-5);
 	margin: 0;
-	padding-inline: var(--ob-ref-space-1);
+	padding-inline: var(--ob-ref-space-2);
 	overflow: hidden;
 	border: none;
 	border-radius: var(--ob-ref-radius-ui-md);
 	background: none;
-	color: var(--ob-sys-color-text-muted);
+	color: var(--ob-sys-color-text-secondary);
 	cursor: default;
-	font: var(--ob-sys-typography-label-sm);
+	font: var(--ob-sys-typography-body-sm);
 	transition:
 		background-color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard),
 		color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
@@ -86,6 +87,12 @@
 	justify-content: center;
 }
 
+/* A state glyph and the terminal icon take the same box, so every name starts at one offset. */
+.glyph {
+	width: var(--ob-ref-size-icon-sm);
+	height: var(--ob-ref-size-icon-sm);
+}
+
 /* The glyph alone centers in a narrow item. */
 .item:not(:has(.name)) {
 	justify-content: center;
@@ -105,7 +112,7 @@
 }
 
 .item[data-selected] .name {
-	font: var(--ob-sys-typography-label-sm-strong);
+	font: var(--ob-sys-typography-label-md);
 }
 
 .dot {
@@ -125,7 +132,6 @@
 }
 
 .overflow {
-	font: var(--ob-sys-typography-label-xs);
 	font-variant-numeric: tabular-nums;
 }
 

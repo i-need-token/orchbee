@@ -48,7 +48,7 @@ export function SingleTabTitle({
 						/>
 					}
 				>
-					{title.icon}
+					<span className={styles['icon']}>{title.icon}</span>
 					<span className={styles['name']}>{title.name}</span>
 					{title.detail === undefined ? null : (
 						<span className={styles['detail']}>{title.detail}</span>
