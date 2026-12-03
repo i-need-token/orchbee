@@ -111,6 +111,7 @@ function renderWorkspace(projectWorkspaceRuntime: WorkbenchProjectWorkspaceRunti
 					closeChildTerminal={() => undefined}
 					requestTerminalFocus={() => true}
 					createPanelTerminal={unexpected}
+					machineMarks={null}
 					panelWorkspaceStore={context.panelWorkspaceStore}
 					parentActionScope={parentActionScope}
 					presentationAgentStatuses={new Map()}

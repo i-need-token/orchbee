@@ -41,12 +41,13 @@ import { useVerticalGroupCollapseCompletion } from './hooks/useVerticalGroupColl
 import { useVerticalPinAnimation } from './hooks/useVerticalPinAnimation';
 import { type VerticalPinAnimationEntry } from './utils/buildVerticalPinAnimationEntries';
 import { calculateVerticalPinnedPinAnimationLayout } from './utils/calculateVerticalPinnedPinAnimationLayout';
-import type { TabStatusAdornment } from '../../../../types/tab-strip-options';
+import type { TabStatusAdornment, TabTitleMark } from '../../../../types/tab-strip-options';
 
 export function VerticalContents({
 	identityIcons,
 	snapshot,
 	statusAdornments,
+	titleMarks,
 	tabCountTransitionSuppressed,
 	collapsed,
 	availableWidth,
@@ -77,6 +78,7 @@ export function VerticalContents({
 	identityIcons: ReadonlyMap<string, ReactNode>;
 	snapshot: TabModelSnapshot;
 	statusAdornments: ReadonlyMap<string, Readonly<TabStatusAdornment>>;
+	titleMarks: ReadonlyMap<string, TabTitleMark>;
 	tabCountTransitionSuppressed: boolean;
 	collapsed: boolean;
 	availableWidth: number;
@@ -202,6 +204,7 @@ export function VerticalContents({
 					identityIcon={identityIcons.get(tab.id)}
 					tab={tab}
 					statusAdornment={statusAdornments.get(tab.id)}
+					titleMark={titleMarks.get(tab.id)}
 					width={width}
 					orientation={TabStripOrientation.Vertical}
 					collapsed={collapsed}

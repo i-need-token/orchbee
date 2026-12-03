@@ -73,6 +73,7 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	/** Gives the keyboard back to the focused Panel's shown terminal. */
 	readonly requestTerminalFocus: () => void;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
+	readonly machineMarks: WorkbenchPanelWorkspaceView['machineMarks'];
 	/** Opens a followed terminal link's file in the file overlay; absent where it is not offered. */
 	readonly openTerminalFile?: WorkbenchPanelTerminalFileOpener | undefined;
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
@@ -140,6 +141,7 @@ export function useWorkbenchPanelWorkspace({
 	closeChildTerminal,
 	requestTerminalFocus,
 	createPanelTerminal,
+	machineMarks,
 	openTerminalFile,
 	panelWorkspaceStore,
 	parentActionScope,
@@ -886,6 +888,7 @@ export function useWorkbenchPanelWorkspace({
 		},
 		handlePanelVisualSelectionKeyDown,
 		handlePanelVisualSelectionPointerDown,
+		machineMarks,
 		maximizedPanelId: activeTab?.maximizedPanelId ?? null,
 		messages,
 		panelCount,

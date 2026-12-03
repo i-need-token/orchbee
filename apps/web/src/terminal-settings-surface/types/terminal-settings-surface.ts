@@ -265,6 +265,11 @@ export interface TerminalSettingsMachinesView {
 	readonly notice: { readonly number: number; readonly text: string } | null;
 	/** Whether saved passwords can be kept, so Saved password applies. */
 	readonly passwords: boolean;
+	/**
+	 * Where remote nodes run, the words of each level's `@machine` mark: `here` names this computer.
+	 * Null elsewhere.
+	 */
+	readonly placement: { readonly here: string } | null;
 	/** The Workspaces each enabled machine listed when last read, kept for one not connected. */
 	readonly seen: readonly TerminalSettingsMachineSeen[];
 }

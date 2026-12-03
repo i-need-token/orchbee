@@ -9,23 +9,28 @@ import {
 import type { ReactNode } from 'react';
 
 import { WorkbenchAgentStateGlyph } from '../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
+import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
+import type { WorkbenchMachineMark } from '../../../../../../types/workbench-other-machines';
 import type { WorkbenchMainAgentRowView } from '../../../../../../types/workbench-agent-overview';
 import type { WorkbenchAgentRowMenuEntry } from '../../../../../../utils/workbench-agent-row-menu';
 import { WorkbenchActionContextMenuContent } from '../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import styles from './WorkspaceMainAgentLine.module.css';
 
 interface WorkspaceMainAgentLineProps {
+	/** The machine the main terminal runs on, where that differs from its Workspace's. */
+	readonly mark: WorkbenchMachineMark | undefined;
 	readonly menuEntries: readonly WorkbenchAgentRowMenuEntry[];
 	readonly row: WorkbenchMainAgentRowView;
 }
 
 /**
  * Simple mode's unfolded second line: the main terminal's state glyph, or the terminal icon where it
- * runs no Agent, its name, and its provider's product name in quieter text. A right-click opens the
- * main Agent row's menu instead of the Workspace's; a click opens the main terminal, as the whole
- * Workspace row does in simple mode.
+ * runs no Agent, its name, the machine it runs on where that differs from its Workspace's, and its
+ * provider's product name in quieter text. A right-click opens the main Agent row's menu instead of
+ * the Workspace's; a click opens the main terminal, as the whole Workspace row does in simple mode.
  */
 export function WorkspaceMainAgentLine({
+	mark,
 	menuEntries,
 	row,
 }: WorkspaceMainAgentLineProps): ReactNode {
@@ -62,6 +67,7 @@ export function WorkspaceMainAgentLine({
 						</span>
 					)}
 					<span className={styles['name']}>{name}</span>
+					{mark === undefined ? null : <WorkbenchMachineMarkText besideGlyph mark={mark} />}
 					{provider === null ? null : <span className={styles['provider']}>{provider}</span>}
 				</ContextMenuTrigger>
 				<WorkbenchActionContextMenuContent entries={menuEntries} />

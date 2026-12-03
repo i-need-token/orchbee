@@ -126,7 +126,9 @@ Projects merge by ID; a Project only other machines hold follows the Session's o
 folding in this sidebar alone, with no menu, tools or drag. In each group this computer's Workspaces
 come first, then each saved machine's in saved order, and a Workspace on another computer, the one
 on screen included, carries `@` and the machine's name in its color, which shortens before the
-Workspace's name. Another machine's row only chooses: it opens that Workspace on its machine, and
+Workspace's name. Where remote nodes run, the host's `marks` name every Workspace's machine once a
+machine is saved, this computer's as `@local`, and the Agent rows' where they differ from the row
+above, as [machine marks](../../orchbee/docs/machines.md#machine-marks) set out. Another machine's row only chooses: it opens that Workspace on its machine, and
 its menus, drags and Agents stay with the Session on screen. A machine that is not connected keeps
 the Workspaces it listed when last read, each row two lines, the name muted and the machine's
 state word beneath. Choosing one chooses the machine as its state's action does, and the host's

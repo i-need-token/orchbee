@@ -161,6 +161,7 @@ const ViewSchema = z.strictObject({
 	}),
 	notice: z.strictObject({ number: z.number().int().nonnegative(), text: z.string() }).nullable(),
 	passwords: z.boolean(),
+	placement: z.strictObject({ here: z.string() }).nullable(),
 	seen: z.array(
 		z.strictObject({
 			machine: z.string(),

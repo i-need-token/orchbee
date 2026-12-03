@@ -10,7 +10,10 @@ import type { PointerEvent, ReactNode } from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import type { ProjectWorkspaceState, WorkbenchProject } from '../../../../../project-workspace';
-import type { WorkbenchMachineMark } from '../../../../types/workbench-other-machines';
+import type {
+	WorkbenchMachineMark,
+	WorkbenchMachineMarks,
+} from '../../../../types/workbench-other-machines';
 import type { WorkbenchAgentNavigationInput } from '../../../../model/project-workbench-agent-overview';
 import type { WorkbenchAgentRowMenuHandlers } from '../../../../utils/workbench-agent-row-menu';
 
@@ -63,6 +66,8 @@ interface ProjectNavigationItemProps {
 	 * drag, which act on the Session on screen.
 	 */
 	readonly foreign: boolean;
+	/** Each level's machine where remote nodes run and the Session has saved a machine. */
+	readonly machineMarks: WorkbenchMachineMarks | null;
 	/** The machine on screen while it is another computer, whose mark its Workspaces carry. */
 	readonly onScreenMark: WorkbenchMachineMark | null;
 	readonly openOtherWorkspace: (machine: string, workspaceId: string) => void;
@@ -136,6 +141,7 @@ export function ProjectNavigationItem({
 	dragging,
 	expanded,
 	foreign,
+	machineMarks,
 	onScreenMark,
 	openOtherWorkspace,
 	otherRows,
@@ -391,7 +397,8 @@ export function ProjectNavigationItem({
 							toggleWorkspaceAgents={toggleWorkspaceAgents}
 							workspace={workspace}
 							worktrees={worktreeMenu(workspace.id)}
-							machineMark={onScreenMark}
+							agentMarks={machineMarks?.agents}
+							machineMark={machineMarks?.workspaces[workspace.id] ?? onScreenMark}
 						/>
 					))}
 					{shownOtherRows.trailing.map(otherRow)}

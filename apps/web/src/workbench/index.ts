@@ -26,6 +26,8 @@ export { invokeWorkbenchClientUpdate } from './actions/invokeWorkbenchClientUpda
 export type { WorkbenchEnvironmentMarker } from './types/workbench-environment-marker';
 export type {
 	WorkbenchMachineChangeRow,
+	WorkbenchMachineMark,
+	WorkbenchMachineMarks,
 	WorkbenchOtherMachines,
 	WorkbenchOtherMachinesSnapshot,
 	WorkbenchOtherMachineWorkspaces,

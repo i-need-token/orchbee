@@ -1,0 +1,59 @@
+//! The `@machine` mark a level writes one blank cell after its title: the machine's name in its
+//! color at regular weight, this computer as `@local`. Where a level shows one, and what it is
+//! measured against, belongs to `crate::machine_marks`, which also holds the mark's text; this
+//! module only words and paints it.
+
+use super::{ClientView, Locale, Role, Span, Theme, sidebar_text};
+pub(crate) use crate::machine_marks::Mark;
+use crate::machine_picker::Choice;
+use orchbee_workbench_protocol::WorkbenchPlacement;
+use ratatui::style::{Modifier, Style};
+
+impl Mark {
+    /// The mark of `placement`: a saved machine by the name its Workspace rows give it, this
+    /// computer as `local`, and a machine no longer saved by the start of its identity.
+    pub(crate) fn of(view: &ClientView, placement: &WorkbenchPlacement, locale: Locale) -> Self {
+        let Some(machine) = placement.machine() else {
+            return Self {
+                name: locale.machine_mark_here().to_owned(),
+                color: None,
+            };
+        };
+        let row = crate::machines::ProfileId::parse(machine.as_str()).and_then(|id| {
+            let choice = Choice::Remote(id);
+            view.machines.rows.iter().find(|row| row.choice == choice)
+        });
+        match row {
+            Some(row) => Self {
+                name: sidebar_text::machine_label(view, row, locale),
+                color: view.machines.machine_color(&row.choice),
+            },
+            None => Self {
+                name: machine.as_str().chars().take(8).collect(),
+                color: None,
+            },
+        }
+    }
+
+    /// The mark painted in `cells` cells after a title painted in `base`: the blank cell and `@`
+    /// stay plain, the name takes its machine's color, and neither is bold. A shorter budget
+    /// shortens the name in its middle; under three cells nothing is painted.
+    pub(crate) fn spans(
+        &self,
+        cells: usize,
+        base: Style,
+        interaction: Option<Role>,
+        theme: &Theme,
+    ) -> Vec<Span<'static>> {
+        let Some(budget) = Self::name_cells(cells) else {
+            return Vec::new();
+        };
+        let plain = base.remove_modifier(Modifier::BOLD);
+        let name = sidebar_text::truncate_machine_name(&self.name, budget, theme.glyphs.ellipsis);
+        let named = match self.color {
+            Some(color) => theme.machine_name_style(color, interaction, plain),
+            None => plain,
+        };
+        vec![Span::styled(" @", plain), Span::styled(name, named)]
+    }
+}

@@ -33,8 +33,10 @@ export function WorkbenchPanel({
 	view,
 }: WorkbenchPanelProps): React.ReactNode {
 	const displayedTerminal = getDisplayedTerminal(panel);
-	// A lone Panel needs no header: its bottom bar names a shown child terminal and leads back.
-	const showHeader = view.panelCount > 1;
+	const machine = view.machineMarks?.shown[displayedTerminal.presentationId];
+	// A lone Panel needs no header: its bottom bar names a shown child terminal and leads back. Only
+	// a terminal on another machine than its Tab's gets one, to name that machine.
+	const showHeader = view.panelCount > 1 || machine !== undefined;
 	const isDropPlaceholder = view.panelDrag.draggingPanelId === panel.id;
 	const isInactive =
 		view.panelCount > 1 && view.activeTab !== null && view.activeTab.focusedPanelId !== panel.id;
@@ -67,7 +69,7 @@ export function WorkbenchPanel({
 				if (event.button === 0) view.focusPanel(panel.id, 'pointer');
 			}}
 		>
-			{showHeader && <WorkbenchPanelHeader panel={panel} view={view} />}
+			{showHeader && <WorkbenchPanelHeader machine={machine} panel={panel} view={view} />}
 			<WorkbenchTerminalViewport
 				layer={layer}
 				layoutSettled={layoutSettled}

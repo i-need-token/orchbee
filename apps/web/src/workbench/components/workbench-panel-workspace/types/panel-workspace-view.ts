@@ -6,6 +6,7 @@ import type { WorkbenchTerminalBellEffect } from '../../../model/WorkbenchTermin
 import type { WorkbenchTerminalPathDrops } from '../../../file-bar-host/WorkbenchTerminalPathDrops';
 import type { WorkbenchTerminalSelections } from '../../../file-bar-host/WorkbenchTerminalSelections';
 import type { WorkbenchPanelTerminalFileOpener } from '../../../types/workbench-terminal-surface';
+import type { WorkbenchMachineMarks } from '../../../types/workbench-other-machines';
 import type {
 	WorkbenchActionMenuChoice,
 	WorkbenchActionMenuEntry,
@@ -161,6 +162,11 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly handlePanelVisualSelectionPointerDown: (
 		event: ReactPointerEvent<HTMLDivElement>,
 	) => void;
+	/**
+	 * The machine each terminal names after its title where remote nodes run and the Session has
+	 * saved a machine; null otherwise.
+	 */
+	readonly machineMarks: WorkbenchMachineMarks | null;
 	readonly maximizedPanelId: string | null;
 	readonly messages: PanelWorkspaceMessages;
 	readonly panelCount: number;

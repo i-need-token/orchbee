@@ -451,6 +451,9 @@ pub(crate) struct TerminalCue {
     pub(crate) presentation: orchbee_workbench_protocol::TerminalPresentationId,
     pub(crate) state: Option<orchbee_workbench_protocol::MetadataState>,
     pub(crate) unread: bool,
+    /// The machine the terminal runs on, where that differs from the one above it: a main
+    /// terminal's Tab, a child's main terminal.
+    pub(crate) mark: Option<crate::machine_marks::Mark>,
 }
 
 #[derive(Clone, Copy)]

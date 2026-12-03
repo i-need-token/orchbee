@@ -33,6 +33,7 @@ fn rendered_with_focus(
                 position: index.saturating_add(1),
                 active: tab.active,
                 label: tab.label.into(),
+                mark: None,
             })
         };
         let area = Rect::new(0, 0, width, height);
@@ -192,6 +193,7 @@ fn navigator_pointer_surface_keeps_current_and_provisional_tracks_independent() 
                     position: index + 1,
                     active: index == 0,
                     label: if index == 0 { "current" } else { "focused" }.into(),
+                    mark: None,
                 })
             },
             &theme,
@@ -237,6 +239,7 @@ fn navigator_preflights_the_complete_visible_source_before_paint_and_hits() {
                     position: 1,
                     active: true,
                     label: "only-row".into(),
+                    mark: None,
                 })
             },
             &crate::tui_theme::Theme::rgb_test_dark(),

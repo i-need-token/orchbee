@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 
+import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { WorkbenchMachineMark } from '../../../../../../types/workbench-other-machines';
 import { SidebarTruncationTooltip } from '../../../sidebar-truncation-tooltip/SidebarTruncationTooltip';
-import { WorkspaceMachineMark } from '../workspace-machine-mark/WorkspaceMachineMark';
 import styles from './OtherMachineWorkspaceRow.module.css';
 
 const NAME_TOOLTIP_OFFSET = 4;
@@ -51,7 +51,7 @@ export function OtherMachineWorkspaceRow({
 					>
 						{name}
 					</SidebarTruncationTooltip>
-					{mark === null ? null : <WorkspaceMachineMark mark={mark} />}
+					{mark === null ? null : <WorkbenchMachineMarkText besideGlyph mark={mark} />}
 				</span>
 				{word === null ? null : <span className={styles['word']}>{word}</span>}
 			</div>

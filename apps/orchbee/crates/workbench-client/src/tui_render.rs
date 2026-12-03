@@ -87,6 +87,7 @@ mod held_restore;
 mod host_replacement;
 mod machine_card;
 mod machine_login;
+pub(crate) mod machine_marks;
 mod machine_move;
 mod machine_picker;
 mod machine_waiting;
@@ -1069,7 +1070,7 @@ pub fn render_terminal_shell_with_resize<'a>(
                 _ => None,
             };
             let title = menu_title(menu.source);
-            let terminal_cues = panel_terminal_cues(menu.source, native, view);
+            let terminal_cues = panel_terminal_cues(menu.source, native, view, locale);
             let mut menu = menu;
             menu.terminal_cues = &terminal_cues;
             if let Some(title) = title.as_deref() {
@@ -1083,7 +1084,7 @@ pub fn render_terminal_shell_with_resize<'a>(
                 .collect();
             let parent_cues: Vec<_> = parents
                 .iter()
-                .map(|parent| panel_terminal_cues(parent.source, native, view))
+                .map(|parent| panel_terminal_cues(parent.source, native, view, locale))
                 .collect();
             for ((parent, title), cues) in parents.iter_mut().zip(&parent_titles).zip(&parent_cues)
             {
@@ -1614,6 +1615,36 @@ fn render_native_workbench(
     {
         tabs_area.width = end.saturating_sub(tabs_area.x);
     }
+    let placements = native.placements();
+    // A bare pane has no title line either, so where its terminal runs on another machine than
+    // its Tab, the strip's end names that machine, before the member selector.
+    if areas.tier != ViewportTier::Mobile
+        && let Some(mark) = strip_panel
+            .and_then(|panel| {
+                let shown = native.selected_presentation(panel);
+                placements.as_ref()?.shown_mark(shown.presentation_id())
+            })
+            .map(|machine| machine_marks::Mark::of(client_view, machine, locale))
+    {
+        let width = u16::try_from(mark.width() + 1)
+            .unwrap_or(u16::MAX)
+            .min(tabs_area.width / 3);
+        let area = Rect::new(
+            tabs_area.right().saturating_sub(width),
+            tabs_area.y,
+            width,
+            tabs_area.height.min(1),
+        );
+        tabs_area.width = tabs_area.width.saturating_sub(width);
+        let base = theme.style(Role::TextSecondary);
+        let line = Line::from(mark.spans(usize::from(width.saturating_sub(1)), base, None, theme));
+        frame
+            .buffer_mut()
+            .set_style(area, theme.style(Role::SurfaceStrip));
+        frame
+            .buffer_mut()
+            .set_line(area.x, area.y, &line, area.width);
+    }
     // The Mobile tier's bar stands for the strip and its end controls.
     if areas.tier != ViewportTier::Mobile {
         let sole_child = active_tab
@@ -1822,6 +1853,13 @@ fn render_native_workbench(
             emphasize_pane_boundary(frame, leaf.leaf, panel_area, theme);
         }
         for leaf in &projection.leaves {
+            let mark = tab
+                .panel(leaf.panel_index)
+                .and_then(|panel| {
+                    let shown = native.selected_presentation(panel);
+                    placements.as_ref()?.shown_mark(shown.presentation_id())
+                })
+                .map(|machine| machine_marks::Mark::of(client_view, machine, locale));
             pane_titles::paint(
                 frame,
                 leaf,
@@ -1832,6 +1870,7 @@ fn render_native_workbench(
                     working_frame: client_view.machines.working_frame(),
                     text,
                     locale,
+                    mark,
                 },
                 native,
                 theme,
@@ -2823,6 +2862,7 @@ fn native_tab<'a>(
             tab.pinned().then_some(pinned_label),
             tab.group_label(),
         ),
+        mark: None,
     })
 }
 
@@ -3217,6 +3257,7 @@ fn panel_terminal_cues(
     source: &crate::action_menu::MenuTarget,
     native: &WorkbenchClientView<'_>,
     view: &ClientView,
+    locale: Locale,
 ) -> Vec<crate::action_menu::TerminalCue> {
     let crate::action_menu::MenuTarget::PanelTerminals(drawn) = source else {
         return Vec::new();
@@ -3234,6 +3275,7 @@ fn panel_terminal_cues(
     else {
         return Vec::new();
     };
+    let placements = native.placements();
     panel
         .presentations()
         .map(|member| {
@@ -3248,6 +3290,10 @@ fn panel_terminal_cues(
                     })
             });
             crate::action_menu::TerminalCue {
+                mark: placements
+                    .as_ref()
+                    .and_then(|placements| placements.terminal_mark(member.presentation_id()))
+                    .map(|machine| machine_marks::Mark::of(view, machine, locale)),
                 presentation: member.presentation_id().clone(),
                 state: panel_reports::agent_state(native.presentation_report(panel, member))
                     .or_else(|| agent.map(crate::machine_agents::Row::display_state)),

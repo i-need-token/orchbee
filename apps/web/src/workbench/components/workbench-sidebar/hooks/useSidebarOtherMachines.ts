@@ -6,6 +6,7 @@ import type { WorkbenchLeaveWorkspaces } from '../../../types/workbench-leave-wo
 import type {
 	WorkbenchMachineChangeRow,
 	WorkbenchMachineMark,
+	WorkbenchMachineMarks,
 	WorkbenchOtherMachines,
 	WorkbenchOtherMachinesSnapshot,
 } from '../../../types/workbench-other-machines';
@@ -16,6 +17,7 @@ const NO_MACHINES: WorkbenchOtherMachinesSnapshot = {
 	card: null,
 	change: null,
 	machines: [],
+	marks: null,
 	onScreen: null,
 };
 /** Past this many saved machines, Change machine's list leads with a query. */
@@ -33,6 +35,8 @@ interface SidebarGroup {
 interface SidebarOtherMachinesView {
 	readonly groups: readonly SidebarGroup[];
 	readonly machineMenu: WorkspaceMachineMenu | undefined;
+	/** Each level's machine where remote nodes run and the Session has saved a machine. */
+	readonly machineMarks: WorkbenchMachineMarks | null;
 	readonly onScreenMark: WorkbenchMachineMark | null;
 	readonly open: (machine: string, workspaceId: string) => void;
 	readonly otherRows: (projectId: string | null) => {
@@ -189,6 +193,7 @@ export function useSidebarOtherMachines(
 	return {
 		foreignExpanded: (projectId) => !collapsedForeign.has(projectId),
 		groups: merged,
+		machineMarks: others.marks,
 		machineMenu,
 		onScreenMark: others.onScreen,
 		open: (machine, workspaceId) => otherMachines?.open(machine, workspaceId),

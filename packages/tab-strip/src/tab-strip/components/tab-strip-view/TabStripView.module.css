@@ -352,6 +352,19 @@
 		transparent 100%
 	);
 }
+/* A host's mark stands right after the title and gives way before it; the title then ends in an
+   ellipsis, since a fade would run into the mark, and the free room falls after the mark. */
+.ct-tab__title[data-marked] {
+	flex: 0 1 auto;
+	mask-image: none;
+	text-overflow: ellipsis;
+}
+.ct-tab__title-mark {
+	display: flex;
+	flex: 0 1000 auto;
+	margin-inline-end: auto;
+	pointer-events: none;
+}
 /* The unread dot is the 6 px circle the sidebar's Agent rows draw, not a text glyph that grows with
    the font. Its cell reaches 4 px past it on each side, so the pointer finds its tooltip. */
 .ct-tab__unread {
@@ -1220,6 +1233,10 @@
 	inset: 0 var(--ob-comp-tab-strip-length-8);
 	gap: var(--ob-comp-tab-strip-length-8);
 }
+/* A mark stands as close after the title as on a horizontal Tab. */
+.ct-tab[data-orientation='vertical'] .ct-tab__title[data-marked] {
+	margin-inline-end: calc(var(--ob-comp-tab-strip-length-4) - var(--ob-comp-tab-strip-length-8));
+}
 .ct-tab-strip:not([data-dragging])
 	.ct-tab[data-orientation='vertical']:hover:not([data-selected]):not([data-active])
 	.ct-tab__hover-layer {
@@ -1247,6 +1264,7 @@
 	border-radius: var(--ob-comp-tab-strip-length-8);
 }
 .ct-tab[data-orientation='vertical'][data-pinned] .ct-tab__title,
+.ct-tab[data-orientation='vertical'][data-pinned] .ct-tab__title-mark,
 .ct-tab[data-orientation='vertical'][data-pinned] .ct-tab__close {
 	display: none;
 }

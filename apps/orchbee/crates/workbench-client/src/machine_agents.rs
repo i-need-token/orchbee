@@ -14,7 +14,7 @@ use orchbee_workbench_protocol::{
     PanelMetadataOutcome, PanelMetadataRequest, PanelMetadataRow, PanelNode, PresentationAgentRow,
     PresentationBinding, PresentationMetadataRow, ProtocolVersion, Snapshot, TerminalAgentStateRow,
     TerminalAgentStateSnapshot, TerminalPresentationId, TerminalTitleObservation, WorkbenchPanelId,
-    WorkbenchRevision, WorkbenchTabId,
+    WorkbenchPlacement, WorkbenchRevision, WorkbenchTabId,
 };
 use std::{sync::Arc, time::Instant};
 
@@ -128,6 +128,7 @@ pub struct Placement {
     label_custom: bool,
     workspace: String,
     tab_label: Option<String>,
+    mark: Option<WorkbenchPlacement>,
 }
 pub(crate) fn placements(snapshot: &Snapshot) -> Result<Vec<Placement>, ()> {
     let mut locations = Vec::new();
@@ -170,13 +171,15 @@ pub(crate) fn placements(snapshot: &Snapshot) -> Result<Vec<Placement>, ()> {
             .iter()
             .find(|c| &c.terminal_context_id == id)
             .ok_or(())?;
+        let machine = snapshot.navigation.context_placement(id);
         let target = ClientContextTarget {
             session_id: snapshot.session_id.clone(),
             location,
         };
         for (tab_order, tab) in context.tabs.iter().enumerate() {
             let start = result.len();
-            collect(&tab.root, &target, &tab.tab_id, &workspace, &mut result)?;
+            let at = (&tab.tab_id, workspace.as_str(), &machine);
+            collect(&tab.root, &target, at, &mut result)?;
             for (panel_order, row) in result[start..].iter_mut().enumerate() {
                 row.tab_label = (context.tabs.len() > 1 || !tab.automatic_label)
                     .then(|| display_label(&tab.display_label(tab_order)));
@@ -190,17 +193,20 @@ pub(crate) fn placements(snapshot: &Snapshot) -> Result<Vec<Placement>, ()> {
     }
     Ok(result)
 }
+/// The Tab, the Workspace's name and the Workspace's machine a Panel tree belongs to.
+type Within<'a> = (&'a WorkbenchTabId, &'a str, &'a WorkbenchPlacement);
+
 fn collect(
     node: &PanelNode,
     context: &ClientContextTarget,
-    tab: &WorkbenchTabId,
-    workspace: &str,
+    within: Within<'_>,
     rows: &mut Vec<Placement>,
 ) -> Result<(), ()> {
+    let (tab, workspace, machine) = within;
     match node {
         PanelNode::Split { children, .. } => {
             for child in children.iter() {
-                collect(&child.node, context, tab, workspace, rows)?;
+                collect(&child.node, context, within, rows)?;
             }
         }
         PanelNode::Panel {
@@ -209,7 +215,9 @@ fn collect(
             child_presentations,
             ..
         } => {
+            let main = primary_presentation.placement(machine);
             let primary = Arc::new(checkpoint::MainTerminal {
+                mark: (main != *machine).then(|| main.clone()),
                 presentation: primary_presentation.presentation_id.clone(),
                 label: primary_presentation
                     .custom_label
@@ -225,7 +233,13 @@ fn collect(
                     if rows.len() == MAXIMUM_ROWS {
                         return Err(());
                     }
+                    let own = member.placement(machine);
                     rows.push(Placement {
+                        mark: if member.presentation_id == primary.presentation {
+                            primary.mark.clone()
+                        } else {
+                            (own != main).then_some(own)
+                        },
                         order: PlacementOrder::default(),
                         primary: (member.presentation_id != primary.presentation)
                             .then(|| Arc::clone(&primary)),
@@ -339,6 +353,7 @@ pub(crate) fn read_at(
                 label_custom: placement.label_custom,
                 workspace: placement.workspace,
                 tab_label: placement.tab_label,
+                mark: placement.mark,
                 terminal_title,
                 state: state.state,
                 completion: state.completion,

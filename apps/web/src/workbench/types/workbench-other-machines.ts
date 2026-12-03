@@ -1,9 +1,33 @@
 import type { MachineColor } from '../../machine-color';
 
-/** The machine a sidebar row names after `@`. */
+/** The machine a row or title names after `@`. */
 export interface WorkbenchMachineMark {
-	readonly color: MachineColor;
+	/** Null for this computer, whose mark takes the color of the title it follows. */
+	readonly color: MachineColor | null;
 	readonly name: string;
+}
+
+/**
+ * Where remote nodes run, the `@machine` mark each level of the Session on screen writes after its
+ * title, by identity. A level is absent where it writes none.
+ */
+export interface WorkbenchMachineMarks {
+	/** Every Workspace's machine once a machine is saved, by Workspace ID. */
+	readonly workspaces: Readonly<Record<string, WorkbenchMachineMark>>;
+	/** A Tab's machine where it differs from its Workspace's, by Tab ID. */
+	readonly tabs: Readonly<Record<string, WorkbenchMachineMark>>;
+	/**
+	 * A terminal's machine among its Panel's, by Presentation ID: a main terminal's where it differs
+	 * from its Tab's, a child terminal's where it differs from its main terminal's.
+	 */
+	readonly terminals: Readonly<Record<string, WorkbenchMachineMark>>;
+	/** The machine of a terminal its Panel shows where it differs from its Tab's, by Presentation ID. */
+	readonly shown: Readonly<Record<string, WorkbenchMachineMark>>;
+	/**
+	 * An Agent row's machine, by Presentation ID: a main terminal's where it differs from its
+	 * Workspace's, a child terminal's where it differs from its main terminal's.
+	 */
+	readonly agents: Readonly<Record<string, WorkbenchMachineMark>>;
 }
 
 /** One other machine's Workspaces, which the sidebar lists beside the Session on screen. */
@@ -67,6 +91,8 @@ export interface WorkbenchOtherMachinesSnapshot {
 	/** Null where the host offers no Change machine. */
 	readonly change: WorkbenchMachineChange | null;
 	readonly machines: readonly WorkbenchOtherMachineWorkspaces[];
+	/** Each level's mark where remote nodes run; null elsewhere. */
+	readonly marks: WorkbenchMachineMarks | null;
 	/** The mark of the machine on screen, null while this computer's Session shows. */
 	readonly onScreen: WorkbenchMachineMark | null;
 }

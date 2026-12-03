@@ -13,6 +13,7 @@ import type {
 	ProjectWorkspaceState,
 	WorkbenchWorkspace,
 } from '../../../../../../../project-workspace';
+import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { WorkbenchAgentNavigationInput } from '../../../../../../model/project-workbench-agent-overview';
 import type { WorkbenchTerminalLocationActivationOrigin } from '../../../../../../model/workbench-terminal-location-activation';
 import type { WorkbenchActionMenuEntry } from '../../../../../../types/workbench-action-menu';
@@ -48,7 +49,6 @@ import {
 	workbenchAgentRowMenuSubject,
 } from '../../../../../../utils/workbench-agent-row-menu';
 import type { WorkbenchMachineMark } from '../../../../../../types/workbench-other-machines';
-import { WorkspaceMachineMark } from '../workspace-machine-mark/WorkspaceMachineMark';
 import styles from './WorkspaceNavigationRow.module.css';
 
 /** Clears the second line, so a cut name's tooltip opens below the whole row. */
@@ -81,6 +81,8 @@ interface WorkspaceNavigationRowProps {
 	) => void;
 	readonly agentOverview: WorkbenchWorkspaceAgentOverviewView | undefined;
 	readonly agentMenu?: WorkspaceAgentMenu | undefined;
+	/** The machine each Agent row names after its title, by Presentation ID, where one does. */
+	readonly agentMarks: Readonly<Record<string, WorkbenchMachineMark>> | undefined;
 	/** Change machine, where the window holds other machines' Sessions. */
 	readonly machineMenu?: WorkspaceMachineMenu | undefined;
 	/** Reveal in File Bar and View Changes, where the window offers them. */
@@ -88,7 +90,10 @@ interface WorkspaceNavigationRowProps {
 	readonly deleteWorkspace: (workspaceId: string) => void;
 	/** Held by a drag: it stands where it would land, its disclosure and Agent rows tucked away. */
 	readonly dragging: boolean;
-	/** The machine on screen while it is another computer, whose mark follows the name. */
+	/**
+	 * The mark that follows the name: where remote nodes run, the Workspace's own machine once the
+	 * Session has saved one; elsewhere the machine on screen while it is another computer.
+	 */
 	readonly machineMark: WorkbenchMachineMark | null;
 	readonly location: WorkbenchSidebarWorkspaceLocation | undefined;
 	readonly menuFocus: ProjectNavigationMenuFocus;
@@ -124,6 +129,7 @@ export function WorkspaceNavigationRow({
 	activateWorkspace,
 	agentOverview,
 	agentMenu,
+	agentMarks,
 	machineMenu,
 	fileBarMenu,
 	deleteWorkspace,
@@ -330,7 +336,9 @@ export function WorkspaceNavigationRow({
 									</TooltipContent>
 								</Tooltip>
 							) : null}
-							{machineMark === null ? null : <WorkspaceMachineMark mark={machineMark} />}
+							{machineMark === null ? null : (
+								<WorkbenchMachineMarkText besideGlyph mark={machineMark} />
+							)}
 						</span>
 						<span
 							className={styles['line2']}
@@ -352,6 +360,7 @@ export function WorkspaceNavigationRow({
 							) : null}
 							{!folded && simpleRow !== undefined ? (
 								<WorkspaceMainAgentLine
+									mark={agentMarks?.[simpleRow.main.presentationId]}
 									menuEntries={buildWorkbenchAgentRowMenu(
 										workbenchAgentRowMenuSubject(simpleRow.main),
 										messages,
@@ -463,6 +472,7 @@ export function WorkspaceNavigationRow({
 			{agentsShown && (
 				<WorkspaceAgentList
 					acknowledgeAgentCompletion={acknowledgeAgentCompletion}
+					marks={agentMarks}
 					menuHandlers={menuHandlers}
 					messages={messages}
 					navigate={navigateTerminal}

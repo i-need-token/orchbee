@@ -14,6 +14,7 @@ import type {
 	WorkbenchOtherMachineWorkspaces,
 } from '../../workbench';
 import {
+	serverMachineMarks,
 	serverNavigationRows,
 	type ServerWorkbenchRuntime,
 	type ServerWorkbenchSession,
@@ -82,6 +83,7 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 		card: null,
 		change: null,
 		machines: [],
+		marks: null,
 		onScreen: null,
 	};
 	#surface: DesktopWorkbenchSurface | undefined;
@@ -409,11 +411,19 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 					};
 		const change =
 			view === null || view.change === null ? null : changeOf(view, view.change, shown);
-		// Most publications change no name or membership, so the sidebar redraws only when one does.
-		const key = JSON.stringify({ card, change, list, onScreen });
+		// Where remote nodes run, the window shows this computer's Session alone, whose levels name
+		// the machines they run on: every Workspace once a machine is saved, a lower level where it
+		// differs from the one above.
+		const marks =
+			view === null || view.placement === null
+				? null
+				: serverMachineMarks(local.session.snapshot, rows, view.placement.here);
+		// Most publications change no name, membership or machine, so the window redraws only when
+		// one does.
+		const key = JSON.stringify({ card, change, list, marks, onScreen });
 		if (key === this.#key) return;
 		this.#key = key;
-		this.#snapshot = { card, change, machines: list, onScreen };
+		this.#snapshot = { card, change, machines: list, marks, onScreen };
 		for (const listener of this.#listeners) listener();
 	}
 }

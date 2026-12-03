@@ -54,6 +54,7 @@ fn row() -> Row {
         sequence: WorkbenchRevision::new(1),
         metadata: PanelMetadataEffective::default(),
         tokens: MetadataTokens::default(),
+        mark: None,
     }
 }
 

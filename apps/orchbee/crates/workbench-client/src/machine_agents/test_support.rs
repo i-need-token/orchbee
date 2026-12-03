@@ -139,6 +139,7 @@ pub fn row(n: u64) -> Row {
         sequence: WorkbenchRevision::new(1),
         metadata: PanelMetadataEffective::default(),
         tokens: MetadataTokens::default(),
+        mark: None,
     }
 }
 
@@ -149,6 +150,7 @@ pub(crate) fn child_of_plain_main(mut row: Row) -> Row {
         presentation: TerminalPresentationId::parse(&id(77001)).unwrap(),
         label: None,
         program: None,
+        mark: None,
     }));
     row
 }

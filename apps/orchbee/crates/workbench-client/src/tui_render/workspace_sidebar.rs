@@ -365,10 +365,7 @@ fn lines(
     let context = Context::new(view, row, locale);
     let identity_width = width.saturating_sub(shape.disclosure);
     let text_style = |role| theme.workspace_token_style(role, Default::default(), false, false);
-    // A Workspace on another machine names it after its own name, as `api @devbox`.
-    let marker = (row.choice != crate::machine_picker::Choice::Local)
-        .then(|| machine_label(view, row, locale));
-    let marker_color = view.machines.machine_color(&row.choice);
+    let (marker, marker_color) = workspace_mark(view, row, &context, locale);
     // Metadata keeps one blank cell before it; the identity line also leaves the unread cells.
     let slot = |metadata: usize| match metadata {
         0 => 0,
@@ -682,6 +679,41 @@ fn lines(
 
 /// A folded Workspace has its Agents' status lines under its name, in place of its second line, and
 /// any configured line after that follows them.
+/// A Workspace on another machine names it after its own name, as `api @devbox`. Where remote
+/// nodes run, that machine is the one its Directory is on, and once another machine is saved every
+/// Workspace names its own, this computer as `@local`; a row whose metadata has not arrived yet
+/// names none.
+fn workspace_mark(
+    view: &ClientView,
+    row: &Row,
+    context: &Context<'_>,
+    locale: Locale,
+) -> (Option<String>, Option<crate::machine_color::MachineColor>) {
+    if orchbee_machine_hub_client::joins_remote_sessions() {
+        return (
+            (row.choice != crate::machine_picker::Choice::Local)
+                .then(|| machine_label(view, row, locale)),
+            view.machines.machine_color(&row.choice),
+        );
+    }
+    let saved = view
+        .machines
+        .rows
+        .iter()
+        .any(|machine| machine.choice != crate::machine_picker::Choice::Local);
+    let Some(observed) = context.observed.filter(|_| saved) else {
+        return (None, None);
+    };
+    let placement = orchbee_workbench_protocol::WorkbenchPlacement::of(
+        observed
+            .directory
+            .as_ref()
+            .and_then(|directory| directory.machine.as_ref()),
+    );
+    let mark = super::machine_marks::Mark::of(view, &placement, locale);
+    (Some(mark.name().to_owned()), mark.color())
+}
+
 fn context_height(view: &ClientView, row: &Row, locale: Locale, status: u16) -> u16 {
     let context = Context::new(view, row, locale);
     if context.unconnected.is_some() {
@@ -725,6 +757,42 @@ fn label(row: &SidebarRow<'_>, locale: Locale) -> String {
         SidebarRow::Agent { agent, .. } => agent.title(),
         SidebarRow::MainTerminal { .. } => return terminal_identity(row, locale),
     })
+}
+
+/// The mark of an Agent row or a main terminal's row: the machine its terminal runs on where that
+/// differs from the row it sits under.
+fn agent_mark(
+    view: &ClientView,
+    mark: Option<&orchbee_workbench_protocol::WorkbenchPlacement>,
+    locale: Locale,
+) -> Option<super::machine_marks::Mark> {
+    mark.map(|placement| super::machine_marks::Mark::of(view, placement, locale))
+}
+
+/// A main terminal's row without an Agent: its name, then its mark, within `width`.
+fn main_line(
+    view: &ClientView,
+    row: &SidebarRow<'_>,
+    width: usize,
+    locale: Locale,
+    theme: &Theme,
+) -> Line<'static> {
+    let name = terminal_identity(row, locale);
+    let style = theme.style(Role::TextPrimary);
+    let Some(mark) = agent_mark(
+        view,
+        row.plain_main().and_then(|main| main.mark.as_ref()),
+        locale,
+    ) else {
+        return Line::styled(name, style);
+    };
+    let (cells, mark_cells) = mark.split(display_width(&name), width);
+    let mut spans = vec![Span::styled(
+        truncate_display(&name, cells, theme.glyphs.ellipsis),
+        style,
+    )];
+    spans.extend(mark.spans(mark_cells, style, None, theme));
+    Line::from(spans)
 }
 
 fn terminal_identity(row: &SidebarRow<'_>, locale: Locale) -> String {
@@ -1641,8 +1709,10 @@ pub(super) fn render(
                 },
             ),
             SidebarRow::Agent { machine, agent } => {
+                let mark = agent_mark(view, agent.mark.as_ref(), locale);
                 let mut projected = agent_tokens::default_row(
                     agent,
+                    mark.as_ref(),
                     text_width.saturating_sub(markers),
                     theme,
                     current,
@@ -1652,9 +1722,12 @@ pub(super) fn render(
                 }
                 projected
             }
-            SidebarRow::MainTerminal { .. } => ProjectedSidebarLines::new(vec![Line::styled(
-                terminal_identity(row, locale),
-                theme.style(Role::TextPrimary),
+            SidebarRow::MainTerminal { .. } => ProjectedSidebarLines::new(vec![main_line(
+                view,
+                row,
+                text_width.saturating_sub(markers),
+                locale,
+                theme,
             )]),
         };
         let mut simple_name = None;
@@ -1671,8 +1744,10 @@ pub(super) fn render(
                 },
             );
             let mut line = if let Some(agent) = main.agent() {
+                let mark = agent_mark(view, agent.mark.as_ref(), locale);
                 agent_tokens::default_row(
                     agent,
+                    mark.as_ref(),
                     continuation_width.saturating_sub(3),
                     theme,
                     selected,
@@ -1681,9 +1756,12 @@ pub(super) fn render(
                 .0
                 .remove(0)
             } else {
-                Line::styled(
-                    terminal_identity(main, locale),
-                    theme.style(Role::TextPrimary),
+                main_line(
+                    view,
+                    main,
+                    continuation_width.saturating_sub(3),
+                    locale,
+                    theme,
                 )
             };
             line.spans

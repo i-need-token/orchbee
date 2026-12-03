@@ -37,6 +37,7 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly childTerminalCreation: WorkbenchPanelWorkspaceView['childTerminalCreation'];
 	readonly closeChildTerminal: WorkbenchChildTerminalClose;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
+	readonly machineMarks: WorkbenchPanelWorkspaceView['machineMarks'];
 	/** Opens a followed terminal link's file in the file overlay; absent where it is not offered. */
 	readonly openTerminalFile?: WorkbenchPanelTerminalFileOpener | undefined;
 	readonly panelWorkspaceStore: PanelWorkspaceStore;
@@ -66,6 +67,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	childTerminalCreation,
 	closeChildTerminal,
 	createPanelTerminal,
+	machineMarks,
 	openTerminalFile,
 	panelWorkspaceStore,
 	parentActionScope,
@@ -89,6 +91,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		childTerminalCreation,
 		closeChildTerminal,
 		createPanelTerminal,
+		machineMarks,
 		openTerminalFile,
 		panelWorkspaceStore,
 		parentActionScope,

@@ -23,4 +23,5 @@ export {
 	type TabStripNewTabSection,
 	type TabStatusAdornment,
 	type TabStatusAdornmentKind,
+	type TabTitleMark,
 } from './tab-strip';

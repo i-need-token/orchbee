@@ -71,6 +71,7 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 		identityIcons,
 		orientation,
 		statusAdornments,
+		titleMarks,
 		showGroupHoverCards,
 		showTabHoverCards,
 		showNewTabButton,
@@ -519,6 +520,7 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 							identityIcon={identityIcons.get(item.tab.id)}
 							tab={item.tab}
 							statusAdornment={statusAdornments.get(item.tab.id)}
+							titleMark={titleMarks.get(item.tab.id)}
 							width={renderedBounds.width}
 							orientation={orientation}
 							collapsed={false}

@@ -112,6 +112,15 @@
 	padding-inline: 0;
 }
 
+/* The name and the machine's mark one space after it, which gives way first. */
+.label {
+	display: flex;
+	min-width: 0;
+	flex: 0 1 auto;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+}
+
 .name {
 	min-width: 0;
 	flex: 0 1 auto;

@@ -320,6 +320,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 								<ProjectNavigationItem
 									key={project?.id ?? 'ungrouped'}
 									foreign={foreign}
+									machineMarks={others.machineMarks}
 									onScreenMark={others.onScreenMark}
 									openOtherWorkspace={(machine, workspaceId) => {
 										workspaceActivation.cancel();

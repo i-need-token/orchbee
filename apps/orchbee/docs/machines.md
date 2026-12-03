@@ -39,9 +39,10 @@ machine added without a color takes the preset the fewest saved machines use, th
 order among equals; a record without a color, or with another value, takes the same default at
 load, counting only the machines before it in the catalog, and keeps it from the next save.
 Nothing recolors a saved machine by itself.
-The color is text color only, on the machine's name: its `@name` on Workspace rows, the Change
-machine list and the machine that list's entry ends with, Settings › Machines and a machine's page
-title, and the color choices. Add Machine opens on the default and Settings › Machines › Color
+The color is text color only, on the machine's name: its `@name` on Workspace rows and the other
+[machine marks](#machine-marks), the Change machine list and the machine that list's entry ends
+with, Settings › Machines and a machine's page title, and the color choices. Add Machine opens on
+the default and Settings › Machines › Color
 changes it; both list the presets, then Custom…, which takes a typed `#rrggbb`, and the desktop
 window also offers the system color picker. Every theme raises each preset to text contrast on its
 surfaces, as [color-themes](../../../crates/color-themes/README.md#resolver) resolves it; a custom
@@ -609,6 +610,21 @@ The TUI's Change machine, on Windows, macOS and Linux where the TUI reaches save
 The desktop window's Change machine keeps these rules: its [machines process](#desktop-machines-process) runs the move as the TUI does, and the sidebar's Workspace menu offers it for the Session on screen, its question as a Dialog and its status at the bottom of the window. The window does not read the worktree marker, so there the command refuses a worktree.
 
 A development or test build, whose Server runs remote nodes, re-creates no Workspace in another computer's Session, and neither the TUI nor the desktop window offers this Change machine. There `workspace set-machine <workspace> --to <machine|local>` changes, within its Session, the machine a Workspace opens new terminals on, and `tab set-machine`, `panel set-machine` and `terminal set-machine` do the same one level down; the [Server](../../orchbee-server/docs/workspace-terminal-directory.md#remote-nodes) owns what each change keeps and refuses. A Workspace or Tab change keeps every running terminal where it runs and takes neither `--confirm` nor `--dry-run`; it may name a disconnected machine, whose new terminals are refused until it connects. A Panel or terminal change starts that terminal again on the machine, ending what runs in it, so it requires `--confirm`, and it refuses a disconnected machine with the words that say how to connect it. A Workspace in a linked worktree keeps its machine: the command refuses it with `rejected` and reason `worktree` once Git answers, and when Git cannot say the change goes ahead. Each answers `orchbee.mutation.result` with its action, the `machine` it names, `local` or a machine ID, and the identities it touched; a Session that does not list `machine-placement` is refused with `incompatible` before anything is sent.
+
+## Machine marks
+
+Where remote nodes run, a development or test build today, a level of a Workspace names the machine it runs on with a mark one space after its title: `@` and the machine's name, the name in the machine's color at the title's regular weight, this computer as `@local`. A machine no longer saved is named by the first eight characters of its ID. Once the Session has saved a machine, every Workspace row names the machine its primary Directory is on, this computer included, so each Workspace says where it runs. A lower level names its machine only where it differs from the level shown above it:
+
+- a Tab, against its Workspace;
+- the terminal a Panel shows, in the Panel's title, against its Tab;
+- a terminal among its Panel's, in the Panel's terminal selector: a main terminal against its Tab, a child terminal against its main terminal;
+- an Agent row in the sidebar: a main terminal's against its Workspace, a sub-Agent's against its main terminal.
+
+A Panel alone in its Tab has no title, so where it shows a terminal on another machine than its Tab's, the TUI names that machine at the end of the Tab strip and the desktop window gives the Panel its title bar, with the terminal's title and the mark; on the Tab's machine neither shows anything.
+
+Short of room, a lower level's mark gives way before its title: the machine's name shortens in its middle, down to `@`, an ellipsis and its last three characters, and only then does the title shorten; a Workspace row keeps the sidebar's own order. A place that shows a glyph alone, such as a narrow item of a Panel's terminal bar, drops the mark, and its tooltip and accessible name still say it, as every marked title's do.
+
+The TUI reads the marks from the canonical Snapshot in `crate::machine_marks`, and paints them on the sidebar's Workspace and Agent rows, the Tabs on the strip and in the Mobile tier's list, pane titles, a bare pane's strip end and the rows of a Panel's terminal selector. The desktop window reads the same Snapshot as its machines surfaces publish, and paints them on the sidebar's Workspace and Agent rows, the Tabs, the Panel title bar and the items of a Panel's terminal bar.
 
 ## Link helper
 

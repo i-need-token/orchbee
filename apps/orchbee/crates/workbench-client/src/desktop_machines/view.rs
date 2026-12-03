@@ -55,6 +55,10 @@ pub(super) fn project(
         // a Workspace is never re-created in another computer's Session.
         "joinsSessions": orchbee_machine_hub_client::joins_remote_sessions(),
         "change": orchbee_machine_hub_client::joins_remote_sessions().then(|| change(locale, facts)),
+        // Where remote nodes run, the words each level's machine mark says.
+        "placement": orchbee_machine_hub_client::nodes().then(|| json!({
+            "here": locale.machine_mark_here(),
+        })),
         "add": json!({
             "labels": {
                 "addMachine": locale.machine_manage_text(ManageText::AddMachine),

@@ -15,7 +15,7 @@ pub(super) fn truncate_machine_name(name: &str, budget: usize, ellipsis: &str) -
         return name.to_owned();
     }
     let tail = TAIL + crate::terminal_text::display_width(ellipsis);
-    if budget <= tail {
+    if budget < tail {
         return truncate_display(name, budget, ellipsis);
     }
     let mut text = truncate_display(name, budget - tail, "");

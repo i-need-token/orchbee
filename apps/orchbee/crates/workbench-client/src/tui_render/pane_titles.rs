@@ -24,6 +24,8 @@ pub(super) struct PaneTitle<'a> {
     pub(super) working_frame: usize,
     pub(super) text: ShellText<'a>,
     pub(super) locale: Locale,
+    /// The machine the shown terminal runs on, where that differs from its Tab's.
+    pub(super) mark: Option<super::machine_marks::Mark>,
 }
 
 /// A title needs its rule corner and one rule cell on each side.
@@ -115,16 +117,36 @@ pub(super) fn paint(
         spans.push(Span::styled(glyph, style));
         spans.push(Span::styled(" ", name_style));
     }
+    // The machine mark follows the name and gives way first.
+    let mark = title.mark.as_ref().filter(|_| ended.is_none());
+    let (room, mark_cells) = mark.map_or((room, 0), |mark| mark.split(display_width(&name), room));
     let shown = truncate_display(&name, room, theme.glyphs.ellipsis);
-    let cut = (shown != name).then(|| TooltipText {
-        text: name.clone(),
+    let mark_spans = mark.map_or_else(Vec::new, |mark| {
+        mark.spans(mark_cells, name_style, None, theme)
+    });
+    let mark_cut =
+        mark.is_some_and(|mark| !mark_spans.iter().any(|span| span.content == mark.name()));
+    let cut = (shown != name || mark_cut).then(|| TooltipText {
+        text: format!(
+            "{name}{}",
+            mark.map(super::machine_marks::Mark::text)
+                .unwrap_or_default()
+        ),
         middle: false,
     });
     let dot_cells = unread.as_ref().and_then(|_| {
         let lead: usize = spans.iter().map(|span| display_width(&span.content)).sum();
-        cells(lead + display_width(&shown) + 1, theme.glyphs.status_bullet)
+        let marked: usize = mark_spans
+            .iter()
+            .map(|span| display_width(&span.content))
+            .sum();
+        cells(
+            lead + display_width(&shown) + marked + 1,
+            theme.glyphs.status_bullet,
+        )
     });
     spans.push(Span::styled(shown, name_style));
+    spans.extend(mark_spans);
     if let Some(unread) = unread {
         spans.push(Span::styled(unread, flat(Role::StatusUnread)));
     }

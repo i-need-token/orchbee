@@ -12,6 +12,8 @@ import { useId, type MouseEvent, type ReactNode } from 'react';
 import { hasAgentProductMark } from '../../../../../../../agent-provider-icon';
 import { AgentProviderMark } from '../../../../../../../agent-provider-mark';
 import { WorkbenchAgentStateGlyph } from '../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
+import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
+import type { WorkbenchMachineMark } from '../../../../../../types/workbench-other-machines';
 import type {
 	WorkbenchMainAgentRowView,
 	WorkbenchWorkspaceAgentOverviewView,
@@ -37,6 +39,8 @@ interface WorkspaceAgentListProps {
 	readonly acknowledgeAgentCompletion?:
 		| ((presentationId: TerminalPresentationId) => void)
 		| undefined;
+	/** The machine each row names after its title, by Presentation ID, where one does. */
+	readonly marks: Readonly<Record<string, WorkbenchMachineMark>> | undefined;
 	readonly menuHandlers: WorkbenchAgentRowMenuHandlers;
 	readonly messages: WorkbenchProjectNavigationMessages;
 	readonly navigate: WorkspaceAgentNavigate;
@@ -59,6 +63,7 @@ type ListEntry =
  */
 export function WorkspaceAgentList({
 	acknowledgeAgentCompletion,
+	marks,
 	menuHandlers,
 	messages,
 	navigate,
@@ -96,6 +101,7 @@ export function WorkspaceAgentList({
 							}
 							current={row.current}
 							level={entry.kind}
+							machine={marks?.[row.presentationId]}
 							menuEntries={buildWorkbenchAgentRowMenu(
 								workbenchAgentRowMenuSubject(row),
 								messages,
@@ -128,6 +134,7 @@ export function WorkspaceAgentList({
 									}
 						}
 						level='agent'
+						machine={marks?.[row.main.presentationId]}
 						menuEntries={buildWorkbenchAgentRowMenu(
 							workbenchAgentRowMenuSubject(row.main),
 							messages,
@@ -167,6 +174,8 @@ interface WorkspaceAgentRowProps {
 	readonly last: boolean;
 	/** A main Agent row, or a sub-Agent row in simple mode, sits one level in; a sub-Agent row two. */
 	readonly level: 'agent' | 'sub-agent';
+	/** The machine its terminal runs on, where that differs from the level above it. */
+	readonly machine: WorkbenchMachineMark | undefined;
 	readonly markPrefix: string;
 	readonly menuEntries: readonly WorkbenchAgentRowMenuEntry[];
 	readonly navigate: WorkspaceAgentNavigate;
@@ -177,11 +186,11 @@ interface WorkspaceAgentRowProps {
 }
 
 /**
- * One row, as in the TUI: the state glyph, or the terminal icon, the title, the unread dot, and the
- * provider's product mark at the row's end, or its name where it has no mark. The current row takes
- * the current fill across its whole width, as the Workspace above it does. The glyph names its state
- * under the pointer, with why a confirmation waits where one does, the mark names its product, and
- * the dot says Unread. A double-click on a finished Agent marks its turn as seen, as typing into it
+ * One row, as in the TUI: the state glyph, or the terminal icon, the title, the machine it runs on
+ * where that differs from the level above it, the unread dot, and the provider's product mark at the
+ * row's end, or its name where it has no mark. The current row takes the current fill across its
+ * whole width, as the Workspace above it does. The glyph names its state under the pointer, with why
+ * a confirmation waits where one does, the product mark names its product, and the dot says Unread. A double-click on a finished Agent marks its turn as seen, as typing into it
  * does, where the Server takes that. A right-click opens the row's menu, where it has one.
  */
 function WorkspaceAgentRow({
@@ -192,6 +201,7 @@ function WorkspaceAgentRow({
 	fold,
 	last,
 	level,
+	machine,
 	markPrefix,
 	menuEntries,
 	navigate,
@@ -277,10 +287,14 @@ function WorkspaceAgentRow({
 				</span>
 			)}
 			<SidebarTruncationTooltip
-				content={provider === null ? title : `${title} · ${provider}`}
+				content={[
+					machine === undefined ? title : `${title} @${machine.name}`,
+					...(provider === null ? [] : [provider]),
+				].join(' · ')}
 				render={<span className={styles['text']} />}
 			>
 				<span className={styles['title']}>{title}</span>
+				{machine === undefined ? null : <WorkbenchMachineMarkText besideGlyph mark={machine} />}
 				{provider === null || marked ? null : (
 					<span className={styles['provider']}>{provider}</span>
 				)}

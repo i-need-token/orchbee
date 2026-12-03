@@ -77,6 +77,15 @@
 	translate: 0 var(--ob-ref-text-icon-center-shift);
 }
 
+/* The machine's mark follows the title in its type, and a plain mark in its color. */
+.titleGroup > [data-slot='workbench-machine-mark'] {
+	font: var(--ob-sys-typography-label-xs);
+}
+
+.titleGroup > [data-slot='workbench-machine-mark'][data-plain] {
+	color: var(--ob-sys-color-text-muted);
+}
+
 .mutedAction {
 	color: var(--ob-sys-color-icon-muted);
 }

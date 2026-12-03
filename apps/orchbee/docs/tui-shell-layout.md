@@ -395,7 +395,9 @@ terminal. A reported Agent's state glyph leads the title and an unread dot follo
 marker; its complete perimeter is emphasized after divider glyphs are painted, including shared
 edges, and every title paints after that emphasis. Sidebar navigation suppresses terminal focus cues.
 Multiple-Presentation arrows and their count end the leaf's title line in split and maximized views.
-A bare pane uses the selector at the end of the top strip. Selectors on a divider line take pointer precedence
+A bare pane uses the selector at the end of the top strip. Where the terminal a pane shows runs on
+another machine than its Tab, its [machine mark](machines.md#machine-marks) follows the title, and
+a bare pane's stands at the strip's end, before the selector. Selectors on a divider line take pointer precedence
 over that divider; other title cells keep the divider's drag target. A pointer resting on a title's
 text opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) that gives
 a cut name in full; its state glyph names its state and its unread dot unread activity, each only
@@ -579,7 +581,10 @@ folded Agent states or Close; choosing one shows the machine's
 [card](machines.md#persistent-tui-connections). A machine whose Workspaces answer again is
 connected whatever the hub last said. A build where remote nodes run, a development or test build
 today, lists no other machine's Workspaces: a saved machine no longer joins that computer's own
-Session, and the Workspaces this Session runs on a machine are its own.
+Session, and the Workspaces this Session runs on a machine are its own. There, once a machine is
+saved, every Workspace row names the machine it runs on, this computer's as `@local`, and an Agent
+row or a main terminal's row names its machine where it differs from the row above it, as
+[machine marks](machines.md#machine-marks) set out.
 Grouped ordinary and Git-worktree-backed Workspaces share the same level; every Workspace
 owns its Agent children. `machine_spaces::Checkpoint` retains Project IDs and labels from
 the same fenced Snapshot as Workspaces, including empty Projects with their own menu and

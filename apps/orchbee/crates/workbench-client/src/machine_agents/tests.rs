@@ -300,8 +300,7 @@ fn agent_placements_respect_membership_and_row_capacity() {
         collect(
             &snapshot.terminal_contexts[0].tabs[0].root,
             &target().context,
-            &target().tab,
-            "",
+            (&target().tab, "", &WorkbenchPlacement::Local),
             &mut rows,
         )
         .unwrap();
@@ -311,8 +310,7 @@ fn agent_placements_respect_membership_and_row_capacity() {
         collect(
             &snapshot.terminal_contexts[0].tabs[0].root,
             &target().context,
-            &target().tab,
-            "",
+            (&target().tab, "", &WorkbenchPlacement::Local),
             &mut rows
         )
         .is_err()

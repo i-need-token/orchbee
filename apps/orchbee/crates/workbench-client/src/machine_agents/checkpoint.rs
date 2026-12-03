@@ -8,7 +8,7 @@ use orchbee_agent_observation_protocol::AgentLaunchBinding;
 use orchbee_workbench_protocol::{
     AgentViewSnapshot, MetadataTokens, PanelAgentState, PanelMetadataEffective,
     PresentationBinding, SessionId, TerminalPresentationId, TerminalTitleObservation,
-    WorkbenchPanelId, WorkbenchRevision, WorkbenchTabId,
+    WorkbenchPanelId, WorkbenchPlacement, WorkbenchRevision, WorkbenchTabId,
 };
 use std::sync::Arc;
 
@@ -49,12 +49,17 @@ pub struct Row {
     pub(crate) sequence: WorkbenchRevision,
     pub(crate) metadata: PanelMetadataEffective,
     pub(crate) tokens: MetadataTokens,
+    /// The machine its terminal runs on, where that differs from the row above it: a main
+    /// terminal's Workspace, a child's main terminal.
+    pub(crate) mark: Option<WorkbenchPlacement>,
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MainTerminal {
     pub(crate) presentation: TerminalPresentationId,
     pub(crate) label: Option<String>,
     pub(crate) program: Option<String>,
+    /// The machine it runs on, where that differs from its Workspace's.
+    pub(crate) mark: Option<WorkbenchPlacement>,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

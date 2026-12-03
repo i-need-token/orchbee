@@ -20,6 +20,7 @@ import {
 	useOrchbeeIntl,
 } from '@orchbee/i18n';
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
+import type { TabTitleMark } from '@orchbee/tab-strip';
 import * as React from 'react';
 
 import type { WorkbenchAgentNavigationSubscription } from './model/project-workbench-agent-overview';
@@ -38,6 +39,7 @@ import { WorkbenchAgentStartDialog } from './components/workbench-agent-start-di
 import { WorkbenchColumnToggle } from './components/workbench-column-toggle/WorkbenchColumnToggle';
 import { WorkbenchEmptyWorkspace } from './components/workbench-empty-workspace/WorkbenchEmptyWorkspace';
 import { WorkbenchMachineCard } from './components/workbench-machine-card/WorkbenchMachineCard';
+import { WorkbenchMachineMarkText } from './components/workbench-machine-mark-text/WorkbenchMachineMarkText';
 import { WorkbenchSidebar } from './components/workbench-sidebar/WorkbenchSidebar';
 import type { WorkbenchOtherMachines } from './types/workbench-other-machines';
 import { WorkbenchProjectCreation } from './components/workbench-project-creation/WorkbenchProjectCreation';
@@ -99,6 +101,7 @@ import {
 	type WorkbenchShortcutBindings,
 } from './utils/workbench-shortcuts';
 import { buildWorkbenchAgentRowMenu } from './utils/workbench-agent-row-menu';
+import { subscribeToNothing } from './utils/subscribeToNothing';
 import type { WorkbenchTerminalMenuTarget } from './components/workbench-panel-workspace/types/panel-workspace-view';
 import styles from './Workbench.module.css';
 
@@ -354,6 +357,26 @@ export function Workbench({
 		root: view.shortcutScopeReference,
 		terminalContext,
 	});
+	// Where remote nodes run, each level names the machine it runs on where that differs from the
+	// level above it.
+	const readMachineMarks = () => otherMachines?.getSnapshot().marks ?? null;
+	const machineMarks = React.useSyncExternalStore(
+		otherMachines?.subscribe ?? subscribeToNothing,
+		readMachineMarks,
+		readMachineMarks,
+	);
+	const tabTitleMarks = React.useMemo(
+		() =>
+			machineMarks === null
+				? undefined
+				: new Map(
+						Object.entries(machineMarks.tabs).map(([tabId, mark]): [string, TabTitleMark] => [
+							tabId,
+							{ content: <WorkbenchMachineMarkText mark={mark} />, label: `@${mark.name}` },
+						]),
+					),
+		[machineMarks],
+	);
 	const singleTabActions = useWorkbenchSingleTabActions({
 		childTerminalCreation: view.childTerminalCreation,
 		terminalContext: view.mobileLayout ? null : terminalContext,
@@ -658,6 +681,7 @@ export function Workbench({
 				tabModel={terminalContext.tabModel}
 				statusAdornments={agentPresentation.tabStatusAdornments}
 				tabIdentityIcons={agentPresentation.tabIdentityIcons}
+				tabTitleMarks={tabTitleMarks}
 				tabStripMessages={tabStripMessages}
 			/>
 		);
@@ -1009,6 +1033,7 @@ export function Workbench({
 												childTerminalCreation={view.childTerminalCreation}
 												closeChildTerminal={view.closeAgentPanel}
 												createPanelTerminal={view.createPanelTerminal}
+												machineMarks={machineMarks}
 												openTerminalFile={fileBarView?.openTerminalFile}
 												panelWorkspaceStore={terminalContext.panelWorkspaceStore}
 												parentActionScope={view.actionScope}

@@ -17,6 +17,7 @@ import {
 	type TabStripSingleTabActions,
 	type TabStatusAdornment,
 	type TabStripTabCreationIntent,
+	type TabTitleMark,
 } from '@orchbee/tab-strip';
 import { memo, type ReactNode } from 'react';
 
@@ -51,6 +52,8 @@ interface WorkbenchTabBarProps {
 	readonly reserveSidebarToggleSpace: boolean;
 	readonly tabIdentityIcons?: ReadonlyMap<string, ReactNode> | undefined;
 	readonly tabModel: TabModel;
+	/** The machine each Tab names after its title, where it differs from its Workspace's. */
+	readonly tabTitleMarks?: ReadonlyMap<string, TabTitleMark> | undefined;
 	readonly statusAdornments?: ReadonlyMap<string, Readonly<TabStatusAdornment>> | undefined;
 	readonly tabStripMessages: TabStripMessages;
 	/** Touch rows: 44 px targets 2 px apart. */
@@ -75,6 +78,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	reserveSidebarToggleSpace,
 	tabIdentityIcons,
 	tabModel,
+	tabTitleMarks,
 	statusAdornments,
 	tabStripMessages,
 	touchUi = false,
@@ -121,6 +125,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					model={tabModel}
 					identityIcons={tabIdentityIcons}
 					statusAdornments={statusAdornments}
+					titleMarks={tabTitleMarks}
 					onNewTab={onNewTerminal}
 					onCloseTabs={onCloseTabs}
 					onDraggingChange={onDraggingChange}

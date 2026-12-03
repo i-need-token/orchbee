@@ -164,6 +164,17 @@ export interface TabStatusAdornment {
 }
 
 /**
+ * A host's mark one space after a Tab's title, such as the machine the Tab runs on. It gives way
+ * before the title, which then shortens with an ellipsis instead of fading out.
+ */
+export interface TabTitleMark {
+	/** The mark as drawn; as a flex item it gives way first. */
+	readonly content: ReactNode;
+	/** The mark in words, for the Tab's tooltip and accessible name. */
+	readonly label: string;
+}
+
+/**
  * The host's controls for the only Tab of a horizontal strip, which follow its New Tab control. The
  * strip leaves them room as it leaves the New Tab control room.
  */
@@ -184,6 +195,8 @@ export interface TabStripOptions {
 	model: TabModel;
 	/** Host-owned semantic status keyed by Tab identity. */
 	statusAdornments?: ReadonlyMap<string, Readonly<TabStatusAdornment>> | undefined;
+	/** Host-owned marks after Tab titles, keyed by Tab identity. */
+	titleMarks?: ReadonlyMap<string, TabTitleMark> | undefined;
 	/** Set by the host's layout; the strip offers no way to change it. */
 	orientation?: TabStripOrientation;
 	/** Draws a vertical strip at its collapsed width; the strip offers no control for it. */

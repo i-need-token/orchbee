@@ -27,6 +27,7 @@ export interface TabStripViewModel {
 	readonly identityIcons: NonNullable<TabStripOptions['identityIcons']>;
 	readonly model: TabModel;
 	readonly statusAdornments: NonNullable<TabStripOptions['statusAdornments']>;
+	readonly titleMarks: NonNullable<TabStripOptions['titleMarks']>;
 	readonly orientation: TabStripOrientation;
 	readonly verticalCollapsed: boolean;
 	readonly showHoverCardPreviews: boolean;

@@ -4416,6 +4416,14 @@ impl<'a> WorkbenchClientView<'a> {
         self.state.cache.terminal_context_id()
     }
 
+    /// Where the current Workspace's levels run; `None` before a Workspace is current.
+    pub(crate) fn placements(&self) -> Option<crate::machine_marks::Placements> {
+        Some(crate::machine_marks::Placements::of(
+            self.state.cache.canonical_snapshot(),
+            self.state.cache.terminal_context_id()?,
+        ))
+    }
+
     /// The machine whose remote node serves the current Workspace's Directory; `None` on this
     /// computer.
     pub(crate) fn workspace_machine(

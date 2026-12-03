@@ -38,6 +38,10 @@
 	composes: ct-tab__title from '../../TabStripView.module.css';
 }
 
+.ct-tab__title-mark {
+	composes: ct-tab__title-mark from '../../TabStripView.module.css';
+}
+
 .ct-tab__unread {
 	composes: ct-tab__unread from '../../TabStripView.module.css';
 }

@@ -1343,20 +1343,36 @@ fn render_row(
         truncate_display
     };
     let unread = terminal_cue.is_some_and(|cue| cue.unread);
-    let label = truncate(
-        &action_label(
-            locale,
-            menu.source,
-            action,
-            menu.labels[action_index].as_deref(),
-            menu.tabs.map(|tabs| tabs.rows[action_index]),
-            theme.glyphs.middle_dot,
-            theme.glyphs.disclosure_closed,
-        ),
-        usize::from(primary_right.min(content_right).saturating_sub(label_left))
-            .saturating_sub(if unread { 2 } else { 0 }),
-        theme.glyphs.ellipsis,
+    let whole = action_label(
+        locale,
+        menu.source,
+        action,
+        menu.labels[action_index].as_deref(),
+        menu.tabs.map(|tabs| tabs.rows[action_index]),
+        theme.glyphs.middle_dot,
+        theme.glyphs.disclosure_closed,
     );
+    let room = usize::from(primary_right.min(content_right).saturating_sub(label_left))
+        .saturating_sub(if unread { 2 } else { 0 });
+    // A terminal on another machine than the one above it names that machine after its name,
+    // which gives way first.
+    let mark = terminal_cue.and_then(|cue| cue.mark.as_ref());
+    let (room, mark_cells) = mark.map_or((room, 0), |mark| mark.split(display_width(&whole), room));
+    let label = truncate(&whole, room, theme.glyphs.ellipsis);
+    let mark_spans = mark.map_or_else(Vec::new, |mark| {
+        mark.spans(mark_cells, Style::new(), None, theme)
+    });
+    // Where the machine's name lands, which takes its color below.
+    let mark_name = mark
+        .and_then(crate::tui_render::machine_marks::Mark::color)
+        .zip(mark_spans.get(1))
+        .map(|(color, name)| {
+            let x = display_width(&label) + display_width(&mark_spans[0].content);
+            (color, x, display_width(&name.content))
+        });
+    let label: String = std::iter::once(label)
+        .chain(mark_spans.into_iter().map(|span| span.content.into_owned()))
+        .collect();
     let label_width = u16::try_from(display_width(&label)).unwrap_or(u16::MAX);
     let split_mark = action.split() && label.ends_with(theme.glyphs.disclosure_closed);
     // An unread terminal's bullet follows its name in a band of its own, so the primary track ends
@@ -1498,6 +1514,13 @@ fn render_row(
         (MenuAction::ChangeMachine, _) if matches!(trailing, [(_, Role::TextSecondary)]) => {
             menu.here_color.zip(binding_rect)
         }
+        (MenuAction::ShowPanelTerminal { .. }, _) => mark_name.and_then(|(color, x, width)| {
+            let x = primary.x.saturating_add(u16::try_from(x).ok()?);
+            let width = u16::try_from(width)
+                .ok()?
+                .min(primary.right().saturating_sub(x));
+            Some((color, Rect::new(x, primary.y, width, 1)))
+        }),
         _ => None,
     };
     if enabled && let Some((color, rect)) = named {

@@ -31,7 +31,7 @@ fn default_line(
         .iter()
         .find_map(|entry| view.machines.sidebar_simple_main(entry)?.agent())
         .unwrap();
-    let projected = agent_tokens::default_row(row, width, theme, false);
+    let projected = agent_tokens::default_row(row, None, width, theme, false);
     let names = projected.names().to_vec();
     assert_eq!(names.len(), 1);
     let (mut lines, _) = projected.into_parts();
@@ -362,7 +362,7 @@ fn default_agent_rows_prioritize_task_identity_without_repeating_parent_context(
                 .iter()
                 .find_map(|entry| view.machines.sidebar_simple_main(entry)?.agent())
                 .map(|agent| {
-                    agent_tokens::default_row(agent, usize::MAX, &theme, false)
+                    agent_tokens::default_row(agent, None, usize::MAX, &theme, false)
                         .into_parts()
                         .0
                 })

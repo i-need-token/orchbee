@@ -40,3 +40,8 @@
 	flex: 0 0 auto;
 	max-width: 70%;
 }
+
+/* A plain machine mark takes the name's color. */
+.name + [data-slot='workbench-machine-mark'][data-plain] {
+	color: var(--ob-sys-color-text-secondary);
+}

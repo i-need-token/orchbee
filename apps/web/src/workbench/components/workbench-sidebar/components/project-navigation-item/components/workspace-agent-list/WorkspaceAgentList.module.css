@@ -267,6 +267,11 @@
 	font: var(--ob-sys-typography-label-sm-strong);
 }
 
+/* The machine's mark stands one space after the title. */
+.title + [data-slot='workbench-machine-mark'] {
+	margin-inline-start: var(--ob-ref-space-1);
+}
+
 /* The provider stays whole while the title truncates first (ORC-319). */
 .provider {
 	flex: 0 0 auto;

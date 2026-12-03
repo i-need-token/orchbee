@@ -399,6 +399,11 @@ impl<'a> WorkbenchClientView<'a> {
         self.terminal_runtime
     }
 
+    /// Where the current Workspace's levels run; `None` before a Workspace is current.
+    pub(crate) fn placements(&self) -> Option<crate::machine_marks::Placements> {
+        self.state.as_ref()?.placements()
+    }
+
     /// Why the shown Workspace's machine serves none of its terminals, while its remote node does
     /// not; `None` on this computer, for a node that serves, or where the Server names no machine.
     pub(crate) fn machine_runtime(&self) -> Option<TerminalRuntimeMachineState> {

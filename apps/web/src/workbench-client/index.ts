@@ -13,6 +13,7 @@ export {
 	ServerWorkbenchSession,
 	askServerUpdateCheck,
 	loadServerFileSessions,
+	serverMachineMarks,
 	serverNavigationRows,
 	serverSessionServes,
 	ServerTerminalAgentSource,

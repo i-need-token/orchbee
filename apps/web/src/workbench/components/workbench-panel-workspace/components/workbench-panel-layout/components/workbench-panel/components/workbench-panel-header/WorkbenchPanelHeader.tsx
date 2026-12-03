@@ -14,6 +14,8 @@ import * as React from 'react';
 import { WorkbenchActionContextMenuContent } from '../../../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { WorkbenchActionDropdownMenuContent } from '../../../../../../../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
 import { WorkbenchAgentStateGlyph } from '../../../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
+import { WorkbenchMachineMarkText } from '../../../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
+import type { WorkbenchMachineMark } from '../../../../../../../../types/workbench-other-machines';
 import { WORKBENCH_ACTION_IDS } from '../../../../../../../../actions/workbench-action-ids';
 import {
 	getDisplayedTerminal,
@@ -25,11 +27,17 @@ import { buildWorkbenchPanelMenuEntries } from '../../utils/buildWorkbenchPanelM
 import styles from './WorkbenchPanelHeader.module.css';
 
 interface WorkbenchPanelHeaderProps {
+	/** The machine the shown terminal runs on, where that differs from its Tab's. */
+	readonly machine: WorkbenchMachineMark | undefined;
 	readonly panel: PanelLeaf;
 	readonly view: WorkbenchPanelWorkspaceView;
 }
 
-export function WorkbenchPanelHeader({ panel, view }: WorkbenchPanelHeaderProps): React.ReactNode {
+export function WorkbenchPanelHeader({
+	machine,
+	panel,
+	view,
+}: WorkbenchPanelHeaderProps): React.ReactNode {
 	const displayedTerminal = getDisplayedTerminal(panel);
 	const agentStatus = view.presentationAgentStatuses.get(displayedTerminal.presentationId);
 	const isChildTerminalActive = panel.activeChildPresentationId !== null;
@@ -105,6 +113,9 @@ export function WorkbenchPanelHeader({ panel, view }: WorkbenchPanelHeaderProps)
 							)
 						: getTerminalDisplayTitle(panel.primaryPresentation)}
 				</div>
+				{machine === undefined ? null : (
+					<WorkbenchMachineMarkText besideGlyph={agentStatus !== undefined} mark={machine} />
+				)}
 			</div>
 			<div className={styles['actions']} data-slot='workbench-panel-header-actions'>
 				<Tooltip>

@@ -98,6 +98,7 @@ pub(super) fn shown_tabs<'a>(
     locale: Locale,
 ) -> (Vec<usize>, Vec<groups::GroupTabDisplay<'a>>) {
     let selected = native.selected_tab_ids();
+    let placements = native.placements();
     let (shown, displayed) = (0..native.tab_count())
         .filter_map(|index| {
             let tab = native.tab(index)?;
@@ -110,6 +111,12 @@ pub(super) fn shown_tabs<'a>(
                             position: tab.position(),
                             active: tab.active(),
                             label: tab.display_label(locale),
+                            mark: placements
+                                .as_ref()
+                                .and_then(|placements| placements.tab_mark(tab.tab_id()))
+                                .map(|machine| {
+                                    super::machine_marks::Mark::of(view, machine, locale)
+                                }),
                         },
                         group: tab.group(),
                         collapsed: tab
@@ -130,6 +137,8 @@ pub(super) struct TabDisplay<'a> {
     pub(super) position: usize,
     pub(super) active: bool,
     pub(super) label: std::borrow::Cow<'a, str>,
+    /// The machine the Tab opens new terminals on, where that differs from its Workspace's.
+    pub(super) mark: Option<super::machine_marks::Mark>,
 }
 
 /// What a pointer resting on one strip part reads: a Tab gives only the name it cuts, in full, a

@@ -1,0 +1,32 @@
+/* The mark is as wide as `@` and the name up to twelve characters. In a flex row it gives way long
+   before the title it follows, down to `@`, an ellipsis and the name's last three characters, the
+   least its grid's first column keeps; then the title shortens. */
+.mark {
+	display: grid;
+	flex: 0 1000 auto;
+	grid-template-columns: max-content max-content;
+	max-width: var(--ob-comp-workbench-machine-mark-max-inline-size);
+	color: var(--ob-comp-machine-color);
+	white-space: nowrap;
+}
+
+.mark[data-shortens] {
+	grid-template-columns:
+		minmax(var(--ob-comp-workbench-machine-mark-min-head-inline-size), max-content)
+		max-content;
+}
+
+.head {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* Text beside a glyph sits on its center line (G19): trimmed to cap height, raised by the shared
+   shift, and padded so ascenders and descenders stay inside the truncation clip. */
+.mark[data-beside-glyph] > .head,
+.mark[data-beside-glyph] > .end {
+	padding-block: var(--ob-ref-space-1);
+	text-box: trim-both cap alphabetic;
+	translate: 0 var(--ob-ref-text-icon-center-shift);
+}

@@ -1098,6 +1098,7 @@ fn unread_terminal_rows_present_their_bullet_after_the_name_at_every_usable_widt
             presentation: presentation.clone(),
             state: (index % 2 == 0).then_some(MetadataState::Done),
             unread: index != 3,
+            mark: None,
         })
         .collect();
     for (width, height) in [(120, 40), (80, 24), (40, 12)] {

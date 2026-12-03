@@ -602,7 +602,7 @@ fn paint_row(
             write(frame, arrow_x, arrow, on(None, arrow_style), inner.right());
             group = Some((full.as_str(), members.as_slice()));
         }
-        Kind::Tab { full, .. } => {
+        Kind::Tab { full, mark, .. } => {
             let member = token.header.is_some();
             let gx = inner.x + 1 + if member { 2 } else { 0 };
             if let Some(color) = token.band {
@@ -633,18 +633,45 @@ fn paint_row(
                 || inner.right().saturating_sub(1 + if dot { 2 } else { 0 }),
                 |x| x.saturating_sub(2),
             );
-            let room = usize::from(end.saturating_sub(gx).saturating_sub(1));
+            let room = usize::from(end.saturating_sub(gx).saturating_sub(1)).max(1);
+            let (room, mark_cells) = mark.as_ref().map_or((room, 0), |mark| {
+                mark.split(crate::terminal_text::display_width(full), room)
+            });
             let label = truncate_display(full, room.max(1), theme.glyphs.ellipsis);
-            if label != *full {
-                cut = Some(full.clone());
-            }
-            write(
+            let text = theme.style(Role::TextPrimary);
+            let painted = write(
                 frame,
                 gx + 2,
                 &label,
-                on(Some(Role::TextPrimary), theme.style(Role::TextPrimary)),
+                on(Some(Role::TextPrimary), text),
                 end.saturating_add(1),
             );
+            // The machine mark follows the name; a cut one names the Tab whole in the tooltip.
+            let mut mark_cut = false;
+            if let Some(mark) = mark {
+                let mut x = painted.right();
+                let spans = mark.spans(mark_cells, text, None, theme);
+                mark_cut = !spans.iter().any(|span| span.content == mark.name());
+                for span in spans {
+                    let content_role = (span.style == text).then_some(Role::TextPrimary);
+                    x = write(
+                        frame,
+                        x,
+                        &span.content,
+                        on(content_role, span.style),
+                        end.saturating_add(1),
+                    )
+                    .right();
+                }
+            }
+            if label != *full || mark_cut {
+                cut = Some(format!(
+                    "{full}{}",
+                    mark.as_ref()
+                        .map(super::super::machine_marks::Mark::text)
+                        .unwrap_or_default()
+                ));
+            }
             if dot {
                 let rect = write(
                     frame,

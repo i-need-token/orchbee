@@ -49,6 +49,7 @@ function source(login: Login): TerminalSettingsMachines {
 		hub: null,
 		joinsSessions: false,
 		lent: [],
+		placement: null,
 		local: { long: '', parts: [], summary: '' },
 		login,
 		machines: [],

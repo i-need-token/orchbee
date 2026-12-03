@@ -16,6 +16,8 @@ import { WorkbenchActionContextMenuContent } from '../../../../../../../workbenc
 import { WorkbenchActionDropdownMenuContent } from '../../../../../../../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
 import { WorkbenchAgentStateGlyph } from '../../../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
 import { WorkbenchChildTerminalButton } from '../../../../../../../workbench-child-terminal-button/WorkbenchChildTerminalButton';
+import { WorkbenchMachineMarkText } from '../../../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
+import type { WorkbenchMachineMark } from '../../../../../../../../types/workbench-other-machines';
 import {
 	getTerminalDisplayTitle,
 	type PanelLeaf,
@@ -31,20 +33,30 @@ interface WorkbenchPanelBottomBarProps {
 }
 
 interface BottomBarTerminal {
+	/** The machine it runs on, where that differs from the level above it. */
+	readonly machine: WorkbenchMachineMark | undefined;
 	readonly presentationId: TerminalPresentationId;
 	readonly primary: boolean;
 	readonly title: string;
 }
 
+/** The terminal's name with its machine's mark, where it has one, as a text-only place writes it. */
+function markedTitle(terminal: BottomBarTerminal): string {
+	return terminal.machine === undefined
+		? terminal.title
+		: `${terminal.title} @${terminal.machine.name}`;
+}
+
 /**
  * A Panel's bottom bar while it holds a child terminal: the main terminal's item, a thin divider,
  * each child terminal's item in canonical order, then +. An item shows its terminal's state glyph,
- * or the terminal icon where it runs no Agent, its name and the unread dot; the shown terminal's item
- * is selected. A click shows that terminal in the Panel, and a right-click opens the menu of the
- * Sidebar row the item stands for, or Close alone for a child terminal without an Agent. Where the
- * Server closes one child terminal, a child item's close button closes it, asking first when it runs
- * something; as in a Tab strip, every child item wide enough shows it, and the selected item keeps it
- * longest. The items share the bar's width and
+ * or the terminal icon where it runs no Agent, its name, the machine it runs on where that differs
+ * from the level above it, and the unread dot; an item too narrow for its name leaves both name and
+ * machine to its tooltip. The shown terminal's item is selected. A click shows that terminal in the
+ * Panel, and a right-click opens the menu of the Sidebar row the item stands for, or Close alone for
+ * a child terminal without an Agent. Where the Server closes one child terminal, a child item's
+ * close button closes it, asking first when it runs something; as in a Tab strip, every child item
+ * wide enough shows it, and the selected item keeps it longest. The items share the bar's width and
  * never scroll, as `layoutPanelBottomBar` lays them out. + starts a child terminal with the default
  * launch profile and ⌄ after it offers the New Tab menu's choices; both are unavailable once the
  * Panel holds sixteen.
@@ -56,13 +68,16 @@ export function WorkbenchPanelBottomBar({
 	const rootReference = React.useRef<HTMLDivElement>(null);
 	// The bar's content width: what its items, the divider, +N and + share.
 	const barWidth = usePanelBottomBarWidth(rootReference);
+	const marks = view.machineMarks?.terminals;
 	const terminals: readonly BottomBarTerminal[] = [
 		{
+			machine: marks?.[panel.primaryPresentation.presentationId],
 			presentationId: panel.primaryPresentation.presentationId,
 			primary: true,
 			title: getTerminalDisplayTitle(panel.primaryPresentation),
 		},
 		...panel.childPresentations.map((child) => ({
+			machine: marks?.[child.presentationId],
 			presentationId: child.presentationId,
 			primary: false,
 			title: getTerminalDisplayTitle(child),
@@ -98,7 +113,7 @@ export function WorkbenchPanelBottomBar({
 	const describe = (terminal: BottomBarTerminal) => {
 		const status = view.presentationAgentStatuses.get(terminal.presentationId);
 		return [
-			status === undefined ? terminal.title : `${terminal.title}, ${status.status}`,
+			status === undefined ? markedTitle(terminal) : `${markedTitle(terminal)}, ${status.status}`,
 			view.unreadPresentationIds.has(terminal.presentationId) ? view.messages.unread : null,
 		]
 			.filter((part) => part !== null)
@@ -123,7 +138,14 @@ export function WorkbenchPanelBottomBar({
 		const content = (
 			<>
 				<span className={styles['glyph']}>{glyph(terminal)}</span>
-				{named ? <span className={styles['name']}>{terminal.title}</span> : null}
+				{named ? (
+					<span className={styles['label']}>
+						<span className={styles['name']}>{terminal.title}</span>
+						{terminal.machine === undefined ? null : (
+							<WorkbenchMachineMarkText besideGlyph mark={terminal.machine} />
+						)}
+					</span>
+				) : null}
 				{unread ? <span aria-hidden='true' className={styles['dot']} /> : null}
 			</>
 		);
@@ -141,7 +163,7 @@ export function WorkbenchPanelBottomBar({
 		const itemTooltip = (
 			<Tooltip>
 				{trigger}
-				<TooltipContent side='top'>{terminal.title}</TooltipContent>
+				<TooltipContent side='top'>{markedTitle(terminal)}</TooltipContent>
 			</Tooltip>
 		);
 		if (terminal.primary) {
@@ -224,7 +246,7 @@ export function WorkbenchPanelBottomBar({
 									icon: 'terminal',
 									id: terminal.presentationId,
 									kind: 'command',
-									label: terminal.title,
+									label: markedTitle(terminal),
 									leadingMark: <span className={styles['menuGlyph']}>{glyph(terminal)}</span>,
 									onSelect: () => showAndFocus(terminal),
 								}))}

@@ -18,6 +18,7 @@ export type {
 	TabStripNewTabSection,
 	TabStatusAdornment,
 	TabStatusAdornmentKind,
+	TabTitleMark,
 } from './TabStrip';
 export { TabStripOrientation } from './types/tab-strip-types';
 export { TabModel, type TabData } from './model/tab-model';

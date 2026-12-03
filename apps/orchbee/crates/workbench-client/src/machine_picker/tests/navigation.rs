@@ -1332,6 +1332,7 @@ fn simple_workspace_opens_the_main_and_nested_disclosure_reaches_the_exact_child
         presentation: main.target.member.clone(),
         label: Some("primary".into()),
         program: None,
+        mark: None,
     }));
     child.order.pane = 1;
     let mut other = agent(context, 27);

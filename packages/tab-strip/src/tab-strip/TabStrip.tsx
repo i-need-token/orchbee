@@ -18,6 +18,7 @@ import type {
 	TabStripNewTabSection,
 	TabStatusAdornment,
 	TabStatusAdornmentKind,
+	TabTitleMark,
 } from './types/tab-strip-options';
 
 interface TabStripProps extends TabStripOptions {
@@ -40,6 +41,7 @@ export type {
 	TabStatusAdornment,
 	TabStatusAdornmentKind,
 	TabStripMessages,
+	TabTitleMark,
 };
 
 export function TabStrip({

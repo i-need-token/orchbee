@@ -1,0 +1,177 @@
+//! Where remote nodes run, which machine each level of a Workspace runs on, and which levels name
+//! theirs after their title: a Tab where its machine differs from its Workspace's, a Panel or a main
+//! terminal where theirs differs from their Tab's, and a child terminal where its machine differs
+//! from its main terminal's. Drawing-free: each renderer paints the mark it is handed.
+//! `apps/orchbee/docs/machines.md#machine-marks` owns the rules.
+
+// module-layer: values
+
+use crate::machine_color::MachineColor;
+use crate::terminal_text::display_width;
+use orchbee_workbench_protocol::{
+    PanelNode, Snapshot, TerminalPresentationId, WorkbenchPlacement, WorkbenchTabId,
+    WorkbenchTerminalContextId,
+};
+use std::collections::HashMap;
+
+/// The cells `" @"` takes before the machine's name.
+const LEAD: usize = 2;
+
+/// The fewest cells a shortened machine name keeps: an ellipsis and its last three cells.
+const SHORTEST: usize = 4;
+
+/// One level's mark, `@` and the machine's name one blank cell after its title, as the person
+/// knows the machine: by its name and its color, or this computer's word without one.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Mark {
+    pub(crate) name: String,
+    pub(crate) color: Option<MachineColor>,
+}
+
+impl Mark {
+    /// The machine's name, without `@`.
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub(crate) const fn color(&self) -> Option<MachineColor> {
+        self.color
+    }
+
+    /// The whole mark, with its leading blank cell.
+    pub(crate) fn text(&self) -> String {
+        format!(" @{}", self.name)
+    }
+
+    /// The cells of the whole mark.
+    pub(crate) fn width(&self) -> usize {
+        LEAD + display_width(&self.name)
+    }
+
+    /// The cells a title of `title` cells and this mark take of `available`: the mark gives way
+    /// first, its machine name down to an ellipsis and its last three cells, and then the title.
+    /// Where that would leave a title no cell, the mark is left out.
+    pub(crate) fn split(&self, title: usize, available: usize) -> (usize, usize) {
+        let full = display_width(&self.name);
+        let least = full.min(SHORTEST);
+        if available < LEAD + least + title.min(1) {
+            return (available.min(title), 0);
+        }
+        let room = available - LEAD;
+        let name = room.saturating_sub(title).clamp(least, full);
+        (title.min(room - name), LEAD + name)
+    }
+
+    /// The cells of the name within `cells` cells of the whole mark; none under three cells.
+    pub(crate) fn name_cells(cells: usize) -> Option<usize> {
+        cells.checked_sub(LEAD).filter(|budget| *budget > 0)
+    }
+}
+
+/// Where one Workspace's Tabs and terminals run.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Placements {
+    workspace: WorkbenchPlacement,
+    tabs: HashMap<WorkbenchTabId, WorkbenchPlacement>,
+    terminals: HashMap<TerminalPresentationId, Terminal>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct Terminal {
+    machine: WorkbenchPlacement,
+    /// Where its Tab places new terminals.
+    tab: WorkbenchPlacement,
+    /// Where its Panel's main terminal runs; `None` for that main terminal.
+    main: Option<WorkbenchPlacement>,
+}
+
+impl Placements {
+    /// The levels of the Workspace whose terminals `context` holds; a context `snapshot` lacks
+    /// places nothing but its Workspace.
+    pub(crate) fn of(snapshot: &Snapshot, context: &WorkbenchTerminalContextId) -> Self {
+        let workspace = snapshot.navigation.context_placement(context);
+        let mut placements = Self {
+            workspace,
+            tabs: HashMap::new(),
+            terminals: HashMap::new(),
+        };
+        let Some(context) = snapshot
+            .terminal_contexts
+            .iter()
+            .find(|candidate| &candidate.terminal_context_id == context)
+        else {
+            return placements;
+        };
+        for tab in &context.tabs {
+            let machine = tab.placement(&placements.workspace);
+            placements.terminals_in(&tab.root, &machine);
+            placements.tabs.insert(tab.tab_id.clone(), machine);
+        }
+        placements
+    }
+
+    fn terminals_in(&mut self, node: &PanelNode, tab: &WorkbenchPlacement) {
+        match node {
+            PanelNode::Panel {
+                primary_presentation,
+                child_presentations,
+                ..
+            } => {
+                let main = primary_presentation.placement(&self.workspace);
+                for child in child_presentations {
+                    self.terminals.insert(
+                        child.presentation_id.clone(),
+                        Terminal {
+                            machine: child.placement(&self.workspace),
+                            tab: tab.clone(),
+                            main: Some(main.clone()),
+                        },
+                    );
+                }
+                self.terminals.insert(
+                    primary_presentation.presentation_id.clone(),
+                    Terminal {
+                        machine: main,
+                        tab: tab.clone(),
+                        main: None,
+                    },
+                );
+            }
+            PanelNode::Split { children, .. } => {
+                for child in children.iter() {
+                    self.terminals_in(&child.node, tab);
+                }
+            }
+        }
+    }
+
+    /// Where `tab` places new terminals.
+    pub(crate) fn tab(&self, tab: &WorkbenchTabId) -> Option<&WorkbenchPlacement> {
+        self.tabs.get(tab)
+    }
+
+    /// The mark after a Tab's title: its machine where it differs from its Workspace's.
+    pub(crate) fn tab_mark(&self, tab: &WorkbenchTabId) -> Option<&WorkbenchPlacement> {
+        self.tab(tab).filter(|machine| **machine != self.workspace)
+    }
+
+    /// The mark of one terminal among its Panel's: a main terminal's machine where it differs from
+    /// its Tab's, a child terminal's where it differs from its main terminal's.
+    pub(crate) fn terminal_mark(
+        &self,
+        presentation: &TerminalPresentationId,
+    ) -> Option<&WorkbenchPlacement> {
+        let terminal = self.terminals.get(presentation)?;
+        let above = terminal.main.as_ref().unwrap_or(&terminal.tab);
+        (terminal.machine != *above).then_some(&terminal.machine)
+    }
+
+    /// The mark over the terminal a Panel shows: its machine where it differs from its Tab's.
+    pub(crate) fn shown_mark(
+        &self,
+        presentation: &TerminalPresentationId,
+    ) -> Option<&WorkbenchPlacement> {
+        let terminal = self.terminals.get(presentation)?;
+        (terminal.machine != terminal.tab).then_some(&terminal.machine)
+    }
+}

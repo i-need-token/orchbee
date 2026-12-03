@@ -7,7 +7,8 @@ use crate::{
     tui_hit_map::ProjectedPointer,
     tui_render::{
         controls::{Availability, ControlSurface, icon_action_style},
-        sidebar_text::state_glyph,
+        machine_marks::Mark,
+        sidebar_text::{state_glyph, truncate_machine_name},
     },
     tui_theme::{Role, Theme},
 };
@@ -88,6 +89,8 @@ pub(super) enum Kind {
         label: String,
         /// The whole label before the strip's 24-cell limit.
         full: String,
+        /// The machine the Tab opens new terminals on, where that differs from its Workspace's.
+        mark: Option<Mark>,
     },
     Header {
         color: TabGroupColor,
@@ -123,6 +126,10 @@ enum Piece {
     Rule,
     Glyph,
     Label,
+    /// The blank cell and `@` of a Tab's machine mark.
+    MarkLead,
+    /// The machine's name in a Tab's mark.
+    MarkName,
     Unread,
     Arrow,
     Close,
@@ -146,6 +153,13 @@ impl Token {
             Kind::Tab { label, .. } => label,
             Kind::Header { name, .. } => name,
             Kind::Divider => "",
+        }
+    }
+
+    const fn mark(&self) -> Option<&Mark> {
+        match &self.kind {
+            Kind::Tab { mark, .. } => mark.as_ref(),
+            Kind::Header { .. } | Kind::Divider => None,
         }
     }
 
@@ -223,10 +237,22 @@ impl Token {
                 pieces.push((glyph.clone(), Piece::Glyph));
                 pieces.push((" ".to_owned(), Piece::Pad));
             }
+            let (room, mark_cells) = self
+                .mark()
+                .map_or((room, 0), |mark| mark.split(display_width(text), room));
             pieces.push((
                 truncate_display(text, room, theme.glyphs.ellipsis),
                 Piece::Label,
             ));
+            if let Some(mark) = self.mark()
+                && let Some(cells) = mark_cells.checked_sub(2).filter(|cells| *cells > 0)
+            {
+                pieces.push((" @".to_owned(), Piece::MarkLead));
+                pieces.push((
+                    truncate_machine_name(mark.name(), cells, theme.glyphs.ellipsis),
+                    Piece::MarkName,
+                ));
+            }
             if unread {
                 // The gap stays in the token's band; only the bullet carries the unread hue.
                 pieces.push((" ".to_owned(), Piece::Pad));
@@ -323,6 +349,7 @@ pub(super) fn tokens(
                 checked: item.selected,
                 label: truncate_display(&full, LABEL_LIMIT, theme.glyphs.ellipsis),
                 full,
+                mark: item.tab.mark.clone(),
             },
         });
         // Pinned Tabs lead the strip; one rule separates them from the rest.
@@ -816,16 +843,26 @@ fn paint_token<C, P, R>(
     if !visible {
         return;
     }
-    let cut = pieces
-        .iter()
-        .any(|(text, piece)| *piece == Piece::Label && text != token.full_text());
+    // A cut machine name, like a cut title, names the Tab whole with its mark.
+    let mark_cut = token.mark().is_some_and(|mark| {
+        !pieces
+            .iter()
+            .any(|(text, piece)| *piece == Piece::MarkName && text == mark.name())
+    });
+    let cut = mark_cut
+        || pieces
+            .iter()
+            .any(|(text, piece)| *piece == Piece::Label && text != token.full_text());
+    let marked = token
+        .mark()
+        .map(|mark| format!("{}{}", token.full_text(), mark.text()));
     let cue = PartCue {
         states: &token.states,
         unread: token.agent.is_some_and(|agent| agent.unread),
         glyph: glyph
             .filter(|glyph| !token.states.is_empty() && body.intersection(*glyph) == *glyph),
         dot: dot.filter(|dot| body.intersection(*dot) == *dot),
-        name: cut.then(|| token.full_text()),
+        name: cut.then(|| marked.as_deref().unwrap_or(token.full_text())),
         later: false,
         group: matches!(token.kind, Kind::Header { .. }).then(|| token.full_text()),
         members: match &token.kind {
@@ -905,6 +942,27 @@ fn piece_style(
                             style
                         },
                     )
+                }
+                // The mark keeps the label's hue at regular weight; the name takes its machine's
+                // color over the Tab's surface.
+                Piece::MarkLead | Piece::MarkName => {
+                    let role = if *active || pointer != ProjectedPointer::Rest {
+                        Role::TextPrimary
+                    } else {
+                        Role::TextSecondary
+                    };
+                    let plain = accent_label.unwrap_or_else(|| theme.style(role));
+                    match token.mark().and_then(Mark::color) {
+                        Some(color) if piece == Piece::MarkName => (
+                            None,
+                            theme.machine_name_style(
+                                color,
+                                checked.then_some(Role::SurfaceSelection),
+                                plain,
+                            ),
+                        ),
+                        _ => (accent_label.is_none().then_some(role), plain),
+                    }
                 }
                 Piece::Glyph => token.agent.map_or((None, Style::new()), |agent| {
                     (

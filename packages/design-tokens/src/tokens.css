@@ -1005,8 +1005,10 @@
 	/* A machine's color where its name is written: a --ob-sys-color-machine-* token, or the custom
 	   color as chosen, set on the element that writes it. */
 	--ob-comp-machine-color: currentcolor;
-	/* A machine's `@name` mark keeps twelve characters before it shortens, as the TUI's does. */
+	/* A machine's `@name` mark keeps twelve characters before it shortens, as the TUI's does, and
+	   shortened keeps `@`, an ellipsis and its last three characters. */
 	--ob-comp-workbench-machine-mark-max-inline-size: 12ch;
+	--ob-comp-workbench-machine-mark-min-head-inline-size: 2em;
 	--ob-comp-workbench-sidebar-thumb-size: 0px;
 	--ob-comp-workbench-sidebar-thumb-start: 0px;
 	--ob-comp-workbench-sidebar-thumb-opacity: 0;

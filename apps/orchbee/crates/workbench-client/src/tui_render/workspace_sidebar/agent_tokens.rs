@@ -3,6 +3,7 @@ use super::{
     Line, Modifier, ProjectedSidebarLines, Role, Span, Theme, display_label, display_width,
     full_name, truncate_display,
 };
+use crate::tui_render::machine_marks::Mark;
 
 /// A cut default title keeps at least this many cells before its ellipsis beside the provider.
 const MINIMUM_TITLE_CELLS: usize = 3;
@@ -26,9 +27,11 @@ pub(super) fn identity_label(agent: &crate::machine_agents::Row, theme: &Theme) 
 /// alone; its leading glyph and pointer tooltip carry state. Within `width` the title gives way
 /// first, so the provider stays whole while the title keeps its first few cells; narrower still,
 /// the title alone tells sibling Agents apart. The current Agent's title is bold primary text;
-/// every other row is muted, as the row takes no current fill.
+/// every other row is muted, as the row takes no current fill. A `mark` follows what names the
+/// Agent and gives way before it.
 pub(in crate::tui_render) fn default_row(
     agent: &crate::machine_agents::Row,
+    mark: Option<&Mark>,
     width: usize,
     theme: &Theme,
     current: bool,
@@ -43,27 +46,38 @@ pub(in crate::tui_render) fn default_row(
         (style(Role::TextMuted), style(Role::TextMuted))
     };
     let provider = display_label(agent.provider());
-    let Some(title) = agent.identity_title() else {
-        return ProjectedSidebarLines::new(vec![Line::from(Span::styled(
-            provider.clone(),
+    let marked = |name: &str, room: usize| {
+        let (cells, mark_cells) =
+            mark.map_or((room, 0), |mark| mark.split(display_width(name), room));
+        let mut spans = vec![Span::styled(
+            truncate_display(name, cells, theme.glyphs.ellipsis),
             title_style,
-        ))])
-        .with_names(vec![(0, full_name(provider))]);
+        )];
+        if let Some(mark) = mark {
+            spans.extend(mark.spans(mark_cells, title_style, None, theme));
+        }
+        spans
+    };
+    let mark_text = mark.map(Mark::text).unwrap_or_default();
+    let Some(title) = agent.identity_title() else {
+        return ProjectedSidebarLines::new(vec![Line::from(marked(&provider, width))])
+            .with_names(vec![(0, full_name(format!("{provider}{mark_text}")))]);
     };
     let separator = identity_separator(theme);
-    let whole = identity_label(agent, theme);
+    let whole = match mark {
+        Some(_) => format!("{title}{mark_text}{separator}{provider}"),
+        None => identity_label(agent, theme),
+    };
     let ellipsis = theme.glyphs.ellipsis;
     let trailing = display_width(&separator) + display_width(&provider);
     let kept = display_width(&title).min(MINIMUM_TITLE_CELLS + display_width(ellipsis));
     let spans = if width >= trailing + kept {
-        vec![
-            Span::styled(
-                truncate_display(&title, width - trailing, ellipsis),
-                title_style,
-            ),
-            Span::styled(separator, quiet),
-            Span::styled(provider, quiet),
-        ]
+        let mut spans = marked(&title, width - trailing);
+        spans.push(Span::styled(separator, quiet));
+        spans.push(Span::styled(provider, quiet));
+        spans
+    } else if mark.is_some() {
+        marked(&title, width)
     } else {
         vec![Span::styled(title, title_style)]
     };

@@ -491,6 +491,7 @@ fn folded_workspace_with_agents(states: &[PanelAgentState]) -> (ClientView, Side
                         presentation: crate::machine_agents::test_support::row(30).target.member,
                         label: None,
                         program: None,
+                        mark: None,
                     },
                 ));
             }

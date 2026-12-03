@@ -38,7 +38,7 @@ import {
 } from '../../../../utils/tab-strip-internals';
 import { useTabButton } from './hooks/useTabButton';
 import { useTabStripMessages } from '../../../../hooks/useTabStripMessages';
-import type { TabStatusAdornment } from '../../../../types/tab-strip-options';
+import type { TabStatusAdornment, TabTitleMark } from '../../../../types/tab-strip-options';
 import type { TabButtonContext } from './utils/tabButtonContext';
 
 /** A Tab whose title is hidden or clipped names itself in its tooltip. */
@@ -52,6 +52,7 @@ interface TabButtonProps extends TabButtonContext {
 	tab: Readonly<TabData>;
 	identityIcon?: ReactNode | undefined;
 	statusAdornment?: Readonly<TabStatusAdornment> | undefined;
+	titleMark?: TabTitleMark | undefined;
 	width: number;
 	orientation: TabStripOrientation;
 	collapsed: boolean;
@@ -85,6 +86,7 @@ export const TabButton = memo(function TabButton({
 	tab,
 	identityIcon,
 	statusAdornment,
+	titleMark,
 	active,
 	selected,
 	group,
@@ -237,8 +239,17 @@ export const TabButton = memo(function TabButton({
 				/>
 			) : null}
 			{childVisibility.showTitle ? (
-				<span className={styles['ct-tab__title']} data-tab-title=''>
+				<span
+					className={styles['ct-tab__title']}
+					data-marked={titleMark === undefined ? undefined : ''}
+					data-tab-title=''
+				>
 					{visibleTitle}
+				</span>
+			) : null}
+			{childVisibility.showTitle && titleMark !== undefined ? (
+				<span className={styles['ct-tab__title-mark']} data-tab-title-mark=''>
+					{titleMark.content}
 				</span>
 			) : null}
 			{statusAdornment?.unreadLabel === undefined ? null : (
@@ -279,11 +290,12 @@ export const TabButton = memo(function TabButton({
 			aria-selected={selected}
 			aria-posinset={tabPositionIndex + 1}
 			aria-setsize={tabCount}
-			aria-label={
-				statusAdornment === undefined
+			aria-label={[
+				titleMark === undefined
 					? messages.formatTabAccessibleLabel(tab, group)
-					: `${messages.formatTabAccessibleLabel(tab, group)}, ${statusAdornment.accessibleLabel}`
-			}
+					: `${messages.formatTabAccessibleLabel(tab, group)} ${titleMark.label}`,
+				...(statusAdornment === undefined ? [] : [statusAdornment.accessibleLabel]),
+			].join(', ')}
 			className={styles['ct-tab']}
 			data-tab-id={tab.id}
 			data-tab-strip-roving-key={`tab:${tab.id}`}
@@ -427,7 +439,7 @@ export const TabButton = memo(function TabButton({
 		>
 			<TooltipTrigger render={tabView} />
 			<TooltipContent side={tooltipSide} align={tooltipAlign}>
-				{visibleTitle}
+				{titleMark === undefined ? visibleTitle : `${visibleTitle} ${titleMark.label}`}
 			</TooltipContent>
 		</Tooltip>
 	);

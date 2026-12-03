@@ -116,6 +116,7 @@ function renderPanel(
 		focusPanel: () => undefined,
 		handlePanelVisualSelectionKeyDown: () => undefined,
 		handlePanelVisualSelectionPointerDown: () => undefined,
+		machineMarks: null,
 		maximizedPanelId: null,
 		messages: {
 			cancel: 'Cancel',

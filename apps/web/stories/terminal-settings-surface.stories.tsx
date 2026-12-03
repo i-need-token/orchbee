@@ -594,6 +594,7 @@ function createMachinesStorySource(
 		hub: null,
 		joinsSessions: false,
 		lent: [],
+		placement: null,
 		local: capacity(
 			'62% · 9.4 GB · 120 GB',
 			english
