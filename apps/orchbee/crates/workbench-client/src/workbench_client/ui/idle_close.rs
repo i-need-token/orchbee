@@ -5,9 +5,11 @@
 //! conditional close, and the Server reads every live terminal that close would end. Accepted,
 //! the close goes on as a confirmed one; when the Server answers that the user must confirm, the
 //! armed confirmation presents. A set of several Tabs asks the same way with one conditional Start
-//! of the whole set. The rules are the Server's; see `docs/native-tab-close-sets.md`. A ReadOnly
-//! Client always presents the confirmation and sends nothing, except for the close of a child
-//! terminal alone that has no terminal of its own, failed or held, which no Client controls.
+//! of the whole set. The rules are the Server's; see `docs/native-tab-close-sets.md`. A Controlling
+//! Client asks, and so does one whose selected leaf has no terminal it could attach, as when its
+//! machine stopped it or it failed or is held, since no Client controls that leaf. A ReadOnly Client
+//! always presents the confirmation and sends nothing, and so does one whose lost viewer may attach
+//! again, which cannot tell who controls that terminal.
 
 use super::{ActionBuildError, WorkbenchClientUi};
 use crate::workbench_client::mailbox::{CloseAdmissionError, MutationAdmissionError};
@@ -31,12 +33,7 @@ impl WorkbenchClientUi {
             matches!(
                 state.controller_mode(),
                 Some(ControllerMode::Controlling(_))
-            ) || (matches!(target, Target::Panel(_))
-                && state.phase_kind() == ClientPhaseKind::SelectedWithoutAttachment
-                && state
-                    .view()
-                    .panel_close_confirmation()
-                    .is_some_and(|confirmation| confirmation.child().is_some()))
+            ) || state.phase_kind() == ClientPhaseKind::SelectedWithoutAttachment
         });
         if !self.idle_close || !asks {
             return;

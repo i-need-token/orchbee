@@ -69,10 +69,9 @@ fn a_close_names_only_settled_terminals_as_ended_and_every_unobserved_one_as_run
     assert_eq!(tab_impact(&ui), impact(1, 1));
 }
 
-/// A terminal its machine stopped for good ends nothing more when it closes: both prompts count it
-/// as ended beside the sibling that still runs.
-#[test]
-fn a_close_counts_a_terminal_its_machine_stopped_as_ended() {
+/// A Controlling Client of a split Tab whose focused terminal its machine then reclaimed: the viewer
+/// is lost and the Server names the stop, while the sibling still runs.
+pub(super) fn stopped_focus_ui() -> (WorkbenchClientUi, std::sync::Arc<CommandMailbox>) {
     use super::publication_hint::{attach_split_peer_with_mode, ready_ui_over, split_snapshot};
     use crate::workbench_client::mailbox::WorkerEvent;
     use crate::workbench_state::{ControllerMode, OPERATION_TOTAL, PaneFault};
@@ -109,7 +108,14 @@ fn a_close_counts_a_terminal_its_machine_stopped_as_ended() {
         reason: TerminalRuntimeStopReason::Reclaimed,
     }]);
     ui.tick();
+    (ui, mailbox)
+}
 
+/// A terminal its machine stopped for good ends nothing more when it closes: both prompts count it
+/// as ended beside the sibling that still runs.
+#[test]
+fn a_close_counts_a_terminal_its_machine_stopped_as_ended() {
+    let (mut ui, _mailbox) = stopped_focus_ui();
     ui.apply_client_action(ClientAction::ClosePanel);
     assert_eq!(
         ui.view().panel_close_confirmation().unwrap().impact(),

@@ -77,6 +77,73 @@ fn one_tab_or_panel_asks_the_server_first() {
     ));
 }
 
+/// The first queued command `pick` names, finishing every lease before it; `None` once the queue is
+/// empty.
+fn first_queued<T>(
+    mailbox: &CommandMailbox,
+    pick: impl Fn(&QueuedCommand) -> Option<T>,
+) -> Option<T> {
+    while let Some(lease) = mailbox.try_recv().unwrap() {
+        let picked = pick(lease.record());
+        mailbox.finish_lease(lease).unwrap();
+        if picked.is_some() {
+            return picked;
+        }
+    }
+    None
+}
+
+fn panel_intent(command: &QueuedCommand) -> Option<PanelIntent> {
+    match command {
+        QueuedCommand::Panel(marker) => Some(marker.operation().intent().clone()),
+        _ => None,
+    }
+}
+
+/// A focused terminal its machine stopped for good has no controller, so its Client is not
+/// ReadOnly: the Panel key and the Tab key ask the Server first, which closes a close that ends
+/// nothing unasked. A ReadOnly Client still presents the confirmation and sends nothing.
+#[test]
+fn a_client_whose_terminal_its_machine_stopped_asks_the_server_and_a_read_only_one_does_not() {
+    use super::close_impact::stopped_focus_ui;
+    use super::publication_hint::{ready_ui_over, split_snapshot};
+    use crate::workbench_state::{ClientPhaseKind, ControllerMode};
+
+    let (mut ui, mailbox) = stopped_focus_ui();
+    ui.idle_close = true;
+    assert_eq!(
+        ui.state.as_ref().unwrap().phase_kind(),
+        ClientPhaseKind::SelectedWithoutAttachment
+    );
+    ui.apply_client_action(ClientAction::ClosePanel);
+    assert!(ui.view().panel_close_confirmation().is_none());
+    assert_eq!(
+        first_queued(&mailbox, panel_intent),
+        Some(PanelIntent::CloseIfIdle)
+    );
+
+    let (mut ui, mailbox) = stopped_focus_ui();
+    ui.idle_close = true;
+    ui.apply_client_action(ClientAction::RequestCloseTab);
+    assert!(ui.view().close_confirmation().is_none());
+    assert!(
+        first_queued(&mailbox, |command| match command {
+            QueuedCommand::Close(marker) => Some(matches!(
+                marker.operation().kind(),
+                CloseOperationKind::CloseIfIdle { .. }
+            )),
+            _ => None,
+        })
+        .unwrap_or(false)
+    );
+
+    let (mut ui, mailbox, _, _) = ready_ui_over(&split_snapshot(1), ControllerMode::ReadOnly);
+    ui.idle_close = true;
+    ui.apply_client_action(ClientAction::ClosePanel);
+    assert!(ui.view().panel_close_confirmation().is_some());
+    assert_eq!(first_queued(&mailbox, panel_intent), None);
+}
+
 /// A set of several Tabs asks with one conditional Start of the whole set: its confirmation stays
 /// hidden while the Server decides, presents when a member runs, and goes when the Server closes
 /// the set unasked.
