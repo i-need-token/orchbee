@@ -46,16 +46,28 @@ export interface WorkbenchMachineLevels {
 	readonly workspaces: Readonly<Record<string, string>>;
 }
 
+/** What a machine's row of Change machine says after its name. */
+export type WorkbenchMachineRowEnd =
+	| {
+			/** Free CPU, memory and disk in that order, each `—` until it is read; a low one is flagged. */
+			readonly figures: readonly { readonly low: boolean; readonly text: string }[];
+			readonly kind: 'figures';
+			/** The same facts in a sentence, for assistive technology. */
+			readonly long: string;
+	  }
+	| { readonly kind: 'state'; readonly word: string };
+
 /** One row of every level's Change machine list where remote nodes run. */
 export interface WorkbenchMachinePlacementRow {
 	readonly address: string | null;
-	/** Whether `trailing` is what the machine has free, which the Session's terminals there follow. */
-	readonly counted: boolean;
+	/**
+	 * While the machine can take a terminal, what it has free, which the Session's terminals there
+	 * follow; otherwise its state word.
+	 */
+	readonly end: WorkbenchMachineRowEnd;
 	/** `local` for this computer, otherwise the saved machine. */
 	readonly machine: string;
 	readonly name: string;
-	/** What it has free, or its state word while it is not connected. */
-	readonly trailing: string;
 }
 
 /**
@@ -65,14 +77,18 @@ export interface WorkbenchMachinePlacementRow {
  */
 export interface WorkbenchMachinePlacement {
 	readonly labels: {
+		/** The names of the columns each row ends with: free CPU, memory, disk and terminals. */
+		readonly cpu: string;
+		readonly disk: string;
 		readonly find: string;
 		readonly manage: string;
+		readonly memory: string;
 		/** A Workspace's or a Tab's heading: where its new terminals open. */
 		readonly newTerminals: string;
 		readonly noMatch: string;
-		readonly note: string;
 		/** A terminal's heading: where it runs. */
 		readonly runsOn: string;
+		readonly terminals: string;
 		readonly title: string;
 		/** Why a Workspace in a linked worktree keeps its machine. */
 		readonly worktree: string;

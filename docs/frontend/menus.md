@@ -59,9 +59,12 @@ not implement parallel mutations for those invocation paths.
 
 - Dropdown, Context, Menubar, and submenu surfaces use `--ob-ref-size-menu` (`250px`) and shrink
   only when the available viewport is narrower. Consumers do not assign one-off menu widths.
-- A File Bar or file overlay menu, its submenus included, is the one exception: it uses
+- A File Bar or file overlay menu, its submenus included, is one exception: it uses
   `--ob-ref-size-menu-wide` (`320px`), so a two-chord shortcut such as `Ctrl+K Ctrl+Shift+C` stays
   on its row, and shrinks the same way.
+- A menu holding a group whose rows end in columns, as Change machine's list of machines does, is
+  the other: it is as wide as the group's labels and columns need, never narrower than
+  `--ob-ref-size-menu`, and where the room is narrower the rows' labels give way first.
 - A menu that lists a whole catalog heads it with `MenuSearch` from `@orchbee/ui`, which holds the
   keyboard and scrolls the rows at `--ob-ref-size-menu-list`.
 - Use the shared overlay surface, radius, shadow, padding, and collision behavior from
@@ -83,12 +86,17 @@ not implement parallel mutations for those invocation paths.
 - Localize labels and accessible names. A visible shortcut uses the action's platform-formatted
   binding rather than a glyph embedded in translated copy.
 
-| Slot                     | Size                             | Contract                                                        |
-| ------------------------ | -------------------------------- | --------------------------------------------------------------- |
-| Leading command icon     | `--ob-ref-size-icon-md` (`16px`) | Same aligned slot for commands and submenu triggers             |
-| Label                    | Menu foreground                  | Does not change color between default, hover, and active states |
-| Shortcut or metadata     | Trailing aligned slot            | Muted at rest; never replaces the accessible action name        |
-| Submenu disclosure arrow | `--ob-ref-size-icon-sm` (`14px`) | Trailing only; not treated as the command's semantic icon       |
+| Slot                     | Size                             | Contract                                                         |
+| ------------------------ | -------------------------------- | ---------------------------------------------------------------- |
+| Leading command icon     | `--ob-ref-size-icon-md` (`16px`) | Same aligned slot for commands and submenu triggers              |
+| Label                    | Menu foreground                  | Does not change color between default, hover, and active states  |
+| Shortcut or metadata     | Trailing aligned slot            | Muted at rest; never replaces the accessible action name         |
+| Column cell              | As wide as its column            | Ends under the column's name in the group heading; muted at rest |
+| Submenu disclosure arrow | `--ob-ref-size-icon-sm` (`14px`) | Trailing only; not treated as the command's semantic icon        |
+
+Facts that rows are compared by, such as what each machine has free, stand in columns the group's
+heading names, each figure in digits of one width, rather than in the trailing slot, which keeps a
+single short value. A row's accessible name says its cells in words.
 
 Use separators to express meaningful groups, including separation of destructive commands when
 their consequence requires it. Do not add lines around individual menu items.

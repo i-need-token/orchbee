@@ -20,3 +20,8 @@
 .row[data-popup-open] .mark [data-icon] {
 	color: var(--ob-sys-color-icon-primary);
 }
+
+/* The submenu widens to fit a group whose rows end in columns. */
+.menu {
+	composes: menu from '../workbench-action-menu-columns-group/WorkbenchActionMenuColumnsGroup.module.css';
+}

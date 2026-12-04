@@ -1,71 +1,198 @@
-//! A Change machine list's own presentation: each row's free capacity or state word, with how many
-//! terminals run there where remote nodes run, the column note above them, and what its query
-//! finds.
+//! A Change machine list's own presentation: the columns each row ends with, what the machine has
+//! free and, in a level's list, how many terminals run there, or its state word, the column names
+//! its heading ends with, and what its query finds.
 
 use crate::action_menu::{MenuAction, MenuView};
-use crate::localization::{Locale, MachineText};
+use crate::localization::{Locale, MachineColumn};
 use crate::machine_capacity::{UNKNOWN, parts};
 use crate::machine_change::Row;
-use crate::machine_settings::State;
+use crate::machine_settings::{Machine, State};
+use crate::terminal_text::display_width;
 use crate::tui_theme::Role;
 use std::borrow::Cow;
 
-/// What a row shows at its end: what the machine has free, `88% · 24 GB · 310 GB` with a low
-/// number in amber, and where remote nodes run how many terminals run there, while it can take a
-/// Workspace; otherwise the word for its state.
-pub(super) fn detail(row: &Row, locale: Locale) -> Vec<(Cow<'static, str>, Role)> {
-    let mut spans = free(row, locale);
-    if let Some(count) = row.terminals
-        && !states(row)
-    {
-        spans.push((" · ".into(), Role::TextSecondary));
-        spans.push((
-            locale.machine_change_terminals(count).into(),
-            Role::TextSecondary,
-        ));
+/// Blank cells between two columns.
+const COLUMN_GAP: usize = 2;
+
+/// The cells a machine's name keeps beside the columns, enough to tell machines apart. With less
+/// room the list drops the columns and their names, as optional metadata goes before a label
+/// truncates (docs/tui/layout.md).
+pub(super) const NAME_MINIMUM: usize = 8;
+
+/// The cells a figure takes in the range machines report: a share up to `100%`, and gigabytes
+/// below a thousand, up to `999 GB`. No column is narrower, so a reading that moves a figure past
+/// ten or a hundred keeps every row, and the menu, as wide as it was, and a press held across it
+/// still clicks.
+const SHARE_CELLS: usize = 4;
+const GIGABYTE_CELLS: usize = 6;
+
+/// One run of a row's end: its text and its role.
+type Run = (Cow<'static, str>, Role);
+
+/// The columns a list's rows end with, right-aligned under their names: free CPU, memory and disk,
+/// then, in a level's list, how many of the Session's terminals run there. Each is as wide as its
+/// name or its widest figure, and a state word spans them all from the first column's start.
+pub(super) struct Columns {
+    names: Vec<&'static str>,
+    widths: Vec<usize>,
+    /// All the columns with the gaps between them, or a wider state word.
+    width: usize,
+}
+
+impl Columns {
+    pub(super) fn of(rows: &[Row], locale: Locale) -> Self {
+        let mut columns = vec![
+            (MachineColumn::Cpu, SHARE_CELLS),
+            (MachineColumn::Memory, GIGABYTE_CELLS),
+            (MachineColumn::Disk, GIGABYTE_CELLS),
+        ];
+        if rows.iter().any(|row| row.terminals.is_some()) {
+            columns.push((MachineColumn::Terminals, 1));
+        }
+        let names: Vec<_> = columns
+            .iter()
+            .map(|(column, _)| locale.machine_change_column(*column))
+            .collect();
+        let mut widths: Vec<_> = columns
+            .iter()
+            .zip(&names)
+            .map(|((_, least), name)| display_width(name).max(*least))
+            .collect();
+        let mut word = 0;
+        for row in rows {
+            match end(row) {
+                End::Figures(figures) => {
+                    for (width, (text, _)) in widths.iter_mut().zip(&figures) {
+                        *width = (*width).max(display_width(text));
+                    }
+                }
+                End::State(machine) => {
+                    word = word.max(display_width(locale.machine_state_word(machine)));
+                }
+            }
+        }
+        let width = spanned(&widths).max(word);
+        Self {
+            names,
+            widths,
+            width,
+        }
     }
-    spans
+
+    /// The column names at the heading's end, each over the figures it names.
+    pub(super) fn heading(&self) -> String {
+        self.lay_out(
+            self.names
+                .iter()
+                .map(|name| (Cow::Borrowed(*name), Role::TextSecondary))
+                .collect(),
+        )
+        .into_iter()
+        .map(|(text, _)| text)
+        .collect()
+    }
+
+    /// What `row` ends with in runs of one role each, always as wide as the columns: the figures
+    /// of a machine that can take a terminal, a low one in amber, or the word for its state.
+    pub(super) fn cells(&self, row: &Row, locale: Locale) -> Vec<Run> {
+        match end(row) {
+            End::Figures(figures) => self.lay_out(
+                figures
+                    .into_iter()
+                    .map(|(text, role)| (text.into(), role))
+                    .collect(),
+            ),
+            End::State(machine) => {
+                let word = locale.machine_state_word(machine);
+                vec![
+                    (
+                        word.into(),
+                        crate::tui_render::settings::machines::state_role(machine),
+                    ),
+                    blank(self.width.saturating_sub(display_width(word))),
+                ]
+                .into_iter()
+                .filter(|(text, _)| !text.is_empty())
+                .collect()
+            }
+        }
+    }
+
+    /// `texts`, one per column in order, each right-aligned in its column after the blank run
+    /// before it; a column past the last text stays blank.
+    fn lay_out(&self, texts: Vec<Run>) -> Vec<Run> {
+        let mut runs = Vec::new();
+        let mut gap = self.width - spanned(&self.widths);
+        let mut texts = texts.into_iter();
+        for (index, width) in self.widths.iter().enumerate() {
+            if index > 0 {
+                gap += COLUMN_GAP;
+            }
+            match texts.next() {
+                Some((text, role)) => {
+                    gap += width.saturating_sub(display_width(&text));
+                    if gap > 0 {
+                        runs.push(blank(gap));
+                    }
+                    runs.push((text, role));
+                    gap = 0;
+                }
+                None => gap += width,
+            }
+        }
+        if gap > 0 {
+            runs.push(blank(gap));
+        }
+        runs
+    }
 }
 
-/// Whether the row shows its state word rather than numbers.
-fn states(row: &Row) -> bool {
-    row.machine
-        .as_ref()
-        .is_some_and(|machine| machine.state != State::Online)
+/// What a row ends with.
+enum End<'r> {
+    /// While its machine can take a terminal: free CPU, memory and disk, a low one in amber and
+    /// one its source could not give `—`, then how many of the Session's terminals run there.
+    Figures(Vec<(String, Role)>),
+    /// Otherwise the machine's state word.
+    State(&'r Machine),
 }
 
-fn free(row: &Row, locale: Locale) -> Vec<(Cow<'static, str>, Role)> {
+fn end(row: &Row) -> End<'_> {
     if let Some(machine) = row
         .machine
         .as_ref()
         .filter(|machine| machine.state != State::Online)
     {
-        return vec![(
-            locale.machine_state_word(machine).into(),
-            crate::tui_render::settings::machines::state_role(machine),
-        )];
+        return End::State(machine);
     }
-    let Some(capacity) = row.capacity() else {
-        return vec![(UNKNOWN.into(), Role::TextSecondary)];
-    };
-    let mut spans = Vec::new();
-    for (index, part) in parts(capacity).into_iter().enumerate() {
-        if index > 0 {
-            spans.push((" · ".into(), Role::TextSecondary));
-        }
-        let role = if part.low {
-            Role::StatusWarning
-        } else {
-            Role::TextSecondary
-        };
-        spans.push((part.text.into(), role));
+    let mut figures: Vec<_> = row.capacity().map_or_else(
+        || vec![(UNKNOWN.to_owned(), Role::TextSecondary); 3],
+        |capacity| {
+            parts(capacity)
+                .into_iter()
+                .map(|part| {
+                    let role = if part.low {
+                        Role::StatusWarning
+                    } else {
+                        Role::TextSecondary
+                    };
+                    (part.text, role)
+                })
+                .collect()
+        },
+    );
+    if let Some(count) = row.terminals {
+        figures.push((count.to_string(), Role::TextSecondary));
     }
-    spans
+    End::Figures(figures)
 }
 
-/// The words above the numbers, at the end of the list's heading.
-pub(super) fn column_note(locale: Locale) -> &'static str {
-    locale.machine_text(MachineText::ColumnNote)
+/// The columns' widths with the gaps between them.
+fn spanned(widths: &[usize]) -> usize {
+    widths.iter().sum::<usize>() + COLUMN_GAP * widths.len().saturating_sub(1)
+}
+
+fn blank(width: usize) -> Run {
+    (" ".repeat(width).into(), Role::TextSecondary)
 }
 
 /// The rows a query finds: a machine by any part of its name or address, without regard to case,

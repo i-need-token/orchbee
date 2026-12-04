@@ -75,6 +75,9 @@ struct Parts {
     tag: Option<(&'static str, Role)>,
     /// The text at the row's end, where no button is offered.
     value: Option<(String, Role)>,
+    /// The value stays whole, with its marker, as a button does, and the name gives up cells to it:
+    /// what a machine has free or its state word. Any other value takes at most half the row.
+    whole: bool,
     /// Activating the row opens a page, which the marker after its value says.
     opens: bool,
     /// Activating the row opens a list under it, which the marker after its value says.
@@ -98,6 +101,7 @@ impl Parts {
             name_always: false,
             tag: None,
             value: None,
+            whole: false,
             opens: false,
             lists: false,
             name_color: None,
@@ -144,6 +148,7 @@ fn parts(row: Row, page: PageView<'_>, locale: Locale) -> Option<Parts> {
         let mut parts = Parts::new(label(machine), address(machine));
         parts.name_always = true;
         parts.value = Some(end);
+        parts.whole = true;
         parts.opens = true;
         parts.name_color = Some(machine.color);
         return Some(parts);
@@ -178,6 +183,7 @@ fn parts(row: Row, page: PageView<'_>, locale: Locale) -> Option<Parts> {
             machine_capacity::summary(facts.local.as_ref()),
             Role::TextSecondary,
         ));
+        parts.whole = true;
         return Some(parts);
     }
     let machine = page.shown_machine()?;
@@ -319,6 +325,11 @@ fn render_framed(
         }
         let end_width = match (button, &value) {
             (Some((_, _, width)), _) => usize::from(width),
+            (None, Some((text, _)))
+                if parts.whole && display_width(text) + 1 + BUTTON_NAME_MINIMUM <= available =>
+            {
+                display_width(text)
+            }
             (None, Some((text, _))) => display_width(text).min(available / 2),
             (None, None) => 0,
         };

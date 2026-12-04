@@ -7,7 +7,7 @@ use super::add::{Add, Check};
 use crate::{
     action_menu::{MenuHeading, MenuUnavailable},
     client_actions::MenuAction,
-    localization::{Locale, MachineText, ManageText},
+    localization::{Locale, MachineColumn, ManageText},
     machine_add::Stage,
     machine_capacity::{parts, summary},
     machine_change::Band,
@@ -157,16 +157,14 @@ fn add(locale: Locale, add: &Add) -> Value {
     })
 }
 
-/// The short form, its three facts (none when nothing was read) and the long sentence.
+/// The short form, its three facts, each "—" while it is not read, and the long sentence.
 fn capacity(locale: Locale, capacity: Option<&Capacity>) -> Value {
     json!({
         "summary": summary(capacity),
-        "parts": capacity.map_or_else(Vec::new, |capacity| {
-            parts(capacity)
-                .iter()
-                .map(|part| json!({ "text": part.text, "low": part.low }))
-                .collect::<Vec<_>>()
-        }),
+        "parts": parts(capacity.unwrap_or(&Capacity::default()))
+            .iter()
+            .map(|part| json!({ "text": part.text, "low": part.low }))
+            .collect::<Vec<_>>(),
         "long": locale.machine_capacity_long(capacity),
     })
 }
@@ -208,7 +206,10 @@ fn placement(locale: Locale, facts: &Facts) -> Value {
             "title": MenuAction::ChangeMachine.title(locale),
             "newTerminals": locale.menu_heading(MenuHeading::NewTerminalsOpenOn),
             "runsOn": locale.menu_heading(MenuHeading::RunsOn),
-            "note": locale.machine_text(MachineText::ColumnNote),
+            "cpu": locale.machine_change_column(MachineColumn::Cpu),
+            "memory": locale.machine_change_column(MachineColumn::Memory),
+            "disk": locale.machine_change_column(MachineColumn::Disk),
+            "terminals": locale.machine_change_column(MachineColumn::Terminals),
             "thisComputer": locale.machine_change_here(),
             "find": locale.machine_change_find(),
             "noMatch": locale.machine_change_no_match(),

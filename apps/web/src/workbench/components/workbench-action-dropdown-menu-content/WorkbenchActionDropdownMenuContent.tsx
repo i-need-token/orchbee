@@ -17,8 +17,10 @@ import type {
 	WorkbenchActionMenuEntry,
 	WorkbenchActionMenuGroup,
 } from '../../types/workbench-action-menu';
+import { WorkbenchActionMenuColumnsGroup } from '../workbench-action-menu-columns-group/WorkbenchActionMenuColumnsGroup';
 import { WorkbenchActionMenuSearchList } from '../workbench-action-menu-search-list/WorkbenchActionMenuSearchList';
 import { WorkbenchActionMenuSearchSubmenu } from '../workbench-action-menu-search-submenu/WorkbenchActionMenuSearchSubmenu';
+import styles from './WorkbenchActionDropdownMenuContent.module.css';
 
 interface WorkbenchActionDropdownMenuContentProps {
 	readonly align?: 'end' | 'start';
@@ -51,20 +53,32 @@ export function WorkbenchActionDropdownMenuContent({
 			)}
 		</DropdownMenuItem>
 	);
+	const groupItem = (group: WorkbenchActionMenuGroup) =>
+		group.columns === undefined ? (
+			<DropdownMenuGroup key={group.id}>
+				{group.label === undefined ? null : <DropdownMenuLabel>{group.label}</DropdownMenuLabel>}
+				{group.commands.map(commandItem)}
+			</DropdownMenuGroup>
+		) : (
+			<WorkbenchActionMenuColumnsGroup
+				key={group.id}
+				columns={group.columns}
+				group={group}
+				menu='dropdown'
+			/>
+		);
 	const groupItems = (groups: readonly WorkbenchActionMenuGroup[]) =>
 		groups.map((group, index) => (
 			<React.Fragment key={group.id}>
 				{index === 0 ? null : <DropdownMenuSeparator />}
-				<DropdownMenuGroup>
-					{group.label === undefined ? null : <DropdownMenuLabel>{group.label}</DropdownMenuLabel>}
-					{group.commands.map(commandItem)}
-				</DropdownMenuGroup>
+				{groupItem(group)}
 			</React.Fragment>
 		));
 	return (
 		<DropdownMenuContent
 			align={align}
 			alignOffset={alignOffset}
+			className={styles['menu']}
 			finalFocus={finalFocus}
 			side={side}
 			sideOffset={sideOffset}
@@ -74,14 +88,7 @@ export function WorkbenchActionDropdownMenuContent({
 					case 'command':
 						return commandItem(entry);
 					case 'group':
-						return (
-							<DropdownMenuGroup key={entry.id}>
-								{entry.label === undefined ? null : (
-									<DropdownMenuLabel>{entry.label}</DropdownMenuLabel>
-								)}
-								{entry.commands.map(commandItem)}
-							</DropdownMenuGroup>
-						);
+						return groupItem(entry);
 					case 'separator':
 						return <DropdownMenuSeparator key={entry.id} />;
 					case 'catalog':
@@ -108,15 +115,8 @@ export function WorkbenchActionDropdownMenuContent({
 									<ProductIcon name={entry.icon} size='menu-leading' />
 									{entry.label}
 								</DropdownMenuSubTrigger>
-								<DropdownMenuSubContent>
-									{entry.groups.map((group) => (
-										<DropdownMenuGroup key={group.id}>
-											{group.label === undefined ? null : (
-												<DropdownMenuLabel>{group.label}</DropdownMenuLabel>
-											)}
-											{group.commands.map(commandItem)}
-										</DropdownMenuGroup>
-									))}
+								<DropdownMenuSubContent className={styles['menu']}>
+									{entry.groups.map(groupItem)}
 								</DropdownMenuSubContent>
 							</DropdownMenuSub>
 						);

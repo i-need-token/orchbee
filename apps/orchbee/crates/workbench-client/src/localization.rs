@@ -25,6 +25,7 @@ pub(crate) use machine_manage::ManageText;
 mod machine_remember;
 mod machine_settings;
 mod machine_status;
+pub(crate) use machine_change::MachineColumn;
 pub use machine_login::MachineQuestion;
 pub(crate) use machine_remember::RememberText;
 pub(crate) use machine_settings::MachineText;

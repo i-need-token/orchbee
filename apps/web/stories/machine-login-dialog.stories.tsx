@@ -34,12 +34,15 @@ const CHINESE_LABELS: Login['labels'] = {
 const PLACEMENT: TerminalSettingsMachinesView['placement'] = {
 	here: 'This computer',
 	labels: {
+		cpu: '',
+		disk: '',
 		find: 'Find a machine',
 		manage: 'Manage machines…',
+		memory: '',
 		newTerminals: 'New terminals open on',
 		noMatch: 'No matching machine',
-		note: '',
 		runsOn: 'Runs on',
+		terminals: '',
 		thisComputer: 'This computer',
 		title: 'Change machine',
 		worktree: '',

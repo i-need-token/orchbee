@@ -10,7 +10,7 @@ import { MachineColorSchema } from '../../machine-color';
 
 const CapacitySchema = z.strictObject({
 	long: z.string(),
-	parts: z.array(z.strictObject({ low: z.boolean(), text: z.string() })).max(3),
+	parts: z.array(z.strictObject({ low: z.boolean(), text: z.string() })).length(3),
 	summary: z.string(),
 });
 
@@ -138,12 +138,15 @@ const ViewSchema = z.strictObject({
 	placement: z.strictObject({
 		here: z.string(),
 		labels: z.strictObject({
+			cpu: z.string(),
+			disk: z.string(),
 			find: z.string(),
 			manage: z.string(),
+			memory: z.string(),
 			newTerminals: z.string(),
 			noMatch: z.string(),
-			note: z.string(),
 			runsOn: z.string(),
+			terminals: z.string(),
 			thisComputer: z.string(),
 			title: z.string(),
 			worktree: z.string(),

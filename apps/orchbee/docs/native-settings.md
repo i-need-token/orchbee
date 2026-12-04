@@ -128,7 +128,9 @@ saved machine. A machine's row opens its page, titled with its name: Name, Addre
 while the machine is online and Saved password while the system's password store can be used, then
 a closing group of Remove machine. Every row takes two lines, its name with its value
 or button first and its description below; the description is always visible. A button is drawn
-as Updates' is, whole at the row's end, and Remove machine takes the destructive tone. Where the
+as Updates' is, whole at the row's end, and Remove machine takes the destructive tone. What this computer's
+row and a machine's end with, what it has free or its state word and on a machine's row the › after
+it, stays whole in the same way. Where the
 first Enter on Remove machine asks, it puts what stops on the description line in the warning
 tone; until the second Enter or Esc, no other key acts. Esc on the list first clears its filter. How
 a request ended shows on the status line until the next input. While another computer runs terminals

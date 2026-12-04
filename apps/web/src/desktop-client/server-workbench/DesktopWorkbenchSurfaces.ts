@@ -10,6 +10,7 @@ import type {
 	WorkbenchAgentNavigationSubscription,
 	WorkbenchMachineLevels,
 	WorkbenchMachinePlacementRow,
+	WorkbenchMachineRowEnd,
 	WorkbenchOtherMachines,
 	WorkbenchOtherMachinesSnapshot,
 } from '../../workbench';
@@ -183,9 +184,10 @@ class AgentNavigationRequests {
 }
 
 /**
- * Change machine at every level of this computer's Session, as the TUI lists it: each machine's free capacity while it is online, otherwise its state word, and no machine
- * offered disabled, since a Workspace's or a Tab's new terminals wait for one that connects and a
- * terminal's change says how to connect it.
+ * Change machine at every level of this computer's Session, as the TUI lists it: each machine's free
+ * capacity while it is online, otherwise its state word, and no machine offered disabled, since a
+ * Workspace's or a Tab's new terminals wait for one that connects and a terminal's change says how
+ * to connect it.
  */
 function placementOf(
 	view: TerminalSettingsMachinesView,
@@ -199,15 +201,38 @@ function placementOf(
 		if (machine !== null && saved === undefined) continue;
 		rows.push({
 			address: saved?.address ?? null,
-			counted: saved === undefined || saved.state === 'online',
+			end: endOf(saved, view.local),
 			machine: machine ?? LOCAL_MACHINE,
 			name: saved?.label ?? placement.labels.thisComputer,
-			trailing: saved === undefined ? view.local.summary : trailingOf(saved),
 		});
 	}
-	const { find, manage, newTerminals, noMatch, note, runsOn, title, worktree } = placement.labels;
+	const {
+		cpu,
+		disk,
+		find,
+		manage,
+		memory,
+		newTerminals,
+		noMatch,
+		runsOn,
+		terminals,
+		title,
+		worktree,
+	} = placement.labels;
 	return {
-		labels: { find, manage, newTerminals, noMatch, note, runsOn, title, worktree },
+		labels: {
+			cpu,
+			disk,
+			find,
+			manage,
+			memory,
+			newTerminals,
+			noMatch,
+			runsOn,
+			terminals,
+			title,
+			worktree,
+		},
 		levels,
 		rows,
 	};
@@ -223,8 +248,15 @@ function anyLevelOn(
 	);
 }
 
-/** What a saved machine's row ends with: its free capacity while it is online, else its state word. */
-function trailingOf(machine: TerminalSettingsMachinesView['machines'][number]): string {
-	if (machine.state !== 'online') return machine.word;
-	return machine.capacity.summary;
+/**
+ * What a row says after its name: what the machine has free while it is online, this computer
+ * always, else its state word.
+ */
+function endOf(
+	saved: TerminalSettingsMachinesView['machines'][number] | undefined,
+	local: TerminalSettingsMachinesView['local'],
+): WorkbenchMachineRowEnd {
+	if (saved !== undefined && saved.state !== 'online') return { kind: 'state', word: saved.word };
+	const { long, parts } = saved?.capacity ?? local;
+	return { figures: parts, kind: 'figures', long };
 }

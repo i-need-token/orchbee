@@ -29,6 +29,7 @@ export type {
 	WorkbenchMachineMark,
 	WorkbenchMachineMarks,
 	WorkbenchMachinePlacementRow,
+	WorkbenchMachineRowEnd,
 	WorkbenchOtherMachines,
 	WorkbenchOtherMachinesSnapshot,
 } from './types/workbench-other-machines';

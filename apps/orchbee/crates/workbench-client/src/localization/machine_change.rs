@@ -3,6 +3,17 @@
 
 use super::Locale;
 
+/// A column of the list, which its heading names over the figures under it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum MachineColumn {
+    /// The share of the processor left unused.
+    Cpu,
+    Memory,
+    Disk,
+    /// How many of the Session's terminals run on the machine.
+    Terminals,
+}
+
 impl Locale {
     /// This computer's row in a list of machines.
     pub(crate) const fn machine_change_here(self) -> &'static str {
@@ -34,12 +45,17 @@ impl Locale {
         }
     }
 
-    /// How many of the Session's terminals run on a machine, after what it has free.
-    pub(crate) fn machine_change_terminals(self, count: usize) -> String {
-        match self {
-            Self::EnUs if count == 1 => "1 terminal".to_owned(),
-            Self::EnUs => format!("{count} terminals"),
-            Self::ZhCn => format!("{count} 个终端"),
+    /// A column's name in the list's heading.
+    pub(crate) const fn machine_change_column(self, column: MachineColumn) -> &'static str {
+        match (self, column) {
+            (Self::EnUs, MachineColumn::Cpu) => "Free CPU",
+            (Self::ZhCn, MachineColumn::Cpu) => "空闲 CPU",
+            (Self::EnUs, MachineColumn::Memory) => "Memory",
+            (Self::ZhCn, MachineColumn::Memory) => "内存",
+            (Self::EnUs, MachineColumn::Disk) => "Disk",
+            (Self::ZhCn, MachineColumn::Disk) => "磁盘",
+            (Self::EnUs, MachineColumn::Terminals) => "Terminals",
+            (Self::ZhCn, MachineColumn::Terminals) => "终端数",
         }
     }
 

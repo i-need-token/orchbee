@@ -32,12 +32,13 @@ interface UseWorkbenchMachineMenuOptions {
 
 /**
  * Change machine ▸ at every level where remote nodes run, as the TUI lists it: the heading says
- * where a Workspace's or a Tab's new terminals open, or where a terminal runs, over This computer
- * and every saved machine, each with what it has free and how many of the Session's terminals run
- * there, or its state word. The level's own machine carries the check, and choosing it changes
- * nothing. The order is taken once, when the list opens, so a row never moves under the pointer, and
- * only an open list reads what the machines have free. Past eight saved machines the list leads with
- * a query. A Workspace in a linked worktree keeps its machine, and its row says why.
+ * where a Workspace's or a Tab's new terminals open, or where a terminal runs, and names the columns
+ * over This computer and every saved machine, each with what it has free and how many of the
+ * Session's terminals run there, or its state word. The level's own machine carries the check, and
+ * choosing it changes nothing. The order is taken once, when the list opens, so a row never moves
+ * under the pointer, and only an open list reads what the machines have free. Past eight saved
+ * machines the list leads with a query. A Workspace in a linked worktree keeps its machine, and its
+ * row says why.
  */
 export function useWorkbenchMachineMenu({
 	choose,
@@ -68,12 +69,29 @@ export function useWorkbenchMachineMenu({
 			const index = order.indexOf(row.machine);
 			return index === -1 ? order.length : index;
 		};
-		const trailing = (row: WorkbenchMachinePlacementRow): string =>
-			row.counted
-				? `${row.trailing} · ${intl.formatMessage(workbenchMessages.machineTerminals, {
-						count: levels.counts[row.machine] ?? 0,
-					})}`
-				: row.trailing;
+		const columns = [labels.cpu, labels.memory, labels.disk, labels.terminals];
+		// A row of a machine that can take a terminal reads what it has free and how many terminals
+		// run there; its accessible name says them in words, which its columns' names say on screen.
+		const ended = (
+			row: WorkbenchMachinePlacementRow,
+		): Pick<WorkbenchActionMenuCommand, 'accessibleLabel' | 'cells'> => {
+			const { end } = row;
+			if (end.kind === 'state') {
+				return {
+					accessibleLabel: `${row.name} · ${end.word}`,
+					cells: { kind: 'word', text: end.word },
+				};
+			}
+			const count = levels.counts[row.machine] ?? 0;
+			const terminals = intl.formatMessage(workbenchMessages.machineTerminals, { count });
+			return {
+				accessibleLabel: `${row.name} · ${end.long} · ${terminals}`,
+				cells: {
+					figures: [...end.figures, { low: false, text: intl.formatNumber(count) }],
+					kind: 'figures',
+				},
+			};
+		};
 		const machineOf = (level: WorkbenchMachineLevel): string | undefined => {
 			switch (level.kind) {
 				case 'workspace':
@@ -100,6 +118,7 @@ export function useWorkbenchMachineMenu({
 			}
 			const rows = [...placement.rows].sort((left, right) => place(left) - place(right));
 			const command = (row: WorkbenchMachinePlacementRow): WorkbenchActionMenuCommand => ({
+				...ended(row),
 				icon: row.machine === current ? 'check' : 'machine',
 				id: `machine-${row.machine}`,
 				kind: 'command',
@@ -107,7 +126,6 @@ export function useWorkbenchMachineMenu({
 				onSelect: () => {
 					if (row.machine !== current) chooseRow({ level, machine: row.machine, name: row.name });
 				},
-				shortcut: trailing(row),
 			});
 			const manageRows: WorkbenchActionMenuCommand[] = managed
 				? [
@@ -124,12 +142,13 @@ export function useWorkbenchMachineMenu({
 				listOrder.current = open ? rows.map((row) => row.machine) : null;
 				otherMachines.watchCapacity(open);
 			};
-			const heading = `${level.kind === 'terminal' ? labels.runsOn : labels.newTerminals} · ${labels.note}`;
+			const heading = level.kind === 'terminal' ? labels.runsOn : labels.newTerminals;
 			if (rows.length - 1 > LISTED_MACHINES) {
 				return {
 					emptyLabel: () => labels.noMatch,
 					groups: (query) => [
 						{
+							columns,
 							commands: [...rows.filter((row) => matches(row, query)).map(command), ...manageRows],
 							id: 'machines',
 							label: heading,
@@ -145,7 +164,7 @@ export function useWorkbenchMachineMenu({
 			}
 			return {
 				groups: [
-					{ commands: rows.map(command), id: 'machines', label: heading },
+					{ columns, commands: rows.map(command), id: 'machines', label: heading },
 					...(manageRows.length === 0 ? [] : [{ commands: manageRows, id: 'manage' }]),
 				],
 				icon: 'machine',

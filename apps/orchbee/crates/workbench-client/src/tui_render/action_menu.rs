@@ -321,8 +321,8 @@ fn measure<'v>(
             marker_width
                 .saturating_add(heading_indent(menu.source, theme))
                 .saturating_add(display_width(locale.menu_heading(heading)))
-                .saturating_add(heading_note(heading, locale).map_or(0, |note| {
-                    display_width(note).saturating_add(usize::from(ROW_BINDING_GAP))
+                .saturating_add(heading_note(&menu, heading, locale).map_or(0, |note| {
+                    display_width(&note).saturating_add(usize::from(ROW_BINDING_GAP))
                 }))
                 .saturating_add(4)
         })
@@ -933,25 +933,34 @@ fn paint_frame(
             let x = (inner.x - 1)
                 .saturating_add(marker_width)
                 .saturating_add(u16::try_from(heading_indent(menu.source, theme)).unwrap_or(0));
+            // The names of the columns the rows end with end the heading where the columns end,
+            // while the rows show them; the heading's words give way to them.
+            let note = heading_note(menu, heading, locale).and_then(|note| {
+                let width = u16::try_from(display_width(&note)).ok()?;
+                let words = inner
+                    .right()
+                    .saturating_sub(width)
+                    .saturating_sub(x)
+                    .saturating_sub(ROW_BINDING_GAP);
+                (usize::from(words) >= machines::NAME_MINIMUM).then_some((note, width, words))
+            });
+            let words = locale.menu_heading(heading);
+            let (words, room) = match &note {
+                Some((_, _, room)) => (
+                    truncate_display(words, usize::from(*room), theme.glyphs.ellipsis),
+                    *room,
+                ),
+                None => (words.to_owned(), inner.right().saturating_sub(x)),
+            };
             frame.render_widget(
-                Paragraph::new(locale.menu_heading(heading))
-                    .style(theme.style(Role::TextSecondary)),
-                Rect::new(x, line(used_rows), inner.right().saturating_sub(x), 1),
+                Paragraph::new(words).style(theme.style(Role::TextSecondary)),
+                Rect::new(x, line(used_rows), room, 1),
             );
-            // A note on the heading names the column the rows end with, and ends where they do.
-            if let Some(note) = heading_note(heading, locale) {
-                let width = u16::try_from(display_width(note)).unwrap_or(u16::MAX);
-                let heading_end = x.saturating_add(
-                    u16::try_from(display_width(locale.menu_heading(heading))).unwrap_or(u16::MAX),
+            if let Some((note, width, _)) = note {
+                frame.render_widget(
+                    Paragraph::new(note).style(theme.style(Role::TextSecondary)),
+                    Rect::new(inner.right() - width, line(used_rows), width, 1),
                 );
-                if inner.right().saturating_sub(width)
-                    >= heading_end.saturating_add(ROW_BINDING_GAP)
-                {
-                    frame.render_widget(
-                        Paragraph::new(note).style(theme.style(Role::TextSecondary)),
-                        Rect::new(inner.right() - width, line(used_rows), width, 1),
-                    );
-                }
             }
             used_rows += 1;
         }
@@ -1359,14 +1368,23 @@ fn render_row(
             label_left += width + 1;
         }
     }
+    // A label keeps at least one cell beside what the row ends with, and a machine's name enough
+    // to tell it apart; with less room the row ends with nothing.
+    let label_minimum = if matches!(action, MenuAction::MoveToMachine(_)) && menu.machines.is_some()
+    {
+        machines::NAME_MINIMUM
+    } else {
+        1
+    };
     let binding_width = Some(trailing_width(trailing))
         .filter(|width| *width > 0)
         .and_then(|width| u16::try_from(width).ok())
         .filter(|width| {
-            content_right
-                .saturating_sub(label_left)
-                .saturating_sub(*width)
-                > ROW_BINDING_GAP
+            usize::from(
+                content_right
+                    .saturating_sub(label_left)
+                    .saturating_sub(*width),
+            ) >= usize::from(ROW_BINDING_GAP) + label_minimum
         });
     let binding_rect = binding_width.map(|width| Rect::new(content_right - width, row.y, width, 1));
     let primary_right =
@@ -1683,8 +1701,8 @@ fn render_close(
 }
 
 /// A row's trailing text, in runs of one role each: its shortcut, else its note. A Change machine
-/// row ends with the machine the Workspace runs on, and a row of its list with what that machine
-/// has free or the word for its state.
+/// row ends with the machine the Workspace runs on, and a row of its list with its columns: what
+/// that machine has free and how many terminals run there, or the word for its state.
 fn trailing<'a>(
     menu: &MenuView<'a>,
     index: usize,
@@ -1693,9 +1711,9 @@ fn trailing<'a>(
 ) -> Vec<(Cow<'a, str>, Role)> {
     let action = &menu.actions[index];
     if let (MenuAction::MoveToMachine(row), Some(rows)) = (action, menu.machines) {
-        return rows
-            .get(usize::from(*row))
-            .map_or_else(Vec::new, |row| machines::detail(row, locale));
+        return rows.get(usize::from(*row)).map_or_else(Vec::new, |row| {
+            machines::Columns::of(rows, locale).cells(row, locale)
+        });
     }
     if let Some(binding) = binding {
         return vec![(binding.into(), Role::HintKey)];
@@ -1743,13 +1761,14 @@ fn heading_indent(source: &MenuTarget, theme: &Theme) -> usize {
     check_track_width(source, &MenuAction::MoveToMachine(0), theme)
 }
 
-/// The words a heading ends with, naming the column its rows end with.
-fn heading_note(heading: MenuHeading, locale: Locale) -> Option<&'static str> {
+/// The words a heading ends with, naming the columns its rows end with, each over its own.
+fn heading_note(menu: &MenuView<'_>, heading: MenuHeading, locale: Locale) -> Option<String> {
+    let rows = menu.machines?;
     matches!(
         heading,
         MenuHeading::RunsOn | MenuHeading::NewTerminalsOpenOn
     )
-    .then(|| machines::column_note(locale))
+    .then(|| machines::Columns::of(rows, locale).heading())
 }
 
 fn action_label(

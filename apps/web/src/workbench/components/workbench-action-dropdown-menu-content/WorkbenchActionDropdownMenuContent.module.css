@@ -1,0 +1,4 @@
+/* The menu and its submenus widen to fit a group whose rows end in columns. */
+.menu {
+	composes: menu from '../workbench-action-menu-columns-group/WorkbenchActionMenuColumnsGroup.module.css';
+}

@@ -94,7 +94,7 @@ export interface TerminalSettingsAbout {
 	readonly version: string | null;
 }
 
-/** What a machine has free: the short form, its three facts (none before the first read) and the sentence. */
+/** What a machine has free: the short form, its three facts, each `—` until it is read, and the sentence. */
 interface TerminalSettingsMachineCapacity {
 	readonly long: string;
 	readonly parts: readonly { readonly low: boolean; readonly text: string }[];
@@ -237,14 +237,18 @@ export interface TerminalSettingsMachinesView {
 	readonly placement: {
 		readonly here: string;
 		readonly labels: {
+			/** The names of the columns each row ends with: free CPU, memory, disk and terminals. */
+			readonly cpu: string;
+			readonly disk: string;
 			readonly find: string;
 			readonly manage: string;
+			readonly memory: string;
 			/** A Workspace's or a Tab's heading: where its new terminals open. */
 			readonly newTerminals: string;
 			readonly noMatch: string;
-			readonly note: string;
 			/** A terminal's heading: where it runs. */
 			readonly runsOn: string;
+			readonly terminals: string;
 			readonly thisComputer: string;
 			readonly title: string;
 			/** Why a Workspace in a linked worktree keeps its machine. */

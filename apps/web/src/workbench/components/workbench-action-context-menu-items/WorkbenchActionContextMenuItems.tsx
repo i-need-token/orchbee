@@ -19,8 +19,10 @@ import type {
 	WorkbenchActionMenuEntry,
 	WorkbenchActionMenuGroup,
 } from '../../types/workbench-action-menu';
+import { WorkbenchActionMenuColumnsGroup } from '../workbench-action-menu-columns-group/WorkbenchActionMenuColumnsGroup';
 import { WorkbenchActionMenuSearchList } from '../workbench-action-menu-search-list/WorkbenchActionMenuSearchList';
 import { WorkbenchActionMenuSearchSubmenu } from '../workbench-action-menu-search-submenu/WorkbenchActionMenuSearchSubmenu';
+import styles from './WorkbenchActionContextMenuItems.module.css';
 
 interface WorkbenchActionContextMenuItemsProps {
 	/** A choice shows only in a context menu: no ellipsis menu holds one. */
@@ -48,14 +50,25 @@ export function WorkbenchActionContextMenuItems({
 			)}
 		</ContextMenuItem>
 	);
+	const groupItem = (group: WorkbenchActionMenuGroup) =>
+		group.columns === undefined ? (
+			<ContextMenuGroup key={group.id}>
+				{group.label === undefined ? null : <ContextMenuLabel>{group.label}</ContextMenuLabel>}
+				{group.commands.map(commandItem)}
+			</ContextMenuGroup>
+		) : (
+			<WorkbenchActionMenuColumnsGroup
+				key={group.id}
+				columns={group.columns}
+				group={group}
+				menu='context'
+			/>
+		);
 	const groupItems = (groups: readonly WorkbenchActionMenuGroup[]) =>
 		groups.map((group, index) => (
 			<React.Fragment key={group.id}>
 				{index === 0 ? null : <ContextMenuSeparator />}
-				<ContextMenuGroup>
-					{group.label === undefined ? null : <ContextMenuLabel>{group.label}</ContextMenuLabel>}
-					{group.commands.map(commandItem)}
-				</ContextMenuGroup>
+				{groupItem(group)}
 			</React.Fragment>
 		));
 	return (
@@ -65,14 +78,7 @@ export function WorkbenchActionContextMenuItems({
 					case 'command':
 						return commandItem(entry);
 					case 'group':
-						return (
-							<ContextMenuGroup key={entry.id}>
-								{entry.label === undefined ? null : (
-									<ContextMenuLabel>{entry.label}</ContextMenuLabel>
-								)}
-								{entry.commands.map(commandItem)}
-							</ContextMenuGroup>
-						);
+						return groupItem(entry);
 					case 'choice':
 						return (
 							<ContextMenuSub key={entry.id}>
@@ -122,15 +128,8 @@ export function WorkbenchActionContextMenuItems({
 									<ProductIcon name={entry.icon} size='menu-leading' />
 									{entry.label}
 								</ContextMenuSubTrigger>
-								<ContextMenuSubContent>
-									{entry.groups.map((group) => (
-										<ContextMenuGroup key={group.id}>
-											{group.label === undefined ? null : (
-												<ContextMenuLabel>{group.label}</ContextMenuLabel>
-											)}
-											{group.commands.map(commandItem)}
-										</ContextMenuGroup>
-									))}
+								<ContextMenuSubContent className={styles['menu']}>
+									{entry.groups.map(groupItem)}
 								</ContextMenuSubContent>
 							</ContextMenuSub>
 						);

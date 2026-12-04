@@ -1,7 +1,22 @@
 import type { ProductIconName } from '@orchbee/ui/components';
 import type * as React from 'react';
 
+/**
+ * What a row ends with under its group's columns: a figure at the end of each column, a low one
+ * called out, or one word across them all, as a machine that cannot take a terminal says its state.
+ */
+export type WorkbenchActionMenuCells =
+	| {
+			readonly figures: readonly { readonly low: boolean; readonly text: string }[];
+			readonly kind: 'figures';
+	  }
+	| { readonly kind: 'word'; readonly text: string };
+
 export interface WorkbenchActionMenuCommand {
+	/** The row's accessible name where its cells say more than its label, as a machine's figures do. */
+	readonly accessibleLabel?: string | undefined;
+	/** What the row ends with under its group's columns, which a row with a shortcut never has. */
+	readonly cells?: WorkbenchActionMenuCells | undefined;
 	readonly destructive?: boolean;
 	/** Metadata the trailing slot shows where the command has no shortcut, such as why it is unavailable. */
 	readonly detail?: string | undefined;
@@ -16,6 +31,11 @@ export interface WorkbenchActionMenuCommand {
 }
 
 export interface WorkbenchActionMenuGroup {
+	/**
+	 * The names of up to four columns its rows end with, as Change machine's figures stand: its label
+	 * ends with them, each over the cells under it, and the menu holding it widens to fit them.
+	 */
+	readonly columns?: readonly string[] | undefined;
 	readonly commands: readonly WorkbenchActionMenuCommand[];
 	readonly id: string;
 	readonly label?: string | undefined;
