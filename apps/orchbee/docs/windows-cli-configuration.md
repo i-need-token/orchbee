@@ -45,9 +45,9 @@ Paths use the Windows CLI path adapter: relative paths resolve against the folde
 or of the file `ORCHBEE_CONFIG_FILE` names, in every settings file, tilde paths use Windows home,
 and ambiguous drive-relative, UNC and device paths are rejected. A path must also be a workbench
 directory path, so a bare verbatim drive such as `\\?\C:` is invalid; the same rules apply to
-`worktrees.directory`. A missing `USERPROFILE`, with no `ORCHBEE_HOME`, leaves `config check` on
-defaults, but Session activation then has no data root for the Session's preference scope: it fails
-as configuration `USERPROFILE`/`missing` (exit 1) before its activation marker commits. An explicit
+`worktrees.directory`. A missing `USERPROFILE`, with no `ORCHBEE_HOME`, leaves no data root, so
+every command that opens one, `config check` and Session activation included, fails as
+configuration `USERPROFILE`/`missing` (exit 1) before it reads or starts anything. An explicit
 malformed value does not silently fall back.
 
 Warnings use a bounded canonical reason grammar and a closed disposition vocabulary, and carry only

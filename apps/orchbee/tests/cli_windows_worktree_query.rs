@@ -58,9 +58,11 @@ fn user_paths_parse_before_cohort_access_and_invalid_home_is_redacted() {
                 .stdin(Stdio::null())
                 .output()
                 .unwrap();
-            assert_eq!(output.status.code(), Some(2));
+            // The home the data root sits in is checked before any operand would expand it.
+            assert_eq!(output.status.code(), Some(1));
             let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-            assert_eq!(document["failure"]["kind"], "invalid-usage");
+            assert_eq!(document["failure"]["kind"], "check-failed");
+            assert_eq!(document["failure"]["details"]["field"], "USERPROFILE");
             let text = format!(
                 "{}{}",
                 String::from_utf8(output.stdout).unwrap(),

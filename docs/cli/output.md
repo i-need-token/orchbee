@@ -76,8 +76,11 @@ failure document before it reads anything else, with `stage: "data-root"`, `reas
 `layout-newer` (with the root's `layout` and, when recorded, its `newestVersion`) or
 `layout-unreadable`, the `dataRoot` path, and exit code `6`. When the access rules for private
 data refuse that layout record itself, the command instead emits kind `check-failed` with
-`stage: "data-root"`, a `refusal` naming the file and the rule it breaks, and exit code `1`. A
-command that needs a capability an
+`stage: "data-root"`, a `refusal` naming the file and the rule it breaks, and exit code `1`.
+Before that check, a command whose environment names no data root, because `ORCHBEE_HOME` names
+no absolute folder or, without it, the home variable is unset or names none, emits the
+`orchbee.cli.failure.configuration` document with kind `check-failed`, that variable as `field`,
+`reason` `invalid-path` or `missing`, and exit code `1`. A command that needs a capability an
 admitted peer did not declare refuses before that effect and never falls back to a weaker one: it
 emits kind `incompatible`, `stage: "capability"`, a closed `reason` (`session-too-old` when the
 Session's handshake omitted it, `terminal-too-old` when the target terminal's Host lacks it), and

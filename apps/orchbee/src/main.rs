@@ -100,6 +100,24 @@ fn opens_data_root(request: &invocation::Request) -> bool {
     )
 }
 
+/// Whether a request is a helper another program starts and reads, which keeps its own answer when
+/// the environment names no data root: the machine hub and its remote link, Desktop Main's helpers,
+/// the Server's automatic update, and the uninstall a platform uninstaller runs.
+fn answers_another_program(request: &invocation::Request) -> bool {
+    matches!(
+        request,
+        invocation::Request::MachineHub
+            | invocation::Request::MachineHubState
+            | invocation::Request::MachineHubHold
+            | invocation::Request::MachineLink
+            | invocation::Request::DesktopMachines
+            | invocation::Request::DesktopSessions
+            | invocation::Request::CreateWindowFolder
+            | invocation::Request::AutomaticUpdate
+            | invocation::Request::InstallerUninstall { .. }
+    )
+}
+
 fn main() -> ExitCode {
     // `ssh` starts the askpass helper with a prompt for its one argument, never a command line.
     if let Some(status) = cli::machines::askpass::run_if_selected() {
@@ -130,6 +148,13 @@ fn main() -> ExitCode {
     }
     let format = selected.as_ref().ok().and_then(|selected| selected.format);
     let parsed = selected.map(cli::invocation_route::prepare);
+    if parsed
+        .as_ref()
+        .is_ok_and(|request| opens_data_root(request) && !answers_another_program(request))
+        && let Some(refusal) = cli::data_root_variable_refusal(format, locale)
+    {
+        return emit(refusal, locale);
+    }
     if parsed.as_ref().is_ok_and(opens_data_root)
         && let Some(refusal) = cli::data_root_layout_refusal(format, locale)
     {

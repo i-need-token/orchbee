@@ -206,8 +206,21 @@ pub(crate) fn process_result(result: ProcessResult, locale: Locale) -> Output {
     }
 }
 
-/// Encode a failure into its process answer. `format` is the format selected by
-/// a valid selector before the failure; `None` keeps stdout empty.
+/// Refuses a command whose environment names no data root, before anything else: `ORCHBEE_HOME`
+/// names no absolute folder or, without it, the home variable is unset or names none. The failure
+/// names that variable, as Desktop does for the same values; resolving the root reads no file.
+pub(crate) fn data_root_variable_refusal(
+    format: Option<OutputFormat>,
+    locale: Locale,
+) -> Option<Output> {
+    let error = orchbee_local_runtime::DataRoot::resolve(|name| std::env::var_os(name)).err()?;
+    Some(failure_output(
+        configuration::Error::new(error.variable, error.reason).failure(),
+        format,
+        locale,
+    ))
+}
+
 /// Refuses a data root whose layout this build cannot read, before anything else in it is read.
 /// Only the root a command would open is admitted; resolving it reads no file. A layout record the
 /// admission rules refuse is named as the refused item it is, as `server start` names one.
@@ -251,6 +264,8 @@ pub(crate) fn data_root_layout_refusal(
     ))
 }
 
+/// Encode a failure into its process answer. `format` is the format selected by
+/// a valid selector before the failure; `None` keeps stdout empty.
 pub(crate) fn failure_output(
     failure: Failure,
     format: Option<OutputFormat>,

@@ -405,6 +405,34 @@ fn rejects_non_unicode_arguments_at_the_process_boundary() -> Result<(), Box<dyn
     Ok(())
 }
 
+#[test]
+fn an_environment_naming_no_data_root_is_refused_with_its_variable() -> Result<(), Box<dyn Error>> {
+    // The variable the default data root sits under, which Desktop Main reads too.
+    let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    for (variable, value, reason) in [
+        ("ORCHBEE_HOME", Some("relative-data"), "invalid-path"),
+        (home, Some("relative-home"), "invalid-path"),
+        (home, None, "missing"),
+    ] {
+        let mut command = crate::staged_client::command();
+        command
+            .args(["terminal", "list", "--format=json"])
+            .env("LC_ALL", "en_US.UTF-8");
+        match value {
+            Some(value) => command.env(variable, value),
+            None => command.env_remove(variable),
+        };
+        let output = command.output()?;
+        assert_eq!(output.status.code(), Some(1), "{variable}");
+        let document: serde_json::Value = serde_json::from_slice(&output.stdout)?;
+        assert_eq!(document["schema"], "orchbee.cli.failure.configuration");
+        assert_eq!(document["failure"]["kind"], "check-failed");
+        assert_eq!(document["failure"]["details"]["field"], variable);
+        assert_eq!(document["failure"]["details"]["reason"], reason);
+    }
+    Ok(())
+}
+
 fn run(
     arguments: impl IntoIterator<Item = impl AsRef<OsStr>>,
     locale: &str,
