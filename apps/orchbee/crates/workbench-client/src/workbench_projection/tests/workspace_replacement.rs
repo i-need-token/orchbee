@@ -36,7 +36,7 @@ fn projected(snapshot: &Snapshot) -> ClientContextTabs {
 }
 
 #[test]
-fn workspace_replacement_requires_fresh_presentation_and_terminal_and_retains_worker_and_label() {
+fn workspace_replacement_requires_fresh_presentation_and_terminal_and_retains_label() {
     let before = workspace_snapshot(10);
     let current = projected(&before);
     for case in 0..8 {
@@ -68,6 +68,7 @@ fn workspace_replacement_requires_fresh_presentation_and_terminal_and_retains_wo
                     .terminal_id
                     .clone()
             }
+            // Started again on another machine, whose Worker runs the new terminal.
             3 => presentation.binding.as_mut().unwrap().worker_id = worker_id(9002),
             4 => presentation.label = "changed identity label".into(),
             5 => presentation.presentation_id = other.presentation_id().clone(),
@@ -81,7 +82,7 @@ fn workspace_replacement_requires_fresh_presentation_and_terminal_and_retains_wo
         let candidate = project_native_context_tabs(&next, current.location());
         let accepted = candidate
             .is_ok_and(|candidate| validate_canonical_refresh(&current, candidate).is_ok());
-        assert_eq!(accepted, case == 0, "case {case}");
+        assert_eq!(accepted, matches!(case, 0 | 3), "case {case}");
     }
     let mut initial_workspace = snapshot(2, 11);
     let PanelNode::Panel {

@@ -116,7 +116,7 @@ impl WorkbenchClientState {
             {
                 return Err(CarrierFailure::AuthorityDivergence);
             }
-            // Canonical membership validation below proves fresh Workspace identities and same Worker.
+            // Canonical membership validation below proves fresh Workspace identities.
             let mut prepared = self.prepare_membership_candidate(
                 candidate,
                 Some(tab_id),

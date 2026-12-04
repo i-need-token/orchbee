@@ -124,20 +124,6 @@ fn canonical_refresh_rejects_identity_reassignment_inside_a_folded_history() {
         ),
         Err(ClientProjectionDivergence)
     );
-
-    // A removed leaf identity re-introduced with a different member tuple: "middle"'s Panel
-    // identity returns bound to different Presentation and terminal identities, disguised as a
-    // fresh split leaf.
-    let mut resurrected = mixed_history_snapshot(13);
-    let PanelNode::Split { children, .. } = &mut resurrected.terminal_contexts[0].tabs[0].root
-    else {
-        panic!("the mixed fixture must contain a split root");
-    };
-    children[0].node = panel(35, 99, 100, 101, "middle");
-    assert_eq!(
-        validate_canonical_refresh(&current, project_preferred_workspace(&resurrected).unwrap()),
-        Err(ClientProjectionDivergence)
-    );
 }
 
 #[test]
@@ -268,7 +254,14 @@ fn publication_fold_then_canonical_refresh_still_rejects_identity_reassignment()
     let PanelNode::Split { children, .. } = &mut tampered.terminal_contexts[0].tabs[0].root else {
         panic!("the mixed fixture must contain a split root");
     };
-    children[0].node = panel(35, 99, 100, 101, "middle");
+    let PanelNode::Split {
+        children: inner, ..
+    } = &mut children[1].node
+    else {
+        panic!("the mixed fixture must nest S40");
+    };
+    // "right" keeps its Panel and Presentation identities but shows another terminal.
+    inner[1].node = panel(50, 51, 52, 99, "right");
     let folded = apply_workbench_publication(
         &baseline_snapshot,
         &[WorkbenchPublicationDocument::Snapshot(tampered)],

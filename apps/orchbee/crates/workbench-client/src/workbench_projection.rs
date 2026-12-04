@@ -1545,7 +1545,7 @@ fn member_tuples(tab: &ClientTab) -> impl Iterator<Item = MemberTuple<'_>> {
 }
 
 /// Surviving Presentation and Terminal identities retain their Panel, label and binding.
-/// A Workspace Panel may instead acquire a fresh Presentation and Terminal on the same Worker;
+/// A Workspace Panel may instead acquire a fresh Presentation and Terminal on any Worker;
 /// unreplaced Panels retain the original complete tuple. The owning Tab field may differ
 /// — exactly the authorized same-context relocation delta, expressed per member identity
 /// rather than per Tab roster. A Tab whose identity survives must still own at least one of
@@ -1631,17 +1631,16 @@ fn retained_member_tuples(
                         .4
                         .as_ref()
                         .is_some_and(|binding| !current_terminals.contains(&binding.terminal_id));
+                // The machine's Worker runs the terminal, so a move to another machine changes
+                // the Worker along with the Presentation and the terminal.
                 let replacement = allow_replacement
                     && hit.1 == member.1
                     && hit.3 == member.3
+                    && member.4.is_some()
                     && hit
                         .4
                         .as_ref()
-                        .zip(member.4.as_ref())
-                        .is_some_and(|(next, previous)| {
-                            next.worker_id == previous.worker_id
-                                && !current_terminals.contains(&next.terminal_id)
-                        })
+                        .is_some_and(|next| !current_terminals.contains(&next.terminal_id))
                     && !current_presentations.contains(hit.2);
                 if !exact && !newly_bound && !replacement {
                     return false;

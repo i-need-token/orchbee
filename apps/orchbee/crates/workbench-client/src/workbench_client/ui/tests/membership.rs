@@ -656,6 +656,68 @@ fn removed_context_refresh_cleans_every_pending_viewer_then_lands_on_initial_wor
     assert!(mailbox.try_recv().unwrap().is_none());
 }
 
+/// The shown terminal starts again on another machine: a fresh Presentation in the same Panel
+/// shows a fresh terminal that the other machine's Worker runs. The refresh releases the old
+/// viewer and attaches the new terminal in the same Panel; the Client never retires over it.
+#[test]
+fn refresh_attaches_the_shown_terminal_started_again_on_another_machine() {
+    let (mut ui, mailbox, clock, _elapsed) = super::ready::ready_ui_with_snapshot(snapshot(1, 1));
+    let old = ui.state.as_ref().unwrap().desired().unwrap().clone();
+    let terminal = TerminalId::parse(&format!("{:032x}", 9001)).unwrap();
+    let mut moved = snapshot(1, 2);
+    let PanelNode::Panel {
+        primary_presentation,
+        ..
+    } = &mut moved.terminal_contexts[0].tabs[0].root
+    else {
+        panic!("panel")
+    };
+    primary_presentation.presentation_id =
+        TerminalPresentationId::parse(&format!("{:032x}", 9000)).unwrap();
+    primary_presentation.binding = Some(PresentationBinding {
+        terminal_id: terminal.clone(),
+        worker_id: WorkerId::parse(&format!("{:032x}", 9002)).unwrap(),
+    });
+    primary_presentation.machine = Some(WorkbenchPlacement::Machine(
+        WorkbenchMachineId::parse(&format!("{:032x}", 9003)).unwrap(),
+    ));
+
+    let (lease, wait) = place_refresh(&mut ui, &mailbox, &clock, moved);
+    ui.tick();
+    let Some(UiReply::Refresh(settlement)) = mailbox.take_deposited_reply(&wait).unwrap() else {
+        panic!("refresh reply");
+    };
+    let RefreshDecision::Cleanup(cleanup) = settlement.decision() else {
+        panic!("the old viewer is released before the new terminal attaches");
+    };
+    let cleanup = cleanup.clone();
+    let wait = mailbox
+        .publish_event_before(
+            WorkerEvent::MembershipDetached {
+                cleanup: cleanup.clone(),
+                detached: cleanup.old().clone(),
+            },
+            EventDeadline::TotalCleanup(cleanup.deadlines().total()),
+            &clock,
+        )
+        .unwrap();
+    ui.tick();
+    let Some(UiReply::Membership(settlement)) = mailbox.take_deposited_reply(&wait).unwrap() else {
+        panic!("membership install reply");
+    };
+    let RefreshDecision::AttachRecovered(target) = settlement.decision() else {
+        panic!("the new terminal attaches");
+    };
+    assert_eq!(target.selected().key().panel(), old.panel());
+    assert_eq!(
+        target.binding().expect("bound member").terminal_id(),
+        &terminal
+    );
+    assert!(!ui.retirement_requested());
+    assert!(ui.state.as_ref().unwrap().invariant_holds());
+    mailbox.finish_lease(lease).unwrap();
+}
+
 /// The workbench's initial_workspace context moved to `ctx9` while the session's
 /// own `ctx2` is absent from navigation and terminal_contexts — the shape
 /// the removal classifier mints a landing permit for.
