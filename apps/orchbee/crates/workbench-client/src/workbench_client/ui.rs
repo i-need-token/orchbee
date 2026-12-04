@@ -5054,13 +5054,14 @@ impl WorkbenchClientUi {
                     let sole = state.sole_presentation(key.pane());
                     self.normal_exits.observe(key, end, sole, self.clock.now());
                 }
-                if self.projections[index].value.end().is_some()
-                    && let Some(state) = &mut self.state
-                {
-                    state.settle_pane_fault(
-                        poll_key.pane_ref(),
-                        crate::workbench_state::PaneFault::ControlLost,
-                    );
+                if self.projections[index].value.end().is_some() {
+                    self.retract_resize_failure(poll_key.pane_ref());
+                    if let Some(state) = &mut self.state {
+                        state.settle_pane_fault(
+                            poll_key.pane_ref(),
+                            crate::workbench_state::PaneFault::ControlLost,
+                        );
+                    }
                 }
                 self.pending_draws.push(PendingDraw {
                     poll_key,

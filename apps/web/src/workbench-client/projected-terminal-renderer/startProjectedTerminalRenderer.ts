@@ -403,6 +403,7 @@ export async function startProjectedTerminalRenderer(
 		| 'connection-failure'
 		| 'copy'
 		| 'feature-failure'
+		| 'resize-failure'
 		| undefined;
 	let renderStatus: (() => string) | undefined;
 	let terminalOpened = false;
@@ -531,17 +532,23 @@ export async function startProjectedTerminalRenderer(
 		if (actionStatusTimer !== undefined) clearTimeout(actionStatusTimer);
 		actionStatusTimer = undefined;
 	};
-	/** A brief notice for one action; the next one replaces it rather than stacking beside it. */
-	const showActionStatus = (presentation: ProjectedTerminalActionResultPresentation): void => {
+	/**
+	 * A brief notice for one action; the next one replaces it rather than stacking beside it. A
+	 * refused resize has a kind of its own, since the terminal's end takes its notice away.
+	 */
+	const showActionStatus = (
+		presentation: ProjectedTerminalActionResultPresentation,
+		kind: 'action' | 'resize-failure' = 'action',
+	): void => {
 		clearActionStatusTimer();
-		statusKind = 'action';
+		statusKind = kind;
 		status.setAttribute('role', presentation.role);
 		renderStatus = () => intl.formatMessage(presentation.message);
 		status.textContent = renderStatus();
 		status.hidden = false;
 		actionStatusTimer = setTimeout(() => {
 			actionStatusTimer = undefined;
-			if (statusKind === 'action') clearStatus();
+			if (statusKind === kind) clearStatus();
 		}, 5_000);
 	};
 	const reportActionResult = (event: ProjectedTerminalActionResultEvent): void => {
@@ -676,16 +683,21 @@ export async function startProjectedTerminalRenderer(
 		if (failure.operation === 'history') return;
 		if (failure.operation === 'input' || failure.operation === 'resize') {
 			// Only this action is lost and it is never replayed. A lost connection, a recovery or a
-			// lost runtime already says more than the action's notice would.
+			// lost runtime already says more than the action's notice would, and an ended terminal
+			// takes no new size, so a resize it refused is no news.
 			if (
 				statusKind === 'connection-failure' ||
 				!transportAvailable ||
 				attachmentFailureRequiresRecovery(failure) ||
-				failure.code === 'terminal-runtime-unavailable'
+				failure.code === 'terminal-runtime-unavailable' ||
+				(failure.operation === 'resize' && terminalOutcomeKind !== undefined)
 			) {
 				return;
 			}
-			showActionStatus({ message: controlActionFailureMessage(failure), role: 'status' });
+			showActionStatus(
+				{ message: controlActionFailureMessage(failure), role: 'status' },
+				failure.operation === 'resize' ? 'resize-failure' : 'action',
+			);
 			return;
 		}
 		const lasting =
@@ -1114,7 +1126,10 @@ export async function startProjectedTerminalRenderer(
 					rootElement.dataset['projectedTerminalState'] = 'exited';
 					rootElement.dataset['projectedTerminalFinalRevision'] = event.finalRevision;
 					finalRevision = BigInt(event.finalRevision);
-					if (statusKind === 'connection-failure') clearStatus();
+					// The end explains a resize refused before it was known.
+					if (statusKind === 'connection-failure' || statusKind === 'resize-failure') {
+						clearStatus();
+					}
 					updateFinalPresentation();
 				}),
 			);

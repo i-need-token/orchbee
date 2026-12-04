@@ -1491,6 +1491,44 @@ describe('startProjectedTerminalRenderer', () => {
 			demotedSession.dispose();
 			isPresentationGeometryCurrent.mockReturnValue(true);
 
+			// A refused resize shows until the terminal's end explains it, and an ended terminal's
+			// refusal shows nothing.
+			const endedElements = createAdditionalRoot();
+			const endedTransport = createAdditionalTransport();
+			const endedSession = await startProjectedTerminalRenderer(
+				endedElements.additionalRoot,
+				documentElement,
+				['en-US'],
+				'apple',
+				liveBootstrap,
+				endedTransport.additionalTransport,
+				dependencies,
+			);
+			const refusedResize = {
+				code: 'host-rejected',
+				message: 'The terminal refused this action: host-rejected.',
+				operation: 'resize' as const,
+				retryable: false,
+			};
+			endedTransport.emitMessage({ failure: refusedResize, kind: 'failure' });
+			expect(endedElements.additionalStatus).toMatchObject({
+				hidden: false,
+				textContent: "Couldn't resize the terminal.",
+			});
+			emitExit({
+				exit: { code: 1, kind: 'exit-code' },
+				finalRevision: CanonicalUint64TextSchema.parse('1'),
+				identity: {
+					creationId: liveBootstrap.creationId,
+					hostEpoch: liveBootstrap.hostEpoch,
+					terminalId: liveBootstrap.terminalId,
+				},
+			});
+			expect(endedElements.additionalStatus).toMatchObject({ hidden: true, textContent: null });
+			endedTransport.emitMessage({ failure: refusedResize, kind: 'failure' });
+			expect(endedElements.additionalStatus).toMatchObject({ hidden: true, textContent: null });
+			endedSession.dispose();
+
 			const hostCloseElements = createAdditionalRoot();
 			const hostCloseTransport = createAdditionalTransport();
 			const hostCloseSession = await startProjectedTerminalRenderer(

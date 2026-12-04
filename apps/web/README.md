@@ -173,11 +173,13 @@ the terminal refuses loses only that action: the window keeps control and shows 
 input or Couldn't resize the terminal for five seconds, and an unknown outcome says Not sure it
 finished, while the window becomes View only because the Server released its grant. Each such notice
 replaces the last, so refused typing never stacks them. A lost connection, a transport recovery, or a
-lost terminal runtime says nothing more for the action, since its own state already shows. History
-feedback belongs to the find surface. Connection, runtime, and explicit user-action failures retain
-localized visible feedback. View only's Type here tooltip says what the button does rather than who
-holds the terminal, because the window does not know whether another window does. The application
-does not automatically replay terminal input, control, clipboard, or navigation effects.
+lost terminal runtime says nothing more for the action, since its own state already shows. A
+terminal that has ended takes no new size, so a resize it refuses shows nothing, and its end takes
+away the notice of one refused just before it. History feedback belongs to the find surface.
+Connection, runtime, and explicit user-action failures retain localized visible feedback. View
+only's Type here tooltip says what the button does rather than who holds the terminal, because the
+window does not know whether another window does. The application does not automatically replay
+terminal input, control, clipboard, or navigation effects.
 
 The shared adapter exposes the last completed draw checkpoint as
 `data-projected-terminal-rendered-generation` and
