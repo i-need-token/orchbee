@@ -29,7 +29,7 @@ function memoryStorage(): FileRecordStorage {
 	const values = new Map<string, string>();
 	return {
 		getItem: (key) => values.get(key) ?? null,
-		scope: { machine: 'local', session: 'default' },
+		scopeOf: () => ({ machine: 'local', session: 'default' }),
 		setItem: (key, value) => {
 			values.set(key, value);
 		},

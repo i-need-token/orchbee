@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import type { GitRelayEvent, GitSummaryEvent } from '../../../../file-session';
 import { ServerConnectionEndedError, ServerStreamRefusedError } from '../../../server-connection';
-import { ServerFileSessionPort } from '../ServerFileSessionPort';
+import { ServerFileSessionPort, type ServerFilePlaces } from '../ServerFileSessionPort';
 import type { ServerFileConnection } from '../server-file-exchange';
 
 type EndListener = Parameters<ServerFileConnection['onEnded']>[0];
@@ -164,12 +164,19 @@ async function settle(): Promise<void> {
 	for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
 }
 
+/** The Workspace's files stay on this computer. */
+const HERE: ServerFilePlaces = {
+	machineOf: () => 'local',
+	returnsOf: () => 0,
+	subscribe: () => () => undefined,
+};
+
 function openGit() {
 	const connection = new FakeConnection();
 	const port = new ServerFileSessionPort({
 		capabilities: ['files'],
 		connection,
-		machine: 'local',
+		places: HERE,
 		remote: false,
 		session: null,
 	});

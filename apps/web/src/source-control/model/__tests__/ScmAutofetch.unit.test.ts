@@ -56,7 +56,7 @@ function windowOver(values: Partial<SettingValues> = {}) {
 	const stored = new Map<string, string>();
 	const storage: FileRecordStorage = {
 		getItem: (key) => stored.get(key) ?? null,
-		scope: { machine: 'local', session: 'default' },
+		scopeOf: () => ({ machine: 'local', session: 'default' }),
 		setItem: (key, value) => void stored.set(key, value),
 	};
 	const questions: Question[] = [];

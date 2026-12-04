@@ -21,6 +21,7 @@ export {
 	stopServerSession,
 	workspaceLaunchAction,
 	type ServerMachineRelease,
+	type ServerMachineReturns,
 	type ServerMachineTerminals,
 } from './server-workbench';
 export { ProjectedTerminalSurface } from './projected-terminal-surface';

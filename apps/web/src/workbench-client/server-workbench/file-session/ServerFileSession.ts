@@ -33,6 +33,8 @@ type FileListRequest = Parameters<FileTreePort['list']>[0];
 
 /** One grant the session asked for, which the Server counts while it holds it. */
 interface GrantRecord {
+	/** The Workspace's files moved to another machine since, so the grant is of a file it left. */
+	moved: boolean;
 	/** The person let it go while it was being asked for; it is released once it lands. */
 	released: boolean;
 	readonly source: FileGrantSource;
@@ -43,12 +45,15 @@ interface GrantRecord {
 interface ServerFileSessionOptions {
 	readonly capabilities: ReadonlySet<FileCapability>;
 	readonly channel: ServerFileChannel;
+	/** The machine that holds the Workspace's files as the session opens. */
 	readonly machine: string;
 	/** The session closed, so its port forgets it. */
 	readonly onClosed: () => void;
-	readonly remote: boolean;
 	readonly workspaceId: string;
 }
+
+/** How the Server names this computer among the machines that hold a Workspace's files. */
+const THIS_COMPUTER = 'local';
 
 /** The paths `fs.stat` takes in one call, by the backend's bound. */
 const PATHS_PER_STAT = 256;
@@ -59,6 +64,12 @@ const PATHS_PER_STAT = 256;
  * is still undone: a folder its listing loaded is released and a file it granted is ungranted. The
  * Server counts each grant, so this keeps one record per grant and ungrants each once; when the file
  * service restarts, which drops them, it grants them again once the service answers.
+ *
+ * The Server sends each request to the service of the machine that holds the Workspace's files now,
+ * and a stream stays with the service it opened on, so the session follows the Workspace: when its
+ * files move to another machine, its streams open again there, each follower getting a gap and that
+ * machine's snapshot, and the grants and folders the machine it left held for it end with the
+ * connection there. Requests already sent finish where they went.
  */
 export class ServerFileSession implements FileWorkspaceSession, ServerFileServiceFollower {
 	readonly capabilities: ReadonlySet<FileCapability>;
@@ -66,10 +77,8 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 	readonly git: ServerGitPort;
 	readonly grants: FileGrantPort;
 	readonly history: ServerLocalHistory;
-	readonly machine: string;
 	readonly mutations: FileMutationPort;
 	readonly pickers: FilePickerPort;
-	readonly remote: boolean;
 	readonly search: FileSearchPort;
 	readonly transfers: FileTransferPort;
 	readonly tree: FileTreePort;
@@ -79,6 +88,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 	#closed = false;
 	/** Every grant asked for and not yet given back, by path as it was granted. */
 	readonly #granted = new Map<string, GrantRecord[]>();
+	#machine: string;
 	/** Folders this session holds loaded. */
 	readonly #loaded = new Set<string>();
 	readonly #onClosed: () => void;
@@ -94,7 +104,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 			this.#run(signal, run),
 		);
 		this.history = history;
-		this.machine = options.machine;
+		this.#machine = options.machine;
 		this.mutations = new ServerFileMutations(
 			options.channel,
 			options.workspaceId,
@@ -104,7 +114,6 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		this.pickers = new ServerFilePickers(options.channel, options.workspaceId, (signal, run) =>
 			this.#run(signal, run),
 		);
-		this.remote = options.remote;
 		this.search = new ServerFileSearch(options.channel, options.workspaceId, (signal, run) =>
 			this.#run(signal, run),
 		);
@@ -167,6 +176,16 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		this.#unfollow = options.channel.follow(this);
 	}
 
+	/** The machine that holds the Workspace's files now, as the Server names it. */
+	get machine(): string {
+		return this.#machine;
+	}
+
+	/** That machine is another computer. */
+	get remote(): boolean {
+		return this.#machine !== THIS_COMPUTER;
+	}
+
 	subscribe(listener: (event: FileRootEvent) => void): () => void {
 		return this.#root.subscribe(listener);
 	}
@@ -179,10 +198,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		this.#root.close();
 		this.git.close();
 		this.history.close();
-		const { loads } = this.#channel;
-		for (const folder of this.#loaded) loads.drop(this.workspaceId, folder);
-		this.#loaded.clear();
-		this.#wanted.clear();
+		this.#releaseFolders();
 		const held: string[] = [];
 		for (const [path, records] of this.#granted) {
 			for (const record of records) {
@@ -194,6 +210,30 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		this.#granted.clear();
 		this.#sendUngrant(held);
 		this.#onClosed();
+	}
+
+	/**
+	 * Follows the Workspace to `machine`, which holds its files now. The grants its files had on the
+	 * machine it left are of files there, so none is asked for again, and none is given back where
+	 * the Server would send it, to the new machine's service, which may hold one of the same path.
+	 */
+	move(machine: string): void {
+		if (this.#closed || machine === this.#machine) return;
+		this.#machine = machine;
+		this.#releaseFolders();
+		for (const records of this.#granted.values()) {
+			for (const record of records) record.moved = true;
+		}
+		this.#granted.clear();
+		this.#root.restart();
+		this.git.moved();
+	}
+
+	/** The Workspace's machine connected again, so the streams it lost open again at once. */
+	retry(): void {
+		if (this.#closed) return;
+		this.#root.retry();
+		this.git.retry();
 	}
 
 	ended(): void {
@@ -266,6 +306,14 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		return result;
 	}
 
+	/** Gives back every folder the session holds loaded, and forgets the listings it waits for. */
+	#releaseFolders(): void {
+		const { loads } = this.#channel;
+		for (const folder of this.#loaded) loads.drop(this.workspaceId, folder);
+		this.#loaded.clear();
+		this.#wanted.clear();
+	}
+
 	#release(paths: readonly string[]): void {
 		for (const path of paths) {
 			this.#wanted.delete(path);
@@ -313,7 +361,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		signal: AbortSignal,
 	): Promise<FileResult<FileEntry | null>> {
 		if (this.#closed || signal.aborted) return Promise.resolve(CANCELLED);
-		const record: GrantRecord = { released: false, source, state: 'pending' };
+		const record: GrantRecord = { moved: false, released: false, source, state: 'pending' };
 		let records = this.#granted.get(path);
 		if (records === undefined) {
 			records = [];
@@ -367,6 +415,8 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 			(answer) => FILES_OPERATIONS['fs.grant'].decode(answer),
 			{ signal },
 		);
+		// A grant of a file on the machine the Workspace left stays there until the connection ends.
+		if (record.moved) return result;
 		if (result.kind === 'ok') {
 			if (record.released || this.#closed) {
 				this.#forget(path, record);

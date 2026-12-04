@@ -84,6 +84,8 @@ interface UseWorkbenchFileSavesOptions {
 	readonly isGone: (workspaceId: string) => boolean;
 	/** Desktop's ways into this computer, whose Save As dialog chooses a file of a local Worker. */
 	readonly localFileHost: DesktopLocalFileHost | null;
+	/** The machine that holds a Workspace's files now, or held a gone one's last. */
+	readonly machineOf: (workspaceId: string) => string;
 	/** Takes a file's tabs along as a Save As renames it. */
 	readonly moved: FileSaveAsContext['moved'];
 	readonly notifications: Pick<WorkbenchNotificationQueue, 'notify'>;
@@ -153,6 +155,7 @@ export function useWorkbenchFileSaves({
 	contentsOf,
 	isGone,
 	localFileHost,
+	machineOf,
 	moved,
 	notifications,
 	openFile,
@@ -167,12 +170,17 @@ export function useWorkbenchFileSaves({
 }: UseWorkbenchFileSavesOptions): WorkbenchFileSavesView {
 	const intl = useOrchbeeIntl();
 	/**
-	 * The Workspace whose file session asks for a file and writes it: its own, or once it is gone another
-	 * of the same Session, whose machine is the same, since a gone Workspace admits no file any more.
+	 * The Workspace whose file session asks for a file and writes it: its own, or once it is gone
+	 * another of the Session whose files are on the same machine, since a gone Workspace admits no
+	 * file any more; without one, its own, which the Server refuses.
 	 */
-	const servingWorkspace = useMemoizedFn((id: string): string =>
-		isGone(id) ? (workspaceId ?? [...workspaceIds][0] ?? id) : id,
-	);
+	const servingWorkspace = useMemoizedFn((id: string): string => {
+		if (!isGone(id)) return id;
+		const machine = machineOf(id);
+		const serves = (other: string): boolean => machineOf(other) === machine;
+		if (workspaceId !== null && serves(workspaceId)) return workspaceId;
+		return [...workspaceIds].find(serves) ?? id;
+	});
 	/**
 	 * The file on disk beside its text in Orchbee, opened pinned with the keys, as VS Code opens the
 	 * diffs of its save conflict and of Compare with Saved.

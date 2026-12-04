@@ -7,8 +7,12 @@ export type {
 	ServerClientViewSample,
 } from './ServerClientView';
 export { ServerConfiguredCommands } from './ServerConfiguredCommands';
-export { loadServerFileSessions } from './file-session';
-export type { OpenServerFileSessions, ServerFileSessionOptions } from './file-session';
+export { createServerFilePlaces, loadServerFileSessions } from './file-session';
+export type {
+	OpenServerFileSessions,
+	ServerFileSessionOptions,
+	ServerMachineReturns,
+} from './file-session';
 export type {
 	ServerConfiguredCommandReply,
 	ServerConfiguredCommandSource,

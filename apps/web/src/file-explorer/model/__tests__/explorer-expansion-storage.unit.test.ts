@@ -19,7 +19,7 @@ function memoryStorage(initial: string | null = null): {
 	return {
 		storage: {
 			getItem: (key) => (key === KEY ? stored : null),
-			scope: SCOPE,
+			scopeOf: () => SCOPE,
 			setItem: (key, value) => {
 				if (key === KEY) stored = value;
 			},
@@ -58,7 +58,7 @@ describe('Explorer expansion storage', () => {
 			getItem: (): string | null => {
 				throw new Error('Storage is unavailable');
 			},
-			scope: SCOPE,
+			scopeOf: () => SCOPE,
 			setItem: (): void => {
 				throw new Error('Quota exceeded');
 			},

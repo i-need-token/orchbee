@@ -2,7 +2,6 @@ import type { FileContentPort } from './file-content-port';
 import type { FileGrantPort } from './file-grant-port';
 import type { FileMutationPort } from './file-mutation-port';
 import type { FilePickerPort } from './file-picker-port';
-import type { FileSessionScope } from './file-record-storage';
 import type { FilePathRules } from './file-resource';
 import type { FileSearchPort } from './file-search-port';
 import type { FileTransferPort } from './file-transfer-port';
@@ -67,13 +66,16 @@ export interface FileWorkspaceSession {
 	readonly grants: FileGrantPort;
 	/** The versions Local History keeps of the Workspace's files; only with `files-history`. */
 	readonly history: LocalHistoryPort;
-	/** The machine that holds the Workspace's Directory, as the Server names it. */
+	/**
+	 * The machine that holds the Workspace's Directory now, as the Server names it, `local` for this
+	 * computer; the session follows the Workspace to another machine.
+	 */
 	readonly machine: string;
 	readonly mutations: FileMutationPort;
 	/** Save As's pickers, which browse the whole machine; only with `files-edit`. */
 	readonly pickers: FilePickerPort;
 	/**
-	 * That machine is another computer, a saved machine the hub reaches, as a VS Code remote window
+	 * That machine is another computer, a saved machine the hub reaches, as a VS Code remote window's
 	 * is; such a file asks before it opens past a smaller size.
 	 */
 	readonly remote: boolean;
@@ -94,10 +96,16 @@ export interface FileSessionPort {
 	/** What every session it opens offers. */
 	readonly capabilities: ReadonlySet<FileCapability>;
 	/**
-	 * Whose Workspaces they are, which what this device keeps of one between runs goes by; null where
-	 * the Client cannot name the Session, and keeps nothing.
+	 * The Session whose Workspaces they are, by its name in lower case, as letter case does not tell
+	 * Sessions apart; what this device keeps of a Workspace between runs goes by it and the
+	 * Workspace's machine. Null where the Client cannot name the Session, and keeps nothing.
 	 */
-	readonly scope: FileSessionScope | null;
+	readonly session: string | null;
+	/**
+	 * The machine that holds a Workspace's files now, as the Server names it, `local` for this
+	 * computer; the Workspace's session follows them there.
+	 */
+	machineOf(workspaceId: string): string;
 	/** Opens a session; the backend starts nothing until its first request or subscription. */
 	open(workspaceId: string): FileWorkspaceSession;
 }

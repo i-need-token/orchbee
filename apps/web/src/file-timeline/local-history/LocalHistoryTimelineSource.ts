@@ -4,7 +4,6 @@ import { createElement } from 'react';
 import { FILE_OVERLAY_ACTION_IDS } from '../../file-overlay';
 import {
 	filePathKey,
-	readFilePathRules,
 	type FilePathRules,
 	type FileResource,
 	type FileWorkspaceSession,
@@ -52,7 +51,10 @@ export class LocalHistoryTimelineSource implements TimelineSource {
 	readonly title = fileTimelineMessages.localHistory;
 	readonly workspace = false;
 	readonly #options: LocalHistoryTimelineSourceOptions;
-	/** The machine's path rules, which say whose path changed; null until they arrive. */
+	/**
+	 * The path rules of the machine that holds the Workspace's files, which say whose path changed;
+	 * null until they arrive, and again while the session follows the files to another machine.
+	 */
 	#rules: FilePathRules | null = null;
 	/** The entries behind the items, which the commands for several items take. */
 	readonly #versions = new WeakMap<TimelineItem, LocalHistoryVersion>();
@@ -80,17 +82,16 @@ export class LocalHistoryTimelineSource implements TimelineSource {
 
 	readonly subscribe = (listener: (change: TimelineChange) => void): (() => void) => {
 		const { session } = this.#options;
-		const ended = new AbortController();
-		if (this.#rules === null) {
-			void readFilePathRules(session, ended.signal).then((rules) => {
-				this.#rules ??= rules;
-			});
-		}
+		// Each snapshot gives the rules of the machine the session serves the Workspace's files from.
+		const unfollow = session.subscribe((event) => {
+			if (event.kind === 'snapshot') this.#rules = event.rules;
+			else if (event.kind === 'gap') this.#rules = null;
+		});
 		const unsubscribe = session.history.subscribe((path) =>
 			listener({ kind: 'items', resource: this.#resource(path) }),
 		);
 		return () => {
-			ended.abort();
+			unfollow();
 			unsubscribe();
 		};
 	};

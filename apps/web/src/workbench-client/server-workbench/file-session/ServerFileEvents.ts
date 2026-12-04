@@ -22,11 +22,16 @@ interface EventsAttempt {
 	readonly abort: AbortController;
 	finished: boolean;
 	release: (() => void) | null;
+	/** A snapshot arrived, so a process served the stream. */
+	served: boolean;
 	subscription: ServerSubscription | null;
 }
 
 /** Why the stream stopped opening again: for good, or until the service answers again. */
 type EventsStop = 'final' | 'until-served';
+
+/** What a served stream's stop says of the process that served it, as an unanswered call hears. */
+const PROCESS_ENDED: FileError = { code: 'unavailable', reason: 'restarting' };
 
 /** Pauses before the stream opens again after it was lost; the last one repeats. */
 const REOPEN_PAUSES_MILLISECONDS = [1000, 2000, 5000, 10_000, 30_000] as const;
@@ -58,9 +63,11 @@ function afterFailure(error: FileError): EventsStop | 'reopen' {
 /**
  * The life of one Events subscription of a session, whatever its notices say: it opens once asked,
  * holds a stream of the connection's budget while open, and when it is lost opens again after a
- * pause while the service may recover by itself; otherwise it stops until it is asked again or,
- * after the service crashed repeatedly, until the service answers again. The connection's end
- * stops it for good. Its reader keeps what the notices say and tells its followers.
+ * pause while the service may recover by itself, as it does once the process that served it ended:
+ * the Server stops the subscriptions of a process whose link ends, a crash's or a machine's that
+ * went away, and starts another on demand. Otherwise it stops until it is asked again or, after the
+ * service crashed repeatedly, until the service answers again. The connection's end stops it for
+ * good. Its reader keeps what the notices say and tells its followers.
  */
 export class ServerFileEvents {
 	#attempt: EventsAttempt | null = null;
@@ -105,6 +112,30 @@ export class ServerFileEvents {
 		this.#start();
 	}
 
+	/**
+	 * Opens a lost or stopped stream again at once, without waiting out a pause, as when the machine
+	 * that serves it connects again; an open stream stays as it is.
+	 */
+	retry(): void {
+		if (!this.live || !this.#wanted || this.#attempt !== null) return;
+		this.#halt();
+		this.#stop = null;
+		this.#pauses = 0;
+		this.#start();
+	}
+
+	/**
+	 * Opens the stream over again at once, as for a Workspace whose files moved to another machine,
+	 * which only a new subscription reaches: nothing the open one delivered holds any longer.
+	 */
+	restart(): void {
+		if (!this.live || !this.#wanted) return;
+		this.#halt();
+		this.#stop = null;
+		this.#pauses = 0;
+		this.#start();
+	}
+
 	/** The connection ended: the reader learns that records were lost, and nothing opens again. */
 	end(): void {
 		if (this.#ended) return;
@@ -125,6 +156,7 @@ export class ServerFileEvents {
 			abort: new AbortController(),
 			finished: false,
 			release: null,
+			served: false,
 			subscription: null,
 		};
 		this.#attempt = attempt;
@@ -170,6 +202,7 @@ export class ServerFileEvents {
 			return;
 		}
 		if (!this.#reader.notice(kind, record) || kind !== 'snapshot') return;
+		attempt.served = true;
 		this.#pauses = 0;
 		this.#channel.answered(null);
 	}
@@ -177,8 +210,14 @@ export class ServerFileEvents {
 	#closedBy(attempt: EventsAttempt, reason: string): void {
 		if (attempt !== this.#attempt || attempt.finished) return;
 		// A Server that lacks the stream, refuses its request or is stopping will not serve it later.
-		const final = reason === 'invalid-request' || reason === 'stopping' || reason === 'unsupported';
+		// A stream it served stops too when the link to the process that served it ends, and a new
+		// request starts another process; a Server that is stopping refuses that one at once.
+		const ended = reason === 'stopping' && attempt.served;
+		const final =
+			reason === 'invalid-request' || reason === 'unsupported' || (reason === 'stopping' && !ended);
 		this.#finish(attempt, final ? 'final' : 'reopen');
+		// The grants that process held ended with it.
+		if (ended) this.#channel.answered(PROCESS_ENDED);
 	}
 
 	#finish(attempt: EventsAttempt, next: EventsStop | 'reopen'): void {

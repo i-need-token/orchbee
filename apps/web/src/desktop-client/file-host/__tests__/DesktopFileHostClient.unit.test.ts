@@ -17,7 +17,7 @@ function createClient() {
 	const client = new DesktopFileHostClient(port as unknown as MessagePort, 'windows', () =>
 		Promise.resolve(null),
 	);
-	const { edits, quit } = client.portFor(null);
+	const { edits, quit } = client.port;
 	return {
 		client,
 		edits,
@@ -29,9 +29,15 @@ function createClient() {
 	};
 }
 
-/** A held edit of a Workspace, as its File Bar gives it. */
-function held(edit: string, workspaceId: string): DesktopHeldEdit {
-	return { edit, name: `${edit}.txt`, workspaceId, workspaceName: workspaceId.toUpperCase() };
+/** A held edit of a Workspace's file on a machine, as its File Bar gives it. */
+function held(edit: string, workspaceId: string, machine = 'local'): DesktopHeldEdit {
+	return {
+		edit,
+		machine,
+		name: `${edit}.txt`,
+		workspaceId,
+		workspaceName: workspaceId.toUpperCase(),
+	};
 }
 
 const REQUESTED = { reloadId: 1, type: 'desktop-file-host-reload-requested' };
@@ -50,8 +56,10 @@ describe('DesktopFileHostClient', () => {
 		expect(first.edits.waiting()).toEqual([]);
 		withdraw();
 		expect(heard).toHaveBeenCalledOnce();
-		expect(first.edits.take('a')).toEqual(['one']);
-		expect(first.edits.waiting()).toEqual([{ workspaceId: 'b', workspaceName: 'B' }]);
+		expect(first.edits.take('a', 'local')).toEqual(['one']);
+		expect(first.edits.waiting()).toEqual([
+			{ machine: 'local', workspaceId: 'b', workspaceName: 'B' },
+		]);
 
 		first.edits.hold(() => [held('one again', 'a')]);
 		first.client.leaveEdits();
@@ -67,17 +75,21 @@ describe('DesktopFileHostClient', () => {
 			type: 'desktop-file-host-edits-returned',
 		});
 		expect(next.messages).toEqual([{ type: 'desktop-file-host-edits-taken' }]);
-		expect([next.edits.take('a'), next.edits.take('b')]).toEqual([['one again'], ['two']]);
+		expect([next.edits.take('a', 'local'), next.edits.take('b', 'local')]).toEqual([
+			['one again'],
+			['two'],
+		]);
 		// What its File Bars took and hold no more is not left again.
 		next.client.leaveEdits();
 		expect(next.messages.at(-1)).toEqual({ edits: null, type: 'desktop-file-host-edits-left' });
 	});
 
-	it('keeps one machine’s edits from the Workspace another machine names alike, over a reload too', () => {
+	it('keeps the edits of a Workspace’s files on one machine from its files on another, over a reload too', () => {
+		const machine = '00112233445566778899aabbccddeeff';
 		const first = createClient();
-		first.client.portFor('machine').edits.hold(() => [held('theirs', 'a')])();
-		expect(first.edits.waiting()).toEqual([]);
-		expect(first.edits.take('a')).toEqual([]);
+		first.edits.hold(() => [held('there', 'a', machine)])();
+		expect(first.edits.waiting()).toEqual([{ machine, workspaceId: 'a', workspaceName: 'A' }]);
+		expect(first.edits.take('a', 'local')).toEqual([]);
 
 		first.client.leaveEdits();
 		const next = createClient();
@@ -85,8 +97,8 @@ describe('DesktopFileHostClient', () => {
 			edits: (first.messages.at(-1) as { readonly edits: string }).edits,
 			type: 'desktop-file-host-edits-returned',
 		});
-		expect(next.edits.take('a')).toEqual([]);
-		expect(next.client.portFor('machine').edits.take('a')).toEqual(['theirs']);
+		expect(next.edits.take('a', 'local')).toEqual([]);
+		expect(next.edits.take('a', machine)).toEqual(['there']);
 	});
 
 	it('asks about what a quit leaves, and answers under the quit’s number', async () => {

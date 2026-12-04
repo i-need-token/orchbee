@@ -63,6 +63,9 @@ import { WorkbenchGitSessions } from './WorkbenchGitSessions';
 import { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
 import { WorkbenchTerminalSelections } from './WorkbenchTerminalSelections';
 
+/** How the Server names this computer among the machines that hold a Workspace's files. */
+const THIS_COMPUTER = 'local';
+
 /**
  * Everything of the File Bar a Workbench shows: the File Bar itself, each Workspace's file overlay
  * and its editors, the file sessions they share with terminal file links and Quick Open, drops of
@@ -105,13 +108,20 @@ export function useWorkbenchFileBarHost({
 		[fileSessionPort],
 	);
 	const gitSessions = React.useMemo(() => new WorkbenchGitSessions(sessions), [sessions]);
-	// What the device keeps of a Workspace goes by the Session and the machine that hold it.
+	// The machine that holds a Workspace's files now, which its file session follows.
+	const machineOf = useMemoizedFn(
+		(id: string): string => fileSessionPort?.machineOf(id) ?? THIS_COMPUTER,
+	);
+	// What the device keeps of a Workspace goes by its Session and the machine that holds its files
+	// now, which a Workspace that changes machine changes with it.
 	const recordStorage = React.useMemo<FileRecordStorage | undefined>(() => {
-		const scope = fileSessionPort?.scope ?? null;
-		if (layoutStorage === undefined || scope === null) return undefined;
+		const session = fileSessionPort?.session ?? null;
+		if (fileSessionPort === undefined || layoutStorage === undefined || session === null) {
+			return undefined;
+		}
 		return {
 			getItem: (key) => layoutStorage.getItem(key),
-			scope,
+			scopeOf: (id) => ({ machine: fileSessionPort.machineOf(id), session }),
 			setItem: (key, value) => layoutStorage.setItem(key, value),
 		};
 	}, [fileSessionPort, layoutStorage]);
@@ -439,6 +449,7 @@ export function useWorkbenchFileBarHost({
 		contentsOf: contentsIn,
 		isGone,
 		localFileHost,
+		machineOf,
 		moved: fileOperations.tabs.moved,
 		notifications,
 		openFile: fileOverlay.openFile,
@@ -494,6 +505,7 @@ export function useWorkbenchFileBarHost({
 		contentsOf,
 		edits: heldEdits,
 		goneWorkspaces,
+		machineOf,
 		startContents: fileTabContents.of,
 		unsavedTabs: fileOverlay.unsavedTabs,
 		workspaceTabs: tabsOf,

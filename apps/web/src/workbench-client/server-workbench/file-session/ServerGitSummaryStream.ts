@@ -52,6 +52,14 @@ export class ServerGitSummaryStream {
 		this.#events.served();
 	}
 
+	retry(): void {
+		this.#events.retry();
+	}
+
+	restart(): void {
+		this.#events.restart();
+	}
+
 	end(): void {
 		this.#events.end();
 	}

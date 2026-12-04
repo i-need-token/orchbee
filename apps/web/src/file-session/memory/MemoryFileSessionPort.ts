@@ -125,7 +125,8 @@ export class MemoryFileSessionPort implements FileSessionPort {
 	public readonly capabilities: ReadonlySet<FileCapability>;
 	public readonly git: MemoryGit;
 	public readonly mutations: MemoryMutations;
-	public readonly scope = null;
+	/** Tests name no Session, so nothing of a Workspace is kept between runs. */
+	public readonly session = null;
 	private readonly transfers: MemoryTransfers;
 	private readonly admitted: MemoryGrant[] = [];
 	private readonly answering: MemoryAnswering;
@@ -309,6 +310,10 @@ export class MemoryFileSessionPort implements FileSessionPort {
 			for (const stream of session.rootStreams) this.startRoot(stream, session.workspaceId);
 		}
 		this.git.reconnect(this.sessions);
+	}
+
+	public machineOf(): string {
+		return this.machine;
 	}
 
 	public open(workspaceId: string): FileWorkspaceSession {

@@ -323,7 +323,7 @@ describe('the old Git warnings', () => {
 		const stored = new Map<string, string>();
 		const storage: FileRecordStorage = {
 			getItem: (key) => stored.get(key) ?? null,
-			scope: { machine: 'local', session: 'default' },
+			scopeOf: () => ({ machine: 'local', session: 'default' }),
 			setItem: (key, value) => void stored.set(key, value),
 		};
 		const old = summary({ git: { state: 'ok', version: '2.26.2.windows.1' } });

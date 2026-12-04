@@ -10,7 +10,7 @@ import type {
 	FileTransferPort,
 	FileWorkspaceSession,
 } from '../../../../file-session';
-import { ServerFileSessionPort } from '../ServerFileSessionPort';
+import { ServerFileSessionPort, type ServerFilePlaces } from '../ServerFileSessionPort';
 import type { ServerFileConnection } from '../server-file-exchange';
 
 type ExportTarget = Parameters<FileTransferPort['export']>[0]['target'];
@@ -331,11 +331,18 @@ function exporting(
 	return { done, leftOut };
 }
 
+/** The Workspace's files stay on this computer. */
+const HERE: ServerFilePlaces = {
+	machineOf: () => 'local',
+	returnsOf: () => 0,
+	subscribe: () => () => undefined,
+};
+
 function openSession(connection: ServerFileConnection): FileWorkspaceSession {
 	return new ServerFileSessionPort({
 		capabilities: ['files', 'files-edit'],
 		connection,
-		machine: 'local',
+		places: HERE,
 		remote: true,
 		session: null,
 	}).open(WORKSPACE);

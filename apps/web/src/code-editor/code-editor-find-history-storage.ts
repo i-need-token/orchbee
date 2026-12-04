@@ -4,6 +4,7 @@ import {
 	FILE_RECORD_WORKSPACE_SHAPE,
 	fileRecordWorkspace,
 	isFileRecordOf,
+	isFileRecordOfWorkspace,
 	type FileRecordStorage,
 } from '../file-session';
 import {
@@ -142,7 +143,8 @@ export function forgetCodeEditorFindHistory(
 	if (storage === undefined || workspaceIds.length === 0) return;
 	const stored = readStored(storage);
 	const kept = stored.filter(
-		(entry) => !workspaceIds.some((workspaceId) => isFileRecordOf(storage, workspaceId, entry)),
+		(entry) =>
+			!workspaceIds.some((workspaceId) => isFileRecordOfWorkspace(storage, workspaceId, entry)),
 	);
 	if (kept.length < stored.length) writeStored(storage, kept);
 }

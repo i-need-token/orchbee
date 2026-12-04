@@ -17,8 +17,9 @@ export {
 	FILE_RECORD_WORKSPACE_SHAPE,
 	fileRecordWorkspace,
 	isFileRecordOf,
+	isFileRecordOfWorkspace,
 } from './file-record-storage';
-export type { FileRecordStorage, FileSessionScope } from './file-record-storage';
+export type { FileRecordStorage } from './file-record-storage';
 export { fileRequestId } from './fileRequestId';
 export { isExcludedByDefault } from './isExcludedByDefault';
 export { readFilePathRules } from './readFilePathRules';

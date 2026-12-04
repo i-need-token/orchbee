@@ -79,6 +79,16 @@ export class ServerFileRootStream {
 		this.#events.served();
 	}
 
+	/** The machine that serves the stream connected again, so a lost one opens again at once. */
+	retry(): void {
+		this.#events.retry();
+	}
+
+	/** The Workspace's files moved to another machine, whose root a new subscription follows. */
+	restart(): void {
+		this.#events.restart();
+	}
+
 	/** The connection ended: followers learn that records were lost, and nothing opens again. */
 	end(): void {
 		this.#events.end();

@@ -68,7 +68,11 @@ import {
 	type ServerWorkbenchRuntime,
 } from '../../workbench-client';
 import { bindDesktopBackgroundStatus, DesktopBackgroundStatusClient } from '../background-status';
-import { DesktopMachinesClient, machinesReleasingSession } from '../machines';
+import {
+	DesktopMachineReturns,
+	DesktopMachinesClient,
+	machinesReleasingSession,
+} from '../machines';
 import { DesktopWindowUpdateClient } from '../window-update';
 import { DesktopWorkbench } from '../desktop-workbench';
 import { receiveDesktopFileDrops } from '../file-drop';
@@ -83,7 +87,6 @@ import { forwardDesktopWindowFaults } from '../window-fault';
 import { DesktopBackgroundStatusSource } from './DesktopBackgroundStatusSource';
 import { DesktopWorkbenchSurfaces } from './DesktopWorkbenchSurfaces';
 import { MessagePortServerCarrier } from './MessagePortServerCarrier';
-import { LOCAL_MACHINE } from './local-machine';
 
 type DocumentElement = Pick<HTMLElement, 'dataset' | 'dir' | 'lang'>;
 
@@ -485,9 +488,9 @@ async function run(
 		fileSessions: serverSessionServes(bootstrap.negotiatedCapabilities, 'open-file-sessions')
 			? {
 					capabilities: bootstrap.negotiatedCapabilities ?? [],
-					machine: LOCAL_MACHINE,
 					open: openFileSessions,
 					remote: false,
+					returns: new DesktopMachineReturns(machines),
 					session: bootstrap.sessionName,
 				}
 			: undefined,
@@ -594,7 +597,7 @@ async function run(
 					agentNameSource: shown.agentNameSource,
 					agentObservationSource: shown.agentObservationSource,
 					authority: shown.authority,
-					desktopFileHost: fileHost.portFor(null),
+					desktopFileHost: fileHost.port,
 					fileSessionPort: shown.fileSessionPort,
 					otherMachines,
 					projectFolderAcquisition,

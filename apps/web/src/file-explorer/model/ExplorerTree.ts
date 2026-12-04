@@ -226,7 +226,7 @@ export class ExplorerTree implements ExplorerFindTree {
 	/** The shown tree whose expanded folders changed, saved once its operation's events are through. */
 	#expansionChanged: RootTree | null = null;
 	readonly #listeners = new Set<() => void>();
-	/** Created with the first snapshot, which gives the machine's path rules. */
+	/** Created with a machine's first snapshot, which gives its path rules. */
 	#listings: ExplorerListings | null = null;
 	readonly #locale: OrchbeeLocale;
 	readonly #memory: ExplorerViewMemory;
@@ -241,8 +241,13 @@ export class ExplorerTree implements ExplorerFindTree {
 	readonly #reportUnreadable: (name: string, error: FileError) => void;
 	/** Whether the Explorer has shown its root's tree, an error or no directory since it opened. */
 	#settled = false;
-	/** The first snapshot's: a session stays on one machine, so they hold for its listings. */
+	/**
+	 * The machine's first snapshot's, which hold for its listings until the session follows the
+	 * Workspace's files to another machine.
+	 */
 	#rules: FilePathRules | null = null;
+	/** The machine whose files the listings and the trees are of; null before the first event. */
+	#machine: string | null = null;
 	readonly #session: FileWorkspaceSession;
 	/** Records were lost, so the next snapshot lists every loaded folder again. */
 	#stale = false;
@@ -606,15 +611,12 @@ export class ExplorerTree implements ExplorerFindTree {
 		switch (event.kind) {
 			case 'gap':
 				this.#stale = true;
+				this.#followMachine();
 				return;
 			case 'snapshot': {
+				this.#followMachine();
 				const rules = (this.#rules ??= event.rules);
-				const listings = (this.#listings ??= new ExplorerListings({
-					locale: this.#locale,
-					onBusy: (busy) => this.#noteBusy(busy),
-					rules,
-					tree: this.#session.tree,
-				}));
+				const listings = this.#listings ?? this.#list(rules);
 				const stale = this.#stale;
 				this.#stale = false;
 				// The records that were lost may include changes to any loaded folder.
@@ -811,6 +813,40 @@ export class ExplorerTree implements ExplorerFindTree {
 		if (pending === null) return;
 		this.#pending = null;
 		this.#discard(pending, this.#current);
+	}
+
+	/** The listings of the machine that holds the Workspace's files, under its path rules. */
+	#list(rules: FilePathRules): ExplorerListings {
+		const listings: ExplorerListings = new ExplorerListings({
+			locale: this.#locale,
+			// A listing still running on a machine the files left shows no progress.
+			onBusy: (busy) => {
+				if (this.#listings === listings) this.#noteBusy(busy);
+			},
+			rules,
+			tree: this.#session.tree,
+		});
+		this.#listings = listings;
+		return listings;
+	}
+
+	/**
+	 * Lets go of the trees and listings of a machine the Workspace's files left, which name nothing on
+	 * the machine that holds them now, whose tree takes their place as it opens.
+	 */
+	#followMachine(): void {
+		const { machine } = this.#session;
+		const left = this.#machine;
+		this.#machine = machine;
+		if (left === null || left === machine) return;
+		this.#cancelPending();
+		this.#drop();
+		this.#listings?.releaseAll();
+		this.#listings = null;
+		this.#rules = null;
+		this.#stale = false;
+		this.#noteBusy(false);
+		this.#setState(LOADING);
 	}
 
 	#drop(): void {

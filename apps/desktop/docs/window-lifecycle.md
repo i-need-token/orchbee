@@ -223,8 +223,8 @@ or cancels it and changes nothing else.
 A reload keeps them instead, as VS Code's hot exit does, because the connection that could save them
 has often ended: as a document ends, its page leaves Main the text, cursor and scroll position of
 every unsaved tab over the file-host port, and the next document of the same Session takes them and
-shows each tab unsaved again, over what the disk holds by then; a saved machine's once it shows that
-machine. Main keeps them in memory alone, never on disk, until then or until the window closes, at
+shows each tab unsaved again, over what the disk holds by then; edits of files on a machine that no
+longer holds their Workspace's files wait for a document that finds them there. Main keeps them in memory alone, never on disk, until then or until the window closes, at
 most `DESKTOP_HELD_EDITS_MAXIMUM_LENGTH` (16 MiB) as the page encodes them. Main asks the page before a reload of its own. Edits that do not
 fit hold that reload back, and the disconnected status says so; the person's Reconnect then asks the
 question first.

@@ -20,7 +20,7 @@ function memoryStorage(initial: string | null = null): FileRecordStorage {
 	let stored = initial;
 	return {
 		getItem: (key) => (key === KEY ? stored : null),
-		scope: { machine: 'local', session: 'default' },
+		scopeOf: () => ({ machine: 'local', session: 'default' }),
 		setItem: (key, value) => {
 			if (key === KEY) stored = value;
 		},

@@ -10,7 +10,7 @@ function memoryStorage(): FileRecordStorage & { readonly values: Map<string, str
 	const values = new Map<string, string>();
 	return {
 		getItem: (key) => values.get(key) ?? null,
-		scope: { machine: 'local', session: 'default' },
+		scopeOf: () => ({ machine: 'local', session: 'default' }),
 		setItem: (key, value) => {
 			values.set(key, value);
 		},
@@ -89,7 +89,7 @@ describe('ScmCommitInputs', () => {
 		const inputs = new ScmCommitInputs(
 			{
 				getItem: () => '{"workspaces":[{"unknown":true}]}',
-				scope: { machine: 'local', session: 'default' },
+				scopeOf: () => ({ machine: 'local', session: 'default' }),
 				setItem: () => {
 					throw new Error('quota');
 				},

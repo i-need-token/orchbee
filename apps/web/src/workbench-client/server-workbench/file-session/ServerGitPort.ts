@@ -412,6 +412,24 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 		if (regained && this.#focused !== null && !this.#closed) this.#tellFocus(this.#focused);
 	}
 
+	/**
+	 * The Workspace's files moved to another machine: the streams follow them there, closing the
+	 * prompts of the machine it left, and that machine's service hears the focus.
+	 */
+	moved(): void {
+		if (this.#closed) return;
+		this.#summary.restart();
+		this.#relay.restart();
+		if (this.#focused !== null) this.#tellFocus(this.#focused);
+	}
+
+	/** The Workspace's machine connected again, so the streams it lost open again at once. */
+	retry(): void {
+		if (this.#closed) return;
+		this.#summary.retry();
+		this.#relay.retry();
+	}
+
 	#tellFocus(focused: boolean): void {
 		void this.#channel.request(
 			FILES_OPERATIONS['client.focus'].encode({

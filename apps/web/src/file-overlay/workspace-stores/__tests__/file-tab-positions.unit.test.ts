@@ -48,7 +48,7 @@ function viewStates() {
 function startRun(stored: Map<string, string>) {
 	const registry = new FileOverlayRegistry(true, {
 		getItem: (key) => stored.get(key) ?? null,
-		scope: { machine: 'local', session: 'default' },
+		scopeOf: () => ({ machine: 'local', session: 'default' }),
 		setItem: (key, value) => stored.set(key, value),
 	});
 	registry.retain(new Set([WORKSPACE]));

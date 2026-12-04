@@ -20,26 +20,20 @@ import { DesktopFileDownloadClient } from './DesktopFileDownloadClient';
 const HeldEditsSchema = z.array(
 	z.strictObject({
 		edit: z.unknown(),
-		machine: z.string().min(1).nullable(),
+		machine: z.string().min(1),
 		name: z.string(),
 		workspaceId: z.string().min(1),
 		workspaceName: z.string(),
 	}),
 );
 
-/** Unsaved edits of one machine's Session, null for this computer's: Workspace ids repeat between them. */
-interface MachineHeldEdit extends DesktopHeldEdit {
-	readonly machine: string | null;
-}
-
 /**
- * The page's end of the file-host port, where the File Bar asks Desktop for what only it does: a
- * Workbench of this computer's Session reaches this computer's file manager through it for the
- * Workspaces that run here, and downloads to this computer the files of those that run on another
- * machine, as one of another machine's Session does all of its. Either answers Desktop's question
- * about a quit through it, and leaves its unsaved edits to the File Bar that shows its machine next,
- * as after a reload. The page asks the same question before it leaves the Session, and before a
- * reload that cannot keep the edits.
+ * The page's end of the file-host port, where the File Bar asks Desktop for what only it does: it
+ * reaches this computer's file manager through it for the Workspaces that run here, and downloads to
+ * this computer the files of those that run on another machine. It answers Desktop's question about
+ * a quit through it, and leaves its unsaved edits to the File Bar that shows their Workspace next
+ * while its files are on the same machine, as after a reload. The page asks the same question before
+ * it leaves the Session, and before a reload that cannot keep the edits.
  */
 export class DesktopFileHostClient {
 	/** Edits hold a reload back, which the disconnected status says; its functions keep their identity. */
@@ -55,8 +49,8 @@ export class DesktopFileHostClient {
 	#asking = 0;
 	#disposed = false;
 	readonly #downloads = new DesktopFileDownloadClient((message) => this.#post(message));
-	/** Edits that wait for a File Bar of their machine. */
-	#edits: readonly MachineHeldEdit[] = [];
+	/** Edits that wait for a File Bar that shows their Workspace on their machine. */
+	#edits: readonly DesktopHeldEdit[] = [];
 	readonly #editsListeners = new Set<() => void>();
 	readonly #focusWindow = (): void => {
 		this.#post({ type: 'desktop-file-host-focus-requested' });
@@ -64,7 +58,7 @@ export class DesktopFileHostClient {
 	#heldBack = false;
 	readonly #heldBackListeners = new Set<() => void>();
 	/** What reads the edits each File Bar shows. */
-	readonly #holders = new Set<() => readonly MachineHeldEdit[]>();
+	readonly #holders = new Set<() => readonly DesktopHeldEdit[]>();
 	#lastSaveAsId = 0;
 	readonly #local: DesktopLocalFileHost;
 	readonly #port: MessagePort;
@@ -108,13 +102,13 @@ export class DesktopFileHostClient {
 		return this.#unsaved;
 	}
 
-	/** What a Workbench of this computer's Session, null, or of a saved machine's, may ask for. */
-	portFor(machine: string | null): DesktopFileHostPort {
+	/** What the window's Workbench may ask for. */
+	get port(): DesktopFileHostPort {
 		return {
 			downloads: this.#downloads,
-			edits: this.#editsOf(machine),
+			edits: this.#heldEdits,
 			focusWindow: this.#focusWindow,
-			local: machine === null ? this.#local : null,
+			local: this.#local,
 			quit: this.#quit,
 		};
 	}
@@ -157,49 +151,51 @@ export class DesktopFileHostClient {
 		this.#downloads.dispose();
 	}
 
-	/** The unsaved edits of one machine's Session, which no other machine's File Bar ever shows. */
-	#editsOf(machine: string | null): DesktopHeldEdits {
-		return {
-			hold: (read) => {
-				const reader = (): readonly MachineHeldEdit[] =>
-					read().map((held) => ({ ...held, machine }));
-				this.#holders.add(reader);
-				return () => {
-					if (this.#holders.delete(reader)) this.#keep(reader());
-				};
-			},
-			subscribe: (listener) => {
-				this.#editsListeners.add(listener);
-				return () => this.#editsListeners.delete(listener);
-			},
-			take: (workspaceId) => {
-				const taken = this.#edits.filter(
-					(held) => held.machine === machine && held.workspaceId === workspaceId,
-				);
-				this.#setEdits(this.#edits.filter((held) => !taken.includes(held)));
-				return taken.map(({ edit }) => edit);
-			},
-			waiting: () => {
-				const names = new Map<string, string>();
-				for (const held of this.#edits) {
-					if (held.machine === machine) names.set(held.workspaceId, held.workspaceName);
-				}
-				return [...names].map(([workspaceId, workspaceName]) => ({ workspaceId, workspaceName }));
-			},
-		};
-	}
+	/**
+	 * The unsaved edits each File Bar holds and those that wait, each with the machine of its file,
+	 * which only the File Bar of its Workspace on that machine ever shows.
+	 */
+	readonly #heldEdits: DesktopHeldEdits = {
+		hold: (read) => {
+			this.#holders.add(read);
+			return () => {
+				if (this.#holders.delete(read)) this.#keep(read());
+			};
+		},
+		subscribe: (listener) => {
+			this.#editsListeners.add(listener);
+			return () => this.#editsListeners.delete(listener);
+		},
+		take: (workspaceId, machine) => {
+			const taken = this.#edits.filter(
+				(held) => held.machine === machine && held.workspaceId === workspaceId,
+			);
+			this.#setEdits(this.#edits.filter((held) => !taken.includes(held)));
+			return taken.map(({ edit }) => edit);
+		},
+		waiting: () => {
+			const waiting = new Map<
+				string,
+				Pick<DesktopHeldEdit, 'machine' | 'workspaceId' | 'workspaceName'>
+			>();
+			for (const { machine, workspaceId, workspaceName } of this.#edits) {
+				waiting.set(`${workspaceId}\u0000${machine}`, { machine, workspaceId, workspaceName });
+			}
+			return [...waiting.values()];
+		},
+	};
 
 	/** Every edit the window's next document would show. */
-	#everyEdit(): readonly MachineHeldEdit[] {
+	#everyEdit(): readonly DesktopHeldEdit[] {
 		return [...this.#edits, ...[...this.#holders].flatMap((read) => read())];
 	}
 
 	/** Edits a File Bar left, or the window's last document did, wait for the next File Bar. */
-	#keep(edits: readonly MachineHeldEdit[]): void {
+	#keep(edits: readonly DesktopHeldEdit[]): void {
 		this.#setEdits([...this.#edits, ...edits]);
 	}
 
-	#setEdits(edits: readonly MachineHeldEdit[]): void {
+	#setEdits(edits: readonly DesktopHeldEdit[]): void {
 		if (edits.length === this.#edits.length) return;
 		this.#edits = edits;
 		for (const listener of this.#editsListeners) listener();
@@ -282,7 +278,7 @@ export class DesktopFileHostClient {
 }
 
 /** Edits as one document leaves them, every one that fits in what Main keeps; null without any. */
-function encodeEdits(edits: readonly MachineHeldEdit[]): string | null {
+function encodeEdits(edits: readonly DesktopHeldEdit[]): string | null {
 	const entries: string[] = [];
 	// The opening bracket; a comma or the closing bracket follows each entry.
 	let length = 1;
@@ -296,7 +292,7 @@ function encodeEdits(edits: readonly MachineHeldEdit[]): string | null {
 }
 
 /** The edits a document before this one left; none when it left what this one cannot read. */
-function decodeEdits(edits: string): readonly MachineHeldEdit[] {
+function decodeEdits(edits: string): readonly DesktopHeldEdit[] {
 	let value: unknown;
 	try {
 		value = JSON.parse(edits);

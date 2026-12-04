@@ -8,7 +8,8 @@ function recordingPort() {
 	const open: string[] = [];
 	const port: FileSessionPort = {
 		capabilities: new Set(),
-		scope: null,
+		machineOf: () => 'local',
+		session: null,
 		open: (workspaceId) => {
 			open.push(workspaceId);
 			const session: Pick<FileWorkspaceSession, 'close' | 'workspaceId'> = {

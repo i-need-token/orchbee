@@ -4,6 +4,7 @@ import {
 	FILE_RECORD_WORKSPACE_SHAPE,
 	fileRecordWorkspace,
 	isFileRecordOf,
+	isFileRecordOfWorkspace,
 	type FileRecordStorage,
 } from '../../file-session';
 import {
@@ -159,7 +160,8 @@ export function forgetQuickOpenHistory(
 	const stored = readStored(storage);
 	if (stored === null) return;
 	const kept = stored.workspaces.filter(
-		(entry) => !workspaceIds.some((workspaceId) => isFileRecordOf(storage, workspaceId, entry)),
+		(entry) =>
+			!workspaceIds.some((workspaceId) => isFileRecordOfWorkspace(storage, workspaceId, entry)),
 	);
 	if (kept.length < stored.workspaces.length) writeStored(storage, kept);
 }

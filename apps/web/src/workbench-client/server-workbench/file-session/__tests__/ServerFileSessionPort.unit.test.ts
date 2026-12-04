@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import type { FileRootEvent, FileWorkspaceSession } from '../../../../file-session';
 import { ServerConnectionEndedError } from '../../../server-connection';
-import { ServerFileSessionPort } from '../ServerFileSessionPort';
+import { ServerFileSessionPort, type ServerFilePlaces } from '../ServerFileSessionPort';
 import type { ServerFileConnection } from '../server-file-exchange';
 
 type EndListener = Parameters<ServerFileConnection['onEnded']>[0];
@@ -180,19 +180,48 @@ async function settle(): Promise<void> {
 	for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
 }
 
+/** Where the test keeps the Workspace's files, and how often their machine came back. */
+class FakePlaces implements ServerFilePlaces {
+	machine = 'local';
+	returns = 0;
+	readonly #listeners = new Set<() => void>();
+
+	machineOf(): string {
+		return this.machine;
+	}
+
+	returnsOf(): number {
+		return this.returns;
+	}
+
+	subscribe(listener: () => void): () => void {
+		this.#listeners.add(listener);
+		return () => this.#listeners.delete(listener);
+	}
+
+	/** The files move to another machine, or their machine comes back. */
+	change(next: { readonly machine?: string; readonly returns?: number }): void {
+		this.machine = next.machine ?? this.machine;
+		this.returns = next.returns ?? this.returns;
+		for (const listener of this.#listeners) listener();
+	}
+}
+
 function openSession(remote = false): {
 	connection: FakeConnection;
+	places: FakePlaces;
 	session: FileWorkspaceSession;
 } {
 	const connection = new FakeConnection();
+	const places = new FakePlaces();
 	const port = new ServerFileSessionPort({
 		capabilities: ['files', 'agent-confirmation'],
 		connection,
-		machine: 'local',
+		places,
 		remote,
 		session: null,
 	});
-	return { connection, session: port.open(WORKSPACE) };
+	return { connection, places, session: port.open(WORKSPACE) };
 }
 
 function follow(session: FileWorkspaceSession): FileRootEvent[] {
@@ -282,6 +311,72 @@ describe('ServerFileSessionPort', () => {
 		session.grants.ungrant(['/outside/a.txt']);
 		await settle();
 		expect(connection.pathsOf('fs.ungrant')).toEqual([['/outside/a.txt']]);
+	});
+
+	it('opens a root stream again once the process that served it ended, until the Server stops', async () => {
+		vi.useFakeTimers();
+		const { connection, session } = openSession();
+		const events = follow(session);
+		await settle();
+		connection.subscriptions[0]?.handlers.onFrame('snapshot', snapshot('/work'));
+		const granting = session.grants.grant(
+			'/outside/a.txt',
+			'terminal-link',
+			new AbortController().signal,
+		);
+		await settle();
+		connection.answer('fs.grant', result({ entry: ENTRY }));
+		expect((await granting).kind).toBe('ok');
+
+		// The Server stops what a process served once its link ends, a crash's or a machine's that went.
+		connection.subscriptions[0]?.handlers.onClosed('stopping');
+		expect(events.at(-1)).toEqual({ kind: 'gap' });
+		await vi.advanceTimersByTimeAsync(1000);
+		await settle();
+		expect(connection.subscriptions).toHaveLength(2);
+		connection.subscriptions[1]?.handlers.onFrame('snapshot', snapshot('/work'));
+		await settle();
+		expect(events.at(-1)).toMatchObject({ kind: 'snapshot', sequence: 2 });
+		// The grants went with that process.
+		expect(connection.answer('fs.grant', result({ entry: ENTRY }))).toMatchObject({
+			path: '/outside/a.txt',
+		});
+
+		// A Server that stops refuses the next subscription before it serves it.
+		connection.subscriptions[1]?.handlers.onClosed('stopping');
+		await vi.advanceTimersByTimeAsync(1000);
+		await settle();
+		connection.subscriptions[2]?.handlers.onClosed('stopping');
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(connection.subscriptions).toHaveLength(3);
+	});
+
+	it('follows its Workspace to another machine, and opens what it lost as that machine comes back', async () => {
+		vi.useFakeTimers();
+		const { connection, places, session } = openSession();
+		const events = follow(session);
+		await settle();
+		connection.subscriptions[0]?.handlers.onFrame('snapshot', snapshot('/work'));
+		await settle();
+
+		const machine = '00112233445566778899aabbccddeeff';
+		places.change({ machine });
+		expect([session.machine, session.remote]).toEqual([machine, true]);
+		expect(connection.subscriptions[0]?.closed).toBe(true);
+		expect(events.at(-1)).toEqual({ kind: 'gap' });
+		await settle();
+		expect(connection.subscriptions).toHaveLength(2);
+		connection.subscriptions[1]?.handlers.onFrame('snapshot', snapshot('/home/work'));
+		await settle();
+		expect(events.at(-1)).toMatchObject({ kind: 'snapshot', root: { path: '/home/work' } });
+
+		connection.subscriptions[1]?.handlers.onFrame(
+			'result',
+			result({ error: { code: 'unavailable', reason: 'restarting' } }),
+		);
+		places.change({ returns: 1 });
+		await settle();
+		expect(connection.subscriptions).toHaveLength(3);
 	});
 
 	it('settles what was in flight when the connection ends and opens nothing again', async () => {

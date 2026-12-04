@@ -47,6 +47,7 @@ import {
 	type WorkbenchRelaunchPlace,
 } from './createRelaunchPlaceWorkbenchClientView';
 import {
+	createServerFilePlaces,
 	createServerWorkbenchAuthority,
 	createServerWorkspaceLocations,
 	findServerPresentation,
@@ -76,6 +77,7 @@ import {
 	type OpenServerFileSessions,
 	type ServerFileSessionOptions,
 	type ServerLaunchProfileSource,
+	type ServerMachineReturns,
 	type ServerTerminalTitle,
 	type ServerTerminalTitleCursor,
 	type ServerTerminalColorsSource,
@@ -112,8 +114,16 @@ export interface ServerWorkbenchRuntime {
 }
 
 /** A runtime's file sessions: what opens them, which loads with the File Bar, and for what. */
-interface ServerWorkbenchFileSessions extends Omit<ServerFileSessionOptions, 'connection'> {
+interface ServerWorkbenchFileSessions extends Omit<
+	ServerFileSessionOptions,
+	'connection' | 'places'
+> {
 	readonly open: OpenServerFileSessions;
+	/**
+	 * When the saved machines come back online, which reopens what their Workspaces' file sessions
+	 * lost; absent where the window saves none.
+	 */
+	readonly returns?: ServerMachineReturns | undefined;
 }
 
 export interface CreateServerWorkbenchRuntimeOptions {
@@ -244,7 +254,7 @@ export function createServerWorkbenchRuntime({
 			: fileSessions.open({
 					capabilities: fileSessions.capabilities,
 					connection,
-					machine: fileSessions.machine,
+					places: createServerFilePlaces(session, fileSessions.returns),
 					remote: fileSessions.remote,
 					session: fileSessions.session,
 				});

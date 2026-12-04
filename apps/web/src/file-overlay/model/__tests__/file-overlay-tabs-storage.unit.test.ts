@@ -27,7 +27,11 @@ function memoryStorage(initial: string | null = null, scope = SCOPE) {
 		if (key === KEY) stored = value;
 	});
 	return {
-		storage: { getItem: (key: string) => (key === KEY ? stored : null), scope, setItem },
+		storage: {
+			getItem: (key: string) => (key === KEY ? stored : null),
+			scopeOf: () => scope,
+			setItem,
+		},
 		value: () => stored,
 	};
 }
@@ -268,7 +272,7 @@ describe('file overlay tabs storage', () => {
 		expect(value()?.length).toBeLessThanOrEqual(500_000);
 	});
 
-	it('keeps the Workspaces that share an id in other Sessions and on other machines apart', () => {
+	it('keeps a Workspace id apart in other Sessions and on other machines, and forgets it on all of its', () => {
 		const { storage, value } = memoryStorage();
 		const id = workspaceId(1);
 		const scopes = [
@@ -276,7 +280,7 @@ describe('file overlay tabs storage', () => {
 			{ ...SCOPE, session: 'work' },
 			{ ...SCOPE, machine: '0123456789abcdef0123456789abcdef' },
 		];
-		const storages = scopes.map((scope) => ({ ...storage, scope }));
+		const storages = scopes.map((scope) => ({ ...storage, scopeOf: () => scope }));
 		storages.forEach((scoped, index) => changed(scoped, id, [opened(`/${index}.ts`)]));
 
 		expect(storages.map((scoped) => tabIds(readFileOverlayTabs(scoped, id, true)))).toEqual([
@@ -285,13 +289,15 @@ describe('file overlay tabs storage', () => {
 			['file:/2.ts'],
 		]);
 
+		// A Workspace that is gone takes what each of its machines kept, and leaves another Session's.
 		forgetFileOverlayTabs(storage, [id]);
 		expect(storages.map((scoped) => readFileOverlayTabs(scoped, id, true) === null)).toEqual([
 			true,
 			false,
-			false,
+			true,
 		]);
 		expect(value()).not.toContain('/0.ts');
+		expect(value()).not.toContain('/2.ts');
 	});
 
 	it('forgets the Workspaces it is told no longer exist', () => {
@@ -364,7 +370,7 @@ describe('file overlay tabs storage', () => {
 			getItem: (): string | null => {
 				throw new Error('Storage is unavailable');
 			},
-			scope: SCOPE,
+			scopeOf: () => SCOPE,
 			setItem: (): void => {
 				throw new Error('Storage is full');
 			},

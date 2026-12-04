@@ -24,6 +24,11 @@ export interface DesktopLocalFileHost {
 /** Unsaved edits of one file, as JSON that only the File Bar reads, and the Workspace they are of. */
 export interface DesktopHeldEdit {
 	readonly edit: unknown;
+	/**
+	 * The machine that holds the file, as the Server names it, `local` for this computer; the edits
+	 * show again in their Workspace only while its files are there.
+	 */
+	readonly machine: string;
 	/** What a question about the edits calls them. */
 	readonly name: string;
 	readonly workspaceId: string;
@@ -44,10 +49,13 @@ export interface DesktopHeldEdits {
 	hold(read: () => readonly DesktopHeldEdit[]): () => void;
 	/** Hears that edits arrived or went. */
 	subscribe(listener: () => void): () => void;
-	/** Takes the edits that wait for a Workspace, once, for the File Bar that shows them from now on. */
-	take(workspaceId: string): readonly unknown[];
-	/** The Workspaces that edits wait for, with what each was called. */
-	waiting(): readonly Pick<DesktopHeldEdit, 'workspaceId' | 'workspaceName'>[];
+	/**
+	 * Takes the edits that wait for a Workspace's files on a machine, once, for the File Bar that shows
+	 * them from now on.
+	 */
+	take(workspaceId: string, machine: string): readonly unknown[];
+	/** The Workspaces that edits wait for, with the machine of their files and what each was called. */
+	waiting(): readonly Pick<DesktopHeldEdit, 'machine' | 'workspaceId' | 'workspaceName'>[];
 }
 
 /**
@@ -95,12 +103,8 @@ export interface DesktopFileHostPort {
 	 * another machine's Session's do.
 	 */
 	readonly downloads: DesktopFileDownloads;
-	/**
-	 * This computer's file manager, for the files of a Workspace that runs on this computer in a
-	 * Workbench of its Session; null in a Workbench of another machine's Session, whose files are not
-	 * on this computer.
-	 */
-	readonly local: DesktopLocalFileHost | null;
+	/** This computer's file manager, for the files of a Workspace that runs on this computer. */
+	readonly local: DesktopLocalFileHost;
 	/** Unsaved edits that wait for the File Bar of their Workspace, whichever machine's files they are. */
 	readonly edits: DesktopHeldEdits;
 	/** Brings the window to the front, as VS Code does once files drop on it from another window. */

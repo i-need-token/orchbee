@@ -158,6 +158,12 @@ is 4 ms.
   active.
 - Views, tabs, terminal file links and Quick Open share that session through one
   `FileSessionRegistry`; a Workspace's session opens on its first hold and closes on its last release.
+- A Workspace's session follows the machine that holds the Workspace's files. A Workspace that
+  changes machine lets go of what it loaded and was granted on the old one and lists its root on the
+  new one. When a machine connects again, or the process serving its files ends while the Session
+  goes on, the session opens its root and Git again and asks again for what it was granted. What
+  depends on the machine, such as the Explorer clipboard, how large a file opens without asking and
+  what the device keeps, follows it.
 - Each Workspace has one file overlay, which lives as long as the Workspace, and only the active
   Workspace's shows.
 - The root is the Workspace's current directory, which the Server follows. A root move never clears
@@ -222,7 +228,8 @@ is 4 ms.
   tab. An unsaved tab leaves only through a decision about its text: saved, given up, or kept.
 - Closing a Workspace, its Project or its worktree asks before it starts. A Workspace that goes for another reason keeps its tabs in memory behind a card
   that offers Save All and Discard, and its session stays until then; text that session can no longer
-  save goes through another Workspace's session of the same Session.
+  save goes through the session of another Workspace of the same Session whose files are on the same
+  machine.
 - Quitting, and whatever else ends or replaces the Session the window shows, asks first, also about
   file operations still running. A reload instead leaves the edits with Desktop Main for the next
   document. Desktop's half is in
@@ -265,8 +272,10 @@ Each key is declared, validated and bounded in its module's `*-storage.ts`, unde
 
 They may live there because they hold only how the person arranged the window, the paths of files
 they opened, and what they typed into search and commit boxes, never a file's text, a search's results
-or a secret; losing one loses only that. A Workspace's entry goes with the Workspace, and names its
-Session and machine, outside which a Workspace ID is not unique. Tree selection and scroll, the tabs'
+or a secret; losing one loses only that. A Workspace's entry names its Session, outside which a
+Workspace ID is not unique, and the machine that holds its files, whose paths it records, so a
+Workspace that changes machine finds what it kept on that one. Its entries on every machine go with
+the Workspace. Tree selection and scroll, the tabs'
 most-recent order, the reopen list and the selected tabs stay in memory, and a commit message tab and
 Git Output are not restored.
 
