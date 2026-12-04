@@ -1502,7 +1502,15 @@ impl TerminalInputPort for WorkbenchClient {
         }
         if let ClientAction::ResizePane { direction } = action {
             let native = self.backend.native_mut()?;
-            if let Some(control) = &mut self.client_control {
+            // While the focused Panel shows a child terminal, Up and Down move its drawer's top
+            // edge instead of a divider.
+            let viewport = self
+                .client_control
+                .as_ref()
+                .and_then(ui::control_steps::ClientControl::viewport);
+            if !native.move_child_drawer_edge(direction, viewport)
+                && let Some(control) = &mut self.client_control
+            {
                 control.resize(native, direction);
             }
             return Some(ClientActionDisposition::KeepNavigator);

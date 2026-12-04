@@ -283,4 +283,8 @@ pub enum LayoutAction<'a> {
         source: &'a super::SidebarReorderSource,
         operation: orchbee_workbench_protocol::NavigationConfiguration,
     },
+    /// Starts every child terminal drawer where a released drag left one's top edge.
+    ChildDrawer {
+        start: crate::child_drawer::DrawerStart,
+    },
 }

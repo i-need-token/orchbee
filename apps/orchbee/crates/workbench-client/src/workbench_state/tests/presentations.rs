@@ -252,7 +252,9 @@ fn child_creation_selects_its_new_member_within_the_same_panel() {
     let operation = state
         .plan_panel(
             WorkbenchRequestId::parse(&id(70_332)).unwrap(),
-            PanelRequestKind::CreateChild,
+            PanelRequestKind::CreateChild {
+                drawer: crate::child_drawer::DrawerStart::default(),
+            },
             now + OPERATION_TOTAL,
         )
         .unwrap();

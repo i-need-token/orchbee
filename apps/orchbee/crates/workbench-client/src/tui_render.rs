@@ -1757,7 +1757,7 @@ fn render_native_workbench(
             if let Some((panel, drawer)) = drawer {
                 paint_child_drawer(
                     frame,
-                    drawer,
+                    (drawer, pane.leaf),
                     panel,
                     placements.as_ref(),
                     client_view,
@@ -1912,6 +1912,7 @@ fn render_native_workbench(
         let drawer = active_tab
             .and_then(|tab| tab.active_panel().and_then(|index| tab.panel(index)))
             .and_then(|panel| Some((panel, child_drawer_of(panel, panel_area, native)?)));
+        let pane = panel_area;
         let (content_area, panel_area) = drawer
             .map_or((content_area, panel_area), |(_, drawer)| {
                 (drawer.terminal(), drawer.inner)
@@ -1919,7 +1920,7 @@ fn render_native_workbench(
         if let Some((panel, drawer)) = drawer {
             paint_child_drawer(
                 frame,
-                drawer,
+                (drawer, pane),
                 panel,
                 placements.as_ref(),
                 client_view,
@@ -2194,11 +2195,11 @@ fn render_native_workbench(
     }
 }
 
-/// The drawer `panel` shows its child terminal in, but the child terminal itself.
+/// The drawer `panel` shows its child terminal in over its pane, but the child terminal itself.
 #[allow(clippy::too_many_arguments)]
 fn paint_child_drawer(
     frame: &mut Frame<'_>,
-    drawer: crate::child_drawer::Drawer,
+    (drawer, pane): (crate::child_drawer::Drawer, Rect),
     panel: &crate::workbench_projection::ClientPanel,
     placements: Option<&crate::machine_marks::Placements>,
     client_view: &ClientView,
@@ -2235,10 +2236,17 @@ fn paint_child_drawer(
     ) && native.retirement().is_none())
     .then(|| native.drawn_presentation_target(panel, 0))
     .flatten();
+    let edge = crate::tui_layout::DrawnDrawerEdge::new(
+        frame.area(),
+        panel.panel_id().clone(),
+        pane,
+        native.child_drawer_start(panel.panel_id()),
+    );
     child_drawer::paint(
         frame,
         &child_drawer::DrawerChrome {
             drawer,
+            edge,
             main: native.main_terminal_frame(panel.panel_id()),
             collapse,
             title,
@@ -2259,7 +2267,9 @@ fn child_drawer_of(
 ) -> Option<crate::child_drawer::Drawer> {
     native
         .shows_child(panel.panel_id())
-        .then(|| crate::child_drawer::Drawer::within(pane))
+        .then(|| {
+            crate::child_drawer::Drawer::within(pane, native.child_drawer_start(panel.panel_id()))
+        })
         .flatten()
 }
 

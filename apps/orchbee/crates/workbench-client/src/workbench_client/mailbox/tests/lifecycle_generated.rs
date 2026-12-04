@@ -3506,7 +3506,7 @@ impl Trace {
                 // resolves a retained runtime target. `ServiceUnavailable` is honest for
                 // every intent but the split gets its own reachable coordinator answer.
                 reason: match kind {
-                    PanelRequestKind::Split { .. } | PanelRequestKind::CreateChild => {
+                    PanelRequestKind::Split { .. } | PanelRequestKind::CreateChild { .. } => {
                         WorkbenchCommandUnavailableReason::NoCompatibleWorker
                     }
                     PanelRequestKind::Move { .. } => {
@@ -4842,7 +4842,7 @@ fn outcome_table(kind: PanelRequestKind) -> &'static [OutcomeClass] {
         PanelRequestKind::Split { .. } => &SPLIT,
         PanelRequestKind::Move { .. } => &MOVE,
         PanelRequestKind::Close | PanelRequestKind::CloseIfIdle => &CLOSE,
-        PanelRequestKind::CreateChild
+        PanelRequestKind::CreateChild { .. }
         | PanelRequestKind::CloseChild
         | PanelRequestKind::CloseChildIfIdle => {
             unreachable!("this replay generates split, move and whole-panel close")
@@ -4869,7 +4869,7 @@ fn kind_index(kind: PanelRequestKind) -> usize {
         PanelRequestKind::Split { .. } => 0,
         PanelRequestKind::Move { .. } => 1,
         PanelRequestKind::Close | PanelRequestKind::CloseIfIdle => 2,
-        PanelRequestKind::CreateChild
+        PanelRequestKind::CreateChild { .. }
         | PanelRequestKind::CloseChild
         | PanelRequestKind::CloseChildIfIdle => {
             unreachable!("this replay generates split, move and whole-panel close")

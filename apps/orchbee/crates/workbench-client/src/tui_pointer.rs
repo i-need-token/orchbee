@@ -51,6 +51,7 @@ use crate::tui_hit_map::{
     SidebarReorderPaint, TabDragPreview, contains,
 };
 
+mod child_drawer;
 mod chrome;
 mod copy_mode;
 mod find;
@@ -387,6 +388,7 @@ enum Gesture {
     SidebarScrollbar(scrollbar::SidebarScrollbarDrag),
     Divider(crate::tui_layout::DividerDrag),
     SidebarWidth(crate::tui_layout::SidebarWidthDrag),
+    ChildDrawer(crate::tui_layout::DrawerEdgeDrag),
     Link(LinkGesture),
 }
 
@@ -399,6 +401,7 @@ enum CancelledChromeRelease {
     SidebarReorder,
     Divider,
     SidebarWidth,
+    ChildDrawer,
 }
 
 /// What one host report did to the pointer state — the dispatcher maps it
@@ -534,6 +537,7 @@ impl PointerState {
             {
                 self.cancel_divider();
                 self.cancel_sidebar_width();
+                self.cancel_child_drawer();
                 self.cancel_tab_drag();
                 self.tab_click = None;
                 self.cancel_sidebar_reorder();
@@ -1033,6 +1037,12 @@ impl PointerState {
                     width: drag.width,
                 };
             }
+            Gesture::ChildDrawer(drag) => {
+                return crate::tui_layout::ResizeProjection::ChildDrawer {
+                    source: drag.target.clone(),
+                    start: drag.start,
+                };
+            }
             _ => {}
         }
         crate::tui_layout::ResizeProjection::Canonical
@@ -1071,6 +1081,9 @@ impl PointerState {
         }
         if matches!(&self.gesture, Gesture::SidebarWidth(_)) {
             return self.cancel_sidebar_width();
+        }
+        if matches!(&self.gesture, Gesture::ChildDrawer(_)) {
+            return self.cancel_child_drawer();
         }
         if self.sidebar_reorder_captured() {
             return self.cancel_sidebar_reorder();
@@ -1414,6 +1427,7 @@ impl PointerState {
             {
                 self.cancel_divider();
                 self.cancel_sidebar_width();
+                self.cancel_child_drawer();
                 self.cancel_tab_drag();
                 self.tab_click = None;
                 self.cancel_sidebar_reorder();
@@ -1515,6 +1529,20 @@ impl PointerState {
         if sidebar_lost {
             self.cancel_sidebar_width();
         }
+        let drawer_lost = if let Gesture::ChildDrawer(drag) = &mut self.gesture {
+            let painted = drag.projected_target();
+            if map.exposes_child_drawer_edge(&painted) {
+                drag.painted = painted;
+                false
+            } else {
+                true
+            }
+        } else {
+            false
+        };
+        if drawer_lost {
+            self.cancel_child_drawer();
+        }
         if let Gesture::Link(link) = &mut self.gesture
             && !link.source_matches(&map)
         {
@@ -1561,6 +1589,7 @@ impl PointerState {
         {
             self.cancel_divider();
             self.cancel_sidebar_width();
+            self.cancel_child_drawer();
             self.cancel_tab_drag();
             self.cancel_sidebar_reorder();
         }
@@ -1596,23 +1625,23 @@ impl PointerState {
     }
 
     /// A Client control step changed what the next frame paints: as `invalidate_map_with_port`,
-    /// except that an admitted divider drag is left for that frame to keep or end. The Client's
-    /// own earlier resize settling meanwhile does not end it; `publish` does once the frame no
-    /// longer paints its split.
+    /// except that an admitted divider or drawer edge drag is left for that frame to keep or end.
+    /// The Client's own earlier resize settling meanwhile does not end it; `publish` does once the
+    /// frame no longer paints its split or drawer.
     pub(crate) fn invalidate_map_for_control(
         &mut self,
         port: &mut (impl TerminalInputPort + ?Sized),
     ) {
-        let divider = match std::mem::take(&mut self.gesture) {
-            Gesture::Divider(drag) => Some(drag),
+        let kept = match std::mem::take(&mut self.gesture) {
+            gesture @ (Gesture::Divider(_) | Gesture::ChildDrawer(_)) => Some(gesture),
             gesture => {
                 self.gesture = gesture;
                 None
             }
         };
         self.invalidate_map_with_port(port);
-        if let Some(drag) = divider {
-            self.gesture = Gesture::Divider(drag);
+        if let Some(gesture) = kept {
+            self.gesture = gesture;
         }
     }
 
@@ -1662,6 +1691,7 @@ impl PointerState {
             {
                 self.cancel_divider();
                 self.cancel_sidebar_width();
+                self.cancel_child_drawer();
                 self.cancel_tab_drag();
                 self.cancel_sidebar_reorder();
             }
@@ -1734,6 +1764,7 @@ impl PointerState {
             Gesture::SidebarScrollbar(_) => self.sidebar_scrollbar_event(view, event),
             Gesture::Divider(_) => self.divider_event(view, port, event),
             Gesture::SidebarWidth(_) => self.sidebar_width_event(view, event),
+            Gesture::ChildDrawer(_) => self.child_drawer_event(port, event),
             Gesture::Link(_) => self.link_event(port, &probe, event),
             Gesture::Idle => self.fresh_event(view, port, &probe, now, event),
         };
@@ -1795,6 +1826,7 @@ impl PointerState {
             {
                 self.cancel_divider();
                 self.cancel_sidebar_width();
+                self.cancel_child_drawer();
                 self.cancel_tab_drag();
                 self.cancel_sidebar_reorder();
             }
@@ -1857,6 +1889,16 @@ impl PointerState {
         {
             changed |= self.cancel_divider();
             view.configuration_notice(notice);
+        }
+        if self.child_drawer_preview().is_some_and(|drag| {
+            view.overlay().is_some()
+                || view.machines.captures()
+                || self
+                    .map
+                    .as_ref()
+                    .is_none_or(|map| !map.exposes_child_drawer_edge(&drag.painted))
+        }) {
+            changed |= self.cancel_child_drawer();
         }
         if matches!(&self.gesture, Gesture::Selection(selection) if !selection.alive(&probe)) {
             changed |= self.cancel_selection(port);
@@ -2121,6 +2163,10 @@ impl PointerState {
             HitResolution::Region(HitTarget::SidebarResize(target)) => {
                 let target = *target;
                 self.begin_sidebar_width(view, target, event)
+            }
+            HitResolution::Region(HitTarget::ChildDrawerEdge(target)) => {
+                let target = target.clone();
+                self.begin_child_drawer(target, event)
             }
             HitResolution::Region(
                 HitTarget::CreateMenu(_)

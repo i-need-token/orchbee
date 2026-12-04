@@ -47,8 +47,8 @@ impl<'a> PaneArrangement for WorkbenchClientView<'a> {
         Self::focus_panel_id(self)
     }
 
-    fn shows_child(&self, panel: &WorkbenchPanelId) -> bool {
-        Self::shows_child(self, panel)
+    fn child_drawer(&self, panel: &WorkbenchPanelId) -> Option<crate::child_drawer::DrawerStart> {
+        Self::shows_child(self, panel).then(|| self.child_drawer_start(panel))
     }
 }
 

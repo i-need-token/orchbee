@@ -283,6 +283,12 @@ impl ClientControl {
     ) {
         self.viewport = Some((viewport, sidebar));
     }
+    /// The viewport and sidebar this Client last drew its panes in.
+    pub(in crate::workbench_client) const fn viewport(
+        &self,
+    ) -> Option<(ratatui::layout::Rect, crate::client_view::SidebarSurface)> {
+        self.viewport
+    }
     fn sample(
         &mut self,
         view: ClientViewObservation,

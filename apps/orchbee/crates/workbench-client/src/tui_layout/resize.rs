@@ -16,6 +16,11 @@ pub enum ResizeProjection {
         source: super::DrawnSidebarWidth,
         width: super::SidebarWidth,
     },
+    /// A drag moves one drawer's top edge; every other drawer keeps its start.
+    ChildDrawer {
+        source: super::DrawnDrawerEdge,
+        start: crate::child_drawer::DrawerStart,
+    },
 }
 
 impl ResizeProjection {
@@ -27,6 +32,24 @@ impl ResizeProjection {
         drawn.ratio = *ratio;
         drawn.divider = super::divide_panes(source.area, source.orientation, *ratio)?.divider;
         Some(drawn)
+    }
+
+    pub fn child_drawer_target(&self) -> Option<super::DrawnDrawerEdge> {
+        match self {
+            Self::ChildDrawer { source, start } => Some(source.with_start(*start)),
+            _ => None,
+        }
+    }
+
+    /// Where a drag has the drawer over `panel` start, while one moves that drawer's top edge.
+    pub(crate) fn child_drawer_start(
+        &self,
+        panel: &orchbee_workbench_protocol::WorkbenchPanelId,
+    ) -> Option<crate::child_drawer::DrawerStart> {
+        match self {
+            Self::ChildDrawer { source, start } if &source.panel == panel => Some(*start),
+            _ => None,
+        }
     }
 
     pub fn sidebar_target(&self) -> Option<super::DrawnSidebarWidth> {

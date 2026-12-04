@@ -38,7 +38,10 @@ pub(crate) enum PanelRequestKind {
     CloseIfIdle,
     CloseChild,
     CloseChildIfIdle,
-    CreateChild,
+    /// A new child terminal, which opens in a drawer that starts where `drawer` says.
+    CreateChild {
+        drawer: crate::child_drawer::DrawerStart,
+    },
     Move {
         direction: PanelDirection,
     },
@@ -718,7 +721,7 @@ impl WorkbenchClientState {
             PanelRequestKind::CloseIfIdle | PanelRequestKind::CloseChildIfIdle => {
                 PanelIntent::CloseIfIdle
             }
-            PanelRequestKind::CreateChild => {
+            PanelRequestKind::CreateChild { drawer } => {
                 let source = self.selected_presentation(panel).presentation_id();
                 // The new child opens in the drawer over the main terminal, so it starts at the
                 // drawer's size: the pane's own while it already shows a child there.
@@ -726,6 +729,7 @@ impl WorkbenchClientState {
                     crate::child_drawer::child_size(
                         self.latest_geometry.columns(),
                         self.latest_geometry.rows(),
+                        drawer,
                     )
                 } else {
                     (self.latest_geometry.columns(), self.latest_geometry.rows())

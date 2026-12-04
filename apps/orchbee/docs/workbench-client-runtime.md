@@ -1347,8 +1347,9 @@ Select previous and next child terminal (`Ctrl+b (` and `Ctrl+b )`, `[keys].prev
 and `[keys].next_child_terminal`) step the focused Panel's selection; it wraps in canonical order and
 is a no-op with one member. Stable Presentation targeting serves Agent focus. A Panel that shows a
 child observes its [drawer's](tui-shell-layout.md#child-terminal-drawer) cells as its pane geometry,
-so the switch resizes the child to the drawer while the detached main terminal keeps its size, and a
-child created while the main terminal shows asks for the drawer's size. The drawer's title, the
+so the switch resizes the child to the drawer while the detached main terminal keeps its size, as
+moving the drawer's top edge does, and a child created while the main terminal shows asks for the
+size of the drawer where this Client's drawers start. The drawer's title, the
 count and attention refer to the chosen binding, while the pane title keeps naming the main
 terminal; Panel movement and Close still operate on the complete Panel.
 The report lane queries the selected Presentation and correlates its owning Panel and binding under

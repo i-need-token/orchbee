@@ -38,9 +38,10 @@ pub(crate) trait PaneArrangement {
     /// The focused Panel: the leaf that takes input, resize, and the focused-frame chrome.
     fn focus_panel_id(&self) -> Option<&WorkbenchPanelId>;
 
-    /// Whether the active Tab's `panel` shows one of its child terminals, which then takes the
-    /// drawer over its main terminal instead of the whole pane.
-    fn shows_child(&self, panel: &WorkbenchPanelId) -> bool;
+    /// Where the drawer over the active Tab's `panel` starts while that Panel shows one of its
+    /// child terminals, which then takes the drawer instead of the whole pane; `None` while it
+    /// shows its main terminal.
+    fn child_drawer(&self, panel: &WorkbenchPanelId) -> Option<crate::child_drawer::DrawerStart>;
 }
 
 /// One Tab's Panels as a Workbench Client arranges them.
@@ -155,55 +156,87 @@ pub(crate) fn pane_geometries(
         to_area(dimensions),
         arrangement.sidebar_surface(view.sidebar_surface()),
     );
+    let (cell_width, cell_height) = cell_pixels(dimensions);
+    arranged_panes(&areas, arrangement)
+        .into_iter()
+        .map(|(panel_id, index, pane)| {
+            let rect = shown_terminal_area(pane, arrangement.child_drawer(&panel_id));
+            Geometry::new(rect.width, rect.height, cell_width, cell_height)
+                .map(|geometry| (panel_id, index, geometry))
+                .map_err(io::Error::other)
+        })
+        .collect()
+}
+
+/// The focused Panel and its pane in `viewport` beside the sidebar `surface`: the cells its
+/// terminal and scrollbar column take, as the renderer paints them. `None` where the viewport
+/// presents no pane for it.
+pub(crate) fn focused_pane(
+    viewport: Rect,
+    surface: SidebarSurface,
+    arrangement: &impl PaneArrangement,
+) -> Option<(WorkbenchPanelId, Rect)> {
+    let focus = arrangement.focus_panel_id()?;
+    let areas = project_shell_areas(viewport, arrangement.sidebar_surface(surface));
+    arranged_panes(&areas, arrangement)
+        .into_iter()
+        .find(|(panel_id, ..)| panel_id == focus)
+        .map(|(panel_id, _, pane)| (panel_id, pane))
+}
+
+/// Every visible leaf's `(panel_id, panel_index, pane)`, where `pane` is the cells the Panel's
+/// terminal and scrollbar column take: the paned path's `project_panel_tree` leaves, with the
+/// zoomed one across the whole content, or the focus pane on the whole content rect.
+fn arranged_panes(
+    areas: &ShellAreas,
+    arrangement: &impl PaneArrangement,
+) -> Vec<(WorkbenchPanelId, usize, Rect)> {
     if areas.tier == ViewportTier::TooSmall {
-        return Ok(Vec::new());
+        return Vec::new();
     }
     let framed = areas.tier.shows_panel_frame();
     let Some(tab) = arrangement.active_tab() else {
-        return Ok(Vec::new());
-    };
-    let content = native_terminal_area(
-        areas.panel,
-        PaneFrame::of(framed, tab.drawn_panel_count(), false),
-    );
-    let (cell_width, cell_height) = cell_pixels(dimensions);
-    let leaf_geometry = |rect: Rect| {
-        Geometry::new(rect.width, rect.height, cell_width, cell_height).map_err(io::Error::other)
+        return Vec::new();
     };
     if framed && tab.drawn_panel_count() > 1 {
+        let content = native_terminal_area(
+            areas.panel,
+            PaneFrame::of(framed, tab.drawn_panel_count(), false),
+        );
         let projection = project_panel_tree(
             content,
             tab.panel_tree(),
             tab.active_panel(),
             &|split, first, second| tab.split_ratio(split, first, second),
         );
-        let mut panes = Vec::with_capacity(projection.leaves.len());
-        for leaf in &projection.leaves {
-            let Some(panel_id) = tab.panel_id(leaf.panel_index) else {
-                continue;
-            };
-            // Under zoom the observed set stays the full canonical leaf
-            // list: the focused leaf reports the whole content area so its
-            // terminal converges to the drawn size, while hidden leaves
-            // report their unzoomed canonical rect — attached, alive, and
-            // never resized.
-            let pane = if arrangement.zoom_active() && tab.active_panel() == Some(leaf.panel_index)
-            {
-                terminal_area(areas.panel, true)
-            } else {
-                leaf.leaf
-            };
-            let rect = shown_terminal_area(pane, arrangement.shows_child(panel_id));
-            panes.push((panel_id.clone(), leaf.panel_index, leaf_geometry(rect)?));
-        }
-        return Ok(panes);
+        return projection
+            .leaves
+            .iter()
+            .filter_map(|leaf| {
+                let panel_id = tab.panel_id(leaf.panel_index)?;
+                // Under zoom the observed set stays the full canonical leaf
+                // list: the focused leaf reports the whole content area so its
+                // terminal converges to the drawn size, while hidden leaves
+                // report their unzoomed canonical rect — attached, alive, and
+                // never resized.
+                let pane =
+                    if arrangement.zoom_active() && tab.active_panel() == Some(leaf.panel_index) {
+                        terminal_area(areas.panel, true)
+                    } else {
+                        leaf.leaf
+                    };
+                Some((panel_id.clone(), leaf.panel_index, pane))
+            })
+            .collect();
     }
     let Some(panel_id) = arrangement.focus_panel_id() else {
-        return Ok(Vec::new());
+        return Vec::new();
     };
-    let index = tab.active_panel().unwrap_or(0);
-    let rect = shown_terminal_area(areas.panel, arrangement.shows_child(panel_id));
-    Ok(vec![(panel_id.clone(), index, leaf_geometry(rect)?)])
+    vec![(
+        panel_id.clone(),
+        tab.active_panel().unwrap_or(0),
+        areas.panel,
+    )]
 }
 
 /// The terminal geometry of a presentable pane `area`.

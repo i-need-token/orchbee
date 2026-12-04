@@ -58,6 +58,12 @@ pub(super) fn project(
         {
             proposed.clone()
         }
+        // The drag moves one drawer the frame paints; paint confirms its edge or drops it.
+        ResizeProjection::ChildDrawer { source, .. }
+            if view.overlay().is_none() && source.viewport == viewport =>
+        {
+            proposed.clone()
+        }
         ResizeProjection::Canonical => surface.pending_resize_projection(
             viewport,
             view.sidebar_surface(),
@@ -108,7 +114,10 @@ pub(super) fn render(
             .is_some_and(|target| hits.exposes_divider(&target))
             || candidate
                 .sidebar_target()
-                .is_some_and(|target| hits.exposes_sidebar_width(&target));
+                .is_some_and(|target| hits.exposes_sidebar_width(&target))
+            || candidate
+                .child_drawer_target()
+                .is_some_and(|target| hits.exposes_child_drawer_edge(&target));
         let painted = exposed
             && match presentation.preview {
                 Some(Preview::Divider(drag)) => crate::tui_render::render_divider_preview(

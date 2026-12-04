@@ -634,6 +634,7 @@ impl InputDispatcher {
         {
             self.pointer.cancel_divider();
             self.pointer.cancel_sidebar_width();
+            self.pointer.cancel_child_drawer();
             self.pointer.cancel_tab_drag();
             self.pointer.cancel_sidebar_reorder();
         }
@@ -1901,7 +1902,8 @@ impl InputDispatcher {
         {
             let sidebar_ended = self.pointer.cancel_sidebar_width();
             let divider_ended = self.pointer.cancel_divider();
-            if sidebar_ended || divider_ended {
+            let drawer_ended = self.pointer.cancel_child_drawer();
+            if sidebar_ended || divider_ended || drawer_ended {
                 self.flush_pending(view, port);
                 if sidebar_ended {
                     self.capture_sidebar_redraw(port);
@@ -2513,6 +2515,7 @@ impl InputDispatcher {
             // until the decision, so menu admission can observe its owner.
             self.pointer.cancel_divider();
             self.pointer.cancel_sidebar_width();
+            self.pointer.cancel_child_drawer();
         }
         let requests_copy = matches!(
             action,

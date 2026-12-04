@@ -617,7 +617,9 @@ covers terminal content.
 While a Panel shows a child terminal, the `[x]` that ends its
 [drawer's](tui-shell-layout.md#child-terminal-drawer) top edge, the main terminal's rows above the
 drawer and the blank columns beside it each select the Panel's main terminal with the gesture below,
-as an arrow selects its destination. The drawer's other frame cells take no press, and a press inside
-the frame reaches the child terminal as a press on any pane reaches its terminal.
+as an arrow selects its destination. A primary drag on the rest of the drawer's top edge moves the
+drawer as the [drawer](tui-shell-layout.md#child-terminal-drawer) describes, previewing it until the
+release; the drawer's other frame cells take no press, and a press inside the frame reaches the
+child terminal as a press on any pane reaches its terminal.
 
 An unmodified left press arms the exact painted destination Presentation; only its matching release selects it. Buttons wrap in canonical member order, as the effective Select previous and next child terminal bindings do (defaults `Ctrl+b (` and `Ctrl+b )`). A bound target contains the current `PaneRef` and destination Presentation ID. An empty target contains its structural Pane key and exact selected Presentation ID; the fresh probe must still identify that member as unbound. Empty Panel body presses only focus and never start a terminal gesture. The fresh probe must retain the exact incarnation or unbound selection under the current desired anchor; the UI then resolves Panel/member within the active Tab before submitting the existing Switch transaction. Removed/replaced members, old anchors, modal input, capturing overlays and released mouse capture cannot redirect the gesture. Read-only terminal mode does not prohibit Client-local navigation; selection never forwards terminal bytes or bypasses binding-only child attachment. A successful click invalidates the old hit map until redraw.

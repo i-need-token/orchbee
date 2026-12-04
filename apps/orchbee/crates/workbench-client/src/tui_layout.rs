@@ -2,17 +2,19 @@
 
 // module-layer: presentation
 
+mod child_drawer;
 mod divider;
 mod pane_geometry;
 mod resize;
 mod sidebar;
 pub use crate::sidebar_width::SidebarWidth;
+pub use child_drawer::{DrawerEdgeDrag, DrawnDrawerEdge};
 pub use divider::{DividerDrag, DividerSource, DrawnDivider};
 #[cfg(test)]
 pub(crate) use pane_geometry::arranged_pane_area;
 #[cfg(test)]
 pub(crate) use pane_geometry::arranged_terminal_geometry;
-pub(crate) use pane_geometry::{PaneArrangement, TabPanes, pane_geometries};
+pub(crate) use pane_geometry::{PaneArrangement, TabPanes, focused_pane, pane_geometries};
 pub use pane_geometry::{active_pane_area, terminal_geometry};
 use ratatui::layout::{Constraint, Layout, Rect};
 pub use resize::ResizeProjection;
@@ -487,12 +489,15 @@ impl PaneFrame {
 }
 
 /// The cells the terminal a pane shows takes in `pane`, the cells its terminal and scrollbar column
-/// take: all of them but the scrollbar column, or the child terminal drawer's while its Panel shows
-/// a `child` terminal over its main one. Paint and PTY geometry both consume it.
-pub(crate) fn shown_terminal_area(pane: Rect, child: bool) -> Rect {
+/// take: all of them but the scrollbar column, or the child terminal drawer's, starting where
+/// `child` says, while its Panel shows a child terminal over its main one. Paint and PTY geometry
+/// both consume it.
+pub(crate) fn shown_terminal_area(
+    pane: Rect,
+    child: Option<crate::child_drawer::DrawerStart>,
+) -> Rect {
     child
-        .then(|| crate::child_drawer::Drawer::within(pane))
-        .flatten()
+        .and_then(|start| crate::child_drawer::Drawer::within(pane, start))
         .map_or_else(|| scrollbar_content(pane), |drawer| drawer.terminal())
 }
 

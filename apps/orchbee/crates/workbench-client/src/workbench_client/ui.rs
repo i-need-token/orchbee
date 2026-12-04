@@ -330,6 +330,8 @@ pub struct WorkbenchClientView<'a> {
     outer_focused: bool,
     attention_visible: bool,
     resize: Option<&'a crate::tui_layout::ResizeProjection>,
+    /// Where every child terminal drawer starts, as this Client keeps it.
+    child_drawer_start: crate::child_drawer::DrawerStart,
     settings: Option<&'a settings::Coordinator>,
     duplication: Option<crate::localization::DuplicateProgress>,
     held_restore: Option<&'a held_restore::HeldRestore>,
@@ -1154,6 +1156,17 @@ impl<'a> WorkbenchClientView<'a> {
             .is_some_and(|state| state.shows_child(panel))
     }
 
+    /// Where the drawer over `panel` starts: where a drag on its top edge has it, else where every
+    /// drawer starts.
+    pub(crate) fn child_drawer_start(
+        &self,
+        panel: &WorkbenchPanelId,
+    ) -> crate::child_drawer::DrawerStart {
+        self.resize
+            .and_then(|resize| resize.child_drawer_start(panel))
+            .unwrap_or(self.child_drawer_start)
+    }
+
     /// Host-owned endpoints for this exact panel incarnation, projected by the painter.
     pub(crate) fn pane_selection(
         &self,
@@ -1526,6 +1539,7 @@ impl<'a> WorkbenchClientView<'a> {
         Self {
             outer_focused: false,
             attention_visible: false,
+            child_drawer_start: crate::child_drawer::DrawerStart::Initial,
             worktree: None,
             menu: None,
             settings: None,
@@ -1580,6 +1594,7 @@ impl<'a> WorkbenchClientView<'a> {
         Self {
             outer_focused: false,
             attention_visible: false,
+            child_drawer_start: crate::child_drawer::DrawerStart::Initial,
             worktree: None,
             menu: None,
             settings: None,
@@ -1739,6 +1754,9 @@ pub(super) struct WorkbenchClientUi {
     /// The version the Update control offers while it is Ready; composition writes it on every
     /// tick from the release store watcher.
     update_version: Option<String>,
+    /// Where every child terminal drawer starts, which a person moves with a drawer's top edge;
+    /// kept until this Client exits.
+    child_drawer_start: crate::child_drawer::DrawerStart,
     menus: action_menus::MenuEpisode,
     /// The installed configured commands the global menu lists, from the applied key profile,
     /// each with the Server's name for it.
@@ -1825,6 +1843,7 @@ pub(super) struct WorkbenchClientUi {
 
 mod scrollbar;
 
+mod child_drawer;
 mod client_presentation;
 mod client_viewport;
 mod completion_reminders;
@@ -1982,6 +2001,7 @@ impl WorkbenchClientUi {
             retirement_failure: None,
             notification_target: false,
             update_version: None,
+            child_drawer_start: crate::child_drawer::DrawerStart::Initial,
             retirement_finalized: false,
             retirement: None,
             rejoining: false,
@@ -2032,6 +2052,7 @@ impl WorkbenchClientUi {
             outer_focused: self.outer_focused == Some(true),
             attention_visible: false,
             resize: None,
+            child_drawer_start: self.child_drawer_start,
             state: state.map(WorkbenchClientState::view),
             panes: &self.projections,
             retained_frames: state.map(|state| self.retained_frames.view(state)),

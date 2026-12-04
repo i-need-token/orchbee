@@ -2712,7 +2712,9 @@ impl WorkbenchClientUi {
             _ => return,
         };
         if self.panel_operation_starting(
-            crate::workbench_state::PanelRequestKind::CreateChild,
+            crate::workbench_state::PanelRequestKind::CreateChild {
+                drawer: self.child_drawer_start,
+            },
             provider,
             launch,
         ) != crate::client_view::ClientActionDisposition::DismissNavigator

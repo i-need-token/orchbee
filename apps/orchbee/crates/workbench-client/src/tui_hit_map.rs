@@ -228,6 +228,8 @@ pub enum HitTarget {
     MenuButton,
     /// A visible divider with its exact canonical and geometric source.
     Divider(crate::tui_layout::DrawnDivider),
+    /// A child terminal drawer's top edge, which a drag moves.
+    ChildDrawerEdge(crate::tui_layout::DrawnDrawerEdge),
     SidebarResize(crate::tui_layout::DrawnSidebarWidth),
     SidebarRestoreButton,
     SidebarHideButton,
@@ -346,6 +348,7 @@ impl HitTarget {
                 | Self::HeldRestore(_)
                 | Self::Unbound { .. }
                 | Self::Divider(_)
+                | Self::ChildDrawerEdge(_)
                 | Self::FindControl { .. }
                 | Self::FindSurface(_)
                 | Self::FindContent(_)
@@ -1033,6 +1036,16 @@ impl HitMapBuilder {
             .project_chrome(&chrome::Fingerprint::divider(target))
     }
 
+    /// Records a drawer's top edge after its complete cells were painted; controls painted on it
+    /// before keep their cells.
+    pub(crate) fn record_child_drawer_edge(&mut self, target: crate::tui_layout::DrawnDrawerEdge) {
+        self.record(
+            HitLayer::Foreground,
+            target.edge,
+            HitTarget::ChildDrawerEdge(target),
+        );
+    }
+
     /// Records the exact divider after its complete cells were painted.
     pub(crate) fn record_divider(&mut self, target: crate::tui_layout::DrawnDivider) {
         let fingerprint = chrome::Fingerprint::divider(&target);
@@ -1366,6 +1379,11 @@ impl HitMapBuilder {
     pub fn exposes_sidebar_width(&self, target: &crate::tui_layout::DrawnSidebarWidth) -> bool {
         self.map.exposes_sidebar_width(target)
     }
+
+    /// Only a drawer painted where a drag moves its top edge can keep that drag's preview.
+    pub fn exposes_child_drawer_edge(&self, target: &crate::tui_layout::DrawnDrawerEdge) -> bool {
+        self.map.exposes_child_drawer_edge(target)
+    }
 }
 
 impl FrameHitMap {
@@ -1385,6 +1403,18 @@ impl FrameHitMap {
     /// then recorded at the same place differs from `fingerprint` only by what the reveal added.
     pub(crate) fn revealed_for_pointer(&self, fingerprint: &interaction::Fingerprint) -> bool {
         self.pointer_reveals.contains(fingerprint)
+    }
+
+    pub(super) fn exposes_child_drawer_edge(
+        &self,
+        target: &crate::tui_layout::DrawnDrawerEdge,
+    ) -> bool {
+        !self.overlay_active
+            && self.regions.iter().any(|region| {
+                region.layer == HitLayer::Foreground
+                    && region.rect == target.edge
+                    && matches!(&region.target, HitTarget::ChildDrawerEdge(painted) if painted == target)
+            })
     }
 
     pub(super) fn exposes_divider(&self, target: &crate::tui_layout::DrawnDivider) -> bool {

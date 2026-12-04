@@ -4,7 +4,8 @@
 //! the main terminal's first rows above the frame show it as this Client last drew it, on the
 //! inactive surface; blank columns on the same surface keep the frame's sides off the pane's
 //! boundary. The frame names the child on its top edge and ends with a control that collapses the
-//! drawer, as a press on the main terminal's rows or the blank columns does.
+//! drawer, as a press on the main terminal's rows or the blank columns does; a drag on the rest of
+//! the top edge moves the drawer up or down.
 
 use orchbee_terminal_protocol::TerminalTextFrame;
 use orchbee_workbench_protocol::MetadataState;
@@ -30,11 +31,14 @@ use crate::child_drawer::Drawer;
 use crate::localization::TooltipLabel;
 use crate::terminal_text::{display_width, truncate_display};
 use crate::tui_hit_map::{DrawnPresentationTarget, ProjectedPointer, TooltipContent, TooltipText};
+use crate::tui_layout::DrawnDrawerEdge;
 use crate::workbench_state::PaneRef;
 
 /// Everything of a drawer but the child terminal inside it.
 pub(super) struct DrawerChrome<'a> {
     pub(super) drawer: Drawer,
+    /// The drawer's top edge, which a drag moves.
+    pub(super) edge: Option<DrawnDrawerEdge>,
     /// The main terminal as this Client last drew it.
     pub(super) main: Option<&'a TerminalTextFrame>,
     /// What collapsing the drawer selects, the Panel's main terminal, while a member choice can
@@ -58,7 +62,8 @@ pub(super) struct DrawerTitle {
     pub(super) working_frame: usize,
 }
 
-/// Paints the drawer but the child terminal inside it, and records the presses that collapse it.
+/// Paints the drawer but the child terminal inside it, and records the presses that collapse it and
+/// the drag that moves its top edge.
 pub(super) fn paint(
     frame: &mut Frame<'_>,
     chrome: &DrawerChrome<'_>,
@@ -101,6 +106,11 @@ pub(super) fn paint(
         theme,
         hits,
     );
+    // The collapse control keeps its cells, and the rest of the top edge moves the drawer while
+    // that control is available.
+    if let Some(edge) = chrome.edge.as_ref().filter(|_| chrome.collapse.is_some()) {
+        hits.record_child_drawer_edge(edge.clone());
+    }
     if let Some(target) = &chrome.collapse {
         let spec = InteractionSpec::enabled(PrimaryContract::ActivateOnRelease);
         for area in behind {
