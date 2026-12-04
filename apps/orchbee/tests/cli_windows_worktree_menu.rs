@@ -953,8 +953,14 @@ fn terminal_of(fixture: &Fixture, created: &Value) -> String {
                 .find(|terminal| terminal["boundTo"]["panelId"] == created["panelId"])
         })
         .and_then(|terminal| terminal["terminalId"].as_str())
+        .map(handle)
         .unwrap_or_else(|| panic!("{listed}"))
-        .to_owned()
+}
+
+/// `terminal` as a typed handle. Terminal input and output commands also take Panel IDs, so a bare ID
+/// that a Panel with another main terminal shares is ambiguous.
+fn handle(terminal: &str) -> String {
+    format!("@terminal:0x{}", terminal.trim_start_matches('0'))
 }
 
 /// Runs `command` in `terminal`'s shell.
@@ -999,12 +1005,13 @@ fn stands_in(fixture: &Fixture, workspace: &str, directory: &str) {
                         .iter()
                         .find(|terminal| terminal["boundTo"]["terminalContextId"] == context)
                 })
-                .and_then(|terminal| terminal["terminalId"].as_str());
+                .and_then(|terminal| terminal["terminalId"].as_str())
+                .map(handle);
             let screen = terminal.map_or_else(
                 || listed.to_string(),
                 |terminal| {
                     fixture
-                        .run(&["terminal", "read", terminal, "--source", "visible"])
+                        .run(&["terminal", "read", &terminal, "--source", "visible"])
                         .to_string()
                 },
             );
