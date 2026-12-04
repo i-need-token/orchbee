@@ -313,16 +313,17 @@ is not serving, speaks over the machine's.
 
 The same read names, to a Client whose handshake answer lists `terminal-runtime-stops`, each
 Presentation whose terminal a machine stopped for good, as a [reclaim](machines.md#lent) there
-stops every terminal of the Session. Such a terminal keeps its Panel and the last frame it drew,
-and shows `{label} · Stopped by {machine}` with the saved machine's name, or
+stops every terminal of the Session. Such a terminal keeps its Panel, which shows
+`{label} · Stopped by {machine}` with the saved machine's name, or
 `{label} · Stopped by its machine` when none is saved under its ID, and a description across its
 top rows: the machine reclaimed these terminals, the programs in them ended, and a new terminal on
-the machine borrows it again. The status line shows the state while its Panel has the focus. Keys
-typed there are dropped without a notice and never sent, and nothing re-attaches it or starts it
-again, whatever the machine does later. The focus moves onto it and away from it as with any other
-Panel, by key, by click or from the command line, and while it has the focus the other terminals of
-its Tab, one split there later included, attach and draw as under any other focus. Closing its Tab,
-Panel or Workspace does not ask, since
+the machine borrows it again. The stop covers the whole terminal, also while its viewer still holds
+a frame: nothing of the last frame it drew or of its cursor shows. The status line shows the state
+while its Panel has the focus. Keys typed there are dropped without a notice and never sent, and
+nothing re-attaches it or starts it again, whatever the machine does later. The focus moves onto it
+and away from it as with any other Panel, by key, by click or from the command line, and while it
+has the focus the other terminals of its Tab, one split there later included, attach and draw as
+under any other focus. Closing its Tab, Panel or Workspace does not ask, since
 nothing runs there. A terminal that ended on its own, a held restore and a failed launch show what
 they showed before, and the Session's own state, when it is not serving, speaks over the stop.
 

@@ -10,8 +10,8 @@
 //! recovery deadline, the attempt budget starts over, and the Agent streams the Server closed open
 //! again; nothing announces the return. The same holds while the focused terminal's machine serves
 //! none of its terminals: once its node serves again, the shown Tab re-attaches as it would. A
-//! terminal a machine stopped for good never runs again, so its pane keeps what it last showed and
-//! no attempt starts for it.
+//! terminal a machine stopped for good never runs again, so its pane shows that stop and no attempt
+//! starts for it.
 
 use super::{
     ActionBuildError, AdmissionError, CarrierFailure, CommandMailbox, OperationDeadlines,
@@ -168,7 +168,7 @@ impl WorkbenchClientUi {
             return false;
         }
         if self.focused_machine_stopped() {
-            // Nothing runs there to attach to; the pane keeps what it last showed.
+            // Nothing runs there to attach to; the pane shows the stop.
             self.runtime_reattach = false;
             self.viewer_recovery = ViewerRecovery::default();
             return false;

@@ -1932,7 +1932,11 @@ fn render_native_workbench(
                 .focus_panel_id()
                 .and_then(|panel_id| native.pane_viewport(panel_id))
         });
-        if let Some(surface) = viewport {
+        let shown = active_tab.and_then(|tab| tab.active_panel().and_then(|i| tab.panel(i)));
+        if terminal_runtime::covers(shown, native) {
+            // As in a split leaf, a terminal its machine stopped for good draws nothing of
+            // itself: only its stop's rows show, painted below.
+        } else if let Some(surface) = viewport {
             let find_origin = window_origin(surface);
             // A non-Live core owns the whole content area the same way a
             // split leaf does — validated window or mode indicator.
@@ -2259,6 +2263,7 @@ fn render_panel_graphics(
         || native
             .retained_pane_frame(panel.panel_id(), area.width, area.height)
             .is_some()
+        || terminal_runtime::covers(Some(panel), native)
     {
         return;
     }
@@ -2662,7 +2667,11 @@ fn render_leaf(
             .map(|panel| panel.panel_id())
             .and_then(|panel_id| native.pane_viewport(panel_id))
     });
-    if let Some(surface) = viewport {
+    let covered = terminal_runtime::covers(panel, native);
+    if covered {
+        // A terminal its machine stopped for good draws nothing of itself, its cursor included,
+        // even while its viewer still holds a frame: only its stop's rows show, painted below.
+    } else if let Some(surface) = viewport {
         // A non-Live core owns the leaf: its validated window or its mode
         // indicator paints instead of the live frame path.
         let copy_active = active && native.copy_mode().is_some();
@@ -2791,6 +2800,7 @@ fn render_leaf(
     terminal_runtime::render(frame, content, panel, native, phase_status, locale, theme);
     if active
         && input_enabled
+        && !covered
         && let Some(copy) = native.copy_mode()
     {
         *copy_crop = copy_mode::paint_surface(frame, content, copy, native, theme, hits);

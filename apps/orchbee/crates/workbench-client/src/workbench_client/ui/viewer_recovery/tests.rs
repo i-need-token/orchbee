@@ -227,9 +227,9 @@ fn an_unreachable_machine_drops_typed_keys_and_its_return_reattaches_at_once() {
     assert!(ui.state.as_ref().unwrap().invariant_holds());
 }
 
-/// A terminal its machine stopped for good keeps what it last showed: what is typed there is
-/// dropped, and no re-attach starts, also once the machine is no longer named, as after its
-/// person reclaimed the node. Both locales say that its machine stopped it.
+/// What is typed in a terminal its machine stopped for good is dropped, and no re-attach starts,
+/// also once the machine is no longer named, as after its person reclaimed the node. Both locales
+/// say that its machine stopped it.
 #[test]
 fn a_terminal_its_machine_stopped_drops_typed_keys_and_never_reattaches() {
     use crate::localization::Locale;
@@ -316,6 +316,96 @@ fn a_terminal_its_machine_stopped_drops_typed_keys_and_never_reattaches() {
         );
         mailbox.finish_lease(lease).unwrap();
     }
+}
+
+/// A terminal its machine stopped for good shows only its stop, also while its viewer still holds
+/// a frame, as between a machine's removal and its node ending the terminal: nothing of that frame
+/// shows in the Panel, and no cursor.
+#[test]
+fn a_terminal_its_machine_stopped_shows_nothing_of_its_frame() {
+    use crate::client_view::ClientView;
+    use crate::localization::Locale;
+    use crate::tui_hit_map::HitMapBuilder;
+    use crate::workbench_client::ui::test_support::{controlling_ui, frame, install_projection};
+    use orchbee_workbench_protocol::{
+        TerminalRuntimeStop, TerminalRuntimeStopReason, WorkbenchMachineId,
+    };
+    use ratatui::{Terminal, backend::TestBackend, layout::Rect};
+
+    const FRAME: &str = "▒";
+    let (width, height) = (120, 30);
+    let (mut ui, _, _, _) = controlling_ui();
+    let view = ClientView::new(width);
+    let theme = crate::tui_theme::Theme::terminal_native();
+    let areas = crate::tui_layout::project_shell_areas(
+        Rect::new(0, 0, width, height),
+        view.sidebar_surface(),
+    );
+    let pane = crate::tui_layout::arranged_pane_area(&areas, &ui.view()).unwrap();
+    let key = install_projection(&mut ui, None, 0);
+    let projection = ui
+        .projections
+        .iter_mut()
+        .find(|projection| projection.key == key)
+        .unwrap();
+    // Every cell of the frame holds a glyph no notice uses, under a visible cursor.
+    let mut content = frame(&projection.value, 0, false, pane.height);
+    content.geometry.columns = pane.width;
+    content.geometry.rows = pane.height;
+    for row in &mut content.rows {
+        for cell in &mut row.cells {
+            cell.text = FRAME.into();
+        }
+    }
+    projection.value.install_frame_for_test(content);
+    // The frame cells inside the Panel, and whether the cursor shows.
+    let draw = |ui: &WorkbenchClientUi| {
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        let mut hits = HitMapBuilder::new();
+        terminal
+            .draw(|frame| {
+                crate::tui_render::render_terminal_shell(
+                    frame,
+                    &view,
+                    Locale::EnUs,
+                    Some(ui.view()),
+                    &theme,
+                    &mut hits,
+                );
+            })
+            .unwrap();
+        let buffer = terminal.backend().buffer();
+        let shown = (pane.y..pane.bottom())
+            .flat_map(|y| (pane.x..pane.right()).map(move |x| (x, y)))
+            .filter(|position| buffer[*position].symbol() == FRAME)
+            .count();
+        (shown, terminal.backend().cursor_visible())
+    };
+    let (shown, cursor) = draw(&ui);
+    assert!(
+        shown > 0 && cursor,
+        "the live terminal draws its frame and cursor"
+    );
+
+    let presentation = {
+        let state = ui.state.as_ref().unwrap();
+        state
+            .shown_presentation_id(state.focus_panel_id().unwrap())
+            .unwrap()
+            .clone()
+    };
+    ui.terminal_runtime.observe_stops(vec![TerminalRuntimeStop {
+        presentation_id: presentation,
+        machine: WorkbenchMachineId::parse(&format!("{:032x}", 4_101)).unwrap(),
+        reason: TerminalRuntimeStopReason::Removed,
+    }]);
+    ui.tick();
+    assert!(ui.view().focused_machine_stop().is_some());
+    assert_eq!(
+        draw(&ui),
+        (0, false),
+        "nothing of the frame and no cursor shows"
+    );
 }
 
 /// The focus leaves a terminal its machine stopped for a live sibling, by key or by click, and

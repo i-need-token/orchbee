@@ -5,10 +5,10 @@
 //! same rows cover each running terminal whose own machine's remote node serves none of the
 //! Session's terminals, and say what it means there: while the Server reaches the node again, while
 //! a person disconnected the machine, with how to connect it, and once the Server gave up. A
-//! terminal its
-//! machine stopped for good keeps its last frame under rows that name that machine and say that its
-//! program ended there, whatever the machine does now, or under a row that says its machine was
-//! removed from the Session.
+//! terminal its machine stopped for good never draws again: rows that name that machine and say
+//! that its program ended there, whatever the machine does now, or a row that says its machine was
+//! removed from the Session, stand alone in its Panel, with nothing of its last frame or its cursor
+//! under them.
 use crate::localization::Locale;
 use crate::tui_theme::{Role, Theme};
 use crate::workbench_client::{ClientPanel, WorkbenchClientView};
@@ -38,12 +38,7 @@ pub(super) fn render<'a>(
     if native.terminal_runtime() == TerminalRuntimeState::Serving
         && let (Some(panel), Some(stop)) = (panel, stop)
     {
-        // A terminal that ended on its own says so instead; nothing else stands in its place.
-        if native.retirement().is_some()
-            || native.held_restore(panel).is_some()
-            || native.launch_failure(panel).is_some()
-            || native.terminal_end(panel.panel_id()).is_some()
-        {
+        if !stop_shown(panel, native) {
             return;
         }
         let label = native.safe_tab_label(locale);
@@ -111,6 +106,24 @@ pub(super) fn render<'a>(
         description.unwrap_or_default(),
         theme,
     );
+}
+
+/// Whether `panel` shows the stop of a terminal its machine stopped for good, whose rows
+/// [`render`] then paints in place of everything that terminal drew.
+pub(super) fn covers(panel: Option<&ClientPanel>, native: &WorkbenchClientView<'_>) -> bool {
+    native.terminal_runtime() == TerminalRuntimeState::Serving
+        && panel.is_some_and(|panel| {
+            native.machine_stop(panel.panel_id()).is_some() && stop_shown(panel, native)
+        })
+}
+
+/// Whether a stop shows on `panel`: a retired Client, a held restore, a failed launch and a
+/// terminal that ended on its own show what they showed before.
+fn stop_shown(panel: &ClientPanel, native: &WorkbenchClientView<'_>) -> bool {
+    native.retirement().is_none()
+        && native.held_restore(panel).is_none()
+        && native.launch_failure(panel).is_none()
+        && native.terminal_end(panel.panel_id()).is_none()
 }
 
 /// Paints `state` in `role`, then `description` when it says anything, across the top of
