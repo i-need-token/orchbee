@@ -6,7 +6,7 @@ use super::mode::{AgentModeGrammar, grammar};
 use crate::AgentReportProvider;
 
 /// Registry data version; it changes whenever an entry's recognition meaning changes.
-pub const AGENT_PROVIDER_REGISTRY_VERSION: u32 = 13;
+pub const AGENT_PROVIDER_REGISTRY_VERSION: u32 = 14;
 
 /// How much a bare process name proves about its provider.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -71,6 +71,11 @@ pub struct AgentProviderEntry {
     /// an image inside one whose name before the suffix is this provider's unique alias is still
     /// this provider's native image while it runs.
     pub renamed_image_roots: &'static [AgentInstallRoot],
+    /// Whether this provider's updater renames the running native image it replaces to a hidden
+    /// `.<name>.old.<hex>.tmp` beside the new one. Such an image, whose name inside the form is one
+    /// of this provider's unique aliases, is still this provider's native image while it runs,
+    /// wherever it was installed: the form keeps the unique name, as the plain name does.
+    pub hidden_renamed_image: bool,
     /// Script path suffixes, at a path-segment boundary, of package entries.
     pub package_entries: &'static [&'static str],
     pub bundled_runtimes: &'static [AgentBundledRuntime],
@@ -121,6 +126,7 @@ const fn entry(
         install_roots: &[],
         version_roots: &[],
         renamed_image_roots: &[],
+        hidden_renamed_image: false,
         package_entries,
         bundled_runtimes: &[],
         python_modules: NONE,
@@ -189,12 +195,15 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 36] = {
             )
         },
         entry(P::Devin, &[unique("devin")], NONE, &grammar::DEVIN),
-        entry(
-            P::Antigravity,
-            &[unique("agy"), unique("antigravity-cli")],
-            NONE,
-            &grammar::ANTIGRAVITY,
-        ),
+        AgentProviderEntry {
+            hidden_renamed_image: true,
+            ..entry(
+                P::Antigravity,
+                &[unique("agy"), unique("antigravity-cli")],
+                NONE,
+                &grammar::ANTIGRAVITY,
+            )
+        },
         entry(P::Cline, &[unique("cline")], NONE, &grammar::CLINE),
         entry(P::Omp, &[unique("omp")], NONE, &grammar::OMP),
         entry(

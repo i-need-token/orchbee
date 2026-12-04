@@ -323,23 +323,36 @@ fn versioned_image(image: &str) -> Option<AgentReportProvider> {
         .map(|entry| entry.provider)
 }
 
-/// The provider whose running native image an updater renamed to `<image>.old.<digits>` inside one
-/// of its renamed-image roots. The name before the suffix must be one of the provider's unique
-/// aliases, so the rename keeps the program's own name.
+/// The provider whose running native image an updater renamed: to `<image>.old.<digits>` inside one
+/// of its renamed-image roots, or to a hidden `.<image>.old.<hex>.tmp` anywhere when its updater
+/// hides the image it replaces that way. The name before the suffix must be one of the provider's
+/// unique aliases, so the rename keeps the program's own name.
 fn renamed_image(image: &str) -> Option<AgentReportProvider> {
     let name = basename_with_suffix(image);
-    let (original, stamp) = name.rsplit_once(".old.")?;
-    if stamp.is_empty() || !stamp.bytes().all(|byte| byte.is_ascii_digit()) {
+    let hidden = name
+        .strip_prefix('.')
+        .and_then(|rest| rest.strip_suffix(".tmp"));
+    let (original, stamp) = hidden.unwrap_or(name.as_str()).rsplit_once(".old.")?;
+    let stamped = !stamp.is_empty()
+        && stamp.bytes().all(|byte| match hidden {
+            Some(_) => byte.is_ascii_hexdigit(),
+            None => byte.is_ascii_digit(),
+        });
+    if !stamped {
         return None;
     }
     let program = basename(original);
     AGENT_PROVIDER_REGISTRY
         .iter()
         .find(|entry| {
-            entry
-                .renamed_image_roots
-                .iter()
-                .any(|root| root.contains(image))
+            let renamed = match hidden {
+                Some(_) => entry.hidden_renamed_image,
+                None => entry
+                    .renamed_image_roots
+                    .iter()
+                    .any(|root| root.contains(image)),
+            };
+            renamed
                 && entry
                     .aliases
                     .iter()

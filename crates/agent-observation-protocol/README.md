@@ -128,7 +128,11 @@ reuse it rather than keeping their own tables.
   as `2.0.14`; such an image there is Claude's native image. Claude's entry also lists the roots
   where its updater leaves a running image renamed to `<name>.exe.old.<digits>`, under
   `node_modules/@anthropic-ai/claude-code` and its `.claude-code-*` staging directory; such an image
-  keeps the provider's identity while it runs. Grok's entry lists its installer's version root,
+  keeps the provider's identity while it runs. Antigravity CLI's updater instead hides the running
+  image it replaces as `.<name>.old.<hex>.tmp` beside the new one, such as
+  `.agy.exe.old.18a2f3c4d5e.tmp`; its entry marks that form, so such an image named by one of its
+  unique aliases keeps the provider's identity wherever it runs, as the unique name itself does.
+  Grok's entry lists its installer's version root,
   `.grok/downloads`, where each release is an image named by the unique alias and a release
   suffix, such as `grok-macos-aarch64` or `grok-1.2.3`; the `grok` and `agent` commands in
   `.grok/bin` are links to it, and the system reports the image a link resolves to, so such an
@@ -174,9 +178,9 @@ reuse it rather than keeping their own tables.
 - Runtime entries: the runtime skips its own listed options before the script, including the
   value-less `--expose-gc` that Qwen's `cli-entry.js` passes when it re-executes `cli.js`. Both Qwen
   files are package entries, so the outer `cli-entry.js` run anchors a Qwen sample.
-- `AGENT_PROVIDER_REGISTRY_VERSION` is 13. It changes whenever an entry's recognition meaning
-  changes: a provider, alias, install root, version root, renamed image root, package entry or
-  grammar option joining or leaving the registry.
+- `AGENT_PROVIDER_REGISTRY_VERSION` is 14. It changes whenever an entry's recognition meaning
+  changes: a provider, alias, install root, version root, renamed image root or form, package entry
+  or grammar option joining or leaving the registry.
 - Results: `AgentProcessIdentity` is `agent` with grade `confirmed` or `recognized`, `none`,
   `unknown` with one `AgentIdentityUnknownReason`, or `unsupported` with one
   `AgentIdentityUnsupportedReason`. The Server owns the state that produces it. Its wire form is

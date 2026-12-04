@@ -648,6 +648,33 @@ fn recognition_matrix_rows_and_counterexamples() {
             Some(vec!["claude", "--model", "opus"]),
             NOT,
         ),
+        // Antigravity CLI's updater hides the image it replaces as `.<name>.old.<hex>.tmp`. That form
+        // keeps the unique name wherever the program runs, and proves no provider whose updater
+        // does not use it.
+        (
+            "hidden by updater",
+            r"{home}\AppData\Local\agy\bin\.agy.exe.old.18a2f3c4d5e.tmp",
+            Some(vec!["agy", "--conversation", "{id}"]),
+            interactive(P::Antigravity, S::NativeImage),
+        ),
+        (
+            "hidden by updater",
+            r"{home}\AppData\Local\agy\bin\.agy.exe.old.18a2f3c4d5e.tmp",
+            Some(vec!["agy", "-p", "task"]),
+            noninteractive(P::Antigravity, S::NativeImage),
+        ),
+        (
+            "hidden by another updater",
+            r"C:\demo\node_modules\@anthropic-ai\claude-code\bin\.claude.exe.old.18a2f3c4d5e.tmp",
+            Some(vec!["claude"]),
+            NOT,
+        ),
+        (
+            "hidden without a stamp",
+            r"{home}\AppData\Local\agy\bin\.agy.exe.old.backup.tmp",
+            Some(vec!["agy"]),
+            NOT,
+        ),
         // Unreadable command lines never default to interactive.
         (
             "unreadable",
@@ -1461,7 +1488,7 @@ fn posix_launch_shapes_name_providers_as_windows_shapes_do() {
     const CLAUDE_RELEASE: &str = "/Users/u/.local/share/claude/versions/2.0.14";
     const PYTHON: &str = "/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python";
     let unreadable = |provider| unresolved(Some(provider), U::CommandLineUnreadable);
-    let rows: [(&str, &str, Option<&[&str]>, AgentProcessRecognition); 26] = [
+    let rows: [(&str, &str, Option<&[&str]>, AgentProcessRecognition); 27] = [
         // A shebang run through a package manager's bin link: the link path is the script.
         (
             "node bin link",
@@ -1605,6 +1632,13 @@ fn posix_launch_shapes_name_providers_as_windows_shapes_do() {
             "/Users/u/.grok/downloads/codex-1.0.0",
             Some(&["codex"]),
             NOT,
+        ),
+        // The image an updater hid while it ran, as a POSIX Host reports it.
+        (
+            "hidden by updater",
+            "/home/u/bin/.agy.old.18a2f3c4d5e.tmp",
+            Some(&["agy"]),
+            interactive(P::Antigravity, S::NativeImage),
         ),
     ];
     for (row, image, argv, want) in rows {
