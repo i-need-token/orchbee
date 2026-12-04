@@ -623,37 +623,37 @@ pub(super) const HELP_CLIENT_GET_ZH: crate::cli_text::HelpDetails =
 pub(super) const HELP_WORKSPACE_FOCUS_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee workspace focus <target> [--client <client-id>] [--timeout <ms>] [--format text|json]",
-        "Select a Workspace in one TUI.\n\nWithout --client, validated metadata of the calling terminal selects a unique focused TUI; outside a caller, exactly one current TUI is required. Partial or invalid caller metadata fails. Explicit --client ignores caller metadata. Default timeout: 30000ms (1..3600000). Success requires observed selection and a successful draw. Interruption ends waiting only; query operation status with the reported operation ID.",
+        "Select a Workspace in one Client.\n\nWithout --client, validated metadata of the calling terminal selects the unique Client focused on it, a Desktop window or a TUI; outside a caller, exactly one current Client is required. Partial or invalid caller metadata fails. Explicit --client ignores caller metadata. Default timeout: 30000ms (1..3600000). Success requires observed selection and a successful draw. Interruption ends waiting only; query operation status with the reported operation ID.",
     );
 
 pub(super) const HELP_WORKSPACE_FOCUS_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee workspace focus <target> [--client <client-id>] [--timeout <ms>] [--format text|json]",
-        "在一个 TUI 中选中工作区。\n\n省略 --client 时，经校验的调用者终端信息选择唯一聚焦 TUI；外部调用要求恰好一个当前有效 TUI。部分或无效调用者信息会失败；显式 --client 忽略调用者信息。默认超时 30000ms（1..3600000）。成功要求观测到目标选择且成功绘制。中断仅结束等待；使用输出中的操作标识查询 operation status。",
+        "在一个客户端中选中工作区。\n\n省略 --client 时，经校验的调用者终端信息选择聚焦于它的唯一客户端（桌面端窗口或 TUI）；外部调用要求恰好一个当前有效客户端。部分或无效调用者信息会失败；显式 --client 忽略调用者信息。默认超时 30000ms（1..3600000）。成功要求观测到目标选择且成功绘制。中断仅结束等待；使用输出中的操作标识查询 operation status。",
     );
 
 pub(super) const HELP_TAB_FOCUS_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee tab focus <target> [--client <client-id>] [--timeout <ms>] [--format text|json]",
-        "Select a Tab in one TUI, including its owning Workspace.\n\nWithout --client, validated metadata of the calling terminal selects a unique focused TUI; outside a caller, exactly one current TUI is required. Partial or invalid caller metadata fails. Explicit --client ignores caller metadata. Default timeout: 30000ms (1..3600000). Success requires observed selection and a successful draw. Interruption ends waiting only; query operation status with the reported operation ID.",
+        "Select a Tab in one Client, including its owning Workspace.\n\nWithout --client, validated metadata of the calling terminal selects the unique Client focused on it, a Desktop window or a TUI; outside a caller, exactly one current Client is required. Partial or invalid caller metadata fails. Explicit --client ignores caller metadata. Default timeout: 30000ms (1..3600000). Success requires observed selection and a successful draw. Interruption ends waiting only; query operation status with the reported operation ID.",
     );
 
 pub(super) const HELP_TAB_FOCUS_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee tab focus <target> [--client <client-id>] [--timeout <ms>] [--format text|json]",
-        "在一个 TUI 中选中标签页及其所属工作区。\n\n省略 --client 时，经校验的调用者终端信息选择唯一聚焦 TUI；外部调用要求恰好一个当前有效 TUI。部分或无效调用者信息会失败；显式 --client 忽略调用者信息。默认超时 30000ms（1..3600000）。成功要求观测到目标选择且成功绘制。中断仅结束等待；使用输出中的操作标识查询 operation status。",
+        "在一个客户端中选中标签页及其所属工作区。\n\n省略 --client 时，经校验的调用者终端信息选择聚焦于它的唯一客户端（桌面端窗口或 TUI）；外部调用要求恰好一个当前有效客户端。部分或无效调用者信息会失败；显式 --client 忽略调用者信息。默认超时 30000ms（1..3600000）。成功要求观测到目标选择且成功绘制。中断仅结束等待；使用输出中的操作标识查询 operation status。",
     );
 
 pub(super) const HELP_PANEL_FOCUS_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel focus [<panel>] [--current] [--direction left|right|up|down] [--client <client-id>] [--timeout <ms>] [--format text|json]",
-        "Select a Panel in one TUI, including its owning Tab and Workspace. With --direction, resolve one neighbor from this source before navigation, preserving maximization. No neighbor returns direction-unchanged without selecting the source; unavailable geometry fails. A found neighbor returns direction-focused after drawing.\n\nWithout --client, validated metadata of the calling terminal selects a unique focused TUI; outside a caller, exactly one current TUI is required. Partial or invalid caller metadata fails. Explicit --client ignores caller metadata. Default timeout: 30000ms (1..3600000). Focus success requires observed selection and a successful draw; no-neighbor succeeds without changing selection or drawing. Interruption ends waiting only; query operation status with the reported operation ID.",
+        "Select a Panel in one Client, including its owning Tab and Workspace. With --direction, resolve one neighbor from this source before navigation, preserving maximization. No neighbor returns direction-unchanged without selecting the source; unavailable geometry fails. A found neighbor returns direction-focused after drawing.\n\nWithout --client, validated metadata of the calling terminal selects the unique Client focused on it, a Desktop window or a TUI; outside a caller, exactly one current Client is required. Partial or invalid caller metadata fails. Explicit --client ignores caller metadata. Default timeout: 30000ms (1..3600000). Focus success requires observed selection and a successful draw; no-neighbor succeeds without changing selection or drawing. Interruption ends waiting only; query operation status with the reported operation ID.",
     );
 
 pub(super) const HELP_PANEL_FOCUS_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel focus [<panel>] [--current] [--direction left|right|up|down] [--client <client-id>] [--timeout <ms>] [--format text|json]",
-        "在一个 TUI 中选中面板及其所属标签页和工作区。--direction 在导航前从来源解析一个邻居，保留最大化。没有邻居时返回 direction-unchanged，不选择来源；几何不可用时失败。找到邻居则在绘制后返回 direction-focused。\n\n省略 --client 时，经校验的调用者终端信息选择唯一聚焦 TUI；外部调用要求恰好一个当前有效 TUI。部分或无效调用者信息会失败；显式 --client 忽略调用者信息。默认超时 30000ms（1..3600000）。聚焦成功要求观测到目标选择且成功绘制；无邻居成功不改变选择，也不要求绘制。中断仅结束等待；使用输出中的操作标识查询 operation status。",
+        "在一个客户端中选中面板及其所属标签页和工作区。--direction 在导航前从来源解析一个邻居，保留最大化。没有邻居时返回 direction-unchanged，不选择来源；几何不可用时失败。找到邻居则在绘制后返回 direction-focused。\n\n省略 --client 时，经校验的调用者终端信息选择聚焦于它的唯一客户端（桌面端窗口或 TUI）；外部调用要求恰好一个当前有效客户端。部分或无效调用者信息会失败；显式 --client 忽略调用者信息。默认超时 30000ms（1..3600000）。聚焦成功要求观测到目标选择且成功绘制；无邻居成功不改变选择，也不要求绘制。中断仅结束等待；使用输出中的操作标识查询 operation status。",
     );
 
 pub(super) const HELP_TERMINAL_FOCUS_EN: crate::cli_text::HelpDetails =
@@ -671,32 +671,32 @@ pub(super) const HELP_TERMINAL_FOCUS_ZH: crate::cli_text::HelpDetails =
 pub(super) const HELP_PANEL_MAXIMIZE_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel maximize [<panel>] [--current] [--toggle | --on | --off] [--client <client-id>] [--timeout <ms>] [--format text|json]",
-        "Set the selected Panel's maximized state. Toggle is default and resolves the prior maximized state once after activating the target Tab. Single-panel --on or toggle succeeds with maximize-unchanged.\n\nWithout --client, validated metadata of the calling terminal selects a unique focused TUI; outside a caller, exactly one current TUI is required. Partial or invalid caller metadata fails. Explicit --client ignores caller metadata. Default timeout: 30000ms (1..3600000). Success requires observed selection and a successful draw. Interruption ends waiting only; query operation status with the reported operation ID.",
+        "Set the selected Panel's maximized state. Toggle is default and resolves the prior maximized state once after activating the target Tab. Single-panel --on or toggle succeeds with maximize-unchanged.\n\nWithout --client, validated metadata of the calling terminal selects the unique Client focused on it, a Desktop window or a TUI; outside a caller, exactly one current Client is required. Partial or invalid caller metadata fails. Explicit --client ignores caller metadata. Default timeout: 30000ms (1..3600000). Success requires observed selection and a successful draw. Interruption ends waiting only; query operation status with the reported operation ID.",
     );
 
 pub(super) const HELP_PANEL_MAXIMIZE_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel maximize [<panel>] [--current] [--toggle | --on | --off] [--client <client-id>] [--timeout <ms>] [--format text|json]",
-        "设置选中面板的最大化状态。默认为切换，在激活目标标签页后只解析一次原最大化状态；单面板开启或切换成功返回 maximize-unchanged。\n\n省略 --client 时，经校验的调用者终端信息选择唯一聚焦 TUI；外部调用要求恰好一个当前有效 TUI。部分或无效调用者信息会失败；显式 --client 忽略调用者信息。默认超时 30000ms（1..3600000）。成功要求观测到目标选择且成功绘制。中断仅结束等待；使用输出中的操作标识查询 operation status。",
+        "设置选中面板的最大化状态。默认为切换，在激活目标标签页后只解析一次原最大化状态；单面板开启或切换成功返回 maximize-unchanged。\n\n省略 --client 时，经校验的调用者终端信息选择聚焦于它的唯一客户端（桌面端窗口或 TUI）；外部调用要求恰好一个当前有效客户端。部分或无效调用者信息会失败；显式 --client 忽略调用者信息。默认超时 30000ms（1..3600000）。成功要求观测到目标选择且成功绘制。中断仅结束等待；使用输出中的操作标识查询 operation status。",
     );
 
 pub(super) const HELP_PANEL_RESIZE_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel resize [<panel>] [--current] --direction left|right|up|down [--amount <number>] [--client <client-id>] [--timeout <ms>] [--format text|json]",
-        "Adjust the nearest eligible split around the source. The finite amount defaults to 0.05, becomes absolute and is capped at 0.5; the resulting ratio is clamped to 0.1..0.9. Requested edge wins, with opposite-edge fallback. No eligible split succeeds unchanged; hidden geometry fails. Focus and maximization are preserved.\n\nSelect one positional/--current target. Without a target, use the validated caller Panel or the selected Client's current Panel. Without --client, caller metadata selects one focused TUI; outside a caller exactly one current TUI is required. Explicit --client ignores caller metadata. Selected changes require a successful draw; inactive changes store without selecting or attaching. Ratios are shared across windows and saved for restart. Concurrent or replaced-split changes fail explicitly; issue a new operation after inspecting the current layout. Default timeout: 30000ms (1..3600000). Interruption stops waiting only; query operation status with the reported operation ID.",
+        "Adjust the nearest eligible split around the source. The finite amount defaults to 0.05, becomes absolute and is capped at 0.5; the resulting ratio is clamped to 0.1..0.9. Requested edge wins, with opposite-edge fallback. No eligible split succeeds unchanged; hidden geometry fails. Focus and maximization are preserved.\n\nSelect one positional/--current target. Without a target, use the validated caller Panel or the selected Client's current Panel. Without --client, caller metadata selects the one Client focused on it, a Desktop window or a TUI; outside a caller exactly one current Client is required. Explicit --client ignores caller metadata. Selected changes require a successful draw; inactive changes store without selecting or attaching. Ratios are shared across windows and saved for restart. Concurrent or replaced-split changes fail explicitly; issue a new operation after inspecting the current layout. Default timeout: 30000ms (1..3600000). Interruption stops waiting only; query operation status with the reported operation ID.",
     );
 pub(super) const HELP_PANEL_RESIZE_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel resize [<panel>] [--current] --direction left|right|up|down [--amount <number>] [--client <client-id>] [--timeout <ms>] [--format text|json]",
-        "调整来源周围最近的可用分割。有限 amount 默认为 0.05，取绝对值并限制为至多 0.5；结果比例限制到 0.1..0.9。优先请求边缘，找不到则回退到对侧边缘。无可用分割成功返回不变；隐藏几何失败。保留焦点及最大化。\n\n位置参数与 --current 互斥。省略目标时使用经校验的调用者面板，或选中客户端的当前面板。省略 --client 时由调用者信息选择唯一聚焦 TUI；外部调用要求恰好一个有效 TUI。显式 --client 忽略调用者信息。选中目标的改变要求成功绘制；非活动目标保存比例，不选择或附着。比例跨窗口共享，并保存在重启存档中。并发修改或分割被替换会明确失败；检查当前布局后发起新操作。默认超时 30000ms（1..3600000）。中断仅停止等待；使用输出中的操作标识查询 operation status。",
+        "调整来源周围最近的可用分割。有限 amount 默认为 0.05，取绝对值并限制为至多 0.5；结果比例限制到 0.1..0.9。优先请求边缘，找不到则回退到对侧边缘。无可用分割成功返回不变；隐藏几何失败。保留焦点及最大化。\n\n位置参数与 --current 互斥。省略目标时使用经校验的调用者面板，或选中客户端的当前面板。省略 --client 时由调用者信息选择聚焦于它的唯一客户端（桌面端窗口或 TUI）；外部调用要求恰好一个有效客户端。显式 --client 忽略调用者信息。选中目标的改变要求成功绘制；非活动目标保存比例，不选择或附着。比例跨窗口共享，并保存在重启存档中。并发修改或分割被替换会明确失败；检查当前布局后发起新操作。默认超时 30000ms（1..3600000）。中断仅停止等待；使用输出中的操作标识查询 operation status。",
     );
 pub(super) const HELP_LAYOUT_RATIO_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee layout set-split-ratio [--tab <tab> | --panel <panel> | --current] --path <root|0.1> --ratio <number> [--client <client-id>] [--timeout <ms>] [--format text|json]",
-        "Set one shared split ratio, clamping a finite number to 0.1..0.9. root addresses the Tab root; 0 and 1 select children, separated by dots, at most 16 steps. A leaf or missing path fails. Explicit --tab/--panel without --client commits directly to the Server, requiring no TUI; JSON uses orchbee.layout.ratio v1 and reports the request ID and outcome. Shared changes use exact revision, split and previous-ratio guards; unknown outcomes must be inspected before another request. With --client or an omitted/current target, use the selected Ready Client and its draw acknowledgment. Focus and maximization are preserved. Default timeout: 30000ms (1..3600000). Interruption stops waiting only.",
+        "Set one shared split ratio, clamping a finite number to 0.1..0.9. root addresses the Tab root; 0 and 1 select children, separated by dots, at most 16 steps. A leaf or missing path fails. Explicit --tab/--panel without --client commits directly to the Server, requiring no Client; JSON uses orchbee.layout.ratio v1 and reports the request ID and outcome. Shared changes use exact revision, split and previous-ratio guards; unknown outcomes must be inspected before another request. With --client or an omitted/current target, use the selected Ready Client and its draw acknowledgment. Focus and maximization are preserved. Default timeout: 30000ms (1..3600000). Interruption stops waiting only.",
     );
 pub(super) const HELP_LAYOUT_RATIO_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee layout set-split-ratio [--tab <tab> | --panel <panel> | --current] --path <root|0.1> --ratio <number> [--client <client-id>] [--timeout <ms>] [--format text|json]",
-        "设置共享分割比例，将有限数值限制到 0.1..0.9。root 表示标签页根；0 和 1 选择子节点，用点分隔，至多 16 步。叶节点或不存在的路径失败。显式 --tab／--panel 且省略 --client 时直接提交 Server，无需 TUI；JSON 使用 orchbee.layout.ratio v1，保留请求身份与结果。共享修改校验精确修订、Split 及原比例；结果未知时先检查现状再发新请求。指定 --client 或省略／使用当前目标时，使用所选 Ready 客户端及其绘制确认。保留焦点和最大化。默认超时 30000ms（1..3600000）。中断仅停止等待。",
+        "设置共享分割比例，将有限数值限制到 0.1..0.9。root 表示标签页根；0 和 1 选择子节点，用点分隔，至多 16 步。叶节点或不存在的路径失败。显式 --tab／--panel 且省略 --client 时直接提交 Server，无需客户端；JSON 使用 orchbee.layout.ratio v1，保留请求身份与结果。共享修改校验精确修订、Split 及原比例；结果未知时先检查现状再发新请求。指定 --client 或省略／使用当前目标时，使用所选 Ready 客户端及其绘制确认。保留焦点和最大化。默认超时 30000ms（1..3600000）。中断仅停止等待。",
     );
