@@ -25,19 +25,13 @@ export function LentRow({ lent, machines, query }: LentRowProps): React.ReactNod
 	const intl = useOrchbeeIntl();
 	const [confirming, setConfirming] = React.useState(false);
 	if (confirming && lent.reclaiming) setConfirming(false);
-	let description = lent.summary;
-	let tone: 'neutral' | 'warning' = 'neutral';
-	if (confirming) {
-		description = lent.confirmation;
-		tone = 'warning';
-	} else if (lent.reclaiming) {
-		description = intl.formatMessage(messages.pageMachinesLentReclaiming);
-	}
 	const reclaim = intl.formatMessage(messages.pageMachinesLentReclaim);
 	return (
 		<SettingsRow
-			description={description}
-			descriptionTone={tone}
+			confirmation={confirming ? lent.confirmation : undefined}
+			description={
+				lent.reclaiming ? intl.formatMessage(messages.pageMachinesLentReclaiming) : lent.summary
+			}
 			label={lent.name}
 			query={query}
 			settingId={`machines.lent.${lent.node}`}

@@ -130,14 +130,16 @@ implemented with Orchbee's semantic tokens and shared primitives.
 - Every row carries a name, an always-visible one-line description that wraps to two lines at most,
   and exactly one control aligned to a consistent trailing column. Avoid floating explanatory panels
   that obscure other settings.
-- No action changes a row's or a group heading's height, so the page never jumps under the pointer.
-  An action that appears on hover or only after a change, such as Restore default, keeps its place
-  reserved while hidden; a confirmation replaces the action in place, and the second click of the
-  double click that asked does not answer it; an editor or a longer
-  explanation opens on a child page instead of expanding the list. Only a dependent setting that
-  follows the chosen value may add or remove rows. A fact about one row, such as a default shortcut
-  that a configured command holds, is a marker beside the row's control with the detail in its
-  tooltip and accessible description, never an extra line.
+- No action changes a row's or a group heading's height, so the page never jumps under the pointer,
+  except a confirmation. An action that appears on hover or only after a change, such as Restore
+  default, keeps its place reserved while hidden; a confirmation replaces the action in place, and
+  the second click of the double click that asked does not answer it. Its explanation takes the
+  description's place whole, past the two-line limit, so the row may grow while it asks and returns
+  to its height once it ends. An editor or a longer explanation opens on a child page instead of
+  expanding the list. Only a dependent setting that follows the chosen value may add or remove rows.
+  A fact about one row, such as a default shortcut that a configured command holds, is a marker
+  beside the row's control with the detail in its tooltip and accessible description, never an
+  extra line.
 - Every change applies at once; the page has no Save, Discard, or footer.
 - A value people judge by eye, such as the terminal's font, size and colors, shows a preview of the
   candidate: the highlighted entry of an open picker, a valid typed draft, or a previewed theme,

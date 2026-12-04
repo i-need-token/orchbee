@@ -101,6 +101,13 @@
 	font: var(--ob-sys-typography-body-sm);
 }
 
+/* An open confirmation's explanation shows whole, past two lines; its row grows until it ends. */
+.description[data-confirmation] {
+	display: block;
+	overflow: visible;
+	-webkit-line-clamp: none;
+}
+
 .description[data-tone='positive'] {
 	color: var(--ob-sys-color-status-success-text);
 }

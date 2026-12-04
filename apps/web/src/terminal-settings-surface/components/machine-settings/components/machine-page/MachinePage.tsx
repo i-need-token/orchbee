@@ -185,24 +185,22 @@ function RemoveRow({ machine, machines }: Omit<MachinePageProps, 'passwords'>): 
 	const available = !removing;
 	const asks = removal !== null && removal.terminals > 0;
 	if (confirming && (!available || !asks)) setConfirming(false);
-	let description = machine.removeDescription;
-	let tone: 'neutral' | 'warning' = 'neutral';
-	if (confirming && removal !== null) {
-		description = intl.formatMessage(messages.pageMachinesRemoveConfirmation, {
-			machine: machine.label,
-			reach: removal.reachable ? 'reachable' : 'unreachable',
-			terminals: removal.terminals,
-		});
-		tone = 'warning';
-	} else if (removing) {
-		description = intl.formatMessage(messages.pageMachinesRemoving);
-	}
+	const confirmation =
+		confirming && removal !== null
+			? intl.formatMessage(messages.pageMachinesRemoveConfirmation, {
+					machine: machine.label,
+					reach: removal.reachable ? 'reachable' : 'unreachable',
+					terminals: removal.terminals,
+				})
+			: undefined;
 	const remove = intl.formatMessage(messages.pageMachinesRemoveAction);
 	const request = (): void => machines.request({ act: 'remove', machine: machine.machine });
 	return (
 		<SettingsRow
-			description={description}
-			descriptionTone={tone}
+			confirmation={confirmation}
+			description={
+				removing ? intl.formatMessage(messages.pageMachinesRemoving) : machine.removeDescription
+			}
 			label={intl.formatMessage(messages.pageMachinesRemoveLabel)}
 			query=''
 		>

@@ -10,6 +10,11 @@ import styles from './SettingsRow.module.css';
 interface SettingsRowProps {
 	/** The row's one control, or the action or switch of a list entry. */
 	readonly children?: React.ReactNode;
+	/**
+	 * What the row's open confirmation asks about. It takes the description's place in the warning
+	 * tone and shows whole, so the row grows to hold it until the confirmation ends.
+	 */
+	readonly confirmation?: string | undefined;
 	readonly description?: string | null | undefined;
 	/** Colors a description that reports a state, such as an update check's result. */
 	readonly descriptionTone?: 'danger' | 'neutral' | 'positive' | 'warning' | undefined;
@@ -49,6 +54,7 @@ interface SettingsRowProps {
  */
 export function SettingsRow({
 	children,
+	confirmation,
 	description,
 	descriptionTone,
 	detail,
@@ -68,6 +74,7 @@ export function SettingsRow({
 	if (!matchesSettingsQuery(query, [label, description ?? '', ...searchTerms], intl.locale)) {
 		return null;
 	}
+	const shown = confirmation ?? description;
 	const restoreLabel = intl.formatMessage(terminalSettingsMessages.pageRestoreDefault);
 	let restore: React.ReactNode = null;
 	if (onRestore !== undefined) {
@@ -99,7 +106,7 @@ export function SettingsRow({
 			data-settings-row
 			data-setting-id={settingId}
 			data-icon={icon === undefined ? undefined : true}
-			data-two-line={description === null || description === undefined ? undefined : true}
+			data-two-line={shown === null || shown === undefined ? undefined : true}
 			id={settingId}
 			tabIndex={settingId === undefined ? undefined : -1}
 		>
@@ -137,9 +144,13 @@ export function SettingsRow({
 						</Tooltip>
 					) : null}
 				</div>
-				{description === null || description === undefined ? null : (
-					<div className={styles['description']} data-tone={descriptionTone}>
-						{description}
+				{shown === null || shown === undefined ? null : (
+					<div
+						className={styles['description']}
+						data-confirmation={confirmation === undefined ? undefined : true}
+						data-tone={confirmation === undefined ? descriptionTone : 'warning'}
+					>
+						{shown}
 					</div>
 				)}
 				{status}
