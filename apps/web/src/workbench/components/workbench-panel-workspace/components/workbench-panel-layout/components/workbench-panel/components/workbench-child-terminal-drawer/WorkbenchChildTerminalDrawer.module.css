@@ -22,10 +22,12 @@
 
 /* The main terminal's first rows under the subtle scrim, as the File Bar's overlay dims what it
    covers, so the drawer reads as a layer over them in either polarity: the inactive tint alone
-   left the dark drawer level with them. */
+   left the dark drawer level with them. The scrim runs on under the sheet's rounded top corners,
+   so the rows beside them are dimmed too. */
 .gap {
 	flex: none;
-	height: var(--ob-ref-space-12);
+	height: calc(var(--ob-ref-space-12) + var(--ob-ref-radius-xl));
+	margin-block-end: calc(var(--ob-ref-radius-xl) * -1);
 	background: var(--ob-sys-color-surface-scrim-subtle);
 	transition: opacity var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-exit);
 }
@@ -43,6 +45,8 @@
    The Panel's own corners stay square: the sheet is a layer over the main terminal rather than a
    surface set into the Panel's frame. */
 .sheet {
+	/* Positioned, so it stays over the scrim beneath its corners while the scrim fades. */
+	position: relative;
 	display: flex;
 	min-height: 0;
 	flex: 1;
