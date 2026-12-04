@@ -36,6 +36,7 @@
 						"tab.move",
 						"tab.rename",
 						"tab.set-machine",
+						"terminal.close",
 						"terminal.set-machine",
 						"workspace.accept-directory",
 						"workspace.close",
@@ -238,6 +239,19 @@
 					},
 					"then": {
 						"required": ["workspaceId", "terminalContextId"]
+					}
+				},
+				{
+					"if": {
+						"properties": {
+							"action": {
+								"const": "terminal.close"
+							}
+						},
+						"required": ["action"]
+					},
+					"then": {
+						"required": ["terminalContextId", "tabId", "panelId", "presentationId"]
 					}
 				},
 				{

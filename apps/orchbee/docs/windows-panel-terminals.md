@@ -5,14 +5,22 @@
 [--cwd follow|home|current|workspace|<absolute-path>] [--env NAME=VALUE] [--timeout <ms>]`
 creates a terminal inside an existing Panel without splitting its geometry.
 Omitted member selection binds the unbound primary; `--presentation` selects an exact unbound
-primary or child in that Panel; `--child` appends a fresh child, up to 16. A bound target is refused,
+primary or child in that Panel; `--child` appends a fresh child. A bound target is refused,
 and a Presentation in another Panel is never selected. `--label` is child-only; its default is the
 next numeric member label. Binding an existing member preserves its labels.
 
 An explicit Panel works without a TUI. An omitted/current Panel uses the validated caller, then
 one Ready Client; `--client` selects that Client and conflicts with an explicit Panel. Targets use
-the existing Panel IDs/handles. The command does not alter Client focus. Exact member focus and
-individual member removal are separate lifecycle obligations.
+the existing Panel IDs/handles. The command does not alter Client focus.
+
+`orchbee terminal close <terminal> --confirm` closes one child terminal alone, as its Close in
+Desktop or the TUI does: the CLI resolves the terminal in one snapshot and sends one `panel.close`
+naming that child's Presentation, which the Server removes while the Panel, its main terminal and
+its other children stay. The terminal closes even while its program runs, so `--confirm` is
+required. A Panel's main terminal is refused as `main-terminal` before any request, since it closes
+only with its Panel through `panel close`, and a Session that does not list `child-terminal-actions`
+is refused as incompatible. A refusal with `terminal-busy`, while another child of the Panel is
+still closing, is retried as `panel close` retries it.
 
 Launch/profile are mutually exclusive. Geometry uses the existing columns/rows/cell-pixel flags.
 Arguments and environment values remain literal. Existing creation configuration and cwd policies

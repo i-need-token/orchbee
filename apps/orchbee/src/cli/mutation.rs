@@ -369,11 +369,12 @@ mod workflow {
     use std::time::Instant;
 
     use orchbee_workbench_protocol::{
-        LaunchProfileId, Project, ProtocolVersion, SessionId, Snapshot, Tab, TerminalContext,
-        WorkbenchAction, WorkbenchCommand, WorkbenchCommandUnavailableReason, WorkbenchPanelId,
-        WorkbenchPanelRelocateDestination, WorkbenchPanelSplitDirection, WorkbenchProjectId,
-        WorkbenchRejectionReason, WorkbenchRequestId, WorkbenchRevision, WorkbenchTabMoveDirection,
-        WorkbenchTerminalFailureReason, WorkbenchTerminalOutcome,
+        LaunchProfileId, PanelNode, Project, ProtocolVersion, SessionId, Snapshot, Tab,
+        TerminalContext, TerminalPresentationId, WorkbenchAction, WorkbenchCommand,
+        WorkbenchCommandUnavailableReason, WorkbenchPanelId, WorkbenchPanelRelocateDestination,
+        WorkbenchPanelSplitDirection, WorkbenchProjectId, WorkbenchRejectionReason,
+        WorkbenchRequestId, WorkbenchRevision, WorkbenchTabId, WorkbenchTabMoveDirection,
+        WorkbenchTerminalContextId, WorkbenchTerminalFailureReason, WorkbenchTerminalOutcome,
         WorkbenchTerminalUnavailableReason, WorkbenchWireError, Workspace,
     };
     use serde_json::{Map, json};
@@ -1224,6 +1225,7 @@ mod workflow {
                     presentation_id: None,
                 })
             }
+            MutationCommand::TerminalClose { target } => child_close(snapshot, target),
             MutationCommand::PanelMove {
                 target,
                 destination,
@@ -1397,6 +1399,49 @@ mod workflow {
             Resource::Panel,
         )?;
         Ok((context, tab, panel_id.clone()))
+    }
+
+    /// The close of the child terminal `target` names, alone, as its Close in a Client asks for it.
+    /// A Panel's main terminal closes only with its Panel, so naming one refuses before anything is
+    /// sent.
+    fn child_close(snapshot: &Snapshot, target: &Target) -> Result<WorkbenchAction, Failure> {
+        fn main_terminal(node: &PanelNode, row: &results::TerminalRow) -> Option<bool> {
+            match node {
+                PanelNode::Panel {
+                    panel_id,
+                    primary_presentation,
+                    ..
+                } => (panel_id.as_str() == row.panel_id)
+                    .then(|| primary_presentation.presentation_id.as_str() == row.presentation_id),
+                PanelNode::Split { children, .. } => children
+                    .iter()
+                    .find_map(|slot| main_terminal(&slot.node, row)),
+            }
+        }
+        let row = results::terminal_select(snapshot, target)?;
+        let main = snapshot
+            .terminal_contexts
+            .iter()
+            .flat_map(|context| &context.tabs)
+            .filter(|tab| tab.tab_id.as_str() == row.tab_id)
+            .find_map(|tab| main_terminal(&tab.root, &row));
+        if main != Some(false) {
+            return Err(Failure::new(FailureKind::Rejected).details(Map::from_iter([
+                ("stage".to_owned(), json!("command")),
+                ("reason".to_owned(), json!("main-terminal")),
+                ("revision".to_owned(), json!(snapshot.revision)),
+            ])));
+        }
+        let invalid = || Failure::new(FailureKind::ProtocolInvalid);
+        Ok(WorkbenchAction::PanelClose {
+            terminal_context_id: WorkbenchTerminalContextId::parse(&row.terminal_context_id)
+                .map_err(|_| invalid())?,
+            tab_id: WorkbenchTabId::parse(&row.tab_id).map_err(|_| invalid())?,
+            panel_id: WorkbenchPanelId::parse(&row.panel_id).map_err(|_| invalid())?,
+            presentation_id: Some(
+                TerminalPresentationId::parse(&row.presentation_id).map_err(|_| invalid())?,
+            ),
+        })
     }
 
     /// The receipt action a change of machine answers under, or none for any other action. A
@@ -1717,6 +1762,18 @@ mod workflow {
         {
             return Err(Failure::new(FailureKind::Incompatible)
                 .details(stage_reason_details("capability", "project-identity")));
+        }
+        // A Session that did not list the capability closes no child terminal alone.
+        if matches!(
+            &resolved.action,
+            WorkbenchAction::PanelClose {
+                presentation_id: Some(_),
+                ..
+            }
+        ) && !client.server_serves(orchbee_connection_handshake::CHILD_TERMINAL_ACTIONS)
+        {
+            return Err(Failure::new(FailureKind::Incompatible)
+                .details(stage_reason_details("capability", "child-terminal-actions")));
         }
         // A Session that did not list the capability refuses a machine for a new Tab or split, and
         // changes no level's machine, so neither is ever sent to it.
@@ -2364,11 +2421,23 @@ mod workflow {
                         tab_id,
                         panel_id,
                         accepted_revision,
-                    }) => Ok(receipt(&resolved, "panel.close", "accepted")
-                        .accepted(close_request_id.as_str(), accepted_revision)
-                        .id("terminalContextId", terminal_context_id.as_str())
-                        .id("tabId", tab_id.as_str())
-                        .id("panelId", panel_id.as_str())),
+                    }) => {
+                        let accepted = |action| {
+                            receipt(&resolved, action, "accepted")
+                                .accepted(close_request_id.as_str(), accepted_revision)
+                                .id("terminalContextId", terminal_context_id.as_str())
+                                .id("tabId", tab_id.as_str())
+                                .id("panelId", panel_id.as_str())
+                        };
+                        match &resolved.action {
+                            WorkbenchAction::PanelClose {
+                                presentation_id: Some(presentation_id),
+                                ..
+                            } => Ok(accepted("terminal.close")
+                                .id("presentationId", presentation_id.as_str())),
+                            _ => Ok(accepted("panel.close")),
+                        }
+                    }
                     WorkbenchPanelCloseSubmission::DefinitePrecommit(precommit) => {
                         Err(precommit_failure(precommit.into(), &resolved.action))
                     }

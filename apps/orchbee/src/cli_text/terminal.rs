@@ -38,6 +38,18 @@ pub(super) const HELP_TERMINAL_GET_ZH: crate::cli_text::HelpDetails =
         "按完整类型化 ID 或 @terminal:0x<hex> 显示一个已绑定终端：worker id 及其唯一 boundTo 位置（presentation、panel、tab、context）。",
     );
 
+pub(super) const HELP_TERMINAL_CLOSE_EN: crate::cli_text::HelpDetails =
+    crate::cli_text::HelpDetails::new(
+        "orchbee terminal close <terminal> --confirm [--format text|json]",
+        "Close one child terminal alone, selected by complete typed ID or\n@terminal:0x<hex>, as its Close in Desktop or the TUI does; its Panel, the main\nterminal and the other child terminals stay. '--confirm' is required: the\nterminal closes even while its program runs. A Panel's main terminal closes\nonly with its Panel: use 'panel close'. An accepted result carries the\naccepted revision and the close request id; the session ends the terminal\nand removes it from its Panel asynchronously.",
+    );
+
+pub(super) const HELP_TERMINAL_CLOSE_ZH: crate::cli_text::HelpDetails =
+    crate::cli_text::HelpDetails::new(
+        "orchbee terminal close <terminal> --confirm [--format text|json]",
+        "按完整类型化 ID 或 @terminal:0x<hex> 单独关闭一个子终端，与在 Desktop 或 TUI 中关闭它相同；所在面板、主终端和其他子终端保留。'--confirm' 为必填：即使终端中的程序仍在运行也会关闭。面板的主终端只能随面板一起关闭：请使用 'panel close'。accepted 结果携带已接受修订与关闭请求 ID；会话异步结束该终端并将它从面板中移除。",
+    );
+
 pub(super) const HELP_TERMINAL_RUN_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee terminal run (<target>|--panel <panel>) (<command>|--file <path>|--stdin) [--wait|--capture --shell posix|fish|powershell|cmd] [--timeout <ms>] [--format text|json]",

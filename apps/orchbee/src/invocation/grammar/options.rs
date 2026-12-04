@@ -1452,6 +1452,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::TabClose,
             CommandPath::PanelClose,
             CommandPath::PanelSetMachine,
+            CommandPath::TerminalClose,
             CommandPath::TerminalSetMachine,
             CommandPath::WorktreeRemove,
             CommandPath::Uninstall,

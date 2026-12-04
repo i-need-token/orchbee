@@ -338,6 +338,14 @@ impl super::CliText {
                     (Locale::ZhCn, Some("worktree")) => {
                         "工作树跟着它的仓库，不能换机器。未应用任何修改。\n".to_owned()
                     }
+                    (Locale::EnUs, Some("main-terminal")) => {
+                        "This is its Panel's main terminal, which closes only with its Panel: use orchbee panel close. Nothing was closed.\n"
+                            .to_owned()
+                    }
+                    (Locale::ZhCn, Some("main-terminal")) => {
+                        "这是面板的主终端，只能随面板一起关闭：请使用 orchbee panel close。未关闭任何终端。\n"
+                            .to_owned()
+                    }
                     (Locale::EnUs, Some(reason)) => {
                         format!("The local session rejected the command ({reason}); nothing was applied.\n")
                     }
@@ -798,6 +806,15 @@ impl super::CliText {
                         "The running Session was started by an earlier Orchbee and cannot give a Project an ID from another Session.\n"
                     }
                     Locale::ZhCn => "正在运行的会话由较早的 Orchbee 启动，无法让项目使用另一个会话的 ID。\n",
+                }
+                .to_owned();
+            }
+            Some("child-terminal-actions") => {
+                return match self.locale {
+                    Locale::EnUs => {
+                        "The running Session was started by an earlier Orchbee and cannot close one child terminal alone.\n"
+                    }
+                    Locale::ZhCn => "正在运行的会话由较早的 Orchbee 启动，无法单独关闭一个子终端。\n",
                 }
                 .to_owned();
             }

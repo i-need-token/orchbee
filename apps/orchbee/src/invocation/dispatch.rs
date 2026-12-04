@@ -842,6 +842,22 @@ pub(super) fn resolve_words(
                 format: options.format.unwrap_or(OutputFormat::Text),
             })
         }
+        ["terminal", "close", value] => {
+            check_scope(options, UsageContext::Path("terminal close"), envelope)?;
+            if !options.confirm {
+                return Err(missing_required(
+                    UsageContext::Path("terminal close"),
+                    "'--confirm'",
+                    envelope,
+                ));
+            }
+            Ok(mutation(
+                MutationCommand::TerminalClose {
+                    target: target((*value).to_owned(), Resource::Terminal, envelope)?,
+                },
+                options,
+            ))
+        }
         ["terminal", "read", operands @ ..] => {
             let context = UsageContext::Path("terminal read");
             check_scope(options, context, envelope)?;
@@ -1429,6 +1445,16 @@ pub(super) fn resolve_words(
         )),
         ["terminal", "get", _, extra, ..] => Err(unexpected_argument(
             UsageContext::Path("terminal get"),
+            extra,
+            envelope,
+        )),
+        ["terminal", "close"] => Err(missing_required(
+            UsageContext::Path("terminal close"),
+            "<terminal>",
+            envelope,
+        )),
+        ["terminal", "close", _, extra, ..] => Err(unexpected_argument(
+            UsageContext::Path("terminal close"),
             extra,
             envelope,
         )),

@@ -990,6 +990,7 @@ fn fixed_outputs_are_far_below_the_bound() {
         CommandPath::TabRename,
         CommandPath::PanelRename,
         CommandPath::PanelSwap,
+        CommandPath::TerminalClose,
         CommandPath::TerminalGet,
         CommandPath::TerminalList,
         CommandPath::TerminalRead,

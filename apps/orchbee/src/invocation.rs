@@ -569,6 +569,11 @@ pub(crate) enum MutationCommand {
     PanelClose {
         target: Target,
     },
+    /// `terminal close <terminal> --confirm`: close one child terminal alone, as a child's Close
+    /// does in a Client; a Panel's main terminal closes only with its Panel.
+    TerminalClose {
+        target: Target,
+    },
     PanelMove {
         target: Target,
         destination: PanelMoveDestination,

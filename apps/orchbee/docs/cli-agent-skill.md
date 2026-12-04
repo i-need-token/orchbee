@@ -82,7 +82,7 @@ Inspect each creation receipt: committed layout membership does not prove a proc
 
 `tab create`, `panel split` and `panel create-terminal` support the declared launch choices, cwd and literal environment entries. Use `--profile` for a saved Launch Profile or `--exec` with repeatable `--arg` for an explicit program; add `--close-on-exit` for a one-off task whose Panel should close once it exits with code 0. The directory must already exist. Inspect help for `--cwd home|current|workspace`, absolute overrides, complete terminal geometry and the bounds on `--env NAME=VALUE`. These overrides do not modify a saved profile.
 
-`panel create-terminal --child` creates a child terminal. Use `workspace`/`tab` move commands, `panel move --into-tab <tab>`/`swap`, `layout`, `panel resize`, `panel maximize` and focus commands for arrangement. Client focus controls TUI selection; it does not activate an OS window. Read the command's help before choosing current targets or layout paths.
+`panel create-terminal --child` creates a child terminal; `terminal close <terminal> --confirm` closes one child terminal alone, and a Panel's main terminal closes only with `panel close`. Use `workspace`/`tab` move commands, `panel move --into-tab <tab>`/`swap`, `layout`, `panel resize`, `panel maximize` and focus commands for arrangement. Client focus controls TUI selection; it does not activate an OS window. Read the command's help before choosing current targets or layout paths.
 
 ## Send input and read output
 

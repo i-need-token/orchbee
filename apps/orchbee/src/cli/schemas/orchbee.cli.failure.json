@@ -382,6 +382,7 @@
 			"enum": [
 				"identity-exhausted",
 				"launch-request-too-large",
+				"main-terminal",
 				"panel-unavailable",
 				"project-unavailable",
 				"request-identity-conflict",
@@ -570,7 +571,7 @@
 					"const": "capability"
 				},
 				"reason": {
-					"enum": ["machine-placement", "project-identity"]
+					"enum": ["child-terminal-actions", "machine-placement", "project-identity"]
 				}
 			}
 		},
