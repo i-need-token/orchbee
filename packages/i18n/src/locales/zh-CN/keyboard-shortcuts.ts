@@ -72,6 +72,8 @@ export const zhCNKeyboardShortcutMessages = {
 	'keyboard.shortcuts.availability.focusedTerminal': '终端获得焦点时可用',
 	'keyboard.shortcuts.availability.focusedTerminalWithSelection': '已聚焦的终端存在选区时可用',
 	'keyboard.shortcuts.availability.multiplePanels': '活动标签页包含多个面板时可用',
+	'keyboard.shortcuts.availability.multiplePanelsOrChildTerminal':
+		'活动标签页包含多个面板或活动面板显示子终端时可用',
 	'keyboard.shortcuts.availability.lastPanel': '上次聚焦的面板仍存在时可用',
 	'keyboard.shortcuts.availability.childTerminals': '活动面板有子终端时可用',
 	'keyboard.shortcuts.availability.multipleTabs': '工作区包含多个标签页时可用',

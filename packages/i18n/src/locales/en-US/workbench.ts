@@ -284,6 +284,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.actions.moveRight': 'Move Panel Right',
 	'workbench.panels.actions.moveUp': 'Move Panel Up',
 	'workbench.panels.actions.resize': 'Resize Panel',
+	'workbench.panels.actions.resizeChild': 'Resize Child Terminal',
 	'workbench.panels.actions.resizeDown': 'Move Panel Divider Down',
 	'workbench.panels.actions.resizeLeft': 'Move Panel Divider Left',
 	'workbench.panels.actions.resizeRight': 'Move Panel Divider Right',

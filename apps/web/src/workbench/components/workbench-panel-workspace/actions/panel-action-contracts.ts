@@ -25,6 +25,11 @@ export const PANEL_ACTION_IDS = {
 	toggleMaximization: 'workbench.panel.maximization.toggle',
 } as const;
 
+/** The child terminal drawer's own Action, which each open drawer registers for its Panel. */
+export const CHILD_TERMINAL_DRAWER_ACTION_IDS = {
+	moveEdge: 'workbench.panel.child-terminal-drawer.move-edge',
+} as const;
+
 export interface PanelTargetInput {
 	readonly panelId: string;
 }
@@ -35,6 +40,10 @@ export interface PanelCloseInput extends PanelTargetInput {
 
 export interface PanelChildTerminalInput extends PanelTargetInput {
 	readonly childPresentationId: TerminalPresentationId;
+}
+
+export interface PanelChildTerminalDrawerEdgeInput extends PanelTargetInput {
+	readonly direction: 'down' | 'up';
 }
 
 export interface PanelSplitInput extends PanelTargetInput {
@@ -73,6 +82,10 @@ export interface PanelActionCatalog {
 	readonly [PANEL_ACTION_IDS.startVisualSelection]: ActionSignature<PanelVisualSelectionInput>;
 	readonly [PANEL_ACTION_IDS.swap]: ActionSignature<PanelSwapInput>;
 	readonly [PANEL_ACTION_IDS.toggleMaximization]: ActionSignature<PanelTargetInput>;
+}
+
+export interface ChildTerminalDrawerActionCatalog {
+	readonly [CHILD_TERMINAL_DRAWER_ACTION_IDS.moveEdge]: ActionSignature<PanelChildTerminalDrawerEdgeInput>;
 }
 
 function isRecord(input: unknown): input is Readonly<Record<string, unknown>> {
@@ -131,6 +144,17 @@ export const panelChildTerminalInput: ActionInputValidation<PanelChildTerminalIn
 			: { success: false, code: 'expected-panel-child-terminal' };
 	},
 };
+
+export const panelChildTerminalDrawerEdgeInput: ActionInputValidation<PanelChildTerminalDrawerEdgeInput> =
+	{
+		name: 'PanelChildTerminalDrawerEdgeInput',
+		parse: (input) =>
+			isRecord(input) &&
+			typeof input['panelId'] === 'string' &&
+			(input['direction'] === 'down' || input['direction'] === 'up')
+				? { success: true, data: { direction: input['direction'], panelId: input['panelId'] } }
+				: { success: false, code: 'expected-panel-child-terminal-drawer-edge' },
+	};
 
 export const panelSplitInput: ActionInputValidation<PanelSplitInput> = {
 	name: 'PanelSplitInput',

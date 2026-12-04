@@ -265,6 +265,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.panels.actions.moveRight': '向右移动面板',
 	'workbench.panels.actions.moveUp': '向上移动面板',
 	'workbench.panels.actions.resize': '调整面板大小',
+	'workbench.panels.actions.resizeChild': '调整子终端大小',
 	'workbench.panels.actions.resizeDown': '分隔线向下移动',
 	'workbench.panels.actions.resizeLeft': '分隔线向左移动',
 	'workbench.panels.actions.resizeRight': '分隔线向右移动',

@@ -1,4 +1,8 @@
 export {
+	readWorkbenchChildTerminalDrawerStart,
+	writeWorkbenchChildTerminalDrawerStart,
+} from './workbench-child-terminal-drawer-storage';
+export {
 	DEFAULT_LEFT_PANEL_WIDTH,
 	MAXIMUM_LEFT_PANEL_WIDTH,
 	MINIMUM_LEFT_PANEL_WIDTH,

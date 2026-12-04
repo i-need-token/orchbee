@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { terminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import { WORKBENCH_ACTION_IDS } from '../../actions/workbench-action-ids';
-import { PANEL_ACTION_IDS } from '../../components/workbench-panel-workspace/actions/panel-action-contracts';
+import {
+	CHILD_TERMINAL_DRAWER_ACTION_IDS,
+	PANEL_ACTION_IDS,
+} from '../../components/workbench-panel-workspace/actions/panel-action-contracts';
 import {
 	transitionPanelWorkspace,
 	type PanelWorkspaceState,
@@ -328,6 +331,65 @@ describe('resolveActiveTerminalCommand', () => {
 		}).state;
 
 		expect(resolve(maximized, 'move-left')).toEqual({
+			kind: 'unavailable',
+			reason: 'panel-maximized',
+		});
+	});
+
+	it('gives Up and Down to a shown child terminal drawer, divider or not, and Left and Right never', () => {
+		const withChild = transitionPanelWorkspace(
+			panelState(snapshotPanel(1, snapshotPresentation(1), [snapshotPresentation(2)])),
+			{
+				childPresentationId: CHILD_ID,
+				panelId: PANEL_1,
+				tabId: TAB_ID,
+				type: 'child-terminal-activated',
+			},
+		).state;
+		expect(resolve(initialState(), 'resize-up')).toEqual({
+			kind: 'unavailable',
+			reason: 'divider-unavailable',
+		});
+		expect(resolve(withChild, 'resize-up')).toEqual({
+			actionId: CHILD_TERMINAL_DRAWER_ACTION_IDS.moveEdge,
+			input: { direction: 'up', panelId: PANEL_1 },
+			kind: 'ready',
+			panelId: PANEL_1,
+		});
+		expect(resolve(withChild, 'resize-down')).toMatchObject({
+			actionId: CHILD_TERMINAL_DRAWER_ACTION_IDS.moveEdge,
+			input: { direction: 'down', panelId: PANEL_1 },
+		});
+		expect(resolve(withChild, 'resize-left')).toEqual({
+			kind: 'unavailable',
+			reason: 'divider-unavailable',
+		});
+
+		const maximizedWithChild = transitionPanelWorkspace(
+			transitionPanelWorkspace(
+				panelState(
+					snapshotSplit(
+						1,
+						'vertical',
+						snapshotPanel(1),
+						snapshotPanel(2, snapshotPresentation(3), [snapshotPresentation(4)]),
+					),
+					PANEL_2,
+				),
+				{
+					childPresentationId: terminalPresentationId(fixturePresentationId(4)),
+					panelId: PANEL_2,
+					tabId: TAB_ID,
+					type: 'child-terminal-activated',
+				},
+			).state,
+			{ panelId: PANEL_2, tabId: TAB_ID, type: 'panel-maximization-toggled' },
+		).state;
+		expect(resolve(maximizedWithChild, 'resize-up')).toMatchObject({
+			actionId: CHILD_TERMINAL_DRAWER_ACTION_IDS.moveEdge,
+			input: { direction: 'up', panelId: PANEL_2 },
+		});
+		expect(resolve(maximizedWithChild, 'resize-left')).toEqual({
 			kind: 'unavailable',
 			reason: 'panel-maximized',
 		});

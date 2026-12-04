@@ -20,9 +20,7 @@ import {
 } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import styles from './WorkbenchChildTerminalDrawer.module.css';
-
-/** Where the drawer starts below the top of the Panel's terminal area. */
-const DRAWER_START = '--ob-comp-workbench-child-terminal-drawer-block-start';
+import { useWorkbenchChildTerminalDrawerEdge } from './hooks/useWorkbenchChildTerminalDrawerEdge';
 
 interface WorkbenchChildTerminalDrawerProps {
 	readonly panel: PanelLeaf;
@@ -44,7 +42,8 @@ interface WorkbenchChildTerminalDrawerProps {
  * terminal. Below the header each child the Panel keeps mounted takes the whole content area, only
  * the shown one visible, so the drawer changes child in place and every child's size is the content
  * area's. A shown child that closes takes the drawer away at once. Dragging its top edge moves it
- * up or down; on release every drawer in the window starts at that share of its terminal area.
+ * up or down, as the Panel-divider keys' Up and Down do one step at a time; every drawer in the
+ * window then starts at that share of its terminal area.
  */
 export function WorkbenchChildTerminalDrawer({
 	panel,
@@ -69,30 +68,14 @@ export function WorkbenchChildTerminalDrawer({
 		view.requestTerminalFocus();
 	};
 	const start = view.childTerminalDrawerStart;
-	const rootReference = React.useRef<HTMLDivElement>(null);
-	const gapReference = React.useRef<HTMLDivElement>(null);
-	const edgeReference = React.useRef<HTMLDivElement>(null);
-	// Where the edge was as the drag began, and whether it has moved since: a press that stays in
-	// place changes nothing.
-	const drag = React.useRef<{ moved: boolean; origin: number } | null>(null);
-	const startDrag = () => {
-		drag.current = { moved: false, origin: edgeReference.current?.offsetTop ?? 0 };
-	};
-	// The drag moves this drawer alone, which its own styles keep within bounds, until its release.
-	const moveDrag = (offset: number) => {
-		if (drag.current === null) return;
-		drag.current.moved = true;
-		gapReference.current?.style.setProperty(DRAWER_START, `${drag.current.origin + offset}px`);
-	};
-	const endDrag = () => {
-		const moved = drag.current?.moved === true;
-		drag.current = null;
-		const edge = edgeReference.current;
-		const height = rootReference.current?.clientHeight ?? 0;
-		if (moved && edge !== null && height > 0)
-			view.resizeChildTerminalDrawer(edge.offsetTop / height);
-		gapReference.current?.style.removeProperty(DRAWER_START);
-	};
+	const { edgeReference, endDrag, gapReference, moveDrag, rootReference, startDrag } =
+		useWorkbenchChildTerminalDrawerEdge({
+			open,
+			panelId: panel.id,
+			parentScope: view.actionScope,
+			resize: view.resizeChildTerminalDrawer,
+			runtime: view.actionRuntime,
+		});
 	const title = headed === undefined ? '' : getTerminalDisplayTitle(headed);
 	const agentStatus =
 		headed === undefined ? undefined : view.presentationAgentStatuses.get(headed.presentationId);

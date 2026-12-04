@@ -29,7 +29,9 @@ import {
 	DEFAULT_LEFT_PANEL_WIDTH,
 	MAXIMUM_LEFT_PANEL_WIDTH,
 	MINIMUM_LEFT_PANEL_WIDTH,
+	readWorkbenchChildTerminalDrawerStart,
 	readWorkbenchLeftPanelWidth,
+	writeWorkbenchChildTerminalDrawerStart,
 	writeWorkbenchLeftPanelWidth,
 	type WorkbenchLayoutStorage,
 } from '../../workbench-layout-storage';
@@ -305,9 +307,10 @@ export interface WorkbenchView {
 	readonly childTerminalCreation: (panelId: string) => WorkbenchChildTerminalCreation | undefined;
 	/**
 	 * Where every child terminal drawer starts below the top of its Panel's terminal area, as a share
-	 * of that area, once a person has dragged a drawer's top edge in this window; null before then.
+	 * of that area, as this device last kept it; null before a person has moved a drawer's top edge.
 	 */
 	readonly childTerminalDrawerStart: number | null;
+	/** Starts every drawer at `start` and keeps it on this device. */
 	readonly resizeChildTerminalDrawer: (start: number) => void;
 	readonly onCloseTabs: TabStripCloseCallback;
 	/** Present when an authority decides the Tabs, which then show only as it answers. */
@@ -587,9 +590,13 @@ export function useWorkbench({
 	const tabStripOrientation = sidebar.mobile
 		? TabStripOrientation.Vertical
 		: TabStripOrientation.Horizontal;
-	const [childTerminalDrawerStart, setChildTerminalDrawerStart] = React.useState<number | null>(
-		null,
+	const [childTerminalDrawerStart, setChildTerminalDrawerStart] = React.useState(() =>
+		readWorkbenchChildTerminalDrawerStart(storage),
 	);
+	const resizeChildTerminalDrawer = useMemoizedFn((start: number) => {
+		setChildTerminalDrawerStart(start);
+		writeWorkbenchChildTerminalDrawerStart(storage, start);
+	});
 	const [defaultLeftPanelWidth] = React.useState(() => readWorkbenchLeftPanelWidth(storage));
 	const leftPanelWidth = React.useRef(defaultLeftPanelWidth);
 	const leftPanelReference = React.useRef<ResizablePanelHandle>(null);
@@ -1514,7 +1521,7 @@ export function useWorkbench({
 		newTabSections,
 		childTerminalCreation,
 		childTerminalDrawerStart,
-		resizeChildTerminalDrawer: setChildTerminalDrawerStart,
+		resizeChildTerminalDrawer,
 		onCloseTabs: closeTabs,
 		createPanelTerminal,
 		onTabsChange: changeSharedTabs,

@@ -595,6 +595,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Lower Action that grows or shrinks one Workbench panel by one step; the divider Actions run it.',
 	},
+	panelChildTerminalResize: {
+		id: 'workbench.panels.actions.resizeChild',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.resizeChild'],
+		description:
+			"Lower Action that moves the top edge of a Panel's child terminal drawer up or down by one 5% step; the divider Actions run it while the Panel shows a child terminal.",
+	},
 	panelResizeDown: {
 		id: 'workbench.panels.actions.resizeDown',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.resizeDown'],

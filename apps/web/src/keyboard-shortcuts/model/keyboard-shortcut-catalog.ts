@@ -46,6 +46,7 @@ export type KeyboardShortcutAvailability =
 	| 'focused-terminal-with-selection'
 	| 'movable-tab'
 	| 'multiple-panels'
+	| 'multiple-panels-or-child-terminal'
 	| 'multiple-tabs'
 	| 'panel-position'
 	| 'directional-panel'
@@ -563,7 +564,7 @@ export const KEYBOARD_SHORTCUT_CATALOG = Object.freeze([
 	Object.freeze({
 		actionId: WORKBENCH_SHORTCUTS.resizeActivePanelUp.id,
 		actionInput: WORKBENCH_SHORTCUTS.resizeActivePanelUp.input,
-		availability: 'multiple-panels',
+		availability: 'multiple-panels-or-child-terminal',
 		defaults: WORKBENCH_SHORTCUTS.resizeActivePanelUp.defaults,
 		feature: 'workbench',
 		name: 'resize-panel-up',
@@ -573,7 +574,7 @@ export const KEYBOARD_SHORTCUT_CATALOG = Object.freeze([
 	Object.freeze({
 		actionId: WORKBENCH_SHORTCUTS.resizeActivePanelDown.id,
 		actionInput: WORKBENCH_SHORTCUTS.resizeActivePanelDown.input,
-		availability: 'multiple-panels',
+		availability: 'multiple-panels-or-child-terminal',
 		defaults: WORKBENCH_SHORTCUTS.resizeActivePanelDown.defaults,
 		feature: 'workbench',
 		name: 'resize-panel-down',

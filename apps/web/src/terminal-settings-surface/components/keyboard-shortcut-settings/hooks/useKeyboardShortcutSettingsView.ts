@@ -177,6 +177,10 @@ export function useKeyboardShortcutSettingsView({
 				return intl.formatMessage(keyboardShortcutMessages.availabilityDirectionalPanel);
 			case 'multiple-panels':
 				return intl.formatMessage(keyboardShortcutMessages.availabilityMultiplePanels);
+			case 'multiple-panels-or-child-terminal':
+				return intl.formatMessage(
+					keyboardShortcutMessages.availabilityMultiplePanelsOrChildTerminal,
+				);
 			case 'last-panel':
 				return intl.formatMessage(keyboardShortcutMessages.availabilityLastPanel);
 			case 'child-terminals':

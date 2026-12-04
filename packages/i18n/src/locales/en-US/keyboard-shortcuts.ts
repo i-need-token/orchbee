@@ -72,6 +72,8 @@ export const enUSKeyboardShortcutMessages = {
 	'keyboard.shortcuts.availability.focusedTerminalWithSelection':
 		'When a focused terminal has a selection',
 	'keyboard.shortcuts.availability.multiplePanels': 'When the active tab has multiple panels',
+	'keyboard.shortcuts.availability.multiplePanelsOrChildTerminal':
+		'When the active tab has multiple panels or the active panel shows a child terminal',
 	'keyboard.shortcuts.availability.lastPanel': 'When a previously focused panel still exists',
 	'keyboard.shortcuts.availability.childTerminals': 'When the active panel has child terminals',
 	'keyboard.shortcuts.availability.multipleTabs': 'When the workspace has multiple tabs',

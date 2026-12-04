@@ -116,6 +116,9 @@ export const keyboardShortcutMessages = defineMessages({
 		'keyboard.shortcuts.availability.workbenchOutsideTerminals',
 	),
 	availabilityMultiplePanels: message('keyboard.shortcuts.availability.multiplePanels'),
+	availabilityMultiplePanelsOrChildTerminal: message(
+		'keyboard.shortcuts.availability.multiplePanelsOrChildTerminal',
+	),
 	availabilityLastPanel: message('keyboard.shortcuts.availability.lastPanel'),
 	availabilityChildTerminals: message('keyboard.shortcuts.availability.childTerminals'),
 	availabilityMultipleTabs: message('keyboard.shortcuts.availability.multipleTabs'),

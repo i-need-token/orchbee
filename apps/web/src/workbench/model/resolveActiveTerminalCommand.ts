@@ -3,7 +3,9 @@ import {
 	type WorkbenchChildTerminalTargetInput,
 } from '../actions/workbench-action-ids';
 import {
+	CHILD_TERMINAL_DRAWER_ACTION_IDS,
 	PANEL_ACTION_IDS,
+	type PanelChildTerminalDrawerEdgeInput,
 	type PanelChildTerminalInput,
 	type PanelCloseInput,
 	type PanelResizeInput,
@@ -175,6 +177,12 @@ export type ActiveTerminalCommandResolution =
 			readonly panelId: string;
 	  }
 	| {
+			readonly actionId: typeof CHILD_TERMINAL_DRAWER_ACTION_IDS.moveEdge;
+			readonly input: PanelChildTerminalDrawerEdgeInput;
+			readonly kind: 'ready';
+			readonly panelId: string;
+	  }
+	| {
 			readonly actionId: typeof PANEL_ACTION_IDS.startVisualSelection;
 			readonly input: PanelVisualSelectionInput;
 			readonly kind: 'ready';
@@ -303,6 +311,19 @@ export function resolveActiveTerminalCommand({
 		case 'resize-left':
 		case 'resize-right':
 		case 'resize-up': {
+			// While the Panel shows a child terminal, Up and Down move its drawer's top edge instead,
+			// with one Panel or a maximized one too; Left and Right still move a divider.
+			if (
+				(command === 'resize-down' || command === 'resize-up') &&
+				panel.activeChildPresentationId !== null
+			) {
+				return {
+					actionId: CHILD_TERMINAL_DRAWER_ACTION_IDS.moveEdge,
+					input: { direction: command === 'resize-up' ? 'up' : 'down', panelId },
+					kind: 'ready',
+					panelId,
+				};
+			}
 			if (activeTab.maximizedPanelId !== null) {
 				return { kind: 'unavailable', reason: 'panel-maximized' };
 			}

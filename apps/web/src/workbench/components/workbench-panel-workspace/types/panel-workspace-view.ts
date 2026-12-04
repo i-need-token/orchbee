@@ -140,10 +140,11 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly childTerminalCreation: (panelId: string) => WorkbenchChildTerminalCreation | undefined;
 	/**
 	 * Where every child terminal drawer in the window starts below the top of its Panel's terminal
-	 * area, as a share of that area, once a person has dragged a drawer's top edge; null before then.
+	 * area, as a share of that area, as this device last kept it; null before a person has moved a
+	 * drawer's top edge.
 	 */
 	readonly childTerminalDrawerStart: number | null;
-	/** Keeps where a dragged drawer's top edge was released, as a share of its terminal area. */
+	/** Keeps where a moved drawer's top edge settled, as a share of its terminal area. */
 	readonly resizeChildTerminalDrawer: (start: number) => void;
 	/** A Panel's Change machine entry, where the Session offers one, as its main terminal's. */
 	readonly panelMachineMenu: (panelId: string) => WorkbenchActionMenuEntry | undefined;
