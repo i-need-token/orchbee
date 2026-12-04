@@ -4,7 +4,7 @@ import { OrchbeeI18nProvider, type OrchbeeLocale } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
 	KeyboardShortcutSettingsController,
@@ -29,6 +29,13 @@ afterAll(() => {
 		configurable: true,
 		value: false,
 	});
+});
+
+/** Takes down what each test mounted, also when the test failed or ran out of time first. */
+const mountedHarnesses: (() => Promise<void>)[] = [];
+
+afterEach(async () => {
+	for (const dispose of mountedHarnesses.splice(0)) await dispose();
 });
 
 // Each step renders the whole shortcut catalog again: under two seconds a test alone, but over 15
@@ -72,8 +79,6 @@ describe('KeyboardShortcutSettings', { timeout: 30_000 }, () => {
 		expect(shortcutRows(harness.container)).toHaveLength(
 			Object.keys(harness.controller.current()).length,
 		);
-
-		await harness.dispose();
 	});
 
 	it('records an exact lookup without changing or persisting any binding', async () => {
@@ -117,8 +122,6 @@ describe('KeyboardShortcutSettings', { timeout: 30_000 }, () => {
 		expect(record.getAttribute('aria-pressed')).toBe('false');
 		expect(input.value).toBe('Ctrl+Shift+P');
 		expect(input.readOnly).toBe(false);
-
-		await harness.dispose();
 	});
 
 	it('records a File Bar sequence a step at a time and notes the keys a line takes', async () => {
@@ -165,14 +168,12 @@ describe('KeyboardShortcutSettings', { timeout: 30_000 }, () => {
 		expect(searchLine.getAttribute('aria-invalid')).toBe('true');
 		expect(harness.container.textContent).toContain('⌘K conflicts with Toggle File Bar');
 		expect(harness.setItem).toHaveBeenCalledTimes(4);
-		await harness.dispose();
 	});
 
 	it('localizes the discovery controls in Simplified Chinese', async () => {
 		const harness = await createHarness('zh-CN');
 		expect(harness.container.querySelector("input[aria-label='搜索操作或快捷键']")).not.toBeNull();
 		expect(harness.container.textContent).toContain('录制按键');
-		await harness.dispose();
 	});
 });
 
@@ -194,6 +195,11 @@ async function createHarness(
 		storage: { getItem: () => null, setItem },
 	});
 	const root = createRoot(container);
+	mountedHarnesses.push(async () => {
+		await act(async () => root.unmount());
+		controller.dispose();
+		container.remove();
+	});
 	await act(async () => {
 		root.render(
 			createElement(
@@ -203,16 +209,7 @@ async function createHarness(
 			),
 		);
 	});
-	return {
-		container,
-		controller,
-		dispose: async (): Promise<void> => {
-			await act(async () => root.unmount());
-			controller.dispose();
-			container.remove();
-		},
-		setItem,
-	};
+	return { container, controller, setItem };
 }
 
 async function changeInput(input: HTMLInputElement, value: string): Promise<void> {

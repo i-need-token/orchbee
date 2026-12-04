@@ -11,7 +11,7 @@ import { OrchbeeI18nProvider } from '@orchbee/i18n';
 import { getByLabelText } from '@testing-library/react';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { chooseSelectOption } from '../../../../__tests__/select-choice';
 import type {
@@ -33,6 +33,13 @@ afterAll(() => {
 		configurable: true,
 		value: false,
 	});
+});
+
+/** Takes down what each test mounted, also when the test failed or ran out of time first. */
+const mountedHarnesses: (() => Promise<void>)[] = [];
+
+afterEach(async () => {
+	for (const dispose of mountedHarnesses.splice(0)) await dispose();
 });
 
 // Each step renders the profile list and its editor again: under a second a test alone, but over 9
@@ -88,8 +95,6 @@ describe('TerminalLaunchProfileSettings', { timeout: 30_000 }, () => {
 				type: 'desktop-terminal-launch-profile-update-requested',
 			}),
 		);
-
-		await harness.dispose();
 	});
 
 	it('preserves the edited draft when Main cannot commit it', async () => {
@@ -120,7 +125,6 @@ describe('TerminalLaunchProfileSettings', { timeout: 30_000 }, () => {
 				harness.container.querySelector('#terminal-profile-executable'),
 			).value,
 		).toBe('/usr/local/bin/preserved-draft');
-		await harness.dispose();
 	});
 
 	it('creates, selects, and explicitly confirms a reset', async () => {
@@ -160,8 +164,6 @@ describe('TerminalLaunchProfileSettings', { timeout: 30_000 }, () => {
 		await act(async () => buttonWithText(harness.container, 'Reset all profiles').click());
 		await vi.waitFor(() => expect(harness.container.textContent).not.toContain('Development'));
 		expect(harness.commands.at(-1)?.type).toBe('desktop-terminal-launch-profile-reset-requested');
-
-		await harness.dispose();
 	});
 
 	it('takes no answer from the second click of the double click that asked', async () => {
@@ -198,8 +200,6 @@ describe('TerminalLaunchProfileSettings', { timeout: 30_000 }, () => {
 				'desktop-terminal-launch-profile-delete-requested',
 			),
 		);
-
-		await harness.dispose();
 	});
 });
 
@@ -208,6 +208,10 @@ async function createHarness() {
 	const container = document.createElement('div');
 	document.body.append(container);
 	const root = createRoot(container);
+	mountedHarnesses.push(async () => {
+		await act(async () => root.unmount());
+		container.remove();
+	});
 	await act(async () => {
 		root.render(
 			createElement(
@@ -217,15 +221,7 @@ async function createHarness() {
 			),
 		);
 	});
-	return {
-		client,
-		commands: client.commands,
-		container,
-		dispose: async (): Promise<void> => {
-			await act(async () => root.unmount());
-			container.remove();
-		},
-	};
+	return { client, commands: client.commands, container };
 }
 
 function builtInCatalog(): UserLaunchProfileCatalog {
