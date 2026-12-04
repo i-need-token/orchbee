@@ -285,7 +285,7 @@ fn failed_default_and_one_shot_launches_keep_their_exact_created_presentation_de
         );
         assert_eq!(failure.executable, Some(expected_executable.as_str()));
         for locale in [Locale::EnUs, Locale::ZhCn] {
-            let text = locale.terminal_launch_failure(failure);
+            let text = locale.terminal_launch_failure(failure.clone());
             assert!(text.contains(&expected_name));
             assert!(text.contains(&expected_executable));
             assert!(!text.contains("private argument"));
@@ -310,11 +310,13 @@ fn unknown_launch_profile_is_distinct_from_the_known_unnamed_profile_in_both_loc
         let unknown = locale.terminal_launch_failure(LaunchFailure {
             profile: LaunchProfile::Unknown,
             executable: None,
+            directory: None,
             member: FailedMember::Main,
         });
         let known = locale.terminal_launch_failure(LaunchFailure {
             profile: LaunchProfile::Saved(&LaunchProfileName::SystemShell),
             executable: None,
+            directory: None,
             member: FailedMember::Main,
         });
         assert!(unknown.contains(unknown_name));
@@ -322,6 +324,55 @@ fn unknown_launch_profile_is_distinct_from_the_known_unnamed_profile_in_both_loc
         assert!(known.contains(system_name));
         assert!(!unknown.contains(obsolete_guidance));
         assert!(!known.contains(obsolete_guidance));
+    }
+}
+
+/// A terminal whose folder kept it from starting, here or on another machine, names that folder,
+/// what its machine found there and which machine that was. It never names a launch profile or
+/// sends the person to repair one, since the profile played no part.
+#[test]
+fn a_folder_that_kept_a_terminal_from_starting_is_named_instead_of_its_launch_profile() {
+    use crate::localization::{
+        FailedDirectory, FailedMachine, FailedMember, LaunchFailure, LaunchProfileName,
+    };
+    use crate::workbench_client::LaunchProfile;
+    use orchbee_workbench_protocol::PresentationLaunchFailureCause as Cause;
+    let path = "/home/user/project";
+    let named = FailedMachine::Named("build-box".to_owned());
+    for (locale, profile_words) in [(Locale::EnUs, "Launch profile"), (Locale::ZhCn, "启动配置")]
+    {
+        let system_name = locale.launch_profile_label(&LaunchProfileName::SystemShell);
+        let mut shown = std::collections::BTreeSet::new();
+        for cause in [
+            Cause::DirectoryMissing,
+            Cause::NotADirectory,
+            Cause::DirectoryInaccessible,
+        ] {
+            for machine in [FailedMachine::Local, named.clone(), FailedMachine::Unnamed] {
+                for member in [
+                    FailedMember::Main,
+                    FailedMember::Child { closes_alone: true },
+                ] {
+                    let text = locale.terminal_launch_failure(LaunchFailure {
+                        profile: LaunchProfile::Saved(&LaunchProfileName::SystemShell),
+                        executable: Some("/opt/tools/shell"),
+                        directory: Some(FailedDirectory {
+                            path,
+                            cause,
+                            machine: machine.clone(),
+                        }),
+                        member,
+                    });
+                    assert!(text.contains(path), "{text}");
+                    assert!(!text.contains(profile_words), "{text}");
+                    assert!(!text.contains(system_name.as_str()), "{text}");
+                    assert!(!text.contains("/opt/tools/shell"), "{text}");
+                    assert_eq!(text.contains("build-box"), machine == named, "{text}");
+                    // Each cause, machine and member reads differently.
+                    assert!(shown.insert(text));
+                }
+            }
+        }
     }
 }
 

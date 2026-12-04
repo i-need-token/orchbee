@@ -197,11 +197,33 @@ pub(crate) enum NoticeContext {
 }
 
 /// Bounded launch facts for a failed member; no command arguments or environment.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) struct LaunchFailure<'a> {
     pub(crate) profile: LaunchProfile<'a>,
     pub(crate) executable: Option<&'a str>,
+    /// The folder the terminal was to start in, when what its machine found there kept it from
+    /// starting.
+    pub(crate) directory: Option<FailedDirectory<'a>>,
     pub(crate) member: FailedMember,
+}
+
+/// The folder a failed terminal was to start in, what its machine found there, and that machine.
+#[derive(Clone)]
+pub(crate) struct FailedDirectory<'a> {
+    pub(crate) path: &'a str,
+    pub(crate) cause: orchbee_workbench_protocol::PresentationLaunchFailureCause,
+    pub(crate) machine: FailedMachine,
+}
+
+/// The machine a failed terminal was to run on, as its failure names it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum FailedMachine {
+    /// This computer.
+    Local,
+    /// A saved machine, by the name the machines list shows.
+    Named(String),
+    /// A machine no longer saved under any name.
+    Unnamed,
 }
 
 /// Which terminal of its Panel failed, which decides what replaces or closes it.

@@ -16,11 +16,15 @@ pub(super) fn render(
     {
         use crate::client_view::PrefixDesc;
         let binding = |desc| view.bindings().labels(desc).join(" / ");
-        let settings = binding(PrefixDesc::Settings);
+        // A folder that kept the terminal from starting is no launch profile's to repair.
+        let settings = failure
+            .directory
+            .is_none()
+            .then(|| binding(PrefixDesc::Settings));
         let copy = binding(PrefixDesc::CopyMode);
         lines.extend(
             locale
-                .launch_failure_actions(&settings, &copy)
+                .launch_failure_actions(settings.as_deref(), &copy)
                 .lines()
                 .map(|line| Line::styled(line.to_owned(), theme.style(Role::AccentFocus))),
         );

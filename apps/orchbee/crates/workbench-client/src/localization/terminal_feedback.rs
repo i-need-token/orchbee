@@ -39,10 +39,15 @@ impl Locale {
             (Self::ZhCn, HeldRestoreAction::Close) => "关闭",
         }
     }
-    pub(crate) fn launch_failure_actions(self, settings: &str, copy: &str) -> String {
-        match self {
-            Self::EnUs => format!("Settings: {settings}\nCopy diagnostics: {copy}"),
-            Self::ZhCn => format!("设置：{settings}\n复制诊断：{copy}"),
+    /// The keys a failed launch offers: Settings only while its guidance sends the person there.
+    pub(crate) fn launch_failure_actions(self, settings: Option<&str>, copy: &str) -> String {
+        match (self, settings) {
+            (Self::EnUs, Some(settings)) => {
+                format!("Settings: {settings}\nCopy diagnostics: {copy}")
+            }
+            (Self::ZhCn, Some(settings)) => format!("设置：{settings}\n复制诊断：{copy}"),
+            (Self::EnUs, None) => format!("Copy diagnostics: {copy}"),
+            (Self::ZhCn, None) => format!("复制诊断：{copy}"),
         }
     }
     pub(crate) fn terminal_end(self, end: crate::localization::TerminalEnd) -> String {
@@ -107,6 +112,9 @@ impl Locale {
         failure: crate::localization::LaunchFailure<'_>,
     ) -> String {
         use crate::localization::{FailedMember, LaunchProfile};
+        if let Some(directory) = &failure.directory {
+            return self.terminal_directory_failure(directory, failure.member);
+        }
         let name = match (self, failure.profile) {
             (_, LaunchProfile::Saved(profile)) => self.launch_profile_label(profile),
             (Self::EnUs, LaunchProfile::Unknown) => "Unknown".into(),
@@ -151,6 +159,96 @@ impl Locale {
             Self::ZhCn => format!(
                 "终端创建失败\n启动配置：{name}\n\n{reason}\n\n打开设置 → 启动配置，修复或选择要使用的配置，{next}"
             ),
+        }
+    }
+    /// A creation the folder it was to start in kept from starting: what the terminal's machine
+    /// found there, and the folder. The launch profile played no part, so neither it nor its
+    /// repair is named.
+    fn terminal_directory_failure(
+        self,
+        directory: &crate::localization::FailedDirectory<'_>,
+        member: crate::localization::FailedMember,
+    ) -> String {
+        use crate::localization::{FailedMachine as Machine, FailedMember};
+        use orchbee_workbench_protocol::PresentationLaunchFailureCause as Cause;
+        let cause = match (self, directory.cause, &directory.machine) {
+            (Self::EnUs, Cause::DirectoryMissing, Machine::Local) => {
+                "This folder does not exist.".to_owned()
+            }
+            (Self::EnUs, Cause::DirectoryMissing, Machine::Named(machine)) => {
+                format!("This folder does not exist on {machine}.")
+            }
+            (Self::EnUs, Cause::DirectoryMissing, Machine::Unnamed) => {
+                "This folder does not exist on this terminal's machine.".to_owned()
+            }
+            (Self::ZhCn, Cause::DirectoryMissing, Machine::Local) => "此文件夹不存在。".to_owned(),
+            (Self::ZhCn, Cause::DirectoryMissing, Machine::Named(machine)) => {
+                format!("{machine} 上不存在此文件夹。")
+            }
+            (Self::ZhCn, Cause::DirectoryMissing, Machine::Unnamed) => {
+                "此终端所在的机器上不存在此文件夹。".to_owned()
+            }
+            (Self::EnUs, Cause::NotADirectory, Machine::Local) => {
+                "This path is not a folder.".to_owned()
+            }
+            (Self::EnUs, Cause::NotADirectory, Machine::Named(machine)) => {
+                format!("This path is not a folder on {machine}.")
+            }
+            (Self::EnUs, Cause::NotADirectory, Machine::Unnamed) => {
+                "This path is not a folder on this terminal's machine.".to_owned()
+            }
+            (Self::ZhCn, Cause::NotADirectory, Machine::Local) => "此路径不是文件夹。".to_owned(),
+            (Self::ZhCn, Cause::NotADirectory, Machine::Named(machine)) => {
+                format!("在 {machine} 上，此路径不是文件夹。")
+            }
+            (Self::ZhCn, Cause::NotADirectory, Machine::Unnamed) => {
+                "在此终端所在的机器上，此路径不是文件夹。".to_owned()
+            }
+            (Self::EnUs, Cause::DirectoryInaccessible, Machine::Local) => {
+                "This folder cannot be accessed.".to_owned()
+            }
+            (Self::EnUs, Cause::DirectoryInaccessible, Machine::Named(machine)) => {
+                format!("This folder cannot be accessed on {machine}.")
+            }
+            (Self::EnUs, Cause::DirectoryInaccessible, Machine::Unnamed) => {
+                "This folder cannot be accessed on this terminal's machine.".to_owned()
+            }
+            (Self::ZhCn, Cause::DirectoryInaccessible, Machine::Local) => {
+                "无法访问此文件夹。".to_owned()
+            }
+            (Self::ZhCn, Cause::DirectoryInaccessible, Machine::Named(machine)) => {
+                format!("在 {machine} 上无法访问此文件夹。")
+            }
+            (Self::ZhCn, Cause::DirectoryInaccessible, Machine::Unnamed) => {
+                "在此终端所在的机器上无法访问此文件夹。".to_owned()
+            }
+        };
+        let next = match (self, member) {
+            (Self::EnUs, FailedMember::Main) => "Create a new tab, or close this failed tab.",
+            (Self::ZhCn, FailedMember::Main) => "新建标签页，或关闭此失败标签页。",
+            (Self::EnUs, FailedMember::Child { closes_alone: true }) => {
+                "Start a new child terminal, or close this failed child terminal."
+            }
+            (Self::ZhCn, FailedMember::Child { closes_alone: true }) => {
+                "新建子终端，或关闭此失败子终端。"
+            }
+            (
+                Self::EnUs,
+                FailedMember::Child {
+                    closes_alone: false,
+                },
+            ) => "Start a new child terminal.",
+            (
+                Self::ZhCn,
+                FailedMember::Child {
+                    closes_alone: false,
+                },
+            ) => "新建子终端。",
+        };
+        let path = crate::terminal_text::sanitize_terminal_text(directory.path);
+        match self {
+            Self::EnUs => format!("Terminal creation failed\n\n{cause}\n{path}\n\n{next}"),
+            Self::ZhCn => format!("终端创建失败\n\n{cause}\n{path}\n\n{next}"),
         }
     }
     pub(crate) fn command_completion_reminder(self, reminder: &CompletionReminder) -> String {

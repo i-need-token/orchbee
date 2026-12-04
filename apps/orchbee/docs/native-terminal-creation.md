@@ -164,6 +164,12 @@ Every Client selects that member without attaching, shows the failed page with t
 executable and an unknown profile, and offers Create Tab or Close in place of a retry. A failure
 first observed during a retryable attach shows the failed status instead of terminal unavailable.
 
+When the `launchFailure` names the folder the terminal was to start in and its cause, the failed
+page, whichever Client created the terminal, names neither profile nor executable and shows only
+the copy-mode binding: it says the folder does not exist, is not a folder, or cannot be accessed.
+For a terminal on another machine it names that machine by its saved name, or as this terminal's
+machine once no saved name remains. The folder and the same next steps follow.
+
 The failed page wraps the profile, executable-path guidance and Settings → Launch profiles repair
 steps. It displays effective Settings and copy-mode bindings; invoking copy mode here copies the
 diagnostic text through the existing bounded clipboard queue. Its exact pane identity fences queued

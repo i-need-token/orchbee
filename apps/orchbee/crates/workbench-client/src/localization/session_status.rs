@@ -5,8 +5,8 @@ use crate::agent_provider::IntegrationId;
 mod parameters;
 pub(crate) use parameters::{
     ClientProjectionStatus, DisplayController, DisplayProvenance, DisplayRetirement,
-    DuplicateProgress, DuplicateStop, FailedMember, LaunchFailure, LaunchProfile, NoticeContext,
-    RefreshStatus, WorkbenchClientNotice,
+    DuplicateProgress, DuplicateStop, FailedDirectory, FailedMachine, FailedMember, LaunchFailure,
+    LaunchProfile, NoticeContext, RefreshStatus, WorkbenchClientNotice,
 };
 pub use parameters::{DisplayPhase, TerminalStatus};
 

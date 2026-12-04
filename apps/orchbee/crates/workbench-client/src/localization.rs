@@ -73,8 +73,8 @@ mod session_status;
 mod sessions;
 pub(crate) use session_status::{
     ClientProjectionStatus, DisplayController, DisplayProvenance, DisplayRetirement,
-    DuplicateProgress, DuplicateStop, FailedMember, LaunchFailure, LaunchProfile, NoticeContext,
-    RefreshStatus, WorkbenchClientNotice,
+    DuplicateProgress, DuplicateStop, FailedDirectory, FailedMachine, FailedMember, LaunchFailure,
+    LaunchProfile, NoticeContext, RefreshStatus, WorkbenchClientNotice,
 };
 pub use session_status::{DisplayPhase, TerminalStatus};
 mod shell;

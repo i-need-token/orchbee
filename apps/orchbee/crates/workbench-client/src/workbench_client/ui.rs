@@ -490,22 +490,40 @@ impl<'a> WorkbenchClientView<'a> {
                 closes_alone: self.child_closes_alone,
             }
         };
+        // The folder the terminal's machine could not start it in, which the Server fact names
+        // whichever Client created it.
+        let directory = observed
+            .and_then(orchbee_workbench_protocol::PresentationLaunchFailure::directory_cause)
+            .map(|(path, cause)| crate::localization::FailedDirectory {
+                path: path.as_str(),
+                cause,
+                machine: match state.shown_machine(panel.panel_id()) {
+                    None => crate::localization::FailedMachine::Local,
+                    Some(machine) => self.machine_label(&machine).map_or(
+                        crate::localization::FailedMachine::Unnamed,
+                        crate::localization::FailedMachine::Named,
+                    ),
+                },
+            });
         // This Client's captured description names the profile; the Server fact names only
         // the executable, so a Tab created elsewhere never claims a profile identity.
         Some(match (state.launch_description(panel), observed) {
             (Some(description), _) => LaunchFailure {
                 profile: LaunchProfile::Saved(&description.profile),
                 executable: description.executable.as_deref(),
+                directory,
                 member,
             },
             (None, Some(observed)) => LaunchFailure {
                 profile: LaunchProfile::Unknown,
                 executable: observed.executable.as_deref(),
+                directory,
                 member,
             },
             (None, None) => LaunchFailure {
                 profile: LaunchProfile::Unknown,
                 executable: None,
+                directory,
                 member,
             },
         })
