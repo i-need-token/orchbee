@@ -69,7 +69,8 @@ impl Presentation {
 /// describes the current binding and names the launched executable only; arguments and environment
 /// never enter the projection. When the terminal's directory kept it from starting, the failure
 /// also names that directory and its cause. A restore that found the saved directory unavailable
-/// holds an unbound Presentation and names that directory instead.
+/// holds an unbound Presentation and names that directory instead, and one whose terminal had
+/// ended before the restart holds it unbound and names how it ended.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PresentationLaunchFailure {
@@ -79,8 +80,9 @@ pub struct PresentationLaunchFailure {
     pub executable: Option<String>,
     pub reason: PresentationLaunchFailureReason,
     /// The saved directory a restore could not reach, present exactly with `DirectoryUnavailable`;
-    /// or the directory a creation was to start in, present exactly with `cause`. Boxed so a
-    /// Panel's inline primary Presentation stays small.
+    /// the directory a creation was to start in, present exactly with `cause`; or, with
+    /// `EndedBeforeRestart`, the directory a shell reopened in its place starts in when that is not
+    /// the home folder. Boxed so a Panel's inline primary Presentation stays small.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub directory: Option<Box<WorkbenchDirectoryPath>>,
     /// With `TerminalCreateFailed` only: what the machine that runs the terminal found at
@@ -92,6 +94,71 @@ pub struct PresentationLaunchFailure {
     /// directory. Starting elsewhere drops it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub agent_resume: bool,
+    /// How the terminal ended, present exactly with `EndedBeforeRestart`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end: Option<PresentationTerminalEnd>,
+}
+
+/// How a terminal ended before a Server restart, as its Host settled it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case", from = "TerminalEndFields")]
+pub enum PresentationTerminalEnd {
+    /// Its process exited with `code`, which keeps a Windows status unsigned.
+    Exited { code: u32 },
+    /// A signal ended its process.
+    Signaled { signal: u32 },
+    /// Its process ended without an exit code the Host could read.
+    Unknown,
+    /// The terminal stopped after a runtime failure.
+    Failed,
+}
+
+/// The form a [`PresentationTerminalEnd`] is read in, whose kinds without fields still refuse any
+/// field: serde admits extra fields beside the tag of a field-less variant.
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+enum TerminalEndFields {
+    Exited { code: u32 },
+    Signaled { signal: u32 },
+    Unknown {},
+    Failed {},
+}
+
+impl From<TerminalEndFields> for PresentationTerminalEnd {
+    fn from(end: TerminalEndFields) -> Self {
+        match end {
+            TerminalEndFields::Exited { code } => Self::Exited { code },
+            TerminalEndFields::Signaled { signal } => Self::Signaled { signal },
+            TerminalEndFields::Unknown {} => Self::Unknown,
+            TerminalEndFields::Failed {} => Self::Failed,
+        }
+    }
+}
+
+/// Why a restore held an unbound Presentation instead of starting its terminal.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PresentationHold<'failure> {
+    /// The saved directory was unavailable.
+    DirectoryUnavailable {
+        directory: &'failure WorkbenchDirectoryPath,
+    },
+    /// Its terminal had ended before the restart; it starts again in `directory`, or in the home
+    /// folder where there is none.
+    EndedBeforeRestart {
+        end: PresentationTerminalEnd,
+        directory: Option<&'failure WorkbenchDirectoryPath>,
+    },
+}
+
+impl PresentationHold<'_> {
+    /// The directory starting the held terminal in its saved place uses; none for the home folder.
+    #[must_use]
+    pub const fn saved_directory(&self) -> Option<&WorkbenchDirectoryPath> {
+        match *self {
+            Self::DirectoryUnavailable { directory } => Some(directory),
+            Self::EndedBeforeRestart { directory, .. } => directory,
+        }
+    }
 }
 
 impl PresentationLaunchFailure {
@@ -104,6 +171,7 @@ impl PresentationLaunchFailure {
             directory: None,
             cause: None,
             agent_resume: false,
+            end: None,
         }
     }
 
@@ -131,6 +199,24 @@ impl PresentationLaunchFailure {
             directory: Some(Box::new(directory)),
             cause: None,
             agent_resume,
+            end: None,
+        }
+    }
+
+    /// A restore kept a terminal that had ended before the restart as `end` says, unbound, to
+    /// start again in `directory`, or in the home folder where there is none.
+    #[must_use]
+    pub fn ended_before_restart(
+        end: PresentationTerminalEnd,
+        directory: Option<WorkbenchDirectoryPath>,
+    ) -> Self {
+        Self {
+            executable: None,
+            reason: PresentationLaunchFailureReason::EndedBeforeRestart,
+            directory: directory.map(Box::new),
+            cause: None,
+            agent_resume: false,
+            end: Some(end),
         }
     }
 
@@ -139,6 +225,26 @@ impl PresentationLaunchFailure {
     pub fn unavailable_directory(&self) -> Option<&WorkbenchDirectoryPath> {
         match self.reason {
             PresentationLaunchFailureReason::DirectoryUnavailable => self.directory.as_deref(),
+            PresentationLaunchFailureReason::TerminalCreateFailed
+            | PresentationLaunchFailureReason::EndedBeforeRestart => None,
+        }
+    }
+
+    /// Why a restore held its unbound Presentation, if it did.
+    #[must_use]
+    pub fn hold(&self) -> Option<PresentationHold<'_>> {
+        match self.reason {
+            PresentationLaunchFailureReason::DirectoryUnavailable => {
+                Some(PresentationHold::DirectoryUnavailable {
+                    directory: self.directory.as_deref()?,
+                })
+            }
+            PresentationLaunchFailureReason::EndedBeforeRestart => {
+                Some(PresentationHold::EndedBeforeRestart {
+                    end: self.end?,
+                    directory: self.directory.as_deref(),
+                })
+            }
             PresentationLaunchFailureReason::TerminalCreateFailed => None,
         }
     }
@@ -152,7 +258,8 @@ impl PresentationLaunchFailure {
             PresentationLaunchFailureReason::TerminalCreateFailed => {
                 Some((self.directory.as_deref()?, self.cause?))
             }
-            PresentationLaunchFailureReason::DirectoryUnavailable => None,
+            PresentationLaunchFailureReason::DirectoryUnavailable
+            | PresentationLaunchFailureReason::EndedBeforeRestart => None,
         }
     }
 
@@ -170,6 +277,9 @@ impl PresentationLaunchFailure {
 pub enum PresentationLaunchFailureReason {
     TerminalCreateFailed,
     DirectoryUnavailable,
+    /// A restore kept a terminal that had ended before the restart ended. Present only for a
+    /// Client that negotiated `ended-before-restart`.
+    EndedBeforeRestart,
 }
 
 /// What the machine that runs a terminal found at the directory its creation was to start in.
@@ -281,9 +391,8 @@ pub enum PanelNode {
 }
 
 impl PanelNode {
-    /// Drops every launch failure's `cause` in this tree, as a Client without
-    /// `launch-failure-cause` reads it.
-    pub fn forget_launch_failure_causes(&mut self) {
+    /// Visits every Presentation in this tree, each Panel's main terminal before its children.
+    pub fn visit_presentations_mut(&mut self, visit: &mut impl FnMut(&mut Presentation)) {
         match self {
             Self::Panel {
                 child_presentations,
@@ -292,14 +401,12 @@ impl PanelNode {
             } => {
                 for presentation in std::iter::once(primary_presentation).chain(child_presentations)
                 {
-                    if let Some(failure) = &mut presentation.launch_failure {
-                        failure.forget_cause();
-                    }
+                    visit(presentation);
                 }
             }
             Self::Split { children, .. } => {
                 for child in children.iter_mut() {
-                    child.node.forget_launch_failure_causes();
+                    child.node.visit_presentations_mut(visit);
                 }
             }
         }
@@ -387,11 +494,10 @@ pub struct TerminalContext {
 }
 
 impl TerminalContext {
-    /// Drops every launch failure's `cause` in its Tabs, as a Client without
-    /// `launch-failure-cause` reads them.
-    pub fn forget_launch_failure_causes(&mut self) {
+    /// Visits every Presentation in its Tabs.
+    pub fn visit_presentations_mut(&mut self, visit: &mut impl FnMut(&mut Presentation)) {
         for tab in &mut self.tabs {
-            tab.root.forget_launch_failure_causes();
+            tab.root.visit_presentations_mut(visit);
         }
     }
 }

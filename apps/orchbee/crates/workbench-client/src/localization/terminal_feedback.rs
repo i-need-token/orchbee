@@ -14,11 +14,13 @@ pub(crate) enum TerminalEnd {
     Failed,
 }
 
-/// One action of a Panel a restore held because its saved directory was unavailable.
+/// One action of a Panel a restore held: Retry and Start in home folder where its saved directory
+/// was unavailable, Reopen where its terminal had ended before the restart, and Close for both.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum HeldRestoreAction {
     Retry,
     StartInHome,
+    Reopen,
     Close,
 }
 
@@ -29,12 +31,50 @@ impl Locale {
             Self::ZhCn => "目录不可用",
         }
     }
+    /// What a held restore's placeholder and the status line say first: that the saved directory
+    /// is unavailable, or how the terminal had ended before the restart.
+    pub(crate) fn held_restore_heading(
+        self,
+        hold: orchbee_workbench_protocol::PresentationHold<'_>,
+    ) -> String {
+        use orchbee_workbench_protocol::{PresentationHold, PresentationTerminalEnd as End};
+        let end = match hold {
+            PresentationHold::DirectoryUnavailable { .. } => {
+                return self.held_restore_title().to_owned();
+            }
+            PresentationHold::EndedBeforeRestart { end, .. } => end,
+        };
+        match (self, end) {
+            (Self::EnUs, End::Exited { code }) => {
+                let code = orchbee_terminal_protocol::format_exit_code(code);
+                format!("Terminal exited before the restart · code {code}")
+            }
+            (Self::ZhCn, End::Exited { code }) => {
+                let code = orchbee_terminal_protocol::format_exit_code(code);
+                format!("终端在重启前已退出 · 退出码 {code}")
+            }
+            (Self::EnUs, End::Signaled { signal }) => {
+                format!("Terminal ended before the restart · signal {signal}")
+            }
+            (Self::ZhCn, End::Signaled { signal }) => format!("终端在重启前已结束 · 信号 {signal}"),
+            (Self::EnUs, End::Unknown) => {
+                "Terminal ended before the restart · exit code unavailable".into()
+            }
+            (Self::ZhCn, End::Unknown) => "终端在重启前已结束 · 退出码未知".into(),
+            (Self::EnUs, End::Failed) => {
+                "Terminal stopped before the restart after a runtime failure".into()
+            }
+            (Self::ZhCn, End::Failed) => "终端在重启前因运行故障停止".into(),
+        }
+    }
     pub(crate) const fn held_restore_action(self, action: HeldRestoreAction) -> &'static str {
         match (self, action) {
             (Self::EnUs, HeldRestoreAction::Retry) => "Retry",
             (Self::ZhCn, HeldRestoreAction::Retry) => "重试",
             (Self::EnUs, HeldRestoreAction::StartInHome) => "Start in home folder",
             (Self::ZhCn, HeldRestoreAction::StartInHome) => "改在主目录启动",
+            (Self::EnUs, HeldRestoreAction::Reopen) => "Reopen",
+            (Self::ZhCn, HeldRestoreAction::Reopen) => "重新打开",
             (Self::EnUs, HeldRestoreAction::Close) => "Close",
             (Self::ZhCn, HeldRestoreAction::Close) => "关闭",
         }

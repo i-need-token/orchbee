@@ -1,7 +1,7 @@
 //! Capture bounded physical/logical rows from one actual frame version; Client viewport is explicit.
 use super::{
     Action, ViewerAttachment, ViewerRowDetail, WorkerAction, WorkerOutcome, WorkerRequest,
-    fresh_frame, request, routing,
+    fresh_frame, fresh_frame_past_end, request, routing,
 };
 use crate::local_terminal_service::semantic_events::OutputRead;
 use orchbee_terminal_protocol::{
@@ -53,7 +53,8 @@ pub(in crate::local_terminal_service) enum ReplayCapture {
 }
 
 /// Reads the last `lines` logical lines with styles unless the content is unchanged since
-/// `known` or the alternate screen is active.
+/// `known` or the alternate screen is active; a terminal that ended answers the screen it ended
+/// with.
 pub(in crate::local_terminal_service) fn replay_capture(
     viewer: &mut ViewerAttachment<'_>,
     template: WorkerRequest,
@@ -61,7 +62,7 @@ pub(in crate::local_terminal_service) fn replay_capture(
     lines: u16,
     known: Option<(u64, u64)>,
 ) -> Result<ReplayCapture, Failure> {
-    let frame = fresh_frame(viewer, template, stop).ok_or(Failure::SourceUnavailable)?;
+    let frame = fresh_frame_past_end(viewer, template, stop).ok_or(Failure::SourceUnavailable)?;
     if frame.alternate_screen {
         return Ok(ReplayCapture::Alternate);
     }

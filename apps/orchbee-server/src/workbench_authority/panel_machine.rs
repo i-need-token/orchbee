@@ -126,6 +126,7 @@ impl PreparedPanelMachine<'_> {
         authority.restart_directories.remove(&self.replaced);
         authority.restart_outputs.remove(&self.replaced);
         authority.restart_agent_sessions.remove(&self.replaced);
+        authority.restart_ends.remove(&self.replaced);
         self.revision
     }
 }

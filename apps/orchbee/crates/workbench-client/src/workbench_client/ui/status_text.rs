@@ -6,7 +6,7 @@ pub(crate) use crate::localization::PersistentStatus;
 use crate::localization::{Locale, WorkbenchClientNotice};
 use crate::workbench_state::workspace_setup::{LocationLabelStatus, SetupStatus};
 use orchbee_workbench_protocol::{
-    TerminalRuntimeMachineState, TerminalRuntimeState, TerminalRuntimeStopReason,
+    PresentationHold, TerminalRuntimeMachineState, TerminalRuntimeState, TerminalRuntimeStopReason,
 };
 
 /// One selected status fact, with its short form when it names a lasting state.
@@ -169,9 +169,16 @@ impl WorkbenchClientView<'_> {
             && view.notice().is_none()
             && setup.is_none()
             && view.phase() == crate::localization::DisplayPhase::SelectedWithoutAttachment
-            && view.selected_is_held()
+            && let Some(hold) = view.selected_hold()
         {
-            Some(PersistentStatus::DirectoryUnavailable)
+            Some(match hold {
+                PresentationHold::DirectoryUnavailable { .. } => {
+                    PersistentStatus::DirectoryUnavailable
+                }
+                PresentationHold::EndedBeforeRestart { end, .. } => {
+                    PersistentStatus::EndedBeforeRestart(end)
+                }
+            })
         } else if text == phase
             // A retired connection is Disconnected whatever its last operation's outcome; the
             // pane keeps the full fact, including an unknown outcome that will not replay.
@@ -280,12 +287,10 @@ impl WorkbenchClientView<'_> {
         {
             // A held restore names what its placeholder says; any other unbound member is an
             // empty slot.
-            return if view.selected_is_held() {
-                locale.held_restore_title()
-            } else {
-                locale.native_unbound_terminal()
-            }
-            .to_owned();
+            return view.selected_hold().map_or_else(
+                || locale.native_unbound_terminal().to_owned(),
+                |hold| locale.held_restore_heading(hold),
+            );
         }
         locale.native_phase_status_values(
             view.phase(),

@@ -130,6 +130,8 @@ export const projectedTerminalMessages = defineMessages({
 	heldRestoreTitle: message('terminal.projected.heldRestore.title'),
 	heldRestoreRetry: message('terminal.projected.heldRestore.retry'),
 	heldRestoreStartInHome: message('terminal.projected.heldRestore.startInHome'),
+	endedBeforeRestartTitle: message('terminal.projected.endedBeforeRestart.title'),
+	endedBeforeRestartReopen: message('terminal.projected.endedBeforeRestart.reopen'),
 	displayFailed: message('terminal.projected.display.failed'),
 	displayFailedDescription: message('terminal.projected.display.failedDescription'),
 	displayRetry: message('terminal.projected.display.retry'),

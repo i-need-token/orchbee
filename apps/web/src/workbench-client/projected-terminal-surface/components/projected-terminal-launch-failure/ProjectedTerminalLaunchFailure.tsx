@@ -2,7 +2,10 @@ import { projectedTerminalMessages, useOrchbeeIntl, type MessageDescriptor } fro
 import { Button } from '@orchbee/ui/components';
 import { useId, useState, type ReactNode, type RefObject } from 'react';
 
-import type { ProjectedTerminalFailedDirectory } from '../../contexts/projected-terminal-surface-capability';
+import type {
+	ProjectedTerminalEndBeforeRestart,
+	ProjectedTerminalFailedDirectory,
+} from '../../contexts/projected-terminal-surface-capability';
 import type { ProjectedTerminalLaunchFailureView } from '../../types/projected-terminal-surface-view';
 import styles from './ProjectedTerminalLaunchFailure.module.css';
 
@@ -32,7 +35,7 @@ interface ProjectedTerminalLaunchFailureProps {
  * Takes keyboard focus itself rather than a button, so a key typed as it appears runs nothing.
  * Nothing here retries by itself: a person opens another Tab, or for a child terminal another child
  * terminal, or closes this terminal, and a held restore starts only when a person asks for it again
- * or in the home folder.
+ * or in the home folder, or reopens a terminal that had ended before the restart.
  */
 export function ProjectedTerminalLaunchFailure({
 	failure,
@@ -45,12 +48,13 @@ export function ProjectedTerminalLaunchFailure({
 	const intl = useOrchbeeIntl();
 	const titleId = useId();
 	const [restoring, setRestoring] = useState(false);
-	if (failure.kind === 'directory-unavailable') {
+	if (failure.kind === 'directory-unavailable' || failure.kind === 'ended-before-restart') {
 		const restore = (directory: 'home' | 'saved'): void => {
 			if (onRestore === null || restoring) return;
 			setRestoring(true);
 			void onRestore(directory).finally(() => setRestoring(false));
 		};
+		const ended = failure.kind === 'ended-before-restart';
 		return (
 			<section
 				aria-busy={restoring}
@@ -62,11 +66,27 @@ export function ProjectedTerminalLaunchFailure({
 			>
 				<div className={styles['content']}>
 					<h2 className={styles['title']} id={titleId}>
-						{intl.formatMessage(projectedTerminalMessages.heldRestoreTitle)}
+						{ended
+							? intl.formatMessage(
+									projectedTerminalMessages.endedBeforeRestartTitle,
+									endValues(failure.end),
+								)
+							: intl.formatMessage(projectedTerminalMessages.heldRestoreTitle)}
 					</h2>
-					<code className={styles['directory']}>{failure.directory}</code>
+					{failure.directory === null ? null : (
+						<code className={styles['directory']}>{failure.directory}</code>
+					)}
 					<div className={styles['actions']}>
-						{onRestore === null ? null : (
+						{onRestore !== null && ended ? (
+							<Button
+								data-slot='projected-terminal-held-restore-reopen'
+								disabled={restoring}
+								onClick={() => restore('saved')}
+							>
+								{intl.formatMessage(projectedTerminalMessages.endedBeforeRestartReopen)}
+							</Button>
+						) : null}
+						{onRestore === null || ended ? null : (
 							<>
 								<Button
 									data-slot='projected-terminal-held-restore-retry'
@@ -160,4 +180,18 @@ export function ProjectedTerminalLaunchFailure({
 			</div>
 		</section>
 	);
+}
+
+/** What the heading of a terminal that had ended before the restart names; a Windows status reads
+ * as the signed code it stands for, as the TUI shows it. */
+function endValues(end: ProjectedTerminalEndBeforeRestart): Record<string, string> {
+	let code = '';
+	if (end.kind === 'exited') {
+		code = String(end.code > 0x7fff_ffff ? end.code - 0x1_0000_0000 : end.code);
+	}
+	return {
+		code,
+		kind: end.kind,
+		signal: end.kind === 'signaled' ? String(end.signal) : '',
+	};
 }

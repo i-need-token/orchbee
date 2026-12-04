@@ -1,9 +1,11 @@
-//! A Panel a restore held because its saved directory was unavailable shows a placeholder with
-//! Retry, Start in home folder and Close. This owner keeps the placeholder's keyboard focus, sends
-//! one restore request at a time and answers its outcome with a short notice. The Server decides
-//! whether the directory is back; this Client never retries on its own. Close closes the held
-//! terminal: a main terminal with its Panel, a child terminal alone, which a Session that closes no
-//! child terminal alone does not offer.
+//! A Panel a restore held shows a placeholder in place of its terminal. One whose saved directory
+//! was unavailable offers Retry, Start in home folder and Close; one whose terminal had ended
+//! before the restart says how it ended and offers Reopen, which starts a new shell in its folder
+//! below its earlier output, and Close. The global Actions menu offers the same Reopen. This owner
+//! keeps the placeholder's keyboard focus, sends one restore request at a time and answers its
+//! outcome with a short notice. The Server decides whether the directory is back; this Client
+//! never retries on its own. Close closes the held terminal: a main terminal with its Panel, a
+//! child terminal alone, which a Session that closes no child terminal alone does not offer.
 
 use super::{ClientActionDisposition, WorkbenchClientUi};
 use crate::{
@@ -24,13 +26,25 @@ use std::time::{Duration, Instant};
 const REPLY: Duration = Duration::from_secs(30);
 /// How long an outcome notice shows.
 const NOTICE: Duration = Duration::from_secs(5);
-/// The placeholder's actions in reading order; Close is last, so the actions without it are the
-/// others.
-const ACTIONS: [HeldRestoreAction; 3] = [
+/// The actions of a placeholder whose saved directory was unavailable, in reading order.
+const DIRECTORY_ACTIONS: [HeldRestoreAction; 3] = [
     HeldRestoreAction::Retry,
     HeldRestoreAction::StartInHome,
     HeldRestoreAction::Close,
 ];
+/// The actions of a placeholder whose terminal had ended before the restart, in reading order.
+const ENDED_ACTIONS: [HeldRestoreAction; 2] = [HeldRestoreAction::Reopen, HeldRestoreAction::Close];
+
+/// The actions a placeholder offers in reading order: those of its hold, less Close where the held
+/// terminal does not close from here. Close is last in each, and the first leads.
+pub(super) fn actions(ended: bool, closable: bool) -> &'static [HeldRestoreAction] {
+    let all: &'static [HeldRestoreAction] = if ended {
+        &ENDED_ACTIONS
+    } else {
+        &DIRECTORY_ACTIONS
+    };
+    if closable { all } else { &all[..all.len() - 1] }
+}
 
 #[derive(Default)]
 pub(super) struct HeldRestore {
@@ -57,6 +71,9 @@ struct Held {
     panel_id: WorkbenchPanelId,
     presentation_id: TerminalPresentationId,
     agent_resume: bool,
+    /// Whether the held terminal had ended before the restart, rather than finding its saved
+    /// directory unavailable.
+    ended: bool,
     /// Whether the held terminal is one of the Panel's child terminals.
     child: bool,
 }
@@ -74,12 +91,16 @@ impl HeldRestore {
         self.origin = Some(origin);
     }
 
-    /// The action holding keyboard focus on `presentation`'s placeholder.
-    pub(super) fn focused(&self, presentation: &TerminalPresentationId) -> HeldRestoreAction {
+    /// The action a key or press last left keyboard focus on in `presentation`'s placeholder;
+    /// before either, its first action has focus.
+    pub(super) fn focused(
+        &self,
+        presentation: &TerminalPresentationId,
+    ) -> Option<HeldRestoreAction> {
         self.focus
             .as_ref()
             .filter(|(focused, _)| focused == presentation)
-            .map_or(HeldRestoreAction::Retry, |(_, action)| *action)
+            .map(|(_, action)| *action)
     }
 
     /// Whether a restore request is in flight; the placeholder then admits no action.
@@ -108,10 +129,10 @@ impl WorkbenchClientUi {
         let keys = keys(input)?;
         let actions = self.held_actions(&held);
         for key in keys {
-            let current = self.held_restore.focused(&held.presentation_id);
-            let index = actions
-                .iter()
-                .position(|action| *action == current)
+            let index = self
+                .held_restore
+                .focused(&held.presentation_id)
+                .and_then(|current| actions.iter().position(|action| *action == current))
                 .unwrap_or(0);
             match key {
                 Key::Next | Key::Previous => {
@@ -155,7 +176,11 @@ impl WorkbenchClientUi {
         action: HeldRestoreAction,
     ) -> ClientActionDisposition {
         let directory = match action {
-            HeldRestoreAction::Retry => WorkbenchRestoreDirectory::Saved,
+            // Reopen starts a terminal that had ended before the restart in its own folder, or
+            // in the home folder where it names none.
+            HeldRestoreAction::Retry | HeldRestoreAction::Reopen => {
+                WorkbenchRestoreDirectory::Saved
+            }
             HeldRestoreAction::StartInHome => WorkbenchRestoreDirectory::Home,
             // Close is the ordinary Panel close of this Panel for its main terminal, and closes a
             // child terminal alone, as its own Close child terminal does.
@@ -198,6 +223,26 @@ impl WorkbenchClientUi {
             }
         };
         self.send_held_restore(panel, directory)
+    }
+
+    /// Reopens the terminal `panel` shows while a restore holds it because it had ended before the
+    /// restart, as its placeholder's Reopen does.
+    pub(super) fn reopen_held_terminal(
+        &mut self,
+        panel: &WorkbenchPanelId,
+    ) -> ClientActionDisposition {
+        let Some(held) = self.held(panel).filter(|held| held.ended) else {
+            return ClientActionDisposition::KeepNavigator;
+        };
+        self.held_restore.focus = Some((held.presentation_id, HeldRestoreAction::Reopen));
+        self.send_held_restore(panel, WorkbenchRestoreDirectory::Saved)
+    }
+
+    /// Whether `panel` shows a terminal a restore holds because it had ended before the restart,
+    /// and if so whether a restore of it is in flight.
+    pub(super) fn ended_hold_pending(&self, panel: &WorkbenchPanelId) -> Option<bool> {
+        let held = self.held(panel).filter(|held| held.ended)?;
+        Some(self.held_restore.pending(&held.presentation_id))
     }
 
     fn send_held_restore(
@@ -306,14 +351,10 @@ impl WorkbenchClientUi {
         self.command_notice.set(Some((notice, now + NOTICE)));
     }
 
-    /// The actions `held`'s placeholder offers: all of them, except Close for a child terminal
-    /// where the Session closes no child terminal alone.
+    /// The actions `held`'s placeholder offers: all of its hold's, except Close for a child
+    /// terminal where the Session closes no child terminal alone.
     fn held_actions(&self, held: &Held) -> &'static [HeldRestoreAction] {
-        if held.child && !self.child_terminal_actions() {
-            &ACTIONS[..ACTIONS.len() - 1]
-        } else {
-            &ACTIONS
-        }
+        actions(held.ended, !held.child || self.child_terminal_actions())
     }
 
     /// The hold of `panel` in the active Tab, while this Client may act on it.
@@ -332,13 +373,17 @@ impl WorkbenchClientUi {
         let tab = state.cache().tabs().get(active.index())?;
         let panel = tab.panel(tab.panel_index(panel)?)?;
         let member = state.selected_presentation(panel);
-        let (_, agent_resume) = member.held_directory()?;
+        let (hold, agent_resume) = member.hold()?;
         Some(Held {
             terminal_context_id: state.cache().terminal_context_id()?.clone(),
             tab_id: tab.tab_id().clone(),
             panel_id: panel.panel_id().clone(),
             presentation_id: member.presentation_id().clone(),
             agent_resume,
+            ended: matches!(
+                hold,
+                orchbee_workbench_protocol::PresentationHold::EndedBeforeRestart { .. }
+            ),
             child: member.presentation_id() != panel.presentation_id(),
         })
     }

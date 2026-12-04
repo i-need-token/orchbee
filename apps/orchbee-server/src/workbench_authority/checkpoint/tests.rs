@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 mod agent_sessions;
 mod directories;
+mod ended;
 mod navigation;
 mod restore;
 mod split_ratios;

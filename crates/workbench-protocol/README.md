@@ -126,11 +126,17 @@ and organization preservation.
 
 `panel.restore-terminal {terminalContextId, tabId, panelId, presentationId, directory}` with
 `WorkbenchRestoreDirectory` `saved` or `home` starts a Presentation whose `PresentationLaunchFailure`
-carries `DirectoryUnavailable`. That reason pairs only with an unbound Presentation, a `null`
-executable and the held `directory`, plus an optional `agentResume` flag; `TerminalCreateFailed`
-keeps requiring a binding, never carries `agentResume`, and carries a `directory` exactly with the
-`PresentationLaunchFailureCause` that directory kept the terminal from starting for, whose cases
-the [cause corpus](../../schemas/workbench/v1/workbench-launch-failure-cause-conformance-v1.json)
+carries `DirectoryUnavailable` or `EndedBeforeRestart`. `DirectoryUnavailable` pairs only with an
+unbound Presentation, a `null` executable and the held `directory`, plus an optional `agentResume`
+flag. `EndedBeforeRestart` pairs only with an unbound Presentation, a `null` executable and the
+`PresentationTerminalEnd` its terminal ended with, plus the `directory` a new shell starts in except
+for the home folder, and never carries `agentResume`; the
+[ended corpus](../../schemas/workbench/v1/workbench-ended-before-restart-conformance-v1.json) holds
+its cases, and a Server sends it only to a Client that negotiated `ended-before-restart`.
+`TerminalCreateFailed` keeps requiring a binding, never carries `agentResume` or `end`, and carries
+a `directory` exactly with the `PresentationLaunchFailureCause` that directory kept the terminal
+from starting for, whose cases the
+[cause corpus](../../schemas/workbench/v1/workbench-launch-failure-cause-conformance-v1.json)
 holds for both bindings. The
 [checkpoint owner](../../apps/orchbee-server/docs/workbench-checkpoint.md#held-restore) defines
 admission against the current hold.

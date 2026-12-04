@@ -259,13 +259,10 @@ impl<'a> WorkbenchClientView<'a> {
         self.focus_panel_id()
             .is_some_and(|id| self.panel_is_unbound(id))
     }
-    /// Whether the focused member is held by a restore whose saved directory was unavailable.
-    pub(crate) fn selected_is_held(&self) -> bool {
-        self.focus_panel_id().is_some_and(|id| {
-            self.state
-                .as_ref()
-                .is_some_and(|state| state.panel_is_held(id))
-        })
+    /// Why a restore holds the focused member, if one does.
+    pub(crate) fn selected_hold(&self) -> Option<orchbee_workbench_protocol::PresentationHold<'a>> {
+        let id = self.focus_panel_id()?;
+        self.state.as_ref()?.panel_hold(id)
     }
     pub(crate) fn selected_presentation(
         &self,

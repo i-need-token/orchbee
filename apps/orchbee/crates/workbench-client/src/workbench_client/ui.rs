@@ -385,17 +385,17 @@ pub struct WorkbenchClientView<'a> {
 
 pub(crate) use crate::localization::{FailedMember, LaunchFailure};
 
-/// What a held restore's placeholder paints: the Panel and Presentation its actions address, the
-/// saved directory it waits for, its keyboard focus while the Panel holds focus, whether a
-/// restore is in flight, and whether it offers Close, which a child terminal offers only where
-/// it closes alone.
+/// What a held restore's placeholder paints: the Panel and Presentation its actions address, why
+/// the restore holds it, the actions it offers in reading order, of which a child terminal offers
+/// Close only where it closes alone, its keyboard focus while the Panel holds focus, and whether a
+/// restore is in flight.
 pub(crate) struct HeldRestoreView<'a> {
     pub(crate) panel: &'a WorkbenchPanelId,
     pub(crate) presentation: &'a orchbee_workbench_protocol::TerminalPresentationId,
-    pub(crate) directory: &'a orchbee_workbench_protocol::WorkbenchDirectoryPath,
+    pub(crate) hold: orchbee_workbench_protocol::PresentationHold<'a>,
+    pub(crate) actions: &'static [crate::localization::HeldRestoreAction],
     pub(crate) focused: Option<crate::localization::HeldRestoreAction>,
     pub(crate) pending: bool,
-    pub(crate) closable: bool,
 }
 
 pub(crate) use crate::localization::LaunchProfile;
@@ -539,24 +539,28 @@ impl<'a> WorkbenchClientView<'a> {
             return None;
         }
         let member = self.state.as_ref()?.selected_presentation(panel);
-        let (directory, _) = member.held_directory()?;
+        let (hold, _) = member.hold()?;
         let owner = self.held_restore?;
         let presentation = member.presentation_id();
-        let closable = presentation == panel.presentation_id() || self.child_closes_alone;
-        // Focus left on a Close no longer offered rests on the first action, as the keys find it.
-        let focused = match owner.focused(presentation) {
-            crate::localization::HeldRestoreAction::Close if !closable => {
-                crate::localization::HeldRestoreAction::Retry
-            }
-            focused => focused,
-        };
+        let actions = held_restore::actions(
+            matches!(
+                hold,
+                orchbee_workbench_protocol::PresentationHold::EndedBeforeRestart { .. }
+            ),
+            presentation == panel.presentation_id() || self.child_closes_alone,
+        );
+        // Focus left on an action no longer offered rests on the first, as the keys find it.
+        let focused = owner
+            .focused(presentation)
+            .filter(|focused| actions.contains(focused))
+            .or_else(|| actions.first().copied());
         Some(HeldRestoreView {
             panel: panel.panel_id(),
             presentation,
-            directory,
-            focused: (self.focus == Some(panel.panel_id())).then_some(focused),
+            hold,
+            actions,
+            focused: focused.filter(|_| self.focus == Some(panel.panel_id())),
             pending: owner.pending(presentation),
-            closable,
         })
     }
     /// The Agent whose open offer to answer its routine confirmations the status line states, by

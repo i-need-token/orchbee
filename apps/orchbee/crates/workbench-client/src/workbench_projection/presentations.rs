@@ -51,19 +51,16 @@ impl ClientPresentation {
     }
     /// The Server's committed failure for the current binding alone.
     pub(crate) fn creation_failure(&self) -> Option<&PresentationLaunchFailure> {
-        self.launch_failure
-            .as_ref()
-            .filter(|failure| failure.unavailable_directory().is_none())
+        self.launch_failure.as_ref().filter(|failure| {
+            failure.reason
+                == orchbee_workbench_protocol::PresentationLaunchFailureReason::TerminalCreateFailed
+        })
     }
-    /// The saved directory a held restore waits for, and whether a retained Agent conversation
-    /// resumes there.
-    pub(crate) fn held_directory(
-        &self,
-    ) -> Option<(&orchbee_workbench_protocol::WorkbenchDirectoryPath, bool)> {
+    /// Why a restore holds this unbound member, and whether a retained Agent conversation resumes
+    /// where it starts again.
+    pub(crate) fn hold(&self) -> Option<(orchbee_workbench_protocol::PresentationHold<'_>, bool)> {
         let failure = self.launch_failure.as_ref()?;
-        failure
-            .unavailable_directory()
-            .map(|directory| (directory, failure.agent_resume))
+        Some((failure.hold()?, failure.agent_resume))
     }
     /// The file name of the program the Server committed with the current binding.
     pub(crate) fn launch_program(&self) -> Option<&str> {

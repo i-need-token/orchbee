@@ -1,9 +1,11 @@
-//! The placeholder of a Panel a restore held because its saved directory was unavailable: its
-//! title, the saved directory, and the Retry, Start in home folder and Close buttons, Close where
-//! the held terminal closes from here. Buttons that no longer fit beside the previous one move to
-//! the next row; a button that fits nowhere is not painted and so cannot be clicked. The focused
-//! button shows its focus only while the Panel owns keyboard input, so a sidebar, navigator or
-//! overlay that holds the keys is the only region showing focus.
+//! The placeholder of a Panel a restore held: its heading, which names the unavailable saved
+//! directory or how the terminal had ended before the restart, the directory it starts in when it
+//! names one, and the buttons of its actions, the first leading: Retry, Start in home folder and
+//! Close, or Reopen and Close, Close where the held terminal closes from here. Buttons that no
+//! longer fit beside the previous one move to the next row; a button that fits nowhere is not
+//! painted and so cannot be clicked. The focused button shows its focus only while the Panel owns
+//! keyboard input, so a sidebar, navigator or overlay that holds the keys is the only region
+//! showing focus.
 
 use super::controls::{
     ActionKind, ActionSpec, Availability, CheckedState, ControlSurface, CurrentState, FocusState,
@@ -11,7 +13,7 @@ use super::controls::{
     render_action,
 };
 use crate::{
-    localization::{HeldRestoreAction, Locale},
+    localization::Locale,
     terminal_text::{sanitize_terminal_text, wrap_text},
     tui_hit_map::{
         HeldRestoreTarget, HitLayer, HitMapBuilder, InteractionSpec, InteractionTarget,
@@ -28,12 +30,6 @@ use ratatui::{
     widgets::Paragraph,
 };
 
-const ACTIONS: [HeldRestoreAction; 3] = [
-    HeldRestoreAction::Retry,
-    HeldRestoreAction::StartInHome,
-    HeldRestoreAction::Close,
-];
-
 pub(super) fn render(
     frame: &mut Frame<'_>,
     area: Rect,
@@ -43,27 +39,31 @@ pub(super) fn render(
     theme: &Theme,
     hits: &mut HitMapBuilder,
 ) {
-    let mut lines = vec![Line::styled(
-        locale.held_restore_title(),
-        theme.style(Role::TextPrimary).add_modifier(Modifier::BOLD),
-    )];
-    lines.extend(
-        wrap_text(
-            &Text::from(sanitize_terminal_text(held.directory.as_str())),
-            area.width,
-        )
-        .lines
-        .into_iter()
-        .map(|line| line.style(theme.style(Role::TextSecondary))),
-    );
+    let heading = theme.style(Role::TextPrimary).add_modifier(Modifier::BOLD);
+    let mut lines: Vec<Line<'_>> = wrap_text(
+        &Text::from(locale.held_restore_heading(held.hold)),
+        area.width,
+    )
+    .lines
+    .into_iter()
+    .map(|line| line.style(heading))
+    .collect();
+    if let Some(directory) = held.hold.saved_directory() {
+        lines.extend(
+            wrap_text(
+                &Text::from(sanitize_terminal_text(directory.as_str())),
+                area.width,
+            )
+            .lines
+            .into_iter()
+            .map(|line| line.style(theme.style(Role::TextSecondary))),
+        );
+    }
     let text_rows = u16::try_from(lines.len()).unwrap_or(u16::MAX);
     frame.render_widget(Paragraph::new(lines), area);
     let mut row = area.y.saturating_add(text_rows).saturating_add(1);
     let mut column = area.x;
-    for action in ACTIONS {
-        if action == HeldRestoreAction::Close && !held.closable {
-            continue;
-        }
+    for (position, &action) in held.actions.iter().enumerate() {
         let target = InteractionTarget::HeldRestore(HeldRestoreTarget {
             panel: held.panel.clone(),
             presentation: held.presentation.clone(),
@@ -72,7 +72,7 @@ pub(super) fn render(
         let spec = |pointer| {
             ActionSpec::new(
                 locale.held_restore_action(action),
-                if action == HeldRestoreAction::Retry {
+                if position == 0 {
                     ActionKind::Primary
                 } else {
                     ActionKind::Secondary

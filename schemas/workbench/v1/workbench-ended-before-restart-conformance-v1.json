@@ -1,0 +1,1488 @@
+{
+	"contractVersion": 1,
+	"documents": {
+		"snapshot-ended-before-restart-r2": {
+			"kind": "workbench.snapshot",
+			"navigation": {
+				"directories": [],
+				"projects": [],
+				"workspaces": [
+					{
+						"label": "Workspace",
+						"primaryDirectoryId": null,
+						"projectId": null,
+						"terminalContextId": "33333333333333333333333333333333",
+						"workspaceId": "33333333333333333333333333333333"
+					}
+				]
+			},
+			"protocolVersion": 1,
+			"revision": "2",
+			"sessionId": "11111111111111111111111111111111",
+			"terminalContexts": [
+				{
+					"groups": [],
+					"tabs": [
+						{
+							"groupId": null,
+							"label": "Shell",
+							"pinned": false,
+							"root": {
+								"childPresentations": [
+									{
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+										"launchFailure": {
+											"directory": "C:\\Users\\user\\project",
+											"end": {
+												"code": 4294967295,
+												"kind": "exited"
+											},
+											"executable": null,
+											"reason": "ended-before-restart"
+										}
+									},
+									{
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+										"launchFailure": {
+											"end": {
+												"kind": "signaled",
+												"signal": 9
+											},
+											"executable": null,
+											"reason": "ended-before-restart"
+										}
+									},
+									{
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+										"launchFailure": {
+											"end": {
+												"kind": "unknown"
+											},
+											"executable": null,
+											"reason": "ended-before-restart"
+										}
+									},
+									{
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+										"launchFailure": {
+											"directory": "/home/user/project",
+											"end": {
+												"kind": "failed"
+											},
+											"executable": null,
+											"reason": "ended-before-restart"
+										}
+									}
+								],
+								"kind": "panel",
+								"panelId": "99999999999999999999999999999999",
+								"primaryPresentation": {
+									"binding": null,
+									"customLabel": null,
+									"label": "Shell",
+									"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+									"launchFailure": {
+										"directory": "/home/user/project",
+										"end": {
+											"code": 3,
+											"kind": "exited"
+										},
+										"executable": null,
+										"reason": "ended-before-restart"
+									}
+								}
+							},
+							"tabId": "88888888888888888888888888888888"
+						}
+					],
+					"terminalContextId": "33333333333333333333333333333333"
+				}
+			]
+		}
+	},
+	"invalidDocuments": [
+		{
+			"boundary": "schema",
+			"name": "ended-before-restart-unknown-end-kind",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+											"launchFailure": {
+												"directory": "C:\\Users\\user\\project",
+												"end": {
+													"code": 4294967295,
+													"kind": "exited"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+											"launchFailure": {
+												"end": {
+													"kind": "signaled",
+													"signal": 9
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+											"launchFailure": {
+												"end": {
+													"kind": "unknown"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+											"launchFailure": {
+												"directory": "/home/user/project",
+												"end": {
+													"kind": "failed"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										}
+									],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"launchFailure": {
+											"directory": "/home/user/project",
+											"end": {
+												"kind": "crashed"
+											},
+											"executable": null,
+											"reason": "ended-before-restart"
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "schema",
+			"name": "ended-before-restart-exit-code-out-of-range",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+											"launchFailure": {
+												"directory": "C:\\Users\\user\\project",
+												"end": {
+													"code": 4294967295,
+													"kind": "exited"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+											"launchFailure": {
+												"end": {
+													"kind": "signaled",
+													"signal": 9
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+											"launchFailure": {
+												"end": {
+													"kind": "unknown"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+											"launchFailure": {
+												"directory": "/home/user/project",
+												"end": {
+													"kind": "failed"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										}
+									],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"launchFailure": {
+											"directory": "/home/user/project",
+											"end": {
+												"code": 4294967296,
+												"kind": "exited"
+											},
+											"executable": null,
+											"reason": "ended-before-restart"
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "schema",
+			"name": "ended-before-restart-negative-exit-code",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+											"launchFailure": {
+												"directory": "C:\\Users\\user\\project",
+												"end": {
+													"code": 4294967295,
+													"kind": "exited"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+											"launchFailure": {
+												"end": {
+													"kind": "signaled",
+													"signal": 9
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+											"launchFailure": {
+												"end": {
+													"kind": "unknown"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+											"launchFailure": {
+												"directory": "/home/user/project",
+												"end": {
+													"kind": "failed"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										}
+									],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"launchFailure": {
+											"directory": "/home/user/project",
+											"end": {
+												"code": -1,
+												"kind": "exited"
+											},
+											"executable": null,
+											"reason": "ended-before-restart"
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "schema",
+			"name": "ended-before-restart-exit-without-code",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+											"launchFailure": {
+												"directory": "C:\\Users\\user\\project",
+												"end": {
+													"code": 4294967295,
+													"kind": "exited"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+											"launchFailure": {
+												"end": {
+													"kind": "signaled",
+													"signal": 9
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+											"launchFailure": {
+												"end": {
+													"kind": "unknown"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+											"launchFailure": {
+												"directory": "/home/user/project",
+												"end": {
+													"kind": "failed"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										}
+									],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"launchFailure": {
+											"directory": "/home/user/project",
+											"end": {
+												"kind": "exited"
+											},
+											"executable": null,
+											"reason": "ended-before-restart"
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "schema",
+			"name": "ended-before-restart-unknown-end-with-code",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+											"launchFailure": {
+												"directory": "C:\\Users\\user\\project",
+												"end": {
+													"code": 4294967295,
+													"kind": "exited"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+											"launchFailure": {
+												"end": {
+													"kind": "signaled",
+													"signal": 9
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+											"launchFailure": {
+												"end": {
+													"kind": "unknown"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+											"launchFailure": {
+												"directory": "/home/user/project",
+												"end": {
+													"kind": "failed"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										}
+									],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"launchFailure": {
+											"directory": "/home/user/project",
+											"end": {
+												"code": 3,
+												"kind": "unknown"
+											},
+											"executable": null,
+											"reason": "ended-before-restart"
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "semantic",
+			"name": "ended-before-restart-without-end",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+											"launchFailure": {
+												"directory": "C:\\Users\\user\\project",
+												"end": {
+													"code": 4294967295,
+													"kind": "exited"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+											"launchFailure": {
+												"end": {
+													"kind": "signaled",
+													"signal": 9
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+											"launchFailure": {
+												"end": {
+													"kind": "unknown"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+											"launchFailure": {
+												"directory": "/home/user/project",
+												"end": {
+													"kind": "failed"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										}
+									],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"launchFailure": {
+											"directory": "/home/user/project",
+											"executable": null,
+											"reason": "ended-before-restart"
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "semantic",
+			"name": "ended-before-restart-bound",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+											"launchFailure": {
+												"directory": "C:\\Users\\user\\project",
+												"end": {
+													"code": 4294967295,
+													"kind": "exited"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+											"launchFailure": {
+												"end": {
+													"kind": "signaled",
+													"signal": 9
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+											"launchFailure": {
+												"end": {
+													"kind": "unknown"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+											"launchFailure": {
+												"directory": "/home/user/project",
+												"end": {
+													"kind": "failed"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										}
+									],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"binding": {
+											"terminalId": "cccccccccccccccccccccccccccccccc",
+											"workerId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+										},
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"launchFailure": {
+											"directory": "/home/user/project",
+											"end": {
+												"code": 3,
+												"kind": "exited"
+											},
+											"executable": null,
+											"reason": "ended-before-restart"
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "semantic",
+			"name": "ended-before-restart-with-executable",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+											"launchFailure": {
+												"directory": "C:\\Users\\user\\project",
+												"end": {
+													"code": 4294967295,
+													"kind": "exited"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+											"launchFailure": {
+												"end": {
+													"kind": "signaled",
+													"signal": 9
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+											"launchFailure": {
+												"end": {
+													"kind": "unknown"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+											"launchFailure": {
+												"directory": "/home/user/project",
+												"end": {
+													"kind": "failed"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										}
+									],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"launchFailure": {
+											"directory": "/home/user/project",
+											"end": {
+												"code": 3,
+												"kind": "exited"
+											},
+											"executable": "/bin/sh",
+											"reason": "ended-before-restart"
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "semantic",
+			"name": "ended-before-restart-with-cause",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+											"launchFailure": {
+												"directory": "C:\\Users\\user\\project",
+												"end": {
+													"code": 4294967295,
+													"kind": "exited"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+											"launchFailure": {
+												"end": {
+													"kind": "signaled",
+													"signal": 9
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+											"launchFailure": {
+												"end": {
+													"kind": "unknown"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+											"launchFailure": {
+												"directory": "/home/user/project",
+												"end": {
+													"kind": "failed"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										}
+									],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"launchFailure": {
+											"directory": "/home/user/project",
+											"end": {
+												"code": 3,
+												"kind": "exited"
+											},
+											"executable": null,
+											"reason": "ended-before-restart",
+											"cause": "directory-missing"
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "semantic",
+			"name": "ended-before-restart-with-agent-resume",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+											"launchFailure": {
+												"directory": "C:\\Users\\user\\project",
+												"end": {
+													"code": 4294967295,
+													"kind": "exited"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+											"launchFailure": {
+												"end": {
+													"kind": "signaled",
+													"signal": 9
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+											"launchFailure": {
+												"end": {
+													"kind": "unknown"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+											"launchFailure": {
+												"directory": "/home/user/project",
+												"end": {
+													"kind": "failed"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										}
+									],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"launchFailure": {
+											"directory": "/home/user/project",
+											"end": {
+												"code": 3,
+												"kind": "exited"
+											},
+											"executable": null,
+											"reason": "ended-before-restart",
+											"agentResume": true
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "semantic",
+			"name": "directory-unavailable-with-end",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+											"launchFailure": {
+												"directory": "C:\\Users\\user\\project",
+												"end": {
+													"code": 4294967295,
+													"kind": "exited"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+											"launchFailure": {
+												"end": {
+													"kind": "signaled",
+													"signal": 9
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+											"launchFailure": {
+												"end": {
+													"kind": "unknown"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+											"launchFailure": {
+												"directory": "/home/user/project",
+												"end": {
+													"kind": "failed"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										}
+									],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"launchFailure": {
+											"directory": "/home/user/project",
+											"end": {
+												"code": 3,
+												"kind": "exited"
+											},
+											"executable": null,
+											"reason": "directory-unavailable"
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "semantic",
+			"name": "terminal-create-failed-with-end",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+											"launchFailure": {
+												"directory": "C:\\Users\\user\\project",
+												"end": {
+													"code": 4294967295,
+													"kind": "exited"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+											"launchFailure": {
+												"end": {
+													"kind": "signaled",
+													"signal": 9
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+											"launchFailure": {
+												"end": {
+													"kind": "unknown"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										},
+										{
+											"binding": null,
+											"customLabel": null,
+											"label": "Shell",
+											"presentationId": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+											"launchFailure": {
+												"directory": "/home/user/project",
+												"end": {
+													"kind": "failed"
+												},
+												"executable": null,
+												"reason": "ended-before-restart"
+											}
+										}
+									],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"binding": {
+											"terminalId": "cccccccccccccccccccccccccccccccc",
+											"workerId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+										},
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"launchFailure": {
+											"end": {
+												"code": 3,
+												"kind": "exited"
+											},
+											"executable": null,
+											"reason": "terminal-create-failed"
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		}
+	],
+	"transitions": [],
+	"validDocuments": ["snapshot-ended-before-restart-r2"]
+}

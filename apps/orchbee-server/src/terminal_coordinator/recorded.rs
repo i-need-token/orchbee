@@ -165,6 +165,8 @@ impl TerminalCoordinator {
                 profile_provenance: recorded.profile_provenance.clone(),
                 launch_selection: recorded.launch_selection.clone(),
                 closes_on_exit: recorded.closes_on_exit,
+                launch_directory: None,
+                end: None,
             },
         );
         Some(authorization)

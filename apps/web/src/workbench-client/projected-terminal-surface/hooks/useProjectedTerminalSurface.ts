@@ -515,7 +515,12 @@ function describeLaunchFailure(
 	if (read === undefined) return { directory: null, executable: null, kind: 'failed' };
 	const failure = read(presentationId);
 	if (failure === null) return { kind: 'unavailable' };
-	return failure.kind === 'directory-unavailable'
-		? { directory: failure.directory, kind: 'directory-unavailable' }
-		: { directory: failure.directory, executable: failure.executable, kind: 'failed' };
+	switch (failure.kind) {
+		case 'directory-unavailable':
+			return { directory: failure.directory, kind: 'directory-unavailable' };
+		case 'ended-before-restart':
+			return failure;
+		case 'failed':
+			return { directory: failure.directory, executable: failure.executable, kind: 'failed' };
+	}
 }

@@ -14,6 +14,16 @@ use orchbee_workbench_protocol::{
 };
 use std::io;
 
+/// A bound terminal and the directory a save keeps for it.
+type BoundDirectory = (
+    PresentationBinding,
+    orchbee_workbench_protocol::WorkbenchDirectoryPath,
+);
+/// A bound terminal and how it ended.
+type BoundEnd = (
+    PresentationBinding,
+    orchbee_workbench_protocol::PresentationTerminalEnd,
+);
 impl SessionCoordinator {
     pub(crate) fn checkpoint_revision(
         &self,
@@ -123,11 +133,68 @@ impl SessionCoordinator {
             .as_ref()
             .map(|catalog| catalog.recent())
             .unwrap_or_default();
-        self.workbench
+        let workbench = self
+            .workbench
             .as_ref()
-            .ok_or_else(|| io::Error::other("Workbench unavailable"))?
-            .checkpoint_with_recent_agents(worker, directories, agent_sessions, outputs, &recent)
+            .ok_or_else(|| io::Error::other("Workbench unavailable"))?;
+        let (directories, ends) = self.ended_terminals(workbench, worker, directories);
+        workbench
+            .checkpoint_with_terminal_ends(
+                worker,
+                &directories,
+                agent_sessions,
+                outputs,
+                &recent,
+                &ends,
+            )
             .map_err(io::Error::other)
+    }
+
+    /// Records the end the Host settled for `target`, which a viewer has just validated, while it
+    /// is still the Session's unfenced terminal. The checkpoint names it, so a restore holds that
+    /// terminal's Presentation ended instead of starting it again.
+    pub(crate) fn note_terminal_end(
+        &mut self,
+        target: crate::terminal_coordinator::BindingViewerTarget,
+        end: orchbee_workbench_protocol::PresentationTerminalEnd,
+    ) {
+        if self.target_lifecycle(target) == super::TargetLifecycle::Unfenced {
+            self.terminals.note_end(target, end);
+        }
+    }
+
+    /// How each bound terminal of `worker` that ended ended, and `observed` with the directory its
+    /// creation started each such terminal in where no observation names one: an ended terminal
+    /// reports no directory of its own.
+    fn ended_terminals(
+        &self,
+        workbench: &orchbee_server::WorkbenchAuthority,
+        worker: &orchbee_workbench_protocol::WorkerId,
+        observed: &[BoundDirectory],
+    ) -> (Vec<BoundDirectory>, Vec<BoundEnd>) {
+        let bound = workbench.terminal_restart_bindings();
+        let mut directories = observed.to_vec();
+        let mut ends = Vec::new();
+        for facts in self.terminals.binding_facts() {
+            let Some(end) = facts.end else {
+                continue;
+            };
+            let Some(binding) = presentation_binding(facts.authorization)
+                .filter(|binding| &binding.worker_id == worker && bound.contains(binding))
+            else {
+                continue;
+            };
+            if !directories.iter().any(|(named, _)| named == &binding)
+                && let Some(path) = facts.launch_directory.and_then(|directory| {
+                    orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(directory.as_str())
+                        .ok()
+                })
+            {
+                directories.push((binding.clone(), path));
+            }
+            ends.push((binding, end));
+        }
+        (directories, ends)
     }
 
     /// Every bound checkpoint member and the Presentation it shows.
@@ -163,6 +230,21 @@ impl SessionCoordinator {
             .as_mut()
             .ok_or_else(|| io::Error::other("Workbench unavailable"))?
             .hold_restored_terminal(target, directory, agent_resume)
+            .map(drop)
+            .map_err(io::Error::other)
+    }
+
+    /// Keeps `target` unbound in its place because its terminal had ended before the restart, as
+    /// `end` names. Only used while this entire coordinator is unpublished.
+    pub(crate) fn hold_ended_terminal(
+        &mut self,
+        target: &WorkbenchRestoreTarget,
+        end: orchbee_workbench_protocol::PresentationTerminalEnd,
+    ) -> io::Result<()> {
+        self.workbench
+            .as_mut()
+            .ok_or_else(|| io::Error::other("Workbench unavailable"))?
+            .hold_ended_terminal(target, end)
             .map(drop)
             .map_err(io::Error::other)
     }

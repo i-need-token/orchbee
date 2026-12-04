@@ -332,6 +332,20 @@ struct TerminalBinding {
     /// argv runs an interactive Shell, judged when the launch was planned, or the creation asked
     /// to close on exit.
     closes_on_exit: bool,
+    /// The directory the creation asked the terminal to start in; none for the machine's home
+    /// folder, and none for a terminal adopted from a binding record, which keeps no directory.
+    launch_directory: Option<orchbee_client_server_protocol::WorkingDirectory>,
+    /// How the Host settled the started terminal's end, once a viewer validated it.
+    end: Option<orchbee_workbench_protocol::PresentationTerminalEnd>,
+}
+
+/// What the Session knows of one retained binding's terminal for a checkpoint: where its creation
+/// started it and how it ended, if it did.
+pub(crate) struct BindingFacts<'coordinator> {
+    pub(crate) authorization: TerminalOperationAuthorization,
+    pub(crate) launch_directory:
+        Option<&'coordinator orchbee_client_server_protocol::WorkingDirectory>,
+    pub(crate) end: Option<orchbee_workbench_protocol::PresentationTerminalEnd>,
 }
 
 pub(crate) struct RetainedTerminalCreate<'coordinator> {
@@ -439,6 +453,34 @@ impl TerminalCoordinator {
         };
         binding.popup_closing = true;
         true
+    }
+
+    /// Records how the Host settled the end of the started terminal `target` names, which a viewer
+    /// has just validated. Any other incarnation, and an end already recorded, changes nothing.
+    pub(crate) fn note_end(
+        &mut self,
+        target: BindingViewerTarget,
+        end: orchbee_workbench_protocol::PresentationTerminalEnd,
+    ) {
+        let mut matches = self.bindings.values_mut().filter(|binding| {
+            binding.authorization.terminal_id() == target.terminal_id
+                && binding.authorization.worker_id() == target.worker.worker_id
+                && binding.authorization.worker_generation() == target.worker.generation
+                && matches!(binding.phase, TerminalPhase::Started { identity, .. }
+                    if identity == target.identity)
+        });
+        if let (Some(binding), None) = (matches.next(), matches.next()) {
+            binding.end.get_or_insert(end);
+        }
+    }
+
+    /// Each retained binding's launch directory and settled end.
+    pub(crate) fn binding_facts(&self) -> impl Iterator<Item = BindingFacts<'_>> {
+        self.bindings.values().map(|binding| BindingFacts {
+            authorization: binding.authorization,
+            launch_directory: binding.launch_directory.as_ref(),
+            end: binding.end,
+        })
     }
 
     pub(crate) fn target_retired(&self, target: BindingViewerTarget) -> bool {
@@ -859,6 +901,7 @@ impl TerminalCoordinator {
         };
         let completion_seal = Arc::new(TerminalCompletionSeal);
         let launch_selection = request.launch().cloned();
+        let launch_directory = request.cwd().cloned();
         let launch_program = capture.launch_program(launch.as_ref());
         let closes_on_exit = capture.launches_interactive_shell(launch.as_ref());
         let preferences = capture.preferences(launch.as_ref());
@@ -927,6 +970,8 @@ impl TerminalCoordinator {
                 profile_provenance: None,
                 launch_selection,
                 closes_on_exit,
+                launch_directory,
+                end: None,
             },
             launch_program,
             next_identity: identity.checked_add(1),

@@ -28,6 +28,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         unbounded_children: true,
         terminal_focus: true,
         launch_failure_cause: true,
+        ended_before_restart: true,
         client_kind: true,
     };
     for (reason, named, older) in [
@@ -220,11 +221,13 @@ fn a_panel_shows_more_than_sixteen_children_only_to_a_client_that_negotiated_it(
 }
 
 /// A Client whose handshake answer lacks `launch-failure-cause` refuses a Presentation whose launch
-/// failure names its cause, which would leave it without the Session's projection. Every Snapshot,
-/// Delta and layout event it reads carries each such failure without its cause and the directory
-/// beside it, as its own release did; one that lists the capability reads both.
+/// failure names its cause, and one that lacks `ended-before-restart` refuses a restore's hold of a
+/// terminal that had ended; either would leave it without the Session's projection. Every Snapshot,
+/// Delta and layout event it reads carries each failure without its cause and the directory beside
+/// it, and the ended terminal's Presentation without a launch failure, as its own release did; one
+/// that lists a capability reads what it names.
 #[test]
-fn a_launch_failure_names_its_cause_only_to_a_client_that_negotiated_it() {
+fn a_launch_failure_names_its_cause_and_an_ended_hold_only_to_a_client_that_negotiated_them() {
     use orchbee_workbench_protocol::{
         Delta, DeltaChange, Navigation, SemanticEvent, SemanticEventCursor, SemanticEventData,
         SemanticEventKind, SemanticEventPosition, SemanticEventsOutcome, SemanticEventsResult,
@@ -234,8 +237,8 @@ fn a_launch_failure_names_its_cause_only_to_a_client_that_negotiated_it() {
     let session = SessionId::parse(&format!("{:032x}", 8)).unwrap();
     let request = WorkbenchRequestId::parse(&format!("{:032x}", 7)).unwrap();
     // A split whose first Panel's main terminal and second Panel's child terminal both failed in
-    // their folder.
-    let context = |cause: bool| -> TerminalContext {
+    // their folder, and whose second Panel's main terminal had ended before a restart.
+    let context = |cause: bool, ended: bool| -> TerminalContext {
         let presentation = |id: char, folder: &str| {
             let mut failure = serde_json::json!({
                 "executable": null,
@@ -264,13 +267,22 @@ fn a_launch_failure_names_its_cause_only_to_a_client_that_negotiated_it() {
                 "primaryPresentation": primary,
             })
         };
-        let unfailed = |id: char| {
-            serde_json::json!({
+        let held = |id: char| {
+            let mut presentation = serde_json::json!({
                 "binding": null,
                 "customLabel": null,
                 "label": "Shell",
                 "presentationId": id.to_string().repeat(32),
-            })
+            });
+            if ended {
+                presentation["launchFailure"] = serde_json::json!({
+                    "directory": "/home/user/project",
+                    "end": { "code": 3, "kind": "exited" },
+                    "executable": null,
+                    "reason": "ended-before-restart",
+                });
+            }
+            presentation
         };
         serde_json::from_value(serde_json::json!({
             "groups": [],
@@ -287,7 +299,7 @@ fn a_launch_failure_names_its_cause_only_to_a_client_that_negotiated_it() {
                         {
                             "node": panel(
                                 '2',
-                                unfailed('c'),
+                                held('c'),
                                 vec![presentation('d', "/srv/missing")],
                             ),
                             "slotId": "5".repeat(32),
@@ -303,8 +315,8 @@ fn a_launch_failure_names_its_cause_only_to_a_client_that_negotiated_it() {
         }))
         .unwrap()
     };
-    let responses = |cause: bool| {
-        let context = context(cause);
+    let responses = |cause: bool, ended: bool| {
+        let context = context(cause, ended);
         let snapshot = Snapshot {
             navigation: Navigation {
                 directories: Vec::new(),
@@ -383,19 +395,22 @@ fn a_launch_failure_names_its_cause_only_to_a_client_that_negotiated_it() {
             }),
         ]
     };
-    let named = Naming {
-        launch_failure_cause: true,
-        ..Naming::default()
-    };
-    for (with_cause, without_cause) in responses(true).into_iter().zip(responses(false)) {
-        assert_eq!(
-            named_for_client(WorkbenchExecution::Response(with_cause.clone()), named),
-            WorkbenchExecution::Response(with_cause.clone())
-        );
-        assert_eq!(
-            named_for_client(WorkbenchExecution::Response(with_cause), Naming::default()),
-            WorkbenchExecution::Response(without_cause)
-        );
+    for (cause, ended) in [(true, true), (true, false), (false, true), (false, false)] {
+        let named = Naming {
+            launch_failure_cause: cause,
+            ended_before_restart: ended,
+            ..Naming::default()
+        };
+        for (every, read) in responses(true, true)
+            .into_iter()
+            .zip(responses(cause, ended))
+        {
+            assert_eq!(
+                named_for_client(WorkbenchExecution::Response(every), named),
+                WorkbenchExecution::Response(read),
+                "cause {cause}, ended {ended}"
+            );
+        }
     }
 }
 

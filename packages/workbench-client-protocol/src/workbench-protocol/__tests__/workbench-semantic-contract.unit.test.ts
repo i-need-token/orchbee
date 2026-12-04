@@ -31,6 +31,11 @@ const launchFailureCauseCorpusUrl = new URL(
 	'../../../../../schemas/workbench/v1/workbench-launch-failure-cause-conformance-v1.json',
 	import.meta.url,
 );
+/** The cases of a restore holding a terminal that had ended, which arrived after both corpora above. */
+const endedBeforeRestartCorpusUrl = new URL(
+	'../../../../../schemas/workbench/v1/workbench-ended-before-restart-conformance-v1.json',
+	import.meta.url,
+);
 
 const MAXIMUM_DIRECTORIES = 256 * 256;
 const jsonObjectSchema = z.record(z.string(), z.unknown());
@@ -50,14 +55,20 @@ const corpusSchema = z.strictObject({
 });
 
 async function readContractArtifacts() {
-	const [schemaText, corpusText, launchFailureCauseText] = await Promise.all([
-		readFile(schemaUrl, 'utf8'),
-		readFile(corpusUrl, 'utf8'),
-		readFile(launchFailureCauseCorpusUrl, 'utf8'),
-	]);
+	const [schemaText, corpusText, launchFailureCauseText, endedBeforeRestartText] =
+		await Promise.all([
+			readFile(schemaUrl, 'utf8'),
+			readFile(corpusUrl, 'utf8'),
+			readFile(launchFailureCauseCorpusUrl, 'utf8'),
+			readFile(endedBeforeRestartCorpusUrl, 'utf8'),
+		]);
 	const corpus = corpusSchema.parse(JSON.parse(corpusText));
 	return {
-		corpora: [corpus, corpusSchema.parse(JSON.parse(launchFailureCauseText))],
+		corpora: [
+			corpus,
+			corpusSchema.parse(JSON.parse(launchFailureCauseText)),
+			corpusSchema.parse(JSON.parse(endedBeforeRestartText)),
+		],
 		corpus,
 		schema: jsonObjectSchema.parse(JSON.parse(schemaText)),
 	};

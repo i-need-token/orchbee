@@ -110,7 +110,13 @@ instead commits the `directory-unavailable` reason on the unbound Presentation, 
 executable, the required absolute `directory` it waits for and an optional `agentResume` flag that
 is true while a retained Agent conversation waits to resume there; it never carries `cause`, and
 `terminal-create-failed` never carries `agentResume`. Clients show that directory with Retry, Start
-in home folder and Close instead of a terminal. An optional `launchProgram` names the
+in home folder and Close instead of a terminal. A restore that found a Presentation's terminal had
+ended before the restart commits `ended-before-restart` on the unbound Presentation instead, with a
+`null` executable, the `end` it ended with (`exited` with its `code`, `signaled` with its `signal`,
+`unknown` or `failed`) and the absolute `directory` a new shell starts in, absent for the home
+folder; it never carries `cause` or `agentResume`. A Server sends it only to a Client whose answer
+lists `ended-before-restart`, and leaves the Presentation unbound without it for any other. Clients
+show how it ended with Reopen and Close instead of a terminal. An optional `launchProgram` names the
 program the current binding launches by the raw last component of its executable path, split at
 either separator: at most 128 UTF-8 bytes without a path separator or C0 or C1 control character.
 No directory, argument list or environment enters it, but the component is not parsed further: a
@@ -232,7 +238,8 @@ defines complete-scope proof and the atomic effect fence. Schema acceptance alon
 runtime absence, authorize an unconditional follow-up or establish real interaction behavior.
 
 `panel.restore-terminal {terminalContextId, tabId, panelId, presentationId, directory}` starts a
-Presentation held with `directory-unavailable`, in the `saved` directory again or at `home`. The
+Presentation held with `directory-unavailable` or `ended-before-restart`, in the `saved` directory
+again or at `home`. The
 Server decides it against the current hold rather than the expected revision: it answers
 `panel-terminal-created` with the launch outcome, `unavailable/directory-unavailable` while the
 saved directory is still missing, or `rejected/panel-unavailable` once the Presentation is no

@@ -206,6 +206,7 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::FocusPanel(PanelDirection::Down),
     MenuAction::FocusPanel(PanelDirection::Left),
     MenuAction::FocusPanel(PanelDirection::Right),
+    MenuAction::ReopenTerminal,
     MenuAction::ClearTerminal,
     MenuAction::RenamePanel,
     MenuAction::SplitPanel(PanelDirection::Up),
@@ -619,9 +620,10 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
         | MenuAction::PanelTerminals
         | MenuAction::NextChildTerminal
         | MenuAction::PreviousChildTerminal => GlobalMenuGroup::Panel,
-        MenuAction::FindInTerminal | MenuAction::ClearTerminal | MenuAction::LastPanel => {
-            GlobalMenuGroup::Panel
-        }
+        MenuAction::FindInTerminal
+        | MenuAction::ClearTerminal
+        | MenuAction::ReopenTerminal
+        | MenuAction::LastPanel => GlobalMenuGroup::Panel,
         MenuAction::ChildTerminalCreation | MenuAction::ChildTerminalChoices => {
             GlobalMenuGroup::ChildCreation
         }

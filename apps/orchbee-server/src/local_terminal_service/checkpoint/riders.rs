@@ -131,6 +131,16 @@ impl Riders {
         self.resume().hold_agent(coordinator, target)
     }
 
+    /// Drops the Agent reference of a Presentation held because its terminal had ended: a shell
+    /// reopened there resumes no Agent.
+    pub(super) fn drop_agent(
+        self,
+        coordinator: &mut SessionCoordinator,
+        target: &WorkbenchRestoreTarget,
+    ) {
+        coordinator.take_pending_agent_session(target.presentation_id());
+    }
+
     /// Queues a restored Presentation's Agent reference to resume where it was recorded, or drops
     /// it; answers whether it queued one.
     pub(super) fn restore_agent(

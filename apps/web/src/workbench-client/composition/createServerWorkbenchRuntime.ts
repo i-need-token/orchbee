@@ -590,6 +590,13 @@ export function createServerWorkbenchRuntime({
 					kind: 'directory-unavailable',
 				};
 			}
+			if (failure.reason === 'ended-before-restart' && failure.end !== undefined) {
+				return {
+					directory: failure.directory ?? null,
+					end: failure.end,
+					kind: 'ended-before-restart',
+				};
+			}
 			if (failure.cause === undefined || failure.directory === undefined) {
 				return { directory: null, executable: failure.executable, kind: 'failed' };
 			}

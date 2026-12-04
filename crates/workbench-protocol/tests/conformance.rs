@@ -13,6 +13,10 @@ const CORPUS: &str = include_str!("../../../schemas/workbench/v1/workbench-confo
 const LAUNCH_FAILURE_CAUSE_CORPUS: &str = include_str!(
     "../../../schemas/workbench/v1/workbench-launch-failure-cause-conformance-v1.json"
 );
+/// The `ended-before-restart` cases, which arrived after both corpora above.
+const ENDED_BEFORE_RESTART_CORPUS: &str = include_str!(
+    "../../../schemas/workbench/v1/workbench-ended-before-restart-conformance-v1.json"
+);
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -56,6 +60,10 @@ fn consumes_every_canonical_document() -> Result<(), Box<dyn Error>> {
         (read_corpus()?, false),
         (
             serde_json::from_str::<Corpus>(LAUNCH_FAILURE_CAUSE_CORPUS)?,
+            true,
+        ),
+        (
+            serde_json::from_str::<Corpus>(ENDED_BEFORE_RESTART_CORPUS)?,
             true,
         ),
     ] {

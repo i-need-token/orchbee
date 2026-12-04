@@ -6,8 +6,8 @@
 use orchbee_connection_handshake::{
     AGENT_COMPLETION_ACKNOWLEDGE, AGENT_CONFIRMATION, AGENT_INPUT_AREA, CHILD_TERMINAL_ACTIONS,
     CHILD_TERMINAL_LABEL, CLIENT_KIND, COMPATIBILITY_WINDOW, CONFIGURED_COMMAND_SOURCE_EXITED,
-    CURRENT_DIRECTORY_HOME, CapabilitySet, FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH,
-    LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED, MACHINE_PLACEMENT, MACHINE_RELEASE,
+    CURRENT_DIRECTORY_HOME, CapabilitySet, ENDED_BEFORE_RESTART, FILES, FILES_EDIT, FILES_HISTORY,
+    FILES_SEARCH, LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED, MACHINE_PLACEMENT, MACHINE_RELEASE,
     PROJECT_IDENTITY, PROMPT_GATED_INPUT, RECONNECT, STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS,
     TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
     UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_IDLE,
@@ -61,6 +61,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // in that one's folder even where the machine no longer has it, and the directory box expands
     // no `~` there.
     (CURRENT_DIRECTORY_HOME, &[]),
+    // The Server reads it itself: without it, a terminal that had ended before a restart shows
+    // as one that has not started, with nothing to reopen it.
+    (ENDED_BEFORE_RESTART, &[]),
     // The TUI has no File Bar and opens no File Bar stream, with or without them.
     (FILES, &[]),
     (FILES_EDIT, &[]),

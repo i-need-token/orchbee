@@ -155,6 +155,10 @@ struct RowFacts {
     /// The Session changes machines and another machine is saved, so every level offers Change
     /// machine.
     machine_placement: bool,
+    /// The focused Panel shows a terminal a restore holds because it had ended before the restart,
+    /// which the global menu's Reopen terminal starts again; `Some(true)` while a restore of it is
+    /// in flight.
+    reopen: Option<bool>,
 }
 
 impl RowFacts {
@@ -167,6 +171,7 @@ impl RowFacts {
         child_terminal_actions: false,
         child_choices: false,
         machine_placement: false,
+        reopen: None,
     };
 }
 
@@ -201,6 +206,15 @@ fn action_availability(
 ) -> ActionAvailability<MenuUnavailable> {
     if let MenuAction::Key(row) = action {
         return key_row_availability(capabilities, row);
+    }
+    if action == MenuAction::ReopenTerminal {
+        return match (target, facts.reopen) {
+            (Target::Global, Some(false)) => ActionAvailability::Enabled,
+            (Target::Global, Some(true)) => {
+                ActionAvailability::Disabled(MenuUnavailable::OperationBusy)
+            }
+            _ => ActionAvailability::Hidden,
+        };
     }
     // Other machines exist only where this host keeps saved machines.
     if matches!(
@@ -1754,6 +1768,12 @@ impl WorkbenchClientUi {
             child_terminal_actions: self.child_terminal_actions(),
             child_choices: self.child_choices(target),
             machine_placement: self.machine_placement_offered(),
+            reopen: matches!(target, Target::Global)
+                .then(|| {
+                    let panel = self.state.as_ref()?.focus_panel_id()?;
+                    self.ended_hold_pending(panel)
+                })
+                .flatten(),
             find_ready: match target {
                 Target::Global => self
                     .state
@@ -2268,6 +2288,19 @@ impl WorkbenchClientUi {
                 && (pointer_released || pointer_released != intent.pointer_released()))
         {
             self.fail_action_menu();
+            return None;
+        }
+        // Reopen terminal starts the focused Panel's ended terminal again, as its placeholder's
+        // Reopen does.
+        if action == MenuAction::ReopenTerminal {
+            let panel = self
+                .state
+                .as_ref()
+                .and_then(WorkbenchClientState::focus_panel_id)?
+                .clone();
+            self.menus.menu.take()?;
+            self.menus.end();
+            let _disposition = self.reopen_held_terminal(&panel);
             return None;
         }
         // New child terminal starts one with the default launch profile, as the first row of

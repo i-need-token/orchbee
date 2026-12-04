@@ -123,7 +123,7 @@ During normal operation the existing process sampler caches only its already obs
 [terminal output replay](#terminal-output-replay), when it is on, reads recent output before a
 save.
 
-Capture maps admitted observations to current Presentation identities. If observation is unavailable, retained restart intent remains; otherwise ordinary workspace/home defaults apply. Removed members disappear. Fresh launch prefers the retained directory, then workspace default; if that selected path no longer names a directory, restore holds the Presentation instead of launching (see [Held restore](#held-restore)). This restoration policy does not alter explicit user launch validation. The shared PowerShell prompt synchronization also runs in restored encoded-command shells, so directory changes after a provider exits can be observed.
+Capture maps admitted observations to current Presentation identities. If observation is unavailable, retained restart intent remains; otherwise ordinary workspace/home defaults apply. Removed members disappear. Fresh launch prefers the retained directory, then workspace default; if that selected path no longer names a directory, restore holds the Presentation instead of launching (see [Held restore](#held-restore)). A terminal that had ended before the save launches nothing at all ([Ended terminals](#ended-terminals)). This restoration policy does not alter explicit user launch validation. The shared PowerShell prompt synchronization also runs in restored encoded-command shells, so directory changes after a provider exits can be observed.
 
 Evidence must cover exact identity/revision fences, primary/child separation, incompatible-format rejection, malformed rows, capture/reconstruct without live authority, unresolved viewer cleanup, actual Windows directory changes and a deleted saved directory. A process launch witness alone does not prove this directory lifecycle.
 
@@ -220,7 +220,8 @@ there is no permissive fallback.
 ## Held restore
 
 When the directory a target would start in (its retained directory, else the Workspace default)
-does not name an accessible directory, restore does not launch it. `hold_restored_terminal`
+does not name an accessible directory, restore does not launch it. A target whose terminal had
+ended is held whatever its directory, as [Ended terminals](#ended-terminals) states. `hold_restored_terminal`
 commits the Presentation unbound in its place with a `directory-unavailable` launch failure that
 names that directory and whether a retained Agent reference still waits (only while resume is
 enabled; otherwise the reference is consumed as before). The restart directory and Agent reference
@@ -241,6 +242,28 @@ ordinary Panel close.
 The handed-over reference joins the running resume driver, or starts a new run when the driver
 already ended, so a successful Retry resumes the Agent at once under the same rules as startup. See
 [Agent session resume](agent-session-resume.md#retry).
+
+### Ended terminals
+
+A terminal that had ended stays ended across a restart. The Session records the validated end of
+each terminal it launched on this computer with that binding, and the folder the terminal was
+launched in. `checkpoint/ended.rs` owns the optional `endedTerminals` list a save writes for each
+bound member whose terminal had ended: `presentationId`, `end` (`{"kind":"exited","code":N}`,
+`{"kind":"signaled","signal":N}`, `{"kind":"unknown"}` or `{"kind":"failed"}`) and an optional
+`output` token, which that member's `terminalDirectories` row then omits. A terminal whose directory
+was never sampled is saved with the folder it was launched in. A duplicate or foreign row, any other
+kind or field, or an output token in both lists rejects the whole document; an empty list is
+omitted.
+
+Restore launches nothing for such a member. `hold_ended_terminal` commits it unbound with an
+`ended-before-restart` launch failure that names how it ended and the folder a new shell starts in,
+none for the home folder, and drops its Agent reference, so no conversation resumes. The end and
+the kept output stay pending on `WorkbenchAuthority`, so each save while it is held writes the same
+row. `panel.restore-terminal` with `directory: saved` reopens it in that folder below its kept
+output; a folder that is gone answers `unavailable/directory-unavailable` and keeps the hold, and
+`directory: home` starts it in the home folder. The row leaves with the new binding; closing the
+member is an ordinary close. The Server sends the launch failure only to a Client that negotiated
+`ended-before-restart`; any other sees an unbound member.
 
 ## Terminal rebind preparation
 
@@ -276,11 +299,12 @@ configuration value: private graph-validation identities never become a runnable
 reconstruction with the fresh Session and admitted Worker creates the new authority.
 
 Restoration deliberately launches the current default program from the Session's last valid
-settings, not the program or Launch Profile previously used by each Panel. Checkpoints retain Launch
+settings for each terminal that was running, not the program or Launch Profile previously used by
+each Panel. Checkpoints retain Launch
 Profile definitions but no per-Presentation launch selection, so retained custom profiles do not
 select themselves. This policy never replays a prior command.
 
-Before launch IPC, the coordinator prepares all fresh shell reservations and Workbench bindings. Failure before dispatch leaves no Host/terminal; it terminates the creation-owned Worker and confirms exit. Each prepared request dispatches and settles once; failure/unknown outcomes remain explicit and are never retried automatically. Restored directories precede Workspace/home defaults; a target whose selected directory is missing or inaccessible is held, not launched. Geometry starts at 80x24 with 8x16 cells until resized. Primary and child members restore without an extra Tab. Undispatched requests settle unavailable at the deadline. Later boot failure stops maintenance, requests owned Host/terminal shutdown, confirms Worker/transport exit and stops observation. Unconfirmed cleanup retains recovery state; Worker termination alone does not prove Host cleanup.
+Before launch IPC, the coordinator prepares all fresh shell reservations and Workbench bindings. Failure before dispatch leaves no Host/terminal; it terminates the creation-owned Worker and confirms exit. Each prepared request dispatches and settles once; failure/unknown outcomes remain explicit and are never retried automatically. Restored directories precede Workspace/home defaults; a target whose selected directory is missing or inaccessible is held, not launched, and one whose terminal had ended stays held as ended. Geometry starts at 80x24 with 8x16 cells until resized. Primary and child members restore without an extra Tab. Undispatched requests settle unavailable at the deadline. Later boot failure stops maintenance, requests owned Host/terminal shutdown, confirms Worker/transport exit and stops observation. Unconfirmed cleanup retains recovery state; Worker termination alone does not prove Host cleanup.
 
 A Presentation of a Workspace on a remote machine launches nothing at startup, since its terminal
 runs only on that machine: one the binding record keeps there is bound again
@@ -436,7 +460,7 @@ save.
   characters other than the style sequences are dropped.
 - **Capture.** Before each background save the saver captures every live terminal on a temporary
   viewer through the shared observer slot, spending at most 5 s; a terminal whose content revision
-  did not change is not reread. The clean-stop capture runs after the directory sample with the same
+  did not change is not reread, and one that has ended is read up to its last screen. The clean-stop capture runs after the directory sample with the same
   viewer cleanup rules and spends at most half the stop's remaining budget. A busy observer, a failed
   capture or a missed deadline keeps that terminal's previous file and writes a diagnostic.
 - **Files.** One file per Presentation in the private `terminal-output` folder beside the checkpoint
@@ -465,8 +489,8 @@ save.
   The same preference turns on [Agent resume](agent-session-resume.md): a Presentation whose
   retained Agent reference resumes, at startup or on a held restore in its saved directory, replays
   no output, because the resumed Agent shows its own conversation.
-- **Held restore.** A held Presentation keeps its file while held and replays it on Retry or Start
-  in home folder.
+- **Held restore.** A held Presentation keeps its file while held and replays it on Retry, Start in
+  home folder or Reopen.
 - **Remote nodes.** A terminal on a remote node keeps its output on this computer too. Each
   background capture reaches the nodes' live terminals through each node's Worker, after this
   computer's and within the same 5 s; the clean-stop capture reaches no node, so a stop names what

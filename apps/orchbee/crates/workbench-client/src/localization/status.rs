@@ -163,4 +163,7 @@ pub(crate) enum PersistentStatus {
     /// The Server stopped reaching the focused terminal's machine.
     MachineGivenUp,
     TerminalEnded(super::TerminalEnd),
+    /// The focused Panel is held by a restore because its terminal had ended before the restart;
+    /// its placeholder offers the actions.
+    EndedBeforeRestart(orchbee_workbench_protocol::PresentationTerminalEnd),
 }

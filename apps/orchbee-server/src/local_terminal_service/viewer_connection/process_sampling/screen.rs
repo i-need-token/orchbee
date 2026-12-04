@@ -77,10 +77,18 @@ fn process(
 /// milliseconds, so the first polls follow closely; the whole schedule still waits as long as
 /// eight polls ten milliseconds apart did.
 const EMPTY_POLL_BACKOFF_MILLISECONDS: [u64; 8] = [1, 2, 4, 8, 16, 16, 16, 17];
-fn frame(
+/// Which frames a read admits: only a running terminal's, or also the screen an ended terminal
+/// ended with, which it answers after its validated lifecycle record.
+#[derive(Clone, Copy)]
+enum Reading {
+    Running,
+    PastEnd,
+}
+fn read_frame(
     viewer: &mut ViewerAttachment<'_>,
     template: WorkerRequest,
     stop: &AtomicBool,
+    reading: Reading,
 ) -> Option<TerminalTextFrame> {
     for backoff in EMPTY_POLL_BACKOFF_MILLISECONDS {
         let (_, outcome) = request(viewer, template, stop, WorkerAction::Poll)?;
@@ -91,7 +99,9 @@ fn frame(
                     return None;
                 }
                 let envelope = decode_transport_envelope(&record).ok()?;
-                if envelope.kind == 53 {
+                if envelope.kind == 53
+                    || matches!((reading, envelope.kind), (Reading::PastEnd, 15 | 19))
+                {
                     continue;
                 }
                 if envelope.kind != 41 {
@@ -114,14 +124,32 @@ fn fresh_frame(
     template: WorkerRequest,
     stop: &AtomicBool,
 ) -> Option<TerminalTextFrame> {
-    let initial = frame(viewer, template, stop)?;
-    refresh_after_sequence(viewer, template, stop, initial.route.sequence)
+    read_fresh_frame(viewer, template, stop, Reading::Running)
+}
+/// A fresh frame of the screen a terminal shows, or ended with: the kept output of a terminal that
+/// ended is what a shell reopened in its place shows above it.
+fn fresh_frame_past_end(
+    viewer: &mut ViewerAttachment<'_>,
+    template: WorkerRequest,
+    stop: &AtomicBool,
+) -> Option<TerminalTextFrame> {
+    read_fresh_frame(viewer, template, stop, Reading::PastEnd)
+}
+fn read_fresh_frame(
+    viewer: &mut ViewerAttachment<'_>,
+    template: WorkerRequest,
+    stop: &AtomicBool,
+    reading: Reading,
+) -> Option<TerminalTextFrame> {
+    let initial = read_frame(viewer, template, stop, reading)?;
+    refresh_after_sequence(viewer, template, stop, initial.route.sequence, reading)
 }
 fn refresh_after_sequence(
     viewer: &mut ViewerAttachment<'_>,
     template: WorkerRequest,
     stop: &AtomicBool,
     sequence: std::num::NonZeroU64,
+    reading: Reading,
 ) -> Option<TerminalTextFrame> {
     // Initial projection can predate process-before. Reset only our attachment to force a later capture.
     let feedback = Action::NeedSnapshot {
@@ -145,7 +173,7 @@ fn refresh_after_sequence(
         return None;
     };
     viewer.projection.complete_feedback(&feedback);
-    frame(viewer, template, stop)
+    read_frame(viewer, template, stop, reading)
 }
 /// The shell's report in a fresh frame, then, unless that already asks, one process sample. The
 /// frame comes first so that the sample cannot predate the report it is weighed with.

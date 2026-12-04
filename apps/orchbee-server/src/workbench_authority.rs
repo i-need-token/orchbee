@@ -345,6 +345,12 @@ pub struct WorkbenchAuthority {
     // carries an entry nobody has taken. Taking one never changes the Workbench revision.
     restart_agent_sessions:
         BTreeMap<orchbee_workbench_protocol::TerminalPresentationId, RetainedAgentSession>,
+    // How each restored Presentation's terminal had ended before the restart; a restore holds it
+    // unbound, and a capture carries an entry only while its Presentation is still unbound.
+    restart_ends: BTreeMap<
+        orchbee_workbench_protocol::TerminalPresentationId,
+        orchbee_workbench_protocol::PresentationTerminalEnd,
+    >,
     // The saved identity each reopened Workspace and Tab stands in for.
     layout_lineage: checkpoint::LayoutLineage,
     // Each Presentation whose terminal a machine stopped for good, which nothing starts again.
@@ -389,6 +395,7 @@ impl WorkbenchAuthority {
             restart_directories: BTreeMap::new(),
             restart_outputs: BTreeMap::new(),
             restart_agent_sessions: BTreeMap::new(),
+            restart_ends: BTreeMap::new(),
             layout_lineage: checkpoint::LayoutLineage::default(),
             machine_stops: machine_stops::MachineStops::default(),
             workspace_folders: workspace_folders::WorkspaceFolders::default(),

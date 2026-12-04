@@ -624,6 +624,11 @@ impl MenuAction {
                 built_in("workbench.panel.child-terminal.target.close", C::Pane, PANE),
             )
             .destructive(),
+            // A GUI window reopens it from its page alone, so the identity is the TUI's own.
+            Self::ReopenTerminal => declared(
+                words("Reopen terminal", "重新打开终端"),
+                built_in("orchbee.native.panel.terminal.reopen", C::Pane, PANE),
+            ),
             // Share the GUI Workbench identities: the same walk through the focused Panel's
             // terminals.
             Self::NextChildTerminal => declared(

@@ -1,6 +1,6 @@
 //! Prepares exact restored presentation bindings against checkpoint topology and commits a
 //! validated projection advance, or holds a Presentation unbound when its directory is
-//! unavailable. Each Presentation restores on the machine its terminal runs on. One a remote node
+//! unavailable or its terminal had ended before the restart. Each Presentation restores on the machine its terminal runs on. One a remote node
 //! serves is bound to a terminal that node kept running, or to one started there again once the
 //! node serves, in its Workspace's folder when its Workspace is on that machine, else in that
 //! machine's home; one that still shows a terminal the node no longer runs gives way to a fresh
@@ -12,8 +12,8 @@ use std::{collections::BTreeMap, fmt};
 
 use orchbee_workbench_protocol::{
     ContractError, Directory, PanelNode, Presentation, PresentationBinding,
-    PresentationLaunchFailure, PresentationLaunchProgram, SessionId, Snapshot,
-    TerminalPresentationId, WorkbenchDirectoryPath, WorkbenchMachineId, WorkbenchPanelId,
+    PresentationLaunchFailure, PresentationLaunchProgram, PresentationTerminalEnd, SessionId,
+    Snapshot, TerminalPresentationId, WorkbenchDirectoryPath, WorkbenchMachineId, WorkbenchPanelId,
     WorkbenchPlacement, WorkbenchProtocolDocument, WorkbenchRevision, WorkbenchTabId,
     WorkbenchTerminalContextId, WorkerId, serialize_document,
 };
@@ -74,6 +74,9 @@ pub struct WorkbenchRestoreTarget {
     working_directory: Option<WorkbenchDirectoryPath>,
     restored_directory: Option<WorkbenchDirectoryPath>,
     restored_output: Option<u64>,
+    /// How its terminal had ended before the restart, which keeps it unbound until a person
+    /// reopens it.
+    restored_end: Option<PresentationTerminalEnd>,
     /// The binding the Presentation still shows of a terminal its node no longer runs, which a
     /// fresh Presentation bound to the new terminal replaces in its place.
     replaces: Option<PresentationBinding>,
@@ -106,6 +109,11 @@ impl WorkbenchRestoreTarget {
     pub const fn restored_output(&self) -> Option<u64> {
         self.restored_output
     }
+    /// How this Presentation's terminal had ended before the restart, if it had.
+    #[must_use]
+    pub const fn restored_end(&self) -> Option<PresentationTerminalEnd> {
+        self.restored_end
+    }
     /// The binding of a terminal its node no longer runs that this Presentation still shows, which
     /// a fresh Presentation replaces once the new terminal is reserved; none for an unbound one.
     #[must_use]
@@ -131,6 +139,8 @@ pub struct PreparedWorkbenchRestoreBinding<'authority> {
     revision: WorkbenchRevision,
     /// The identity a fresh Presentation took, which the commit makes the last one issued.
     last_identity: Option<u128>,
+    /// The Presentation the new terminal starts for, whose earlier end leaves with the binding.
+    presentation_id: TerminalPresentationId,
 }
 
 impl PreparedWorkbenchRestoreBinding<'_> {
@@ -139,6 +149,7 @@ impl PreparedWorkbenchRestoreBinding<'_> {
         if let Some(last) = self.last_identity {
             self.authority.last_identity = last;
         }
+        self.authority.restart_ends.remove(&self.presentation_id);
         self.revision
     }
 }
@@ -280,6 +291,10 @@ impl WorkbenchAuthority {
                                 .restart_outputs
                                 .get(&presentation.presentation_id)
                                 .copied(),
+                            restored_end: self
+                                .restart_ends
+                                .get(&presentation.presentation_id)
+                                .copied(),
                             replaces: replaces.cloned(),
                         });
                     }
@@ -386,6 +401,7 @@ impl WorkbenchAuthority {
             advance,
             revision,
             last_identity: fresh.map(|(last, _)| last),
+            presentation_id: target.presentation_id.clone(),
         })
     }
 
@@ -401,6 +417,25 @@ impl WorkbenchAuthority {
         let (advance, revision) = self.prepare_target_change(target, |presentation| {
             presentation.launch_failure = Some(Box::new(
                 PresentationLaunchFailure::directory_unavailable(directory, agent_resume),
+            ));
+        })?;
+        self.projection.commit_prepared(advance);
+        Ok(revision)
+    }
+
+    /// Keeps `target` unbound in its place, naming how its terminal had ended before the restart
+    /// and the directory a reopened shell starts in: the one it retained, else its Workspace's
+    /// folder, as a restore would start it. Its restart directory and kept output stay as retained,
+    /// so later captures keep them; nothing starts on its own.
+    pub fn hold_ended_terminal(
+        &mut self,
+        target: &WorkbenchRestoreTarget,
+        end: PresentationTerminalEnd,
+    ) -> Result<WorkbenchRevision, WorkbenchRestoreError> {
+        let directory = target.working_directory().cloned();
+        let (advance, revision) = self.prepare_target_change(target, |presentation| {
+            presentation.launch_failure = Some(Box::new(
+                PresentationLaunchFailure::ended_before_restart(end, directory),
             ));
         })?;
         self.projection.commit_prepared(advance);

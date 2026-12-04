@@ -120,7 +120,7 @@ fn the_placeholder_close_closes_a_held_child_alone_and_a_held_main_terminal_with
     assert!(
         ui.view()
             .held_restore(panel)
-            .is_some_and(|held| held.closable)
+            .is_some_and(|held| held.actions.contains(&HeldRestoreAction::Close))
     );
 
     // Tab twice reaches Close, after Retry and Start in home folder; Enter activates it.

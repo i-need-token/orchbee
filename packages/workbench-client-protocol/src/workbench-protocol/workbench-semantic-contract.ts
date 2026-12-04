@@ -160,10 +160,39 @@ export const WorkbenchLaunchExecutableSchema = WorkbenchLaunchTextSchema.refine(
 
 export const WorkbenchTerminalFailureReasonSchema = z.enum(['terminal-create-failed']);
 
-/** Why a Presentation shows no running terminal: its bound creation failed, or a restore held it. */
+/**
+ * Why a Presentation shows no running terminal: its bound creation failed, or a restore held it
+ * because its saved directory was unavailable or because its terminal had ended before the restart.
+ * A Server sends `ended-before-restart` only to a Client that negotiated `ended-before-restart`.
+ */
 const WorkbenchPresentationLaunchFailureReasonSchema = z.enum([
 	'terminal-create-failed',
 	'directory-unavailable',
+	'ended-before-restart',
+]);
+
+const WORKBENCH_MAXIMUM_SAFE_UINT32 = 0xffff_ffff;
+
+/** How a terminal held by a restore had ended before the restart. */
+const WorkbenchPresentationTerminalEndSchema = z.discriminatedUnion('kind', [
+	/** Its process exited with `code`, which keeps a Windows status unsigned. */
+	z
+		.strictObject({
+			code: z.number().int().min(0).max(WORKBENCH_MAXIMUM_SAFE_UINT32),
+			kind: z.literal('exited'),
+		})
+		.readonly(),
+	/** A signal ended its process. */
+	z
+		.strictObject({
+			kind: z.literal('signaled'),
+			signal: z.number().int().min(0).max(WORKBENCH_MAXIMUM_SAFE_UINT32),
+		})
+		.readonly(),
+	/** Its process ended without an exit code the machine could read. */
+	z.strictObject({ kind: z.literal('unknown') }).readonly(),
+	/** The terminal stopped after a runtime failure. */
+	z.strictObject({ kind: z.literal('failed') }).readonly(),
 ]);
 
 /**
@@ -178,7 +207,8 @@ const WorkbenchPresentationLaunchFailureCauseSchema = z.enum([
 
 /**
  * The Server's fact that the bound terminal never started, or that a restore held the unbound
- * Presentation because its saved directory was unavailable. It never carries arguments.
+ * Presentation because its saved directory was unavailable or its terminal had ended before the
+ * restart. It never carries arguments.
  */
 const WorkbenchPresentationLaunchFailureSchema = z
 	.strictObject({
@@ -188,9 +218,13 @@ const WorkbenchPresentationLaunchFailureSchema = z
 		cause: WorkbenchPresentationLaunchFailureCauseSchema.optional(),
 		/**
 		 * The saved directory a restore could not reach, present exactly with `directory-unavailable`;
-		 * or the directory a failed creation was to start in, present exactly with `cause`.
+		 * the directory a failed creation was to start in, present exactly with `cause`; or, with
+		 * `ended-before-restart`, the directory its terminal starts again in, absent for the home
+		 * folder.
 		 */
 		directory: WorkbenchDirectoryPathSchema.optional(),
+		/** How its terminal ended, present exactly with `ended-before-restart`. */
+		end: WorkbenchPresentationTerminalEndSchema.optional(),
 		executable: WorkbenchLaunchExecutableSchema.refine(
 			(value) => fitsWorkbenchLaunchSelectionBudget([value]),
 			'Launch executable exceeds its byte budget',
@@ -734,6 +768,32 @@ function validatePanelNode(
 	}
 }
 
+/** Whether `failure`'s members are the ones its reason carries. */
+function admitsLaunchFailure(failure: z.infer<typeof WorkbenchPresentationLaunchFailureSchema>) {
+	switch (failure.reason) {
+		case 'terminal-create-failed':
+			return (
+				(failure.directory !== undefined) === (failure.cause !== undefined) &&
+				failure.agentResume !== true &&
+				failure.end === undefined
+			);
+		case 'directory-unavailable':
+			return (
+				failure.directory !== undefined &&
+				failure.executable === null &&
+				failure.cause === undefined &&
+				failure.end === undefined
+			);
+		case 'ended-before-restart':
+			return (
+				failure.executable === null &&
+				failure.cause === undefined &&
+				failure.agentResume !== true &&
+				failure.end !== undefined
+			);
+	}
+}
+
 function validatePresentation(
 	presentation: WorkbenchPresentation,
 	identities: SnapshotValidationIdentities,
@@ -746,20 +806,13 @@ function validatePresentation(
 		context,
 	);
 	const failure = presentation.launchFailure;
-	const held = failure?.reason === 'directory-unavailable';
-	if (
-		failure !== undefined &&
-		(held
-			? failure.directory === undefined ||
-				failure.executable !== null ||
-				failure.cause !== undefined
-			: (failure.directory !== undefined) !== (failure.cause !== undefined) ||
-				failure.agentResume === true)
-	) {
+	const held =
+		failure?.reason === 'directory-unavailable' || failure?.reason === 'ended-before-restart';
+	if (failure !== undefined && !admitsLaunchFailure(failure)) {
 		context.addIssue({
 			code: 'custom',
 			message:
-				'An unavailable directory names its directory and may wait for an Agent conversation; a failed creation names a directory exactly beside its cause',
+				'An unavailable directory names its directory and may wait for an Agent conversation; an ended terminal names how it ended; a failed creation names a directory exactly beside its cause',
 		});
 	}
 	if (presentation.binding !== null) {
@@ -772,7 +825,7 @@ function validatePresentation(
 		if (held) {
 			context.addIssue({
 				code: 'custom',
-				message: 'An unavailable directory holds only an unbound Terminal Presentation',
+				message: 'A restore holds only an unbound Terminal Presentation',
 			});
 		}
 	} else {

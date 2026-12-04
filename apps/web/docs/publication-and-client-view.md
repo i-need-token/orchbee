@@ -44,12 +44,14 @@ the Server holds none, so every Client shows the same sizes.
 | A binding this window saw settle | `exited` or `failed`, as it ended |
 | Any other binding                | `running`                         |
 
-A Presentation a restore held because its saved directory was unavailable has no binding, so it
-projects as `unbound`; the terminal surface reads the hold from the Server's `launchFailure` and
-shows the directory with Retry, Start in home folder and Close, as the TUI does. Retry and Start in
-home folder submit `panel.restore-terminal` through the authority's held restores, which report
-"Directory still unavailable", "Agent conversation not resumed" or "Terminal not started" on the
-status line; nothing retries by itself.
+A Presentation a restore held, because its saved directory was unavailable or because its terminal
+had ended before the restart, has no binding, so it projects as `unbound`; the terminal surface
+reads the hold from the Server's `launchFailure`, as the TUI does. An unavailable directory shows
+the directory with Retry, Start in home folder and Close; an ended terminal says how it ended, with
+its exit code, and the folder a new shell starts in, with Reopen and Close. Retry, Start in home
+folder and Reopen submit `panel.restore-terminal` through the authority's held restores, which
+report "Directory still unavailable", "Agent conversation not resumed" or "Terminal not started" on
+the status line; nothing retries by itself.
 
 A Presentation's `agentNotResumed` fact says the Server gave up resuming its Agent conversation
 after a restart. The authority's resume notices read it from each snapshot and the status line says

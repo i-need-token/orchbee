@@ -11,8 +11,9 @@ import type { ServerWorkbenchAction, ServerWorkbenchSession } from './ServerWork
 type HeldRestoreSession = Pick<ServerWorkbenchSession, 'submit'>;
 
 /**
- * Starts a held restore's terminal as the TUI does: the Server rechecks the saved directory and the
- * hold, so this Client only names the Presentation it showed. Nothing retries; a person acts again.
+ * Starts a held restore's terminal as the TUI does, whether its saved directory was unavailable or
+ * it had ended before the restart: the Server rechecks the saved directory and the hold, so this
+ * Client only names the Presentation it showed. Nothing retries; a person acts again.
  */
 export function createServerHeldRestores(session: HeldRestoreSession): WorkbenchHeldRestores {
 	return {
@@ -56,7 +57,10 @@ function findHeld(snapshot: WorkbenchSnapshot, presentationId: string): HeldPres
 			const found = findInNode(tab.root, presentationId);
 			if (found === null) continue;
 			const failure = found.presentation.launchFailure;
-			if (found.presentation.binding !== null || failure?.reason !== 'directory-unavailable') {
+			if (
+				found.presentation.binding !== null ||
+				(failure?.reason !== 'directory-unavailable' && failure?.reason !== 'ended-before-restart')
+			) {
 				return null;
 			}
 			return {

@@ -559,6 +559,7 @@ fn validate_presentation_structure(presentation: &Presentation) -> Result<(), Va
             if presentation.binding.is_none()
                 || failure.directory.is_some() != failure.cause.is_some()
                 || failure.agent_resume
+                || failure.end.is_some()
             {
                 return Err(ValidationError);
             }
@@ -574,6 +575,20 @@ fn validate_presentation_structure(presentation: &Presentation) -> Result<(), Va
                 || failure.executable.is_some()
                 || failure.directory.is_none()
                 || failure.cause.is_some()
+                || failure.end.is_some()
+            {
+                return Err(ValidationError);
+            }
+            Ok(())
+        }
+        // A terminal that had ended before a restart is held the same way: it names how it ended
+        // and, unless that is the home folder, where a shell starts again. No Agent resumes there.
+        crate::PresentationLaunchFailureReason::EndedBeforeRestart => {
+            if presentation.binding.is_some()
+                || failure.executable.is_some()
+                || failure.cause.is_some()
+                || failure.agent_resume
+                || failure.end.is_none()
             {
                 return Err(ValidationError);
             }

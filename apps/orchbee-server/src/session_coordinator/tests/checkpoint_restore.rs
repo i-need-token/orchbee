@@ -265,3 +265,73 @@ fn restart_refusal_does_not_commit_a_second_physical_reservation() {
         .complete(next, Completion::Unavailable, Some(worker))
         .unwrap();
 }
+
+/// A terminal that ended before its folder was ever sampled is still saved ended, in the folder its
+/// creation started it in, and its restore holds it instead of starting it again. Only the exact
+/// incarnation's first end counts.
+#[test]
+fn an_ended_terminal_is_saved_ended_in_the_folder_it_started_in() {
+    use crate::terminal_coordinator::BindingViewerTarget;
+    use orchbee_workbench_protocol::PresentationTerminalEnd as End;
+    let mut coordinator = empty_session();
+    let context = super::tab_create::configure_workspace(&mut coordinator, "C:/work");
+    let revision = snapshot(&mut coordinator).revision.value();
+    let command =
+        super::tab_create::context_tab_command(&coordinator, 10, revision, context, "program");
+    let pending = super::tab_create::dispatch_tab(&mut coordinator, command, 11);
+    let completion = super::tab_create::immediate_completion(pending.command());
+    coordinator
+        .complete_terminal_tab_create(pending, completion, Some(worker(1)))
+        .unwrap();
+    let committed = snapshot(&mut coordinator);
+    let PanelNode::Panel {
+        primary_presentation,
+        ..
+    } = &committed.terminal_contexts[0].tabs[0].root
+    else {
+        panic!("one Panel expected")
+    };
+    let binding = primary_presentation.binding.clone().unwrap();
+    let ended = BindingViewerTarget {
+        terminal_id: orchbee_capability_node_protocol::TerminalId::from_bytes(
+            u128::from_str_radix(binding.terminal_id.as_str(), 16)
+                .unwrap()
+                .to_be_bytes(),
+        )
+        .unwrap(),
+        identity: identity(),
+        worker: worker(1),
+    };
+    let other_creation = BindingViewerTarget {
+        identity: HostTerminalIdentity::new(
+            HostCreationId::from_bytes([7; 16]).unwrap(),
+            ended.identity.host_epoch(),
+            ended.identity.terminal_id(),
+        ),
+        ..ended
+    };
+    coordinator.note_terminal_end(other_creation, End::Exited { code: 1 });
+    coordinator.note_terminal_end(ended, End::Exited { code: 3 });
+    coordinator.note_terminal_end(ended, End::Exited { code: 4 });
+
+    let owner = orchbee_workbench_protocol::WorkerId::parse(&format!(
+        "{:032x}",
+        u128::from_be_bytes(worker(1).worker_id.as_bytes())
+    ))
+    .unwrap();
+    let saved = coordinator
+        .checkpoint_with_observations(&owner, &[], None, None)
+        .unwrap();
+    let restored = WorkbenchCheckpoint::parse(&saved)
+        .unwrap()
+        .reconstruct(SessionId::parse(&format!("{:032x}", 2000)).unwrap(), &owner)
+        .unwrap();
+    let [target] =
+        <[WorkbenchRestoreTarget; 1]>::try_from(restored.restoration_targets(&owner).unwrap())
+            .unwrap();
+    assert_eq!(target.restored_end(), Some(End::Exited { code: 3 }));
+    assert_eq!(
+        target.restored_directory().map(|path| path.as_str()),
+        Some("C:/work")
+    );
+}

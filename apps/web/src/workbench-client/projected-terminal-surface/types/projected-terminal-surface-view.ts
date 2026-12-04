@@ -1,6 +1,9 @@
 import type { RefObject } from 'react';
 import type { ProjectedTerminalConnectionState } from '../components/projected-terminal-connection-status/ProjectedTerminalConnectionStatus';
-import type { ProjectedTerminalFailedDirectory } from '../contexts/projected-terminal-surface-capability';
+import type {
+	ProjectedTerminalEndBeforeRestart,
+	ProjectedTerminalFailedDirectory,
+} from '../contexts/projected-terminal-surface-capability';
 import type { ProjectedPasteReview } from '@orchbee/terminal';
 import type { ProjectedTerminalControlPresentation } from '../../projected-terminal-actions';
 import type {
@@ -12,7 +15,7 @@ import type {
 
 /**
  * A terminal shown without one: its creation failed, a restore held it because its saved directory
- * was unavailable, or nothing launched it.
+ * was unavailable or because it had ended before the restart, or nothing launched it.
  */
 export type ProjectedTerminalLaunchFailureView =
 	| {
@@ -22,6 +25,11 @@ export type ProjectedTerminalLaunchFailureView =
 			readonly kind: 'failed';
 	  }
 	| { readonly directory: string; readonly kind: 'directory-unavailable' }
+	| {
+			readonly directory: string | null;
+			readonly end: ProjectedTerminalEndBeforeRestart;
+			readonly kind: 'ended-before-restart';
+	  }
 	| { readonly kind: 'unavailable' };
 
 export interface ProjectedTerminalSurfaceView {

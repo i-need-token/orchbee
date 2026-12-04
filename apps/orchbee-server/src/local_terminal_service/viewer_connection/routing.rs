@@ -744,18 +744,22 @@ pub(super) fn valid_poll_record(viewer: &mut ViewerAttachment, record: &[u8]) ->
             if envelope.payload_encoding != PayloadEncoding::ControlJson {
                 return false;
             }
-            let (identity, normal_exit) = match orchbee_terminal_protocol::decode_lifecycle_control(
+            use orchbee_terminal_protocol::{ExitResult, LifecycleControl};
+            use orchbee_workbench_protocol::PresentationTerminalEnd as End;
+            let (identity, end) = match orchbee_terminal_protocol::decode_lifecycle_control(
                 envelope.kind,
                 envelope.role,
                 envelope.payload,
             ) {
-                Ok(orchbee_terminal_protocol::LifecycleControl::TerminalExited(event)) => (
+                Ok(LifecycleControl::TerminalExited(event)) => (
                     event.identity,
-                    event.exit == orchbee_terminal_protocol::ExitResult::ExitCode(0),
+                    match event.exit {
+                        ExitResult::ExitCode(code) => End::Exited { code },
+                        ExitResult::Signal(signal) => End::Signaled { signal },
+                        ExitResult::Unknown(_) => End::Unknown,
+                    },
                 ),
-                Ok(orchbee_terminal_protocol::LifecycleControl::TerminalFailed(event)) => {
-                    (event.identity, false)
-                }
+                Ok(LifecycleControl::TerminalFailed(event)) => (event.identity, End::Failed),
                 // This lifecycle exchange requires its exact target-bearing acknowledgment; other control records cannot confirm it.
                 _ => return false,
             };
@@ -764,11 +768,15 @@ pub(super) fn valid_poll_record(viewer: &mut ViewerAttachment, record: &[u8]) ->
                 && identity.creation_id.as_bytes()
                     == &viewer.target.identity.creation_id().as_bytes();
             // Every viewer of this exact terminal, including Server sampling viewers, reaches
-            // this check; the Session alone decides whether the exited Shell's Panel closes.
-            if exact && normal_exit {
-                viewer
-                    .service
-                    .close_after_normal_exit(&viewer.handle, viewer.target);
+            // this check. The Session keeps how the terminal ended for its checkpoint, and alone
+            // decides whether the exited Shell's Panel closes.
+            if exact {
+                viewer.service.note_terminal_end(viewer.target, end);
+                if end == (End::Exited { code: 0 }) {
+                    viewer
+                        .service
+                        .close_after_normal_exit(&viewer.handle, viewer.target);
+                }
             }
             exact
         }

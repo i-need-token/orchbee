@@ -149,11 +149,16 @@ impl WorkbenchClientState {
             .is_some_and(|panel| self.selected_presentation(panel).binding().is_none())
     }
 
-    /// Whether a restore holds the member shown in `id` because its saved directory was
-    /// unavailable.
-    pub(crate) fn panel_is_held(&self, id: &WorkbenchPanelId) -> bool {
-        self.active_tab_panel(id)
-            .is_some_and(|panel| self.selected_presentation(panel).held_directory().is_some())
+    /// Why a restore holds the member shown in `id`, if one does: its saved directory was
+    /// unavailable, or its terminal had ended before the restart.
+    pub(crate) fn panel_hold(
+        &self,
+        id: &WorkbenchPanelId,
+    ) -> Option<orchbee_workbench_protocol::PresentationHold<'_>> {
+        let panel = self.active_tab_panel(id)?;
+        self.selected_presentation(panel)
+            .hold()
+            .map(|(hold, _)| hold)
     }
 
     /// The Presentation the active Tab's Panel `id` shows.

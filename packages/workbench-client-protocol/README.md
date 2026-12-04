@@ -47,8 +47,13 @@ Rust; a Client sends them only to a Server that lists `machine-placement`.
 `panel.restore-terminal {terminalContextId, tabId, panelId, presentationId, directory}` admits
 `directory` `saved` or `home`. A snapshot `launchFailure` with reason `directory-unavailable` must
 sit on an unbound Presentation with a `null` executable and a `directory`, plus an optional
-`agentResume`; `terminal-create-failed` stays bound, never carries `agentResume`, and carries a
-`directory` exactly when it carries the `cause` its directory kept the terminal from starting for.
+`agentResume`; one with `ended-before-restart` sits on an unbound Presentation with a `null`
+executable and the `end` its terminal ended with, and an optional `directory`, never `cause` or
+`agentResume`; `terminal-create-failed` stays bound, never carries `agentResume` or `end`, and
+carries a `directory` exactly when it carries the `cause` its directory kept the terminal from
+starting for. The
+[ended corpus](../../schemas/workbench/v1/workbench-ended-before-restart-conformance-v1.json) holds
+the ended cases.
 The [cause corpus](../../schemas/workbench/v1/workbench-launch-failure-cause-conformance-v1.json)
 holds those cases with Rust. A snapshot
 `agentNotResumed` or `agentStartFailure` must sit on a bound Presentation; the startable Agent enum

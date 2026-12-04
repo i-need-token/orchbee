@@ -289,7 +289,7 @@
 			"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f/\\\\\\uD800-\\uDFFF]*$"
 		},
 		"presentationLaunchFailure": {
-			"$comment": "terminal-create-failed requires a non-null binding on the same Presentation and no agentResume, and carries a directory exactly when it carries a cause; directory-unavailable requires a null binding, a null executable and a directory, and no cause. Rust and TypeScript enforce those pairings and the 30 KiB worst-case escaped-content budget.",
+			"$comment": "terminal-create-failed requires a non-null binding on the same Presentation, no agentResume and no end, and carries a directory exactly when it carries a cause; directory-unavailable requires a null binding, a null executable and a directory, and no cause or end; ended-before-restart requires a null binding, a null executable and an end, and no cause or agentResume, and carries a directory unless a shell reopened in its place starts in the home folder. Rust and TypeScript enforce those pairings and the 30 KiB worst-case escaped-content budget.",
 			"type": "object",
 			"additionalProperties": false,
 			"required": ["executable", "reason"],
@@ -303,6 +303,9 @@
 				},
 				"directory": {
 					"$ref": "#/$defs/directoryPath"
+				},
+				"end": {
+					"$ref": "#/$defs/presentationTerminalEnd"
 				},
 				"executable": {
 					"oneOf": [
@@ -318,9 +321,55 @@
 					]
 				},
 				"reason": {
-					"enum": ["terminal-create-failed", "directory-unavailable"]
+					"$comment": "A Server sends ended-before-restart only to a Client that negotiated ended-before-restart.",
+					"enum": ["terminal-create-failed", "directory-unavailable", "ended-before-restart"]
 				}
 			}
+		},
+		"presentationTerminalEnd": {
+			"$comment": "How a terminal a restore held had ended before the restart: its process exited with an unsigned code, a signal ended it, it ended without a readable code, or the terminal stopped after a runtime failure.",
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["code", "kind"],
+					"properties": {
+						"code": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 4294967295
+						},
+						"kind": {
+							"const": "exited"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "signal"],
+					"properties": {
+						"kind": {
+							"const": "signaled"
+						},
+						"signal": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 4294967295
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"enum": ["unknown", "failed"]
+						}
+					}
+				}
+			]
 		},
 		"panel": {
 			"type": "object",

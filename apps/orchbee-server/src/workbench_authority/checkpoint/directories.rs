@@ -116,7 +116,7 @@ pub(super) fn capture(
 }
 
 /// The token captured from the terminal `binding` names, if any.
-fn captured(
+pub(super) fn captured(
     outputs: &[(PresentationBinding, u64)],
     binding: &PresentationBinding,
 ) -> Option<OutputToken> {

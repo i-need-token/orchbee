@@ -1,6 +1,6 @@
 //! Private retained configuration, terminal directories, Agent session references, the Recent list,
-//! the Presentations a machine stopped and the folders Workspaces left on other machines, without
-//! physical runtime authority.
+//! the Presentations a machine stopped, the folders Workspaces left on other machines and the
+//! terminals that had ended, without physical runtime authority.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -31,6 +31,7 @@ use navigation::StoredNavigation;
 mod agent_sessions;
 pub use agent_sessions::{AgentResumeProvider, RetainedAgentSession};
 mod directories;
+mod ended;
 mod lineage;
 pub(super) use lineage::LayoutLineage;
 mod restore;
@@ -59,6 +60,7 @@ pub enum WorkbenchCheckpointError {
     InvalidAgentSession,
     InvalidMachineStop,
     InvalidWorkspaceFolder,
+    InvalidTerminalEnd,
 }
 
 impl fmt::Display for WorkbenchCheckpointError {
@@ -93,6 +95,7 @@ impl fmt::Display for WorkbenchCheckpointError {
             Self::InvalidWorkspaceFolder => {
                 formatter.write_str("invalid checkpoint Workspace folder")
             }
+            Self::InvalidTerminalEnd => formatter.write_str("invalid checkpoint terminal end"),
         }
     }
 }
@@ -178,6 +181,11 @@ struct Checkpoint {
     /// omitted list reads as empty, while a present list is strict.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     workspace_folders: Vec<StoredWorkspaceFolder>,
+    /// Each Presentation whose terminal on this computer had ended, how it ended and the kept
+    /// output it showed. Written only when one had, so a Session whose terminals all ran writes what
+    /// earlier builds read; an omitted list reads as empty, while a present list is strict.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    ended_terminals: Vec<ended::StoredEnd>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -241,6 +249,30 @@ impl WorkbenchAuthority {
         outputs: Option<&[(PresentationBinding, u64)]>,
         recent_agents: &[AgentStartSelector],
     ) -> Result<Vec<u8>, WorkbenchCheckpointError> {
+        self.checkpoint_with_terminal_ends(
+            local_worker,
+            directories,
+            agent_sessions,
+            outputs,
+            recent_agents,
+            &[],
+        )
+    }
+
+    /// As [`Self::checkpoint_with_recent_agents`], also naming how each terminal of `local_worker`
+    /// that `ends` names had ended, which a restore holds unbound instead of starting again.
+    pub fn checkpoint_with_terminal_ends(
+        &self,
+        local_worker: &WorkerId,
+        directories: &[(PresentationBinding, WorkbenchDirectoryPath)],
+        agent_sessions: Option<&[(PresentationBinding, RetainedAgentSession)]>,
+        outputs: Option<&[(PresentationBinding, u64)]>,
+        recent_agents: &[AgentStartSelector],
+        ends: &[(
+            PresentationBinding,
+            orchbee_workbench_protocol::PresentationTerminalEnd,
+        )],
+    ) -> Result<Vec<u8>, WorkbenchCheckpointError> {
         if self.retired {
             return Err(WorkbenchCheckpointError::RetiredAuthority);
         }
@@ -264,13 +296,16 @@ impl WorkbenchAuthority {
                 .cloned()
                 .collect()
         });
-        let terminal_directories = directories::capture(self, local_worker, &directories, outputs)?;
+        let mut terminal_directories =
+            directories::capture(self, local_worker, &directories, outputs)?;
         let agent_sessions = agent_sessions::capture(
             self,
             local_worker,
             agent_sessions.as_deref(),
             &terminal_directories,
         )?;
+        let ended_terminals =
+            ended::capture(self, local_worker, ends, outputs, &mut terminal_directories);
         let mut snapshot = projection.snapshot().clone();
         for context in &mut snapshot.terminal_contexts {
             for tab in &mut context.tabs {
@@ -318,6 +353,7 @@ impl WorkbenchAuthority {
             recent_agents: recent_agents.to_vec(),
             machine_stops: self.machine_stops.capture(projection.snapshot()),
             workspace_folders: self.workspace_folders.capture(projection.snapshot()),
+            ended_terminals,
         };
         let encoded = serde_json::to_vec(&checkpoint)
             .map_err(|_error| WorkbenchCheckpointError::InvalidDocument)?;
@@ -380,6 +416,10 @@ impl WorkbenchCheckpoint {
             .terminal_directories
             .iter()
             .filter_map(|r| Some((r.presentation_id.clone(), r.output?.0)))
+            .chain(
+                ended::outputs(&self.checkpoint.ended_terminals)
+                    .map(|(presentation, token)| (presentation.clone(), token)),
+            )
             .collect();
         authority.restart_directories = self
             .checkpoint
@@ -391,6 +431,7 @@ impl WorkbenchCheckpoint {
         authority.layout_lineage = parts.layout_lineage;
         authority.machine_stops = parts.machine_stops;
         authority.workspace_folders = parts.workspace_folders;
+        authority.restart_ends = parts.ends;
         Ok(authority)
     }
 }
@@ -438,6 +479,7 @@ impl WorkbenchCheckpoint {
             .terminal_directories
             .iter()
             .filter_map(|row| row.output.map(|token| token.0))
+            .chain(ended::outputs(&self.checkpoint.ended_terminals).map(|(_, token)| token))
             .collect()
     }
 }
@@ -454,6 +496,7 @@ struct CheckpointParts {
     layout_lineage: LayoutLineage,
     machine_stops: MachineStops,
     workspace_folders: WorkspaceFolders,
+    ends: BTreeMap<TerminalPresentationId, orchbee_workbench_protocol::PresentationTerminalEnd>,
 }
 
 fn checkpoint_parts(
@@ -517,6 +560,11 @@ fn checkpoint_parts(
     let workspace_folders =
         WorkspaceFolders::admit(&checkpoint.workspace_folders, projection.snapshot())
             .ok_or(WorkbenchCheckpointError::InvalidWorkspaceFolder)?;
+    let ends = ended::admit(
+        &checkpoint.ended_terminals,
+        projection.snapshot(),
+        &checkpoint.terminal_directories,
+    )?;
     Ok(CheckpointParts {
         projection,
         catalog,
@@ -524,6 +572,7 @@ fn checkpoint_parts(
         layout_lineage,
         machine_stops,
         workspace_folders,
+        ends,
     })
 }
 fn enforce_encoded_limit(encoded: &[u8]) -> Result<(), WorkbenchCheckpointError> {

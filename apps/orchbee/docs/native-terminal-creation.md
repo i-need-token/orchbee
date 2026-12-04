@@ -201,6 +201,16 @@ terminal it closes that child alone, as Close child terminal does, and a Session
 child terminal alone shows no Close. Nothing retries automatically. The [checkpoint owner](../../orchbee-server/docs/workbench-checkpoint.md#held-restore)
 owns what the hold keeps.
 
+A terminal that had [ended before the restart](../../orchbee-server/docs/workbench-checkpoint.md#ended-terminals)
+is held the same way, in a pane or a child terminal's drawer, and its placeholder says how it
+ended, such as "Terminal exited before the restart · code 3", then the folder a new shell starts
+in, when it names one, and Reopen and Close. The status line names it as Terminal exited, or
+Terminal failed, with that marker. Reopen is focused first and sends the same
+`panel.restore-terminal` as Retry: a new shell starts in that folder below the terminal's earlier
+output, and a folder that is gone shows "Couldn't find the folder.". While the focused Panel shows
+such a terminal, the global Actions menu lists Reopen terminal, which does the same. A GUI window has
+no global action list; its page's buttons take the keyboard.
+
 ## Executable names
 
 Creation commands accept `--exec <path|name>` with literal repeated `--arg` values. Syntax is validated before routing; only the final CLI process resolves a single filename on its own `PATH`, before configuration, discovery or mutation. Absolute executable paths retain their existing meaning. Relative paths, separators in names, shell expansion and implicit current-directory search are rejected. A missing program fails before any creation request. Launch Profiles still store absolute paths.

@@ -187,6 +187,18 @@ impl LocalTerminalService {
         riders::after_save(self, bytes);
     }
 
+    /// Keeps how the Host settled `target`'s end, which a viewer has just validated, for the
+    /// checkpoint to name.
+    pub(super) fn note_terminal_end(
+        &self,
+        target: crate::terminal_coordinator::BindingViewerTarget,
+        end: orchbee_workbench_protocol::PresentationTerminalEnd,
+    ) {
+        if let Ok(mut coordinator) = self.coordinator.lock() {
+            coordinator.note_terminal_end(target, end);
+        }
+    }
+
     /// Reconstructs and reserves every terminal before any request can launch a Host. Restored
     /// launches take their settings from `configuration`, the Session's startup read that later
     /// becomes its configuration, so they capture the same values as the first later creation.
@@ -329,6 +341,14 @@ impl LocalTerminalService {
                         to,
                     );
                 }
+                continue;
+            }
+            // A Presentation whose terminal had ended before the restart stays ended: unbound in
+            // its place, naming how it ended and keeping its folder and output for a shell the
+            // person reopens. It runs nothing, and no Agent resumes there.
+            if let Some(end) = target.restored_end() {
+                riders.drop_agent(coordinator, &target);
+                coordinator.hold_ended_terminal(&target, end)?;
                 continue;
             }
             // A Presentation whose directory is unavailable stays unbound in its place, keeping

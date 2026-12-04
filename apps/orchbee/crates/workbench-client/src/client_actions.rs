@@ -238,6 +238,10 @@ pub enum MenuAction {
     /// Opens the Find bar on the Panel the menu addresses.
     FindInTerminal,
     ClearTerminal,
+    /// The global menu's Reopen terminal: shown only while the focused Panel shows a terminal a
+    /// restore holds because it had ended before the restart, which it starts again as that
+    /// placeholder's Reopen does.
+    ReopenTerminal,
     LastPanel,
     CloseSelectedTabs,
     CloseOtherTabs,
@@ -448,6 +452,8 @@ impl MenuAction {
             | Self::PanelTerminals
             | Self::ShowPanelTerminal { .. }
             | Self::CloseChildTerminal
+            // The menu's owner restores the held terminal through its placeholder's owner.
+            | Self::ReopenTerminal
             // The menu's owner sends these for the Agent its entry names.
             | Self::AgentConfirmations
             | Self::AgentConfirmation(_) => return None,

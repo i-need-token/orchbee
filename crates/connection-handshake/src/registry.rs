@@ -127,6 +127,12 @@ pub const LAUNCH_FAILURE_CAUSE: &str = "launch-failure-cause";
 /// machine no longer has. A Server without it refuses the field.
 pub const CURRENT_DIRECTORY_HOME: &str = "current-directory-home";
 
+/// The `client-server` capability before a Server may hold a restored Presentation whose terminal
+/// had ended before the restart with launch failure `ended-before-restart`, naming how it ended. A
+/// Client without it reads that Presentation without a launch failure, as one whose terminal has
+/// not started.
+pub const ENDED_BEFORE_RESTART: &str = "ended-before-restart";
+
 /// The `client-server` capability before a Client may name the machine a new Tab, split or child
 /// terminal runs on with launch option `machine`, `local` for this computer, or change the machine a
 /// Workspace, Tab or terminal uses with `workspace.set-machine`, the `tabs.configure` operation
@@ -322,6 +328,7 @@ impl ConnectionKind {
                 COMPATIBILITY_WINDOW,
                 CONFIGURED_COMMAND_SOURCE_EXITED,
                 CURRENT_DIRECTORY_HOME,
+                ENDED_BEFORE_RESTART,
                 FILES,
                 FILES_EDIT,
                 FILES_HISTORY,
@@ -379,6 +386,7 @@ impl ConnectionKind {
                 COMPATIBILITY_WINDOW,
                 CONFIGURED_COMMAND_SOURCE_EXITED,
                 CURRENT_DIRECTORY_HOME,
+                ENDED_BEFORE_RESTART,
                 FILES,
                 FILES_EDIT,
                 FILES_HISTORY,

@@ -651,7 +651,8 @@ impl CreateTerminalProvenance {
                 orchbee_workbench_protocol::PresentationLaunchFailureReason::TerminalCreateFailed,
             ) => Self::Failed(WorkbenchTerminalFailureReason::TerminalCreateFailed),
             Some(
-                orchbee_workbench_protocol::PresentationLaunchFailureReason::DirectoryUnavailable,
+                orchbee_workbench_protocol::PresentationLaunchFailureReason::DirectoryUnavailable
+                | orchbee_workbench_protocol::PresentationLaunchFailureReason::EndedBeforeRestart,
             )
             | None => self,
         }
@@ -4629,8 +4630,12 @@ impl<'a> WorkbenchClientView<'a> {
     pub(crate) fn panel_is_unbound(&self, panel: &WorkbenchPanelId) -> bool {
         self.state.panel_is_unbound(panel)
     }
-    pub(crate) fn panel_is_held(&self, panel: &WorkbenchPanelId) -> bool {
-        self.state.panel_is_held(panel)
+    /// Why a restore holds the member the active Tab's `panel` shows, if one does.
+    pub(crate) fn panel_hold(
+        &self,
+        panel: &WorkbenchPanelId,
+    ) -> Option<orchbee_workbench_protocol::PresentationHold<'a>> {
+        self.state.panel_hold(panel)
     }
     /// The Presentation the active Tab's `panel` shows.
     pub(crate) fn shown_presentation_id(

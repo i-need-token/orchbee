@@ -32,9 +32,17 @@ export interface ProjectedTerminalFailedDirectory {
 	readonly path: string;
 }
 
+/** How a terminal a restore holds had ended before the restart, as its machine settled it. */
+export type ProjectedTerminalEndBeforeRestart =
+	| { readonly code: number; readonly kind: 'exited' }
+	| { readonly kind: 'signaled'; readonly signal: number }
+	| { readonly kind: 'unknown' }
+	| { readonly kind: 'failed' };
+
 /**
  * Why a terminal shows no running terminal, as the Server recorded it: its launch failed, or a
- * restore held it because its saved directory was unavailable.
+ * restore held it because its saved directory was unavailable or because it had ended before the
+ * restart.
  */
 type ProjectedTerminalLaunchFailure =
 	| {
@@ -49,6 +57,12 @@ type ProjectedTerminalLaunchFailure =
 			readonly agentResume: boolean;
 			readonly directory: string;
 			readonly kind: 'directory-unavailable';
+	  }
+	| {
+			/** The folder Reopen starts it in; null for the home folder. */
+			readonly directory: string | null;
+			readonly end: ProjectedTerminalEndBeforeRestart;
+			readonly kind: 'ended-before-restart';
 	  };
 
 /**

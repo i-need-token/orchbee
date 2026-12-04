@@ -17,6 +17,7 @@ use crate::workbench_state::control_takeover::TakeoverStatus;
 use crate::workbench_state::workspace_setup::{
     LocationLabelStatus, LocationLabelTarget, SetupStatus,
 };
+use orchbee_workbench_protocol::PresentationTerminalEnd;
 use ratatui::{
     Frame,
     layout::Rect,
@@ -207,6 +208,14 @@ pub(super) fn render(
             }
             PersistentStatus::TerminalEnded(end @ TerminalEnd::Failed) => {
                 (locale.terminal_end_compact(end), Role::StatusError)
+            }
+            // A terminal that had ended before the restart reads as one that ends now.
+            PersistentStatus::EndedBeforeRestart(PresentationTerminalEnd::Failed) => (
+                locale.terminal_end_compact(TerminalEnd::Failed),
+                Role::StatusError,
+            ),
+            PersistentStatus::EndedBeforeRestart(_) => {
+                (copy.terminal_exited.to_owned(), Role::StatusWarning)
             }
         };
         let fits = |text: &str| notice_width(StatusNotice { text, marker }, theme) <= available;

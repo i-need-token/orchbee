@@ -151,6 +151,9 @@ export const enUSProjectedTerminalMessages = {
 	'terminal.projected.heldRestore.title': 'Folder unavailable',
 	'terminal.projected.heldRestore.retry': 'Retry',
 	'terminal.projected.heldRestore.startInHome': 'Start in home folder',
+	'terminal.projected.endedBeforeRestart.title':
+		'{kind, select, exited {Terminal exited before the restart · code {code}} signaled {Terminal ended before the restart · signal {signal}} failed {Terminal stopped before the restart after a runtime failure} other {Terminal ended before the restart · exit code unavailable}}',
+	'terminal.projected.endedBeforeRestart.reopen': 'Reopen',
 	'terminal.projected.display.failed': "Couldn't show this terminal",
 	'terminal.projected.display.failedDescription':
 		'The terminal keeps running. Retry to show it again.',

@@ -1,7 +1,8 @@
-//! Drives the start of a Presentation a checkpoint restore held for an unavailable directory:
-//! it rechecks the saved directory outside every gate, launches through current Worker placement
-//! without holding the coordinator lock during I/O, and hands a retained Agent reference to the
-//! resume driver once the shell started where it was recorded. It never retries on its own.
+//! Drives the start of a Presentation a checkpoint restore held for an unavailable directory or
+//! for a terminal that had ended before the restart: it rechecks the saved directory outside every
+//! gate, launches through current Worker placement without holding the coordinator lock during
+//! I/O, and hands a retained Agent reference to the resume driver once the shell started where it
+//! was recorded. It never retries on its own.
 
 use super::{
     LocalTerminalService,

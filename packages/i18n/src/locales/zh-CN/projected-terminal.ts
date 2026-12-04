@@ -143,6 +143,9 @@ export const zhCNProjectedTerminalMessages = {
 	'terminal.projected.heldRestore.title': '目录不可用',
 	'terminal.projected.heldRestore.retry': '重试',
 	'terminal.projected.heldRestore.startInHome': '改在主目录启动',
+	'terminal.projected.endedBeforeRestart.title':
+		'{kind, select, exited {终端在重启前已退出 · 退出码 {code}} signaled {终端在重启前已结束 · 信号 {signal}} failed {终端在重启前因运行故障停止} other {终端在重启前已结束 · 退出码未知}}',
+	'terminal.projected.endedBeforeRestart.reopen': '重新打开',
 	'terminal.projected.display.failed': '没能显示此终端',
 	'terminal.projected.display.failedDescription': '终端仍在运行。重试即可再次显示。',
 	'terminal.projected.display.retry': '重试',
