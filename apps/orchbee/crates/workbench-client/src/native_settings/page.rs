@@ -146,11 +146,12 @@ impl PageState {
                 | Row::FindMachine
                 | Row::AgentLaunchProvider(_),
             ) => 1,
-            // Remove's confirmation takes every line it needs under the row's name.
-            Entry::Setting(Row::MachineRemove) => {
+            // A confirmation, Remove's or a Lent row's, takes every line it needs under the row's
+            // name.
+            Entry::Setting(row @ (Row::MachineRemove | Row::Lent(_))) => {
                 1 + self
                     .machines
-                    .remove_confirmation(measure.locale)
+                    .confirmation(row, measure.locale)
                     .map_or(1, |text| {
                         crate::terminal_text::wrap_str(&text, usize::from(measure.row_width))
                             .len()

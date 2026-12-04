@@ -42,8 +42,9 @@ pub(in crate::native_settings) struct Listing {
     passwords: bool,
     /// Every node the Lent group lists, in the facts' order.
     lent: Vec<orchbee_local_runtime::NodeName>,
-    /// The node whose Lent row the first Enter asked to reclaim; the second reclaims it.
-    pub(in crate::native_settings) confirm_reclaim: Option<orchbee_local_runtime::NodeName>,
+    /// The Lent row the first Enter asked to reclaim, as the facts last reported it; the second
+    /// reclaims it.
+    pub(in crate::native_settings) confirm_reclaim: Option<Lent>,
     /// What the first Enter on Remove asked; the second removes the machine.
     confirm_remove: Option<RemoveConfirmation>,
     /// The open page's machine as the facts last reported it, whose Status description sets that
@@ -76,11 +77,25 @@ impl Listing {
         self.confirm_remove = None;
     }
 
-    /// Remove's confirmation in `locale`, while the first Enter on it asks.
-    pub(in crate::native_settings) fn remove_confirmation(&self, locale: Locale) -> Option<String> {
-        self.confirm_remove
-            .as_ref()
-            .map(|asked| locale.machine_remove_confirmation(&asked.label, asked.terminals))
+    /// What `row` says in `locale` while the first Enter on it asks: what removing the machine, or
+    /// reclaiming a Lent row's terminals, stops.
+    pub(in crate::native_settings) fn confirmation(
+        &self,
+        row: Row,
+        locale: Locale,
+    ) -> Option<String> {
+        match row {
+            Row::MachineRemove => self
+                .confirm_remove
+                .as_ref()
+                .map(|asked| locale.machine_remove_confirmation(&asked.label, asked.terminals)),
+            Row::Lent(index) => self
+                .confirm_reclaim
+                .as_ref()
+                .filter(|asked| self.lent.get(usize::from(index)) == Some(&asked.node))
+                .map(|asked| locale.lent_reclaim_confirmation(asked)),
+            _ => None,
+        }
     }
 
     /// The lines the open page's Status description takes in `measure`: its sentence wrapped, at
@@ -282,14 +297,17 @@ impl PageState {
             .collect();
         listing.passwords = facts.passwords;
         listing.lent = facts.lent.iter().map(|lent| lent.node.clone()).collect();
-        // A reclaim whose Session went, or whose reclaim runs, asks no more.
-        if let Some(node) = &listing.confirm_reclaim
-            && !facts
+        // A reclaim's confirmation states the Session's terminals here as they now are; once the
+        // Session went, or its reclaim runs, it asks no more.
+        if let Some(asked) = &mut listing.confirm_reclaim {
+            match facts
                 .lent
                 .iter()
-                .any(|lent| lent.node == *node && !lent.reclaiming)
-        {
-            listing.confirm_reclaim = None;
+                .find(|lent| lent.node == asked.node && !lent.reclaiming)
+            {
+                Some(lent) => asked.clone_from(lent),
+                None => listing.confirm_reclaim = None,
+            }
         }
         let shown = listing
             .machine
@@ -445,11 +463,16 @@ impl Editor {
                     .get(usize::from(index))
                     .filter(|lent| !lent.reclaiming)
                 {
-                    if page.machines.confirm_reclaim.as_ref() == Some(&lent.node) {
+                    if page
+                        .machines
+                        .confirm_reclaim
+                        .as_ref()
+                        .is_some_and(|asked| asked.node == lent.node)
+                    {
                         page.machines.confirm_reclaim = None;
                         machines.request = Some(Request::Reclaim(lent.node.clone()));
                     } else {
-                        page.machines.confirm_reclaim = Some(lent.node.clone());
+                        page.machines.confirm_reclaim = Some(lent.clone());
                     }
                 }
             }
@@ -657,14 +680,10 @@ impl<'a> PageView<'a> {
         self.machines.facts.lent.get(usize::from(index))
     }
 
-    /// Whether the first Enter on `lent`'s row asked to reclaim its terminals.
-    pub(crate) fn confirm_reclaim(self, lent: &Lent) -> bool {
-        self.state.machines.confirm_reclaim.as_ref() == Some(&lent.node)
-    }
-
-    /// Remove's confirmation in `locale`, while the first Enter on it asks.
-    pub(crate) fn remove_confirmation(self, locale: Locale) -> Option<String> {
-        self.state.machines.remove_confirmation(locale)
+    /// What `row` says in `locale` while the first Enter on it asks: Remove's confirmation, or a
+    /// Lent row's.
+    pub(crate) fn confirmation(self, row: Row, locale: Locale) -> Option<String> {
+        self.state.machines.confirmation(row, locale)
     }
 
     /// Whether the Session releases `machine` for its removal now.

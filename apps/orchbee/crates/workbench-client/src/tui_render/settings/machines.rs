@@ -86,8 +86,8 @@ struct Parts {
     button: Option<(&'static str, ActionTone)>,
     /// The line under the name.
     description: (String, Role),
-    /// The description takes every line it needs under the name, as Remove's confirmation does;
-    /// otherwise it is cut to one.
+    /// The description takes every line it needs under the name, as a confirmation does; otherwise
+    /// it is cut to one.
     wraps: bool,
 }
 
@@ -156,8 +156,9 @@ fn parts(row: Row, page: PageView<'_>, locale: Locale) -> Option<Parts> {
             locale.machine_text(MachineText::Reclaim),
             ActionTone::Destructive,
         ));
-        if page.confirm_reclaim(lent) {
-            parts.description = (locale.lent_reclaim_confirmation(lent), Role::StatusWarning);
+        if let Some(confirmation) = page.confirmation(row, locale) {
+            parts.description = (confirmation, Role::StatusWarning);
+            parts.wraps = true;
         } else if lent.reclaiming {
             parts.description = (
                 locale.machine_text(MachineText::Reclaiming).to_owned(),
@@ -220,7 +221,7 @@ fn parts(row: Row, page: PageView<'_>, locale: Locale) -> Option<Parts> {
                 locale.machine_text(MachineText::Remove),
                 ActionTone::Destructive,
             ));
-            if let Some(confirmation) = page.remove_confirmation(locale) {
+            if let Some(confirmation) = page.confirmation(row, locale) {
                 parts.description = (confirmation, Role::StatusWarning);
                 parts.wraps = true;
             } else if page.removing(machine) {

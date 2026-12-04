@@ -134,10 +134,10 @@ tone; until the second Enter or Esc, no other key acts. Esc on the list first cl
 a request ended shows on the status line until the next input. While another computer runs terminals
 here, the [Lent](machines.md#lent) group follows the list, its description wrapped over as many lines
 as the column needs; each of its rows names a computer and its Session over the numbers and ends
-with Reclaim in the destructive tone. The first Enter on a row puts what reclaiming stops on its
-description line in the warning tone; the second Enter reclaims and Esc cancels, and until one of
-them no other key acts. While its reclaim runs, the row reads Reclaiming… and Enter does nothing on
-it.
+with Reclaim in the destructive tone. The first Enter on a row puts what reclaiming stops in place
+of the numbers, in the warning tone and wrapped over as many lines as the column needs; the second
+Enter reclaims and Esc cancels, and until one of them no other key acts. While its reclaim runs,
+the row reads Reclaiming… and Enter does nothing on it.
 
 ## About
 
