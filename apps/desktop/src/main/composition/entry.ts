@@ -199,12 +199,17 @@ function isFolder(folder: string): boolean {
  */
 function failStart(error: unknown): void {
 	console.error('Orchbee Desktop could not start.', error);
+	showStartFailed();
+	app.exit(1);
+}
+
+/** Says that Orchbee couldn't start, and waits until the person closes the dialog. */
+function showStartFailed(): void {
 	const intl = createOrchbeeIntl(resolveOrchbeeLocale(app.getPreferredSystemLanguages()));
 	dialog.showErrorBox(
 		intl.formatMessage(desktopWindowMessages.startFailedTitle),
 		intl.formatMessage(desktopWindowMessages.startFailed),
 	);
-	app.exit(1);
 }
 
 /**
@@ -712,6 +717,10 @@ let windowStoreTendTimer: ReturnType<typeof setTimeout> | undefined;
 /** A Save Diagnostic Bundle task that started Orchbee waits for the Action to be installed. */
 let diagnosticBundleRequested = process.argv.includes(SAVE_DIAGNOSTIC_BUNDLE_SWITCH);
 let windowStateSettled = false;
+/** Whether a quit has gone ahead, which a start that fails after it does not report. */
+let quitRequested = false;
+/** Whether `start` failed, so that the quit it began ends with exit code 1. */
+let startFailed = false;
 
 /**
  * Schedules one background `--tend-window-store` run for a packaged window that uses a window
@@ -935,7 +944,9 @@ if (app.requestSingleInstanceLock()) {
 		.catch((error: unknown) => {
 			recordEvent('error', 'startup-failed');
 			console.error('Orchbee Desktop startup failed.', error);
-			process.exitCode = 1;
+			// Automation reads the exit code, and a quit already under way is no failure to explain.
+			if (!windowHidden && !quitRequested) showStartFailed();
+			startFailed = true;
 			windowStateSettled = true;
 			app.quit();
 		});
@@ -953,6 +964,7 @@ app.on('before-quit', (event) => {
 	}
 	// From here a close is never turned into a hide, whatever started the quit.
 	background?.quitRequested();
+	quitRequested = true;
 	if (windowStateSettled || application === undefined) return;
 	event.preventDefault();
 	void application.settleWindowState().finally(() => {
@@ -989,6 +1001,8 @@ app.once('will-quit', () => {
 	void machines?.stop();
 	sessions?.stop();
 	recordEvent('info', 'exited');
+	// The quit would end with exit code 0, since Electron's quit ignores `process.exitCode`.
+	if (startFailed) app.exit(1);
 });
 
 // Last, once every handler above is registered: from here a fault in one window, connection, message,
