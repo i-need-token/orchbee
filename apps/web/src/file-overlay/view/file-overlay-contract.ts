@@ -18,6 +18,7 @@ import type {
 	FileOverlayDiffView,
 	FileOverlayEvent,
 	FileOverlayPipPosition,
+	FileOverlayPipSize,
 	FileTabSelection,
 } from '../model';
 import type { FileOverlayStore, FileTabContents } from '../workspace-stores';
@@ -534,6 +535,8 @@ export interface FileOverlayHostProps {
 	readonly movePip: (position: FileOverlayPipPosition) => void;
 	/** Where picture-in-picture shows; null places it at the terminal area's bottom-right corner. */
 	readonly pipPosition: FileOverlayPipPosition | null;
+	/** How large picture-in-picture shows; null lets the terminal area's size decide. */
+	readonly pipSize: FileOverlayPipSize | null;
 	/** Receives how the Workbench gives the keys to the overlay. */
 	readonly ref?: Ref<FileOverlayHandle> | undefined;
 	readonly regions: FileOverlayRegionElements;
@@ -541,6 +544,8 @@ export interface FileOverlayHostProps {
 	readonly renderBlame: FileOverlayRenderBlame | null;
 	/** The Search view's replacements, which replace previews show; null without the File Bar's. */
 	readonly replacePreviews: FileOverlayReplacePreviews | null;
+	/** Keeps where and how large a resize left picture-in-picture, which every Workspace's overlay shares. */
+	readonly resizePip: (position: FileOverlayPipPosition, size: FileOverlayPipSize) => void;
 	/**
 	 * Gives the keys back as the overlay closes with them: to the control that last brought it up, if
 	 * that control still shows, else to the current terminal.

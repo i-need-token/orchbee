@@ -5,15 +5,18 @@ import {
 	useId,
 	useLayoutEffect,
 	useRef,
+	type PointerEvent,
 	type ReactNode,
 	type RefObject,
 	type WheelEvent,
 } from 'react';
 
-import type {
-	FileOverlayBox,
-	FileOverlayPipPosition,
-	FileOverlayRegions,
+import {
+	fileOverlayPipPosition,
+	moveFileOverlayPip,
+	type FileOverlayBox,
+	type FileOverlayPipPosition,
+	type FileOverlayRegions,
 } from '../../../../../../../model';
 import {
 	useFileOverlayHostCommands,
@@ -22,26 +25,22 @@ import {
 	useFileOverlayHostFocusTerminal,
 	useFileOverlayHostShortcutLabels,
 } from '../../../../contexts/file-overlay-host-store';
+import { useFileOverlayPipGesture } from '../../hooks/useFileOverlayPipGesture';
 import { FileOverlayPipTitle } from './components/file-overlay-pip-title/FileOverlayPipTitle';
-import { useFileOverlayPipDrag } from './hooks/useFileOverlayPipDrag';
 import { forwardFileOverlayPipWheel } from './utils/forwardFileOverlayPipWheel';
 import styles from './FileOverlayPip.module.css';
 
-/** Where the layer places picture-in-picture, and where a drag may take it. */
-export interface FileOverlayPipPlacement {
+interface FileOverlayPipProps {
 	/** Where picture-in-picture shows. */
 	readonly box: FileOverlayBox;
-	/** Keeps where a drag left picture-in-picture. */
-	readonly move: (position: FileOverlayPipPosition) => void;
-	/** What the overlay lies over, which bounds a drag. */
-	readonly regions: FileOverlayRegions;
-}
-
-interface FileOverlayPipProps extends FileOverlayPipPlacement {
 	/** The frame's content beneath the shield, which hears the wheel turned over it. */
 	readonly contentReference: RefObject<HTMLElement | null>;
 	/** The frame, which a drag moves. */
 	readonly frameReference: RefObject<HTMLElement | null>;
+	/** Keeps where a drag left picture-in-picture. */
+	readonly move: (position: FileOverlayPipPosition) => void;
+	/** What the overlay lies over, which bounds a drag. */
+	readonly regions: FileOverlayRegions;
 }
 
 /**
@@ -68,7 +67,14 @@ export function FileOverlayPip({
 	const returnFocus = useMemoizedFn(() => focusTerminal());
 	const shieldReference = useRef<HTMLButtonElement>(null);
 	const titleId = useId();
-	const drag = useFileOverlayPipDrag({ box, frameReference, move, regions });
+	const gesture = useFileOverlayPipGesture({ box, frameReference, regions });
+	const drag = useMemoizedFn((event: PointerEvent<HTMLButtonElement>) => {
+		gesture.follow(event, {
+			boxAt: moveFileOverlayPip,
+			keep: (current, landed) => move(fileOverlayPipPosition(current, landed)),
+			kind: 'move',
+		});
+	});
 	// The row hides and the content goes out of reach as picture-in-picture arrives.
 	useLayoutEffect(() => {
 		const frame = frameReference.current;
@@ -80,7 +86,7 @@ export function FileOverlayPip({
 		shield.focus({ preventScroll: true });
 	}, [focusRequest]);
 	const restore = useMemoizedFn(() => {
-		if (drag.moved()) return;
+		if (gesture.moved()) return;
 		dispatch({ type: 'pip-restored' });
 		// The shield goes as the overlay shows, so the active tab takes the keys.
 		focusRequest.ask();
@@ -101,7 +107,7 @@ export function FileOverlayPip({
 				className={styles['shield']}
 				type='button'
 				onClick={restore}
-				onPointerDown={drag.onPointerDown}
+				onPointerDown={drag}
 				onWheel={forwardWheel}
 				ref={shieldReference}
 			>

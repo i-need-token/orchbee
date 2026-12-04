@@ -8,9 +8,12 @@ const PIP_NARROWEST = 320;
 const PIP_WIDEST = 520;
 /** The largest share of a short terminal area's height it takes. */
 const PIP_HEIGHT_SHARE = 0.5;
-/** A terminal area too small for that still leaves it this much, unless the window is smaller. */
-const PIP_MINIMUM_WIDTH = 200;
-const PIP_MINIMUM_HEIGHT = 120;
+/**
+ * A terminal area too small for that still leaves it this much, and a resize never makes it smaller,
+ * unless the window is smaller.
+ */
+export const FILE_OVERLAY_PIP_MINIMUM_WIDTH = 200;
+export const FILE_OVERLAY_PIP_MINIMUM_HEIGHT = 120;
 /** How far inside the terminal area's bottom-right corner picture-in-picture first appears. */
 const PIP_INSET = 24;
 
@@ -34,6 +37,26 @@ export interface FileOverlayPipPosition {
 	/** From the 36px row's bottom, or the window's bottom, to picture-in-picture's nearer edge. */
 	readonly y: number;
 }
+
+/** The size a resize left picture-in-picture at, in whole pixels, which a smaller window cuts down. */
+export interface FileOverlayPipSize {
+	readonly height: number;
+	readonly width: number;
+}
+
+/** The sides and corners picture-in-picture is resized by. */
+export const FILE_OVERLAY_PIP_HANDLES = [
+	'top',
+	'right',
+	'bottom',
+	'left',
+	'top-left',
+	'top-right',
+	'bottom-right',
+	'bottom-left',
+] as const;
+
+export type FileOverlayPipHandle = (typeof FILE_OVERLAY_PIP_HANDLES)[number];
 
 function nearestCorner(fromLeft: boolean, fromTop: boolean): FileOverlayPipPosition['corner'] {
 	if (fromTop) return fromLeft ? 'top-left' : 'top-right';
@@ -63,10 +86,13 @@ function pipSize(
 	{ terminal }: FileOverlayRegions,
 	area: FileOverlayBox,
 ): Pick<FileOverlayBox, 'height' | 'width'> {
-	const widest = Math.min(area.width, Math.max(PIP_MINIMUM_WIDTH, terminal.width - 2 * PIP_INSET));
+	const widest = Math.min(
+		area.width,
+		Math.max(FILE_OVERLAY_PIP_MINIMUM_WIDTH, terminal.width - 2 * PIP_INSET),
+	);
 	const tallest = Math.min(
 		area.height,
-		Math.max(PIP_MINIMUM_HEIGHT, terminal.height * PIP_HEIGHT_SHARE),
+		Math.max(FILE_OVERLAY_PIP_MINIMUM_HEIGHT, terminal.height * PIP_HEIGHT_SHARE),
 	);
 	const width = Math.min(
 		Math.max(PIP_NARROWEST, Math.min(PIP_WIDEST, terminal.width * PIP_SHARE)),
@@ -79,18 +105,30 @@ function pipSize(
 	};
 }
 
+/** The smallest size a resize leaves picture-in-picture at in `area`. */
+function smallest(area: FileOverlayBox): FileOverlayPipSize {
+	return {
+		height: Math.min(FILE_OVERLAY_PIP_MINIMUM_HEIGHT, area.height),
+		width: Math.min(FILE_OVERLAY_PIP_MINIMUM_WIDTH, area.width),
+	};
+}
+
 /**
  * Picture-in-picture's box: where its position puts it, or before a drag has moved it at the terminal
- * area's bottom-right corner, 24 px inside. It stays inside the window below the 36px row, at one size
- * that the window decides.
+ * area's bottom-right corner, 24 px inside. It stays inside the window below the 36px row, at the size
+ * a resize left it, or before one at the size the window decides.
  */
 export function fileOverlayPipBox(
 	regions: FileOverlayRegions,
 	position: FileOverlayPipPosition | null,
+	size: FileOverlayPipSize | null,
 ): FileOverlayBox {
 	const area = pipArea(regions);
 	const { terminal } = regions;
-	const { height, width } = pipSize(regions, area);
+	const least = smallest(area);
+	const chosen = size ?? pipSize(regions, area);
+	const height = Math.min(Math.max(chosen.height, least.height), area.height);
+	const width = Math.min(Math.max(chosen.width, least.width), area.width);
 	if (position === null) {
 		return within(area, {
 			height,
@@ -121,6 +159,45 @@ export function moveFileOverlayPip(
 		left: origin.left + deltaX,
 		top: origin.top + deltaY,
 	});
+}
+
+/**
+ * Picture-in-picture resized from `origin` by the pointer's travel on one of its sides or corners: the
+ * sides that handle grabs follow the pointer, the others stay, and it stays inside the window below
+ * the 36px row, no smaller than 200 × 120 px.
+ */
+export function resizeFileOverlayPip(
+	regions: FileOverlayRegions,
+	origin: FileOverlayBox,
+	handle: FileOverlayPipHandle,
+	deltaX: number,
+	deltaY: number,
+): FileOverlayBox {
+	const area = pipArea(regions);
+	const least = smallest(area);
+	const sides = handle.split('-');
+	let left = origin.left;
+	let top = origin.top;
+	let right = origin.left + origin.width;
+	let bottom = origin.top + origin.height;
+	if (sides.includes('left')) {
+		left = Math.max(area.left, Math.min(left + deltaX, right - least.width));
+	}
+	if (sides.includes('right')) {
+		right = Math.min(area.left + area.width, Math.max(right + deltaX, left + least.width));
+	}
+	if (sides.includes('top')) {
+		top = Math.max(area.top, Math.min(top + deltaY, bottom - least.height));
+	}
+	if (sides.includes('bottom')) {
+		bottom = Math.min(area.top + area.height, Math.max(bottom + deltaY, top + least.height));
+	}
+	return { height: bottom - top, left, top, width: right - left };
+}
+
+/** The size that keeps picture-in-picture as large as `box`, in whole pixels. */
+export function fileOverlayPipSize(box: FileOverlayBox): FileOverlayPipSize {
+	return { height: Math.round(box.height), width: Math.round(box.width) };
 }
 
 /** The position that puts picture-in-picture where `box` is, kept from the corner nearest its center. */

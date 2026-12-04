@@ -1,0 +1,101 @@
+/* Picture-in-picture's sides and corners lie on its border, above the frame. Each reaches 6 px out
+   over what lies beneath. A side runs between the corners and reaches 2 px in, over the border, so
+   that it takes no press from the title's controls; a corner reaches 4 px in, over the rounded
+   corner. Where picture-in-picture meets the edge of the window below the 36px row, the sides and
+   corners there move inside it, so that each keeps its whole reach and none lies over the row. */
+.edge {
+	position: absolute;
+	pointer-events: auto;
+	touch-action: none;
+}
+
+.edge:is([data-edge='top'], [data-edge='bottom']) {
+	left: calc(var(--ob-comp-file-overlay-pip-inline-start) + var(--ob-ref-space-1));
+	width: calc(var(--ob-comp-file-overlay-pip-inline-size) - 2 * var(--ob-ref-space-1));
+	height: calc(var(--ob-ref-space-1-5) + var(--ob-ref-space-0-5));
+}
+
+.edge:is([data-edge='left'], [data-edge='right']) {
+	top: calc(var(--ob-comp-file-overlay-pip-block-start) + var(--ob-ref-space-1));
+	width: calc(var(--ob-ref-space-1-5) + var(--ob-ref-space-0-5));
+	height: calc(var(--ob-comp-file-overlay-pip-block-size) - 2 * var(--ob-ref-space-1));
+}
+
+.edge:is(
+	[data-edge='top-left'],
+	[data-edge='top-right'],
+	[data-edge='bottom-right'],
+	[data-edge='bottom-left']
+) {
+	width: calc(var(--ob-ref-space-1-5) + var(--ob-ref-space-1));
+	height: calc(var(--ob-ref-space-1-5) + var(--ob-ref-space-1));
+}
+
+/* The window below the 36px row spans the cover's height and the layer's width. */
+.edge:is([data-edge='top'], [data-edge='top-left'], [data-edge='top-right']) {
+	top: max(
+		var(--ob-comp-file-overlay-pip-block-start) - var(--ob-ref-space-1-5),
+		var(--ob-comp-file-overlay-cover-block-start)
+	);
+}
+
+.edge[data-edge='bottom'] {
+	top: min(
+		var(--ob-comp-file-overlay-pip-block-start) + var(--ob-comp-file-overlay-pip-block-size) -
+			var(--ob-ref-space-0-5),
+		var(--ob-comp-file-overlay-cover-block-start) + var(--ob-comp-file-overlay-cover-block-size) -
+			var(--ob-ref-space-1-5) - var(--ob-ref-space-0-5)
+	);
+}
+
+.edge:is([data-edge='bottom-left'], [data-edge='bottom-right']) {
+	top: min(
+		var(--ob-comp-file-overlay-pip-block-start) + var(--ob-comp-file-overlay-pip-block-size) -
+			var(--ob-ref-space-1),
+		var(--ob-comp-file-overlay-cover-block-start) + var(--ob-comp-file-overlay-cover-block-size) -
+			var(--ob-ref-space-1-5) - var(--ob-ref-space-1)
+	);
+}
+
+.edge:is([data-edge='left'], [data-edge='top-left'], [data-edge='bottom-left']) {
+	left: max(var(--ob-comp-file-overlay-pip-inline-start) - var(--ob-ref-space-1-5), 0%);
+}
+
+.edge[data-edge='right'] {
+	left: min(
+		var(--ob-comp-file-overlay-pip-inline-start) + var(--ob-comp-file-overlay-pip-inline-size) -
+			var(--ob-ref-space-0-5),
+		100% - var(--ob-ref-space-1-5) - var(--ob-ref-space-0-5)
+	);
+}
+
+.edge:is([data-edge='top-right'], [data-edge='bottom-right']) {
+	left: min(
+		var(--ob-comp-file-overlay-pip-inline-start) + var(--ob-comp-file-overlay-pip-inline-size) -
+			var(--ob-ref-space-1),
+		100% - var(--ob-ref-space-1-5) - var(--ob-ref-space-1)
+	);
+}
+
+/* While a side or corner is held, its resize pointer shows wherever the pointer goes. */
+.shield {
+	position: absolute;
+	inset: 0;
+	pointer-events: auto;
+}
+
+:is(.edge, .shield):is([data-edge='top'], [data-edge='bottom']) {
+	cursor: ns-resize;
+}
+
+:is(.edge, .shield):is([data-edge='left'], [data-edge='right']) {
+	cursor: ew-resize;
+}
+
+:is(.edge, .shield):is([data-edge='top-left'], [data-edge='bottom-right']) {
+	cursor: nwse-resize;
+}
+
+:is(.edge, .shield):is([data-edge='top-right'], [data-edge='bottom-left']) {
+	cursor: nesw-resize;
+}

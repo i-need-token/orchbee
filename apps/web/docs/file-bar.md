@@ -252,23 +252,23 @@ is 4 ms.
 Each key is declared, validated and bounded in its module's `*-storage.ts`, under
 [browser storage](../../../docs/frontend/browser-storage.md).
 
-| Key                                                                            | Owner                      | Kept for                                                            |
-| ------------------------------------------------------------------------------ | -------------------------- | ------------------------------------------------------------------- |
-| `orchbee:file-bar:{layout,explorer-sections}:v1`                               | `file-bar/`                | The device                                                          |
-| `orchbee:file-bar:ignored-watch-limits:v1`                                     | `workbench/file-bar-host/` | Each Workspace                                                      |
-| `orchbee:file-explorer:expanded-folders:v1`                                    | `file-explorer/`           | Each Workspace, by absolute path, so a root that returns finds them |
-| `orchbee:file-overlay:{tabs,tab-positions}:v1`                                 | `file-overlay/`            | Each Workspace                                                      |
-| `orchbee:file-overlay:{pip-position,diff-view,preview-tabs,breadcrumbs}:v1`    | `file-overlay/`            | The device                                                          |
-| `orchbee:code-editor:find-history:v1`                                          | `code-editor/`             | Each Workspace                                                      |
-| `orchbee:code-editor:display:v1`                                               | `code-editor/`             | The device                                                          |
-| `orchbee:file-search:{search-view,quick-open-history}:v1`                      | `file-search/`             | Each Workspace                                                      |
-| `orchbee:file-timeline:excluded-sources:v1`                                    | `file-timeline/`           | The device                                                          |
-| `orchbee:source-control:view-state:v1`                                         | `source-control/`          | Each Workspace, except sections and selection mode                  |
-| `orchbee:source-control:commit-inputs:v1`                                      | `source-control/`          | Each repository of a Workspace                                      |
-| `orchbee:source-control:{autofetch,branch-publish,rebased-branch}-question:v1` | `source-control/`          | The device                                                          |
-| `orchbee:source-control:{legacy,windows}-git-warning:v1`                       | `source-control/`          | The device                                                          |
-| `orchbee:file-saves:conflict-help:v1`                                          | `workbench/file-bar-host/` | The device                                                          |
-| `orchbee:file-saves:hidden-dot-files:v1`                                       | `workbench/file-bar-host/` | Each Workspace                                                      |
+| Key                                                                                  | Owner                      | Kept for                                                            |
+| ------------------------------------------------------------------------------------ | -------------------------- | ------------------------------------------------------------------- |
+| `orchbee:file-bar:{layout,explorer-sections}:v1`                                     | `file-bar/`                | The device                                                          |
+| `orchbee:file-bar:ignored-watch-limits:v1`                                           | `workbench/file-bar-host/` | Each Workspace                                                      |
+| `orchbee:file-explorer:expanded-folders:v1`                                          | `file-explorer/`           | Each Workspace, by absolute path, so a root that returns finds them |
+| `orchbee:file-overlay:{tabs,tab-positions}:v1`                                       | `file-overlay/`            | Each Workspace                                                      |
+| `orchbee:file-overlay:{pip-position,pip-size,diff-view,preview-tabs,breadcrumbs}:v1` | `file-overlay/`            | The device                                                          |
+| `orchbee:code-editor:find-history:v1`                                                | `code-editor/`             | Each Workspace                                                      |
+| `orchbee:code-editor:display:v1`                                                     | `code-editor/`             | The device                                                          |
+| `orchbee:file-search:{search-view,quick-open-history}:v1`                            | `file-search/`             | Each Workspace                                                      |
+| `orchbee:file-timeline:excluded-sources:v1`                                          | `file-timeline/`           | The device                                                          |
+| `orchbee:source-control:view-state:v1`                                               | `source-control/`          | Each Workspace, except sections and selection mode                  |
+| `orchbee:source-control:commit-inputs:v1`                                            | `source-control/`          | Each repository of a Workspace                                      |
+| `orchbee:source-control:{autofetch,branch-publish,rebased-branch}-question:v1`       | `source-control/`          | The device                                                          |
+| `orchbee:source-control:{legacy,windows}-git-warning:v1`                             | `source-control/`          | The device                                                          |
+| `orchbee:file-saves:conflict-help:v1`                                                | `workbench/file-bar-host/` | The device                                                          |
+| `orchbee:file-saves:hidden-dot-files:v1`                                             | `workbench/file-bar-host/` | Each Workspace                                                      |
 
 They may live there because they hold only how the person arranged the window, the paths of files
 they opened, and what they typed into search and commit boxes, never a file's text, a search's results

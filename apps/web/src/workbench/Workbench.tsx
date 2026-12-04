@@ -1108,11 +1108,13 @@ export function Workbench({
 						gitDecorations={fileBarGitSession?.decorations ?? null}
 						movePip={fileOverlayHost.movePip}
 						pipPosition={fileOverlayHost.pipPosition}
+						pipSize={fileOverlayHost.pipSize}
 						platform={fileOverlayHost.platform}
 						ref={fileOverlayHost.reference}
 						regions={fileOverlayHost.regions}
 						renderBlame={fileBarView.renderBlame}
 						replacePreviews={fileBarView.replacePreviews(fileOverlayHost.workspaceId)}
+						resizePip={fileOverlayHost.resizePip}
 						returnFocus={fileOverlayHost.returnFocus}
 						scrimDrop={fileOverlayHost.scrimDrop}
 						shortcutLabels={fileOverlayHost.shortcutLabels}

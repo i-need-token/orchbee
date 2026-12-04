@@ -6,14 +6,18 @@ import {
 	useWorkbenchKeyboardScope,
 	type WorkbenchKeyboardScope,
 } from '../../../../../../workbench-keyboard-scopes';
+import type {
+	FileOverlayBox,
+	FileOverlayPipPosition,
+	FileOverlayPipSize,
+	FileOverlayRegions,
+} from '../../../../../model';
 import { useFileOverlayHostStore } from '../../contexts/file-overlay-host-store';
 import type { FileOverlayFrameDrop } from '../../../../file-overlay-contract';
 import { FileBreadcrumbs } from './components/file-breadcrumbs/FileBreadcrumbs';
 import { FileOverlayInfoRow } from './components/file-overlay-info-row/FileOverlayInfoRow';
-import {
-	FileOverlayPip,
-	type FileOverlayPipPlacement,
-} from './components/file-overlay-pip/FileOverlayPip';
+import { FileOverlayPip } from './components/file-overlay-pip/FileOverlayPip';
+import { FileOverlayPipEdges } from './components/file-overlay-pip-edges/FileOverlayPipEdges';
 import { FileOverlayTitleActions } from './components/file-overlay-title-actions/FileOverlayTitleActions';
 import { FileTabContent } from './components/file-tab-content/FileTabContent';
 import { FileTabRow } from './components/file-tab-row/FileTabRow';
@@ -27,6 +31,18 @@ import styles from './FileOverlayFrame.module.css';
 
 /** Focus anywhere in the frame reaches the overlay's keys, then the File Bar's. */
 const FILE_OVERLAY_KEYBOARD_SCOPE: WorkbenchKeyboardScope = { kind: 'file-overlay' };
+
+/** Where the layer places picture-in-picture, and where a drag may take it. */
+interface FileOverlayPipPlacement {
+	/** Where picture-in-picture shows. */
+	readonly box: FileOverlayBox;
+	/** Keeps where a drag left picture-in-picture. */
+	readonly move: (position: FileOverlayPipPosition) => void;
+	/** What the overlay lies over, which bounds a drag. */
+	readonly regions: FileOverlayRegions;
+	/** Keeps where and how large a resize left picture-in-picture. */
+	readonly resize: (position: FileOverlayPipPosition, size: FileOverlayPipSize) => void;
+}
 
 interface FileOverlayFrameProps {
 	/** Takes the files dropped on the frame. */
@@ -68,46 +84,62 @@ export function FileOverlayFrame({ drop, pip }: FileOverlayFrameProps): ReactNod
 		state.tabs.tabs.findIndex((tab) => tab.id === state.tabs.activeId),
 	);
 	return (
-		<section
-			aria-label={intl.formatMessage(fileOverlayMessages.label)}
-			className={styles['root']}
-			data-drop-target={lit || undefined}
-			data-pip={pip === null ? undefined : ''}
-			data-slot='file-overlay-frame'
-			ref={attachRoot}
-			// A press where nothing takes focus keeps it in the open overlay rather than letting the
-			// covered terminal take it; picture-in-picture's controls take their own.
-			tabIndex={pip === null ? -1 : undefined}
-			onKeyDown={escape}
-		>
-			<FileOverlayFrameStoreProvider>
-				<div className={styles['row']} data-slot='file-overlay-row' hidden={pip !== null}>
-					<FileTabRow dropEdge={edge} idPrefix={idPrefix} panelId={panelId} shown={pip === null} />
-					<FileOverlayTitleActions />
-				</div>
-				<FileBreadcrumbs shown={pip === null} />
-				<div
-					aria-labelledby={activeIndex < 0 ? undefined : fileTabDomId(idPrefix, activeIndex)}
-					className={styles['content']}
-					data-slot='file-overlay-content'
-					id={panelId}
-					inert={pip !== null}
-					ref={contentReference}
-					role='tabpanel'
-				>
-					<FileTabContent />
-				</div>
-				<FileOverlayInfoRow shown={pip === null} />
-			</FileOverlayFrameStoreProvider>
+		<>
+			<section
+				aria-label={intl.formatMessage(fileOverlayMessages.label)}
+				className={styles['root']}
+				data-drop-target={lit || undefined}
+				data-pip={pip === null ? undefined : ''}
+				data-slot='file-overlay-frame'
+				ref={attachRoot}
+				// A press where nothing takes focus keeps it in the open overlay rather than letting the
+				// covered terminal take it; picture-in-picture's controls take their own.
+				tabIndex={pip === null ? -1 : undefined}
+				onKeyDown={escape}
+			>
+				<FileOverlayFrameStoreProvider>
+					<div className={styles['row']} data-slot='file-overlay-row' hidden={pip !== null}>
+						<FileTabRow
+							dropEdge={edge}
+							idPrefix={idPrefix}
+							panelId={panelId}
+							shown={pip === null}
+						/>
+						<FileOverlayTitleActions />
+					</div>
+					<FileBreadcrumbs shown={pip === null} />
+					<div
+						aria-labelledby={activeIndex < 0 ? undefined : fileTabDomId(idPrefix, activeIndex)}
+						className={styles['content']}
+						data-slot='file-overlay-content'
+						id={panelId}
+						inert={pip !== null}
+						ref={contentReference}
+						role='tabpanel'
+					>
+						<FileTabContent />
+					</div>
+					<FileOverlayInfoRow shown={pip === null} />
+				</FileOverlayFrameStoreProvider>
+				{pip === null ? null : (
+					<FileOverlayPip
+						box={pip.box}
+						contentReference={contentReference}
+						frameReference={rootReference}
+						move={pip.move}
+						regions={pip.regions}
+					/>
+				)}
+			</section>
+			{/* Its sides and corners lie over its border, which the frame would clip. */}
 			{pip === null ? null : (
-				<FileOverlayPip
+				<FileOverlayPipEdges
 					box={pip.box}
-					contentReference={contentReference}
 					frameReference={rootReference}
-					move={pip.move}
 					regions={pip.regions}
+					resize={pip.resize}
 				/>
 			)}
-		</section>
+		</>
 	);
 }

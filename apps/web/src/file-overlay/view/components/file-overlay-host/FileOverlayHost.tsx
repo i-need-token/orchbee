@@ -8,7 +8,12 @@ import {
 } from 'react';
 
 import type { PointerDropTarget } from '../../../../pointer-drag';
-import { fileOverlayCover, fileOverlayPipBox, type FileOverlayPipPosition } from '../../../model';
+import {
+	fileOverlayCover,
+	fileOverlayPipBox,
+	type FileOverlayPipPosition,
+	type FileOverlayPipSize,
+} from '../../../model';
 import type { FileOverlayHostProps, FileOverlayRegionElements } from '../../file-overlay-contract';
 import { FileOverlayCloseDialog } from './components/file-overlay-close-dialog/FileOverlayCloseDialog';
 import { FileOverlayEdge } from './components/file-overlay-edge/FileOverlayEdge';
@@ -45,11 +50,13 @@ export function FileOverlayHost({
 	gitDecorations,
 	movePip,
 	pipPosition,
+	pipSize,
 	platform,
 	ref,
 	regions,
 	renderBlame,
 	replacePreviews,
+	resizePip,
 	returnFocus,
 	scrimDrop,
 	shortcutLabels,
@@ -92,7 +99,9 @@ export function FileOverlayHost({
 				frameDrop={frameDrop}
 				movePip={movePip}
 				pipPosition={pipPosition}
+				pipSize={pipSize}
 				regions={regions}
+				resizePip={resizePip}
 				scrimDrop={scrimDrop}
 				sidebarDocked={sidebarDocked}
 				underFileBar={underFileBar}
@@ -107,7 +116,9 @@ interface FileOverlayLayerProps {
 	readonly frameDrop: FileOverlayHostProps['frameDrop'];
 	readonly movePip: (position: FileOverlayPipPosition) => void;
 	readonly pipPosition: FileOverlayPipPosition | null;
+	readonly pipSize: FileOverlayPipSize | null;
 	readonly regions: FileOverlayRegionElements;
+	readonly resizePip: (position: FileOverlayPipPosition, size: FileOverlayPipSize) => void;
 	readonly scrimDrop: PointerDropTarget | null;
 	readonly sidebarDocked: boolean;
 	readonly underFileBar: boolean;
@@ -128,7 +139,9 @@ function FileOverlayLayer({
 	frameDrop,
 	movePip,
 	pipPosition,
+	pipSize,
 	regions,
+	resizePip,
 	scrimDrop,
 	sidebarDocked,
 	underFileBar,
@@ -157,8 +170,9 @@ function FileOverlayLayer({
 	});
 	if (!shown || measured === null) return null;
 	const cover = fileOverlayCover(measured, tier);
-	const pipBox = fileOverlayPipBox(measured, pipPosition);
-	const pip = kind === 'pip' ? { box: pipBox, move: movePip, regions: measured } : null;
+	const pipBox = fileOverlayPipBox(measured, pipPosition, pipSize);
+	const pip =
+		kind === 'pip' ? { box: pipBox, move: movePip, regions: measured, resize: resizePip } : null;
 	// Which side of the overlay picture-in-picture is on, which motion between them follows.
 	const side = (start: number, size: number, coverStart: number, coverSize: number): number =>
 		Math.sign(start + size / 2 - (coverStart + coverSize / 2));

@@ -21,9 +21,11 @@ import {
 	loadFileOverlay,
 	readFileOverlayDiffView,
 	readFileOverlayPipPosition,
+	readFileOverlayPipSize,
 	unsavedListedTabs,
 	writeFileOverlayDiffView,
 	writeFileOverlayPipPosition,
+	writeFileOverlayPipSize,
 	type FileChangeSide,
 	type FileOverlayChanges,
 	type FileOverlayCommandSource,
@@ -36,6 +38,7 @@ import {
 	type FileOverlayModule,
 	type FileOverlayOpenFile,
 	type FileOverlayPipPosition,
+	type FileOverlayPipSize,
 	type FileOverlayPipStorage,
 	type FileOverlayRegionElements,
 	type FileOverlayShortcutLabels,
@@ -178,10 +181,12 @@ interface WorkbenchFileOverlayHost {
 	readonly frameDrop: FileOverlayFrameDrop | null;
 	readonly movePip: (position: FileOverlayPipPosition) => void;
 	readonly pipPosition: FileOverlayPipPosition | null;
+	readonly pipSize: FileOverlayPipSize | null;
 	readonly platform: WorkbenchShortcutPlatform;
 	/** Receives how the Workbench gives the overlay the keys. */
 	readonly reference: React.RefCallback<FileOverlayHandle>;
 	readonly regions: FileOverlayRegionElements;
+	readonly resizePip: (position: FileOverlayPipPosition, size: FileOverlayPipSize) => void;
 	readonly returnFocus: () => void;
 	readonly scrimDrop: PointerDropTarget | null;
 	readonly shortcutLabels: FileOverlayShortcutLabels;
@@ -364,13 +369,23 @@ export function useWorkbenchFileOverlay({
 	const [registry] = React.useState(
 		() => new FileOverlayRegistry(leftExpandOffered, recordStorage),
 	);
-	// Every Workspace's picture-in-picture shows where a drag last left one.
+	// Every Workspace's picture-in-picture shows where a drag last left one, as large as a resize
+	// last left one.
 	const [pipPosition, setPipPosition] = React.useState<FileOverlayPipPosition | null>(() =>
 		readFileOverlayPipPosition(storage),
+	);
+	const [pipSize, setPipSize] = React.useState<FileOverlayPipSize | null>(() =>
+		readFileOverlayPipSize(storage),
 	);
 	const movePip = useMemoizedFn((position: FileOverlayPipPosition) => {
 		setPipPosition(position);
 		writeFileOverlayPipPosition(storage, position);
+	});
+	const resizePip = useMemoizedFn((position: FileOverlayPipPosition, size: FileOverlayPipSize) => {
+		setPipPosition(position);
+		setPipSize(size);
+		writeFileOverlayPipPosition(storage, position);
+		writeFileOverlayPipSize(storage, size);
 	});
 	// Every Workspace's diffs show as the person last chose.
 	const [diffView, setDiffView] = React.useState<FileOverlayDiffView>(() =>
@@ -891,9 +906,11 @@ export function useWorkbenchFileOverlay({
 					frameDrop,
 					movePip,
 					pipPosition,
+					pipSize,
 					platform: shortcutPlatform,
 					reference: attachOverlay,
 					regions,
+					resizePip,
 					returnFocus,
 					scrimDrop,
 					shortcutLabels,
