@@ -177,7 +177,9 @@ impl WorkbenchClientUi {
     }
 
     /// One preflight precedes every cancellation. Pending operations keep their owners/receipts.
-    /// Any pending refresh refuses; the controller waits out a background read before calling.
+    /// Any pending refresh refuses; the controller waits out a background read before calling. A
+    /// selection without attachment is settled, not busy, when it never attaches: an empty member
+    /// or a terminal its machine stopped.
     pub(in crate::workbench_client) fn dismiss_focus_modes(
         &mut self,
         command: &ClientViewControl,
@@ -190,7 +192,7 @@ impl WorkbenchClientUi {
                 state.phase_kind(),
                 super::ClientPhaseKind::Ready | super::ClientPhaseKind::Empty
             ) && !(state.phase_kind() == super::ClientPhaseKind::SelectedWithoutAttachment
-                && state.selected_is_unbound())
+                && (state.selected_is_unbound() || state.focus_machine_stopped()))
             || state.pending_refresh_generation().is_some()
             || state.mutation_in_progress()
             || (state.mutation_blocks_structure() && setup.is_none())
@@ -583,7 +585,10 @@ impl WorkbenchClientUi {
         {
             // A context/Tab can be Ready before its sibling viewers converge.
             // Wait for the existing setup owner, never mint a second attachment.
-            if !state.panel_viewer_live(panel_id) && !state.panel_is_unbound(panel_id) {
+            if !state.panel_viewer_live(panel_id)
+                && !state.panel_is_unbound(panel_id)
+                && !state.panel_machine_stopped(panel_id)
+            {
                 return if state
                     .pane_by_panel(panel_id)
                     .is_some_and(|pane| !pane.attachable() || pane.fault().is_some())

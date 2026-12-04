@@ -169,8 +169,8 @@ focus at enqueue time; resize and polls admit every exact non-departing incarnat
 desired set. Every same-Tab focus move republishes the focus pane, including the move a close
 settlement makes when a stopped close shows its Panel again, so input reaches the focus the Client
 draws. A focus move onto an unbound member, such as a held restore, keeps that set, which
-never names the member: input then has no pane to reach while the siblings keep polling and
-resizing. The state owner requests sizes only for attached controlling panes in the visible
+never names the member, and a move onto a terminal its machine stopped keeps it as well: input
+then has no pane to reach while the siblings keep polling and resizing. The state owner requests sizes only for attached controlling panes in the visible
 set: all unmaximized leaves, or the focused leaf under maximization. Read-only and hidden panes do not resize. An admitted command keeps the `PaneRef` it captured at enqueue — dispatch fences on
 that exact reference and does not re-check focus, so accepted input still lands on its original
 pane after a focus move and never migrates to the newly focused pane. A requested Workspace or
@@ -312,7 +312,10 @@ and shows `{label} · Stopped by {machine}` with the saved machine's name, or
 top rows: the machine reclaimed these terminals, the programs in them ended, and a new terminal on
 the machine borrows it again. The status line shows the state while its Panel has the focus. Keys
 typed there are dropped without a notice and never sent, and nothing re-attaches it or starts it
-again, whatever the machine does later. Closing its Tab, Panel or Workspace does not ask, since
+again, whatever the machine does later. The focus moves onto it and away from it as with any other
+Panel, by key, by click or from the command line, and while it has the focus the other terminals of
+its Tab, one split there later included, attach and draw as under any other focus. Closing its Tab,
+Panel or Workspace does not ask, since
 nothing runs there. A terminal that ended on its own, a held restore and a failed launch show what
 they showed before, and the Session's own state, when it is not serving, speaks over the stop.
 

@@ -2641,8 +2641,9 @@ impl PointerState {
         }
         // Local focus is a read-side operation. An attached ReadOnly leaf
         // can therefore become the exact focus for selection even though it
-        // can never accept application input.
-        if !leaf.attached {
+        // can never accept application input. A terminal its machine stopped
+        // holds no viewer but takes the focus all the same.
+        if !leaf.attached && !leaf.stopped {
             return PointerOutcome::Ignored;
         }
         // Focus the pane before anything reaches it. The panel identity is
@@ -2655,8 +2656,9 @@ impl PointerState {
         if let Some(disposition) = disposition {
             view.commit_pointer(disposition);
         }
-        if !inside_content {
-            // Title-row presses focus and stop — the pane sees nothing.
+        if !inside_content || leaf.stopped {
+            // Title-row presses focus and stop — the pane sees nothing, and
+            // nothing runs in a stopped terminal to see one.
             return PointerOutcome::RegionsChanged;
         }
         // Adjudicate against a fresh probe: the local transition installs

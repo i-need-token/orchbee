@@ -141,9 +141,10 @@ struct RowFacts {
     /// Whether Last Panel has an earlier Panel to return to; `None` until focus settles, when only
     /// the attempt can tell.
     last_panel: Option<bool>,
-    /// The addressed terminal is the focused one, whose viewer was lost and waits to reattach,
-    /// so Clear terminal and Copy mode, which need its attachment, refuse. A launch failure is
-    /// left out: Copy mode then shows the failure, and the status line names it instead.
+    /// The addressed terminal is the focused one, whose viewer was lost and waits to reattach or
+    /// whose machine stopped it, so Clear terminal and Copy mode, which need its attachment,
+    /// refuse. A launch failure is left out: Copy mode then shows the failure, and the status line
+    /// names it instead.
     disconnected: bool,
     /// Find in terminal would open on the addressed Panel: the same terminal rule its shortcut
     /// applies.
@@ -1751,7 +1752,8 @@ impl WorkbenchClientUi {
 
     fn row_facts(&self, target: &Target) -> RowFacts {
         let disconnected = self.state.as_ref().is_some_and(|state| {
-            state.phase_kind() == ClientPhaseKind::RetryableAttachUnavailable
+            (state.phase_kind() == ClientPhaseKind::RetryableAttachUnavailable
+                || self.focused_machine_stopped())
                 && state.focus_pane_ref().is_some_and(|focused| match target {
                     Target::Global => true,
                     Target::Pane { pane, .. } => *pane == focused,

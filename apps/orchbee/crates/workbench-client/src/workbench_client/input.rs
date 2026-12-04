@@ -190,6 +190,9 @@ pub struct PointerPane {
     /// so an attached local focus settles immediately rather than waiting
     /// on a newer sequence.
     pub(crate) frame_available: bool,
+    /// A machine stopped this incarnation's terminal for good: it holds no
+    /// viewer, yet a press focuses it, and nothing reaches it.
+    pub(crate) stopped: bool,
 }
 
 /// The session facts a pointer event resolves against, probed fresh per
@@ -576,6 +579,7 @@ pub struct PointerPaneFixture {
     pub attached: bool,
     pub controlling: Option<bool>,
     pub frame_available: bool,
+    pub stopped: bool,
 }
 
 #[cfg(any(test, feature = "test-support"))]
@@ -586,12 +590,14 @@ impl From<PointerPaneFixture> for PointerPane {
             attached,
             controlling,
             frame_available,
+            stopped,
         } = fixture;
         Self {
             record,
             attached,
             controlling,
             frame_available,
+            stopped,
         }
     }
 }

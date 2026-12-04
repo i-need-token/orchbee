@@ -33,12 +33,15 @@ enum StableAnchor {
         projections: Box<[RetainedProjection]>,
         observed_geometry: Geometry,
     },
-    /// A focused pane whose viewer was lost while live siblings keep the anchor: the siblings'
-    /// projections restore as an unbound selection's do, with the selection still retryable.
-    Lost {
+    /// A focused pane without its own viewer while live siblings keep the anchor: the siblings'
+    /// projections restore as an unbound selection's do, beside the selection's own record and
+    /// in the phase it left, retryable after a lost viewer or not when the focus never attaches,
+    /// as a terminal its machine stopped.
+    Viewerless {
         selected: SelectedTab,
         projections: Box<[RetainedProjection]>,
         observed_geometry: Geometry,
+        retryable: bool,
     },
     Selected(SelectedTab),
     Retryable(SelectedTab),
@@ -107,7 +110,7 @@ impl StableAnchor {
         match self {
             Self::Ready { projections, .. }
             | Self::Unbound { projections, .. }
-            | Self::Lost { projections, .. } => projections,
+            | Self::Viewerless { projections, .. } => projections,
             Self::Selected(_) | Self::Retryable(_) => &[],
         }
     }
@@ -116,7 +119,7 @@ impl StableAnchor {
         match self {
             Self::Ready { projections, .. }
             | Self::Unbound { projections, .. }
-            | Self::Lost { projections, .. } => projections,
+            | Self::Viewerless { projections, .. } => projections,
             Self::Selected(_) | Self::Retryable(_) => &mut [],
         }
     }
@@ -125,7 +128,7 @@ impl StableAnchor {
         match self {
             Self::Ready { ready, .. } => ready.selected(),
             Self::Unbound { selected, .. }
-            | Self::Lost { selected, .. }
+            | Self::Viewerless { selected, .. }
             | Self::Selected(selected)
             | Self::Retryable(selected) => selected,
         }
@@ -243,7 +246,8 @@ impl PreparedSwitchPark<'_> {
 
     /// Returns to the origin without a viewer. The focus record is revived, or freshly minted
     /// when the cleanup dropped it; the origin's other records stay departing until an
-    /// observation revives them. A definite attach fault is kept.
+    /// observation revives them. A definite attach fault is kept, and a terminal its machine
+    /// stopped is selected without attachment, since it never attaches again.
     pub(crate) fn commit(self) {
         let state = self.state;
         let origin = self.origin;
@@ -260,7 +264,9 @@ impl PreparedSwitchPark<'_> {
         }
         state.install_unattached_pane(&origin);
         let attachable = match state.pane_record_mut(&origin.key) {
-            Some(record) if record.attachable() => {
+            Some(record)
+                if record.attachable() && record.fault != Some(PaneFault::MachineStopped) =>
+            {
                 if matches!(
                     record.fault,
                     None | Some(PaneFault::ControlLost | PaneFault::ViewerLost)
@@ -335,16 +341,27 @@ impl WorkbenchClientState {
                     observed_geometry: self.latest_geometry,
                 })
             }
+            ClientPhase::SelectedWithoutAttachment(selected)
+                if self.attached_sibling(selected).is_some() =>
+            {
+                Some(StableAnchor::Viewerless {
+                    selected: selected.clone(),
+                    projections: self.capture_anchor_projections(selected, true)?,
+                    observed_geometry: self.latest_geometry,
+                    retryable: false,
+                })
+            }
             ClientPhase::SelectedWithoutAttachment(selected) => {
                 Some(StableAnchor::Selected(selected.clone()))
             }
             ClientPhase::RetryableAttachUnavailable(selected)
                 if self.attached_sibling(selected).is_some() =>
             {
-                Some(StableAnchor::Lost {
+                Some(StableAnchor::Viewerless {
                     selected: selected.clone(),
                     projections: self.capture_anchor_projections(selected, true)?,
                     observed_geometry: self.latest_geometry,
+                    retryable: true,
                 })
             }
             ClientPhase::RetryableAttachUnavailable(selected) => {
@@ -632,7 +649,7 @@ impl WorkbenchClientState {
                     observed_geometry,
                     ..
                 }
-                | StableAnchor::Lost {
+                | StableAnchor::Viewerless {
                     projections,
                     observed_geometry,
                     ..
@@ -671,14 +688,23 @@ impl WorkbenchClientState {
         };
         let phase = match anchor {
             StableAnchor::Ready { ready, .. } => ClientPhase::Ready(ready.clone()),
-            StableAnchor::Unbound { selected, .. } | StableAnchor::Selected(selected) => {
-                ClientPhase::SelectedWithoutAttachment(selected.clone())
+            StableAnchor::Unbound { selected, .. }
+            | StableAnchor::Selected(selected)
+            | StableAnchor::Viewerless {
+                selected,
+                retryable: false,
+                ..
+            } => ClientPhase::SelectedWithoutAttachment(selected.clone()),
+            StableAnchor::Viewerless {
+                selected,
+                retryable: true,
+                ..
             }
-            StableAnchor::Lost { selected, .. } | StableAnchor::Retryable(selected) => {
+            | StableAnchor::Retryable(selected) => {
                 ClientPhase::RetryableAttachUnavailable(selected.clone())
             }
         };
-        let revives_selected = matches!(anchor, StableAnchor::Lost { .. });
+        let revives_selected = matches!(anchor, StableAnchor::Viewerless { .. });
         let projections = anchor.projections().into();
         Ok(PreparedSwitchRestore {
             state: self,

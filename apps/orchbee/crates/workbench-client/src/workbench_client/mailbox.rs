@@ -3599,14 +3599,20 @@ impl CommandMailbox {
         if key.anchor() == current.anchor() {
             // Local panel focus move inside one epoch: a live viewer must be an
             // admitted pane incarnation, and an unbound member, which owns no
-            // incarnation, must not be one.
+            // incarnation, must not be one. A terminal its machine stopped holds
+            // no viewer either way.
             let admitted = match &state.desired {
                 MailboxMembership::Live { panes, .. } => {
                     panes.iter().any(|pane| pane.pane() == &key)
                 }
                 MailboxMembership::AwaitingBootstrap => false,
             };
-            if admitted != (landing == FocusLanding::Viewer) {
+            let consistent = match landing {
+                FocusLanding::Viewer => admitted,
+                FocusLanding::Unbound => !admitted,
+                FocusLanding::Stopped => true,
+            };
+            if !consistent {
                 return Err(CarrierFailure::Protocol);
             }
         } else if key.anchor().generation() == current.anchor().generation()

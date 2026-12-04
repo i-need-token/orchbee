@@ -844,9 +844,9 @@ Resize needs no proof of what the Host applied. A window observed at another siz
 is in flight does not invalidate the anchor either: no Resize reaches the departing panes, so the
 restore returns the focus to the geometry it last observed, and the next observation resizes the
 restored panes the same way. A recorded selected-without-attachment or retryable origin may restore only
-while it still has no viewer/controller, except an unbound selection or a retryable focus with
-live siblings uses the same exact whole-anchor projection proof described below; a retryable one
-restores still retryable. A partly completed Switch never creates a stable anchor;
+while it still has no viewer/controller, except that an unbound selection, or a focus without a
+viewer of its own beside live siblings, uses the same exact whole-anchor projection proof described
+below and restores in the phase it left. A partly completed Switch never creates a stable anchor;
 in particular, a second marker can have no anchor after the first marker's not-yet-Ready viewer was
 cleaned up, or after the first marker's cleanup detached the origin's viewers.
 
@@ -862,7 +862,8 @@ desired-install transaction that returns the mailbox to it, with no pane incarna
 record is revived or freshly minted. An attachable focus
 without a definite attach fault parks as a lost viewer, so the bounded automatic re-attach of
 [native panel lifecycle](native-panel-lifecycle.md) recovers it after its pause; a definite fault
-keeps its parked state, and a focus that never attaches is selected without attachment. The
+keeps its parked state, and a focus that never attaches, such as a terminal its machine stopped, is
+selected without attachment. The
 origin's siblings attach again through reconcile once an observation recreates their records. A
 snapshot that removed the context also owes the publication read on this path. Real protocol
 violations on either path still retire, as do an expired Switch and an Available candidate that

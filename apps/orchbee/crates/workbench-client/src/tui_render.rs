@@ -2766,7 +2766,14 @@ fn render_leaf(
             DisplayPhase::Ready
                 | DisplayPhase::PanelProjectionUnavailable
                 | DisplayPhase::RenameProjectionUnavailable
-        ) {
+        ) || (!active
+            && matches!(
+                native.phase(),
+                DisplayPhase::SelectedWithoutAttachment | DisplayPhase::RetryableAttachUnavailable
+            ))
+        {
+            // A focus without its own viewer leaves its siblings attaching as under Ready, so one
+            // still attaching says so rather than what the focus says.
             locale.terminal_status(TerminalStatus::Blocked)
         } else {
             phase_status

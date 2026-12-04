@@ -255,6 +255,9 @@ pub(crate) enum PaneFault {
     /// the deadline retained as the dead-episode marker, and only fresh
     /// membership divergence mints a new episode and revives it.
     ConvergenceExpired,
+    /// A machine stopped the pane's terminal for good: nothing runs there to attach to, so the
+    /// record never attaches again, and a focus resting on it is selected without attachment.
+    MachineStopped,
 }
 
 /// One attach target inside a reconcile snapshot: the exact pane incarnation
@@ -478,9 +481,10 @@ impl PaneRecord {
     }
 
     /// Whether reconcile may still try to attach this pane: definite attach
-    /// failures, a known lost viewer, and dead-episode parks do not become
-    /// pending work again on an ordinary tick. A live read-only viewer stays
-    /// in the target set; losing control is not losing the attachment.
+    /// failures, a known lost viewer, dead-episode parks and a stopped
+    /// terminal do not become pending work again on an ordinary tick. A live
+    /// read-only viewer stays in the target set; losing control is not losing
+    /// the attachment.
     pub(crate) const fn retryable(&self) -> bool {
         !matches!(
             self.fault,
@@ -489,6 +493,7 @@ impl PaneRecord {
                     | PaneFault::CapacityExceeded
                     | PaneFault::ViewerLost
                     | PaneFault::ConvergenceExpired
+                    | PaneFault::MachineStopped
             )
         )
     }
@@ -655,6 +660,9 @@ pub(crate) enum FocusLanding {
     Viewer,
     /// An unbound member, such as a held restore: it owns no viewer incarnation.
     Unbound,
+    /// A terminal its machine stopped: it holds no viewer and never attaches again, while the
+    /// incarnation it had may stay admitted until a later reconcile drops it.
+    Stopped,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -2045,6 +2053,56 @@ impl WorkbenchClientState {
         Some((anchor, targets, deadlines))
     }
 
+    /// Marks each pane of the selection whose terminal a machine stopped for good: nothing runs
+    /// there to attach to, so the record leaves reconcile, and a focus parked on one is selected
+    /// without attachment. A record still holding its viewer is marked once its loss settles; a
+    /// stop is never withdrawn.
+    pub(crate) fn settle_machine_stops(
+        &mut self,
+        stopped: impl Fn(&orchbee_workbench_protocol::TerminalPresentationId) -> bool,
+    ) -> bool {
+        let Some(desired) = self.desired.clone() else {
+            return false;
+        };
+        let marked: Vec<PaneKey> = self
+            .panes
+            .iter()
+            .filter(|record| {
+                record.key.anchor() == desired.anchor()
+                    && !record.departing
+                    && !record.attached()
+                    && record.fault != Some(PaneFault::MachineStopped)
+                    && self
+                        .shown_presentation_id(record.key.panel())
+                        .is_some_and(&stopped)
+            })
+            .map(|record| record.key.clone())
+            .collect();
+        for key in &marked {
+            if let Some(record) = self.pane_record_mut(key) {
+                record.fault = Some(PaneFault::MachineStopped);
+            }
+        }
+        let parked = match &self.phase {
+            ClientPhase::RetryableAttachUnavailable(selected) if selected.key == desired => {
+                Some(selected.clone())
+            }
+            _ => None,
+        }
+        .filter(|_| self.focus_machine_stopped());
+        let settled = parked.is_some();
+        if let Some(selected) = parked {
+            self.phase = ClientPhase::SelectedWithoutAttachment(selected);
+        }
+        !marked.is_empty() || settled
+    }
+
+    /// Whether a machine stopped the focus pane's terminal for good.
+    pub(crate) fn focus_machine_stopped(&self) -> bool {
+        self.focus_record()
+            .is_some_and(|record| record.fault == Some(PaneFault::MachineStopped))
+    }
+
     /// Records the worker's canonical disposal of one pane: the record drops
     /// only when the departing record still carries the exact incarnation the
     /// detach proof cites, so a re-incarnated record is never dropped by a
@@ -2195,7 +2253,8 @@ impl WorkbenchClientState {
                 PaneFault::AttachRejected
                 | PaneFault::AttachUnavailable
                 | PaneFault::CapacityExceeded
-                | PaneFault::ConvergenceExpired => record.attached(),
+                | PaneFault::ConvergenceExpired
+                | PaneFault::MachineStopped => record.attached(),
                 PaneFault::ViewerLost | PaneFault::ControlLost => !record.attached(),
             })
     }
@@ -2223,7 +2282,8 @@ impl WorkbenchClientState {
                 PaneFault::AttachRejected
                 | PaneFault::AttachUnavailable
                 | PaneFault::CapacityExceeded
-                | PaneFault::ConvergenceExpired => !record.attached(),
+                | PaneFault::ConvergenceExpired
+                | PaneFault::MachineStopped => !record.attached(),
                 PaneFault::ViewerLost | PaneFault::ControlLost => record.attached(),
             });
         if !eligible {
@@ -2242,7 +2302,10 @@ impl WorkbenchClientState {
                 }
                 _ => {}
             }
-            record.fault = Some(fault);
+            // A stop is never withdrawn: an attach that failed there says nothing new.
+            if record.fault != Some(PaneFault::MachineStopped) {
+                record.fault = Some(fault);
+            }
         }
         // A focus pane losing its grant downgrades the session's controller mode
         // to view-only as well; other panes are unaffected. A focus pane whose
@@ -3660,9 +3723,10 @@ impl WorkbenchClientState {
         )
     }
 
-    /// A local focus move selects an empty member or a live sibling viewer under
-    /// the same anchor without detach/attach. Pending or unavailable bound panes
-    /// remain ineligible; empty selection owns no runtime input route.
+    /// A local focus move selects an empty member, a live sibling viewer or a
+    /// terminal its machine stopped under the same anchor without
+    /// detach/attach. Pending or unavailable bound panes remain ineligible;
+    /// empty and stopped selections own no runtime input route.
     pub(crate) fn plan_panel_focus_local(
         &self,
         direction: crate::client_view::PanelDirection,
@@ -3688,8 +3752,29 @@ impl WorkbenchClientState {
             return None;
         }
         let active = self.active()?;
-        (self.panel_is_unbound(panel) || self.panel_viewer_live(panel))
-            .then(|| PaneKey::new(active.key().anchor().clone(), panel.clone()))
+        (self.panel_is_unbound(panel)
+            || self.panel_viewer_live(panel)
+            || self.panel_machine_stopped(panel))
+        .then(|| PaneKey::new(active.key().anchor().clone(), panel.clone()))
+    }
+
+    /// Whether a machine stopped the terminal of this exact pane incarnation for good.
+    pub(crate) fn pane_machine_stopped(&self, key: &PaneRef) -> bool {
+        self.live_pane_record(key).is_some_and(|record| {
+            !record.departing && record.fault == Some(PaneFault::MachineStopped)
+        })
+    }
+
+    /// Whether a machine stopped the named panel's terminal for good, under the current desired
+    /// anchor: focus lands there as on an unbound member, with no viewer to wait for.
+    pub(crate) fn panel_machine_stopped(&self, panel: &WorkbenchPanelId) -> bool {
+        let Some(anchor) = self.desired.as_ref().map(PaneKey::anchor) else {
+            return false;
+        };
+        self.pane_record(&PaneKey::new(anchor.clone(), panel.clone()))
+            .is_some_and(|record| {
+                !record.departing && record.fault == Some(PaneFault::MachineStopped)
+            })
     }
 
     /// Whether the named panel's viewer is live under the current desired
@@ -3840,8 +3925,8 @@ impl WorkbenchClientState {
     /// focus pane, its observed geometry, and its controller mode swap without
     /// touching any attachment. Queued input/resize commands keep their frozen
     /// `PaneRef` tags and remain valid — the membership set does not change.
-    /// An unbound member is selected without attaching; [`Self::focus_landing`]
-    /// then reports it.
+    /// An unbound member and a terminal its machine stopped are selected without
+    /// attaching; [`Self::focus_landing`] then reports which.
     pub(crate) fn move_panel_focus_local(&mut self, pane: PaneKey) -> bool {
         if self.plan_panel_focus_local_at(pane.panel()).as_ref() != Some(&pane) {
             return false;
@@ -3858,7 +3943,7 @@ impl WorkbenchClientState {
             return false;
         };
         let selected = SelectedTab::new_panel(pane.clone(), active.index(), panel_index);
-        if self.panel_is_unbound(pane.panel()) {
+        if self.panel_is_unbound(pane.panel()) || self.panel_machine_stopped(pane.panel()) {
             self.phase = ClientPhase::SelectedWithoutAttachment(selected);
         } else {
             let Some(record) = self.pane_record(&pane) else {
@@ -3875,10 +3960,13 @@ impl WorkbenchClientState {
     }
 
     /// What the focus rests on after an accepted local focus move: an unbound
-    /// member when the selected member has no binding, else its live viewer.
+    /// member when the selected member has no binding, a terminal its machine
+    /// stopped, else its live viewer.
     pub(crate) fn focus_landing(&self) -> FocusLanding {
         if self.selected_is_unbound() {
             FocusLanding::Unbound
+        } else if self.focus_machine_stopped() {
+            FocusLanding::Stopped
         } else {
             FocusLanding::Viewer
         }

@@ -136,6 +136,20 @@ impl WorkbenchClientUi {
         true
     }
 
+    /// Marks each pane whose terminal a machine stopped for good: nothing re-attaches it, and a
+    /// focus resting on one is selected without attachment, so the focus moves to and from its
+    /// Panel like any other while its siblings go on.
+    pub(super) fn settle_machine_stops(&mut self) -> bool {
+        let stops = &self.terminal_stops;
+        self.state.as_mut().is_some_and(|state| {
+            state.settle_machine_stops(|presentation| {
+                stops
+                    .iter()
+                    .any(|stop| &stop.presentation_id == presentation)
+            })
+        })
+    }
+
     /// Whether the Server served again since the composition last asked, so it reopens the title
     /// streams the Server closed.
     pub(in crate::workbench_client) fn take_runtime_served(&mut self) -> bool {

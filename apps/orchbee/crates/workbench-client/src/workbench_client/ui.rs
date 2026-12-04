@@ -2423,6 +2423,7 @@ impl WorkbenchClientUi {
             // before the next background read can.
             changed |= self.replay_held_intent();
             changed |= self.drive_terminal_runtime();
+            changed |= self.settle_machine_stops();
             // A lost focused viewer re-attaches before a background read can take the slot.
             changed |= self.drive_viewer_recovery(&mailbox);
             // So does the selection leaving a Tab whose close the Server accepted, and a Panel
@@ -3440,6 +3441,7 @@ impl WorkbenchClientUi {
             .map(|(record, attached, mode)| PointerPane {
                 frame_available: view.pane_projection_status(record.pane().panel())
                     == ClientProjectionStatus::FrameAvailable,
+                stopped: state.pane_machine_stopped(&record),
                 record,
                 attached,
                 controlling: mode.map(|mode| matches!(mode, ControllerMode::Controlling(_))),

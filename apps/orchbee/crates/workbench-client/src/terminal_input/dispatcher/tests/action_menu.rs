@@ -1535,6 +1535,7 @@ fn right_menu_does_not_focus_and_chrome_modifiers_and_release_keep_ownership() {
             attached: true,
             controlling: Some(true),
             frame_available: true,
+            stopped: false,
         });
         let mut hits = HitMapBuilder::new();
         let source = crate::action_menu::DrawnMenuSource {
@@ -1725,6 +1726,7 @@ fn global_menu_respects_existing_pane_selection_pending_link_and_wheel_owners() 
                 attached: true,
                 controlling: Some(true),
                 frame_available: true,
+                stopped: false,
             }],
             tabs: vec![PointerTab {
                 id: pane.anchor().tab_id().clone(),

@@ -2709,6 +2709,7 @@ fn machine_picker_retires_a_cancelled_link_release_before_the_next_pane_press() 
                 attached: true,
                 controlling: Some(true),
                 frame_available: true,
+                stopped: false,
             }],
             tabs: vec![PointerTab {
                 id: pane.anchor().tab_id().clone(),

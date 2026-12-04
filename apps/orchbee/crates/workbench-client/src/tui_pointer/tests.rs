@@ -466,6 +466,7 @@ fn pane_leaf(
         attached,
         controlling,
         frame_available,
+        stopped: false,
     }
 }
 
@@ -1419,6 +1420,38 @@ fn pane_press_on_unattached_pane_never_steals_focus() {
     );
     assert!(port.actions.is_empty());
     assert!(port.forwarded.is_empty());
+}
+
+#[test]
+fn pane_press_on_a_terminal_its_machine_stopped_takes_the_focus_and_delivers_nothing() {
+    // A stopped terminal holds no viewer, yet the focus moves to it as to
+    // any other Panel; nothing runs there to receive the press itself.
+    let mut pointer = PointerState::default();
+    pointer.set_capture(true);
+    let mut view = ClientView::new(120);
+    let mut port = RecordingPort {
+        probe: {
+            let mut probe = active_probe(0, 0, 1, 2);
+            set_leaf(
+                &mut probe,
+                PointerPane {
+                    stopped: true,
+                    ..pane_leaf(1, 1, 2, 0, false, None, false)
+                },
+            );
+            probe
+        },
+        ..RecordingPort::default()
+    };
+    publish_two_panel_map(&mut pointer);
+    assert!(
+        pointer
+            .event(&mut view, &mut port, now(), press(2, 2))
+            .handled()
+    );
+    assert_eq!(port.actions, vec![ClientAction::FocusPanel(panel_id(2))]);
+    assert!(port.forwarded.is_empty());
+    assert!(matches!(pointer.gesture, Gesture::Idle));
 }
 
 #[test]

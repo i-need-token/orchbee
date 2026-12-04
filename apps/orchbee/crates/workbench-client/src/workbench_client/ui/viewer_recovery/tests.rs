@@ -318,6 +318,131 @@ fn a_terminal_its_machine_stopped_drops_typed_keys_and_never_reattaches() {
     }
 }
 
+/// The focus leaves a terminal its machine stopped for a live sibling, by key or by click, and
+/// comes back to it, while nothing is sent to that terminal and nothing attaches it again.
+#[test]
+fn the_focus_leaves_a_terminal_its_machine_stopped_and_comes_back() {
+    use crate::client_view::PanelDirection;
+    use crate::workbench_client::ui::control_steps::{ControlStep, StepProgress};
+    use crate::workbench_client::ui::tests::publication_hint::attach_split_peer_with_mode;
+    use orchbee_workbench_protocol::{
+        ClientViewControl, ClientViewIntent, ClientViewSequence, Directory, TerminalRuntimeStop,
+        TerminalRuntimeStopReason, WorkbenchClientId, WorkbenchDirectoryId, WorkbenchDirectoryPath,
+        WorkbenchMachineId, WorkbenchRequestId, WorkerId,
+    };
+    let machine = WorkbenchMachineId::parse(&format!("{:032x}", 4_001)).unwrap();
+    let directory = WorkbenchDirectoryId::parse(&format!("{:032x}", 4_002)).unwrap();
+    let mut snapshot = split_snapshot(1);
+    snapshot.navigation.directories.push(Directory {
+        directory_id: directory.clone(),
+        worker_id: WorkerId::parse(&format!("{:032x}", 4_003)).unwrap(),
+        path: WorkbenchDirectoryPath::parse("/home/build").unwrap(),
+        machine: Some(machine.clone()),
+    });
+    snapshot.navigation.workspaces[0].primary_directory_id = Some(directory);
+    let controller = ControllerMode::Controlling(ControllerId::parse(&"33".repeat(16)).unwrap());
+    let (mut ui, mailbox, clock, elapsed) = ready_ui_over(&snapshot, controller.clone());
+    attach_split_peer_with_mode(&mut ui, &mailbox, &clock, controller);
+    let (stopped, focus, presentation) = {
+        let state = ui.state.as_ref().unwrap();
+        let panel = state.focus_panel_id().unwrap().clone();
+        let presentation = state.shown_presentation_id(&panel).unwrap().clone();
+        (panel, state.focus_pane_ref().unwrap(), presentation)
+    };
+
+    // The machine's person reclaims it: the focused viewer is lost and the stop arrives.
+    mailbox
+        .publish_notice_before(
+            WorkerEvent::PaneFailed {
+                key: focus.clone(),
+                fault: PaneFault::ViewerLost,
+            },
+            clock.now() + OPERATION_TOTAL,
+            &clock,
+        )
+        .unwrap();
+    ui.terminal_runtime.observe_stops(vec![TerminalRuntimeStop {
+        presentation_id: presentation,
+        machine,
+        reason: TerminalRuntimeStopReason::Reclaimed,
+    }]);
+    ui.tick();
+    let nothing_reaches_the_stopped_terminal = |ui: &mut WorkbenchClientUi| {
+        let lost_at = elapsed.load(Ordering::SeqCst);
+        elapsed.store(lost_at + 10_000, Ordering::SeqCst);
+        ui.tick();
+        while let Some(lease) = mailbox.try_recv().unwrap() {
+            match lease.record() {
+                QueuedCommand::Input(_) | QueuedCommand::Switch(_) => {
+                    panic!("nothing is sent to a stopped terminal, and nothing re-attaches it")
+                }
+                QueuedCommand::ReconcilePanes(marker) => assert!(
+                    marker
+                        .targets()
+                        .iter()
+                        .all(|target| target.pane_ref().pane() != focus.pane()),
+                    "reconcile leaves the stopped terminal out"
+                ),
+                _ => {}
+            }
+            mailbox.finish_lease(lease).unwrap();
+        }
+    };
+    nothing_reaches_the_stopped_terminal(&mut ui);
+    assert_eq!(
+        ui.state.as_ref().unwrap().phase_kind(),
+        ClientPhaseKind::SelectedWithoutAttachment
+    );
+
+    // `Ctrl+b →` moves the focus to the live sibling, and a click brings it back.
+    ui.apply_client_action(ClientAction::MovePanelFocus(PanelDirection::Right));
+    let state = ui.state.as_ref().unwrap();
+    assert_ne!(state.focus_panel_id(), Some(&stopped));
+    assert_eq!(state.phase_kind(), ClientPhaseKind::Ready);
+    ui.apply_client_action(ClientAction::FocusPanel(stopped.clone()));
+    let state = ui.state.as_ref().unwrap();
+    assert_eq!(state.focus_panel_id(), Some(&stopped));
+    assert_eq!(
+        state.phase_kind(),
+        ClientPhaseKind::SelectedWithoutAttachment
+    );
+    assert!(mailbox.is_closed().is_none(), "the Client goes on");
+    assert!(
+        ui.forward(b"typed on the stopped terminal"),
+        "the keys are taken without a refusal notice"
+    );
+    nothing_reaches_the_stopped_terminal(&mut ui);
+
+    // A focus request from the command line finds the Client settled, not busy, and moves it.
+    let (command, live) = {
+        let state = ui.state.as_ref().unwrap();
+        let tab = &state.cache().tabs()[0];
+        let live = (0..tab.panel_count())
+            .filter_map(|index| tab.panel(index))
+            .map(|panel| panel.panel_id().clone())
+            .find(|panel| panel != &stopped)
+            .unwrap();
+        let command = ClientViewControl {
+            operation_id: WorkbenchRequestId::parse(&format!("{:032x}", 4_004)).unwrap(),
+            client_id: WorkbenchClientId::parse(&format!("{:032x}", 4_005)).unwrap(),
+            expected_view_revision: ClientViewSequence::new(1).unwrap(),
+            minimum_workbench_revision: state.cache().revision(),
+            intent: ClientViewIntent::Panel {
+                terminal_context_id: state.cache().terminal_context_id().unwrap().clone(),
+                tab_id: tab.tab_id().clone(),
+                panel_id: live.clone(),
+            },
+        };
+        (command, live)
+    };
+    assert_eq!(ui.dismiss_focus_modes(&command), Ok(false));
+    assert!(matches!(
+        ui.control_step(&command, &mut StepProgress::default()),
+        ControlStep::Changed
+    ));
+    assert_eq!(ui.state.as_ref().unwrap().focus_panel_id(), Some(&live));
+}
+
 /// Serving again also re-attaches a shown Tab whose focus kept its viewer while a sibling lost
 /// its own, and the Client goes on.
 #[test]
