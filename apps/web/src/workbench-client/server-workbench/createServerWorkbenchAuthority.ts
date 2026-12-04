@@ -39,6 +39,12 @@ import {
 import { serverProfileLaunch, tabCreateAction, tabsChangeAction } from './server-workbench-tabs';
 import type { ServerLeave } from './ServerLeaving';
 import { serverWorkbenchResult } from './serverWorkbenchResult';
+import {
+	findServerChildTerminalMachine,
+	findServerContextMachine,
+	findServerSplitMachine,
+	namingServerRefusedMachine,
+} from './server-refused-machine';
 import { findServerPresentationMachine } from './server-presentation-lookup';
 import { shownPanelTerminal } from './shownPanelTerminal';
 import type { ServerWorkbenchAction } from './ServerWorkbenchSession';
@@ -200,7 +206,10 @@ async function changeServerMachine(
 			submission.outcome.kind === 'rejected' &&
 			submission.outcome.reason === 'revision-mismatch';
 		if (!overtaken || attempt === MACHINE_CHANGE_ATTEMPTS) {
-			return serverWorkbenchResult<void>(context, submission, () => ({ kind: 'completed' }));
+			return namingServerRefusedMachine(
+				serverWorkbenchResult<void>(context, submission, () => ({ kind: 'completed' })),
+				change.machine,
+			);
 		}
 	}
 }
@@ -396,10 +405,12 @@ export function createServerWorkbenchAuthority({
 						)
 					: { directory: defaultDirectory, machine: null };
 			let directory = '';
+			let machine: string | null = null;
 			const submission = await session.submit((snapshot) => {
 				const plan = launchPlan(creation, snapshot, defaultPlace);
 				if (plan === null) return null;
 				directory = plan.directory;
+				({ machine } = plan);
 				return handOverServerWorkbenchAction(
 					context,
 					workspaceLaunchAction({
@@ -411,7 +422,7 @@ export function createServerWorkbenchAuthority({
 					}),
 				);
 			});
-			return serverWorkbenchResult<WorkbenchProjectCreationReceipt>(
+			const result = serverWorkbenchResult<WorkbenchProjectCreationReceipt>(
 				context,
 				submission,
 				(outcome) =>
@@ -429,6 +440,7 @@ export function createServerWorkbenchAuthority({
 							}
 						: { kind: 'completed' },
 			);
+			return namingServerRefusedMachine(result, machine);
 		},
 		createChildTerminal: async (context, creation) => {
 			if (creation.agentStart !== undefined && !childTerminalActions)
@@ -438,39 +450,63 @@ export function createServerWorkbenchAuthority({
 					? { launch: undefined }
 					: serverProfileLaunch(creation.profile, launchProfiles?.getSnapshot().catalog);
 			if (profileLaunch === null) return { code: 'launch-profile-unavailable', kind: 'blocked' };
-			return serverWorkbenchResult<WorkbenchAuthorityPanelTerminalReceipt>(
-				context,
-				await session.submit((snapshot) =>
-					handOverServerWorkbenchAction(
-						context,
-						childTerminalCreateAction(creation, snapshot, profileLaunch.launch),
-					),
+			let machine: string | null = null;
+			const submission = await session.submit((snapshot) => {
+				machine = findServerChildTerminalMachine(
+					snapshot,
+					creation.terminalContextId,
+					creation.tabId,
+					creation.panelId,
+				);
+				return handOverServerWorkbenchAction(
+					context,
+					childTerminalCreateAction(creation, snapshot, profileLaunch.launch),
+				);
+			});
+			return namingServerRefusedMachine(
+				serverWorkbenchResult<WorkbenchAuthorityPanelTerminalReceipt>(
+					context,
+					submission,
+					childTerminalCreated,
 				),
-				childTerminalCreated,
+				machine,
 			);
 		},
-		createPanelTerminal: async (context, creation) =>
-			serverWorkbenchResult<WorkbenchAuthorityPanelTerminalReceipt>(
-				context,
-				await session.submit((snapshot) =>
-					handOverServerWorkbenchAction(context, panelTerminalCreateAction(creation, snapshot)),
+		createPanelTerminal: async (context, creation) => {
+			let machine: string | null = null;
+			const submission = await session.submit((snapshot) => {
+				machine = findServerSplitMachine(snapshot, creation.terminalContextId, creation.tabId);
+				return handOverServerWorkbenchAction(
+					context,
+					panelTerminalCreateAction(creation, snapshot),
+				);
+			});
+			return namingServerRefusedMachine(
+				serverWorkbenchResult<WorkbenchAuthorityPanelTerminalReceipt>(
+					context,
+					submission,
+					panelTerminalCreated,
 				),
-				panelTerminalCreated,
-			),
+				machine,
+			);
+		},
 		createTab: async (context, creation) => {
 			const profileLaunch =
 				creation.profile === undefined
 					? { launch: undefined }
 					: serverProfileLaunch(creation.profile, launchProfiles?.getSnapshot().catalog);
 			if (profileLaunch === null) return { code: 'launch-profile-unavailable', kind: 'blocked' };
-			return serverWorkbenchResult<WorkbenchAuthorityTabReceipt>(
+			let machine: string | null = null;
+			const submission = await session.submit((snapshot) => {
+				machine = findServerContextMachine(snapshot, creation.terminalContextId);
+				return handOverServerWorkbenchAction(
+					context,
+					tabCreateAction(creation, snapshot, profileLaunch.launch),
+				);
+			});
+			const result = serverWorkbenchResult<WorkbenchAuthorityTabReceipt>(
 				context,
-				await session.submit((snapshot) =>
-					handOverServerWorkbenchAction(
-						context,
-						tabCreateAction(creation, snapshot, profileLaunch.launch),
-					),
-				),
+				submission,
 				(outcome) =>
 					outcome.kind === 'tab-create-pending' || outcome.kind === 'tab-created'
 						? {
@@ -484,6 +520,7 @@ export function createServerWorkbenchAuthority({
 							}
 						: { kind: 'completed' },
 			);
+			return namingServerRefusedMachine(result, machine);
 		},
 		duplicateTabs: (context, duplication) => duplicateServerTabs(session, context, duplication),
 		agentResumeNotices: createServerAgentResumeNotices(session),

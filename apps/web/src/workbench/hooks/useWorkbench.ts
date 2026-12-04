@@ -519,6 +519,7 @@ export function useWorkbench({
 		authority,
 		projectWorkspaceRuntime,
 		startAgentShortcutLabel,
+		otherMachines,
 	);
 	const pendingProjectWorkspaceConfirmation = React.useRef<((accepted: boolean) => void) | null>(
 		null,

@@ -8,6 +8,12 @@ export const enUSWorkbenchMessages = {
 	'workbench.machines.change': 'Change machine',
 	'workbench.machines.changeDisconnected':
 		"That machine is disconnected. To connect it, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'.",
+	'workbench.machines.changeDisconnectedNoFolder':
+		"That machine is disconnected, and this Workspace has no folder there yet. To connect it, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'.",
+	'workbench.machines.changeDisconnectedNoFolderNamed':
+		"{machine} is disconnected, and this Workspace has no folder there yet. To connect it, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'.",
+	'workbench.machines.disconnectedNamed':
+		"{machine} is disconnected. To connect it, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'.",
 	'workbench.machines.changeFailed': "Couldn't change the machine.",
 	'workbench.machines.restart': 'Restart',
 	'workbench.machines.restartStops': '{program} will be stopped. Files are not moved.',

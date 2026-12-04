@@ -604,12 +604,17 @@ mod workflow {
         let mut hint = None;
         // A change of machine names the machine as the person typed it in its text answer.
         let result = match command {
-            MutationCommand::SetMachine { to, .. } => execute(command)
+            MutationCommand::SetMachine { level, to, .. } => execute(command)
                 .map(|receipt| Receipt {
                     machine_name: Some(to.clone()),
                     ..receipt
                 })
-                .map_err(|failure| failure.machine_named(to)),
+                .map_err(|failure| match level {
+                    crate::invocation::MachineLevel::Workspace => {
+                        failure.workspace_machine_named(to)
+                    }
+                    _ => failure.machine_named(to),
+                }),
             _ => execute(command),
         }
         .and_then(|receipt| match wait {

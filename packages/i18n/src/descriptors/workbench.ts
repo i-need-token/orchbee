@@ -33,6 +33,24 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.machines.changeDisconnected',
 		defaultMessage: enUSWorkbenchMessages['workbench.machines.changeDisconnected'],
 	},
+	machineChangeDisconnectedNoFolder: {
+		description:
+			"A Workspace's Change machine chose a machine that is not connected and where the Workspace never used a folder, so nothing changed; the words say why and where to connect it, as the TUI does.",
+		id: 'workbench.machines.changeDisconnectedNoFolder',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.changeDisconnectedNoFolder'],
+	},
+	machineChangeDisconnectedNoFolderNamed: {
+		description:
+			"A Workspace's Change machine chose {machine}, a saved machine's name, which is not connected and where the Workspace never used a folder, so nothing changed; the words say why and where to connect it, as the TUI does.",
+		id: 'workbench.machines.changeDisconnectedNoFolderNamed',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.changeDisconnectedNoFolderNamed'],
+	},
+	machineDisconnectedNamed: {
+		description:
+			"The Session refused a new Workspace, terminal or Change machine because {machine}, a saved machine's name, is not connected; the words say where to connect it, as the TUI and the CLI do.",
+		id: 'workbench.machines.disconnectedNamed',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.disconnectedNamed'],
+	},
 	machineChangeFailed: {
 		description: 'The Session refused a Change machine, so nothing changed.',
 		id: 'workbench.machines.changeFailed',

@@ -139,6 +139,10 @@ pub(crate) enum FailureDisplay {
     /// The machine a change of machine named, as the person typed it; the machine document keeps
     /// the reason alone.
     Machine(String),
+    /// The machine a Workspace's change of machine named, as the person typed it. Refused for a
+    /// machine that is not connected, it means the Workspace has used no folder there yet, since
+    /// one it used would have taken it all the same; the machine document keeps the reason alone.
+    WorkspaceMachine(String),
 }
 
 /// An outcome a CLI wait observes through the local session.
@@ -372,11 +376,29 @@ impl Failure {
         self
     }
 
+    /// Name the machine a Workspace's change of machine named, as [`Self::machine_named`] does.
+    pub(crate) fn workspace_machine_named(mut self, name: &str) -> Self {
+        if self.display.is_none() {
+            self.display = Some(Box::new(FailureDisplay::WorkspaceMachine(name.to_owned())));
+        }
+        self
+    }
+
     pub(crate) fn machine_name(&self) -> Option<&str> {
         match self.display.as_deref() {
-            Some(FailureDisplay::Machine(name)) => Some(name),
+            Some(FailureDisplay::Machine(name) | FailureDisplay::WorkspaceMachine(name)) => {
+                Some(name)
+            }
             _ => None,
         }
+    }
+
+    /// Whether the failure is a Workspace's change of machine.
+    pub(crate) fn workspace_machine(&self) -> bool {
+        matches!(
+            self.display.as_deref(),
+            Some(FailureDisplay::WorkspaceMachine(_))
+        )
     }
 }
 

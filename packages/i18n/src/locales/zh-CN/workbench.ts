@@ -9,6 +9,12 @@ export const zhCNWorkbenchMessages = {
 	'workbench.machines.change': '更换机器',
 	'workbench.machines.changeDisconnected':
 		'那台机器已断开。要连接它，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。',
+	'workbench.machines.changeDisconnectedNoFolder':
+		'那台机器已断开，且此工作区在那里还没有文件夹。要连接它，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。',
+	'workbench.machines.changeDisconnectedNoFolderNamed':
+		'{machine} 已断开，且此工作区在那里还没有文件夹。要连接它，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。',
+	'workbench.machines.disconnectedNamed':
+		'{machine} 已断开。要连接它，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。',
 	'workbench.machines.changeFailed': '没能更换机器。',
 	'workbench.machines.restart': '重开',
 	'workbench.machines.restartStops': '{program} 会被停止。文件不会被移动。',

@@ -644,9 +644,14 @@ impl super::CliText {
                 "此会话已达到 1,024 个终端的上限。请关闭一些终端后再试；未应用任何修改。\n".to_owned()
             }
             // Nothing connects a machine a person disconnected, so the words say how to, as the TUI
-            // and Desktop do. A change of machine names the machine it was for.
+            // and Desktop do. A change of machine names the machine it was for, and a Workspace's
+            // also says why its folder there did not take it.
             (Locale::EnUs, "command") if reason == Some("machine-disconnected") => {
                 match failure.machine_name() {
+                    Some(name) if failure.workspace_machine() => format!(
+                        "{} is disconnected, and this Workspace has no folder there yet. To connect it, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'. Nothing was applied.\n",
+                        crate::cli_text::escape::unquoted(name)
+                    ),
                     Some(name) => format!(
                         "{} is disconnected. To connect it, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'. Nothing was applied.\n",
                         crate::cli_text::escape::unquoted(name)
@@ -657,6 +662,10 @@ impl super::CliText {
             }
             (Locale::ZhCn, "command") if reason == Some("machine-disconnected") => {
                 match failure.machine_name() {
+                    Some(name) if failure.workspace_machine() => format!(
+                        "{} 已断开，且此工作区在那里还没有文件夹。要连接它，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。未应用任何修改。\n",
+                        crate::cli_text::escape::unquoted(name)
+                    ),
                     Some(name) => format!(
                         "{} 已断开。要连接它，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。未应用任何修改。\n",
                         crate::cli_text::escape::unquoted(name)

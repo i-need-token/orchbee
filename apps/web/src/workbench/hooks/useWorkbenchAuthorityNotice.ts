@@ -16,6 +16,7 @@ import {
 	workbenchMachineChangeFailureNotice,
 	workbenchNamedFailureNotice,
 	workbenchPanelsFailureNotice,
+	workbenchRefusedMachineNotice,
 	workbenchSplitRatioFailureNotice,
 	workbenchTabCreationFailureNotice,
 	workbenchTabDuplicationFailureNotice,
@@ -40,6 +41,7 @@ import type {
 } from '../types/workbench-authority';
 import type { WorkbenchAgentCatalogSource } from '../types/workbench-agent-start';
 import type { WorkbenchConfiguredCommands } from '../types/workbench-configured-commands';
+import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
 import type { WorkbenchWorktrees } from '../types/workbench-worktrees';
 import { listShownTerminalPresentationIds } from '../utils/listShownTerminalPresentationIds';
 import type { WorkbenchSessionUpdateOffer } from './useWorkbenchClientUpdate';
@@ -228,15 +230,24 @@ function sameWords(
  * says that its Workspaces remain. A resume the Server gave up after a restart is said once, and
  * the same words already showing keep their time; so is an Agent start a new terminal carried that
  * did not happen. A confirmation Orchbee answered for an Agent in view is said once, and so is
- * answering that stopped.
+ * answering that stopped. A task refused because its machine is not connected names that machine,
+ * as the TUI's notice does.
  */
 export function useWorkbenchAuthorityNotice(
 	authority: WorkbenchAuthority,
 	projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime,
 	/** Start Agent's effective shortcut, which a not-found start names; absent while it has none. */
 	startAgentShortcutLabel?: string,
+	/** The saved machines, whose names a refusal for a disconnected machine says. */
+	otherMachines?: WorkbenchOtherMachines,
 ): WorkbenchAuthorityNoticeView {
 	const intl = useOrchbeeIntl();
+	/** A machine's saved name; one no longer saved goes by the start of its identity, as its mark does. */
+	const machineName = useMemoizedFn(
+		(machine: string): string =>
+			otherMachines?.getSnapshot().placement?.rows.find((row) => row.machine === machine)?.name ??
+			machine.slice(0, 8),
+	);
 	const [notice, setNoticeState] = React.useState<WorkbenchAuthorityNotice | null>(null);
 	const noticeRef = React.useRef<WorkbenchAuthorityNotice | null>(null);
 	/** Counts each notice written, so an Action's outcome can tell whether a surface already said what happened. */
@@ -312,7 +323,13 @@ export function useWorkbenchAuthorityNotice(
 						workbenchNamedFailureNotice(result, workbenchMessages.workspaceRenameNotApplied),
 					);
 				} else if (change.type === 'machine-set') {
-					setNotice(workbenchMachineChangeFailureNotice(result));
+					setNotice(
+						workbenchRefusedMachineNotice(
+							workbenchMachineChangeFailureNotice(result, change.level.kind === 'workspace'),
+							result,
+							machineName,
+						),
+					);
 				} else {
 					setNotice(workbenchFailureNotice(result));
 				}
@@ -381,25 +398,49 @@ export function useWorkbenchAuthorityNotice(
 			create: async (context, creation) => {
 				setNotice(null);
 				const result = await authority.create(context, creation);
-				setNotice(workbenchCreationFailureNotice(creation, result));
+				setNotice(
+					workbenchRefusedMachineNotice(
+						workbenchCreationFailureNotice(creation, result),
+						result,
+						machineName,
+					),
+				);
 				return result;
 			},
 			createChildTerminal: async (context, creation) => {
 				setNotice(null);
 				const result = await authority.createChildTerminal(context, creation);
-				setNotice(workbenchNamedFailureNotice(result, workbenchMessages.childTerminalNotCreated));
+				setNotice(
+					workbenchRefusedMachineNotice(
+						workbenchNamedFailureNotice(result, workbenchMessages.childTerminalNotCreated),
+						result,
+						machineName,
+					),
+				);
 				return result;
 			},
 			createPanelTerminal: async (context, creation) => {
 				setNotice(null);
 				const result = await authority.createPanelTerminal(context, creation);
-				setNotice(workbenchNamedFailureNotice(result, workbenchMessages.panelsSplitNotApplied));
+				setNotice(
+					workbenchRefusedMachineNotice(
+						workbenchNamedFailureNotice(result, workbenchMessages.panelsSplitNotApplied),
+						result,
+						machineName,
+					),
+				);
 				return result;
 			},
 			createTab: async (context, creation) => {
 				setNotice(null);
 				const result = await authority.createTab(context, creation);
-				setNotice(workbenchTabCreationFailureNotice(result));
+				setNotice(
+					workbenchRefusedMachineNotice(
+						workbenchTabCreationFailureNotice(result),
+						result,
+						machineName,
+					),
+				);
 				return result;
 			},
 			duplicateTabs: async (context, duplication) => {
@@ -429,7 +470,7 @@ export function useWorkbenchAuthorityNotice(
 					? undefined
 					: reportingConfiguredCommands(authority.configuredCommands, intl, setNotice),
 		}),
-		[authority, intl, projectWorkspaceRuntime, setNotice],
+		[authority, intl, machineName, projectWorkspaceRuntime, setNotice],
 	);
 	const reportDuplicationStopped = useMemoizedFn((stop: WorkbenchTabDuplicationStop) => {
 		setNotice(workbenchTabDuplicationStoppedNotice(stop));

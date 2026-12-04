@@ -544,11 +544,11 @@ Start Agent lists this computer's Agents too, and nothing reads which Agents ano
 
 A machine a person disconnected stays disconnected until someone connects it, so a task that needs it is refused instead of connecting it: a new Workspace, Tab, split or child terminal there, a Panel's or a terminal's Change machine to it, and a Workspace's Change machine to it while that Workspace has used no folder there. The [Server](../../orchbee-server/docs/workspace-terminal-directory.md#remote-nodes) names such a refusal `machine-disconnected`.
 
-The status line already says the machine is disconnected, so the Clients answer the press with a notice that names the task, the machine and how to connect it, and a press never looks ignored:
+The status line already says the machine is disconnected, so the Clients answer the press with a notice that names the machine and how to connect it, and a press never looks ignored:
 
 - **The TUI** shows a notice dialog over the screen, below a login or a question: the task as its title, `New Workspace`, `New Tab`, `Split Panel`, `New Child Terminal` or `Change Machine`; `Windows mini is disconnected.`, or for a Workspace's change `Windows mini is disconnected, and this Workspace has no folder there yet.`; `To connect it, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'.`; and Close. Enter, Esc, Close, `[x]` and a press outside it close it, and a later refusal replaces it. A machine the TUI cannot tell is named as this Workspace's machine, or that machine for a change.
-- **The desktop window** says the same in its notice, which stays until the next press.
-- **The CLI** fails with `service-unavailable` and reason `machine-disconnected`, naming the machine, as [command routing](#command-routing-contract) describes.
+- **The desktop window** says the same sentences as one notice, `Windows mini is disconnected. To connect it, …`, which stays until the next press; its task is the one just pressed, so the notice does not name it.
+- **The CLI** fails with `service-unavailable` and reason `machine-disconnected`, naming the machine, as [command routing](#command-routing-contract) describes; for `workspace set-machine` its text also says that this Workspace has no folder there yet.
 
 ## Machine marks
 

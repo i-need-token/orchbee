@@ -365,10 +365,12 @@ export function workbenchNamedFailureNotice(
 /**
  * What a Change machine says when it did not apply, as the TUI says it. A terminal's change that asks
  * first says nothing, since its question shows; one whose machine is not connected says how to
- * connect it, as the CLI does, and one the Session has no room for says so.
+ * connect it, as the CLI does, and a Workspace's also says it has no folder there yet, since one it
+ * used there would have taken it all the same; one the Session has no room for says so.
  */
 export function workbenchMachineChangeFailureNotice(
 	result: ActionResult<unknown>,
+	workspace: boolean,
 ): WorkbenchAuthorityNotice | null {
 	if (result.kind === 'blocked' && result.code === 'confirmation-required') return null;
 	if (
@@ -376,12 +378,55 @@ export function workbenchMachineChangeFailureNotice(
 		(result.failure.code === 'machine-disconnected' ||
 			result.failure.code === 'no-compatible-worker')
 	) {
-		return { descriptor: workbenchMessages.machineChangeDisconnected, lifetime: 'until-press' };
+		return {
+			descriptor: workspace
+				? workbenchMessages.machineChangeDisconnectedNoFolder
+				: workbenchMessages.machineChangeDisconnected,
+			lifetime: 'until-press',
+		};
 	}
 	if (result.kind === 'failed' && result.failure.code === 'terminal-limit-reached') {
 		return { descriptor: workbenchMessages.terminalLimitReached, lifetime: 'until-press' };
 	}
 	return workbenchNamedFailureNotice(result, workbenchMessages.machineChangeFailed);
+}
+
+/** Each disconnected-machine notice beside its words that name the machine. */
+const NAMED_MACHINE_NOTICES: ReadonlyMap<
+	WorkbenchAuthorityNotice['descriptor'],
+	WorkbenchAuthorityNotice['descriptor']
+> = new Map<WorkbenchAuthorityNotice['descriptor'], WorkbenchAuthorityNotice['descriptor']>([
+	[workbenchMessages.machineDisconnected, workbenchMessages.machineDisconnectedNamed],
+	[workbenchMessages.machineChangeDisconnected, workbenchMessages.machineDisconnectedNamed],
+	[
+		workbenchMessages.machineChangeDisconnectedNoFolder,
+		workbenchMessages.machineChangeDisconnectedNoFolderNamed,
+	],
+]);
+
+/**
+ * `notice`, said for `result`, naming the machine that refused it for not being connected, as the
+ * TUI's notice names it: the machine `result`'s failure names, by the name `name` gives it. A
+ * failure that names no machine, as one on this computer, keeps the words that name none.
+ */
+export function workbenchRefusedMachineNotice(
+	notice: WorkbenchAuthorityNotice | null,
+	result: ActionResult<unknown>,
+	name: (machine: string) => string,
+): WorkbenchAuthorityNotice | null {
+	if (notice === null || result.kind !== 'failed') return notice;
+	const named = NAMED_MACHINE_NOTICES.get(notice.descriptor);
+	const { details } = result.failure;
+	const machine =
+		typeof details === 'object' &&
+		details !== null &&
+		'machine' in details &&
+		typeof details.machine === 'string'
+			? name(details.machine)
+			: undefined;
+	return named === undefined || machine === undefined
+		? notice
+		: { descriptor: named, lifetime: notice.lifetime, values: { machine } };
 }
 
 /** Refusals another surface already explains: a question asks first, and a repeated press or a newer navigation owns the outcome. */
