@@ -103,8 +103,8 @@ function findInNode(
 
 /**
  * This Session's terminals on `machine` in `snapshot`: each bound Presentation whose terminal runs
- * there, by its own machine or else its Workspace's, less those a machine stopped for good, as the
- * TUI counts them.
+ * there, by its own machine or else its Workspace's, less those whose terminal never started and
+ * those a machine stopped for good, as the TUI counts them.
  */
 export function countServerMachineTerminals(
 	snapshot: WorkbenchSnapshot,
@@ -116,8 +116,9 @@ export function countServerMachineTerminals(
 	for (const context of snapshot.terminalContexts) {
 		const workspace = workspaceMachine(snapshot, context);
 		for (const presentation of listContextPresentations(context)) {
-			const { binding, presentationId } = presentation;
-			if (binding === null || (presentation.machine ?? workspace) !== machine) continue;
+			const { binding, launchFailure, presentationId } = presentation;
+			if (binding === null || launchFailure !== undefined) continue;
+			if ((presentation.machine ?? workspace) !== machine) continue;
 			if ((runtime?.getStopSnapshot(presentationId) ?? null) !== null) continue;
 			terminals += 1;
 			if ((runtime?.getMachineSnapshot(presentationId) ?? null) !== null) reachable = false;

@@ -1637,7 +1637,8 @@ the local Session.
 - **Remove machine.** It ends this Session's terminals on the machine first, as
   [`machine remove`](#removing-a-machine) does, and their Workspaces stay. The TUI counts
   them from the Session's snapshot: each bound Presentation whose terminal runs on the machine, by
-  its own machine or else its Workspace's, less those a machine stopped for good. While any run
+  its own machine or else its Workspace's, less those whose terminal never started and those a
+  machine stopped for good. While any run
   there, the first Enter says how many stop and, while the machine cannot be reached, that they keep
   running there until they are reclaimed on it or it restarts; the second removes the machine, and
   Esc asks nothing. With none there, the first Enter removes it. The row says Removing… while the

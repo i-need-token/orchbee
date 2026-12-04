@@ -163,9 +163,9 @@ impl WorkbenchClientUi {
 }
 
 /// This Session's terminals on the saved machine `machine` in `snapshot`: each bound Presentation
-/// whose terminal runs there, by its own machine or else its Workspace's, less those a machine
-/// stopped for good. They are reachable unless the terminal runtime names the machine, whose node
-/// then serves none of them.
+/// whose terminal runs there, by its own machine or else its Workspace's, less those whose terminal
+/// never started and those a machine stopped for good. They are reachable unless the terminal
+/// runtime names the machine, whose node then serves none of them.
 fn session_terminals(
     snapshot: &Snapshot,
     machine: &str,
@@ -190,6 +190,7 @@ fn session_terminals(
         })
         .filter(|presentation| {
             presentation.binding.is_some()
+                && presentation.launch_failure.is_none()
                 && !stops
                     .iter()
                     .any(|stop| stop.presentation_id == presentation.presentation_id)
