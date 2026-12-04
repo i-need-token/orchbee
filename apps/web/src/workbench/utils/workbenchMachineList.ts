@@ -17,7 +17,11 @@ export function workbenchMachineList(
 	switch (entry.kind) {
 		case 'submenu':
 			return {
-				entries: entry.groups.map((group) => ({ ...group, kind: 'group' as const })),
+				// A line parts the groups, as it does in the submenu.
+				entries: entry.groups.flatMap((group, index): WorkbenchActionMenuEntry[] => [
+					...(index === 0 ? [] : [{ id: `${group.id}-separator`, kind: 'separator' as const }]),
+					{ ...group, kind: 'group' },
+				]),
 				label: entry.label,
 				onOpenChange: entry.onOpenChange,
 			};

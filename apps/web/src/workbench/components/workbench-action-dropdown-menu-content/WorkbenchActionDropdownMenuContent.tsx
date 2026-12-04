@@ -116,7 +116,7 @@ export function WorkbenchActionDropdownMenuContent({
 									{entry.label}
 								</DropdownMenuSubTrigger>
 								<DropdownMenuSubContent className={styles['menu']}>
-									{entry.groups.map(groupItem)}
+									{groupItems(entry.groups)}
 								</DropdownMenuSubContent>
 							</DropdownMenuSub>
 						);

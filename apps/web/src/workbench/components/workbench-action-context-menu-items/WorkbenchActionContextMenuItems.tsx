@@ -129,7 +129,7 @@ export function WorkbenchActionContextMenuItems({
 									{entry.label}
 								</ContextMenuSubTrigger>
 								<ContextMenuSubContent className={styles['menu']}>
-									{entry.groups.map(groupItem)}
+									{groupItems(entry.groups)}
 								</ContextMenuSubContent>
 							</ContextMenuSub>
 						);

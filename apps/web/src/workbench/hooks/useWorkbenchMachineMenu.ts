@@ -149,10 +149,11 @@ export function useWorkbenchMachineMenu({
 					groups: (query) => [
 						{
 							columns,
-							commands: [...rows.filter((row) => matches(row, query)).map(command), ...manageRows],
+							commands: rows.filter((row) => matches(row, query)).map(command),
 							id: 'machines',
 							label: heading,
 						},
+						{ commands: manageRows, id: 'manage' },
 					],
 					icon: 'machine',
 					id: 'change-machine',
