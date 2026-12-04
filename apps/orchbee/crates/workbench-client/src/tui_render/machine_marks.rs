@@ -13,11 +13,12 @@ use ratatui::style::{Modifier, Style};
 
 impl Mark {
     /// The mark of `placement`: a saved machine by the name its Workspace rows give it, this
-    /// computer as `local`, and a machine no longer saved by the start of its identity.
+    /// computer as `local` in every language, as the command line names it, and a machine no
+    /// longer saved by the start of its identity.
     pub(crate) fn of(view: &ClientView, placement: &WorkbenchPlacement, locale: Locale) -> Self {
         let Some(machine) = placement.machine() else {
             return Self {
-                name: locale.machine_mark_here().to_owned(),
+                name: WorkbenchPlacement::LOCAL.to_owned(),
                 color: None,
             };
         };

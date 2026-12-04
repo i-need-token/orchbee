@@ -201,7 +201,7 @@ const fn action(action: Action) -> &'static str {
 /// Tab's list says where its new terminals open, a terminal's where it runs.
 fn placement(locale: Locale, facts: &Facts) -> Value {
     json!({
-        "here": locale.machine_mark_here(),
+        "here": orchbee_workbench_protocol::WorkbenchPlacement::LOCAL,
         "labels": {
             "title": MenuAction::ChangeMachine.title(locale),
             "newTerminals": locale.menu_heading(MenuHeading::NewTerminalsOpenOn),

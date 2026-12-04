@@ -114,13 +114,6 @@ impl Locale {
             (Self::ZhCn, SidebarCommand::Exit) => "返回终端",
         }
     }
-    /// This computer in an `@machine` mark, as the command line names it.
-    pub(crate) const fn machine_mark_here(self) -> &'static str {
-        match self {
-            Self::EnUs => "local",
-            Self::ZhCn => "本机",
-        }
-    }
     pub(crate) fn machine_picker_text(self, key: &str) -> &'static str {
         match (self, key) {
             (Self::EnUs, "sidebar-navigation") => "Sidebar",
