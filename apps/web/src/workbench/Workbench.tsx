@@ -294,6 +294,14 @@ export function Workbench({
 		view.shortcutScopeReference,
 		sessionSwitcher !== null && sessionSwitcherPlace === 'floating',
 	);
+	// Where remote nodes run, every level's menu changes the machine it runs on, and the File Bar
+	// offers the active Workspace's list while its machine was deleted.
+	const machineMenu = useWorkbenchMachineMenu({
+		choose: view.changeMachine,
+		offered: authority.machinePlacement === true,
+		onManageMachines,
+		otherMachines,
+	});
 	const useFileBarView: (options: WorkbenchFileBarHostOptions) => WorkbenchFileBarHostView | null =
 		mountedFileBarHost?.useView ?? useNoFileBarView;
 	const fileBarView = useFileBarView({
@@ -302,6 +310,7 @@ export function Workbench({
 		desktopFileHost,
 		fileSessionPort,
 		layoutStorage,
+		machineMenu,
 		openExternal,
 		projectWorkspaceRuntime,
 		scopedShortcutBindings,
@@ -368,13 +377,6 @@ export function Workbench({
 	const chooseAgentConfirmationFromMenu = useMemoizedFn(
 		(input: WorkbenchAgentConfirmationChooseInput) => view.chooseAgentConfirmation(input, 'menu'),
 	);
-	// Where remote nodes run, every level's menu changes the machine it runs on.
-	const machineMenu = useWorkbenchMachineMenu({
-		choose: view.changeMachine,
-		offered: authority.machinePlacement === true,
-		onManageMachines,
-		otherMachines,
-	});
 	// A press on a Tab's mark opens the Tab's Change machine list, as its menu's row does.
 	const tabTitleMarks = React.useMemo(
 		() =>
@@ -651,54 +653,67 @@ export function Workbench({
 				ref={fileBarContent.attachElement}
 			>
 				{FileBarColumn === null || fileBarView.searchViews === null ? null : (
-					<FileBarColumn
-						actionRuntime={actionRuntime}
-						actionScope={view.actionScope}
-						activeFile={fileBarView.fileOverlay.activeFile}
-						activeSide={fileBarView.fileOverlay.activeSide}
-						activeView={fileBarContent.activeView}
-						downloads={fileBarView.downloads}
-						explorerRequest={fileBarContent.explorerRequest}
-						fileEditors={fileBarView.fileEditors}
-						fileOperations={fileBarView.fileOperations}
-						findInFolders={fileBarContent.findInFolders}
-						gitSessions={fileBarView.gitSessions}
-						localFileHost={fileBarView.localFileHost}
-						localHistory={fileBarView.localHistory}
-						notifications={fileBarView.sourceControlNotifications}
-						onRowPointerDown={fileBarColumn?.onRowPointerDown ?? null}
-						onSelectView={fileBarContent.onSelectView}
-						openEditors={fileBarView.openEditors}
-						openEditorsRequest={fileBarContent.openEditorsRequest}
-						openExternal={openExternal}
-						openFile={fileBarView.fileOverlay.openFile}
-						questions={fileBarView.questions}
-						platform={shortcutPlatform}
-						quickInput={fileBarView.quickInput}
-						reportActionOutcome={view.reportActionOutcome}
-						returnToTerminal={view.returnToTerminal}
-						revealInExplorer={fileBarView.fileBar.revealInExplorer}
-						rowMenu={fileBarContent.rowMenu}
-						searchEditors={fileBarView.searchEditors}
-						searchFind={fileBarContent.searchFind}
-						searchViews={fileBarView.searchViews}
-						session={fileBarContent.session}
-						settings={userSettings}
-						shortcutLabelForAction={shortcutLabelForAction}
-						storage={fileBarView.recordStorage}
-						terminals={fileBarView.terminals}
-						textFiles={fileBarView.textFiles}
-						timelineFollowing={fileBarView.timelineFollowing}
-						toggles={fileBarContent.toggles}
-						topRowLeadingPlace={fileBarOverlay?.fill === true ? sidebarTogglePlace : null}
-						unsavedFiles={fileBarView.unsavedFiles}
-						viewFocusRequest={fileBarContent.viewFocusRequest}
-						worktrees={fileBarView.worktrees}
-					/>
+					// While the active Workspace's machine was deleted the views stay mounted but hidden, so
+					// they keep what they show and take no focus when they show again.
+					<div
+						className={styles['fileBarViews']}
+						data-hidden={fileBarContent.machineDeleted === null ? undefined : ''}
+					>
+						<FileBarColumn
+							actionRuntime={actionRuntime}
+							actionScope={view.actionScope}
+							activeFile={fileBarView.fileOverlay.activeFile}
+							activeSide={fileBarView.fileOverlay.activeSide}
+							activeView={fileBarContent.activeView}
+							downloads={fileBarView.downloads}
+							explorerRequest={fileBarContent.explorerRequest}
+							fileEditors={fileBarView.fileEditors}
+							fileOperations={fileBarView.fileOperations}
+							findInFolders={fileBarContent.findInFolders}
+							gitSessions={fileBarView.gitSessions}
+							localFileHost={fileBarView.localFileHost}
+							localHistory={fileBarView.localHistory}
+							notifications={fileBarView.sourceControlNotifications}
+							onRowPointerDown={fileBarColumn?.onRowPointerDown ?? null}
+							onSelectView={fileBarContent.onSelectView}
+							openEditors={fileBarView.openEditors}
+							openEditorsRequest={fileBarContent.openEditorsRequest}
+							openExternal={openExternal}
+							openFile={fileBarView.fileOverlay.openFile}
+							questions={fileBarView.questions}
+							platform={shortcutPlatform}
+							quickInput={fileBarView.quickInput}
+							reportActionOutcome={view.reportActionOutcome}
+							returnToTerminal={view.returnToTerminal}
+							revealInExplorer={fileBarView.fileBar.revealInExplorer}
+							rowMenu={fileBarContent.rowMenu}
+							searchEditors={fileBarView.searchEditors}
+							searchFind={fileBarContent.searchFind}
+							searchViews={fileBarView.searchViews}
+							session={fileBarContent.session}
+							settings={userSettings}
+							shortcutLabelForAction={shortcutLabelForAction}
+							storage={fileBarView.recordStorage}
+							terminals={fileBarView.terminals}
+							textFiles={fileBarView.textFiles}
+							timelineFollowing={fileBarView.timelineFollowing}
+							toggles={fileBarContent.toggles}
+							topRowLeadingPlace={fileBarOverlay?.fill === true ? sidebarTogglePlace : null}
+							unsavedFiles={fileBarView.unsavedFiles}
+							viewFocusRequest={fileBarContent.viewFocusRequest}
+							worktrees={fileBarView.worktrees}
+						/>
+					</div>
 				)}
-				{fileBarContent.failure === null ? null : (
+				{fileBarContent.failure === null || fileBarContent.machineDeleted !== null ? null : (
 					<p className={styles['fileBarFailure']}>{fileBarContent.failure}</p>
 				)}
+				<div className={styles['fileBarNotice']}>
+					<fileBarView.MachineDeleted
+						deleted={fileBarContent.machineDeleted}
+						focusRequest={fileBarContent.viewFocusRequest}
+					/>
+				</div>
 			</aside>
 		);
 	const fileBarHandle =

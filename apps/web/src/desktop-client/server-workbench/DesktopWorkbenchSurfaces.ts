@@ -1,4 +1,3 @@
-import type { WorkbenchSnapshot } from '@orchbee/workbench-client-protocol';
 import { createMemoryHistory, type RouterHistory } from '@tanstack/react-router';
 
 import type { WebApplicationRouting } from '../../application-routing';
@@ -9,6 +8,7 @@ import type {
 import type {
 	WorkbenchAgentNavigationInput,
 	WorkbenchAgentNavigationSubscription,
+	WorkbenchMachineLevels,
 	WorkbenchMachinePlacementRow,
 	WorkbenchOtherMachines,
 	WorkbenchOtherMachinesSnapshot,
@@ -44,10 +44,20 @@ interface DesktopWorkbenchSurfacesOptions {
 	readonly render: (surface: DesktopWorkbenchSurface) => void;
 }
 
+/** No Workspace runs on a deleted machine. */
+const NO_WORKSPACES: readonly string[] = Object.freeze([]);
+
+/** Before the saved machines are read: no level names its machine or changes it. */
+const UNREAD: WorkbenchOtherMachinesSnapshot = {
+	marks: null,
+	placement: null,
+	workspacesOnDeletedMachines: NO_WORKSPACES,
+};
+
 /**
  * This computer's Session on screen, and the saved machines its levels run on: the mark each level
- * writes after its title and every level's Change machine. A saved machine runs terminals of this
- * Session and has no Session of its own to show.
+ * writes after its title, every level's Change machine, and the Workspaces whose machine was
+ * deleted. A saved machine runs terminals of this Session and has no Session of its own to show.
  */
 export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 	readonly #listeners = new Set<() => void>();
@@ -56,7 +66,7 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 	#key = '';
 	/** Ends the capacity reading a Change machine list holds open. */
 	#releaseCapacity: (() => void) | null = null;
-	#snapshot: WorkbenchOtherMachinesSnapshot = { marks: null, placement: null };
+	#snapshot: WorkbenchOtherMachinesSnapshot = UNREAD;
 	#surface: DesktopWorkbenchSurface | undefined;
 
 	constructor(options: DesktopWorkbenchSurfacesOptions) {
@@ -113,23 +123,40 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 	#refresh(): void {
 		const { local, machines } = this.#options;
 		const view = machines.getSnapshot();
-		const rows = view?.machines ?? [];
-		// The levels of this computer's Session name the machines they run on: every Workspace once a
-		// machine is saved, one on a machine no longer saved always, and a lower level where it
-		// differs from the one above.
-		const marks =
-			view === null ? null : serverMachineMarks(local.session.snapshot, rows, view.placement.here);
-		// Once a machine is saved, every level changes the machine it runs on.
-		const placement =
-			view === null || rows.length === 0
-				? null
-				: placementOf(view, view.placement, local.session.snapshot);
+		let snapshot = UNREAD;
+		if (view !== null) {
+			const rows = view.machines;
+			const { snapshot: session } = local.session;
+			const levels = serverMachineLevels(session);
+			const saved = new Set(rows.map((row) => row.machine));
+			const unsaved = (machine: string): boolean =>
+				machine !== LOCAL_MACHINE && !saved.has(machine);
+			snapshot = {
+				// The levels of this computer's Session name the machines they run on: every Workspace
+				// once a machine is saved, one on a machine no longer saved always, and a lower level
+				// where it differs from the one above.
+				marks: serverMachineMarks(session, rows, view.placement.here),
+				// Every level changes the machine it runs on once a machine is saved, and also while one
+				// runs on a machine no longer saved, so that it can leave that machine.
+				placement:
+					rows.length > 0 || anyLevelOn(levels, unsaved)
+						? placementOf(view, view.placement, levels)
+						: null,
+				// Only a catalog read tells which machines are no longer saved.
+				workspacesOnDeletedMachines:
+					view.catalog === 'read'
+						? Object.entries(levels.workspaces)
+								.filter(([, machine]) => unsaved(machine))
+								.map(([workspaceId]) => workspaceId)
+						: NO_WORKSPACES,
+			};
+		}
 		// Most publications change no name, membership or machine, so the window redraws only when
 		// one does.
-		const key = JSON.stringify({ marks, placement });
+		const key = JSON.stringify(snapshot);
 		if (key === this.#key) return;
 		this.#key = key;
-		this.#snapshot = { marks, placement };
+		this.#snapshot = snapshot;
 		for (const listener of this.#listeners) listener();
 	}
 }
@@ -163,7 +190,7 @@ class AgentNavigationRequests {
 function placementOf(
 	view: TerminalSettingsMachinesView,
 	placement: TerminalSettingsMachinesView['placement'],
-	snapshot: WorkbenchSnapshot,
+	levels: WorkbenchMachineLevels,
 ): NonNullable<WorkbenchOtherMachinesSnapshot['placement']> {
 	const rows: WorkbenchMachinePlacementRow[] = [];
 	for (const { machine } of placement.rows) {
@@ -181,9 +208,19 @@ function placementOf(
 	const { find, manage, newTerminals, noMatch, note, runsOn, title, worktree } = placement.labels;
 	return {
 		labels: { find, manage, newTerminals, noMatch, note, runsOn, title, worktree },
-		levels: serverMachineLevels(snapshot),
+		levels,
 		rows,
 	};
+}
+
+/** Whether a Workspace, a Tab or a terminal runs on a machine `machine` admits. */
+function anyLevelOn(
+	levels: WorkbenchMachineLevels,
+	machine: (machine: string) => boolean,
+): boolean {
+	return [levels.workspaces, levels.tabs, levels.terminals].some((level) =>
+		Object.values(level).some(machine),
+	);
 }
 
 /** What a saved machine's row ends with: its free capacity while it is online, else its state word. */

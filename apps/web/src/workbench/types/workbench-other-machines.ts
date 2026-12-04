@@ -32,8 +32,8 @@ export interface WorkbenchMachineMarks {
 
 /**
  * Where each level of the Session on screen runs, by identity: `local` for this computer, otherwise
- * a saved machine. A Workspace runs where its primary Directory is; a Tab and a terminal where they
- * were placed, else where their Workspace runs.
+ * a machine's ID, saved or no longer saved. A Workspace runs where its primary Directory is; a Tab
+ * and a terminal where they were placed, else where their Workspace runs.
  */
 export interface WorkbenchMachineLevels {
 	/** How many of the Session's terminals run on each machine, by machine. */
@@ -59,8 +59,9 @@ export interface WorkbenchMachinePlacementRow {
 }
 
 /**
- * Where remote nodes run and a machine is saved, Change machine at every level: its words, where
- * each level runs now, and every machine a level can choose, in the order the host lists them.
+ * Where remote nodes run, and a machine is saved or a level runs on one no longer saved, Change
+ * machine at every level: its words, where each level runs now, and every machine a level can
+ * choose, in the order the host lists them.
  */
 export interface WorkbenchMachinePlacement {
 	readonly labels: {
@@ -83,8 +84,16 @@ export interface WorkbenchMachinePlacement {
 export interface WorkbenchOtherMachinesSnapshot {
 	/** Each level's mark; null until the saved machines are read. */
 	readonly marks: WorkbenchMachineMarks | null;
-	/** Every level's Change machine once a machine is saved; null otherwise. */
+	/**
+	 * Every level's Change machine once a machine is saved, and while a level runs on a machine no
+	 * longer saved; null otherwise.
+	 */
 	readonly placement: WorkbenchMachinePlacement | null;
+	/**
+	 * The Workspaces whose machine was deleted, by Workspace ID: each runs on a machine the saved
+	 * machines no longer hold. Empty until they are read, and while they cannot be.
+	 */
+	readonly workspacesOnDeletedMachines: readonly string[];
 }
 
 /**

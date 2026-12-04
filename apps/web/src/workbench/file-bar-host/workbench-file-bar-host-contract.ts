@@ -34,11 +34,13 @@ import type { WorkbenchQuestions } from '../components/workbench-question-dialog
 import type { WorkbenchQuestionDialog } from '../components/workbench-question-dialog/WorkbenchQuestionDialog';
 import type { WorkbenchQuickInputSurface } from '../components/workbench-search-surface/components/workbench-quick-input-surface/WorkbenchQuickInputSurface';
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
+import type { WorkbenchFileBarMachineDeleted } from '../components/workbench-file-bar-machine-deleted/WorkbenchFileBarMachineDeleted';
 import type { WorkspaceFileBarMenu } from '../components/workbench-sidebar/types/workbench-sidebar-types';
 import type { WorkbenchView } from '../hooks/useWorkbench';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
+import type { WorkbenchMachineMenu } from '../types/workbench-machine-menu';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import type { WorkbenchPanelTerminalFileOpener } from '../types/workbench-terminal-surface';
 import type {
@@ -61,6 +63,8 @@ export interface WorkbenchFileBarHostOptions {
 	/** Where the File Bar's file sessions come from; without it the File Bar opens none. */
 	readonly fileSessionPort: FileSessionPort | undefined;
 	readonly layoutStorage: WorkbenchLayoutStorage | undefined;
+	/** Each level's Change machine list; absent where the Session changes no machine. */
+	readonly machineMenu: WorkbenchMachineMenu | undefined;
 	/** Opens an external link in the person's browser; absent where no external browser port is wired. */
 	readonly openExternal: ((target: string) => void) | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
@@ -81,6 +85,7 @@ export interface WorkbenchFileBarHostOptions {
 		| 'actionScope'
 		| 'activateWorkspace'
 		| 'activeWorkspaceElsewhere'
+		| 'activeWorkspaceMachineDeleted'
 		| 'closeSurfacesOverContent'
 		| 'coverTerminal'
 		| 'keyboardScopeRegistry'
@@ -126,6 +131,8 @@ export interface WorkbenchFileBarHostView {
 	readonly localFileHost: DesktopLocalFileHost | null;
 	/** The window's commands on local history entries. */
 	readonly localHistory: LocalHistoryCommands;
+	/** What the File Bar shows in place of its views while the active Workspace's machine was deleted. */
+	readonly MachineDeleted: typeof WorkbenchFileBarMachineDeleted;
 	/** The cards above the floating status notice. */
 	readonly NotificationCards: typeof WorkbenchNotificationCards;
 	readonly notifications: WorkbenchNotificationQueue;

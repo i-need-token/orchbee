@@ -9,20 +9,23 @@ import { DesktopWorkbenchSurfaces } from '../DesktopWorkbenchSurfaces';
 
 type Options = ConstructorParameters<typeof DesktopWorkbenchSurfaces>[0];
 
-/** A window that shows this computer's Session, whose Workbench subscribes when the test says. */
-function createSurfaces() {
+/**
+ * A window that shows this computer's Session, whose Workbench subscribes when the test says, and
+ * the saved machines `machines` reads.
+ */
+function createSurfaces({
+	machines = { getSnapshot: () => null, subscribe: () => () => undefined },
+	snapshot = { navigation: { directories: [], projects: [], workspaces: [] } },
+}: { readonly machines?: unknown; readonly snapshot?: unknown } = {}) {
 	let subscription: WorkbenchAgentNavigationSubscription | undefined;
-	const session = {
-		snapshot: { navigation: { directories: [], projects: [], workspaces: [] } },
-		subscribe: () => () => undefined,
-	};
+	const session = { snapshot, subscribe: () => () => undefined };
 	const options = {
 		createRouting: (...[, , , subscribe]: Parameters<Options['createRouting']>) => {
 			subscription = subscribe;
 			return { dispose: () => undefined };
 		},
 		local: { runtime: {}, session },
-		machines: { getSnapshot: () => null, subscribe: () => () => undefined },
+		machines,
 		render: () => undefined,
 	} as unknown as Options;
 	const surfaces = new DesktopWorkbenchSurfaces(options);
@@ -52,5 +55,48 @@ describe('DesktopWorkbenchSurfaces', () => {
 		expect(navigate).not.toHaveBeenCalled();
 		surfaces.openAgent(() => agent);
 		expect(navigate).toHaveBeenCalledExactlyOnceWith(agent);
+	});
+
+	it('lets a Workspace leave its deleted machine, and says it was deleted only from a read catalog', () => {
+		const deleted = '7f3c2a10-5b4e-4d6f-9a8b-1c2d3e4f5a6b';
+		let catalog = 'unreadable';
+		const listeners = new Set<() => void>();
+		const { surfaces } = createSurfaces({
+			// No machine is saved: the last one was deleted.
+			machines: {
+				getSnapshot: () => ({
+					catalog,
+					local: { summary: '' },
+					machines: [],
+					placement: { here: 'local', labels: {}, rows: [{ machine: null }] },
+				}),
+				subscribe: (listener: () => void) => {
+					listeners.add(listener);
+					return () => listeners.delete(listener);
+				},
+			},
+			snapshot: {
+				navigation: {
+					directories: [
+						{ directoryId: 'there', machine: deleted, path: '/home/a/app', workerId: 'w2' },
+						{ directoryId: 'here', path: '/Users/a/app', workerId: 'w1' },
+					],
+					projects: [],
+					workspaces: [
+						{ primaryDirectoryId: 'there', terminalContextId: 'c1', workspaceId: 'moved' },
+						{ primaryDirectoryId: 'here', terminalContextId: 'c2', workspaceId: 'stayed' },
+					],
+				},
+				terminalContexts: [],
+			},
+		});
+		expect(surfaces.getSnapshot().workspacesOnDeletedMachines).toEqual([]);
+
+		catalog = 'read';
+		for (const listener of listeners) listener();
+		const { placement, workspacesOnDeletedMachines } = surfaces.getSnapshot();
+		expect(workspacesOnDeletedMachines).toEqual(['moved']);
+		expect(placement?.levels.workspaces).toEqual({ moved: deleted, stayed: 'local' });
+		expect(placement?.rows.map((row) => row.machine)).toEqual(['local']);
 	});
 });

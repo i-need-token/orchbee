@@ -11,6 +11,10 @@ import {
 	type TextSearchSeed,
 } from '../../file-search';
 import { FileSessionRegistry, type FileRecordStorage } from '../../file-session';
+import {
+	WorkbenchFileBarMachineDeleted,
+	type WorkbenchFileBarMachineDeletedState,
+} from '../components/workbench-file-bar-machine-deleted/WorkbenchFileBarMachineDeleted';
 import { WorkbenchNotificationCards } from '../components/workbench-notification-cards/WorkbenchNotificationCards';
 import { useWorkbenchNotificationQueue } from '../components/workbench-notification-cards/hooks/useWorkbenchNotificationQueue';
 import { WorkbenchQuestions } from '../components/workbench-question-dialog/model/WorkbenchQuestions';
@@ -77,6 +81,7 @@ export function useWorkbenchFileBarHost({
 	desktopFileHost,
 	fileSessionPort,
 	layoutStorage,
+	machineMenu,
 	openExternal,
 	projectWorkspaceRuntime,
 	scopedShortcutBindings,
@@ -171,6 +176,17 @@ export function useWorkbenchFileBarHost({
 	});
 	// The overlay, which is built after the File Bar, shows editors that Source Control serves too.
 	const [editorsShown, setEditorsShown] = React.useState(false);
+	// A Workspace whose machine was deleted has no files to show, and its Change machine list moves it
+	// to a machine that has. Git cannot say whether a deleted machine's folder is a linked worktree,
+	// and the Server lets a change go ahead when Git cannot say, so the list offers every machine.
+	const activeWorkspaceMachineDeleted = view.activeWorkspaceMachineDeleted;
+	const machineDeleted = React.useMemo<WorkbenchFileBarMachineDeletedState | null>(
+		() =>
+			activeWorkspaceMachineDeleted && workspaceId !== null
+				? { menu: machineMenu?.({ kind: 'workspace', workspaceId, worktree: false }) }
+				: null,
+		[activeWorkspaceMachineDeleted, machineMenu, workspaceId],
+	);
 	const fileBar = useWorkbenchFileBar({
 		actionRuntime,
 		actionScope: view.actionScope,
@@ -179,6 +195,7 @@ export function useWorkbenchFileBarHost({
 		focusTerminal: view.returnToTerminal,
 		gitSessions,
 		goToSearchEditorMatch,
+		machineDeleted,
 		mobile: view.mobileLayout,
 		notifications: sourceControlNotifications,
 		questions,
@@ -574,6 +591,7 @@ export function useWorkbenchFileBarHost({
 		leaveWorkspaces: saveQuestion.leaveWorkspaces,
 		localFileHost,
 		localHistory,
+		MachineDeleted: WorkbenchFileBarMachineDeleted,
 		NotificationCards: WorkbenchNotificationCards,
 		notifications,
 		openEditors,

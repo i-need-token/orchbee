@@ -10,6 +10,7 @@ import * as React from 'react';
 import { machineColorValue } from '../../../machine-color';
 import type { WorkbenchActionMenuEntry } from '../../types/workbench-action-menu';
 import type { WorkbenchMachineMark } from '../../types/workbench-other-machines';
+import { workbenchMachineList } from '../../utils/workbenchMachineList';
 import { WorkbenchActionDropdownMenuContent } from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
 import styles from './WorkbenchMachineMarkText.module.css';
 
@@ -25,13 +26,6 @@ interface WorkbenchMachineMarkTextProps {
 	 * it; absent, the mark only names its machine.
 	 */
 	readonly menu?: WorkbenchActionMenuEntry | undefined;
-}
-
-/** What a press on a mark opens: its level's Change machine list, as the whole of a menu. */
-interface MarkList {
-	readonly entries: readonly WorkbenchActionMenuEntry[];
-	readonly label: string;
-	readonly onOpenChange: ((open: boolean) => void) | undefined;
 }
 
 /**
@@ -66,7 +60,7 @@ export function WorkbenchMachineMarkText({
 			<span className={styles['end']}>{characters.slice(-KEPT_END).join('')}</span>
 		</>
 	);
-	const list = menu === undefined ? undefined : markList(menu);
+	const list = menu === undefined ? undefined : workbenchMachineList(menu);
 	if (list === undefined) {
 		return (
 			<span
@@ -131,37 +125,4 @@ export function WorkbenchMachineMarkText({
 			<TooltipContent side='bottom'>{list.label}</TooltipContent>
 		</Tooltip>
 	);
-}
-
-/** The list a level's Change machine entry opens as a submenu, laid out as a menu of its own. */
-function markList(entry: WorkbenchActionMenuEntry): MarkList | undefined {
-	switch (entry.kind) {
-		case 'submenu':
-			return {
-				entries: entry.groups.map((group) => ({ ...group, kind: 'group' as const })),
-				label: entry.label,
-				onOpenChange: entry.onOpenChange,
-			};
-		case 'search-submenu':
-			return {
-				entries: [
-					{
-						emptyLabel: entry.emptyLabel,
-						groups: entry.groups,
-						id: entry.id,
-						kind: 'catalog',
-						searchLabel: entry.searchLabel,
-					},
-				],
-				label: entry.label,
-				onOpenChange: entry.onOpenChange,
-			};
-		// A Workspace in a linked worktree keeps its machine, and its one row says why.
-		case 'command':
-			return { entries: [entry], label: entry.label, onOpenChange: undefined };
-		case 'catalog':
-		case 'group':
-		case 'separator':
-			return undefined;
-	}
 }

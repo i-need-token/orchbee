@@ -164,6 +164,10 @@ is 4 ms.
   goes on, the session opens its root and Git again and asks again for what it was granted. What
   depends on the machine, such as the Explorer clipboard, how large a file opens without asking and
   what the device keeps, follows it.
+- A Workspace whose machine was deleted has no files to show and holds no session. In place of its
+  views the File Bar says `This Workspace’s machine was deleted.` and offers
+  `Move to another machine…`, which opens the Workspace's Change machine list. The views stay
+  mounted but hidden, so switching to another Workspace shows them as they were.
 - Each Workspace has one file overlay, which lives as long as the Workspace, and only the active
   Workspace's shows.
 - The root is the Workspace's current directory, which the Server follows. A root move never clears

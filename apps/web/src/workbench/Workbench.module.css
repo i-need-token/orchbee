@@ -268,6 +268,21 @@ button.statusNoticeText {
 	background: var(--ob-sys-color-surface-subtle);
 }
 
+/* The File Bar's views, which lay out as the column's own; hidden while the active Workspace's
+   machine was deleted, when what says so takes their place. */
+.fileBarViews {
+	display: contents;
+}
+
+.fileBarViews[data-hidden] {
+	display: none;
+}
+
+/* What says the active Workspace's machine was deleted, which adds no box while the views show. */
+.fileBarNotice:empty {
+	display: none;
+}
+
 .fileBarFailure {
 	margin: 0;
 	padding: var(--ob-ref-space-3);
@@ -276,11 +291,13 @@ button.statusNoticeText {
 }
 
 /* Filling the window, below the band the title bar takes, which its buttons may cover. */
-.fileBarFill .fileBarFailure {
+.fileBarFill .fileBarFailure,
+.fileBarFill .fileBarNotice {
 	margin-block-start: var(--ob-comp-workbench-horizontal-chrome-height);
 }
 
-.root[data-workbench-touch] .fileBarFill .fileBarFailure {
+.root[data-workbench-touch] .fileBarFill .fileBarFailure,
+.root[data-workbench-touch] .fileBarFill .fileBarNotice {
 	margin-block-start: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
 }
 

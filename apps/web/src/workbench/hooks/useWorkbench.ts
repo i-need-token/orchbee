@@ -248,6 +248,8 @@ export interface WorkbenchView {
 	readonly changeMachine: (choice: WorkbenchMachineChoice) => void;
 	/** Whether the active Workspace runs on another machine than the Session's, which holds its files. */
 	readonly activeWorkspaceElsewhere: boolean;
+	/** Whether the active Workspace's machine was deleted, so nothing holds its files any more. */
+	readonly activeWorkspaceMachineDeleted: boolean;
 	readonly actionScope: ActionScope;
 	readonly cancelProjectWorkspaceConfirmation: () => void;
 	readonly confirmProjectWorkspaceAction: () => void;
@@ -428,6 +430,7 @@ export interface WorkbenchView {
 }
 
 const NO_SCOPED_SHORTCUT_BINDINGS: readonly WorkbenchScopedShortcutBinding[] = Object.freeze([]);
+const NO_WORKSPACES: readonly string[] = Object.freeze([]);
 
 /** How a level's machine names this computer. */
 const THIS_COMPUTER = 'local';
@@ -993,6 +996,15 @@ export function useWorkbench({
 			: null;
 	const activeWorkspaceElsewhere =
 		activeWorkspaceId !== null && runsElsewhere(machineLevels?.workspaces[activeWorkspaceId]);
+	const readWorkspacesOnDeletedMachines = () =>
+		otherMachines?.getSnapshot().workspacesOnDeletedMachines ?? NO_WORKSPACES;
+	const workspacesOnDeletedMachines = React.useSyncExternalStore(
+		otherMachines?.subscribe ?? subscribeToNothing,
+		readWorkspacesOnDeletedMachines,
+		readWorkspacesOnDeletedMachines,
+	);
+	const activeWorkspaceMachineDeleted =
+		activeWorkspaceId !== null && workspacesOnDeletedMachines.includes(activeWorkspaceId);
 	// A new Tab runs on its Workspace's machine, and a child terminal on its Panel's main terminal's.
 	const newTerminalsElsewhere = React.useMemo(
 		(): WorkbenchNewTerminalsElsewhere => ({
@@ -1417,6 +1429,7 @@ export function useWorkbench({
 		chooseAgentConfirmation,
 		changeMachine,
 		activeWorkspaceElsewhere,
+		activeWorkspaceMachineDeleted,
 		closeAgentPanel,
 		renameAgentPanel,
 		setWorkspaceProject,

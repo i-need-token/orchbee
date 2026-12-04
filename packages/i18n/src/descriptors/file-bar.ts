@@ -71,6 +71,14 @@ export const fileBarMessages = defineMessages({
 		'fileBar.loadFailed',
 		'Shown in the File Bar column when its views could not be loaded, so it stays empty.',
 	),
+	machineDeleted: message(
+		'fileBar.machineDeleted',
+		'Shown in the File Bar column in place of its views when the machine the active Workspace runs on was deleted from the saved machines, so its files cannot be shown.',
+	),
+	machineDeletedMove: message(
+		'fileBar.machineDeleted.move',
+		'Button under the File Bar’s line that says the active Workspace’s machine was deleted. It opens the Workspace’s Change machine list, where the person picks the machine the Workspace moves to.',
+	),
 	moveLeft: message(
 		'fileBar.actions.moveLeft',
 		'Action and menu item that moves the File Bar to the left of the terminal area, between the Sidebar and the terminal area, as VS Code’s Move Primary Side Bar Left.',

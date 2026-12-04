@@ -15,6 +15,8 @@ export const zhCNFileBarMessages = {
 	'fileBar.actions.togglePosition': '切换文件栏位置',
 	'fileBar.label': '文件栏',
 	'fileBar.loadFailed': '没能加载文件栏。',
+	'fileBar.machineDeleted': '这个工作区所在的机器已删除。',
+	'fileBar.machineDeleted.move': '移到另一台机器…',
 	'fileBar.openEditors.label': '打开的编辑器',
 	'fileBar.openEditors.openUnsaved': '打开未保存的编辑器',
 	'fileBar.openEditors.section': '打开的编辑器部分',

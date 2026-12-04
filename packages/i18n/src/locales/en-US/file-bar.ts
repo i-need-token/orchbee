@@ -13,6 +13,8 @@ export const enUSFileBarMessages = {
 	'fileBar.actions.togglePosition': 'Toggle File Bar Position',
 	'fileBar.label': 'File Bar',
 	'fileBar.loadFailed': 'Couldn’t load the File Bar.',
+	'fileBar.machineDeleted': 'This Workspace’s machine was deleted.',
+	'fileBar.machineDeleted.move': 'Move to another machine…',
 	'fileBar.openEditors.label': 'Open Editors',
 	'fileBar.openEditors.openUnsaved': 'Open Unsaved Editor',
 	'fileBar.openEditors.section': 'Open Editors Section',

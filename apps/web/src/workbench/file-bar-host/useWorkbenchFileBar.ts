@@ -38,6 +38,7 @@ import type { SourceControlGitSessions, SourceControlNotifications } from '../..
 import { readSetting, type UserSettingsControl } from '../../user-settings';
 import { registerWorkbenchFileBarActions } from './registerWorkbenchFileBarActions';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
+import type { WorkbenchFileBarMachineDeletedState } from '../components/workbench-file-bar-machine-deleted/WorkbenchFileBarMachineDeleted';
 import type { WorkbenchQuestions } from '../components/workbench-question-dialog/model/WorkbenchQuestions';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import { buildFileBarRowMenu, showFileBarViewActionId } from './file-bar-row-menu';
@@ -93,6 +94,11 @@ interface WorkbenchFileBarContent {
 	/** What the column says instead of its views when they could not load. */
 	readonly failure: string | null;
 	readonly label: string;
+	/**
+	 * Present while the active Workspace's machine was deleted: the column says so in place of its
+	 * views, which stay mounted, hidden, for the Workspace that shows next.
+	 */
+	readonly machineDeleted: WorkbenchFileBarMachineDeletedState | null;
 	/** Selecting a view's toggle in the column. */
 	readonly onSelectView: (view: FileBarViewId) => void;
 	/** The latest ask for the Explorer's Open Editors; null before the first. */
@@ -247,6 +253,11 @@ interface UseWorkbenchFileBarOptions {
 	readonly goToSearchEditorMatch: (direction: 'next' | 'previous') => boolean;
 	/** The sessions whose Git asks this window, which the overlay's Git commands keep while they run. */
 	readonly gitSessions: SourceControlGitSessions;
+	/**
+	 * Present while the active Workspace's machine was deleted, which holds no files to show: the
+	 * File Bar holds no session of it and says so in place of its views.
+	 */
+	readonly machineDeleted: WorkbenchFileBarMachineDeletedState | null;
 	/** The mobile layout, where the File Bar never docks and fills the window as it opens. */
 	readonly mobile: boolean;
 	/** The window's notification cards, where the overlay's Git commands tell a failure. */
@@ -316,7 +327,8 @@ function sameLayout(left: FileBarLayout, right: FileBarLayout): boolean {
  * its views through the File Bar's lazy entry. It holds the active Workspace's file session once the
  * File Bar or the overlay has shown files of that Workspace in this run, hidden or not, so a session
  * starts only for a Workspace whose files were shown, and the overlay's editors and Source Control's
- * questions and notices follow it from then on.
+ * questions and notices follow it from then on. A Workspace whose machine was deleted has no files
+ * to show: the File Bar holds no session of it and says so in place of its views.
  *
  * It docks while the terminal area keeps 481px beside it at its narrowest, narrowing first as the
  * room does. With less room it steps aside, as the Sidebar does in a narrow window: its button opens
@@ -332,6 +344,7 @@ export function useWorkbenchFileBar({
 	focusTerminal,
 	gitSessions,
 	goToSearchEditorMatch,
+	machineDeleted,
 	mobile,
 	notifications,
 	questions,
@@ -875,7 +888,10 @@ export function useWorkbenchFileBar({
 	if (filesShown && workspaceId !== null && !shownWorkspaces.has(workspaceId)) {
 		setShownWorkspaces(new Set([...shownWorkspaces, workspaceId]));
 	}
-	const holding = workspaceId !== null && (filesShown || shownWorkspaces.has(workspaceId));
+	const holding =
+		workspaceId !== null &&
+		machineDeleted === null &&
+		(filesShown || shownWorkspaces.has(workspaceId));
 	const [session, setSession] = React.useState<FileWorkspaceSession | null>(null);
 	React.useEffect(() => {
 		if (sessions === null || !holding || workspaceId === null) return undefined;
@@ -971,6 +987,7 @@ export function useWorkbenchFileBar({
 		failure: load.kind === 'failed' ? intl.formatMessage(fileBarMessages.loadFailed) : null,
 		findInFolders,
 		label: intl.formatMessage(fileBarMessages.label),
+		machineDeleted,
 		onSelectView: selectView,
 		openEditorsRequest,
 		rowMenu,
