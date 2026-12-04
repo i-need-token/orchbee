@@ -115,7 +115,8 @@ export class DesktopWorkbenchSurfaces implements WorkbenchOtherMachines {
 		const view = machines.getSnapshot();
 		const rows = view?.machines ?? [];
 		// The levels of this computer's Session name the machines they run on: every Workspace once a
-		// machine is saved, a lower level where it differs from the one above.
+		// machine is saved, one on a machine no longer saved always, and a lower level where it
+		// differs from the one above.
 		const marks =
 			view === null ? null : serverMachineMarks(local.session.snapshot, rows, view.placement.here);
 		// Once a machine is saved, every level changes the machine it runs on.

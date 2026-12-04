@@ -15,7 +15,8 @@ const LOCAL = 'local';
 /**
  * The `@machine` mark each level of `snapshot` writes where remote nodes run, as the TUI reads the
  * same Snapshot: once `machines` holds a saved machine, every Workspace names its primary
- * Directory's machine, this computer as `here`; a Tab names its machine where it differs from its
+ * Directory's machine, this computer as `here`, and a Workspace on a machine no longer saved names
+ * it even while none is; a Tab names its machine where it differs from its
  * Workspace's; a main terminal where its machine differs from its Tab's, and a child terminal where
  * its machine differs from its main terminal's; an Agent row measures a main terminal against its
  * Workspace instead. A machine `machines` no longer holds is named by the start of its identity.
@@ -48,7 +49,9 @@ export function serverMachineMarks(
 				: directories.get(workspace.primaryDirectoryId);
 		const machine = directory?.machine ?? LOCAL;
 		contexts.set(workspace.terminalContextId, machine);
-		if (machines.length > 0) marks.workspaces[workspace.workspaceId] = markOf(machine);
+		if (machines.length > 0 || machine !== LOCAL) {
+			marks.workspaces[workspace.workspaceId] = markOf(machine);
+		}
 	}
 	const mark = (
 		into: Record<string, WorkbenchMachineMark>,

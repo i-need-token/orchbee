@@ -681,19 +681,14 @@ fn lines(
 /// A folded Workspace has its Agents' status lines under its name, in place of its second line, and
 /// any configured line after that follows them.
 /// Once another machine is saved, every Workspace names the machine its Directory is on after its
-/// own name, as `api @devbox`, and this computer as `@local`; a row whose metadata has not arrived
-/// yet names none.
+/// own name, as `api @devbox`, and this computer as `@local`; a Workspace on a machine no longer
+/// saved names it even while none is. A row whose metadata has not arrived yet names none.
 fn workspace_mark(
     view: &ClientView,
     context: &Context<'_>,
     locale: Locale,
 ) -> (Option<String>, Option<crate::machine_color::MachineColor>) {
-    let saved = view
-        .machines
-        .rows
-        .iter()
-        .any(|machine| machine.choice != crate::machine_picker::Choice::Local);
-    let Some(observed) = context.observed.filter(|_| saved) else {
+    let Some(observed) = context.observed else {
         return (None, None);
     };
     let placement = orchbee_workbench_protocol::WorkbenchPlacement::of(
@@ -702,6 +697,14 @@ fn workspace_mark(
             .as_ref()
             .and_then(|directory| directory.machine.as_ref()),
     );
+    let saved = view
+        .machines
+        .rows
+        .iter()
+        .any(|machine| machine.choice != crate::machine_picker::Choice::Local);
+    if !saved && placement == orchbee_workbench_protocol::WorkbenchPlacement::Local {
+        return (None, None);
+    }
     let mark = super::machine_marks::Mark::of(view, &placement, locale);
     (Some(mark.name().to_owned()), mark.color())
 }

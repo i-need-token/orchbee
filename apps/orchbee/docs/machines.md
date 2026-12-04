@@ -540,7 +540,7 @@ Start Agent lists this computer's Agents too, and nothing reads which Agents ano
 
 ## Machine marks
 
-A level of a Workspace names the machine it runs on with a mark one space after its title: `@` and the machine's name, the name in the machine's color at the title's regular weight, this computer as `@local`. A machine no longer saved is named by the first eight characters of its ID. Once the Session has saved a machine, every Workspace row names the machine its primary Directory is on, this computer included, so each Workspace says where it runs. A lower level names its machine only where it differs from the level shown above it:
+A level of a Workspace names the machine it runs on with a mark one space after its title: `@` and the machine's name, the name in the machine's color at the title's regular weight, this computer as `@local`. A machine no longer saved is named by the first eight characters of its ID. Once the Session has saved a machine, every Workspace row names the machine its primary Directory is on, this computer included, so each Workspace says where it runs; a Workspace on a machine no longer saved names it even while no machine is saved. A lower level names its machine only where it differs from the level shown above it:
 
 - a Tab, against its Workspace;
 - a Panel's main terminal, in the Panel's title, against its Tab;
