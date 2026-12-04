@@ -42,14 +42,18 @@ function ProjectedTerminalSurfaceContent({
 	// The host's props pass through whole, so an optional capability the host adds cannot be
 	// dropped by a field list kept here.
 	const view = useProjectedTerminalSurface(presentation, props);
-	// An ended terminal keeps its last frame but takes no input and has no control to take.
-	const terminalShown = view.launchFailure === null && view.terminalOutcome === null;
+	// An ended terminal keeps its last frame but takes no input and has no control to take. One its
+	// machine stopped for good takes none either, and its notice covers it whole.
+	const stopped =
+		view.connectionStatus?.kind === 'removed' || view.connectionStatus?.kind === 'stopped';
+	const terminalShown = view.launchFailure === null && view.terminalOutcome === null && !stopped;
 	return (
 		<>
 			<div
 				className={styles['terminalSurface']}
 				data-projected-terminal-control={terminalShown ? view.controlPresentation : 'none'}
 				data-projected-terminal-mobile-controls={terminalShown ? 'visible' : 'hidden'}
+				data-projected-terminal-stopped={stopped ? 'true' : undefined}
 				data-terminal-presentation-id={presentation.presentationId}
 				data-terminal-projection-state={view.projectionState}
 				ref={view.root}

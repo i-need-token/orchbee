@@ -184,6 +184,17 @@
 	color: var(--ob-sys-color-text-primary);
 }
 
+/*
+ * A terminal its machine stopped for good never draws again, so its notice covers all of it: nothing
+ * of its last frame or its cursor shows, and the pointer reaches nothing under it.
+ */
+.terminalSurface[data-projected-terminal-stopped='true']
+	> [data-projected-terminal-status='true'][role='alert']:not([hidden]) {
+	align-items: flex-start;
+	inset-block-end: 0;
+	pointer-events: auto;
+}
+
 .terminalSurface > [data-projected-terminal-status='true'][role='alert'] > button {
 	pointer-events: auto;
 }
