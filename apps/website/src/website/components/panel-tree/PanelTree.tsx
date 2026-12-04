@@ -9,12 +9,14 @@ import styles from './PanelTree.module.css';
  * What a window draws for one Panel. Its root carries `data-leaf` (the Panel's id) and
  * `data-focus` when it has focus; it draws `rows` in a TerminalText bound to `panel`, so script can
  * write them again. `alone` is true while the Panel is the only one, which a window may use to hide
- * the Panel's header; an element marked `data-panel-close` closes the Panel when clicked.
+ * the Panel's header, and `zoomed` while it is maximized over the others, when script marks its
+ * root `data-zoomed`; an element marked `data-panel-close` closes the Panel when clicked.
  */
 export interface PanelLeafProps {
 	readonly id: number;
 	readonly focus: boolean;
 	readonly alone: boolean;
+	readonly zoomed: boolean;
 	readonly rows: readonly TerminalRow[];
 }
 
@@ -60,6 +62,7 @@ function Node({
 				id={node.id}
 				focus={focus}
 				alone={!isSplit(layout.tree)}
+				zoomed={false}
 				rows={panelRows(node.id, focus)}
 			/>
 		);
@@ -93,12 +96,12 @@ export function PanelTree({
 				{zoomed === undefined ? (
 					<Node node={layout.tree} layout={layout} Leaf={Leaf} />
 				) : (
-					<Leaf id={zoomed.id} focus alone={false} rows={panelRows(zoomed.id, true)} />
+					<Leaf id={zoomed.id} focus alone={false} zoomed rows={panelRows(zoomed.id, true)} />
 				)}
 			</div>
 			<template data-panel-parts=''>
 				<Split splitKey={0} />
-				<Leaf id={0} focus={false} alone={false} rows={[]} />
+				<Leaf id={0} focus={false} alone={false} zoomed={false} rows={[]} />
 			</template>
 		</>
 	);

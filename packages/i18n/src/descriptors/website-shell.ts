@@ -334,6 +334,10 @@ export const websiteShellMessages = defineMessages({
 		'website.shell.panelPlay.maximize',
 		'Button and notice: the Panel action that maximizes the focused Panel or restores the layout.',
 	),
+	panelPlayMaximized: message(
+		'website.shell.panelPlay.maximized',
+		'Badge on the frame line of a maximized Panel in the drawn terminal interface, as the product shows it.',
+	),
 	panelPlayEqualize: message(
 		'website.shell.panelPlay.equalize',
 		'Button and notice: the Panel action that gives every Panel an equal share.',

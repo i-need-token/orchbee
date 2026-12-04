@@ -26,6 +26,13 @@
 	content: '';
 	pointer-events: none;
 }
+/* Until Codex's Panel opens, Claude Code's is alone in its Tab and bare, and so is the area. */
+.panels:not([data-open]) {
+	padding: 0;
+}
+.panels:not([data-open])::after {
+	display: none;
+}
 .panels:not([data-open]) > :last-child {
 	padding: 0;
 	visibility: hidden;

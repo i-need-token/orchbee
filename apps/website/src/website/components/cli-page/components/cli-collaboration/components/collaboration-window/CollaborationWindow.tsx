@@ -8,8 +8,9 @@ import type { CollaborationFrame } from '../../collaboration-scene';
 import styles from './CollaborationWindow.module.css';
 
 /**
- * The terminal interface without its sidebar: Claude Code's Panel, and Codex's Panel opening
- * beside it when the first command starts it, below it in a narrow fit.
+ * The terminal interface without its sidebar: Claude Code's Panel, bare while it is alone in its
+ * Tab, and Codex's Panel opening beside it when the first command starts it, below it in a narrow
+ * fit.
  */
 export function CollaborationWindow({ frame }: { frame: CollaborationFrame }): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();
@@ -25,8 +26,9 @@ export function CollaborationWindow({ frame }: { frame: CollaborationFrame }): R
 					title='Review with Codex'
 					state='working'
 					focus
+					alone={!frame.flags.split}
 					rows={frame.rows.claude}
-					bind={{ rows: 'claude' }}
+					bind={{ rows: 'claude', split: 'split' }}
 				/>
 				<TuiPanel
 					title={frame.texts['title:codex']}

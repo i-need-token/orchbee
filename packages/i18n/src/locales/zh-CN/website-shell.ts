@@ -95,6 +95,7 @@ export const zhCNWebsiteShellMessages = {
 	'website.shell.panelPlay.splitLeft': '向左拆分',
 	'website.shell.panelPlay.splitUp': '向上拆分',
 	'website.shell.panelPlay.maximize': '最大化 / 还原',
+	'website.shell.panelPlay.maximized': '已最大化',
 	'website.shell.panelPlay.equalize': '均分面板',
 	'website.shell.panelPlay.close': '关闭面板',
 	'website.shell.panelPlay.resize': '调整大小',

@@ -99,6 +99,7 @@ export const enUSWebsiteShellMessages = {
 	'website.shell.panelPlay.splitLeft': 'Split left',
 	'website.shell.panelPlay.splitUp': 'Split up',
 	'website.shell.panelPlay.maximize': 'Maximize / Restore',
+	'website.shell.panelPlay.maximized': 'Maximized',
 	'website.shell.panelPlay.equalize': 'Equalize Panels',
 	'website.shell.panelPlay.close': 'Close Panel',
 	'website.shell.panelPlay.resize': 'Resize',

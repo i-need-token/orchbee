@@ -1,4 +1,4 @@
-import { useOrchbeeIntl, websiteProductMessages } from '@orchbee/i18n';
+import { useOrchbeeIntl, websiteProductMessages, websiteShellMessages } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
 import { initialPanelLayout } from '../panel-tree/panel-tree';
@@ -8,12 +8,15 @@ import { TuiTabStrip } from '../tui-tab-strip/TuiTabStrip';
 import { TuiWindow } from '../tui-window/TuiWindow';
 import styles from './PanelPlayTerminalInterface.module.css';
 
-function TerminalPanel({ id, focus, alone, rows }: PanelLeafProps): ReactElement {
+function TerminalPanel({ id, focus, alone, zoomed, rows }: PanelLeafProps): ReactElement {
+	const { formatMessage: t } = useOrchbeeIntl();
 	return (
 		<TuiPanel
 			title='PowerShell'
 			focus={focus}
 			alone={alone}
+			zoomed={zoomed}
+			zoomBadge={t(websiteShellMessages.panelPlayMaximized)}
 			rows={rows}
 			bind={{ rows: 'panel' }}
 			leaf={id}

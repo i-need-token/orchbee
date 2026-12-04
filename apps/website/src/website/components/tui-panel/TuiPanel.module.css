@@ -39,17 +39,33 @@
 	color: var(--ob-comp-website-terminal-focus);
 	font: var(--ob-sys-typography-website-terminal-strong);
 }
+/* A zoomed Panel's badge ends its top line as the title starts it, in plain secondary text. */
+.badge {
+	position: absolute;
+	top: calc(-1 * var(--ob-ref-length-website-11));
+	right: calc(1.5 * var(--ob-ref-length-website-1ch));
+	z-index: var(--ob-ref-layer-website-frame-focus);
+	display: none;
+	padding: 0 var(--ob-ref-length-website-1ch);
+	background: var(--ob-comp-website-terminal-background);
+	color: var(--ob-comp-website-terminal-secondary);
+	white-space: nowrap;
+}
+.cell[data-zoomed] .badge {
+	display: block;
+}
 /* A Panel alone in its Tab is bare, without lines or title: its rows start at the area's first row
-   and column, which its window then leaves unpadded. */
-.cell[data-alone] {
+   and column, which its window then leaves unpadded. A Panel whose Tab a scene splits is alone
+   until the split opens. */
+.cell:is([data-alone], [data-scene-open]:not([data-open])) {
 	margin: 0;
 	padding: 0;
 }
-.cell[data-alone] > .panel {
+.cell:is([data-alone], [data-scene-open]:not([data-open])) > .panel {
 	margin: calc(-1 * var(--ob-ref-length-website-10)) calc(-1 * var(--ob-ref-length-website-1ch) / 2);
 	border-width: 0;
 }
-.cell[data-alone] .header {
+.cell:is([data-alone], [data-scene-open]:not([data-open])) .header {
 	display: none;
 }
 /* The upright duo window sets smaller text, and the focused title keeps to it. */

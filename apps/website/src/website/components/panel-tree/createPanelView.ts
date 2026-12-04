@@ -69,6 +69,7 @@ export function createPanelView(window: HTMLElement): PanelView | undefined {
 		if (leaf === undefined) return undefined;
 		leaf.setAttribute('data-leaf', String(id));
 		leaf.toggleAttribute('data-alone', alone);
+		leaf.toggleAttribute('data-zoomed', zoomedLeaf(layout)?.id === id);
 		leaf.toggleAttribute('data-fresh', id === fresh);
 		showLeaf(leaf, layout);
 		return leaf;
