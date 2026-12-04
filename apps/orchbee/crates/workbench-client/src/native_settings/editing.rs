@@ -582,19 +582,14 @@ impl Editor {
         let State::Open(page) = &mut self.state else {
             return None;
         };
-        if page.token != token || !page.drawn || page.text.is_some() {
-            return None;
-        }
-        // A confirmation asks on the row that keeps the focus, whose button a click there answers
-        // as the second Enter does; a click on any other row waits for the answer, as other keys do.
-        if page.confirm_delete || page.machines.confirming() {
-            return if page.row == row {
-                self.edit(Edit::Activate)
-            } else {
-                None
-            };
-        }
-        if page.picker.is_some() || !page.rows().contains(&row) {
+        if page.token != token
+            || !page.drawn
+            || page.text.is_some()
+            || page.confirm_delete
+            || page.machines.confirming()
+            || page.picker.is_some()
+            || !page.rows().contains(&row)
+        {
             return None;
         }
         page.searching = false;
