@@ -13,7 +13,7 @@ import {
 	yellow,
 	type TerminalRow,
 } from '../terminal-text/terminal-row';
-import type { DesktopSidebarWorkspace } from '../desktop-sidebar/DesktopSidebar';
+import type { TuiSidebarWorkspace } from '../tui-sidebar/TuiSidebar';
 
 // The Session the home page plays: a shell Panel, Claude Code, Codex (started by a command), and
 // OpenCode in another Workspace. The command line outside Orchbee asks the same Session and prints
@@ -26,6 +26,8 @@ export const CLAUDE_HANDLE = '@panel:0x2a';
 export const CODEX_HANDLE = '@panel:0x36';
 export const OPENCODE_HANDLE = '@panel:0x41';
 const CODEX_TASK = 'Review the current changes';
+/** Codex's product name, which is also its title until a prompt gives it a task. */
+const CODEX_PRODUCT = 'Codex';
 
 /** The title of the Claude Code Agent. */
 export const CLAUDE_TITLE = 'Validate order quantity';
@@ -206,7 +208,7 @@ function initialState(): SessionState {
 		states: { cc: 'working', cx: 'idle', oc: 'done' },
 		unread: { cc: false, cx: false },
 		codexStarted: false,
-		codexTitle: 'Codex',
+		codexTitle: CODEX_PRODUCT,
 		sequence: 1,
 	};
 	return printed(state, 'cli', [
@@ -396,6 +398,8 @@ export interface SessionFrame extends SceneFrame {
 	};
 	readonly flags: {
 		readonly 'started:cx': boolean;
+		/** Whether Codex's title names more than its product. */
+		readonly 'titled:cx': boolean;
 		readonly 'unread:cc': boolean;
 		readonly 'unread:cx': boolean;
 		readonly 'unread:any': boolean;
@@ -428,6 +432,8 @@ export function sessionFrame(state: SessionState, strings: SessionStrings): Sess
 		},
 		flags: {
 			'started:cx': state.codexStarted,
+			// A title that only names the Agent's product names nothing, as the product reads it.
+			'titled:cx': state.codexTitle !== CODEX_PRODUCT,
 			'unread:cc': state.unread.cc,
 			'unread:cx': state.unread.cx,
 			'unread:any': state.unread.cc || state.unread.cx,
@@ -445,12 +451,15 @@ export interface SessionAgent {
 	readonly word: string;
 	readonly unread: boolean;
 	readonly shown: boolean;
+	/** False while the title only names the product, so the sidebars name the product alone. */
+	readonly titled: boolean;
 	readonly bind: {
 		readonly state: string;
 		readonly word: string;
 		readonly unread?: string;
 		readonly title?: string;
 		readonly shown?: string;
+		readonly titled?: string;
 	};
 }
 
@@ -468,22 +477,25 @@ export function sessionAgents(
 			word: texts['word:cc'],
 			unread: flags['unread:cc'],
 			shown: true,
+			titled: true,
 			bind: { state: 'cc', word: 'word:cc', unread: 'unread:cc' },
 		},
 		{
 			id: 'cx',
 			title: texts['title:cx'],
-			provider: 'Codex',
+			provider: CODEX_PRODUCT,
 			state: states.cx,
 			word: texts['word:cx'],
 			unread: flags['unread:cx'],
 			shown: flags['started:cx'],
+			titled: flags['titled:cx'],
 			bind: {
 				state: 'cx',
 				word: 'word:cx',
 				unread: 'unread:cx',
 				title: 'title:cx',
 				shown: 'started:cx',
+				titled: 'titled:cx',
 			},
 		},
 		{
@@ -494,14 +506,15 @@ export function sessionAgents(
 			word: texts['word:oc'],
 			unread: false,
 			shown: true,
+			titled: true,
 			bind: { state: 'oc', word: 'word:oc' },
 		},
 	];
 }
 
 /** The sidebar list of the Session: Claude Code and Codex in one Workspace, OpenCode in another.
- * The shop-api branch is one commit ahead of its upstream, which the desktop sidebar shows. */
-export function sessionWorkspaces(frame: SessionFrame): readonly DesktopSidebarWorkspace[] {
+ * The shop-api branch is one commit ahead of its upstream, which both sidebars show. */
+export function sessionWorkspaces(frame: SessionFrame): readonly TuiSidebarWorkspace[] {
 	const [claude, codex, openCode] = sessionAgents(frame);
 	return [
 		{ name: 'shop-api', branch: 'main', selected: true, ahead: 1, agents: [claude, codex] },

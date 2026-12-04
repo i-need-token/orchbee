@@ -41,6 +41,24 @@
 	display: flex;
 	gap: var(--ob-ref-length-website-1ch);
 }
+/* A Workspace with a second Agent carries its folded look and its open look, and `data-open`, set
+   while that Agent shows, picks one. */
+.group[data-open] .foldedOnly,
+.group:not([data-open]) .openOnly {
+	display: none;
+}
+/* Ahead and behind counts sit flush with the line's end, a cell apart, in the status colors. */
+.divergence {
+	display: flex;
+	gap: var(--ob-ref-length-website-1ch);
+	margin-left: auto;
+}
+.ahead {
+	color: var(--ob-comp-website-terminal-ansi-2);
+}
+.behind {
+	color: var(--ob-comp-website-terminal-ansi-3);
+}
 .disclosure {
 	flex: none;
 	width: var(--ob-ref-length-website-1ch);
@@ -63,7 +81,7 @@
 }
 /* Agents sit one level in: the guide under their Workspace's disclosure, the state glyph in its
    name's column. A blank line closes the list before the next Workspace. */
-.agents:not(:last-child) {
+.group:not(:last-child) > .agents {
 	margin-bottom: 1lh;
 }
 .agent {

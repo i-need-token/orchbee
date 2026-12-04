@@ -11,25 +11,21 @@ export type AgentState = 'working' | 'attention' | 'done' | 'failed' | 'idle';
  * at rest, hollow while idle and solid otherwise, wherever it stands and whatever is selected.
  * Working breathes slowly and attention quickly. `bind` names the scene state that script writes
  * into `data-state`, which sets the shape too. Inside a drawn desktop application, `product` draws
- * it at the product's icon size (`regular`, or `small` in Tabs and Panel headers) in the product's
+ * it as the product draws every state glyph, at its 12 px status-glyph size, in the product's
  * status colors, which follow the window's appearance.
  */
 export function StateGlyph({
 	state,
 	bind,
-	product,
+	product = false,
 }: {
 	state: AgentState;
 	bind?: string | undefined;
-	product?: 'regular' | 'small';
+	product?: boolean;
 }): ReactElement {
 	return (
 		<svg
-			className={joinClassNames(
-				styles['glyph'],
-				product !== undefined && styles['product'],
-				product === 'small' && styles['productSmall'],
-			)}
+			className={joinClassNames(styles['glyph'], product && styles['product'])}
 			viewBox='0 0 14 14'
 			data-state={state}
 			data-scene-state={bind}

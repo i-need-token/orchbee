@@ -1,6 +1,7 @@
 import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
+import { joinClassNames } from '../../joinClassNames';
 import { StateGlyph, type AgentState } from '../state-glyph/StateGlyph';
 import styles from './TuiSidebar.module.css';
 
@@ -11,18 +12,25 @@ interface TuiSidebarAgent {
 	readonly state: AgentState;
 	readonly unread: boolean;
 	readonly shown?: boolean;
+	/** False while the title only names the product, which the row then names once. */
+	readonly titled?: boolean;
 	readonly bind?: {
 		readonly state?: string;
 		readonly unread?: string;
 		readonly title?: string;
 		readonly shown?: string;
+		readonly titled?: string;
 	};
 }
 
+/** A Workspace as both sidebars list it, with how far its branch is ahead of and behind its
+ * upstream. */
 export interface TuiSidebarWorkspace {
 	readonly name: string;
 	readonly branch: string;
 	readonly selected?: boolean;
+	readonly ahead?: number;
+	readonly behind?: number;
 	readonly agents: readonly TuiSidebarAgent[];
 }
 
@@ -30,11 +38,13 @@ export interface TuiSidebarWorkspace {
  * The sidebar of the terminal interface: New workspace, one Project with its Workspaces and their
  * Agents, and Settings. The two actions are product chrome and follow the page language. An open
  * Project shows no disclosure at rest. A Workspace's disclosure leads its name at the list edge, or
- * `▫` where it has no Agents; its Agents sit one level in, their guide under the disclosure and
- * their state glyphs in the name's column, and a blank line closes their list before the next
- * Workspace. A Workspace with one Agent is folded, `▸`, as the product starts it: its branch follows
- * its name two cells on, and its second line names the Agent, without a guide. Only the selected
- * Workspace's name takes primary text.
+ * `▫` where it has no Agents, and its ahead and behind counts end its first line, as the product's
+ * default layout places them. As the product starts a Workspace, it is folded, `▸`, while it has
+ * one Agent: its branch follows its name two cells on, and its second line names the Agent, without
+ * a guide. It opens, `▾`, once a second Agent shows: its Agents sit one level in, their guide under
+ * the disclosure and their state glyphs in the name's column, and a blank line closes their list
+ * before the next Workspace. An Agent whose title only names its product is named once. Only the
+ * selected Workspace's name takes primary text.
  */
 export function TuiSidebar({
 	project,
@@ -65,40 +75,60 @@ export function TuiSidebar({
 }
 
 function WorkspaceRows({ workspace }: { workspace: TuiSidebarWorkspace }): ReactElement {
-	// Folded with its one Agent, the Workspace names that Agent on its second line; more Agents show
-	// beneath it.
-	const main = workspace.agents.length === 1 ? workspace.agents[0] : undefined;
-	const expanded = workspace.agents.length > 1;
-	let disclosure = '▫';
-	if (expanded) disclosure = '▾';
-	else if (main !== undefined) disclosure = '▸';
+	const { ahead = 0, behind = 0 } = workspace;
+	// Folded, the Workspace names its first Agent on its second line. It opens while a second Agent
+	// shows, so a scene that shows that Agent later opens the Workspace by the same key.
+	const [main, second] = workspace.agents;
+	const open = second !== undefined && second.shown !== false;
 	return (
-		<>
+		<div
+			className={styles['group']}
+			data-open={open ? '' : undefined}
+			data-scene-open={second?.bind?.shown}
+		>
 			<div className={workspace.selected ? styles['selectedWorkspace'] : styles['workspace']}>
 				<div className={styles['identity']}>
-					<span className={styles['disclosure']}>{disclosure}</span>
+					<span className={joinClassNames(styles['disclosure'], styles['foldedOnly'])}>
+						{main === undefined ? '▫' : '▸'}
+					</span>
+					{second === undefined ? null : (
+						<span className={joinClassNames(styles['disclosure'], styles['openOnly'])}>▾</span>
+					)}
 					<span className={styles['name']}>{workspace.name}</span>
 					{main === undefined ? null : (
-						<span className={styles['location']}>{workspace.branch}</span>
+						<span className={joinClassNames(styles['location'], styles['foldedOnly'])}>
+							{workspace.branch}
+						</span>
 					)}
+					{ahead > 0 || behind > 0 ? (
+						<span className={styles['divergence']}>
+							{ahead > 0 ? <span className={styles['ahead']}>↑{ahead}</span> : null}
+							{behind > 0 ? <span className={styles['behind']}>↓{behind}</span> : null}
+						</span>
+					) : null}
 				</div>
-				{main === undefined ? (
-					<div className={styles['branch']}>{workspace.branch}</div>
-				) : (
-					<div className={styles['mainAgent']}>
+				{main === undefined || second !== undefined ? (
+					<div
+						className={joinClassNames(styles['branch'], main !== undefined && styles['openOnly'])}
+					>
+						{workspace.branch}
+					</div>
+				) : null}
+				{main === undefined ? null : (
+					<div className={joinClassNames(styles['mainAgent'], styles['foldedOnly'])}>
 						<StateGlyph state={main.state} bind={main.bind?.state} />
 						<AgentText agent={main} />
 					</div>
 				)}
 			</div>
-			{expanded ? (
-				<div className={styles['agents']}>
+			{second === undefined ? null : (
+				<div className={joinClassNames(styles['agents'], styles['openOnly'])}>
 					{workspace.agents.map((agent) => (
 						<AgentRow key={`${agent.provider} ${agent.title}`} agent={agent} />
 					))}
 				</div>
-			) : null}
-		</>
+			)}
+		</div>
 	);
 }
 
@@ -116,15 +146,21 @@ function AgentRow({ agent }: { agent: TuiSidebarAgent }): ReactElement {
 	);
 }
 
-/** What names an Agent after its state glyph: its title, its product in quieter text, and its
- * unread marker. */
+/** What names an Agent after its state glyph: its title, its product in quieter text unless the
+ * title only names the product, and its unread marker. */
 function AgentText({ agent }: { agent: TuiSidebarAgent }): ReactElement {
 	return (
 		<>
 			<span className={styles['title']} data-scene-text={agent.bind?.title}>
 				{agent.title}
 			</span>
-			<span className={styles['provider']}>· {agent.provider}</span>
+			<span
+				className={styles['provider']}
+				hidden={agent.titled === false}
+				data-scene-show={agent.bind?.titled}
+			>
+				· {agent.provider}
+			</span>
 			<span
 				className={styles['unread']}
 				hidden={!agent.unread}

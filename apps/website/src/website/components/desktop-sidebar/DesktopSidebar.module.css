@@ -92,6 +92,13 @@
 	display: grid;
 	gap: var(--ob-ref-space-0-5);
 }
+/* A Workspace with a second Agent carries its folded look and its open look, and `data-open`, set
+   while that Agent shows, picks one: folded, the row stands for its first Agent; open, its folder
+   opens, the branch takes the second line and the Agents show beneath. */
+.workspace[data-open] .foldedOnly,
+.workspace:not([data-open]) .openOnly {
+	display: none;
+}
 /* 38 px = 4 + 18 + 12 + 4: the name line holds the row's tools, the branch line runs 4 px under its
    type's line height; the end keeps 58 px for ↑N ↓N and the dot. */
 .row,

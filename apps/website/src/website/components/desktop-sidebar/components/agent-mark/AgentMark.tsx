@@ -14,12 +14,23 @@ function fillOf(paint: AgentMarkDrawing['paint'], gradientId: string): string {
 	}
 }
 
-/** An Agent's product mark at the end of its desktop sidebar row, in the box the product gives it. */
-export function AgentMark({ drawing }: { drawing: AgentMarkDrawing }): ReactElement {
+/**
+ * An Agent's product mark at the end of its desktop sidebar row, in the box the product gives it.
+ * It is hidden while `shown` is false; `bind` names the scene flag that script writes into that.
+ */
+export function AgentMark({
+	drawing,
+	shown = true,
+	bind,
+}: {
+	drawing: AgentMarkDrawing;
+	shown?: boolean;
+	bind?: string | undefined;
+}): ReactElement {
 	const gradientId = useId();
 	const { paint } = drawing;
 	return (
-		<span className={styles['mark']}>
+		<span className={styles['mark']} hidden={!shown} data-scene-show={bind}>
 			<svg viewBox={drawing.viewBox} overflow='visible' aria-hidden='true'>
 				<path
 					d={drawing.path}
