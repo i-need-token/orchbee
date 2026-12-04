@@ -118,9 +118,16 @@ impl DesktopMachines {
         let facts = self
             .settings
             .facts(&mut self.discovery, &self.profiles, now);
+        // The window's notice line says what failed or what is left to know; an outcome that ended
+        // as asked shows in place alone, as the window's settings show a routine success, and
+        // takes an earlier notice away.
         if let Some(outcome) = &facts.outcome {
-            let number = self.notice.as_ref().map_or(1, |(number, _)| number + 1);
-            self.notice = Some((number, self.locale.machine_outcome(outcome)));
+            if outcome.routine() {
+                self.notice = None;
+            } else {
+                let number = self.notice.as_ref().map_or(1, |(number, _)| number + 1);
+                self.notice = Some((number, self.locale.machine_outcome(outcome)));
+            }
         }
         let login = self.discovery.login_presented().map(|presented| {
             login::project(self.locale, &presented, self.label(&presented.machine))

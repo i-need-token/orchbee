@@ -1655,7 +1655,10 @@ the local Session.
 - **Add.** Add machine… opens the [add form](#adding-a-machine) over Settings; once the form saves
   the machine, it closes and the list focuses the new machine.
 - **Outcomes.** How a request ended shows on the page's status line until the next input; one that
-  ends while Settings is closed shows when it opens again.
+  ends while Settings is closed shows when it opens again. A request that ended as asked with
+  nothing more to know, such as a removal that left none of this Session's terminals running there
+  or a forgotten password, shows only on the page itself, and the desktop window's notice line
+  takes an earlier notice away for it.
 
 ### Lent
 

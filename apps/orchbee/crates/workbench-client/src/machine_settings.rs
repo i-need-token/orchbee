@@ -260,6 +260,22 @@ pub enum Outcome {
     ReclaimFailed(Lent),
 }
 
+impl Outcome {
+    /// Whether the request ended as asked with nothing more to know, which the page already shows
+    /// in place: a removal that left none of this Session's terminals running there, or a
+    /// forgotten password. Such an outcome adds no notice.
+    #[must_use]
+    pub const fn routine(&self) -> bool {
+        matches!(
+            self,
+            Self::Removed {
+                ended: Some(true),
+                ..
+            } | Self::PasswordForgotten
+        )
+    }
+}
+
 /// Names in natural order: case aside, digit runs compare by value, so `build-2` comes before
 /// `build-10`.
 #[must_use]

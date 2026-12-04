@@ -1152,14 +1152,18 @@ pub fn render_terminal_shell_with_resize<'a>(
             )
         });
         let deferred = login_deferred(view, locale);
-        // How the person's last request on Settings › Machines ended, until the next input.
+        // How the person's last request on Settings › Machines ended, until the next input; one
+        // that ended as asked shows only in place.
         let machine_notice = match settings {
-            crate::native_settings::View::Page(page) => page.machine_outcome().map(|outcome| {
-                (
-                    locale.machine_outcome(outcome),
-                    machine_outcome_role(outcome),
-                )
-            }),
+            crate::native_settings::View::Page(page) => page
+                .machine_outcome()
+                .filter(|outcome| !outcome.routine())
+                .map(|outcome| {
+                    (
+                        locale.machine_outcome(outcome),
+                        machine_outcome_role(outcome),
+                    )
+                }),
             crate::native_settings::View::Loading { .. } => None,
         };
         let draw = if tier == ViewportTier::TooSmall {
@@ -3057,9 +3061,10 @@ fn status_overlay_visible(
 const fn machine_outcome_role(outcome: &crate::machine_settings::Outcome) -> Role {
     use crate::machine_settings::Outcome;
     match outcome {
-        // This Session's terminals there kept running although the Session released the machine.
+        // This Session's terminals there may keep running, as when nothing released the machine.
         Outcome::Removed {
-            ended: Some(false), ..
+            ended: Some(false) | None,
+            ..
         } => Role::StatusWarning,
         Outcome::Removed { .. } | Outcome::PasswordForgotten => Role::StatusSuccess,
         Outcome::NoPasswordSaved => Role::StatusWarning,
