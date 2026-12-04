@@ -1,10 +1,11 @@
 //! Changes the machine a Workspace places its later terminals on. It reaches that machine and
-//! finds the Workspace's folder there: the folder the Workspace last used there, else the same
-//! place under that machine's home, else the same folder, else that home. A machine it cannot reach
-//! now takes the Workspace all the same, at the folder it last used there or the one the known homes
-//! suggest, and a terminal created there waits until it connects. It holds no gate while it reaches
-//! a machine or asks its Worker about a folder, and every running terminal keeps running where it
-//! runs.
+//! finds the Workspace's folder there: the folder the Workspace last used there while it still
+//! exists, else that machine's home; it never guesses a folder from the one the Workspace leaves. A
+//! machine it cannot reach now takes the Workspace all the same at the folder it last used there,
+//! and a terminal created there waits until it connects; a Workspace that used none there is
+//! refused as reaching the machine was, since only the machine can say where its home is. It holds
+//! no gate while it reaches a machine or asks its Worker about a folder, and every running terminal
+//! keeps running where it runs.
 
 use super::{LocalTerminalService, checkpoint::fresh_worker_id, other_machine::folder_available};
 use crate::worker_obcn_carrier::WorkerRequestHandle;
@@ -53,15 +54,17 @@ impl LocalTerminalService {
             Ok(handle) => self.checked_directory(&handle, change),
             // A machine whose node does not serve now takes the Workspace all the same; this
             // computer's Worker, or a Server that runs no remote nodes, refuses as a creation does.
-            Err(_) if change.target.machine().is_some() && self.remote_nodes.get().is_some() => {
-                self.unchecked_directory(change)
+            Err(reason)
+                if change.target.machine().is_some() && self.remote_nodes.get().is_some() =>
+            {
+                self.unchecked_directory(change, reason)
             }
             Err(reason) => Err(reason),
         }
     }
 
-    /// The Directory on the machine whose Worker `handle` serves: the first folder of the change's
-    /// candidates that Worker finds, starting with the one the Workspace last used there.
+    /// The Directory on the machine whose Worker `handle` serves: the folder the Workspace last
+    /// used there while that Worker finds it, else that machine's home.
     fn checked_directory(
         &self,
         handle: &WorkerRequestHandle,
@@ -79,15 +82,6 @@ impl LocalTerminalService {
             .clone()
             .filter(|folder| folder_available(handle, worker, folder.as_str()))
             .or_else(|| {
-                self.folder_moved(
-                    handle,
-                    worker,
-                    &change.folder,
-                    &change.current,
-                    &change.target,
-                )
-            })
-            .or_else(|| {
                 self.home(&change.target)
                     .filter(|home| folder_available(handle, worker, home))
                     .and_then(|home| WorkbenchDirectoryPath::parse(&home).ok())
@@ -96,17 +90,20 @@ impl LocalTerminalService {
         Ok(WorkspaceMachineDirectory { worker_id, path })
     }
 
-    /// The Directory on a remote machine not reached now: the Worker its node serves through, or
-    /// will, and the folder the Workspace last used there, else the folder at the same place under
-    /// its home, else that home, else the same folder.
+    /// The Directory on a remote machine not reached now, which `unreached` says why: the Worker
+    /// its node serves through, or will, and the folder the Workspace last used there. A Workspace
+    /// that used none there goes to that machine's home, which only the machine can say, so its
+    /// change is refused for `unreached` until the machine serves.
     fn unchecked_directory(
         &self,
         change: &WorkspaceMachineChange,
+        unreached: WorkbenchCommandUnavailableReason,
     ) -> Result<WorkspaceMachineDirectory, WorkbenchCommandUnavailableReason> {
         let machine = change
             .target
             .machine()
             .ok_or(WorkbenchCommandUnavailableReason::NoCompatibleWorker)?;
+        let path = change.last_folder.clone().ok_or(unreached)?;
         let known = self
             .coordinator
             .lock()
@@ -119,13 +116,6 @@ impl LocalTerminalService {
                 .and_then(|id| WorkerId::parse(&format!("{id:032x}")).ok())
                 .ok_or(WorkbenchCommandUnavailableReason::ServerBusy)?,
         };
-        let folder = change.folder.as_str();
-        let path = change.last_folder.clone().unwrap_or_else(|| {
-            self.moved(folder, &change.current, &change.target)
-                .or_else(|| self.home(&change.target))
-                .and_then(|path| WorkbenchDirectoryPath::parse(&path).ok())
-                .unwrap_or_else(|| change.folder.clone())
-        });
         Ok(WorkspaceMachineDirectory { worker_id, path })
     }
 }

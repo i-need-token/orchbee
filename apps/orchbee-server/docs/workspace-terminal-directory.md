@@ -99,16 +99,17 @@ home, or on this computer in the folder it was last seen in.
 A change of the machine a level uses holds no gate while it reaches that machine or asks its Worker
 about a folder, and the commit decides again against the Session as it then stands. A Workspace's
 change keeps every terminal running where it runs and commits a Directory on the new machine: the
-folder the Workspace last used on that machine, else its folder at the same place under that
-machine's home, else the same folder, else that home, as its Worker finds them. The folder it
-leaves, where its first terminal was last seen else its primary Directory's, is kept for the
-machine it leaves until it goes back there or closes, and the
+folder the Workspace last used on that machine while its Worker finds it, else that machine's home,
+never a folder guessed from the one it leaves; with neither found it reports
+`directory-unavailable`. The folder it leaves, where its first terminal was last seen else its
+primary Directory's, is kept for the machine it leaves until it goes back there or closes, and the
 [checkpoint](workbench-checkpoint.md#workspace-folders) keeps it too. Each Tab and Presentation then
 records its machine while that differs from the Workspace's new one, so a Tab already on that
 machine follows its Workspace again. A machine whose node does not serve now takes the Workspace all
-the same, at the folder it last used there or else the one the known homes suggest, under the
-Worker id the Session's records name for it, so a later creation there reaches the node, or refuses
-while the machine stays disconnected. While a close or a worktree
+the same at the folder it last used there, under the Worker id the Session's records name for it,
+so a later creation there reaches the node, or refuses while the machine stays disconnected. A
+Workspace that used no folder there is refused as the node was, since only the machine can say
+where its home is. While a close or a worktree
 removal decides over the Workspace, or a creation in it is still settling, the change is refused as
 `terminal-busy`. A Tab's change records only the Tab's machine, none for its Workspace's, and moves
 no terminal. A terminal's change reaches the machine first, refusing a node that cannot serve as a

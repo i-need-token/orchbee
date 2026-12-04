@@ -1,8 +1,9 @@
 //! Reaches the machine a new terminal runs on when that is not its Workspace's, and chooses the
 //! folder it starts in there: the Workspace's folder at the same place under that machine's home,
-//! else the same folder when that machine has it, else that home. A change of machine finds its
-//! folder by the same rule. A terminal of its Workspace's machine reaches nothing here and starts
-//! as before. It holds no gate while it reaches a machine or asks its Worker about a folder.
+//! else the same folder when that machine has it, else that home. A terminal's change of machine
+//! finds its folder by the same rule; a Workspace's finds its own. A terminal of its Workspace's
+//! machine reaches nothing here and starts as before. It holds no gate while it reaches a machine
+//! or asks its Worker about a folder.
 
 use super::{LocalTerminalService, placement, workspace_directory::validation_identity};
 use crate::terminal_coordinator::{LaunchCapture, WorkerPlacement};
