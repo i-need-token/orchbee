@@ -84,6 +84,7 @@ fn synchronize(
             heartbeat: ClientViewSequence::new(1).unwrap(),
             view_revision: ClientViewSequence::new(1).unwrap(),
             completion: None,
+            client_kind: None,
             view: Box::new(ClientViewObservation {
                 workbench_revision: snapshot.revision,
                 split_revision: None,

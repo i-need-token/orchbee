@@ -291,10 +291,10 @@ pub(in crate::cli) fn current_client(
         }
     };
     if record.availability != ClientViewAvailability::Current {
-        return Err(crate::cli::client_control::selection::failure(
+        return Err(crate::cli::client_control::selection::refusal(
             FailureKind::ServiceUnavailable,
             "client-stale",
-            vec![selected.to_string()],
+            &[&record],
         ));
     }
     Ok(record)

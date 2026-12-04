@@ -13,6 +13,7 @@ fn record(sequence: u64, phase: ClientViewPhase) -> ClientViewRecord {
         heartbeat: ClientViewSequence::new(sequence).unwrap(),
         view_revision: ClientViewSequence::new(sequence).unwrap(),
         availability: ClientViewAvailability::Current,
+        client_kind: None,
         view: ClientViewObservation {
             workbench_revision: WorkbenchRevision::new(7),
             split_revision: None,

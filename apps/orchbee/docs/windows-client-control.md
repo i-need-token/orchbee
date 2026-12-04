@@ -55,7 +55,9 @@ The shared connection actor owns physical admission and reconnect; the control l
 
 ## CLI routing and wire boundary
 
-An explicit Client selector chooses that exact live Client. Without it, validated caller Terminal/Worker context selects a unique view focused on that binding; outside such a context, exactly one current view is required. Missing, invalid, stale or ambiguous context is an explicit failure; there is no most-recent or global-focus guess. Target resolution continues to use canonical Workbench identities.
+An explicit Client selector chooses that exact live Client. Without it, validated caller Terminal/Worker context selects a unique view focused on that binding; outside such a context, exactly one current view is required. Missing, invalid, stale or ambiguous context is an explicit failure; there is no most-recent or global-focus guess, so a Desktop window and a TUI that are both current need `--client` as two TUIs do. Target resolution continues to use canonical Workbench identities.
+
+Synchronize may name the Client's kind, `desktop` or `tui`, and each record then carries it as `clientKind`. A Client names it only to a Server that lists `client-kind`, and a Server shows it only to a peer that lists it, so neither side of 0.1.0-beta.27 meets the member. `client list` and `client get` show the kind beside the Client identity, and a selection failure names the kinds of the Clients it concerns, such as one Desktop window and one TUI; a Client without a kind reads as a Client.
 
 `workbench.client-view` has Synchronize, List, Get, Submit and Read actions, with `workbench.client-view.result` responses. Requests carry protocol version, exchange request identity and Session identity. Synchronize carries required nullable completion; its result carries required nullable next control. Operation identity is separate from exchange identity. Frame kinds 25/26 retain OBWP version 1; request bodies are limited to 16 KiB and results to 64 KiB before allocation. Rust and TypeScript independently validate closed variants, required nullable fields, identity/sequence bounds and cross-field relationships.
 

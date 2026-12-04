@@ -35,6 +35,7 @@ fn view_exchange_correlates_owner_sample_and_session_and_never_replays() -> Test
             view_revision: *view_revision,
             view: *view.clone(),
             availability: ClientViewAvailability::Current,
+            client_kind: None,
         };
         match fault {
             3 => record.client_id = WorkbenchClientId::parse(&id(61)).unwrap(),

@@ -399,6 +399,10 @@ fn run(
                 view_revision: sample.revision,
                 view: Box::new(sample.view.clone()),
                 completion: completion.clone(),
+                // A Session without `client-kind`, such as 0.1.0-beta.27, refuses the member.
+                client_kind: client
+                    .server_serves(orchbee_connection_handshake::CLIENT_KIND)
+                    .then_some(orchbee_workbench_protocol::ClientKind::Tui),
             },
         };
         // Every response is consumed before another sample or invocation can advance this

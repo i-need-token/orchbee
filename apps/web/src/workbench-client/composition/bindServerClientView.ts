@@ -47,10 +47,13 @@ export interface BoundServerClientView {
  * commits what the runtime now holds. Returns null when the connection holds no lane for the view.
  */
 export function bindServerClientView({
+	clientKind = false,
 	connection,
 	runtime,
 	session,
 }: {
+	/** Whether the Session takes the kind of Client a view comes from, as it lists `client-kind`. */
+	readonly clientKind?: boolean | undefined;
 	readonly connection: Pick<ServerConnection, 'closeLane' | 'exchange' | 'openLane' | 'subscribe'>;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
 	readonly session: Pick<ServerWorkbenchSession, 'published' | 'snapshot' | 'submit' | 'subscribe'>;
@@ -203,6 +206,7 @@ export function bindServerClientView({
 	};
 
 	const clientView = ServerClientView.open({
+		...(clientKind ? { clientKind: 'desktop' as const } : {}),
 		connection,
 		onControl: (control) => {
 			void execute(control).then(

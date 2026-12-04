@@ -74,6 +74,7 @@ fn sample(
     ClientViewAction::Synchronize {
         heartbeat: ClientViewSequence::new(1).unwrap(),
         view_revision: ClientViewSequence::new(1).unwrap(),
+        client_kind: None,
         view: Box::new(ClientViewObservation {
             workbench_revision: snapshot.revision,
             split_revision: None,

@@ -97,6 +97,7 @@ fn pending_mutation_does_not_block_a_view_update_on_the_same_carrier() {
                                     view_revision,
                                     view: *view,
                                     availability: ClientViewAvailability::Current,
+                                    client_kind: None,
                                 }),
                             },
                         }),

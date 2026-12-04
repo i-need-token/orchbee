@@ -49,6 +49,8 @@ export type ServerClientViewBinding =
 	| { readonly kind: 'stale' | 'unavailable' };
 
 interface ServerClientViewOptions {
+	/** The kind the window names itself, which only a Session listing `client-kind` takes. */
+	readonly clientKind?: Synchronize['clientKind'];
 	readonly connection: Pick<ServerConnection, 'closeLane' | 'exchange' | 'openLane' | 'subscribe'>;
 	/** Runs a control delivered while the window still shows the view it was admitted against. */
 	readonly onControl: (control: ServerClientViewControl) => void;
@@ -96,6 +98,7 @@ const MAXIMUM_SEQUENCE = 2n ** 64n - 1n;
  * refused Synchronize stops publishing, and nothing is ever sent again.
  */
 export class ServerClientView {
+	readonly #clientKind: ServerClientViewOptions['clientKind'];
 	readonly #connection: ServerClientViewOptions['connection'];
 	readonly #laneId: bigint;
 	readonly #onControl: ServerClientViewOptions['onControl'];
@@ -122,6 +125,7 @@ export class ServerClientView {
 	#watching = false;
 
 	private constructor(options: ServerClientViewOptions, laneId: bigint) {
+		this.#clientKind = options.clientKind;
 		this.#connection = options.connection;
 		this.#laneId = laneId;
 		this.#onControl = options.onControl;
@@ -278,6 +282,7 @@ export class ServerClientView {
 					kind: 'synchronize',
 					view,
 					viewRevision: `${viewRevision}`,
+					...(this.#clientKind === undefined ? {} : { clientKind: this.#clientKind }),
 				},
 				kind: 'workbench.client-view',
 				protocolVersion: WORKBENCH_PROTOCOL_VERSION,

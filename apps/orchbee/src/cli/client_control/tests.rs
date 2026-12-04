@@ -2,8 +2,8 @@ use super::*;
 use crate::cli_text::CliText;
 use crate::invocation::{self, ClientNavigationTarget, MaximizeMode, Request, Target};
 use orchbee_workbench_protocol::{
-    ClientViewAvailability, ClientViewIntent, ClientViewRecord, Snapshot, WorkbenchClientId,
-    WorkbenchResponse,
+    ClientKind, ClientViewAvailability, ClientViewIntent, ClientViewRecord, Snapshot,
+    WorkbenchClientId, WorkbenchResponse,
 };
 use serde_json::Value;
 use std::ffi::OsString;
@@ -504,6 +504,54 @@ fn answer_without_reply(wait: Option<Wait>) -> Answer {
         reply: None,
         unknown: false,
         wait,
+    }
+}
+
+/// A selection failure names the Clients it concerns by kind where the Session reported it, so a
+/// Desktop window is never called a TUI, and as Clients where it did not.
+#[test]
+fn a_selection_failure_names_its_clients_by_kind() {
+    let named = |client_kind| ClientViewRecord {
+        client_kind,
+        ..record()
+    };
+    let (desktop, tui, unnamed) = (
+        named(Some(ClientKind::Desktop)),
+        named(Some(ClientKind::Tui)),
+        named(None),
+    );
+    for (locale, desktop_name) in [
+        (Locale::EnUs, "Desktop window"),
+        (Locale::ZhCn, "桌面端窗口"),
+    ] {
+        let text = CliText::new(locale);
+        let both = text.cli_failure(&selection::refusal(
+            FailureKind::Ambiguous,
+            "client-ambiguous",
+            &[&desktop, &tui],
+        ));
+        assert!(
+            both.contains(desktop_name) && both.contains("TUI"),
+            "{both}"
+        );
+        let stale = text.cli_failure(&selection::refusal(
+            FailureKind::ServiceUnavailable,
+            "client-stale",
+            &[&desktop],
+        ));
+        assert!(
+            stale.contains(desktop_name) && !stale.contains("TUI"),
+            "{stale}"
+        );
+        let unknown = text.cli_failure(&selection::refusal(
+            FailureKind::Ambiguous,
+            "client-ambiguous",
+            &[&unnamed, &unnamed],
+        ));
+        assert!(
+            !unknown.contains(desktop_name) && !unknown.contains("TUI"),
+            "{unknown}"
+        );
     }
 }
 

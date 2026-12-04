@@ -9,6 +9,7 @@
 				{ "name": "agent-input-area", "addedIn": "0.1.0" },
 				{ "name": "child-terminal-actions", "addedIn": "0.1.0-beta.27" },
 				{ "name": "child-terminal-label", "addedIn": "0.1.0-beta.28" },
+				{ "name": "client-kind", "addedIn": "0.1.0-beta.28" },
 				{ "name": "compatibility-window", "addedIn": "0.1.0-beta.14" },
 				{ "name": "configured-command-source-exited", "addedIn": "0.1.0-beta.15" },
 				{ "name": "current-directory-home", "addedIn": "0.1.0-beta.28" },
@@ -342,6 +343,9 @@
 		{
 			"path": "schemas/workbench/v1/workbench-agent-manifests-conformance-v1.json",
 			"sha256": "7dc6d26991b2b81032097af74cdd14a7dad647c0988d39de3c810fd2a08c85cc"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-client-view-client-kind-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-client-view-conformance-v1.json",

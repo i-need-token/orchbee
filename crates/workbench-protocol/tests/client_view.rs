@@ -21,7 +21,11 @@ fn shared_client_view_corpus_has_matching_typed_json_and_frame_results() {
         "../../../schemas/workbench/v1/workbench-client-view-terminal-focus-conformance-v1.json"
     ))
     .unwrap();
-    for corpus in [corpus(), terminal_focus] {
+    let client_kind: Value = serde_json::from_str(include_str!(
+        "../../../schemas/workbench/v1/workbench-client-view-client-kind-conformance-v1.json"
+    ))
+    .unwrap();
+    for corpus in [corpus(), terminal_focus, client_kind] {
         client_view_corpus_holds(&corpus);
     }
 }

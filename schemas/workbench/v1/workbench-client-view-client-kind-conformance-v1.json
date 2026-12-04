@@ -1,0 +1,347 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "synchronize-desktop",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.client-view",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "synchronize",
+					"heartbeat": "1",
+					"viewRevision": "2",
+					"view": {
+						"workbenchRevision": "12",
+						"phase": "ready",
+						"selection": {
+							"terminalContextId": "00000000000000000000000000000004",
+							"tabId": "00000000000000000000000000000005",
+							"panelId": "00000000000000000000000000000006",
+							"zoomed": false,
+							"panelCount": 2
+						}
+					},
+					"completion": null,
+					"clientKind": "desktop"
+				}
+			}
+		},
+		{
+			"name": "synchronize-tui",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.client-view",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "synchronize",
+					"heartbeat": "1",
+					"viewRevision": "2",
+					"view": {
+						"workbenchRevision": "12",
+						"phase": "ready",
+						"selection": {
+							"terminalContextId": "00000000000000000000000000000004",
+							"tabId": "00000000000000000000000000000005",
+							"panelId": "00000000000000000000000000000006",
+							"zoomed": false,
+							"panelCount": 2
+						}
+					},
+					"completion": null,
+					"clientKind": "tui"
+				}
+			}
+		},
+		{
+			"name": "listed-kinds",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "listed",
+					"clients": [
+						{
+							"clientId": "00000000000000000000000000000007",
+							"heartbeat": "1",
+							"viewRevision": "2",
+							"view": {
+								"workbenchRevision": "12",
+								"phase": "ready",
+								"selection": {
+									"terminalContextId": "00000000000000000000000000000004",
+									"tabId": "00000000000000000000000000000005",
+									"panelId": "00000000000000000000000000000006",
+									"zoomed": false,
+									"panelCount": 2
+								}
+							},
+							"availability": "current",
+							"clientKind": "desktop"
+						},
+						{
+							"clientId": "00000000000000000000000000000008",
+							"heartbeat": "1",
+							"viewRevision": "2",
+							"view": {
+								"workbenchRevision": "12",
+								"phase": "ready",
+								"selection": {
+									"terminalContextId": "00000000000000000000000000000004",
+									"tabId": "00000000000000000000000000000005",
+									"panelId": "00000000000000000000000000000006",
+									"zoomed": false,
+									"panelCount": 2
+								}
+							},
+							"availability": "current",
+							"clientKind": "tui"
+						},
+						{
+							"clientId": "00000000000000000000000000000009",
+							"heartbeat": "1",
+							"viewRevision": "2",
+							"view": {
+								"workbenchRevision": "12",
+								"phase": "ready",
+								"selection": {
+									"terminalContextId": "00000000000000000000000000000004",
+									"tabId": "00000000000000000000000000000005",
+									"panelId": "00000000000000000000000000000006",
+									"zoomed": false,
+									"panelCount": 2
+								}
+							},
+							"availability": "current"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "found-desktop",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "found",
+					"client": {
+						"clientId": "00000000000000000000000000000007",
+						"heartbeat": "1",
+						"viewRevision": "2",
+						"view": {
+							"workbenchRevision": "12",
+							"phase": "ready",
+							"selection": {
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"panelId": "00000000000000000000000000000006",
+								"zoomed": false,
+								"panelCount": 2
+							}
+						},
+						"availability": "current",
+						"clientKind": "desktop"
+					}
+				}
+			}
+		},
+		{
+			"name": "synchronized-tui",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "synchronized",
+					"client": {
+						"clientId": "00000000000000000000000000000008",
+						"heartbeat": "1",
+						"viewRevision": "2",
+						"view": {
+							"workbenchRevision": "12",
+							"phase": "ready",
+							"selection": {
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"panelId": "00000000000000000000000000000006",
+								"zoomed": false,
+								"panelCount": 2
+							}
+						},
+						"availability": "current",
+						"clientKind": "tui"
+					},
+					"control": null
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "synchronize-unknown-kind",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.client-view",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "synchronize",
+					"heartbeat": "1",
+					"viewRevision": "2",
+					"view": {
+						"workbenchRevision": "12",
+						"phase": "ready",
+						"selection": {
+							"terminalContextId": "00000000000000000000000000000004",
+							"tabId": "00000000000000000000000000000005",
+							"panelId": "00000000000000000000000000000006",
+							"zoomed": false,
+							"panelCount": 2
+						}
+					},
+					"completion": null,
+					"clientKind": "cli"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "synchronize-null-kind",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.client-view",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "synchronize",
+					"heartbeat": "1",
+					"viewRevision": "2",
+					"view": {
+						"workbenchRevision": "12",
+						"phase": "ready",
+						"selection": {
+							"terminalContextId": "00000000000000000000000000000004",
+							"tabId": "00000000000000000000000000000005",
+							"panelId": "00000000000000000000000000000006",
+							"zoomed": false,
+							"panelCount": 2
+						}
+					},
+					"completion": null,
+					"clientKind": null
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "found-unknown-kind",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "found",
+					"client": {
+						"clientId": "00000000000000000000000000000007",
+						"heartbeat": "1",
+						"viewRevision": "2",
+						"view": {
+							"workbenchRevision": "12",
+							"phase": "ready",
+							"selection": {
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"panelId": "00000000000000000000000000000006",
+								"zoomed": false,
+								"panelCount": 2
+							}
+						},
+						"availability": "current",
+						"clientKind": "web"
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "found-null-kind",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.client-view.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "found",
+					"client": {
+						"clientId": "00000000000000000000000000000007",
+						"heartbeat": "1",
+						"viewRevision": "2",
+						"view": {
+							"workbenchRevision": "12",
+							"phase": "ready",
+							"selection": {
+								"terminalContextId": "00000000000000000000000000000004",
+								"tabId": "00000000000000000000000000000005",
+								"panelId": "00000000000000000000000000000006",
+								"zoomed": false,
+								"panelCount": 2
+							}
+						},
+						"availability": "current",
+						"clientKind": null
+					}
+				}
+			},
+			"boundary": "schema"
+		}
+	],
+	"validJson": [
+		{
+			"name": "synchronize-kind-reordered-fields",
+			"direction": "request",
+			"json": "{\"action\":{\"clientKind\":\"tui\",\"completion\":null,\"view\":{\"workbenchRevision\":\"12\",\"phase\":\"ready\",\"selection\":{\"terminalContextId\":\"00000000000000000000000000000004\",\"tabId\":\"00000000000000000000000000000005\",\"panelId\":\"00000000000000000000000000000006\",\"zoomed\":false,\"panelCount\":2}},\"viewRevision\":\"2\",\"heartbeat\":\"1\",\"kind\":\"synchronize\"},\"sessionId\":\"00000000000000000000000000000002\",\"requestId\":\"00000000000000000000000000000001\",\"protocolVersion\":1,\"kind\":\"workbench.client-view\"}",
+			"canonical": {
+				"kind": "workbench.client-view",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "synchronize",
+					"heartbeat": "1",
+					"viewRevision": "2",
+					"view": {
+						"workbenchRevision": "12",
+						"phase": "ready",
+						"selection": {
+							"terminalContextId": "00000000000000000000000000000004",
+							"tabId": "00000000000000000000000000000005",
+							"panelId": "00000000000000000000000000000006",
+							"zoomed": false,
+							"panelCount": 2
+						}
+					},
+					"completion": null,
+					"clientKind": "tui"
+				}
+			}
+		}
+	]
+}

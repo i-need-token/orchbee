@@ -476,6 +476,7 @@ async function run(
 			bootstrap.negotiatedCapabilities,
 			'manage-child-terminals',
 		),
+		clientKind: serverSessionServes(bootstrap.negotiatedCapabilities, 'report-client-kind'),
 		agentConfirmations: serverSessionServes(
 			bootstrap.negotiatedCapabilities,
 			'follow-agent-confirmations',

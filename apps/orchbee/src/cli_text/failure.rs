@@ -97,9 +97,11 @@ impl super::CliText {
                 .as_ref()
                 .and_then(|details| details.get("reason"))
                 .and_then(|reason| reason.as_str())
-                .and_then(|reason| self.cli_client_selection_failure(reason))
+                .and_then(|reason| {
+                    self.cli_client_selection_failure(reason, failure.named_client_kinds())
+                })
         {
-            return message.to_owned();
+            return message;
         }
         if failure.failure_schema == Some("orchbee.cli.failure.configuration") {
             let field = failure

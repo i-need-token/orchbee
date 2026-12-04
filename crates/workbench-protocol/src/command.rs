@@ -124,8 +124,8 @@ pub use client_layout_adjustment::{
 };
 mod client_view;
 pub use client_view::{
-    ClientOverlayMember, ClientViewAction, ClientViewAvailability, ClientViewCompletion,
-    ClientViewCompletionOutcome, ClientViewControl, ClientViewControlReason,
+    ClientKind, ClientOverlayMember, ClientViewAction, ClientViewAvailability,
+    ClientViewCompletion, ClientViewCompletionOutcome, ClientViewControl, ClientViewControlReason,
     ClientViewControlStatus, ClientViewIntent, ClientViewObservation, ClientViewOperation,
     ClientViewOutcome, ClientViewPhase, ClientViewRecord, ClientViewSelection, ClientViewSequence,
     ClientViewUnavailable, MAXIMUM_CLIENT_VIEWS, MAXIMUM_ENCODED_CLIENT_VIEW_RESULT_BYTES,

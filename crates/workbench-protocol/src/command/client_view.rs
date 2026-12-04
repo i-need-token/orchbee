@@ -10,7 +10,7 @@ use super::{
         ClientSplitPath,
     },
     client_navigation::{ClientNavigationSnapshot, validate_contexts},
-    json_fields::deserialize_nullable,
+    json_fields::{deserialize_nullable, deserialize_present},
 };
 use crate::identity::WorkbenchClientId;
 use crate::{
@@ -103,6 +103,13 @@ pub enum ClientViewAvailability {
     Current,
     Stale,
 }
+/// Which kind of Client publishes a view: a Desktop window or a TUI.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ClientKind {
+    Desktop,
+    Tui,
+}
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ClientViewRecord {
@@ -111,6 +118,14 @@ pub struct ClientViewRecord {
     pub view_revision: ClientViewSequence,
     pub view: ClientViewObservation,
     pub availability: ClientViewAvailability,
+    /// The kind the Client named when it synchronized; absent for a Client that named none, and in
+    /// every record a Server sends to a peer that does not list `client-kind`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_present"
+    )]
+    pub client_kind: Option<ClientKind>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -959,6 +974,13 @@ pub enum ClientViewAction {
         view: Box<ClientViewObservation>,
         #[serde(deserialize_with = "deserialize_nullable")]
         completion: Option<ClientViewCompletion>,
+        /// The kind of this Client, sent only to a Server that lists `client-kind`.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        client_kind: Option<ClientKind>,
     },
     List {},
     Get {

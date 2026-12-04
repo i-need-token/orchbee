@@ -163,6 +163,10 @@
 				},
 				"availability": {
 					"enum": ["current", "stale"]
+				},
+				"clientKind": {
+					"description": "Which kind of Client published the view; absent when the Session or the Client does not name it.",
+					"enum": ["desktop", "tui"]
 				}
 			},
 			"required": ["clientId", "heartbeat", "viewRevision", "view", "availability"],

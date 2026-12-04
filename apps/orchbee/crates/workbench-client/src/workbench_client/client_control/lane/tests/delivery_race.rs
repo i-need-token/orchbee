@@ -48,6 +48,7 @@ fn reply(
                     view_revision,
                     view: *view,
                     availability: ClientViewAvailability::Current,
+                    client_kind: None,
                 }),
             },
         }),

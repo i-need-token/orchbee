@@ -143,6 +143,9 @@ pub(crate) enum FailureDisplay {
     /// machine that is not connected, it means the Workspace has used no folder there yet, since
     /// one it used would have taken it all the same; the machine document keeps the reason alone.
     WorkspaceMachine(String),
+    /// The kind of each Client a Client selection failure names, in candidate order, where the
+    /// Session reported it; the machine document keeps their identifiers.
+    ClientKinds(Vec<Option<orchbee_workbench_protocol::ClientKind>>),
 }
 
 /// An outcome a CLI wait observes through the local session.
@@ -222,6 +225,24 @@ impl Failure {
     /// Attach ambiguity candidates rendered as list handles with labels.
     pub(crate) fn candidate_display(&mut self, lines: Vec<String>) {
         self.display = Some(Box::new(FailureDisplay::Candidates(lines)));
+    }
+
+    /// Attach the kind of each Client a selection failure names, for the localized diagnostic
+    /// only.
+    pub(crate) fn client_kinds(
+        mut self,
+        kinds: Vec<Option<orchbee_workbench_protocol::ClientKind>>,
+    ) -> Self {
+        self.display = Some(Box::new(FailureDisplay::ClientKinds(kinds)));
+        self
+    }
+
+    /// The kinds a Client selection failure names, empty where it names none.
+    pub(crate) fn named_client_kinds(&self) -> &[Option<orchbee_workbench_protocol::ClientKind>] {
+        match self.display.as_deref() {
+            Some(FailureDisplay::ClientKinds(kinds)) => kinds,
+            _ => &[],
+        }
     }
 
     pub(crate) fn candidate_lines(&self) -> Option<&[String]> {

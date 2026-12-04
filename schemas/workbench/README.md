@@ -588,6 +588,13 @@ TypeScript and JSON Schema witnesses read beside the shared one, so the sealed c
 bytes. Only a Client whose `client-server` offer lists `terminal-focus` decodes it; the Server
 settles one for any other Client as `rejected: unsupported` at Submit, before delivery.
 
+Synchronize and every Client record accept an optional non-null `clientKind`, `desktop` or `tui`,
+the kind of Client that publishes the view; an explicit null or another value is invalid. With the
+negotiated `client-kind` capability a Client names it and the Server keeps it in that Client's
+record; the Server drops it from every record it sends a peer that did not negotiate it. Its cases
+live in [a corpus of their own](v1/workbench-client-view-client-kind-conformance-v1.json), which the
+same witnesses read, so the sealed corpus keeps its bytes.
+
 ## Client layout observations
 
 The Client view contract additionally owns `layout` intents and `layout-read` completions/status. OBWP kinds 27/28 use a dedicated 1 MiB pre-allocation ceiling; kinds 25/26 keep 16 KiB/64 KiB limits. Payloads preserve required nullable focus and geometry, canonical Panel/split identities, finite ratios, source availability and four recomputed neighbors. Rust and TypeScript independently enforce bounds, references, actual cell containment and exact request/view correspondence against the extended shared corpus. The [Windows layout owner](../../apps/orchbee/docs/windows-client-layout.md) defines geometry, memory reservations and read-only behavior.

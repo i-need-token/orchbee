@@ -259,6 +259,7 @@ impl ClientViewRegistry {
                 view_revision,
                 view,
                 completion,
+                client_kind,
             } => {
                 let Ok(client_id) = WorkbenchClientId::parse(&format!("{:032x}", generation.get()))
                 else {
@@ -269,6 +270,7 @@ impl ClientViewRegistry {
                     view_revision,
                     view: *view,
                     terminal_focus,
+                    client_kind,
                 };
                 self.synchronize(client_id, view, completion, now)
             }
@@ -448,6 +450,7 @@ impl ClientViewRegistry {
             view_revision,
             view,
             terminal_focus,
+            client_kind,
         } = synchronized;
         if view.validate().is_err() {
             return ClientViewOutcome::Conflict {};
@@ -588,6 +591,7 @@ impl ClientViewRegistry {
                 view_revision,
                 view,
                 availability: ClientViewAvailability::Current,
+                client_kind,
             },
             graphics: self
                 .clients
@@ -647,6 +651,27 @@ struct Synchronized {
     view_revision: ClientViewSequence,
     view: ClientViewObservation,
     terminal_focus: bool,
+    client_kind: Option<orchbee_workbench_protocol::ClientKind>,
+}
+
+/// Takes the kind out of every Client record `outcome` carries, for a peer whose handshake answer
+/// does not list `client-kind`: one such as 0.1.0-beta.27 refuses a record that names it.
+pub(crate) fn without_client_kinds(outcome: &mut ClientViewOutcome) {
+    match outcome {
+        ClientViewOutcome::Synchronized { client, .. } | ClientViewOutcome::Found { client } => {
+            client.client_kind = None;
+        }
+        ClientViewOutcome::Listed { clients } => {
+            for client in clients {
+                client.client_kind = None;
+            }
+        }
+        ClientViewOutcome::Operation { .. }
+        | ClientViewOutcome::NotFound {}
+        | ClientViewOutcome::Conflict {}
+        | ClientViewOutcome::Denied {}
+        | ClientViewOutcome::Unavailable { .. } => {}
+    }
 }
 
 fn unavailable(reason: ClientViewUnavailable) -> ClientViewOutcome {

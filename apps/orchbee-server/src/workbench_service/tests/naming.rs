@@ -28,6 +28,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         unbounded_children: true,
         terminal_focus: true,
         launch_failure_cause: true,
+        client_kind: true,
     };
     for (reason, named, older) in [
         (
@@ -396,4 +397,57 @@ fn a_launch_failure_names_its_cause_only_to_a_client_that_negotiated_it() {
             WorkbenchExecution::Response(without_cause)
         );
     }
+}
+
+/// A Client view record names its Client's kind only to a peer whose handshake answer lists
+/// `client-kind`: one such as 0.1.0-beta.27 refuses a record with a member it does not know, so it
+/// reads every record without the kind, and nothing else of the answer changes.
+#[test]
+fn a_client_kind_reaches_only_a_peer_that_negotiated_it() {
+    use orchbee_workbench_protocol::{
+        ClientKind, ClientViewAvailability, ClientViewObservation, ClientViewOutcome,
+        ClientViewPhase, ClientViewRecord, ClientViewSequence, WorkbenchClientId,
+        WorkbenchClientViewResult,
+    };
+    let record = |client: u64, client_kind| ClientViewRecord {
+        client_id: WorkbenchClientId::parse(&format!("{client:032x}")).unwrap(),
+        heartbeat: ClientViewSequence::new(1).unwrap(),
+        view_revision: ClientViewSequence::new(1).unwrap(),
+        view: ClientViewObservation {
+            workbench_revision: WorkbenchRevision::new(1),
+            split_revision: None,
+            phase: ClientViewPhase::Ready,
+            selection: None,
+        },
+        availability: ClientViewAvailability::Current,
+        client_kind,
+    };
+    let listed = |desktop, tui| {
+        WorkbenchExecution::Response(WorkbenchResponse::ClientView(WorkbenchClientViewResult {
+            protocol_version: ProtocolVersion,
+            request_id: WorkbenchRequestId::parse(&format!("{:032x}", 7)).unwrap(),
+            session_id: SessionId::parse(&format!("{:032x}", 8)).unwrap(),
+            outcome: ClientViewOutcome::Listed {
+                clients: vec![record(2, desktop), record(3, tui)],
+            },
+        }))
+    };
+    let named = Naming {
+        client_kind: true,
+        ..Naming::default()
+    };
+    assert_eq!(
+        named_for_client(
+            listed(Some(ClientKind::Desktop), Some(ClientKind::Tui)),
+            named
+        ),
+        listed(Some(ClientKind::Desktop), Some(ClientKind::Tui))
+    );
+    assert_eq!(
+        named_for_client(
+            listed(Some(ClientKind::Desktop), Some(ClientKind::Tui)),
+            Naming::default()
+        ),
+        listed(None, None)
+    );
 }

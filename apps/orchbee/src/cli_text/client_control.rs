@@ -1,6 +1,7 @@
 //! Formats Client navigation, selection and control receipts without choosing targets or executing transitions.
 use super::Locale;
 use crate::cli_text::escape::{escape, unquoted};
+use orchbee_workbench_protocol::ClientKind;
 use serde_json::Value;
 
 /// A Panel by the handle a person types next, `-` when there is none.
@@ -21,37 +22,120 @@ pub(super) const HELP_AGENT_FOCUS_ZH: crate::cli_text::HelpDetails =
     );
 
 impl super::CliText {
-    pub(super) fn cli_client_selection_failure(self, reason: &str) -> Option<&'static str> {
+    /// Why no single Client was selected, naming the Clients by kind where the Session reported
+    /// it: a Desktop window or a TUI.
+    pub(super) fn cli_client_selection_failure(
+        self,
+        reason: &str,
+        kinds: &[Option<ClientKind>],
+    ) -> Option<String> {
+        // The one Client a refusal names; an unnamed kind reads as a Client.
+        let one = match kinds {
+            [kind] => *kind,
+            _ => None,
+        };
         Some(match (self.locale, reason) {
             (Locale::EnUs, "client-not-found") => {
-                "No current TUI Client matches the selection, so there is no current Panel or Tab to use. Without a TUI, pass an explicit target such as a Panel from `orchbee panel list` (`@panel:0x<hex>`).\n"
+                "No current Client matches the selection, so there is no current Panel or Tab to use. Without a Desktop window or TUI, pass an explicit target such as a Panel from `orchbee panel list` (`@panel:0x<hex>`).\n".to_owned()
             }
             (Locale::ZhCn, "client-not-found") => {
-                "没有与选择匹配的当前 TUI 客户端，因此没有可用的当前面板或标签页。没有 TUI 时，请传入显式目标，例如 `orchbee panel list` 中的面板（`@panel:0x<hex>`）。\n"
+                "没有与选择匹配的当前客户端，因此没有可用的当前面板或标签页。没有桌面端窗口或 TUI 时，请传入显式目标，例如 `orchbee panel list` 中的面板（`@panel:0x<hex>`）。\n".to_owned()
             }
-            (Locale::EnUs, "client-ambiguous") => {
-                "More than one current TUI Client matches the selection. Use `orchbee client list` and pass --client <id>.\n"
-            }
-            (Locale::ZhCn, "client-ambiguous") => {
-                "多个当前 TUI 客户端与选择匹配。请用 `orchbee client list` 查看并传入 --client <id>。\n"
-            }
-            (Locale::EnUs, "client-panel-unavailable") => {
-                "The selected TUI Client has no available current panel. Select a panel in that Client or pass an explicit panel target.\n"
-            }
-            (Locale::ZhCn, "client-panel-unavailable") => {
-                "所选 TUI 客户端没有可用的当前面板。请在该客户端选择面板，或传入显式面板目标。\n"
-            }
-            (Locale::EnUs, "client-stale") => {
-                "The selected TUI Client is stale. Inspect `orchbee client list` and choose a current Client.\n"
-            }
-            (Locale::ZhCn, "client-stale") => {
-                "所选 TUI 客户端已过期。请用 `orchbee client list` 查看并选择当前客户端。\n"
-            }
-            (Locale::EnUs, "client-not-ready") => {
-                "The selected TUI Client is not ready; retry after it becomes ready.\n"
-            }
-            (Locale::ZhCn, "client-not-ready") => "所选 TUI 客户端尚未就绪；请在其就绪后重试。\n",
+            (Locale::EnUs, "client-ambiguous") => match self.client_kind_counts(kinds) {
+                Some(counts) => format!(
+                    "More than one current Client matches the selection: {counts}. Use `orchbee client list` and pass --client <id>.\n"
+                ),
+                None => "More than one current Client matches the selection. Use `orchbee client list` and pass --client <id>.\n".to_owned(),
+            },
+            (Locale::ZhCn, "client-ambiguous") => match self.client_kind_counts(kinds) {
+                Some(counts) => format!(
+                    "多个当前客户端与选择匹配：{counts}。请用 `orchbee client list` 查看并传入 --client <id>。\n"
+                ),
+                None => "多个当前客户端与选择匹配。请用 `orchbee client list` 查看并传入 --client <id>。\n".to_owned(),
+            },
+            (Locale::EnUs, "client-panel-unavailable") => format!(
+                "The selected {} has no available current Panel. Select a Panel in it or pass an explicit Panel target.\n",
+                self.client_kind_inline(one)
+            ),
+            (Locale::ZhCn, "client-panel-unavailable") => format!(
+                "所选{}没有可用的当前面板。请在其中选择面板，或传入显式面板目标。\n",
+                self.client_kind_inline(one)
+            ),
+            (Locale::EnUs, "client-stale") => format!(
+                "The selected {} is stale. Inspect `orchbee client list` and choose a current Client.\n",
+                self.client_kind_inline(one)
+            ),
+            (Locale::ZhCn, "client-stale") => format!(
+                "所选{}已过期。请用 `orchbee client list` 查看并选择当前客户端。\n",
+                self.client_kind_inline(one)
+            ),
+            (Locale::EnUs, "client-not-ready") => format!(
+                "The selected {} is not ready; retry after it becomes ready.\n",
+                self.client_kind_inline(one)
+            ),
+            (Locale::ZhCn, "client-not-ready") => format!(
+                "所选{}尚未就绪；请在其就绪后重试。\n",
+                self.client_kind_inline(one)
+            ),
             _ => return None,
+        })
+    }
+
+    /// A Client's kind as `client list` names it.
+    fn client_kind_label(self, kind: ClientKind) -> &'static str {
+        match (self.locale, kind) {
+            (Locale::EnUs, ClientKind::Desktop) => "Desktop window",
+            (Locale::ZhCn, ClientKind::Desktop) => "桌面端窗口",
+            (_, ClientKind::Tui) => "TUI",
+        }
+    }
+
+    /// A Client's kind inside a sentence; a Chinese sentence spaces the Latin name.
+    fn client_kind_inline(self, kind: Option<ClientKind>) -> &'static str {
+        match (self.locale, kind) {
+            (Locale::EnUs, Some(ClientKind::Desktop)) => "Desktop window",
+            (Locale::EnUs, Some(ClientKind::Tui)) => "TUI",
+            (Locale::EnUs, None) => "Client",
+            (Locale::ZhCn, Some(ClientKind::Desktop)) => "桌面端窗口",
+            (Locale::ZhCn, Some(ClientKind::Tui)) => " TUI ",
+            (Locale::ZhCn, None) => "客户端",
+        }
+    }
+
+    /// How many of `kinds` are Desktop windows, TUIs and other Clients, such as "1 Desktop window
+    /// and 1 TUI"; None when the Session named none of their kinds.
+    fn client_kind_counts(self, kinds: &[Option<ClientKind>]) -> Option<String> {
+        let count =
+            |wanted: Option<ClientKind>| kinds.iter().filter(|kind| **kind == wanted).count();
+        let (desktop, tui, other) = (
+            count(Some(ClientKind::Desktop)),
+            count(Some(ClientKind::Tui)),
+            count(None),
+        );
+        if desktop == 0 && tui == 0 {
+            return None;
+        }
+        let parts: Vec<String> = match self.locale {
+            Locale::EnUs => [
+                (desktop, "Desktop window", "Desktop windows"),
+                (tui, "TUI", "TUIs"),
+                (other, "other Client", "other Clients"),
+            ]
+            .into_iter()
+            .filter(|(count, ..)| *count > 0)
+            .map(|(count, one, many)| format!("{count} {}", if count == 1 { one } else { many }))
+            .collect(),
+            Locale::ZhCn => [(desktop, "桌面端窗口"), (tui, "TUI"), (other, "其他客户端")]
+                .into_iter()
+                .filter(|(count, _)| *count > 0)
+                .map(|(count, name)| format!("{name} {count} 个"))
+                .collect(),
+        };
+        Some(match (self.locale, parts.as_slice()) {
+            (Locale::ZhCn, _) => parts.join("、"),
+            (Locale::EnUs, [only]) => only.clone(),
+            (Locale::EnUs, [rest @ .., last]) => format!("{} and {last}", rest.join(", ")),
+            (Locale::EnUs, []) => return None,
         })
     }
 
@@ -373,10 +457,20 @@ impl super::CliText {
         }
     }
     fn client_record_text(self, text: &mut String, client: &Value, labels: &[&str; 9]) {
+        // The kind follows the identifier where the Session reported it.
+        let kind = match client["clientKind"].as_str() {
+            Some("desktop") => Some(ClientKind::Desktop),
+            Some("tui") => Some(ClientKind::Tui),
+            _ => None,
+        };
         text.push_str(&format!(
-            "{}: {}  {}  {}\n",
+            "{}: {}  {}{}  {}\n",
             labels[0],
             escape(client["clientId"].as_str().unwrap_or("")),
+            kind.map_or(String::new(), |kind| format!(
+                "{}  ",
+                self.client_kind_label(kind)
+            )),
             self.client_control_state(client["availability"].as_str().unwrap_or("stale")),
             self.client_control_state(client["view"]["phase"].as_str().unwrap_or("unavailable"))
         ));
@@ -505,13 +599,13 @@ impl super::CliText {
 pub(super) const HELP_CLIENT_LIST_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee client list [--format text|json]",
-        "List interactive TUI views, including current or stale availability and selected Context/Tab/Panel. Ordinary CLI connections are excluded.",
+        "List the views of interactive Clients, each a Desktop window or a TUI, with current or stale availability and the selected Context/Tab/Panel. Ordinary CLI connections are excluded.",
     );
 
 pub(super) const HELP_CLIENT_LIST_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee client list [--format text|json]",
-        "列出交互 TUI 视图，包含当前有效或过期状态及选中的上下文／标签页／面板；不列出普通 CLI 连接。",
+        "列出交互客户端（桌面端窗口或 TUI）的视图，包含当前有效或过期状态及选中的上下文／标签页／面板；不列出普通 CLI 连接。",
     );
 
 pub(super) const HELP_CLIENT_GET_EN: crate::cli_text::HelpDetails =

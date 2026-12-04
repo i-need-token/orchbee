@@ -5,7 +5,7 @@
 
 use orchbee_connection_handshake::{
     AGENT_COMPLETION_ACKNOWLEDGE, AGENT_CONFIRMATION, AGENT_INPUT_AREA, CHILD_TERMINAL_ACTIONS,
-    CHILD_TERMINAL_LABEL, COMPATIBILITY_WINDOW, CONFIGURED_COMMAND_SOURCE_EXITED,
+    CHILD_TERMINAL_LABEL, CLIENT_KIND, COMPATIBILITY_WINDOW, CONFIGURED_COMMAND_SOURCE_EXITED,
     CURRENT_DIRECTORY_HOME, CapabilitySet, FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH,
     LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED, MACHINE_PLACEMENT, MACHINE_RELEASE,
     PROJECT_IDENTITY, PROMPT_GATED_INPUT, RECONNECT, STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS,
@@ -50,6 +50,8 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // Only the command line names a new child terminal; the TUI's children are named
     // automatically, with or without it.
     (CHILD_TERMINAL_LABEL, &[]),
+    // The control lane reads it itself: it names this view a TUI only where it is listed.
+    (CLIENT_KIND, &[]),
     // Update reads it itself: without it, a press waits instead of leaving for the new version.
     (COMPATIBILITY_WINDOW, &[]),
     // The Server reads it itself: without it, a command from an exited Panel is refused as

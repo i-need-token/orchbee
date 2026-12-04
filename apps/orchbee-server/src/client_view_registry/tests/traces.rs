@@ -38,6 +38,7 @@ fn replay(tape: &[u8]) -> Result<(), String> {
                     view_revision,
                     view,
                     completion,
+                    ..
                 } = &mut samples[slot]
                 else {
                     unreachable!();

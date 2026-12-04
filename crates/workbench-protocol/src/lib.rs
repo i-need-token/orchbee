@@ -136,7 +136,7 @@ pub use carrier::{
 };
 pub use command::{
     ClientAgentAttentionEntry, ClientAgentAttentionSnapshot, ClientAgentAttentionVersion,
-    ClientCellRect, ClientContextSelection, ClientLayoutAdjustment, ClientLayoutChange,
+    ClientCellRect, ClientContextSelection, ClientKind, ClientLayoutAdjustment, ClientLayoutChange,
     ClientNavigationSnapshot, ClientOverlayMember, ClientPanelArea, ClientPanelDirection,
     ClientPanelLayout, ClientPanelNeighbors, ClientPanelViewport, ClientPresentationSelection,
     ClientPresentationSnapshot, ClientResizeAmount, ClientScrollMetrics, ClientSplitArea,

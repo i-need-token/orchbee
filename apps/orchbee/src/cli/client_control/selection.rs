@@ -23,6 +23,23 @@ pub(in crate::cli) fn failure(
     failure.failure_schema = Some("orchbee.cli.failure.client-control");
     failure
 }
+
+/// A selection failure naming `clients`, whose kinds its text names: a Desktop window or a TUI.
+pub(in crate::cli) fn refusal(
+    kind: FailureKind,
+    reason: &'static str,
+    clients: &[&ClientViewRecord],
+) -> Failure {
+    failure(
+        kind,
+        reason,
+        clients
+            .iter()
+            .map(|client| client.client_id.to_string())
+            .collect(),
+    )
+    .client_kinds(clients.iter().map(|client| client.client_kind).collect())
+}
 pub(in crate::cli) fn select<'a>(
     clients: &'a [ClientViewRecord],
     explicit: Option<&WorkbenchClientId>,
@@ -34,10 +51,10 @@ pub(in crate::cli) fn select<'a>(
             .find(|client| &client.client_id == id)
             .ok_or_else(|| failure(FailureKind::NotFound, "client-not-found", vec![]))?;
         if client.availability != ClientViewAvailability::Current {
-            return Err(failure(
+            return Err(refusal(
                 FailureKind::ServiceUnavailable,
                 "client-stale",
-                vec![id.to_string()],
+                &[client],
             ));
         }
         return Ok(client);
@@ -59,13 +76,10 @@ pub(in crate::cli) fn select<'a>(
     match candidates.as_slice() {
         [client] => Ok(client),
         [] => Err(failure(FailureKind::NotFound, "client-not-found", vec![])),
-        _ => Err(failure(
+        _ => Err(refusal(
             FailureKind::Ambiguous,
             "client-ambiguous",
-            candidates
-                .iter()
-                .map(|client| client.client_id.to_string())
-                .collect(),
+            &candidates,
         )),
     }
 }
@@ -93,10 +107,10 @@ fn selected_panel(
     if client.view.phase != ClientViewPhase::Ready
         && !(allow_busy && client.view.phase == ClientViewPhase::Busy)
     {
-        return Err(failure(
+        return Err(refusal(
             FailureKind::ServiceUnavailable,
             "client-not-ready",
-            vec![client.client_id.to_string()],
+            &[client],
         ));
     }
     let selected = client.view.selection.as_ref();
@@ -112,10 +126,10 @@ fn selected_panel(
     {
         return Ok(Target::Id(panel.to_string()));
     }
-    Err(failure(
+    Err(refusal(
         FailureKind::NotFound,
         "client-panel-unavailable",
-        vec![client.client_id.to_string()],
+        &[client],
     ))
 }
 
@@ -239,11 +253,7 @@ pub(in crate::cli) fn intent(
                 .or(caller)
                 .or(current.as_ref())
                 .ok_or_else(|| {
-                    failure(
-                        FailureKind::NotFound,
-                        "client-panel-unavailable",
-                        vec![client.client_id.to_string()],
-                    )
+                    refusal(FailureKind::NotFound, "client-panel-unavailable", &[client])
                 })?;
             let (panel, context, tab) = results::resolve_or_fail(
                 results::panel_entries(snapshot)

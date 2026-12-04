@@ -131,10 +131,17 @@
 				},
 				"availability": {
 					"enum": ["current", "stale"]
+				},
+				"clientKind": {
+					"$ref": "#/$defs/clientKind"
 				}
 			},
 			"required": ["clientId", "heartbeat", "viewRevision", "view", "availability"],
 			"additionalProperties": false
+		},
+		"clientKind": {
+			"description": "Which kind of Client published the view. A Client names it, and a Server shows it, only where the handshake lists `client-kind`.",
+			"enum": ["desktop", "tui"]
 		},
 		"intent": {
 			"oneOf": [
@@ -1200,6 +1207,9 @@
 									"type": "null"
 								}
 							]
+						},
+						"clientKind": {
+							"$ref": "#/$defs/clientKind"
 						}
 					},
 					"required": ["kind", "heartbeat", "viewRevision", "view", "completion"],

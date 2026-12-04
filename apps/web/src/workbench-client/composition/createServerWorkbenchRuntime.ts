@@ -182,6 +182,11 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	/** The Session negotiated Agent starts and scoped closes for child terminals. */
 	readonly childTerminalActions?: boolean | undefined;
 	/**
+	 * Whether the Session's Server keeps the kind of Client a view comes from, as its handshake answer
+	 * lists `client-kind`; the window then names itself a Desktop window, which the CLI shows.
+	 */
+	readonly clientKind?: boolean | undefined;
+	/**
 	 * Whether the Session's Server changes the machine each level runs on, as its handshake answer
 	 * lists `machine-placement`. Without it, no level offers Change machine.
 	 */
@@ -220,6 +225,7 @@ export interface CreateServerWorkbenchRuntimeOptions {
 export function createServerWorkbenchRuntime({
 	agentCompletionAcknowledgement = false,
 	childTerminalActions = false,
+	clientKind = false,
 	machineHome = false,
 	machinePlacement = false,
 	agentConfirmations = false,
@@ -367,6 +373,7 @@ export function createServerWorkbenchRuntime({
 	const stopPublication = session.subscribe(adoptPublication);
 	// Registered after the publication's own adoption, so each view it reports holds that publication.
 	const clientView = bindServerClientView({
+		clientKind,
 		connection,
 		runtime: projectWorkspaceRuntime,
 		session,

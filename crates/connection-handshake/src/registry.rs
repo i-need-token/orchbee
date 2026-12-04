@@ -164,6 +164,12 @@ pub const CHILD_TERMINAL_ACTIONS: &str = "child-terminal-actions";
 /// that lists it.
 pub const CHILD_TERMINAL_LABEL: &str = "child-terminal-label";
 
+/// The `client-server` capability of a peer that reads which kind of Client, a Desktop window or a
+/// TUI, published a Client view. A Client names its kind only to a Server that lists it, and a
+/// Server shows the kind only to a peer that lists it, since one without it, such as
+/// 0.1.0-beta.27, refuses a record that names one.
+pub const CLIENT_KIND: &str = "client-kind";
+
 /// The `client-server` capability of a Client that reads a Panel holding any number of child
 /// terminals. A Client without it, such as 0.1.0-beta.27, refuses a Panel that holds more than 16,
 /// so a Server shows it only the first 16 of each Panel's child terminals.
@@ -312,6 +318,7 @@ impl ConnectionKind {
                 AGENT_INPUT_AREA,
                 CHILD_TERMINAL_ACTIONS,
                 CHILD_TERMINAL_LABEL,
+                CLIENT_KIND,
                 COMPATIBILITY_WINDOW,
                 CONFIGURED_COMMAND_SOURCE_EXITED,
                 CURRENT_DIRECTORY_HOME,
@@ -368,6 +375,7 @@ impl ConnectionKind {
                 AGENT_INPUT_AREA,
                 CHILD_TERMINAL_ACTIONS,
                 CHILD_TERMINAL_LABEL,
+                CLIENT_KIND,
                 COMPATIBILITY_WINDOW,
                 CONFIGURED_COMMAND_SOURCE_EXITED,
                 CURRENT_DIRECTORY_HOME,

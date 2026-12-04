@@ -61,6 +61,7 @@ fn graphics_draw_publication_uses_the_registered_connection_and_shutdown_interru
                             view_revision,
                             view: (*view).clone(),
                             availability: ClientViewAvailability::Current,
+                            client_kind: None,
                         }),
                         control: None,
                     },

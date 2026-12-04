@@ -19,7 +19,7 @@ use std::{
 };
 
 use orchbee_connection_handshake::{
-    AcceptorLoad, AcceptorMessage, AcceptorProfile, Build, CANDIDATE_DEADLINE,
+    AcceptorLoad, AcceptorMessage, AcceptorProfile, Build, CANDIDATE_DEADLINE, CLIENT_KIND,
     CONFIGURED_COMMAND_SOURCE_EXITED, CohortIdentity, ConnectionKind, Decision, DrainResult,
     ExitResult, Extensions, FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH, LAUNCH_FAILURE_CAUSE,
     MACHINE_DISCONNECTED, ProductVersion, RECONNECT, ReadError, RequestKind, RequestName,
@@ -419,6 +419,7 @@ fn handle_candidate_control(
                 unbounded_children: answer.capabilities.contains(UNBOUNDED_CHILD_TERMINALS),
                 terminal_focus: answer.capabilities.contains(TERMINAL_FOCUS),
                 launch_failure_cause: answer.capabilities.contains(LAUNCH_FAILURE_CAUSE),
+                client_kind: answer.capabilities.contains(CLIENT_KIND),
             };
             // The answer's capabilities, which the File Bar relay checks, when it lists `files`.
             let files = answer

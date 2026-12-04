@@ -73,6 +73,11 @@ export const ClientViewObservationSchema = z
 			context.addIssue({ code: 'custom', message: 'Invalid Client view selection' });
 	})
 	.readonly();
+/**
+ * Which kind of Client published a view. A Client names it, and a Server shows it, only where the
+ * handshake lists `client-kind`.
+ */
+const ClientKindSchema = z.enum(['desktop', 'tui']);
 const ClientViewRecordSchema = z
 	.strictObject({
 		clientId: WorkbenchClientIdSchema,
@@ -80,6 +85,7 @@ const ClientViewRecordSchema = z
 		viewRevision: ClientViewSequenceSchema,
 		view: ClientViewObservationSchema,
 		availability: z.enum(['current', 'stale']),
+		clientKind: ClientKindSchema.optional(),
 	})
 	.readonly();
 const splitIdentity = z
@@ -774,6 +780,7 @@ const ClientViewActionSchema = z.discriminatedUnion('kind', [
 			viewRevision: ClientViewSequenceSchema,
 			view: ClientViewObservationSchema,
 			completion: ClientViewCompletionSchema.nullable(),
+			clientKind: ClientKindSchema.optional(),
 		})
 		.readonly(),
 	z.strictObject({ kind: z.literal('list') }).readonly(),

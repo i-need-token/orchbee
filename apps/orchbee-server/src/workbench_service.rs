@@ -1501,6 +1501,8 @@ pub(crate) struct Naming {
     /// `launch-failure-cause`: the directory that kept a Presentation's terminal from starting,
     /// and why.
     pub(crate) launch_failure_cause: bool,
+    /// `client-kind`: whether a Client view comes from a Desktop window or a TUI.
+    pub(crate) client_kind: bool,
 }
 
 /// The most child terminals of one Panel that a Client without `unbounded-child-terminals`, such as
@@ -1594,6 +1596,12 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
                 };
             }
             WorkbenchExecution::Response(WorkbenchResponse::Command(result))
+        }
+        WorkbenchExecution::Response(WorkbenchResponse::ClientView(mut result))
+            if !named.client_kind =>
+        {
+            crate::client_view_registry::without_client_kinds(&mut result.outcome);
+            WorkbenchExecution::Response(WorkbenchResponse::ClientView(result))
         }
         WorkbenchExecution::Response(WorkbenchResponse::TerminalRuntime(mut result)) => {
             if let orchbee_workbench_protocol::TerminalRuntimeOutcome::Current { runtime } =

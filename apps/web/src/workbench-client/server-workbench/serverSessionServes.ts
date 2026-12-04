@@ -16,7 +16,8 @@ type ServerSessionAction =
 	| 'follow-terminal-runtime'
 	| 'follow-update-phases'
 	| 'open-file-sessions'
-	| 'release-machines';
+	| 'release-machines'
+	| 'report-client-kind';
 
 /** Every capability this build's `client-server` offer lists, with the window actions that need it. */
 const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] = [
@@ -27,6 +28,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// Only the CLI's recent Agent read asks for the input area.
 	['agent-input-area', []],
 	['child-terminal-actions', ['manage-child-terminals']],
+	// The window tells the Session it is a Desktop window, which the CLI then names, only where it is
+	// listed.
+	['client-kind', ['report-client-kind']],
 	// Main's Update reads it itself, before a switch.
 	['compatibility-window', []],
 	// A new Workspace beside one on another machine learns that machine's home only where it is
