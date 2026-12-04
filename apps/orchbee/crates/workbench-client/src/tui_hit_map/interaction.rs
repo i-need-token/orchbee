@@ -127,8 +127,9 @@ impl InteractionTarget {
     }
 
     /// Whether this target is `earlier` painted again after a revision a held press survives. Only
-    /// an action-menu row declares one: an availability refresh keeps its menu-token lineage, so
-    /// the row is still the same action. Geometry and enablement are compared by the caller.
+    /// an action-menu row declares one: an availability refresh, or a machine list's newer reading,
+    /// keeps its menu-token lineage, so the row is still the same action. Geometry and enablement
+    /// are compared by the caller.
     pub(crate) fn continues(&self, earlier: &Self) -> bool {
         match (self, earlier) {
             (

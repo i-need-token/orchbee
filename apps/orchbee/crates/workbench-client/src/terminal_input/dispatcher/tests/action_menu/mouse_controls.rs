@@ -155,6 +155,71 @@ fn a_click_survives_an_availability_refresh_that_keeps_its_row() {
     }
 }
 
+/// A Change machine list reads what its machines have free about once a second while it is open.
+/// A press on a row and its release are still one click when a reading with other figures lands
+/// between them, whether the list was painted again before the release or not: the figures change
+/// what the row says, never which machine it names or where it stands.
+#[test]
+fn a_click_survives_a_machine_list_reading() {
+    use crate::machine_change::{Band, Row};
+    use orchbee_machine_protocol::capacity::{Bytes, Capacity, Cpu};
+    let row = |cpu: u8, memory: u64| Row {
+        machine: None,
+        local: Some(Capacity {
+            cpu: Some(Cpu::new(8, cpu).unwrap()),
+            memory: Some(Bytes::new(64 << 30, memory).unwrap()),
+            disk: None,
+        }),
+        current: false,
+        band: Band::Room,
+        terminals: Some(1),
+    };
+    for repaint in [false, true] {
+        let mut port = Port::new(MenuAction::MoveToMachine(0));
+        port.actions = vec![MenuAction::MoveToMachine(0), MenuAction::ManageMachines];
+        let mut dispatcher = InputDispatcher::default();
+        let mut view = ClientView::new(50);
+        dispatcher.set_pointer_capture(&mut view, &mut port, true);
+        dispatch_all(&mut dispatcher, &mut view, &mut port, b"\x02 ");
+        port.menu.set_machines(vec![row(100, 9 << 30)]);
+        let area = Rect::new(0, 0, 80, 10);
+        let painted = paint_in(
+            &mut dispatcher,
+            &mut port,
+            view.bindings(),
+            Locale::EnUs,
+            area,
+        );
+        let (x, y) = painted.row(&MenuAction::MoveToMachine(0));
+        dispatch_all(
+            &mut dispatcher,
+            &mut view,
+            &mut port,
+            format!("\x1b[<0;{x};{y}M").as_bytes(),
+        );
+        port.menu.set_machines(vec![row(5, 12 << 30)]);
+        if repaint {
+            paint_in(
+                &mut dispatcher,
+                &mut port,
+                view.bindings(),
+                Locale::EnUs,
+                area,
+            );
+        }
+        dispatch_all(
+            &mut dispatcher,
+            &mut view,
+            &mut port,
+            format!("\x1b[<0;{x};{y}m").as_bytes(),
+        );
+        assert!(
+            !port.menu.active(),
+            "repainted {repaint}: the release clicks the row it was pressed on"
+        );
+    }
+}
+
 #[test]
 fn hover_admission_leave_and_keyboard_navigation_preserve_menu_ownership() {
     let mut port = Port::new(MenuAction::Detach);
@@ -391,7 +456,7 @@ fn paint(
     paint_in(dispatcher, port, bindings, locale, Rect::new(0, 0, 50, 10))
 }
 
-/// Paints the menu within `area` of a 50 by 10 frame.
+/// Paints the menu within `area` of a frame of at least 50 by 10 cells.
 fn paint_in(
     dispatcher: &mut InputDispatcher,
     port: &mut Port,
@@ -399,7 +464,9 @@ fn paint_in(
     locale: Locale,
     area: Rect,
 ) -> PaintedActionMenu {
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(50, 10)).unwrap();
+    let (width, height) = (area.right().max(50), area.bottom().max(10));
+    let mut terminal =
+        ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
     let mut hits = HitMapBuilder::with_pointer(dispatcher.pointer_projection());
     let mut draw = ModalPresentation::NotPresented;
     terminal
@@ -422,8 +489,8 @@ fn paint_in(
     let actions = port.menu.view().unwrap().actions.to_vec();
     let mut rows = vec![None; actions.len()];
     for (position, action_index) in draw.result_actions.iter().copied().enumerate() {
-        rows[action_index] = (0..10).find_map(|y| {
-            (0..50).find_map(|x| {
+        rows[action_index] = (0..height).find_map(|y| {
+            (0..width).find_map(|x| {
                 matches!(
                     map.hit_target_at(x, y),
                     Some(HitTarget::ActionMenuRow { token, row })
@@ -433,8 +500,8 @@ fn paint_in(
             })
         });
     }
-    let close = (0..10).find_map(|y| {
-        (0..50).find_map(|x| {
+    let close = (0..height).find_map(|y| {
+        (0..width).find_map(|x| {
             matches!(
                 map.hit_target_at(x, y),
                 Some(HitTarget::ActionMenuControl { back: false, .. })

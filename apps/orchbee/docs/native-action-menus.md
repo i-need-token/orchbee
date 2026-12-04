@@ -281,7 +281,8 @@ cascaded submenu row opens it, as above. Leaving retains the candidate; subseque
 separators and group headings do not move the candidate. Hover preserves the viewport and action token; Enter
 requires a successful draw of the current candidate. Without received idle reports there is no hover feedback. A left click on a
 drawn row executes it only after a matching release on the same typed source, token, row and painted
-rectangle. An availability refresh between the press and the release does not end the click: press
+rectangle. An availability refresh between the press and the release does not end the click, nor
+does a Change machine list's newer reading of what its machines have free: press
 and release still count as one click when the row under the pointer is the same action, in the same
 place, and enabled both at press and at release. A refresh that moved, removed, disabled or replaced
 that row cancels it, as does a release on another row. Keyboard input, focus loss, capture release or a changed target/rectangle cancels a
@@ -604,7 +605,9 @@ opening a menu; a menu may still open the navigator through its ordinary action.
 
 Presentation tokens bind the episode, exact semantic target, keyboard selection and viewport revision. An
 availability refresh mints a token of the same lineage, because it leaves the rows, their copy, the
-selection and the viewport unchanged; every other revision starts a new lineage. Lineage serves only
+selection and the viewport unchanged, and so does a Change machine list's newer reading, which
+changes what a row says of its machine, never which machine it names or where it stands; every
+other revision starts a new lineage. Lineage serves only
 a held click; hover, rest, wheel and keyboard input still require the exact current token. The
 whole-surface lease separately proves that this owner occupied the latest frame; the successful
 receipt additionally records the exact painted window. `Recovery` accepts only local Esc, including
@@ -626,8 +629,8 @@ motion reports in one packet, while keyboard confirmation requires its selected 
 current candidate. Hover preserves viewport, token, availability, native navigation and execution
 deadline; stationary-pointer reconciliation never moves the candidate. Matching release emits the
 typed activation intent; the coordinator revalidates its source and the menu owner its token, which
-is the current one or, when only availability changed since the press, the token of the draw still
-on screen, and in both cases the row must be enabled now. Keyboard selection and availability
+is the current one or, when only availability or a machine list's reading changed since the press,
+the token of the draw still on screen, and in both cases the row must be enabled now. Keyboard selection and availability
 changes mint a new token and require a new draw. The pointer owns one rest timer for submenu
 opening and parent return; when it fires, the coordinator revalidates the painted source and token
 and the menu owner opens only a cascaded submenu row, through the same confirmation as a click. The

@@ -363,8 +363,9 @@ pub(crate) fn menu_binding_action(
     Some(action)
 }
 /// One presentation revision of the open menu. Every revision mints a distinct token; an
-/// availability refresh keeps the lineage of the revision it refreshes, because it leaves the
-/// rows, their copy, the selection and the viewport as they were.
+/// availability refresh, and a Change machine list's newer reading of its machines, keep the
+/// lineage of the revision they refresh, because they leave the rows, the selection and the
+/// viewport as they were, and the list's rows keep the machine each one names.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MenuToken {
     revision: u64,
@@ -764,7 +765,8 @@ struct Menu {
     follow_selection: bool,
     token: MenuToken,
     drawn: Option<MenuDrawProof>,
-    /// The draw an availability refresh revoked, still on screen until the next presented frame.
+    /// The draw an availability refresh or a machine reading revoked, still on screen until the
+    /// next presented frame.
     refreshed_draw: Option<MenuDrawProof>,
     surface_presented: bool,
     anchor: Option<MenuAnchor>,
@@ -1286,8 +1288,10 @@ impl ActionMenu {
     }
 
     /// The rows of a Change machine list. Their order is the list's own; a newer reading of the
-    /// same machines changes their words and availability, never which machine a row names, so a
-    /// row the person already chose keeps its meaning until its transfer ends.
+    /// same machines changes their words and availability, never which machine a row names or
+    /// where it stands, so a row the person already chose keeps its meaning until its transfer
+    /// ends. Like an availability refresh, a new reading keeps the lineage and the draw still on
+    /// screen, so a press held across it still clicks its row where the row kept its place.
     pub(crate) fn set_machines(&mut self, rows: Vec<crate::machine_change::Row>) {
         let Some(menu) = &self.menu else {
             return;
@@ -1303,8 +1307,13 @@ impl ActionMenu {
             return;
         };
         menu.machines = Some(rows);
-        menu.token = token;
-        menu.drawn = None;
+        menu.token = MenuToken {
+            lineage: menu.token.lineage,
+            ..token
+        };
+        if let Some(draw) = menu.drawn.take() {
+            menu.refreshed_draw = Some(draw);
+        }
         menu.visible_rows = 0;
     }
 
@@ -1699,7 +1708,8 @@ impl ActionMenu {
 
     /// A press and its release are one click when the pressed row is still the same action in
     /// the same place and enabled now: it was pressed under the current token, or under an
-    /// earlier one whose draw is still on screen and since which only availability changed.
+    /// earlier one whose draw is still on screen and since which only availability, or what a
+    /// machine list's rows say, changed.
     fn clicked_enabled_row(&self, token: MenuToken, row: usize) -> bool {
         self.menu.as_ref().is_some_and(|menu| {
             if menu.token == token {
