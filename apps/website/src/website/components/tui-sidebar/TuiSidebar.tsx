@@ -1,4 +1,4 @@
-import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import { sessionSwitcherMessages, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
 import { joinClassNames } from '../../joinClassNames';
@@ -35,16 +35,18 @@ export interface TuiSidebarWorkspace {
 }
 
 /**
- * The sidebar of the terminal interface: New workspace, one Project with its Workspaces and their
- * Agents, and Settings. The two actions are product chrome and follow the page language. An open
- * Project shows no disclosure at rest. A Workspace's disclosure leads its name at the list edge, or
- * `▫` where it has no Agents, and its ahead and behind counts end its first line, as the product's
- * default layout places them. As the product starts a Workspace, it is folded, `▸`, while it has
- * one Agent: its branch follows its name two cells on, and its second line names the Agent, without
- * a guide. It opens, `▾`, once a second Agent shows: its Agents sit one level in, their guide under
- * the disclosure and their state glyphs in the name's column, and a blank line closes their list
- * before the next Workspace. An Agent whose title only names its product is named once. Only the
- * selected Workspace's name takes primary text.
+ * The sidebar of the terminal interface: the Session switcher with the hide toggle at the end of
+ * its row, New workspace, one Project with its Workspaces and their Agents, and Settings with Help
+ * at the end of its row. The switcher names the default Session; it and the two actions are product
+ * chrome, filled blocks as the product draws its labeled actions in color, and follow the page
+ * language. An open Project shows no disclosure at rest. A Workspace's disclosure leads its name at
+ * the list edge, or `▫` where it has no Agents, and its ahead and behind counts end its first line,
+ * as the product's default layout places them. As the product starts a Workspace, it is folded,
+ * `▸`, while it has one Agent: its branch follows its name two cells on, and its second line names
+ * the Agent, without a guide. It opens, `▾`, once a second Agent shows: its Agents sit one level
+ * in, their guide under the disclosure and their state glyphs in the name's column, and a blank
+ * line closes their list before the next Workspace. An Agent whose title only names its product is
+ * named once. Only the selected Workspace's name takes primary text.
  */
 export function TuiSidebar({
 	project,
@@ -57,8 +59,11 @@ export function TuiSidebar({
 	return (
 		<div className={styles['sidebar']}>
 			<div className={styles['action']}>
-				<span>[ {t(workbenchMessages.sidebarNewWorkspace)} ]</span>
+				<span className={styles['labeledAction']}>{t(sessionSwitcherMessages.defaultLabel)} ▾</span>
 				<span className={styles['dim']}>[«]</span>
+			</div>
+			<div className={styles['action']}>
+				<span className={styles['labeledAction']}>{t(workbenchMessages.sidebarNewWorkspace)}</span>
 			</div>
 			<div className={styles['tree']}>
 				<div className={styles['project']}>{project}</div>
@@ -67,7 +72,7 @@ export function TuiSidebar({
 				))}
 			</div>
 			<div className={styles['action']}>
-				<span>[ {t(workbenchMessages.settings)} ]</span>
+				<span className={styles['labeledAction']}>{t(workbenchMessages.settings)}</span>
 				<span className={styles['dim']}>[?]</span>
 			</div>
 		</div>

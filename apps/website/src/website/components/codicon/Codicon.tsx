@@ -1,4 +1,5 @@
 import add from '@vscode/codicons/src/icons/add.svg?raw';
+import chevronDown from '@vscode/codicons/src/icons/chevron-down.svg?raw';
 import chevronRight from '@vscode/codicons/src/icons/chevron-right.svg?raw';
 import close from '@vscode/codicons/src/icons/close.svg?raw';
 import ellipsis from '@vscode/codicons/src/icons/ellipsis.svg?raw';
@@ -15,6 +16,7 @@ import styles from './Codicon.module.css';
 // package's own SVG sources while it is built, so a drawn icon is the product's icon.
 const SOURCES = {
 	add,
+	'chevron-down': chevronDown,
 	'chevron-right': chevronRight,
 	close,
 	ellipsis,

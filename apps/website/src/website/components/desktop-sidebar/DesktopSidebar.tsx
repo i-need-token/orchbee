@@ -1,4 +1,4 @@
-import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import { sessionSwitcherMessages, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
 import { joinClassNames } from '../../joinClassNames';
@@ -12,16 +12,17 @@ import styles from './DesktopSidebar.module.css';
 type DesktopSidebarAgent = TuiSidebarWorkspace['agents'][number];
 
 /**
- * The sidebar of the desktop application: the sidebar button, New workspace, one Project with its
- * Workspaces and their Agents, and the Settings gear alone in the footer, as a release build shows
- * it while no update is offered and the pointer is elsewhere: an open Project shows no chevron, and
- * each Workspace leads with its folder, open while its Agents show, one level above them. As the
- * product starts a Workspace, it is folded while it has one Agent, and its row stands for that
- * Agent: the branch follows the name in quieter text, and the second line gives the Agent's state
- * glyph, title and product name. It opens once a second Agent shows. An Agent row ends with its
- * product's mark, or names the product where it has none; while its title only names its product,
- * it names the product once. Every state glyph takes the product's 12 px. The New workspace label
- * is product chrome and follows the page language. It is a DesktopWindow's `sidebar`.
+ * The sidebar of the desktop application: the sidebar button and the Session switcher after it,
+ * New workspace, one Project with its Workspaces and their Agents, and the Settings gear alone in
+ * the footer, as a release build shows it while no update is offered and the pointer is elsewhere:
+ * an open Project shows no chevron, and each Workspace leads with its folder, open while its Agents
+ * show, one level above them. As the product starts a Workspace, it is folded while it has one
+ * Agent, and its row stands for that Agent: the branch follows the name in quieter text, and the
+ * second line gives the Agent's state glyph, title and product name. It opens once a second Agent
+ * shows. An Agent row ends with its product's mark, or names the product where it has none; while
+ * its title only names its product, it names the product once. Every state glyph takes the
+ * product's 12 px. The switcher names the default Session; it and the New workspace label are
+ * product chrome and follow the page language. It is a DesktopWindow's `sidebar`.
  */
 export function DesktopSidebar({
 	project,
@@ -36,6 +37,12 @@ export function DesktopSidebar({
 			<div className={styles['top']}>
 				<span className={styles['iconButton']}>
 					<Codicon name='layout-sidebar-left' />
+				</span>
+				<span className={styles['sessionSwitcher']}>
+					{t(sessionSwitcherMessages.defaultLabel)}
+					<span className={styles['sessionDisclosure']}>
+						<Codicon name='chevron-down' size='disclosure' />
+					</span>
 				</span>
 			</div>
 			<div className={styles['newWorkspace']}>

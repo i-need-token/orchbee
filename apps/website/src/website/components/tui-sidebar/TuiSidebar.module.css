@@ -1,6 +1,6 @@
 .sidebar {
 	display: grid;
-	grid-template-rows: auto minmax(0, 1fr) auto;
+	grid-template-rows: auto auto minmax(0, 1fr) auto;
 	min-height: 0;
 	padding: var(--ob-ref-length-website-8) 0;
 	border-right: var(--ob-ref-length-website-1) solid var(--ob-comp-website-terminal-line);
@@ -8,12 +8,19 @@
 .action {
 	display: flex;
 	justify-content: space-between;
-	padding: 0 var(--ob-ref-length-website-12);
+	padding-right: var(--ob-ref-length-website-12);
 	white-space: nowrap;
+}
+/* A labeled action is a block of the product's ordinary action fill, from the sidebar's edge as the
+   product fills it from the first column, its label in the list's column and a cell of fill after. */
+.labeledAction {
+	padding: 0 var(--ob-ref-length-website-1ch) 0 var(--ob-ref-length-website-12);
+	background: var(--ob-sys-color-action-secondary);
 }
 .dim {
 	color: var(--ob-comp-website-terminal-dim);
 }
+/* A screen of 24 rows or more keeps a blank line between the actions and the list. */
 .tree {
 	overflow: hidden;
 	padding-top: var(--ob-ref-length-website-20);
@@ -110,9 +117,12 @@
 .agent .unread {
 	margin-left: auto;
 }
-/* The mini layout drops the provider names. */
+/* The mini layout, under 24 rows, drops the provider names and the blank line after the actions. */
 @container window-fit (max-width: 48rem) {
 	[data-size='full'] .provider {
 		display: none;
+	}
+	[data-size='full'] .tree {
+		padding-top: 0;
 	}
 }
