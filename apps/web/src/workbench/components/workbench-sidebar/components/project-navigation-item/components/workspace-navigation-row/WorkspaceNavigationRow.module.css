@@ -1,7 +1,10 @@
+/* The column takes the sidebar's width whatever the row holds, so a long name, location or main
+   Agent line ends in an ellipsis instead of widening the row past the sidebar. */
 .workspace {
 	position: relative;
 	display: grid;
 	min-width: 0;
+	grid-template-columns: minmax(0, 1fr);
 	gap: var(--ob-ref-space-0-5);
 }
 

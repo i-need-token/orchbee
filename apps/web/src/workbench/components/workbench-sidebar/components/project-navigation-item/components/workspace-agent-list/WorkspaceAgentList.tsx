@@ -52,16 +52,14 @@ interface WorkspaceAgentListProps {
 
 type ListEntry =
 	| { readonly kind: 'main'; readonly row: WorkbenchMainAgentRowView }
-	| { readonly kind: 'agent' | 'sub-agent'; readonly row: WorkbenchWorkspaceAgentRowView };
+	| { readonly kind: 'sub-agent'; readonly row: WorkbenchWorkspaceAgentRowView };
 
 /**
  * The rows beneath a Workspace. Each Panel that holds an Agent has a main Agent row, in canonical
  * Tab and Panel order, that names its main terminal as an Agent row does, or by the terminal icon and
  * name where it runs no Agent. A row with sub-Agents starts folded: its glyph turns into a disclosure
  * arrow under the pointer or focus, and folded, a status line under it lists its sub-Agents' states
- * and the row carries their unread dot. Unfolded, its sub-Agent rows follow one level deeper. A
- * Workspace in simple mode shows its one main Agent row on the Workspace row, so only its sub-Agent
- * rows follow, at the main rows' level.
+ * and the row carries their unread dot. Unfolded, its sub-Agent rows follow one level deeper.
  */
 export function WorkspaceAgentList({
 	acknowledgeAgentCompletion,
@@ -73,14 +71,10 @@ export function WorkspaceAgentList({
 	toggleMainAgentRow,
 }: WorkspaceAgentListProps): ReactNode {
 	const markPrefix = useId();
-	const entries: readonly ListEntry[] = overview.simple
-		? (overview.mainRows[0]?.subRows ?? []).map((row) => ({ kind: 'agent', row }))
-		: overview.mainRows.flatMap((row): ListEntry[] => [
-				{ kind: 'main', row },
-				...(row.expanded
-					? row.subRows.map((sub): ListEntry => ({ kind: 'sub-agent', row: sub }))
-					: []),
-			]);
+	const entries: readonly ListEntry[] = overview.mainRows.flatMap((row): ListEntry[] => [
+		{ kind: 'main', row },
+		...(row.expanded ? row.subRows.map((sub): ListEntry => ({ kind: 'sub-agent', row: sub })) : []),
+	]);
 	return (
 		<ul className={styles['list']} data-slot='workbench-sidebar-workspace-agents'>
 			{entries.map((entry, index) => {
@@ -182,7 +176,7 @@ interface WorkspaceAgentRowProps {
 		| { readonly expanded: boolean; readonly label: string; readonly toggle: () => void }
 		| undefined;
 	readonly last: boolean;
-	/** A main Agent row, or a sub-Agent row in simple mode, sits one level in; a sub-Agent row two. */
+	/** A main Agent row sits one level in; a sub-Agent row two. */
 	readonly level: 'agent' | 'sub-agent';
 	/** The machine its terminal runs on, where that differs from the level above it. */
 	readonly machine: WorkbenchMachineMark | undefined;

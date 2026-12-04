@@ -13,7 +13,8 @@ type StatusLineGlyph = WorkbenchAgentStatusGlyphView | WorkbenchTerminalGlyphVie
 interface WorkspaceAgentStatusLineProps {
 	/** A folded Workspace's line starts with its main terminal's glyph and a divider. */
 	readonly main?: StatusLineGlyph | undefined;
-	readonly glyphs: readonly WorkbenchAgentStatusGlyphView[];
+	/** Sub-Agents most urgent first, or main terminals without sub-Agents in canonical order. */
+	readonly glyphs: readonly StatusLineGlyph[];
 	readonly navigate: (glyph: StatusLineGlyph) => void;
 }
 
@@ -70,10 +71,11 @@ function StatusGlyph({
 }
 
 /**
- * A status line: state glyphs that stand in for folded rows, most urgent first, wrapping onto
- * further lines so each one shows. A folded Workspace's line starts with its main terminal's glyph,
- * or the terminal icon where it runs no Agent, and a thin divider, and its further lines start after
- * the divider. A click on a glyph opens that terminal, as its row would, and its tooltip names it
+ * A status line: state glyphs that stand in for folded rows, wrapping onto further lines so each one
+ * shows. In a folded Workspace a main Agent row's line starts with its main terminal's glyph, or the
+ * terminal icon where it runs no Agent, and a thin divider before its sub-Agents' glyphs, and its
+ * further lines start after the divider; where no main Agent row has sub-Agents, one line lists the
+ * main terminals' glyphs alone. A click on a glyph opens that terminal, as its row would, and its tooltip names it
  * alone: its state word, or why a confirmation waits, then its identity. The glyph of the shown terminal, whose row is hidden,
  * carries a short underline.
  */

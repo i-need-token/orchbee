@@ -14,7 +14,7 @@ import type {
 	WorkbenchTerminalContext,
 } from '../model/WorkbenchProjectWorkspaceRuntime';
 import {
-	collectWorkbenchPanelWorkspaces,
+	collectWorkbenchPanelIds,
 	mostUrgentWorkbenchAgentState,
 	projectWorkbenchAgentOverview,
 	type WorkbenchAgentNavigationInput,
@@ -246,13 +246,11 @@ export function useWorkbenchAgentPresentation({
 		projectWorkspaceRuntime.getTerminalLayoutRevision,
 		projectWorkspaceRuntime.getTerminalLayoutRevision,
 	);
-	// As in the TUI, every Workspace shows its Agents until this Client folds them, and a main Agent
-	// row starts folded. The folds are this Client's own and follow the Workspaces and Panels they
-	// name, through a hidden sidebar and Agents that come and go.
+	// As in the TUI, a Workspace shows its Agents until this Client folds them, except that one with a
+	// single main Agent row starts folded, and a main Agent row starts folded. The folds are this
+	// Client's own and follow the Workspaces and Panels they name, through a hidden sidebar and
+	// Agents that come and go.
 	const [storedFolds, setFolds] = React.useState(NO_WORKBENCH_AGENT_ROW_FOLDS);
-	const toggleWorkspaceAgents = useMemoizedFn((workspaceId: string): void => {
-		setFolds((current) => toggleWorkbenchWorkspaceAgentFold(current, workspaceId));
-	});
 	const toggleMainAgentRow = useMemoizedFn((panelId: string): void => {
 		setFolds((current) => toggleWorkbenchMainAgentRowFold(current, panelId));
 	});
@@ -336,7 +334,7 @@ export function useWorkbenchAgentPresentation({
 		if (terminalLayoutRevision !== projectWorkspaceRuntime.getTerminalLayoutRevision()) return null;
 		return {
 			overview: projectWorkbenchAgentOverview(snapshot, projectWorkspaceRuntime),
-			panelWorkspaces: collectWorkbenchPanelWorkspaces(projectWorkspaceRuntime),
+			panelIds: collectWorkbenchPanelIds(projectWorkspaceRuntime),
 			workspaceIds: new Set(projectWorkspaceRuntime.getSnapshot().workspaces.map(({ id }) => id)),
 		};
 	}, [projectWorkspaceRuntime, snapshot, terminalLayoutRevision]);
@@ -347,8 +345,7 @@ export function useWorkbenchAgentPresentation({
 				? storedFolds
 				: reconcileWorkbenchAgentRowFolds(
 						storedFolds,
-						panelLayout.overview,
-						panelLayout.panelWorkspaces,
+						panelLayout.panelIds,
 						panelLayout.workspaceIds,
 					),
 		[panelLayout, storedFolds],
@@ -370,6 +367,14 @@ export function useWorkbenchAgentPresentation({
 					}),
 		[agentNames, confirmationRows, currentPresentationId, folds, intl, panelLayout, unread],
 	);
+	// A toggle turns over what the sidebar shows, which follows the Workspace's main Agent rows.
+	const toggleWorkspaceAgents = useMemoizedFn((workspaceId: string): void => {
+		const workspace = panelLayout?.overview.find(
+			(candidate) => candidate.workspaceId === workspaceId,
+		);
+		if (workspace === undefined) return;
+		setFolds((current) => toggleWorkbenchWorkspaceAgentFold(current, workspace));
+	});
 	return React.useMemo(
 		() => ({
 			agentRows: overviewViews.rowsByPresentation,

@@ -192,17 +192,17 @@ export function resolveWorkbenchAgentNavigationTarget(
 	);
 }
 
-/** Every Panel's Workspace, whether or not it holds an Agent, as a main Agent row's fold follows it. */
-export function collectWorkbenchPanelWorkspaces(
+/** Every Panel, whether or not it holds an Agent, since a main Agent row's fold lasts while it exists. */
+export function collectWorkbenchPanelIds(
 	runtime: WorkbenchProjectWorkspaceRuntime,
-): ReadonlyMap<string, string> {
-	const panelWorkspaces = new Map<string, string>();
+): ReadonlySet<string> {
+	const panelIds = new Set<string>();
 	for (const workspace of runtime.getSnapshot().workspaces) {
 		for (const destination of collectWorkspaceDestinations(runtime, workspace)) {
-			panelWorkspaces.set(destination.panelId, workspace.id);
+			panelIds.add(destination.panelId);
 		}
 	}
-	return panelWorkspaces;
+	return panelIds;
 }
 
 /** Where a Presentation sits, in whichever Workspace holds it. */

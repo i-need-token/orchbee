@@ -126,7 +126,7 @@ export interface WorkbenchWorkspaceAgentOverviewView {
 	/** One row per Panel that holds an Agent, in canonical Tab and Panel order. */
 	readonly mainRows: readonly WorkbenchMainAgentRowView[];
 	readonly projectId: string | null;
-	/** Whether the Workspace shows its one main Agent row on the Workspace row. */
+	/** Whether the Workspace, folded with exactly one main Agent row, shows that row on its own row. */
 	readonly simple: boolean;
 	/** The most urgent row state. */
 	readonly status: WorkbenchAgentStatusView;

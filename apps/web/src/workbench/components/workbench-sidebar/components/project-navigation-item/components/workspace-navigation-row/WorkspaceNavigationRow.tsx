@@ -117,14 +117,15 @@ interface WorkspaceNavigationRowProps {
 
 /**
  * One Workspace: a folder, open while its Agent rows show, then the name, and beneath it the branch
- * or folder, or one status line per folded main Agent row. Under the pointer or focus a Workspace
- * with Agents shows its fold chevron in the folder's place. A Workspace with exactly one main Agent
- * row is in simple mode: the branch or folder moves after the name, the second line names the main
- * terminal, or folded lists its glyph and its sub-Agents', and a click opens the main terminal. The
- * end area is reserved at all times, so the name truncates at one width; it holds ↑↓ and the unread
- * dot at rest, and ⋯ and × under the pointer or focus. Where Change machine is offered, a press
- * on the Workspace's machine mark opens its Change machine list beneath it, and one on the main
- * terminal's mark that terminal's.
+ * or folder, or folded, its main Agent rows' status lines: one per row, or all their glyphs on one
+ * line where none has sub-Agents. Under the pointer or focus a Workspace with Agents shows its fold
+ * chevron in the folder's place. Folded with exactly one main Agent row, as it starts, it is in
+ * simple mode: the branch or folder moves after the name, the second line names the main terminal,
+ * or lists its glyph and its sub-Agents', a click opens the main terminal, and a double-click while
+ * its Agent's turn is finished marks that turn as seen. The end area is reserved at all times, so
+ * the name truncates at one width; it holds ↑↓ and the unread dot at rest, and ⋯ and × under the
+ * pointer or focus. Where Change machine is offered, a press on the Workspace's machine mark opens
+ * its Change machine list beneath it, and one on the main terminal's mark that terminal's.
  */
 export function WorkspaceNavigationRow({
 	active,
@@ -155,21 +156,24 @@ export function WorkspaceNavigationRow({
 	machineMark,
 }: WorkspaceNavigationRowProps): ReactNode {
 	const expanded = agentOverview?.expanded ?? false;
-	// Simple mode shows the one main Agent row on the Workspace row; its fold folds the sub-Agent rows,
-	// so a main Agent row without sub-Agents leaves the Workspace nothing to fold.
+	// Every Workspace with Agent rows folds them.
+	const foldable = agentOverview !== undefined;
+	// Folded with one main Agent row, the Workspace row stands for that row.
 	const simpleRow = agentOverview?.simple === true ? agentOverview.mainRows[0] : undefined;
-	const foldable =
-		agentOverview !== undefined && (simpleRow === undefined || simpleRow.subRows.length > 0);
-	// A folded Workspace's second line lists its rows' states in place of its location, and its end
-	// area repeats their unread marker while the rows are hidden.
+	const simpleAgent = simpleRow?.main.kind === 'agent' ? simpleRow.main : undefined;
+	// A folded Workspace's second line lists its rows' states in place of its location, or names its
+	// one main terminal where that has no sub-Agents, and its end area repeats their unread marker
+	// while the rows are hidden.
 	const folded = foldable && !expanded;
+	const mainLineRow = simpleRow?.subRows.length === 0 ? simpleRow : undefined;
+	// Main Agent rows without sub-Agents share one status line.
+	const singleStatusLine =
+		folded && agentOverview.mainRows.every((row) => row.subRows.length === 0);
 	// A held Workspace tucks away its rows until the drag ends.
 	const agentsShown = foldable && expanded && !dragging;
 	// A current Workspace leaves the current fill to the current row beneath it while that row shows.
 	const currentAgentBelow = active && agentsShown && agentOverview.currentRowShown;
-	const unread =
-		agentOverview?.unreadLabel !== undefined &&
-		(folded || (simpleRow?.main.kind === 'agent' && simpleRow.main.unreadLabel !== undefined));
+	const unread = agentOverview?.unreadLabel !== undefined && folded;
 	const navigateTerminal = (presentationId: TerminalPresentationId, terminal: boolean) =>
 		navigateAgent({
 			presentationId,
@@ -229,16 +233,27 @@ export function WorkspaceNavigationRow({
 	];
 	// The whole row opens the Workspace; its chevron and tools act on their own, and portaled menus
 	// and tooltips sit outside the row.
-	const activate = (event: MouseEvent<HTMLDivElement>) => {
-		if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return;
+	const pressesRow = (event: MouseEvent<HTMLDivElement>) => {
+		if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)) {
+			return false;
+		}
 		const control = event.target.closest('button');
-		if (control !== null && !control.hasAttribute('data-sidebar-nav')) return;
+		return control === null || control.hasAttribute('data-sidebar-nav');
+	};
+	const activate = (event: MouseEvent<HTMLDivElement>) => {
+		if (!pressesRow(event)) return;
 		// In simple mode the Workspace row stands for its main terminal.
 		if (simpleRow !== undefined) {
 			navigateTerminal(simpleRow.main.presentationId, simpleRow.main.kind === 'terminal');
 			return;
 		}
 		activateWorkspace(workspace.id, event.detail > 0 ? 'pointer' : 'other');
+	};
+	// As on its Agent's own row, a double-click marks a finished turn as seen.
+	const acknowledge = (event: MouseEvent<HTMLDivElement>) => {
+		if (simpleAgent?.finished === true && pressesRow(event)) {
+			acknowledgeAgentCompletion?.(simpleAgent.presentationId);
+		}
 	};
 	return (
 		<li
@@ -268,6 +283,7 @@ export function WorkspaceNavigationRow({
 								data-navigation-reorder-row='true'
 								onClick={activate}
 								onContextMenuCapture={suppressDuplicateNavigationContextMenu}
+								onDoubleClick={acknowledge}
 								onKeyDown={(event) =>
 									handleNavigationRowKeyDown(event, () => showWorkspaceRename(workspace.id))
 								}
@@ -347,11 +363,16 @@ export function WorkspaceNavigationRow({
 								<WorkbenchMachineMarkText besideGlyph mark={machineMark} menu={markMenu} />
 							)}
 						</span>
-						<span
-							className={styles['line2']}
-							data-agent-status={folded || simpleRow !== undefined ? '' : undefined}
-						>
-							{folded ? (
+						<span className={styles['line2']} data-agent-status={folded ? '' : undefined}>
+							{folded && mainLineRow === undefined && singleStatusLine ? (
+								<WorkspaceAgentStatusLine
+									glyphs={agentOverview.mainRows.map((row) => row.mainGlyph)}
+									navigate={(glyph) =>
+										navigateTerminal(glyph.presentationId, glyph.kind === 'terminal')
+									}
+								/>
+							) : null}
+							{folded && !singleStatusLine ? (
 								<span className={styles['statusLines']}>
 									{agentOverview.mainRows.map((row) => (
 										<WorkspaceAgentStatusLine
@@ -365,22 +386,22 @@ export function WorkspaceNavigationRow({
 									))}
 								</span>
 							) : null}
-							{!folded && simpleRow !== undefined ? (
+							{mainLineRow === undefined ? null : (
 								<WorkspaceMainAgentLine
-									mark={agentMarks?.[simpleRow.main.presentationId]}
+									mark={agentMarks?.[mainLineRow.main.presentationId]}
 									markMenu={workbenchAgentRowMachineEntry(
-										workbenchAgentRowMenuSubject(simpleRow.main),
+										workbenchAgentRowMenuSubject(mainLineRow.main),
 										menuHandlers.machineMenu,
 									)}
 									menuEntries={buildWorkbenchAgentRowMenu(
-										workbenchAgentRowMenuSubject(simpleRow.main),
+										workbenchAgentRowMenuSubject(mainLineRow.main),
 										messages,
 										menuHandlers,
 									)}
-									row={simpleRow}
+									row={mainLineRow}
 								/>
-							) : null}
-							{!folded && simpleRow === undefined && line !== null ? (
+							)}
+							{!folded && line !== null ? (
 								<Tooltip disabled={(location?.directory ?? null) === null}>
 									<TooltipTrigger render={<span className={styles['lineText']} />}>
 										{line}

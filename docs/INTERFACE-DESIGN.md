@@ -123,8 +123,9 @@ text; folding the Agents returns the fill to the Workspace. The current Agent al
 its guide in the selection accent, the GUI's `--ob-sys-color-border-selected` and the TUI's
 `accent-focus`, and stronger primary text; under the pointer an Agent row takes the hover fill.
 While its Agent rows scroll beneath it, a Workspace's row stays at the top of the list, so the list
-always names whose Agents it shows. A double-click on a Done Agent's row tells the Session the
-person saw it finish, as typing into its terminal does. An Agent state glyph's color names the
+always names whose Agents it shows. A double-click on a Done Agent's row, or on the folded
+Workspace row that stands for it, tells the Session the person saw it finish, as typing into its
+terminal does. An Agent state glyph's color names the
 state in both Clients and its shape says whether the Agent is at rest: hollow while idle, a dot
 while the state is unknown, and solid otherwise, wherever it stands and whatever is selected. Where
 a TUI host shows no color, each state keeps a shape of its own instead.

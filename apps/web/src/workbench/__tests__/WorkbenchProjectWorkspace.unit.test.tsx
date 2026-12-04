@@ -578,12 +578,11 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		});
 
 		// A Workspace whose one main Agent has no sub-Agents shows it on the Workspace row itself, with
-		// no fold and no row of its own.
+		// no row of its own.
 		const agentName = `Codex, Ready, ${targetTabTitle} · Panel 1 · Main terminal`;
 		const workspaceButton = screen.getByRole('button', { name: `Primary. ${agentName}` });
 		expect(workspaceButton.hasAttribute('data-workspace-simple')).toBe(true);
 		expect(document.querySelector('[data-slot="workbench-sidebar-workspace-agent"]')).toBeNull();
-		expect(screen.queryByRole('button', { name: /Agent in Primary/iu })).toBeNull();
 		// The Workspace row opens that Agent's exact terminal.
 		fireEvent.click(workspaceButton, { detail: 1 });
 
