@@ -578,18 +578,27 @@ impl Editor {
         self.view().map(|view| view.token())
     }
 
-    pub(crate) fn click(&mut self, token: Token, row: Row) -> Option<Submission> {
+    /// A click on `row` of the page drawn under `token`; `repeated` when it repeats the click
+    /// before it on that row, as a double click's second click does.
+    pub(crate) fn click(&mut self, token: Token, row: Row, repeated: bool) -> Option<Submission> {
         let State::Open(page) = &mut self.state else {
             return None;
         };
-        if page.token != token
-            || !page.drawn
-            || page.text.is_some()
-            || page.confirm_delete
-            || page.machines.confirming()
-            || page.picker.is_some()
-            || !page.rows().contains(&row)
-        {
+        if page.token != token || !page.drawn || page.text.is_some() {
+            return None;
+        }
+        // A confirmation asks on the row that keeps the focus, whose button a click there answers
+        // as the second Enter does. A click that repeats the one before it answers nothing: it can
+        // be the second click of the double click that asked. A click on any other row waits for
+        // the answer, as other keys do.
+        if page.confirm_delete || page.machines.confirming() {
+            return if page.row == row && !repeated {
+                self.edit(Edit::Activate)
+            } else {
+                None
+            };
+        }
+        if page.picker.is_some() || !page.rows().contains(&row) {
             return None;
         }
         page.searching = false;

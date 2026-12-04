@@ -497,8 +497,13 @@ impl WorkbenchClientUi {
         self.submit_settings_change(submission);
         self.settle_settings_left(visible);
     }
-    pub(in crate::workbench_client) fn click_settings(&mut self, token: Token, row: Row) {
-        let submission = self.settings.editor.click(token, row);
+    pub(in crate::workbench_client) fn click_settings(
+        &mut self,
+        token: Token,
+        row: Row,
+        repeated: bool,
+    ) {
+        let submission = self.settings.editor.click(token, row, repeated);
         self.submit_settings_change(submission);
     }
     pub(super) fn after_settings_draw(&mut self, draw: Option<ModalPresentation<SettingsDraw>>) {

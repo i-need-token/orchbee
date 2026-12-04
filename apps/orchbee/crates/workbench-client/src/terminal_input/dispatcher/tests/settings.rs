@@ -251,8 +251,12 @@ impl TerminalInputPort for Port {
     ) -> Option<crate::client_view::ClientActionDisposition> {
         use crate::terminal_input::{SettingsAction, SurfaceAction};
         match action {
-            SurfaceAction::Settings(SettingsAction::Row { token, row }) => {
-                if self.editor.click(token, row).is_some() {
+            SurfaceAction::Settings(SettingsAction::Row {
+                token,
+                row,
+                repeated,
+            }) => {
+                if self.editor.click(token, row, repeated).is_some() {
                     self.edits += 1;
                 }
                 None
@@ -689,5 +693,156 @@ fn enter_on_about_updates_asks_for_a_check_or_the_switch() {
         );
         assert_eq!(port.edits, 0);
         assert!(forwarded_bytes(&port.calls).is_empty());
+    }
+}
+
+/// The first cell of `row` in a rendered Settings frame.
+fn settings_row_cell(map: &crate::tui_hit_map::FrameHitMap, row: Row) -> (u16, u16) {
+    (0..40)
+        .flat_map(|y| (0..120).map(move |x| (x, y)))
+        .find(|&(x, y)| {
+            matches!(
+                map.hit_target_at(x, y),
+                Some(HitTarget::SettingsRow { row: drawn, .. }) if *drawn == row
+            )
+        })
+        .unwrap_or_else(|| panic!("{row:?} is drawn"))
+}
+
+/// One plain left click at `cell`: its press at `at` and its release 40 ms later, each in a read of
+/// its own.
+fn click_at(
+    dispatcher: &mut InputDispatcher,
+    view: &mut ClientView,
+    port: &mut Port,
+    (column, row): (u16, u16),
+    at: Instant,
+) {
+    for (bytes, at) in [
+        (format!("\x1b[<0;{};{}M", column + 1, row + 1), at),
+        (
+            format!("\x1b[<0;{};{}m", column + 1, row + 1),
+            at + Duration::from_millis(40),
+        ),
+    ] {
+        dispatcher
+            .dispatch(
+                view,
+                bytes.as_bytes(),
+                port,
+                at,
+                |_, _| Ok::<bool, io::Error>(false),
+                &mut |_| Ok(()),
+            )
+            .unwrap();
+    }
+}
+
+/// Raw pointer bytes through the real dispatcher and renderer: Delete profile and a Lent row's
+/// Reclaim ask on their own row, and a click on that row answers as the second Enter does. The second
+/// click of the double click that asked answers nothing, nor does a click on another row; a click
+/// on the asking row after the double click's interval answers.
+#[test]
+fn a_double_click_asks_and_only_a_later_click_on_the_asking_row_answers() {
+    let mut values = UserSettingsValues::default();
+    values
+        .launch_profiles
+        .profiles
+        .push(orchbee_workbench_protocol::UserLaunchProfile {
+            id: "second".into(),
+            name: Some("Second".into()),
+            command: orchbee_workbench_protocol::UserLaunchCommand::BUILT_IN,
+        });
+    let mut profiles = Port::ready_with(&values);
+    profiles.editor.edit(Edit::Select(Row::LaunchProfiles));
+    profiles
+        .editor
+        .draw(profiles.editor.view().unwrap().token());
+    profiles.editor.edit(Edit::Activate);
+
+    let mut lent = Port::ready();
+    lent.editor
+        .observe_machines(crate::machine_settings::Facts {
+            lent: vec![crate::machine_settings::Lent {
+                node: orchbee_local_runtime::NodeName::parse(&"1".repeat(32), &"2".repeat(32))
+                    .unwrap(),
+                computer: Some("Luna-PC".into()),
+                label: None,
+                terminals: 2,
+                processor: None,
+                memory: None,
+                reclaiming: false,
+            }],
+            ..crate::machine_settings::Facts::default()
+        });
+    let token = lent.editor.view().unwrap().token();
+    lent.editor.draw(token);
+    lent.editor.control(
+        token,
+        crate::native_settings::Control::Category(crate::native_settings::Category::Machines),
+    );
+
+    // Whether the confirmation's answer went out.
+    type Answered = fn(&mut Port) -> bool;
+    let cases: [(Port, Row, Row, Answered); 2] = [
+        (profiles, Row::DeleteProfile, Row::ProfileName, |port| {
+            page(port).values().launch_profiles.profiles.len() == 1
+        }),
+        (lent, Row::Lent(0), Row::AddMachine, |port| {
+            matches!(
+                port.editor.take_machine_request(),
+                Some(crate::machine_settings::Request::Reclaim(_))
+            )
+        }),
+    ];
+    for (mut port, asking, other, answered) in cases {
+        let (mut dispatcher, mut view) = capturing(&mut port);
+        let present = |dispatcher: &mut InputDispatcher, port: &mut Port| {
+            let map = render_settings_map(dispatcher, port, 120, 40);
+            let cells = (
+                settings_row_cell(&map, asking),
+                settings_row_cell(&map, other),
+            );
+            dispatcher.publish_hit_map(map);
+            cells
+        };
+        let start = Instant::now();
+        let (cell, _) = present(&mut dispatcher, &mut port);
+        click_at(&mut dispatcher, &mut view, &mut port, cell, start);
+        assert!(page(&port).confirming(), "{asking:?}: the first click asks");
+        assert!(!answered(&mut port), "{asking:?}");
+
+        // The frame that asks shows before the double click's second click lands on its row.
+        let (cell, other_cell) = present(&mut dispatcher, &mut port);
+        let second = start + Duration::from_millis(150);
+        click_at(&mut dispatcher, &mut view, &mut port, cell, second);
+        assert!(page(&port).confirming(), "{asking:?}: the second click");
+        assert!(!answered(&mut port), "{asking:?}: the second click");
+
+        present(&mut dispatcher, &mut port);
+        click_at(
+            &mut dispatcher,
+            &mut view,
+            &mut port,
+            other_cell,
+            start + Duration::from_secs(1),
+        );
+        assert!(page(&port).confirming(), "{asking:?}: another row waits");
+        assert!(!answered(&mut port), "{asking:?}: another row");
+
+        present(&mut dispatcher, &mut port);
+        click_at(
+            &mut dispatcher,
+            &mut view,
+            &mut port,
+            cell,
+            start + Duration::from_secs(2),
+        );
+        assert!(
+            !page(&port).confirming(),
+            "{asking:?}: a later click answers"
+        );
+        assert!(answered(&mut port), "{asking:?}: a later click");
+        assert!(forwarded_bytes(&port.calls).is_empty(), "{asking:?}");
     }
 }

@@ -138,6 +138,8 @@ pub enum SettingsAction {
     Row {
         token: crate::native_settings::Token,
         row: crate::native_settings::Row,
+        /// The click repeats the one before it on the same row: a later click of one multi-click.
+        repeated: bool,
     },
     Control {
         token: crate::native_settings::Token,

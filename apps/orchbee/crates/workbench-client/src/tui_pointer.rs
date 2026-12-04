@@ -61,6 +61,8 @@ mod list_scroll;
 mod menu_rest;
 mod modal;
 pub(crate) use modal::CancelledModalEvent;
+mod multi_click;
+pub(crate) use multi_click::MultiClick;
 mod scrollbar;
 mod sidebar_reorder;
 mod tabs;

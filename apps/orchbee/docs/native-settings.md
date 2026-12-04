@@ -105,7 +105,10 @@ refused with that reason until a snapshot finds the file usable.
 Settings preflight and painting consume the theme's `paired_pointer_surfaces` projection, so hover
 and press bands follow the Tab strip's fallbacks under terminal-native and Monochrome themes. Clicks
 on a category, row or control publish the generic activate-on-release interaction; a plain left
-release must match the press's token and rectangle. The wheel scrolls the column under the pointer,
+release must match the press's token and rectangle. While Delete profile, Remove machine or a Lent
+row asks, a click on that row answers as the second Enter does, but a click that continues a
+multi-click on it, such as the second click of the double click that asked, answers nothing; a click
+on another row waits, as other keys do. The wheel scrolls the column under the pointer,
 three rows per notch, without changing focus or any value; keyboard navigation reveals the focused
 row again. Closing the page discards an uncommitted inline edit or preview, while an edit already
 sent still settles under its token. Captured packet and paste tails remain owned through closing and

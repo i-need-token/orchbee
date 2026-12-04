@@ -95,6 +95,8 @@ pub struct InputDispatcher {
     copy_owned: bool,
     settings_packet: bool,
     settings_cancel_capture: bool,
+    /// The clicks on Settings rows, so a row knows a click that repeats the one before it.
+    settings_clicks: crate::tui_pointer::MultiClick<crate::native_settings::Row>,
     menu_packet: bool,
     /// A cancelled menu was still the painted input surface. Capture reads until a fresh frame.
     menu_cancel_capture: bool,
@@ -251,6 +253,7 @@ impl InputDispatcher {
     }
 
     fn settle_settings_closed(&mut self, port: &mut (impl TerminalInputPort + ?Sized)) {
+        self.settings_clicks.clear();
         self.settings_packet = true;
         self.settings_cancel_capture = true;
         self.keys.capture_pending();
@@ -1206,36 +1209,49 @@ impl InputDispatcher {
                         });
                         self.pointer.invalidate_map_with_port(port);
                     }
-                    DecodedKind::Mouse(event) => match self.pointer.settings_event(event) {
-                        PointerOutcome::IdleMotion { changed } => {
-                            self.item_idle_motion = Some(changed);
-                        }
-                        PointerOutcome::Interaction { target, contract } => {
-                            if contract == PrimaryContract::ActivateOnRelease {
-                                match target {
-                                    InteractionTarget::SettingsRow { token, row } => {
-                                        port.surface_action(SurfaceAction::Settings(
-                                            SettingsAction::Row { token, row },
-                                        ));
-                                    }
-                                    InteractionTarget::SettingsControl { token, control } => {
-                                        port.surface_action(SurfaceAction::Settings(
-                                            SettingsAction::Control { token, control },
-                                        ));
-                                    }
-                                    _ => {}
-                                }
+                    DecodedKind::Mouse(event) => {
+                        self.settings_clicks.observe(event, now);
+                        match self.pointer.settings_event(event) {
+                            PointerOutcome::IdleMotion { changed } => {
+                                self.item_idle_motion = Some(changed);
                             }
-                            self.settings_packet = true;
-                            self.keys.capture_pending();
-                            self.pointer.invalidate_map_with_port(port);
+                            PointerOutcome::Interaction { target, contract } => {
+                                if contract == PrimaryContract::ActivateOnRelease {
+                                    match target {
+                                        InteractionTarget::SettingsRow { token, row } => {
+                                            let repeated = self.settings_clicks.click(
+                                                row,
+                                                (event.column, event.row),
+                                                now,
+                                            );
+                                            port.surface_action(SurfaceAction::Settings(
+                                                SettingsAction::Row {
+                                                    token,
+                                                    row,
+                                                    repeated,
+                                                },
+                                            ));
+                                        }
+                                        InteractionTarget::SettingsControl { token, control } => {
+                                            self.settings_clicks.clear();
+                                            port.surface_action(SurfaceAction::Settings(
+                                                SettingsAction::Control { token, control },
+                                            ));
+                                        }
+                                        _ => {}
+                                    }
+                                }
+                                self.settings_packet = true;
+                                self.keys.capture_pending();
+                                self.pointer.invalidate_map_with_port(port);
+                            }
+                            PointerOutcome::InteractionEnded => {
+                                self.settings_packet = true;
+                                self.keys.capture_pending();
+                            }
+                            _ => {}
                         }
-                        PointerOutcome::InteractionEnded => {
-                            self.settings_packet = true;
-                            self.keys.capture_pending();
-                        }
-                        _ => {}
-                    },
+                    }
                     _ => {}
                 }
                 // About's Updates row asks for a check, or for the Update control's switch.

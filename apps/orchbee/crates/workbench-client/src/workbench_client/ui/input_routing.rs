@@ -152,8 +152,12 @@ impl WorkbenchClientUi {
     ) -> Option<ClientActionDisposition> {
         let accepted = |accepted: bool| accepted.then_some(ClientActionDisposition::KeepNavigator);
         match action {
-            SurfaceAction::Settings(SettingsAction::Row { token, row }) => {
-                self.click_settings(token, row);
+            SurfaceAction::Settings(SettingsAction::Row {
+                token,
+                row,
+                repeated,
+            }) => {
+                self.click_settings(token, row, repeated);
                 None
             }
             SurfaceAction::Settings(SettingsAction::Control { token, control }) => {
