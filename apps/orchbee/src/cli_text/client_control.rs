@@ -1,6 +1,6 @@
 //! Formats Client navigation, selection and control receipts without choosing targets or executing transitions.
 use super::Locale;
-use crate::cli_text::escape::escape;
+use crate::cli_text::escape::{escape, unquoted};
 use serde_json::Value;
 
 /// A Panel by the handle a person types next, `-` when there is none.
@@ -96,7 +96,7 @@ impl super::CliText {
             (directory_path, "path"),
         ] {
             if let Some(value) = result["directory"][key].as_str() {
-                text.push_str(&format!("{name}: {}\n", escape(value)));
+                text.push_str(&format!("{name}: {}\n", unquoted(value)));
             }
         }
         for (name, value) in [(ratio, &post["ratio"]), (focus, &post["focus"])] {
