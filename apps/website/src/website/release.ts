@@ -53,15 +53,15 @@ export type Release =
 
 export const release: Release = {
 	published: true,
-	version: '0.1.0-beta.26',
+	version: '0.1.0-beta.27',
 	downloads: {
-		'windows-x86_64': `${REPOSITORY_URL}/releases/download/v0.1.0-beta.26/Orchbee-0.1.0-beta.26-windows-x86_64-setup.exe`,
-		'macos-aarch64': `${REPOSITORY_URL}/releases/download/v0.1.0-beta.26/Orchbee-0.1.0-beta.26-macos-aarch64.dmg`,
-		'macos-x86_64': `${REPOSITORY_URL}/releases/download/v0.1.0-beta.26/Orchbee-0.1.0-beta.26-macos-x86_64.dmg`,
-		'linux-x86_64-appimage': `${REPOSITORY_URL}/releases/download/v0.1.0-beta.26/Orchbee-0.1.0-beta.26-linux-x86_64.AppImage`,
-		'linux-x86_64-deb': `${REPOSITORY_URL}/releases/download/v0.1.0-beta.26/Orchbee-0.1.0-beta.26-linux-x86_64.deb`,
-		'linux-aarch64-appimage': `${REPOSITORY_URL}/releases/download/v0.1.0-beta.26/Orchbee-0.1.0-beta.26-linux-aarch64.AppImage`,
-		'linux-aarch64-deb': `${REPOSITORY_URL}/releases/download/v0.1.0-beta.26/Orchbee-0.1.0-beta.26-linux-aarch64.deb`,
+		'windows-x86_64': `${REPOSITORY_URL}/releases/download/v0.1.0-beta.27/Orchbee-0.1.0-beta.27-windows-x86_64-setup.exe`,
+		'macos-aarch64': `${REPOSITORY_URL}/releases/download/v0.1.0-beta.27/Orchbee-0.1.0-beta.27-macos-aarch64.dmg`,
+		'macos-x86_64': `${REPOSITORY_URL}/releases/download/v0.1.0-beta.27/Orchbee-0.1.0-beta.27-macos-x86_64.dmg`,
+		'linux-x86_64-appimage': `${REPOSITORY_URL}/releases/download/v0.1.0-beta.27/Orchbee-0.1.0-beta.27-linux-x86_64.AppImage`,
+		'linux-x86_64-deb': `${REPOSITORY_URL}/releases/download/v0.1.0-beta.27/Orchbee-0.1.0-beta.27-linux-x86_64.deb`,
+		'linux-aarch64-appimage': `${REPOSITORY_URL}/releases/download/v0.1.0-beta.27/Orchbee-0.1.0-beta.27-linux-aarch64.AppImage`,
+		'linux-aarch64-deb': `${REPOSITORY_URL}/releases/download/v0.1.0-beta.27/Orchbee-0.1.0-beta.27-linux-aarch64.deb`,
 	},
 };
 
