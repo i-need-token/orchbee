@@ -1975,6 +1975,15 @@ impl PointerState {
                 {
                     Some(crate::action_menu::MenuTarget::Tab(tab.clone()))
                 }
+                // The narrow bar stands for the current Tab, so the secondary button on its Tab
+                // list targets opens that Tab's menu, as on a Tab of the strip.
+                HitResolution::Region(HitTarget::TabListButton)
+                    if event.button == MouseButton::Right =>
+                {
+                    probe.desired.as_ref().map(|desired| {
+                        crate::action_menu::MenuTarget::Tab(desired.anchor().tab_id().clone())
+                    })
+                }
                 // A Tab's mark opens its Change machine list, and the secondary button the Tab
                 // menu, as elsewhere on the Tab.
                 HitResolution::Region(HitTarget::TabMachine { tab, .. })

@@ -856,6 +856,8 @@ height. At 60 columns and wider the strip is unchanged.
   both sides of the title so truncation preserves the whole-bar center. A name that does not fit
   ends in `…` and shows in full in the pointer tooltip. While a new Workspace replaces the content,
   the bar shows its pending Tab and a count of 1.
+- The secondary button anywhere on the bar but `[ » ]` opens the current Tab's menu, as on a Tab of
+  the strip.
 
 On the three-row bar each button's target spans one cell beyond its brackets and all three rows;
 the space between the two targets opens the Tab list too. Pressing that space fills it; hovering
