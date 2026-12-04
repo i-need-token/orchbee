@@ -2,22 +2,22 @@
 
 pub(super) const HELP_TAB_LIST_EN: crate::cli_text::HelpDetails = crate::cli_text::HelpDetails::new(
     "orchbee tab list [--workspace <t>] [--client <id>] [--format text|json]",
-    "List Tabs. Filters select one Workspace's context (exact ID,\n@workspace:0x<hex>, or label). Fields: ids, label, pinned flag, group, and owning\ncontext kind.\n\n--client <id> adds that exact TUI selection and focused flags; Workspace results include remembered active Tab. No Client is guessed, and the query never navigates. Total read timeout: 5000 ms.\nResults include matched live Agent sessions and their aggregate status.\nUse --client to distinguish seen idle from unseen done; unavailable read state is null.",
+    "List Tabs. Filters select one Workspace's context (exact ID,\n@workspace:0x<hex>, or label). Fields: ids, label, pinned flag, group, and owning\ncontext kind.\n\n--client <id> adds that exact TUI selection and focused flags; Workspace results include remembered active Tab. No Client is guessed, and the query never navigates. Total read timeout: 5000 ms.\nEach result's agentStatus is the most urgent state among the Agents in its terminals, as orchbee agent list reports them; results also include matched live Agent sessions.\nUse --client to distinguish seen idle from unseen done; unavailable read state is null.",
 );
 
 pub(super) const HELP_TAB_LIST_ZH: crate::cli_text::HelpDetails = crate::cli_text::HelpDetails::new(
     "orchbee tab list [--workspace <t>] [--client <id>] [--format text|json]",
-    "列出标签页。过滤参数可选择一个工作区的上下文（精确 ID、@workspace:0x<hex> 或 label）。字段：各 ID、label、置顶标记、分组与所属上下文类型。\n\n--client <id> 附加指定 TUI 的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n结果包含关联的存活智能体会话及汇总状态。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。",
+    "列出标签页。过滤参数可选择一个工作区的上下文（精确 ID、@workspace:0x<hex> 或 label）。字段：各 ID、label、置顶标记、分组与所属上下文类型。\n\n--client <id> 附加指定 TUI 的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各智能体最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活智能体会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。",
 );
 
 pub(super) const HELP_TAB_GET_EN: crate::cli_text::HelpDetails = crate::cli_text::HelpDetails::new(
     "orchbee tab get <target> [--client <id>] [--format text|json]",
-    "Show one Tab including its complete PanelNode root subtree.\n\n--client <id> adds that exact TUI selection and focused flags; Workspace results include remembered active Tab. No Client is guessed, and the query never navigates. Total read timeout: 5000 ms.\nResults include matched live Agent sessions and their aggregate status.\nUse --client to distinguish seen idle from unseen done; unavailable read state is null.",
+    "Show one Tab including its complete PanelNode root subtree.\n\n--client <id> adds that exact TUI selection and focused flags; Workspace results include remembered active Tab. No Client is guessed, and the query never navigates. Total read timeout: 5000 ms.\nEach result's agentStatus is the most urgent state among the Agents in its terminals, as orchbee agent list reports them; results also include matched live Agent sessions.\nUse --client to distinguish seen idle from unseen done; unavailable read state is null.",
 );
 
 pub(super) const HELP_TAB_GET_ZH: crate::cli_text::HelpDetails = crate::cli_text::HelpDetails::new(
     "orchbee tab get <target> [--client <id>] [--format text|json]",
-    "显示一个标签页，包括其完整 PanelNode 根子树。\n\n--client <id> 附加指定 TUI 的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n结果包含关联的存活智能体会话及汇总状态。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。",
+    "显示一个标签页，包括其完整 PanelNode 根子树。\n\n--client <id> 附加指定 TUI 的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各智能体最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活智能体会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。",
 );
 
 pub(super) const HELP_TAB_CREATE_EN: crate::cli_text::HelpDetails =

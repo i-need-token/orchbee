@@ -19,7 +19,11 @@ pub(in crate::cli) fn document(
     snapshot: &Snapshot,
     selected: Option<&ClientViewRecord>,
 ) -> Document {
-    let rows = membership(projection, snapshot).unwrap();
+    let rows = membership(projection, snapshot)
+        .unwrap()
+        .iter()
+        .map(|(id, panels)| (id.clone(), primaries(panels)))
+        .collect::<BTreeMap<_, _>>();
     let presentations = rows.values().flatten().collect::<BTreeSet<_>>();
     let sessions = presentations
         .into_iter()
@@ -49,37 +53,21 @@ pub(in crate::cli) fn document(
         revision: AgentSafeInteger::new(9),
         requests: vec![ObapRequestId::parse(&format!("{:032x}", 99)).unwrap()],
         sessions,
+        statuses: rows.keys().map(|id| (id.clone(), vec!["done"])).collect(),
         rows,
     }
 }
 
 #[test]
-fn priority_and_uncertain_seen_do_not_invent_completion() {
+fn the_most_urgent_agent_answers_for_its_row() {
     let ranks = ["unknown", "idle", "working", "done", "error", "blocked"];
     for (i, left) in ranks.iter().enumerate() {
         for (j, right) in ranks.iter().enumerate() {
-            assert_eq!(
-                aggregate([Some(*left), Some(*right)].into_iter()),
-                Some(ranks[i.max(j)])
-            );
+            assert_eq!(aggregate(&[*left, *right]), ranks[i.max(j)]);
         }
-        assert_eq!(
-            aggregate([None, Some(*left)].into_iter()),
-            (i >= 3).then_some(*left)
-        );
     }
-    assert_eq!(aggregate([].into_iter()), Some("unknown"));
-    let mut session = Session {
-        summary: summary(1, "00000000000000000000000000000001"),
-        client: None,
-    };
-    assert_eq!(status(&session), Some("done"));
-    session.summary.status =
-        serde_json::from_value(json!({"kind":"working","activity":null,"phase":"working"}))
-            .unwrap();
-    assert_eq!(status(&session), Some("working"));
-    session.summary.observation.freshness = AgentObservationFreshness::Stale;
-    assert_eq!(status(&session), Some("unknown"));
+    assert_eq!(aggregate(&[]), "unknown");
+    assert_eq!(aggregate(&["ended", "unknown"]), "unknown");
 }
 
 fn cursor(n: usize) -> AgentListCursor {
@@ -181,6 +169,7 @@ fn attachments_require_live_navigable_primary_membership_and_deduplicate() {
             client: None,
         }],
         rows: BTreeMap::from([("row".to_owned(), primary)]),
+        statuses: BTreeMap::new(),
     };
     assert_eq!(doc.row_sessions("row").len(), 1);
 }

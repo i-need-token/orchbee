@@ -10,6 +10,18 @@ mod runtime;
 #[path = "workbench/worktrees.rs"]
 mod worktrees;
 
+/// Finished Agent sessions attached to Panel 6's main and child terminals, in their incarnation
+/// `id(3)`.
+fn sessions() -> Vec<Value> {
+    [("primary",106), ("child",306)].map(|(name,presentation)| {
+        let detail=client_get::completed();
+        let mut item=json!({"sessionId":name,"pendingRequestCount":0,"status":detail["status"]});
+        for key in ["executionLocation","lifecycle","observation","parentSessionId","providerId"] {item[key]=detail["snapshot"][key].clone();}
+        item["presentationAttachments"]=json!([{"generation":id(3),"navigable":true,"presentationId":id(presentation),"visibility":"visible"}]);
+        item
+    }).to_vec()
+}
+
 fn page(stream: &mut LocalStream, revision: u64) {
     let AgentRequest::Read(request) = read_agent_request(stream).unwrap() else {
         panic!("Agent list")
@@ -18,14 +30,26 @@ fn page(stream: &mut LocalStream, revision: u64) {
     assert_eq!(json!(request)["limit"], 100);
     assert_eq!(json!(request)["includeEnded"], false);
     assert!(json!(request)["cursor"].is_null());
-    let items=[("primary",106), ("child",306)].map(|(name,presentation)| {
-        let detail=client_get::completed();
-        let mut item=json!({"sessionId":name,"pendingRequestCount":0,"status":detail["status"]});
-        for key in ["executionLocation","lifecycle","observation","parentSessionId","providerId"] {item[key]=detail["snapshot"][key].clone();}
-        item["presentationAttachments"]=json!([{"generation":"gen-2","navigable":true,"presentationId":id(presentation),"visibility":"visible"}]);
-        item
-    });
+    let items = sessions();
     write_agent_result(stream,&AgentResult::Read(serde_json::from_value(json!({"kind":"agent.session.list.result","requestId":request.request_id(),"result":{"outcome":{"kind":"listed","revision":revision,"items":items,"nextCursor":null}}})).unwrap())).unwrap();
+}
+
+/// The Agents in every terminal, read as `agent list` reads them: no terminal reports an Agent,
+/// and only Panel 6's main terminal is the incarnation its session is attached to.
+fn agents(stream: &mut LocalStream, workbench: Snapshot) {
+    AgentProjectionFixture::summaries(workbench, 3, sessions())
+        .with_state(
+            &id(106),
+            Some(peer_support::terminal_agent_state(
+                &id(106),
+                &id(3),
+                &id(2),
+                &id(206),
+                None,
+                "unknown",
+            )),
+        )
+        .read(stream, false);
 }
 
 fn viewport(stream: &mut LocalStream, case: &str) {
@@ -138,6 +162,7 @@ fn workbench_queries_join_only_primary_agents_and_reject_changed_client_without_
                 attention::authenticate(&mut stream, true);
                 page(&mut stream, 3);
             }
+            agents(&mut stream, snapshot(12));
             for _ in 0..2 {
                 runtime::unavailable(&mut stream);
             }
@@ -233,6 +258,54 @@ fn workbench_queries_join_only_primary_agents_and_reject_changed_client_without_
                 .len(),
             if case == "headless" { 1 } else { 2 }
         );
+    }
+}
+
+/// A Tab answers with the Agents in its terminals, as `agent list` and `terminal list` report
+/// them, even without an Agent session; no Agent reports a session today (ORC-528). A child
+/// terminal's Agent counts for its Tab, as the TUI and Desktop show it.
+#[test]
+fn tab_status_comes_from_the_agents_in_its_terminals_without_sessions() {
+    for (terminal, provider, state) in [
+        // The issue's Tab: its main terminal's Agent waits on a permission prompt.
+        (106, "claude", "blocked"),
+        (308, "codex", "working"),
+    ] {
+        let fixture = FocusFixture::new();
+        let listener = LocalListener::bind(fixture.rendezvous().client_socket_path()).unwrap();
+        let server = peer(&fixture, listener, move |mut stream| {
+            snapshot_reply(&mut stream);
+            metadata::empty_agents(&mut stream);
+            AgentProjectionFixture::summaries(snapshot(12), 5, Vec::new())
+                .with_state(
+                    &id(terminal),
+                    Some(peer_support::terminal_agent_state(
+                        &id(terminal),
+                        &id(1),
+                        &id(2),
+                        &id(terminal + 100),
+                        Some(provider),
+                        state,
+                    )),
+                )
+                .read(&mut stream, false);
+            snapshot_reply(&mut stream);
+            list_reply(&mut stream, Vec::new());
+            assert_closed(&mut stream);
+        });
+        let output = fixture.run(&["tab", "list", "--format=json"]);
+        server
+            .join()
+            .unwrap_or_else(|failure| panic!("{state}: output={output:?}; peer={failure:?}"));
+        assert!(output.status.success(), "{output:?}");
+        let doc = document(&output);
+        validate(
+            &doc,
+            include_str!("../../src/cli/schemas/orchbee.tab.list.json"),
+        );
+        let tab = &doc["result"]["tabs"][0];
+        assert_eq!(tab["agentStatus"], state, "{doc}");
+        assert_eq!(tab["agentSessionIds"], json!([]));
     }
 }
 

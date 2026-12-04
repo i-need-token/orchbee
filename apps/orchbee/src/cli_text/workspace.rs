@@ -3,25 +3,25 @@
 pub(super) const HELP_WORKSPACE_LIST_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee workspace list [--project <t>] [--worktrees] [--client <id>] [--format text|json]",
-        "List all Workspaces, including ungrouped ones, or filter by the Project selected by\n--project (exact ID, @project:0x<hex>, or exact label). Fields: ids,\nlabel, primary directory\n(null means none), and terminal context.\n\n--client <id> adds that exact TUI selection and focused flags; Workspace results include remembered active Tab. No Client is guessed, and the query never navigates. Total read timeout: 5000 ms.\nResults include matched live Agent sessions and their aggregate status.\nUse --client to distinguish seen idle from unseen done; unavailable read state is null.\n--worktrees adds each Workspace's live Git worktree observation: one query per Workspace with a directory, within the same 5000 ms total. Without it, JSON rows report worktreeObservation not-requested.",
+        "List all Workspaces, including ungrouped ones, or filter by the Project selected by\n--project (exact ID, @project:0x<hex>, or exact label). Fields: ids,\nlabel, primary directory\n(null means none), and terminal context.\n\n--client <id> adds that exact TUI selection and focused flags; Workspace results include remembered active Tab. No Client is guessed, and the query never navigates. Total read timeout: 5000 ms.\nEach result's agentStatus is the most urgent state among the Agents in its terminals, as orchbee agent list reports them; results also include matched live Agent sessions.\nUse --client to distinguish seen idle from unseen done; unavailable read state is null.\n--worktrees adds each Workspace's live Git worktree observation: one query per Workspace with a directory, within the same 5000 ms total. Without it, JSON rows report worktreeObservation not-requested.",
     );
 
 pub(super) const HELP_WORKSPACE_LIST_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee workspace list [--project <t>] [--worktrees] [--client <id>] [--format text|json]",
-        "列出所有工作区（包括未分组），或仅列 --project（精确 ID、@project:0x<hex> 或精确 label）所选\nProject 内的。字段：各 ID、label、主目录（null 表示无）与终端上下文。\n\n--client <id> 附加指定 TUI 的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n结果包含关联的存活智能体会话及汇总状态。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。\n--worktrees 附加每个工作区的实时 Git 工作树观察结果：每个有目录的工作区一次查询，共用同一个 5000 毫秒总时限。未指定时，JSON 行的 worktreeObservation 为 not-requested。",
+        "列出所有工作区（包括未分组），或仅列 --project（精确 ID、@project:0x<hex> 或精确 label）所选\nProject 内的。字段：各 ID、label、主目录（null 表示无）与终端上下文。\n\n--client <id> 附加指定 TUI 的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各智能体最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活智能体会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。\n--worktrees 附加每个工作区的实时 Git 工作树观察结果：每个有目录的工作区一次查询，共用同一个 5000 毫秒总时限。未指定时，JSON 行的 worktreeObservation 为 not-requested。",
     );
 
 pub(super) const HELP_WORKSPACE_GET_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee workspace get <target> [--client <id>] [--format text|json]",
-        "Show one Workspace plus the Tabs that live in its terminal context.\n\n--client <id> adds that exact TUI selection and focused flags; Workspace results include remembered active Tab. No Client is guessed, and the query never navigates. Total read timeout: 5000 ms.\nResults include matched live Agent sessions and their aggregate status.\nUse --client to distinguish seen idle from unseen done; unavailable read state is null.",
+        "Show one Workspace plus the Tabs that live in its terminal context.\n\n--client <id> adds that exact TUI selection and focused flags; Workspace results include remembered active Tab. No Client is guessed, and the query never navigates. Total read timeout: 5000 ms.\nEach result's agentStatus is the most urgent state among the Agents in its terminals, as orchbee agent list reports them; results also include matched live Agent sessions.\nUse --client to distinguish seen idle from unseen done; unavailable read state is null.",
     );
 
 pub(super) const HELP_WORKSPACE_GET_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee workspace get <target> [--client <id>] [--format text|json]",
-        "显示一个工作区及其终端上下文中存在的标签页。\n\n--client <id> 附加指定 TUI 的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n结果包含关联的存活智能体会话及汇总状态。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。",
+        "显示一个工作区及其终端上下文中存在的标签页。\n\n--client <id> 附加指定 TUI 的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各智能体最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活智能体会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。",
     );
 
 pub(super) const HELP_WORKSPACE_CREATE_EN: crate::cli_text::HelpDetails =

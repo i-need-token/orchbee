@@ -78,6 +78,8 @@ pub(super) fn read_source(
         ),
     )
     .unwrap();
+    // The Agents in every terminal, read as `agent list` reads them: none.
+    support::AgentProjectionFixture::summaries(workbench(12), 3, Vec::new()).read(stream, false);
     let request = viewer(stream);
     assert_eq!(
         json!(request.action()),

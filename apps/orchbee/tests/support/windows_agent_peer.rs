@@ -756,8 +756,10 @@ impl AgentProjectionFixture {
         let PanelAgentAction::States { presentation_ids } = request.action else {
             panic!("unified projection never performs a Panel Agent effect")
         };
-        assert_eq!(presentation_ids.is_empty(), fence);
+        // A fence names no terminal; a read names every terminal, so none in a Workbench without one.
+        assert!(!fence || presentation_ids.is_empty());
         if !fence {
+            /// Every member that holds a terminal.
             fn collect(node: &PanelNode, result: &mut Vec<TerminalPresentationId>) {
                 match node {
                     PanelNode::Panel {
@@ -767,6 +769,7 @@ impl AgentProjectionFixture {
                     } => result.extend(
                         std::iter::once(primary_presentation)
                             .chain(child_presentations)
+                            .filter(|member| member.binding.is_some())
                             .map(|member| member.presentation_id.clone()),
                     ),
                     PanelNode::Split { children, .. } => {

@@ -1,19 +1,24 @@
-//! Agent observations joined to canonical primary Presentation membership.
+//! Each Workspace, Tab and Panel row's Agent status, read from the same Agents as `agent list` in
+//! every terminal of the row, beside the live Agent sessions joined to its primary Presentations.
 use super::{
-    Failure,
+    Failure, agent_projection,
     agent_view::workflow as attention,
     client_control::view_fence::ViewFence,
     console_interrupt::SignalWatch,
     output::{Bounded, TooLarge},
     query,
-    results::{self, Projection},
+    results::{self, PanelRow, Projection},
+    stale_retry,
 };
 use crate::cli_outcome::AgentClientViewDoc;
 use crate::cli_text::CliText;
-use crate::{invocation::QueryCommand, local_client::LocalClient, localization::Locale};
+use crate::{
+    agent_projection as model, invocation::QueryCommand, local_client::LocalClient,
+    localization::Locale,
+};
 use orchbee_agent_observation_protocol::{
-    AgentLifecycle, AgentListCursor, AgentListOutcome, AgentObservationFreshness, AgentSafeInteger,
-    AgentSemanticStatus, AgentSessionId, AgentSessionSummary, ObapRequestId,
+    AgentLifecycle, AgentListCursor, AgentListOutcome, AgentSafeInteger, AgentSessionId,
+    AgentSessionSummary, ObapRequestId,
 };
 use orchbee_workbench_protocol::{ClientViewRecord, Snapshot};
 use serde_json::{Value, json};
@@ -42,6 +47,9 @@ pub(super) struct Document {
     requests: Vec<ObapRequestId>,
     sessions: Vec<Session>,
     rows: BTreeMap<String, BTreeSet<String>>,
+    /// The status `agent list` reports for each Agent in a row's terminals, child terminals
+    /// included, keyed as `rows` is.
+    statuses: BTreeMap<String, Vec<&'static str>>,
 }
 
 #[derive(Default)]
@@ -117,10 +125,11 @@ fn list(
     Err(failure("agent-capacity"))
 }
 
+/// Each projected row's Panels, keyed by the row's ID.
 fn membership(
     projection: &Projection,
     snapshot: &Snapshot,
-) -> Result<BTreeMap<String, BTreeSet<String>>, Failure> {
+) -> Result<BTreeMap<String, Vec<PanelRow>>, Failure> {
     let (family, ids): (_, Vec<String>) = match projection {
         Projection::WorkspaceList(rows) => (
             "workspace",
@@ -136,8 +145,7 @@ fn membership(
         Projection::PanelGet(doc) => ("panel", vec![doc.row.panel_id.clone()]),
         _ => return Err(failure("agent-page-invalid")),
     };
-    let mut rows: BTreeMap<_, BTreeSet<_>> =
-        ids.into_iter().map(|id| (id, BTreeSet::new())).collect();
+    let mut rows: BTreeMap<_, Vec<_>> = ids.into_iter().map(|id| (id, Vec::new())).collect();
     let Projection::PanelList(panels) = results::project(
         &QueryCommand::PanelList {
             tab: None,
@@ -149,19 +157,85 @@ fn membership(
         return Err(failure("agent-page-invalid"));
     };
     for panel in panels {
-        if panel.primary_terminal_id.is_none() {
-            continue;
-        }
         let key = match family {
             "workspace" => &panel.workspace_id,
             "tab" => &panel.tab_id,
             _ => &panel.panel_id,
         };
         if let Some(row) = rows.get_mut(key) {
-            row.insert(panel.primary_presentation_id);
+            row.push(panel);
         }
     }
     Ok(rows)
+}
+
+/// The primary Presentations of `panels` that hold a terminal, which live Agent sessions join.
+fn primaries(panels: &[PanelRow]) -> BTreeSet<String> {
+    panels
+        .iter()
+        .filter(|panel| panel.primary_terminal_id.is_some())
+        .map(|panel| panel.primary_presentation_id.clone())
+        .collect()
+}
+
+/// The status `agent list` reports for each of `agents` that `placed` finds, each Agent once.
+fn statuses(agents: &[model::Row], placed: impl Fn(&model::Row) -> bool) -> Vec<&'static str> {
+    agents
+        .iter()
+        .filter(|agent| placed(agent))
+        .map(model::Row::status)
+        .collect()
+}
+
+/// Each row's Agent statuses: the Agents in any terminal of its Panels, child terminals included.
+fn row_statuses(
+    agents: &[model::Row],
+    members: &BTreeMap<String, Vec<PanelRow>>,
+) -> BTreeMap<String, Vec<&'static str>> {
+    members
+        .iter()
+        .map(|(id, panels)| {
+            let placed =
+                |agent: &model::Row| panels.iter().any(|panel| agent.in_panel(&panel.panel_id));
+            (id.clone(), statuses(agents, placed))
+        })
+        .collect()
+}
+
+/// The Agents `agent list` reads. A read that an Agent's report or session outran is read again;
+/// a Workbench that moved fails the query as its final fence would.
+fn agents(
+    client: &mut LocalClient,
+    snapshot: &Snapshot,
+    deadline: Instant,
+    signals: &mut impl SignalWatch,
+) -> Result<Vec<model::Row>, Failure> {
+    let mut retries = 0;
+    loop {
+        signals.check_before(deadline)?;
+        let read = agent_projection::read(client, snapshot, false, deadline, signals.poll_fd());
+        signals.check_before(deadline)?;
+        match read {
+            Ok(checkpoint) => return Ok(checkpoint.rows),
+            Err(error) if stale_retry::stale(&error) => {
+                let current = query::refresh_snapshot(
+                    client,
+                    &snapshot.session_id,
+                    snapshot.revision,
+                    deadline,
+                    signals,
+                )?;
+                if current.revision != snapshot.revision {
+                    return Err(failure("workbench-changed"));
+                }
+                if retries == stale_retry::RETRIES {
+                    return Err(failure("agent-revision-changed"));
+                }
+                retries += 1;
+            }
+            Err(error) => return Err(error),
+        }
+    }
 }
 
 fn matches(item: &AgentSessionSummary, presentations: &BTreeSet<String>) -> bool {
@@ -171,8 +245,9 @@ fn matches(item: &AgentSessionSummary, presentations: &BTreeSet<String>) -> bool
         })
 }
 
-/// Joins Agent summaries to the projection. A selected Client comes with the fence that decides
-/// which of its later views still answer for its attention reads.
+/// Joins Agent summaries and the Agents in each row's terminals to the projection. A selected
+/// Client comes with the fence that decides which of its later views still answer for its
+/// attention reads.
 pub(super) fn read<S: SignalWatch>(
     client: &mut LocalClient,
     snapshot: &Snapshot,
@@ -182,6 +257,10 @@ pub(super) fn read<S: SignalWatch>(
     deadline: Instant,
     signals: &mut S,
 ) -> Result<Document, Failure> {
+    let members = match current {
+        Some(_) => BTreeMap::new(),
+        None => membership(projection, snapshot)?,
+    };
     let rows = if let Some(member) = current {
         BTreeMap::from([(
             member.panel_id.to_string(),
@@ -193,7 +272,10 @@ pub(super) fn read<S: SignalWatch>(
                 .collect(),
         )])
     } else {
-        membership(projection, snapshot)?
+        members
+            .iter()
+            .map(|(id, panels)| (id.clone(), primaries(panels)))
+            .collect()
     };
     let presentations = rows.values().flatten().cloned().collect::<BTreeSet<_>>();
     let first = list(client, deadline, signals)?;
@@ -281,12 +363,24 @@ pub(super) fn read<S: SignalWatch>(
             }
         }
     }
+    let agents = agents(client, snapshot, deadline, signals)?;
+    let statuses = match current {
+        // The current member's own terminal answers for the Panel, as its sessions do.
+        Some(member) => BTreeMap::from([(
+            member.panel_id.to_string(),
+            statuses(&agents, |agent| {
+                agent.in_presentation(member.presentation_id.as_str())
+            }),
+        )]),
+        None => row_statuses(&agents, &members),
+    };
     signals.check_before(deadline)?;
     Ok(Document {
         client_unsupported,
         revision,
         requests,
         rows,
+        statuses,
         sessions: items
             .into_iter()
             .map(|summary| {
@@ -297,51 +391,21 @@ pub(super) fn read<S: SignalWatch>(
     })
 }
 
-fn status(session: &Session) -> Option<&'static str> {
-    if session.summary.observation.freshness != AgentObservationFreshness::Fresh {
-        return Some("unknown");
-    }
-    match session.summary.status {
-        AgentSemanticStatus::NeedsAttention { .. } => Some("blocked"),
-        AgentSemanticStatus::Working { .. } => Some("working"),
-        AgentSemanticStatus::Unknown { .. } | AgentSemanticStatus::Ended { .. } => Some("unknown"),
-        AgentSemanticStatus::Idle { .. } => Some("idle"),
-        AgentSemanticStatus::Succeeded { .. } => Some("done"),
-        AgentSemanticStatus::Failed { .. }
-        | AgentSemanticStatus::Canceled { .. }
-        | AgentSemanticStatus::Interrupted { .. } => Some("error"),
-    }
-}
-
-fn aggregate<'a>(statuses: impl Iterator<Item = Option<&'a str>>) -> Option<&'static str> {
-    let mut highest = 0;
-    let mut unresolved = false;
-    for status in statuses {
-        highest = highest.max(match status {
-            Some("blocked") => 5,
-            Some("error") => 4,
-            Some("done") => 3,
-            Some("working") => 2,
-            Some("idle") => 1,
-            None => {
-                unresolved = true;
-                0
-            }
-            _ => 0,
-        });
-    }
-    match highest {
-        5 => Some("blocked"),
-        4 => Some("error"),
-        3 => Some("done"),
-        _ if unresolved => None,
-        2 => Some("working"),
-        1 => Some("idle"),
-        _ => Some("unknown"),
-    }
+/// The most urgent of `statuses`, ranked as the TUI and Desktop rank a Tab's Agents; a row with no
+/// Agent in a known state is unknown.
+fn aggregate(statuses: &[&str]) -> &'static str {
+    const URGENCY: [&str; 5] = ["idle", "working", "done", "error", "blocked"];
+    statuses
+        .iter()
+        .filter_map(|status| URGENCY.iter().position(|rank| rank == status))
+        .max()
+        .map_or("unknown", |rank| URGENCY[rank])
 }
 
 impl Document {
+    fn row_status(&self, id: &str) -> &'static str {
+        aggregate(self.statuses.get(id).map_or(&[], Vec::as_slice))
+    }
     fn row_sessions(&self, id: &str) -> Vec<&Session> {
         self.rows.get(id).map_or_else(Vec::new, |presentations| {
             self.sessions
@@ -363,9 +427,9 @@ impl Document {
                 continue;
             };
             let enrich = |row: &mut Value| {
-                let sessions = self.row_sessions(row[id].as_str().unwrap_or_default());
-                row["agentStatus"] =
-                    json!(aggregate(sessions.iter().map(|session| status(session))));
+                let id = row[id].as_str().unwrap_or_default();
+                let sessions = self.row_sessions(id);
+                row["agentStatus"] = json!(self.row_status(id));
                 row["agentSessionIds"] = json!(
                     sessions
                         .iter()
@@ -391,14 +455,12 @@ impl Document {
             "{}\n",
             CliText::new(locale).cli_workbench_agents_heading()
         ))?;
-        for id in self.rows.keys() {
-            let sessions = self.row_sessions(id);
-            let state = aggregate(sessions.iter().map(|session| status(session)));
+        for (id, statuses) in &self.statuses {
             out.write(format_args!(
                 "{}  {}  {}\n",
                 id,
-                CliText::new(locale).cli_workbench_agent_status(state),
-                sessions.len()
+                CliText::new(locale).cli_workbench_agent_status(self.row_status(id)),
+                statuses.len()
             ))?;
         }
         Ok(())

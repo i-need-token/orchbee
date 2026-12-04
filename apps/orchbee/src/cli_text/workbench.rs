@@ -55,8 +55,8 @@ impl super::CliText {
 
     pub(crate) const fn cli_workbench_agents_heading(self) -> &'static str {
         match self.locale {
-            Locale::EnUs => "Agent summary: resource / status / sessions",
-            Locale::ZhCn => "智能体汇总：资源 / 状态 / 会话数",
+            Locale::EnUs => "Agent summary: resource / status / Agents",
+            Locale::ZhCn => "智能体汇总：资源 / 状态 / 智能体数",
         }
     }
 
@@ -79,21 +79,19 @@ impl super::CliText {
         }
     }
 
-    pub(crate) fn cli_workbench_agent_status(self, status: Option<&str>) -> &'static str {
+    pub(crate) fn cli_workbench_agent_status(self, status: &str) -> &'static str {
         match (self.locale, status) {
-            (Locale::EnUs, Some("blocked")) => "needs attention",
-            (Locale::EnUs, Some("done")) => "Done",
-            (Locale::EnUs, Some("error")) => "error",
-            (Locale::EnUs, Some("working")) => "working",
-            (Locale::EnUs, Some("idle")) => "idle",
-            (Locale::EnUs, None) => "state unavailable",
+            (Locale::EnUs, "blocked") => "needs attention",
+            (Locale::EnUs, "done") => "Done",
+            (Locale::EnUs, "error") => "error",
+            (Locale::EnUs, "working") => "working",
+            (Locale::EnUs, "idle") => "idle",
             (Locale::EnUs, _) => "unknown",
-            (Locale::ZhCn, Some("blocked")) => "需要处理",
-            (Locale::ZhCn, Some("done")) => "完成",
-            (Locale::ZhCn, Some("error")) => "错误",
-            (Locale::ZhCn, Some("working")) => "工作中",
-            (Locale::ZhCn, Some("idle")) => "空闲",
-            (Locale::ZhCn, None) => "状态不可用",
+            (Locale::ZhCn, "blocked") => "需要处理",
+            (Locale::ZhCn, "done") => "完成",
+            (Locale::ZhCn, "error") => "错误",
+            (Locale::ZhCn, "working") => "工作中",
+            (Locale::ZhCn, "idle") => "空闲",
             (Locale::ZhCn, _) => "未知",
         }
     }

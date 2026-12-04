@@ -4,6 +4,17 @@ use orchbee_agent_observation_protocol::{
     AgentRequest, AgentResult, read_agent_request, write_agent_result,
 };
 
+/// The Workbench; when `unbound`, Panel 6 alone, its main terminal unbound.
+fn workbench_at(unbound: bool, revision: u64) -> Snapshot {
+    if !unbound {
+        return workbench(revision);
+    }
+    let mut leaf = panel(6);
+    leaf["primaryPresentation"]["binding"] = Value::Null;
+    serde_json::from_value(json!({"protocolVersion":1,"sessionId":id(2),"revision":revision.to_string(),
+        "navigation":{"projects":[], "directories":[], "workspaces":[{"workspaceId":id(4),"terminalContextId":id(4),"projectId":null,"primaryDirectoryId":null,"label":"Workspace"}]},
+        "terminalContexts":[{"terminalContextId":id(4),"groups":[],"tabs":[{"tabId":id(5),"label":"tab","pinned":false,"groupId":null,"root":leaf}]}]})).unwrap()
+}
 fn snapshot(stream: &mut LocalStream, unbound: bool, revision: u64) {
     if !unbound {
         snapshot_reply_at(stream, revision);
@@ -12,42 +23,62 @@ fn snapshot(stream: &mut LocalStream, unbound: bool, revision: u64) {
     let WorkbenchRequest::SnapshotRead(request) = read_workbench_request(stream).unwrap() else {
         panic!("snapshot")
     };
-    let mut leaf = panel(6);
-    leaf["primaryPresentation"]["binding"] = Value::Null;
-    let source: Snapshot = serde_json::from_value(json!({"protocolVersion":1,"sessionId":id(2),"revision":revision.to_string(),
-        "navigation":{"projects":[], "directories":[], "workspaces":[{"workspaceId":id(4),"terminalContextId":id(4),"projectId":null,"primaryDirectoryId":null,"label":"Workspace"}]},
-        "terminalContexts":[{"terminalContextId":id(4),"groups":[],"tabs":[{"tabId":id(5),"label":"tab","pinned":false,"groupId":null,"root":leaf}]}]})).unwrap();
     write_workbench_response(
         stream,
         &WorkbenchResponse::Snapshot(WorkbenchSnapshotResult {
             protocol_version: ProtocolVersion,
             request_id: request.request_id,
-            outcome: WorkbenchSnapshotOutcome::Available { snapshot: source },
+            outcome: WorkbenchSnapshotOutcome::Available {
+                snapshot: workbench_at(true, revision),
+            },
         }),
     )
     .unwrap();
 }
-fn agents(stream: &mut LocalStream) {
-    let AgentRequest::Read(request) = read_agent_request(stream).unwrap() else {
-        panic!("Agent list")
-    };
-    assert_eq!(json!(request)["kind"], "agent.session.list.request");
+/// Live Agent sessions attached to Panel 6's main and child terminals.
+fn sessions() -> Vec<Value> {
     let summary = |n, presentation| {
         json!({"executionLocation":{"executionLocationId":"local"},"lifecycle":"live",
         "observation":{"fidelity":"rich","freshness":"fresh","generation":1,"sequence":2,"source":"native"},
         "parentSessionId":null,"pendingRequestCount":0,"presentationAttachments":[{"generation":"generation-1","navigable":true,"presentationId":id(presentation),"visibility":"visible"}],
         "providerId":"codex","sessionId":format!("session-{n}"),"status":{"kind":"succeeded"}})
     };
+    vec![summary(1, 106), summary(2, 306)]
+}
+fn agents(stream: &mut LocalStream) {
+    let AgentRequest::Read(request) = read_agent_request(stream).unwrap() else {
+        panic!("Agent list")
+    };
+    assert_eq!(json!(request)["kind"], "agent.session.list.request");
     write_agent_result(
         stream,
         &AgentResult::Read(
             serde_json::from_value(json!({"kind":"agent.session.list.result",
         "requestId":request.request_id(),"result":{"outcome":{"kind":"listed","revision":3,
-            "items":[summary(1,106),summary(2,306)],"nextCursor":null}}}))
+            "items":sessions(),"nextCursor":null}}}))
             .unwrap(),
         ),
     )
     .unwrap();
+}
+/// The Agents in every terminal, read as `agent list` reads them. The Agent in terminal
+/// `blocked`, if any, waits on a prompt, as its report says; no session is attached to it.
+fn terminal_agents(stream: &mut LocalStream, workbench: Snapshot, blocked: Option<u64>) {
+    let mut agents = support::AgentProjectionFixture::summaries(workbench, 3, sessions());
+    if let Some(presentation) = blocked {
+        agents = agents.with_state(
+            &id(presentation),
+            Some(support::terminal_agent_state(
+                &id(presentation),
+                &id(1),
+                &id(2),
+                &id(presentation + 100),
+                Some("codex"),
+                "blocked",
+            )),
+        );
+    }
+    agents.read(stream, false);
 }
 fn metadata(stream: &mut LocalStream, case: &str, primary: bool, unbound: bool, fence: bool) {
     let WorkbenchRequest::PanelMetadata(request) = read_workbench_request(stream).unwrap() else {
@@ -161,6 +192,7 @@ fn client_empty_current_is_observable_and_never_queries_another_terminal() {
             presentations::read(&mut stream, 10, 6, case == "wrong-member", 7, "unbound");
             if matches!(case, "stable" | "away-and-back") {
                 agents(&mut stream);
+                terminal_agents(&mut stream, workbench_at(true, 12), None);
                 metadata(&mut stream, "stable", true, true, false);
                 report(&mut stream, "stable", true, true, false);
                 metadata(&mut stream, "stable", true, true, true);
@@ -249,6 +281,11 @@ fn current_joins_selected_terminal_agent_report_and_metadata_without_rewriting_p
         let server = peer(&fixture, listener, move |mut stream| {
             snapshot(&mut stream, unbound, 12);
             agents(&mut stream);
+            terminal_agents(
+                &mut stream,
+                workbench_at(unbound, 12),
+                (!unbound).then_some(if primary { 106 } else { 306 }),
+            );
             if !unbound {
                 terminal_metadata_peer::sample_for(
                     &mut stream,
@@ -322,7 +359,10 @@ fn current_joins_selected_terminal_agent_report_and_metadata_without_rewriting_p
                 assert!(row["metadata"]["binding"].is_null());
                 assert!(row["reportedAgent"]["view"].is_null());
                 assert_eq!(row["agentSessionIds"], json!([]));
+                assert_eq!(row["agentStatus"], "unknown");
             } else {
+                // The current terminal's Agent answers as `agent list` and its report do.
+                assert_eq!(row["agentStatus"], "blocked", "{case}: {doc}");
                 assert_eq!(row["terminalTitle"], "Orchbee 🐝");
                 assert_eq!(row["cwd"], r"C:\frame 项目");
                 assert_eq!(

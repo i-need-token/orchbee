@@ -2,10 +2,8 @@
 //! A Workspace list sends Git queries only under `--worktrees`.
 use super::*;
 
-pub(super) fn snapshot(stream: &mut LocalStream, count: u64, no_directory: bool) {
-    let WorkbenchRequest::SnapshotRead(request) = read_workbench_request(stream).unwrap() else {
-        panic!()
-    };
+/// `count` Workspaces without a Tab.
+pub(super) fn workbench(count: u64, no_directory: bool) -> Snapshot {
     let mut contexts = Vec::new();
     let rows:Vec<_>=(0..count).map(|n| {
         contexts.push(json!({"terminalContextId":id(200+n),"groups":[],"tabs":[]}));
@@ -13,13 +11,19 @@ pub(super) fn snapshot(stream: &mut LocalStream, count: u64, no_directory: bool)
     }).collect();
     let value = json!({"protocolVersion":1,"sessionId":id(2),"revision":"12",
         "navigation":{"projects":[{"projectId":id(30),"label":"project"}],"directories":[{"directoryId":id(31),"workerId":id(32),"path":"C:/repo/sub"}],"workspaces":rows},"terminalContexts":contexts});
+    serde_json::from_value(value).unwrap()
+}
+pub(super) fn snapshot(stream: &mut LocalStream, count: u64, no_directory: bool) {
+    let WorkbenchRequest::SnapshotRead(request) = read_workbench_request(stream).unwrap() else {
+        panic!()
+    };
     write_workbench_response(
         stream,
         &WorkbenchResponse::Snapshot(WorkbenchSnapshotResult {
             protocol_version: ProtocolVersion,
             request_id: request.request_id,
             outcome: WorkbenchSnapshotOutcome::Available {
-                snapshot: serde_json::from_value(value).unwrap(),
+                snapshot: workbench(count, no_directory),
             },
         }),
     )
@@ -68,6 +72,7 @@ fn workspace_queries_join_git_without_trust_and_fail_closed_on_changed_or_lost_s
         let server = peer(&fixture, listener, move |mut stream| {
             snapshot(&mut stream, count, case == "no-directory");
             page(&mut stream, 3);
+            agents(&mut stream, workbench(count, case == "no-directory"));
             // Without `--worktrees` the next request must be the metadata read.
             if !matches!(case, "no-directory" | "not-requested") {
                 for n in 0..count {

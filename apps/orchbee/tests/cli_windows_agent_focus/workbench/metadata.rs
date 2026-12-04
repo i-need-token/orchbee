@@ -43,6 +43,11 @@ pub(super) fn empty_agents(stream: &mut LocalStream) {
     };
     write_agent_result(stream,&AgentResult::Read(serde_json::from_value(json!({"kind":"agent.session.list.result","requestId":request.request_id(),"result":{"outcome":{"kind":"listed","revision":5,"items":[],"nextCursor":null}}})).unwrap())).unwrap();
 }
+/// No Agent session, and no Agent in any terminal of `workbench`.
+pub(super) fn no_agents(stream: &mut LocalStream, workbench: Snapshot) {
+    empty_agents(stream);
+    AgentProjectionFixture::summaries(workbench, 5, Vec::new()).read(stream, false);
+}
 #[test]
 fn workspace_metadata_query_batches_fail_closed_and_share_original_deadline() {
     for case in [
@@ -68,7 +73,7 @@ fn workspace_metadata_query_batches_fail_closed_and_share_original_deadline() {
         };
         let server = peer(&fixture, listener, move |mut stream| {
             super::worktrees::snapshot(&mut stream, count, true);
-            empty_agents(&mut stream);
+            no_agents(&mut stream, super::worktrees::workbench(count, true));
             let batches = if count > 8 { 2 } else { 1 };
             for turn in 0..=batches {
                 read_reply(&mut stream, case, turn);

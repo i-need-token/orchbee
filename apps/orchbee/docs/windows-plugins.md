@@ -84,11 +84,11 @@ JSON, Client, and Server peers deploy together. Ordinary unguarded plugin invoca
 existing live manifest refresh behavior.
 
 Context observation remains attached to the clicked presentation. It rechecks canonical
-membership around bounded reads of the exact terminal directory, presentation Agent report,
-matching live Agent sessions, and Workspace worktree facts. The Panel directory overrides the
-Workspace primary directory for `workspaceCwd`; unknown Agent, status, directory, or worktree facts
-are omitted rather than inferred. Source, report, and catalog drift refuse the click before effect
-handoff.
+membership around bounded reads of the exact terminal directory, presentation Agent report, the
+terminal's Agents as `orchbee agent list` reads them, matching live Agent sessions, and Workspace
+worktree facts. The Panel directory overrides the Workspace primary directory for `workspaceCwd`;
+unknown Agent, status, directory, or worktree facts are omitted rather than inferred. Source,
+report, and catalog drift refuse the click before effect handoff.
 
 Other schemes have no fallback. The TUI keeps one bounded job, does not queue or retry busy clicks,
 and joins its owned lane at shutdown without claiming

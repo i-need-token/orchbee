@@ -22,6 +22,7 @@ fn panel_runtime_uses_one_attachment_and_preserves_unavailable_metadata_without_
             let server = peer(&fixture, listener, move |mut stream| {
                 snapshot_reply(&mut stream);
                 page(&mut stream, 3);
+                agents(&mut stream, snapshot(12));
                 if mode == "terminal-unavailable" {
                     unavailable(&mut stream);
                 } else {

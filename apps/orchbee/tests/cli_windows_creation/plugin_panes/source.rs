@@ -226,6 +226,9 @@ fn observe(
     };
     assert_eq!(json!(request)["kind"], "agent.session.list.request");
     write_agent_result(stream,&AgentResult::Read(serde_json::from_value(json!({"kind":"agent.session.list.result","requestId":request.request_id(),"result":{"outcome":{"kind":"listed","revision":3,"items":[],"nextCursor":null}}})).unwrap())).unwrap();
+    // The Agents in every terminal, read as `agent list` reads them: none.
+    crate::peer_support::AgentProjectionFixture::summaries(snapshot.clone(), 3, Vec::new())
+        .read(stream, false);
     let (panel, selected) = member(snapshot, presentation);
     let binding = selected.binding;
     if let Some(binding) = &binding {

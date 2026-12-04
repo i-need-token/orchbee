@@ -1,17 +1,22 @@
 //! Public reads must correlate batches, bindings and the final metadata fence.
 use super::*;
+/// One Tab for each of `count` Panels.
+fn workbench(count: u64) -> Snapshot {
+    let tabs:Vec<_>=(0..count).map(|n|json!({"tabId":id(1000+n),"label":"tab","pinned":false,"groupId":null,"root":panel(6+2*n)})).collect();
+    serde_json::from_value(json!({"protocolVersion":1,"sessionId":id(2),"revision":"12","navigation":{"projects":[], "directories":[], "workspaces":[{"workspaceId":id(4),"terminalContextId":id(4),"projectId":null,"primaryDirectoryId":null,"label":"Workspace"}]},"terminalContexts":[{"terminalContextId":id(4),"groups":[],"tabs":tabs}]})).unwrap()
+}
 fn snapshot(stream: &mut LocalStream, count: u64) {
     let WorkbenchRequest::SnapshotRead(request) = read_workbench_request(stream).unwrap() else {
         panic!("snapshot")
     };
-    let tabs:Vec<_>=(0..count).map(|n|json!({"tabId":id(1000+n),"label":"tab","pinned":false,"groupId":null,"root":panel(6+2*n)})).collect();
-    let snapshot:Snapshot=serde_json::from_value(json!({"protocolVersion":1,"sessionId":id(2),"revision":"12","navigation":{"projects":[], "directories":[], "workspaces":[{"workspaceId":id(4),"terminalContextId":id(4),"projectId":null,"primaryDirectoryId":null,"label":"Workspace"}]},"terminalContexts":[{"terminalContextId":id(4),"groups":[],"tabs":tabs}]})).unwrap();
     write_workbench_response(
         stream,
         &WorkbenchResponse::Snapshot(WorkbenchSnapshotResult {
             protocol_version: ProtocolVersion,
             request_id: request.request_id,
-            outcome: WorkbenchSnapshotOutcome::Available { snapshot },
+            outcome: WorkbenchSnapshotOutcome::Available {
+                snapshot: workbench(count),
+            },
         }),
     )
     .unwrap();
@@ -161,7 +166,7 @@ fn panel_metadata_queries_enforce_exact_batches_binding_fences_and_original_dead
         };
         let server = peer(&fixture, listener, move |mut stream| {
             snapshot(&mut stream, count);
-            super::metadata::empty_agents(&mut stream);
+            super::metadata::no_agents(&mut stream, workbench(count));
             for _ in 0..count {
                 runtime::unavailable(&mut stream);
             }
