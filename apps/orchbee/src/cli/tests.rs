@@ -411,6 +411,7 @@ fn terminal_list_shows_location_handles_and_program_names() {
             position: Vec::new(),
             panel: "@panel:0x3".into(),
             program: None,
+            custom_label: None,
         }),
         title: Some(r"C:\Program Files\PowerShell\7\pwsh.exe".into()),
         ..TerminalListDetails::default()
@@ -479,6 +480,7 @@ fn console_launch_path_names_one_program_in_terminal_and_panel_lists() {
                         position: Vec::new(),
                         panel: "@panel:0x3".into(),
                         program: program.map(Into::into),
+                        custom_label: None,
                     }),
                     title: title.map(Into::into),
                     ..TerminalListDetails::default()

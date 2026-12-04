@@ -323,10 +323,14 @@ fn terminal_list_cells(
         .unwrap_or_else(|| "-".to_owned());
     vec![
         placement.map_or_else(|| fallback_handle.to_owned(), |p| p.handle.clone()),
-        details
-            .title
-            .as_deref()
-            .and_then(|title| display_name(title, locale))
+        placement
+            .and_then(|placement| placement.custom_label.clone())
+            .or_else(|| {
+                details
+                    .title
+                    .as_deref()
+                    .and_then(|title| display_name(title, locale))
+            })
             .or_else(|| {
                 placement
                     .and_then(|placement| placement.program.as_deref())

@@ -847,6 +847,17 @@ The same launch options admit `agentStart`, one canonical provider id from the c
 
 With the negotiated `child-terminal-actions` capability, `panel.create-terminal` accepts an optional non-null `target.agentStart` on its `child` target. It starts the selected Agent as the child shell's first command. The capability also admits a non-null `presentationId` on `panel.close` and `panel.close-if-idle` to close exactly one child. Omission keeps the original Panel scope. An explicit null is invalid. A Client connected to an older Server can still create an ordinary child terminal.
 
+#### Child terminal label
+
+With the negotiated `child-terminal-label` capability, the `child` target of `panel.create-terminal`
+accepts an optional non-null `customLabel`, the name a person chose for the new child terminal. It
+has the `panelCustomLabel` shape, already trimmed, and the Server stores it as the child
+Presentation's `customLabel`, as `panel.rename` stores a Panel's, so it names the child over any
+title its program sets; `label` stays the creation label. An explicit null is invalid. Its cases
+live in the
+[child terminal label corpus](v1/workbench-command-child-terminal-label-conformance-v1.json), which
+both command bindings check, so the sealed command corpus keeps its bytes.
+
 Plugin PanelGet/PanelFound reuse OBWP kinds 45/46 with closed membership facts and no new mutation permission. Rust additionally correlates the response Panel with its request; Panel selectors share the launch-option identifier rules.
 
 Agent sidebar publication adds required nonempty `agentSidebarProfile`, capped at 32 KiB of UTF-8. Agent rows are no longer configurable, so the Server always publishes the fixed profile `{"rows":null,"rows_by_agent":{},"row_gap":0}` and the native Client does not read it; transport bindings still enforce the string and frame budget. Keys, notifications and the Workspace sidebar install atomically; a malformed Workspace sidebar profile retains all previous Client settings. Matched cohorts update together. Public configuration check, failure, Session configuration and catalog documents use version 1.

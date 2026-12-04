@@ -76,6 +76,12 @@
 					"description": "True only for the terminal the command runs in, the one its ORCHBEE_TERMINAL_ID and ORCHBEE_WORKER_ID name; false for every row of a command run outside an Orchbee terminal.",
 					"type": "boolean"
 				},
+				"customLabel": {
+					"description": "The name a person chose for the terminal: a Panel's name for its main terminal, set by panel rename, or a child terminal's, set by panel create-terminal --child --label. Null when it is named automatically.",
+					"type": ["string", "null"],
+					"minLength": 1,
+					"maxLength": 512
+				},
 				"tabLabel": {
 					"description": "The Tab's display label, as orchbee.tab.list reports it.",
 					"type": "string"

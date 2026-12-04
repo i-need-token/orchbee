@@ -224,6 +224,8 @@ const WorkbenchPanelTerminalTargetSchema = z.discriminatedUnion('kind', [
 		.strictObject({
 			kind: z.literal('child'),
 			label: WorkbenchLabelSchema,
+			// The name a person chose, sent only to a Server that lists `child-terminal-label`.
+			customLabel: WorkbenchPanelCustomLabelSchema.optional(),
 			agentStart: WorkbenchAgentStartProviderSchema.optional(),
 		})
 		.readonly(),

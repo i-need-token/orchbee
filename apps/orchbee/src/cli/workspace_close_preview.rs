@@ -188,6 +188,11 @@ fn names(
                 .and_then(|details| details.agent.clone())
                 .or_else(|| {
                     details
+                        .and_then(|details| details.placement.as_ref())
+                        .and_then(|placement| placement.custom_label.clone())
+                })
+                .or_else(|| {
+                    details
                         .and_then(|details| details.title.as_deref())
                         .and_then(|title| display_name(title, locale))
                 })

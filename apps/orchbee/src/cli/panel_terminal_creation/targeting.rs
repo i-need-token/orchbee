@@ -7,8 +7,8 @@ use crate::{
     },
 };
 use orchbee_workbench_protocol::{
-    PanelNode, Snapshot, WorkbenchLabel, WorkbenchPanelId, WorkbenchPanelTerminalTarget,
-    WorkbenchTabId, WorkbenchTerminalContextId,
+    PanelLabelUpdate, PanelNode, Snapshot, WorkbenchLabel, WorkbenchPanelId,
+    WorkbenchPanelTerminalTarget, WorkbenchTabId, WorkbenchTerminalContextId,
 };
 
 pub(super) struct Resolved {
@@ -52,6 +52,12 @@ pub(super) fn resolve(
                         .chain(child_presentations)
                         .map(|member| member.label.as_str()),
                 )
+            }),
+            // A chosen label names the child terminal the way `panel rename` names a Panel.
+            custom_label: command.label.as_ref().and_then(|label| {
+                PanelLabelUpdate::parse(Some(label.as_str()))
+                    .ok()
+                    .and_then(|update| update.custom_label().cloned())
             }),
         }
     } else {

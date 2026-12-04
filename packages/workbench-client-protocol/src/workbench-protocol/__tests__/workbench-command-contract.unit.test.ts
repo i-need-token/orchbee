@@ -127,6 +127,7 @@ describe('Workbench command contract', () => {
 			terminalLimitCorpusText,
 			projectIdentityCorpusText,
 			childTerminalCorpusText,
+			childTerminalLabelCorpusText,
 			machineCorpusText,
 			machineDisconnectedCorpusText,
 			clientViewText,
@@ -173,6 +174,13 @@ describe('Workbench command contract', () => {
 			),
 			readFile(
 				new URL(
+					'../../../../../schemas/workbench/v1/workbench-command-child-terminal-label-conformance-v1.json',
+					import.meta.url,
+				),
+				'utf8',
+			),
+			readFile(
+				new URL(
 					'../../../../../schemas/workbench/v1/workbench-command-machine-conformance-v1.json',
 					import.meta.url,
 				),
@@ -206,6 +214,7 @@ describe('Workbench command contract', () => {
 			terminalLimitCorpusText,
 			projectIdentityCorpusText,
 			childTerminalCorpusText,
+			childTerminalLabelCorpusText,
 			machineCorpusText,
 			machineDisconnectedCorpusText,
 		].map((text) => corpusSchema.parse(JSON.parse(text)));

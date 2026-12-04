@@ -228,6 +228,7 @@ fn maximum_legal_launch_commands_fit_the_intent_bound() {
             panel_id: WorkbenchPanelId::parse("ffffffffffffffffffffffffffffffff").unwrap(),
             target: WorkbenchPanelTerminalTarget::Child {
                 label,
+                custom_label: None,
                 agent_start: None,
             },
             geometry,

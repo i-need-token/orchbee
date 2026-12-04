@@ -344,6 +344,7 @@ fn a_panel_with_another_presentation_keeps_an_exited_shell() {
             panel_id: panel,
             target: WorkbenchPanelTerminalTarget::Child {
                 agent_start: None,
+                custom_label: None,
                 label: WorkbenchLabel::parse("child").unwrap(),
             },
             geometry: WorkbenchTerminalGeometry::new(80, 24, 8, 16).unwrap(),

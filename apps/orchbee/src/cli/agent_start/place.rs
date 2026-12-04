@@ -297,7 +297,11 @@ fn child_action(
         terminal_context_id: context.terminal_context_id.clone(),
         tab_id: tab.tab_id.clone(),
         panel_id: panel.clone(),
-        target: WorkbenchPanelTerminalTarget::Child { label, agent_start },
+        target: WorkbenchPanelTerminalTarget::Child {
+            label,
+            custom_label: None,
+            agent_start,
+        },
         geometry,
         launch: None,
         profile: None,

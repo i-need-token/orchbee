@@ -315,6 +315,9 @@ pub(crate) struct TerminalPlacement {
     /// The bound Presentation's committed or failed-launch program, which the text `TITLE` names
     /// while no title is known, as a Tab does. JSON never reports it as a title.
     pub(crate) program: Option<String>,
+    /// The name a person chose for the terminal, which the text `TITLE` shows before any title its
+    /// program set, as both Clients name it.
+    pub(crate) custom_label: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -2062,6 +2065,7 @@ fn terminal_list_row_json(row: &TerminalRow, details: Option<&TerminalListDetail
     // The projection places every row it lists; only a test document carries a row without one.
     let placement = details.and_then(|details| details.placement.as_ref());
     value["caller"] = json!(details.is_some_and(|details| details.caller));
+    value["customLabel"] = json!(placement.and_then(|placement| placement.custom_label.as_deref()));
     value["tabLabel"] = placement.map_or(Value::Null, |placement| json!(placement.tab_label));
     value["panelPosition"] = placement.map_or(Value::Null, |placement| {
         json!(
@@ -2986,6 +2990,7 @@ fn terminal_list(
     let mut tab_labels = HashMap::new();
     let mut positions = HashMap::new();
     let mut programs = HashMap::new();
+    let mut custom_labels = HashMap::new();
     for context in &snapshot.terminal_contexts {
         for (position, tab) in context.tabs.iter().enumerate() {
             tab_labels.insert(
@@ -3006,6 +3011,13 @@ fn terminal_list(
                         programs.insert(
                             presentation.presentation_id.as_str(),
                             launch_program(presentation),
+                        );
+                        custom_labels.insert(
+                            presentation.presentation_id.as_str(),
+                            presentation
+                                .custom_label
+                                .as_ref()
+                                .map(|label| label.as_str().to_owned()),
                         );
                     }
                 }
@@ -3029,6 +3041,10 @@ fn terminal_list(
                     position: positions[row.panel_id.as_str()].clone(),
                     panel: panel_handles[row.panel_id.as_str()].clone(),
                     program: programs
+                        .get(row.presentation_id.as_str())
+                        .cloned()
+                        .flatten(),
+                    custom_label: custom_labels
                         .get(row.presentation_id.as_str())
                         .cloned()
                         .flatten(),

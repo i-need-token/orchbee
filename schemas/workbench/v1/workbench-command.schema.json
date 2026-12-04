@@ -3749,6 +3749,9 @@
 						},
 						"label": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/label"
+						},
+						"customLabel": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelCustomLabel"
 						}
 					},
 					"required": ["kind", "label"],

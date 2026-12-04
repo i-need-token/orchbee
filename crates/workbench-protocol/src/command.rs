@@ -1137,6 +1137,15 @@ pub enum WorkbenchTabMoveDirection {
 pub enum WorkbenchPanelTerminalTarget {
     Child {
         label: WorkbenchLabel,
+        /// The name a person chose for the new child terminal, stored as `panel.rename` stores a
+        /// Panel's; absent leaves it automatically named. Sent only to a Server that lists
+        /// `child-terminal-label`.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        custom_label: Option<crate::PanelCustomLabel>,
         /// The first command in this new shell, when both peers support child-terminal actions.
         #[serde(
             default,

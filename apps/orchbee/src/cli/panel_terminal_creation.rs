@@ -207,6 +207,23 @@ fn execute(
             )),
         );
     }
+    // A Session that did not list the capability would refuse the chosen name, so a new child
+    // terminal is never named to it.
+    if matches!(
+        &resolved.target,
+        WorkbenchPanelTerminalTarget::Child {
+            custom_label: Some(_),
+            ..
+        }
+    ) && !client.server_serves(orchbee_connection_handshake::CHILD_TERMINAL_LABEL)
+    {
+        return Err(
+            Failure::new(FailureKind::Incompatible).details(super::stage_reason_details(
+                "capability",
+                "child-terminal-label",
+            )),
+        );
+    }
     let request_id = query::request_id()?;
     let action = WorkbenchAction::PanelCreateTerminal {
         terminal_context_id: resolved.context.clone(),

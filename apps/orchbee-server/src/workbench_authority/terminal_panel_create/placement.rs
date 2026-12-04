@@ -102,7 +102,12 @@ impl TerminalPlacement {
             (
                 Self::Child,
                 WorkbenchAction::PanelCreateTerminal {
-                    target: WorkbenchPanelTerminalTarget::Child { label, .. },
+                    target:
+                        WorkbenchPanelTerminalTarget::Child {
+                            label,
+                            custom_label,
+                            ..
+                        },
                     ..
                 },
             ) => {
@@ -117,7 +122,7 @@ impl TerminalPlacement {
                     machine,
                     presentation_id: presentation_id.clone(),
                     label: label.as_str().to_owned(),
-                    custom_label: None,
+                    custom_label: custom_label.clone(),
                     binding: Some(binding),
                     launch_failure: None,
                     agent_not_resumed: None,

@@ -6,8 +6,10 @@
 creates a terminal inside an existing Panel without splitting its geometry.
 Omitted member selection binds the unbound primary; `--presentation` selects an exact unbound
 primary or child in that Panel; `--child` appends a fresh child. A bound target is refused,
-and a Presentation in another Panel is never selected. `--label` is child-only; its default is the
-next numeric member label. Binding an existing member preserves its labels.
+and a Presentation in another Panel is never selected. `--label` is child-only and names the new
+child as `panel rename` names a Panel, so both Clients and `terminal list` show it; a Session that
+does not list `child-terminal-label` refuses it as incompatible before anything is created. Without
+it the child is named automatically. Binding an existing member preserves its labels.
 
 An explicit Panel works without a TUI. An omitted/current Panel uses the validated caller, then
 one Ready Client; `--client` selects that Client and conflicts with an explicit Panel. Targets use

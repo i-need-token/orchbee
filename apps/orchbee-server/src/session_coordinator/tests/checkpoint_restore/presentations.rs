@@ -24,6 +24,7 @@ fn panel_member_creation_dispatches_literal_launch_and_preserves_original_member
             agent_start: Some(
                 orchbee_workbench_protocol::AgentStartSelector::parse("codex").unwrap(),
             ),
+            custom_label: None,
             label: WorkbenchLabel::parse("new child").unwrap(),
         },
         WorkbenchPanelTerminalTarget::Unbound {

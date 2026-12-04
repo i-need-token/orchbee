@@ -158,6 +158,12 @@ pub const PROJECT_IDENTITY: &str = "project-identity";
 /// A child creation may name its first Agent and a Panel close may name just one child.
 pub const CHILD_TERMINAL_ACTIONS: &str = "child-terminal-actions";
 
+/// The `client-server` capability of a Server that keeps the name a child terminal's creation
+/// chose as that child's custom label, as `panel.rename` keeps a Panel's. A Server without it, such
+/// as 0.1.0-beta.27, refuses that member, so a CLI names a new child terminal only to a Server
+/// that lists it.
+pub const CHILD_TERMINAL_LABEL: &str = "child-terminal-label";
+
 /// The `client-server` capability of a Client that reads a Panel holding any number of child
 /// terminals. A Client without it, such as 0.1.0-beta.27, refuses a Panel that holds more than 16,
 /// so a Server shows it only the first 16 of each Panel's child terminals.
@@ -305,6 +311,7 @@ impl ConnectionKind {
                 AGENT_CONFIRMATION,
                 AGENT_INPUT_AREA,
                 CHILD_TERMINAL_ACTIONS,
+                CHILD_TERMINAL_LABEL,
                 COMPATIBILITY_WINDOW,
                 CONFIGURED_COMMAND_SOURCE_EXITED,
                 CURRENT_DIRECTORY_HOME,
@@ -360,6 +367,7 @@ impl ConnectionKind {
                 AGENT_CONFIRMATION,
                 AGENT_INPUT_AREA,
                 CHILD_TERMINAL_ACTIONS,
+                CHILD_TERMINAL_LABEL,
                 COMPATIBILITY_WINDOW,
                 CONFIGURED_COMMAND_SOURCE_EXITED,
                 CURRENT_DIRECTORY_HOME,

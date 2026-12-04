@@ -164,6 +164,7 @@ impl ClientExecutor {
                     panel_id,
                     target: WorkbenchPanelTerminalTarget::Child {
                         label: label.clone(),
+                        custom_label: None,
                         agent_start,
                     },
                     geometry: *geometry,

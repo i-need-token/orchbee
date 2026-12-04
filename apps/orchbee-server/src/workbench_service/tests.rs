@@ -301,6 +301,7 @@ fn panel_terminal_creation_requires_both_grants_and_reaches_the_lifecycle_owner(
             panel_id: WorkbenchPanelId::parse(&format!("{:032x}", 9803)).unwrap(),
             target: WorkbenchPanelTerminalTarget::Child {
                 agent_start: None,
+                custom_label: None,
                 label: WorkbenchLabel::parse("child").unwrap(),
             },
             geometry: WorkbenchTerminalGeometry::new(80, 24, 0, 0).unwrap(),

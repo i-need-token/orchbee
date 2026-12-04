@@ -24,6 +24,7 @@ fn fixture() -> (WorkbenchAuthority, WorkbenchGrant, WorkbenchCommand) {
             panel_id: panel_id.clone(),
             target: WorkbenchPanelTerminalTarget::Child {
                 agent_start: None,
+                custom_label: None,
                 label: WorkbenchLabel::parse("child").unwrap(),
             },
             geometry: WorkbenchTerminalGeometry::new(80, 24, 0, 0).unwrap(),
