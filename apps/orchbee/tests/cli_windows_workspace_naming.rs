@@ -316,7 +316,7 @@ fn create_unnamed(fixture: &Fixture, directory: &str) -> Value {
     created.document["result"]["workspace"]["result"].clone()
 }
 
-/// The terminal bound to the creation result's Panel.
+/// The typed handle of the terminal bound to the creation result's Panel.
 fn terminal_of(fixture: &Fixture, created: &Value) -> String {
     let listed = fixture.run(&["terminal", "list"]);
     listed.document["result"]["terminals"]
@@ -327,8 +327,8 @@ fn terminal_of(fixture: &Fixture, created: &Value) -> String {
                 .find(|terminal| terminal["boundTo"]["panelId"] == created["panelId"])
         })
         .and_then(|terminal| terminal["terminalId"].as_str())
+        .map(session::terminal_handle)
         .unwrap_or_else(|| panic!("{listed}"))
-        .to_owned()
 }
 
 /// Types `cd` into `terminal`'s shell, toward one of the fixture's directories.

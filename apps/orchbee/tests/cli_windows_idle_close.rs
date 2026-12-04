@@ -620,9 +620,14 @@ fn a_program_running_in_the_shell_still_asks_from_every_tab_route() {
     // A background Tab whose shell runs a console program.
     let panel = driver.tab("busy", "second");
     thread::sleep(Duration::from_secs(4));
-    let typed = driver
-        .fixture
-        .run(&["terminal", "send", &panel, "--text", "ping -t 127.0.0.1\r"]);
+    let typed = driver.fixture.run(&[
+        "terminal",
+        "send",
+        "--panel",
+        &panel,
+        "--text",
+        "ping -t 127.0.0.1\r",
+    ]);
     assert_eq!(typed.code, Some(0), "{typed}");
     thread::sleep(Duration::from_secs(3));
     driver.click_close_button("second");

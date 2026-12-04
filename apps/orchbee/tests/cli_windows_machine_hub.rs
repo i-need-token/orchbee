@@ -1403,7 +1403,7 @@ fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() 
     let typed = carried.run(&[
         "terminal",
         "send",
-        &reopened,
+        &session::terminal_handle(&reopened),
         "--text",
         FOLDER_ECHO,
         "--enter",
@@ -1448,7 +1448,7 @@ fn orchbee_in_a_node_terminal_reaches_this_session_and_never_starts_one_on_the_m
         let typed = carried.run(&[
             "terminal",
             "send",
-            &node.terminal,
+            &session::terminal_handle(&node.terminal),
             "--text",
             &format!(
                 "\"{}\" {words} --format=json > \"{}\" 2> \"{}.err\"",
@@ -1468,8 +1468,13 @@ fn orchbee_in_a_node_terminal_reaches_this_session_and_never_starts_one_on_the_m
                 return document;
             }
             if Instant::now() >= deadline {
-                let screen =
-                    carried.run(&["terminal", "read", &node.terminal, "--source", "visible"]);
+                let screen = carried.run(&[
+                    "terminal",
+                    "read",
+                    &session::terminal_handle(&node.terminal),
+                    "--source",
+                    "visible",
+                ]);
                 panic!(
                     "{words}: {:?} {:?} {screen}",
                     fs::read_to_string(&answer),
@@ -1893,7 +1898,7 @@ fn a_node_whose_host_ended_starts_its_terminal_there_again_in_a_fresh_presentati
     let typed = carried.run(&[
         "terminal",
         "send",
-        &reopened,
+        &session::terminal_handle(&reopened),
         "--text",
         FOLDER_ECHO,
         "--enter",
@@ -2160,9 +2165,10 @@ fn kept_output(carried: &Carried) -> Vec<Vec<u8>> {
 /// Waits until `terminal`'s recent output holds the output kept before, `text`, and the divider a
 /// replay draws below it; without the bundled ConPTY the Host pushes both into history.
 fn await_replayed(carried: &Carried, terminal: &str, text: &str) {
+    let terminal = session::terminal_handle(terminal);
     let deadline = Instant::now() + WAIT * 3;
     loop {
-        let read = carried.run(&["terminal", "read", terminal, "--source", "recent"]);
+        let read = carried.run(&["terminal", "read", &terminal, "--source", "recent"]);
         if read.document["result"]["content"]["text"]
             .as_str()
             .and_then(|recent| {
@@ -2196,9 +2202,10 @@ fn presentation_of(carried: &Carried, terminal: &str) -> String {
 
 /// Reads `terminal`'s visible screen until it shows `text`.
 fn await_terminal_text(carried: &Carried, terminal: &str, text: &str) {
+    let terminal = session::terminal_handle(terminal);
     let deadline = Instant::now() + WAIT * 3;
     loop {
-        let read = carried.run(&["terminal", "read", terminal, "--source", "visible"]);
+        let read = carried.run(&["terminal", "read", &terminal, "--source", "visible"]);
         if read.document["result"]["content"]["text"]
             .as_str()
             .is_some_and(|screen| screen.contains(text))

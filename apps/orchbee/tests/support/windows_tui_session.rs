@@ -52,7 +52,7 @@ pub struct Fixture {
     _turn: MutexGuard<'static, ()>,
 }
 
-/// The TUI Client and the terminal of the `host` Session it runs in.
+/// The TUI Client and the typed handle of the `host` Session terminal it runs in.
 pub struct Tui {
     pub client: String,
     pub terminal: String,
@@ -501,8 +501,8 @@ impl Fixture {
                     .find(|terminal| terminal["boundTo"]["panelId"] == panel.as_str())
             })
             .and_then(|terminal| terminal["terminalId"].as_str())
-            .unwrap_or_else(|| panic!("{listed}"))
-            .to_owned();
+            .map(terminal_handle)
+            .unwrap_or_else(|| panic!("{listed}"));
         Tui { client, terminal }
     }
 
@@ -712,6 +712,13 @@ pub fn is_sidebar_row(line: &str, label: &str) -> bool {
         .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
 }
 
+/// `terminal`, a terminal ID as `terminal list` prints it, as the typed handle the CLI accepts.
+/// Terminal input and output commands also take Panel IDs, and terminals and Panels are numbered
+/// separately, so a bare terminal ID that a Panel with another main terminal shares is ambiguous.
+pub fn terminal_handle(terminal: &str) -> String {
+    format!("@terminal:0x{}", terminal.trim_start_matches('0'))
+}
+
 /// A program in the Windows system directory.
 pub fn system_program(name: &str) -> String {
     let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap());
@@ -750,6 +757,7 @@ impl Drop for Fixture {
                         .iter()
                         .take(8)
                         .filter_map(|entry| entry["terminalId"].as_str())
+                        .map(terminal_handle)
                     {
                         eprintln!(
                             "Failed TUI screen: {}",
@@ -758,7 +766,7 @@ impl Drop for Fixture {
                                 "read",
                                 "--session",
                                 "host",
-                                terminal,
+                                &terminal,
                                 "--source",
                                 "visible",
                                 "--ansi"

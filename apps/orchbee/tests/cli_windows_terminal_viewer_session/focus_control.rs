@@ -93,15 +93,16 @@ fn five_clients_transfer_input_and_resize_and_the_size_stays_when_the_controller
         .as_str()
         .unwrap();
     let listed = fixture.run(&["terminal", "list"]);
-    let terminal = listed.document["result"]["terminals"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|entry| entry["boundTo"]["panelId"] == panel)
-        .unwrap()["terminalId"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let terminal = session::terminal_handle(
+        listed.document["result"]["terminals"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["boundTo"]["panelId"] == panel)
+            .unwrap()["terminalId"]
+            .as_str()
+            .unwrap(),
+    );
     let mut clients = Vec::new();
     let mut controls: Vec<Control> = Vec::new();
     let mut geometries = Vec::new();

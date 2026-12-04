@@ -797,7 +797,7 @@ fn echoing_ticker(fixture: &Fixture) -> String {
 }
 
 /// Opens a Workspace labeled `label` in the default Session running `script` through cmd, and
-/// returns its terminal and its Panel.
+/// returns its terminal's typed handle and its Panel.
 fn open_script(fixture: &Fixture, label: &str, script: &str) -> (String, String) {
     let shell = system_program("cmd.exe");
     let work = fixture.path("work");
@@ -835,8 +835,8 @@ fn open_script(fixture: &Fixture, label: &str, script: &str) -> (String, String)
                 .find(|terminal| terminal["boundTo"]["panelId"] == panel.as_str())
         })
         .and_then(|terminal| terminal["terminalId"].as_str())
-        .unwrap_or_else(|| panic!("{listed}"))
-        .to_owned();
+        .map(session::terminal_handle)
+        .unwrap_or_else(|| panic!("{listed}"));
     (terminal, panel)
 }
 

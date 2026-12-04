@@ -136,7 +136,7 @@ fn root_file(fixture: &Fixture, name: &str, text: &str) -> String {
 }
 
 /// Opens the only Workspace of the default Session, running `script` through cmd, and returns its
-/// terminal.
+/// terminal's typed handle.
 fn ticker_terminal(fixture: &Fixture, script: &str) -> String {
     let shell = system_program("cmd.exe");
     let work = fixture.path("work");
@@ -174,8 +174,8 @@ fn ticker_terminal(fixture: &Fixture, script: &str) -> String {
                 .find(|terminal| terminal["boundTo"]["panelId"] == panel.as_str())
         })
         .and_then(|terminal| terminal["terminalId"].as_str())
+        .map(session::terminal_handle)
         .unwrap_or_else(|| panic!("{listed}"))
-        .to_owned()
 }
 
 /// The default Session's serving Worker, by process ID, as `status server` lists it.

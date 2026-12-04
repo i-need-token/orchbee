@@ -942,7 +942,7 @@ fn assert_same_new_project(fixture: &Fixture, source: &str, other: &str) {
     );
 }
 
-/// The terminal of the first Panel of a Workspace the fixture created.
+/// The typed handle of the terminal of the first Panel of a Workspace the fixture created.
 fn terminal_of(fixture: &Fixture, created: &Value) -> String {
     let listed = fixture.run(&["terminal", "list"]);
     listed.document["result"]["terminals"]
@@ -953,14 +953,8 @@ fn terminal_of(fixture: &Fixture, created: &Value) -> String {
                 .find(|terminal| terminal["boundTo"]["panelId"] == created["panelId"])
         })
         .and_then(|terminal| terminal["terminalId"].as_str())
-        .map(handle)
+        .map(session::terminal_handle)
         .unwrap_or_else(|| panic!("{listed}"))
-}
-
-/// `terminal` as a typed handle. Terminal input and output commands also take Panel IDs, so a bare ID
-/// that a Panel with another main terminal shares is ambiguous.
-fn handle(terminal: &str) -> String {
-    format!("@terminal:0x{}", terminal.trim_start_matches('0'))
 }
 
 /// Runs `command` in `terminal`'s shell.
@@ -1006,7 +1000,7 @@ fn stands_in(fixture: &Fixture, workspace: &str, directory: &str) {
                         .find(|terminal| terminal["boundTo"]["terminalContextId"] == context)
                 })
                 .and_then(|terminal| terminal["terminalId"].as_str())
-                .map(handle);
+                .map(session::terminal_handle);
             let screen = terminal.map_or_else(
                 || listed.to_string(),
                 |terminal| {

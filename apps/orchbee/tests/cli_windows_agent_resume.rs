@@ -539,10 +539,7 @@ impl Witness {
             .filter_map(|terminal| {
                 Some((
                     terminal["boundTo"]["panelId"].as_str()?.to_owned(),
-                    format!(
-                        "@terminal:0x{}",
-                        terminal["terminalId"].as_str()?.trim_start_matches('0')
-                    ),
+                    session::terminal_handle(terminal["terminalId"].as_str()?),
                 ))
             })
             .collect()

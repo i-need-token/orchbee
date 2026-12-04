@@ -392,10 +392,9 @@ impl Witness {
 
 /// The typed handle the CLI accepts for a listed terminal.
 fn handle(terminal: &Value) -> Option<String> {
-    Some(format!(
-        "@terminal:0x{}",
-        terminal["terminalId"].as_str()?.trim_start_matches('0')
-    ))
+    terminal["terminalId"]
+        .as_str()
+        .map(session::terminal_handle)
 }
 
 /// A cmd prompt: a drive path ending in `>`.

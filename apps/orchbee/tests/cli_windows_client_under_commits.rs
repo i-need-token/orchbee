@@ -482,7 +482,8 @@ fn divider(lines: &[String]) -> Option<(usize, usize)> {
     })
 }
 
-/// The selected Panel's terminal in the observed Session and the last line it shows.
+/// The typed handle of the selected Panel's terminal in the observed Session and the last line it
+/// shows.
 fn prompt(fixture: &Fixture, tui: &Tui) -> (String, String) {
     let panel = selection(fixture, tui)["panelId"].clone();
     let listed = fixture.run(&["terminal", "list"]);
@@ -494,8 +495,8 @@ fn prompt(fixture: &Fixture, tui: &Tui) -> (String, String) {
                 .find(|terminal| terminal["boundTo"]["panelId"] == panel)
         })
         .and_then(|terminal| terminal["terminalId"].as_str())
-        .unwrap_or_else(|| panic!("{listed}"))
-        .to_owned();
+        .map(session::terminal_handle)
+        .unwrap_or_else(|| panic!("{listed}"));
     let read = fixture.run(&["terminal", "read", &terminal]);
     assert_eq!(read.code, Some(0), "{read}");
     let last = read.document["result"]["content"]["text"]
