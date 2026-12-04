@@ -552,12 +552,15 @@ fn run(
             control.filter(|control| delivered_operation.as_ref() != Some(&control.operation_id));
         let delivery = if let Some(control) = control {
             delivered_operation = Some(control.operation_id.clone());
+            // Every control whose preparation checks its target against the Workbench, as a Panel
+            // or terminal focus does, reads it here once.
             let workbench_snapshot = if matches!(
                 control.intent,
                 ClientViewIntent::CommandPopupOpen { .. }
                     | ClientViewIntent::PopupOpen { .. }
                     | ClientViewIntent::Overlay { .. }
                     | ClientViewIntent::Panel { .. }
+                    | ClientViewIntent::TerminalFocus { .. }
                     | ClientViewIntent::Selections { .. }
                     | ClientViewIntent::Presentation { .. }
                     | ClientViewIntent::Viewports { .. }

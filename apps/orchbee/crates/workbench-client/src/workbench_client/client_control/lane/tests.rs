@@ -186,13 +186,27 @@ fn closing_during_the_one_workbench_snapshot_read_wakes_and_joins_without_delive
             .unwrap()["document"]
             .clone()
     };
-    for intent in ["layout", "panel"] {
+    let terminal_focus: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../../../../schemas/workbench/v1/workbench-client-view-terminal-focus-conformance-v1.json"
+    ))
+    .unwrap();
+    for intent in ["layout", "panel", "terminal-focus"] {
         let mut reply = document("synchronized");
-        if intent == "layout" {
-            reply["outcome"]["control"]["intent"] =
-                document("submit-layout")["action"]["command"]["intent"].clone();
-        } else {
-            assert_eq!(reply["outcome"]["control"]["intent"]["kind"], "panel");
+        match intent {
+            "layout" => {
+                reply["outcome"]["control"]["intent"] =
+                    document("submit-layout")["action"]["command"]["intent"].clone();
+            }
+            "terminal-focus" => {
+                reply["outcome"]["control"]["intent"] = terminal_focus["valid"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|case| case["name"] == "submit-terminal-focus-child")
+                    .unwrap()["document"]["action"]["command"]["intent"]
+                    .clone();
+            }
+            _ => assert_eq!(reply["outcome"]["control"]["intent"]["kind"], "panel"),
         }
         let reply = parse_workbench_response(&serde_json::to_vec(&reply).unwrap()).unwrap();
         let (reached_tx, reached_rx) = mpsc::sync_channel(1);
