@@ -236,6 +236,12 @@ impl super::CliText {
             (Locale::ZhCn, CommandPath::TerminalClear) => super::terminal_clear::HELP_ZH,
             (Locale::EnUs, CommandPath::TerminalClose) => super::terminal::HELP_TERMINAL_CLOSE_EN,
             (Locale::ZhCn, CommandPath::TerminalClose) => super::terminal::HELP_TERMINAL_CLOSE_ZH,
+            (Locale::EnUs, CommandPath::TerminalFocus) => {
+                super::client_control::HELP_TERMINAL_FOCUS_EN
+            }
+            (Locale::ZhCn, CommandPath::TerminalFocus) => {
+                super::client_control::HELP_TERMINAL_FOCUS_ZH
+            }
 
             (Locale::EnUs, CommandPath::TerminalWaitOutput) => super::terminal::HELP_TERMINAL_WAIT_OUTPUT_EN,
             (Locale::ZhCn, CommandPath::TerminalWaitOutput) => super::terminal::HELP_TERMINAL_WAIT_OUTPUT_ZH,

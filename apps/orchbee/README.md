@@ -724,7 +724,7 @@ Windows CLI Panel/Tab/Workspace Close captures and settles every bound primary a
 ## Client navigation
 
 [Windows Client view control](docs/windows-client-control.md) owns `client list/get/status`,
-`workspace focus`, `tab focus`, `panel focus` and `panel maximize`. Navigation targets one current
+`workspace focus`, `tab focus`, `panel focus`, `terminal focus` and `panel maximize`. Navigation targets one current
 TUI via `--client` or unambiguous validated caller context. No operating-system window activation is
 added.
 

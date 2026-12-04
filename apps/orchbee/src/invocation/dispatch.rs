@@ -46,7 +46,7 @@ pub(super) fn resolve_words(
         ["lent", ..] => lent::parse(words, options, envelope),
         ["client", ..]
         | ["layout", ..]
-        | ["agent", "focus", ..]
+        | ["agent" | "terminal", "focus", ..]
         | ["workspace" | "tab", "focus", ..]
         | [
             "panel",

@@ -46,6 +46,8 @@ pub(crate) enum ClientNavigationTarget {
     Workspace(Target),
     Tab(Target),
     Panel(Option<Target>),
+    /// One exact terminal of a Panel: its main terminal, or a child terminal its drawer shows.
+    Terminal(Target),
     FocusDirection {
         target: Option<Target>,
         direction: ClientPanelDirection,
@@ -108,6 +110,33 @@ pub(super) fn parse(
             navigation(
                 ClientNavigationTarget::Agent(super::agent_selector(
                     rest, options, context, envelope,
+                )?),
+                options,
+                context,
+                envelope,
+            )?
+        }
+        ["terminal", "focus", rest @ ..] => {
+            let context = UsageContext::Path("terminal focus");
+            check_scope(options, context, envelope)?;
+            let value = match rest {
+                [] => return Err(missing_required(context, "<terminal>", envelope)),
+                [value] => value,
+                [_, extra, ..] => {
+                    return Err(usage_with(
+                        UsageReason::UnexpectedArgument {
+                            context,
+                            value: (*extra).into(),
+                        },
+                        envelope,
+                    ));
+                }
+            };
+            navigation(
+                ClientNavigationTarget::Terminal(target(
+                    (*value).into(),
+                    Resource::Terminal,
+                    envelope,
                 )?),
                 options,
                 context,

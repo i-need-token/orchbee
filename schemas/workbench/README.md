@@ -575,6 +575,14 @@ Payloads are bounded to 12 KiB within the existing frame limits, including owner
 The Windows owner reserves memory, permits read-only history observation while Busy and
 preserves mutation gates. Queries never acquire viewers or request history/acknowledgement.
 
+`terminal-focus` names one Panel member by exact context, Tab, Panel and nonzero `presentationId`
+on ordinary frames 25/26. Applied requires a Ready view of that Panel; whether the Panel holds that
+Presentation is the Client's to check, and its absence answers `target-unavailable`. Its cases live in
+[a corpus of their own](v1/workbench-client-view-terminal-focus-conformance-v1.json), which the Rust,
+TypeScript and JSON Schema witnesses read beside the shared one, so the sealed corpus keeps its
+bytes. Only a Client whose `client-server` offer lists `terminal-focus` decodes it; the Server
+settles one for any other Client as `rejected: unsupported` at Submit, before delivery.
+
 ## Client layout observations
 
 The Client view contract additionally owns `layout` intents and `layout-read` completions/status. OBWP kinds 27/28 use a dedicated 1 MiB pre-allocation ceiling; kinds 25/26 keep 16 KiB/64 KiB limits. Payloads preserve required nullable focus and geometry, canonical Panel/split identities, finite ratios, source availability and four recomputed neighbors. Rust and TypeScript independently enforce bounds, references, actual cell containment and exact request/view correspondence against the extended shared corpus. The [Windows layout owner](../../apps/orchbee/docs/windows-client-layout.md) defines geometry, memory reservations and read-only behavior.

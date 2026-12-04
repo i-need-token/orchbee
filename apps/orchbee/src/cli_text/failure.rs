@@ -818,6 +818,15 @@ impl super::CliText {
                 }
                 .to_owned();
             }
+            Some("terminal-focus") => {
+                return match self.locale {
+                    Locale::EnUs => {
+                        "The running Session was started by an earlier Orchbee and cannot focus one exact terminal.\n"
+                    }
+                    Locale::ZhCn => "正在运行的会话由较早的 Orchbee 启动，无法聚焦到指定的终端。\n",
+                }
+                .to_owned();
+            }
             Some("machine-placement") => {
                 return match self.locale {
                     Locale::EnUs => {

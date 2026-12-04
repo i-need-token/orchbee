@@ -110,7 +110,8 @@ impl WorkbenchClientUi {
         self.command_notice
             .set(notice.map(|notice| (notice, until)));
     }
-    /// Canonical membership is checked before any Panel mode cancellation.
+    /// Canonical membership, down to the exact terminal a terminal focus names, is checked before
+    /// any Panel mode cancellation.
     pub(in crate::workbench_client) fn validate_panel_focus(
         &self,
         command: &ClientViewControl,
@@ -119,13 +120,20 @@ impl WorkbenchClientUi {
         use crate::workbench_projection::{
             project_native_context_tabs, project_preferred_workspace,
         };
-        let ClientViewIntent::Panel {
-            terminal_context_id,
-            tab_id,
-            panel_id,
-        } = &command.intent
-        else {
-            return Err(Reason::Unsupported);
+        let (terminal_context_id, tab_id, panel_id, presentation_id) = match &command.intent {
+            ClientViewIntent::Panel {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+            } => (terminal_context_id, tab_id, panel_id, None),
+            ClientViewIntent::TerminalFocus {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                presentation_id,
+            } => (terminal_context_id, tab_id, panel_id, Some(presentation_id)),
+            // Only Panel and terminal focus name a canonical Panel to check first.
+            _ => return Err(Reason::Unsupported),
         };
         let state = self.state.as_ref().ok_or(Reason::ProjectionUnavailable)?;
         if snapshot.session_id != *state.cache().session_id()
@@ -148,7 +156,10 @@ impl WorkbenchClientUi {
             .tab_index(tab_id)
             .and_then(|index| candidate.tabs().get(index))
             .ok_or(Reason::TargetUnavailable)?;
-        tab.panel_index(panel_id).ok_or(Reason::TargetUnavailable)?;
+        let panel = tab.panel_by_id(panel_id).ok_or(Reason::TargetUnavailable)?;
+        if presentation_id.is_some_and(|id| panel.presentation_index(id).is_none()) {
+            return Err(Reason::TargetUnavailable);
+        }
         Ok(())
     }
 
@@ -265,11 +276,28 @@ impl WorkbenchClientUi {
             }
             ClientViewIntent::Tab { tab_id, .. }
             | ClientViewIntent::Panel { tab_id, .. }
-            | ClientViewIntent::AgentFocus { tab_id, .. } => tab_id,
+            | ClientViewIntent::AgentFocus { tab_id, .. }
+            | ClientViewIntent::TerminalFocus { tab_id, .. } => tab_id,
             // This handler implements its own ClientView intent subset; other intents belong to their feature handlers.
             _ => return Err(Reason::Unsupported),
         };
         let state = self.state.as_ref().ok_or(Reason::ProjectionUnavailable)?;
+        if let ClientViewIntent::TerminalFocus {
+            panel_id,
+            presentation_id,
+            ..
+        } = &command.intent
+            && state
+                .cache()
+                .tab_index(tab_id)
+                .and_then(|index| state.cache().tabs().get(index))
+                .and_then(|tab| tab.panel_by_id(panel_id))
+                .is_none_or(|panel| {
+                    state.selected_presentation(panel).presentation_id() != presentation_id
+                })
+        {
+            return Err(Reason::StaleView);
+        }
         let tab = state
             .cache()
             .tab_index(tab_id)
@@ -437,6 +465,12 @@ impl WorkbenchClientUi {
                 panel_id,
                 presentation_id,
                 ..
+            }
+            | ClientViewIntent::TerminalFocus {
+                tab_id,
+                panel_id,
+                presentation_id,
+                ..
             } = &command.intent
             {
                 let Some(state) = self.state.as_ref() else {
@@ -502,6 +536,12 @@ impl WorkbenchClientUi {
                 panel_id,
             }
             | ClientViewIntent::AgentFocus {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                ..
+            }
+            | ClientViewIntent::TerminalFocus {
                 terminal_context_id,
                 tab_id,
                 panel_id,

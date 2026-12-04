@@ -27,14 +27,19 @@ const corpusSchema = z.strictObject({
 
 describe('ephemeral Client view and acknowledged control', () => {
 	it('shares strict documents and semantic failures with the independent Rust binding', async () => {
-		const corpus = corpusSchema.parse(
-			JSON.parse(
-				await readFile(
-					new URL(
-						'../../../../../schemas/workbench/v1/workbench-client-view-conformance-v1.json',
-						import.meta.url,
+		// A capability's cases live in a corpus of their own, so the sealed one keeps its bytes.
+		const corpora = await Promise.all(
+			[
+				'workbench-client-view-conformance-v1.json',
+				'workbench-client-view-terminal-focus-conformance-v1.json',
+			].map(async (name) =>
+				corpusSchema.parse(
+					JSON.parse(
+						await readFile(
+							new URL(`../../../../../schemas/workbench/v1/${name}`, import.meta.url),
+							'utf8',
+						),
 					),
-					'utf8',
 				),
 			),
 		);
@@ -68,24 +73,26 @@ describe('ephemeral Client view and acknowledged control', () => {
 		);
 		for (const dependency of dependencies) ajv.addSchema(dependency);
 		const validate = ajv.compile(schema);
-		for (const test of corpus.valid) {
-			const binding =
-				test.direction === 'request' ? WorkbenchRequestSchema : WorkbenchResponseSchema;
-			expect([test.name, binding.safeParse(test.document).success]).toEqual([test.name, true]);
-			expect([test.name, validate(test.document)]).toEqual([test.name, true]);
-		}
-		for (const test of corpus.invalid) {
-			const binding =
-				test.direction === 'request' ? WorkbenchRequestSchema : WorkbenchResponseSchema;
-			expect([test.name, binding.safeParse(test.document).success]).toEqual([test.name, false]);
-		}
-		for (const test of corpus.invalid.filter((entry) => entry.boundary === 'schema')) {
-			expect([test.name, validate(test.document)]).toEqual([test.name, false]);
-		}
-		for (const test of corpus.validJson) {
-			const binding =
-				test.direction === 'request' ? WorkbenchRequestSchema : WorkbenchResponseSchema;
-			expect(binding.parse(JSON.parse(test.json))).toEqual(test.canonical);
+		for (const corpus of corpora) {
+			for (const test of corpus.valid) {
+				const binding =
+					test.direction === 'request' ? WorkbenchRequestSchema : WorkbenchResponseSchema;
+				expect([test.name, binding.safeParse(test.document).success]).toEqual([test.name, true]);
+				expect([test.name, validate(test.document)]).toEqual([test.name, true]);
+			}
+			for (const test of corpus.invalid) {
+				const binding =
+					test.direction === 'request' ? WorkbenchRequestSchema : WorkbenchResponseSchema;
+				expect([test.name, binding.safeParse(test.document).success]).toEqual([test.name, false]);
+			}
+			for (const test of corpus.invalid.filter((entry) => entry.boundary === 'schema')) {
+				expect([test.name, validate(test.document)]).toEqual([test.name, false]);
+			}
+			for (const test of corpus.validJson) {
+				const binding =
+					test.direction === 'request' ? WorkbenchRequestSchema : WorkbenchResponseSchema;
+				expect(binding.parse(JSON.parse(test.json))).toEqual(test.canonical);
+			}
 		}
 	});
 });

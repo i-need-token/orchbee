@@ -7,7 +7,7 @@ use orchbee_connection_handshake::{
     AGENT_COMPLETION_ACKNOWLEDGE, AGENT_CONFIRMATION, AGENT_INPUT_AREA, CHILD_TERMINAL_ACTIONS,
     COMPATIBILITY_WINDOW, CONFIGURED_COMMAND_SOURCE_EXITED, CapabilitySet, FILES, FILES_EDIT,
     FILES_HISTORY, FILES_SEARCH, MACHINE_DISCONNECTED, MACHINE_PLACEMENT, MACHINE_RELEASE,
-    PROJECT_IDENTITY, PROMPT_GATED_INPUT, RECONNECT, STREAM_OUTCOME_UNKNOWN,
+    PROJECT_IDENTITY, PROMPT_GATED_INPUT, RECONNECT, STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS,
     TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
     UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_IDLE,
 };
@@ -74,6 +74,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // The connection reads it itself: without it, an intent that fails after it ran ends the
     // connection instead of closing its own stream as unknown.
     (STREAM_OUTCOME_UNKNOWN, &[]),
+    // The Server reads it itself: without it, a command line's focus on one exact terminal is
+    // refused as unsupported instead of reaching this TUI.
+    (TERMINAL_FOCUS, &[]),
     // The Server reads it itself: without it, a create past the terminal limit is refused as
     // server-busy instead of asking to close some terminals.
     (TERMINAL_LIMIT_REACHED, &[]),

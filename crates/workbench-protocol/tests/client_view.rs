@@ -16,7 +16,17 @@ fn corpus() -> Value {
 
 #[test]
 fn shared_client_view_corpus_has_matching_typed_json_and_frame_results() {
-    let corpus = corpus();
+    // A capability's cases live in a corpus of their own, so the sealed one keeps its bytes.
+    let terminal_focus: Value = serde_json::from_str(include_str!(
+        "../../../schemas/workbench/v1/workbench-client-view-terminal-focus-conformance-v1.json"
+    ))
+    .unwrap();
+    for corpus in [corpus(), terminal_focus] {
+        client_view_corpus_holds(&corpus);
+    }
+}
+
+fn client_view_corpus_holds(corpus: &Value) {
     for (group, accepted) in [("valid", true), ("invalid", false)] {
         for case in corpus[group].as_array().unwrap() {
             let encoded = serde_json::to_vec(&case["document"]).unwrap();

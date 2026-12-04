@@ -28,6 +28,10 @@ pub(crate) struct GraphicsInfo {
 struct PublishedView {
     record: ClientViewRecord,
     graphics: Option<orchbee_workbench_protocol::PaneGraphicsClientObservation>,
+    /// Whether the Client's handshake answer listed `terminal-focus`. One without it, such as
+    /// 0.1.0-beta.27, cannot decode that control, so the registry refuses one as unsupported
+    /// instead of delivering it.
+    terminal_focus: bool,
 }
 impl PublishedView {
     fn observe(&self, _now: Instant) -> ClientViewRecord {
@@ -238,9 +242,13 @@ impl ClientViewRegistry {
             emit(Kind::LayoutUpdated);
         }
     }
+    /// Runs `action` for connection `generation`, whose Client decodes a `terminal-focus` control
+    /// when `terminal_focus` says its handshake answer listed it; only a view it synchronizes reads
+    /// that.
     pub(crate) fn execute(
         &mut self,
         generation: NonZeroU64,
+        terminal_focus: bool,
         action: ClientViewAction,
         now: Instant,
     ) -> ClientViewOutcome {
@@ -256,7 +264,13 @@ impl ClientViewRegistry {
                 else {
                     return unavailable(ClientViewUnavailable::SequenceExhausted);
                 };
-                self.synchronize(client_id, heartbeat, view_revision, *view, completion, now)
+                let view = Synchronized {
+                    heartbeat,
+                    view_revision,
+                    view: *view,
+                    terminal_focus,
+                };
+                self.synchronize(client_id, view, completion, now)
             }
             ClientViewAction::List {} => ClientViewOutcome::Listed {
                 clients: self
@@ -352,10 +366,10 @@ impl ClientViewRegistry {
                 ClientViewOutcome::Conflict {}
             };
         }
-        let Some(client) = self
+        let Some((client, terminal_focus)) = self
             .clients
             .get(&command.client_id)
-            .map(|client| client.observe(now))
+            .map(|client| (client.observe(now), client.terminal_focus))
         else {
             return unavailable(ClientViewUnavailable::ClientUnavailable);
         };
@@ -383,7 +397,11 @@ impl ClientViewRegistry {
         {
             return unavailable(ClientViewUnavailable::ReceiptCapacity);
         }
-        let reason = if client.availability != ClientViewAvailability::Current
+        let reason = if matches!(command.intent, ClientViewIntent::TerminalFocus { .. })
+            && !terminal_focus
+        {
+            Some(ClientViewControlReason::Unsupported)
+        } else if client.availability != ClientViewAvailability::Current
             || client.view_revision != command.expected_view_revision
         {
             Some(ClientViewControlReason::StaleView)
@@ -421,12 +439,16 @@ impl ClientViewRegistry {
     fn synchronize(
         &mut self,
         client_id: WorkbenchClientId,
-        heartbeat: ClientViewSequence,
-        view_revision: ClientViewSequence,
-        view: ClientViewObservation,
+        synchronized: Synchronized,
         completion: Option<ClientViewCompletion>,
         now: Instant,
     ) -> ClientViewOutcome {
+        let Synchronized {
+            heartbeat,
+            view_revision,
+            view,
+            terminal_focus,
+        } = synchronized;
         if view.validate().is_err() {
             return ClientViewOutcome::Conflict {};
         }
@@ -572,6 +594,7 @@ impl ClientViewRegistry {
                 .get(&client_id)
                 .filter(|previous| previous.record.heartbeat == heartbeat)
                 .and_then(|previous| previous.graphics.clone()),
+            terminal_focus,
         };
         let client = published.observe(now);
         let previous = self
@@ -616,6 +639,14 @@ impl ClientViewRegistry {
             control,
         }
     }
+}
+
+/// One view a Client synchronizes, with what its connection decodes.
+struct Synchronized {
+    heartbeat: ClientViewSequence,
+    view_revision: ClientViewSequence,
+    view: ClientViewObservation,
+    terminal_focus: bool,
 }
 
 fn unavailable(reason: ClientViewUnavailable) -> ClientViewOutcome {

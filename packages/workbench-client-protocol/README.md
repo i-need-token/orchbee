@@ -249,7 +249,7 @@ pending and live/history states remain distinct; primary binding, request member
 view constraints are checked before accepting a receipt. Snapshots are bounded to 12 KiB within the
 existing Client control frames.
 
-`workbench-client-view-contract.ts` independently binds the [Client view contract](../../schemas/workbench/README.md#ephemeral-client-view-control) with strict Zod shapes and semantic checks. The [shared corpus](../../schemas/workbench/v1/workbench-client-view-conformance-v1.json) is also consumed by Rust and JSON Schema witnesses. It does not place Client-local selection in canonical Workbench snapshots or expose a Desktop CLI command.
+`workbench-client-view-contract.ts` independently binds the [Client view contract](../../schemas/workbench/README.md#ephemeral-client-view-control) with strict Zod shapes and semantic checks. The [shared corpus](../../schemas/workbench/v1/workbench-client-view-conformance-v1.json) and the [terminal focus corpus](../../schemas/workbench/v1/workbench-client-view-terminal-focus-conformance-v1.json) are also consumed by Rust and JSON Schema witnesses. It does not place Client-local selection in canonical Workbench snapshots or expose a Desktop CLI command.
 
 `workbench-client-layout-contract.ts` validates bounded cell rectangles, nullable visibility/focus,
 unique split/slot/Panel identities, finite ratios, physical containment and independently recomputed

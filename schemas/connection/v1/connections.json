@@ -21,6 +21,7 @@
 				{ "name": "prompt-gated-input", "addedIn": "0.1.0" },
 				{ "name": "reconnect", "addedIn": "0.1.0-beta.23" },
 				{ "name": "stream-outcome-unknown", "addedIn": "0.1.0-beta.14" },
+				{ "name": "terminal-focus", "addedIn": "0.1.0-beta.28" },
 				{ "name": "terminal-limit-reached", "addedIn": "0.1.0-beta.20" },
 				{ "name": "terminal-runtime", "addedIn": "0.1.0-beta.14" },
 				{ "name": "terminal-runtime-machines", "addedIn": "0.1.0-beta.27" },
@@ -341,6 +342,9 @@
 		{
 			"path": "schemas/workbench/v1/workbench-client-view-conformance-v1.json",
 			"sha256": "69d31d923b077ab66f285610266a01869fa122c46b2a02e4fa4e3d264c103a93"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-client-view-terminal-focus-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-command-child-terminal-actions-conformance-v1.json"

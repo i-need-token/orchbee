@@ -132,7 +132,7 @@ impl super::CliText {
             CommandPath::TerminalGet => &[Argument::Terminal],
             CommandPath::TerminalRead => &[Argument::TerminalOrPanel],
             CommandPath::TerminalClear => &[Argument::Terminal],
-            CommandPath::TerminalClose => &[Argument::Terminal],
+            CommandPath::TerminalClose | CommandPath::TerminalFocus => &[Argument::Terminal],
             CommandPath::TerminalSetMachine => &[Argument::Terminal],
             CommandPath::TerminalWaitOutput => &[Argument::TerminalOrPanel],
             CommandPath::TerminalSend => &[Argument::TerminalOrPanel],

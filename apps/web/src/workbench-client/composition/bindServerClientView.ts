@@ -1,5 +1,6 @@
 import {
 	readWorkbenchClientSelection,
+	readWorkbenchShownPresentationId,
 	resolveActiveTerminalPresentationId,
 	showWorkbenchClientTarget,
 	type WorkbenchClientTarget,
@@ -38,9 +39,9 @@ export interface BoundServerClientView {
 
 /**
  * Reports what this window shows to the Server and shows what the CLI asks of it, so that a Workspace,
- * Tab or Panel focus and a zoom reach the window as they reach the TUI. The window reports itself ready
- * throughout and answers a control once the change is drawn: after React commits what the runtime now
- * holds. Returns null when the connection holds no lane for the view.
+ * Tab, Panel or terminal focus and a zoom reach the window as they reach the TUI. The window reports
+ * itself ready throughout and answers a control once the change is drawn: after React commits what
+ * the runtime now holds. Returns null when the connection holds no lane for the view.
  */
 export function bindServerClientView({
 	connection,
@@ -91,7 +92,10 @@ export function bindServerClientView({
 		let target = navigationTarget(intent);
 		if (target === null) return failed('unsupported');
 		const focusInput =
-			intent.kind === 'context' || intent.kind === 'tab' || intent.kind === 'panel'
+			intent.kind === 'context' ||
+			intent.kind === 'tab' ||
+			intent.kind === 'panel' ||
+			intent.kind === 'terminal-focus'
 				? runtime.claimTerminalInputFocus()
 				: undefined;
 		const minimum = BigInt(minimumWorkbenchRevision);
@@ -119,7 +123,14 @@ export function bindServerClientView({
 			}
 		}
 		const view = sample();
-		if (!disposed && view !== null && observed(target, minimum, view, outcome)) {
+		if (
+			!disposed &&
+			view !== null &&
+			observed(target, minimum, view, outcome) &&
+			(target.kind !== 'panel' ||
+				target.presentationId === undefined ||
+				readWorkbenchShownPresentationId(runtime, target) === target.presentationId)
+		) {
 			const presentationId = resolveActiveTerminalPresentationId(runtime);
 			if (presentationId !== null) focusInput?.(presentationId);
 			return { outcome, view };
@@ -175,6 +186,14 @@ function navigationTarget(intent: ServerClientViewControl['intent']): WorkbenchC
 				tabId: intent.tabId,
 				terminalContextId: intent.terminalContextId,
 				zoomed: intent.kind === 'zoom' ? intent.enabled : undefined,
+			};
+		case 'terminal-focus':
+			return {
+				kind: 'panel',
+				panelId: intent.panelId,
+				presentationId: intent.presentationId,
+				tabId: intent.tabId,
+				terminalContextId: intent.terminalContextId,
 			};
 		default:
 			return null;

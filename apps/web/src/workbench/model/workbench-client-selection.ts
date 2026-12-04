@@ -1,7 +1,10 @@
+import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
+
 import {
 	collectPanelLeaves,
 	findPanel,
 	getDisplayedTerminal,
+	type PanelLeaf,
 	type PanelWorkspaceEvent,
 	type TabPanelWorkspace,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
@@ -29,6 +32,11 @@ export type WorkbenchClientTarget =
 	| {
 			readonly kind: 'panel';
 			readonly panelId: string;
+			/**
+			 * The terminal the Panel shows afterwards: its main terminal, or a child terminal its drawer
+			 * then shows. Absent, the Panel keeps showing what it showed.
+			 */
+			readonly presentationId?: TerminalPresentationId | undefined;
 			readonly tabId: string;
 			readonly terminalContextId: string;
 			/** Whether the Panel fills its Tab afterwards; absent, a zoomed Tab stays zoomed on it. */
@@ -103,10 +111,12 @@ export function showWorkbenchClientTarget(
 	if (target.kind !== 'context') {
 		const tabs = context.tabModel.getSnapshot();
 		const tab = panelTab(context, target.tabId);
+		const panel =
+			tab === null || target.kind !== 'panel' ? null : findPanel(tab.root, target.panelId);
 		if (
 			tab === null ||
 			!tabs.tabs.some(({ id }) => id === target.tabId) ||
-			(target.kind === 'panel' && findPanel(tab.root, target.panelId) === null)
+			(target.kind === 'panel' && (panel === null || !holdsTerminal(panel, target.presentationId)))
 		) {
 			return UNAVAILABLE;
 		}
@@ -114,10 +124,11 @@ export function showWorkbenchClientTarget(
 			context.tabModel.selectTab(target.tabId);
 			changed = true;
 		}
-		if (target.kind === 'panel') {
-			const event = panelFocusEvent(tab, target);
-			if (event !== null) {
-				changed = context.panelWorkspaceStore.transition(event).outcome === 'applied' || changed;
+		if (target.kind === 'panel' && panel !== null) {
+			for (const event of [panelFocusEvent(tab, target), terminalShownEvent(panel, target)]) {
+				if (event !== null) {
+					changed = context.panelWorkspaceStore.transition(event).outcome === 'applied' || changed;
+				}
 			}
 		}
 	}
@@ -145,6 +156,35 @@ function panelFocusEvent(
 		return { panelId, tabId, type: 'panel-revealed' };
 	}
 	return tab.focusedPanelId === panelId ? null : { panelId, tabId, type: 'panel-focused' };
+}
+
+/**
+ * Whether the Panel holds the terminal a target names, as its main terminal or a child; a target
+ * that names none asks for no terminal.
+ */
+function holdsTerminal(
+	panel: PanelLeaf,
+	presentationId: TerminalPresentationId | undefined,
+): boolean {
+	return (
+		presentationId === undefined ||
+		panel.primaryPresentation.presentationId === presentationId ||
+		panel.childPresentations.some((terminal) => terminal.presentationId === presentationId)
+	);
+}
+
+/**
+ * The change that shows the terminal the target names in its Panel, if it names one: the main
+ * terminal closes the Panel's drawer, and a child terminal opens it on that child.
+ */
+function terminalShownEvent(
+	panel: PanelLeaf,
+	{ panelId, presentationId, tabId }: Extract<WorkbenchClientTarget, { readonly kind: 'panel' }>,
+): PanelWorkspaceEvent | null {
+	if (presentationId === undefined) return null;
+	return presentationId === panel.primaryPresentation.presentationId
+		? { panelId, tabId, type: 'primary-terminal-shown' }
+		: { childPresentationId: presentationId, panelId, tabId, type: 'child-terminal-activated' };
 }
 
 function panelTab(context: WorkbenchTerminalContext, tabId: string): TabPanelWorkspace | null {

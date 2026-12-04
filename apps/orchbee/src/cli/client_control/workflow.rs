@@ -140,6 +140,19 @@ fn observe(
     }
     let (mut client, _, snapshot) = query::snapshot_session_until(deadline)?;
     answer.session_id = Some(snapshot.session_id.clone());
+    // A Session that did not list the capability shows no exact terminal, so none is sent to it.
+    if matches!(
+        command,
+        ClientCommand::Navigate {
+            target: ClientNavigationTarget::Terminal(_),
+            ..
+        }
+    ) && !client.server_serves(orchbee_connection_handshake::TERMINAL_FOCUS)
+    {
+        return Err(Failure::new(FailureKind::Incompatible).details(
+            crate::cli_outcome::stage_reason_details("capability", "terminal-focus"),
+        ));
+    }
     if interrupted(answer, signals, deadline)? {
         return Ok(());
     }

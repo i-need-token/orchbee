@@ -448,6 +448,10 @@ impl super::CliText {
             HelpTopic::Command(CommandPath::TerminalClose) => {
                 ("Close one child terminal alone.", "单独关闭一个子终端。")
             }
+            HelpTopic::Command(CommandPath::TerminalFocus) => (
+                "Show one terminal of a panel in a client and focus it.",
+                "在客户端中显示面板里的一个终端并聚焦它。",
+            ),
             HelpTopic::Command(CommandPath::TerminalWaitOutput) => (
                 "Wait for output matching text or a pattern.",
                 "等待终端输出匹配文字或模式。",

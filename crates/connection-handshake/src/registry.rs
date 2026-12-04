@@ -145,6 +145,13 @@ pub const CHILD_TERMINAL_ACTIONS: &str = "child-terminal-actions";
 /// so a Server shows it only the first 16 of each Panel's child terminals.
 pub const UNBOUNDED_CHILD_TERMINALS: &str = "unbounded-child-terminals";
 
+/// The `client-server` capability of a Client that shows one exact terminal of a Panel when a
+/// `terminal-focus` control asks: the Panel's main terminal, or a child terminal its drawer then
+/// shows. A Client without it, such as 0.1.0-beta.27, refuses that control's kind, so its Server
+/// refuses such a control as unsupported instead of delivering it; a CLI sends one only to a Server
+/// that lists it.
+pub const TERMINAL_FOCUS: &str = "terminal-focus";
+
 /// The `client-server` capability of a Client that copes with its Server being replaced, by coming
 /// back on its own or by ending with its lost-connection outcome. A Server restart waits while a
 /// connected Client lacks it, and a held Server refuses such a Client's connection as stopping, so
@@ -293,6 +300,7 @@ impl ConnectionKind {
                 PROMPT_GATED_INPUT,
                 RECONNECT,
                 STREAM_OUTCOME_UNKNOWN,
+                TERMINAL_FOCUS,
                 TERMINAL_LIMIT_REACHED,
                 TERMINAL_RUNTIME,
                 TERMINAL_RUNTIME_MACHINES,
@@ -344,6 +352,7 @@ impl ConnectionKind {
                 PROMPT_GATED_INPUT,
                 RECONNECT,
                 STREAM_OUTCOME_UNKNOWN,
+                TERMINAL_FOCUS,
                 TERMINAL_LIMIT_REACHED,
                 TERMINAL_RUNTIME,
                 TERMINAL_RUNTIME_MACHINES,

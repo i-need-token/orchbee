@@ -9,7 +9,7 @@ fn replay(tape: &[u8]) -> Result<(), String> {
     let mut live = [true; 2];
     let mut samples = [sample(), sample()];
     for generation in 1..=2 {
-        registry.execute(owner(generation), sample(), now);
+        registry.execute(owner(generation), true, sample(), now);
     }
     let mut delivered = BTreeSet::new();
     for (index, encoded) in tape.iter().copied().enumerate() {
@@ -72,7 +72,7 @@ fn replay(tape: &[u8]) -> Result<(), String> {
             _ => None,
         };
         if let Some(action) = action {
-            let outcome = registry.execute(owner(target), action, now);
+            let outcome = registry.execute(owner(target), true, action, now);
             if let ClientViewOutcome::Synchronized {
                 client,
                 control: Some(command),

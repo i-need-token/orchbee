@@ -238,6 +238,13 @@ const ClientViewIntentSchema = z.discriminatedUnion('kind', [
 		})
 		.readonly(),
 	z
+		.strictObject({
+			kind: z.literal('terminal-focus'),
+			...panelTarget,
+			presentationId: TerminalPresentationIdSchema,
+		})
+		.readonly(),
+	z
 		.strictObject({ kind: z.literal('terminal-agent-attention'), bindings: physicalBindings })
 		.readonly(),
 	z.strictObject({ kind: z.literal('presentation'), panelId: WorkbenchPanelIdSchema }).readonly(),
@@ -745,6 +752,7 @@ const ClientViewOperationSchema = z
 		}
 		const observed =
 			(intent.kind !== 'agent-focus' || view.phase === 'ready') &&
+			(intent.kind !== 'terminal-focus' || view.phase === 'ready') &&
 			BigInt(view.workbenchRevision) >= BigInt(command.minimumWorkbenchRevision) &&
 			view.phase !== 'starting' &&
 			view.phase !== 'busy' &&

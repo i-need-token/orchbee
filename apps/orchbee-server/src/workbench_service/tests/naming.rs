@@ -26,6 +26,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         runtime_machines: true,
         runtime_stops: true,
         unbounded_children: true,
+        terminal_focus: true,
     };
     for (reason, named, older) in [
         (

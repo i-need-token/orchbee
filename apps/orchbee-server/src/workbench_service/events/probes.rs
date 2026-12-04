@@ -502,6 +502,7 @@ fn viewport(
     let now = Instant::now();
     let ClientViewOutcome::Found { client } = clients.execute(
         connection.generation,
+        connection.named.terminal_focus,
         ClientViewAction::Get {
             client_id: client_id.clone(),
         },
@@ -524,6 +525,7 @@ fn viewport(
     if let Some(command) = pending.as_ref() {
         let result = clients.execute(
             connection.generation,
+            connection.named.terminal_focus,
             ClientViewAction::Read {
                 operation_id: command.operation_id.clone(),
             },
@@ -598,6 +600,7 @@ fn viewport(
     };
     let ClientViewOutcome::Operation { operation } = clients.execute(
         connection.generation,
+        connection.named.terminal_focus,
         ClientViewAction::Submit {
             command: Box::new(command.clone()),
         },

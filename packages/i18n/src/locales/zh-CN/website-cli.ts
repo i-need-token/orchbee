@@ -57,7 +57,7 @@ export const zhCNWebsiteCliMessages = {
 		'<code>orchbee machine add</code> 保存一台能通过 SSH 连上的电脑。<code>--machine</code> 在那里打开工作区、标签页或终端，<code>set-machine</code> 更换各层运行的机器，<code>machine list</code> 显示每台电脑的空闲资源。',
 	'website.cli.highlight.childTerminals.title': '用句柄操作子终端',
 	'website.cli.highlight.childTerminals.body':
-		'<code>orchbee panel create-terminal --child</code> 在面板中打开一个子终端。它有自己的句柄，例如 <code>@terminal:0x2</code>，Agent 可以向它发送提示词、读取它的输出，或用 <code>orchbee terminal close</code> 单独关闭它。',
+		'<code>orchbee panel create-terminal --child</code> 在面板中打开一个子终端。它有自己的句柄，例如 <code>@terminal:0x2</code>，Agent 可以向它发送提示词、读取它的输出、用 <code>orchbee terminal focus</code> 把它显示到眼前，或用 <code>orchbee terminal close</code> 单独关闭它。',
 	'website.cli.highlight.sessions.title': '互不相干的会话',
 	'website.cli.highlight.sessions.body':
 		'<code>orchbee session create</code> 新建一个会话，有自己的设置和机器；<code>--session</code> 让任意命令作用于它。',

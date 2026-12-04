@@ -113,6 +113,7 @@ commands! {
     TerminalRead => ["terminal", "read"], 1, TerminalOrPanel, Portable, true, true, false;
     TerminalClear => ["terminal", "clear"], 1, Operand, Portable, true, true, false;
     TerminalClose => ["terminal", "close"], 1, Operand, Portable, true, true, false;
+    TerminalFocus => ["terminal", "focus"], 1, Operand, Portable, true, true, false;
     TerminalSetMachine => ["terminal", "set-machine"], 1, Operand, Portable, true, false, false;
     TerminalWaitOutput => ["terminal", "wait-output"], 1, TerminalOrPanel, Portable, true, true, false;
     TerminalSend => ["terminal", "send"], 1, TerminalOrPanel, Portable, true, true, false;

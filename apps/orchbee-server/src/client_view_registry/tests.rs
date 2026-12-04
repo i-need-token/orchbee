@@ -169,7 +169,7 @@ fn execute(
     action: ClientViewAction,
     now: Instant,
 ) -> ClientViewOutcome {
-    let outcome = registry.execute(owner(session), action, now);
+    let outcome = registry.execute(owner(session), true, action, now);
     WorkbenchClientViewResult {
         protocol_version: ProtocolVersion,
         request_id: operation_id(1000),
@@ -368,6 +368,68 @@ fn agent_focus_can_be_delivered_while_busy_but_still_owns_the_single_effect_slot
         };
         assert_eq!(control, Some(Box::new(focus)));
     }
+}
+
+/// A Client without `terminal-focus`, such as a 0.1.0-beta.27 one, cannot decode that control, so
+/// it is refused as unsupported and never delivered; a Client that lists it is sent one.
+#[test]
+fn terminal_focus_reaches_only_a_client_that_decodes_it() {
+    let now = Instant::now();
+    let mut registry = ClientViewRegistry::default();
+    execute(&mut registry, 1, sample(), now);
+    registry.execute(owner(2), false, sample(), now);
+    let focus = |id, target| {
+        let mut focus = command(id, target);
+        let ClientViewIntent::Panel {
+            terminal_context_id,
+            tab_id,
+            panel_id,
+        } = focus.intent
+        else {
+            panic!()
+        };
+        focus.intent = ClientViewIntent::TerminalFocus {
+            terminal_context_id,
+            tab_id,
+            panel_id,
+            presentation_id: orchbee_workbench_protocol::TerminalPresentationId::parse(
+                &"3".repeat(32),
+            )
+            .unwrap(),
+        };
+        focus
+    };
+    let submit = |registry: &mut ClientViewRegistry, command: ClientViewControl| {
+        status(execute(
+            registry,
+            20,
+            ClientViewAction::Submit {
+                command: Box::new(command),
+            },
+            now,
+        ))
+    };
+    assert_eq!(
+        submit(&mut registry, focus(992, 2)),
+        ClientViewControlStatus::Rejected {
+            reason: ClientViewControlReason::Unsupported
+        }
+    );
+    let ClientViewOutcome::Synchronized { control, .. } =
+        registry.execute(owner(2), false, sample(), now)
+    else {
+        panic!()
+    };
+    assert_eq!(control, None);
+    assert_eq!(
+        submit(&mut registry, focus(993, 1)),
+        ClientViewControlStatus::Queued {}
+    );
+    let ClientViewOutcome::Synchronized { control, .. } = execute(&mut registry, 1, sample(), now)
+    else {
+        panic!()
+    };
+    assert_eq!(control, Some(Box::new(focus(993, 1))));
 }
 
 #[test]

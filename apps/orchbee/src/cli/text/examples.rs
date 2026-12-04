@@ -127,6 +127,7 @@ pub(super) fn arguments(path: CommandPath) -> &'static [&'static str] {
         CommandPath::TerminalRead => &["@terminal:0xabcd", "--source", "recent", "--lines", "40"],
         CommandPath::TerminalClear => &["@terminal:0xabcd"],
         CommandPath::TerminalClose => &["@terminal:0xabcd", "--confirm"],
+        CommandPath::TerminalFocus => &["@terminal:0xabcd"],
         CommandPath::TerminalWaitOutput => {
             &["@terminal:0xabcd", "--match", "ready", "--timeout", "30000"]
         }

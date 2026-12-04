@@ -1422,6 +1422,7 @@ impl WorkbenchClientConnection<'_> {
                 } else if let Ok(mut registry) = self.service.client_views.lock() {
                     let outcome = registry.execute(
                         self.generation,
+                        self.named.terminal_focus,
                         request.action,
                         std::time::Instant::now(),
                     );
@@ -1435,7 +1436,12 @@ impl WorkbenchClientConnection<'_> {
                     }
                 }
             } else if let Ok(mut registry) = self.service.client_views.lock() {
-                registry.execute(self.generation, request.action, std::time::Instant::now())
+                registry.execute(
+                    self.generation,
+                    self.named.terminal_focus,
+                    request.action,
+                    std::time::Instant::now(),
+                )
             } else {
                 ClientViewOutcome::Unavailable {
                     reason: ClientViewUnavailable::ServerBusy,
@@ -1474,8 +1480,8 @@ impl Drop for WorkbenchClientConnection<'_> {
 }
 
 /// What a Client can decode only when its handshake answer lists the capability of the same name:
-/// two `unavailable` reasons, a terminal runtime's machines and stops, and a Panel's child
-/// terminals past the first 16.
+/// two `unavailable` reasons, a terminal runtime's machines and stops, a Panel's child terminals
+/// past the first 16, and a control that focuses one exact terminal.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Naming {
     /// `terminal-limit-reached`: the Session already holds its bound of terminals.
@@ -1490,6 +1496,8 @@ pub(crate) struct Naming {
     pub(crate) runtime_stops: bool,
     /// `unbounded-child-terminals`: every child terminal of a Panel, however many it holds.
     pub(crate) unbounded_children: bool,
+    /// `terminal-focus`: a Client view control that shows one exact terminal of a Panel.
+    pub(crate) terminal_focus: bool,
 }
 
 /// The most child terminals of one Panel that a Client without `unbounded-child-terminals`, such as

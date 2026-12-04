@@ -82,6 +82,7 @@ impl Execution {
                         | ClientViewIntent::Tab { .. }
                         | ClientViewIntent::Panel { .. }
                         | ClientViewIntent::AgentFocus { .. }
+                        | ClientViewIntent::TerminalFocus { .. }
                 ) =>
             {
                 Some(target)
@@ -118,7 +119,9 @@ impl Execution {
             Self::Navigation { target, progress }
                 if matches!(
                     target.intent,
-                    ClientViewIntent::AgentFocus { .. } | ClientViewIntent::Panel { .. }
+                    ClientViewIntent::AgentFocus { .. }
+                        | ClientViewIntent::Panel { .. }
+                        | ClientViewIntent::TerminalFocus { .. }
                 ) =>
             {
                 if let Err(reason) = native.agent_focus_source(target) {
@@ -705,7 +708,10 @@ fn prepare_control(
     native
         .agent_focus_source(command)
         .map_err(|reason| Box::new(ClientViewCompletionOutcome::Rejected { reason }))?;
-    if matches!(command.intent, ClientViewIntent::Panel { .. }) {
+    if matches!(
+        command.intent,
+        ClientViewIntent::Panel { .. } | ClientViewIntent::TerminalFocus { .. }
+    ) {
         snapshot
             .ok_or(Reason::ProjectionUnavailable)
             .and_then(|snapshot| native.validate_panel_focus(command, snapshot))

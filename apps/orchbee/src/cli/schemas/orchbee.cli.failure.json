@@ -571,7 +571,12 @@
 					"const": "capability"
 				},
 				"reason": {
-					"enum": ["child-terminal-actions", "machine-placement", "project-identity"]
+					"enum": [
+						"child-terminal-actions",
+						"machine-placement",
+						"project-identity",
+						"terminal-focus"
+					]
 				}
 			}
 		},

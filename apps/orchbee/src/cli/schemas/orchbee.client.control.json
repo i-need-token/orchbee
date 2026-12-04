@@ -560,6 +560,28 @@
 					"type": "object",
 					"properties": {
 						"kind": {
+							"const": "terminal-focus"
+						},
+						"terminalContextId": {
+							"$ref": "#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "#/$defs/panelId"
+						},
+						"presentationId": {
+							"$ref": "#/$defs/physicalIdentity"
+						}
+					},
+					"required": ["kind", "terminalContextId", "tabId", "panelId", "presentationId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
 							"const": "presentation"
 						},
 						"panelId": {

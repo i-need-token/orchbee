@@ -144,6 +144,15 @@ pub enum ClientViewIntent {
         presentation_id: crate::TerminalPresentationId,
         target: orchbee_agent_observation_protocol::AgentNameTarget,
     },
+    /// Show one Panel and, in it, one exact terminal, which takes the keyboard: the Panel's main
+    /// terminal, or a child terminal its drawer then shows. Only a Client whose handshake lists
+    /// `terminal-focus` is sent one.
+    TerminalFocus {
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        presentation_id: crate::TerminalPresentationId,
+    },
     Presentation {
         panel_id: WorkbenchPanelId,
     },
@@ -231,7 +240,8 @@ impl ClientViewIntent {
             _ => None,
         }
     }
-    /// Panel and Agent focus own a cancellable-mode preflight in the Client, remaining effects.
+    /// Panel, terminal and Agent focus own a cancellable-mode preflight in the Client, remaining
+    /// effects.
     #[must_use]
     pub fn blocked_by_busy_phase(&self, phase: ClientViewPhase) -> bool {
         !self.is_passive_read()
@@ -240,6 +250,7 @@ impl ClientViewIntent {
                 ClientViewPhase::Busy => !matches!(
                     self,
                     Self::AgentFocus { .. }
+                        | Self::TerminalFocus { .. }
                         | Self::Panel { .. }
                         | Self::FocusDirection { .. }
                         | Self::PopupClose {}
@@ -349,9 +360,14 @@ impl ClientViewIntent {
                 .as_ref()
                 .is_some_and(|selection| selection.panel_count > 1)
     }
+    /// Whether `view` shows this intent's target. A Client's view names its Panel, not the terminal
+    /// the Panel shows, so terminal focus is observed by its Panel, as Agent focus is, and the
+    /// Client owns showing the terminal before it answers.
     #[must_use]
     pub fn is_observed(&self, view: &ClientViewObservation, minimum: WorkbenchRevision) -> bool {
-        if matches!(self, Self::AgentFocus { .. }) && view.phase != ClientViewPhase::Ready {
+        if matches!(self, Self::AgentFocus { .. } | Self::TerminalFocus { .. })
+            && view.phase != ClientViewPhase::Ready
+        {
             return false;
         }
         if view.workbench_revision.value() < minimum.value()
@@ -395,6 +411,12 @@ impl ClientViewIntent {
                 panel_id,
             }
             | Self::AgentFocus {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                ..
+            }
+            | Self::TerminalFocus {
                 terminal_context_id,
                 tab_id,
                 panel_id,

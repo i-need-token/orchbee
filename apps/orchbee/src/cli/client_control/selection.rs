@@ -5,7 +5,8 @@ use crate::{
 };
 use orchbee_workbench_protocol::{
     ClientViewAvailability, ClientViewIntent, ClientViewPhase, ClientViewRecord, Snapshot,
-    WorkbenchClientId,
+    TerminalPresentationId, WorkbenchClientId, WorkbenchPanelId, WorkbenchTabId,
+    WorkbenchTerminalContextId,
 };
 use serde_json::{Map, json};
 
@@ -181,6 +182,18 @@ pub(in crate::cli) fn intent(
             )?;
             Ok(ClientViewIntent::Context {
                 terminal_context_id: workspace.terminal_context_id.clone(),
+            })
+        }
+        ClientNavigationTarget::Terminal(target) => {
+            let row = results::terminal_select(snapshot, target)?;
+            let invalid = |_| Failure::new(FailureKind::ProtocolInvalid);
+            Ok(ClientViewIntent::TerminalFocus {
+                terminal_context_id: WorkbenchTerminalContextId::parse(&row.terminal_context_id)
+                    .map_err(invalid)?,
+                tab_id: WorkbenchTabId::parse(&row.tab_id).map_err(invalid)?,
+                panel_id: WorkbenchPanelId::parse(&row.panel_id).map_err(invalid)?,
+                presentation_id: TerminalPresentationId::parse(&row.presentation_id)
+                    .map_err(invalid)?,
             })
         }
         ClientNavigationTarget::Tab(target) => {
