@@ -17,9 +17,13 @@ export const zhCNDesktopWindowMessages = {
 	'desktop.window.dataFolderRefused': 'Orchbee 无法打开其数据文件夹',
 	'desktop.window.dataFolderUnreadable':
 		'Orchbee 无法读取 {record}，因此不会打开 {root}。请恢复该文件，或将文件夹移走后重新开始。',
+	'desktop.window.dataFolderVariableInvalid':
+		'{variable} 没有指向绝对路径的文件夹，因此 Orchbee 没有数据文件夹。请将它设为绝对路径，然后重新启动 Orchbee。',
 	'desktop.window.placementNewer':
 		'窗口位置由更新版本的 Orchbee 保存，因此此版本不会更改它。窗口会以默认大小打开，不会记住你上次放置的位置。',
 	'desktop.window.placementNotUpdated':
 		'Orchbee 无法从早期版本更新窗口位置，已保持其原样。窗口会以默认大小打开，不会记住你上次放置的位置。',
 	'desktop.window.recordNoticeClose': '关闭',
+	'desktop.window.startFailed': '请重新启动 Orchbee。如果仍无法启动，请重新安装。',
+	'desktop.window.startFailedTitle': 'Orchbee 无法启动',
 } as const satisfies Readonly<Record<DesktopWindowMessageId, string>>;

@@ -1,27 +1,12 @@
 import { spawnSync } from 'node:child_process';
 
-import { type DesktopPathRefusal, interpretPathRefusal } from '../server-connection';
+import { interpretPathRefusal } from '../server-connection';
+import { DesktopFolderNotCreated } from './data-root-failures';
 
 // Cross-runtime contract: the bundled Client's hidden helper, permanent under this name.
 const CREATE_WINDOW_FOLDER_HELPER = '--create-window-folder';
 /** Creating a few folders takes moments; this only bounds a Client that stopped answering. */
 const HELPER_DEADLINE_MILLISECONDS = 20_000;
-
-/**
- * The bundled Client did not create the data root and Desktop's folder, so nothing in the root was
- * written by Main. `refusal` names the item the Client refused, when it named one.
- */
-export class DesktopFolderNotCreated extends Error {
-	readonly refusal: DesktopPathRefusal | undefined;
-	readonly root: string;
-
-	constructor(root: string, refusal: DesktopPathRefusal | undefined) {
-		super('The bundled Client did not create the Desktop folder.');
-		this.name = 'DesktopFolderNotCreated';
-		this.refusal = refusal;
-		this.root = root;
-	}
-}
 
 export interface DesktopFolderHelper {
 	/** Main's environment, so the Client derives the same data root. */

@@ -18,8 +18,10 @@ earlier locations, or automatic deletion.
 | Release              | `<home>/.orchbee`               |
 
 `ORCHBEE_HOME` in Main's environment replaces the profile's folder, as it does for the native
-runtime; a relative value fails startup instead of falling back. Desktop keeps its own files under
-`internal/`:
+runtime. `<home>` is the variable the bundled Client reads, `USERPROFILE` on Windows and `HOME`
+elsewhere, never Electron's home folder, which ignores `USERPROFILE`; search for `data-root-home`
+before changing either side. A relative or missing value fails startup with a dialog that names the
+variable instead of falling back. Desktop keeps its own files under `internal/`:
 
 | Path                                 | Contents                                                        |
 | ------------------------------------ | --------------------------------------------------------------- |
@@ -82,9 +84,10 @@ localized refusal in an error dialog, and nothing in the root is read, created, 
 `internal/desktop/` is missing, Main then has its bundled Client create the data root, `internal/`,
 and `internal/desktop/` by running `orchbee --create-window-folder`, so they follow the one rule
 every Orchbee folder follows and the Session never meets a folder of Main's making that it would
-refuse. Main creates none of the three itself, even when the Client fails. A refusal stops startup
-with an error dialog that names the folder and the rule it breaks in the words the TUI and CLI use;
-any other failure stops it with a dialog saying the data folder could not be set up. When the
+refuse. Main creates none of the three itself, even when the Client fails or reports success while
+`internal/desktop/` is still missing. A refusal stops startup with an error dialog that names the
+folder and the rule it breaks in the words the TUI and CLI use; any other failure stops it with a
+dialog saying the data folder could not be set up. When the
 record is absent Main writes `{"layout":1,"newestVersion":"<version>"}`
 exclusively; when its own version takes Semantic Versioning precedence over `newestVersion`, it
 replaces the record with that entry raised and every other entry kept. The native writers apply

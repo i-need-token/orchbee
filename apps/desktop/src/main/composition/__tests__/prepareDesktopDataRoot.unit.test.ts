@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -8,6 +16,7 @@ import {
 	createDesktopDevelopmentScope,
 	resolveDesktopDistributionProfile,
 } from '../../../distribution';
+import { DesktopDataRootUnresolved, DesktopFolderNotCreated } from '../data-root-failures';
 import { DesktopDataRootRefusal } from '../data-root-version-record';
 import { prepareDesktopDataRoot } from '../prepareDesktopDataRoot';
 
@@ -30,7 +39,7 @@ describe('prepareDesktopDataRoot', () => {
 	it('uses the fixed hidden root for release Desktop and keeps its own state internal', () => {
 		const root = prepareWithoutFileSystem({
 			distribution: resolveDesktopDistributionProfile('release'),
-			homeDirectory: '/Users/person',
+			environment: { HOME: '/Users/person' },
 			platform: 'darwin',
 		});
 		expect(root.path).toBe('/Users/person/.orchbee');
@@ -40,27 +49,53 @@ describe('prepareDesktopDataRoot', () => {
 		}
 	});
 
+	it('takes home from the variable the bundled Client reads, and refuses without one', () => {
+		const prepare = (environment: Readonly<Record<string, string>>, platform: NodeJS.Platform) =>
+			prepareWithoutFileSystem({
+				distribution: resolveDesktopDistributionProfile('release'),
+				environment,
+				platform,
+			});
+		// Electron's home folder ignores USERPROFILE, which names the Client's home on Windows.
+		expect(prepare({ HOME: 'D:\\other', USERPROFILE: 'C:\\Users\\person' }, 'win32').path).toBe(
+			'c:\\Users\\person\\.orchbee',
+		);
+		expect(prepare({ HOME: '/Users/person', USERPROFILE: '/other' }, 'darwin').path).toBe(
+			'/Users/person/.orchbee',
+		);
+		for (const environment of [
+			{ HOME: 'C:\\Users\\person' },
+			{ USERPROFILE: '' },
+			{ USERPROFILE: 'Users\\person' },
+		]) {
+			expect(() => prepare(environment, 'win32')).toThrow(
+				new DesktopDataRootUnresolved('USERPROFILE'),
+			);
+		}
+	});
+
 	it('takes the root from ORCHBEE_HOME only when it names an absolute folder', () => {
 		const prepare = (homeOverride: string) =>
 			prepareWithoutFileSystem({
 				distribution: developmentDistribution('/source/orchbee'),
-				homeDirectory: '/Users/person',
-				homeOverride,
+				environment: { HOME: '/Users/person', ORCHBEE_HOME: homeOverride },
 				platform: 'darwin',
 			});
 		expect(prepare('/Volumes/data/orchbee').path).toBe('/Volumes/data/orchbee');
-		expect(() => prepare('relative/orchbee')).toThrow('ORCHBEE_HOME');
+		expect(() => prepare('relative/orchbee')).toThrow(
+			new DesktopDataRootUnresolved('ORCHBEE_HOME'),
+		);
 	});
 
 	it('derives a stable development root from the canonical checkout path', () => {
 		const first = prepareWithoutFileSystem({
 			distribution: developmentDistribution('/source/orchbee-worktrees/feature'),
-			homeDirectory: '/Users/person',
+			environment: { HOME: '/Users/person' },
 			platform: 'darwin',
 		});
 		const second = prepareWithoutFileSystem({
 			distribution: developmentDistribution('/source/orchbee-worktrees/feature'),
-			homeDirectory: '/Users/person',
+			environment: { HOME: '/Users/person' },
 			platform: 'darwin',
 		});
 		expect(first).toEqual(second);
@@ -70,7 +105,7 @@ describe('prepareDesktopDataRoot', () => {
 		const resolve = (sourceRoot: string) =>
 			prepareWithoutFileSystem({
 				distribution: developmentDistribution(sourceRoot),
-				homeDirectory: '/Users/person',
+				environment: { HOME: '/Users/person' },
 				platform: 'darwin',
 			});
 		expect(resolve('/source/one').path).not.toBe(resolve('/source/two').path);
@@ -81,8 +116,7 @@ describe('prepareDesktopDataRoot', () => {
 		const input = {
 			applicationVersion: '1.2.3',
 			distribution: developmentDistribution(realpathSync.native(home), process.platform),
-			homeDirectory: home,
-			homeOverride: undefined,
+			environment: { HOME: home, USERPROFILE: home },
 			platform: process.platform,
 		} as const;
 		const first = prepareDesktopDataRoot(input, createFolders);
@@ -99,8 +133,7 @@ describe('prepareDesktopDataRoot', () => {
 		const input = {
 			applicationVersion: '1.2.3',
 			distribution: developmentDistribution(realpathSync.native(home), process.platform),
-			homeDirectory: home,
-			homeOverride: undefined,
+			environment: { HOME: home, USERPROFILE: home },
 			platform: process.platform,
 		} as const;
 		const root = prepareDesktopDataRoot(input, createFolders);
@@ -119,6 +152,22 @@ describe('prepareDesktopDataRoot', () => {
 			expect(() => prepareDesktopDataRoot(input, createFolders)).toThrow(DesktopDataRootRefusal);
 			expect(readFileSync(record, 'utf8')).toBe(text);
 		}
+	});
+
+	it('refuses a root the bundled Client did not create, writing nothing in it', () => {
+		const home = temporaryDirectory();
+		const elsewhere = temporaryDirectory();
+		const input = {
+			applicationVersion: '1.2.3',
+			distribution: developmentDistribution(realpathSync.native(home), process.platform),
+			environment: { HOME: home, USERPROFILE: home },
+			platform: process.platform,
+		} as const;
+		// A Client that read another home succeeds without creating this root.
+		expect(() => prepareDesktopDataRoot(input, () => createFolders(elsewhere))).toThrow(
+			DesktopFolderNotCreated,
+		);
+		expect(readdirSync(home)).toEqual([]);
 	});
 
 	it('rejects a development marker for another checkout', () => {
@@ -146,30 +195,34 @@ describe('prepareDesktopDataRoot', () => {
 				{
 					applicationVersion: '1.2.3',
 					distribution: developmentDistribution(home, process.platform),
-					homeDirectory: home,
-					homeOverride: undefined,
+					environment: { HOME: home, USERPROFILE: home },
 					platform: process.platform,
 				},
 				vi.fn(),
 				dependencies,
 			),
-		).toThrow('belongs to another source checkout');
+		).toThrow(
+			expect.objectContaining({
+				cause: expect.objectContaining({
+					message: expect.stringContaining('belongs to another source checkout'),
+				}),
+				name: 'DesktopDataRootNotPrepared',
+			}),
+		);
 	});
 });
 
 function prepareWithoutFileSystem(
-	input: Omit<
-		Parameters<typeof prepareDesktopDataRoot>[0],
-		'applicationVersion' | 'homeOverride'
-	> & {
-		readonly homeOverride?: string;
-	},
+	input: Omit<Parameters<typeof prepareDesktopDataRoot>[0], 'applicationVersion'>,
 ): ReturnType<typeof prepareDesktopDataRoot> {
+	let created = false;
 	return prepareDesktopDataRoot(
-		{ applicationVersion: '1.2.3', homeOverride: undefined, ...input },
-		() => undefined,
+		{ applicationVersion: '1.2.3', ...input },
+		() => {
+			created = true;
+		},
 		{
-			exists: () => false,
+			exists: () => created,
 			readFile: (filePath) => {
 				if (filePath.endsWith('version.json')) throw missingFile();
 				throw new Error('Unexpected marker read.');

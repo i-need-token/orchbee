@@ -75,7 +75,12 @@ import {
 } from '../window-update';
 import { DesktopMachinesProcess, machineEnvironment } from '../remote-machines';
 import { DesktopSessionsProcess } from '../session-switcher';
-import { createDesktopFolder, DesktopFolderNotCreated } from './desktop-folder';
+import { createDesktopFolder } from './createDesktopFolder';
+import {
+	DesktopDataRootNotPrepared,
+	DesktopDataRootUnresolved,
+	DesktopFolderNotCreated,
+} from './data-root-failures';
 import { DesktopDataRootRefusal } from './data-root-version-record';
 import { DesktopServerClientApplication } from './DesktopServerClientApplication';
 import { isPackagedDesktop } from './isPackagedDesktop';
@@ -100,6 +105,8 @@ const PACKAGED_COHORT_DIRECTORY = 'cohort';
 const PACKAGED_RENDERER_DIRECTORY = 'dist';
 const PACKAGED_TRAY_ICON_DIRECTORY = 'tray';
 
+// First, before anything that can throw: see `failStart`.
+process.on('uncaughtException', failStart);
 const launchedAt = performance.now();
 // Before anything starts a process, so none inherits the launcher protocol variable.
 const relaunchAnnounced = takeRelaunchAnnouncement(process.env, process.ppid);
@@ -163,8 +170,25 @@ const recordEvent: DesktopDiagnosticRecorder = new DesktopDiagnosticLog(
 ).recorder();
 
 /**
- * Prepares the data root, or, when its layout is one this version cannot open or the bundled Client
- * would not create its folders, explains why and exits before anything reads or writes it.
+ * Until the entry has registered everything, a throw that nothing handled ends the start in the
+ * Desktop's own words instead of Electron's dialog, which shows the raw exception. The exception
+ * goes only to standard error, because the diagnostic log may not exist yet.
+ */
+function failStart(error: unknown): void {
+	console.error('Orchbee Desktop could not start.', error);
+	const intl = createOrchbeeIntl(resolveOrchbeeLocale(app.getPreferredSystemLanguages()));
+	dialog.showErrorBox(
+		intl.formatMessage(desktopWindowMessages.startFailedTitle),
+		intl.formatMessage(desktopWindowMessages.startFailed),
+	);
+	app.exit(1);
+}
+
+/**
+ * Prepares the data root, or, when it cannot, explains why and exits before anything reads or
+ * writes it: a layout this version cannot open, an item the bundled Client refused, a variable that
+ * names no absolute folder, or any other failure, which says only that the folder could not be set
+ * up.
  */
 function prepareOrRefuseDesktopDataRoot(): DesktopDataRoot {
 	try {
@@ -172,8 +196,7 @@ function prepareOrRefuseDesktopDataRoot(): DesktopDataRoot {
 			{
 				applicationVersion: ownVersion,
 				distribution,
-				homeDirectory: app.getPath('home'),
-				homeOverride: process.env['ORCHBEE_HOME'],
+				environment: process.env,
 				platform: process.platform,
 			},
 			(root) =>
@@ -188,8 +211,18 @@ function prepareOrRefuseDesktopDataRoot(): DesktopDataRoot {
 				),
 		);
 	} catch (error: unknown) {
-		if (!(error instanceof DesktopDataRootRefusal || error instanceof DesktopFolderNotCreated)) {
+		if (
+			!(
+				error instanceof DesktopDataRootRefusal ||
+				error instanceof DesktopDataRootUnresolved ||
+				error instanceof DesktopDataRootNotPrepared ||
+				error instanceof DesktopFolderNotCreated
+			)
+		) {
 			throw error;
+		}
+		if (error instanceof DesktopDataRootNotPrepared) {
+			console.error('Orchbee Desktop could not set up its data folder.', error);
 		}
 		const intl = createOrchbeeIntl(resolveOrchbeeLocale(app.getPreferredSystemLanguages()));
 		dialog.showErrorBox(
@@ -202,13 +235,25 @@ function prepareOrRefuseDesktopDataRoot(): DesktopDataRoot {
 }
 
 /**
- * Why the data root will not open: a layout this version cannot read, or the item the bundled
- * Client refused, in the words the TUI and CLI use.
+ * Why the data root will not open: a layout this version cannot read, the item the bundled Client
+ * refused, in the words the TUI and CLI use, or the variable that names no absolute folder.
  */
 function describeDataFolderRefusal(
 	intl: IntlShape,
-	error: DesktopDataRootRefusal | DesktopFolderNotCreated,
+	error:
+		| DesktopDataRootNotPrepared
+		| DesktopDataRootRefusal
+		| DesktopDataRootUnresolved
+		| DesktopFolderNotCreated,
 ): string {
+	if (error instanceof DesktopDataRootUnresolved) {
+		return intl.formatMessage(desktopWindowMessages.dataFolderVariableInvalid, {
+			variable: error.variable,
+		});
+	}
+	if (error instanceof DesktopDataRootNotPrepared) {
+		return intl.formatMessage(desktopWindowMessages.dataFolderNotCreated, { root: error.root });
+	}
 	if (error instanceof DesktopFolderNotCreated) {
 		if (error.refusal === undefined) {
 			return intl.formatMessage(desktopWindowMessages.dataFolderNotCreated, { root: error.root });
@@ -924,4 +969,5 @@ app.once('will-quit', () => {
 
 // Last, once every handler above is registered: from here a fault in one window, connection, message,
 // or request is recorded and Main goes on.
+process.off('uncaughtException', failStart);
 containMainProcessFaults(recordEvent);

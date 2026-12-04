@@ -150,10 +150,11 @@ impl PluginStorePaths {
 }
 
 impl DataRoot {
-    /// `ORCHBEE_HOME` when set, otherwise `<home>/.<stem>`. Home follows `USERPROFILE` on Windows,
-    /// as Node's `os.homedir()` does so Desktop derives the same folder, and `HOME` elsewhere.
+    /// `ORCHBEE_HOME` when set, otherwise `<home>/.<stem>`. Home follows `USERPROFILE` on Windows
+    /// and `HOME` elsewhere, the variables Desktop Main reads too, so both derive the same folder.
     /// Only `env` is consulted, so a caller that supplies its own environment never reaches the
-    /// process's own home.
+    /// process's own home. Cross-runtime contract: search for `data-root-home` before changing
+    /// which variables name the root.
     pub fn resolve(env: impl Fn(&str) -> Option<OsString>) -> Result<Self, DataRootError> {
         if let Some(value) = env(HOME_VARIABLE) {
             return admit_absolute(&value, HOME_VARIABLE).map(|path| Self { path });

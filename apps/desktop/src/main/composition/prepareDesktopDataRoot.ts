@@ -5,6 +5,11 @@ import { z } from 'zod';
 
 import type { DesktopDistributionProfile } from '../../distribution';
 import {
+	DesktopDataRootNotPrepared,
+	DesktopDataRootUnresolved,
+	DesktopFolderNotCreated,
+} from './data-root-failures';
+import {
 	DATA_ROOT_LAYOUT,
 	DesktopDataRootRefusal,
 	type DataRootVersionRecord,
@@ -13,6 +18,7 @@ import {
 } from './data-root-version-record';
 
 const DEVELOPMENT_SCOPE_DIGEST_VERSION = 1;
+const HOME_OVERRIDE_VARIABLE = 'ORCHBEE_HOME';
 // Everything Desktop keeps for itself lives under `internal/`; the top level of a data root holds
 // only what a person reads, edits, or keeps.
 const INTERNAL_DIRECTORY_NAME = 'internal';
@@ -36,9 +42,11 @@ export interface DesktopDataRootInput {
 	/** The Orchbee version recorded when this start creates the root. */
 	readonly applicationVersion: string;
 	readonly distribution: DesktopDistributionProfile;
-	readonly homeDirectory: string;
-	/** `ORCHBEE_HOME`, which names the root in place of the profile's folder below home. */
-	readonly homeOverride: string | undefined;
+	/**
+	 * Main's environment: `ORCHBEE_HOME` names the root in place of the profile's folder below home,
+	 * and home is the variable the bundled Client reads.
+	 */
+	readonly environment: Readonly<Record<string, string | undefined>>;
 	readonly platform: NodeJS.Platform;
 }
 
@@ -89,9 +97,11 @@ const defaultDependencies: DesktopDataRootDependencies = {
  * Admits the root's layout before reading anything else, throwing {@link DesktopDataRootRefusal}
  * for a higher or unreadable one. While Electron's folder is missing, `createFolders` has the
  * bundled Client create the root, `internal/` and that folder, as every Orchbee folder is created;
- * Main creates none of them itself. Then it records the layout in `internal/version.json`, raising
- * its `newestVersion` to this version when this version is newer. The window state's folder is
- * left to the first save.
+ * Main creates none of them itself, and throws {@link DesktopFolderNotCreated} when the folder is
+ * still missing afterwards. Then it records the layout in `internal/version.json`, raising its
+ * `newestVersion` to this version when this version is newer. The window state's folder is left to
+ * the first save. A root no variable names throws {@link DesktopDataRootUnresolved}; any other
+ * failure throws {@link DesktopDataRootNotPrepared}.
  */
 export function prepareDesktopDataRoot(
 	input: DesktopDataRootInput,
@@ -99,12 +109,33 @@ export function prepareDesktopDataRoot(
 	dependencies: DesktopDataRootDependencies = defaultDependencies,
 ): DesktopDataRoot {
 	const resolved = resolveDesktopDataRoot(input);
+	try {
+		prepareResolvedRoot(resolved, input, createFolders, dependencies);
+	} catch (error: unknown) {
+		if (error instanceof DesktopDataRootRefusal || error instanceof DesktopFolderNotCreated) {
+			throw error;
+		}
+		throw new DesktopDataRootNotPrepared(resolved.path, error);
+	}
+	return resolved;
+}
+
+function prepareResolvedRoot(
+	resolved: DesktopDataRoot,
+	input: DesktopDataRootInput,
+	createFolders: (root: string) => void,
+	dependencies: DesktopDataRootDependencies,
+): void {
 	const platformPath = input.platform === 'win32' ? path.win32 : path.posix;
 	const internal = platformPath.join(resolved.path, INTERNAL_DIRECTORY_NAME);
 	const recordPath = platformPath.join(internal, VERSION_FILE_NAME);
 	let record = admitLayout(resolved.path, recordPath, dependencies);
 	if (!dependencies.exists(resolved.electronDirectory)) {
 		createFolders(resolved.path);
+		// A Client that resolved another root reports success without creating this one.
+		if (!dependencies.exists(resolved.electronDirectory)) {
+			throw new DesktopFolderNotCreated(resolved.path, undefined);
+		}
 		// The Client records the layout of a root it creates.
 		record ??= admitLayout(resolved.path, recordPath, dependencies);
 	}
@@ -117,7 +148,6 @@ export function prepareDesktopDataRoot(
 			dependencies,
 		);
 	}
-	return resolved;
 }
 
 function resolveDesktopDataRoot(input: DesktopDataRootInput): DesktopDataRoot {
@@ -145,18 +175,26 @@ function resolveDesktopDataRoot(input: DesktopDataRootInput): DesktopDataRoot {
 	};
 }
 
-/** `ORCHBEE_HOME` when set, as the native runtime resolves it, otherwise the profile's folder. */
+/**
+ * `ORCHBEE_HOME` when set, otherwise the profile's folder below home, as the bundled Client
+ * resolves them: home is `USERPROFILE` on Windows and `HOME` elsewhere. Electron's home folder
+ * ignores `USERPROFILE`, so it could name a root the Client never creates. Cross-runtime contract:
+ * search for `data-root-home` before changing these variables.
+ */
 function resolveRootPath(input: DesktopDataRootInput, platformPath: typeof path.posix): string {
-	if (input.homeOverride !== undefined) {
-		if (!platformPath.isAbsolute(input.homeOverride)) {
-			throw new Error('ORCHBEE_HOME must name an absolute folder.');
+	const override = input.environment[HOME_OVERRIDE_VARIABLE];
+	if (override !== undefined) {
+		if (!platformPath.isAbsolute(override)) {
+			throw new DesktopDataRootUnresolved(HOME_OVERRIDE_VARIABLE);
 		}
-		return normalizePath(input.homeOverride, input.platform);
+		return normalizePath(override, input.platform);
 	}
-	if (!platformPath.isAbsolute(input.homeDirectory)) {
-		throw new Error('Desktop data-root resolution requires an absolute home directory.');
+	const homeVariable = input.platform === 'win32' ? 'USERPROFILE' : 'HOME';
+	const home = input.environment[homeVariable];
+	if (home === undefined || !platformPath.isAbsolute(home)) {
+		throw new DesktopDataRootUnresolved(homeVariable);
 	}
-	const normalizedHome = normalizePath(input.homeDirectory, input.platform);
+	const normalizedHome = normalizePath(home, input.platform);
 	if (input.distribution.dataScope.kind === 'development') {
 		return platformPath.join(normalizedHome, `.${input.distribution.artifactStem}`);
 	}

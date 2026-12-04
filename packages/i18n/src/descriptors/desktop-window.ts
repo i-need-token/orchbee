@@ -15,13 +15,22 @@ export const desktopWindowMessages = defineMessages({
 	dataFolderLayoutNewerUnnamed: message('desktop.window.dataFolderLayoutNewerUnnamed'),
 	dataFolderNotCreated: message(
 		'desktop.window.dataFolderNotCreated',
-		'The bundled orchbee program could not create the data folder for a reason it did not name. root is the folder, which is not translated.',
+		'Orchbee could not create or prepare the data folder for a reason it does not name. root is the folder, which is not translated.',
 	),
 	dataFolderRefused: message('desktop.window.dataFolderRefused'),
 	dataFolderUnreadable: message('desktop.window.dataFolderUnreadable'),
+	dataFolderVariableInvalid: message(
+		'desktop.window.dataFolderVariableInvalid',
+		'variable is the name of an environment variable, such as ORCHBEE_HOME, which is not translated.',
+	),
 	placementNewer: message('desktop.window.placementNewer'),
 	placementNotUpdated: message('desktop.window.placementNotUpdated'),
 	recordNoticeClose: message('desktop.window.recordNoticeClose'),
+	startFailed: message(
+		'desktop.window.startFailed',
+		'The body of the error dialog shown when Orchbee fails while it starts, before its window opens.',
+	),
+	startFailedTitle: message('desktop.window.startFailedTitle'),
 	toggleFullScreen: message('desktop.window.action.toggleFullScreen'),
 	toggleMaximized: message('desktop.window.action.toggleMaximized'),
 });
