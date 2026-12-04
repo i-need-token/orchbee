@@ -134,9 +134,15 @@ export const enUSProjectedTerminalMessages = {
 	'terminal.projected.selection.evicted':
 		'The terminal selection was evicted from retained history.',
 	'terminal.projected.launch.close': 'Close',
+	'terminal.projected.launch.directoryInaccessible':
+		"{place, select, local {This folder cannot be accessed.} named {This folder cannot be accessed on {machine}.} other {This folder cannot be accessed on this terminal's machine.}}",
+	'terminal.projected.launch.directoryMissing':
+		"{place, select, local {This folder does not exist.} named {This folder does not exist on {machine}.} other {This folder does not exist on this terminal's machine.}}",
 	'terminal.projected.launch.executableFailed':
 		"Couldn't start the program. Check that the file exists and is accessible.",
 	'terminal.projected.launch.failed': "Couldn't create the terminal",
+	'terminal.projected.launch.notADirectory':
+		"{place, select, local {This path is not a folder.} named {This path is not a folder on {machine}.} other {This path is not a folder on this terminal's machine.}}",
 	'terminal.projected.newTab': 'New Tab',
 	'terminal.projected.newChildTerminal': 'New child terminal',
 	'terminal.projected.launch.shellFailed':

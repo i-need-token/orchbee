@@ -1,5 +1,10 @@
 import { ActionRuntime } from '@orchbee/actions';
-import { OrchbeeI18nProvider } from '@orchbee/i18n';
+import {
+	createOrchbeeIntl,
+	OrchbeeI18nProvider,
+	projectedTerminalMessages,
+	type OrchbeeLocale,
+} from '@orchbee/i18n';
 import type { WorkbenchTerminalPresentation } from '../../../workbench';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -57,13 +62,17 @@ function surfaceView(
 
 function renderSurface(
 	surfacePresentation: WorkbenchTerminalPresentation,
-	options: { readonly autoFocus: boolean; readonly focusRequest: number },
+	options: {
+		readonly autoFocus: boolean;
+		readonly focusRequest: number;
+		readonly locale?: OrchbeeLocale;
+	},
 ): string {
 	const actionRuntime = new ActionRuntime();
 	return renderToStaticMarkup(
 		createElement(
 			OrchbeeI18nProvider,
-			{ locale: 'en-US' },
+			{ locale: options.locale ?? 'en-US' },
 			createElement(ProjectedTerminalSurface, {
 				actionRuntime,
 				actionScope: actionRuntime.createScope('test.terminal'),
@@ -100,6 +109,41 @@ describe('ProjectedTerminalSurface', () => {
 			presentation,
 			expect.objectContaining({ autoFocus: true, focusRequest: 3 }),
 		);
+	});
+
+	it('names the folder and its machine, not the launch profile, when the folder kept the terminal from starting', () => {
+		vi.mocked(useProjectedTerminalSurface).mockReturnValue(
+			surfaceView({
+				launchFailure: {
+					directory: {
+						cause: 'directory-missing',
+						machine: { kind: 'named', label: 'build-box' },
+						path: '/home/user/project',
+					},
+					executable: '/opt/tools/shell',
+					kind: 'failed',
+				},
+			}),
+		);
+
+		for (const locale of ['en-US', 'zh-CN'] as const) {
+			const intl = createOrchbeeIntl(locale);
+			const markup = renderSurface(presentation, { autoFocus: false, focusRequest: 0, locale });
+
+			expect(markup).toContain(
+				intl.formatMessage(projectedTerminalMessages.launchDirectoryMissing, {
+					machine: 'build-box',
+					place: 'named',
+				}),
+			);
+			expect(markup).toContain('build-box');
+			expect(markup).toContain('/home/user/project');
+			expect(markup).not.toContain('/opt/tools/shell');
+			expect(markup).not.toContain(intl.formatMessage(projectedTerminalMessages.launchShellFailed));
+			expect(markup).not.toContain(
+				intl.formatMessage(projectedTerminalMessages.launchExecutableFailed),
+			);
+		}
 	});
 
 	it('names an exited terminal beside New Tab and drops its input controls', () => {

@@ -128,8 +128,14 @@ export const zhCNProjectedTerminalMessages = {
 	'terminal.projected.screen': '终端屏幕',
 	'terminal.projected.selection.evicted': '终端所选内容已从保留历史中逐出。',
 	'terminal.projected.launch.close': '关闭',
+	'terminal.projected.launch.directoryInaccessible':
+		'{place, select, local {无法访问此文件夹。} named {在 {machine} 上无法访问此文件夹。} other {在此终端所在的机器上无法访问此文件夹。}}',
+	'terminal.projected.launch.directoryMissing':
+		'{place, select, local {此文件夹不存在。} named {{machine} 上不存在此文件夹。} other {此终端所在的机器上不存在此文件夹。}}',
 	'terminal.projected.launch.executableFailed': '没能启动程序。请检查文件是否存在且可访问。',
 	'terminal.projected.launch.failed': '没能创建终端',
+	'terminal.projected.launch.notADirectory':
+		'{place, select, local {此路径不是文件夹。} named {在 {machine} 上，此路径不是文件夹。} other {在此终端所在的机器上，此路径不是文件夹。}}',
 	'terminal.projected.newTab': '新建标签页',
 	'terminal.projected.newChildTerminal': '新建子终端',
 	'terminal.projected.launch.shellFailed': '没能启动 Shell。请检查启动配置和工作目录。',

@@ -18,12 +18,28 @@ import type { TerminalProjectionClient } from '../../terminal-projection';
 import type { TerminalCompletionReminderObserver } from '../../../terminal-feedback-settings';
 import type { TerminalInputConfigurationSource } from '../../../terminal-input-configuration';
 
+/** The folder a failed terminal was to start in, what its machine found there, and that machine. */
+export interface ProjectedTerminalFailedDirectory {
+	readonly cause: 'directory-inaccessible' | 'directory-missing' | 'not-a-directory';
+	/**
+	 * This computer, a saved machine by the name the machines list shows, or a machine no longer
+	 * saved under any name.
+	 */
+	readonly machine:
+		| { readonly kind: 'local' }
+		| { readonly kind: 'named'; readonly label: string }
+		| { readonly kind: 'unnamed' };
+	readonly path: string;
+}
+
 /**
  * Why a terminal shows no running terminal, as the Server recorded it: its launch failed, or a
  * restore held it because its saved directory was unavailable.
  */
 type ProjectedTerminalLaunchFailure =
 	| {
+			/** The folder it was to start in, when what its machine found there kept it from starting. */
+			readonly directory: ProjectedTerminalFailedDirectory | null;
 			/** The program that could not start, when the launch named one. */
 			readonly executable: string | null;
 			readonly kind: 'failed';

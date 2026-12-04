@@ -35,6 +35,7 @@ import {
 } from '../projected-terminal-renderer';
 import {
 	TerminalPresentationSnapshotCache,
+	type ProjectedTerminalFailedDirectory,
 	type ProjectedTerminalSurfaceCapability,
 } from '../projected-terminal-surface';
 import type { ServerConnection } from '../server-connection';
@@ -568,13 +569,28 @@ export function createServerWorkbenchRuntime({
 		readTerminalLaunchFailure: (presentationId) => {
 			const failure = findServerPresentation(session.snapshot, presentationId)?.launchFailure;
 			if (failure === undefined) return null;
-			return failure.reason === 'directory-unavailable' && failure.directory !== undefined
-				? {
-						agentResume: failure.agentResume === true,
-						directory: failure.directory,
-						kind: 'directory-unavailable',
-					}
-				: { executable: failure.executable, kind: 'failed' };
+			if (failure.reason === 'directory-unavailable' && failure.directory !== undefined) {
+				return {
+					agentResume: failure.agentResume === true,
+					directory: failure.directory,
+					kind: 'directory-unavailable',
+				};
+			}
+			if (failure.cause === undefined || failure.directory === undefined) {
+				return { directory: null, executable: failure.executable, kind: 'failed' };
+			}
+			// The machine the terminal was to run on, by the name the machines list shows.
+			const machine = findServerPresentationMachine(session.snapshot, presentationId);
+			let place: ProjectedTerminalFailedDirectory['machine'] = { kind: 'local' };
+			if (machine !== null) {
+				const label = machineLabel?.(machine) ?? null;
+				place = label === null ? { kind: 'unnamed' } : { kind: 'named', label };
+			}
+			return {
+				directory: { cause: failure.cause, machine: place, path: failure.directory },
+				executable: failure.executable,
+				kind: 'failed',
+			};
 		},
 		...(shortcutBindingSource === undefined ? {} : { shortcutBindingSource }),
 		shortcutPlatform,

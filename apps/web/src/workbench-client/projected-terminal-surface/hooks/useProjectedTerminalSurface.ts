@@ -512,10 +512,10 @@ function describeLaunchFailure(
 	read: ProjectedTerminalSurfaceCapability['readTerminalLaunchFailure'],
 	presentationId: WorkbenchTerminalPresentation['presentationId'],
 ): ProjectedTerminalLaunchFailureView {
-	if (read === undefined) return { executable: null, kind: 'failed' };
+	if (read === undefined) return { directory: null, executable: null, kind: 'failed' };
 	const failure = read(presentationId);
 	if (failure === null) return { kind: 'unavailable' };
 	return failure.kind === 'directory-unavailable'
 		? { directory: failure.directory, kind: 'directory-unavailable' }
-		: { executable: failure.executable, kind: 'failed' };
+		: { directory: failure.directory, executable: failure.executable, kind: 'failed' };
 }

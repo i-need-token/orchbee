@@ -1,9 +1,17 @@
-import { projectedTerminalMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { projectedTerminalMessages, useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
 import { Button } from '@orchbee/ui/components';
 import { useId, useState, type ReactNode, type RefObject } from 'react';
 
+import type { ProjectedTerminalFailedDirectory } from '../../contexts/projected-terminal-surface-capability';
 import type { ProjectedTerminalLaunchFailureView } from '../../types/projected-terminal-surface-view';
 import styles from './ProjectedTerminalLaunchFailure.module.css';
+
+/** What the terminal's machine found at the folder it was to start in, as the reason says it. */
+const DIRECTORY_CAUSE_MESSAGES = {
+	'directory-inaccessible': projectedTerminalMessages.launchDirectoryInaccessible,
+	'directory-missing': projectedTerminalMessages.launchDirectoryMissing,
+	'not-a-directory': projectedTerminalMessages.launchNotADirectory,
+} as const satisfies Record<ProjectedTerminalFailedDirectory['cause'], MessageDescriptor>;
 
 interface ProjectedTerminalLaunchFailureProps {
 	readonly failure: ProjectedTerminalLaunchFailureView;
@@ -92,12 +100,25 @@ export function ProjectedTerminalLaunchFailure({
 		);
 	}
 	let reason: string | null = null;
-	if (failure.kind === 'failed') {
+	let detail: ReactNode = null;
+	if (failure.kind === 'failed' && failure.directory !== null) {
+		// The folder kept the terminal from starting, so neither its program nor its launch profile
+		// is named.
+		const { cause, machine, path } = failure.directory;
+		reason = intl.formatMessage(DIRECTORY_CAUSE_MESSAGES[cause], {
+			machine: machine.kind === 'named' ? machine.label : '',
+			place: machine.kind,
+		});
+		detail = <code className={styles['directory']}>{path}</code>;
+	} else if (failure.kind === 'failed') {
 		reason = intl.formatMessage(
 			failure.executable === null
 				? projectedTerminalMessages.launchShellFailed
 				: projectedTerminalMessages.launchExecutableFailed,
 		);
+		if (failure.executable !== null) {
+			detail = <code className={styles['executable']}>{failure.executable}</code>;
+		}
 	}
 	return (
 		<section
@@ -116,9 +137,7 @@ export function ProjectedTerminalLaunchFailure({
 					)}
 				</h2>
 				{reason === null ? null : <p className={styles['reason']}>{reason}</p>}
-				{failure.kind === 'failed' && failure.executable !== null ? (
-					<code className={styles['executable']}>{failure.executable}</code>
-				) : null}
+				{detail}
 				<div className={styles['actions']}>
 					{onCreateChildTerminal === null ? (
 						<Button data-slot='projected-terminal-launch-new-tab' onClick={onCreateTab}>

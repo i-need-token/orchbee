@@ -67,7 +67,9 @@ timer starts the child and no 80x24 visual fallback exists.
 A Presentation whose launch failed, or that the Server bound no terminal to, opens no projection.
 Its surface reads Terminal creation failed, with the shell or executable the Server reported, or
 Terminal unavailable when no terminal is bound, beside Close and New Tab, or New child terminal for
-a child terminal; nothing retries the launch or binds a terminal by itself. The Server removes what it closes, so a surface never waits
+a child terminal; nothing retries the launch or binds a terminal by itself. When the Server names
+the folder whose state kept the terminal from starting, the surface names that folder instead of
+the shell or executable, and says what the terminal's machine found there, as the TUI does. The Server removes what it closes, so a surface never waits
 on a local close.
 
 A terminal that exits or fails at run time keeps its Tab and final frame, as the Server keeps it

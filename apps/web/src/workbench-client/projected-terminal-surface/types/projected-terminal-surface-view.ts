@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import type { ProjectedTerminalConnectionState } from '../components/projected-terminal-connection-status/ProjectedTerminalConnectionStatus';
+import type { ProjectedTerminalFailedDirectory } from '../contexts/projected-terminal-surface-capability';
 import type { ProjectedPasteReview } from '@orchbee/terminal';
 import type { ProjectedTerminalControlPresentation } from '../../projected-terminal-actions';
 import type {
@@ -14,7 +15,12 @@ import type {
  * was unavailable, or nothing launched it.
  */
 export type ProjectedTerminalLaunchFailureView =
-	| { readonly executable: string | null; readonly kind: 'failed' }
+	| {
+			/** The folder it was to start in, when what its machine found there kept it from starting. */
+			readonly directory: ProjectedTerminalFailedDirectory | null;
+			readonly executable: string | null;
+			readonly kind: 'failed';
+	  }
 	| { readonly directory: string; readonly kind: 'directory-unavailable' }
 	| { readonly kind: 'unavailable' };
 
