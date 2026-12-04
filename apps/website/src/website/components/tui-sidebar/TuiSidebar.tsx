@@ -37,16 +37,17 @@ export interface TuiSidebarWorkspace {
 /**
  * The sidebar of the terminal interface: the Session switcher with the hide toggle at the end of
  * its row, New workspace, one Project with its Workspaces and their Agents, and Settings with Help
- * at the end of its row. The switcher names the default Session; it and the two actions are product
- * chrome, filled blocks as the product draws its labeled actions in color, and follow the page
- * language. An open Project shows no disclosure at rest. A Workspace's disclosure leads its name at
- * the list edge, or `▫` where it has no Agents, and its ahead and behind counts end its first line,
- * as the product's default layout places them. As the product starts a Workspace, it is folded,
- * `▸`, while it has one Agent: its branch follows its name two cells on, and its second line names
- * the Agent, without a guide. It opens, `▾`, once a second Agent shows: its Agents sit one level
- * in, their guide under the disclosure and their state glyphs in the name's column, and a blank
- * line closes their list before the next Workspace. An Agent whose title only names its product is
- * named once. Only the selected Workspace's name takes primary text.
+ * at the end of its row, all on the product's chrome surface. The switcher names the default
+ * Session; it and the two actions are filled blocks, as the product draws its labeled actions in
+ * color, and follow the page language. An open Project shows no disclosure at rest. A Workspace's
+ * disclosure leads its name a cell in from the list edge, or `▫` where it has no Agents, and its
+ * ahead and behind counts end its first line, as the product's default layout places them. As the
+ * product starts a Workspace, it is folded, `▸`, while it has one Agent: its branch follows its
+ * name two cells on, and its second line names the Agent, without a guide. It opens, `▾`, once a
+ * second Agent shows: its Agents sit one level in, their guide under the disclosure and their state
+ * glyphs in the name's column, and a blank line closes their list before the next Workspace. An
+ * Agent whose title only names its product is named once. Only the selected Workspace's name takes
+ * primary text.
  */
 export function TuiSidebar({
 	project,
@@ -60,7 +61,7 @@ export function TuiSidebar({
 		<div className={styles['sidebar']}>
 			<div className={styles['action']}>
 				<span className={styles['labeledAction']}>{t(sessionSwitcherMessages.defaultLabel)} ▾</span>
-				<span className={styles['dim']}>[«]</span>
+				<span className={styles['secondary']}>[«]</span>
 			</div>
 			<div className={styles['action']}>
 				<span className={styles['labeledAction']}>{t(workbenchMessages.sidebarNewWorkspace)}</span>
@@ -73,7 +74,7 @@ export function TuiSidebar({
 			</div>
 			<div className={styles['action']}>
 				<span className={styles['labeledAction']}>{t(workbenchMessages.settings)}</span>
-				<span className={styles['dim']}>[?]</span>
+				<span className={styles['secondary']}>[?]</span>
 			</div>
 		</div>
 	);
@@ -121,7 +122,7 @@ function WorkspaceRows({ workspace }: { workspace: TuiSidebarWorkspace }): React
 				) : null}
 				{main === undefined ? null : (
 					<div className={joinClassNames(styles['mainAgent'], styles['foldedOnly'])}>
-						<StateGlyph state={main.state} bind={main.bind?.state} />
+						<StateGlyph state={main.state} bind={main.bind?.state} host='terminal' />
 						<AgentText agent={main} />
 					</div>
 				)}
@@ -145,7 +146,7 @@ function AgentRow({ agent }: { agent: TuiSidebarAgent }): ReactElement {
 			data-scene-show={agent.bind?.shown}
 		>
 			<span className={styles['guide']}>│</span>
-			<StateGlyph state={agent.state} bind={agent.bind?.state} />
+			<StateGlyph state={agent.state} bind={agent.bind?.state} host='terminal' />
 			<AgentText agent={agent} />
 		</div>
 	);

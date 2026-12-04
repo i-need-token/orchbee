@@ -1,16 +1,30 @@
 /* Codex's Panel opens beside Claude Code's when the first command starts it; in the upright
    window it opens below. */
 .panels {
+	position: relative;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 0fr);
 	min-height: 0;
-	padding: var(--ob-ref-length-website-2) var(--ob-ref-length-website-6)
-		var(--ob-ref-length-website-8) var(--ob-ref-length-website-4);
+	padding: var(--ob-ref-length-website-11) calc(var(--ob-ref-length-website-1ch) / 2)
+		var(--ob-ref-length-website-9)
+		calc(var(--ob-ref-length-website-1ch) / 2 + var(--ob-ref-length-website-1));
 	transition: grid-template-columns var(--ob-sys-motion-duration-website-400)
 		var(--ob-sys-motion-easing-website-split);
 }
 .panels[data-open] {
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+/* Each Panel overlaps the room above and before it (see TuiPanel), so the area keeps that room in
+   its padding, and the outer frame, which paints over the Panels' own outer lines, runs through the
+   middle of the first and last rows and columns, as the product's frame does. */
+.panels::after {
+	position: absolute;
+	inset: var(--ob-ref-length-website-10) calc(var(--ob-ref-length-website-1ch) / 2)
+		var(--ob-ref-length-website-9);
+	z-index: var(--ob-ref-layer-website-frame);
+	border: var(--ob-ref-length-website-1) solid var(--ob-comp-website-terminal-frame);
+	content: '';
+	pointer-events: none;
 }
 .panels:not([data-open]) > :last-child {
 	padding: 0;

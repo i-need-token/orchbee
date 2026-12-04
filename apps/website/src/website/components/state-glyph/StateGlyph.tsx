@@ -6,26 +6,30 @@ import styles from './StateGlyph.module.css';
 // The Agent states the product shows, in the product's fixed status colors.
 export type AgentState = 'working' | 'attention' | 'done' | 'failed' | 'idle';
 
+/** Where a glyph stands: on the page, or in a drawn terminal interface or desktop application. */
+type StateGlyphHost = 'page' | 'terminal' | 'desktop';
+
 /**
  * The product's hexagon status glyph: its color names the state and its shape whether the Agent is
  * at rest, hollow while idle and solid otherwise, wherever it stands and whatever is selected.
- * Working breathes slowly and attention quickly. `bind` names the scene state that script writes
- * into `data-state`, which sets the shape too. Inside a drawn desktop application, `product` draws
- * it as the product draws every state glyph, at its 12 px status-glyph size, in the product's
- * status colors, which follow the window's appearance.
+ * Working breathes slowly and attention pulses. `bind` names the scene state that script writes
+ * into `data-state`, which sets the shape too. In a drawn terminal interface or desktop application
+ * (`host`) it moves as the product's glyph does and takes that interface's colors: in the terminal
+ * interface it keeps one cell of the grid; in the desktop application it takes the product's 12 px
+ * status-glyph size and status colors, which follow the window's appearance.
  */
 export function StateGlyph({
 	state,
 	bind,
-	product = false,
+	host = 'page',
 }: {
 	state: AgentState;
 	bind?: string | undefined;
-	product?: boolean;
+	host?: StateGlyphHost;
 }): ReactElement {
 	return (
 		<svg
-			className={joinClassNames(styles['glyph'], product && styles['product'])}
+			className={joinClassNames(styles['glyph'], host !== 'page' && styles[host])}
 			viewBox='0 0 14 14'
 			data-state={state}
 			data-scene-state={bind}

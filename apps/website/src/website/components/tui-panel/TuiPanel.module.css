@@ -1,8 +1,12 @@
+/* Each Panel draws its lines in the divider color; overlapping its neighbors makes a shared edge one
+   line. The window's outer frame paints over the outer lines, and the focused Panel's lines and
+   every title paint over that. */
 .cell {
 	display: flex;
 	overflow: hidden;
 	min-height: 0;
-	padding: var(--ob-ref-length-website-10) var(--ob-ref-length-website-2) 0;
+	margin: calc(-1 * var(--ob-ref-length-website-11)) 0 0 calc(-1 * var(--ob-ref-length-website-1));
+	padding-top: var(--ob-ref-length-website-10);
 }
 .panel {
 	position: relative;
@@ -12,25 +16,41 @@
 	border: var(--ob-ref-length-website-1) solid var(--ob-comp-website-terminal-line);
 }
 .cell[data-focus] > .panel {
-	border-color: var(--ob-comp-website-terminal-ansi-12);
+	z-index: var(--ob-ref-layer-website-frame-focus);
+	border-color: var(--ob-comp-website-terminal-focus);
 }
+/* The title sits on the line, a cell of the line before it and a blank cell on each side. */
 .header {
 	position: absolute;
 	top: calc(-1 * var(--ob-ref-length-website-11));
-	left: var(--ob-ref-length-website-12);
+	left: calc(1.5 * var(--ob-ref-length-website-1ch));
+	z-index: var(--ob-ref-layer-website-frame-focus);
 	display: flex;
 	align-items: center;
 	gap: var(--ob-ref-length-website-1ch);
-	max-width: calc(100% - var(--ob-ref-length-website-28));
+	max-width: calc(100% - 3 * var(--ob-ref-length-website-1ch));
 	overflow: hidden;
 	padding: 0 var(--ob-ref-length-website-1ch);
 	background: var(--ob-comp-website-terminal-background);
-	color: var(--ob-comp-website-terminal-dim);
+	color: var(--ob-comp-website-terminal-secondary);
 	white-space: nowrap;
 }
 .cell[data-focus] .header {
-	color: var(--ob-comp-website-terminal-ansi-12);
+	color: var(--ob-comp-website-terminal-focus);
 	font: var(--ob-sys-typography-website-terminal-strong);
+}
+/* A Panel alone in its Tab is bare, without lines or title: its rows start at the area's first row
+   and column, which its window then leaves unpadded. */
+.cell[data-alone] {
+	margin: 0;
+	padding: 0;
+}
+.cell[data-alone] > .panel {
+	margin: calc(-1 * var(--ob-ref-length-website-10)) calc(-1 * var(--ob-ref-length-website-1ch) / 2);
+	border-width: 0;
+}
+.cell[data-alone] .header {
+	display: none;
 }
 /* The upright duo window sets smaller text, and the focused title keeps to it. */
 @container window-fit (max-width: 48rem) {

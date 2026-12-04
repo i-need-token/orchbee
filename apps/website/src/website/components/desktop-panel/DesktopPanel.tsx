@@ -43,7 +43,9 @@ export function DesktopPanel({
 				<span
 					className={state === undefined ? styles['titleGroup'] : styles['titleGroupWithGlyph']}
 				>
-					{state === undefined ? null : <StateGlyph state={state} bind={bind?.state} product />}
+					{state === undefined ? null : (
+						<StateGlyph state={state} bind={bind?.state} host='desktop' />
+					)}
 					<span className={styles['title']} data-scene-text={bind?.title}>
 						{title}
 					</span>

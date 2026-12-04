@@ -6,9 +6,10 @@
 	min-height: 0;
 	container-type: size;
 }
+/* In a framed Panel the rows start half a row below the line above them and half a cell inside the
+   lines beside them, where the product's first row and column start. */
 .panel {
-	padding: var(--ob-ref-length-website-12) var(--ob-ref-length-website-10)
-		var(--ob-ref-length-website-6);
+	padding: var(--ob-ref-length-website-10) calc(var(--ob-ref-length-website-1ch) / 2);
 }
 /* The desktop application sets its own terminal type; the terminal paints its theme background
    under the Panel header. */

@@ -8,9 +8,16 @@ import { TuiTabStrip } from '../tui-tab-strip/TuiTabStrip';
 import { TuiWindow } from '../tui-window/TuiWindow';
 import styles from './PanelPlayTerminalInterface.module.css';
 
-function TerminalPanel({ id, focus, rows }: PanelLeafProps): ReactElement {
+function TerminalPanel({ id, focus, alone, rows }: PanelLeafProps): ReactElement {
 	return (
-		<TuiPanel title='PowerShell' focus={focus} rows={rows} bind={{ rows: 'panel' }} leaf={id} />
+		<TuiPanel
+			title='PowerShell'
+			focus={focus}
+			alone={alone}
+			rows={rows}
+			bind={{ rows: 'panel' }}
+			leaf={id}
+		/>
 	);
 }
 

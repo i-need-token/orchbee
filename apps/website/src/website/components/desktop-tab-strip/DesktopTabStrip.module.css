@@ -51,7 +51,8 @@
 	background: var(--ob-sys-color-status-unread);
 }
 .button,
-.newTab {
+.newTab,
+.newTabMenu {
 	display: grid;
 	flex: none;
 	place-items: center;
@@ -59,9 +60,18 @@
 	height: var(--ob-ref-size-control-sm);
 	color: var(--ob-sys-color-icon-secondary);
 }
-.newTab {
+/* The new-Tab button and its list button make one split button a control gap after the Tab: the
+   wide part with +, then the narrow part with the arrow. */
+.newTab,
+.newTabMenu {
 	align-self: center;
-	margin-left: var(--ob-ref-length-website-13);
+}
+.newTab {
+	width: var(--ob-ref-length-website-36);
+	margin-left: var(--ob-ref-length-website-11);
+}
+.newTabMenu {
+	width: var(--ob-ref-length-website-20);
 }
 /* The phone layout narrows the Tab. */
 @container window-fit (max-width: 40rem) {

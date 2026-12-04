@@ -1,24 +1,37 @@
+/* The sidebar on the product's chrome surface: its rows from the first column, their text a cell
+   in, and its divider in the last column, a cell after the rows' end. The window's padding above
+   and below the rows takes the chrome too. */
 .sidebar {
+	position: relative;
 	display: grid;
 	grid-template-rows: auto auto minmax(0, 1fr) auto;
 	min-height: 0;
-	padding: var(--ob-ref-length-website-8) 0;
+	padding: var(--ob-ref-length-website-8) calc(2 * var(--ob-ref-length-website-1ch))
+		var(--ob-ref-length-website-8) 0;
+	background: var(--ob-comp-website-terminal-chrome);
+}
+/* The divider is the box-drawing line through the middle of the last column, beside every row. */
+.sidebar::after {
+	position: absolute;
+	top: var(--ob-ref-length-website-8);
+	right: calc(var(--ob-ref-length-website-1ch) / 2);
+	bottom: var(--ob-ref-length-website-8);
 	border-right: var(--ob-ref-length-website-1) solid var(--ob-comp-website-terminal-line);
+	content: '';
 }
 .action {
 	display: flex;
 	justify-content: space-between;
-	padding-right: var(--ob-ref-length-website-12);
 	white-space: nowrap;
 }
-/* A labeled action is a block of the product's ordinary action fill, from the sidebar's edge as the
-   product fills it from the first column, its label in the list's column and a cell of fill after. */
+/* A labeled action is a block of the product's ordinary action fill from the first column, its
+   label a cell in and a cell of fill after it. */
 .labeledAction {
-	padding: 0 var(--ob-ref-length-website-1ch) 0 var(--ob-ref-length-website-12);
+	padding: 0 var(--ob-ref-length-website-1ch);
 	background: var(--ob-sys-color-action-secondary);
 }
-.dim {
-	color: var(--ob-comp-website-terminal-dim);
+.secondary {
+	color: var(--ob-comp-website-terminal-secondary);
 }
 /* A screen of 24 rows or more keeps a blank line between the actions and the list. */
 .tree {
@@ -28,21 +41,20 @@
 .project,
 .workspace,
 .selectedWorkspace {
-	padding: 0 var(--ob-ref-length-website-12);
+	padding-left: var(--ob-ref-length-website-1ch);
 	white-space: nowrap;
 }
 .project {
-	color: var(--ob-comp-website-terminal-dim);
+	color: var(--ob-comp-website-terminal-muted);
 }
 .selectedWorkspace {
 	background: var(--ob-comp-website-terminal-row-selection);
 }
-/* A Workspace's disclosure, or its mark, takes the list edge, quiet at rest; its name and branch
-   follow a cell after it. Only the selected Workspace's name is primary text. */
+/* A Workspace's disclosure, or its mark, takes the column after the first, in secondary text; its
+   name follows a cell after it. Only the selected Workspace's name is primary text. */
 .workspace .name,
-.disclosure,
-.location {
-	color: var(--ob-comp-website-terminal-dim);
+.disclosure {
+	color: var(--ob-comp-website-terminal-secondary);
 }
 .identity {
 	display: flex;
@@ -61,7 +73,7 @@
 	margin-left: auto;
 }
 .ahead {
-	color: var(--ob-comp-website-terminal-ansi-2);
+	color: var(--ob-comp-website-terminal-success);
 }
 .behind {
 	color: var(--ob-comp-website-terminal-ansi-3);
@@ -70,9 +82,12 @@
 	flex: none;
 	width: var(--ob-ref-length-website-1ch);
 }
+.branch,
+.location {
+	color: var(--ob-comp-website-terminal-muted);
+}
 .branch {
 	padding-left: calc(2 * var(--ob-ref-length-website-1ch));
-	color: var(--ob-comp-website-terminal-dim);
 }
 /* Folded with its one Agent, a Workspace names its branch two cells after its name, and the Agent on
    its second line: the state glyph in the name's column, and the unread marker a cell after the
@@ -95,24 +110,26 @@
 	display: flex;
 	align-items: center;
 	gap: var(--ob-ref-length-website-1ch);
-	padding: 0 var(--ob-ref-length-website-12);
+	padding-left: var(--ob-ref-length-website-1ch);
 	white-space: nowrap;
 }
 .guide {
 	flex: none;
-	color: var(--ob-comp-website-terminal-line);
+	color: var(--ob-comp-website-terminal-guide);
 }
 .title {
 	overflow: hidden;
-	color: var(--ob-comp-website-terminal-dim);
+	color: var(--ob-comp-website-terminal-muted);
 	text-overflow: ellipsis;
 }
 .provider {
 	flex: none;
-	color: var(--ob-comp-website-terminal-dim);
+	color: var(--ob-comp-website-terminal-muted);
 }
+/* Only a title gives up cells to a narrow row; the unread marker keeps its cell. */
 .unread {
-	color: var(--ob-comp-website-terminal-ansi-12);
+	flex: none;
+	color: var(--ob-comp-website-terminal-focus);
 }
 .agent .unread {
 	margin-left: auto;

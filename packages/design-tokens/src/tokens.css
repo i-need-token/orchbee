@@ -1501,14 +1501,22 @@
 	--ob-ref-color-website-terminal-ansi-15: #e5e5e5;
 	--ob-ref-color-website-terminal-background: #1e1e1e;
 	--ob-ref-color-website-terminal-bold: #f2f2f2;
+	--ob-ref-color-website-terminal-chrome: #181818;
 	--ob-ref-color-website-terminal-cursor: #57bef8;
 	--ob-ref-color-website-terminal-dim: #868686;
+	--ob-ref-color-website-terminal-focus: #509df4;
 	--ob-ref-color-website-terminal-foreground: #d4d4d4;
+	--ob-ref-color-website-terminal-frame: #3f3f3f;
+	--ob-ref-color-website-terminal-guide: #282828;
+	--ob-ref-color-website-terminal-idle: #585858;
 	--ob-ref-color-website-terminal-input: #2a2a2a;
-	--ob-ref-color-website-terminal-line: #4e4e4e;
-	--ob-ref-color-website-terminal-row-selection: #2d2d2d;
+	--ob-ref-color-website-terminal-line: #353535;
+	--ob-ref-color-website-terminal-muted: #999999;
+	--ob-ref-color-website-terminal-row-selection: #292929;
+	--ob-ref-color-website-terminal-secondary: #bdbdbd;
 	--ob-ref-color-website-terminal-selection-background: #415576;
 	--ob-ref-color-website-terminal-selection-foreground: #d4d4d4;
+	--ob-ref-color-website-terminal-success: #3ed68f;
 	--ob-ref-color-website-theme-bar: #9c9c9c;
 	--ob-ref-color-website-theme-name: #d6d6d6;
 	--ob-ref-color-website-theme-window: #1a1a1a;
@@ -1611,18 +1619,26 @@
 	--ob-comp-website-terminal-ansi-15: var(--ob-ref-color-website-terminal-ansi-15);
 	--ob-comp-website-terminal-background: var(--ob-ref-color-website-terminal-background);
 	--ob-comp-website-terminal-bold: var(--ob-ref-color-website-terminal-bold);
+	--ob-comp-website-terminal-chrome: var(--ob-ref-color-website-terminal-chrome);
 	--ob-comp-website-terminal-cursor: var(--ob-ref-color-website-terminal-cursor);
 	--ob-comp-website-terminal-dim: var(--ob-ref-color-website-terminal-dim);
+	--ob-comp-website-terminal-focus: var(--ob-ref-color-website-terminal-focus);
 	--ob-comp-website-terminal-foreground: var(--ob-ref-color-website-terminal-foreground);
+	--ob-comp-website-terminal-frame: var(--ob-ref-color-website-terminal-frame);
+	--ob-comp-website-terminal-guide: var(--ob-ref-color-website-terminal-guide);
+	--ob-comp-website-terminal-idle: var(--ob-ref-color-website-terminal-idle);
 	--ob-comp-website-terminal-input: var(--ob-ref-color-website-terminal-input);
 	--ob-comp-website-terminal-line: var(--ob-ref-color-website-terminal-line);
+	--ob-comp-website-terminal-muted: var(--ob-ref-color-website-terminal-muted);
 	--ob-comp-website-terminal-row-selection: var(--ob-ref-color-website-terminal-row-selection);
+	--ob-comp-website-terminal-secondary: var(--ob-ref-color-website-terminal-secondary);
 	--ob-comp-website-terminal-selection-background: var(
 		--ob-ref-color-website-terminal-selection-background
 	);
 	--ob-comp-website-terminal-selection-foreground: var(
 		--ob-ref-color-website-terminal-selection-foreground
 	);
+	--ob-comp-website-terminal-success: var(--ob-ref-color-website-terminal-success);
 	--ob-sys-typography-website-agent-name: 500 15px / 1 var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-agents-states: 400 12.5px / 1 var(--ob-ref-font-family-website-mono);
 	--ob-sys-typography-website-away-body: 400 14.5px / 1.5 var(--ob-ref-font-family-website-sans);
@@ -1823,6 +1839,8 @@
 	--ob-ref-opacity-website-100: 1;
 	--ob-ref-layer-website-dialog: 50;
 	--ob-ref-layer-website-divider: 3;
+	--ob-ref-layer-website-frame: 1;
+	--ob-ref-layer-website-frame-focus: 2;
 	--ob-ref-layer-website-navigation: 40;
 	--ob-ref-length-website-1ch: 1ch;
 	--ob-ref-length-website-1-4ch: 1.4ch;

@@ -138,7 +138,7 @@ function WorkspaceRows({ workspace }: { workspace: TuiSidebarWorkspace }): React
 function MainAgentLine({ agent }: { agent: DesktopSidebarAgent }): ReactElement {
 	return (
 		<span className={joinClassNames(styles['mainAgent'], styles['foldedOnly'])}>
-			<StateGlyph state={agent.state} bind={agent.bind?.state} product />
+			<StateGlyph state={agent.state} bind={agent.bind?.state} host='desktop' />
 			<span className={styles['mainTitle']} data-scene-text={agent.bind?.title}>
 				{agent.title}
 			</span>
@@ -163,7 +163,7 @@ function AgentRow({ agent }: { agent: DesktopSidebarAgent }): ReactElement {
 			data-scene-show={agent.bind?.shown}
 		>
 			<span className={styles['glyph']}>
-				<StateGlyph state={agent.state} bind={agent.bind?.state} product />
+				<StateGlyph state={agent.state} bind={agent.bind?.state} host='desktop' />
 			</span>
 			<span className={styles['text']}>
 				<span className={styles['title']} data-scene-text={agent.bind?.title}>

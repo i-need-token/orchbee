@@ -1,30 +1,34 @@
+/* The strip on the product's chrome surface, with the window's padding above its row. Its Tab starts
+   in the main area's first column; the buttons follow a cell after it. */
 .strip {
 	display: flex;
 	align-items: center;
 	gap: var(--ob-ref-length-website-1ch);
 	height: var(--ob-ref-length-website-28);
-	padding: var(--ob-ref-length-website-8) var(--ob-ref-length-website-10) 0;
+	padding-top: var(--ob-ref-length-website-8);
+	background: var(--ob-comp-website-terminal-chrome);
 	white-space: nowrap;
 }
+/* The Tab fills a cell before its state glyph and none after its close button. */
 .tab {
 	display: flex;
 	align-items: center;
 	gap: var(--ob-ref-length-website-1ch);
-	padding: 0 var(--ob-ref-length-website-1ch);
+	padding-left: var(--ob-ref-length-website-1ch);
 	background: var(--ob-comp-website-terminal-row-selection);
-	color: var(--ob-comp-website-terminal-bold);
+}
+.label {
 	font: var(--ob-sys-typography-website-terminal-strong);
 }
 .unread {
-	margin-left: auto;
-	color: var(--ob-comp-website-terminal-ansi-12);
+	color: var(--ob-comp-website-terminal-focus);
 }
-.dim {
-	color: var(--ob-comp-website-terminal-dim);
+.secondary {
+	color: var(--ob-comp-website-terminal-secondary);
 }
-/* The upright duo window sets smaller text, and the Tab keeps to it. */
+/* The upright duo window sets smaller text, and the Tab's label keeps to it. */
 @container window-fit (max-width: 48rem) {
-	[data-size='duo'] .tab {
+	[data-size='duo'] .label {
 		font: var(--ob-sys-typography-website-terminal-compact-strong);
 	}
 }
