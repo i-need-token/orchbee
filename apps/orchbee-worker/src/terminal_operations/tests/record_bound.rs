@@ -1,5 +1,6 @@
 //! A Server record has one bound, two seconds from its first readable byte. Readiness hints the
-//! Worker writes while that record arrives spend the bound; they never restart it.
+//! Worker writes while that record arrives spend the bound; they never restart it. A wait between
+//! requests writes hints whether or not a cutoff ends it early; only a prepared handoff holds them.
 
 use orchbee_local_ipc::LocalStream as UnixStream;
 use std::{
@@ -113,4 +114,57 @@ fn a_server_record_has_one_bound_from_its_first_readable_byte_hint_time_included
         "{waited:?}"
     );
     Ok(())
+}
+
+/// The serving loop of a Worker that cares for a Keeper waits for each request only until the next
+/// care, so its waits always have a cutoff. A title change the Host reports during such a wait is
+/// hinted at once, and a wait under a prepared handoff holds the hint for the next wait instead.
+#[test]
+fn a_wait_with_a_cutoff_writes_hints_and_a_prepared_handoff_holds_them() -> TestResult {
+    let (connection, _drain, mut host_peer, directory) = scripted_host_peer()?;
+    connection.stream().set_nonblocking(true)?;
+    let (server, mut server_peer) = UnixStream::pair()?;
+    server.set_nonblocking(true)?;
+    server_peer.set_read_timeout(Some(Duration::from_millis(300)))?;
+    let mut run = || -> TestResult {
+        host_peer.write_all(&title_record(connection.host_epoch())?)?;
+        let watched = [server_transport::Watched {
+            connection: &connection,
+            may_end: false,
+        }];
+        let held = server_transport::receive_among(
+            &server,
+            &watched,
+            Some(Instant::now() + Duration::from_millis(200)),
+            server_transport::Hints::Hold,
+        )?;
+        assert!(held.received.is_none() && held.ended.is_empty());
+        let mut byte = [0_u8; 1];
+        let Err(error) = server_peer.read(&mut byte) else {
+            return Err("a wait under a prepared handoff wrote to the Server".into());
+        };
+        assert!(
+            matches!(
+                error.kind(),
+                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+            ),
+            "{error:?}"
+        );
+        let received = server_transport::receive_until_timed(
+            &server,
+            Some(&connection),
+            Some(Instant::now() + Duration::from_millis(200)),
+        )?;
+        assert!(received.is_none());
+        let hint = read_message(&mut server_peer)?;
+        assert!(
+            matches!(hint, CapabilityNodeMessage::TerminalTitlesChanged(_)),
+            "{hint:?}"
+        );
+        Ok(())
+    };
+    let outcome = run();
+    drop(host_peer);
+    let _ = fs::remove_dir_all(&directory);
+    outcome
 }

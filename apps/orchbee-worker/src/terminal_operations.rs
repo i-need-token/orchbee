@@ -207,27 +207,37 @@ fn serve(
         let (request, readable) = loop {
             // The Keeper's care runs between requests, never under a prepared handoff, so nothing
             // changes under one. A request that arrived while it ran waited for it, so that
-            // request's bound runs from when the care began.
+            // request's bound runs from when the care began. The wait for the next request writes
+            // readiness hints whether or not the care's next turn ends it early; only a prepared
+            // handoff holds them.
             #[cfg(windows)]
-            let (wake, cared) = if handoff.is_prepared() {
-                (handoff.deadline(), None)
+            let (wake, cared, hints) = if handoff.is_prepared() {
+                (handoff.deadline(), None, server_transport::Hints::Hold)
             } else if hosts.is_managed() {
                 hosts.settle_programs(aux.plugin_jobs);
                 let cared = hosts.care(&server);
-                (Some(hosts.care_due()), cared)
+                (
+                    Some(hosts.care_due()),
+                    cared,
+                    server_transport::Hints::Write,
+                )
             } else {
-                (None, None)
+                (None, None, server_transport::Hints::Write)
             };
             // A POSIX Worker takes no handoff.
             #[cfg(unix)]
-            let (wake, cared) = if hosts.is_managed() {
+            let (wake, cared, hints) = if hosts.is_managed() {
                 hosts.settle_programs(aux.plugin_jobs);
                 let cared: Option<Instant> = hosts.care(&server);
-                (Some(hosts.care_due()), cared)
+                (
+                    Some(hosts.care_due()),
+                    cared,
+                    server_transport::Hints::Write,
+                )
             } else {
-                (None, None)
+                (None, None, server_transport::Hints::Write)
             };
-            if let Some((request, readable)) = hosts.receive(&server, wake)? {
+            if let Some((request, readable)) = hosts.receive(&server, wake, hints)? {
                 break (request, cared.map_or(readable, |began| readable.min(began)));
             }
             #[cfg(windows)]

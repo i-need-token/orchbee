@@ -262,12 +262,14 @@ impl<'a> HostSet<'a> {
             .find_map(|held| held.connection.host_colors.borrow().latest())
     }
 
-    /// Waits for the Server's next request while taking every Host's events, until `idle` passes.
-    /// A drained Host that ends meanwhile is dropped, and its slot freed.
+    /// Waits for the Server's next request while taking every Host's events, until `idle` passes,
+    /// writing readiness hints as `hints` says. A drained Host that ends meanwhile is dropped, and
+    /// its slot freed.
     pub(super) fn receive(
         &mut self,
         server: &UnixStream,
         idle: Option<Instant>,
+        hints: super::server_transport::Hints,
     ) -> Result<
         Option<(
             orchbee_capability_node_protocol::CapabilityNodeMessage,
@@ -283,7 +285,7 @@ impl<'a> HostSet<'a> {
                 may_end: held.drained(),
             })
             .collect();
-        let among = super::server_transport::receive_among(server, &watched, idle)?;
+        let among = super::server_transport::receive_among(server, &watched, idle, hints)?;
         for index in among.ended.into_iter().rev() {
             let held = self.hosts.remove(index);
             self.end_drained(held);

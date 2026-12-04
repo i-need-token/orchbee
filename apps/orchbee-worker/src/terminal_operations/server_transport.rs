@@ -82,13 +82,21 @@ pub(super) fn readable_now(server: &UnixStream) -> bool {
 /// Only an idle cutoff can return None. Once input is readable, a partial record
 /// remains a fatal record-budget failure and cannot be discarded as lease expiry. A whole frame
 /// this Worker cannot decode is answered as unreadable here, and the wait goes on to the next
-/// request.
+/// request. Readiness hints go out while it waits, whether or not it has a cutoff.
 pub(super) fn receive_until_timed(
     server: &UnixStream,
     host: Option<&HostBrokerConnection>,
     idle_deadline: Option<Instant>,
 ) -> Result<Option<(CapabilityNodeMessage, Instant)>, ReadMessageError> {
-    receive_live(server, &mut live(host), idle_deadline)
+    receive_live(server, &mut live(host), idle_deadline, Hints::Write)
+}
+
+/// Whether an idle wait writes readiness hints. A wait under a prepared handoff holds them for a
+/// later wait: the handoff admits no viewer, and its fenced wire carries only the handoff itself.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Hints {
+    Write,
+    Hold,
 }
 
 /// Waits for the Server's next request while reading every one of `watched`, until
@@ -97,6 +105,7 @@ pub(super) fn receive_among(
     server: &UnixStream,
     watched: &[Watched<'_>],
     idle_deadline: Option<Instant>,
+    hints: Hints,
 ) -> Result<Among, ReadMessageError> {
     let mut hosts: Vec<_> = watched
         .iter()
@@ -106,7 +115,7 @@ pub(super) fn receive_among(
             ended: false,
         })
         .collect();
-    let received = receive_live(server, &mut hosts, idle_deadline)?;
+    let received = receive_live(server, &mut hosts, idle_deadline, hints)?;
     let ended = hosts
         .iter()
         .enumerate()
@@ -119,6 +128,7 @@ fn receive_live(
     server: &UnixStream,
     hosts: &mut [Live<'_>],
     idle_deadline: Option<Instant>,
+    hints: Hints,
 ) -> Result<Option<(CapabilityNodeMessage, Instant)>, ReadMessageError> {
     loop {
         let mut transport = ServerRecord {
@@ -127,6 +137,7 @@ fn receive_live(
             deadline: idle_deadline,
             host_closed: false,
             readable: None,
+            hints,
         };
         // Idle has no deadline. Once a record begins, every fragment shares one budget.
         if let Err(error) = transport.wait(PollFlags::POLLIN) {
@@ -138,6 +149,7 @@ fn receive_live(
             return Err(error.into());
         }
         let readable = transport.readable.unwrap_or_else(Instant::now);
+        transport.readable = Some(readable);
         transport.deadline = Some(readable + RECORD_BUDGET);
         match read_framed_message(&mut transport)? {
             Ok(request) => return Ok(Some((request, readable))),
@@ -215,6 +227,7 @@ fn send_live(
         deadline: Some(deadline),
         host_closed,
         readable: None,
+        hints: Hints::Hold,
     };
     write_message(&mut transport, result)?;
     if Instant::now() >= deadline {
@@ -230,6 +243,8 @@ struct ServerRecord<'s, 'h, 'a> {
     host_closed: bool,
     /// When the Server's bytes were first seen readable.
     readable: Option<Instant>,
+    /// Whether waiting for a request writes readiness hints.
+    hints: Hints,
 }
 
 impl ServerRecord<'_, '_, '_> {
@@ -251,9 +266,9 @@ impl ServerRecord<'_, '_, '_> {
     }
 
     /// Called only while idle between requests, with no record open in either direction, so a
-    /// hint cannot split one: viewer readiness first, then at most one title note. A prepared
-    /// handoff waits under a deadline and therefore sends none. A request that becomes readable
-    /// while hints are written starts its bound then, so hint time counts against it.
+    /// hint cannot split one: viewer readiness first, then at most one title note. A wait under a
+    /// prepared handoff sends none. A request that becomes readable while hints are written starts
+    /// its bound then, so hint time counts against it.
     fn send_ready_hints(&mut self) -> io::Result<()> {
         let live = || self.hosts.iter().filter(|host| !host.ended);
         let ready: Vec<_> = live()
@@ -283,7 +298,12 @@ impl ServerRecord<'_, '_, '_> {
 
     fn wait(&mut self, interest: PollFlags) -> io::Result<()> {
         loop {
-            if self.deadline.is_none() && interest == PollFlags::POLLIN {
+            // Idle: nothing of the next request has arrived and no result is being written. An
+            // idle cutoff, such as the Keeper's next care, does not end idleness.
+            if self.hints == Hints::Write
+                && self.readable.is_none()
+                && interest == PollFlags::POLLIN
+            {
                 // A request already readable keeps the pending hints for the next idle wait.
                 if !self.server_readable()? {
                     self.send_ready_hints()?;
