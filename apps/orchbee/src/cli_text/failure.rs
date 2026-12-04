@@ -125,6 +125,18 @@ impl super::CliText {
                     ),
                 };
             }
+            // A variable that names the data root but no absolute folder, named as Desktop names it.
+            if matches!(field, "ORCHBEE_HOME" | "USERPROFILE" | "HOME") && reason == "invalid-path"
+            {
+                return match self.locale {
+                    Locale::EnUs => format!(
+                        "{field} does not name an absolute folder, so the local Session has no data folder. Set {field} to an absolute path and retry.\n"
+                    ),
+                    Locale::ZhCn => format!(
+                        "{field} 没有指向绝对路径的文件夹，本地会话没有数据文件夹。请将 {field} 设为绝对路径后重试。\n"
+                    ),
+                };
+            }
             if reason.starts_with("source-query-") {
                 return match self.locale {
                     Locale::EnUs => format!(
