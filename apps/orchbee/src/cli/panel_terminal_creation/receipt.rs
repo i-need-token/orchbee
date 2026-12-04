@@ -12,7 +12,21 @@ use orchbee_workbench_protocol::{
     WorkbenchCommandOutcome as Outcome, WorkbenchTerminalOutcome as Terminal,
 };
 use serde_json::Value;
-pub(super) fn failure(outcome: &Outcome) -> Option<FailureKind> {
+/// The failure `outcome` names; a refused launch profile names `profile`, the selector the command
+/// carried, as every launch-profile refusal does.
+pub(super) fn failure(outcome: &Outcome, profile: &str) -> Option<Failure> {
+    match outcome {
+        Outcome::LaunchProfileUnavailable {} => {
+            Some(super::super::launch_profile_not_found(profile))
+        }
+        Outcome::LaunchProfileAmbiguous { candidate_ids } => Some(
+            super::super::launch_profile_ambiguous(profile, candidate_ids),
+        ),
+        _ => kind(outcome).map(Failure::new),
+    }
+}
+
+fn kind(outcome: &Outcome) -> Option<FailureKind> {
     match outcome {
         Outcome::PanelTerminalPending { .. }
         | Outcome::PanelTerminalCreated {
@@ -34,25 +48,23 @@ pub(super) fn failure(outcome: &Outcome) -> Option<FailureKind> {
         }
         | Outcome::Rejected { .. } => Some(FailureKind::Rejected),
         Outcome::Denied {} => Some(FailureKind::Denied),
-        Outcome::LaunchProfileUnavailable {} => Some(FailureKind::NotFound),
-        Outcome::LaunchProfileAmbiguous { .. } => Some(FailureKind::Ambiguous),
         // This step consumes its specific mutation receipt; other command results cannot confirm the requested postcondition.
         _ => Some(FailureKind::ProtocolInvalid),
     }
 }
 pub(super) fn emit(
     document: &Value,
-    failure: Option<FailureKind>,
+    failure: Option<&Failure>,
     format: OutputFormat,
     locale: Locale,
 ) -> Output {
-    let status = failure.map_or(0, FailureKind::exit_code);
+    let status = failure.map_or(0, |failure| failure.kind.exit_code());
     let bytes = match format {
         OutputFormat::Json => output::encode_document(document),
         OutputFormat::Text => {
             let mut text = CliText::new(locale).cli_panel_terminal_create(document);
-            if let Some(kind) = failure {
-                text.push_str(&CliText::new(locale).cli_failure(&Failure::new(kind)));
+            if let Some(failure) = failure {
+                text.push_str(&CliText::new(locale).cli_failure(failure));
             }
             output::encode_text(&text)
         }

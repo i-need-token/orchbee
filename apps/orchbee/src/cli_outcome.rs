@@ -11,7 +11,7 @@
 use orchbee_agent_observation_protocol::AgentSafeInteger;
 use serde_json::{Map, Value, json};
 
-use crate::invocation::grammar::schemas::FAILURE_ID;
+use crate::invocation::grammar::schemas::{FAILURE_ID, LAUNCH_PROFILE_FAILURE_ID};
 
 /// The most bytes one command writes to one stream; a document past it is refused before a byte
 /// is written. A caller that runs a command reads up to the same bound.
@@ -387,6 +387,39 @@ pub(crate) fn target_details(
     Map::from_iter([
         ("resource".to_owned(), json!(resource.as_str())),
         ("target".to_owned(), json!(target)),
+    ])
+}
+
+/// The launch-profile family's `not-found`: the Session resolved `selector` to no profile.
+pub(crate) fn launch_profile_not_found(selector: &str) -> Failure {
+    Failure::new(FailureKind::NotFound)
+        .details(launch_profile_details(selector))
+        .failure_schema(LAUNCH_PROFILE_FAILURE_ID)
+}
+
+/// The launch-profile family's `ambiguous`: `selector` named every profile of `candidates`, of
+/// which the first eight are listed beside their total.
+pub(crate) fn launch_profile_ambiguous(
+    selector: &str,
+    candidates: &[orchbee_workbench_protocol::LaunchProfileId],
+) -> Failure {
+    let listed: Vec<&str> = candidates
+        .iter()
+        .take(8)
+        .map(orchbee_workbench_protocol::LaunchProfileId::as_str)
+        .collect();
+    let mut details = launch_profile_details(selector);
+    details.insert("candidates".to_owned(), json!(listed));
+    details.insert("totalCount".to_owned(), json!(candidates.len()));
+    Failure::new(FailureKind::Ambiguous)
+        .details(details)
+        .failure_schema(LAUNCH_PROFILE_FAILURE_ID)
+}
+
+fn launch_profile_details(selector: &str) -> Map<String, Value> {
+    Map::from_iter([
+        ("resource".to_owned(), json!("launch-profile")),
+        ("target".to_owned(), json!(selector)),
     ])
 }
 

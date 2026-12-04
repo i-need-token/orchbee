@@ -148,7 +148,8 @@ use serde_json::{Map, Value, json};
 // The failure model is owned by `cli_outcome`; command owners under `cli` reach it through this
 // composition root, while modules outside `cli` import it from `cli_outcome` directly.
 pub(crate) use crate::cli_outcome::{
-    Failure, FailureKind, stage_details, stage_reason_details, target_details,
+    Failure, FailureKind, launch_profile_ambiguous, launch_profile_not_found, stage_details,
+    stage_reason_details, target_details,
 };
 use crate::invocation::{
     CompletionShell, HelpTopic, MutationCommand, OutputFormat, ParseFailure, ParseFailureKind,

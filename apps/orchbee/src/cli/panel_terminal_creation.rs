@@ -96,9 +96,9 @@ pub(crate) fn run(
         }
     }
     let mut output = if let Some(mut document) = document {
-        let failure = result.err().map(|e| e.kind);
-        document["result"]["failure"] = json!(failure.map(FailureKind::as_str));
-        receipt::emit(&document, failure, format, locale)
+        let failure = result.err();
+        document["result"]["failure"] = json!(failure.as_ref().map(|e| e.kind.as_str()));
+        receipt::emit(&document, failure.as_ref(), format, locale)
     } else {
         failure_output(
             result
@@ -243,37 +243,41 @@ fn execute(
             if reused {
                 (
                     json!({"kind":"outcome-unknown","reason":"outcome-mismatch"}),
-                    Some(FailureKind::OutcomeUnknown),
+                    Some(Failure::new(FailureKind::OutcomeUnknown)),
                 )
             } else {
-                let failure = receipt::failure(&outcome);
+                let profile = command
+                    .profile
+                    .as_ref()
+                    .map_or("", |profile| profile.as_str());
+                let failure = receipt::failure(&outcome, profile);
                 (json!(*outcome), failure)
             }
         }
         CreationSubmission::Unknown { reason } => (
             json!({"kind":"outcome-unknown","reason":reason}),
-            Some(FailureKind::OutcomeUnknown),
+            Some(Failure::new(FailureKind::OutcomeUnknown)),
         ),
         CreationSubmission::NotSubmitted { kind, reason } => (
             json!({"kind":"not-submitted","reason":reason}),
-            Some(match kind {
+            Some(Failure::new(match kind {
                 std::io::ErrorKind::Interrupted => FailureKind::Cancelled,
                 std::io::ErrorKind::TimedOut => FailureKind::Timeout,
                 std::io::ErrorKind::InvalidInput => FailureKind::ProtocolInvalid,
                 _ => FailureKind::ServiceUnavailable,
-            }),
+            })),
         ),
     };
     let mut result = outcome;
     result["resolvedLaunch"] = serde_json::Value::Null;
     result["target"] = json!({"terminalContextId":resolved.context,"tabId":resolved.tab,"panelId":resolved.panel,"member":resolved.target});
     result["directory"] = directory.document();
-    result["failure"] = json!(failure.map(FailureKind::as_str));
+    result["failure"] = json!(failure.as_ref().map(|failure| failure.kind.as_str()));
     *document = Some(json!({"schema":"orchbee.panel.terminal-create","version":1,
         "source":{"sessionId":snapshot.session_id,"requestId":request_id,"baseRevision":snapshot.revision},
         "result":result}));
-    if let Some(kind) = failure {
-        return Err(Failure::new(kind));
+    if let Some(failure) = failure {
+        return Err(failure);
     }
     signals.check_before(deadline)
 }

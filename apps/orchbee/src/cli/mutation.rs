@@ -382,13 +382,11 @@ mod workflow {
     use super::super::query::{
         refresh_snapshot, request_id, snapshot_session, snapshot_session_until,
     };
-    use super::super::schema::{
-        LAUNCH_PROFILE_FAILURE_ID, MUTATION_RESULT_ID, PROJECT_RENAME_RESULT_ID,
-    };
+    use super::super::schema::{MUTATION_RESULT_ID, PROJECT_RENAME_RESULT_ID};
     use super::super::stale_retry::{Ended, StaleRetry};
     use super::super::{
-        Failure, FailureKind, Output, failure_output, output, results, stage_details,
-        stage_reason_details,
+        Failure, FailureKind, Output, failure_output, launch_profile_ambiguous,
+        launch_profile_not_found, output, results, stage_details, stage_reason_details,
     };
     use super::{Closing, Receipt, TerminalFact, command_source};
     use crate::invocation::{
@@ -2651,15 +2649,7 @@ mod workflow {
     /// family's `not-found` — no candidates, just the resource and the
     /// selector it refused.
     fn profile_unavailable_failure(action: &WorkbenchAction) -> Failure {
-        Failure::new(FailureKind::NotFound)
-            .details(Map::from_iter([
-                ("resource".to_owned(), json!("launch-profile")),
-                (
-                    "target".to_owned(),
-                    json!(resolved_profile_selector(action)),
-                ),
-            ]))
-            .failure_schema(LAUNCH_PROFILE_FAILURE_ID)
+        launch_profile_not_found(resolved_profile_selector(action))
     }
 
     /// The selector's name cardinality exceeded one: the family's
@@ -2669,23 +2659,7 @@ mod workflow {
         action: &WorkbenchAction,
         candidate_ids: &[LaunchProfileId],
     ) -> Failure {
-        let total = candidate_ids.len();
-        let candidates: Vec<&str> = candidate_ids
-            .iter()
-            .take(8)
-            .map(LaunchProfileId::as_str)
-            .collect();
-        Failure::new(FailureKind::Ambiguous)
-            .details(Map::from_iter([
-                ("resource".to_owned(), json!("launch-profile")),
-                (
-                    "target".to_owned(),
-                    json!(resolved_profile_selector(action)),
-                ),
-                ("candidates".to_owned(), json!(candidates)),
-                ("totalCount".to_owned(), json!(total)),
-            ]))
-            .failure_schema(LAUNCH_PROFILE_FAILURE_ID)
+        launch_profile_ambiguous(resolved_profile_selector(action), candidate_ids)
     }
 
     /// Any post-submission outcome the transport could not settle: the

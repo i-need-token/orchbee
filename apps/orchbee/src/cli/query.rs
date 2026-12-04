@@ -684,25 +684,9 @@ fn classify_launch_profile_outcome(
         |kind| Failure::new(kind).failure_schema(super::schema::LAUNCH_PROFILE_FAILURE_ID);
     let target = selector.map_or("", LaunchProfileSelector::as_str);
     match outcome {
-        LaunchProfileCatalogOutcome::NotFound {} => {
-            failure(FailureKind::NotFound).details(serde_json::Map::from_iter([
-                ("resource".to_owned(), serde_json::json!("launch-profile")),
-                ("target".to_owned(), serde_json::json!(target)),
-            ]))
-        }
+        LaunchProfileCatalogOutcome::NotFound {} => super::launch_profile_not_found(target),
         LaunchProfileCatalogOutcome::Ambiguous { candidate_ids } => {
-            let total = candidate_ids.len();
-            let candidates: Vec<&str> = candidate_ids
-                .iter()
-                .take(8)
-                .map(orchbee_workbench_protocol::LaunchProfileId::as_str)
-                .collect();
-            failure(FailureKind::Ambiguous).details(serde_json::Map::from_iter([
-                ("resource".to_owned(), serde_json::json!("launch-profile")),
-                ("target".to_owned(), serde_json::json!(target)),
-                ("candidates".to_owned(), serde_json::json!(candidates)),
-                ("totalCount".to_owned(), serde_json::json!(total)),
-            ]))
+            super::launch_profile_ambiguous(target, &candidate_ids)
         }
         LaunchProfileCatalogOutcome::Denied {} => {
             failure(FailureKind::Denied).details(stage_details("launch-profile-catalog"))
