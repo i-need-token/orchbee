@@ -32,6 +32,8 @@ pub(crate) struct Report {
     pub(crate) provider: AgentProviderId,
     pub(crate) submission: Option<Value>,
     pub(crate) submission_status: Option<u8>,
+    /// The terminal the start ran in, once the workflow found it bound.
+    pub(crate) terminal: Option<orchbee_client_server_protocol::TerminalId>,
     pub(crate) elapsed_ms: u64,
     pub(crate) verdict: Verdict,
 }
@@ -58,6 +60,7 @@ impl Report {
             provider: request.provider,
             submission: None,
             submission_status: None,
+            terminal: None,
             elapsed_ms: elapsed_ms(started),
             verdict: Verdict::Failed {
                 failure,
@@ -67,9 +70,9 @@ impl Report {
         }
     }
 
-    /// Present a failed creation of the new Tab or Panel: the reason is `place-failed`, the exit
-    /// follows the creation's own failure kind, and the cause names its operation and the
-    /// Server's reason. Nothing was typed or reserved.
+    /// Present a failed creation of the new Tab, Panel or child terminal: the reason is
+    /// `place-failed`, the exit follows the creation's own failure kind, and the cause names its
+    /// operation and the Server's reason. Nothing was typed or reserved.
     pub(crate) fn place_failed(
         request: Request,
         started: Instant,
@@ -82,6 +85,7 @@ impl Report {
             provider: request.provider,
             submission: None,
             submission_status: None,
+            terminal: None,
             elapsed_ms: elapsed_ms(started),
             verdict: Verdict::Failed {
                 failure,
@@ -232,6 +236,7 @@ impl From<crate::agent_start::Report> for Report {
             provider: report.provider,
             submission,
             submission_status,
+            terminal: report.terminal,
             elapsed_ms: report.elapsed_ms,
             verdict,
         }
@@ -241,15 +246,15 @@ impl From<crate::agent_start::Report> for Report {
 /// Translate operation-specific domain evidence into the existing CLI failure schema and reasons.
 /// This presentation boundary performs no recovery, observation or input submission.
 pub(super) fn domain_failure(error: crate::agent_start::Failure) -> Failure {
-    use crate::agent_runtime::startup::{binding::PrimaryError, send::InputFailure};
+    use crate::agent_runtime::startup::{binding::TerminalError, send::InputFailure};
     use crate::agent_start::{ExchangeFailure, Failure as DomainFailure, StartFailure};
     use orchbee_client_server_protocol::SendPromptState;
     let start = match error {
         DomainFailure::Identity => return Failure::new(FailureKind::InternalFailure),
-        DomainFailure::Primary(PrimaryError::InvalidBinding) => {
+        DomainFailure::Terminal(TerminalError::InvalidBinding) => {
             return Failure::new(FailureKind::InternalFailure);
         }
-        DomainFailure::Primary(PrimaryError::Unavailable(panel)) => {
+        DomainFailure::Terminal(TerminalError::Unavailable(panel)) => {
             return Failure::new(FailureKind::NotFound).details(super::super::target_details(
                 crate::invocation::Resource::Panel,
                 panel.as_str(),

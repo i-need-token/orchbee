@@ -420,21 +420,34 @@ const CONFLICTS: &[Conflict] = &[
         flags: &["--current"],
         incompatible: &["--panel"],
     },
-    // One place per start: a new Tab, the reference Panel itself, or a split of it.
+    // One place per start: a new Tab, the reference Panel itself, a split of it, or a new child
+    // terminal of it.
     Conflict {
         commands: &[CommandPath::AgentStart],
         flags: &["--new-tab"],
-        incompatible: &["--here", "--split"],
+        incompatible: &["--here", "--split", "--child"],
     },
     Conflict {
         commands: &[CommandPath::AgentStart],
         flags: &["--here"],
-        incompatible: &["--new-tab", "--split", "--cwd", "--focus", "--no-focus"],
+        incompatible: &[
+            "--new-tab",
+            "--split",
+            "--child",
+            "--cwd",
+            "--focus",
+            "--no-focus",
+        ],
     },
     Conflict {
         commands: &[CommandPath::AgentStart],
         flags: &["--split"],
-        incompatible: &["--new-tab", "--here"],
+        incompatible: &["--new-tab", "--here", "--child"],
+    },
+    Conflict {
+        commands: &[CommandPath::AgentStart],
+        flags: &["--child"],
+        incompatible: &["--new-tab", "--here", "--split"],
     },
     Conflict {
         commands: &[CommandPath::AgentStart],

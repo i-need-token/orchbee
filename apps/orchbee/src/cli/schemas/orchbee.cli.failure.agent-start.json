@@ -48,7 +48,8 @@
 						"submission",
 						"cause",
 						"place",
-						"createdPanelId"
+						"createdPanelId",
+						"createdChild"
 					],
 					"if": {
 						"properties": {
@@ -110,7 +111,7 @@
 							]
 						},
 						"place": {
-							"enum": ["new-tab", "here", "split-right", "split-down"]
+							"enum": ["new-tab", "here", "split-right", "split-down", "child"]
 						},
 						"focus": {
 							"$ref": "#/$defs/focusMiss"
@@ -119,6 +120,26 @@
 							"oneOf": [
 								{
 									"$ref": "#/$defs/hexId"
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"createdChild": {
+							"oneOf": [
+								{
+									"type": "object",
+									"required": ["panelId", "presentationId"],
+									"additionalProperties": false,
+									"properties": {
+										"panelId": {
+											"$ref": "#/$defs/hexId"
+										},
+										"presentationId": {
+											"$ref": "#/$defs/hexId"
+										}
+									}
 								},
 								{
 									"type": "null"

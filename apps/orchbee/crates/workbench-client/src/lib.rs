@@ -126,7 +126,7 @@ pub mod application {
             pub use crate::agent_runtime::startup::{AdmissionError, obap_identity};
 
             pub mod binding {
-                pub use crate::agent_runtime::startup::binding::{Binding, PrimaryError};
+                pub use crate::agent_runtime::startup::binding::{Binding, TerminalError};
             }
 
             pub mod observation {
@@ -154,7 +154,7 @@ pub mod application {
     pub mod agent_start {
         pub use crate::agent_start::{
             ExchangeFailure, Failure, Report, Request, ReservationState, StartFailure, Submission,
-            Verdict, command_valid, run_on_client, step_deadline,
+            Target, Verdict, command_valid, run_on_client, step_deadline,
         };
     }
 

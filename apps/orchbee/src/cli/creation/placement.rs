@@ -66,7 +66,10 @@ pub(in crate::cli) fn machines(
 }
 
 /// The Panel `panel` under `node`.
-fn panel_node<'a>(node: &'a PanelNode, panel: &WorkbenchPanelId) -> Option<&'a PanelNode> {
+pub(in crate::cli) fn panel_node<'a>(
+    node: &'a PanelNode,
+    panel: &WorkbenchPanelId,
+) -> Option<&'a PanelNode> {
     match node {
         PanelNode::Panel { panel_id, .. } => (panel_id == panel).then_some(node),
         PanelNode::Split { children, .. } => children

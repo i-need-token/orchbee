@@ -1,6 +1,6 @@
 //! Startup failures retain their operation's typed evidence and mutation uncertainty.
 use crate::agent_runtime::startup::{
-    AdmissionError, binding::PrimaryError, observation, processes, send,
+    AdmissionError, binding::TerminalError, observation, processes, send,
 };
 use crate::local_client::{
     OutcomeUnknownReason, SubmissionError,
@@ -16,7 +16,7 @@ use std::{io, sync::Arc};
 #[derive(Debug)]
 pub enum Failure {
     Identity,
-    Primary(PrimaryError),
+    Terminal(TerminalError),
     Admission(Box<AdmissionError>),
     Process(Box<processes::Error>),
     Observation(Box<observation::Error>),

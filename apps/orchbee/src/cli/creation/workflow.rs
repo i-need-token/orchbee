@@ -388,6 +388,8 @@ enum Focus {
     Panel,
     Zoom,
     Overlay(orchbee_workbench_protocol::ClientOverlayMember),
+    /// The Panel shown with this exact terminal of it.
+    Terminal(orchbee_workbench_protocol::TerminalPresentationId),
 }
 
 /// A focus request that stopped before its answer: the stage it reached and the failure.
@@ -456,6 +458,12 @@ fn focus_created(
             terminal_context_id: created.context.clone(),
             tab_id: created.tab.clone(),
             panel_id: created.panel.clone(),
+        },
+        Focus::Terminal(presentation_id) => ClientViewIntent::TerminalFocus {
+            terminal_context_id: created.context.clone(),
+            tab_id: created.tab.clone(),
+            panel_id: created.panel.clone(),
+            presentation_id,
         },
     };
     let operation_id = query::request_id().map_err(|failure| FocusStop {
@@ -545,6 +553,52 @@ pub(in crate::cli) fn focus_new_panel(
     signals: &mut ArmedSignals,
 ) -> Result<Option<FocusMiss>, Box<FocusHalt>> {
     let created = created_from_receipt(receipt, split).map_err(halt)?;
+    focus_start(
+        client,
+        session,
+        (selected, &created, receipt),
+        Focus::Panel,
+        deadline,
+        signals,
+    )
+}
+
+/// Show the child terminal `agent start --child` created in its Panel, which the Client then
+/// selects, under the same rules as [`focus_new_panel`].
+pub(in crate::cli) fn focus_new_child(
+    client: &mut LocalClient,
+    session: &SessionId,
+    selected: &ClientViewRecord,
+    receipt: &mutation::Receipt,
+    deadline: Instant,
+    signals: &mut ArmedSignals,
+) -> Result<Option<FocusMiss>, Box<FocusHalt>> {
+    let created = created_from_receipt(receipt, false).map_err(halt)?;
+    let child = receipt
+        .id_value("presentationId")
+        .and_then(|id| orchbee_workbench_protocol::TerminalPresentationId::parse(id).ok())
+        .ok_or_else(internal)
+        .map_err(halt)?;
+    focus_start(
+        client,
+        session,
+        (selected, &created, receipt),
+        Focus::Terminal(child),
+        deadline,
+        signals,
+    )
+}
+
+/// The focus an Agent start asks of `selected` once `receipt` committed `created`, and what a
+/// miss means for the start.
+fn focus_start(
+    client: &mut LocalClient,
+    session: &SessionId,
+    (selected, created, receipt): (&ClientViewRecord, &Created, &mutation::Receipt),
+    focus: Focus,
+    deadline: Instant,
+    signals: &mut ArmedSignals,
+) -> Result<Option<FocusMiss>, Box<FocusHalt>> {
     let revision = receipt
         .committed_revision()
         .ok_or_else(internal)
@@ -554,9 +608,9 @@ pub(in crate::cli) fn focus_new_panel(
         session,
         FocusAim {
             selected,
-            created: &created,
+            created,
             revision,
-            focus: Focus::Panel,
+            focus,
         },
         deadline,
         signals,

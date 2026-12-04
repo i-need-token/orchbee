@@ -640,11 +640,13 @@ pub(crate) struct AgentStartCommand {
     pub(crate) place: AgentStartPlace,
     /// `--panel`: the reference Panel; absent, the caller's own Panel.
     pub(crate) panel: Option<Target>,
-    /// `--cwd`: resolved for `--new-tab` and `--split` before creation; absent when omitted.
+    /// `--cwd`: resolved for `--new-tab`, `--split` and `--child` before creation; absent when
+    /// omitted.
     pub(crate) directory: CreationDirectory,
     /// Explicit `--cwd <abs>` path; `None` for directory policies and omitted `--cwd`.
     pub(crate) cwd: Option<WorkbenchDirectoryPath>,
-    /// `--focus`: switch an existing ready TUI Client to the newly created Tab or Panel.
+    /// `--focus`: switch an existing ready TUI Client to the newly created Tab or Panel, or show
+    /// the new child terminal in it.
     pub(crate) focus: bool,
     /// `--client`: the TUI Client that `--focus` switches. It is refused without `--focus`.
     pub(crate) client: Option<WorkbenchClientId>,
@@ -665,6 +667,8 @@ pub(crate) enum AgentStartPlace {
     SplitRight,
     /// `--split down`: a new Panel below the reference Panel.
     SplitDown,
+    /// `--child`: a new child terminal of the reference Panel.
+    Child,
 }
 
 impl AgentStartPlace {
@@ -674,6 +678,7 @@ impl AgentStartPlace {
             Self::Here => "here",
             Self::SplitRight => "split-right",
             Self::SplitDown => "split-down",
+            Self::Child => "child",
         }
     }
 }

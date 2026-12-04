@@ -1,13 +1,13 @@
 //! Agent startup in one place beside a reference Panel: a new Tab in its Workspace (the default),
-//! a new Panel split from it, or that Panel's own prompt. A new Panel runs the Agent as its
-//! shell's first command when the start is exactly the catalog command; otherwise one submission
-//! is typed at the Panel's confirmed prompt. The start returns after the early check, or with
-//! `--wait-ready` once the Agent is idle; a canonical Session that an existing hook reports still
-//! confirms readiness.
+//! a new Panel split from it, a new child terminal of it, or that Panel's own prompt. A new
+//! terminal runs the Agent as its shell's first command when the start is exactly the catalog
+//! command; otherwise one submission is typed at the terminal's confirmed prompt. The start returns
+//! after the early check, or with `--wait-ready` once the Agent is idle; a canonical Session that an
+//! existing hook reports still confirms readiness.
 //! A place whose terminal would run on another machine than this computer is refused before
 //! anything is created. Every failure retains the independently known effects, including a Panel
-//! this invocation created, which stays. A focus that misses that Panel is reported beside the
-//! start, not as a failure.
+//! or child terminal this invocation created, which stays. A focus that misses it is reported
+//! beside the start, not as a failure.
 
 use super::Failure;
 use super::creation::workflow::FocusMiss;
@@ -22,11 +22,13 @@ use crate::{
     },
 };
 use crate::{
-    invocation::{AgentStartCommand, AgentStartPlace, OutputFormat},
+    cli_text::StartedAt,
+    invocation::{AgentStartCommand, AgentStartPlace, AgentTarget, OutputFormat, Target},
     localization::Locale,
 };
 use orchbee_agent_observation_protocol::AgentProviderId;
-use orchbee_workbench_protocol::{Snapshot, WorkbenchPanelId};
+use orchbee_client_server_protocol::TerminalId;
+use orchbee_workbench_protocol::{Snapshot, TerminalPresentationId, WorkbenchPanelId};
 use serde_json::json;
 use std::ffi::OsString;
 use std::time::{Duration, Instant};
@@ -37,18 +39,18 @@ mod report;
 use report::{Report, Verdict};
 
 const FAILURE_SCHEMA: &str = "orchbee.cli.failure.agent-start";
-/// The pause before starting again on a new Panel whose shell is not ready yet.
+/// The pause before starting again on a new terminal whose shell is not ready yet.
 const PROMPT_RETRY: Duration = Duration::from_millis(250);
-/// How long a new Panel's prompt gate refusals, each of which typed nothing, are attempted again:
-/// a shell that still runs its profile redraws its prompt for seconds. The picker's first-prompt
-/// fallback waits as long.
+/// How long a new terminal's prompt gate refusals, each of which typed nothing, are attempted
+/// again: a shell that still runs its profile redraws its prompt for seconds. The picker's
+/// first-prompt fallback waits as long.
 const NEW_SHELL_SETTLE: Duration = Duration::from_secs(30);
 /// How long `--here` waits for zero-mark shells (`Unmarked`) to emit initial prompt marks.
 const UNMARKED_SHELL_SETTLE: Duration = Duration::from_secs(10);
 
 #[derive(Clone, Copy)]
 enum PromptRetryPolicy {
-    NewPanel,
+    NewShell,
     HereUnmarked,
 }
 
@@ -56,12 +58,15 @@ enum PromptRetryPolicy {
 mod tests;
 
 /// Where this start ran: the requested place, the Panel the Agent was started in once known,
-/// whether this invocation created that Panel, and the focus that missed it, if any.
+/// whether this invocation created that Panel or, with `child`, that child terminal of it, and the
+/// focus that missed it, if any.
 #[derive(Debug)]
 struct Placed {
     place: AgentStartPlace,
     panel: Option<WorkbenchPanelId>,
     created: bool,
+    /// The child terminal of `panel` the Agent was started in.
+    child: Option<TerminalPresentationId>,
     focus: Option<FocusMiss>,
     /// `--wait-ready` saw the Agent take a prompt after a start that ended at its early check.
     ready: bool,
@@ -83,6 +88,7 @@ pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Loc
         place: command.place,
         panel: None,
         created: false,
+        child: None,
         focus: None,
         ready: false,
     };
@@ -130,8 +136,11 @@ pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Loc
     if command.wait_ready
         && let Verdict::Sent { panel } = &report.verdict
     {
-        let panel = panel.clone();
-        match ready::wait(&panel, deadline, &mut armed) {
+        let waited = match ready_target(&placed, panel, report.terminal.as_ref()) {
+            Some(target) => ready::wait(&target, deadline, &mut armed),
+            None => Err(Failure::new(FailureKind::InternalFailure)),
+        };
+        match waited {
             Ok(()) => placed.ready = true,
             Err(failure) => report.replace_failure(failure),
         }
@@ -161,6 +170,23 @@ pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Loc
     project(report, &placed, format, locale, finalization)
 }
 
+/// What `--wait-ready` watches: the Agent of the Panel the start ran in, or of the child terminal
+/// it ran in, which only that terminal names; none for a child terminal the start never saw bound.
+fn ready_target(
+    placed: &Placed,
+    panel: &WorkbenchPanelId,
+    terminal: Option<&TerminalId>,
+) -> Option<AgentTarget> {
+    if placed.child.is_none() {
+        return Some(AgentTarget::Panel {
+            target: Target::Id(panel.as_str().to_owned()),
+        });
+    }
+    terminal.map(|terminal| AgentTarget::Terminal {
+        target: Target::Id(terminal.as_str().to_owned()),
+    })
+}
+
 /// Name the reference Panel from the arguments and caller context alone. `--here` without an
 /// explicit Panel aims at the caller's own Panel, whose shell is running this command, so it is
 /// refused here, before any runtime access.
@@ -177,8 +203,8 @@ fn reference(
         (AgentStartPlace::Here, Some(_)) => {
             PanelTarget::prepare_optional(&environment).ok().flatten()
         }
-        // A new Tab or split focuses the Client that holds the caller's own Panel, as `tab create`
-        // does, so unreadable caller metadata refuses the start before any effect.
+        // A new Tab, split or child terminal focuses the Client that holds the caller's own Panel,
+        // as `tab create` does, so unreadable caller metadata refuses the start before any effect.
         _ if command.focus => PanelTarget::prepare_optional(&environment)?,
         _ => None,
     };
@@ -227,7 +253,7 @@ fn run_local(
             &request,
             (started, deadline),
             armed.poll_fd(),
-            &panel,
+            &crate::agent_start::Target::main(panel),
             Some((client, snapshot)),
             PromptRetryPolicy::HereUnmarked,
         );
@@ -250,7 +276,7 @@ fn run_local(
         },
     );
     drop(client);
-    let (panel, focus) = match created {
+    let (opened, focus) = match created {
         Ok(opened) => opened,
         Err(refusal) => {
             let place::Refusal {
@@ -259,12 +285,16 @@ fn run_local(
                 focus,
             } = *refusal;
             placed.created = created.is_some();
-            placed.panel = created;
+            if let Some(opened) = created {
+                placed.panel = Some(opened.panel);
+                placed.child = opened.child;
+            }
             placed.focus = focus;
             return Report::place_failed(request, started, failure, place::operation(placed.place));
         }
     };
-    placed.panel = Some(panel.clone());
+    placed.panel = Some(opened.panel.clone());
+    placed.child.clone_from(&opened.child);
     placed.created = true;
     placed.focus = focus;
     let request = if selector.is_some() {
@@ -276,13 +306,16 @@ fn run_local(
         &request,
         (started, deadline),
         armed.poll_fd(),
-        &panel,
+        &crate::agent_start::Target {
+            panel: opened.panel,
+            child: opened.child,
+        },
         None,
-        PromptRetryPolicy::NewPanel,
+        PromptRetryPolicy::NewShell,
     )
 }
 
-/// The catalog Agent a new Panel's shell runs as its first command. Only a start that is exactly
+/// The catalog Agent a new terminal's shell runs as its first command. Only a start that is exactly
 /// the catalog command, with no arguments, takes this form; every other start is typed once at
 /// a confirmed prompt.
 fn first_command(
@@ -294,19 +327,19 @@ fn first_command(
     orchbee_workbench_protocol::AgentStartSelector::parse(&command.provider)
 }
 
-/// Start in `panel`, retrying transient prompt-unready responses according to `policy` while
-/// sharing the original command deadline.
+/// Start in the terminal `target` names, retrying transient prompt-unready responses according to
+/// `policy` while sharing the original command deadline.
 fn run_with_prompt_retry(
     request: &Request,
     (started, deadline): (Instant, Instant),
     wake: Option<orchbee_local_ipc::LocalIo<'_>>,
-    panel: &WorkbenchPanelId,
+    target: &crate::agent_start::Target,
     mut initial: Option<(crate::local_client::LocalClient, Snapshot)>,
     policy: PromptRetryPolicy,
 ) -> Report {
     let settle_until = Instant::now()
         + match policy {
-            PromptRetryPolicy::NewPanel => NEW_SHELL_SETTLE,
+            PromptRetryPolicy::NewShell => NEW_SHELL_SETTLE,
             PromptRetryPolicy::HereUnmarked => UNMARKED_SHELL_SETTLE,
         };
     let min_remaining = PROMPT_RETRY * 8;
@@ -324,7 +357,7 @@ fn run_with_prompt_retry(
                 wake,
                 client,
                 snapshot,
-                panel.clone(),
+                target.clone(),
             ),
             Err(error) => {
                 if let Some(previous) = prior
@@ -336,7 +369,7 @@ fn run_with_prompt_retry(
             }
         };
         let should_retry = match policy {
-            PromptRetryPolicy::NewPanel => {
+            PromptRetryPolicy::NewShell => {
                 let gate_refusal = client_report.submission.is_some();
                 client_report.awaits_new_shell() && (!gate_refusal || Instant::now() < settle_until)
             }
@@ -411,35 +444,46 @@ fn project(
     locale: Locale,
     finalization: Option<super::SourceFinalization>,
 ) -> Output {
-    // Every confirmed start names its Panel; the workflow runs only once that Panel is known.
-    if matches!(report.verdict, Verdict::Started { .. }) && placed.panel.is_none() {
+    // Every confirmed start names its Panel; the workflow runs only once that Panel is known. A
+    // start in a child terminal also names that terminal, which the workflow saw bound.
+    if !matches!(report.verdict, Verdict::Failed { .. })
+        && ((matches!(report.verdict, Verdict::Started { .. }) && placed.panel.is_none())
+            || (placed.child.is_some() && report.terminal.is_none()))
+    {
         report.replace_failure(Failure::new(FailureKind::InternalFailure));
     }
     let text = CliText::new(locale);
-    let place = placed.place;
     // The workflow names the Panel it confirmed; a canonical Session confirms the Panel it ran in.
     let panel = match &report.verdict {
         Verdict::Observed { panel } | Verdict::Sent { panel } => Some(panel),
         Verdict::Started { .. } => placed.panel.as_ref(),
         Verdict::Failed { .. } => None,
     };
-    // Text names the Panel by the handle a person types next; the document keeps its canonical ID.
-    let handle = |panel: &WorkbenchPanelId| crate::invocation::handles::panel(panel.as_str());
-    let started = match (&report.verdict, panel) {
-        (Verdict::Started { session }, Some(panel)) => Some((
+    // A start in a child terminal reports that terminal, the one the commands after it address.
+    let terminal = report.terminal.as_ref().filter(|_| placed.child.is_some());
+    // Text names the Panel and terminal by the handles a person types next; the document keeps
+    // their canonical IDs.
+    let panel_handle = panel.map(|panel| crate::invocation::handles::panel(panel.as_str()));
+    let terminal_handle =
+        terminal.map(|terminal| crate::invocation::handles::terminal(terminal.as_str()));
+    let at = panel_handle.as_deref().map(|panel| StartedAt {
+        place: placed.place,
+        panel,
+        terminal: terminal_handle.as_deref(),
+    });
+    let started = match (&report.verdict, panel, at) {
+        (Verdict::Started { session }, Some(panel), Some(at)) => Some((
             "session",
             Some(session),
             panel,
-            text.cli_agent_started(session.as_str(), place, &handle(panel)),
+            at,
+            text.cli_agent_started(session.as_str(), at),
         )),
-        (Verdict::Observed { .. }, Some(panel)) => Some((
-            "observed",
-            None,
-            panel,
-            text.cli_agent_observed(place, &handle(panel)),
-        )),
+        (Verdict::Observed { .. }, Some(panel), Some(at)) => {
+            Some(("observed", None, panel, at, text.cli_agent_observed(at)))
+        }
         // A new shell that ran the Agent as its first command had nothing typed into it.
-        (Verdict::Sent { .. }, Some(panel)) if placed.ready => Some((
+        (Verdict::Sent { .. }, Some(panel), Some(at)) if placed.ready => Some((
             if report.submission.is_none() {
                 "launched"
             } else {
@@ -447,9 +491,10 @@ fn project(
             },
             None,
             panel,
-            text.cli_agent_observed(place, &handle(panel)),
+            at,
+            text.cli_agent_observed(at),
         )),
-        (Verdict::Sent { .. }, Some(panel)) => Some((
+        (Verdict::Sent { .. }, Some(panel), Some(at)) => Some((
             if report.submission.is_none() {
                 "launched"
             } else {
@@ -457,15 +502,15 @@ fn project(
             },
             None,
             panel,
+            at,
             text.cli_agent_sent(
                 crate::agent_provider::product_name(report.provider.as_str()),
-                place,
-                &handle(panel),
+                at,
             ),
         )),
         _ => None,
     };
-    if let Some((confirmation, session, panel, rendered)) = started {
+    if let Some((confirmation, session, panel, at, rendered)) = started {
         // A start that ends when its line is typed or its shell is seen promises no ready Agent
         // unless `--wait-ready` then saw it take a prompt.
         let mut document = json!({"schema":"orchbee.agent.start", "version":1, "result":{
@@ -473,19 +518,20 @@ fn project(
             "interactiveReady":placed.ready || !matches!(confirmation, "sent" | "launched"),
             "providerId":&report.provider,
             "elapsedMs":report.elapsed_ms, "submission":&report.submission,
-            "place":place.as_str(), "panelId":panel.as_str(),
+            "place":placed.place.as_str(), "panelId":panel.as_str(),
         }});
         // Only a canonical Session reports a Session ID; an observed start has none to report.
         if let Some(session) = session {
             document["result"]["sessionId"] = json!(session);
         }
+        if let Some(terminal) = terminal {
+            document["result"]["terminalId"] = json!(terminal.as_str());
+        }
         if let Some(miss) = &placed.focus {
             document["result"]["focus"] = miss.document();
         }
         let rendered = match (&placed.focus, &format) {
-            (Some(_), OutputFormat::Text) => {
-                rendered + &text.cli_agent_focus_missed(&handle(panel))
-            }
+            (Some(_), OutputFormat::Text) => rendered + &text.cli_agent_focus_missed(at),
             _ => rendered,
         };
         let bytes = match format {
@@ -523,16 +569,26 @@ fn project(
         ("elapsedMs".into(), json!(report.elapsed_ms)),
         ("cause".into(), json!(cause)),
         ("place".into(), json!(placed.place.as_str())),
-        // A Panel this invocation created stays when a later step fails.
+        // A Panel this invocation created stays when a later step fails, and so does a child
+        // terminal it created in the reference Panel.
         (
             "createdPanelId".into(),
             json!(
                 placed
                     .panel
                     .as_ref()
-                    .filter(|_| placed.created)
+                    .filter(|_| placed.created && placed.child.is_none())
                     .map(WorkbenchPanelId::as_str)
             ),
+        ),
+        (
+            "createdChild".into(),
+            match (&placed.panel, &placed.child) {
+                (Some(panel), Some(child)) if placed.created => {
+                    json!({"panelId": panel.as_str(), "presentationId": child.as_str()})
+                }
+                _ => serde_json::Value::Null,
+            },
         ),
     ]));
     if let (Some(details), Some(state)) = (failure.details.as_mut(), prompt_state) {

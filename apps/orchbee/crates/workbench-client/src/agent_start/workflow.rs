@@ -4,10 +4,10 @@
 
 use super::command::Shell;
 use super::failure::ExchangeFailure;
-use super::{DeliveryDisposition, Report, Request, ReservationState, Verdict, elapsed_ms};
+use super::{DeliveryDisposition, Report, Request, ReservationState, Target, Verdict, elapsed_ms};
 use super::{Failure, StartFailure, Submission};
 use crate::agent_runtime::startup as agent_start_runtime;
-use crate::agent_runtime::startup::binding::PrimaryTerminal;
+use crate::agent_runtime::startup::binding::StartTerminal;
 use crate::local_client::{
     LocalClient,
     agent::{AgentExchangeError, AgentExchangeFailure},
@@ -51,6 +51,8 @@ struct Workflow<'a> {
     session: Option<String>,
     /// The new shell takes no start command, so its not-idle refusal is final.
     shell_refused: bool,
+    /// The terminal the start runs in, once the Snapshot shows it bound.
+    terminal: Option<orchbee_client_server_protocol::TerminalId>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -79,7 +81,7 @@ pub(super) fn run_on_origin(
             wake,
             client,
             snapshot,
-            panel,
+            Target::main(panel),
             Some(progress),
             observe_after,
         ),
@@ -124,7 +126,7 @@ pub(super) fn run_admitted(
     wake: Option<LocalIo<'_>>,
     mut client: LocalClient,
     snapshot: Snapshot,
-    panel: WorkbenchPanelId,
+    target: Target,
     progress: Option<&dyn Fn(super::Progress)>,
     observe_after: Duration,
 ) -> Report {
@@ -142,6 +144,7 @@ pub(super) fn run_admitted(
         last_read_failure: None,
         session: super::command::launch_session(request.provider.as_str(), &request.args),
         shell_refused: false,
+        terminal: None,
     };
     // Only a Session that types the line at a confirmed prompt may receive it; there is no
     // ungated fallback. The line this platform's shells read must fit before anything is read.
@@ -149,7 +152,7 @@ pub(super) fn run_admitted(
         let session = workflow.session.as_deref();
         let provider = request.provider.as_str();
         match super::command::launch(provider, &request.args, session, Shell::NATIVE) {
-            Some(_) => workflow.span(&mut client, &snapshot, &panel, wake),
+            Some(_) => workflow.span(&mut client, &snapshot, &target, wake),
             None => Err(Failure::Start(StartFailure::CommandTooLong)),
         }
     } else {
@@ -157,7 +160,7 @@ pub(super) fn run_admitted(
     };
     let result = settle_cancellation(result, wake);
     drop(client);
-    workflow.finish(result, panel)
+    workflow.finish(result, target.panel)
 }
 
 fn settle_cancellation<T>(
@@ -188,11 +191,13 @@ impl Workflow<'_> {
         &mut self,
         client: &mut LocalClient,
         snapshot: &Snapshot,
-        panel: &WorkbenchPanelId,
+        target: &Target,
         wake: Option<LocalIo<'_>>,
     ) -> Result<Confirmed, Failure> {
         let terminal =
-            agent_start_runtime::binding::primary(snapshot, panel).map_err(Failure::Primary)?;
+            agent_start_runtime::binding::terminal(snapshot, &target.panel, target.child.as_ref())
+                .map_err(Failure::Terminal)?;
+        self.terminal = Some(terminal.binding.terminal.clone());
         let answer = self.launch_on_session(client, snapshot, &terminal, wake);
         if answer.is_err() && self.state == ReservationState::Pending {
             self.release(client);
@@ -204,7 +209,7 @@ impl Workflow<'_> {
         &mut self,
         client: &mut LocalClient,
         snapshot: &Snapshot,
-        terminal: &PrimaryTerminal,
+        terminal: &StartTerminal,
         wake: Option<LocalIo<'_>>,
     ) -> Result<Confirmed, Failure> {
         let sample = self.sample(client, terminal, wake)?;
@@ -347,7 +352,7 @@ impl Workflow<'_> {
         &mut self,
         client: &mut LocalClient,
         snapshot: &Snapshot,
-        terminal: &PrimaryTerminal,
+        terminal: &StartTerminal,
         text: &str,
         shell: Shell,
         run_token: Option<&AgentRunToken>,
@@ -419,7 +424,7 @@ impl Workflow<'_> {
     fn check_early(
         &mut self,
         client: &mut LocalClient,
-        terminal: &PrimaryTerminal,
+        terminal: &StartTerminal,
         submitted: Instant,
         wake: Option<LocalIo<'_>>,
     ) -> Result<Confirmed, Failure> {
@@ -458,7 +463,7 @@ impl Workflow<'_> {
         &mut self,
         client: &mut LocalClient,
         snapshot: &Snapshot,
-        terminal: &PrimaryTerminal,
+        terminal: &StartTerminal,
         reservation: &AgentLaunchReservation,
         submitted: Instant,
         wake: Option<LocalIo<'_>>,
@@ -692,7 +697,7 @@ impl Workflow<'_> {
     fn sample(
         &mut self,
         client: &mut LocalClient,
-        terminal: &PrimaryTerminal,
+        terminal: &StartTerminal,
         wake: Option<LocalIo<'_>>,
     ) -> Result<agent_start_runtime::processes::Observation, Failure> {
         loop {
@@ -750,6 +755,7 @@ impl Workflow<'_> {
             submission: self.submission,
             delivery: self.delivery,
             shell_refused: self.shell_refused,
+            terminal: self.terminal,
             elapsed_ms: elapsed_ms(self.started),
             verdict,
         }

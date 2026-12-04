@@ -4,9 +4,9 @@
 //! prompt and ends after a short check for the shell's own answer; from then on
 //! the Agent is observed like one typed by hand. With a name, it owns the
 //! reserve -> one input submission -> readiness sequence that binds the name:
-//! readiness is canonical, or observed from the Panel's process identity and
+//! readiness is canonical, or observed from the terminal's process identity and
 //! published state while no canonical Session has reported. Callers inject an
-//! exact Panel, one absolute deadline, and an optional cancellation wake.
+//! exact Panel terminal, one absolute deadline, and an optional cancellation wake.
 //! Presentation, process-wide signals, and surface generations remain with their
 //! callers.
 
@@ -27,7 +27,7 @@ mod failure;
 mod workflow;
 
 /// One already-validated startup intent. Panel selection is deliberately not
-/// part of this value: the caller supplies the exact target resolved for the
+/// part of this value: the caller supplies the exact [`Target`] resolved for the
 /// admitted Snapshot.
 #[derive(Clone, Debug)]
 pub struct Request {
@@ -39,6 +39,22 @@ pub struct Request {
     /// The Panel's new shell was launched with this Agent as its first command, which the Server
     /// delivers and watches: the workflow never types it and only reads which shell took it.
     pub(crate) start_command: bool,
+}
+
+/// The exact terminal a start runs in: a Panel's main terminal, or one child terminal of it.
+#[derive(Clone, Debug)]
+pub struct Target {
+    pub panel: orchbee_workbench_protocol::WorkbenchPanelId,
+    /// The child terminal; `None` names the Panel's main terminal.
+    pub child: Option<orchbee_workbench_protocol::TerminalPresentationId>,
+}
+
+impl Target {
+    /// The Panel's main terminal.
+    #[must_use]
+    pub const fn main(panel: orchbee_workbench_protocol::WorkbenchPanelId) -> Self {
+        Self { panel, child: None }
+    }
 }
 
 impl Request {
@@ -148,6 +164,8 @@ pub struct Report {
     pub(crate) delivery: DeliveryDisposition,
     /// The new shell takes no start command, so a not-idle refusal there is final.
     pub(crate) shell_refused: bool,
+    /// The terminal the start ran in, once the Snapshot showed it bound.
+    pub terminal: Option<orchbee_client_server_protocol::TerminalId>,
     pub elapsed_ms: u64,
     pub verdict: Verdict,
 }
@@ -163,6 +181,7 @@ impl Report {
             submission: None,
             delivery: DeliveryDisposition::NotApplied,
             shell_refused: false,
+            terminal: None,
             elapsed_ms: elapsed_ms(started),
             verdict: Verdict::Failed {
                 failure,
@@ -182,10 +201,10 @@ impl Report {
             && !self.delivery.possibly_applied()
     }
 
-    /// Whether the start typed nothing only because its new Panel is not ready yet: the Panel has
-    /// no bound terminal yet, or its shell shows no idle, confirmed prompt yet. Nothing was
-    /// delivered and no reservation is left pending, so starting again on that Panel is safe. A
-    /// shell that takes no start command is never ready.
+    /// Whether the start typed nothing only because its new terminal is not ready yet: it is not
+    /// bound yet, or its shell shows no idle, confirmed prompt yet. Nothing was delivered and no
+    /// reservation is left pending, so starting again on that terminal is safe. A shell that takes
+    /// no start command is never ready.
     #[must_use]
     pub fn awaits_new_shell(&self) -> bool {
         let Verdict::Failed { failure, .. } = &self.verdict else {
@@ -194,7 +213,7 @@ impl Report {
         self.prompt_retryable(failure)
             && matches!(
                 failure,
-                Failure::Primary(_)
+                Failure::Terminal(_)
                     | Failure::Start(
                         StartFailure::TerminalNotIdle | StartFailure::PromptUnconfirmed(_)
                     )
@@ -222,7 +241,7 @@ fn elapsed_ms(started: Instant) -> u64 {
 
 pub use workflow::step_deadline;
 
-/// Run startup against the exact Panel in the caller's admitted Snapshot and owned Client.
+/// Run startup against the exact terminal in the caller's admitted Snapshot and owned Client.
 /// Native admission precedes startup effects. Every path drops the Client before returning,
 /// so the caller may then finalize its process-wide signal source without a live lane.
 /// Failures preserve reservation and delivery facts in the returned Report; input is never replayed.
@@ -235,7 +254,7 @@ pub fn run_on_client(
     wake: Option<orchbee_local_ipc::LocalIo<'_>>,
     client: crate::local_client::LocalClient,
     snapshot: orchbee_workbench_protocol::Snapshot,
-    panel: orchbee_workbench_protocol::WorkbenchPanelId,
+    target: Target,
 ) -> Report {
     workflow::run_admitted(
         &request,
@@ -244,7 +263,7 @@ pub fn run_on_client(
         wake,
         client,
         snapshot,
-        panel,
+        target,
         None,
         workflow::observation_delay(workflow::local_hook_may_report()),
     )
@@ -316,6 +335,7 @@ impl From<ReportFixture> for Report {
             submission,
             delivery,
             shell_refused: false,
+            terminal: None,
             elapsed_ms,
             verdict,
         }

@@ -444,7 +444,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         values: &[],
         closed_values: false,
         string_rule: None,
-        commands: &[CommandPath::PanelCreateTerminal],
+        commands: &[CommandPath::AgentStart, CommandPath::PanelCreateTerminal],
         role: OptionRole::Business,
         value: None,
         repeatable: false,

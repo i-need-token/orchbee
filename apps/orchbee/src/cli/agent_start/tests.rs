@@ -21,6 +21,7 @@ fn here() -> Placed {
         place: AgentStartPlace::Here,
         panel: Some(panel_a()),
         created: false,
+        child: None,
         focus: None,
         ready: false,
     }
@@ -31,6 +32,7 @@ fn report(receipt: &Value, verdict: Verdict) -> Report {
         provider: AgentProviderId::parse("codex").unwrap(),
         submission: Some(receipt.clone()),
         submission_status: Some(0),
+        terminal: None,
         elapsed_ms: 1,
         verdict,
     }
@@ -389,6 +391,7 @@ fn only_an_exact_catalog_start_in_a_new_panel_runs_as_the_first_command() {
         AgentStartPlace::NewTab,
         AgentStartPlace::SplitRight,
         AgentStartPlace::SplitDown,
+        AgentStartPlace::Child,
         AgentStartPlace::Here,
     ] {
         for args in [&[][..], &["--model", "o3"][..]] {
@@ -414,6 +417,7 @@ fn new_panel_outcomes_name_their_place_under_both_locales() {
         place,
         panel: Some(panel_a()),
         created: true,
+        child: None,
         focus: None,
         ready: false,
     };
@@ -421,6 +425,7 @@ fn new_panel_outcomes_name_their_place_under_both_locales() {
         provider: AgentProviderId::parse("codex").unwrap(),
         submission,
         submission_status: None,
+        terminal: None,
         elapsed_ms: 1,
         verdict,
     };
@@ -513,6 +518,7 @@ fn new_panel_outcomes_name_their_place_under_both_locales() {
             place: AgentStartPlace::SplitRight,
             panel: None,
             created: false,
+            child: None,
             focus: None,
             ready: false,
         };
@@ -545,6 +551,7 @@ fn new_panel_outcomes_name_their_place_under_both_locales() {
             place: AgentStartPlace::Here,
             panel: None,
             created: false,
+            child: None,
             focus: None,
             ready: false,
         };
@@ -570,6 +577,49 @@ fn new_panel_outcomes_name_their_place_under_both_locales() {
         assert!(failure_schema.is_valid(&document), "{document}");
         assert_eq!(document["failure"]["details"]["reason"], "other-machine");
         assert!(answer.stderr.contains("--panel"), "{}", answer.stderr);
+
+        // A start in a child terminal names that terminal, which the commands after it address.
+        let terminal = "c".repeat(32);
+        let child = Placed {
+            place: AgentStartPlace::Child,
+            panel: Some(panel_a()),
+            created: true,
+            child: Some(TerminalPresentationId::parse(&"b".repeat(32)).unwrap()),
+            focus: None,
+            ready: false,
+        };
+        let in_child = || Report {
+            terminal: Some(TerminalId::parse(&terminal).unwrap()),
+            ..unnamed(None, sent())
+        };
+        let answer = project(in_child(), &child, OutputFormat::Json, locale, None);
+        let document: Value = serde_json::from_slice(&answer.stdout).unwrap();
+        assert!(success_schema.is_valid(&document), "{document}");
+        assert_eq!(document["result"]["place"], "child");
+        assert_eq!(document["result"]["panelId"], panel);
+        assert_eq!(document["result"]["terminalId"], terminal);
+        let text = project(in_child(), &child, OutputFormat::Text, locale, None);
+        let text = String::from_utf8(text.stdout).unwrap();
+        assert!(
+            text.contains(&format!("--terminal @terminal:0x{terminal} ")),
+            "{text}"
+        );
+        // One whose terminal is unknown confirms nothing, and keeps the child terminal it created
+        // without naming the Panel, which it did not create.
+        let answer = project(
+            unnamed(None, sent()),
+            &child,
+            OutputFormat::Json,
+            locale,
+            None,
+        );
+        assert_eq!(answer.status, FailureKind::InternalFailure.exit_code());
+        let document: Value = serde_json::from_slice(&answer.stdout).unwrap();
+        assert!(failure_schema.is_valid(&document), "{document}");
+        let details = &document["failure"]["details"];
+        assert_eq!(details["createdPanelId"], Value::Null);
+        assert_eq!(details["createdChild"]["panelId"], panel);
+        assert!(answer.stderr.contains(&handle), "{}", answer.stderr);
     }
 }
 

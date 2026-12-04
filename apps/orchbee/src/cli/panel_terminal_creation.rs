@@ -21,6 +21,7 @@ use orchbee_workbench_protocol::{
 };
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
+pub(in crate::cli) use targeting::presentation_exists;
 
 pub(crate) fn run_parsed(
     command: &PanelTerminalCreationCommand<crate::invocation::program::ParsedLaunch>,

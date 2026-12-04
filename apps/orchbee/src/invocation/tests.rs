@@ -170,6 +170,7 @@ fn agent_start_parses_literal_arguments_and_rejects_invalid_configuration_before
             super::AgentStartPlace::SplitRight,
         ),
         (&["--split=down"][..], super::AgentStartPlace::SplitDown),
+        (&["--child"][..], super::AgentStartPlace::Child),
     ] {
         let words = [&["agent", "start", "codex"][..], flags].concat();
         let Request::AgentStart { command, .. } = parse(&words).unwrap() else {
@@ -208,6 +209,9 @@ fn agent_start_parses_literal_arguments_and_rejects_invalid_configuration_before
         vec!["agent", "start", "codex", "--split"],
         vec!["agent", "start", "codex", "--split=left"],
         vec!["agent", "start", "codex", "--here", "--here"],
+        vec!["agent", "start", "codex", "--child", "--new-tab"],
+        vec!["agent", "start", "codex", "--here", "--child"],
+        vec!["agent", "start", "codex", "--child", "--split=down"],
         vec!["agent", "list", "--provider=codex"],
     ] {
         assert!(parse(&words).is_err(), "{words:?}");

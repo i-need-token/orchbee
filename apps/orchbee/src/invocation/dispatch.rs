@@ -173,6 +173,7 @@ pub(super) fn resolve_words(
                 // The grammar's closed value set already refused any other direction.
                 Some(value) => return Err(invalid("--split", value, ExpectedValue::DeclaredValue)),
                 None if options.here => AgentStartPlace::Here,
+                None if options.child => AgentStartPlace::Child,
                 None => AgentStartPlace::NewTab,
             };
             let timeout_ms = match options.timeout.as_deref() {

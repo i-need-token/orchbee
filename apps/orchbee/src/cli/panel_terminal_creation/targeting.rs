@@ -78,7 +78,8 @@ pub(super) fn resolve(
     })
 }
 
-pub(super) fn presentation_exists(
+/// Whether any Panel in `snapshot` already holds the terminal `id`.
+pub(in crate::cli) fn presentation_exists(
     snapshot: &Snapshot,
     id: &orchbee_workbench_protocol::TerminalPresentationId,
 ) -> bool {

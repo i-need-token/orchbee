@@ -1,8 +1,8 @@
 # Agent startup
 
-`agent start` starts one provider command on a running Session, in a new Tab, a new split or an
-existing Panel's idle shell. A new Panel's shell can run the exact catalog command as its
-first command; otherwise the command is typed once at the confirmed prompt. Without a name that is
+`agent start` starts one provider command on a running Session, in a new Tab, a new split, a new
+child terminal or an existing Panel's idle shell. A new terminal's shell can run the exact catalog
+command as its first command; otherwise the command is typed once at the confirmed prompt. Without a name that is
 the whole start: after a short
 [early check](#workflow-and-invariants) the Agent is observed exactly like one the person typed by
 hand, and its row shows it [opening](../../orchbee-server/docs/agent-screen-model.md#opening) until
@@ -14,7 +14,7 @@ inspect or require an Agent integration, or infer readiness from process creatio
 ## Invocation and prerequisites
 
 ```text
-orchbee agent start <provider> [--new-tab | --here | --split right|down]
+orchbee agent start <provider> [--new-tab | --here | --split right|down | --child]
     [--panel <id> | --current] [--cwd <abs|follow|home|current|workspace>] [--focus | --no-focus]
     [--client <id>] [--timeout <ms>] [--format text|json] [-- <args>...]
 ```
@@ -27,21 +27,25 @@ complete provider set. The optional name uses `[a-z][a-z0-9_-]{0,31}`.
 The place is relative to a reference Panel, named by `--panel`, by `--current`, or, with neither,
 by valid caller context; `--panel` and `--current` conflict, and there is no Client-selection
 fallback. `--new-tab`, the default, opens a new Tab in the reference Panel's Workspace;
-`--split right|down` splits the reference Panel; `--here` types into the reference Panel's own idle
-shell. The place flags are mutually exclusive, and `--here` rejects `--cwd`, `--focus`, `--no-focus`, and
+`--split right|down` splits the reference Panel; `--child` opens a new child terminal in it;
+`--here` types into the reference Panel's own idle shell. The place flags are mutually exclusive, and `--here` rejects `--cwd`, `--focus`, `--no-focus`, and
 `--client` as usage errors. `--here` aimed at the caller's own Panel, whose
 shell is running the command, is refused with `own-panel` (exit 2) before any effect: from the
 caller context alone when `--panel` is absent, or once the Snapshot resolves an explicit `--panel`
 to the caller's Panel. A place whose terminal would run on another machine than this computer, which
 only a Session that runs remote nodes allows, is refused with `other-machine` (exit 3) before any
-effect: a new Tab by its Workspace's machine, a split by its Tab's, and `--here` by the reference
-Panel's main terminal. Nothing reads which Agents another machine has installed, so an Agent starts
-on this computer only, as in the [Start Agent picker](start-agent-picker.md). The target is the chosen Panel's primary terminal. For `--new-tab` and
-`--split`, `--cwd` sets the initial working directory or directory policy (`follow`, `home`,
-`current`, `workspace`) before creation instead of the Workspace default, and `--focus` resolves one
-ready Client before creation so missing or ambiguous Clients refuse without leaving an orphan Panel,
-then focuses the created Panel afterward (`--no-focus` keeps the current selection and is the
-default). `--client <id>` names the Client explicitly, with the selection rules of `tab create`;
+effect: a new Tab by its Workspace's machine, a split by its Tab's, and `--here` and `--child` by
+the reference Panel's main terminal. Nothing reads which Agents another machine has installed, so
+an Agent starts on this computer only, as in the [Start Agent picker](start-agent-picker.md). The
+target is the chosen Panel's main terminal, or with `--child` the new child terminal. For
+`--new-tab`, `--split` and `--child`, `--cwd` sets the initial working directory or directory
+policy (`follow`, `home`, `current`, `workspace`) before creation instead of the Workspace default,
+and `--focus` resolves one ready Client before creation so missing or ambiguous Clients refuse
+without leaving an orphan Panel, then focuses the created Panel, or shows the new child terminal in
+its Panel, afterward (`--no-focus` keeps the current selection and is the default). A Session that
+does not list `terminal-focus` refuses `--child --focus`, and one that does not list
+`child-terminal-actions` refuses a `--child` start whose shell would run the Agent first; both are
+`place-failed` with an `incompatible` cause (exit 6) before any effect. `--client <id>` names the Client explicitly, with the selection rules of `tab create`;
 it needs `--focus`, and without `--focus` the start is refused as a usage error.
 
 Agent arguments follow `--`. Repeated `--arg=<value>` is an alternative to trailing arguments;
@@ -49,10 +53,11 @@ mixing both forms is refused. Empty arguments are retained, control characters a
 command line this platform's shells read must fit 8000 bytes: the encoded PowerShell command on
 Windows, the [quoted words](#typed-start-in-zsh-and-bash) on macOS and Linux.
 
-A new Tab or split is created with the TUI's Server operations, `tab.create` or `panel.split`,
-under one stale-view-retried request identity. A start with no arguments and no name is exactly
-the catalog command: the creation carries `options.agentStart` and the new shell runs the Agent
-as its [first command](#start-as-the-shells-first-command); the CLI returns once the Panel exists
+A new Tab, split or child terminal is created with the TUI's Server operations, `tab.create`,
+`panel.split` or `panel.create-terminal`, under one stale-view-retried request identity. A start
+with no arguments and no name is exactly the catalog command: the creation carries its `agentStart`
+(a child terminal's in its target, the others' in `options`) and the new shell runs the Agent as
+its [first command](#start-as-the-shells-first-command); the CLI returns once the new terminal exists
 and that shell is confirmed managed PowerShell, managed zsh or bash, or a cmd the Host marks, and
 answers any other shell with the not-idle refusal at once. A start with arguments or a name
 creates a plain shell and types the workflow once at its first confirmed prompt; a named start
@@ -65,7 +70,8 @@ seconds, and never past the deadline. For `--here`, when the prompt gate reports
 initial primary prompt mark has arrived yet since launch), it retries every 250 ms for up to 10
 seconds within the same deadline; `busy`, `not-shell`, and other non-idle states on `--here` still
 refuse immediately without retry. A refused creation reports `place-failed` with the Server's reason;
-a Panel created before a later step fails stays open, and the outcome names it. A focus that does
+a Panel or child terminal created before a later step fails stays open, and the outcome names it:
+`createdPanelId`, or `createdChild` with the Panel that holds it and its `presentationId`. A focus that does
 not switch the Client does not fail the start: `result.focus`, or `details.focus` on failure, names
 the stage, the typed reason, and the Client's answer when one came back. Three focus failures do fail
 the start: a lost transport (exit 5), a cancelled focus, and an expired one. The outcome still names
@@ -75,9 +81,11 @@ Agent integrations are not offered in this release, so starting never inspects o
 is one outcome line that names the place and the Panel by the handle `agent list` prints, such as
 `Started Codex in a new Tab (Panel @panel:0x36).`, while JSON keeps the canonical `panelId`; then
 the next step, with the same handle:
-`agent wait --panel <panel> --until idle` before prompting. `--wait-ready` takes that step inside
-the start, under the same deadline and signal span: it retries every 250 ms while the Panel shows
-no recognized Agent, succeeds once the Agent is idle or done with a first turn its arguments asked
+`agent wait --panel <panel> --until idle` before prompting. A start in a child terminal also names
+that terminal by its handle, such as `@terminal:0x2a`, JSON adds its canonical `terminalId`, and
+the next step addresses it with `--terminal`. `--wait-ready` takes that step inside the start,
+under the same deadline and signal span: it retries every 250 ms while the terminal shows no
+recognized Agent, succeeds once the Agent is idle or done with a first turn its arguments asked
 for, refuses a blocked Agent as `agent-blocked`, and reports `start-deadline` when the deadline
 passes first. Its text result is the ready line, with `agent prompt` as the next step.
 

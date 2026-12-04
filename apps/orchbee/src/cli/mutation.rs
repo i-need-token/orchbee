@@ -362,7 +362,7 @@ pub(super) fn create_workspace(
 }
 
 pub(super) use workflow::submit_action;
-pub(super) use workflow::{submit_creation, success_output};
+pub(super) use workflow::{submit_creation, submit_fresh_action, success_output};
 
 mod workflow {
     use crate::cli_text::CliText;
@@ -371,11 +371,12 @@ mod workflow {
     use orchbee_workbench_protocol::{
         LaunchProfileId, PanelNode, Project, ProtocolVersion, SessionId, Snapshot, Tab,
         TerminalContext, TerminalPresentationId, WorkbenchAction, WorkbenchCommand,
-        WorkbenchCommandUnavailableReason, WorkbenchPanelId, WorkbenchPanelRelocateDestination,
-        WorkbenchPanelSplitDirection, WorkbenchProjectId, WorkbenchRejectionReason,
-        WorkbenchRequestId, WorkbenchRevision, WorkbenchTabId, WorkbenchTabMoveDirection,
-        WorkbenchTerminalContextId, WorkbenchTerminalFailureReason, WorkbenchTerminalOutcome,
-        WorkbenchTerminalUnavailableReason, WorkbenchWireError, Workspace,
+        WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason, WorkbenchPanelId,
+        WorkbenchPanelRelocateDestination, WorkbenchPanelSplitDirection, WorkbenchProjectId,
+        WorkbenchRejectionReason, WorkbenchRequestId, WorkbenchRevision, WorkbenchTabId,
+        WorkbenchTabMoveDirection, WorkbenchTerminalContextId, WorkbenchTerminalFailureReason,
+        WorkbenchTerminalOutcome, WorkbenchTerminalUnavailableReason, WorkbenchWireError,
+        Workspace,
     };
     use serde_json::{Map, json};
 
@@ -395,7 +396,7 @@ mod workflow {
         TabContext, Target, TerminalListFilter,
     };
     use crate::local_client::LocalClient;
-    use crate::local_client::{CreationSubmission, MachineChangeRequest};
+    use crate::local_client::{CreationRequest, CreationSubmission, MachineChangeRequest};
     use crate::local_client::{
         LaunchProfileMutationNotSubmitted, LaunchProfileOutcomeUnknownReason,
         WorkbenchLaunchProfileCreateRequest, WorkbenchLaunchProfileDeleteRequest,
@@ -1744,6 +1745,28 @@ mod workflow {
         submit_with_wake(client, deadline, resolved, wake).map_err(|failure| failure.source(source))
     }
 
+    /// Submit an action `prepare` derives from the snapshot, deriving it again from a fresh one
+    /// after each stale-view refusal, as [`submit_creation`] does for a command.
+    pub(in crate::cli) fn submit_fresh_action<S: SignalWatch>(
+        client: &mut LocalClient,
+        snapshot: &mut Snapshot,
+        deadline: Instant,
+        signals: &mut S,
+        mut prepare: impl FnMut(&Snapshot) -> Result<WorkbenchAction, Failure>,
+    ) -> Result<Receipt, Failure> {
+        submit_fresh(client, snapshot, deadline, signals, |_, snapshot, _| {
+            let resolved = Resolved {
+                session_id: snapshot.session_id.clone(),
+                expected_revision: snapshot.revision,
+                request_id: request_id()?,
+                action: prepare(snapshot)
+                    .map_err(|failure| failure.source(results::snapshot_source(snapshot)))?,
+            };
+            Ok(((), resolved, ()))
+        })
+        .map(|((), receipt, _)| receipt)
+    }
+
     fn submit_with_wake(
         client: &mut LocalClient,
         deadline: Instant,
@@ -1763,11 +1786,18 @@ mod workflow {
             return Err(Failure::new(FailureKind::Incompatible)
                 .details(stage_reason_details("capability", "project-identity")));
         }
-        // A Session that did not list the capability closes no child terminal alone.
+        // A Session that did not list the capability closes no child terminal alone and starts no
+        // Agent as a new child terminal's first command.
         if matches!(
             &resolved.action,
             WorkbenchAction::PanelClose {
                 presentation_id: Some(_),
+                ..
+            } | WorkbenchAction::PanelCreateTerminal {
+                target: orchbee_workbench_protocol::WorkbenchPanelTerminalTarget::Child {
+                    agent_start: Some(_),
+                    ..
+                },
                 ..
             }
         ) && !client.server_serves(orchbee_connection_handshake::CHILD_TERMINAL_ACTIONS)
@@ -2032,6 +2062,30 @@ mod workflow {
                     WorkspaceLaunchSubmission::OutcomeUnknown { request_id, reason } => {
                         Err(unknown_failure(request_id, reason.reason()))
                     }
+                }
+            }
+            WorkbenchAction::PanelCreateTerminal { .. } => {
+                let request = CreationRequest::try_from(command).map_err(|_| internal())?;
+                match client.submit_workbench_creation(request, deadline, wake) {
+                    CreationSubmission::Outcome(outcome) => {
+                        terminal_creation_receipt(&resolved, *outcome)
+                    }
+                    CreationSubmission::NotSubmitted { reason, .. } => {
+                        Err(not_submitted_failure(match reason {
+                            "session-unavailable" => NotSubmitted::ConnectionUnavailable,
+                            "request-encoding" => NotSubmitted::RequestEncoding,
+                            _ => NotSubmitted::Request,
+                        }))
+                    }
+                    CreationSubmission::Unknown { reason } => Err(unknown_failure(
+                        resolved.request_id.clone(),
+                        match reason {
+                            "request-write" => "write-failure",
+                            "outcome-mismatch" => "action-incompatible",
+                            "response-mismatch" => "correlation-mismatch",
+                            _ => "response-loss",
+                        },
+                    )),
                 }
             }
             WorkbenchAction::TabCreate { .. } => {
@@ -2546,7 +2600,6 @@ mod workflow {
             WorkbenchAction::PanelSwap { .. }
             | WorkbenchAction::TabsConfigure { .. }
             | WorkbenchAction::NavigationConfigure { .. }
-            | WorkbenchAction::PanelCreateTerminal { .. }
             | WorkbenchAction::PanelRestoreTerminal { .. }
             | WorkbenchAction::TabCreateLayout { .. }
             | WorkbenchAction::TabCloseIfIdle { .. }
@@ -2560,6 +2613,85 @@ mod workflow {
                 Err(Failure::new(FailureKind::InternalFailure))
             }
         }
+    }
+
+    /// The receipt of a new or retained terminal of a Panel, or the Server's definite refusal.
+    fn terminal_creation_receipt(
+        resolved: &Resolved,
+        outcome: WorkbenchCommandOutcome,
+    ) -> Result<Receipt, Failure> {
+        let (revision, context, tab, panel, presentation, terminal) = match outcome {
+            WorkbenchCommandOutcome::PanelTerminalPending {
+                revision,
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                presentation_id,
+            } => (
+                revision,
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                presentation_id,
+                TerminalFact {
+                    outcome: "pending",
+                    reason: None,
+                    geometry: None,
+                },
+            ),
+            WorkbenchCommandOutcome::PanelTerminalCreated {
+                revision,
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                presentation_id,
+                terminal_outcome,
+            } => (
+                revision,
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                presentation_id,
+                terminal_fact(&terminal_outcome),
+            ),
+            WorkbenchCommandOutcome::Rejected { revision, reason } => {
+                return Err(precommit_failure(
+                    Precommit::Rejected { revision, reason },
+                    &resolved.action,
+                ));
+            }
+            WorkbenchCommandOutcome::Denied {} => {
+                return Err(precommit_failure(Precommit::Denied, &resolved.action));
+            }
+            WorkbenchCommandOutcome::Unavailable { reason } => {
+                return Err(precommit_failure(
+                    Precommit::Unavailable { reason },
+                    &resolved.action,
+                ));
+            }
+            WorkbenchCommandOutcome::LaunchProfileUnavailable {} => {
+                return Err(precommit_failure(
+                    Precommit::ProfileUnavailable,
+                    &resolved.action,
+                ));
+            }
+            WorkbenchCommandOutcome::LaunchProfileAmbiguous { candidate_ids } => {
+                return Err(precommit_failure(
+                    Precommit::ProfileAmbiguous { candidate_ids },
+                    &resolved.action,
+                ));
+            }
+            // The receipt admission accepts only this command's outcomes; any other cannot
+            // confirm the new terminal.
+            _ => return Err(Failure::new(FailureKind::ProtocolInvalid)),
+        };
+        Ok(receipt(resolved, "panel.create-terminal", "committed")
+            .revision(revision)
+            .id("terminalContextId", context.as_str())
+            .id("tabId", tab.as_str())
+            .id("panelId", panel.as_str())
+            .id("presentationId", presentation.as_str())
+            .terminal(terminal))
     }
 
     fn resolved_project_id(action: &WorkbenchAction) -> Option<&str> {

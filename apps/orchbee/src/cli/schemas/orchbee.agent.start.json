@@ -73,7 +73,7 @@
 								"type": "null"
 							},
 							"place": {
-								"enum": ["new-tab", "split-right", "split-down"]
+								"enum": ["new-tab", "split-right", "split-down", "child"]
 							}
 						}
 					},
@@ -82,6 +82,23 @@
 							"submission": {
 								"$ref": "#/$defs/sendReceipt"
 							}
+						}
+					}
+				},
+				{
+					"if": {
+						"properties": {
+							"place": {
+								"const": "child"
+							}
+						}
+					},
+					"then": {
+						"required": ["terminalId"]
+					},
+					"else": {
+						"not": {
+							"required": ["terminalId"]
 						}
 					}
 				}
@@ -94,12 +111,15 @@
 					"enum": ["session", "observed", "sent", "launched"]
 				},
 				"place": {
-					"enum": ["new-tab", "here", "split-right", "split-down"]
+					"enum": ["new-tab", "here", "split-right", "split-down", "child"]
 				},
 				"sessionId": {
 					"$ref": "#/$defs/opaqueId"
 				},
 				"panelId": {
+					"$ref": "#/$defs/hexId"
+				},
+				"terminalId": {
 					"$ref": "#/$defs/hexId"
 				},
 				"focus": {

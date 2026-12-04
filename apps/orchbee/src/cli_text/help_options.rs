@@ -40,6 +40,11 @@ impl super::CliText {
                 "Start in a new Panel split to the right of or below the reference Panel.",
                 "在参照面板右侧或下方拆分出的新面板中启动。",
             ),
+            (CommandPath::AgentStart, "--child") => (
+                "",
+                "Start in a new child terminal of the reference Panel.",
+                "在参照面板的新子终端中启动。",
+            ),
             (CommandPath::PluginPaneOpen, "--target-panel") => (
                 "<id>",
                 "Existing Panel used as the plugin placement target.",

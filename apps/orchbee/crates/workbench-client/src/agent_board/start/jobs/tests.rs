@@ -35,6 +35,7 @@ fn report(
         submission: submission_status.map(|status| sent(status, delivery)),
         delivery,
         shell_refused: false,
+        terminal: None,
         elapsed_ms: 1,
         verdict: Verdict::Failed {
             failure,

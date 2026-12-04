@@ -36,6 +36,7 @@ mod agent;
 mod agent_diagnostics;
 mod agent_prompt;
 mod agent_start;
+pub(crate) use agent_start::StartedAt;
 mod command_help;
 mod configuration;
 #[cfg(test)]

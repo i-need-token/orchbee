@@ -1,29 +1,26 @@
-//! `agent start --wait-ready`: after a start passes its early check, the started Panel is watched
-//! inside the start's own deadline and signal span until its Agent takes a prompt.
+//! `agent start --wait-ready`: after a start passes its early check, the Panel or child terminal it
+//! started in is watched inside the start's own deadline and signal span until its Agent takes a
+//! prompt.
 use super::{Failure, FailureKind, failure};
 use crate::cli::agent_wait::{agent_wait_armed, wait_backoff};
 use crate::cli::command_interrupt::ArmedSignals;
 use crate::cli::query::AgentQueryError;
 use crate::cli::results::Projection;
-use crate::invocation::{AgentTarget, AgentWaitCondition, Target};
-use orchbee_workbench_protocol::WorkbenchPanelId;
+use crate::invocation::{AgentTarget, AgentWaitCondition};
 use serde_json::Value;
 use std::time::{Duration, Instant};
 
-/// The pause before looking again at a Panel whose Agent is not recognized yet.
+/// The pause before looking again at a terminal whose Agent is not recognized yet.
 const RECOGNITION_RETRY: Duration = Duration::from_millis(250);
 
-/// Wait until the Panel's Agent is idle, or done with a first turn its arguments asked for. A
-/// blocked Agent is refused as `agent-blocked`; an Agent not ready by the deadline is
+/// Wait until the Agent `target` names is idle, or done with a first turn its arguments asked for.
+/// A blocked Agent is refused as `agent-blocked`; an Agent not ready by the deadline is
 /// `start-deadline`. A wake surfaces as `internal-failure`, which the span's owner arbitrates.
 pub(super) fn wait(
-    panel: &WorkbenchPanelId,
+    target: &AgentTarget,
     deadline: Instant,
     armed: &mut ArmedSignals,
 ) -> Result<(), Failure> {
-    let target = AgentTarget::Panel {
-        target: Target::Id(panel.as_str().to_owned()),
-    };
     let until = [
         AgentWaitCondition::Idle,
         AgentWaitCondition::Done,
@@ -37,7 +34,7 @@ pub(super) fn wait(
         else {
             return Err(failure(FailureKind::Timeout, "start-deadline"));
         };
-        let matched = match agent_wait_armed(&target, &until, timeout_ms, armed) {
+        let matched = match agent_wait_armed(target, &until, timeout_ms, armed) {
             Ok((_, Projection::AgentWait(doc))) => doc.matched,
             Ok((_, Projection::AgentTerminalWait(doc))) => doc.conditions,
             Ok(_) | Err(AgentQueryError::Cancelled(_)) => {
@@ -64,8 +61,8 @@ pub(super) fn wait(
     }
 }
 
-/// The Panel shows no recognized Agent yet: its row is not published, or its terminal reports no
-/// running Agent. Both clear once the screen rules recognize the Agent.
+/// The terminal shows no recognized Agent yet: its row is not published, or it reports no running
+/// Agent. Both clear once the screen rules recognize the Agent.
 fn unrecognized(read: &Failure) -> bool {
     read.kind == FailureKind::NotFound
         && read.details.as_ref().is_some_and(|details| {

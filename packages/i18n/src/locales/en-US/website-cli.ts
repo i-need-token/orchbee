@@ -61,7 +61,7 @@ export const enUSWebsiteCliMessages = {
 		'<code>orchbee machine add</code> saves a computer you reach over SSH. <code>--machine</code> opens a Workspace, a Tab, or a terminal there, <code>set-machine</code> changes where each one runs, and <code>machine list</code> shows what each computer has free.',
 	'website.cli.highlight.childTerminals.title': 'Child terminals by handle',
 	'website.cli.highlight.childTerminals.body':
-		'<code>orchbee panel create-terminal --child</code> opens a child terminal in a Panel. It has its own handle, such as <code>@terminal:0x2</code>, so an agent can send it a prompt, read its output, bring it into view with <code>orchbee terminal focus</code>, or close it alone with <code>orchbee terminal close</code>.',
+		'<code>orchbee panel create-terminal --child</code> opens a child terminal in a Panel, and <code>orchbee agent start codex --child</code> starts an agent in a new one. Each has its own handle, such as <code>@terminal:0x2</code>, so an agent can send it a prompt, read its output, bring it into view with <code>orchbee terminal focus</code>, or close it alone with <code>orchbee terminal close</code>.',
 	'website.cli.highlight.sessions.title': 'Separate Sessions',
 	'website.cli.highlight.sessions.body':
 		'<code>orchbee session create</code> creates another Session with its own settings and machines, and <code>--session</code> points any command at it.',

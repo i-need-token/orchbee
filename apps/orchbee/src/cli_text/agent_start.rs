@@ -5,74 +5,94 @@ use crate::cli_outcome::Failure;
 use crate::invocation::AgentStartPlace;
 use std::sync::LazyLock;
 
+/// Where a start ran, as its outcome names it: the place, the handle of the Panel the Agent runs
+/// in, and for a child terminal, that terminal's handle.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct StartedAt<'a> {
+    pub(crate) place: AgentStartPlace,
+    pub(crate) panel: &'a str,
+    /// The child terminal the Agent runs in; `None` for the Panel's main terminal.
+    pub(crate) terminal: Option<&'a str>,
+}
+
+impl StartedAt<'_> {
+    /// The option that names the started Agent in the command a person runs next.
+    fn next(self) -> String {
+        match self.terminal {
+            Some(terminal) => format!("--terminal {terminal}"),
+            None => format!("--panel {}", self.panel),
+        }
+    }
+}
+
 impl super::CliText {
-    pub(crate) fn cli_agent_started(
-        self,
-        session: &str,
-        place: AgentStartPlace,
-        panel: &str,
-    ) -> String {
-        let at = self.place_phrase(place, panel);
+    pub(crate) fn cli_agent_started(self, session: &str, at: StartedAt<'_>) -> String {
+        let (phrase, next) = (self.place_phrase(at), at.next());
         match self.locale {
             Locale::EnUs => format!(
-                "The Agent is ready {at}, session {session}.\nNext: orchbee agent prompt --panel {panel} <text>\n"
+                "The Agent is ready {phrase}, session {session}.\nNext: orchbee agent prompt {next} <text>\n"
             ),
             Locale::ZhCn => format!(
-                "智能体已在{at}中就绪，会话 {session}。\n下一步：orchbee agent prompt --panel {panel} <text>\n"
+                "智能体已在{phrase}中就绪，会话 {session}。\n下一步：orchbee agent prompt {next} <text>\n"
             ),
         }
     }
 
-    /// A focus that did not switch the Client to the new Panel. The Agent runs there, so the start
-    /// stays a success, and the text names the command that focuses the Panel.
-    pub(crate) fn cli_agent_focus_missed(self, panel: &str) -> String {
-        match self.locale {
-            Locale::EnUs => format!(
+    /// A focus that did not switch the Client to the new Panel, or did not show the new child
+    /// terminal. The Agent runs there, so the start stays a success, and the text names the
+    /// command that shows it.
+    pub(crate) fn cli_agent_focus_missed(self, at: StartedAt<'_>) -> String {
+        let panel = at.panel;
+        match (self.locale, at.terminal) {
+            (Locale::EnUs, None) => format!(
                 "The Agent runs in the new Panel, but focus did not switch to it. To switch, run: orchbee agent focus --panel {panel}\n"
             ),
-            Locale::ZhCn => format!(
+            (Locale::ZhCn, None) => format!(
                 "智能体在新面板中运行，但聚焦未切换到该面板。切换请运行：orchbee agent focus --panel {panel}\n"
             ),
-        }
-    }
-
-    /// The Agent was seen ready on screen, so the next step addresses its Panel.
-    pub(crate) fn cli_agent_observed(self, place: AgentStartPlace, panel: &str) -> String {
-        let at = self.place_phrase(place, panel);
-        match self.locale {
-            Locale::EnUs => format!(
-                "The Agent is ready {at}.\nNext: orchbee agent prompt --panel {panel} <text>\n"
+            (Locale::EnUs, Some(terminal)) => format!(
+                "The Agent runs in the new child terminal, but focus did not switch to it. To switch, run: orchbee terminal focus {terminal}\n"
             ),
-            Locale::ZhCn => format!(
-                "智能体已在{at}中就绪。\n下一步：orchbee agent prompt --panel {panel} <text>\n"
+            (Locale::ZhCn, Some(terminal)) => format!(
+                "智能体在新子终端中运行，但聚焦未切换到该子终端。切换请运行：orchbee terminal focus {terminal}\n"
             ),
         }
     }
 
-    /// A start without a name typed the command in `panel` and passed the early check, or the
-    /// Panel's new shell runs the Agent as its first command; nothing waited for it to become
-    /// ready.
-    pub(crate) fn cli_agent_sent(
-        self,
-        product: &str,
-        place: AgentStartPlace,
-        panel: &str,
-    ) -> String {
-        let at = self.place_phrase(place, panel);
+    /// The Agent was seen ready on screen, so the next step addresses its terminal.
+    pub(crate) fn cli_agent_observed(self, at: StartedAt<'_>) -> String {
+        let (phrase, next) = (self.place_phrase(at), at.next());
+        match self.locale {
+            Locale::EnUs => {
+                format!("The Agent is ready {phrase}.\nNext: orchbee agent prompt {next} <text>\n")
+            }
+            Locale::ZhCn => {
+                format!("智能体已在{phrase}中就绪。\n下一步：orchbee agent prompt {next} <text>\n")
+            }
+        }
+    }
+
+    /// A start without a name typed the command at the terminal's prompt and passed the early
+    /// check, or the new shell runs the Agent as its first command; nothing waited for it to
+    /// become ready.
+    pub(crate) fn cli_agent_sent(self, product: &str, at: StartedAt<'_>) -> String {
+        let (phrase, next) = (self.place_phrase(at), at.next());
         match self.locale {
             Locale::EnUs => format!(
-                "Started {product} {at}.\nNext: orchbee agent wait --panel {panel} --until idle\n"
+                "Started {product} {phrase}.\nNext: orchbee agent wait {next} --until idle\n"
             ),
             Locale::ZhCn => format!(
-                "已在{at}中启动 {product}。\n下一步：orchbee agent wait --panel {panel} --until idle\n"
+                "已在{phrase}中启动 {product}。\n下一步：orchbee agent wait {next} --until idle\n"
             ),
         }
     }
 
     /// Where a start ran, as its outcome line names it: English reads "in …", Chinese fills
     /// "在…中".
-    fn place_phrase(self, place: AgentStartPlace, panel: &str) -> String {
-        match (self.locale, place) {
+    fn place_phrase(self, at: StartedAt<'_>) -> String {
+        let panel = at.panel;
+        let terminal = at.terminal.unwrap_or_default();
+        match (self.locale, at.place) {
             (Locale::EnUs, AgentStartPlace::NewTab) => format!("in a new Tab (Panel {panel})"),
             (Locale::EnUs, AgentStartPlace::SplitRight) => {
                 format!("in a new Panel on the right (Panel {panel})")
@@ -81,56 +101,80 @@ impl super::CliText {
                 format!("in a new Panel below (Panel {panel})")
             }
             (Locale::EnUs, AgentStartPlace::Here) => format!("in Panel {panel}"),
+            (Locale::EnUs, AgentStartPlace::Child) => {
+                format!("in a new child terminal of Panel {panel} (terminal {terminal})")
+            }
             (Locale::ZhCn, AgentStartPlace::NewTab) => format!("新标签页（面板 {panel}）"),
             (Locale::ZhCn, AgentStartPlace::SplitRight) => format!("右侧新面板（面板 {panel}）"),
             (Locale::ZhCn, AgentStartPlace::SplitDown) => format!("下方新面板（面板 {panel}）"),
             (Locale::ZhCn, AgentStartPlace::Here) => format!("面板 {panel} "),
+            (Locale::ZhCn, AgentStartPlace::Child) => {
+                format!("面板 {panel} 的新子终端（终端 {terminal}）")
+            }
         }
     }
 
-    /// A failed creation of the new Tab or Panel, or of its shell; nothing was typed.
+    /// A failed creation of the new Tab, Panel or child terminal, or of its shell; nothing was
+    /// typed.
     fn cli_agent_place_failed(self, failure: &Failure, place: &str, created: bool) -> String {
-        let tab = place == "new-tab";
-        let reason = failure
+        let cause = failure
             .details
             .as_ref()
-            .and_then(|details| details.get("cause"))
-            .and_then(|cause| cause["reason"].as_str());
+            .and_then(|details| details.get("cause"));
+        let reason = cause.and_then(|cause| cause["reason"].as_str());
+        let capability = cause
+            .filter(|cause| cause["stage"] == "capability")
+            .and(reason);
+        match (self.locale, capability) {
+            (Locale::EnUs, Some("child-terminal-actions")) => {
+                return "Nothing was started: the Session is too old to start an Agent in a new child terminal. Update Orchbee on the Session's machine and restart the Session.".to_owned();
+            }
+            (Locale::ZhCn, Some("child-terminal-actions")) => {
+                return "未启动任何内容：会话版本太旧，无法在新子终端中启动智能体。请更新会话所在机器上的 Orchbee，并重启会话。".to_owned();
+            }
+            (Locale::EnUs, Some("terminal-focus")) => {
+                return "Nothing was started: the Session is too old to show a child terminal in a Client. Update Orchbee on the Session's machine and restart the Session, or start without --focus.".to_owned();
+            }
+            (Locale::ZhCn, Some("terminal-focus")) => {
+                return "未启动任何内容：会话版本太旧，无法在客户端中显示子终端。请更新会话所在机器上的 Orchbee 并重启会话，或不带 --focus 启动。".to_owned();
+            }
+            _ => {}
+        }
         let unknown = failure.kind == crate::cli_outcome::FailureKind::OutcomeUnknown;
-        let message = match (self.locale, tab, created, unknown) {
-            (Locale::EnUs, true, false, true) => {
-                "Whether the new Tab was created is unknown; inspect `orchbee panel list` before retrying."
+        let (noun, list) = match (self.locale, place) {
+            (Locale::EnUs, "new-tab") => ("the new Tab", "panel list"),
+            (Locale::EnUs, "child") => ("the new child terminal", "terminal list"),
+            (Locale::EnUs, _) => ("the new Panel", "panel list"),
+            (Locale::ZhCn, "new-tab") => ("新标签页", "panel list"),
+            (Locale::ZhCn, "child") => ("新子终端", "terminal list"),
+            (Locale::ZhCn, _) => ("新面板", "panel list"),
+        };
+        let message = match (self.locale, created, unknown) {
+            (Locale::EnUs, false, true) => format!(
+                "Whether {noun} was created is unknown; inspect `orchbee {list}` before retrying."
+            ),
+            (Locale::ZhCn, false, true) => {
+                format!("无法确认{noun}是否已创建；重试前请运行 `orchbee {list}` 查看。")
             }
-            (Locale::EnUs, false, false, true) => {
-                "Whether the new Panel was created is unknown; inspect `orchbee panel list` before retrying."
+            (Locale::EnUs, false, false) => {
+                format!(
+                    "{} could not be created; nothing was started.",
+                    capital(noun)
+                )
             }
-            (Locale::ZhCn, true, false, true) => {
-                "无法确认新标签页是否已创建；重试前请运行 `orchbee panel list` 查看。"
+            (Locale::ZhCn, false, false) => format!("无法创建{noun}，未启动任何内容。"),
+            (Locale::EnUs, true, _) => {
+                format!(
+                    "{}'s shell did not start; nothing was started.",
+                    capital(noun)
+                )
             }
-            (Locale::ZhCn, false, false, true) => {
-                "无法确认新面板是否已创建；重试前请运行 `orchbee panel list` 查看。"
-            }
-            (Locale::EnUs, true, false, false) => {
-                "The new Tab could not be created; nothing was started."
-            }
-            (Locale::EnUs, false, false, false) => {
-                "The new Panel could not be created; nothing was started."
-            }
-            (Locale::ZhCn, true, false, false) => "无法创建新标签页，未启动任何内容。",
-            (Locale::ZhCn, false, false, false) => "无法创建新面板，未启动任何内容。",
-            (Locale::EnUs, true, true, _) => {
-                "The new Tab's shell did not start; nothing was started."
-            }
-            (Locale::EnUs, false, true, _) => {
-                "The new Panel's shell did not start; nothing was started."
-            }
-            (Locale::ZhCn, true, true, _) => "新标签页的 shell 未能启动，未启动任何内容。",
-            (Locale::ZhCn, false, true, _) => "新面板的 shell 未能启动，未启动任何内容。",
+            (Locale::ZhCn, true, _) => format!("{noun}的 shell 未能启动，未启动任何内容。"),
         };
         match (self.locale, reason.filter(|_| !unknown && !created)) {
             (Locale::EnUs, Some(reason)) => format!("{message} Reason: {reason}."),
             (Locale::ZhCn, Some(reason)) => format!("{message}原因：{reason}。"),
-            (_, None) => message.to_owned(),
+            (_, None) => message,
         }
     }
 
@@ -141,6 +185,14 @@ impl super::CliText {
             (Locale::EnUs, false) => format!(" The new Panel stays open as Panel {panel}."),
             (Locale::ZhCn, true) => format!(" 新标签页保留为面板 {panel}。"),
             (Locale::ZhCn, false) => format!(" 新面板保留为面板 {panel}。"),
+        }
+    }
+
+    /// The child terminal this invocation created in `panel` stays when a later step fails.
+    fn cli_agent_created_child(self, panel: &str) -> String {
+        match self.locale {
+            Locale::EnUs => format!(" The new child terminal stays open in Panel {panel}."),
+            Locale::ZhCn => format!(" 新子终端保留在面板 {panel} 中。"),
         }
     }
 
@@ -162,9 +214,17 @@ impl super::CliText {
                 .and_then(|value| value.as_str())
                 .unwrap_or("")
         };
-        let created = match field("createdPanelId") {
-            "" => String::new(),
-            panel => self
+        let child = failure
+            .details
+            .as_ref()
+            .and_then(|details| details.get("createdChild"))
+            .and_then(|child| child["panelId"].as_str());
+        let created = match (field("createdPanelId"), child) {
+            ("", Some(panel)) => {
+                self.cli_agent_created_child(&crate::invocation::handles::panel(panel))
+            }
+            ("", None) => String::new(),
+            (panel, _) => self
                 .cli_agent_created_panel(field("place"), &crate::invocation::handles::panel(panel)),
         };
         if field("reason") == "place-failed" {
@@ -365,4 +425,12 @@ fn provider_list(entry: &str, separator: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join(separator)
+}
+
+/// `noun` with its first letter capitalized, to begin an English sentence.
+fn capital(noun: &str) -> String {
+    let mut letters = noun.chars();
+    letters.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(letters).collect()
+    })
 }
