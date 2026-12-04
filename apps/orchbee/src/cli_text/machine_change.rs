@@ -26,10 +26,10 @@ impl super::CliText {
             "orchbee workspace set-machine <target> --to <machine> [--format text|json]",
             match self.locale {
                 Locale::EnUs => {
-                    "Choose the machine a workspace opens new terminals on. --to names a saved machine by its ID or exact name, or local for this computer. Terminals already running keep running where they are, and tabs and terminals that chose a machine of their own keep it. The workspace's folder becomes the same folder relative to home on that machine when it exists there, otherwise home; files are not moved. A disconnected machine may be chosen; new terminals there are refused until it is connected. A workspace in a linked worktree stays with its repository. '--format json' emits orchbee.mutation.result."
+                    "Choose the machine a workspace opens new terminals on. --to names a saved machine by its ID or exact name, or local for this computer. Terminals already running keep running where they are, and tabs and terminals that chose a machine of their own keep it. The workspace's folder becomes the folder it last used on that machine when that still exists, else the same folder relative to home when it exists there, otherwise home; files are not moved. A disconnected machine may be chosen; new terminals there are refused until it is connected. A workspace in a linked worktree stays with its repository. '--format json' emits orchbee.mutation.result."
                 }
                 Locale::ZhCn => {
-                    "选择工作区的新终端开在哪台机器上。--to 用 ID 或完整名称指定一台已保存的机器，或用 local 表示这台电脑。已经在运行的终端留在原处继续运行，自己选了机器的标签页和终端保持不变。工作区的文件夹换成那台机器上相对主目录的同一文件夹（存在时），否则为主目录；文件不会被移动。可以选择已断开的机器；在它重新连接之前，在那里新建终端会被拒绝。链接工作树中的工作区跟着它的仓库，不能换机器。'--format json' 输出 orchbee.mutation.result。"
+                    "选择工作区的新终端开在哪台机器上。--to 用 ID 或完整名称指定一台已保存的机器，或用 local 表示这台电脑。已经在运行的终端留在原处继续运行，自己选了机器的标签页和终端保持不变。工作区的文件夹换成它上次在那台机器上用的文件夹（仍存在时），否则为那台机器上相对主目录的同一文件夹（存在时），再否则为主目录；文件不会被移动。可以选择已断开的机器；在它重新连接之前，在那里新建终端会被拒绝。链接工作树中的工作区跟着它的仓库，不能换机器。'--format json' 输出 orchbee.mutation.result。"
                 }
             },
         )

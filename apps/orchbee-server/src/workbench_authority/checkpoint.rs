@@ -1,5 +1,6 @@
-//! Private retained configuration, terminal directories, Agent session references, the Recent list
-//! and the Presentations a machine stopped, without physical runtime authority.
+//! Private retained configuration, terminal directories, Agent session references, the Recent list,
+//! the Presentations a machine stopped and the folders Workspaces left on other machines, without
+//! physical runtime authority.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -19,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use super::{
     ProjectIdentities, RANDOM_PROJECT_FLOOR, WorkbenchAuthority, catalog_serialized_size, identity,
     machine_stops::{MachineStops, StoredMachineStop},
+    workspace_folders::{StoredWorkspaceFolder, WorkspaceFolders},
 };
 use crate::workbench_projection::WorkbenchProjectionStore;
 
@@ -56,6 +58,7 @@ pub enum WorkbenchCheckpointError {
     InvalidTerminalDirectory,
     InvalidAgentSession,
     InvalidMachineStop,
+    InvalidWorkspaceFolder,
 }
 
 impl fmt::Display for WorkbenchCheckpointError {
@@ -87,6 +90,9 @@ impl fmt::Display for WorkbenchCheckpointError {
             }
             Self::InvalidAgentSession => formatter.write_str("invalid checkpoint Agent session"),
             Self::InvalidMachineStop => formatter.write_str("invalid checkpoint machine stop"),
+            Self::InvalidWorkspaceFolder => {
+                formatter.write_str("invalid checkpoint Workspace folder")
+            }
         }
     }
 }
@@ -167,6 +173,11 @@ struct Checkpoint {
     /// present list is strict.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     machine_stops: Vec<StoredMachineStop>,
+    /// The folder each Workspace last used on each machine it left. Written only when one is kept,
+    /// so a Session whose Workspaces never changed machine writes what earlier builds read; an
+    /// omitted list reads as empty, while a present list is strict.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    workspace_folders: Vec<StoredWorkspaceFolder>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -306,6 +317,7 @@ impl WorkbenchAuthority {
             layout_lineage: self.layout_lineage.capture(projection.snapshot()),
             recent_agents: recent_agents.to_vec(),
             machine_stops: self.machine_stops.capture(projection.snapshot()),
+            workspace_folders: self.workspace_folders.capture(projection.snapshot()),
         };
         let encoded = serde_json::to_vec(&checkpoint)
             .map_err(|_error| WorkbenchCheckpointError::InvalidDocument)?;
@@ -378,6 +390,7 @@ impl WorkbenchCheckpoint {
         authority.restart_agent_sessions = parts.agent_sessions;
         authority.layout_lineage = parts.layout_lineage;
         authority.machine_stops = parts.machine_stops;
+        authority.workspace_folders = parts.workspace_folders;
         Ok(authority)
     }
 }
@@ -440,6 +453,7 @@ struct CheckpointParts {
     agent_sessions: BTreeMap<TerminalPresentationId, RetainedAgentSession>,
     layout_lineage: LayoutLineage,
     machine_stops: MachineStops,
+    workspace_folders: WorkspaceFolders,
 }
 
 fn checkpoint_parts(
@@ -500,12 +514,16 @@ fn checkpoint_parts(
     )?;
     let machine_stops = MachineStops::admit(&checkpoint.machine_stops, projection.snapshot())
         .ok_or(WorkbenchCheckpointError::InvalidMachineStop)?;
+    let workspace_folders =
+        WorkspaceFolders::admit(&checkpoint.workspace_folders, projection.snapshot())
+            .ok_or(WorkbenchCheckpointError::InvalidWorkspaceFolder)?;
     Ok(CheckpointParts {
         projection,
         catalog,
         agent_sessions,
         layout_lineage,
         machine_stops,
+        workspace_folders,
     })
 }
 fn enforce_encoded_limit(encoded: &[u8]) -> Result<(), WorkbenchCheckpointError> {

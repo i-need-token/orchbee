@@ -1,8 +1,8 @@
 //! Changes the machine a Workspace places its later terminals on. Its primary Directory becomes one
 //! on that machine, in the folder the caller found there, and every terminal keeps running where it
 //! runs: each records its machine while that differs from its Workspace's new one, and a Tab whose
-//! own machine is the new one takes its Workspace's again. It reaches no machine and checks no
-//! folder.
+//! own machine is the new one takes its Workspace's again. The Workspace's folder on the machine it
+//! leaves is kept for a later change back. It reaches no machine and checks no folder.
 
 use super::{
     CommitPlan, PlanFailure, WorkbenchAuthority, WorkbenchGrant, allocate,
@@ -12,18 +12,23 @@ use orchbee_workbench_protocol::{
     ContractError, Directory, MAXIMUM_DIRECTORIES, WorkbenchAction, WorkbenchCommand,
     WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchCommandUnavailableReason,
     WorkbenchDirectoryId, WorkbenchDirectoryPath, WorkbenchPlacement, WorkbenchProtocolDocument,
-    WorkbenchRejectionReason, WorkbenchTerminalContextId, WorkerId, serialize_document,
+    WorkbenchRejectionReason, WorkbenchTerminalContextId, WorkbenchWorkspaceId, WorkerId,
+    serialize_document,
 };
 
 /// A Workspace's machine change, as the Workspace stands before it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WorkspaceMachineChange {
+    pub workspace_id: WorkbenchWorkspaceId,
     /// The machine the Workspace goes to.
     pub target: WorkbenchPlacement,
     /// The machine it places its terminals on now.
     pub current: WorkbenchPlacement,
     /// Its folder now, on its current machine.
     pub folder: WorkbenchDirectoryPath,
+    /// The folder it last used on the machine it goes to, which it has left since; none the first
+    /// time it goes there.
+    pub last_folder: Option<WorkbenchDirectoryPath>,
     /// The Terminal Context that holds its Tabs.
     pub terminal_context_id: WorkbenchTerminalContextId,
 }
@@ -112,12 +117,13 @@ impl WorkbenchAuthority {
         command: WorkbenchCommand,
         directory: Option<WorkspaceMachineDirectory>,
     ) -> WorkbenchCommandResult {
-        let plan = match (self.preflight_workspace_machine(grant, &command), directory) {
+        let (plan, change) = match (self.preflight_workspace_machine(grant, &command), directory) {
             (WorkspaceMachinePreflight::Answered(response), _) => return *response,
-            (WorkspaceMachinePreflight::Same, _) => Ok(self.unchanged()),
-            (WorkspaceMachinePreflight::Change(change), Some(directory)) => {
-                self.machine_plan(&command, &change, directory)
-            }
+            (WorkspaceMachinePreflight::Same, _) => (Ok(self.unchanged()), None),
+            (WorkspaceMachinePreflight::Change(change), Some(directory)) => (
+                self.machine_plan(&command, &change, directory),
+                Some(change),
+            ),
             // The machine changed since the caller found a folder for none.
             (WorkspaceMachinePreflight::Change(_), None) => {
                 return result(
@@ -131,10 +137,20 @@ impl WorkbenchAuthority {
             Err(PlanFailure::Rejected(reason)) => return result(&command, self.rejected(reason)),
             Err(PlanFailure::Internal) => return self.retire(&command),
         };
-        match self.prepare_command_commit(command, plan) {
+        let response = match self.prepare_command_commit(command, plan) {
             Ok(prepared) => prepared.commit(),
-            Err(response) => *response,
+            Err(response) => return *response,
+        };
+        if let Some(change) = change {
+            self.workspace_folders.moved(
+                self.projection.snapshot(),
+                &change.workspace_id,
+                &change.current,
+                change.folder,
+                &change.target,
+            );
         }
+        response
     }
 
     fn machine_change(
@@ -170,12 +186,17 @@ impl WorkbenchAuthority {
                 WorkbenchRejectionReason::WorkspaceDirectoryUnavailable,
             ))?;
         Ok(WorkspaceMachineChange {
+            workspace_id: workspace_id.clone(),
             target: machine.clone(),
             current: WorkbenchPlacement::of(directory.machine.as_ref()),
             folder: workspace
                 .terminal_directory
                 .clone()
                 .unwrap_or_else(|| directory.path.clone()),
+            last_folder: self
+                .workspace_folders
+                .folder(workspace_id, machine)
+                .cloned(),
             terminal_context_id: workspace.terminal_context_id.clone(),
         })
     }

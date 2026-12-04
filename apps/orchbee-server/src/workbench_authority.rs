@@ -60,6 +60,7 @@ pub use tab_set_close::{
 };
 mod terminal_membership;
 mod workspace_directory;
+mod workspace_folders;
 mod workspace_group_close;
 mod workspace_machine;
 pub use workspace_machine::{
@@ -348,6 +349,8 @@ pub struct WorkbenchAuthority {
     layout_lineage: checkpoint::LayoutLineage,
     // Each Presentation whose terminal a machine stopped for good, which nothing starts again.
     machine_stops: machine_stops::MachineStops,
+    // The folder each open Workspace last used on each machine it left.
+    workspace_folders: workspace_folders::WorkspaceFolders,
 }
 
 impl WorkbenchAuthority {
@@ -388,6 +391,7 @@ impl WorkbenchAuthority {
             restart_agent_sessions: BTreeMap::new(),
             layout_lineage: checkpoint::LayoutLineage::default(),
             machine_stops: machine_stops::MachineStops::default(),
+            workspace_folders: workspace_folders::WorkspaceFolders::default(),
         })
     }
 

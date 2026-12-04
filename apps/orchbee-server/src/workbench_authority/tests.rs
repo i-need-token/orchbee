@@ -13,6 +13,7 @@ mod split_ratios;
 mod stateful;
 mod tab_configuration;
 mod workspace_directory;
+mod workspace_folders;
 mod workspace_group_close;
 mod workspace_order;
 mod workspace_organization;

@@ -43,7 +43,7 @@ Names need not be unique; their existing ambiguous-selector semantics remain unc
 The writer writes `orchbee.workbench.checkpoint` with numeric `version: 2`; the reader also takes
 `version: 1`, for its [step](#project-identities). All retained fields are required, including
 `terminalDirectories`, `projectOrder` and `workspaceOrder`; the exceptions are `agentSessions`,
-`layoutLineage` and `recentAgents`, described below. `checkpoint/navigation.rs` has one DTO:
+`layoutLineage`, `recentAgents`, `machineStops` and `workspaceFolders`, described below. `checkpoint/navigation.rs` has one DTO:
 identity-sorted global `directories`, `projects` and `workspaces` arrays. Project rows contain `projectId` and `label`;
 Workspace `projectId` is required-nullable. Directory rows contain `directoryId` and `path`, with
 fresh Worker ownership supplied during reconstruction. Workspace order is a complete permutation;
@@ -173,6 +173,19 @@ members only, so a closed Presentation's stop goes with it.
 Recording a stop advances no Workbench revision. The running saver also watches the count of the
 stops' changes and saves either after its debounce, and each save reports the count it holds, for
 which a reclaim's acknowledgment to the machine waits.
+
+### Workspace folders
+
+`workspaceFolders` lists the folder each Workspace last used on each machine it left, which a
+[change of its machine](workspace-terminal-directory.md#remote-nodes) back there takes up: its
+`workspaceId`, the `machine` the folder is on, omitted for this computer, and the folder's `path`,
+oldest first. Each row names an open Workspace and a machine no other row names for it, and there
+are at most 1,024, past which a change drops the one left longest ago; a closed Workspace, a
+repeated pair, an invalid path, an unknown field or a longer list rejects the entire document. The
+writer emits the list only when it holds a row, so a Session whose Workspaces never changed machine
+writes what earlier builds read, and an omitted list reads as empty. Capture writes the rows of open
+Workspaces only, so a closed Workspace's folders go with it. A row changes only with the change of
+machine that commits a new revision, so the running saver needs nothing more to notice it.
 
 ### Recent Agents
 
@@ -489,7 +502,8 @@ Current-shape fixtures preserve ungrouped membership, display order, unused/shar
 cwd. Strict fixtures cover missing fields and incompatible
 versions. Agent session fixtures cover every row fault, each provider's id grammar, the omitted list, round trips into pending
 intent, carry-over, take, live override, the directory-row requirement, first-member dedupe and
-recording off. Native storage and Server-load witnesses verify fallback/empty notices and exact-byte
+recording off. A Workspace folder fixture moves a Workspace to another machine and back across a
+checkpoint and covers the omitted list and each row fault. Native storage and Server-load witnesses verify fallback/empty notices and exact-byte
 preservation for invalid copies, including a preceding version 7 document. Direct Server admission
 also preserves pending files when the durable catalog is unsupported. A stored checkpoint slot and
 the kept output it names, one pair per released format in the Server-load witness's
