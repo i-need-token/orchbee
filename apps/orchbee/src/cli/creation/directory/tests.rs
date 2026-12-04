@@ -83,10 +83,61 @@ fn a_new_terminal_follows_only_a_folder_on_its_own_machine() {
         (21, Parent::Presentation(&child), None, false),
         (21, Parent::Presentation(&main), None, true),
     ] {
+        let panel_target = Target::Id(id(panel));
+        let new_terminal = machine(&snapshot, &panel_target, parent, named);
         assert_eq!(
-            follows(&snapshot, &Target::Id(id(panel)), parent, named),
+            follows(&snapshot, &panel_target, &new_terminal),
             follows_folder,
             "{panel} {parent:?} {named:?}"
         );
     }
+}
+
+/// A folder of this computer means nothing on another machine: there `--cwd current` is refused
+/// with what to give instead, and a `terminal.new_cwd` of `current` or a path follows as an
+/// omitted `--cwd` does. This computer keeps every policy.
+#[test]
+fn another_machine_takes_no_folder_of_this_computer() {
+    use CreationDirectory::{Current, Default, Explicit, Follow, Home, Workspace};
+    let elsewhere = WorkbenchPlacement::parse(&format!("{:032x}", 50)).unwrap();
+    let place = |machine: &WorkbenchPlacement, configured| Place {
+        machine: machine.clone(),
+        source: None,
+        command: "tab create",
+        configured,
+    };
+    for directory in [Default, Follow, Home, Current, Workspace, Explicit] {
+        for configured in [false, true] {
+            let policy = place(&WorkbenchPlacement::Local, configured).policy(directory);
+            assert_eq!(policy.ok(), Some(directory));
+        }
+    }
+    for (directory, configured, policy) in [
+        (Default, false, Some(Default)),
+        (Follow, true, Some(Follow)),
+        (Home, false, Some(Home)),
+        (Home, true, Some(Home)),
+        (Workspace, true, Some(Workspace)),
+        (Explicit, false, Some(Explicit)),
+        (Explicit, true, Some(Follow)),
+        (Current, true, Some(Follow)),
+        (Current, false, None),
+    ] {
+        assert_eq!(
+            place(&elsewhere, configured).policy(directory).ok(),
+            policy,
+            "{directory:?} {configured}"
+        );
+    }
+    let refusal = place(&elsewhere, false).policy(Current).unwrap_err();
+    assert_eq!(refusal.kind, FailureKind::InvalidUsage);
+    assert!(matches!(
+        refusal.usage.as_deref(),
+        Some(UsageReason::InvalidValue {
+            context: UsageContext::Path("tab create"),
+            option: "--cwd",
+            expected: ExpectedValue::MachineDirectoryPath,
+            ..
+        })
+    ));
 }

@@ -142,7 +142,8 @@
 						"snapshot",
 						"terminal-runtime",
 						"viewer",
-						"current-panel"
+						"current-panel",
+						"machine-home"
 					]
 				},
 				"matchObserved": {

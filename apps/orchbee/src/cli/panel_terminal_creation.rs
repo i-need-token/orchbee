@@ -133,7 +133,7 @@ fn execute(
     let (mut client, snapshot) = session?;
     let mut requested = command.directory;
     let mut options = command.options.clone();
-    super::creation_defaults::apply_directory(
+    let configured = super::creation_defaults::apply_directory(
         &mut client,
         &snapshot.session_id,
         deadline,
@@ -177,11 +177,18 @@ fn execute(
             Parent::Presentation(presentation_id)
         }
     };
+    let source = Target::Id(resolved.panel.to_string());
+    let place = directory::Place {
+        machine: directory::machine(&snapshot, &source, parent, options.machine.as_ref()),
+        source: Some(&source),
+        command: "panel create-terminal",
+        configured,
+    };
     let directory = directory::resolve_options(
         requested,
         &mut options,
         &snapshot,
-        Some((&Target::Id(resolved.panel.to_string()), parent)),
+        &place,
         &mut client,
         deadline,
         signals,

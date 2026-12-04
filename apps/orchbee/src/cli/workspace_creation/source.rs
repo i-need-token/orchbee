@@ -1,4 +1,7 @@
-//! Workspace creation resolves source identity independently from its destination Project.
+//! Workspace creation resolves source identity independently from its destination Project. A
+//! folder names a place on one machine only: the new Workspace follows a source folder on its own
+//! machine only, and on another machine than this computer its home is the one that machine
+//! reports.
 use crate::{
     cli::{
         Failure, FailureKind,
@@ -6,15 +9,20 @@ use crate::{
         client_control::{exchange as control, selection},
         command_interrupt::ArmedSignals,
         console_interrupt::SignalWatch,
+        creation::directory,
+        machines::home,
         query, results, source_context,
     },
-    invocation::{CreationDirectory, WorkspaceCreationCommand, user_path},
+    invocation::{
+        CreationDirectory, ExpectedValue, Target, UsageContext, UsageReason,
+        WorkspaceCreationCommand, user_path,
+    },
     local_client::LocalClient,
     localization::Locale,
 };
 use orchbee_workbench_protocol::{
     ClientViewAction, ClientViewOutcome, ClientViewPhase, ClientViewRecord, Snapshot,
-    WorkbenchDirectoryPath, WorkbenchLabel,
+    WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchPlacement,
 };
 use serde_json::{Value, json};
 use std::time::Instant;
@@ -40,8 +48,11 @@ impl Directory {
     }
 }
 
+/// Prepares the Workspace `command` creates. `configured` says that the Session's
+/// `terminal.new_cwd` gave its directory rather than `--cwd`.
 pub(super) fn prepare(
     command: &WorkspaceCreationCommand,
+    configured: bool,
     client: &mut LocalClient,
     snapshot: &Snapshot,
     deadline: Instant,
@@ -49,8 +60,23 @@ pub(super) fn prepare(
     locale: Locale,
 ) -> Result<Prepared, Failure> {
     signals.check_before(deadline)?;
+    let machine = command
+        .options
+        .machine
+        .clone()
+        .unwrap_or(WorkbenchPlacement::Local);
+    // A `terminal.new_cwd` of `current` or a path names a folder of this computer, so a Workspace
+    // on another machine follows instead, as for an omitted `--cwd`.
+    let requested = match command.directory {
+        CreationDirectory::Current | CreationDirectory::Explicit
+            if configured && machine.machine().is_some() =>
+        {
+            CreationDirectory::Follow
+        }
+        directory => directory,
+    };
     let follows = matches!(
-        command.directory,
+        requested,
         CreationDirectory::Default | CreationDirectory::Follow | CreationDirectory::Workspace
     );
     let implicit = follows && command.source.is_none();
@@ -130,14 +156,26 @@ pub(super) fn prepare(
                 .is_none_or(|workspace| origin.workspace.text() == workspace.workspace_id.as_str())
         })
         .and_then(|origin| origin.panel.as_ref());
+    // The source Workspace's folder, where it is on the new Workspace's machine.
     let primary = workspace
         .and_then(|workspace| {
             snapshot
                 .navigation
                 .workspace_directory(&workspace.workspace_id)
         })
-        .map(|directory| directory.path.clone());
-    let policy = match command.directory {
+        .map(|directory| {
+            let here = WorkbenchPlacement::of(directory.machine.as_ref()) == machine;
+            (directory.path.clone(), here)
+        });
+    let requested = match (requested, &primary) {
+        // That folder is another machine's: `--cwd workspace` cannot name it, and the setting
+        // follows instead.
+        (CreationDirectory::Workspace, Some((_, false))) if configured => CreationDirectory::Follow,
+        (CreationDirectory::Workspace, Some((_, false))) => return Err(refused("workspace")),
+        (requested, _) => requested,
+    };
+    let primary = primary.and_then(|(path, here)| here.then_some(path));
+    let policy = match requested {
         CreationDirectory::Default | CreationDirectory::Follow => "follow",
         CreationDirectory::Explicit => "explicit",
         CreationDirectory::Home => "home",
@@ -146,12 +184,14 @@ pub(super) fn prepare(
     };
     let mut resolved_source = policy;
     let mut source_panel = None;
-    let path = match command.directory {
+    let path = match requested {
         CreationDirectory::Explicit => {
             resolved_source = "argument";
             command.options.cwd.clone().ok_or_else(internal)?
         }
-        CreationDirectory::Home => local_directory("~")?,
+        CreationDirectory::Home => {
+            home_directory(command.home_operand.as_deref(), &machine, deadline, signals)?
+        }
         CreationDirectory::Current => local_directory(".")?,
         CreationDirectory::Workspace => {
             primary.ok_or_else(|| Failure::new(FailureKind::NotFound))?
@@ -159,16 +199,7 @@ pub(super) fn prepare(
         CreationDirectory::Default | CreationDirectory::Follow => {
             let live = if let Some(panel) = panel {
                 source_panel = Some(panel.text().to_owned());
-                let terminal = query::primary_terminal(snapshot, panel)?;
-                let sample = query::read_terminal_processes_cancellable(
-                    client,
-                    deadline,
-                    snapshot,
-                    &terminal,
-                    signals.poll_fd(),
-                );
-                signals.check_before(deadline)?;
-                root_directory(&sample?.1.info)?
+                followed(panel, &machine, client, snapshot, deadline, signals)?
             } else {
                 None
             };
@@ -180,7 +211,7 @@ pub(super) fn prepare(
                 path
             } else {
                 resolved_source = "home";
-                local_directory("~")?
+                home_directory(None, &machine, deadline, signals)?
             }
         }
     };
@@ -216,6 +247,58 @@ fn internal() -> Failure {
 fn unavailable() -> Failure {
     Failure::new(FailureKind::ServiceUnavailable)
 }
+/// `--cwd` gave `value`, which names no folder on the new Workspace's machine.
+fn refused(value: &str) -> Failure {
+    Failure {
+        usage: Some(Box::new(UsageReason::InvalidValue {
+            context: UsageContext::Path("workspace create"),
+            option: "--cwd",
+            value: value.to_owned(),
+            expected: ExpectedValue::MachineWorkspacePath,
+        })),
+        ..Failure::new(FailureKind::InvalidUsage)
+    }
+}
+/// The folder of the main terminal of the Panel `panel` when that terminal runs on `machine`.
+fn followed(
+    panel: &Target,
+    machine: &WorkbenchPlacement,
+    client: &mut LocalClient,
+    snapshot: &Snapshot,
+    deadline: Instant,
+    signals: &mut ArmedSignals,
+) -> Result<Option<WorkbenchDirectoryPath>, Failure> {
+    let terminal = query::primary_terminal(snapshot, panel)?;
+    if !directory::follows(snapshot, panel, machine) {
+        return Ok(None);
+    }
+    let sample = query::read_terminal_processes_cancellable(
+        client,
+        deadline,
+        snapshot,
+        &terminal,
+        signals.poll_fd(),
+    );
+    signals.check_before(deadline)?;
+    root_directory(&sample?.1.info)
+}
+/// The home folder of `machine`, as that machine reports it for another machine than this
+/// computer, with the `~` operand `--cwd` gave resolved under it in that machine's own grammar.
+fn home_directory(
+    operand: Option<&str>,
+    machine: &WorkbenchPlacement,
+    deadline: Instant,
+    signals: &mut ArmedSignals,
+) -> Result<WorkbenchDirectoryPath, Failure> {
+    let Some(machine) = machine.machine() else {
+        return local_directory("~");
+    };
+    let home = home::home(machine, deadline, signals)?;
+    match operand {
+        None => Ok(home),
+        Some(operand) => home::under(&home, operand).ok_or_else(|| refused(operand)),
+    }
+}
 fn local_directory(value: &str) -> Result<WorkbenchDirectoryPath, Failure> {
     user_path::resolve(
         value,
@@ -233,12 +316,10 @@ fn root_directory(
         .iter()
         .find(|row| row.pid == info.root_pid)
         .ok_or_else(unavailable)?;
+    // The folder is that terminal's machine's, absolute in either system's form.
     row.current_directory
         .as_deref()
         .map(|path| {
-            if !std::path::Path::new(path).is_absolute() {
-                return Err(Failure::new(FailureKind::ProtocolInvalid));
-            }
             WorkbenchDirectoryPath::parse(path)
                 .map_err(|_| Failure::new(FailureKind::ProtocolInvalid))
         })
@@ -249,9 +330,19 @@ fn automatic_label(
     snapshot: &Snapshot,
     locale: Locale,
 ) -> WorkbenchLabel {
-    let name = std::path::Path::new(path.as_str())
-        .file_name()
-        .and_then(|name| name.to_str())
+    // The folder may be another machine's: a POSIX path separates with `/` only, a Windows one
+    // with either separator.
+    let separators: &[char] = if path.as_str().starts_with('/') {
+        &['/']
+    } else {
+        &['/', '\\']
+    };
+    let name = path
+        .as_str()
+        .trim_end_matches(separators)
+        .rsplit(separators)
+        .next()
+        .filter(|name| !matches!(*name, "" | "." | "..") && !name.ends_with(':'))
         .unwrap_or(locale.cli_default_workspace_label());
     let occupied: std::collections::HashSet<_> = snapshot
         .navigation

@@ -4,6 +4,7 @@ pub(crate) mod askpass;
 mod capacity;
 mod connect;
 pub(crate) mod desktop;
+pub(crate) mod home;
 pub(crate) mod hub;
 pub(crate) mod link;
 mod list;

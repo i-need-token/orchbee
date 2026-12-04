@@ -1,9 +1,9 @@
 //! The `--machine` prefix, the program's hidden entries, and the requests a routed packet may run.
 use super::grammar::Availability;
 use super::{
-    FailureEnvelope, MutationCommand, OutputFormat, ParseFailure, QueryCommand, Request,
-    RuntimeStatusScope, SelectedRequest, TerminalSendInput, UsageReason, format_envelope, plugins,
-    scan, selection_envelope, usage_with,
+    ExpectedValue, FailureEnvelope, MutationCommand, OutputFormat, ParseFailure, QueryCommand,
+    Request, RuntimeStatusScope, SelectedRequest, TerminalSendInput, UsageContext, UsageReason,
+    format_envelope, plugins, scan, selection_envelope, usage_with,
 };
 use orchbee_release_records::CrossBuildName;
 
@@ -88,8 +88,27 @@ pub(super) fn parse(tokens: Vec<String>) -> Result<SelectedRequest, ParseFailure
             FailureEnvelope::Silent,
         ));
     }
-    let selected = scan(arguments.clone())?;
+    let selected =
+        scan(arguments.clone()).map_err(|failure| folder_elsewhere(failure, &selector))?;
     placed(selected, selector, &arguments)
+}
+
+/// A creation's `--cwd` names a folder on the machine `selector` names, so on another machine
+/// than this computer a refused one says what names a folder there: an absolute path on that
+/// machine, or `home`.
+fn folder_elsewhere(mut failure: ParseFailure, selector: &str) -> ParseFailure {
+    if !crate::machines::names_this_computer(selector)
+        && let Some(UsageReason::InvalidValue {
+            context: UsageContext::Path("tab create" | "panel split" | "panel create-terminal"),
+            option: "--cwd",
+            expected,
+            ..
+        }) = &mut failure.usage
+        && *expected == ExpectedValue::DirectoryPath
+    {
+        *expected = ExpectedValue::MachineDirectoryPath;
+    }
+    failure
 }
 
 /// `--machine`: what the command creates runs on that machine's node, or on this computer for

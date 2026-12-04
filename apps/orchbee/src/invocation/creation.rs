@@ -23,6 +23,9 @@ pub(crate) enum CreationKind {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct CreationCommand<L = LaunchSelection> {
     pub(crate) directory: CreationDirectory,
+    /// Whether the Session's `terminal.new_cwd` supplied `directory` for an omitted `--cwd`, as
+    /// execution applies it; parsing leaves it false.
+    pub(crate) directory_configured: bool,
     pub(crate) kind: CreationKind,
     pub(crate) label: Option<WorkbenchLabel>,
     pub(crate) geometry: WorkbenchTerminalGeometry,
@@ -130,6 +133,7 @@ pub(super) fn parse(
     Ok(Request::Creation {
         command: CreationCommand {
             directory,
+            directory_configured: false,
             kind,
             label: options
                 .label
@@ -175,6 +179,7 @@ impl CreationCommand<super::program::ParsedLaunch> {
         });
         Ok(CreationCommand {
             directory: self.directory,
+            directory_configured: self.directory_configured,
             kind: self.kind,
             label: self.label,
             geometry: self.geometry,

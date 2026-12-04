@@ -61,25 +61,51 @@ fn explicit_operands_retain_raw_spelling_until_the_executing_context_is_supplied
     }
 }
 
-// The machine that runs the Workspace reads its path: an absolute one in either system's form
-// goes as written, where this computer's grammar would refuse it or start it here.
+/// `--cwd` names a folder on the machine that runs the Workspace, which this computer cannot
+/// resolve: an absolute path in either system's form goes as written, a `~` path waits for that
+/// machine's home, and a relative path or `current`, which only this computer's folder could
+/// anchor, is refused with what to give instead. None reads this computer's home or folder.
 #[test]
-fn another_machines_absolute_path_goes_as_written() {
-    for path in ["/Users/person/remote", r"D:\remote"] {
+fn another_machines_path_names_a_folder_there() {
+    let resolve = |path: &str| {
         let Request::WorkspaceCreation { command, .. } =
             parse(&["--machine=work", "workspace", "create", "--cwd", path]).unwrap()
         else {
             panic!("workspace creation command")
         };
-        let resolved = command
-            .into_resolved(
-                OutputFormat::Json,
-                |_| panic!("an absolute path reads no home"),
-                || panic!("an absolute path reads no current directory"),
-            )
-            .unwrap();
+        command.into_resolved(
+            OutputFormat::Json,
+            |_| panic!("another machine's path reads no home here"),
+            || panic!("another machine's path reads no current directory here"),
+        )
+    };
+    for path in ["/Users/person/remote", r"D:\remote"] {
+        let resolved = resolve(path).unwrap();
         assert_eq!(resolved.directory, CreationDirectory::Explicit);
         assert_eq!(resolved.options.cwd.unwrap().as_str(), path);
+        assert_eq!(resolved.home_operand, None);
+    }
+    for (path, operand) in [
+        ("~", Some("~")),
+        ("~/remote", Some("~/remote")),
+        (r"~\remote", Some(r"~\remote")),
+        ("home", None),
+    ] {
+        let resolved = resolve(path).unwrap();
+        assert_eq!(resolved.directory, CreationDirectory::Home, "{path}");
+        assert_eq!(resolved.home_operand.as_deref(), operand, "{path}");
+        assert!(resolved.options.cwd.is_none());
+    }
+    for path in ["remote", "./remote", "~person", "current"] {
+        let failure = resolve(path).unwrap_err();
+        assert!(
+            matches!(&failure.usage, Some(UsageReason::InvalidValue { context: UsageContext::Path("workspace create"), option: "--cwd", value, expected: ExpectedValue::MachineWorkspacePath }) if value == path),
+            "{path}"
+        );
+        assert_eq!(
+            failure.envelope,
+            selection_envelope(Some(OutputFormat::Json))
+        );
     }
 }
 

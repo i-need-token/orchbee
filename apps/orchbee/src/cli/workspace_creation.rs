@@ -135,7 +135,7 @@ fn execute(
     signals.check_before(deadline)?;
     let (mut client, _, mut snapshot) = query::snapshot_session_until(deadline)?;
     let mut configured = command.clone();
-    super::creation_defaults::apply_directory(
+    let from_settings = super::creation_defaults::apply_directory(
         &mut client,
         &snapshot.session_id,
         deadline,
@@ -152,7 +152,15 @@ fn execute(
         deadline,
         signals,
         |client, snapshot, signals| {
-            let prepared = source::prepare(command, client, snapshot, deadline, signals, locale)?;
+            let prepared = source::prepare(
+                command,
+                from_settings,
+                client,
+                snapshot,
+                deadline,
+                signals,
+                locale,
+            )?;
             signals.check_before(deadline)?;
             let client_id = prepared
                 .selected

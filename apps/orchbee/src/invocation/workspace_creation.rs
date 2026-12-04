@@ -25,6 +25,10 @@ pub(crate) struct WorkspaceCreationCommand<D = CreationDirectory, L = LaunchSele
     /// The saved machine `--machine` names, whose remote node the Workspace runs on where remote
     /// nodes run; absent for this computer.
     pub(crate) machine: Option<String>,
+    /// For a Workspace on another machine, the `~`, `~/...` or `~\...` operand `--cwd` gave, with
+    /// `directory` `Home`: it resolves under the home folder that machine reports, in that
+    /// machine's own path grammar. `None` otherwise.
+    pub(crate) home_operand: Option<String>,
 }
 
 /// Parsed directory intent has no environment or current-directory authority yet.
@@ -123,6 +127,7 @@ pub(super) fn parse(options: &Options, envelope: FailureEnvelope) -> Result<Requ
                 30_000
             },
             machine: None,
+            home_operand: None,
         },
         format: options.format.unwrap_or(OutputFormat::Text),
     })

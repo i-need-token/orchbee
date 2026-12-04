@@ -240,6 +240,18 @@ impl super::CliText {
             (Locale::ZhCn, ExpectedValue::WorktreePath) => {
                 "不超过 4,096 UTF-8 字节的绝对路径、相对路径或 ~ 路径"
             }
+            (Locale::EnUs, ExpectedValue::MachineWorkspacePath) => {
+                "an absolute path on the machine the new terminal runs on, or ~ for its home folder"
+            }
+            (Locale::ZhCn, ExpectedValue::MachineWorkspacePath) => {
+                "新终端所在机器上的绝对路径，或表示那台机器主目录的 ~"
+            }
+            (Locale::EnUs, ExpectedValue::MachineDirectoryPath) => {
+                "an absolute path on the machine the new terminal runs on, or home for its home folder"
+            }
+            (Locale::ZhCn, ExpectedValue::MachineDirectoryPath) => {
+                "新终端所在机器上的绝对路径，或表示那台机器主目录的 home"
+            }
             (Locale::EnUs, ExpectedValue::MatchText) => {
                 "nonempty literal text of at most 4096 bytes"
             }

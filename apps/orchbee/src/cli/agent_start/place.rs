@@ -2,6 +2,7 @@
 //! creation operations and stale-view retry as `tab create` and `panel split`. Only the closed
 //! catalog id ever names the Agent; the Server resolves the command the new shell runs first.
 use super::super::creation::{
+    directory,
     placement::{self, Parent},
     workflow::{FocusHalt, FocusMiss, focus_new_panel},
 };
@@ -93,11 +94,22 @@ pub(super) fn create(
         ..LaunchOptions::default()
     };
     if placement.directory != crate::invocation::CreationDirectory::Default {
-        super::super::creation::directory::resolve_options(
+        let place = directory::Place {
+            machine: directory::machine(
+                snapshot,
+                &resolved_reference,
+                parent(placement.place),
+                None,
+            ),
+            source: Some(&resolved_reference),
+            command: "agent start",
+            configured: false,
+        };
+        directory::resolve_options(
             placement.directory,
             &mut options,
             snapshot,
-            Some((&resolved_reference, parent(placement.place))),
+            &place,
             client,
             deadline,
             signals,

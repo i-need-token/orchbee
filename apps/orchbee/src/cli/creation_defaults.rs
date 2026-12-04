@@ -12,6 +12,8 @@ use orchbee_workbench_protocol::{
 use std::time::Instant;
 
 /// Replaces an omitted directory with `terminal.new_cwd`; any explicit policy skips the read.
+/// Whether it replaced it: the folder or `current` the setting names is this computer's, which a
+/// terminal on another machine cannot start in.
 pub(super) fn apply_directory(
     client: &mut LocalClient,
     session_id: &SessionId,
@@ -19,9 +21,9 @@ pub(super) fn apply_directory(
     signals: &mut impl SignalWatch,
     directory: &mut CreationDirectory,
     options: &mut LaunchOptions,
-) -> Result<(), Failure> {
+) -> Result<bool, Failure> {
     if *directory != CreationDirectory::Default {
-        return Ok(());
+        return Ok(false);
     }
     let snapshot = current(client, session_id, deadline, signals)?;
     *directory = match snapshot.new_cwd.as_str() {
@@ -34,7 +36,7 @@ pub(super) fn apply_directory(
             CreationDirectory::Explicit
         }
     };
-    Ok(())
+    Ok(true)
 }
 
 /// `worktrees.directory`; `None` selects the sibling checkout.

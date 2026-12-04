@@ -97,6 +97,12 @@ pub(crate) enum ExpectedValue {
     Shell,
     DirectoryPath,
     WorktreePath,
+    /// A `workspace create --cwd` that names a folder for a terminal on another machine than this
+    /// computer: an absolute path on that machine or a `~` path under its home.
+    MachineWorkspacePath,
+    /// A `--cwd` of `tab create`, `panel split` or `panel create-terminal` for a terminal on
+    /// another machine than this computer: an absolute path on that machine or `home`.
+    MachineDirectoryPath,
     /// The `--directory` worktree-list selector: a nonzero 32-character
     /// lowercase hexadecimal Workbench directory ID.
     DirectoryId,

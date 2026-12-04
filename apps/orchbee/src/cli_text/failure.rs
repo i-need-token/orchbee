@@ -614,6 +614,16 @@ impl super::CliText {
                         .to_owned(),
                 }
             }
+            // `~`, `home` and an omitted folder of a terminal on another machine name its home,
+            // which that machine reports; a path written out needs no answer from it.
+            (Locale::EnUs, "machine-home") => format!(
+                "{} did not report its home folder. Give --cwd an absolute path on that machine, or try again; nothing was applied.\n",
+                crate::cli_text::escape::unquoted(failure.machine_name().unwrap_or("The machine"))
+            ),
+            (Locale::ZhCn, "machine-home") => format!(
+                "{} 没有报告它的主目录。请为 --cwd 指定那台机器上的绝对路径，或稍后重试；未应用任何修改。\n",
+                crate::cli_text::escape::unquoted(failure.machine_name().unwrap_or("那台机器"))
+            ),
             (Locale::EnUs, "admission") if reason == Some("stopping") => {
                 "The local session is shutting down and accepts no new requests.\n".to_owned()
             }

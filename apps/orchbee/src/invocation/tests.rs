@@ -1610,6 +1610,7 @@ fn mutation(command: MutationCommand, format: OutputFormat) -> Request {
             } else {
                 CreationDirectory::Default
             },
+            directory_configured: false,
             kind,
             label: Some(label),
             geometry,

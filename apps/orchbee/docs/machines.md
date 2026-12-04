@@ -491,6 +491,20 @@ terminals open on, a Panel by its main terminal's and a terminal by its own. `ma
 Server counts them, or `unknown` when the Session does not answer within two seconds, as when it is
 not running.
 
+A creation's `--cwd` names a folder on the machine its new terminal runs on: the one the prefix
+names, else the one it takes from its Workspace, Tab or main terminal. An absolute path goes as
+written in either system's form, and that machine's Worker checks it. On another machine than this
+computer, `home`, and for `workspace create` `~` or a `~/` path, start from the home folder that
+machine reports through the hub that serves the data root, which the command asks without starting
+a hub or connecting the machine: a machine that is not online fails as `service-unavailable` with
+reason `machine-disconnected`, and one that does not say within three seconds with stage
+`machine-home`, before anything is submitted. `follow` and an omitted `--cwd` follow a folder only
+on that machine; otherwise a terminal starts where the Server places it there, and a Workspace in a
+source Workspace's folder on that machine, else in that machine's home. `current` and a relative
+path name folders of this computer, and `workspace create --cwd workspace` with a source Workspace
+on another machine names a folder there: each is a usage failure (exit 2) that names what to give
+instead, while a `terminal.new_cwd` of `current` or a path follows instead.
+
 A selector the catalog cannot resolve, or that names a disabled or unsupported machine, fails before
 anything is submitted with a failure document `orchbee.cli.failure.machine-route`, which names its
 `reason`, the `remoteOutcome` `not-submitted` and a failure kind; the exit code follows from the

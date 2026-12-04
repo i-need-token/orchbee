@@ -362,8 +362,9 @@ impl Failure {
         }
     }
 
-    /// Name the machine a change of machine was for, for the localized diagnostic only. Other
-    /// text evidence the failure already carries stays.
+    /// Name the machine a failure is about, as a change of machine or a creation that asked for its
+    /// home folder names it, for the localized diagnostic only. Other text evidence the failure
+    /// already carries stays.
     pub(crate) fn machine_named(mut self, name: &str) -> Self {
         if self.display.is_none() {
             self.display = Some(Box::new(FailureDisplay::Machine(name.to_owned())));
