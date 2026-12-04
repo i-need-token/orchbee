@@ -176,7 +176,10 @@ function nextRatioStep(change: WorkbenchAuthoritySplitRatioChange, tab: ServerTa
 }
 
 function ratioAction(
-	{ tabId, terminalContextId }: WorkbenchAuthoritySplitRatioChange,
+	{
+		tabId,
+		terminalContextId,
+	}: Pick<WorkbenchAuthoritySplitRatioChange, 'tabId' | 'terminalContextId'>,
 	{ previousRatio, ratio, split }: RatioMove,
 ): ServerWorkbenchAction | null {
 	return readServerWorkbenchAction({
@@ -298,6 +301,163 @@ export async function changeServerSplitRatios(
 		committed += 1;
 	}
 	return committed === 0 ? { kind: 'unchanged' } : { kind: 'completed' };
+}
+
+/** One split's ratio that a Client control asks for, naming the split by its path from the Tab's root. */
+export interface ServerSplitRatioRequest {
+	readonly expectedSplit?:
+		| { readonly firstSlotId: string; readonly secondSlotId: string; readonly splitId: string }
+		| undefined;
+	readonly path: readonly (0 | 1)[];
+	readonly ratio: number;
+	readonly tabId: string;
+	readonly terminalContextId: string;
+}
+
+/** Why a control's ratio was not set, in the reasons a Client view control answers with. */
+type ServerSplitRatioRefusal =
+	| 'busy'
+	| 'client-disconnected'
+	| 'stale-view'
+	| 'target-unavailable'
+	| 'unsupported';
+
+export type ServerSplitRatioResult =
+	/** The split holds the ratio: committed now, or already there. */
+	| {
+			readonly kind: 'set';
+			readonly split: {
+				readonly firstSlotId: ServerSplit['children'][0]['slotId'];
+				readonly previousRatio: number;
+				readonly ratio: number;
+				readonly secondSlotId: ServerSplit['children'][1]['slotId'];
+				readonly splitId: ServerSplit['splitId'];
+			};
+	  }
+	/** Nothing was committed. */
+	| { readonly kind: 'refused'; readonly reason: ServerSplitRatioRefusal }
+	/** The ratio may have been committed, but no answer proved it. */
+	| { readonly kind: 'unknown' };
+
+function splitAt(root: WorkbenchPanelNode, path: readonly (0 | 1)[]): ServerSplit | null {
+	let node = root;
+	for (const index of path) {
+		if (node.kind !== 'split') return null;
+		node = node.children[index].node;
+	}
+	return node.kind === 'split' ? node : null;
+}
+
+/** The ratio the split at the request's path holds in `snapshot`, or null when it is not there. */
+export function serverSplitRatioAt(
+	snapshot: WorkbenchSnapshot,
+	{ path, tabId, terminalContextId }: ServerSplitRatioRequest,
+): number | null {
+	const tab = findTab(snapshot, terminalContextId, tabId);
+	const split = tab === undefined ? null : splitAt(tab.root, path);
+	return split === null ? null : ratioOf(split);
+}
+
+function refusalOf(outcome: ServerWorkbenchOutcome): ServerSplitRatioRefusal | null {
+	switch (outcome.kind) {
+		case 'rejected':
+			switch (outcome.reason) {
+				case 'revision-mismatch':
+				case 'session-mismatch':
+					return 'stale-view';
+				case 'resource-limit':
+				case 'revision-exhausted':
+				case 'identity-exhausted':
+					return 'busy';
+				default:
+					return 'target-unavailable';
+			}
+		case 'denied':
+			return 'unsupported';
+		case 'unavailable':
+			return 'busy';
+		default:
+			return null;
+	}
+}
+
+/**
+ * Sets the exact ratio a Client control asks of one split, as the TUI does for the CLI: an older
+ * revision alone goes again while the split still holds what the move started from, until
+ * `deadline` (a `performance.now()` time).
+ */
+export async function setServerSplitRatio(
+	session: RatioSession,
+	request: ServerSplitRatioRequest,
+	deadline: number,
+): Promise<ServerSplitRatioResult> {
+	const turn: {
+		move: RatioMove | null;
+		stop: ServerSplitRatioRefusal | 'settled' | null;
+	} = { move: null, stop: null };
+	for (;;) {
+		turn.stop = null;
+		const submission = await session.submit((snapshot) => {
+			const tab = findTab(snapshot, request.terminalContextId, request.tabId);
+			const split = tab === undefined ? null : splitAt(tab.root, request.path);
+			if (tab === undefined || split === null) {
+				turn.stop = 'target-unavailable';
+				return null;
+			}
+			const expected = request.expectedSplit;
+			if (
+				expected !== undefined &&
+				(split.splitId !== expected.splitId ||
+					split.children[0].slotId !== expected.firstSlotId ||
+					split.children[1].slotId !== expected.secondSlotId)
+			) {
+				turn.stop = 'stale-view';
+				return null;
+			}
+			if (turn.move === null) {
+				turn.move = { previousRatio: ratioOf(split), ratio: request.ratio, split };
+				if (turn.move.previousRatio === request.ratio) {
+					turn.stop = 'settled';
+					return null;
+				}
+			} else if (!stillApplies(tab, turn.move)) {
+				// Something else moved the split, so the move no longer starts from what it read.
+				turn.stop = 'stale-view';
+				return null;
+			}
+			return ratioAction(request, turn.move);
+		});
+		const { move, stop } = turn;
+		if (stop !== null && stop !== 'settled') return { kind: 'refused', reason: stop };
+		if (move === null) return { kind: 'refused', reason: 'client-disconnected' };
+		const set: ServerSplitRatioResult = {
+			kind: 'set',
+			split: {
+				firstSlotId: move.split.children[0].slotId,
+				previousRatio: move.previousRatio,
+				ratio: move.ratio,
+				secondSlotId: move.split.children[1].slotId,
+				splitId: move.split.splitId,
+			},
+		};
+		if (stop === 'settled') return set;
+		if (submission.kind === 'not-submitted') {
+			return { kind: 'refused', reason: 'client-disconnected' };
+		}
+		if (submission.kind === 'outcome-unknown') return { kind: 'unknown' };
+		const { outcome } = submission;
+		if (outcome.kind === 'split-ratio-configured' || outcome.kind === 'unchanged') return set;
+		if (
+			outcome.kind === 'rejected' &&
+			outcome.reason === 'revision-mismatch' &&
+			performance.now() < deadline
+		) {
+			continue;
+		}
+		// Any other answer belongs to a different command, so it cannot say what this one did.
+		const refusal = refusalOf(outcome);
+		return refusal === null ? { kind: 'unknown' } : { kind: 'refused', reason: refusal };
+	}
 }
 
 /** A new Panel is named by its place, as every Client names it. */

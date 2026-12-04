@@ -10,6 +10,8 @@ import {
 import type { ServerConnection } from '../server-connection';
 import {
 	ServerClientView,
+	serverSplitRatioAt,
+	setServerSplitRatio,
 	type ServerClientViewBinding,
 	type ServerClientViewControl,
 	type ServerClientViewOutcome,
@@ -21,6 +23,7 @@ import {
 const PUBLICATION_WAIT_MILLISECONDS = 5_000;
 
 type Reason = Extract<ServerClientViewOutcome, { readonly kind: 'rejected' }>['reason'];
+type RatioIntent = Extract<ServerClientViewControl['intent'], { readonly kind: 'set-split-ratio' }>;
 
 interface Answer {
 	readonly outcome: ServerClientViewOutcome;
@@ -39,9 +42,9 @@ export interface BoundServerClientView {
 
 /**
  * Reports what this window shows to the Server and shows what the CLI asks of it, so that a Workspace,
- * Tab, Panel or terminal focus and a zoom reach the window as they reach the TUI. The window reports
- * itself ready throughout and answers a control once the change is drawn: after React commits what
- * the runtime now holds. Returns null when the connection holds no lane for the view.
+ * Tab, Panel or terminal focus, a zoom and a split's ratio reach the window as they reach the TUI. The
+ * window reports itself ready throughout and answers a control once the change is drawn: after React
+ * commits what the runtime now holds. Returns null when the connection holds no lane for the view.
  */
 export function bindServerClientView({
 	connection,
@@ -50,7 +53,7 @@ export function bindServerClientView({
 }: {
 	readonly connection: Pick<ServerConnection, 'closeLane' | 'exchange' | 'openLane' | 'subscribe'>;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
-	readonly session: Pick<ServerWorkbenchSession, 'published' | 'snapshot' | 'subscribe'>;
+	readonly session: Pick<ServerWorkbenchSession, 'published' | 'snapshot' | 'submit' | 'subscribe'>;
 }): BoundServerClientView | null {
 	let disposed = false;
 	const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -68,10 +71,74 @@ export function bindServerClientView({
 			? null
 			: { phase: 'ready', selection, workbenchRevision: session.snapshot.revision };
 	};
+	/** Waits for the publication a control names; false when it did not come in time. */
+	const reached = async (minimumWorkbenchRevision: string): Promise<boolean> => {
+		const minimum = BigInt(minimumWorkbenchRevision);
+		if (BigInt(session.snapshot.revision) >= minimum) return true;
+		await Promise.race([
+			session.published(minimumWorkbenchRevision),
+			wait(PUBLICATION_WAIT_MILLISECONDS),
+		]);
+		return BigInt(session.snapshot.revision) >= minimum;
+	};
+	/**
+	 * Sets a split's ratio in the Session, as the TUI does, and answers once the window drew the
+	 * publication that carries it, whether or not the window shows that Tab.
+	 */
+	const adjust = async (intent: RatioIntent, minimumWorkbenchRevision: string): Promise<Answer> => {
+		if (!(await reached(minimumWorkbenchRevision))) {
+			return {
+				outcome: { kind: 'rejected', reason: disposed ? 'interrupted' : 'projection-unavailable' },
+				view: null,
+			};
+		}
+		const result = await setServerSplitRatio(
+			session,
+			intent,
+			performance.now() + PUBLICATION_WAIT_MILLISECONDS,
+		);
+		if (result.kind === 'refused') {
+			return { outcome: { kind: 'rejected', reason: result.reason }, view: null };
+		}
+		if (result.kind === 'unknown') {
+			return { outcome: { kind: 'incomplete', reason: 'projection-unavailable' }, view: null };
+		}
+		// React commits a store change within the task that made it, so the next task sees it drawn.
+		await wait(0);
+		const { revision } = session.snapshot;
+		const view = sample();
+		if (
+			disposed ||
+			view === null ||
+			serverSplitRatioAt(session.snapshot, intent) !== result.split.ratio
+		) {
+			// Something else moved the split or the window before the change was drawn.
+			return { outcome: { kind: 'incomplete', reason: 'interrupted' }, view: null };
+		}
+		const { selection } = view;
+		return {
+			outcome: {
+				adjustment: {
+					change: { kind: 'split', split: result.split },
+					selected:
+						selection !== null &&
+						selection.terminalContextId === intent.terminalContextId &&
+						selection.tabId === intent.tabId,
+					tabId: intent.tabId,
+					terminalContextId: intent.terminalContextId,
+					// The revision the view reports, as the protocol requires of a Tab the window shows.
+					workbenchRevision: revision,
+				},
+				kind: 'layout-adjusted',
+			},
+			view,
+		};
+	};
 	const execute = async ({
 		intent,
 		minimumWorkbenchRevision,
 	}: ServerClientViewControl): Promise<Answer> => {
+		if (intent.kind === 'set-split-ratio') return adjust(intent, minimumWorkbenchRevision);
 		// As in the TUI, an answer claims a partial change once the window moved for the control.
 		let effect = false;
 		const failed = (reason: Reason): Answer => ({
@@ -99,14 +166,10 @@ export function bindServerClientView({
 				? runtime.claimTerminalInputFocus()
 				: undefined;
 		const minimum = BigInt(minimumWorkbenchRevision);
-		if (BigInt(session.snapshot.revision) < minimum) {
-			await Promise.race([
-				session.published(minimumWorkbenchRevision),
-				wait(PUBLICATION_WAIT_MILLISECONDS),
-			]);
-			if (disposed) return failed('interrupted');
-			if (BigInt(session.snapshot.revision) < minimum) return failed('projection-unavailable');
+		if (!(await reached(minimumWorkbenchRevision))) {
+			return failed(disposed ? 'interrupted' : 'projection-unavailable');
 		}
+		if (disposed) return failed('interrupted');
 		if (!(await show(target))) return failed('target-unavailable');
 		let outcome: ServerClientViewOutcome = { kind: 'applied' };
 		if (target.kind === 'panel' && (intent.kind === 'toggle-zoom' || intent.kind === 'zoom')) {

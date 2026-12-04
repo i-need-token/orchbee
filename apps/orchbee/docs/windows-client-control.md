@@ -123,7 +123,7 @@ intent, a source-as-destination, a mismatched view and a stale source revision. 
 the original operation and never resolves geometry itself. No-neighbor behavior preserves the
 current selection; cell chrome and authenticated Client routing remain owned by Orchbee.
 
-`panel resize [panel] --direction left|right|up|down [--amount <number>]` adjusts one eligible split border, preserving focus and the maximized state. `layout set-split-ratio [--tab <tab> | --panel <panel> | --current] --path root|0.1 --ratio <number>` sets an exact binary split path. Both route to one Windows TUI and retain a `layout-adjusted` receipt. Selected changes wait for a draw; inactive changes store without navigation. Finite ratios clamp to 0.1–0.9, and finite resize amounts normalize to an absolute magnitude at most 0.5 (default 0.05). Server commits ratios into shared Workbench state and checkpoint v1; all Clients project them at their own viewport sizes. Client focus, maximized state and control remain local. See the [layout contract](windows-client-layout.md).
+`panel resize [panel] --direction left|right|up|down [--amount <number>]` adjusts one eligible split border, preserving focus and the maximized state. `layout set-split-ratio [--tab <tab> | --panel <panel> | --current] --path root|0.1 --ratio <number>` sets an exact binary split path. A resize routes to one Windows TUI, a ratio to one TUI or Desktop window, and both retain a `layout-adjusted` receipt. Selected changes wait for a draw; inactive changes store without navigation. Finite ratios clamp to 0.1–0.9, and finite resize amounts normalize to an absolute magnitude at most 0.5 (default 0.05). Server commits ratios into shared Workbench state and checkpoint v1; all Clients project them at their own viewport sizes. Client focus, maximized state and control remain local. See the [layout contract](windows-client-layout.md).
 
 ## Agent navigation
 
@@ -150,8 +150,8 @@ Workspaces. Null means an empty context. Focus means selected in that Client, no
 operating-system window focus. Missing, inadmissibly busy, stale or ambiguous facts fail; no
 other Client is substituted.
 
-A Client that refuses a read as `unsupported`, as the desktop window does for every control but
-navigation, does not fail the query. `focused` still comes from its published selection, while
+A Client that refuses a read as `unsupported`, as the desktop window does for every read, does not
+fail the query. `focused` still comes from its published selection, while
 Workspace `activeTabId` stays null and each Panel `scrollObservation` and Agent Session `client`
 is `{"kind":"unsupported"}`.
 

@@ -26,7 +26,7 @@ the same proportion at its own viewport size. A ratio does not imply focus.
 The invocation parser owns optional input. The CLI creation workflow fixes exact identities and
 owns phase order. Existing Workbench mutation resolution and typed Tab/Panel creation carriers
 own the one canonical command. Server/Worker/Host retain topology, launch and terminal lifecycle.
-The TUI resolves ratios through existing Client control; Server owns their canonical commit, while focus stays local. No owner acquires another's state.
+The selected Client, a TUI or a Desktop window, resolves ratios through existing Client control; Server owns their canonical commit, while focus stays local. No owner acquires another's state.
 
 ## Workflow and guards
 
