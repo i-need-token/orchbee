@@ -352,8 +352,11 @@ pub(crate) const HOME_SOURCE: &str = "HOME";
 /// Admits an absolute path, such as `ORCHBEE_HOME` or `ORCHBEE_CONFIG_FILE`, without touching the
 /// file system. Windows applies the user-path grammar the settings file always used, so forward
 /// slashes and verbatim prefixes normalize the same way there; other hosts take a plain absolute
-/// path without a `..` part, as `components` drops a `.` one. Desktop Main admits the data root's
-/// variables by this rule too: search for `data-root-home` before changing it.
+/// path without a `..` part, as `components` drops a `.` one. A value that is not Unicode, or that
+/// holds U+FFFD, is refused: Desktop Main's runtime reads the bytes it cannot decode as U+FFFD and
+/// hands that spelling to the Clients it starts, so only refusing both keeps every process on one
+/// answer. Desktop Main admits the data root's variables by this rule too: search for
+/// `data-root-home` before changing it.
 pub(crate) fn admit_absolute(
     value: &OsString,
     variable: &'static str,
@@ -364,7 +367,7 @@ pub(crate) fn admit_absolute(
     };
     let raw = value
         .to_str()
-        .filter(|raw| !raw.is_empty())
+        .filter(|raw| !raw.is_empty() && !raw.contains(char::REPLACEMENT_CHARACTER))
         .ok_or(invalid)?;
     #[cfg(windows)]
     let path = {

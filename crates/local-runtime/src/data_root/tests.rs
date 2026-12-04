@@ -50,6 +50,44 @@ fn only_the_supplied_environment_selects_the_root() {
             reason: "missing"
         })
     );
+
+    // Desktop Main reads a value that is not Unicode with U+FFFD in place of what it cannot
+    // decode, so neither spelling names a root, whichever variable holds it.
+    #[cfg(windows)]
+    let undecodable = {
+        use std::os::windows::ffi::OsStringExt;
+        let mut wide: Vec<u16> = home.encode_utf16().collect();
+        wide.push(0xD800);
+        OsString::from_wide(&wide)
+    };
+    #[cfg(not(windows))]
+    let undecodable = {
+        use std::os::unix::ffi::OsStringExt;
+        let mut bytes = home.as_bytes().to_vec();
+        bytes.push(0xE9);
+        OsString::from_vec(bytes)
+    };
+    for value in [undecodable, OsString::from(format!("{home}\u{FFFD}"))] {
+        for variable in [HOME_VARIABLE, HOME_SOURCE] {
+            let value = value.clone();
+            let supplied = move |name: &str| {
+                if name == variable {
+                    Some(value.clone())
+                } else if name == HOME_SOURCE {
+                    Some(OsString::from(home))
+                } else {
+                    None
+                }
+            };
+            assert_eq!(
+                DataRoot::resolve(supplied),
+                Err(DataRootError {
+                    variable,
+                    reason: "invalid-path"
+                })
+            );
+        }
+    }
 }
 
 // Below a home folder that lets another account in, a new data root and the empty one an earlier

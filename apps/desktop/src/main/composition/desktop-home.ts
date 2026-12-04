@@ -8,6 +8,12 @@ const FOLDER_VARIABLE_LIMIT = 4096;
 /** A drive root such as `C:\` or `C:/`, either one verbatim, or the bare verbatim disk `\\?\C:`. */
 const WINDOWS_DRIVE_ROOT = /^(?:\\\\\?\\)?[A-Za-z]:[\\/]|^\\\\\?\\[A-Za-z]:$/u;
 const UNPAIRED_SURROGATE = /[\uD800-\uDFFF]/u;
+/**
+ * What Node reads in place of the bytes of an environment value it cannot decode. The Clients Main
+ * starts inherit that spelling, while one started elsewhere reads the original value, so the
+ * bundled Client refuses this character and the value it stands for alike.
+ */
+const REPLACEMENT_CHARACTER = '\uFFFD';
 
 type DesktopEnvironment = Readonly<Record<string, string | undefined>>;
 
@@ -23,7 +29,8 @@ export function homeVariable(platform: NodeJS.Platform): 'HOME' | 'USERPROFILE' 
 /**
  * The folder `value` names when the bundled Client takes it as absolute, keeping its drive letter
  * as given; null for any value the Client refuses. Windows takes only a path from a drive root, so
- * `\foo`, `C:foo` and a network path are refused, and elsewhere a path with a `..` part is.
+ * `\foo`, `C:foo` and a network path are refused, and elsewhere a path with a `..` part is; a value
+ * holding U+FFFD, which may stand for bytes that were not Unicode, is refused everywhere.
  * Cross-runtime contract: search for `data-root-home` before changing this rule.
  */
 export function admitAbsoluteFolder(value: string, platform: NodeJS.Platform): string | null {
@@ -31,6 +38,7 @@ export function admitAbsoluteFolder(value: string, platform: NodeJS.Platform): s
 		value === '' ||
 		value.includes('\0') ||
 		UNPAIRED_SURROGATE.test(value) ||
+		value.includes(REPLACEMENT_CHARACTER) ||
 		Buffer.byteLength(value, 'utf8') > FOLDER_VARIABLE_LIMIT
 	) {
 		return null;

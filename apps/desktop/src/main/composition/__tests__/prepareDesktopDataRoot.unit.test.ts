@@ -64,18 +64,23 @@ describe('prepareDesktopDataRoot', () => {
 		expect(prepare({ HOME: '/Users/person', USERPROFILE: '/other' }, 'darwin').path).toBe(
 			'/Users/person/.orchbee',
 		);
-		// The Client takes a Windows home only from a drive root.
+		// The Client takes a Windows home only from a drive root, and nowhere one holding U+FFFD,
+		// which is how Node reads a value that is not Unicode.
 		for (const environment of [
 			{ HOME: 'C:\\Users\\person' },
 			{ USERPROFILE: '' },
 			{ USERPROFILE: 'Users\\person' },
 			{ USERPROFILE: '\\Users\\person' },
 			{ USERPROFILE: '\\\\server\\share\\person' },
+			{ USERPROFILE: 'C:\\Users\\person\uFFFD' },
 		]) {
 			expect(() => prepare(environment, 'win32')).toThrow(
 				new DesktopDataRootUnresolved('USERPROFILE'),
 			);
 		}
+		expect(() => prepare({ HOME: '/Users/person\uFFFD' }, 'darwin')).toThrow(
+			new DesktopDataRootUnresolved('HOME'),
+		);
 	});
 
 	it('takes the root from ORCHBEE_HOME only when it names an absolute folder', () => {
@@ -86,7 +91,11 @@ describe('prepareDesktopDataRoot', () => {
 				platform: 'darwin',
 			});
 		expect(prepare('/Volumes/data/orchbee').path).toBe('/Volumes/data/orchbee');
-		for (const homeOverride of ['relative/orchbee', '/Volumes/data/../orchbee']) {
+		for (const homeOverride of [
+			'relative/orchbee',
+			'/Volumes/data/../orchbee',
+			'/Volumes/data\uFFFD/orchbee',
+		]) {
 			expect(() => prepare(homeOverride)).toThrow(new DesktopDataRootUnresolved('ORCHBEE_HOME'));
 		}
 	});
