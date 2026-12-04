@@ -352,7 +352,8 @@ pub(crate) const HOME_SOURCE: &str = "HOME";
 /// Admits an absolute path, such as `ORCHBEE_HOME` or `ORCHBEE_CONFIG_FILE`, without touching the
 /// file system. Windows applies the user-path grammar the settings file always used, so forward
 /// slashes and verbatim prefixes normalize the same way there; other hosts take a plain absolute
-/// path without `.` or `..` parts.
+/// path without a `..` part, as `components` drops a `.` one. Desktop Main admits the data root's
+/// variables by this rule too: search for `data-root-home` before changing it.
 pub(crate) fn admit_absolute(
     value: &OsString,
     variable: &'static str,

@@ -19,9 +19,11 @@ earlier locations, or automatic deletion.
 
 `ORCHBEE_HOME` in Main's environment replaces the profile's folder, as it does for the native
 runtime. `<home>` is the variable the bundled Client reads, `USERPROFILE` on Windows and `HOME`
-elsewhere, never Electron's home folder, which ignores `USERPROFILE`; search for `data-root-home`
-before changing either side. A relative or missing value fails startup with a dialog that names the
-variable instead of falling back. Desktop keeps its own files under `internal/`:
+elsewhere, never Electron's home folder, which ignores `USERPROFILE`. Main admits both variables by
+the Client's rule and keeps the drive letter as given; search for `data-root-home` before changing
+either side. A missing value, or one the Client refuses, such as a relative path or, on Windows,
+`\foo` without a drive, fails startup with a dialog that names the variable instead of falling back.
+Desktop keeps its own files under `internal/`:
 
 | Path                                 | Contents                                                        |
 | ------------------------------------ | --------------------------------------------------------------- |

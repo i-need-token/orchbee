@@ -49,24 +49,28 @@ describe('prepareDesktopDataRoot', () => {
 		}
 	});
 
-	it('takes home from the variable the bundled Client reads, and refuses without one', () => {
+	it('takes home from the variable the bundled Client reads, and refuses what it refuses', () => {
 		const prepare = (environment: Readonly<Record<string, string>>, platform: NodeJS.Platform) =>
 			prepareWithoutFileSystem({
 				distribution: resolveDesktopDistributionProfile('release'),
 				environment,
 				platform,
 			});
-		// Electron's home folder ignores USERPROFILE, which names the Client's home on Windows.
+		// Electron's home folder ignores USERPROFILE, which names the Client's home on Windows; the
+		// drive letter keeps the case Windows gives it.
 		expect(prepare({ HOME: 'D:\\other', USERPROFILE: 'C:\\Users\\person' }, 'win32').path).toBe(
-			'c:\\Users\\person\\.orchbee',
+			'C:\\Users\\person\\.orchbee',
 		);
 		expect(prepare({ HOME: '/Users/person', USERPROFILE: '/other' }, 'darwin').path).toBe(
 			'/Users/person/.orchbee',
 		);
+		// The Client takes a Windows home only from a drive root.
 		for (const environment of [
 			{ HOME: 'C:\\Users\\person' },
 			{ USERPROFILE: '' },
 			{ USERPROFILE: 'Users\\person' },
+			{ USERPROFILE: '\\Users\\person' },
+			{ USERPROFILE: '\\\\server\\share\\person' },
 		]) {
 			expect(() => prepare(environment, 'win32')).toThrow(
 				new DesktopDataRootUnresolved('USERPROFILE'),
@@ -82,9 +86,9 @@ describe('prepareDesktopDataRoot', () => {
 				platform: 'darwin',
 			});
 		expect(prepare('/Volumes/data/orchbee').path).toBe('/Volumes/data/orchbee');
-		expect(() => prepare('relative/orchbee')).toThrow(
-			new DesktopDataRootUnresolved('ORCHBEE_HOME'),
-		);
+		for (const homeOverride of ['relative/orchbee', '/Volumes/data/../orchbee']) {
+			expect(() => prepare(homeOverride)).toThrow(new DesktopDataRootUnresolved('ORCHBEE_HOME'));
+		}
 	});
 
 	it('derives a stable development root from the canonical checkout path', () => {

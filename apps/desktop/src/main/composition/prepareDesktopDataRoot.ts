@@ -16,9 +16,14 @@ import {
 	parseDataRootVersionRecord,
 	raiseDataRootVersionRecord,
 } from './data-root-version-record';
+import {
+	admitAbsoluteFolder,
+	HOME_OVERRIDE_VARIABLE,
+	homeVariable,
+	resolveDesktopHome,
+} from './desktop-home';
 
 const DEVELOPMENT_SCOPE_DIGEST_VERSION = 1;
-const HOME_OVERRIDE_VARIABLE = 'ORCHBEE_HOME';
 // Everything Desktop keeps for itself lives under `internal/`; the top level of a data root holds
 // only what a person reads, edits, or keeps.
 const INTERNAL_DIRECTORY_NAME = 'internal';
@@ -177,32 +182,25 @@ function resolveDesktopDataRoot(input: DesktopDataRootInput): DesktopDataRoot {
 
 /**
  * `ORCHBEE_HOME` when set, otherwise the profile's folder below home, as the bundled Client
- * resolves them: home is `USERPROFILE` on Windows and `HOME` elsewhere. Electron's home folder
- * ignores `USERPROFILE`, so it could name a root the Client never creates. Cross-runtime contract:
- * search for `data-root-home` before changing these variables.
+ * resolves and admits them, so a value the Client refuses fails here and names its variable.
  */
 function resolveRootPath(input: DesktopDataRootInput, platformPath: typeof path.posix): string {
 	const override = input.environment[HOME_OVERRIDE_VARIABLE];
 	if (override !== undefined) {
-		if (!platformPath.isAbsolute(override)) {
-			throw new DesktopDataRootUnresolved(HOME_OVERRIDE_VARIABLE);
-		}
-		return normalizePath(override, input.platform);
+		const root = admitAbsoluteFolder(override, input.platform);
+		if (root === null) throw new DesktopDataRootUnresolved(HOME_OVERRIDE_VARIABLE);
+		return root;
 	}
-	const homeVariable = input.platform === 'win32' ? 'USERPROFILE' : 'HOME';
-	const home = input.environment[homeVariable];
-	if (home === undefined || !platformPath.isAbsolute(home)) {
-		throw new DesktopDataRootUnresolved(homeVariable);
-	}
-	const normalizedHome = normalizePath(home, input.platform);
+	const home = resolveDesktopHome(input.environment, input.platform);
+	if (home === null) throw new DesktopDataRootUnresolved(homeVariable(input.platform));
 	if (input.distribution.dataScope.kind === 'development') {
-		return platformPath.join(normalizedHome, `.${input.distribution.artifactStem}`);
+		return platformPath.join(home, `.${input.distribution.artifactStem}`);
 	}
 	const directoryName = input.distribution.dataRootDirectoryName;
 	if (directoryName === null) {
 		throw new Error('Packaged Desktop distribution requires a fixed data-root directory.');
 	}
-	return platformPath.join(normalizedHome, directoryName);
+	return platformPath.join(home, directoryName);
 }
 
 /** The root's record, `undefined` when it has none; a higher or unreadable layout is refused. */
@@ -280,16 +278,6 @@ function ensureDevelopmentScopeMarker(
 	if (!current.success || JSON.stringify(current.data) !== JSON.stringify(marker)) {
 		throw new Error('Development Desktop data root belongs to another source checkout.');
 	}
-}
-
-function normalizePath(value: string, platform: NodeJS.Platform): string {
-	if (platform === 'win32') {
-		const normalized = path.win32.normalize(value).normalize('NFC');
-		return /^[A-Z]:/u.test(normalized)
-			? `${normalized[0]?.toLowerCase() ?? ''}${normalized.slice(1)}`
-			: normalized;
-	}
-	return path.posix.normalize(value).normalize('NFC');
 }
 
 function isAlreadyExistsError(error: unknown): boolean {
