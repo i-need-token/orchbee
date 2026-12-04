@@ -18,14 +18,14 @@ export class DesktopFolderNotCreated extends Error {
 
 /**
  * The variable that names the data root, `ORCHBEE_HOME`, or the home folder the root sits below
- * names no absolute folder, so this environment has no data root; the bundled Client refuses the
- * same environment.
+ * holds no path the bundled Client takes, so this environment has no data root; the Client refuses
+ * the same environment.
  */
 export class DesktopDataRootUnresolved extends Error {
 	readonly variable: string;
 
 	constructor(variable: string) {
-		super(`${variable} names no absolute folder for the data root.`);
+		super(`${variable} holds no path the bundled Client takes for the data root.`);
 		this.name = 'DesktopDataRootUnresolved';
 		this.variable = variable;
 	}

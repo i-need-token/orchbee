@@ -207,8 +207,9 @@ pub(crate) fn process_result(result: ProcessResult, locale: Locale) -> Output {
 }
 
 /// Refuses a command whose environment names no data root, before anything else: `ORCHBEE_HOME`
-/// names no absolute folder or, without it, the home variable is unset or names none. The failure
-/// names that variable, as Desktop does for the same values; resolving the root reads no file.
+/// holds no path the data root takes or, without it, the home variable is unset or holds none. The
+/// failure names that variable, as Desktop does for the same values; resolving the root reads no
+/// file.
 pub(crate) fn data_root_variable_refusal(
     format: Option<OutputFormat>,
     locale: Locale,

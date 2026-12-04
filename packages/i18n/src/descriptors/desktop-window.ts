@@ -21,7 +21,11 @@ export const desktopWindowMessages = defineMessages({
 	dataFolderUnreadable: message('desktop.window.dataFolderUnreadable'),
 	dataFolderVariableInvalid: message(
 		'desktop.window.dataFolderVariableInvalid',
-		'variable is the name of an environment variable, such as ORCHBEE_HOME, which is not translated.',
+		'Shown when ORCHBEE_HOME, the environment variable that names the data folder, holds no path Orchbee can use. system is windows, macos or linux; ORCHBEE_HOME and the example paths are not translated.',
+	),
+	homeVariableInvalid: message(
+		'desktop.window.homeVariableInvalid',
+		'Shown when variable, the environment variable that names the home folder the data folder sits in (USERPROFILE on Windows, HOME elsewhere), holds no path Orchbee can use. system is windows, macos or linux; variable and the example paths are not translated.',
 	),
 	placementNewer: message('desktop.window.placementNewer'),
 	placementNotUpdated: message('desktop.window.placementNotUpdated'),

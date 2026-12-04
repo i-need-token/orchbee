@@ -18,7 +18,9 @@ export const zhCNDesktopWindowMessages = {
 	'desktop.window.dataFolderUnreadable':
 		'Orchbee 无法读取 {record}，因此不会打开 {root}。请恢复该文件，或将文件夹移走后重新开始。',
 	'desktop.window.dataFolderVariableInvalid':
-		'{variable} 没有指向绝对路径的文件夹，因此 Orchbee 没有数据文件夹。请将它设为绝对路径，然后重新启动 Orchbee。',
+		'ORCHBEE_HOME 中没有 Orchbee 能使用的路径。请将它设为{system, select, windows {以盘符开头的完整路径，例如 C:\\Users\\you\\.orchbee} macos {以 / 开头的完整路径，例如 /Users/you/.orchbee} other {以 / 开头的完整路径，例如 /home/you/.orchbee}}，然后重新启动 Orchbee。',
+	'desktop.window.homeVariableInvalid':
+		'{variable} 中没有 Orchbee 能使用的路径。请将它设为主目录的完整路径，{system, select, windows {以盘符开头，例如 C:\\Users\\you} macos {以 / 开头，例如 /Users/you} other {以 / 开头，例如 /home/you}}，然后重新启动 Orchbee。',
 	'desktop.window.placementNewer':
 		'窗口位置由更新版本的 Orchbee 保存，因此此版本不会更改它。窗口会以默认大小打开，不会记住你上次放置的位置。',
 	'desktop.window.placementNotUpdated':

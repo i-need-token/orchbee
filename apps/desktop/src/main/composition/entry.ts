@@ -83,7 +83,7 @@ import {
 	DesktopFolderNotCreated,
 } from './data-root-failures';
 import { DesktopDataRootRefusal } from './data-root-version-record';
-import { resolveDesktopHome } from './desktop-home';
+import { HOME_OVERRIDE_VARIABLE, resolveDesktopHome } from './desktop-home';
 import { DesktopServerClientApplication } from './DesktopServerClientApplication';
 import { isPackagedDesktop } from './isPackagedDesktop';
 import { type DesktopDataRoot, prepareDesktopDataRoot } from './prepareDesktopDataRoot';
@@ -215,8 +215,8 @@ function showStartFailed(): void {
 /**
  * Prepares the data root, or, when it cannot, explains why and exits before anything reads or
  * writes it: a layout this version cannot open, an item the bundled Client refused, a variable that
- * names no absolute folder, or any other failure, which says only that the folder could not be set
- * up.
+ * holds no path the Client takes, or any other failure, which says only that the folder could not
+ * be set up.
  */
 function prepareOrRefuseDesktopDataRoot(): DesktopDataRoot {
 	try {
@@ -264,7 +264,8 @@ function prepareOrRefuseDesktopDataRoot(): DesktopDataRoot {
 
 /**
  * Why the data root will not open: a layout this version cannot read, the item the bundled Client
- * refused, in the words the TUI and CLI use, or the variable that names no absolute folder.
+ * refused, in the words the TUI and CLI use, or the variable that holds no path the Client takes,
+ * with an example of one this system takes.
  */
 function describeDataFolderRefusal(
 	intl: IntlShape,
@@ -275,9 +276,13 @@ function describeDataFolderRefusal(
 		| DesktopFolderNotCreated,
 ): string {
 	if (error instanceof DesktopDataRootUnresolved) {
-		return intl.formatMessage(desktopWindowMessages.dataFolderVariableInvalid, {
-			variable: error.variable,
-		});
+		const system = messageSystem(process.platform);
+		return error.variable === HOME_OVERRIDE_VARIABLE
+			? intl.formatMessage(desktopWindowMessages.dataFolderVariableInvalid, { system })
+			: intl.formatMessage(desktopWindowMessages.homeVariableInvalid, {
+					system,
+					variable: error.variable,
+				});
 	}
 	if (error instanceof DesktopDataRootNotPrepared) {
 		return intl.formatMessage(desktopWindowMessages.dataFolderNotCreated, { root: error.root });
@@ -308,6 +313,12 @@ function describeDataFolderRefusal(
 		root: error.root,
 		version: error.newestVersion,
 	});
+}
+
+/** The system a refusal's examples are for, as a message's `system` choice names it. */
+function messageSystem(platform: NodeJS.Platform): 'linux' | 'macos' | 'windows' {
+	if (platform === 'win32') return 'windows';
+	return platform === 'darwin' ? 'macos' : 'linux';
 }
 
 /** Shows and logs, once, that the window placement record is one this version cannot use. */

@@ -114,26 +114,57 @@ impl super::CliText {
                 .and_then(|details| details.get("reason"))
                 .and_then(|v| v.as_str())
                 .unwrap_or("io-error");
-            // The home variable that holds the default data root differs by platform.
+            // The home variable that holds the default data root differs by platform, and so does
+            // the start of a full path the data root's variables take: a drive letter on Windows.
             if matches!(field, "USERPROFILE" | "HOME") && reason == "missing" {
-                return match self.locale {
-                    Locale::EnUs => format!(
-                        "{field} is not set, so the local Session has no data folder. Set {field} or ORCHBEE_HOME to an absolute path and retry.\n"
+                return match (self.locale, cfg!(windows)) {
+                    (Locale::EnUs, true) => format!(
+                        "{field} is not set, so the local Session has no data folder. Set {field} or ORCHBEE_HOME to a full path that starts with a drive letter and retry.\n"
                     ),
-                    Locale::ZhCn => format!(
-                        "未设置 {field}，本地会话没有数据文件夹。请将 {field} 或 ORCHBEE_HOME 设为绝对路径后重试。\n"
+                    (Locale::EnUs, false) => format!(
+                        "{field} is not set, so the local Session has no data folder. Set {field} or ORCHBEE_HOME to a full path that starts with / and retry.\n"
+                    ),
+                    (Locale::ZhCn, true) => format!(
+                        "未设置 {field}，本地会话没有数据文件夹。请将 {field} 或 ORCHBEE_HOME 设为以盘符开头的完整路径后重试。\n"
+                    ),
+                    (Locale::ZhCn, false) => format!(
+                        "未设置 {field}，本地会话没有数据文件夹。请将 {field} 或 ORCHBEE_HOME 设为以 / 开头的完整路径后重试。\n"
                     ),
                 };
             }
-            // A variable that names the data root but no absolute folder, named as Desktop names it.
-            if matches!(field, "ORCHBEE_HOME" | "USERPROFILE" | "HOME") && reason == "invalid-path"
-            {
-                return match self.locale {
-                    Locale::EnUs => format!(
-                        "{field} does not name an absolute folder, so the local Session has no data folder. Set {field} to an absolute path and retry.\n"
+            // A variable that holds no path the data root takes, named as Desktop names it, with an
+            // example of one this system takes.
+            if field == "ORCHBEE_HOME" && reason == "invalid-path" {
+                let example = data_root_example(true);
+                return match (self.locale, cfg!(windows)) {
+                    (Locale::EnUs, true) => format!(
+                        "ORCHBEE_HOME does not hold a path Orchbee can use, so the local Session has no data folder. Set it to a full path that starts with a drive letter, such as {example}, and retry.\n"
                     ),
-                    Locale::ZhCn => format!(
-                        "{field} 没有指向绝对路径的文件夹，本地会话没有数据文件夹。请将 {field} 设为绝对路径后重试。\n"
+                    (Locale::EnUs, false) => format!(
+                        "ORCHBEE_HOME does not hold a path Orchbee can use, so the local Session has no data folder. Set it to a full path that starts with /, such as {example}, and retry.\n"
+                    ),
+                    (Locale::ZhCn, true) => format!(
+                        "ORCHBEE_HOME 中没有 Orchbee 能使用的路径，本地会话没有数据文件夹。请将它设为以盘符开头的完整路径，例如 {example}，然后重试。\n"
+                    ),
+                    (Locale::ZhCn, false) => format!(
+                        "ORCHBEE_HOME 中没有 Orchbee 能使用的路径，本地会话没有数据文件夹。请将它设为以 / 开头的完整路径，例如 {example}，然后重试。\n"
+                    ),
+                };
+            }
+            if matches!(field, "USERPROFILE" | "HOME") && reason == "invalid-path" {
+                let example = data_root_example(false);
+                return match (self.locale, cfg!(windows)) {
+                    (Locale::EnUs, true) => format!(
+                        "{field} does not hold a path Orchbee can use, so the local Session has no data folder. Set it to the full path of your home folder, starting with a drive letter, such as {example}, and retry.\n"
+                    ),
+                    (Locale::EnUs, false) => format!(
+                        "{field} does not hold a path Orchbee can use, so the local Session has no data folder. Set it to the full path of your home folder, starting with /, such as {example}, and retry.\n"
+                    ),
+                    (Locale::ZhCn, true) => format!(
+                        "{field} 中没有 Orchbee 能使用的路径，本地会话没有数据文件夹。请将它设为主目录的完整路径，以盘符开头，例如 {example}，然后重试。\n"
+                    ),
+                    (Locale::ZhCn, false) => format!(
+                        "{field} 中没有 Orchbee 能使用的路径，本地会话没有数据文件夹。请将它设为主目录的完整路径，以 / 开头，例如 {example}，然后重试。\n"
                     ),
                 };
             }
@@ -904,5 +935,18 @@ impl super::CliText {
     /// socket address on this platform.
     pub(crate) const fn cli_socket_path_too_long(self) -> &'static str {
         self.locale.socket_path_too_long()
+    }
+}
+
+/// A full path the data root's variables take on this system, which a refusal shows as an example:
+/// the data folder itself for `ORCHBEE_HOME`, otherwise the home folder it sits in.
+const fn data_root_example(data_folder: bool) -> &'static str {
+    match (cfg!(windows), cfg!(target_os = "macos"), data_folder) {
+        (true, _, true) => r"C:\Users\you\.orchbee",
+        (true, _, false) => r"C:\Users\you",
+        (false, true, true) => "/Users/you/.orchbee",
+        (false, true, false) => "/Users/you",
+        (false, false, true) => "/home/you/.orchbee",
+        (false, false, false) => "/home/you",
     }
 }
