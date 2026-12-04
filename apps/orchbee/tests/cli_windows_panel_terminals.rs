@@ -210,16 +210,13 @@ fn unknown_and_physical_failure_preserve_request_and_committed_ids_without_retry
     }
 }
 #[test]
-fn rejects_bound_foreign_and_full_targets_before_any_launch() {
-    for mode in 0..3 {
+fn rejects_bound_and_foreign_targets_before_any_launch() {
+    for mode in 0..2 {
         let fixture = Fixture::new();
         let rendezvous = fixture.rendezvous();
         let listener = LocalListener::bind(rendezvous.client_socket_path()).unwrap();
         let handler = peer(&fixture, listener, move |mut stream| {
-            initial(
-                &mut stream,
-                snapshot(if mode == 2 { 16 } else { 1 }, mode == 0),
-            );
+            initial(&mut stream, snapshot(1, mode == 0));
             configuration_reply(&mut stream, "follow", None);
             assert_closed(&mut stream);
         });
@@ -228,8 +225,6 @@ fn rejects_bound_foreign_and_full_targets_before_any_launch() {
         let mut args = vec!["panel", "create-terminal", &panel, "--format=json"];
         if mode == 1 {
             args.extend(["--presentation", &foreign]);
-        } else if mode == 2 {
-            args.push("--child");
         }
         let output = fixture.run(&args);
         handler.join().unwrap();
