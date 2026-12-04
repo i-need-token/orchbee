@@ -363,6 +363,18 @@ fn measure<'v>(
     } else {
         desired
     };
+    // A row's reason shows whole wherever the screen is wide enough: on a context menu's bottom
+    // edge, between its corner, rule and a blank cell on each side, or on the global menu's reason
+    // row inside the frame and its padding. Every row counts, as for the labels, so neither moving
+    // the candidate nor typing a query changes the width.
+    let reason_room = if menu.context_menu { 6 } else { 4 };
+    let desired = menu
+        .unavailable
+        .iter()
+        .flatten()
+        .filter_map(|reason| locale.menu_unavailable(*reason))
+        .map(|reason| display_width(reason).saturating_add(reason_room))
+        .fold(desired, usize::max);
     let width = u16::try_from(desired.max(26))
         .unwrap_or(u16::MAX)
         .min(content.width);

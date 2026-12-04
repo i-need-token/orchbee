@@ -325,13 +325,14 @@ Ordinary terminal output continues while the menu captures input.
 The underlying pane cursor is hidden during capture;
 cancelling restores the ordinary pane projection without changing focus.
 Known unavailable actions use the full disabled text style, retaining its modifiers
-at every color level. Only three reasons have words, each in one form: `Terminal disconnected`,
-`Not in a Git repository` and `Select text first`; any other disabled row stays grey without a
-reason. Selecting a row reveals its reason when it has one; Enter or clicking keeps the menu open and
+at every color level. A reason has words only where the menu's locale gives it some, each in one
+form, such as `Terminal disconnected`; any other disabled row stays grey without a reason. Selecting
+a row reveals its reason when it has one; Enter or clicking keeps the menu open and
 cannot confirm or navigate. A fixed reason row leaves the global exit instruction and
 selection count visible even at the smallest presentable geometry, while a context menu paints
-the reason on its bottom edge, where its heading sits on the top one, truncated to that edge,
-without adding a row or footer chrome. The global footer omits the Enter action
+the reason on its bottom edge, where its heading sits on the top one, without adding a row or
+footer chrome. A menu grows to fit the longest reason any of its rows has, so a reason shows whole
+and is cut only where the screen is narrower. The global footer omits the Enter action
 for a disabled or offscreen selection.
 Actions unsupported by the current host are hidden rather than presented as disabled learning
 rows; no placeholder or unsupported-host reason row is emitted. Context-relevant
