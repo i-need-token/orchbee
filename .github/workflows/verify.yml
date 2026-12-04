@@ -168,6 +168,14 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
+      # The failure record below reads Defender's events from this moment on.
+      - name: Record the job's start time
+        id: job-start
+        if: ${{ matrix.part == 'client' }}
+        shell: pwsh
+        run: |
+          "time=$([DateTime]::UtcNow.ToString('o'))" >> $env:GITHUB_OUTPUT
+
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -210,6 +218,68 @@ jobs:
 
       - name: Verify the Rust workspace natively
         run: pnpm verify:rust-native --part ${{ matrix.part }} --verbose
+
+      # The Windows PowerShell helpers of this part's tests have stalled together for 12 to 40
+      # seconds on some runners, and a failing test prints each helper's start times. This keeps
+      # what the machine was doing: Defender's status and its events since the job started, and
+      # every process with its start time and CPU time. The log is public, so nothing here prints a
+      # command line or an environment value: a runner's command lines can carry tokens.
+      - name: Record Defender and process state after a failure
+        if: ${{ failure() && matrix.part == 'client' }}
+        timeout-minutes: 5
+        shell: pwsh
+        env:
+          JOB_STARTED: ${{ steps.job-start.outputs.time }}
+        run: |
+          $PSStyle.OutputRendering = 'PlainText'
+          # Without a recorded start, the job's time limit bounds its window.
+          $since = [DateTime]::UtcNow.AddMinutes(-60)
+          if ($env:JOB_STARTED) {
+            $since = [DateTime]::Parse($env:JOB_STARTED, [cultureinfo]::InvariantCulture, 'RoundtripKind')
+          }
+          $utc = { param($time) $time.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ') }
+
+          'Microsoft Defender status'
+          try {
+            Get-MpComputerStatus | Format-List AMRunningMode, AMServiceEnabled, AntivirusEnabled,
+              RealTimeProtectionEnabled, OnAccessProtectionEnabled, IoavProtectionEnabled,
+              BehaviorMonitorEnabled, IsTamperProtected, AMProductVersion, AMEngineVersion,
+              AntivirusSignatureVersion, AntivirusSignatureLastUpdated, QuickScanStartTime,
+              QuickScanEndTime
+          } catch {
+            $_.Exception.Message
+          }
+
+          "Microsoft Defender operational events since $(& $utc $since)"
+          try {
+            $events = @(Get-WinEvent -MaxEvents 500 -FilterHashtable @{
+              LogName = 'Microsoft-Windows-Windows Defender/Operational'
+              StartTime = $since
+            })
+            # A message's later lines can name files and command lines; its first names the event.
+            $events | Sort-Object TimeCreated | ForEach-Object {
+              $title = "$($_.Message)".Split("`n")[0].Trim()
+              '{0} {1,5} {2,-11} {3}' -f (& $utc $_.TimeCreated), $_.Id, $_.LevelDisplayName, $title
+            }
+            if ($events.Count -eq 500) { 'Only the newest 500 events are shown.' }
+          } catch {
+            $_.Exception.Message
+          }
+
+          ''
+          'Processes by start time (UTC), with total CPU seconds'
+          Get-Process | ForEach-Object {
+            $process = $_
+            # A process this account cannot open reports neither time.
+            $started = try { $process.StartTime } catch { $null }
+            $cpu = try { $process.TotalProcessorTime } catch { $null }
+            [pscustomobject]@{
+              Started = if ($started) { & $utc $started } else { '' }
+              CPU = if ($null -ne $cpu) { [Math]::Round($cpu.TotalSeconds, 1) } else { $null }
+              Id = $process.Id
+              Name = $process.ProcessName
+            }
+          } | Sort-Object Started, Id | Format-Table -AutoSize | Out-String -Width 160
 
       # Every part builds the same Host; the workspace part keeps it for later runs on main.
       - name: Save the Terminal Host build cache
