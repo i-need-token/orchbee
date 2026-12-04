@@ -64,7 +64,8 @@ not implement parallel mutations for those invocation paths.
   on its row, and shrinks the same way.
 - A menu holding a group whose rows end in columns, as Change machine's list of machines does, is
   the other: it is as wide as the group's labels and columns need, never narrower than
-  `--ob-ref-size-menu`, and where the room is narrower the rows' labels give way first.
+  `--ob-ref-size-menu`, and where the room is narrower the rows' labels give way first; a window
+  too narrow to leave the labels room to tell rows apart shows them alone.
 - A menu that lists a whole catalog heads it with `MenuSearch` from `@orchbee/ui`, which holds the
   keyboard and scrolls the rows at `--ob-ref-size-menu-list`.
 - Use the shared overlay surface, radius, shadow, padding, and collision behavior from

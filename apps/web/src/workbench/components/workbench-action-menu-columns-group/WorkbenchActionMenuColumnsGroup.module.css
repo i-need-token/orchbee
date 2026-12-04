@@ -33,6 +33,12 @@
 	white-space: nowrap;
 }
 
+/* A row without cells, such as Manage machines… where a query leads the list, gives the columns'
+   room to its label. */
+.label[data-spans] {
+	grid-column: 2 / -1;
+}
+
 /* A column's name and its figures end at the column's end, the figures in digits of one width, so
    every row's figures line up under the name. */
 .name,
@@ -77,4 +83,19 @@
 .menu:has([data-menu-columns]) {
 	width: max-content;
 	min-width: var(--ob-ref-size-menu);
+}
+
+/* A window too narrow to leave the labels beside the columns room to tell rows apart shows the
+   labels alone, as the TUI does once a name would keep fewer than eight cells; each row's accessible
+   name still says its cells. */
+@media (width < 24rem) {
+	.group {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+
+	.name,
+	.figure,
+	.word {
+		display: none;
+	}
 }

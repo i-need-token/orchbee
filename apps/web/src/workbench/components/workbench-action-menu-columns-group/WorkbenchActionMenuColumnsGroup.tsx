@@ -33,7 +33,7 @@ interface WorkbenchActionMenuColumnsGroupProps {
  * so the figures of every row line up, or one word from the first column's start. The heading and
  * the rows share the group's tracks, each column as wide as its name or its widest cell, and the menu
  * that holds the group widens to fit them; where the room beside the menu's trigger is narrower, the
- * rows' labels give way first.
+ * rows' labels give way first, and a window too narrow to leave them room shows them alone.
  */
 export function WorkbenchActionMenuColumnsGroup({
 	columns,
@@ -64,7 +64,12 @@ export function WorkbenchActionMenuColumnsGroup({
 					onClick={command.onSelect}
 				>
 					{command.leadingMark ?? <ProductIcon name={command.icon} size='menu-leading' />}
-					<span className={styles['label']}>{command.label}</span>
+					<span
+						className={styles['label']}
+						data-spans={command.cells === undefined ? '' : undefined}
+					>
+						{command.label}
+					</span>
 					{command.cells === undefined ? null : cellsOf(command.cells)}
 				</Item>
 			))}
