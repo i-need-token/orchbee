@@ -100,6 +100,15 @@ describe('keepDevelopmentSession', () => {
 		).toBe(lastClient);
 	});
 
+	it('names the cohort holding the running Server’s executable, whatever the marker records', () => {
+		const running = 'cohort-0000000000000004';
+		for (const pid of [41, 97]) {
+			expect(
+				keepDevelopmentSession(marker, current, { cohort: running, kind: 'running', pid }),
+			).toEqual({ client: current, cohort: running, pid });
+		}
+	});
+
 	it('names the current cohort for a stopped Session, which its Client will start', () => {
 		expect(keepDevelopmentSession(marker, current, { kind: 'stopped' })).toEqual({
 			client: current,

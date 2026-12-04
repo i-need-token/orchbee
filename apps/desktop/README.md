@@ -457,11 +457,14 @@ supervises one Electron process:
   identical staged cohort. The running development Session stays when the new `cohort.json` and
   `file-bar.json` name the same Server, Worker, Terminal Host, and File Bar process as the cohort
   that started it, because the rebuilt Client joins it by protocol fingerprint; otherwise that
-  cohort stops it first, which ends its terminals. Each Session's marker beside the
-  cohorts records the cohort that started it, the cohort whose Client the latest run used, and the
-  Server's process ID that `session list` reported, so cleanup removes only cohorts no running
-  Session can be using, and nothing while `session list` cannot answer. Native sources are not
-  watched; restart `pnpm desktop` after changing them.
+  cohort's Client stops it first, which ends its terminals. That cohort is the one holding the
+  executable of the Server process `session list` reports, when the platform says, and otherwise
+  the one the Session's marker beside the cohorts names. The marker records that cohort, the cohort
+  whose Client the latest run used, and the Server's process ID, so cleanup removes only cohorts no
+  running Session can be using, and nothing while `session list` cannot answer. When that Client
+  cannot stop the Session, the cohorts the marker names and the rebuilt Client try; a Session none of
+  them stops keeps running, its marker still names its cohort, and the console says how to stop it.
+  Native sources are not watched; restart `pnpm desktop` after changing them.
 - A Web change reloads the renderer through the development server. A Main or preload build asks
   Electron to quit and starts it again; the Session outlives every restart, and outlives
   `pnpm desktop` itself, as it outlives a released Desktop.

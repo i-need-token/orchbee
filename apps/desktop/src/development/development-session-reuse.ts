@@ -39,9 +39,12 @@ export const DevelopmentSessionMarkerSchema = z.strictObject({
 
 export type DevelopmentSessionMarker = z.infer<typeof DevelopmentSessionMarkerSchema>;
 
-/** What `session list` said about the Session just before this start. */
+/**
+ * What `session list` said about the Session just before this start. For a running one, `cohort` is
+ * the staged cohort holding the executable its Server process runs, when the platform says.
+ */
 export type DevelopmentSessionObservation =
-	| { readonly kind: 'running'; readonly pid: number }
+	| { readonly cohort?: string; readonly kind: 'running'; readonly pid: number }
 	| { readonly kind: 'stopped' }
 	| { readonly kind: 'unknown' };
 
@@ -67,11 +70,12 @@ export function keepsDevelopmentSession(previous: unknown, current: unknown): bo
 }
 
 /**
- * The marker once a kept Session is handed to the `current` cohort's Client. The Session runs its
- * Server, Worker, and Host from the directory of the cohort that started it, which cleanup must keep.
- * A Server with the process ID last recorded is still the marker's; another one was started since by
- * the Client the latest run used, and a stopped Session will be started by the current one. When
- * nothing says, the marker's cohort stays.
+ * The marker once a Session that keeps running, kept or not stopped, is handed to the `current`
+ * cohort's Client. The Session runs its Server, Worker, and Host from the directory of the cohort that
+ * started it, which cleanup must keep and whose Client stops it. The cohort holding its Server's
+ * executable is that cohort. Otherwise a Server with the process ID last recorded is still the
+ * marker's; another one was started since by the Client the latest run used, and a stopped Session
+ * will be started by the current one. When nothing says, the marker's cohort stays.
  */
 export function keepDevelopmentSession(
 	marker: DevelopmentSessionMarker,
@@ -84,7 +88,9 @@ export function keepDevelopmentSession(
 		case 'running':
 			return {
 				client: current,
-				cohort: observation.pid === marker.pid ? marker.cohort : (marker.client ?? marker.cohort),
+				cohort:
+					observation.cohort ??
+					(observation.pid === marker.pid ? marker.cohort : (marker.client ?? marker.cohort)),
 				pid: observation.pid,
 			};
 		case 'unknown':

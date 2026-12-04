@@ -1,6 +1,15 @@
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { access, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import {
+	access,
+	mkdir,
+	readFile,
+	readdir,
+	readlink,
+	realpath,
+	rm,
+	writeFile,
+} from 'node:fs/promises';
 import path from 'node:path';
 
 import { z } from 'zod';
@@ -47,13 +56,15 @@ const SessionListSchema = z.object({
 const SESSION_STOP_TIMEOUT_MILLISECONDS = 70_000;
 /** `session list` reads under its own five-second deadline. */
 const SESSION_LIST_TIMEOUT_MILLISECONDS = 10_000;
+/** Bounds asking the platform which executable a process runs; Windows PowerShell can start slowly. */
+const PROCESS_EXECUTABLE_TIMEOUT_MILLISECONDS = 20_000;
 
 /**
  * Builds the checkout's native cohort and stages it once per distinct build under
  * `target/desktop-development`, returning the staged Client. A development Session that an earlier
  * cohort started keeps running when that cohort's Server, Worker, Terminal Host, and File Bar
  * process are unchanged, since the new Client joins it by protocol fingerprint; otherwise that
- * cohort stops it first. Cohorts no development Session marker names any more are removed.
+ * cohort's Client stops it first. Cohorts no development Session marker names any more are removed.
  */
 export async function prepareDesktopDevelopmentCohort(input: {
 	readonly environment: NodeJS.ProcessEnv;
@@ -155,39 +166,56 @@ export async function prepareDesktopDevelopmentCohort(input: {
 	let next: DevelopmentSessionMarker = { client: cohortName, cohort: cohortName };
 	let removesUnnamedCohorts = true;
 	if (marker !== undefined && (marker.cohort !== cohortName || marker.client !== cohortName)) {
-		const previous = marker.cohort;
-		if (
+		const observation = await observeSession(executable, session, input.environment, store);
+		// The marker while the Session keeps running, naming the cohort that runs it.
+		const running = keepDevelopmentSession(marker, cohortName, observation);
+		if (observation.kind === 'stopped') {
+			next = running;
+		} else if (
 			keepsDevelopmentSession(
-				await readCohortDocuments(path.join(store, previous)),
+				await readCohortDocuments(path.join(store, running.cohort)),
 				await readCohortDocuments(cohort),
 			)
 		) {
-			const observation = await observeSession(executable, session, input.environment);
-			next = keepDevelopmentSession(marker, cohortName, observation);
+			next = running;
 			// While nothing says which cohort runs the Session, none is removed.
 			removesUnnamedCohorts = observation.kind !== 'unknown';
-			if (observation.kind !== 'stopped') {
-				input.logger.info(
-					`Keeping Session ${session}: its Server, Worker, Terminal Host and File Bar process are unchanged.`,
-				);
-			}
-		} else {
-			const previousExecutable = await findCohortClient(
-				path.join(store, previous),
-				environmentStem,
-				suffix,
+			input.logger.info(
+				`Keeping Session ${session}: its Server, Worker, Terminal Host and File Bar process are unchanged.`,
 			);
-			if (previousExecutable !== undefined) {
-				input.logger.info(`Stopping Session ${session}, which ${previous} started…`);
-				const failure = await stopSession(previousExecutable, session, input.environment);
-				if (failure !== undefined) {
-					input.logger.warn(
-						`Session ${session} still runs ${previous} and could not be stopped (${failure}), ` +
-							'so this window cannot join it. Stop it with ' +
-							`"${previousExecutable}" --session ${session} server stop --confirm, then restart.`,
-					);
-					return executable;
-				}
+		} else {
+			// The Server refuses a Client of another protocol, which then ends only a Session without
+			// terminals, so the cohort that runs the Session tries first, then the ones the marker
+			// names, then this one.
+			const failures = await stopSessionWithCohorts(
+				[running.cohort, marker.cohort, marker.client ?? marker.cohort, cohortName],
+				{
+					environment: input.environment,
+					logger: input.logger,
+					session,
+					stem: environmentStem,
+					store,
+					suffix,
+				},
+			);
+			if (failures !== undefined) {
+				const client = await findCohortClient(
+					path.join(store, running.cohort),
+					environmentStem,
+					suffix,
+				);
+				input.logger.warn(
+					`Session ${session} still runs ${running.cohort} and could not be stopped ` +
+						`(${failures.join('; ')}), so this window does not run the rebuilt Server, Worker, ` +
+						'Terminal Host and File Bar process. ' +
+						(client === undefined
+							? 'Close its terminals, then restart.'
+							: `Stop it with "${client}" --session ${session} server stop --confirm, then restart.`),
+				);
+				// The marker keeps naming the cohort that runs the Session, whose Client the next start
+				// tries first; and no cohort is removed while it may hold that Session's executables.
+				next = running;
+				removesUnnamedCohorts = false;
 			}
 		}
 	}
@@ -226,8 +254,23 @@ async function readCohortDocuments(cohort: string): Promise<unknown> {
 	}
 }
 
-/** What `session list` says about the named Session; one it leaves out has never started. */
-function observeSession(
+/**
+ * What `session list` says about the named Session (one it leaves out has never started) and, for a
+ * running one, the cohort in `store` holding its Server's executable, when the platform says.
+ */
+async function observeSession(
+	executable: string,
+	session: string,
+	environment: NodeJS.ProcessEnv,
+	store: string,
+): Promise<DevelopmentSessionObservation> {
+	const observation = await listSession(executable, session, environment);
+	if (observation.kind !== 'running') return observation;
+	const cohort = await findProcessCohort(store, observation.pid, environment);
+	return cohort === undefined ? observation : { ...observation, cohort };
+}
+
+function listSession(
 	executable: string,
 	session: string,
 	environment: NodeJS.ProcessEnv,
@@ -258,6 +301,115 @@ function readSessionObservation(stdout: string, session: string): DevelopmentSes
 	} catch {
 		return { kind: 'unknown' };
 	}
+}
+
+/**
+ * The staged cohort in `store` holding the executable process `pid` runs, or nothing when the
+ * platform does not say or that executable lies elsewhere.
+ */
+async function findProcessCohort(
+	store: string,
+	pid: number,
+	environment: NodeJS.ProcessEnv,
+): Promise<string | undefined> {
+	const executable = await readProcessExecutable(pid, environment);
+	if (executable === undefined || !path.isAbsolute(executable)) return undefined;
+	const directory = path.dirname(executable);
+	const name = path.basename(directory);
+	if (!COHORT_DIRECTORY_PATTERN.test(name)) return undefined;
+	try {
+		const [actual, staged] = await Promise.all([
+			realpath(directory),
+			realpath(path.join(store, name)),
+		]);
+		return actual === staged ? name : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** The executable process `pid` runs, as the platform reports it. */
+async function readProcessExecutable(
+	pid: number,
+	environment: NodeJS.ProcessEnv,
+): Promise<string | undefined> {
+	switch (process.platform) {
+		case 'linux':
+			return readlink(`/proc/${String(pid)}/exe`).catch(() => undefined);
+		// `comm` is the executable's path; `-ww` keeps it whole.
+		case 'darwin':
+			return readOutput('/bin/ps', ['-ww', '-o', 'comm=', '-p', String(pid)], environment);
+		case 'win32':
+			return readOutput(
+				path.join(
+					environment['SystemRoot'] ?? 'C:\\Windows',
+					'System32',
+					'WindowsPowerShell',
+					'v1.0',
+					'powershell.exe',
+				),
+				[
+					'-NoLogo',
+					'-NoProfile',
+					'-NonInteractive',
+					'-Command',
+					`(Get-Process -Id ${String(pid)} -ErrorAction Stop).Path`,
+				],
+				environment,
+			);
+		default:
+			return undefined;
+	}
+}
+
+/** The trimmed standard output of a command that succeeded with some, or nothing. */
+function readOutput(
+	command: string,
+	arguments_: readonly string[],
+	environment: NodeJS.ProcessEnv,
+): Promise<string | undefined> {
+	return new Promise((resolve) => {
+		execFile(
+			command,
+			[...arguments_],
+			{ env: environment, timeout: PROCESS_EXECUTABLE_TIMEOUT_MILLISECONDS, windowsHide: true },
+			(error, stdout) => {
+				const text = stdout.trim();
+				resolve(error === null && text !== '' ? text : undefined);
+			},
+		);
+	});
+}
+
+/**
+ * Stops the Session with the Client of the first of `cohorts`, in order and each once, that can.
+ * Returns why each one that tried failed, or nothing once the Session is stopped or was not running.
+ */
+async function stopSessionWithCohorts(
+	cohorts: readonly string[],
+	context: {
+		readonly environment: NodeJS.ProcessEnv;
+		readonly logger: DesktopDevelopmentRuntimeLogger;
+		readonly session: string;
+		readonly stem: string;
+		readonly store: string;
+		readonly suffix: string;
+	},
+): Promise<readonly string[] | undefined> {
+	const failures: string[] = [];
+	for (const name of new Set(cohorts)) {
+		const client = await findCohortClient(
+			path.join(context.store, name),
+			context.stem,
+			context.suffix,
+		);
+		if (client === undefined) continue;
+		context.logger.info(`Stopping Session ${context.session} with the Client of ${name}…`);
+		const failure = await stopSession(client, context.session, context.environment);
+		if (failure === undefined) return undefined;
+		failures.push(`${name}: ${failure}`);
+	}
+	return failures;
 }
 
 /** Returns why the stop failed, or nothing once the Session is stopped or was not running. */
