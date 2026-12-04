@@ -2,20 +2,31 @@
 // The program for one release platform comes from the npm archive that
 // `apps/orchbee-files/ripgrep.json` pins, checked against its archive, program and notices digests,
 // so a cohort carries only the reviewed bytes; the notices of everything compiled into rg travel
-// with it.
-import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// with it. The checkout keeps the checked archive in its ignored `.tools` directory, so the network
+// is needed only while no copy there matches the pinned digest.
+import { createHash, randomUUID } from 'node:crypto';
+import {
+	existsSync,
+	lstatSync,
+	mkdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
-const owner = path.resolve(
-	path.dirname(fileURLToPath(import.meta.url)),
-	'..',
-	'apps',
-	'orchbee-files',
-);
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const owner = path.join(root, 'apps', 'orchbee-files');
 const manifest = JSON.parse(readFileSync(path.join(owner, 'ripgrep.json'), 'utf8'));
+// The archive keeps its registry name, which carries the pinned version.
+const cachedArchive = path.join(
+	root,
+	'.tools',
+	path.posix.basename(new URL(manifest.url).pathname),
+);
 const maximumArchiveBytes = 64 * 1024 * 1024;
 const maximumUnpackedBytes = 128 * 1024 * 1024;
 
@@ -38,6 +49,65 @@ export function ripgrepDigest(platform) {
 }
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
+/** The kept archive when it matches the pin, else its bytes downloaded and kept. */
+async function pinnedArchive() {
+	let kept;
+	try {
+		kept = readFileSync(cachedArchive);
+	} catch (error) {
+		if (error.code !== 'ENOENT') throw error;
+	}
+	if (kept !== undefined && sha256(kept) === manifest.sha256) return kept;
+	const name = `${manifest.package}@${manifest.version}`;
+	const retry =
+		`Run the same command again to retry. A checked archive is kept as ${cachedArchive}, so later ` +
+		`runs need no network; a copy placed there by hand is used when its SHA-256 is ${manifest.sha256}.`;
+	let archive;
+	try {
+		archive = await download(manifest.url);
+	} catch (error) {
+		const reason = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+		const why = reason instanceof Error ? reason.message : String(reason);
+		throw new Error(
+			[`Could not download rg's archive ${name} from ${manifest.url}: ${why}.`, retry].join('\n'),
+			{ cause: error },
+		);
+	}
+	const digest = sha256(archive);
+	if (digest !== manifest.sha256)
+		throw new Error(
+			[
+				`The rg archive downloaded from ${manifest.url} has SHA-256 ${digest}, not the ` +
+					`pinned ${manifest.sha256}, so it was not kept.`,
+				retry,
+			].join('\n'),
+		);
+	// A run that cannot keep the archive still stages it; the next run downloads it again.
+	const partial = `${cachedArchive}.${randomUUID()}.download`;
+	try {
+		mkdirSync(path.dirname(cachedArchive), { recursive: true });
+		writeFileSync(partial, archive, { flag: 'wx' });
+		renameSync(partial, cachedArchive);
+	} catch {
+		rmSync(partial, { force: true });
+	}
+	return archive;
+}
+
+/** The bytes at `url`, within the archive's bound and two minutes. */
+async function download(url) {
+	const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+	if (!response.ok || response.body === null) throw new Error(`HTTP ${response.status}`);
+	const chunks = [];
+	let size = 0;
+	for await (const chunk of response.body) {
+		size += chunk.byteLength;
+		if (size > maximumArchiveBytes) throw new Error('the archive exceeds its bound');
+		chunks.push(chunk);
+	}
+	return Buffer.concat(chunks, size);
+}
 
 /** The bytes of the regular file `name` in the POSIX tar archive `tar`. */
 function tarEntry(tar, name) {
@@ -78,17 +148,7 @@ export async function stageRipgrep(platform, output) {
 		throw new Error('Refusing to replace a staged rg');
 	const text = readFileSync(path.join(owner, 'licenses', manifest.notices.name));
 	if (sha256(text) !== RIPGREP_NOTICES.sha256) throw new Error('The rg notices digest differs');
-	const response = await fetch(manifest.url, { signal: AbortSignal.timeout(120_000) });
-	if (!response.ok || response.body === null) throw new Error('The rg archive download failed');
-	const chunks = [];
-	let size = 0;
-	for await (const chunk of response.body) {
-		size += chunk.byteLength;
-		if (size > maximumArchiveBytes) throw new Error('The rg archive exceeds its bound');
-		chunks.push(chunk);
-	}
-	const archive = Buffer.concat(chunks, size);
-	if (sha256(archive) !== manifest.sha256) throw new Error('The rg archive digest differs');
+	const archive = await pinnedArchive();
 	const binary = tarEntry(
 		gunzipSync(archive, { maxOutputLength: maximumUnpackedBytes }),
 		target.source,
@@ -106,5 +166,10 @@ if (
 	const [platformFlag, platform, outputFlag, output] = process.argv.slice(2);
 	if (process.argv.length !== 6 || platformFlag !== '--platform' || outputFlag !== '--output')
 		throw new Error('Usage: ripgrep.mjs --platform PLATFORM --output EXISTING_ABSOLUTE_DIRECTORY');
-	await stageRipgrep(platform, output);
+	try {
+		await stageRipgrep(platform, output);
+	} catch (error) {
+		process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+		process.exitCode = 1;
+	}
 }
