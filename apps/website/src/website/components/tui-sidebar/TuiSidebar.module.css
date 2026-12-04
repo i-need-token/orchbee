@@ -33,7 +33,8 @@
 /* A Workspace's disclosure, or its mark, takes the list edge, quiet at rest; its name and branch
    follow a cell after it. Only the selected Workspace's name is primary text. */
 .workspace .name,
-.disclosure {
+.disclosure,
+.location {
 	color: var(--ob-comp-website-terminal-dim);
 }
 .identity {
@@ -47,6 +48,18 @@
 .branch {
 	padding-left: calc(2 * var(--ob-ref-length-website-1ch));
 	color: var(--ob-comp-website-terminal-dim);
+}
+/* Folded with its one Agent, a Workspace names its branch two cells after its name, and the Agent on
+   its second line: the state glyph in the name's column, and the unread marker a cell after the
+   product. */
+.location {
+	margin-left: var(--ob-ref-length-website-1ch);
+}
+.mainAgent {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-length-website-1ch);
+	padding-left: calc(2 * var(--ob-ref-length-website-1ch));
 }
 /* Agents sit one level in: the guide under their Workspace's disclosure, the state glyph in its
    name's column. A blank line closes the list before the next Workspace. */
@@ -74,8 +87,10 @@
 	color: var(--ob-comp-website-terminal-dim);
 }
 .unread {
-	margin-left: auto;
 	color: var(--ob-comp-website-terminal-ansi-12);
+}
+.agent .unread {
+	margin-left: auto;
 }
 /* The mini layout drops the provider names. */
 @container window-fit (max-width: 48rem) {

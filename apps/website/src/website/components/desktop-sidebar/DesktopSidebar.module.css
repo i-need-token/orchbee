@@ -56,7 +56,10 @@
 .label,
 .projectName,
 .name,
+.nameLocation,
 .lineText,
+.mainTitle,
+.mainProvider,
 .title,
 .provider {
 	padding-block: var(--ob-ref-space-1);
@@ -96,9 +99,7 @@
 	position: relative;
 	display: flex;
 	flex-direction: column;
-	padding: var(--ob-ref-space-1)
-		calc(var(--ob-ref-space-12) + var(--ob-ref-space-2) + var(--ob-ref-space-0-5))
-		var(--ob-ref-space-1) var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
 	border-radius: var(--ob-ref-radius-ui-md);
 	color: var(--ob-sys-color-text-secondary);
 }
@@ -107,19 +108,50 @@
 	color: var(--ob-sys-color-text-primary);
 }
 .line1,
-.line2 {
+.line2,
+.mainAgent {
 	display: flex;
 	align-items: center;
 	gap: var(--ob-ref-space-0-5);
 }
+.line1,
+.line2 {
+	padding-right: calc(var(--ob-ref-space-12) + var(--ob-ref-space-0-5));
+}
 .line1 {
 	height: var(--ob-ref-size-control-2xs);
 }
-.line2 {
-	height: var(--ob-ref-space-3);
+.line2,
+.mainAgent {
 	padding-left: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-xs);
+}
+.line2 {
+	height: var(--ob-ref-space-3);
+}
+/* A Workspace folded with its one Agent stands for that Agent, as the product draws it. Its branch
+   follows the name in quieter text and gives way first. Its second line, the Agent's glyph, title
+   and product name, reaches into the end, which holds only the name line's ↑N ↓N and dot, and grows
+   to its text's padded box, so the row is about 42 px. The product name stays whole while the title
+   truncates. */
+.nameLocation {
+	flex: 0 1000 auto;
+	padding-left: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
+}
+.mainAgent {
+	gap: var(--ob-ref-space-1);
+	min-height: var(--ob-ref-space-3);
+}
+.mainTitle {
+	flex: 0 1 auto;
+	color: var(--ob-sys-color-text-secondary);
+}
+.mainProvider {
+	flex: 0 0 auto;
+	max-width: 70%;
 }
 /* The folder stands in the Agents' state column, so the name and branch align with their titles. */
 .folder {
@@ -240,7 +272,7 @@
 	[data-size='full'] .tree {
 		margin-top: var(--ob-ref-space-3);
 	}
-	[data-size='full'] .provider {
+	[data-size='full'] :is(.provider, .mainProvider) {
 		display: none;
 	}
 }
