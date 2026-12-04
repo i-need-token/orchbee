@@ -7,6 +7,7 @@ import {
 	type MouseEvent as ReactMouseEvent,
 	type PointerEvent as ReactPointerEvent,
 	type ReactNode,
+	type SyntheticEvent,
 } from 'react';
 import { type TabData } from '../../../../model/tab-model';
 import { type TabGroupId } from '../../../../model/tab-types';
@@ -40,6 +41,15 @@ import { useTabButton } from './hooks/useTabButton';
 import { useTabStripMessages } from '../../../../hooks/useTabStripMessages';
 import type { TabStatusAdornment, TabTitleMark } from '../../../../types/tab-strip-options';
 import type { TabButtonContext } from './utils/tabButtonContext';
+
+/**
+ * Whether an event happened inside the Tab itself. What a host's mark portals out of the Tab, such as
+ * the list it opens, still bubbles through the Tab in React; a press, key or menu request there
+ * belongs to that list, so the Tab neither selects, drags, closes nor moves focus for it.
+ */
+function withinTab(event: SyntheticEvent<HTMLDivElement>): boolean {
+	return event.target instanceof Node && event.currentTarget.contains(event.target);
+}
 
 /** A Tab whose title is hidden or clipped names itself in its tooltip. */
 function tabTitleCutShort(tabView: HTMLElement | null): boolean {
@@ -351,12 +361,17 @@ export const TabButton = memo(function TabButton({
 					'--ob-comp-tab-strip-pin-control-offset': `${pinningControlOffset}px`,
 				} satisfies CSSProperties & Record<'--ob-comp-tab-strip-pin-control-offset', string>
 			}
-			onPointerDown={(event) => onPointerDown(event, tab)}
-			onAuxClick={(event) => {
-				if (event.button === 1) onClose(event, tab.id, 'mouse');
+			onPointerDown={(event) => {
+				if (withinTab(event)) onPointerDown(event, tab);
 			}}
-			onContextMenu={(event) => onContextMenu(event, tab.id)}
+			onAuxClick={(event) => {
+				if (event.button === 1 && withinTab(event)) onClose(event, tab.id, 'mouse');
+			}}
+			onContextMenu={(event) => {
+				if (withinTab(event)) onContextMenu(event, tab.id);
+			}}
 			onMouseEnter={(event) => {
+				if (!withinTab(event)) return;
 				setHovered(true);
 				onMouseEnter(event, tab.id);
 			}}
@@ -364,7 +379,9 @@ export const TabButton = memo(function TabButton({
 				setHovered(false);
 				onMouseLeave();
 			}}
-			onFocusCapture={() => setFocused(true)}
+			onFocusCapture={(event) => {
+				if (withinTab(event)) setFocused(true);
+			}}
 			onBlurCapture={(event) => {
 				if (
 					!(event.relatedTarget instanceof Node) ||
@@ -372,8 +389,12 @@ export const TabButton = memo(function TabButton({
 				)
 					setFocused(false);
 			}}
-			onKeyDown={(event) => onKeyDown(event, tab.id)}
-			onKeyUp={(event) => onKeyUp(event, tab.id)}
+			onKeyDown={(event) => {
+				if (withinTab(event)) onKeyDown(event, tab.id);
+			}}
+			onKeyUp={(event) => {
+				if (withinTab(event)) onKeyUp(event, tab.id);
+			}}
 		>
 			{orientation === TabStripOrientation.Horizontal ? (
 				<>

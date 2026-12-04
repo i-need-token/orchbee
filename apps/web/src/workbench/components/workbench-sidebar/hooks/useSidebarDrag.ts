@@ -141,6 +141,10 @@ export function useSidebarDrag({
 				region === null ||
 				event.button !== 0 ||
 				(event.pointerType !== 'mouse' && event.pointerType !== 'pen') ||
+				// A list the row's mark opens is portalled out of the row, yet its presses still bubble
+				// through the row in React; they choose in that list and drag nothing.
+				!(target instanceof Node) ||
+				!event.currentTarget.contains(target) ||
 				(target instanceof Element && target.closest('[data-navigation-reorder-excluded]') !== null)
 			) {
 				return;

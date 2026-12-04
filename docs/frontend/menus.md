@@ -34,6 +34,9 @@ not implement parallel mutations for those invocation paths.
   inside a trigger that owns a product Context Menu.
 - Opening a Context Menu does not activate, select, expand, or navigate the owning object unless
   that change is an explicit action.
+- React passes a portaled menu's events through the component that renders it, so an owning row,
+  Tab, or header that selects, drags, or captures the pointer on a press acts only on a press whose
+  target lies inside its own element; a press in its open menu belongs to the menu.
 - Drive hover, focus, and open presentation from CSS and primitive state attributes. Do not mirror
   pointer hover in feature state or leave a stale open-state class after dismissal.
 - Opening or closing a menu moves neither its trigger nor anything beside it. While the menu is
@@ -123,6 +126,7 @@ A menu change keeps these outcomes; [`TESTING.md`](../TESTING.md) decides the te
 - A parent trigger keeps its open state while its submenu is active, and a section disclosure keeps
   its open menu until dismissal and cleans up after it.
 - A menu opens fully visible: on the right in the sidebar when it fits and at the lower left
-  otherwise, and above an owning dialog, where it stays pointer operable.
+  otherwise, and above an owning dialog, where it stays pointer operable, as it does over an owner
+  that drags or selects on a press.
 - Opening and closing a menu moves neither its trigger nor its neighbors, so a press released
   anywhere on the trigger leaves its menu open, at a window edge too.

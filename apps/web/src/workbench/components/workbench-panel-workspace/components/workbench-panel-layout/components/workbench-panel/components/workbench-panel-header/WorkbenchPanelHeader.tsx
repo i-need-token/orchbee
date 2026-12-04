@@ -82,6 +82,9 @@ export function WorkbenchPanelHeader({
 					? (event) => {
 							if (event.button !== 0) return;
 							const target = event.target;
+							// A menu the header opens is portalled out of it, yet its presses still bubble
+							// through the header in React; none of them moves the Panel.
+							if (!(target instanceof Node) || !event.currentTarget.contains(target)) return;
 							if (
 								target instanceof Element &&
 								target.closest(

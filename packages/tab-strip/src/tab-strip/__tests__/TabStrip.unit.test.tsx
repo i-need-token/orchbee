@@ -3,6 +3,7 @@
 import { ActionRuntime } from '@orchbee/actions';
 import { TooltipProvider } from '@orchbee/ui/components';
 import { StrictMode } from 'react';
+import { createPortal } from 'react-dom';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TAB_BOUNDS_ANIMATION_DURATION_MS } from '../utils/tab-strip-internals';
@@ -1482,6 +1483,60 @@ describe('TabStrip', () => {
 
 		fireEvent.focus(loose);
 		expect(getHoverCard().querySelector('[data-hover-card-domain]')).toBeNull();
+	});
+
+	it('leaves a Tab alone for input in a list its title mark portals out of it', () => {
+		const model = createModel();
+		const layer = document.body.appendChild(document.createElement('div'));
+		const capture = vi.fn<(pointerId: number) => void>();
+		Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', {
+			configurable: true,
+			value: capture,
+		});
+		try {
+			render(
+				<TabStrip
+					model={model}
+					orientation={TabStripOrientation.Vertical}
+					titleMarks={
+						new Map([
+							[
+								'loose',
+								{
+									content: createPortal(
+										<div role='menu'>
+											<div role='menuitem' tabIndex={-1}>
+												This computer
+											</div>
+										</div>,
+										layer,
+									),
+									label: '@winmini',
+								},
+							],
+						])
+					}
+				/>,
+			);
+			const row = within(layer).getByRole('menuitem', { name: 'This computer' });
+
+			fireEvent.pointerDown(row, { button: 0, pointerId: 41, clientX: 300, clientY: 80 });
+			fireEvent.pointerMove(window, { pointerId: 41, clientX: 360, clientY: 80 });
+			fireEvent.pointerUp(window, { button: 0, pointerId: 41, clientX: 360, clientY: 80 });
+			fireEvent(row, new MouseEvent('auxclick', { button: 1, bubbles: true }));
+			fireEvent.contextMenu(row);
+			fireEvent.keyDown(row, { key: 'Enter' });
+			fireEvent.keyDown(row, { key: 'Home' });
+
+			expect(model.getSnapshot().activeTabId).toBe('research-a');
+			expect(model.getIndexOfTab('loose')).toBe(3);
+			expect(capture).not.toHaveBeenCalled();
+			expect(screen.queryByRole('menu', { name: 'Tab options' })).toBeNull();
+			expect(document.activeElement).not.toBe(screen.getByRole('tab', { name: /^Pinned/ }));
+		} finally {
+			Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
+			layer.remove();
+		}
 	});
 
 	it('closes an unpinned tab immediately with the middle mouse button', () => {
