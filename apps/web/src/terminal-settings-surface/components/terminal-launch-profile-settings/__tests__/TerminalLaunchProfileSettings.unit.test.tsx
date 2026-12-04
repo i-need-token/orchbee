@@ -35,7 +35,9 @@ afterAll(() => {
 	});
 });
 
-describe('TerminalLaunchProfileSettings', () => {
+// Each step renders the profile list and its editor again: under a second a test alone, but over 9
+// seconds on a heavily loaded machine, far over the default five.
+describe('TerminalLaunchProfileSettings', { timeout: 30_000 }, () => {
 	it('edits a literal custom launch', async () => {
 		const harness = await createHarness();
 		await act(async () => buttonWithText(harness.container, 'Edit').click());

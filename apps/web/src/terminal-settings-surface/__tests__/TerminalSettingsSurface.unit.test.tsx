@@ -51,7 +51,9 @@ afterAll(() => {
 	});
 });
 
-describe('TerminalSettingsSurface', () => {
+// Each step renders the whole Settings surface again: under a second a test alone, but nearly 15
+// seconds on a heavily loaded machine, far over the default five.
+describe('TerminalSettingsSurface', { timeout: 30_000 }, () => {
 	const testResources = {
 		containers: [] as HTMLElement[],
 		disposables: [] as { dispose(): void }[],

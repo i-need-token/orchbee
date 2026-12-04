@@ -31,7 +31,9 @@ afterAll(() => {
 	});
 });
 
-describe('KeyboardShortcutSettings', () => {
+// Each step renders the whole shortcut catalog again: under two seconds a test alone, but over 15
+// seconds on a heavily loaded machine, far over the default five.
+describe('KeyboardShortcutSettings', { timeout: 30_000 }, () => {
 	it('finds localized text and typed shortcuts, then clears back to the complete catalog', async () => {
 		const harness = await createHarness('en-US');
 		const input = requiredElement<HTMLInputElement>(
