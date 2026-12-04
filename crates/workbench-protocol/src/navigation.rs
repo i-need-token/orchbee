@@ -96,8 +96,8 @@ impl Navigation {
     }
 
     /// A Project's folders: each member Workspace's current path in display order, one entry per
-    /// directory spelling, with that Workspace's primary Directory, which names the Worker and the
-    /// machine the folder is on. Empty when the display order is invalid.
+    /// directory spelling on each machine, with that Workspace's primary Directory, which names the
+    /// Worker and the machine the folder is on. Empty when the display order is invalid.
     #[must_use]
     pub fn project_folders(
         &self,
@@ -117,10 +117,11 @@ impl Navigation {
             ) else {
                 continue;
             };
-            if !folders
-                .iter()
-                .any(|(_, folder)| same_directory_spelling(folder.as_str(), path.as_str()))
-            {
+            // A folder is a place on one machine, so the same spelling on another is another folder.
+            if !folders.iter().any(|(prior, folder)| {
+                prior.machine == directory.machine
+                    && same_directory_spelling(folder.as_str(), path.as_str())
+            }) {
                 folders.push((directory, path));
             }
         }

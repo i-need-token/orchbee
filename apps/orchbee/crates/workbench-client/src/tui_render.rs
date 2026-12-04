@@ -1066,8 +1066,10 @@ pub fn render_terminal_shell_with_resize<'a>(
             };
             let title = menu_title(menu.source);
             let terminal_cues = panel_terminal_cues(menu.source, native, view, locale);
+            let marks = folder_marks(menu.actions, view, locale);
             let mut menu = menu;
             menu.terminal_cues = &terminal_cues;
+            menu.folder_marks = &marks;
             if let Some(title) = title.as_deref() {
                 menu.title = title;
             }
@@ -1081,9 +1083,18 @@ pub fn render_terminal_shell_with_resize<'a>(
                 .iter()
                 .map(|parent| panel_terminal_cues(parent.source, native, view, locale))
                 .collect();
-            for ((parent, title), cues) in parents.iter_mut().zip(&parent_titles).zip(&parent_cues)
+            let parent_marks: Vec<_> = parents
+                .iter()
+                .map(|parent| folder_marks(parent.actions, view, locale))
+                .collect();
+            for (((parent, title), cues), marks) in parents
+                .iter_mut()
+                .zip(&parent_titles)
+                .zip(&parent_cues)
+                .zip(&parent_marks)
             {
                 parent.terminal_cues = cues;
+                parent.folder_marks = marks;
                 if let Some(title) = title.as_deref() {
                     parent.title = title;
                 }
@@ -3316,6 +3327,31 @@ fn clear_crossing_wide_buffer_cells(buffer: &mut ratatui::buffer::Buffer, area: 
 }
 
 /// Join the state and unread cue to the exact bound member that the active Session projects.
+/// The mark of each folder row of `actions` whose folder is on another machine than this computer,
+/// by action index: a Project's folders are one row per machine, and the mark tells rows that share
+/// a folder's name apart.
+fn folder_marks(
+    actions: &[crate::client_actions::MenuAction],
+    view: &ClientView,
+    locale: Locale,
+) -> Vec<Option<machine_marks::Mark>> {
+    actions
+        .iter()
+        .map(|action| match action {
+            crate::client_actions::MenuAction::WorkspaceInFolder(folder) => {
+                folder.machine.as_ref().map(|machine| {
+                    machine_marks::Mark::of(
+                        view,
+                        &orchbee_workbench_protocol::WorkbenchPlacement::Machine(machine.clone()),
+                        locale,
+                    )
+                })
+            }
+            _ => None,
+        })
+        .collect()
+}
+
 fn panel_terminal_cues(
     source: &crate::action_menu::MenuTarget,
     native: &WorkbenchClientView<'_>,

@@ -488,6 +488,9 @@ pub(crate) struct MenuView<'a> {
     pub(crate) title: &'a str,
     pub(crate) labels: &'a [Option<String>],
     pub(crate) terminal_cues: &'a [TerminalCue],
+    /// The machine each folder row's folder is on, by action index, where that is not this
+    /// computer.
+    pub(crate) folder_marks: &'a [Option<crate::machine_marks::Mark>],
     pub(crate) notes: &'a [Option<MenuRowNote>],
     pub(crate) tabs: Option<&'a TabMenuPresentation>,
     /// A Change machine list's rows, one per `MoveToMachine` index.
@@ -810,6 +813,7 @@ impl RetainedMenu {
             title: &self.title,
             labels: &self.labels,
             terminal_cues: &[],
+            folder_marks: &[],
             notes: &self.notes,
             tabs: self.tabs.as_ref(),
             machines: self.machines.as_deref(),
@@ -1364,6 +1368,7 @@ impl ActionMenu {
             title: &menu.title,
             labels: &menu.labels,
             terminal_cues: &[],
+            folder_marks: &[],
             notes: &menu.notes,
             tabs: menu.tabs.as_ref(),
             machines: menu.machines.as_deref(),

@@ -158,6 +158,7 @@ export function ProjectNavigationItem({
 			? null
 			: projectNewWorkspaceMenu({
 					createWorkspace,
+					machineMarks,
 					messages,
 					project,
 					worktrees: projectWorktreeRows(worktreeSourceId),

@@ -91,10 +91,13 @@ impl ChoiceLabels {
         let mut labels = Vec::new();
         for folder in &folders {
             let name = base(&folder.path);
-            // A shared folder name is ambiguous, so those rows show their whole path.
+            // A folder name shared on one machine is ambiguous, so those rows show their whole
+            // path; on different machines the rows' machine marks tell them apart.
             let label = if folders
                 .iter()
-                .filter(|other| base(&other.path).eq_ignore_ascii_case(&name))
+                .filter(|other| {
+                    other.machine == folder.machine && base(&other.path).eq_ignore_ascii_case(&name)
+                })
                 .count()
                 > 1
             {

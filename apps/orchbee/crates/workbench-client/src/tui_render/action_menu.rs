@@ -304,6 +304,14 @@ fn measure<'v>(
                     0
                 })
                 .saturating_add(display_width(&label))
+                // A folder row's machine mark is part of its name, which tells the row from the
+                // same folder's row on another machine.
+                .saturating_add(
+                    menu.folder_marks
+                        .get(index)
+                        .and_then(Option::as_ref)
+                        .map_or(0, crate::machine_marks::Mark::width),
+                )
                 .saturating_add(match trailing_width(&trailing) {
                     0 => 0,
                     width => width.saturating_add(usize::from(ROW_BINDING_GAP)),
@@ -1408,9 +1416,11 @@ fn render_row(
     );
     let room = usize::from(primary_right.min(content_right).saturating_sub(label_left))
         .saturating_sub(if unread { 2 } else { 0 });
-    // A terminal on another machine than the one above it names that machine after its name,
-    // which gives way first.
-    let mark = terminal_cue.and_then(|cue| cue.mark.as_ref());
+    // A terminal on another machine than the one above it, and a folder on another machine than
+    // this computer, names that machine after its name, which gives way first.
+    let mark = terminal_cue
+        .and_then(|cue| cue.mark.as_ref())
+        .or_else(|| menu.folder_marks.get(action_index).and_then(Option::as_ref));
     let (room, mark_cells) = mark.map_or((room, 0), |mark| mark.split(display_width(&whole), room));
     let label = truncate(&whole, room, theme.glyphs.ellipsis);
     let mark_spans = mark.map_or_else(Vec::new, |mark| {

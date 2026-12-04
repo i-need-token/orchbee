@@ -138,18 +138,25 @@ describe('projectServerSnapshot', () => {
 		expect(activeTerminalContext(runtime).tabModel.getSnapshot().tabs).toEqual([]);
 	});
 
-	it("lists a Project's folders where its Workspaces stand, each directory once", () => {
+	it("lists a Project's folders where its Workspaces stand, each directory once on each machine", () => {
+		const machine = '9'.repeat(32);
 		const publication = projectServerSnapshot(
 			workbenchSnapshot(
 				1,
 				{
-					directories: [snapshotDirectory(1), snapshotDirectory(2), snapshotDirectory(3)],
+					directories: [
+						snapshotDirectory(1),
+						snapshotDirectory(2),
+						snapshotDirectory(3),
+						{ ...snapshotDirectory(5), machine },
+					],
 					projects: [snapshotProject(1)],
 					workspaceOrder: [
 						fixtureWorkspaceId(3),
 						fixtureWorkspaceId(1),
 						fixtureWorkspaceId(2),
 						fixtureWorkspaceId(4),
+						fixtureWorkspaceId(5),
 					],
 					workspaces: [
 						// Its first terminal stands elsewhere, so that is its folder.
@@ -165,6 +172,11 @@ describe('projectServerSnapshot', () => {
 						snapshotWorkspace(3, { projectId: fixtureProjectId(1) }),
 						// Without a primary Directory no terminal starts, so it adds nothing.
 						snapshotWorkspace(4, { primaryDirectoryId: null, projectId: fixtureProjectId(1) }),
+						// The same directory on another machine is another folder.
+						snapshotWorkspace(5, {
+							projectId: fixtureProjectId(1),
+							terminalDirectory: 'C:\\work\\moved',
+						}),
 					],
 				},
 				[
@@ -172,6 +184,7 @@ describe('projectServerSnapshot', () => {
 					snapshotContext(2, []),
 					snapshotContext(3, []),
 					snapshotContext(4, []),
+					snapshotContext(5, []),
 				],
 			),
 			FIXTURE_INTL,
@@ -179,7 +192,11 @@ describe('projectServerSnapshot', () => {
 
 		expect(publication.projects).toEqual([
 			{
-				folders: [{ path: 'C:\\work\\directory-3' }, { path: 'C:\\work\\moved' }],
+				folders: [
+					{ path: 'C:\\work\\directory-3', workspaceId: fixtureWorkspaceId(3) },
+					{ path: 'C:\\work\\moved', workspaceId: fixtureWorkspaceId(1) },
+					{ machine, path: 'C:\\work\\moved', workspaceId: fixtureWorkspaceId(5) },
+				],
 				id: fixtureProjectId(1),
 				name: 'Project 1',
 			},

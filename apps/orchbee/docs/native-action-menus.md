@@ -359,7 +359,7 @@ outcome from read-only machine observations.
 
 Project menus expose New Workspace and Rename Project, then a separated Ungroup, shown as Rename and Ungroup.
 The New Workspace submenu uses the same choices as the exact Project's sidebar `+` button: New Workspace,
-Choose directory for new Workspace…, the Project's folders, and the discovered openable Worktree paths. The Project's folders are its Workspaces' current directories in sidebar order, one row per directory spelling, each named by its folder name, or by its full path where folder names repeat; choosing one creates a Workspace there in the Project. The submenu heads them Folders, as it heads the Worktree paths. Both creation entries
+Choose directory for new Workspace…, the Project's folders, and the discovered openable Worktree paths. The Project's folders are its Workspaces' current directories in sidebar order, one row per directory spelling on each machine, each named by its folder name, or by its full path where folder names on one machine repeat, and followed by its machine's [mark](machines.md#machine-marks) where that is not this computer; choosing one creates a Workspace there in the Project, on that machine. The submenu heads them Folders, as it heads the Worktree paths. Both creation entries
 use the same composition and availability rules, including empty and noncurrent Projects. Directory
 entry runs the existing setup workflow; default creation runs the Project quick path. The submenu
 stays a submenu even when only one choice is enabled. Rename

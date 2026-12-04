@@ -103,23 +103,32 @@ export function projectServerSnapshot(
 
 /**
  * A Project's folders: each member Workspace's current directory, its first terminal's while that
- * differs from its primary Directory, in display order, each directory spelling once, on the machine
- * of the first Workspace that stands there. Mirrors `Navigation::project_folders` in the Rust
- * Workbench protocol.
+ * differs from its primary Directory, in display order, each directory spelling once on each
+ * machine, since a folder is a place on one machine. Mirrors `Navigation::project_folders` in the
+ * Rust Workbench protocol.
  */
 function projectFolders(
 	projectId: string,
 	workspaces: readonly Workspace[],
 	directories: ReadonlyMap<string, Directory>,
 ): WorkbenchPublication['projects'][number]['folders'] {
-	const folders: { readonly machine?: string; readonly path: string }[] = [];
+	const folders: WorkbenchPublication['projects'][number]['folders'][number][] = [];
 	for (const workspace of workspaces) {
 		if (workspace.projectId !== projectId || workspace.primaryDirectoryId === null) continue;
 		const primary = directories.get(workspace.primaryDirectoryId);
 		if (primary === undefined) continue;
 		const path = workspace.terminalDirectory ?? primary.path;
-		if (!folders.some((folder) => sameDirectorySpelling(folder.path, path))) {
-			folders.push(primary.machine === undefined ? { path } : { machine: primary.machine, path });
+		if (
+			!folders.some(
+				(folder) => folder.machine === primary.machine && sameDirectorySpelling(folder.path, path),
+			)
+		) {
+			const { workspaceId } = workspace;
+			folders.push(
+				primary.machine === undefined
+					? { path, workspaceId }
+					: { machine: primary.machine, path, workspaceId },
+			);
 		}
 	}
 	return folders;

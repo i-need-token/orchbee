@@ -18,13 +18,14 @@ interface WorkbenchProjectFolder {
 	/** The machine whose folder `path` is; absent for this computer. */
 	readonly machine?: string | undefined;
 	readonly path: string;
+	/** The first Workspace that stands there, whose machine mark names the folder's machine. */
+	readonly workspaceId: string;
 }
 
 export interface WorkbenchProject {
 	/**
 	 * Where the Project's Workspaces stand: each one's current directory, its first terminal's while
-	 * that differs from its primary Directory, in display order, each directory once, on the machine
-	 * of the first Workspace that stands there.
+	 * that differs from its primary Directory, in display order, each directory once on each machine.
 	 */
 	readonly folders: readonly WorkbenchProjectFolder[];
 	readonly id: string;

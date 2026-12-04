@@ -1,8 +1,8 @@
 use crate::{
     Directory, MAXIMUM_DIRECTORIES, Navigation, Project, ProtocolVersion, SessionId, Snapshot,
-    TerminalContext, WorkbenchDirectoryId, WorkbenchDirectoryPath, WorkbenchProjectId,
-    WorkbenchRevision, WorkbenchTerminalContextId, WorkbenchWorkspaceId, WorkerId, Workspace,
-    validation::validate_snapshot,
+    TerminalContext, WorkbenchDirectoryId, WorkbenchDirectoryPath, WorkbenchMachineId,
+    WorkbenchProjectId, WorkbenchRevision, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
+    WorkerId, Workspace, validation::validate_snapshot,
 };
 
 fn snapshot() -> Snapshot {
@@ -126,16 +126,16 @@ fn membership_limits_and_order_are_independent_of_identity_and_resources() {
 }
 
 #[test]
-fn project_folders_are_member_current_paths_in_display_order_once_each() {
+fn project_folders_are_member_current_paths_in_display_order_once_per_machine() {
     let id = |value: u128| format!("{value:032x}");
     let path = |text: &str| WorkbenchDirectoryPath::parse(text).unwrap();
     let project_id = WorkbenchProjectId::parse(&id(1)).unwrap();
     let worker_id = WorkerId::parse(&id(2)).unwrap();
-    let directory = |value: u128, text: &str| Directory {
+    let directory = |value: u128, text: &str, machine: Option<&str>| Directory {
         directory_id: WorkbenchDirectoryId::parse(&id(value)).unwrap(),
         worker_id: worker_id.clone(),
         path: path(text),
-        machine: None,
+        machine: machine.map(|machine| WorkbenchMachineId::parse(machine).unwrap()),
     };
     let workspace =
         |value: u128, member: bool, primary: Option<u128>, terminal: Option<&str>| Workspace {
@@ -154,9 +154,10 @@ fn project_folders_are_member_current_paths_in_display_order_once_each() {
             label: "Group".into(),
         }],
         directories: vec![
-            directory(31, "/repo"),
-            directory(32, "/other"),
-            directory(33, "/third"),
+            directory(31, "/repo", None),
+            directory(32, "/other", None),
+            directory(33, "/third", None),
+            directory(34, "/remote", Some(&id(9))),
         ],
         workspaces: vec![
             // Its first terminal stands below its primary Directory, so that is its folder.
@@ -168,8 +169,10 @@ fn project_folders_are_member_current_paths_in_display_order_once_each() {
             workspace(44, true, None, None),
             // A Workspace outside the Project adds nothing.
             workspace(45, false, Some(32), None),
+            // The same spelling on another machine is another folder.
+            workspace(46, true, Some(34), Some("/repo/src")),
         ],
-        workspace_order: [43, 41, 42, 44, 45]
+        workspace_order: [43, 41, 42, 44, 45, 46]
             .into_iter()
             .map(|value| WorkbenchWorkspaceId::parse(&id(value)).unwrap())
             .collect(),
@@ -188,7 +191,8 @@ fn project_folders_are_member_current_paths_in_display_order_once_each() {
         navigation.project_folders(&project_id),
         vec![
             (&navigation.directories[2], &path("/third")),
-            (&navigation.directories[0], &path("/repo/src"))
+            (&navigation.directories[0], &path("/repo/src")),
+            (&navigation.directories[3], &path("/repo/src"))
         ]
     );
 }

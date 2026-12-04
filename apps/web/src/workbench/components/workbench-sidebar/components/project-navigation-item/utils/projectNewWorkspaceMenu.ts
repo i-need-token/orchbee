@@ -3,6 +3,7 @@ import type {
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuEntry,
 } from '../../../../../types/workbench-action-menu';
+import type { WorkbenchMachineMarks } from '../../../../../types/workbench-other-machines';
 import type { ProjectWorktreeRows } from '../../../hooks/useWorkspaceWorktrees';
 import type {
 	WorkbenchProjectNavigationMessages,
@@ -11,6 +12,8 @@ import type {
 
 interface ProjectNewWorkspaceMenuOptions {
 	readonly createWorkspace: (input: WorkbenchSidebarWorkspaceCreation) => void;
+	/** Each Workspace's machine mark, which a folder on another machine than this computer writes. */
+	readonly machineMarks: WorkbenchMachineMarks | null;
 	readonly messages: WorkbenchProjectNavigationMessages;
 	readonly project: WorkbenchProject;
 	readonly worktrees: ProjectWorktreeRows;
@@ -32,30 +35,42 @@ function folderName(path: string): string {
 /**
  * A Project's New Workspace submenu, as the TUI composes it: New Workspace, the directory choice,
  * New Worktree from the repository of the Project's first Workspace, a Folders group with the
- * Project's folders, where its Workspaces stand, and a Git Worktrees group once Git answers.
+ * Project's folders, where its Workspaces stand, one row for each machine a folder is on, and a Git
+ * Worktrees group once Git answers.
  */
 export function projectNewWorkspaceMenu({
 	createWorkspace,
+	machineMarks,
 	messages,
 	project,
 	worktrees,
 }: ProjectNewWorkspaceMenuOptions): WorkbenchActionMenuEntry {
 	const names = project.folders.map(({ path }) => asciiLowerCase(folderName(path)));
 	const folderRows = project.folders.map(
-		({ machine, path }, index): WorkbenchActionMenuCommand => ({
-			icon: 'folder',
-			id: `folder-${index}`,
-			kind: 'command',
-			// A shared folder name is ambiguous, so those rows show their whole path.
-			label: names.filter((name) => name === names[index]).length > 1 ? path : folderName(path),
-			// A folder is a place on one machine, so the Workspace opens on the machine it is on.
-			onSelect: () =>
-				createWorkspace(
-					machine === undefined
-						? { path, projectId: project.id }
-						: { machine, path, projectId: project.id },
-				),
-		}),
+		({ machine, path, workspaceId }, index): WorkbenchActionMenuCommand => {
+			// A folder name shared on one machine is ambiguous, so those rows show their whole path;
+			// on different machines the machine mark tells them apart.
+			const shared =
+				project.folders.filter(
+					(other, otherIndex) => other.machine === machine && names[otherIndex] === names[index],
+				).length > 1;
+			const name = shared ? path : folderName(path);
+			// A folder on another machine names it, as the Workspace that stands there does.
+			const mark = machine === undefined ? undefined : machineMarks?.workspaces[workspaceId];
+			return {
+				icon: 'folder',
+				id: `folder-${index}`,
+				kind: 'command',
+				label: mark === undefined ? name : `${name} @${mark.name}`,
+				// A folder is a place on one machine, so the Workspace opens on the machine it is on.
+				onSelect: () =>
+					createWorkspace(
+						machine === undefined
+							? { path, projectId: project.id }
+							: { machine, path, projectId: project.id },
+					),
+			};
+		},
 	);
 	const leadingRows: WorkbenchActionMenuCommand[] = [
 		{
