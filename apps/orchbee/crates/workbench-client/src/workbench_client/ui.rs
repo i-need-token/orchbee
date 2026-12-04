@@ -2786,13 +2786,18 @@ impl WorkbenchClientUi {
         if self.retired_membership_attempt_active() {
             return;
         }
+        let now = self.clock.now();
         let Some(state) = self.state.as_mut() else {
             return;
         };
         if state.phase_kind() == ClientPhaseKind::Starting || state.close_status_only() {
             return;
         }
-        let Some((anchor, targets, deadlines)) = state.reconcile_targets(self.clock.now()) else {
+        if let Err(failure) = state.retry_refused_panes(now) {
+            self.retire(failure);
+            return;
+        }
+        let Some((anchor, targets, deadlines)) = state.reconcile_targets(now) else {
             return;
         };
         match mailbox.try_enqueue_reconcile(anchor, targets, deadlines) {

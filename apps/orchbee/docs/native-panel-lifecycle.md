@@ -164,6 +164,13 @@ same-Tab focus move is local and never departs or re-mints a record. A Panel the
 closing is hidden from the observed set but is not vanished: its record departs only with the
 publication that removes the leaf.
 
+Reconcile attaches each record of the selected Tab that holds no viewer, except the focus, which its
+selection attaches, and a definite refusal is not tried again on an ordinary tick. One refusal is
+expected: the Server publishes a Panel before its terminal can take a viewer and refuses an attach
+until then, as when another program splits a Panel into the shown Tab. A sibling the Server refused
+is therefore attached again after 0.3, 1 and then 3 seconds, and after that stays refused until a
+new selection of its Tab mints its record again.
+
 Mailbox admission partitions by command scope: input admits only while its pane is the logical
 focus at enqueue time; resize and polls admit every exact non-departing incarnation of the
 desired set. Every same-Tab focus move republishes the focus pane, including the move a close

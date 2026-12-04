@@ -299,6 +299,54 @@ fn user_refresh_preserves_definite_faults_and_departing_viewer_ownership() {
     assert!(state.invariant_holds());
 }
 
+/// The Server publishes a Panel before its terminal can take a viewer and refuses an attach until
+/// then, so a refused sibling is attached again after each pause, a bounded number of times.
+#[test]
+fn a_refused_sibling_attaches_again_after_each_pause() {
+    let mut now = Instant::now();
+    let mut state = split_ready();
+    let leaves: Vec<_> = state
+        .tab(0)
+        .unwrap()
+        .leaf_panel_ids()
+        .into_iter()
+        .enumerate()
+        .map(|(index, panel)| (panel, index, geometry(80)))
+        .collect();
+    assert!(state.sync_pane_set(&leaves, now));
+    let peer = state.pane_by_panel(&leaves[1].0).unwrap().pane_ref();
+    let attaches_peer = |state: &mut WorkbenchClientState, at: Instant| {
+        state.retry_refused_panes(at).unwrap();
+        state
+            .reconcile_targets(at)
+            .is_some_and(|(_, targets, _)| targets.iter().any(|target| target.pane_ref() == &peer))
+    };
+    assert!(attaches_peer(&mut state, now));
+    for pause in [
+        Duration::from_millis(300),
+        Duration::from_secs(1),
+        Duration::from_secs(3),
+    ] {
+        assert!(state.settle_pane_fault(&peer, PaneFault::AttachRejected));
+        assert!(!attaches_peer(&mut state, now));
+        assert!(!attaches_peer(
+            &mut state,
+            now + pause - Duration::from_millis(1)
+        ));
+        now += pause;
+        assert!(attaches_peer(&mut state, now));
+        assert!(state.invariant_holds());
+    }
+    assert!(state.settle_pane_fault(&peer, PaneFault::AttachRejected));
+    assert!(!attaches_peer(&mut state, now));
+    assert!(!attaches_peer(&mut state, now + OPERATION_TOTAL));
+    assert_eq!(
+        state.pane_record(peer.pane()).unwrap().fault,
+        Some(PaneFault::AttachRejected)
+    );
+    assert!(state.invariant_holds());
+}
+
 fn split_two_tab_baseline() -> Snapshot {
     let mut baseline = snapshot(2, 1, None);
     baseline.terminal_contexts[0].tabs[0].root = PanelNode::Split {

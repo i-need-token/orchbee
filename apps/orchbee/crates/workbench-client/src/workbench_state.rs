@@ -237,7 +237,8 @@ impl PollKey {
 /// incarnation for the pane.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum PaneFault {
-    /// The workbench refused the attach (binding gone, terminal retired).
+    /// The workbench refused the attach: the binding is gone, or its terminal cannot take a
+    /// viewer, as while one it published is still being created.
     AttachRejected,
     /// The attach carrier failed or was unavailable before a viewer existed.
     AttachUnavailable,
@@ -349,7 +350,24 @@ pub(crate) struct PaneRecord {
     departing: bool,
     last_admitted_geometry: Option<Geometry>,
     fault: Option<PaneFault>,
+    refusal: RefusalRetry,
 }
+
+/// The automatic attaches of a sibling the Server refused, spent per incarnation. The Server
+/// publishes a Panel before its terminal can take a viewer and refuses an attach until then.
+#[derive(Clone, Copy, Debug, Default)]
+struct RefusalRetry {
+    spent: usize,
+    /// When the next attach is due, set once the refusal is seen.
+    due: Option<Instant>,
+}
+
+/// The pause before each automatic attach of a refused sibling; their count bounds the attaches.
+const REFUSED_ATTACH_PAUSES: [Duration; 3] = [
+    Duration::from_millis(300),
+    Duration::from_secs(1),
+    Duration::from_secs(3),
+];
 
 /// The viewer this Client holds for one pane incarnation. It exists from the
 /// canonical `Attached` proof until a disposal path or a viewer loss drops it.
@@ -461,6 +479,7 @@ impl PaneRecord {
             departing: false,
             last_admitted_geometry: None,
             fault: None,
+            refusal: RefusalRetry::default(),
         }
     }
 
@@ -482,9 +501,10 @@ impl PaneRecord {
 
     /// Whether reconcile may still try to attach this pane: definite attach
     /// failures, a known lost viewer, dead-episode parks and a stopped
-    /// terminal do not become pending work again on an ordinary tick. A live
-    /// read-only viewer stays in the target set; losing control is not losing
-    /// the attachment.
+    /// terminal do not become pending work again on an ordinary tick; a
+    /// refused sibling returns only through its bounded automatic attaches.
+    /// A live read-only viewer stays in the target set; losing control is not
+    /// losing the attachment.
     pub(crate) const fn retryable(&self) -> bool {
         !matches!(
             self.fault,
@@ -2053,6 +2073,49 @@ impl WorkbenchClientState {
         Some((anchor, targets, deadlines))
     }
 
+    /// Returns each sibling the Server refused to reconcile once its pause has passed: the Server
+    /// publishes a Panel before its terminal can take a viewer and refuses an attach until then.
+    /// One incarnation gets an attach after each of [`REFUSED_ATTACH_PAUSES`] and then stays
+    /// refused until a new selection mints its record again. A return opens the next reconcile
+    /// episode when none is live. The focus is retried by its own selection, never here.
+    pub(crate) fn retry_refused_panes(&mut self, now: Instant) -> Result<(), CarrierFailure> {
+        let Some(desired) = self.desired.clone() else {
+            return Ok(());
+        };
+        let mut returned = false;
+        for record in &mut self.panes {
+            if record.key.anchor() != desired.anchor()
+                || record.key == desired
+                || record.departing
+                || record.attached()
+                || !record.attachable()
+                || record.fault != Some(PaneFault::AttachRejected)
+            {
+                continue;
+            }
+            let Some(pause) = REFUSED_ATTACH_PAUSES.get(record.refusal.spent) else {
+                continue;
+            };
+            if now >= *record.refusal.due.get_or_insert(now + *pause) {
+                record.fault = None;
+                record.refusal = RefusalRetry {
+                    spent: record.refusal.spent + 1,
+                    due: None,
+                };
+                returned = true;
+            }
+        }
+        if returned
+            && self
+                .reconcile_deadlines
+                .is_none_or(|deadlines| deadlines.total() <= now)
+        {
+            self.reconcile_deadlines =
+                Some(OperationDeadlines::from_sample(now).ok_or(CarrierFailure::Deadline)?);
+        }
+        Ok(())
+    }
+
     /// Marks each pane of the selection whose terminal a machine stopped for good: nothing runs
     /// there to attach to, so the record leaves reconcile, and a focus parked on one is selected
     /// without attachment. A record still holding its viewer is marked once its loss settles; a
@@ -2745,6 +2808,7 @@ impl WorkbenchClientState {
         };
         record.attachment = Some(AttachedPane::installed());
         record.fault = None;
+        record.refusal.due = None;
         true
     }
 
