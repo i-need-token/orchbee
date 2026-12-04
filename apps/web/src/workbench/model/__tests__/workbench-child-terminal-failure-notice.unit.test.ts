@@ -12,7 +12,10 @@ import {
 	snapshotPresentation,
 	snapshotTab,
 } from '../../../__tests__/server-workbench-snapshot';
-import { readWorkbenchCloseSubject, workbenchCloseResultNotice } from '../workbench-authority-notice';
+import {
+	readWorkbenchCloseSubject,
+	workbenchCloseResultNotice,
+} from '../workbench-authority-notice';
 
 describe('closing one child terminal', () => {
 	const child = { kind: 'child', label: 'Build' } as const;

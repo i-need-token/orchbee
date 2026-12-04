@@ -240,9 +240,7 @@ export function WorkbenchPanelBottomBar({
 					</Tooltip>
 				)}
 			</div>
-			{creation === undefined ? null : (
-				<WorkbenchChildTerminalButton creation={creation} />
-			)}
+			{creation === undefined ? null : <WorkbenchChildTerminalButton creation={creation} />}
 		</div>
 	);
 }
