@@ -687,9 +687,6 @@ impl WorkbenchClientState {
                 PanelIntent::CloseIfIdle
             }
             PanelRequestKind::CreateChild => {
-                if !panel.can_add_child() {
-                    return None;
-                }
                 let source = self.selected_presentation(panel).presentation_id();
                 // The new child opens in the drawer over the main terminal, so it starts at the
                 // drawer's size: the pane's own while it already shows a child there.

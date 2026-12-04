@@ -59,8 +59,7 @@ function markedTitle(terminal: BottomBarTerminal): string {
  * closes one child terminal, an item's close button closes it, asking first when it runs something;
  * as in a Tab strip, every item wide enough shows it, and the selected item keeps it longest. The
  * items share the bar's width and never scroll, as `layoutPanelBottomBar` lays them out. + starts a
- * child terminal with the default launch profile and ⌄ after it offers the New Tab menu's choices;
- * both are unavailable once the Panel holds sixteen.
+ * child terminal with the default launch profile and ⌄ after it offers the New Tab menu's choices.
  */
 export function WorkbenchPanelBottomBar({
 	panel,
@@ -242,7 +241,7 @@ export function WorkbenchPanelBottomBar({
 				)}
 			</div>
 			{creation === undefined ? null : (
-				<WorkbenchChildTerminalButton count={panel.childPresentations.length} creation={creation} />
+				<WorkbenchChildTerminalButton creation={creation} />
 			)}
 		</div>
 	);

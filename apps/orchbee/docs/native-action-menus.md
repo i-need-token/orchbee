@@ -45,8 +45,7 @@ Panel menus do. **New child terminal** starts a child terminal with the default 
 **Start in new child terminal ▸** lists the saved Launch Profiles and available Agents in the same
 order as the New Tab menu, under a search field. The second row is omitted where it would list the
 default alone, such as on another machine than this computer, which starts its System shell alone.
-An Agent starts as the new shell's first command. At sixteen children both rows show a full-Panel
-reason. The global Actions menu holds the same group, and also offers **Child terminals ▸** for a
+An Agent starts as the new shell's first command. The global Actions menu holds the same group, and also offers **Child terminals ▸** for a
 Panel with children: it lists the child terminals, where choosing the shown one returns to the main
 terminal, then the same group and, while a child is shown, **Close child terminal…**. Its Panel
 group holds **Select next child terminal** and **Select previous child terminal** (`Ctrl+b )` and

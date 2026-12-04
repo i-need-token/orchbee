@@ -140,6 +140,11 @@ pub const PROJECT_IDENTITY: &str = "project-identity";
 /// A child creation may name its first Agent and a Panel close may name just one child.
 pub const CHILD_TERMINAL_ACTIONS: &str = "child-terminal-actions";
 
+/// The `client-server` capability of a Client that reads a Panel holding any number of child
+/// terminals. A Client without it, such as 0.1.0-beta.27, refuses a Panel that holds more than 16,
+/// so a Server shows it only the first 16 of each Panel's child terminals.
+pub const UNBOUNDED_CHILD_TERMINALS: &str = "unbounded-child-terminals";
+
 /// The `client-server` capability of a Client that copes with its Server being replaced, by coming
 /// back on its own or by ending with its lost-connection outcome. A Server restart waits while a
 /// connected Client lacks it, and a held Server refuses such a Client's connection as stopping, so
@@ -292,6 +297,7 @@ impl ConnectionKind {
                 TERMINAL_RUNTIME,
                 TERMINAL_RUNTIME_MACHINES,
                 TERMINAL_RUNTIME_STOPS,
+                UNBOUNDED_CHILD_TERMINALS,
                 UPDATE_CHECK,
                 UPDATE_PHASES,
                 WORKSPACE_IDLE,
@@ -342,6 +348,7 @@ impl ConnectionKind {
                 TERMINAL_RUNTIME,
                 TERMINAL_RUNTIME_MACHINES,
                 TERMINAL_RUNTIME_STOPS,
+                UNBOUNDED_CHILD_TERMINALS,
                 UPDATE_CHECK,
                 UPDATE_PHASES,
                 WORKSPACE_IDLE,

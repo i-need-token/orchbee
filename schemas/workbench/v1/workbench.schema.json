@@ -325,7 +325,6 @@
 			"properties": {
 				"childPresentations": {
 					"type": "array",
-					"maxItems": 16,
 					"items": {
 						"$ref": "#/$defs/presentation"
 					}

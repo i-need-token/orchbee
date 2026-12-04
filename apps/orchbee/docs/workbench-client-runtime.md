@@ -1329,7 +1329,7 @@ only derives labels. No group metadata change alone starts or disposes a termina
 
 ## Child Presentation navigation
 
-A Panel remains one layout leaf and retains primary-first Presentation order, with at most sixteen
+A Panel remains one layout leaf and retains primary-first Presentation order, with any number of
 children. Presentation and bound Terminal identities are unique across the context; sharing their
 own Panel is valid. Retained Presentation identities preserve Panel, label and binding, while the
 existing Workspace primary replacement rule stays separate from child addition/removal. Exact

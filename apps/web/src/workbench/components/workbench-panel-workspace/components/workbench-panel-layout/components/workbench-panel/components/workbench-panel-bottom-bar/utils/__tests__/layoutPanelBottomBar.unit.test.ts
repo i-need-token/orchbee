@@ -7,7 +7,7 @@ import {
 } from '../layoutPanelBottomBar';
 
 const WIDTHS = Array.from({ length: 141 }, (_, step) => step * 10);
-const COUNTS = [1, 2, 4, 8, 16];
+const COUNTS = [1, 2, 4, 8, 16, 40];
 const ADD_CONTROLS: readonly PanelBottomBarAddControl[] = ['none', 'button', 'split'];
 
 interface BarCase {
@@ -19,8 +19,8 @@ interface BarCase {
 }
 
 /**
- * Every bar from one to sixteen items, with none shown and each item shown in turn, from no width to
- * a wide one.
+ * Bars from one to forty items, with none shown and the first, second and last shown, from no width
+ * to a wide one.
  */
 const CASES: readonly BarCase[] = COUNTS.flatMap((count) =>
 	[null, ...new Set([0, 1, count - 1].filter((position) => position < count))].flatMap((shown) =>

@@ -62,8 +62,6 @@ export interface PanelWorkspaceMessages {
 	readonly newChildTerminal: string;
 	/** The row after it that opens every launch profile and Agent to start one in a child terminal. */
 	readonly startInNewChildTerminal: string;
-	/** Why a Panel with sixteen child terminals takes no more. */
-	readonly panelFull: string;
 	/** The bottom bar's +N item and what it is named. */
 	readonly overflow: (count: number) => string;
 	readonly overflowLabel: (count: number) => string;

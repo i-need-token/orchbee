@@ -135,7 +135,6 @@ function renderPanel(
 			newChildTerminal: 'New child terminal',
 			overflow: (count) => `+${count}`,
 			overflowLabel: (count) => `${count} more child terminals`,
-			panelFull: 'This Panel holds 16 child terminals.',
 			startInNewChildTerminal: 'Start in new child terminal',
 			unread: 'Unread',
 			splitBelow: 'Split below',

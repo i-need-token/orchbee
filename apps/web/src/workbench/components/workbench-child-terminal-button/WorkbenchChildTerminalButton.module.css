@@ -45,14 +45,14 @@
 	border-end-start-radius: 0;
 }
 
-.add:hover:not([aria-disabled]),
-.menu:hover:not([aria-disabled]) {
+.add:hover,
+.menu:hover {
 	background-color: var(--ob-sys-color-surface-hovered);
 	color: var(--ob-sys-color-icon-hover);
 }
 
-.add:active:not([aria-disabled]),
-.menu:active:not([aria-disabled]),
+.add:active,
+.menu:active,
 .menu[data-popup-open] {
 	background-color: var(--ob-sys-color-surface-pressed);
 	color: var(--ob-sys-color-icon-primary);
@@ -62,9 +62,4 @@
 .menu:focus-visible {
 	outline: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-focus);
 	outline-offset: calc(var(--ob-ref-border-width-strong) * -1);
-}
-
-.add[aria-disabled],
-.menu[aria-disabled] {
-	color: var(--ob-sys-color-text-disabled);
 }

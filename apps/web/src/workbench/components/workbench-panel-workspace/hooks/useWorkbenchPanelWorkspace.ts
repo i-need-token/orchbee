@@ -222,7 +222,6 @@ export function useWorkbenchPanelWorkspace({
 				intl.formatMessage(workbenchMessages.panelChildTerminalsOverflow, { count }),
 			overflowLabel: (count) =>
 				intl.formatMessage(workbenchMessages.panelChildTerminalsOverflowLabel, { count }),
-			panelFull: intl.formatMessage(workbenchMessages.panelChildTerminalsFull),
 			restore: intl.formatMessage(workbenchMessages.panelMenuRestore),
 			startInNewChildTerminal: intl.formatMessage(workbenchMessages.panelStartInNewChildTerminal),
 			unread: intl.formatMessage(agentObservationMessages.statusUnread),

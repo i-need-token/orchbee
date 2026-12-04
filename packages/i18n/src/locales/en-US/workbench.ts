@@ -545,15 +545,12 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.actions.newChildTerminal': 'New child terminal',
 	'workbench.panels.actions.newChildTerminalMenu': 'New child terminal menu',
 	'workbench.panels.actions.startInNewChildTerminal': 'Start in new child terminal',
-	'workbench.panels.childTerminals.full': 'This Panel is full',
 	'workbench.panels.childTerminals.close': 'Close {name}',
 	'workbench.panels.childTerminals.collapse': 'Collapse',
 	'workbench.panels.childTerminals.closeTitle': 'Close child terminal {name}?',
 	'workbench.panels.childTerminals.closeBusy':
 		"Another terminal in this Panel is still closing. Close {name} again once it's done.",
 	'workbench.panels.childTerminals.notCreated': "Couldn't create the child terminal.",
-	'workbench.panels.childTerminals.notCreatedFull':
-		"Couldn't create the child terminal. This Panel already holds 16 child terminals.",
 	'workbench.panels.childTerminals.notClosed': "Couldn't close the child terminal.",
 	'workbench.panels.childTerminals.overflow': '+{count}',
 	'workbench.panels.childTerminals.overflowLabel':

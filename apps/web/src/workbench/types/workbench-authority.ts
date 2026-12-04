@@ -405,10 +405,7 @@ export interface WorkbenchAuthority {
 		context: WorkbenchAuthorityContext,
 		creation: WorkbenchAuthorityCreation,
 	): Promise<ActionResult<WorkbenchProjectCreationReceipt>>;
-	/**
-	 * Settles `blocked` with `panel-full` when the Panel already holds every child terminal it can.
-	 * A completed creation without a receipt exists, but this Client can no longer read it.
-	 */
+	/** A completed creation without a receipt exists, but this Client can no longer read it. */
 	createChildTerminal(
 		context: WorkbenchAuthorityContext,
 		creation: WorkbenchAuthorityChildTerminalCreation,

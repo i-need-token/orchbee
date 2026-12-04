@@ -363,22 +363,6 @@ export function workbenchNamedFailureNotice(
 }
 
 /**
- * What creating a child terminal says when it did not apply. A Panel that already holds sixteen child
- * terminals, by the local check or the Server's own refusal, says so, since closing one is the way on.
- */
-export function workbenchChildTerminalFailureNotice(
-	result: ActionResult<unknown>,
-): WorkbenchAuthorityNotice | null {
-	if (
-		result.kind === 'blocked' &&
-		(result.code === 'panel-full' || result.code === 'resource-limit')
-	) {
-		return { descriptor: workbenchMessages.childTerminalNotCreatedFull, lifetime: 'until-press' };
-	}
-	return workbenchNamedFailureNotice(result, workbenchMessages.childTerminalNotCreated);
-}
-
-/**
  * What a Change machine says when it did not apply, as the TUI says it. A terminal's change that asks
  * first says nothing, since its question shows; one whose machine is not connected says how to
  * connect it, as the CLI does, and one the Session has no room for says so.

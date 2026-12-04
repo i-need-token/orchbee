@@ -290,15 +290,6 @@ fn action_availability(
                 .and_then(|index| state.cache().tabs()[index].panel_by_id(pane.pane().panel()))
                 .is_none_or(|panel| state.listed_members(panel).len() < 2),
             MenuAction::ChildTerminalChoices if !facts.child_choices => true,
-            MenuAction::ChildTerminalCreation | MenuAction::ChildTerminalChoices
-                if state
-                    .cache()
-                    .tab_index(pane.anchor().tab_id())
-                    .and_then(|index| state.cache().tabs()[index].panel_by_id(pane.pane().panel()))
-                    .is_some_and(|panel| !panel.can_add_child()) =>
-            {
-                return ActionAvailability::Disabled(MenuUnavailable::PanelFull);
-            }
             MenuAction::Takeover => !state.pane_facts().any(|(record, _, mode)| {
                 record == *pane
                     && matches!(mode, Some(crate::workbench_state::ControllerMode::ReadOnly))
@@ -366,11 +357,6 @@ fn action_availability(
             }
             (MenuAction::ChildTerminalChoices, _) if !facts.child_choices => {
                 return ActionAvailability::Hidden;
-            }
-            (MenuAction::ChildTerminalCreation | MenuAction::ChildTerminalChoices, Some(panel))
-                if !panel.can_add_child() =>
-            {
-                return ActionAvailability::Disabled(MenuUnavailable::PanelFull);
             }
             (
                 MenuAction::ChildTerminalCreation
@@ -835,11 +821,9 @@ impl WorkbenchClientUi {
             if !self.menu_carrier_live() {
                 return false;
             }
-            let Some((_, panel)) = self.resolve_drawn_panel(drawn) else {
-                return false;
-            };
-            if matches!(target, MenuTarget::ChildProfiles(_))
-                && (!panel.can_add_child() || !self.drawn_terminal_focused(drawn))
+            if self.resolve_drawn_panel(drawn).is_none()
+                || (matches!(target, MenuTarget::ChildProfiles(_))
+                    && !self.drawn_terminal_focused(drawn))
             {
                 return false;
             }

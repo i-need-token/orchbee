@@ -77,7 +77,7 @@ contains:
 - exactly one Terminal Context for every Workspace, with zero Workspaces and zero Contexts allowed;
 - ordered Tab groups and Tabs;
 - complete binary Panel/Split topology for every Tab;
-- one primary and zero or more child Terminal Presentations per Panel; and
+- one primary and any number of child Terminal Presentations per Panel; and
 - an optional opaque Worker/Terminal binding for a Presentation, with an optional launched program
   and launch failure for that binding.
 
@@ -141,6 +141,12 @@ retain their explicit product order. Pinned Tabs form one leading ungrouped pref
 group's members are contiguous. Every referenced context exists exactly once and every context is
 referenced exactly once. Identity uniqueness, tree depth, node quantity, membership, and reference
 invariants apply to the complete snapshot in addition to JSON Schema validation.
+
+A Panel holds any number of child Presentations, within the encoded projection bound. Bindings
+before 0.1.0-beta.28 refuse a Panel with more than 16, so a Server shows a Client whose
+`client-server` handshake answer lacks `unbounded-child-terminals` each Panel with only its first
+16 children, in snapshots and in the Terminal Contexts a delta upserts. The later children keep
+running and show in every Client that lists the capability.
 
 ### Workspace display order
 
@@ -508,7 +514,6 @@ replay immutability, authorization, state transitions or eventual cleanup.
 | Terminal Contexts         | 1,024 per snapshot                  |
 | Tab groups                | 64 per Terminal Context             |
 | Tabs                      | 256 per Terminal Context            |
-| Child Presentations       | 16 per Panel                        |
 | Panel/Split depth         | 16 nodes from a Tab root            |
 | Panel/Split nodes         | 4,096 per Terminal Context          |
 | Delta changes             | 1,024 per delta                     |

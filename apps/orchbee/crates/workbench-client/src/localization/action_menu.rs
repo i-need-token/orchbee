@@ -48,7 +48,6 @@ pub(crate) enum MenuUnavailable {
     TerminalDisconnected,
     ProjectWorkspaceRequired,
     OperationBusy,
-    PanelFull,
     PointerReleased,
     NoMatchingTabs,
     WorktreeChecking,
@@ -179,8 +178,6 @@ impl Locale {
     /// has words; every other unavailable row is simply grey.
     pub(crate) const fn menu_unavailable(self, reason: MenuUnavailable) -> Option<&'static str> {
         Some(match (self, reason) {
-            (Self::EnUs, MenuUnavailable::PanelFull) => "This Panel is full",
-            (Self::ZhCn, MenuUnavailable::PanelFull) => "此面板已满",
             (Self::EnUs, MenuUnavailable::TerminalDisconnected) => "Terminal disconnected",
             (Self::ZhCn, MenuUnavailable::TerminalDisconnected) => "终端已断开",
             (Self::EnUs, MenuUnavailable::NotGitRepository) => "Not in a Git repository",

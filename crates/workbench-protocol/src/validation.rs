@@ -32,7 +32,6 @@ pub const MAXIMUM_WORKSPACES_PER_PROJECT: usize = 256;
 pub const MAXIMUM_TERMINAL_CONTEXTS: usize = 1024;
 pub const MAXIMUM_TAB_GROUPS_PER_CONTEXT: usize = 64;
 pub const MAXIMUM_TABS_PER_CONTEXT: usize = 256;
-pub const MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL: usize = 16;
 pub const MAXIMUM_PANEL_NODE_DEPTH: usize = 16;
 pub const MAXIMUM_PANEL_NODES_PER_CONTEXT: usize = 4096;
 pub const MAXIMUM_DELTA_CHANGES: usize = 1024;
@@ -492,9 +491,6 @@ fn validate_panel_node_structure(
             panel_id: _panel_id,
             primary_presentation,
         } => {
-            if child_presentations.len() > MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL {
-                return Err(ValidationError);
-            }
             validate_presentation_structure(primary_presentation)?;
             for presentation in child_presentations {
                 validate_presentation_structure(presentation)?;

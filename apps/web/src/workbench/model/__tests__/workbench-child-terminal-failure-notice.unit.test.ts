@@ -12,21 +12,7 @@ import {
 	snapshotPresentation,
 	snapshotTab,
 } from '../../../__tests__/server-workbench-snapshot';
-import {
-	readWorkbenchCloseSubject,
-	workbenchChildTerminalFailureNotice,
-	workbenchCloseResultNotice,
-} from '../workbench-authority-notice';
-
-describe('workbenchChildTerminalFailureNotice', () => {
-	it('says the Panel is full for the local check and for the Server refusal', () => {
-		for (const code of ['panel-full', 'resource-limit']) {
-			expect(workbenchChildTerminalFailureNotice({ code, kind: 'blocked' })).toMatchObject({
-				descriptor: workbenchMessages.childTerminalNotCreatedFull,
-			});
-		}
-	});
-});
+import { readWorkbenchCloseSubject, workbenchCloseResultNotice } from '../workbench-authority-notice';
 
 describe('closing one child terminal', () => {
 	const child = { kind: 'child', label: 'Build' } as const;

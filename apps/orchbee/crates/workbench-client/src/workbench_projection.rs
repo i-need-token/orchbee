@@ -1377,11 +1377,6 @@ fn project_panel_tree(
             panel_id,
             primary_presentation,
         } => {
-            if child_presentations.len()
-                > orchbee_workbench_protocol::MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL
-            {
-                return Err(ClientProjectionError);
-            }
             let panel_index = panels.len();
             panels.push(ClientPanel {
                 panel_id: panel_id.clone(),

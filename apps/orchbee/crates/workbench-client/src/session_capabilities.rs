@@ -9,7 +9,7 @@ use orchbee_connection_handshake::{
     FILES_HISTORY, FILES_SEARCH, MACHINE_DISCONNECTED, MACHINE_PLACEMENT, MACHINE_RELEASE,
     PROJECT_IDENTITY, PROMPT_GATED_INPUT, RECONNECT, STREAM_OUTCOME_UNKNOWN,
     TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
-    UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_IDLE,
+    UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_IDLE,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -85,6 +85,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // The Server reads it itself: without it, the terminal runtime names no Presentation whose
     // terminal a machine stopped.
     (TERMINAL_RUNTIME_STOPS, &[]),
+    // The Server reads it itself: without it, each Panel shows only its first 16 child terminals.
+    // A Session without it holds no more, refusing a child terminal past them as not applied.
+    (UNBOUNDED_CHILD_TERMINALS, &[]),
     (UPDATE_CHECK, &[SessionAction::CheckForUpdates]),
     // About's check reads it itself: without it, a run shows Checking until it ends and a failure
     // names no phase.

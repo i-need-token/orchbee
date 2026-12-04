@@ -4,11 +4,10 @@ use super::{
     split_ids,
 };
 use orchbee_workbench_protocol::{
-    MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL, MAXIMUM_PANEL_NODES_PER_CONTEXT, PanelNode,
-    Presentation, PresentationBinding, PresentationLaunchProgram, TerminalContext,
-    TerminalPresentationId, WorkbenchAction, WorkbenchPanelId, WorkbenchPanelSlotId,
-    WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget, WorkbenchPlacement,
-    WorkbenchRejectionReason, WorkbenchSplitId,
+    MAXIMUM_PANEL_NODES_PER_CONTEXT, PanelNode, Presentation, PresentationBinding,
+    PresentationLaunchProgram, TerminalContext, TerminalPresentationId, WorkbenchAction,
+    WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchPanelSplitDirection,
+    WorkbenchPanelTerminalTarget, WorkbenchPlacement, WorkbenchRejectionReason, WorkbenchSplitId,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -114,9 +113,6 @@ impl TerminalPlacement {
                 else {
                     return false;
                 };
-                if child_presentations.len() >= MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL {
-                    return false;
-                }
                 child_presentations.push(Presentation {
                     machine,
                     presentation_id: presentation_id.clone(),
@@ -213,11 +209,6 @@ pub(super) fn prepare(
             target: WorkbenchPanelTerminalTarget::Child { .. },
             ..
         } => {
-            if child_presentations.len() >= MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL {
-                return Err(PlanFailure::Rejected(
-                    WorkbenchRejectionReason::ResourceLimit,
-                ));
-            }
             let last_identity = allocate(last_identity, 1)?;
             Ok(PreparedPlacement {
                 placement: TerminalPlacement::Child,

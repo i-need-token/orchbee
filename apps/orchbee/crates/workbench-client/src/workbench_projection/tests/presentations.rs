@@ -71,11 +71,11 @@ fn children_preserve_one_layout_leaf_and_complete_ordered_payload() {
 }
 
 #[test]
-fn child_binding_identity_cannot_be_duplicated_rebound_or_silently_filtered() {
+fn child_binding_identity_cannot_be_duplicated_or_rebound() {
     let mut source = snapshot(2, 1);
     children(&mut source).push(child(9000));
     let projection = project_preferred_workspace(&source).unwrap();
-    for case in 0..6 {
+    for case in 0..5 {
         let mut next = source.clone();
         next.revision = WorkbenchRevision::new(2);
         match case {
@@ -86,10 +86,6 @@ fn child_binding_identity_cannot_be_duplicated_rebound_or_silently_filtered() {
             1 => children(&mut next)[0].binding = None,
             2 => children(&mut next)[0].binding.as_mut().unwrap().terminal_id = terminal_id(9999),
             3 => children(&mut next)[0].label = "changed identity label".into(),
-            4 => {
-                children(&mut next).clear();
-                children(&mut next).extend((0..17).map(|n| child(9000 + n * 10)));
-            }
             _ => {
                 children(&mut next)[0].presentation_id =
                     projection.tabs()[1].presentation_id().clone()

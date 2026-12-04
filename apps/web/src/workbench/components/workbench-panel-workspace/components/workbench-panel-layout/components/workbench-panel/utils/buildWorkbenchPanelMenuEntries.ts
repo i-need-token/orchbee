@@ -1,8 +1,6 @@
 import type { ActionInvocationSource } from '@orchbee/actions';
-import { WORKBENCH_MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL } from '@orchbee/workbench-client-protocol';
 
 import { WORKBENCH_ACTION_IDS } from '../../../../../../../actions/workbench-action-ids';
-import { findPanel } from '../../../../../model/panel-workspace-state';
 import type {
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuEntry,
@@ -127,8 +125,7 @@ export function buildWorkbenchPanelMenuEntries({
 /**
  * The New child terminal group, where the New Tab button offers choices: New child terminal starts
  * one with the default launch profile, and where there is more to choose, Start in new child
- * terminal opens every launch profile and Agent under a search field. A full Panel's rows say why
- * it takes none.
+ * terminal opens every launch profile and Agent under a search field.
  */
 function childTerminalEntries(
 	panelId: string,
@@ -137,38 +134,22 @@ function childTerminalEntries(
 ): readonly WorkbenchActionMenuEntry[] {
 	const creation = view.childTerminalCreation(panelId);
 	if (creation === undefined) return [];
-	const panel = view.activeTab === null ? null : findPanel(view.activeTab.root, panelId);
-	const full =
-		(panel?.childPresentations.length ?? 0) >= WORKBENCH_MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL;
-	const unavailable = full ? { detail: view.messages.panelFull, disabled: true } : {};
 	const create: WorkbenchActionMenuCommand = {
-		...unavailable,
 		icon: 'add',
 		id: 'new-child-terminal',
 		kind: 'command',
 		label: view.messages.newChildTerminal,
-		onSelect: () => {
-			if (!full) creation.create(source);
-		},
+		onSelect: () => creation.create(source),
 	};
 	if (creation.catalog === undefined) return [create];
 	return [
 		create,
-		full
-			? {
-					...unavailable,
-					icon: 'agent',
-					id: 'start-in-new-child-terminal',
-					kind: 'command',
-					label: view.messages.startInNewChildTerminal,
-					onSelect: () => undefined,
-				}
-			: {
-					...creation.catalog,
-					icon: 'agent',
-					id: 'start-in-new-child-terminal',
-					kind: 'search-submenu',
-					label: view.messages.startInNewChildTerminal,
-				},
+		{
+			...creation.catalog,
+			icon: 'agent',
+			id: 'start-in-new-child-terminal',
+			kind: 'search-submenu',
+			label: view.messages.startInNewChildTerminal,
+		},
 	];
 }

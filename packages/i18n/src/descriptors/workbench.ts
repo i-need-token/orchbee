@@ -2023,22 +2023,10 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.notClosed'],
 		description: 'Notice after closing one child terminal of a Panel was refused or failed.',
 	},
-	panelChildTerminalsFull: {
-		id: 'workbench.panels.childTerminals.full',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.full'],
-		description:
-			'Why New child terminal is unavailable: the Panel already holds sixteen child terminals.',
-	},
 	childTerminalNotCreated: {
 		id: 'workbench.panels.childTerminals.notCreated',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.notCreated'],
 		description: 'Notice after creating a child terminal was refused or failed.',
-	},
-	childTerminalNotCreatedFull: {
-		id: 'workbench.panels.childTerminals.notCreatedFull',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.notCreatedFull'],
-		description:
-			'Notice after creating a child terminal was refused because the Panel already holds sixteen child terminals.',
 	},
 	panelChildTerminalsOverflow: {
 		id: 'workbench.panels.childTerminals.overflow',

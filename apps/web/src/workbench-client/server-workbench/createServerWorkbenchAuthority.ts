@@ -35,7 +35,6 @@ import {
 	childTerminalCreated,
 	panelTerminalCreateAction,
 	panelTerminalCreated,
-	serverPanelFull,
 } from './server-workbench-panels';
 import { serverProfileLaunch, tabCreateAction, tabsChangeAction } from './server-workbench-tabs';
 import type { ServerLeave } from './ServerLeaving';
@@ -414,8 +413,6 @@ export function createServerWorkbenchAuthority({
 		createChildTerminal: async (context, creation) => {
 			if (creation.agentStart !== undefined && !childTerminalActions)
 				return { kind: 'unsupported' };
-			if (serverPanelFull(creation, session.snapshot))
-				return { code: 'panel-full', kind: 'blocked' };
 			const profileLaunch =
 				creation.profile === undefined
 					? { launch: undefined }

@@ -198,9 +198,8 @@ fn binding_existing_primary_or_child_preserves_identity_and_labels_without_alloc
 }
 
 #[test]
-fn member_creation_rejects_capacity_missing_bound_and_unauthorized_targets_before_effect() {
+fn member_creation_rejects_missing_bound_and_unauthorized_targets_before_effect() {
     for case in [
-        "capacity",
         "missing",
         "bound",
         "navigation-only",
@@ -211,7 +210,6 @@ fn member_creation_rejects_capacity_missing_bound_and_unauthorized_targets_befor
         let mut snapshot = authority.snapshot().clone();
         let PanelNode::Panel {
             primary_presentation,
-            child_presentations,
             ..
         } = &mut snapshot.terminal_contexts[0].tabs[0].root
         else {
@@ -221,15 +219,6 @@ fn member_creation_rejects_capacity_missing_bound_and_unauthorized_targets_befor
             panic!()
         };
         match case {
-            "capacity" => {
-                for index in 0..16 {
-                    let mut member = primary_presentation.clone();
-                    member.presentation_id =
-                        TerminalPresentationId::parse(&identity(1000 + index)).unwrap();
-                    member.binding = None;
-                    child_presentations.push(member);
-                }
-            }
             "missing" => {
                 *target = WorkbenchPanelTerminalTarget::Unbound {
                     presentation_id: TerminalPresentationId::parse(&identity(850)).unwrap(),

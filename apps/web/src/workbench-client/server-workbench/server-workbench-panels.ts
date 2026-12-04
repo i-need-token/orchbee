@@ -6,11 +6,10 @@ import type {
 	WorkbenchAuthorityPanelTerminalReceipt,
 	WorkbenchAuthoritySplitRatioChange,
 } from '../../workbench';
-import {
-	WORKBENCH_MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL,
-	type WorkbenchPanelNode,
-	type WorkbenchSnapshot,
-	type WorkbenchTerminalContext,
+import type {
+	WorkbenchPanelNode,
+	WorkbenchSnapshot,
+	WorkbenchTerminalContext,
 } from '@orchbee/workbench-client-protocol';
 
 import { handOverServerWorkbenchAction } from './handOverServerWorkbenchAction';
@@ -326,20 +325,6 @@ export function panelTerminalCreateAction(
 		tabId,
 		terminalContextId,
 	});
-}
-
-/** Whether the Panel a child creation names already holds every child terminal it can. */
-export function serverPanelFull(
-	{ panelId, tabId, terminalContextId }: WorkbenchAuthorityChildTerminalCreation,
-	snapshot: WorkbenchSnapshot,
-): boolean {
-	const tab = findTab(snapshot, terminalContextId, tabId);
-	const panel =
-		tab === undefined ? undefined : panelsOf(tab.root).find((p) => p.panelId === panelId);
-	return (
-		panel !== undefined &&
-		panel.childPresentations.length >= WORKBENCH_MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL
-	);
 }
 
 /**

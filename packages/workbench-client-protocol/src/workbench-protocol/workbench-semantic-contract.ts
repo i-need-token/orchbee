@@ -15,7 +15,6 @@ const WORKBENCH_MAXIMUM_WORKSPACES_PER_PROJECT = 256;
 const WORKBENCH_MAXIMUM_TERMINAL_CONTEXTS = 1024;
 const WORKBENCH_MAXIMUM_TAB_GROUPS_PER_CONTEXT = 64;
 export const WORKBENCH_MAXIMUM_TABS_PER_CONTEXT = 256;
-export const WORKBENCH_MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL = 16;
 export const WORKBENCH_MAXIMUM_PANEL_NODE_DEPTH = 16;
 export const WORKBENCH_MAXIMUM_PANEL_NODES_PER_CONTEXT = 4096;
 const WORKBENCH_MAXIMUM_DELTA_CHANGES = 1024;
@@ -285,10 +284,7 @@ export const WorkbenchPanelNodeSchema: z.ZodType<WorkbenchPanelNode> = z.lazy(()
 	z.discriminatedUnion('kind', [
 		z
 			.strictObject({
-				childPresentations: z
-					.array(WorkbenchPresentationSchema)
-					.max(WORKBENCH_MAXIMUM_CHILD_PRESENTATIONS_PER_PANEL)
-					.readonly(),
+				childPresentations: z.array(WorkbenchPresentationSchema).readonly(),
 				kind: z.literal('panel'),
 				panelId: WorkbenchPanelIdSchema,
 				primaryPresentation: WorkbenchPresentationSchema,

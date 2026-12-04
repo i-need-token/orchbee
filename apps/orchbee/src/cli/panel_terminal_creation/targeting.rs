@@ -44,9 +44,6 @@ pub(super) fn resolve(
         unreachable!()
     };
     let target = if command.member == Member::Child {
-        if child_presentations.len() >= 16 {
-            return Err(rejected(snapshot, "resource-limit"));
-        }
         WorkbenchPanelTerminalTarget::Child {
             agent_start: None,
             label: command.label.clone().unwrap_or_else(|| {

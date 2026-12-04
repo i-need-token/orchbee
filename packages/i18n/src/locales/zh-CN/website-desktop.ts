@@ -41,7 +41,7 @@ export const zhCNWebsiteDesktopMessages = {
 		'文件栏为工作区的文件夹提供资源管理器、搜索和源代码管理，用法和 VS Code 一样。文件在终端上方打开，可以编辑保存、查看改动、预览 Markdown。',
 	'website.desktop.highlight.childTerminals.title': '子终端',
 	'website.desktop.highlight.childTerminals.body':
-		'给面板加最多 16 个子终端做旁支工作，比如跑开发服务器或另一个 Agent。子终端在主终端上方展开，主终端大小不变；收起后它继续运行。其中的 Agent 也会列在侧边栏里。',
+		'给面板加子终端做旁支工作，比如跑开发服务器或另一个 Agent。子终端在主终端上方展开，主终端大小不变；收起后它继续运行。其中的 Agent 也会列在侧边栏里。',
 	'website.desktop.highlight.machines.title': '在其他电脑上运行',
 	'website.desktop.highlight.machines.body':
 		'在“设置 › 机器”里添加一台能通过 SSH 连上的电脑，再选择工作区、标签页或单个终端在哪里运行；列表会显示每台电脑的空闲资源。连接断开时，那里的终端继续运行。',

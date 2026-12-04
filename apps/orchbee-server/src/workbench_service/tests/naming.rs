@@ -25,6 +25,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         machine_disconnected: true,
         runtime_machines: true,
         runtime_stops: true,
+        unbounded_children: true,
     };
     for (reason, named, older) in [
         (
@@ -126,4 +127,91 @@ fn a_runtime_names_machines_and_stops_only_to_a_client_that_negotiated_them() {
             )
         );
     }
+}
+
+/// A Client whose handshake answer lacks `unbounded-child-terminals`, such as a 0.1.0-beta.27 one,
+/// refuses a Panel holding more than 16 child terminals, so every projection it reads shows each
+/// Panel's first 16 in their order; one that lists it reads every child terminal.
+#[test]
+fn a_panel_shows_more_than_sixteen_children_only_to_a_client_that_negotiated_it() {
+    use orchbee_workbench_protocol::{
+        Delta, DeltaChange, PanelNode, PanelOrientation, PanelSlot, Presentation, Tab,
+        TerminalContext, WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchPublicationDocument,
+        WorkbenchPublicationOutcome, WorkbenchPublicationResult, WorkbenchSplitId, WorkbenchTabId,
+        WorkbenchTerminalContextId,
+    };
+    let id = |n: u32| format!("{n:032x}");
+    let presentation = |n: u32| Presentation {
+        agent_not_resumed: None,
+        agent_start_failure: None,
+        binding: None,
+        custom_label: None,
+        label: n.to_string(),
+        launch_failure: None,
+        launch_program: None,
+        machine: None,
+        presentation_id: TerminalPresentationId::parse(&id(n)).unwrap(),
+    };
+    // Two Panels side by side: one holding 20 child terminals, one holding 3.
+    let panel = |panel: u32, children: std::ops::Range<u32>| PanelNode::Panel {
+        child_presentations: children.map(presentation).collect(),
+        panel_id: WorkbenchPanelId::parse(&id(panel)).unwrap(),
+        primary_presentation: presentation(panel + 1000),
+    };
+    let context = |first: usize, second: usize| TerminalContext {
+        groups: Vec::new(),
+        tabs: vec![Tab {
+            automatic_label: false,
+            group_id: None,
+            label: "Tab".to_owned(),
+            machine: None,
+            pinned: false,
+            root: PanelNode::Split {
+                children: Box::new([
+                    PanelSlot {
+                        node: panel(1, 100..100 + u32::try_from(first).unwrap()),
+                        slot_id: WorkbenchPanelSlotId::parse(&id(3)).unwrap(),
+                    },
+                    PanelSlot {
+                        node: panel(2, 200..200 + u32::try_from(second).unwrap()),
+                        slot_id: WorkbenchPanelSlotId::parse(&id(4)).unwrap(),
+                    },
+                ]),
+                orientation: PanelOrientation::Horizontal,
+                split_id: WorkbenchSplitId::parse(&id(5)).unwrap(),
+                ratio: orchbee_workbench_protocol::WorkbenchSplitRatio::default(),
+            },
+            tab_id: WorkbenchTabId::parse(&id(6)).unwrap(),
+        }],
+        terminal_context_id: WorkbenchTerminalContextId::parse(&id(7)).unwrap(),
+    };
+    let published = |first, second| {
+        WorkbenchExecution::Response(WorkbenchResponse::Publication(WorkbenchPublicationResult {
+            protocol_version: ProtocolVersion,
+            request_id: WorkbenchRequestId::parse(&id(8)).unwrap(),
+            outcome: WorkbenchPublicationOutcome::Published {
+                publications: vec![WorkbenchPublicationDocument::Delta(Delta {
+                    base_revision: WorkbenchRevision::new(1),
+                    changes: vec![DeltaChange::TerminalContextUpserted {
+                        terminal_context: context(first, second),
+                    }],
+                    protocol_version: ProtocolVersion,
+                    revision: WorkbenchRevision::new(2),
+                    session_id: SessionId::parse(&id(9)).unwrap(),
+                })],
+            },
+        }))
+    };
+    let unbounded = Naming {
+        unbounded_children: true,
+        ..Naming::default()
+    };
+    assert_eq!(
+        named_for_client(published(20, 3), unbounded),
+        published(20, 3)
+    );
+    assert_eq!(
+        named_for_client(published(20, 3), Naming::default()),
+        published(16, 3)
+    );
 }

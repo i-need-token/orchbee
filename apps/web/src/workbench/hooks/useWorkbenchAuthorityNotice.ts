@@ -7,7 +7,6 @@ import {
 	isWorkbenchDirectoryRefusalNotice,
 	readWorkbenchCloseSubject,
 	workbenchActionOutcomeNotice,
-	workbenchChildTerminalFailureNotice,
 	workbenchCloseProgressNotice,
 	workbenchCloseResultNotice,
 	workbenchCloseWithdrawnNotice,
@@ -388,7 +387,7 @@ export function useWorkbenchAuthorityNotice(
 			createChildTerminal: async (context, creation) => {
 				setNotice(null);
 				const result = await authority.createChildTerminal(context, creation);
-				setNotice(workbenchChildTerminalFailureNotice(result));
+				setNotice(workbenchNamedFailureNotice(result, workbenchMessages.childTerminalNotCreated));
 				return result;
 			},
 			createPanelTerminal: async (context, creation) => {

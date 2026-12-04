@@ -1474,7 +1474,8 @@ impl Drop for WorkbenchClientConnection<'_> {
 }
 
 /// What a Client can decode only when its handshake answer lists the capability of the same name:
-/// two `unavailable` reasons and a terminal runtime's machines and stops.
+/// two `unavailable` reasons, a terminal runtime's machines and stops, and a Panel's child
+/// terminals past the first 16.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Naming {
     /// `terminal-limit-reached`: the Session already holds its bound of terminals.
@@ -1487,6 +1488,33 @@ pub(crate) struct Naming {
     pub(crate) runtime_machines: bool,
     /// `terminal-runtime-stops`: the Presentations whose terminal a machine stopped.
     pub(crate) runtime_stops: bool,
+    /// `unbounded-child-terminals`: every child terminal of a Panel, however many it holds.
+    pub(crate) unbounded_children: bool,
+}
+
+/// The most child terminals of one Panel that a Client without `unbounded-child-terminals`, such as
+/// 0.1.0-beta.27, decodes: it refuses a projection whose Panel holds more.
+const EARLIER_CLIENT_CHILD_TERMINALS: usize = 16;
+
+/// Leaves each Panel of `context` only the child terminals a Client without
+/// `unbounded-child-terminals` decodes, the first ones in their order.
+fn earlier_client_children(context: &mut orchbee_workbench_protocol::TerminalContext) {
+    fn panels(node: &mut orchbee_workbench_protocol::PanelNode) {
+        match node {
+            orchbee_workbench_protocol::PanelNode::Panel {
+                child_presentations,
+                ..
+            } => child_presentations.truncate(EARLIER_CLIENT_CHILD_TERMINALS),
+            orchbee_workbench_protocol::PanelNode::Split { children, .. } => {
+                for slot in children.iter_mut() {
+                    panels(&mut slot.node);
+                }
+            }
+        }
+    }
+    for tab in &mut context.tabs {
+        panels(&mut tab.root);
+    }
 }
 
 /// The answer a Client reads. One whose handshake answer lacks a reason's capability cannot
@@ -1494,10 +1522,48 @@ pub(crate) struct Naming {
 /// `terminal-limit-reached` and `no-compatible-worker` for `machine-disconnected`. Nothing was
 /// created either way, and no other outcome changes. One without `terminal-runtime-machines` or
 /// `terminal-runtime-stops` would refuse a terminal runtime that names machines or stops, so it
-/// reads the runtime without them.
+/// reads the runtime without them. One without `unbounded-child-terminals` would refuse a
+/// projection whose Panel holds more than 16 child terminals, so it reads each Panel with only its
+/// first 16; a Panel's later children stay running, and they show in every Client that has it.
 fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchExecution {
     use WorkbenchCommandUnavailableReason as Reason;
+    use orchbee_workbench_protocol::{DeltaChange, WorkbenchPublicationDocument};
     match execution {
+        WorkbenchExecution::Response(WorkbenchResponse::Snapshot(mut result))
+            if !named.unbounded_children =>
+        {
+            if let WorkbenchSnapshotOutcome::Available { snapshot } = &mut result.outcome {
+                snapshot
+                    .terminal_contexts
+                    .iter_mut()
+                    .for_each(earlier_client_children);
+            }
+            WorkbenchExecution::Response(WorkbenchResponse::Snapshot(result))
+        }
+        WorkbenchExecution::Response(WorkbenchResponse::Publication(mut result))
+            if !named.unbounded_children =>
+        {
+            if let WorkbenchPublicationOutcome::Published { publications } = &mut result.outcome {
+                for publication in publications {
+                    match publication {
+                        WorkbenchPublicationDocument::Snapshot(snapshot) => snapshot
+                            .terminal_contexts
+                            .iter_mut()
+                            .for_each(earlier_client_children),
+                        WorkbenchPublicationDocument::Delta(delta) => {
+                            for change in &mut delta.changes {
+                                if let DeltaChange::TerminalContextUpserted { terminal_context } =
+                                    change
+                                {
+                                    earlier_client_children(terminal_context);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            WorkbenchExecution::Response(WorkbenchResponse::Publication(result))
+        }
         WorkbenchExecution::Response(WorkbenchResponse::Command(mut result)) => {
             if let WorkbenchCommandOutcome::Unavailable { reason } = &mut result.outcome {
                 *reason = match *reason {
