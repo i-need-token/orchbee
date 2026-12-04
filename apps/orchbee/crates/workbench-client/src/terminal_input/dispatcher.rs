@@ -2787,9 +2787,10 @@ impl InputDispatcher {
         self.pointer.invalidate_map_with_port(port);
     }
 
-    /// A second click soon after the first on the same Agent row is a double-click: on a finished
-    /// Agent it also tells the Session the person saw it finish, as the GUI's double-click does.
-    /// The row still opens the Agent as any click does.
+    /// A second click soon after the first on the same Agent row, or on a simple Workspace's row,
+    /// which stands for its main Agent, is a double-click: on a finished Agent it also tells the
+    /// Session the person saw it finish, as the GUI's double-click does. The row still opens the
+    /// Agent as any click does.
     fn acknowledge_on_double_click(
         &mut self,
         view: &ClientView,
@@ -2800,21 +2801,20 @@ impl InputDispatcher {
         use crate::machine_picker::{Choice, SidebarPart, SidebarTarget};
 
         let previous = self.last_agent_click.take();
-        if drawn.part() != SidebarPart::Primary
-            || !matches!(drawn.target(), SidebarTarget::Agent { .. })
-        {
+        let target = drawn.opened_target();
+        if drawn.part() != SidebarPart::Primary || !matches!(target, SidebarTarget::Agent { .. }) {
             return;
         }
-        let double = previous.is_some_and(|(target, at)| {
-            &target == drawn.target()
+        let double = previous.is_some_and(|(previous, at)| {
+            &previous == target
                 && now.saturating_duration_since(at) <= crate::tui_pointer::DOUBLE_CLICK_INTERVAL
         });
         if !double {
-            self.last_agent_click = Some((drawn.target().clone(), now));
+            self.last_agent_click = Some((target.clone(), now));
             return;
         }
         // Only this computer's Session answers through this Client's connection.
-        if let Some((Choice::Local, agent)) = view.machines.sidebar_agent(drawn.target())
+        if let Some((Choice::Local, agent)) = view.machines.sidebar_agent(target)
             && agent.display_state() == orchbee_workbench_protocol::MetadataState::Done
         {
             port.acknowledge_agent_completion(&agent.target.member, &agent.target.terminal);

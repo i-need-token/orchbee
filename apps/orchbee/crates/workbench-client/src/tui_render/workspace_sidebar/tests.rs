@@ -150,13 +150,11 @@ fn agent_for(target: ClientContextTarget, number: u64) -> crate::machine_agents:
 }
 
 fn expand_context_agents(view: &mut ClientView, target: ClientContextTarget) {
-    let target = SidebarTarget::Context {
-        machine: Choice::Local,
-        target,
-    };
-    if !view.machines.sidebar_context_agents_expanded(&target) {
-        assert!(view.machines.toggle_sidebar_context_agents(&target));
-    }
+    view.machines
+        .unfold_sidebar_agents(&SidebarTarget::Context {
+            machine: Choice::Local,
+            target,
+        });
 }
 fn paint(
     view: &ClientView,
@@ -246,9 +244,7 @@ fn composed_sidebar_has_no_outer_left_padding_and_keeps_nested_rows_and_hits_ali
                 let SidebarTarget::Context { target, .. } = &active else {
                     unreachable!()
                 };
-                let mut agent = crate::machine_agents::test_support::child_of_plain_main(
-                    agent_for(target.clone(), 23),
-                );
+                let mut agent = agent_for(target.clone(), 23);
                 agent.metadata.title = Some(MetadataTokenValue::parse("Input handling").unwrap());
                 let selected = agent.target.clone();
                 view.machines.observe_agents(vec![(
@@ -257,6 +253,7 @@ fn composed_sidebar_has_no_outer_left_padding_and_keeps_nested_rows_and_hits_ali
                         crate::machine_agents::test_support::checkpoint(vec![agent]),
                     ),
                 )]);
+                expand_context_agents(&mut view, target.clone());
                 let focused = view
                     .machines
                     .sidebar_navigation_rows()
@@ -641,8 +638,7 @@ fn compact_sidebar_keeps_current_workspace_and_agent_unclipped() {
             ),
         )]);
         view.machines
-            .observe_focus(Choice::Local, Some(target.clone()), Some(member));
-        expand_context_agents(&mut view, target);
+            .observe_focus(Choice::Local, Some(target), Some(member));
         let (_, hits) = paint(&view, locale, &Theme::terminal_native(), 60, 14);
         assert_eq!((0..14).filter(|y| matches!(hits.hit_target_at(4, *y), Some(HitTarget::MachineWorkspaceRow { selected: actual, .. }) if actual == &selected)).count(), 2);
         assert_eq!(
@@ -1561,7 +1557,8 @@ fn collapsed_rows_keep_focus_disclosure_and_current_context() {
                     if matches!(target, SidebarTarget::Project { .. }) {
                         assert!(view.machines.toggle_sidebar_group(target));
                     } else {
-                        assert!(view.machines.toggle_sidebar_context_agents(target));
+                        // A Workspace with one main row starts folded.
+                        assert!(!view.machines.sidebar_context_agents_expanded(target));
                     }
                     assert!(view.machines.focus_sidebar_target(target));
                     let (buffer, hits) = paint_navigation(&view, locale, &theme, width, 20);
@@ -1755,8 +1752,7 @@ fn shortest_sidebar_keeps_complete_current_context_and_agent_when_both_fit() {
                 ),
             )]);
             view.machines
-                .observe_focus(Choice::Local, Some(target.clone()), Some(member));
-            expand_context_agents(&mut view, target);
+                .observe_focus(Choice::Local, Some(target), Some(member));
             let (rows, hits) = paint(&view, locale, &theme, 60, 12);
             assert_eq!((0..12).filter(|y| matches!(hits.hit_target_at(4,*y), Some(HitTarget::MachineWorkspaceRow { selected: actual, .. }) if actual == &selected)).count(), 2);
             assert_eq!(
@@ -1910,10 +1906,7 @@ fn colored_current_context_and_agent_keep_plain_identity_state_and_unread_cues_i
         else {
             unreachable!()
         };
-        let mut agent = crate::machine_agents::test_support::child_of_plain_main(agent_for(
-            context_target.clone(),
-            23,
-        ));
+        let mut agent = agent_for(context_target.clone(), 23);
         agent.metadata.title = Some(MetadataTokenValue::parse("Input handling").unwrap());
         let member = agent.target.clone();
         for round in crate::machine_agents::test_support::finished_unread_turns(vec![agent]) {

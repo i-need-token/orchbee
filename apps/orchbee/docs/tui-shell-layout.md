@@ -215,7 +215,7 @@ on a Workspace row. Project and Recents labels use regular-weight muted text, qu
 and secondary text on a hover, press, current or related fill; Workspace names use primary text
 and descriptive metadata uses secondary text.
 Each Workspace with Agents folds them away on its own, independent of its siblings, and starts
-expanded. While folded, its second line becomes a status line in place of the configured second
+expanded, except while it has one main row (see [Sidebar Agent discovery](#sidebar-agent-discovery)). While folded, its second line becomes a status line in place of the configured second
 line: the states of its Agents from the complete physical Agent checkpoint, most urgent first
 (Blocked, Error, Done, Working, Idle, Unknown), one cell apart. Every Agent shows: glyphs the line
 cannot hold wrap onto further lines beneath it in the same order, ahead of any configured lines
@@ -460,15 +460,18 @@ main terminal. If that terminal runs no Agent, the terminal mark `>` (`$` in ASC
 stand for it; a Panel's terminal list marks such a terminal the same way. Sub-Agents
 sit one level deeper. The main row's state cell becomes a disclosure on hover or keyboard focus.
 A folded main row shows its sub-Agents' glyphs in urgency order. A folded Workspace gives each
-main a line, with the sub-Agents after a `│` divider. Wrapped glyphs align after the divider.
+main a line, with the sub-Agents after a `│` divider; where no main has sub-Agents, the mains'
+glyphs share one line in canonical order instead. Wrapped glyphs align after the divider.
 This summary reads the complete physical checkpoint, keeping waiting states visible through
 Agent filters. Each glyph opens its exact terminal, and the shown terminal's glyph is underlined when its row
 is folded away. Project and Recents headings fold without summarizing the state of their Workspaces.
 
-When there is one main row, the Workspace takes its place. Its second line names the main
-terminal and any Agent provider, while location or branch text joins the first line. Opening the
-Workspace opens that main terminal. The Workspace's disclosure folds its sub-Agents when it has
-any, and the second line then shows their grouped state glyphs. Loading, unavailable, empty and
+When there is one main row, the Workspace starts folded and takes its place. Its second line names
+the main terminal and any Agent provider, or shows the main's line of grouped state glyphs when it
+has sub-Agents, while location or branch text joins the first line. Opening the Workspace opens
+that main terminal. Unfolded, the Workspace shows its location again and the main row beneath it,
+as with more main rows. A fold or unfold the person chose lasts while the Workspace exists, through
+main rows that come and go. Loading, unavailable, empty and
 no-match placeholders stay in the Agents picker.
 
 Agent, Workspace status-line and Tab state glyphs keep completed turns green after focus or reading; only the
@@ -476,7 +479,8 @@ independent unread marker clears. Accepted terminal text, paste, deletion, compl
 input changes the exact observed completion to a Client-local idle presentation. Focus, hover,
 scrolling, cursor movement, copy and rejected input do not. The observation, outcome and notification
 inputs remain canonical; a newer state or terminal incarnation cannot inherit the edited version.
-A double-click on a Done Agent's sidebar row, two clicks on it within 350 ms, also asks this
+A double-click on a Done Agent's sidebar row, or on a Workspace row that takes its place, two
+clicks on it within 350 ms, also asks this
 computer's Session to acknowledge that exact terminal binding, as the GUI's double-click does; the
 row still opens the Agent, and a Session without that capability is left to typed input.
 Sidebar, Tab and pane-title state glyphs are hexagons echoing the honeycomb mark: color names the
@@ -609,7 +613,7 @@ focus or selection. Menu, Create, right-click and wheel retain their specialized
 
 | State / event                      | Decision and observable result                                                                                                                                                                                                                                                                                                                                        |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Initial disclosure / Agent arrival | Each Context's Agent list starts expanded, including newly observed Agents. Multiple lists remain open together. Explicit collapse persists through filtering, Agent absence and arrival, and Project collapse while the Context still exists.                                                                                                                        |
+| Initial disclosure / Agent arrival | Each Context's Agent list starts expanded, including newly observed Agents, except while it has one main row, when it starts folded. Multiple lists remain open together. An explicit collapse or expansion persists through filtering, Agent absence and arrival, main rows that come and go, and Project collapse while the Context still exists.                   |
 | Context disclosure release         | A matching release toggles only that exact visible Context without activating a terminal or taking keyboard focus. Other lists retain their state. Preserve a manually scrolled viewport, cancel pending wheel geometry and retire the painted hit map and packet tail.                                                                                               |
 | Enter navigation                   | An available Picker enters explicit keyboard ownership, including an empty tree. Retain a valid prior row focus, otherwise reveal the active Context, its visible Project parent or the first row. Entry may precede the first paint.                                                                                                                                 |
 | Arrow / Home / End                 | Move and reveal only the stable keyboard focus among visible rows; do not activate a Context or Agent.                                                                                                                                                                                                                                                                |

@@ -52,6 +52,8 @@ fn sidebar_and_picker_are_independent_agent_read_consumers_and_last_row_prunes_d
     let mut picker = sidebar_picker(1);
     let context = owner(&picker);
     assert!(picker.wants_agents());
+    // The person unfolds the Workspace, whose one main row starts folded.
+    assert!(picker.toggle_sidebar_context_agents(&context));
     assert!(picker.sidebar_context_agents_expanded(&context));
 
     picker.show_agents();
@@ -160,8 +162,6 @@ fn a_folded_workspace_keeps_the_waiting_agent_hidden_by_the_source_filter() {
 #[test]
 fn current_agent_defers_busy_and_noop_to_session_and_hidden_rows_cannot_activate() {
     let mut picker = sidebar_picker(1);
-    let owner = owner(&picker);
-    assert!(picker.sidebar_context_agents_expanded(&owner));
     let selected = picker.agent_rows[0].selection();
     let target = picker.agent_rows[0].agent.as_ref().unwrap().target.clone();
     picker.observe_focus(
@@ -315,8 +315,6 @@ fn unified_window_follows_the_exact_current_agent_before_its_owner_context() {
 #[test]
 fn unavailable_or_disabled_endpoint_never_activates_a_foreign_agent() {
     let mut picker = sidebar_picker(1);
-    let context = owner(&picker);
-    assert!(picker.sidebar_context_agents_expanded(&context));
     let remote = profile(1, "remote", true);
     let choice = Choice::Remote(remote.id.clone());
     picker.replace(std::slice::from_ref(&remote));

@@ -226,7 +226,7 @@ fn view(width: u16, height: u16, count: u64) -> ClientView {
                 _ => None,
             })
             .unwrap();
-        assert!(view.machines.sidebar_context_agents_expanded(&owner));
+        assert!(view.machines.sidebar_context_has_agents(&owner));
     }
     view
 }
@@ -292,6 +292,8 @@ fn filtering_out_the_last_agent_closes_disclosure_and_keeps_global_picker_entry(
             _ => None,
         })
         .unwrap();
+    // A Workspace with one main Agent row starts folded; the person unfolds it.
+    assert!(view.machines.toggle_sidebar_context_agents(&owner));
     assert!(view.machines.sidebar_context_agents_expanded(&owner));
     view.machines.show_agents();
     view.machines

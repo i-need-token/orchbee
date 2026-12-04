@@ -39,13 +39,6 @@ impl<'a> PanelAgents<'a> {
             .map(move |&agent| SidebarRow::Agent { machine, agent })
     }
 
-    pub(super) fn workspace(&self) -> SidebarTarget {
-        SidebarTarget::Context {
-            machine: self.machine.clone(),
-            target: self.representative.target.context.clone(),
-        }
-    }
-
     pub(super) fn key(&self) -> MainKey {
         let agent = self.representative;
         MainKey {

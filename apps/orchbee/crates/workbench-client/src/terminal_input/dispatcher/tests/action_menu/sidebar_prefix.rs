@@ -4,7 +4,8 @@ use super::*;
 #[test]
 fn painted_sidebar_agent_click_and_enter_capture_packet_tail_without_centered_navigator() {
     for pointer in [false, true] {
-        let (mut reference, _) = sidebar_view_with_agent();
+        let (mut reference, owner) = sidebar_view_with_agent();
+        reference.machines.unfold_sidebar_agents(&owner);
         assert!(reference.machines.enter_sidebar_navigation());
         let agent = reference
             .machines
@@ -42,7 +43,8 @@ fn painted_sidebar_agent_click_and_enter_capture_packet_tail_without_centered_na
             b"\r".to_vec()
         };
         for split in 0..input.len() {
-            let (mut view, _) = sidebar_view_with_agent();
+            let (mut view, owner) = sidebar_view_with_agent();
+            view.machines.unfold_sidebar_agents(&owner);
             let mut port = Port::new(MenuAction::Machines);
             let mut dispatcher = InputDispatcher::default();
             dispatcher.set_pointer_capture(&mut view, &mut port, true);

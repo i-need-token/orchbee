@@ -1,4 +1,5 @@
-//! A folded Workspace shows one line per Panel. Its child glyphs wrap under their first cell.
+//! A folded Workspace shows one line per Panel. Its child glyphs wrap under their first cell. Where
+//! no Panel has a child Agent, its main glyphs share one line instead.
 
 use crate::machine_picker::{PanelAgents, SidebarRow, urgency};
 
@@ -18,7 +19,21 @@ pub(super) fn layout<'a>(
         glyphs: Vec::new(),
         dividers: Vec::new(),
     };
-    if width == 0 {
+    if width == 0 || groups.is_empty() {
+        return status;
+    }
+    if include_main && groups.iter().all(|group| group.children.is_empty()) {
+        let mut column = 0;
+        let mut row: u16 = 0;
+        for group in &groups {
+            if column >= width {
+                column = 0;
+                row = row.saturating_add(1);
+            }
+            status.glyphs.push((column, row, group.main()));
+            column = column.saturating_add(2);
+        }
+        status.rows = row.saturating_add(1);
         return status;
     }
     for mut group in groups {

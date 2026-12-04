@@ -398,6 +398,17 @@ impl DrawnSidebarTarget {
         self.target.selection()
     }
 
+    /// What a press on the row opens: a simple Workspace's row stands for its main terminal.
+    pub(crate) fn opened_target(&self) -> &SidebarTarget {
+        self.source
+            .0
+            .rows
+            .iter()
+            .find(|row| row.target == self.target)
+            .and_then(|row| row.simple_main.as_ref())
+            .unwrap_or(&self.target)
+    }
+
     pub(crate) fn status_owner(&self) -> Option<&SidebarTarget> {
         self.source
             .0
@@ -622,11 +633,21 @@ pub(super) struct SidebarNavigation {
     pub(super) reveal_workspace: Option<SidebarTarget>,
     // Folded Project and Recents headings; every group starts expanded.
     collapsed: Vec<SidebarTarget>,
-    // Every Context is expanded by default; retain independent explicit collapse choices.
+    // A Context with one main row starts folded and one with more starts expanded; retain the
+    // explicit choices either way, through main rows that come and go.
     collapsed_agents: Vec<SidebarTarget>,
+    expanded_agents: Vec<SidebarTarget>,
     // A Panel starts folded. Keys follow its primary presentation when the Panel moves.
     expanded_main: Vec<agent_groups::MainKey>,
-    simple_workspaces: Vec<SidebarTarget>,
+}
+
+impl SidebarNavigation {
+    /// Whether a Context's Agent rows show: as last chosen, else folded while it has one main row,
+    /// which the Workspace row then stands for, and shown with more.
+    fn context_unfolded(&self, target: &SidebarTarget, main_rows: usize) -> bool {
+        self.expanded_agents.contains(target)
+            || (!self.collapsed_agents.contains(target) && main_rows != 1)
+    }
 }
 
 impl Row {
@@ -701,24 +722,19 @@ fn append_context<'a>(
     let children = agent_children.get(&context_identity(&row.choice, &context.target));
     entries.push(SidebarRow::Context {
         row,
-        has_agents: children.is_some_and(|children| match children.as_slice() {
-            [main] => !main.children.is_empty(),
-            other => !other.is_empty(),
-        }),
+        has_agents: children.is_some_and(|children| !children.is_empty()),
     });
+    let Some(groups) = children else {
+        return;
+    };
     // A held Workspace moves as its one row; its Agents return when the drag ends.
-    if navigation.collapsed_agents.contains(&target) || held == Some(&target) {
+    if held == Some(&target) || !navigation.context_unfolded(&target, groups.len()) {
         return;
     }
-    if let Some(groups) = children {
-        let simple = groups.len() == 1;
-        for group in groups {
-            if !simple {
-                entries.push(group.main());
-            }
-            if simple || navigation.expanded_main.contains(&group.key()) {
-                entries.extend(group.child_rows());
-            }
+    for group in groups {
+        entries.push(group.main());
+        if navigation.expanded_main.contains(&group.key()) {
+            entries.extend(group.child_rows());
         }
     }
 }
@@ -1028,16 +1044,10 @@ impl Picker {
                 | SidebarTarget::Agent { .. }
                 | SidebarTarget::MainTerminal { .. },
                 SidebarPart::Primary,
-            ) => {
-                let target = live
-                    .0
-                    .rows
-                    .iter()
-                    .find(|row| row.target == drawn.target)
-                    .and_then(|row| row.simple_main.as_ref())
-                    .unwrap_or(&drawn.target);
-                target.selection().map(SidebarActivation::Activate)
-            }
+            ) => drawn
+                .opened_target()
+                .selection()
+                .map(SidebarActivation::Activate),
             (
                 SidebarTarget::Agent { .. } | SidebarTarget::MainTerminal { .. },
                 SidebarPart::Status,
@@ -1082,12 +1092,19 @@ impl Picker {
             SidebarRow::Context {
                 row,
                 has_agents: true,
-            } if !self.sidebar_context_agents_expanded(&target) => agent_groups::group(
-                self.workspace_agents(row)
-                    .into_iter()
-                    .map(|agent| (&row.choice, agent))
-                    .collect(),
-            ),
+            } if !self.sidebar_context_agents_expanded(&target) => {
+                let groups = agent_groups::group(
+                    self.workspace_agents(row)
+                        .into_iter()
+                        .map(|agent| (&row.choice, agent))
+                        .collect(),
+                );
+                // One main row without sub-Agents is named on the Workspace's second line instead.
+                match groups.as_slice() {
+                    [group] if group.children.is_empty() => Vec::new(),
+                    _ => groups,
+                }
+            }
             row if row.is_terminal() && self.sidebar_main_expanded(&target) == Some(false) => {
                 self.main_group(&target).into_iter().collect()
             }
@@ -1136,10 +1153,11 @@ impl Picker {
         self.simple_main(&row.target())
     }
 
+    /// A folded Workspace with one main row stands for that row.
     fn simple_main(&self, target: &SidebarTarget) -> Option<SidebarRow<'_>> {
         let groups = self.workspace_panel_groups(target);
         match groups.as_slice() {
-            [group] => Some(group.main()),
+            [group] if !self.navigation.context_unfolded(target, 1) => Some(group.main()),
             _ => None,
         }
     }
@@ -1162,11 +1180,7 @@ impl Picker {
     }
 
     fn main_group(&self, target: &SidebarTarget) -> Option<PanelAgents<'_>> {
-        let groups = self.panel_groups_for(target.machine(), target.terminal_context()?);
-        if groups.len() < 2 {
-            return None;
-        }
-        groups
+        self.panel_groups_for(target.machine(), target.terminal_context()?)
             .into_iter()
             .find(|group| group.main().target() == *target)
     }
@@ -1207,6 +1221,26 @@ impl Picker {
         self.reconcile_sidebar_navigation();
         self.spaces.reveal();
         true
+    }
+
+    /// Unfolds a Workspace and its main rows, as a person does, so every Agent row under it shows.
+    #[cfg(test)]
+    pub(crate) fn unfold_sidebar_agents(&mut self, owner: &SidebarTarget) {
+        if !self.sidebar_context_agents_expanded(owner) {
+            assert!(self.toggle_sidebar_context_agents(owner));
+        }
+        let folded: Vec<_> = self
+            .sidebar_navigation_rows()
+            .iter()
+            .map(SidebarRow::target)
+            .filter(|target| {
+                self.sidebar_parent(target).as_ref() == Some(owner)
+                    && self.sidebar_main_expanded(target) == Some(false)
+            })
+            .collect();
+        for main in folded {
+            assert!(self.toggle_sidebar_main(&main));
+        }
     }
 
     pub(crate) fn sidebar_current_terminal(&self, target: &SidebarTarget) -> bool {
@@ -1339,14 +1373,12 @@ impl Picker {
         match target {
             SidebarTarget::Agent { machine, target } => {
                 let groups = self.panel_groups_for(machine, &target.context);
-                if groups.len() > 1
-                    && let Some(group) = groups.iter().find(|group| {
-                        group
-                            .children
-                            .iter()
-                            .any(|agent| &agent.target == target.as_ref())
-                    })
-                {
+                if let Some(group) = groups.iter().find(|group| {
+                    group
+                        .children
+                        .iter()
+                        .any(|agent| &agent.target == target.as_ref())
+                }) {
                     return Some(group.main().target());
                 }
                 Some(SidebarTarget::Context {
@@ -1383,6 +1415,7 @@ impl Picker {
         }
         result
     }
+    #[cfg(test)]
     pub(crate) fn sidebar_context_has_agents(&self, target: &SidebarTarget) -> bool {
         let SidebarTarget::Context { machine, target } = target else {
             return false;
@@ -1397,18 +1430,16 @@ impl Picker {
         })
     }
     fn sidebar_context_foldable(&self, target: &SidebarTarget) -> bool {
-        match self.workspace_panel_groups(target).as_slice() {
-            [] => false,
-            [group] => !group.children.is_empty(),
-            _ => true,
-        }
+        !self.workspace_panel_groups(target).is_empty()
     }
 
     pub(crate) fn sidebar_context_agents_expanded(&self, target: &SidebarTarget) -> bool {
         self.sidebar_target_exists(target)
-            && self.sidebar_context_has_agents(target)
-            && !self.navigation.collapsed_agents.contains(target)
             && self.reorder_held.as_ref() != Some(target)
+            && match self.workspace_panel_groups(target).len() {
+                0 => false,
+                main_rows => self.navigation.context_unfolded(target, main_rows),
+            }
     }
     fn sidebar_context_visible(&self, target: &SidebarTarget) -> bool {
         matches!(target, SidebarTarget::Context { .. })
@@ -1495,45 +1526,22 @@ impl Picker {
         // A wheel packet is tied to the row geometry of the frame that published it.
         // Preserve the settled manual position while discarding work from that old tree.
         self.spaces.scroll = None;
-        if let Some(index) = self
+        let unfolded = self
             .navigation
-            .collapsed_agents
-            .iter()
-            .position(|held| held == target)
-        {
-            self.navigation.collapsed_agents.remove(index);
+            .context_unfolded(target, self.workspace_panel_groups(target).len());
+        let navigation = &mut self.navigation;
+        navigation.collapsed_agents.retain(|held| held != target);
+        navigation.expanded_agents.retain(|held| held != target);
+        if unfolded {
+            navigation.collapsed_agents.push(target.clone());
         } else {
-            self.navigation.collapsed_agents.push(target.clone());
+            navigation.expanded_agents.push(target.clone());
         }
         self.reconcile_sidebar_navigation();
         true
     }
-    fn reconcile_main_disclosures(&mut self) {
-        let mut simple = std::mem::take(&mut self.navigation.simple_workspaces);
-        simple.retain(|target| self.sidebar_target_exists(target));
-        for groups in agent_groups::by_workspace(&self.agent_rows).values() {
-            let Some(first) = groups.first() else {
-                continue;
-            };
-            let workspace = first.workspace();
-            let former_simple = simple.iter().position(|target| target == &workspace);
-            match (groups.len(), former_simple) {
-                (1, None) => simple.push(workspace),
-                (2.., Some(index)) => {
-                    simple.remove(index);
-                    let keys: Vec<_> = groups.iter().map(PanelAgents::key).collect();
-                    self.navigation
-                        .expanded_main
-                        .retain(|key| !keys.contains(key));
-                }
-                _ => {}
-            }
-        }
-        self.navigation.simple_workspaces = simple;
-    }
 
     pub(super) fn reconcile_sidebar_navigation(&mut self) {
-        self.reconcile_main_disclosures();
         if let Some(target) = self.navigation.reveal_workspace.as_ref()
             && let Some(parent) = self.sidebar_parent(target)
         {
@@ -1549,6 +1557,11 @@ impl Picker {
             .collect();
         let collapsed_agents = std::mem::take(&mut self.navigation.collapsed_agents);
         self.navigation.collapsed_agents = collapsed_agents
+            .into_iter()
+            .filter(|target| self.sidebar_target_exists(target))
+            .collect();
+        let expanded_agents = std::mem::take(&mut self.navigation.expanded_agents);
+        self.navigation.expanded_agents = expanded_agents
             .into_iter()
             .filter(|target| self.sidebar_target_exists(target))
             .collect();

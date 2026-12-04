@@ -214,9 +214,7 @@ fn sidebar_pointer_navigation_defers_current_check_without_picker_and_captures_p
                 _ => None,
             })
             .unwrap();
-        if !view.machines.sidebar_context_agents_expanded(&owner) {
-            assert!(view.machines.toggle_sidebar_context_agents(&owner));
-        }
+        view.machines.unfold_sidebar_agents(&owner);
         let rows = view.machines.sidebar_navigation_rows();
         let agent_target = rows
             .iter()

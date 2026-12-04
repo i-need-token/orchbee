@@ -1670,10 +1670,12 @@ pub(super) fn render(
         let simple_visible = simple_main.is_some()
             && status[row_index].rows == 0
             && view.machines.unconnected_state(target.machine()).is_none();
+        // A simple Workspace's second line carries its main Agent's unread marker itself.
         let unread = hidden_unread
             || (simple_unread && !simple_visible)
             || row.agent().is_some_and(unread_agent)
             || matches!(row, SidebarRow::Context { row, .. } if expanded == Some(false)
+                && !simple_visible
                 && view.machines.workspace_unread(row, |agent| !unread_agent(agent)));
         let markers = if unread { UNREAD_CELLS } else { 0 };
 
