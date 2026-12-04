@@ -20,13 +20,21 @@ pub(super) fn folder() -> Option<PathBuf> {
     winsafe::GetSystemDirectory().ok().map(PathBuf::from)
 }
 
-/// Starts the child inside its own Job, with the hub's pipe ends as its standard streams.
+/// Starts the child inside its own Job, with the hub's pipe ends as its standard streams. A
+/// `stand_in`'s Job also lets a process that asks leave it, as the Job Win32-OpenSSH gives each
+/// connection does, so a node's Worker the far end starts here outlives the carrier as it outlives
+/// an `ssh` connection.
 pub(super) fn spawn(
     mut command: Command,
     (input, output, errors): (PipeReader, PipeWriter, PipeWriter),
+    stand_in: bool,
 ) -> Result<CommandChild, CommandSpawnFailure> {
     command.stdin(input).stdout(output).stderr(errors);
-    CommandChild::spawn_contained(command)
+    if stand_in {
+        CommandChild::spawn_contained_allowing_breakaway(command)
+    } else {
+        CommandChild::spawn_contained(command)
+    }
 }
 
 /// The root process of `child`, opened to wait for and end it.

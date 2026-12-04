@@ -279,7 +279,9 @@ impl NodeGeneration {
 
     /// Starts the node's Worker from `executable` with `arguments`, registered in this generation:
     /// a record that names a later one by then refuses. It outlives its creator as a Server does,
-    /// and its terminals inherit a `PATH` that ends with this cohort's folder.
+    /// leading a process group of its own, so the end of its creator's group, such as a development
+    /// stand-in carrier's that the machine hub ends whole, reaches neither it nor its Host and
+    /// terminals. Its terminals inherit a `PATH` that ends with this cohort's folder.
     ///
     /// # Errors
     ///
@@ -299,7 +301,7 @@ impl NodeGeneration {
             arguments,
             deadline,
             |executable, arguments| {
-                RetainedChild::spawn_suspended_with_path(executable, arguments, path.as_deref())
+                RetainedChild::spawn_suspended_leading_group(executable, arguments, path.as_deref())
                     .map(|child| (child, ()))
             },
         )

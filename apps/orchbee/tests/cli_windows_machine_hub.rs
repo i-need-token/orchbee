@@ -1546,19 +1546,50 @@ fn a_node_terminal_outlives_its_workers_end_and_reattaches_with_its_screen() {
     let carried = Carried::new("rn3-loss-", false);
     let node = NodeWorkspace::create(&carried, "ping -n 300 127.0.0.1 >nul");
 
-    // The node's Worker ends, which ends its channel as a dropped link does. Here the link stays:
-    // the stand-in far end runs inside the hub's carrier Job, which refuses
-    // `CREATE_BREAKAWAY_FROM_JOB`, so the node's Worker and Host share that Job and the carrier's
-    // end would end them. Through `ssh` they leave the connection's Job, which
-    // `cli_windows_machine_link` shows.
+    // The node's Worker ends while the link stays, which ends its channel as a dropped link does.
     node.worker.terminate_checked();
     node.worker.wait_exit(WAIT);
 
     // The Server reaches the node again; its next Worker adopts the Host, which kept running, and
     // the terminal reads the screen it kept.
-    node.await_text(&carried, "node-terminal");
+    let returned = await_return(&carried, &node, &node.worker);
+
+    // A person disconnects the machine: its carrier ends, and the node's Worker with the link,
+    // while the node's Host keeps running, as when an `ssh` connection ends: the stand-in's Job
+    // lets the node's Worker leave it, as the one Win32-OpenSSH gives each connection does.
+    let hub = Hub::observe(query_pid(&carried.endpoint()));
+    let carrier = one_child(&hub, None);
+    let disconnected = carried.run(&["machine", "disconnect", FIRST]);
+    assert_eq!(disconnected.code, Some(0), "{disconnected}");
+    carrier.wait_exit(WAIT);
+    returned.wait_exit(WAIT);
+    assert_eq!(
+        node.host.exited(Duration::ZERO),
+        None,
+        "the node's Host kept running"
+    );
+
+    // Connect brings the node back, and its next Worker adopts the Host again.
+    let connected = carried.run(&["machine", "connect", FIRST]);
+    assert_eq!(connected.code, Some(0), "{connected}");
+    let again = await_return(&carried, &node, &returned);
+
+    // The node's returned Worker serves the Session until its stop.
+    end_with_nothing_on_the_node(&carried, &node, &again);
+}
+
+/// Waits until the node's record names a Worker other than `previous` and the terminal reads its
+/// screen again through it, still bound to its Panel in its Host, which kept running; answers that
+/// Worker.
+fn await_return(carried: &Carried, node: &NodeWorkspace, previous: &Hub) -> Hub {
+    let deadline = Instant::now() + WAIT;
+    while recorded_worker(&node.node).is_none_or(|worker| worker == previous.pid) {
+        assert!(Instant::now() < deadline, "the node did not return");
+        thread::sleep(Duration::from_millis(200));
+    }
+    node.await_text(carried, "node-terminal");
     let returned = Hub::observe(node.worker_pid());
-    assert_ne!(returned.pid, node.worker.pid, "the node runs a new Worker");
+    assert_ne!(returned.pid, previous.pid, "the node runs a new Worker");
     assert_eq!(
         node.host.exited(Duration::ZERO),
         None,
@@ -1574,9 +1605,7 @@ fn a_node_terminal_outlives_its_workers_end_and_reattaches_with_its_screen() {
                     && terminal["boundTo"]["panelId"] == node.panel.as_str())),
         "{listed}"
     );
-
-    // The node's returned Worker serves the Session until its stop.
-    end_with_nothing_on_the_node(&carried, &node, &returned);
+    returned
 }
 
 #[test]
@@ -1777,12 +1806,17 @@ fn a_disconnected_machine_refuses_its_terminals_and_its_node_returns_once_connec
     let hub = Hub::observe(query_pid(&carried.endpoint()));
     let carrier = one_child(&hub, None);
 
-    // A person disconnects the machine: its carrier ends, and the node with it, which here takes
-    // the node's Host too, since the stand-in far end runs in the carrier's Job.
+    // A person disconnects the machine: its carrier ends, and the node's Worker with the link, while
+    // the node's Host keeps the terminal running there.
     let disconnected = carried.run(&["machine", "disconnect", FIRST]);
     assert_eq!(disconnected.code, Some(0), "{disconnected}");
     carrier.wait_exit(WAIT);
     node.worker.wait_exit(WAIT);
+    assert_eq!(
+        node.host.exited(Duration::ZERO),
+        None,
+        "the node's Host kept running"
+    );
 
     // The Server reaches the node again 1 second after the loss, and the hub refuses to connect the
     // machine for it. The claim concerns the Server's own schedule, so real time passes that
@@ -1814,8 +1848,7 @@ fn a_disconnected_machine_refuses_its_terminals_and_its_node_returns_once_connec
     );
 
     // Closing the terminal's Panel takes effect at once, and its stop waits for the machine, so the
-    // node is still reached once the machine connects; here it finds the Host ended, which leaves
-    // nothing to stop.
+    // node is still reached once the machine connects to end the terminal its Host kept running.
     let closed = carried.run(&["panel", "close", &node.panel, "--confirm"]);
     assert_eq!(closed.code, Some(0), "{closed}");
     let listed = carried.run(&["terminal", "list"]);
@@ -1829,9 +1862,9 @@ fn a_disconnected_machine_refuses_its_terminals_and_its_node_returns_once_connec
     );
 
     // Connect brings the machine online, which ends that wait at once: the node begins a new
-    // generation long before the 5 minutes the Server would otherwise wait. Its Worker finds the
-    // node's Host ended with the carrier and ends at once, so the record shows the return; a
-    // generation names its Worker only once that Worker starts.
+    // generation long before the 5 minutes the Server would otherwise wait, so the record shows the
+    // return; a generation names its Worker only once that Worker starts. That Worker adopts the
+    // Host the disconnect left running and ends the closed Panel's terminal there.
     let connected = carried.run(&["machine", "connect", FIRST]);
     assert_eq!(connected.code, Some(0), "{connected}");
     let deadline = Instant::now() + Duration::from_secs(15);
@@ -1842,6 +1875,7 @@ fn a_disconnected_machine_refuses_its_terminals_and_its_node_returns_once_connec
         );
         thread::sleep(Duration::from_millis(200));
     }
+    let returned = Hub::observe(node.worker_pid());
     // That return leaves the machine unnamed: its node keeps no terminal of the Session here.
     loop {
         let status = carried.run(&["status"]);
@@ -1856,10 +1890,12 @@ fn a_disconnected_machine_refuses_its_terminals_and_its_node_returns_once_connec
         thread::sleep(Duration::from_millis(200));
     }
 
-    // The Session's stop ends the Server's hold on the hub, which would otherwise start a hub again
-    // once the fixture ends this one.
+    // The Session's stop ends the node's returned Worker and the Host it adopted, and the Server's
+    // hold on the hub, which would otherwise start a hub again once the fixture ends this one.
     let stopped = carried.run(&["server", "stop", "--confirm"]);
     assert_eq!(stopped.code, Some(0), "{stopped}");
+    node.host.wait_exit(WAIT);
+    returned.wait_exit(WAIT);
     let started = carried.run(&["server", "start"]);
     assert_eq!(started.code, Some(0), "{started}");
 }
@@ -1873,12 +1909,13 @@ fn a_node_whose_host_ended_starts_its_terminal_there_again_in_a_fresh_presentati
     let shown = presentation_of(&carried, &node.terminal);
     await_kept_output(&carried, "node-terminal");
 
-    // A person disconnects the machine: its carrier ends, and the node's Worker and Host with it, as
-    // the machine's restart ends them, since the stand-in far end runs in the carrier's Job.
+    // A person disconnects the machine: its carrier ends, and the node's Worker with the link. The
+    // machine then restarts, which ends the Host the disconnect left running.
     let disconnected = carried.run(&["machine", "disconnect", FIRST]);
     assert_eq!(disconnected.code, Some(0), "{disconnected}");
     carrier.wait_exit(WAIT);
     node.worker.wait_exit(WAIT);
+    node.host.terminate_checked();
     node.host.wait_exit(WAIT);
 
     // Connect brings the node back. Its next Worker finds the Host gone, so a Worker with nothing to
@@ -1932,12 +1969,17 @@ fn a_session_stop_while_its_machine_is_disconnected_leaves_its_terminal_there_fo
     let hub = Hub::observe(query_pid(&carried.endpoint()));
     let carrier = one_child(&hub, None);
 
-    // A person disconnects the machine, which here ends the node's Host too, since the stand-in
-    // far end runs in the carrier's Job; the Session's stop cannot know that.
+    // A person disconnects the machine: its carrier ends, and the node's Worker with the link, while
+    // the node's Host keeps the terminal running there.
     let disconnected = carried.run(&["machine", "disconnect", FIRST]);
     assert_eq!(disconnected.code, Some(0), "{disconnected}");
     carrier.wait_exit(WAIT);
     node.worker.wait_exit(WAIT);
+    assert_eq!(
+        node.host.exited(Duration::ZERO),
+        None,
+        "the node's Host kept running"
+    );
     let named = json!([{"machine": FIRST, "label": "First", "state": "disconnected"}]);
     await_terminal_machines(&carried, &named);
 
@@ -1957,9 +1999,9 @@ fn a_session_stop_while_its_machine_is_disconnected_leaves_its_terminal_there_fo
     assert_eq!(started.code, Some(0), "{started}");
     await_terminal_machines(&carried, &named);
 
-    // Connect brings the node back; its Worker finds the Host ended, which leaves nothing to stop,
-    // so a Worker with nothing to adopt serves the node at once and leaves the machine unnamed. It
-    // starts the Panel's terminal there again, as a new terminal, in the machine's System shell.
+    // Connect brings the node back; its Worker adopts the Host the disconnect left running and
+    // carries out the stop, which ends the terminal there and leaves the machine unnamed. It starts
+    // the Panel's terminal again in that Host, as a new terminal, in the machine's System shell.
     let connected = carried.run(&["machine", "connect", FIRST]);
     assert_eq!(connected.code, Some(0), "{connected}");
     await_terminal_machines(&carried, &json!([]));
@@ -1967,9 +2009,13 @@ fn a_session_stop_while_its_machine_is_disconnected_leaves_its_terminal_there_fo
     await_terminal_text(&carried, &reopened, SYSTEM_SHELL_PROMPT);
     let worker = Hub::observe(node.worker_pid());
     assert_ne!(worker.pid, node.worker.pid, "the node runs a new Worker");
+    assert_eq!(
+        node.host.exited(Duration::ZERO),
+        None,
+        "the adopted Host runs the new terminal"
+    );
     let reopened = NodeWorkspace {
         terminal: reopened,
-        host: node_host(&worker),
         ..node
     };
     end_with_nothing_on_the_node(&carried, &reopened, &worker);

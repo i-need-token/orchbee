@@ -24,10 +24,12 @@ pub(super) fn folder() -> Option<PathBuf> {
 /// input, output and error, and exactly the variables `command` sets. On macOS the child inherits no
 /// other descriptor, whatever the hub's threads create meanwhile. The owner thread, in the hub that
 /// owns no signal, unblocks every signal first, so the child starts with an empty signal mask and
-/// `ssh`, its askpass helpers and a stand-in can be interrupted and stopped.
+/// `ssh`, its askpass helpers and a stand-in can be interrupted and stopped. A stand-in leads its
+/// own group as `ssh` does.
 pub(super) fn spawn(
     command: Command,
     (input, output, errors): (PipeReader, PipeWriter, PipeWriter),
+    _stand_in: bool,
 ) -> Result<CommandChild, CommandSpawnFailure> {
     SigSet::empty()
         .thread_set_mask()

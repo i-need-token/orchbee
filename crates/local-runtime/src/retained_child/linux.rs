@@ -26,7 +26,7 @@ impl Process {
         arguments: &[&OsStr],
         path: Option<&OsStr>,
     ) -> io::Result<Self> {
-        Self::start(executable, arguments, path, false)
+        Self::start(executable, arguments, path, false, false)
     }
 
     /// As [`Self::spawn`], with the child held at its gate before it starts `executable`. Linux
@@ -40,7 +40,17 @@ impl Process {
         arguments: &[&OsStr],
         path: Option<&OsStr>,
     ) -> io::Result<Self> {
-        Self::start(executable, arguments, path, true)
+        Self::start(executable, arguments, path, true, false)
+    }
+
+    /// As [`Self::spawn_suspended`], with the child leading a new process group whose identifier is
+    /// its own, so a signal to its creator's group reaches neither it nor what it starts.
+    pub(super) fn spawn_suspended_leading_group(
+        executable: &Path,
+        arguments: &[&OsStr],
+        path: Option<&OsStr>,
+    ) -> io::Result<Self> {
+        Self::start(executable, arguments, path, true, true)
     }
 
     fn start(
@@ -48,6 +58,7 @@ impl Process {
         arguments: &[&OsStr],
         path: Option<&OsStr>,
         gated: bool,
+        group: bool,
     ) -> io::Result<Self> {
         let relaunch = crate::RELAUNCH_PROTOCOL_VARIABLE;
         let mut environment: Vec<(OsString, OsString)> = std::env::vars_os()
@@ -73,7 +84,7 @@ impl Process {
                 null.as_fd(),
                 null.as_fd(),
             ],
-            process_group: false,
+            process_group: group,
             gated,
         })?;
         Ok(Self {

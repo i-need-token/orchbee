@@ -7,7 +7,9 @@ use std::{
 };
 
 use ::windows::Win32::System::Threading::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW};
-use process_wrap::std::{ChildWrapper, CommandWrap, CreationFlags, JobObject, KillOnJobClose};
+use process_wrap::std::{
+    AllowBreakaway, ChildWrapper, CommandWrap, CreationFlags, JobObject, KillOnJobClose,
+};
 use winsafe::{HPROCESS, co};
 
 mod capture;
@@ -50,6 +52,21 @@ impl CommandChild {
             .wrap(CreationFlags(CREATE_NO_WINDOW))
             .wrap(JobObject)
             .wrap(KillOnJobClose);
+        Self::from_wrapped(wrapped)
+    }
+
+    /// As [`Self::spawn_contained`], and a process in the Job may create a child outside it by
+    /// asking for `CREATE_BREAKAWAY_FROM_JOB`, as the Job Win32-OpenSSH gives each connection
+    /// allows. A child that does not ask stays in the Job and ends with it.
+    pub fn spawn_contained_allowing_breakaway(
+        command: Command,
+    ) -> Result<Self, CommandSpawnFailure> {
+        let mut wrapped = CommandWrap::from(command);
+        wrapped
+            .wrap(CreationFlags(CREATE_NO_WINDOW))
+            .wrap(JobObject)
+            .wrap(KillOnJobClose)
+            .wrap(AllowBreakaway);
         Self::from_wrapped(wrapped)
     }
 

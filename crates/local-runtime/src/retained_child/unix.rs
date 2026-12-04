@@ -47,6 +47,16 @@ impl RetainedChild {
     ) -> io::Result<Self> {
         Process::spawn_suspended(executable, arguments, path).map(|child| Self(Some(child)))
     }
+    /// As [`Self::spawn_suspended_with_path`], with the child leading a process group of its own, so
+    /// the end of its creator's group, which a carrier's owner signals whole, never reaches it.
+    pub(crate) fn spawn_suspended_leading_group(
+        executable: &std::path::Path,
+        arguments: &[&std::ffi::OsStr],
+        path: Option<&std::ffi::OsStr>,
+    ) -> io::Result<Self> {
+        Process::spawn_suspended_leading_group(executable, arguments, path)
+            .map(|child| Self(Some(child)))
+    }
     /// The held child's registered identity: its process ID and start time. It is not reaped
     /// while held, so its ID names no other process.
     pub(crate) fn identity(&self) -> io::Result<crate::process_registration::ProcessIdentity> {

@@ -23,7 +23,7 @@ impl Process {
         arguments: &[&OsStr],
         path: Option<&OsStr>,
     ) -> io::Result<Self> {
-        Self::start(executable, arguments, path, false)
+        Self::start(executable, arguments, path, false, false)
     }
 
     /// As [`Self::spawn`], with the child stopped before its first instruction until it receives
@@ -33,7 +33,17 @@ impl Process {
         arguments: &[&OsStr],
         path: Option<&OsStr>,
     ) -> io::Result<Self> {
-        Self::start(executable, arguments, path, true)
+        Self::start(executable, arguments, path, true, false)
+    }
+
+    /// As [`Self::spawn_suspended`], with the child leading a new process group whose identifier is
+    /// its own, so a signal to its creator's group reaches neither it nor what it starts.
+    pub(super) fn spawn_suspended_leading_group(
+        executable: &Path,
+        arguments: &[&OsStr],
+        path: Option<&OsStr>,
+    ) -> io::Result<Self> {
+        Self::start(executable, arguments, path, true, true)
     }
 
     fn start(
@@ -41,6 +51,7 @@ impl Process {
         arguments: &[&OsStr],
         path: Option<&OsStr>,
         suspended: bool,
+        group: bool,
     ) -> io::Result<Self> {
         // Every caller names an exact resolved artifact. A relative path would be read against
         // `/`, after the directory change, and macOS can report a started child as failed then.
@@ -63,7 +74,7 @@ impl Process {
             &environment,
             Path::new("/"),
             None,
-            false,
+            group,
             suspended,
         )?;
         Ok(Self { id, status: None })

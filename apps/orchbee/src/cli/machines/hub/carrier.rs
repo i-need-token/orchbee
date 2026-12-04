@@ -455,14 +455,16 @@ fn carry(shared: &Arc<Shared>, launch: &Launch, carrier: u64, route: &Route) -> 
     else {
         return End::NotStarted { missing: false };
     };
-    let mut child = match platform::spawn(command, (child_input, child_output, child_errors)) {
-        Ok(child) => child,
-        Err(failure) => {
-            return End::NotStarted {
-                missing: !failure.created && failure.error.kind() == io::ErrorKind::NotFound,
-            };
-        }
-    };
+    let stand_in = matches!(launch.stand_in, StandIn::Program(_));
+    let mut child =
+        match platform::spawn(command, (child_input, child_output, child_errors), stand_in) {
+            Ok(child) => child,
+            Err(failure) => {
+                return End::NotStarted {
+                    missing: !failure.created && failure.error.kind() == io::ErrorKind::NotFound,
+                };
+            }
+        };
     let Some(root) = platform::root(&child) else {
         let code = child.settle().ok().and_then(|status| status.code());
         return End::Exited {
