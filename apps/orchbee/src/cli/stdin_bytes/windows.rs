@@ -28,7 +28,7 @@ impl Reader {
             .stdout(child_output)
             .stderr(child_status)
             .creation_flags(0x0800_0000);
-        let child = command.spawn()?;
+        let child = powershell_helper::spawn(&mut command)?;
         drop(command);
         Ok(Self {
             child,

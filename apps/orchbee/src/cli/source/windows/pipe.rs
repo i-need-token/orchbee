@@ -89,7 +89,7 @@ pub(super) fn acquire(
         .stderr(child_status)
         .creation_flags(0x0800_0000);
     let spawned = Instant::now();
-    let mut child = ReaderChild(command.spawn().map_err(|_| unreadable())?);
+    let mut child = ReaderChild(powershell_helper::spawn(&mut command).map_err(|_| unreadable())?);
     // Command can retain stdio handles after spawn; retire the parent writers
     // now so EOF reflects the child's lifetime, not this builder's lifetime.
     drop(command);

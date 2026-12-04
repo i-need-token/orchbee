@@ -5,7 +5,7 @@ use orchbee_local_ipc::ChildOutputReader;
 use std::{
     io::{self, Read},
     path::PathBuf,
-    process::Command,
+    process::{Child, Command},
     thread,
     time::{Duration, Instant},
 };
@@ -35,6 +35,17 @@ pub(in crate::cli) fn command(script: &str) -> io::Result<Command> {
     Ok(command)
 }
 
+/// Starts a helper `command` from [`command`] once the caller has set its streams and flags.
+/// Every helper starts here, so tests can trace each start.
+pub(in crate::cli) fn spawn(command: &mut Command) -> io::Result<Child> {
+    #[cfg(test)]
+    let spawning = tests::spawning();
+    let child = command.spawn();
+    #[cfg(test)]
+    tests::spawned(spawning, &child);
+    child
+}
+
 /// Checks once whether the helper spawned at `spawned` has reported ready on its standard error
 /// `status`. Still pending after the start allowance is `TimedOut`; an exit or any other byte
 /// first is `BrokenPipe`.
@@ -43,7 +54,7 @@ pub(in crate::cli) fn poll_ready(
     spawned: Instant,
 ) -> io::Result<bool> {
     let mut byte = [0];
-    match status.read(&mut byte) {
+    let ready = match status.read(&mut byte) {
         Ok(1) if byte[0] == READY => Ok(true),
         Ok(_) => Err(io::ErrorKind::BrokenPipe.into()),
         Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
@@ -54,7 +65,10 @@ pub(in crate::cli) fn poll_ready(
             }
         }
         Err(error) => Err(error),
-    }
+    };
+    #[cfg(test)]
+    tests::polled(&ready);
+    ready
 }
 
 /// Waits until the helper spawned just now reports ready on `status`; `cancelled` interrupts the
@@ -72,3 +86,6 @@ pub(in crate::cli) fn await_ready(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

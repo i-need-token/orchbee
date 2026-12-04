@@ -43,7 +43,7 @@ impl Relay {
             // that console, but isolate Ctrl+C so the owner can finish its record
             // and reap the helper. Redirected output needs no console at all.
             .creation_flags(if console { 0x0000_0200 } else { 0x0800_0000 });
-        let child = command.spawn()?;
+        let child = powershell_helper::spawn(&mut command)?;
         drop(command);
         Ok(Self { child, input, ack })
     }
