@@ -277,7 +277,13 @@ impl<'a> WorkbenchClientView<'a> {
             return None;
         }
         let inner = state.close_confirmation()?;
-        let impact = state.close_impact(&inner, &|pane| self.pane_settled(pane));
+        let impact = state.close_impact(
+            &inner,
+            workbench_state::ObservedEnds {
+                settled: &|pane| self.pane_settled(pane),
+                stopped: &|presentation| self.presentation_stop(presentation).is_some(),
+            },
+        );
         let tab = self.tab_by_id(inner.target_tab_id());
         let set = inner.set().map_or_else(Vec::new, |set| {
             set.entries()

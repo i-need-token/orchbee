@@ -384,14 +384,18 @@ export class WorkbenchProjectWorkspaceRuntime {
 		return running;
 	}
 
-	/** What closing these Tabs does to every terminal they hold. */
-	public getActiveTerminalTabsCloseImpact(tabIds: readonly string[]): TerminalCloseImpact {
+	/** What closing these Tabs does to every terminal they hold, given those a machine `stopped`. */
+	public getActiveTerminalTabsCloseImpact(
+		tabIds: readonly string[],
+		stopped: ((presentationId: TerminalPresentationId) => boolean) | undefined,
+	): TerminalCloseImpact {
 		const requestedTabIds = new Set(tabIds);
 		return terminalCloseImpact(
 			(this.getActiveTerminalContext()?.panelWorkspaceStore.getSnapshot().tabs ?? [])
 				.filter((tab) => requestedTabIds.has(tab.tabId))
 				.flatMap((tab) => collectPanelLeaves(tab.root))
 				.flatMap((panel) => [panel.primaryPresentation, ...panel.childPresentations]),
+			stopped,
 		);
 	}
 

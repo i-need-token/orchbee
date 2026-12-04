@@ -89,7 +89,10 @@ export function registerWorkbenchTabCloseConfirmedAction({
 							more: tabs.titles.length - named.length,
 							names: named.join(', '),
 							warning: formatCloseWarning(
-								projectWorkspaceRuntime.getActiveTerminalTabsCloseImpact(tabs.tabIds),
+								projectWorkspaceRuntime.getActiveTerminalTabsCloseImpact(
+									tabs.tabIds,
+									authority.terminalStopped,
+								),
 							),
 						},
 					},

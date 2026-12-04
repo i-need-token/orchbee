@@ -69,6 +69,57 @@ fn a_close_names_only_settled_terminals_as_ended_and_every_unobserved_one_as_run
     assert_eq!(tab_impact(&ui), impact(1, 1));
 }
 
+/// A terminal its machine stopped for good ends nothing more when it closes: both prompts count it
+/// as ended beside the sibling that still runs.
+#[test]
+fn a_close_counts_a_terminal_its_machine_stopped_as_ended() {
+    use super::publication_hint::{attach_split_peer_with_mode, ready_ui_over, split_snapshot};
+    use crate::workbench_client::mailbox::WorkerEvent;
+    use crate::workbench_state::{ControllerMode, OPERATION_TOTAL, PaneFault};
+    use orchbee_client_server_protocol::ControllerId;
+    use orchbee_workbench_protocol::{
+        TerminalRuntimeStop, TerminalRuntimeStopReason, WorkbenchMachineId,
+    };
+    let controller = ControllerMode::Controlling(ControllerId::parse(&"33".repeat(16)).unwrap());
+    let (mut ui, mailbox, clock, _) = ready_ui_over(&split_snapshot(1), controller.clone());
+    attach_split_peer_with_mode(&mut ui, &mailbox, &clock, controller);
+    let (focus, presentation) = {
+        let state = ui.state.as_ref().unwrap();
+        let panel = state.focus_panel_id().unwrap();
+        (
+            state.focus_pane_ref().unwrap(),
+            state.shown_presentation_id(panel).unwrap().clone(),
+        )
+    };
+
+    // The focused terminal's machine reclaims it: its viewer is lost and the stop arrives.
+    mailbox
+        .publish_notice_before(
+            WorkerEvent::PaneFailed {
+                key: focus,
+                fault: PaneFault::ViewerLost,
+            },
+            clock.now() + OPERATION_TOTAL,
+            &clock,
+        )
+        .unwrap();
+    ui.terminal_runtime.observe_stops(vec![TerminalRuntimeStop {
+        presentation_id: presentation,
+        machine: WorkbenchMachineId::parse(&format!("{:032x}", 4_001)).unwrap(),
+        reason: TerminalRuntimeStopReason::Reclaimed,
+    }]);
+    ui.tick();
+
+    ui.apply_client_action(ClientAction::ClosePanel);
+    assert_eq!(
+        ui.view().panel_close_confirmation().unwrap().impact(),
+        impact(0, 1)
+    );
+    ui.cancel_panel_close();
+    ui.apply_client_action(ClientAction::RequestCloseTab);
+    assert_eq!(tab_impact(&ui), impact(1, 1));
+}
+
 /// Every close prompt names an automatic Tab exactly as the Tab strip does, not by its ordinal.
 #[test]
 fn close_prompts_name_an_automatic_tab_as_the_tab_strip_does() {

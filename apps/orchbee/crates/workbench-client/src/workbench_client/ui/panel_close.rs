@@ -81,7 +81,10 @@ impl<'a> WorkbenchClientView<'a> {
             return None;
         }
         let inner = state.panel_close_confirmation()?;
-        let impact = state.panel_close_impact(&|pane| self.pane_settled(pane))?;
+        let impact = state.panel_close_impact(workbench_state::ObservedEnds {
+            settled: &|pane| self.pane_settled(pane),
+            stopped: &|presentation| self.presentation_stop(presentation).is_some(),
+        })?;
         let tab = self.tab_by_id(inner.tab_id());
         let panel = tab.as_ref().and_then(|tab| {
             (0..tab.panel_count())

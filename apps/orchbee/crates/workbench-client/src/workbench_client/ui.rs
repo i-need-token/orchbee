@@ -438,7 +438,14 @@ impl<'a> WorkbenchClientView<'a> {
     /// The stop of the terminal the active Tab's `panel` shows, once a machine stopped it for good;
     /// `None` where the Server names no stop.
     pub(crate) fn machine_stop(&self, panel: &WorkbenchPanelId) -> Option<&'a TerminalRuntimeStop> {
-        let presentation = self.state.as_ref()?.shown_presentation_id(panel)?;
+        self.presentation_stop(self.state.as_ref()?.shown_presentation_id(panel)?)
+    }
+
+    /// The stop of `presentation`'s terminal, once a machine stopped it for good.
+    fn presentation_stop(
+        &self,
+        presentation: &orchbee_workbench_protocol::TerminalPresentationId,
+    ) -> Option<&'a TerminalRuntimeStop> {
         self.terminal_stops
             .iter()
             .find(|stop| &stop.presentation_id == presentation)

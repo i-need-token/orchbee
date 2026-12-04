@@ -440,6 +440,11 @@ export interface WorkbenchAuthority {
 	readonly terminalDirectory?:
 		| ((workspaceId: string, panel: WorkbenchPanelTerminal) => Promise<string | null>)
 		| undefined;
+	/**
+	 * Whether a machine stopped the terminal of a Presentation for good, so that closing it ends
+	 * nothing there; absent where no machine stops this Session's terminals.
+	 */
+	readonly terminalStopped?: ((presentationId: TerminalPresentationId) => boolean) | undefined;
 	/** Reports when what a confirmation of `closure` describes has changed. Returns how to stop. */
 	watchClose(closure: WorkbenchAuthorityClosure, onChanged: () => void): () => void;
 	/** Absent where this authority cannot reach Git for its Workspaces. */

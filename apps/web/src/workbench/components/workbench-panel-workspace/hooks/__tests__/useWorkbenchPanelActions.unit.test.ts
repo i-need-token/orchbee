@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 
-import { ActionRuntime, type ActionResult, type ActionScope } from '@orchbee/actions';
+import {
+	ActionRuntime,
+	type ActionConfirmation,
+	type ActionResult,
+	type ActionScope,
+} from '@orchbee/actions';
 import { cleanup, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -221,6 +226,39 @@ describe('useWorkbenchPanelActions', () => {
 
 		following.get('panel-1')?.({ kind: 'completed' });
 		await expect(first.completion).resolves.toEqual({ kind: 'completed' });
+	});
+
+	it('counts a terminal its machine stopped as ended when it asks', async () => {
+		const confirm = vi.fn<(confirmation: ActionConfirmation) => boolean>(() => false);
+		const runtime = new ActionRuntime({ confirm });
+		const stopped = panelLeaf(1);
+		const scope = renderHarness({
+			// The Panel also holds a child terminal that still runs.
+			activeTab: {
+				...activeTab,
+				root: { ...stopped, childPresentations: [panelLeaf(2).primaryPresentation] },
+			},
+			authority: inertWorkbenchAuthority({
+				close: () => Promise.resolve({ code: 'confirmation-required', kind: 'blocked' }),
+				terminalStopped: (presentationId) =>
+					presentationId === stopped.primaryPresentation.presentationId,
+			}),
+			parentScope: runtime.createScope('workbench'),
+			runtime,
+		});
+
+		runtime.execute(
+			PANEL_ACTION_IDS.close,
+			{ panelId: 'panel-1', tabId: 'tab-1' },
+			{ scope, source: 'button' },
+		);
+
+		await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+		expect(confirm.mock.calls[0]?.[0].description.values).toMatchObject({
+			ended: 1,
+			impact: 'mixed',
+			running: 1,
+		});
 	});
 
 	it('swaps two exact live Panels through the authority and focuses the moved Panel', async () => {

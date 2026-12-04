@@ -453,10 +453,10 @@ impl<'a> super::WorkbenchClientView<'a> {
             .pending_panel()
             .is_some_and(|operation| matches!(operation.intent(), PanelIntent::CloseIfIdle))
     }
-    /// What the armed Panel close ends, from the attachments `settled` reports as Host-settled.
+    /// What the armed Panel close ends, from the ends this Client observed.
     pub(crate) fn panel_close_impact(
         &self,
-        settled: &dyn Fn(&super::PaneRef) -> bool,
+        ends: super::ObservedEnds<'_>,
     ) -> Option<crate::localization::CloseImpact> {
         let target = &self
             .state
@@ -469,11 +469,11 @@ impl<'a> super::WorkbenchClientView<'a> {
             // A child close ends this one member alone.
             Some(child) => {
                 self.state
-                    .child_close_impact(&target.tab_id, &target.panel_id, child, settled)
+                    .child_close_impact(&target.tab_id, &target.panel_id, child, ends)
             }
             None => self
                 .state
-                .panel_close_impact(&target.tab_id, &target.panel_id, settled),
+                .panel_close_impact(&target.tab_id, &target.panel_id, ends),
         })
     }
 }

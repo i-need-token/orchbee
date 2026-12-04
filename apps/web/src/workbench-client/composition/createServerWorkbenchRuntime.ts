@@ -378,6 +378,9 @@ export function createServerWorkbenchRuntime({
 	const confirmations = agentConfirmations
 		? new ServerAgentConfirmations(connection, session)
 		: undefined;
+	const terminalRuntimeSource = terminalRuntime
+		? new ServerTerminalRuntime({ connection, sessionId: session.snapshot.sessionId })
+		: undefined;
 	const authority = createServerWorkbenchAuthority({
 		childTerminalActions,
 		machinePlacement,
@@ -399,6 +402,12 @@ export function createServerWorkbenchRuntime({
 		...(launchProfiles === undefined ? {} : { launchProfiles }),
 		leave: leaving,
 		session,
+		...(terminalRuntimeSource === undefined
+			? {}
+			: {
+					terminalStopped: (presentationId) =>
+						terminalRuntimeSource.getStop(presentationId) !== null,
+				}),
 	});
 
 	// A publication can replace the terminal a Panel shows and this Client can move its focus, so both
@@ -469,9 +478,6 @@ export function createServerWorkbenchRuntime({
 			});
 		}
 	});
-	const terminalRuntimeSource = terminalRuntime
-		? new ServerTerminalRuntime({ connection, sessionId: session.snapshot.sessionId })
-		: undefined;
 	// The Server closes Agent streams while it replaces a lost Worker; serving again reopens them.
 	let terminalRuntimeState = terminalRuntimeSource?.getSnapshot() ?? 'serving';
 	const stopTerminalRuntimeObservation = terminalRuntimeSource?.subscribe(() => {

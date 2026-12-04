@@ -347,7 +347,9 @@ export function useWorkbenchPanelActions({
 						defaultAnswer: 'confirm',
 						description: {
 							...workbenchMessages.terminalCloseWarning,
-							values: terminalCloseWarningValues(terminalCloseImpact(closedTerminals(input))),
+							values: terminalCloseWarningValues(
+								terminalCloseImpact(closedTerminals(input), authority.terminalStopped),
+							),
 						},
 						risk: 'destructive',
 						title: workbenchMessages.panelCloseTitle,

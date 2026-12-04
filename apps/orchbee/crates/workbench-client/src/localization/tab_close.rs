@@ -13,8 +13,9 @@ pub(crate) enum CloseStatusKind {
 }
 
 /// What a close ends across the terminals in its scope. Only a launch failure, a Host settlement
-/// on the terminal's exact attachment, or proven disposal counts a terminal as ended; every other
-/// terminal, including one this Client does not observe, counts as running.
+/// on the terminal's exact attachment, a machine's stop of it for good, or proven disposal counts a
+/// terminal as ended; every other terminal, including one this Client does not observe, counts as
+/// running.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct CloseImpact {
     pub(crate) running: usize,

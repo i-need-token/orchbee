@@ -71,9 +71,10 @@ complete-fit, draw-token and cancellation guards continue to authorize the close
   `PanelIntent::CloseIfIdle`, on the frozen leaf via the existing panel submission path — never a
   Tab close, never a different leaf.
 - `CancelIsDefault`: absent or refused decisions leave the panel untouched.
-- `ImpactNeverUnderstates`: the warning counts a terminal as ended only from a launch failure or
-  a Host settlement on its exact binding. Confirmation does not re-validate the count; the frozen
-  revision and leaf binding keep the executed close from exceeding the last drawn warning.
+- `ImpactNeverUnderstates`: the warning counts a terminal as ended only from a launch failure, a
+  Host settlement on its exact binding, or a stop the Server names for its Presentation, after which
+  the close can end nothing there. Confirmation does not re-validate the count; the frozen revision
+  and leaf binding keep the executed close from exceeding the last drawn warning.
 
 ## Source correspondence
 

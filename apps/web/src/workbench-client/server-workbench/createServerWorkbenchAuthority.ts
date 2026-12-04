@@ -74,6 +74,8 @@ interface ServerWorkbenchAuthorityOptions {
 	/** Takes out of view what a followed close removes; absent where no close leaves early. */
 	readonly leave?: ServerLeave | undefined;
 	readonly session: Parameters<typeof createServerWorkbenchClose>[0];
+	/** Absent where this window reads no terminal-runtime stream naming the stops. */
+	readonly terminalStopped?: WorkbenchAuthority['terminalStopped'];
 }
 
 interface WorkspaceLaunchPlan {
@@ -329,6 +331,7 @@ export function createServerWorkbenchAuthority({
 	leave,
 	machinePlacement = false,
 	session,
+	terminalStopped,
 }: ServerWorkbenchAuthorityOptions): WorkbenchAuthority {
 	return {
 		...createServerWorkbenchClose(session, leave, childTerminalActions),
@@ -338,6 +341,7 @@ export function createServerWorkbenchAuthority({
 		...(agentCatalog === undefined ? {} : { agentCatalog }),
 		...(agentConfirmations === undefined ? {} : { agentConfirmations }),
 		...(configuredCommands === undefined ? {} : { configuredCommands }),
+		...(terminalStopped === undefined ? {} : { terminalStopped }),
 		...(launchProfiles === undefined
 			? {}
 			: {

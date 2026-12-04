@@ -1,3 +1,5 @@
+import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
+
 import type { TerminalPresentation } from '../components/workbench-panel-workspace/model/panel-layout-types';
 
 /** What a close does: ends the terminals still running, and discards the output of the ended ones. */
@@ -7,14 +9,18 @@ export interface TerminalCloseImpact {
 }
 
 /**
- * Counts as the TUI does: a terminal ended once its launch failed or its Host settled it where this
- * Client saw. Every other terminal, however idle, still runs, and so does a Presentation the Server
- * bound no terminal to, since nothing proves it ended.
+ * Counts as the TUI does: a terminal ended once its launch failed, its Host settled it where this
+ * Client saw, or a machine stopped it for good, as `stopped` answers. Every other terminal, however
+ * idle, still runs, and so does a Presentation the Server bound no terminal to, since nothing proves
+ * it ended.
  */
 export function terminalCloseImpact(
 	terminals: readonly TerminalPresentation[],
+	stopped: ((presentationId: TerminalPresentationId) => boolean) | undefined,
 ): TerminalCloseImpact {
-	const ended = terminals.filter(terminalHasEnded).length;
+	const ended = terminals.filter(
+		(terminal) => terminalHasEnded(terminal) || stopped?.(terminal.presentationId) === true,
+	).length;
 	return { ended, running: terminals.length - ended };
 }
 

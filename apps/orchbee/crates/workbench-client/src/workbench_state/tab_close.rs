@@ -1271,14 +1271,13 @@ impl<'a> super::WorkbenchClientView<'a> {
                 matches!(operation.kind(), CloseOperationKind::CloseIfIdle { .. })
             })
     }
-    /// What `confirmation` ends, from the attachments `settled` reports as Host-settled.
+    /// What `confirmation` ends, from the ends this Client observed.
     pub(crate) fn close_impact(
         &self,
         confirmation: &CloseConfirmationView<'a>,
-        settled: &dyn Fn(&super::PaneRef) -> bool,
+        ends: super::ObservedEnds<'_>,
     ) -> CloseImpact {
-        self.state
-            .tabs_close_impact(confirmation.tab_ids(), settled)
+        self.state.tabs_close_impact(confirmation.tab_ids(), ends)
     }
     /// The close a Client control request addresses, reported or not.
     pub(crate) fn close_status(&self) -> Option<CloseStatusView<'a>> {

@@ -55,10 +55,12 @@ keep the rules above, and no close re-validates its impact.
 
 A terminal counts as ended only when its canonical Presentation carries a launch failure, when the
 attachment bound to that exact Presentation binding has received the Host's exit or failure
-settlement. Every other terminal counts as running: background Tabs, child Presentations the pane does not show, panes without a viewer, a settlement not yet
-delivered and a target missing from the current projection. A child terminal's own close counts
-that child alone. The Server publishes no terminal run
-state, so the Client never infers that an unobserved terminal ended.
+settlement, or when the Server names that Presentation among those whose terminal a machine stopped
+for good, by a reclaim or a removal. Every other terminal counts as running: background Tabs, child
+Presentations the pane does not show, panes without a viewer, a settlement not yet delivered and a
+target missing from the current projection. A child terminal's own close counts that child alone.
+Beyond those stops the Server publishes no terminal run state, so the Client never infers that an
+unobserved terminal ended.
 
 The warning names only running work when nothing counted has ended, only discarded retained output
 when everything has ended, and otherwise the number of running terminals together with the
@@ -67,11 +69,12 @@ output, which it discards for every connected Client; a close of only ended term
 program, and the Server closes it unasked under [Idle close](#idle-close), as it does a Workspace
 Close.
 
-The count is taken at each complete draw. A settlement arriving under an open prompt changes the
-next draw without changing its token or targets. An ended terminal never runs again: a new process
-needs a new binding, which changes the revision or Snapshot that the confirmation froze, so the
-stale premise cancels the prompt. The executed close is therefore never more destructive than its
-last complete draw; that draw can only overstate running work.
+The count is taken at each complete draw. A settlement or a stop arriving under an open prompt
+changes the next draw without changing its token or targets. An ended terminal never runs again: a
+new process needs a new binding, which changes the revision or Snapshot that the confirmation froze,
+so the stale premise cancels the prompt, and nothing starts a stopped terminal again. The executed
+close is therefore never more destructive than its last complete draw; that draw can only overstate
+running work.
 
 ## Idle close
 

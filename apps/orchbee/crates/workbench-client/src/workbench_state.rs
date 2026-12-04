@@ -22,6 +22,7 @@ use std::time::{Duration, Instant};
 #[cfg(test)]
 use crate::workbench_projection::project_preferred_workspace;
 mod close_impact;
+pub(crate) use close_impact::ObservedEnds;
 mod context_removal;
 mod context_selection;
 pub(crate) mod control_takeover;
