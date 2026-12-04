@@ -1,6 +1,7 @@
 //! What the machine connection carriers share: one lock over their state with one signal, the
-//! local `OBHS` acceptor profile, the single-process `query` answer, the `OBHS` answer write, and
-//! the frame loop over each read.
+//! local `OBHS` acceptor profile, the source commit it names and the rule that finds another
+//! build's source different, the single-process `query` answer, the `OBHS` answer write, and the
+//! frame loop over each read.
 
 use orchbee_connection_handshake::{
     AcceptorMessage, AcceptorProfile, Build, ConnectionEntry, ConnectionKind, Extensions,
@@ -76,6 +77,16 @@ pub(super) fn acceptor_profile(connection: ConnectionKind) -> AcceptorProfile {
 /// The commit `ORCHBEE_SOURCE_COMMIT` named at compile time; a development build names none.
 pub(super) fn source_commit() -> Option<SourceCommit> {
     option_env!("ORCHBEE_SOURCE_COMMIT").and_then(|commit| SourceCommit::parse(commit).ok())
+}
+
+/// Whether a build of this product version that names `commit` comes from another source than
+/// this one, as the hub's release check and a node's start both read it: only outside the release
+/// environment, where builds of one version differ, and only where both builds name a commit and
+/// the two differ. A build that names none says nothing about its source, and a release names its
+/// version's one commit, so releases compare versions alone.
+pub(super) fn other_source(commit: Option<&SourceCommit>) -> bool {
+    !orchbee_local_runtime::is_release()
+        && matches!((commit, source_commit()), (Some(theirs), Some(own)) if *theirs != own)
 }
 
 /// The one process entry a `query` reports: this process in `role` and `state`, holding no

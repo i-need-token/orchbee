@@ -4,7 +4,7 @@
 //! `docs/machines.md#link-helper` owns how the helper meets the contract; `schemas/machine` owns
 //! the channel.
 
-use super::super::shared_carrier::source_commit;
+use super::super::shared_carrier::other_source;
 use crate::diagnostic_events::NodeStart;
 use orchbee_local_runtime::{Borrower, Cohort, CohortArtifact, DataRoot, NodeGeneration, NodeName};
 use orchbee_machine_hub_client::{LocalListener, LocalStream};
@@ -78,12 +78,10 @@ pub(super) fn start(
     }
 }
 
-/// Whether this build runs the release `node` names: its own product version and, outside the
-/// release environment, the commit its own build names, or none when neither names one.
+/// Whether this build runs the release `node` names: its own product version, from no
+/// [other source](other_source), as the hub that installed this build compares the two.
 fn runs(node: &Node) -> bool {
-    node.version.as_str() == env!("CARGO_PKG_VERSION")
-        && (orchbee_local_runtime::environment_name().is_release()
-            || node.commit == source_commit())
+    node.version.as_str() == env!("CARGO_PKG_VERSION") && !other_source(node.commit.as_ref())
 }
 
 /// Begins the node's generation, which keeps what the Session's computer calls itself and the

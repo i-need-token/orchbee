@@ -10,7 +10,7 @@ use super::{
     ATTEMPT, Attempt, Context, Effect, Failure, Machine, PING_INTERVAL, Phase, Program, not_online,
     time,
 };
-use crate::cli::machines::shared_carrier::source_commit;
+use crate::cli::machines::shared_carrier::other_source;
 use orchbee_connection_handshake::{ProductVersion, SourceCommit};
 use orchbee_machine_protocol::{
     Count, Token,
@@ -176,20 +176,14 @@ pub(super) const fn lacking(failure: &Failure) -> bool {
 
 /// How the release a helper answered with, `version` and `commit`, compares with this computer's.
 /// A Session's Server and its remote Workers run one release, so a lower product version reads as
-/// older and a higher one as newer. Outside the release environment, where builds of one version
-/// differ, another source commit of the same version where both builds name one also reads as
-/// older, as a node's own check reads it.
+/// older and a higher one as newer. The same version from [another source](other_source) also
+/// reads as older, as a node's own check refuses it.
 pub(super) fn compare(version: &ProductVersion, commit: Option<&SourceCommit>) -> Ordering {
     match orchbee_local_runtime::compare_product_versions(
         version.as_str(),
         env!("CARGO_PKG_VERSION"),
     ) {
-        Ordering::Equal if !orchbee_local_runtime::is_release() => {
-            match (commit, source_commit()) {
-                (Some(remote), Some(own)) if *remote != own => Ordering::Less,
-                _ => Ordering::Equal,
-            }
-        }
+        Ordering::Equal if other_source(commit) => Ordering::Less,
         ordering => ordering,
     }
 }

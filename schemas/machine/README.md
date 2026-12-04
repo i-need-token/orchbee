@@ -380,9 +380,10 @@ connection between that Worker and the Session's Server.
   `label` as its own name for `default`, and cleans both before it shows them, since another
   computer wrote them.
 - **Release.** The helper resets the channel with `version-mismatch` unless `version` is its own
-  product version and, outside the release environment, `commit` names the commit its own build
-  names, or both name none. A node therefore runs the opener's release, built for the helper's
-  platform.
+  product version and, outside the release environment, `commit` and its own build do not name two
+  different commits. A build that names no commit is compared by its version alone, as the hub
+  compares the release a helper answers with. A node therefore runs the opener's release, built for
+  the helper's platform.
 - **Start.** The helper starts the node's Worker as its own user with the ID `worker` names,
   detached from the `ssh` connection as `ensure-session` starts a Server, and sends `accept` once
   that Worker connected to it. A Worker of the node that still serves an earlier channel is ended first: a Session's Server
