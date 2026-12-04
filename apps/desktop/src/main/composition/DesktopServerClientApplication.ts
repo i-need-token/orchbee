@@ -89,6 +89,8 @@ export interface DesktopServerClientApplicationOptions {
 	 * unknown; true when Desktop exits instead, and that document is never connected.
 	 */
 	readonly exitsOnFirstStartAnswer: (refusal: DesktopSessionRefusal | null) => boolean;
+	/** The person's home folder as the bundled Client reads it, each document's default folder. */
+	readonly homeFolder: string;
 	/**
 	 * The saved machines' process, which each document's machines port reaches; absent while Desktop
 	 * offers no remote machines, when Main closes that port at once.
@@ -600,7 +602,7 @@ export class DesktopServerClientApplication {
 							// A later document follows a person's own actions; an empty Session may be what they chose.
 							automaticWorkspaceAllowed: !everConnected && restore.kind === 'intact',
 							checkoutName: options.checkoutName,
-							defaultDirectory: app.getPath('home'),
+							defaultDirectory: options.homeFolder,
 							distribution: options.distribution,
 							installedShells,
 							loginShellAvailable: options.platform !== 'win32',

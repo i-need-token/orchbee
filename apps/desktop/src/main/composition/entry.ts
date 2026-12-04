@@ -3,6 +3,7 @@
  * through an `orchbee server connect` relay.
  */
 import { spawn } from 'node:child_process';
+import { statSync } from 'node:fs';
 import path from 'node:path';
 
 import {
@@ -82,6 +83,7 @@ import {
 	DesktopFolderNotCreated,
 } from './data-root-failures';
 import { DesktopDataRootRefusal } from './data-root-version-record';
+import { resolveDesktopHome } from './desktop-home';
 import { DesktopServerClientApplication } from './DesktopServerClientApplication';
 import { isPackagedDesktop } from './isPackagedDesktop';
 import { type DesktopDataRoot, prepareDesktopDataRoot } from './prepareDesktopDataRoot';
@@ -164,10 +166,31 @@ if (process.platform === 'win32' && packaged) {
 	app.setAppUserModelId(distribution.bundleIdentifier);
 }
 const dataRoot = prepareOrRefuseDesktopDataRoot();
+// Read once the data root exists, since the Client creates a missing home with the root below it.
+const homeFolder = resolveHomeFolder();
 app.setPath('userData', dataRoot.electronDirectory);
 const recordEvent: DesktopDiagnosticRecorder = new DesktopDiagnosticLog(
 	dataRoot.logDirectory,
 ).recorder();
+
+/**
+ * The person's home folder as the bundled Client reads it, where new terminals start and the
+ * Client's helpers run. Electron's home folder ignores `USERPROFILE`, so it stands in only while
+ * the Client's home names no existing folder: beside a set `ORCHBEE_HOME`, or before the first
+ * start has created the data root below it. Cross-runtime contract: search for `data-root-home`.
+ */
+function resolveHomeFolder(): string {
+	const home = resolveDesktopHome(process.env, process.platform);
+	return home !== null && isFolder(home) ? home : app.getPath('home');
+}
+
+function isFolder(folder: string): boolean {
+	try {
+		return statSync(folder).isDirectory();
+	} catch {
+		return false;
+	}
+}
 
 /**
  * Until the entry has registered everything, a throw that nothing handled ends the start in the
@@ -205,7 +228,7 @@ function prepareOrRefuseDesktopDataRoot(): DesktopDataRoot {
 						environment: resolveClientEnvironment(),
 						executable: resolveClientExecutable(),
 						platform: process.platform,
-						workingDirectory: app.getPath('home'),
+						workingDirectory: resolveHomeFolder(),
 					},
 					root,
 				),
@@ -700,7 +723,7 @@ function scheduleWindowStoreTend(): void {
 	const timer = setTimeout(() => {
 		windowStoreTendTimer = undefined;
 		const child = spawn(resolveClientExecutable(), ['--tend-window-store'], {
-			cwd: app.getPath('home'),
+			cwd: homeFolder,
 			env: resolveClientEnvironment(),
 			stdio: 'ignore',
 			windowsHide: true,
@@ -859,6 +882,7 @@ async function start(): Promise<void> {
 			app.exit(1);
 			return true;
 		},
+		homeFolder,
 		machines,
 		notificationClaims: new DesktopNotificationClaims(dataRoot.notifiedDirectory),
 		platform: process.platform,
