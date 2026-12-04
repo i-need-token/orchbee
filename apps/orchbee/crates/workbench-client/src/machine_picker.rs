@@ -20,6 +20,7 @@ mod manage;
 mod moving;
 mod navigation;
 mod pointer;
+mod refusal;
 mod sidebar;
 mod spaces;
 mod waiting;
@@ -42,6 +43,7 @@ pub(crate) use navigation::{
     SidebarRow, SidebarSource, SidebarWindow, sidebar_binding_label,
 };
 pub(crate) use navigation::{PanelAgents, main_label};
+pub(crate) use refusal::RefusalNotice;
 #[cfg(test)]
 pub(crate) use spaces::SPACE_HOLD_BOUND;
 pub(crate) use spaces::TabAgent;
@@ -375,6 +377,8 @@ pub struct Picker {
     /// A Workspace's move: the question it asks, whether it runs, and the notice it leaves.
     moving: moving::Moving,
     host_replacement: host_replacement::HostReplacement,
+    /// The notice of a task refused because a person disconnected the machine it needs.
+    refusals: refusal::Refusals,
     /// The card over the terminals of a machine that is not connected.
     /// The machines that need a login and were seen on Settings › Machines since they began to.
     login_seen: Vec<Choice>,
@@ -448,6 +452,7 @@ impl Default for Picker {
             waiting_deferred: None,
             moving: moving::Moving::default(),
             host_replacement: host_replacement::HostReplacement::default(),
+            refusals: refusal::Refusals::default(),
             login_seen: Vec::new(),
             manage: manage::Manage::default(),
         }
@@ -840,6 +845,7 @@ impl Picker {
             || self.waiting_key(key)
             || self.move_key(key)
             || self.host_replacement_key(key)
+            || self.refusal_key(key)
             || key.kind == KeyKind::Release
         {
             return;

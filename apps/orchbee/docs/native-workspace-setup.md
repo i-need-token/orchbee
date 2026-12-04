@@ -55,8 +55,8 @@ one. Preparation names the focused Panel only while the terminal it shows runs o
 otherwise the Workspace's first terminal answers, which the Server counts only while it runs there.
 A directory typed in the form that Choose directory for new Workspace… opens names a folder of this
 computer, and a form that reopens for a refused folder keeps its launch's machine. A launch the
-Server refuses because a person disconnected that machine shows the notice that says how to connect
-it, as a new Tab there does.
+Server refuses because a person disconnected that machine shows the
+[notice](machines.md#disconnected-machines) that says how to connect it, as a new Tab there does.
 
 One revision-fenced `WorkspaceLaunch` accepts the directory and commits Workspace, Directory,
 Context, Tab, Panel and primary Presentation together. Project membership is a nullable property;

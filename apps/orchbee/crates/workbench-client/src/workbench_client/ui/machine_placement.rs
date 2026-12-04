@@ -9,6 +9,7 @@ use crate::{
     local_client::{LocalClientOrigin, subscription::Request},
     localization::WorkbenchClientNotice,
     machine_change::{Name, Question, Stops},
+    machine_refusal::{Refusal, Refused},
     session_capabilities::{SessionAction, serves},
 };
 use orchbee_workbench_protocol::{
@@ -85,6 +86,8 @@ enum Settled {
     Done,
     Ask,
     Resend(WorkbenchRevision),
+    /// The machine is not connected, which the machine manager's notice says with how to connect.
+    Disconnected,
     Notice(WorkbenchClientNotice),
 }
 
@@ -194,7 +197,7 @@ fn settle(command: &WorkbenchCommand, reply: Result<WorkbenchResponse, bool>) ->
         } => Settled::Resend(revision),
         Outcome::Unavailable {
             reason: Unavailable::MachineDisconnected | Unavailable::NoCompatibleWorker,
-        } => Settled::Notice(WorkbenchClientNotice::MachineChangeDisconnected),
+        } => Settled::Disconnected,
         Outcome::Unavailable {
             reason: Unavailable::TerminalLimitReached,
         } => Settled::Notice(WorkbenchClientNotice::TerminalLimitReached),
@@ -334,6 +337,20 @@ impl WorkbenchClientUi {
             Settled::Resend(_) => {
                 self.note_machine_change(WorkbenchClientNotice::MachineChangeFailed, now);
             }
+            Settled::Disconnected => {
+                let refusal = Refusal {
+                    refused: Refused::ChangeMachine {
+                        workspace: matches!(choice.level, Level::Workspace(_)),
+                    },
+                    machine: choice.machine.machine().cloned(),
+                };
+                match self.state.as_mut() {
+                    Some(state) => state.refuse_for_machine(refusal),
+                    None => {
+                        self.note_machine_change(WorkbenchClientNotice::MachineChangeFailed, now)
+                    }
+                }
+            }
             Settled::Notice(notice) => self.note_machine_change(notice, now),
         }
         true
@@ -342,6 +359,13 @@ impl WorkbenchClientUi {
     /// The question a busy terminal's restart asks, once.
     pub(in crate::workbench_client) fn take_machine_question(&mut self) -> Option<Question> {
         self.machine_placement.question.take()
+    }
+
+    /// A task the Server refused because a person disconnected the machine it needs, once.
+    pub(in crate::workbench_client) fn take_machine_refusal(&mut self) -> Option<Refusal> {
+        self.state
+            .as_mut()
+            .and_then(super::WorkbenchClientState::take_machine_refusal)
     }
 
     /// The person's answer to the question last taken: whether to restart the terminal.

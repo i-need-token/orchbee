@@ -529,6 +529,38 @@ pub(crate) struct PreparedPanel {
     result: PreparedPanelResult,
 }
 
+/// What a split or a new child terminal refused for a disconnected machine names: the machine its
+/// new terminal would run on, its Tab's for a split and its main terminal's for a child terminal.
+fn machine_refusal(operation: &PanelOperation) -> crate::machine_refusal::Refusal {
+    use crate::machine_refusal::{Refusal, Refused};
+    let placements = operation.baseline.terminal_context_id().map(|context| {
+        crate::machine_marks::Placements::of(operation.baseline.canonical_snapshot(), context)
+    });
+    let (refused, machine) = match &operation.intent {
+        PanelIntent::CreateChild { source, .. } => (
+            Refused::NewChildTerminal,
+            placements
+                .as_ref()
+                .and_then(|placements| placements.terminal(source))
+                .map(|(machine, _)| machine.clone()),
+        ),
+        _ => (
+            Refused::SplitPanel,
+            placements
+                .as_ref()
+                .and_then(|placements| placements.tab(operation.target.tab_id()))
+                .cloned(),
+        ),
+    };
+    Refusal {
+        refused,
+        machine: machine
+            .as_ref()
+            .and_then(|machine| machine.machine())
+            .cloned(),
+    }
+}
+
 impl PreparedPanel {
     pub(crate) fn membership_candidate(&self) -> Option<&PreparedMembershipCandidate> {
         match &self.result {
@@ -935,7 +967,7 @@ impl WorkbenchClientState {
                 self.notice = Some(WorkbenchClientNotice::TerminalLimitReached)
             }
             PreparedPanelResult::MachineDisconnected => {
-                self.notice = Some(WorkbenchClientNotice::MachineDisconnected)
+                self.refuse_for_machine(machine_refusal(&prepared.operation));
             }
             PreparedPanelResult::Unchanged | PreparedPanelResult::ConfirmationRequired => {
                 self.notice = None;

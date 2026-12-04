@@ -21,6 +21,7 @@ mod machine_lent;
 mod machine_login;
 pub(crate) use machine_login::LoginLabel;
 mod machine_manage;
+mod machine_refusal;
 pub(crate) use machine_manage::ManageText;
 mod machine_remember;
 mod machine_settings;

@@ -111,9 +111,11 @@ impl UiDriver {
                             self.state_mut().setup_launch_too_large();
                         }
                         if matches!(result, SetupResult::MachineDisconnected) {
-                            self.state_mut().set_notice(
-                                crate::localization::WorkbenchClientNotice::MachineDisconnected,
-                            );
+                            self.state_mut()
+                                .refuse_for_machine(crate::machine_refusal::Refusal {
+                                    refused: crate::machine_refusal::Refused::NewWorkspace,
+                                    machine: operation.launch_machine(),
+                                });
                         }
                         if let SetupResult::DirectoryRefused(error) = result {
                             self.state_mut().reopen_refused_directory(&operation, error);

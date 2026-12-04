@@ -132,6 +132,18 @@ pub(crate) enum SetupResult {
     },
 }
 impl SetupOperation {
+    /// The machine a Workspace launch runs on; none for this computer or another setup.
+    pub(crate) fn launch_machine(&self) -> Option<orchbee_workbench_protocol::WorkbenchMachineId> {
+        match &self.command.action {
+            WorkbenchAction::WorkspaceLaunch { options, .. } => options
+                .machine
+                .as_ref()
+                .and_then(orchbee_workbench_protocol::WorkbenchPlacement::machine)
+                .cloned(),
+            _ => None,
+        }
+    }
+
     pub(crate) fn known_commit(&self, commit: WorkbenchSetupCommit) -> Option<SetupKnownCommit> {
         let unchanged = if matches!(
             self.command.action,

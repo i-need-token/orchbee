@@ -42,6 +42,7 @@ pub(crate) enum ControlTarget {
     Move(u64, bool),
     Sessions(u64, crate::client_view::sessions::Control),
     HostReplacement(u64, bool),
+    Refusal(u64),
 }
 
 impl ControlTarget {
@@ -62,6 +63,7 @@ impl ControlTarget {
             HitTarget::HostReplacement { token, confirm } => {
                 Self::HostReplacement(*token, *confirm)
             }
+            HitTarget::MachineRefusal { token } => Self::Refusal(*token),
             _ => return None,
         })
     }
@@ -92,6 +94,7 @@ pub(crate) fn accepts_login(target: &ControlTarget) -> bool {
             | ControlTarget::Waiting(..)
             | ControlTarget::Move(..)
             | ControlTarget::HostReplacement(..)
+            | ControlTarget::Refusal(..)
     )
 }
 

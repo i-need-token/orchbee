@@ -1750,6 +1750,10 @@ trait TerminalSurface: crate::terminal_input::TerminalInputPort {
     }
     /// The person's answer to the question last taken: whether to restart the terminal.
     fn answer_machine_question(&mut self, _confirm: bool) {}
+    /// A task refused because a person disconnected the machine it needs, once.
+    fn take_machine_refusal(&mut self) -> Option<crate::machine_refusal::Refusal> {
+        None
+    }
 }
 impl TerminalSurface for UnavailableTerminalInputPort {}
 impl TerminalSurface for crate::workbench_client::WorkbenchClient {
@@ -1936,6 +1940,9 @@ impl TerminalSurface for crate::workbench_client::WorkbenchClient {
     }
     fn answer_machine_question(&mut self, confirm: bool) {
         crate::workbench_client::WorkbenchClient::answer_machine_question(self, confirm);
+    }
+    fn take_machine_refusal(&mut self) -> Option<crate::machine_refusal::Refusal> {
+        crate::workbench_client::WorkbenchClient::take_machine_refusal(self)
     }
 }
 

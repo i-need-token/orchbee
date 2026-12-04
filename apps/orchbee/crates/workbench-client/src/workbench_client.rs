@@ -484,6 +484,14 @@ impl WorkbenchClient {
             .and_then(|native| native.take_machine_question())
     }
 
+    /// A task the Server refused because a person disconnected the machine it needs, once, for
+    /// the machine manager's notice.
+    pub fn take_machine_refusal(&mut self) -> Option<crate::machine_refusal::Refusal> {
+        self.backend
+            .native_mut()
+            .and_then(|native| native.take_machine_refusal())
+    }
+
     /// The person's answer to the question last taken: whether to restart the terminal.
     pub fn answer_machine_question(&mut self, confirm: bool) {
         if let Some(native) = self.backend.native_mut() {

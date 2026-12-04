@@ -1,5 +1,6 @@
-//! Change machine, the machine manager's side: hands the action menu the facts its list shows, and
-//! asks the question the Client hands over before it restarts a terminal on another machine. The
+//! Change machine, the machine manager's side: hands the action menu the facts its list shows,
+//! asks the question the Client hands over before it restarts a terminal on another machine, and
+//! shows the notice of a task the Client hands over as refused for a disconnected machine. The
 //! Client changes a level's machine itself. `apps/orchbee/docs/machines.md#change-machine` owns
 //! the rules.
 
@@ -45,6 +46,11 @@ impl Manager {
         }
         redraw |= self.drive_restart(surface, view);
         view.machines.tick_move(now);
+        // A task refused for a disconnected machine says so in the picker's notice.
+        if let Some(refusal) = surface.active().take_machine_refusal() {
+            view.machines.show_refusal(refusal);
+            redraw = true;
+        }
         redraw
     }
 

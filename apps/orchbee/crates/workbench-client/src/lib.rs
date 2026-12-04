@@ -40,6 +40,7 @@ mod machine_observation;
 mod machine_overview;
 mod machine_picker;
 mod machine_question;
+mod machine_refusal;
 mod machine_retry;
 mod machine_settings;
 mod machine_settings_exchange;
@@ -279,6 +280,10 @@ pub mod application {
 
     pub mod machine_change {
         pub use crate::machine_change::{Facts, Question};
+    }
+
+    pub mod machine_refusal {
+        pub use crate::machine_refusal::Refusal;
     }
 
     pub mod desktop_machines {

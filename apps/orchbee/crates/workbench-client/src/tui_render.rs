@@ -90,6 +90,7 @@ mod machine_login;
 pub(crate) mod machine_marks;
 mod machine_move;
 mod machine_picker;
+mod machine_refusal;
 mod machine_waiting;
 mod modal;
 pub(crate) use modal::{OverlayFrame, overlay_surface, titled_overlay};

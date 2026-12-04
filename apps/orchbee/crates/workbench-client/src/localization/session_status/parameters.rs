@@ -57,11 +57,6 @@ pub(crate) enum WorkbenchClientNotice {
     /// The Session refused a create because it retains its bound of terminals; closing some
     /// lets a new one start.
     TerminalLimitReached,
-    /// A person disconnected the machine whose remote node would run the new terminal;
-    /// connecting it lets one start.
-    MachineDisconnected,
-    /// A terminal's Change machine chose a machine that is not connected; nothing changed.
-    MachineChangeDisconnected,
     /// A Change machine the Server refused; nothing changed.
     MachineChangeFailed,
     DuplicatePending,

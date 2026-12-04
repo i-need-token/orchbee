@@ -31,8 +31,6 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
         N::CreateOrderConflict,
         N::LaunchRequestTooLarge,
         N::TerminalLimitReached,
-        N::MachineDisconnected,
-        N::MachineChangeDisconnected,
         N::MachineChangeFailed,
         N::DuplicatePending,
         N::DuplicateNotStarted,
@@ -217,8 +215,6 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
             | N::CreateOrderConflict
             | N::LaunchRequestTooLarge
             | N::TerminalLimitReached
-            | N::MachineDisconnected
-            | N::MachineChangeDisconnected
             | N::MachineChangeFailed
             | N::DuplicatePending
             | N::DuplicateNotStarted

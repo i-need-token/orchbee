@@ -351,6 +351,17 @@ impl Picker {
             self.set_host_replacement_drawn(drawn);
             return;
         }
+        // A refused task's notice, while no login or question asks.
+        if let Some(notice) = self.refusal() {
+            if ViewportTier::from_area(frame.area()) != ViewportTier::TooSmall {
+                let name = notice.refusal.machine.as_ref().map(|machine| {
+                    self.label_of(machine.as_str())
+                        .unwrap_or_else(|| machine.as_str().chars().take(8).collect())
+                });
+                super::machine_refusal::render(frame, notice, name.as_deref(), locale, theme, hits);
+            }
+            return;
+        }
         let Some(source) = self.picker_source() else {
             return;
         };

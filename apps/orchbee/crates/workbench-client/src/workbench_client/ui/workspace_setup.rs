@@ -503,11 +503,13 @@ impl WorkbenchClientUi {
                     if too_large {
                         state.setup_launch_too_large();
                     }
-                    // A person disconnected the machine, so the words say where to connect it.
+                    // A person disconnected the machine: its notice names the machine and says
+                    // how to connect it.
                     if disconnected {
-                        state.set_notice(
-                            crate::localization::WorkbenchClientNotice::MachineDisconnected,
-                        );
+                        state.refuse_for_machine(crate::machine_refusal::Refusal {
+                            refused: crate::machine_refusal::Refused::NewWorkspace,
+                            machine: operation.launch_machine(),
+                        });
                     }
                     if let Some(error) = refused {
                         state.reopen_refused_directory(&operation, error);

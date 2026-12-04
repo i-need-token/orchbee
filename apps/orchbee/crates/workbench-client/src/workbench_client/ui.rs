@@ -4645,7 +4645,30 @@ impl WorkbenchClientUi {
                     {
                         return Err(CarrierFailure::Protocol);
                     }
-                    state.set_notice(notice);
+                    // A person disconnected the Workspace's machine: its notice names the machine
+                    // and says how to connect it.
+                    if matches!(
+                        outcome,
+                        CreatePrecommitOutcome::Returned(WorkbenchTabCreatePrecommit::Unavailable {
+                            reason: orchbee_workbench_protocol::WorkbenchCommandUnavailableReason::MachineDisconnected,
+                        })
+                    ) {
+                        let machine = state.cache().terminal_context_id().and_then(|context| {
+                            state
+                                .cache()
+                                .canonical_snapshot()
+                                .navigation
+                                .context_placement(context)
+                                .machine()
+                                .cloned()
+                        });
+                        state.refuse_for_machine(crate::machine_refusal::Refusal {
+                            refused: crate::machine_refusal::Refused::NewTab,
+                            machine,
+                        });
+                    } else {
+                        state.set_notice(notice);
+                    }
                     if matches!(outcome, CreatePrecommitOutcome::OutcomeUnknown) {
                         state.owe_publication_read();
                     }
@@ -5557,10 +5580,6 @@ const fn create_precommit_notice(outcome: &CreatePrecommitOutcome) -> WorkbenchC
             reason:
                 orchbee_workbench_protocol::WorkbenchCommandUnavailableReason::TerminalLimitReached,
         }) => WorkbenchClientNotice::TerminalLimitReached,
-        CreatePrecommitOutcome::Returned(WorkbenchTabCreatePrecommit::Unavailable {
-            reason:
-                orchbee_workbench_protocol::WorkbenchCommandUnavailableReason::MachineDisconnected,
-        }) => WorkbenchClientNotice::MachineDisconnected,
         CreatePrecommitOutcome::OutcomeUnknown => WorkbenchClientNotice::ChangeOutcomeUnknown,
         CreatePrecommitOutcome::NotSubmitted
         | CreatePrecommitOutcome::Returned(WorkbenchTabCreatePrecommit::Rejected { .. })

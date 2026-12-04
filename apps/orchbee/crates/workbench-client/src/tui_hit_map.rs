@@ -184,6 +184,10 @@ pub enum HitTarget {
         token: u64,
         confirm: bool,
     },
+    /// Close, `[x]` or a press outside the notice of a task refused for a disconnected machine.
+    MachineRefusal {
+        token: u64,
+    },
     /// A control actually painted by the Workspace setup owner.
     Setup {
         token: crate::workbench_state::workspace_setup::SetupToken,

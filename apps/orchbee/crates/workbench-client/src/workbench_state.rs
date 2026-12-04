@@ -1310,6 +1310,8 @@ pub(crate) struct WorkbenchClientState {
     reconcile_deadlines: Option<OperationDeadlines>,
     latest_geometry: Geometry,
     notice: Option<WorkbenchClientNotice>,
+    /// A task refused for a disconnected machine, until the machine manager takes it to show.
+    machine_refusal: Option<crate::machine_refusal::Refusal>,
     pending_refresh: Option<PendingRefreshFlight>,
     publication_debt: PublicationDebt,
     refresh_status: Option<NavigatorRefreshStatus>,
@@ -1459,6 +1461,7 @@ impl WorkbenchClientState {
             reconcile_deadlines: None,
             latest_geometry: geometry,
             notice: None,
+            machine_refusal: None,
             pending_refresh: None,
             publication_debt: PublicationDebt::Clean,
             refresh_status: None,
@@ -1869,6 +1872,22 @@ impl WorkbenchClientState {
             return;
         }
         self.notice = Some(notice);
+    }
+
+    /// Hands the machine manager a task the Server refused because a person disconnected the
+    /// machine it needs; its notice names the machine and how to connect it, so it takes the place
+    /// of the status line's notice as a transient notice would. A later refusal replaces it.
+    pub(crate) fn refuse_for_machine(&mut self, refusal: crate::machine_refusal::Refusal) {
+        self.dismiss_close_set_summary();
+        if !matches!(self.notice, Some(WorkbenchClientNotice::RecordUnusable(..))) {
+            self.notice = None;
+        }
+        self.machine_refusal = Some(refusal);
+    }
+
+    /// The refused task for the machine manager, once.
+    pub(crate) fn take_machine_refusal(&mut self) -> Option<crate::machine_refusal::Refusal> {
+        self.machine_refusal.take()
     }
 
     /// A Client action is the key event that ends the persistent record notice.

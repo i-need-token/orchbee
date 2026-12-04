@@ -2208,6 +2208,7 @@ impl PointerState {
                 | HitTarget::MachineMove { .. }
                 | HitTarget::Sessions { .. }
                 | HitTarget::HostReplacement { .. }
+                | HitTarget::MachineRefusal { .. }
                 | HitTarget::TabClose { .. }
                 | HitTarget::PanelClose { .. }
                 | HitTarget::Rename { .. }

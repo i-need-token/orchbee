@@ -470,6 +470,9 @@ impl PointerState {
             Some(ControlTarget::HostReplacement(token, confirm)) => {
                 view.machines.host_replacement_control(token, confirm);
             }
+            Some(ControlTarget::Refusal(token)) => {
+                view.machines.refusal_control(token);
+            }
             Some(_) => {}
             None => self.modal_projection.clear_transport(),
         }
