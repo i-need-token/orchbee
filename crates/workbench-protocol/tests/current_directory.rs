@@ -1,10 +1,18 @@
 use orchbee_workbench_protocol::*;
 #[test]
 fn current_directory_shared_corpus_and_closed_values() {
-    let corpus: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../schemas/workbench/v1/workbench-current-directory-conformance-v1.json"
-    ))
-    .unwrap();
+    for corpus in [
+        include_str!(
+            "../../../schemas/workbench/v1/workbench-current-directory-conformance-v1.json"
+        ),
+        include_str!(
+            "../../../schemas/workbench/v1/workbench-current-directory-home-conformance-v1.json"
+        ),
+    ] {
+        check_corpus(&serde_json::from_str(corpus).unwrap());
+    }
+}
+fn check_corpus(corpus: &serde_json::Value) {
     for (key, expected) in [("valid", true), ("invalid", false)] {
         for case in corpus[key].as_array().unwrap() {
             let bytes = serde_json::to_vec(&case["document"]).unwrap();
@@ -28,6 +36,7 @@ fn current_directory_distinct_carriers_and_exact_target_correlation() {
             panel_id: WorkbenchPanelId::parse(&format!("{:032x}", 5)).unwrap(),
             presentation_id: TerminalPresentationId::parse(&format!("{:032x}", 6)).unwrap(),
         }),
+        new_workspace: true,
     };
     let mut bytes = Vec::new();
     write_workbench_request(
@@ -40,7 +49,7 @@ fn current_directory_distinct_carriers_and_exact_target_correlation() {
         read_workbench_request(&mut bytes.as_slice()).unwrap(),
         WorkbenchRequest::CurrentDirectory(request.clone())
     );
-    // The longest directory, every byte escaped, still fits the result budget.
+    // The longest directory and home, every byte escaped, still fit the result budget.
     let directory = WorkbenchDirectoryPath::parse(&format!(
         "C:\\{}",
         "\u{1}".repeat(MAXIMUM_DIRECTORY_PATH_BYTES - 3)
@@ -52,7 +61,10 @@ fn current_directory_distinct_carriers_and_exact_target_correlation() {
         session_id: request.session_id.clone(),
         workspace_id: request.workspace_id.clone(),
         panel: request.panel.clone(),
-        outcome: CurrentDirectoryOutcome::Observed { directory },
+        outcome: CurrentDirectoryOutcome::Observed {
+            home: Some(directory.clone()),
+            directory,
+        },
     };
     assert!(result.answers(&request));
     bytes.clear();

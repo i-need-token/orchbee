@@ -15,6 +15,8 @@ import { ResourceDialogHeader } from '../../../resource-dialog-header/ResourceDi
 import styles from './CreateProjectDialog.module.css';
 
 interface CreateProjectDialogProps {
+	/** The help under the field in place of this computer's, for a folder on another machine. */
+	readonly help?: string | undefined;
 	readonly messages: WorkbenchProjectCreationMessages;
 	readonly onClose: () => void;
 	readonly onPathChange: (path: string) => void;
@@ -26,6 +28,7 @@ interface CreateProjectDialogProps {
 }
 
 export function CreateProjectDialog({
+	help,
 	messages,
 	onClose,
 	onPathChange,
@@ -78,7 +81,7 @@ export function CreateProjectDialog({
 						/>
 						{refusal === null ? (
 							<FieldDescription id={descriptionId}>
-								{messages.projectCreatePathDescription}
+								{help ?? messages.projectCreatePathDescription}
 							</FieldDescription>
 						) : (
 							<p className={styles['error']} id={descriptionId} role='alert'>

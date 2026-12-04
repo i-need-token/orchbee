@@ -153,6 +153,8 @@ export const enUSWorkbenchMessages = {
 	'workbench.projects.create.path': 'Folder path',
 	'workbench.projects.create.pathDescription':
 		'Enter an absolute path. The browser cannot verify that it exists.',
+	'workbench.projects.create.pathOnMachine':
+		'A folder on {machine}.{home, select, known { ~ is its home folder.} other {}}',
 	'workbench.projects.create.pathPlaceholder': '/path/to/project',
 	'workbench.projects.create.title': 'Select Project Folder',
 	'workbench.projects.folderAcquisition.failure.busy':

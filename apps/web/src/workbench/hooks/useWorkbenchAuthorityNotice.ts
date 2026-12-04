@@ -50,6 +50,8 @@ import { formatWorkbenchAgentProvider } from '../utils/workbench-agent-names';
 
 export interface WorkbenchAuthorityNoticeView {
 	readonly authority: WorkbenchAuthority;
+	/** A machine's saved name; one no longer saved goes by the start of its identity, as its mark does. */
+	readonly machineName: (machine: string) => string;
 	readonly notice: { readonly message: string; readonly persistent: boolean } | null;
 	/**
 	 * Runs an Action invoked from a control, menu, or shortcut, and says its refusal or failure when no
@@ -454,6 +456,7 @@ export function useWorkbenchAuthorityNotice(
 					? undefined
 					: reportingHeldRestores(authority.heldRestores, setNotice),
 			launchProfiles: authority.launchProfiles,
+			otherMachinePlace: authority.otherMachinePlace,
 			terminalDirectory: authority.terminalDirectory,
 			terminalStopped: authority.terminalStopped,
 			watchClose: (closure, onChanged) =>
@@ -584,6 +587,7 @@ export function useWorkbenchAuthorityNotice(
 						message: intl.formatMessage(notice.descriptor, notice.values),
 						persistent: notice.lifetime === 'until-press',
 					},
+		machineName,
 		reportActionOutcome,
 		reportAgentNavigationUnavailable,
 		reportDuplicationStopped,

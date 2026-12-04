@@ -64,6 +64,11 @@ interface ServerWorkbenchAuthorityOptions {
 	readonly childTerminalActions?: boolean;
 	/** The Session changes the machine each level runs on, as its handshake answer lists `machine-placement`. */
 	readonly machinePlacement?: boolean;
+	/**
+	 * The Session names another machine's home for a new Workspace beside one there, as its handshake
+	 * answer lists `current-directory-home`.
+	 */
+	readonly machineHome?: boolean;
 	/** Absent where the Session takes no completion acknowledgement besides typed input. */
 	readonly acknowledgeAgentCompletion?: WorkbenchAuthority['acknowledgeAgentCompletion'];
 	/** The Session's Agent catalog, which Start Agent reads over this window's connection. */
@@ -89,6 +94,11 @@ interface ServerWorkbenchAuthorityOptions {
 interface WorkspacePlace {
 	readonly directory: string;
 	readonly machine: string | null;
+}
+
+/** A new Workspace's place beside another, with the home of its machine where the Server named it. */
+interface BesidePlace extends WorkspacePlace {
+	readonly home: string | null;
 }
 
 interface WorkspaceLaunchPlan extends WorkspacePlace {
@@ -262,12 +272,13 @@ async function defaultWorkspacePlace(
 	focusedWorkspaceId: string | null,
 	focusedPanel: WorkbenchFocusedPanel | null,
 	defaultDirectory: string,
-): Promise<WorkspacePlace> {
+	machineHome: boolean,
+): Promise<BesidePlace> {
 	const { snapshot } = session;
 	const workspace = snapshot.navigation.workspaces.find(
 		(candidate) => candidate.workspaceId === focusedWorkspaceId,
 	);
-	if (workspace === undefined) return { directory: defaultDirectory, machine: null };
+	if (workspace === undefined) return { directory: defaultDirectory, home: null, machine: null };
 	const primary = snapshot.navigation.directories.find(
 		(directory) => directory.directoryId === workspace.primaryDirectoryId,
 	);
@@ -282,13 +293,17 @@ async function defaultWorkspacePlace(
 		shown !== null && findServerPresentationMachine(snapshot, shown.presentationId) === machine
 			? shown
 			: null;
+	// On another machine the Server also names its home, which stands in for a folder it no longer has.
 	const observed = await readServerCurrentDirectory(
 		session,
 		workspace.workspaceId,
 		panel ?? undefined,
+		machine !== null && machineHome,
 	);
 	return {
-		directory: observed ?? workspace.terminalDirectory ?? primary?.path ?? defaultDirectory,
+		directory:
+			observed?.directory ?? workspace.terminalDirectory ?? primary?.path ?? defaultDirectory,
+		home: observed?.home ?? null,
 		machine,
 	};
 }
@@ -353,6 +368,7 @@ export function createServerWorkbenchAuthority({
 	focusedWorkspaceId,
 	launchProfiles,
 	leave,
+	machineHome = false,
 	machinePlacement = false,
 	session,
 	terminalStopped,
@@ -402,6 +418,7 @@ export function createServerWorkbenchAuthority({
 							focusedWorkspaceId(),
 							creation.focusedPanel,
 							defaultDirectory,
+							machineHome,
 						)
 					: { directory: defaultDirectory, machine: null };
 			let directory = '';
@@ -526,8 +543,22 @@ export function createServerWorkbenchAuthority({
 		agentResumeNotices: createServerAgentResumeNotices(session),
 		agentStartNotices: createServerAgentStartNotices(session),
 		heldRestores: createServerHeldRestores(session),
-		terminalDirectory: (workspaceId, panel) =>
-			readServerCurrentDirectory(session, workspaceId, panel),
+		...(machinePlacement
+			? {
+					otherMachinePlace: async (focusedPanel) => {
+						const place = await defaultWorkspacePlace(
+							session,
+							focusedWorkspaceId(),
+							focusedPanel,
+							defaultDirectory,
+							machineHome,
+						);
+						return place.machine === null ? null : { ...place, machine: place.machine };
+					},
+				}
+			: {}),
+		terminalDirectory: async (workspaceId, panel) =>
+			(await readServerCurrentDirectory(session, workspaceId, panel))?.directory ?? null,
 		worktrees: createServerWorktrees(session),
 	};
 }

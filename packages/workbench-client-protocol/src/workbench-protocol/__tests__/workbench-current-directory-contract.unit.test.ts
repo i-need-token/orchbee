@@ -17,9 +17,15 @@ it('reads a Workspace current directory across Rust, TypeScript and JSON shape b
 				'utf8',
 			),
 		);
-	const corpus = z
-		.strictObject({ contractVersion: z.literal(1), valid: z.array(entry), invalid: z.array(entry) })
-		.parse(await read('workbench-current-directory-conformance-v1.json'));
+	const corpusSchema = z.strictObject({
+		contractVersion: z.literal(1),
+		valid: z.array(entry),
+		invalid: z.array(entry),
+	});
+	const corpora = [
+		corpusSchema.parse(await read('workbench-current-directory-conformance-v1.json')),
+		corpusSchema.parse(await read('workbench-current-directory-home-conformance-v1.json')),
+	];
 	const ajv = new Ajv2020({ allErrors: true, strict: true });
 	ajv.addFormat('orchbee-uint64', {
 		type: 'string',
@@ -29,10 +35,13 @@ it('reads a Workspace current directory across Rust, TypeScript and JSON shape b
 	const validate = ajv.compile(
 		z.record(z.string(), z.unknown()).parse(await read('workbench-current-directory.schema.json')),
 	);
-	for (const [cases, accepted] of [
-		[corpus.valid, true],
-		[corpus.invalid, false],
-	] as const)
+	for (const [cases, accepted] of corpora.flatMap(
+		(corpus) =>
+			[
+				[corpus.valid, true],
+				[corpus.invalid, false],
+			] as const,
+	))
 		for (const test of cases) {
 			const binding =
 				test.direction === 'request' ? WorkbenchRequestSchema : WorkbenchResponseSchema;

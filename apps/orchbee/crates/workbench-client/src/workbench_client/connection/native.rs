@@ -1990,12 +1990,15 @@ impl ClientExecutor {
             .map_err(closed)?;
         let outcome = self.read_workbench_before(request_id, snapshot_deadline)?;
         let wait = if let Some(preparation) = marker.quick_preparation() {
-            let cwd = self.prepare_quick_cwd(preparation, &outcome)?;
+            let (cwd, home) = self
+                .prepare_quick_cwd(preparation, &outcome)?
+                .map_or((None, None), |beside| (Some(beside.directory), beside.home));
             self.mailbox
                 .publish_event_before(
                     WorkerEvent::QuickWorkspacePrepared {
                         preparation: Box::new(preparation.clone()),
                         cwd,
+                        home,
                         outcome: Box::new(outcome),
                     },
                     EventDeadline::PlacementOnly(snapshot_deadline),

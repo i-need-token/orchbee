@@ -430,8 +430,10 @@ Client-owned and atomic. This binding adds no Desktop command or mutation permis
 ## Workspace current directory reads
 
 `workbench-current-directory-contract.ts` joins the main request/response unions with the closed
-observed/failed outcome, the shared directory-path rules and the 26 KiB result budget. It consumes
-the [shared corpus](../../schemas/workbench/v1/workbench-current-directory-conformance-v1.json) and
+observed/failed outcome, the request's optional `newWorkspace`, the observed outcome's optional
+`home`, the shared directory-path rules and the 50 KiB result budget. It consumes the
+[shared corpus](../../schemas/workbench/v1/workbench-current-directory-conformance-v1.json), the
+[home corpus](../../schemas/workbench/v1/workbench-current-directory-home-conformance-v1.json) and
 [schema](../../schemas/workbench/v1/workbench-current-directory.schema.json) with the independent
 Rust binding. The read changes no state; the [Server](../../apps/orchbee-server/README.md#workspace-current-directory-reads)
 owns which directory answers.

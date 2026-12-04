@@ -10,6 +10,7 @@
 				{ "name": "child-terminal-actions", "addedIn": "0.1.0-beta.27" },
 				{ "name": "compatibility-window", "addedIn": "0.1.0-beta.14" },
 				{ "name": "configured-command-source-exited", "addedIn": "0.1.0-beta.15" },
+				{ "name": "current-directory-home", "addedIn": "0.1.0-beta.28" },
 				{ "name": "files", "addedIn": "0.1.0-beta.27" },
 				{ "name": "files-edit", "addedIn": "0.1.0-beta.27" },
 				{ "name": "files-history", "addedIn": "0.1.0-beta.27" },
@@ -386,6 +387,9 @@
 		{
 			"path": "schemas/workbench/v1/workbench-current-directory-conformance-v1.json",
 			"sha256": "40b2cc6e5e2a70b947d6bc0a99f3b4c9696d6906119ce3fcb02dc6c6e80ba3bd"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-current-directory-home-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-events-conformance-v1.json",

@@ -75,6 +75,7 @@ fn changed_first_root_at_start_is_no_effect_and_never_queries_the_replacement_re
             &first,
             CurrentDirectoryOutcome::Observed {
                 directory: WorkbenchDirectoryPath::parse("C:/changed-root").unwrap(),
+                home: None,
             },
         )?;
         assert_eq!(
@@ -122,6 +123,7 @@ fn sidebar_rows_read_git_where_the_server_answers_without_attaching_to_a_termina
             0 => (
                 CurrentDirectoryOutcome::Observed {
                     directory: nested.clone(),
+                    home: None,
                 },
                 Some(WorktreeSource::WorkspaceDirectory {
                     workspace_id: workspace.clone(),
@@ -281,6 +283,7 @@ fn non_git_first_project_member_never_queries_a_later_repository_or_starts_an_op
                 &expected_workspace,
                 CurrentDirectoryOutcome::Observed {
                     directory: WorkbenchDirectoryPath::parse("C:/first-repository").unwrap(),
+                    home: None,
                 },
             )?;
             let WorkbenchRequest::WorktreeQuery(request) =

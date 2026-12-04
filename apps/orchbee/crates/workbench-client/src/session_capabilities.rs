@@ -5,11 +5,12 @@
 
 use orchbee_connection_handshake::{
     AGENT_COMPLETION_ACKNOWLEDGE, AGENT_CONFIRMATION, AGENT_INPUT_AREA, CHILD_TERMINAL_ACTIONS,
-    COMPATIBILITY_WINDOW, CONFIGURED_COMMAND_SOURCE_EXITED, CapabilitySet, FILES, FILES_EDIT,
-    FILES_HISTORY, FILES_SEARCH, LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED, MACHINE_PLACEMENT,
-    MACHINE_RELEASE, PROJECT_IDENTITY, PROMPT_GATED_INPUT, RECONNECT, STREAM_OUTCOME_UNKNOWN,
-    TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_MACHINES,
-    TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK, UPDATE_PHASES, WORKSPACE_IDLE,
+    COMPATIBILITY_WINDOW, CONFIGURED_COMMAND_SOURCE_EXITED, CURRENT_DIRECTORY_HOME, CapabilitySet,
+    FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH, LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED,
+    MACHINE_PLACEMENT, MACHINE_RELEASE, PROJECT_IDENTITY, PROMPT_GATED_INPUT, RECONNECT,
+    STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME,
+    TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK,
+    UPDATE_PHASES, WORKSPACE_IDLE,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -51,6 +52,10 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // The Server reads it itself: without it, a command from an exited Panel is refused as
     // unavailable instead of naming the exited terminal.
     (CONFIGURED_COMMAND_SOURCE_EXITED, &[]),
+    // New Workspace reads it itself: without it, a Workspace beside one on another machine starts
+    // in that one's folder even where the machine no longer has it, and the directory box expands
+    // no `~` there.
+    (CURRENT_DIRECTORY_HOME, &[]),
     // The TUI has no File Bar and opens no File Bar stream, with or without them.
     (FILES, &[]),
     (FILES_EDIT, &[]),

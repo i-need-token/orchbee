@@ -59,6 +59,7 @@ pub(in crate::workbench_client::ui) fn finish_preparation_with_directory(
             WorkerEvent::QuickWorkspacePrepared {
                 preparation: Box::new(preparation.clone()),
                 cwd,
+                home: None,
                 outcome: Box::new(WorkbenchSnapshotOutcome::Available {
                     snapshot: snapshot.clone(),
                 }),

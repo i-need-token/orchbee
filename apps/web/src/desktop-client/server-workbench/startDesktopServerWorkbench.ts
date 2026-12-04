@@ -480,6 +480,7 @@ async function run(
 			bootstrap.negotiatedCapabilities,
 			'follow-agent-confirmations',
 		),
+		machineHome: serverSessionServes(bootstrap.negotiatedCapabilities, 'name-machine-home'),
 		machinePlacement: serverSessionServes(bootstrap.negotiatedCapabilities, 'change-machine'),
 		applicationLocaleSource: applicationLocaleController,
 		connection,

@@ -153,6 +153,7 @@ fn prepare_from(
 fn observed(path: &str) -> TestResult<CurrentDirectoryOutcome> {
     Ok(CurrentDirectoryOutcome::Observed {
         directory: WorkbenchDirectoryPath::parse(path)?,
+        home: None,
     })
 }
 

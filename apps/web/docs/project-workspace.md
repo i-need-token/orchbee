@@ -156,6 +156,12 @@ A Project's New Workspace submenu and its right-side `+` button share one menu m
 start with New Workspace and Choose directory for new Workspace…, followed by the Project's folders, its Workspaces' current directories, and the
 available Worktree choices. Directory creation uses the host's existing Folder picker, or the
 existing path form when no picker is available, and launches directly in the addressed Project.
+While the focused Workspace runs on another [machine](../../orchbee/docs/machines.md) than this
+computer, the new Workspace runs there too, so the path form opens in place of the picker, which
+shows only this computer's folders: the field starts with the folder a new Workspace beside the
+focused one opens in, the help row names the machine, and where a Server that lists
+`current-directory-home` named that machine's home, says that `~` is that home and expands a
+leading `~` under it in its spelling. A refused folder reopens the form for the same machine.
 It never creates another Project. Cancellation creates nothing. Successful creation from a button,
 context submenu or keyboard uses the same activation owner: reveal the destination group, select the
 new Workspace and hand the keyboard to its terminal, unless a newer navigation intent superseded it.

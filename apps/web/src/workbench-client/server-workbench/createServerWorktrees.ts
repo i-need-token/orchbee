@@ -552,7 +552,10 @@ export function createServerWorktrees(session: WorktreeSession): WorkbenchWorktr
 	): Promise<DiscoveryReading> {
 		const unavailable: DiscoveryReading = { kind: 'failed', reason: 'unavailable' };
 		const deadline = performance.now() + DISCOVERY_MILLISECONDS;
-		const observed = directory ?? (await readServerCurrentDirectory(session, workspaceId, panel));
+		const observed =
+			directory ??
+			(await readServerCurrentDirectory(session, workspaceId, panel))?.directory ??
+			null;
 		const source = workspaceSource(session.snapshot, workspaceId, observed);
 		const remaining = deadline - performance.now();
 		if (source === null || remaining <= 0) return unavailable;

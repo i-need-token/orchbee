@@ -721,6 +721,12 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.projects.create.pathDescription'],
 		description: 'Browser validation limitation shown below the Project Folder path field.',
 	},
+	projectCreatePathOnMachine: {
+		id: 'workbench.projects.create.pathOnMachine',
+		defaultMessage: enUSWorkbenchMessages['workbench.projects.create.pathOnMachine'],
+		description:
+			'Help below the folder field when the new Workspace opens on another machine than this computer, beside a Workspace there; {machine} is that machine’s name; home is known when the machine named its home folder, which ~ stands for.',
+	},
 	projectCreatePathPlaceholder: {
 		id: 'workbench.projects.create.pathPlaceholder',
 		defaultMessage: enUSWorkbenchMessages['workbench.projects.create.pathPlaceholder'],

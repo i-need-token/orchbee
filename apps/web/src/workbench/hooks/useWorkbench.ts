@@ -133,6 +133,7 @@ import {
 } from '../actions/createSharedPanelTerminal';
 import { closeReturningToTerminal } from '../actions/closeReturningToTerminal';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
+import { resolveFocusedPanel } from '../utils/resolveFocusedPanel';
 import type { WorkbenchMachineChoice } from '../types/workbench-machine-menu';
 import type { WorkbenchConfiguredCommand } from '../types/workbench-configured-commands';
 import { workbenchConfiguredCommandActionId } from '../actions/workbench-configured-command-action-id';
@@ -937,8 +938,12 @@ export function useWorkbench({
 		activateCreatedProject,
 		createNewFolderProject,
 		createProject,
-		createWorkspaceAtDirectory: (projectId, path) =>
-			actions.invoke(WORKBENCH_ACTION_IDS.createWorkspace, { projectId, path }, 'menu'),
+		createWorkspaceAtDirectory: (projectId, path, machine) =>
+			actions.invoke(
+				WORKBENCH_ACTION_IDS.createWorkspace,
+				machine === undefined ? { projectId, path } : { machine, path, projectId },
+				'menu',
+			),
 		isCreatedProjectActive,
 		onDirectoryRefusalShown: authorityNotice.withdrawDirectoryRefusal,
 		runtime: actionRuntime,
@@ -1322,10 +1327,26 @@ export function useWorkbench({
 	const createWorkspace = useMemoizedFn((input?: WorkbenchSidebarWorkspaceCreation) => {
 		closeSidebarOverlay();
 		if (input !== undefined && 'selectDirectory' in input) {
-			projectCreation.requestWorkspaceDirectory(
-				input.projectId,
-				intl.formatMessage(workbenchMessages.projectCreateWorkspaceAtDirectory),
-			);
+			const title = intl.formatMessage(workbenchMessages.projectCreateWorkspaceAtDirectory);
+			const otherMachinePlace = authorityNotice.authority.otherMachinePlace;
+			if (otherMachinePlace === undefined) {
+				projectCreation.requestWorkspaceDirectory(input.projectId, title);
+				return;
+			}
+			// Beside a Workspace on another machine, the directory names a folder of that machine.
+			void otherMachinePlace(resolveFocusedPanel(projectWorkspaceRuntime)).then((place) => {
+				if (place === null) {
+					projectCreation.requestWorkspaceDirectory(input.projectId, title);
+					return;
+				}
+				projectCreation.requestWorkspaceDirectory(input.projectId, title, {
+					...place,
+					help: intl.formatMessage(workbenchMessages.projectCreatePathOnMachine, {
+						home: place.home === null ? 'unknown' : 'known',
+						machine: authorityNotice.machineName(place.machine),
+					}),
+				});
+			});
 		} else actions.invoke(WORKBENCH_ACTION_IDS.createWorkspace, input, 'menu');
 	});
 	const deleteWorkspace = useMemoizedFn((workspaceId: string) => {

@@ -243,7 +243,10 @@ impl WorkbenchClientUi {
         mailbox: &Arc<CommandMailbox>,
         wait: super::super::mailbox::UiWaitKey,
         preparation: crate::workbench_state::workspace_setup::quick::QuickPreparation,
-        cwd: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
+        (cwd, home): (
+            Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
+            Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
+        ),
         outcome: orchbee_workbench_protocol::WorkbenchSnapshotOutcome,
     ) -> bool {
         let Some(state) = self.state.as_mut() else {
@@ -263,10 +266,7 @@ impl WorkbenchClientUi {
                 &preparation,
                 cwd,
                 crate::localization::select_locale(|name| std::env::var_os(name)),
-                ["USERPROFILE", "HOMEDRIVE", "HOMEPATH", "HOME"]
-                    .into_iter()
-                    .filter_map(|name| std::env::var_os(name).map(|value| (name.to_owned(), value)))
-                    .collect(),
+                home_environment(preparation.machine.is_some(), home),
             );
         }
         if let Some((token, _)) = self
@@ -533,4 +533,28 @@ impl WorkbenchClientUi {
             }
         }
     }
+}
+
+/// What `~` names in the directory box: this computer's home for a Workspace here, else the home
+/// the other machine reports, in its own system's variable; nothing where that machine did not say,
+/// so `~` names no folder of this computer there.
+fn home_environment(
+    elsewhere: bool,
+    home: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
+) -> Vec<(String, std::ffi::OsString)> {
+    if !elsewhere {
+        return ["USERPROFILE", "HOMEDRIVE", "HOMEPATH", "HOME"]
+            .into_iter()
+            .filter_map(|name| std::env::var_os(name).map(|value| (name.to_owned(), value)))
+            .collect();
+    }
+    home.map(|home| {
+        let name = if home.as_str().starts_with('/') {
+            "HOME"
+        } else {
+            "USERPROFILE"
+        };
+        vec![(name.to_owned(), home.as_str().into())]
+    })
+    .unwrap_or_default()
 }

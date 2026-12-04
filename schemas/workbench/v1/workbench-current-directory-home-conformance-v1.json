@@ -1,0 +1,166 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "new-workspace-read",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.current-directory",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"newWorkspace": true
+			}
+		},
+		{
+			"name": "new-workspace-panel-read",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.current-directory",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"panel": {
+					"panelId": "00000000000000000000000000000004",
+					"presentationId": "00000000000000000000000000000005"
+				},
+				"newWorkspace": true
+			}
+		},
+		{
+			"name": "explicit-no-new-workspace",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.current-directory",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"newWorkspace": false
+			}
+		},
+		{
+			"name": "observed-with-windows-home",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.current-directory.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"directory": "C:\\Users\\me\\code\\web",
+					"home": "C:\\Users\\me"
+				}
+			}
+		},
+		{
+			"name": "observed-with-posix-home",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.current-directory.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"directory": "/home/me",
+					"home": "/home/me"
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "null-new-workspace",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.current-directory",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"newWorkspace": null
+			}
+		},
+		{
+			"name": "text-new-workspace",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.current-directory",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"newWorkspace": "true"
+			}
+		},
+		{
+			"name": "null-home",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.current-directory.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"directory": "/home/me/web",
+					"home": null
+				}
+			}
+		},
+		{
+			"name": "relative-home",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.current-directory.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"directory": "/home/me/web",
+					"home": "me"
+				}
+			}
+		},
+		{
+			"name": "failed-with-home",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.current-directory.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "failed",
+					"reason": "unavailable",
+					"home": "/home/me"
+				}
+			}
+		},
+		{
+			"name": "home-without-directory",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.current-directory.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "observed",
+					"home": "/home/me"
+				}
+			}
+		}
+	]
+}

@@ -732,19 +732,14 @@ impl SessionCoordinator {
     }
 
     /// What a current-directory read samples and what it falls back to: the Workspace's first
-    /// terminal as an unfenced observation target, and the Workspace's own directory.
+    /// terminal as an unfenced observation target, and the Workspace's own directory with the
+    /// machine it is on, none for this computer.
     pub(crate) fn current_directory_sources(
         &mut self,
         session_id: &orchbee_workbench_protocol::SessionId,
         workspace_id: &orchbee_workbench_protocol::WorkbenchWorkspaceId,
         panel: Option<&orchbee_workbench_protocol::CurrentDirectoryPanel>,
-    ) -> Result<
-        (
-            Option<ProcessObservationTarget>,
-            Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
-        ),
-        orchbee_workbench_protocol::CurrentDirectoryFailure,
-    > {
+    ) -> Result<CurrentDirectorySources, orchbee_workbench_protocol::CurrentDirectoryFailure> {
         use orchbee_workbench_protocol::CurrentDirectoryFailure as Failure;
         let workbench = self.workbench.as_ref().ok_or(Failure::Unavailable)?;
         if workbench.session_id() != session_id {
@@ -755,24 +750,23 @@ impl SessionCoordinator {
             .navigation
             .workspace(workspace_id)
             .ok_or(Failure::NotFound)?;
-        let primary = snapshot
-            .navigation
-            .workspace_directory(workspace_id)
-            .map(|directory| directory.path.clone());
+        let directory = snapshot.navigation.workspace_directory(workspace_id);
+        let primary = directory.map(|directory| directory.path.clone());
+        let machine = directory.and_then(|directory| directory.machine.clone());
         let binding = match panel {
             Some(panel) => super::directory_label::displayed_terminal(snapshot, workspace, panel)
                 .map_err(|()| Failure::NotFound)?,
             None => super::directory_label::first_terminal(snapshot, workspace),
         };
         let Some(binding) = binding.cloned() else {
-            return Ok((None, primary));
+            return Ok((None, primary, machine));
         };
         // A registration that cannot be read leaves the Workspace's own directory to answer.
         let target = self
             .process_observation_targets()
             .ok()
             .and_then(|targets| targets.into_iter().find(|target| target.binding == binding));
-        Ok((target, primary))
+        Ok((target, primary, machine))
     }
 
     /// Read existing exact-physical samples only; never attach a viewer or substitute a child cwd.
@@ -883,3 +877,11 @@ impl SessionCoordinator {
         })
     }
 }
+
+/// What a current-directory read samples, the Workspace's own directory it falls back to, and the
+/// machine that directory is on, none for this computer.
+pub(crate) type CurrentDirectorySources = (
+    Option<ProcessObservationTarget>,
+    Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
+    Option<orchbee_workbench_protocol::WorkbenchMachineId>,
+);

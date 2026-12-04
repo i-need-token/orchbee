@@ -53,10 +53,13 @@ A folder names a place on one machine only, so the new Workspace runs on the
 the Workspace that stands there; otherwise the focused Workspace's machine, or this computer without
 one. Preparation names the focused Panel only while the terminal it shows runs on that machine;
 otherwise the Workspace's first terminal answers, which the Server counts only while it runs there.
-A directory typed in the form that Choose directory for new Workspace… opens names a folder of this
-computer, and a form that reopens for a refused folder keeps its launch's machine. A launch the
-Server refuses because a person disconnected that machine shows the
-[notice](machines.md#disconnected-machines) that says how to connect it, as a new Tab there does.
+On another machine than this computer, a Server that lists `current-directory-home` also names
+that machine's home, and answers it in place of the folder where the machine's node serves and no
+longer finds that folder. The form that Choose directory for new Workspace… opens names a folder of
+the same machine, `~` there is the home that machine reports and nothing where it did not say, and
+its Recent choices are folders of that machine; a form that reopens for a refused folder keeps its
+machine and that home. A launch the Server refuses because a person disconnected that machine shows
+the [notice](machines.md#disconnected-machines) that says how to connect it, as a new Tab there does.
 
 One revision-fenced `WorkspaceLaunch` accepts the directory and commits Workspace, Directory,
 Context, Tab, Panel and primary Presentation together. Project membership is a nullable property;
@@ -186,7 +189,7 @@ This uses the same read-only preparation, then displays the prepared path and ge
 the existing two-field draft with directory focus. It submits nothing until an explicit, drawn
 Submit/Enter; Esc cancels without creating resources and displays no pending item before then.
 Up/Down or a drawn directory row selects the prepared directory, recent workspace directories, then
-other known workspace directories, deduplicated by `same_directory_spelling` (on Windows ASCII
+other known workspace directories on the new Workspace's machine, deduplicated by `same_directory_spelling` (on Windows ASCII
 case, either separator and a trailing separator; on macOS the exact spelling) and limited to eight choices. Recency belongs to
 the Client's existing volatile navigation memory; no filesystem scan or new history file is
 created. An automatic name follows path edits until the user edits the name. A Project creation
@@ -223,7 +226,8 @@ macOS TUI; GUI creation keeps its existing directory-selection owner and the sha
 The field resolves in the grammar of the prepared folder's spelling. A drive path, as on Windows,
 takes the Windows user-path grammar. A POSIX-rooted path, as on macOS, takes the POSIX grammar of
 `local-runtime`: an absolute path as written, `~` or `~/...` under `HOME`, or a path relative to the
-prepared folder, resolved lexically. A folder typed through the `/tmp` or `/var` link keeps that
+prepared folder, resolved lexically. On another machine than this computer `~` is that machine's
+home in either grammar. A folder typed through the `/tmp` or `/var` link keeps that
 spelling, which the Worker follows; a shell started there may report its `/private/...` spelling.
 The launch folder default is the operating system's spelling, as in
 [directory startup](native-directory-startup.md).

@@ -40,9 +40,11 @@ interface UseWorkbenchProjectCreationOptions {
 	readonly createNewFolderProject: (
 		path: string,
 	) => ActionExecution<WorkbenchProjectCreationReceipt>;
+	/** `machine` names the other machine whose folder `path` is; absent for this computer. */
 	readonly createWorkspaceAtDirectory: (
 		projectId: string,
 		path: string,
+		machine?: string,
 	) => ActionExecution<unknown>;
 	readonly createProject: (path: string) => ActionExecution<WorkbenchProjectCreationReceipt>;
 	readonly isCreatedProjectActive: (receipt: WorkbenchProjectCreationReceipt) => boolean;
@@ -52,7 +54,23 @@ interface UseWorkbenchProjectCreationOptions {
 	readonly scope: ActionScope;
 }
 
+/**
+ * The other machine a new Workspace opens on beside the focused one: its folders take the place of
+ * this computer's, so its folder is typed, and `~` names its home.
+ */
+interface WorkbenchOtherMachineFolder {
+	readonly machine: string;
+	/** The folder the field starts with, where a new Workspace beside the focused one opens. */
+	readonly directory: string;
+	/** That machine's home, null where it did not say. */
+	readonly home: string | null;
+	/** What the field's help says: whose folders it names and what `~` is. */
+	readonly help: string;
+}
+
 interface WorkbenchProjectPathForm {
+	/** The help in place of this computer's, for a folder on another machine. */
+	readonly help?: string | undefined;
 	readonly title?: string | undefined;
 	readonly close: () => void;
 	readonly path: string;
@@ -64,7 +82,12 @@ interface WorkbenchProjectPathForm {
 
 /** Shared Folder acquisition for new Projects and Workspaces in an existing Project. */
 export interface WorkbenchProjectCreationView {
-	readonly requestWorkspaceDirectory: (projectId: string, title: string) => void;
+	/** `otherMachine` opens the folder field for that machine in place of this computer's picker. */
+	readonly requestWorkspaceDirectory: (
+		projectId: string,
+		title: string,
+		otherMachine?: WorkbenchOtherMachineFolder,
+	) => void;
 	readonly dismissFailure: () => void;
 	readonly failure: WorkbenchProjectFolderAcquisitionFailureCode | null;
 	readonly newFolder: NewProjectFolderView;
@@ -72,11 +95,33 @@ export interface WorkbenchProjectCreationView {
 	readonly pathForm: WorkbenchProjectPathForm | null;
 }
 
+/** Where a typed folder opens a new Workspace: in a Project, on another machine where one is named. */
+interface WorkspaceTarget {
+	readonly projectId: string;
+	readonly otherMachine?: WorkbenchOtherMachineFolder | undefined;
+}
+
 /** A path form submission whose refusal can reopen the form as it was. */
 interface PathFormSubmission {
 	readonly path: string;
-	readonly target: { readonly projectId: string } | null;
+	readonly target: WorkspaceTarget | null;
 	readonly title: string | undefined;
+}
+
+/**
+ * `path` with a leading `~` under `home`, in the form of the system `home` is spelled in: a `/`
+ * home takes `~` and `~/…`, any other `~`, `~\…` and `~/…` with backslashes. Anything else, and
+ * any `~` without a home, stays as typed.
+ */
+function underHome(path: string, home: string | null): string {
+	if (home === null || !path.startsWith('~')) return path;
+	const rest = path.slice(1);
+	const posix = home.startsWith('/');
+	if (rest !== '' && !(rest.startsWith('/') || (!posix && rest.startsWith('\\')))) return path;
+	const separator = posix ? '/' : '\\';
+	const parts = rest.split(posix ? '/' : /[/\\]/u).filter((part) => part !== '');
+	const base = home.endsWith(separator) ? home.slice(0, -1) : home;
+	return parts.length === 0 ? home : [base, ...parts].join(separator);
 }
 
 /**
@@ -103,13 +148,19 @@ export function useWorkbenchProjectCreation({
 		readonly path: string;
 		readonly reason: WorkbenchDirectoryRefusal;
 	} | null>(null);
-	const workspaceTarget = React.useRef<{ projectId: string } | null>(null);
+	const workspaceTarget = React.useRef<WorkspaceTarget | null>(null);
 	const latestSubmission = React.useRef<PathFormSubmission | null>(null);
 	const createFromPath = useMemoizedFn((selectedPath: string): ActionExecution<unknown> => {
 		const target = workspaceTarget.current;
-		return target === null
-			? createProject(selectedPath)
-			: createWorkspaceAtDirectory(target.projectId, selectedPath);
+		if (target === null) return createProject(selectedPath);
+		const other = target.otherMachine;
+		return other === undefined
+			? createWorkspaceAtDirectory(target.projectId, selectedPath)
+			: createWorkspaceAtDirectory(
+					target.projectId,
+					underHome(selectedPath, other.home),
+					other.machine,
+				);
 	});
 	const folderAcquisition = useProjectFolderAcquisition({
 		acquisition,
@@ -122,8 +173,8 @@ export function useWorkbenchProjectCreation({
 		isCreatedProjectActive,
 		selectExisting: folderAcquisition.requestCreateProject,
 	});
-	const openPathForm = useMemoizedFn(() => {
-		setPath('');
+	const openPathForm = useMemoizedFn((initial?: string) => {
+		setPath(initial ?? '');
 		setRefused(null);
 		setPathFormOpen(true);
 	});
@@ -203,11 +254,13 @@ export function useWorkbenchProjectCreation({
 		});
 	});
 	return {
-		requestWorkspaceDirectory: useMemoizedFn((projectId, title) => {
+		requestWorkspaceDirectory: useMemoizedFn((projectId, title, otherMachine) => {
 			if (pending) return;
-			workspaceTarget.current = { projectId };
+			workspaceTarget.current = { otherMachine, projectId };
 			setPathTitle(title);
-			if (acquisition === undefined) openPathForm();
+			// This computer's folder picker cannot show another machine's folders, so they are typed.
+			if (otherMachine !== undefined) openPathForm(otherMachine.directory);
+			else if (acquisition === undefined) openPathForm();
 			else folderAcquisition.requestCreateProject();
 		}),
 		dismissFailure: useMemoizedFn(() => {
@@ -221,6 +274,7 @@ export function useWorkbenchProjectCreation({
 		pathForm: pathFormOpen
 			? {
 					close: closePathForm,
+					help: workspaceTarget.current?.otherMachine?.help,
 					path,
 					refusal: refused !== null && refused.path === path ? refused.reason : null,
 					setPath,

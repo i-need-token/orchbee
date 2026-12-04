@@ -29,6 +29,7 @@ export function WorkbenchProjectCreation({
 		<>
 			{pathForm === null ? null : (
 				<CreateProjectDialog
+					help={pathForm.help}
 					messages={messages}
 					onClose={pathForm.close}
 					onPathChange={pathForm.setPath}

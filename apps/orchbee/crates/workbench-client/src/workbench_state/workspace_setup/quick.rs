@@ -381,8 +381,8 @@ pub(crate) struct QuickPreparation {
     pub(crate) token: SetupToken,
     pub(crate) baseline: ClientContextTabs,
     /// The focused Panel's shown Presentation when no menu row chose the target and its terminal
-    /// runs on `machine` or the person reviews the directory, so the default follows a `cd` in
-    /// that Panel; otherwise the Workspace's first terminal answers.
+    /// runs on `machine`, so the default follows a `cd` in that Panel; otherwise the Workspace's
+    /// first terminal answers.
     pub(crate) panel: Option<orchbee_workbench_protocol::CurrentDirectoryPanel>,
     /// The machine the new Workspace runs on: the chosen folder's, else the focused Workspace's;
     /// none for this computer.
@@ -485,12 +485,11 @@ impl WorkbenchClientState {
         }
         let token = SetupToken(self.setup.last_token.checked_add(1)?);
         // The new Workspace runs where its folder is: the chosen folder's machine, else the focused
-        // Workspace's. A directory the person reviews names a folder of this computer.
+        // Workspace's, whose folders a directory the person reviews names too.
         let machine = match request
             .as_ref()
             .and_then(|request| request.target.folder.as_ref())
         {
-            _ if review_directory => None,
             Some(folder) => folder.machine.clone(),
             None => self
                 .cache
@@ -501,9 +500,7 @@ impl WorkbenchClientState {
             .is_none()
             .then(|| self.focused_member())
             .flatten()
-            .filter(|member| {
-                review_directory || self.runs_on(&member.presentation, machine.as_ref())
-            })
+            .filter(|member| self.runs_on(&member.presentation, machine.as_ref()))
             .map(|member| orchbee_workbench_protocol::CurrentDirectoryPanel {
                 panel_id: member.panel,
                 presentation_id: member.presentation,
@@ -618,11 +615,13 @@ impl WorkbenchClientState {
             else {
                 continue;
             };
+            // A folder names a place on one machine, so only the new Workspace's machine offers it.
             let Some(directory) = self
                 .cache
                 .canonical_snapshot()
                 .navigation
                 .workspace_directory(workspace_id)
+                .filter(|directory| directory.machine == preparation.machine)
             else {
                 continue;
             };

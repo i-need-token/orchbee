@@ -11,6 +11,7 @@ type ServerSessionAction =
 	| 'change-machine'
 	| 'check-for-updates'
 	| 'manage-child-terminals'
+	| 'name-machine-home'
 	| 'follow-agent-confirmations'
 	| 'follow-terminal-runtime'
 	| 'follow-update-phases'
@@ -28,6 +29,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	['child-terminal-actions', ['manage-child-terminals']],
 	// Main's Update reads it itself, before a switch.
 	['compatibility-window', []],
+	// A new Workspace beside one on another machine learns that machine's home only where it is
+	// listed; elsewhere it opens in that one's folder, and the folder field expands no `~` there.
+	['current-directory-home', ['name-machine-home']],
 	// The File Bar opens file sessions only where it is listed, which no build offers until its
 	// Server relays File Bar streams to `orchbee-files`.
 	['files', ['open-file-sessions']],

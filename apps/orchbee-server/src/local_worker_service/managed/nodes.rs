@@ -1206,6 +1206,10 @@ impl RemoteNodes for Nodes {
         Some(home)
     }
 
+    fn serving(&self, machine: &WorkbenchMachineId) -> Option<WorkerRequestHandle> {
+        Self::serving(self, &MachineId::new(machine.as_str()).ok()?)
+    }
+
     fn release(&self, machine: &WorkbenchMachineId) -> MachineReleased {
         MachineId::new(machine.as_str()).map_or_else(
             |_| MachineReleased::default(),

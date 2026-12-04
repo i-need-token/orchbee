@@ -146,6 +146,8 @@ export const zhCNWorkbenchMessages = {
 	'workbench.projects.create.description': '此文件夹将作为项目及其主工作区的起始位置。',
 	'workbench.projects.create.path': '文件夹路径',
 	'workbench.projects.create.pathDescription': '请输入绝对路径。浏览器无法验证该路径是否存在。',
+	'workbench.projects.create.pathOnMachine':
+		'{machine} 上的文件夹。{home, select, known {~ 是它的主目录。} other {}}',
 	'workbench.projects.create.pathPlaceholder': '/path/to/project',
 	'workbench.projects.create.title': '选择项目文件夹',
 	'workbench.projects.folderAcquisition.failure.busy': '已有另一个文件夹选择操作正在进行。',

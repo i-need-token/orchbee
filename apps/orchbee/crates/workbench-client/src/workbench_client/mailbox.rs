@@ -705,6 +705,9 @@ pub(super) enum WorkerEvent {
     QuickWorkspacePrepared {
         preparation: Box<crate::workbench_state::workspace_setup::quick::QuickPreparation>,
         cwd: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
+        /// The home of the new Workspace's machine where that is another machine than this
+        /// computer and the Server named it.
+        home: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
         outcome: Box<WorkbenchSnapshotOutcome>,
     },
     WorkspaceSetupResult {

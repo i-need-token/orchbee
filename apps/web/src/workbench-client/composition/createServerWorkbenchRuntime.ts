@@ -187,6 +187,11 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 */
 	readonly machinePlacement?: boolean | undefined;
 	/**
+	 * Whether the Session's Server names another machine's home for a new Workspace beside one there,
+	 * as its handshake answer lists `current-directory-home`.
+	 */
+	readonly machineHome?: boolean | undefined;
+	/**
 	 * Whether the Session's Server answers Agent confirmations, as its handshake answer lists
 	 * `agent-confirmation`. Without it, the window neither reads nor changes them.
 	 */
@@ -215,6 +220,7 @@ export interface CreateServerWorkbenchRuntimeOptions {
 export function createServerWorkbenchRuntime({
 	agentCompletionAcknowledgement = false,
 	childTerminalActions = false,
+	machineHome = false,
 	machinePlacement = false,
 	agentConfirmations = false,
 	applicationLocaleSource,
@@ -384,6 +390,7 @@ export function createServerWorkbenchRuntime({
 		: undefined;
 	const authority = createServerWorkbenchAuthority({
 		childTerminalActions,
+		machineHome,
 		machinePlacement,
 		acknowledgeAgentCompletion: agentCompletionAcknowledgement
 			? (presentationId) => acknowledgeServerAgentCompletion(session, presentationId)

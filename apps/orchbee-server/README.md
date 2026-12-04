@@ -1960,6 +1960,14 @@ the root process directory, never a child's. The answer drops a trailing separat
 drive root. Without a sample the Workspace's own directory answers, and a Workspace without one
 answers `unavailable`.
 
+A request with `newWorkspace`, which only a Client whose handshake answer lists
+`current-directory-home` sends, places a new Workspace beside this one. For a Workspace on another
+machine than this computer the answer adds `home`, the home that machine reports through the hub,
+and answers that home in place of the folder where the machine's node serves now and its Worker no
+longer finds the folder. The read starts no node and connects nothing: a machine that is not online,
+or does not say within three seconds, adds no `home`, and a node that does not serve leaves the
+launch to check the folder. A Workspace on this computer answers as without the flag.
+
 The observer keeps one executing and one waiting read for this kind, apart from Agent explanation
 diagnostics, so neither waits behind the other's queue. A waiting read ends the current sampling
 turn after its next sample and is served before periodic work resumes; a read still queued after

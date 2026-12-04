@@ -92,10 +92,12 @@ fn prepare_from(
         client,
         Arc::new(CommandMailbox::new(10, fixture_geometry()?)),
     );
-    let prepared = executor.prepare_quick_cwd(
-        &quick(baseline, panel),
-        &WorkbenchSnapshotOutcome::Available { snapshot },
-    );
+    let prepared = executor
+        .prepare_quick_cwd(
+            &quick(baseline, panel),
+            &WorkbenchSnapshotOutcome::Available { snapshot },
+        )
+        .map(|prepared| prepared.map(|beside| beside.directory));
     drop(executor);
     server.finish()?;
     Ok(prepared)
@@ -116,9 +118,11 @@ fn quick_workspace_follows_the_focused_panel() -> TestResult {
     let (second, first) = (
         CurrentDirectoryOutcome::Observed {
             directory: there.clone(),
+            home: None,
         },
         CurrentDirectoryOutcome::Observed {
             directory: WorkbenchDirectoryPath::parse("C:/first")?,
+            home: None,
         },
     );
     let expected = shown.clone();
@@ -144,7 +148,8 @@ fn quick_workspace_uses_the_directory_the_server_reads() -> TestResult {
             project_preferred_workspace(&snapshot).unwrap(),
             snapshot,
             CurrentDirectoryOutcome::Observed {
-                directory: directory.clone()
+                directory: directory.clone(),
+                home: None,
             },
         )?,
         Ok(Some(directory))

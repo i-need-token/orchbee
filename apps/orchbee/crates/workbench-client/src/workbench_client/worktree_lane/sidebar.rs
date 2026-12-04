@@ -40,13 +40,14 @@ fn current_directory(
                 workspace_id: workspace_id.clone(),
                 // A sidebar row names a Workspace, not a Panel: its first terminal answers.
                 panel: None,
+                new_workspace: false,
             },
             deadline.min(clock.now() + Duration::from_secs(5)),
             Some(wake.as_local_io()),
         )
         .map_err(|_| WorktreeNotice::SourceUnavailable)?;
     Ok(match result.outcome {
-        CurrentDirectoryOutcome::Observed { directory } => Some(directory),
+        CurrentDirectoryOutcome::Observed { directory, .. } => Some(directory),
         CurrentDirectoryOutcome::Failed { .. } => None,
     })
 }

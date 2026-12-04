@@ -561,6 +561,8 @@ A level of a Workspace names the machine it runs on with a mark one space after 
 
 A Project's New Workspace menus list each of its folders once on each machine, and a folder on another machine than this computer follows its name with that machine's mark, as in `web` and `web @Windows mini`; choosing that row creates the Workspace in that folder on that machine.
 
+Choose directory for new Workspace… beside a Workspace on another machine than this computer names a folder of that machine, where the new Workspace runs: `~` is the home that machine reports, so beside a Workspace on Windows mini `~\code\web` opens `code\web` under Windows mini's home, and the desktop window offers its path form in place of this computer's folder picker. The folder it starts with, like the one New Workspace opens beside that Workspace, is that machine's home where the [Server](../../orchbee-server/docs/workspace-terminal-directory.md#remote-nodes) finds the folder that Workspace works in gone from the machine.
+
 A Panel alone in its Tab has no title, so where its main terminal runs on another machine than its Tab's, the TUI names that machine at the end of the Tab strip and the desktop window gives the Panel its title bar, with the main terminal's title and the mark; on the Tab's machine neither shows anything.
 
 Short of room, a lower level's mark gives way before its title: the machine's name shortens in its middle, down to `@`, an ellipsis and its last three characters, and only then does the title shorten; a Workspace row keeps the sidebar's own order. A place that shows a glyph alone, such as a narrow item of a Panel's terminal bar, drops the mark, and its tooltip and accessible name still say it, as every marked title's do.

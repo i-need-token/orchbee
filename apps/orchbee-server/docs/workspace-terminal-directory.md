@@ -95,6 +95,10 @@ the others there again once that machine's node serves, as
 [remote node loss](../README.md#remote-node-loss) states; a node no Directory names is reached under
 a fresh Worker id. A terminal of a Workspace on another machine starts again in its own machine's
 home, or on this computer in the folder it was last seen in.
+A Client places a new Workspace beside one on another machine with a
+[current-directory read](../README.md#workspace-current-directory-reads) that names a new Workspace:
+it answers that machine's home too, which a Client's typed `~` names, and answers the home in place
+of a folder that machine's serving node no longer finds.
 
 A change of the machine a level uses holds no gate while it reaches that machine or asks its Worker
 about a folder, and the commit decides again against the Session as it then stands. A Workspace's

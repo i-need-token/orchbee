@@ -365,6 +365,16 @@ export interface WorkbenchHeldRestores {
  * Client's read model holds what it reports, so the caller can act on what it reads next. A caller
  * never repeats a change whose outcome is unknown.
  */
+/** Where a new Workspace beside the focused one opens while that one runs on another machine. */
+interface WorkbenchOtherMachinePlace {
+	/** The machine the focused Workspace runs on, which the new Workspace runs on too. */
+	readonly machine: string;
+	/** The folder there a new Workspace beside it opens in. */
+	readonly directory: string;
+	/** That machine's home folder, which `~` names; null where the machine did not say. */
+	readonly home: string | null;
+}
+
 export interface WorkbenchAuthority {
 	/** Whether this Server accepts an Agent start on a child target and a close of one child. */
 	readonly childTerminalActions?: boolean | undefined;
@@ -433,6 +443,14 @@ export interface WorkbenchAuthority {
 	): Promise<ActionResult<WorkbenchAuthorityTabDuplicationReport>>;
 	/** Absent where no restore holds a Presentation for an unavailable directory. */
 	readonly heldRestores?: WorkbenchHeldRestores | undefined;
+	/**
+	 * Where a new Workspace beside the focused one opens while that one runs on another machine than
+	 * this computer; null for one on this computer or without an open Workspace. Absent where no
+	 * Workspace runs on another machine.
+	 */
+	readonly otherMachinePlace?:
+		| ((focusedPanel: WorkbenchFocusedPanel | null) => Promise<WorkbenchOtherMachinePlace | null>)
+		| undefined;
 	/** Absent where every new Tab starts with the default launch profile. */
 	readonly launchProfiles?: WorkbenchLaunchProfiles | undefined;
 	/**

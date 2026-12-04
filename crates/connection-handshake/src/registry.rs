@@ -121,6 +121,12 @@ pub const MACHINE_DISCONNECTED: &str = "machine-disconnected";
 /// failure without them, as its own release did.
 pub const LAUNCH_FAILURE_CAUSE: &str = "launch-failure-cause";
 
+/// The `client-server` capability before a Client may ask a `workbench.current-directory` read
+/// with `newWorkspace`, which places a new Workspace beside the one read: on another machine than
+/// this computer the answer adds that machine's `home`, which also stands in for a folder that
+/// machine no longer has. A Server without it refuses the field.
+pub const CURRENT_DIRECTORY_HOME: &str = "current-directory-home";
+
 /// The `client-server` capability before a Client may name the machine a new Tab, split or child
 /// terminal runs on with launch option `machine`, `local` for this computer, or change the machine a
 /// Workspace, Tab or terminal uses with `workspace.set-machine`, the `tabs.configure` operation
@@ -301,6 +307,7 @@ impl ConnectionKind {
                 CHILD_TERMINAL_ACTIONS,
                 COMPATIBILITY_WINDOW,
                 CONFIGURED_COMMAND_SOURCE_EXITED,
+                CURRENT_DIRECTORY_HOME,
                 FILES,
                 FILES_EDIT,
                 FILES_HISTORY,
@@ -355,6 +362,7 @@ impl ConnectionKind {
                 CHILD_TERMINAL_ACTIONS,
                 COMPATIBILITY_WINDOW,
                 CONFIGURED_COMMAND_SOURCE_EXITED,
+                CURRENT_DIRECTORY_HOME,
                 FILES,
                 FILES_EDIT,
                 FILES_HISTORY,

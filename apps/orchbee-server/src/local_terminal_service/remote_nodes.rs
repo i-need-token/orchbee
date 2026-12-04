@@ -71,6 +71,12 @@ pub(crate) trait RemoteNodes: Send + Sync {
         None
     }
 
+    /// The serving carrier of the Worker of `machine`'s node while one serves now; it starts no
+    /// node and connects nothing.
+    fn serving(&self, _machine: &WorkbenchMachineId) -> Option<WorkerRequestHandle> {
+        None
+    }
+
     /// Releases `machine` before a person removes it from the Session: every Presentation that ran
     /// there or would start there again is recorded stopped by the removal, the node's Worker, while
     /// one serves, ends the Session's terminals there and leaves, and nothing reaches the machine

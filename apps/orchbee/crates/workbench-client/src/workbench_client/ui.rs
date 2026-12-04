@@ -4531,13 +4531,14 @@ impl WorkbenchClientUi {
             WorkerEvent::QuickWorkspacePrepared {
                 preparation,
                 cwd,
+                home,
                 outcome,
             } => {
                 return self.apply_quick_preparation_event(
                     mailbox,
                     wait_key,
                     *preparation,
-                    cwd,
+                    (cwd, home),
                     *outcome,
                 );
             }

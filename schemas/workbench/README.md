@@ -937,9 +937,13 @@ owns `workbench.current-directory` and its `.result`, OBWP kinds 65/66. Identiti
 observed directory reuse the [Workbench definitions](v1/workbench.schema.json); failures are
 denied/not-found/unavailable. An optional `panel` names a Panel and the Presentation the asking
 Client shows in it; absent, the read is about the Workspace's first terminal. It is never `null`,
-and the result echoes it. The [shared corpus](v1/workbench-current-directory-conformance-v1.json)
-checks closed shapes, identities and directory syntax; the bindings also enforce the 4,096-byte
-directory and 26 KiB result limits. The
+and the result echoes it. A request's optional `newWorkspace`, which only a Server whose handshake
+answer lists `current-directory-home` admits, places a new Workspace beside this one, and an
+`observed` outcome may add that machine's `home`. The
+[shared corpus](v1/workbench-current-directory-conformance-v1.json) checks closed shapes, identities
+and directory syntax, and the sealed corpus stays as frozen; the
+[home corpus](v1/workbench-current-directory-home-conformance-v1.json) checks `newWorkspace` and
+`home`. The bindings also enforce the 4,096-byte directory and 50 KiB result limits. The
 [Server](../../apps/orchbee-server/README.md#workspace-current-directory-reads) owns which
 directory answers.
 
