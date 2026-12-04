@@ -32,7 +32,9 @@
 	width: var(--ob-ref-size-control-sm);
 }
 
-.add:has(+ .menu) {
+/* ⌄ is found among the later siblings, not right after +: while its menu is open, the menu sets
+   focus guards beside ⌄, and + would narrow and move both until the menu closed. */
+.add:has(~ .menu) {
 	width: var(--ob-ref-size-control-lg);
 	border-start-end-radius: 0;
 	border-end-end-radius: 0;

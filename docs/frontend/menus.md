@@ -36,6 +36,10 @@ not implement parallel mutations for those invocation paths.
   that change is an explicit action.
 - Drive hover, focus, and open presentation from CSS and primitive state attributes. Do not mirror
   pointer hover in feature state or leave a stale open-state class after dismissal.
+- Opening or closing a menu moves neither its trigger nor anything beside it. While the menu is
+  open, the primitive places focus guards beside its trigger, so no style that sizes or places the
+  trigger or a neighbor depends on their adjacency (`+`, `:has(+ …)`) or on the trigger's position
+  among its siblings (`:first-child`, `:last-child`, `:only-child`).
 
 | Trigger state                                     | Required presentation                                                       |
 | ------------------------------------------------- | --------------------------------------------------------------------------- |
@@ -120,3 +124,5 @@ A menu change keeps these outcomes; [`TESTING.md`](../TESTING.md) decides the te
   its open menu until dismissal and cleans up after it.
 - A menu opens fully visible: on the right in the sidebar when it fits and at the lower left
   otherwise, and above an owning dialog, where it stays pointer operable.
+- Opening and closing a menu moves neither its trigger nor its neighbors, so a press released
+  anywhere on the trigger leaves its menu open, at a window edge too.
