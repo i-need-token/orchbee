@@ -622,7 +622,7 @@ async function openTerminal(context) {
 	const workspace = created.document?.result?.workspace?.result;
 	if (created.status !== 0 || typeof workspace?.panelId !== 'string')
 		throw new StepFailure(`workspace create exited ${created.status}`);
-	const terminal = await until(
+	const terminalId = await until(
 		() =>
 			(
 				run(cli, ['terminal', 'list', '--format', 'json'], cliEnv, { quiet: true }).document?.result
@@ -631,6 +631,9 @@ async function openTerminal(context) {
 		`A terminal in Panel ${workspace.panelId}`,
 		terminalDeadline,
 	);
+	// The window opened a Workspace of its own in the empty Session, and terminals and Panels are
+	// numbered separately, so a bare terminal ID may also name its Panel; a typed handle cannot.
+	const terminal = `@terminal:0x${BigInt(`0x${terminalId}`).toString(16)}`;
 	const timeout = String(terminalDeadline);
 	expectPassed(
 		run(cli, ['terminal', 'wait-output', terminal, '--regex', '\\S', '--timeout', timeout], cliEnv),
