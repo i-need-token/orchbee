@@ -128,7 +128,10 @@ Missing targets, capacity refusal, transport failure and invalid samples preserv
 Physical Agent observations reuse the report owner for primary and child presentations. `observe`
 pins presentation, Worker generation, Host epoch and Host terminal identity. Current membership and
 retained physical proof must agree under Worker registry and Session gates; missing proof refuses the
-read. A replacement cannot inherit an old cursor. Results include the effective report view,
+read. A terminal that no Worker serves now, such as one on a machine that is disconnected or was
+removed, has no current physical observation: `states` answers it with no snapshot while the other
+rows stand, so it never refuses a Session's Agent lists, and `observe` refuses it. A replacement
+cannot inherit an old cursor. Results include the effective report view,
 independent report revision and terminal-local semantic sequence. Names do not prove interactive readiness. Explicit reports may include done/error; screen observations do not infer those outcomes.
 
 Once the Server accepts a Close of a Panel, Tab, Tab set, Workspace or Workspace group, every

@@ -79,22 +79,29 @@ impl LocalTerminalService {
                 return unavailable;
             };
             // Each fact names the generation that serves its terminal's own Worker now, on
-            // whichever node it runs.
-            let valid = match &request.action {
+            // whichever node it runs. A terminal no Worker serves now, as one on a machine that is
+            // disconnected or was removed, has no current physical observation: observing it is
+            // refused, and a state read answers null for it while the other rows stand.
+            let unserved: Vec<String> = match &request.action {
                 orchbee_workbench_protocol::PanelAgentAction::Observe { binding, .. } => {
-                    facts.iter().any(|fact| {
+                    if !facts.iter().any(|fact| {
                         fact.presentation_id().as_str() == binding.presentation_id.as_str()
                             && workers.serves(fact.worker_id(), fact.worker_generation())
-                    })
+                    }) {
+                        return unavailable;
+                    }
+                    Vec::new()
                 }
                 orchbee_workbench_protocol::PanelAgentAction::States { presentation_ids } => facts
                     .iter()
                     .filter(|fact| {
-                        presentation_ids
-                            .iter()
-                            .any(|id| id.as_str() == fact.presentation_id().as_str())
+                        !workers.serves(fact.worker_id(), fact.worker_generation())
+                            && presentation_ids
+                                .iter()
+                                .any(|id| id.as_str() == fact.presentation_id().as_str())
                     })
-                    .all(|fact| workers.serves(fact.worker_id(), fact.worker_generation())),
+                    .map(|fact| fact.presentation_id().as_str().to_owned())
+                    .collect(),
                 orchbee_workbench_protocol::PanelAgentAction::Titles { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::PresentationTitles { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::ReadPresentations { .. }
@@ -107,15 +114,21 @@ impl LocalTerminalService {
                 | orchbee_workbench_protocol::PanelAgentAction::ConfirmationChoose { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::ConfirmationDecline { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::CompletionAcknowledge { .. } => {
-                    false
+                    return unavailable;
                 }
             };
-            if !valid {
-                return unavailable;
-            }
-            return coordinator
+            let mut result = coordinator
                 .panel_agent(request, std::time::Instant::now())
                 .unwrap_or(unavailable);
+            if let PanelAgentOutcome::States { presentations, .. } = &mut result.outcome {
+                for row in presentations
+                    .iter_mut()
+                    .filter(|row| unserved.iter().any(|id| id == row.presentation_id.as_str()))
+                {
+                    row.snapshot = None;
+                }
+            }
+            return result;
         }
         self.coordinator
             .lock()
@@ -186,3 +199,6 @@ impl LocalTerminalService {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
