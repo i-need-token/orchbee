@@ -407,6 +407,7 @@ export function registerWorkbenchProjectWorkspaceActions({
 								type: 'workspace-created-at-path',
 								projectId: input.projectId,
 								path: input.path,
+								...(input.machine === undefined ? {} : { machine: input.machine }),
 							};
 						} else if (input !== undefined && 'directoryId' in input) {
 							creation = {

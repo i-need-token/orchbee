@@ -142,6 +142,8 @@ export type WorkbenchAuthorityCreation =
 	  }
 	| {
 			readonly type: 'workspace-created-at-path';
+			/** The machine whose folder `path` is, which the Workspace runs on; absent for this computer. */
+			readonly machine?: string | undefined;
 			readonly path: string;
 			readonly projectId: string;
 	  }

@@ -179,7 +179,7 @@ describe('projectServerSnapshot', () => {
 
 		expect(publication.projects).toEqual([
 			{
-				folders: ['C:\\work\\directory-3', 'C:\\work\\moved'],
+				folders: [{ path: 'C:\\work\\directory-3' }, { path: 'C:\\work\\moved' }],
 				id: fixtureProjectId(1),
 				name: 'Project 1',
 			},

@@ -13,12 +13,20 @@ export interface WorkbenchWorkspace {
 	readonly terminalContextId: string;
 }
 
+/** A folder one of a Project's Workspaces stands in, on the machine that Workspace runs on. */
+export interface WorkbenchProjectFolder {
+	/** The machine whose folder `path` is; absent for this computer. */
+	readonly machine?: string | undefined;
+	readonly path: string;
+}
+
 export interface WorkbenchProject {
 	/**
 	 * Where the Project's Workspaces stand: each one's current directory, its first terminal's while
-	 * that differs from its primary Directory, in display order, each directory once.
+	 * that differs from its primary Directory, in display order, each directory once, on the machine
+	 * of the first Workspace that stands there.
 	 */
-	readonly folders: readonly string[];
+	readonly folders: readonly WorkbenchProjectFolder[];
 	readonly id: string;
 	readonly name: string;
 }

@@ -40,15 +40,21 @@ export function projectNewWorkspaceMenu({
 	project,
 	worktrees,
 }: ProjectNewWorkspaceMenuOptions): WorkbenchActionMenuEntry {
-	const names = project.folders.map((folder) => asciiLowerCase(folderName(folder)));
+	const names = project.folders.map(({ path }) => asciiLowerCase(folderName(path)));
 	const folderRows = project.folders.map(
-		(folder, index): WorkbenchActionMenuCommand => ({
+		({ machine, path }, index): WorkbenchActionMenuCommand => ({
 			icon: 'folder',
 			id: `folder-${index}`,
 			kind: 'command',
 			// A shared folder name is ambiguous, so those rows show their whole path.
-			label: names.filter((name) => name === names[index]).length > 1 ? folder : folderName(folder),
-			onSelect: () => createWorkspace({ path: folder, projectId: project.id }),
+			label: names.filter((name) => name === names[index]).length > 1 ? path : folderName(path),
+			// A folder is a place on one machine, so the Workspace opens on the machine it is on.
+			onSelect: () =>
+				createWorkspace(
+					machine === undefined
+						? { path, projectId: project.id }
+						: { machine, path, projectId: project.id },
+				),
 		}),
 	);
 	const leadingRows: WorkbenchActionMenuCommand[] = [

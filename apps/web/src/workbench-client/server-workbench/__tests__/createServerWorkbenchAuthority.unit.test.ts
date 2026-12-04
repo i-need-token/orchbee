@@ -39,8 +39,24 @@ const MISSING_GROUP = '13131313131313131313131313131313';
 const MISSING_TAB = '14141414141414141414141414141414';
 const SECOND_PANEL = '15151515151515151515151515151515';
 const SECOND_PRESENTATION = '16161616161616161616161616161616';
+const MACHINE = '17171717171717171717171717171717';
+const FAR_DIRECTORY = 'f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1';
+const FAR_WORKSPACE = 'f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2';
+const FAR_CONTEXT = 'f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3';
+const FAR_TAB = '1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b';
+const FAR_PANEL = '1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c';
+const FAR_PRESENTATION = '1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d';
+const HERE_TAB = '1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e';
+const HERE_PANEL = '1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f';
+const HERE_PRESENTATION = '20202020202020202020202020202020';
 
-function tabRecord(tabId: string, panelId: string, presentationId: string, label: string) {
+function tabRecord(
+	tabId: string,
+	panelId: string,
+	presentationId: string,
+	label: string,
+	machine?: string,
+) {
 	return {
 		groupId: null,
 		label,
@@ -53,6 +69,7 @@ function tabRecord(tabId: string, panelId: string, presentationId: string, label
 				binding: null,
 				customLabel: null,
 				label: 'Terminal',
+				...(machine === undefined ? {} : { machine }),
 				presentationId,
 			},
 		},
@@ -68,7 +85,15 @@ function readSnapshot(): WorkbenchSnapshot {
 			snapshot: {
 				kind: 'workbench.snapshot',
 				navigation: {
-					directories: [{ directoryId: DIRECTORY, path: 'C:\\work\\repo', workerId: WORKER }],
+					directories: [
+						{ directoryId: DIRECTORY, path: 'C:\\work\\repo', workerId: WORKER },
+						{
+							directoryId: FAR_DIRECTORY,
+							machine: MACHINE,
+							path: '/home/far/repo',
+							workerId: WORKER,
+						},
+					],
 					projects: [{ label: 'Project', projectId: PROJECT }],
 					workspaces: [
 						{
@@ -93,6 +118,13 @@ function readSnapshot(): WorkbenchSnapshot {
 							terminalContextId: TABS_CONTEXT,
 							workspaceId: THIRD_WORKSPACE,
 						},
+						{
+							label: 'far',
+							primaryDirectoryId: FAR_DIRECTORY,
+							projectId: null,
+							terminalContextId: FAR_CONTEXT,
+							workspaceId: FAR_WORKSPACE,
+						},
 					],
 				},
 				protocolVersion: 1,
@@ -111,6 +143,15 @@ function readSnapshot(): WorkbenchSnapshot {
 							},
 						],
 						terminalContextId: TABS_CONTEXT,
+					},
+					{
+						groups: [],
+						tabs: [
+							tabRecord(FAR_TAB, FAR_PANEL, FAR_PRESENTATION, 'far'),
+							// A terminal of that Workspace that runs on this computer.
+							tabRecord(HERE_TAB, HERE_PANEL, HERE_PRESENTATION, 'here', 'local'),
+						],
+						terminalContextId: FAR_CONTEXT,
 					},
 				],
 			},
@@ -657,6 +698,51 @@ describe('createServerWorkbenchAuthority', () => {
 			}),
 		]);
 	});
+
+	// A folder names a place on one machine only: a remote folder sent without its machine was
+	// checked on this computer, so New Workspace beside a Workspace on another machine did nothing.
+	it.each([
+		[
+			'the focused Panel whose terminal runs there',
+			FAR_PANEL,
+			FAR_PRESENTATION,
+			{ panelId: FAR_PANEL, presentationId: FAR_PRESENTATION },
+		],
+		[
+			'its first terminal while the focused one runs here',
+			HERE_PANEL,
+			HERE_PRESENTATION,
+			undefined,
+		],
+	])(
+		'opens New Workspace beside a Workspace on another machine there, following %s',
+		async (_name, panelId, presentationId, panel) => {
+			const { actions, asked, authority } = harness(LAUNCHED, FAR_WORKSPACE, '/home/far/now');
+
+			await authority.create(executionContext().context, {
+				focusedPanel: { panelId, presentationId, workspaceId: FAR_WORKSPACE },
+				projectId: null,
+				type: 'workspace-created-default',
+			});
+
+			expect(asked).toEqual([
+				{
+					kind: 'workbench.current-directory',
+					...(panel === undefined ? {} : { panel }),
+					protocolVersion: 1,
+					requestId: expect.any(String),
+					sessionId: SESSION,
+					workspaceId: FAR_WORKSPACE,
+				},
+			]);
+			expect(actions).toEqual([
+				expect.objectContaining({
+					kind: 'workspace.launch',
+					options: { cwd: '/home/far/now', machine: MACHINE },
+				}),
+			]);
+		},
+	);
 
 	it.each<[string, WorkbenchAuthorityCreation, string | null, Record<string, unknown>]>([
 		[

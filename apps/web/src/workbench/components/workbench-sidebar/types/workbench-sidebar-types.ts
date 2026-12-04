@@ -69,12 +69,17 @@ export interface WorkbenchProjectNavigationMessages {
 
 /**
  * A Workspace a sidebar menu creates in a Project: a default one, one in a directory the person
- * chooses, or one in one of the Project's folders.
+ * chooses, or one in one of the Project's folders, on the machine whose folder it is.
  */
 export type WorkbenchSidebarWorkspaceCreation =
 	| { readonly projectId: string; readonly selectDirectory: true }
 	| { readonly projectId: string }
-	| { readonly path: string; readonly projectId: string };
+	| {
+			/** Absent for this computer. */
+			readonly machine?: string | undefined;
+			readonly path: string;
+			readonly projectId: string;
+	  };
 
 /** Change machine in a Workspace's menu. */
 export interface WorkspaceMachineMenu {

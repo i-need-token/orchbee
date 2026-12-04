@@ -39,6 +39,7 @@ import {
 import { serverProfileLaunch, tabCreateAction, tabsChangeAction } from './server-workbench-tabs';
 import type { ServerLeave } from './ServerLeaving';
 import { serverWorkbenchResult } from './serverWorkbenchResult';
+import { findServerPresentationMachine } from './server-presentation-lookup';
 import { shownPanelTerminal } from './shownPanelTerminal';
 import type { ServerWorkbenchAction } from './ServerWorkbenchSession';
 import {
@@ -78,8 +79,13 @@ interface ServerWorkbenchAuthorityOptions {
 	readonly terminalStopped?: WorkbenchAuthority['terminalStopped'];
 }
 
-interface WorkspaceLaunchPlan {
+/** Where a new Workspace opens: a folder, and the machine whose folder it is; null for this computer. */
+interface WorkspacePlace {
 	readonly directory: string;
+	readonly machine: string | null;
+}
+
+interface WorkspaceLaunchPlan extends WorkspacePlace {
 	readonly placement: ServerWorkspacePlacement;
 }
 
@@ -236,56 +242,64 @@ function machineSetAction({
 }
 
 /**
- * Where New Workspace opens: where the person is working, otherwise where this Client works. The
- * Server reads the directory the focused Panel's terminal is in now when the creation names that
- * Panel, otherwise the focused Workspace's first terminal; without an answer, the last directory it
- * followed or the Workspace's own stands in.
+ * Where New Workspace opens: where the person is working, otherwise where this Client works. It runs
+ * on the focused Workspace's machine, and a folder names a place on one machine only, so the Server
+ * reads the directory the focused Panel's terminal is in now when the creation names that Panel and
+ * that terminal runs there, otherwise the focused Workspace's first terminal; without an answer, the
+ * last directory it followed or the Workspace's own stands in.
  */
-async function defaultWorkspaceDirectory(
+async function defaultWorkspacePlace(
 	session: ServerWorkbenchAuthorityOptions['session'],
 	focusedWorkspaceId: string | null,
 	focusedPanel: WorkbenchFocusedPanel | null,
 	defaultDirectory: string,
-): Promise<string> {
+): Promise<WorkspacePlace> {
 	const { snapshot } = session;
 	const workspace = snapshot.navigation.workspaces.find(
 		(candidate) => candidate.workspaceId === focusedWorkspaceId,
 	);
-	if (workspace === undefined) return defaultDirectory;
-	// A focused Panel the Workspace no longer shows leaves the read to its first terminal.
-	const panel =
+	if (workspace === undefined) return { directory: defaultDirectory, machine: null };
+	const primary = snapshot.navigation.directories.find(
+		(directory) => directory.directoryId === workspace.primaryDirectoryId,
+	);
+	const machine = primary?.machine ?? null;
+	// A focused Panel the Workspace no longer shows, or whose terminal runs on another machine, leaves
+	// the read to its first terminal.
+	const shown =
 		focusedPanel === null || focusedPanel.workspaceId !== workspace.workspaceId
 			? null
 			: shownPanelTerminal(snapshot, workspace.workspaceId, focusedPanel);
+	const panel =
+		shown !== null && findServerPresentationMachine(snapshot, shown.presentationId) === machine
+			? shown
+			: null;
 	const observed = await readServerCurrentDirectory(
 		session,
 		workspace.workspaceId,
 		panel ?? undefined,
 	);
-	return (
-		observed ??
-		workspace.terminalDirectory ??
-		snapshot.navigation.directories.find(
-			(directory) => directory.directoryId === workspace.primaryDirectoryId,
-		)?.path ??
-		defaultDirectory
-	);
+	return {
+		directory: observed ?? workspace.terminalDirectory ?? primary?.path ?? defaultDirectory,
+		machine,
+	};
 }
 
 function launchPlan(
 	creation: WorkbenchAuthorityCreation,
 	snapshot: WorkbenchSnapshot,
-	workingDirectory: string,
+	defaultPlace: WorkspacePlace,
 ): WorkspaceLaunchPlan | null {
 	switch (creation.type) {
 		case 'project-created':
 			return {
 				directory: creation.path,
+				machine: null,
 				placement: { kind: 'new-project', label: creation.projectName },
 			};
 		case 'workspace-created-at-path':
 			return {
 				directory: creation.path,
+				machine: creation.machine ?? null,
 				placement: { kind: 'project', projectId: creation.projectId },
 			};
 		case 'workspace-created': {
@@ -295,6 +309,7 @@ function launchPlan(
 			if (directory === undefined) return null;
 			return {
 				directory: directory.path,
+				machine: directory.machine ?? null,
 				placement:
 					creation.projectId === null
 						? { kind: 'ungrouped' }
@@ -303,7 +318,7 @@ function launchPlan(
 		}
 		case 'workspace-created-default':
 			return {
-				directory: workingDirectory,
+				...defaultPlace,
 				placement:
 					creation.projectId === null
 						? { kind: 'ungrouped' }
@@ -371,18 +386,18 @@ export function createServerWorkbenchAuthority({
 		},
 		create: async (context, creation) => {
 			// A read names no revision, so it is asked before the command's turn instead of in it.
-			const workingDirectory =
+			const defaultPlace =
 				creation.type === 'workspace-created-default'
-					? await defaultWorkspaceDirectory(
+					? await defaultWorkspacePlace(
 							session,
 							focusedWorkspaceId(),
 							creation.focusedPanel,
 							defaultDirectory,
 						)
-					: defaultDirectory;
+					: { directory: defaultDirectory, machine: null };
 			let directory = '';
 			const submission = await session.submit((snapshot) => {
-				const plan = launchPlan(creation, snapshot, workingDirectory);
+				const plan = launchPlan(creation, snapshot, defaultPlace);
 				if (plan === null) return null;
 				directory = plan.directory;
 				return handOverServerWorkbenchAction(
@@ -390,6 +405,7 @@ export function createServerWorkbenchAuthority({
 					workspaceLaunchAction({
 						directory: plan.directory,
 						fallbackLabel: defaultWorkspaceLabel(),
+						machine: plan.machine,
 						placement: plan.placement,
 						snapshot,
 					}),
