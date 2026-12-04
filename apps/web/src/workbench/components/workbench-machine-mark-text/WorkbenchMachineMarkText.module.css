@@ -26,10 +26,31 @@
 	text-overflow: ellipsis;
 }
 
+/* While the head overflows, its text and the end stay in place unseen, sizing the mark and read
+   aloud, and the fitted text stands over them from the mark's start, its ellipsis against the end;
+   any room left falls after the mark. */
+.mark[data-fitted] {
+	position: relative;
+}
+
+.mark[data-fitted] > .head,
+.mark[data-fitted] > .end {
+	color: transparent;
+	text-overflow: clip;
+}
+
+.fitted {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	pointer-events: none;
+}
+
 /* Text beside a glyph sits on its center line (G19): trimmed to cap height, raised by the shared
    shift, and padded so ascenders and descenders stay inside the truncation clip. */
 .mark[data-beside-glyph] > .head,
-.mark[data-beside-glyph] > .end {
+.mark[data-beside-glyph] > .end,
+.mark[data-beside-glyph] > .fitted {
 	padding-block: var(--ob-ref-space-1);
 	text-box: trim-both cap alphabetic;
 	translate: 0 var(--ob-ref-text-icon-center-shift);
@@ -45,6 +66,17 @@ button.mark {
 
 button.mark:hover,
 button.mark[data-popup-open] {
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+}
+
+/* The unseen text would carry the underline past the fitted text's end. */
+button.mark[data-fitted]:hover,
+button.mark[data-fitted][data-popup-open] {
+	text-decoration: none;
+}
+
+button.mark[data-fitted]:hover > .fitted,
+button.mark[data-fitted][data-popup-open] > .fitted {
 	text-decoration: var(--ob-sys-text-decoration-link-hover);
 }
 
