@@ -128,7 +128,10 @@ and organization preservation.
 `WorkbenchRestoreDirectory` `saved` or `home` starts a Presentation whose `PresentationLaunchFailure`
 carries `DirectoryUnavailable`. That reason pairs only with an unbound Presentation, a `null`
 executable and the held `directory`, plus an optional `agentResume` flag; `TerminalCreateFailed`
-keeps requiring a binding and carries neither. The
+keeps requiring a binding, never carries `agentResume`, and carries a `directory` exactly with the
+`PresentationLaunchFailureCause` that directory kept the terminal from starting for, whose cases
+the [cause corpus](../../schemas/workbench/v1/workbench-launch-failure-cause-conformance-v1.json)
+holds for both bindings. The
 [checkpoint owner](../../apps/orchbee-server/docs/workbench-checkpoint.md#held-restore) defines
 admission against the current hold.
 

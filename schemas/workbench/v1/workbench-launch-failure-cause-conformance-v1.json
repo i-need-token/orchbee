@@ -1,0 +1,386 @@
+{
+	"contractVersion": 1,
+	"documents": {
+		"snapshot-launch-failure-cause-r2": {
+			"kind": "workbench.snapshot",
+			"navigation": {
+				"directories": [],
+				"projects": [],
+				"workspaces": [
+					{
+						"label": "Workspace",
+						"primaryDirectoryId": null,
+						"projectId": null,
+						"terminalContextId": "33333333333333333333333333333333",
+						"workspaceId": "33333333333333333333333333333333"
+					}
+				]
+			},
+			"protocolVersion": 1,
+			"revision": "2",
+			"sessionId": "11111111111111111111111111111111",
+			"terminalContexts": [
+				{
+					"groups": [],
+					"tabs": [
+						{
+							"groupId": null,
+							"label": "Shell",
+							"pinned": false,
+							"root": {
+								"childPresentations": [
+									{
+										"binding": {
+											"terminalId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+											"workerId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+										},
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+										"launchFailure": {
+											"cause": "not-a-directory",
+											"directory": "C:\\Users\\user\\notes.txt",
+											"executable": "C:\\Tools\\shell.exe",
+											"reason": "terminal-create-failed"
+										}
+									},
+									{
+										"binding": {
+											"terminalId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+											"workerId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+										},
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+										"launchFailure": {
+											"cause": "directory-inaccessible",
+											"directory": "/srv/private",
+											"executable": null,
+											"reason": "terminal-create-failed"
+										}
+									},
+									{
+										"binding": {
+											"terminalId": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+											"workerId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+										},
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+										"launchFailure": {
+											"executable": null,
+											"reason": "terminal-create-failed"
+										}
+									}
+								],
+								"kind": "panel",
+								"panelId": "99999999999999999999999999999999",
+								"primaryPresentation": {
+									"binding": {
+										"terminalId": "cccccccccccccccccccccccccccccccc",
+										"workerId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+									},
+									"customLabel": null,
+									"label": "Shell",
+									"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+									"launchFailure": {
+										"cause": "directory-missing",
+										"directory": "/home/user/project",
+										"executable": null,
+										"reason": "terminal-create-failed"
+									}
+								}
+							},
+							"tabId": "88888888888888888888888888888888"
+						}
+					],
+					"terminalContextId": "33333333333333333333333333333333"
+				}
+			]
+		}
+	},
+	"invalidDocuments": [
+		{
+			"boundary": "schema",
+			"name": "launch-failure-cause-unknown",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"binding": {
+											"terminalId": "cccccccccccccccccccccccccccccccc",
+											"workerId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+										},
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"launchFailure": {
+											"cause": "permission-denied",
+											"directory": "/home/user/project",
+											"executable": null,
+											"reason": "terminal-create-failed"
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "schema",
+			"name": "launch-failure-cause-relative-directory",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"binding": {
+											"terminalId": "cccccccccccccccccccccccccccccccc",
+											"workerId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+										},
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"launchFailure": {
+											"cause": "directory-missing",
+											"directory": "project",
+											"executable": null,
+											"reason": "terminal-create-failed"
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "semantic",
+			"name": "launch-failure-cause-without-directory",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"binding": {
+											"terminalId": "cccccccccccccccccccccccccccccccc",
+											"workerId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+										},
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"launchFailure": {
+											"cause": "directory-missing",
+											"executable": null,
+											"reason": "terminal-create-failed"
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "semantic",
+			"name": "launch-failure-directory-without-cause",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"binding": {
+											"terminalId": "cccccccccccccccccccccccccccccccc",
+											"workerId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+										},
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"launchFailure": {
+											"directory": "/home/user/project",
+											"executable": null,
+											"reason": "terminal-create-failed"
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "semantic",
+			"name": "launch-failure-cause-on-directory-unavailable",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"childPresentations": [],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"launchFailure": {
+											"cause": "directory-missing",
+											"directory": "/home/user/project",
+											"executable": null,
+											"reason": "directory-unavailable"
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		}
+	],
+	"transitions": [],
+	"validDocuments": ["snapshot-launch-failure-cause-r2"]
+}

@@ -16,10 +16,10 @@ use crate::{
         AbsoluteCwd, AuthorizedTerminalLaunch, AuthorizedTerminalStart, HostLaunchAccepted,
         HostLaunchState, HostStartAccepted, HostTerminalIdentity, LeaseExpiresAtUnixMilliseconds,
         StartTransition, TerminalFence, TerminalLaunchCapabilityVersion, TerminalLaunchFailure,
-        TerminalLaunchMode, TerminalLaunchOutcome, TerminalLaunchRejection, TerminalLaunchResult,
-        TerminalOperationAuthorization, TerminalOperationLease, TerminalPixelGeometry,
-        TerminalStartFailure, TerminalStartOutcome, TerminalStartRejection, TerminalStartResult,
-        WorkerGeneration,
+        TerminalLaunchFailureCause, TerminalLaunchMode, TerminalLaunchOutcome,
+        TerminalLaunchRejection, TerminalLaunchResult, TerminalOperationAuthorization,
+        TerminalOperationLease, TerminalPixelGeometry, TerminalStartFailure, TerminalStartOutcome,
+        TerminalStartRejection, TerminalStartResult, WorkerGeneration,
     },
 };
 
@@ -1116,9 +1116,15 @@ fn decode_start_rejection(
 fn encode_launch_failure(payload: &mut Vec<u8>, reason: TerminalLaunchFailure) {
     match reason {
         TerminalLaunchFailure::HostUnavailableBeforeHandoff => payload.push(1),
-        TerminalLaunchFailure::HostReportedFailure { host_epoch } => {
+        TerminalLaunchFailure::HostReportedFailure { host_epoch, cause } => {
             payload.push(2);
             payload.extend_from_slice(&host_epoch.as_bytes());
+            payload.push(match cause {
+                None => 0,
+                Some(TerminalLaunchFailureCause::DirectoryMissing) => 1,
+                Some(TerminalLaunchFailureCause::NotADirectory) => 2,
+                Some(TerminalLaunchFailureCause::DirectoryInaccessible) => 3,
+            });
         }
     }
 }
@@ -1130,6 +1136,13 @@ fn decode_launch_failure(
         1 => Ok(TerminalLaunchFailure::HostUnavailableBeforeHandoff),
         2 => Ok(TerminalLaunchFailure::HostReportedFailure {
             host_epoch: HostEpoch::from_bytes(reader.read_array()?)?,
+            cause: match reader.read_u8()? {
+                0 => None,
+                1 => Some(TerminalLaunchFailureCause::DirectoryMissing),
+                2 => Some(TerminalLaunchFailureCause::NotADirectory),
+                3 => Some(TerminalLaunchFailureCause::DirectoryInaccessible),
+                _ => return Err(ProtocolError::InvalidPayload),
+            },
         }),
         _ => Err(ProtocolError::InvalidPayload),
     }

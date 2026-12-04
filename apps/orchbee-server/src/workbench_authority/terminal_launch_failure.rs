@@ -16,15 +16,13 @@ impl WorkbenchAuthority {
         &mut self,
         presentation_id: &TerminalPresentationId,
         binding: &PresentationBinding,
-        executable: Option<&str>,
+        failure: PresentationLaunchFailure,
     ) -> bool {
         self.commit_presentation_fact(presentation_id, binding, |presentation| {
             if presentation.launch_failure.is_some() {
                 return false;
             }
-            presentation.launch_failure = Some(Box::new(
-                PresentationLaunchFailure::terminal_create(executable.map(str::to_owned)),
-            ));
+            presentation.launch_failure = Some(Box::new(failure));
             true
         })
     }

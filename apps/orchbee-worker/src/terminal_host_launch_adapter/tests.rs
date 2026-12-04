@@ -16,7 +16,7 @@ use orchbee_local_worker_protocol::WorkerId as LocalWorkerId;
 use orchbee_terminal_protocol::{
     ColorScheme, CursorShape, DeviceAttributes, MAXIMUM_LAUNCH_ARGUMENTS,
     MAXIMUM_LAUNCH_ENVIRONMENT_ENTRIES, MAXIMUM_TYPED_FAILURE_CODE_BYTES, ProtocolErrorCode,
-    TERMINAL_THEME_PALETTE_ENTRIES,
+    SPAWN_FAILED_FAILURE_CODE, TERMINAL_THEME_PALETTE_ENTRIES,
 };
 
 use super::*;
@@ -211,6 +211,47 @@ fn every_generic_typed_host_failure_is_a_reported_launch_failure() -> TestResult
             )?,
             LaunchHostCompletion::Failed {
                 host_epoch: capability_epoch(HOST_EPOCH)?,
+                cause: None,
+            }
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_spawn_failure_reason_names_the_launch_directory_cause() -> TestResult {
+    for (reason, cause) in [
+        (
+            SpawnFailureReason::DirectoryMissing,
+            TerminalLaunchFailureCause::DirectoryMissing,
+        ),
+        (
+            SpawnFailureReason::NotADirectory,
+            TerminalLaunchFailureCause::NotADirectory,
+        ),
+        (
+            SpawnFailureReason::DirectoryInaccessible,
+            TerminalLaunchFailureCause::DirectoryInaccessible,
+        ),
+    ] {
+        let dispatch = launch_dispatch(None, TerminalLaunchMode::Deferred)?;
+        assert_eq!(
+            map_launch_host_response(
+                &dispatch,
+                host_creation_id()?,
+                ObservedTerminalHostResponse::new(
+                    protocol_epoch(HOST_EPOCH)?,
+                    TerminalHostResponse::TypedFailure(TypedFailure {
+                        code: SPAWN_FAILED_FAILURE_CODE.to_owned(),
+                        message: "PTY or child creation failed".to_owned(),
+                        retryable: true,
+                        reason: Some(TypedFailureReason::SpawnFailed(reason)),
+                    }),
+                ),
+            )?,
+            LaunchHostCompletion::Failed {
+                host_epoch: capability_epoch(HOST_EPOCH)?,
+                cause: Some(cause),
             }
         );
     }

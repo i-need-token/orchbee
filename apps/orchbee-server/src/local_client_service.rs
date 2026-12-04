@@ -21,10 +21,11 @@ use std::{
 use orchbee_connection_handshake::{
     AcceptorLoad, AcceptorMessage, AcceptorProfile, Build, CANDIDATE_DEADLINE,
     CONFIGURED_COMMAND_SOURCE_EXITED, CohortIdentity, ConnectionKind, Decision, DrainResult,
-    ExitResult, Extensions, FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH, MACHINE_DISCONNECTED,
-    ProductVersion, RECONNECT, ReadError, RequestKind, RequestName, STREAM_OUTCOME_UNKNOWN,
-    TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
-    UNBOUNDED_CHILD_TERMINALS, Unsupported, encode_acceptor_frame, read_initiator_message,
+    ExitResult, Extensions, FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH, LAUNCH_FAILURE_CAUSE,
+    MACHINE_DISCONNECTED, ProductVersion, RECONNECT, ReadError, RequestKind, RequestName,
+    STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME_MACHINES,
+    TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, Unsupported, encode_acceptor_frame,
+    read_initiator_message,
 };
 use orchbee_local_client_protocol::{
     LocalClientMessage, ReadMessageError, RejectionReason, read_message, write_message,
@@ -417,6 +418,7 @@ fn handle_candidate_control(
                 runtime_stops: answer.capabilities.contains(TERMINAL_RUNTIME_STOPS),
                 unbounded_children: answer.capabilities.contains(UNBOUNDED_CHILD_TERMINALS),
                 terminal_focus: answer.capabilities.contains(TERMINAL_FOCUS),
+                launch_failure_cause: answer.capabilities.contains(LAUNCH_FAILURE_CAUSE),
             };
             // The answer's capabilities, which the File Bar relay checks, when it lists `files`.
             let files = answer

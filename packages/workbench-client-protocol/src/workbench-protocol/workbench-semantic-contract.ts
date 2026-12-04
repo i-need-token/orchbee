@@ -167,6 +167,16 @@ const WorkbenchPresentationLaunchFailureReasonSchema = z.enum([
 ]);
 
 /**
+ * What the machine that runs a terminal found at the directory its failed creation was to start
+ * in. A Server sends it only to a Client that negotiated `launch-failure-cause`.
+ */
+const WorkbenchPresentationLaunchFailureCauseSchema = z.enum([
+	'directory-missing',
+	'not-a-directory',
+	'directory-inaccessible',
+]);
+
+/**
  * The Server's fact that the bound terminal never started, or that a restore held the unbound
  * Presentation because its saved directory was unavailable. It never carries arguments.
  */
@@ -174,7 +184,12 @@ const WorkbenchPresentationLaunchFailureSchema = z
 	.strictObject({
 		/** With `directory-unavailable` only: a retained Agent conversation waits for that directory. */
 		agentResume: z.boolean().optional(),
-		/** The saved directory a restore could not reach; present exactly with `directory-unavailable`. */
+		/** With `terminal-create-failed` only, and exactly beside a `directory`. */
+		cause: WorkbenchPresentationLaunchFailureCauseSchema.optional(),
+		/**
+		 * The saved directory a restore could not reach, present exactly with `directory-unavailable`;
+		 * or the directory a failed creation was to start in, present exactly with `cause`.
+		 */
 		directory: WorkbenchDirectoryPathSchema.optional(),
 		executable: WorkbenchLaunchExecutableSchema.refine(
 			(value) => fitsWorkbenchLaunchSelectionBudget([value]),
@@ -735,12 +750,16 @@ function validatePresentation(
 	if (
 		failure !== undefined &&
 		(held
-			? failure.directory === undefined || failure.executable !== null
-			: failure.directory !== undefined || failure.agentResume === true)
+			? failure.directory === undefined ||
+				failure.executable !== null ||
+				failure.cause !== undefined
+			: (failure.directory !== undefined) !== (failure.cause !== undefined) ||
+				failure.agentResume === true)
 	) {
 		context.addIssue({
 			code: 'custom',
-			message: 'Only an unavailable directory names a directory or a waiting Agent conversation',
+			message:
+				'An unavailable directory names its directory and may wait for an Agent conversation; a failed creation names a directory exactly beside its cause',
 		});
 	}
 	if (presentation.binding !== null) {

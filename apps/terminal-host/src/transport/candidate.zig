@@ -134,6 +134,7 @@ pub fn admit(allocator: std.mem.Allocator, transport: anytype, options: Options)
     if (reply.kind == .session) if (source.service) |service| {
         service.admitSession(reply.keeper, reply.handover, reply.recovery);
         service.admitPrograms(reply.programs);
+        service.admitSpawnReasons(reply.spawn_reasons);
     };
     if (reply.kind != .session) awaitPeerClose(transport, source.service);
     return switch (reply.kind) {

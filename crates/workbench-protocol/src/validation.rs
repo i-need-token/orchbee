@@ -553,10 +553,12 @@ fn validate_presentation_structure(presentation: &Presentation) -> Result<(), Va
         return Ok(());
     };
     match failure.reason {
-        // A creation failure describes the current binding, and its executable meets the launch
-        // contract.
+        // A creation failure describes the current binding, its executable meets the launch
+        // contract, and it names a directory exactly when it names that directory's cause.
         crate::PresentationLaunchFailureReason::TerminalCreateFailed => {
-            if presentation.binding.is_none() || failure.directory.is_some() || failure.agent_resume
+            if presentation.binding.is_none()
+                || failure.directory.is_some() != failure.cause.is_some()
+                || failure.agent_resume
             {
                 return Err(ValidationError);
             }
@@ -571,6 +573,7 @@ fn validate_presentation_structure(presentation: &Presentation) -> Result<(), Va
             if presentation.binding.is_some()
                 || failure.executable.is_some()
                 || failure.directory.is_none()
+                || failure.cause.is_some()
             {
                 return Err(ValidationError);
             }

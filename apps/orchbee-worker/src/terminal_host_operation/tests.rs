@@ -171,7 +171,7 @@ fn exact_generic_failure_is_failed_even_when_its_diagnostics_say_rejected_and_re
     );
     join(peer)?;
     assert!(
-        matches!(kernel.take_result(), Some(AuthorizedHostOperationResult::Launch(result)) if result.outcome() == TerminalLaunchOutcome::Failed(TerminalLaunchFailure::HostReportedFailure { host_epoch: CapabilityHostEpoch::from_bytes([4;16])? }))
+        matches!(kernel.take_result(), Some(AuthorizedHostOperationResult::Launch(result)) if result.outcome() == TerminalLaunchOutcome::Failed(TerminalLaunchFailure::HostReportedFailure { host_epoch: CapabilityHostEpoch::from_bytes([4;16])?, cause: None }))
     );
     Ok(())
 }

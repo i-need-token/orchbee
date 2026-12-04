@@ -28,8 +28,8 @@ use orchbee_terminal_protocol::{
     CURRENT_PROTOCOL_VERSION, ConnectionControl, CorrelationId, Envelope, InputAccepted,
     InputMessage, MessageRole, PasteAutoInput, PayloadEncoding, PromptLineInput,
     PromptUnconfirmedReason, ScreenGatedAction, ScreenGatedKey, ScreenGatedKeyInput,
-    ScreenGatedKeyRequest, ScreenGatedProcess, TerminalId, TypedFailure, WriteInput,
-    decode_attachment_control, decode_connection_control, decode_input_message,
+    ScreenGatedKeyRequest, ScreenGatedProcess, TerminalId, TypedFailure, TypedFailureReason,
+    WriteInput, decode_attachment_control, decode_connection_control, decode_input_message,
     decode_transport_envelope, encode_attachment_control, encode_input_message,
     encode_transport_envelope,
 };
@@ -855,7 +855,7 @@ fn attach_rejection(code: &str) -> SendRejection {
 /// code on any other step is an ordinary refusal.
 fn input_rejection(failure: &TypedFailure, kind: StepKind) -> SendRejection {
     if kind == StepKind::PromptLine
-        && let Some(reason) = failure.reason
+        && let Some(TypedFailureReason::PromptUnconfirmed(reason)) = failure.reason
     {
         return SendRejection::PromptUnconfirmed(prompt_state(reason));
     }

@@ -317,7 +317,10 @@ fn launch_read_reports_the_retained_failed_or_unknown_launch_on_the_still_visibl
     // A Host-reported create failure settles to `unavailable`; the committed
     // binding stays visible and the retained outcome echoes the failure.
     let failed = settled_failed_fact(TerminalLaunchOutcome::Failed(
-        TerminalLaunchFailure::HostReportedFailure { host_epoch: epoch },
+        TerminalLaunchFailure::HostReportedFailure {
+            host_epoch: epoch,
+            cause: None,
+        },
     ));
     assert_eq!(failed.state(), TerminalLaunchState::Unavailable);
     assert_eq!(

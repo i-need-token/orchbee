@@ -1481,7 +1481,7 @@ impl Drop for WorkbenchClientConnection<'_> {
 
 /// What a Client can decode only when its handshake answer lists the capability of the same name:
 /// two `unavailable` reasons, a terminal runtime's machines and stops, a Panel's child terminals
-/// past the first 16, and a control that focuses one exact terminal.
+/// past the first 16, a control that focuses one exact terminal, and a launch failure's cause.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Naming {
     /// `terminal-limit-reached`: the Session already holds its bound of terminals.
@@ -1498,6 +1498,9 @@ pub(crate) struct Naming {
     pub(crate) unbounded_children: bool,
     /// `terminal-focus`: a Client view control that shows one exact terminal of a Panel.
     pub(crate) terminal_focus: bool,
+    /// `launch-failure-cause`: the directory that kept a Presentation's terminal from starting,
+    /// and why.
+    pub(crate) launch_failure_cause: bool,
 }
 
 /// The most child terminals of one Panel that a Client without `unbounded-child-terminals`, such as
@@ -1532,10 +1535,18 @@ fn earlier_client_children(context: &mut orchbee_workbench_protocol::TerminalCon
 /// `terminal-runtime-stops` would refuse a terminal runtime that names machines or stops, so it
 /// reads the runtime without them. One without `unbounded-child-terminals` would refuse a
 /// projection whose Panel holds more than 16 child terminals, so it reads each Panel with only its
-/// first 16; a Panel's later children stay running, and they show in every Client that has it.
+/// first 16; a Panel's later children stay running, and they show in every Client that has it. One
+/// without `launch-failure-cause` would refuse a Presentation whose launch failure names its cause,
+/// so every Snapshot, Delta and layout event it reads carries each such failure without its cause
+/// and directory.
 fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchExecution {
     use WorkbenchCommandUnavailableReason as Reason;
     use orchbee_workbench_protocol::{DeltaChange, WorkbenchPublicationDocument};
+    let execution = if named.launch_failure_cause {
+        execution
+    } else {
+        without_launch_failure_causes(execution)
+    };
     match execution {
         WorkbenchExecution::Response(WorkbenchResponse::Snapshot(mut result))
             if !named.unbounded_children =>
@@ -1599,4 +1610,66 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
         }
         execution => execution,
     }
+}
+
+/// `execution` with every launch failure it carries read without its cause.
+fn without_launch_failure_causes(execution: WorkbenchExecution) -> WorkbenchExecution {
+    use orchbee_workbench_protocol::{
+        DeltaChange, SemanticEventData, SemanticEventsOutcome, TerminalContext,
+        WorkbenchPublicationDocument, WorkbenchPublicationOutcome, WorkbenchSnapshotOutcome,
+    };
+    let forget_event = |data: &mut SemanticEventData| {
+        if let SemanticEventData::Layout { root, .. } = data {
+            root.forget_launch_failure_causes();
+        }
+    };
+    let WorkbenchExecution::Response(mut response) = execution else {
+        return execution;
+    };
+    match &mut response {
+        WorkbenchResponse::Snapshot(result) => {
+            if let WorkbenchSnapshotOutcome::Available { snapshot } = &mut result.outcome {
+                snapshot
+                    .terminal_contexts
+                    .iter_mut()
+                    .for_each(TerminalContext::forget_launch_failure_causes);
+            }
+        }
+        WorkbenchResponse::Publication(result) => {
+            if let WorkbenchPublicationOutcome::Published { publications } = &mut result.outcome {
+                for publication in publications {
+                    match publication {
+                        WorkbenchPublicationDocument::Snapshot(snapshot) => snapshot
+                            .terminal_contexts
+                            .iter_mut()
+                            .for_each(TerminalContext::forget_launch_failure_causes),
+                        WorkbenchPublicationDocument::Delta(delta) => {
+                            for change in &mut delta.changes {
+                                if let DeltaChange::TerminalContextUpserted { terminal_context } =
+                                    change
+                                {
+                                    terminal_context.forget_launch_failure_causes();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        WorkbenchResponse::Events(result) => match &mut result.outcome {
+            SemanticEventsOutcome::Events { events, .. } => {
+                for event in events {
+                    forget_event(&mut event.data);
+                }
+            }
+            SemanticEventsOutcome::Matched { event, .. } => forget_event(&mut event.data),
+            SemanticEventsOutcome::Opened { .. }
+            | SemanticEventsOutcome::TimedOut { .. }
+            | SemanticEventsOutcome::Gap { .. }
+            | SemanticEventsOutcome::Closed { .. }
+            | SemanticEventsOutcome::Failed { .. } => {}
+        },
+        _ => {}
+    }
+    WorkbenchExecution::Response(response)
 }

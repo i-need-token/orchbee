@@ -138,6 +138,8 @@ pub const Reply = struct {
     recovery: bool = false,
     /// Whether an accepted session's answer lists `background-programs`.
     programs: bool = false,
+    /// Whether an accepted session's answer lists `spawn-failure-reason`.
+    spawn_reasons: bool = false,
 
     pub const Kind = enum {
         /// The connection continues as the Worker session.
@@ -218,6 +220,7 @@ pub fn respond(
         .handover = lists(negotiated, "handover"),
         .recovery = lists(negotiated, "recovery"),
         .programs = lists(negotiated, "background-programs"),
+        .spawn_reasons = lists(negotiated, "spawn-failure-reason"),
     } };
 }
 

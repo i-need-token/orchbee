@@ -67,8 +67,9 @@ impl Presentation {
 
 /// The Server's committed fact that a Presentation's terminal never started. A creation failure
 /// describes the current binding and names the launched executable only; arguments and environment
-/// never enter the projection. A restore that found the saved directory unavailable holds an
-/// unbound Presentation and names that directory instead.
+/// never enter the projection. When the terminal's directory kept it from starting, the failure
+/// also names that directory and its cause. A restore that found the saved directory unavailable
+/// holds an unbound Presentation and names that directory instead.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PresentationLaunchFailure {
@@ -77,10 +78,16 @@ pub struct PresentationLaunchFailure {
     #[serde(deserialize_with = "deserialize_required_nullable")]
     pub executable: Option<String>,
     pub reason: PresentationLaunchFailureReason,
-    /// The saved directory a restore could not reach; present exactly with `DirectoryUnavailable`.
-    /// Boxed so a Panel's inline primary Presentation stays small.
+    /// The saved directory a restore could not reach, present exactly with `DirectoryUnavailable`;
+    /// or the directory a creation was to start in, present exactly with `cause`. Boxed so a
+    /// Panel's inline primary Presentation stays small.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub directory: Option<Box<WorkbenchDirectoryPath>>,
+    /// With `TerminalCreateFailed` only: what the machine that runs the terminal found at
+    /// `directory` after its process did not start there. Present only for a Client that
+    /// negotiated `launch-failure-cause`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cause: Option<PresentationLaunchFailureCause>,
     /// With `DirectoryUnavailable` only: a retained Agent conversation waits to resume in that
     /// directory. Starting elsewhere drops it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -95,7 +102,23 @@ impl PresentationLaunchFailure {
             executable,
             reason: PresentationLaunchFailureReason::TerminalCreateFailed,
             directory: None,
+            cause: None,
             agent_resume: false,
+        }
+    }
+
+    /// A terminal creation under the current binding failed because of `directory`, the one it
+    /// was to start in, for `cause`.
+    #[must_use]
+    pub fn terminal_create_in(
+        executable: Option<String>,
+        directory: WorkbenchDirectoryPath,
+        cause: PresentationLaunchFailureCause,
+    ) -> Self {
+        Self {
+            directory: Some(Box::new(directory)),
+            cause: Some(cause),
+            ..Self::terminal_create(executable)
         }
     }
 
@@ -106,6 +129,7 @@ impl PresentationLaunchFailure {
             executable: None,
             reason: PresentationLaunchFailureReason::DirectoryUnavailable,
             directory: Some(Box::new(directory)),
+            cause: None,
             agent_resume,
         }
     }
@@ -118,6 +142,27 @@ impl PresentationLaunchFailure {
             PresentationLaunchFailureReason::TerminalCreateFailed => None,
         }
     }
+
+    /// The directory a failed creation was to start in, with what kept it from starting there.
+    #[must_use]
+    pub fn directory_cause(
+        &self,
+    ) -> Option<(&WorkbenchDirectoryPath, PresentationLaunchFailureCause)> {
+        match self.reason {
+            PresentationLaunchFailureReason::TerminalCreateFailed => {
+                Some((self.directory.as_deref()?, self.cause?))
+            }
+            PresentationLaunchFailureReason::DirectoryUnavailable => None,
+        }
+    }
+
+    /// Drops `cause` and the directory beside it, as a Client without `launch-failure-cause`
+    /// reads the failure.
+    pub fn forget_cause(&mut self) {
+        if self.cause.take().is_some() {
+            self.directory = None;
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -125,6 +170,18 @@ impl PresentationLaunchFailure {
 pub enum PresentationLaunchFailureReason {
     TerminalCreateFailed,
     DirectoryUnavailable,
+}
+
+/// What the machine that runs a terminal found at the directory its creation was to start in.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PresentationLaunchFailureCause {
+    /// Nothing exists there, or a component of its path is not a directory.
+    DirectoryMissing,
+    /// Something other than a directory exists there.
+    NotADirectory,
+    /// The directory exists but cannot be opened.
+    DirectoryInaccessible,
 }
 
 /// The Server gave up resuming a retained Agent conversation after a restart and typed nothing.
@@ -223,6 +280,32 @@ pub enum PanelNode {
     },
 }
 
+impl PanelNode {
+    /// Drops every launch failure's `cause` in this tree, as a Client without
+    /// `launch-failure-cause` reads it.
+    pub fn forget_launch_failure_causes(&mut self) {
+        match self {
+            Self::Panel {
+                child_presentations,
+                primary_presentation,
+                ..
+            } => {
+                for presentation in std::iter::once(primary_presentation).chain(child_presentations)
+                {
+                    if let Some(failure) = &mut presentation.launch_failure {
+                        failure.forget_cause();
+                    }
+                }
+            }
+            Self::Split { children, .. } => {
+                for child in children.iter_mut() {
+                    child.node.forget_launch_failure_causes();
+                }
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TabGroupColor {
@@ -301,6 +384,16 @@ pub struct TerminalContext {
     pub groups: Vec<TabGroup>,
     pub tabs: Vec<Tab>,
     pub terminal_context_id: WorkbenchTerminalContextId,
+}
+
+impl TerminalContext {
+    /// Drops every launch failure's `cause` in its Tabs, as a Client without
+    /// `launch-failure-cause` reads them.
+    pub fn forget_launch_failure_causes(&mut self) {
+        for tab in &mut self.tabs {
+            tab.root.forget_launch_failure_causes();
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

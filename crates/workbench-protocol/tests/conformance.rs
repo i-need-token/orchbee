@@ -9,6 +9,10 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 const CORPUS: &str = include_str!("../../../schemas/workbench/v1/workbench-conformance-v1.json");
+/// The `launch-failure-cause` cases live in a corpus of their own, so the sealed one keeps its bytes.
+const LAUNCH_FAILURE_CAUSE_CORPUS: &str = include_str!(
+    "../../../schemas/workbench/v1/workbench-launch-failure-cause-conformance-v1.json"
+);
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -47,22 +51,37 @@ enum TransitionOutcome {
 
 #[test]
 fn consumes_every_canonical_document() -> Result<(), Box<dyn Error>> {
-    let corpus = read_corpus()?;
-    assert_eq!(corpus.contract_version, 1);
-    for name in &corpus.valid_documents {
-        let encoded = serde_json::to_vec(document(&corpus, name)?)?;
-        let parsed = parse_document(&encoded).map_err(boxed_contract_error)?;
-        let serialized = serialize_document(&parsed).map_err(boxed_contract_error)?;
-        let reparsed = parse_document(&serialized).map_err(boxed_contract_error)?;
-        assert_eq!(parsed, reparsed, "valid document {name}");
-    }
-    for fixture in &corpus.invalid_documents {
-        let encoded = serde_json::to_vec(&fixture.value)?;
-        assert!(
-            parse_document(&encoded).is_err(),
-            "invalid document {} was accepted",
-            fixture.name
-        );
+    // The newer corpus also pins the exact documents a Server writes.
+    for (corpus, canonical) in [
+        (read_corpus()?, false),
+        (
+            serde_json::from_str::<Corpus>(LAUNCH_FAILURE_CAUSE_CORPUS)?,
+            true,
+        ),
+    ] {
+        assert_eq!(corpus.contract_version, 1);
+        for name in &corpus.valid_documents {
+            let encoded = serde_json::to_vec(document(&corpus, name)?)?;
+            let parsed = parse_document(&encoded).map_err(boxed_contract_error)?;
+            let serialized = serialize_document(&parsed).map_err(boxed_contract_error)?;
+            let reparsed = parse_document(&serialized).map_err(boxed_contract_error)?;
+            assert_eq!(parsed, reparsed, "valid document {name}");
+            if canonical {
+                assert_eq!(
+                    serde_json::from_slice::<Value>(&serialized)?,
+                    *document(&corpus, name)?,
+                    "canonical document {name}"
+                );
+            }
+        }
+        for fixture in &corpus.invalid_documents {
+            let encoded = serde_json::to_vec(&fixture.value)?;
+            assert!(
+                parse_document(&encoded).is_err(),
+                "invalid document {} was accepted",
+                fixture.name
+            );
+        }
     }
     Ok(())
 }

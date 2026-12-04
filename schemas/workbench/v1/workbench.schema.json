@@ -289,13 +289,17 @@
 			"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f/\\\\\\uD800-\\uDFFF]*$"
 		},
 		"presentationLaunchFailure": {
-			"$comment": "terminal-create-failed requires a non-null binding on the same Presentation and no directory or agentResume; directory-unavailable requires a null binding, a null executable and a directory. Rust and TypeScript enforce those pairings and the 30 KiB worst-case escaped-content budget.",
+			"$comment": "terminal-create-failed requires a non-null binding on the same Presentation and no agentResume, and carries a directory exactly when it carries a cause; directory-unavailable requires a null binding, a null executable and a directory, and no cause. Rust and TypeScript enforce those pairings and the 30 KiB worst-case escaped-content budget.",
 			"type": "object",
 			"additionalProperties": false,
 			"required": ["executable", "reason"],
 			"properties": {
 				"agentResume": {
 					"type": "boolean"
+				},
+				"cause": {
+					"$comment": "What the machine that runs the terminal found at the directory a terminal-create-failed creation was to start in. A Server sends it only to a Client that negotiated launch-failure-cause.",
+					"enum": ["directory-missing", "not-a-directory", "directory-inaccessible"]
 				},
 				"directory": {
 					"$ref": "#/$defs/directoryPath"

@@ -954,6 +954,89 @@ fn completion_maps_every_terminal_reason_and_worker_generation_fence() {
     }
 }
 
+/// A Host that found the launch's folder missing, not a folder or closed to it names that folder
+/// and why on the failed Presentation; a failure it names no cause for publishes the failure alone.
+#[test]
+fn a_folder_the_host_could_not_start_in_is_named_on_the_failed_presentation() {
+    use orchbee_capability_node_protocol::TerminalLaunchFailureCause as Reported;
+    use orchbee_workbench_protocol::{
+        PresentationLaunchFailure, PresentationLaunchFailureCause as Cause,
+    };
+    let folder = "/srv/project";
+    for (index, (reported, cause)) in [
+        (
+            Some(Reported::DirectoryMissing),
+            Some(Cause::DirectoryMissing),
+        ),
+        (Some(Reported::NotADirectory), Some(Cause::NotADirectory)),
+        (
+            Some(Reported::DirectoryInaccessible),
+            Some(Cause::DirectoryInaccessible),
+        ),
+        (None, None),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut coordinator = session();
+        let context_id = configure_workspace(&mut coordinator, folder);
+        let command = context_tab_command(
+            &coordinator,
+            900 + index as u128,
+            3,
+            context_id.clone(),
+            "folder",
+        );
+        let pending = dispatch_tab(&mut coordinator, command, 950 + index as u128);
+        let completion = Completion::Launch(
+            TerminalLaunchResult::new(
+                tab_authorization(&pending),
+                TerminalLaunchOutcome::Failed(TerminalLaunchFailure::HostReportedFailure {
+                    host_epoch: HostEpoch::from_bytes([4; 16]).unwrap(),
+                    cause: reported,
+                }),
+            )
+            .unwrap(),
+        );
+        let result = coordinator
+            .complete_terminal_tab_create(pending, completion, Some(worker(1)))
+            .unwrap()
+            .result;
+        assert_eq!(
+            terminal_outcome(&result),
+            &WorkbenchTerminalOutcome::Failed {
+                reason: WorkbenchTerminalFailureReason::TerminalCreateFailed,
+            }
+        );
+        let committed = snapshot(&mut coordinator);
+        let context = committed
+            .terminal_contexts
+            .iter()
+            .find(|context| context.terminal_context_id == context_id)
+            .unwrap();
+        let PanelNode::Panel {
+            primary_presentation,
+            ..
+        } = &context.tabs[0].root
+        else {
+            panic!("created Panel expected")
+        };
+        let expected = match cause {
+            Some(cause) => PresentationLaunchFailure::terminal_create_in(
+                None,
+                WorkbenchDirectoryPath::parse(folder).unwrap(),
+                cause,
+            ),
+            None => PresentationLaunchFailure::terminal_create(None),
+        };
+        assert_eq!(
+            primary_presentation.launch_failure.as_deref(),
+            Some(&expected),
+            "case {index}"
+        );
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 enum CompletionCase {
     Busy,

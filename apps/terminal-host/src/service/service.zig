@@ -177,6 +177,12 @@ pub const HostService = struct {
         self.programs.admit(negotiated);
     }
 
+    /// Whether the admitted Worker session negotiated `spawn-failure-reason`, so a creation it
+    /// asks for and that its working directory kept from starting says so.
+    pub fn admitSpawnReasons(self: *HostService, negotiated: bool) void {
+        self.creations.spawn_reasons = negotiated;
+    }
+
     /// The facts a handshake reply reports, read on the dispatch thread.
     pub fn candidateFacts(self: *const HostService) candidate_admission.Facts {
         return .{

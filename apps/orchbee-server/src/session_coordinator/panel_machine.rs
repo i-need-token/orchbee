@@ -239,6 +239,8 @@ impl SessionCoordinator {
         current_worker: Option<WorkerPlacement>,
     ) -> Result<WorkbenchCommandResult, PostcommitCoordinationError> {
         let reference = pending.terminal.create_reference().clone();
+        let directory_cause =
+            super::tab_create::launch_directory_cause(pending.terminal.command(), &completion);
         let message = self
             .complete(pending.terminal, completion, current_worker)
             .map_err(|_mismatch| PostcommitCoordinationError)?;
@@ -252,6 +254,7 @@ impl SessionCoordinator {
                 &pending.presentation_id,
                 &pending.binding,
                 None,
+                directory_cause,
             );
         }
         let change = pending.change;

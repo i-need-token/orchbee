@@ -65,13 +65,39 @@ pub struct TypedFailure {
     pub code: String,
     pub message: String,
     pub retryable: bool,
-    /// Present exactly when `code` is [`PROMPT_UNCONFIRMED_FAILURE_CODE`]; no other failure
-    /// carries a reason.
-    pub reason: Option<PromptUnconfirmedReason>,
+    /// Present exactly when `code` is [`PROMPT_UNCONFIRMED_FAILURE_CODE`], and optional when it is
+    /// [`SPAWN_FAILED_FAILURE_CODE`]; no other failure carries a reason.
+    pub reason: Option<TypedFailureReason>,
 }
 
 /// The code of a `PromptLineInput` refusal: nothing was typed and no queue position was taken.
 pub const PROMPT_UNCONFIRMED_FAILURE_CODE: &str = "prompt-unconfirmed";
+
+/// The code of a terminal creation or start whose process did not start.
+pub const SPAWN_FAILED_FAILURE_CODE: &str = "spawn-failed";
+
+/// Why a typed failure happened, for the codes that name one; the code decides which.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TypedFailureReason {
+    /// With [`PROMPT_UNCONFIRMED_FAILURE_CODE`].
+    PromptUnconfirmed(PromptUnconfirmedReason),
+    /// With [`SPAWN_FAILED_FAILURE_CODE`], from a Host whose `worker-host` answer lists
+    /// `spawn-failure-reason`.
+    SpawnFailed(SpawnFailureReason),
+}
+
+/// What the terminal's working directory was when a spawn there failed. The Host names it only
+/// when that directory kept the process from starting.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SpawnFailureReason {
+    /// Nothing exists at the path, or a component of it is not a directory.
+    DirectoryMissing,
+    /// Something other than a directory exists at the path.
+    NotADirectory,
+    /// The directory exists but cannot be opened for listing, as when access is denied.
+    DirectoryInaccessible,
+}
 
 /// The first rule a `PromptLineInput` refusal failed, in the Host's check order. Only
 /// `Settling` is retryable: the sender waits out the quiet period and asks once more.
@@ -228,19 +254,25 @@ struct TypedFailureWire {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "present_prompt_reason"
+        deserialize_with = "present_reason"
     )]
-    reason: Option<PromptUnconfirmedReason>,
+    reason: Option<TypedFailureReasonWire>,
+}
+
+/// Either closed reason vocabulary; the failure's code then decides which one it may name.
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(untagged)]
+enum TypedFailureReasonWire {
+    PromptUnconfirmed(PromptUnconfirmedReason),
+    SpawnFailed(SpawnFailureReason),
 }
 
 /// An absent `reason` is `None`; a present one, including `null`, must name a reason.
-fn present_prompt_reason<'de, D>(
-    deserializer: D,
-) -> Result<Option<PromptUnconfirmedReason>, D::Error>
+fn present_reason<'de, D>(deserializer: D) -> Result<Option<TypedFailureReasonWire>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    PromptUnconfirmedReason::deserialize(deserializer).map(Some)
+    TypedFailureReasonWire::deserialize(deserializer).map(Some)
 }
 
 #[derive(Deserialize, Serialize)]
@@ -614,7 +646,12 @@ fn typed_failure_from_wire(wire: TypedFailureWire) -> Result<ConnectionControl, 
         code: wire.code,
         message: wire.message,
         retryable: wire.retryable,
-        reason: wire.reason,
+        reason: wire.reason.map(|reason| match reason {
+            TypedFailureReasonWire::PromptUnconfirmed(reason) => {
+                TypedFailureReason::PromptUnconfirmed(reason)
+            }
+            TypedFailureReasonWire::SpawnFailed(reason) => TypedFailureReason::SpawnFailed(reason),
+        }),
     };
     validate_typed_failure(&value)?;
     Ok(ConnectionControl::TypedFailure(value))
@@ -626,7 +663,12 @@ fn typed_failure_to_wire(value: &TypedFailure) -> Result<TypedFailureWire, Proto
         code: value.code.clone(),
         message: value.message.clone(),
         retryable: value.retryable,
-        reason: value.reason,
+        reason: value.reason.map(|reason| match reason {
+            TypedFailureReason::PromptUnconfirmed(reason) => {
+                TypedFailureReasonWire::PromptUnconfirmed(reason)
+            }
+            TypedFailureReason::SpawnFailed(reason) => TypedFailureReasonWire::SpawnFailed(reason),
+        }),
     })
 }
 
@@ -702,10 +744,22 @@ fn validate_typed_failure(value: &TypedFailure) -> Result<(), ProtocolError> {
             "typed failure message exceeds its protocol bounds",
         ));
     }
-    if value.reason.is_some() != (value.code == PROMPT_UNCONFIRMED_FAILURE_CODE) {
+    // The code decides the reason: required and from the prompt vocabulary for
+    // `prompt-unconfirmed`, optional and from the spawn vocabulary for `spawn-failed`, absent for
+    // every other code.
+    let paired = match (value.code.as_str(), value.reason) {
+        (PROMPT_UNCONFIRMED_FAILURE_CODE, reason) => {
+            matches!(reason, Some(TypedFailureReason::PromptUnconfirmed(_)))
+        }
+        (SPAWN_FAILED_FAILURE_CODE, reason) => {
+            matches!(reason, None | Some(TypedFailureReason::SpawnFailed(_)))
+        }
+        (_, reason) => reason.is_none(),
+    };
+    if !paired {
         return Err(error(
             ProtocolErrorCode::InvalidField,
-            "only a prompt-unconfirmed typed failure carries a reason",
+            "only a prompt-unconfirmed or spawn-failed typed failure carries a reason, from its own vocabulary",
         ));
     }
     Ok(())

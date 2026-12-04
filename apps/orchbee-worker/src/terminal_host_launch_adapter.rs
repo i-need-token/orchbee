@@ -10,17 +10,18 @@ use orchbee_capability_node_protocol::{
     AbsoluteCwd, HostCreationId as CapabilityHostCreationId, HostEpoch as CapabilityHostEpoch,
     HostStartAccepted, HostTerminalId as CapabilityHostTerminalId, HostTerminalIdentity,
     ProtocolError as CapabilityProtocolError, StartTransition as CapabilityStartTransition,
-    TerminalLaunchMode, TerminalPixelGeometry as CapabilityTerminalPixelGeometry,
+    TerminalLaunchFailureCause, TerminalLaunchMode,
+    TerminalPixelGeometry as CapabilityTerminalPixelGeometry,
 };
 use orchbee_terminal_protocol::{
     ConnectionControl, CreateTerminal, CreationId, EnvironmentOverlayEntry,
     HostEpoch as ProtocolHostEpoch, IdentityError, LaunchEnvironmentEntry, LaunchStartMode,
     LifecycleControl, MAXIMUM_ENVIRONMENT_OVERLAY_VALUE_BYTES, ProtocolError as HostProtocolError,
-    StartTerminal, StartTransition as ProtocolStartTransition, TerminalConfiguration,
-    TerminalCreationControl, TerminalId as ProtocolTerminalId, TerminalIdentity, TerminalLaunch,
-    TerminalPixelGeometry as ProtocolTerminalPixelGeometry, TerminalProfile, TerminalStartAccepted,
-    TypedFailure, encode_connection_control, encode_lifecycle_control,
-    encode_terminal_creation_control,
+    SpawnFailureReason, StartTerminal, StartTransition as ProtocolStartTransition,
+    TerminalConfiguration, TerminalCreationControl, TerminalId as ProtocolTerminalId,
+    TerminalIdentity, TerminalLaunch, TerminalPixelGeometry as ProtocolTerminalPixelGeometry,
+    TerminalProfile, TerminalStartAccepted, TypedFailure, TypedFailureReason,
+    encode_connection_control, encode_lifecycle_control, encode_terminal_creation_control,
 };
 
 use crate::terminal_authorization::{
@@ -313,7 +314,9 @@ pub(crate) fn map_launch_host_response(
         TerminalHostResponse::TerminalCreated(identity) => {
             map_terminal_created(expected_creation_id, observed.host_epoch, identity)
         }
-        TerminalHostResponse::TypedFailure(_) => map_reported_launch_failure(observed.host_epoch),
+        TerminalHostResponse::TypedFailure(failure) => {
+            map_reported_launch_failure(observed.host_epoch, &failure)
+        }
         TerminalHostResponse::TerminalStartAccepted(_) => {
             Err(HostLaunchAdapterError::UnexpectedHostResponse)
         }
@@ -390,12 +393,25 @@ fn observation_overlay(session_runtime: Option<&Path>) -> Vec<EnvironmentOverlay
     }]
 }
 
-// Terminal Protocol retryability is retry guidance, not a rejection/failure discriminator.
+// Terminal Protocol retryability is retry guidance, not a rejection/failure discriminator. A
+// spawn failure's reason, which only a Host that negotiated `spawn-failure-reason` sends, names
+// what the launch's directory was.
 fn map_reported_launch_failure(
     response_epoch: ProtocolHostEpoch,
+    failure: &TypedFailure,
 ) -> Result<LaunchHostCompletion, HostLaunchAdapterError> {
     let host_epoch = capability_host_epoch(response_epoch)?;
-    Ok(LaunchHostCompletion::Failed { host_epoch })
+    let cause = match failure.reason {
+        Some(TypedFailureReason::SpawnFailed(reason)) => Some(match reason {
+            SpawnFailureReason::DirectoryMissing => TerminalLaunchFailureCause::DirectoryMissing,
+            SpawnFailureReason::NotADirectory => TerminalLaunchFailureCause::NotADirectory,
+            SpawnFailureReason::DirectoryInaccessible => {
+                TerminalLaunchFailureCause::DirectoryInaccessible
+            }
+        }),
+        Some(TypedFailureReason::PromptUnconfirmed(_)) | None => None,
+    };
+    Ok(LaunchHostCompletion::Failed { host_epoch, cause })
 }
 
 fn map_terminal_start_accepted(

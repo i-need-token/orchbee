@@ -1068,17 +1068,33 @@ const PromptUnconfirmedReasonSchema = z.enum([
 	'settling',
 ]);
 
+/** The code of a terminal creation or start whose process did not start. */
+const SPAWN_FAILED_FAILURE_CODE = 'spawn-failed';
+
+/**
+ * What the terminal's working directory was when a spawn there failed, which a Host names only to a
+ * Worker that negotiated `spawn-failure-reason`.
+ */
+const SpawnFailureReasonSchema = z.enum([
+	'directory-missing',
+	'not-a-directory',
+	'directory-inaccessible',
+]);
+
 export const TypedFailureSchema = z
 	.strictObject({
 		code: typedFailureCodeSchema,
 		message: typedFailureMessageSchema,
 		retryable: z.boolean(),
-		reason: PromptUnconfirmedReasonSchema.optional(),
+		reason: z.union([PromptUnconfirmedReasonSchema, SpawnFailureReasonSchema]).optional(),
 	})
-	.refine(
-		(value) => (value.reason !== undefined) === (value.code === PROMPT_UNCONFIRMED_FAILURE_CODE),
-		'Only a prompt-unconfirmed typed failure carries a reason',
-	);
+	.refine((value) => {
+		if (value.code === PROMPT_UNCONFIRMED_FAILURE_CODE)
+			return PromptUnconfirmedReasonSchema.safeParse(value.reason).success;
+		if (value.code === SPAWN_FAILED_FAILURE_CODE)
+			return value.reason === undefined || SpawnFailureReasonSchema.safeParse(value.reason).success;
+		return value.reason === undefined;
+	}, 'Only a prompt-unconfirmed or spawn-failed typed failure carries a reason, from its own vocabulary');
 
 export const TerminalStartedSchema = z.strictObject({
 	creationId: CreationIdSchema,

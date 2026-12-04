@@ -647,6 +647,30 @@ describe('control schemas', () => {
 		).toBe(false);
 	});
 
+	it('pairs a typed failure reason with the code whose vocabulary it names', () => {
+		const failure = { message: 'failure', retryable: true };
+		for (const [code, reason, accepted] of [
+			['prompt-unconfirmed', 'settling', true],
+			['prompt-unconfirmed', undefined, false],
+			['prompt-unconfirmed', 'directory-missing', false],
+			['spawn-failed', 'directory-missing', true],
+			['spawn-failed', 'not-a-directory', true],
+			['spawn-failed', 'directory-inaccessible', true],
+			['spawn-failed', undefined, true],
+			['spawn-failed', 'busy', false],
+			['internal-error', 'directory-missing', false],
+		] as const) {
+			expect(
+				TypedFailureSchema.safeParse({
+					...failure,
+					code,
+					...(reason === undefined ? {} : { reason }),
+				}).success,
+				`${code} ${reason ?? 'without a reason'}`,
+			).toBe(accepted);
+		}
+	});
+
 	it('validates canonical u64 text and strict UTF-8 JSON', () => {
 		expect(CanonicalUint64TextSchema.safeParse('18446744073709551615').success).toBe(true);
 		expect(CanonicalUint64TextSchema.safeParse('01').success).toBe(false);

@@ -14,10 +14,10 @@ use super::{
     LaunchSelection, LeaseExpiresAtUnixMilliseconds, LeaseId, MAXIMUM_AUTHORIZED_CWD_BYTES,
     MAXIMUM_LAUNCH_SELECTION_BYTES, OperationId, StartTransition,
     TERMINAL_LAUNCH_CAPABILITY_VERSION, TerminalFence, TerminalId, TerminalLaunchCapabilityVersion,
-    TerminalLaunchFailure, TerminalLaunchMode, TerminalLaunchOutcome, TerminalLaunchRejection,
-    TerminalLaunchResult, TerminalOperationAuthorization, TerminalOperationLease,
-    TerminalPixelGeometry, TerminalStartFailure, TerminalStartOutcome, TerminalStartRejection,
-    TerminalStartResult, WorkerGeneration,
+    TerminalLaunchFailure, TerminalLaunchFailureCause, TerminalLaunchMode, TerminalLaunchOutcome,
+    TerminalLaunchRejection, TerminalLaunchResult, TerminalOperationAuthorization,
+    TerminalOperationLease, TerminalPixelGeometry, TerminalStartFailure, TerminalStartOutcome,
+    TerminalStartRejection, TerminalStartResult, WorkerGeneration,
 };
 
 #[test]
@@ -58,6 +58,19 @@ fn round_trips_every_authorized_message_canonically() -> Result<(), Box<dyn std:
         TerminalLaunchFailure::HostUnavailableBeforeHandoff,
         TerminalLaunchFailure::HostReportedFailure {
             host_epoch: identity.host_epoch(),
+            cause: None,
+        },
+        TerminalLaunchFailure::HostReportedFailure {
+            host_epoch: identity.host_epoch(),
+            cause: Some(TerminalLaunchFailureCause::DirectoryMissing),
+        },
+        TerminalLaunchFailure::HostReportedFailure {
+            host_epoch: identity.host_epoch(),
+            cause: Some(TerminalLaunchFailureCause::NotADirectory),
+        },
+        TerminalLaunchFailure::HostReportedFailure {
+            host_epoch: identity.host_epoch(),
+            cause: Some(TerminalLaunchFailureCause::DirectoryInaccessible),
         },
     ];
     let start_failures = [
@@ -971,6 +984,32 @@ fn rejects_unknown_outcomes_transitions_and_truncated_payloads()
         decode_message(&unknown_failure),
         Err(ProtocolError::InvalidPayload)
     );
+
+    // A reported failure ends with one cause byte after its Host epoch: 0 says nothing, 1 through
+    // 3 name the directory, and nothing else decodes.
+    let reported = encode(&CapabilityNodeMessage::TerminalLaunchResult(
+        TerminalLaunchResult::new(
+            authorization,
+            TerminalLaunchOutcome::Failed(TerminalLaunchFailure::HostReportedFailure {
+                host_epoch: host_identity()?.host_epoch(),
+                cause: Some(TerminalLaunchFailureCause::NotADirectory),
+            }),
+        )?,
+    ))?;
+    // The failed outcome and Host-reported failure tags, the 16-byte Host epoch and the cause
+    // byte close the frame.
+    assert_eq!(&reported[reported.len() - 19..reported.len() - 17], &[3, 2]);
+    assert_eq!(reported[reported.len() - 1], 2);
+    let mut unknown_cause = reported.clone();
+    let cause_offset = unknown_cause.len() - 1;
+    unknown_cause[cause_offset] = 4;
+    assert_eq!(
+        decode_message(&unknown_cause),
+        Err(ProtocolError::InvalidPayload)
+    );
+    let mut without_cause = reported;
+    without_cause.pop();
+    assert!(decode_message(&without_cause).is_err());
 
     let mut unknown_start_rejection = encode(&CapabilityNodeMessage::TerminalStartResult(
         TerminalStartResult::new(

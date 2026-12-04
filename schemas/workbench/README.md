@@ -99,13 +99,18 @@ no attachable Terminal identity; a Client must not infer a lifecycle reason. An 
 `launchFailure` is the Server's committed fact that the terminal under the current binding never
 started. It requires a binding, names the launched absolute executable or `null` for a
 Worker-resolved default shell, and carries the closed `terminal-create-failed` reason; arguments,
-environment and OS error text never enter it. It is runtime-only: rebinding or checkpoint capture
-removes it, and Clients show the failure instead of attaching. A restore that found a Presentation's
-saved directory unavailable instead commits the `directory-unavailable` reason on the unbound
-Presentation, with a `null` executable, the required absolute `directory` it waits for and an
-optional `agentResume` flag that is true while a retained Agent conversation waits to resume
-there; `terminal-create-failed` carries neither field. Clients show that directory with Retry,
-Start in home folder and Close instead of a terminal. An optional `launchProgram` names the
+environment and OS error text never enter it. When the Host reported that the terminal's directory
+kept it from starting, the failure adds `cause`, one of `directory-missing`, `not-a-directory` and
+`directory-inaccessible`, beside the absolute `directory` the creation was to start in; one never
+appears without the other. A Server adds both only for a Client whose answer lists
+`launch-failure-cause`, and drops them from every Snapshot, Delta and layout event for any other
+Client. It is runtime-only: rebinding or checkpoint capture removes it, and Clients show the
+failure instead of attaching. A restore that found a Presentation's saved directory unavailable
+instead commits the `directory-unavailable` reason on the unbound Presentation, with a `null`
+executable, the required absolute `directory` it waits for and an optional `agentResume` flag that
+is true while a retained Agent conversation waits to resume there; it never carries `cause`, and
+`terminal-create-failed` never carries `agentResume`. Clients show that directory with Retry, Start
+in home folder and Close instead of a terminal. An optional `launchProgram` names the
 program the current binding launches by the raw last component of its executable path, split at
 either separator: at most 128 UTF-8 bytes without a path separator or C0 or C1 control character.
 No directory, argument list or environment enters it, but the component is not parsed further: a

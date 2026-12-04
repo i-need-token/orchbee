@@ -59,7 +59,7 @@ cannot be inspected or opened for listing, as when access is denied. A path that
 cwd for the Worker platform uses `directory-unavailable`. Carrier/Worker unavailability retains
 existing typed unavailable results.
 
-Created members are exposed through authorized snapshots and `attach-binding`. Pending/final command results, immutable completion tokens and unknown-outcome rules remain authoritative. A path removed after association produces a truthful launch failure and retains committed membership; no second home launch follows. Association validates one point in time, not future accessibility. Deadlines do not make arbitrary filesystem syscalls interruptible; process claims remain bounded by the supported host/filesystem cohort.
+Created members are exposed through authorized snapshots and `attach-binding`. Pending/final command results, immutable completion tokens and unknown-outcome rules remain authoritative. A path removed after association produces a truthful launch failure and retains committed membership; no second home launch follows. When the machine's Host reports why its process could not start in the path, with the same three causes, the failure names the path and that cause to a Client whose handshake answer lists `launch-failure-cause`. Association validates one point in time, not future accessibility. Deadlines do not make arbitrary filesystem syscalls interruptible; process claims remain bounded by the supported host/filesystem cohort.
 
 ## Remote nodes
 

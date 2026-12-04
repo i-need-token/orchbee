@@ -20,6 +20,7 @@ fn failed_completion(command: &CapabilityNodeMessage) -> Completion {
             launch.authorization(),
             TerminalLaunchOutcome::Failed(TerminalLaunchFailure::HostReportedFailure {
                 host_epoch: identity().host_epoch(),
+                cause: None,
             }),
         )
         .unwrap(),

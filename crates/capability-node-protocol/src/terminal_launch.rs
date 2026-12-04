@@ -606,7 +606,24 @@ pub enum TerminalLaunchRejection {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TerminalLaunchFailure {
     HostUnavailableBeforeHandoff,
-    HostReportedFailure { host_epoch: HostEpoch },
+    /// `cause` names the launch's current directory when the Host found it kept the process from
+    /// starting; a Host that does not say leaves it `None`.
+    HostReportedFailure {
+        host_epoch: HostEpoch,
+        cause: Option<TerminalLaunchFailureCause>,
+    },
+}
+
+/// What the Host found at a launch's current directory after the launch's process did not start
+/// there.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TerminalLaunchFailureCause {
+    /// Nothing exists at the directory, or a component of its path is not a directory.
+    DirectoryMissing,
+    /// Something other than a directory exists there.
+    NotADirectory,
+    /// The directory exists but cannot be opened.
+    DirectoryInaccessible,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -71,7 +71,8 @@ pub use cell_color::{
 pub use control::{
     ConnectionControl, EncodedConnectionControl, Hello, HelloAccepted,
     PROMPT_UNCONFIRMED_FAILURE_CODE, PromptUnconfirmedReason, ProtocolRejected,
-    ProtocolRejectionReason, TypedFailure, decode_connection_control, encode_connection_control,
+    ProtocolRejectionReason, SPAWN_FAILED_FAILURE_CODE, SpawnFailureReason, TypedFailure,
+    TypedFailureReason, decode_connection_control, encode_connection_control,
 };
 pub use creation::{
     CreateTerminal, CursorShape, DeviceAttributes, EncodedTerminalCreationControl,

@@ -81,3 +81,8 @@ fixtures, not a compatibility artifact.
   Windows Terminal Host offers; no release Worker offers it yet. `terminal-lifecycle-read` adds
   [ReadTerminalLifecycle](../references/protocol.md#terminal-lifecycle-lookup) (86), a compact exchange
   scoped to one retained terminal. Generations stay at 1.
+- 0.1.0-beta.28: the wire protocol declares the capability `spawn-failure-reason`, which every Host
+  and Worker offers: a `spawn-failed` typed failure then names, in `reason`, the working directory
+  that kept the process from starting, as
+  [Start, termination and disposal](../references/protocol.md#start-termination-and-disposal)
+  describes. Generations stay at 1.

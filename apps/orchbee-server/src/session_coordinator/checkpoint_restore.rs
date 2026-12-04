@@ -243,6 +243,8 @@ impl SessionCoordinator {
         binding: &PresentationBinding,
     ) -> Result<WorkbenchTerminalOutcome, PostcommitCoordinationError> {
         let reference = terminal.create_reference().clone();
+        let directory_cause =
+            super::tab_create::launch_directory_cause(terminal.command(), &completion);
         let message = self
             .complete(terminal, completion, current_worker)
             .map_err(|_mismatch| PostcommitCoordinationError)?;
@@ -258,6 +260,7 @@ impl SessionCoordinator {
                 presentation_id,
                 binding,
                 None,
+                directory_cause,
             );
         }
         Ok(outcome)

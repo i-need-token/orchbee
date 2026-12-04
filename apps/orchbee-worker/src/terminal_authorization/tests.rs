@@ -5,10 +5,10 @@ use orchbee_capability_node_protocol::{
     HostLaunchAccepted, HostLaunchState, HostStartAccepted, HostTerminalId, HostTerminalIdentity,
     LeaseExpiresAtUnixMilliseconds, LeaseId, OperationId, ProtocolError, StartTransition,
     TERMINAL_LAUNCH_CAPABILITY_VERSION, TerminalFence, TerminalId, TerminalLaunchCapabilityVersion,
-    TerminalLaunchFailure, TerminalLaunchMode, TerminalLaunchOutcome, TerminalLaunchRejection,
-    TerminalLaunchResult, TerminalOperationAuthorization, TerminalOperationLease,
-    TerminalPixelGeometry, TerminalStartFailure, TerminalStartOutcome, TerminalStartRejection,
-    TerminalStartResult, WorkerGeneration, WorkerId,
+    TerminalLaunchFailure, TerminalLaunchFailureCause, TerminalLaunchMode, TerminalLaunchOutcome,
+    TerminalLaunchRejection, TerminalLaunchResult, TerminalOperationAuthorization,
+    TerminalOperationLease, TerminalPixelGeometry, TerminalStartFailure, TerminalStartOutcome,
+    TerminalStartRejection, TerminalStartResult, WorkerGeneration, WorkerId,
 };
 use orchbee_local_worker_protocol::WorkerId as LocalWorkerId;
 
@@ -614,10 +614,14 @@ fn exact_launch_replay_preserves_every_cached_outcome_after_expiry() -> TestResu
                 kernel.begin_host_handoff(&dispatch, NOW, epoch)?;
                 kernel.record_launch_completion(
                     &dispatch,
-                    LaunchHostCompletion::Failed { host_epoch: epoch },
+                    LaunchHostCompletion::Failed {
+                        host_epoch: epoch,
+                        cause: Some(TerminalLaunchFailureCause::NotADirectory),
+                    },
                 )?;
                 TerminalLaunchOutcome::Failed(TerminalLaunchFailure::HostReportedFailure {
                     host_epoch: epoch,
+                    cause: Some(TerminalLaunchFailureCause::NotADirectory),
                 })
             }
             Scenario::PreHandoffFailed => {

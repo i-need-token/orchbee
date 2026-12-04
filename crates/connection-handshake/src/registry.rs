@@ -25,6 +25,11 @@ pub const SCREEN_GATED_SEND: &str = "screen-gated-send";
 /// The `worker-host` capability for reading one terminal's current lifecycle in one exchange.
 pub const TERMINAL_LIFECYCLE_READ: &str = "terminal-lifecycle-read";
 
+/// The `worker-host` capability before a Host may add `reason` to a `spawn-failed` typed failure:
+/// the terminal's working directory was missing, not a directory, or could not be opened. A Worker
+/// without it reads the failure without a reason, as its own release did.
+pub const SPAWN_FAILURE_REASON: &str = "spawn-failure-reason";
+
 /// The additional `worker-host` capability for a screen-gated prompt line.
 pub const SCREEN_GATED_PROMPT: &str = "screen-gated-prompt";
 
@@ -109,6 +114,13 @@ pub const TERMINAL_LIMIT_REACHED: &str = "terminal-limit-reached";
 /// `machine-disconnected`, when a person disconnected the machine whose remote node would run
 /// it. A Client without it reads `no-compatible-worker` for that refusal, as its own release did.
 pub const MACHINE_DISCONNECTED: &str = "machine-disconnected";
+
+/// The `client-server` capability before a Server may add `cause`, and the `directory` it names, to
+/// a Presentation's `terminal-create-failed` launch failure: the terminal's folder was missing, not
+/// a folder, or could not be opened on the machine that runs it. A Client without it reads the
+/// failure without them, as its own release did.
+pub const LAUNCH_FAILURE_CAUSE: &str = "launch-failure-cause";
+
 /// The `client-server` capability before a Client may name the machine a new Tab, split or child
 /// terminal runs on with launch option `machine`, `local` for this computer, or change the machine a
 /// Workspace, Tab or terminal uses with `workspace.set-machine`, the `tabs.configure` operation
@@ -293,6 +305,7 @@ impl ConnectionKind {
                 FILES_EDIT,
                 FILES_HISTORY,
                 FILES_SEARCH,
+                LAUNCH_FAILURE_CAUSE,
                 MACHINE_DISCONNECTED,
                 MACHINE_PLACEMENT,
                 MACHINE_RELEASE,
@@ -314,6 +327,7 @@ impl ConnectionKind {
                 PROMPT_GATED_INPUT,
                 SCREEN_GATED_PROMPT,
                 SCREEN_GATED_SEND,
+                SPAWN_FAILURE_REASON,
                 TERMINAL_LIFECYCLE_READ,
             ],
             Self::MachineHub => &[CAPACITY, CATALOG_PARTS, INSTALL, NODE, SESSIONS],
@@ -345,6 +359,7 @@ impl ConnectionKind {
                 FILES_EDIT,
                 FILES_HISTORY,
                 FILES_SEARCH,
+                LAUNCH_FAILURE_CAUSE,
                 MACHINE_DISCONNECTED,
                 MACHINE_PLACEMENT,
                 MACHINE_RELEASE,
@@ -371,6 +386,7 @@ impl ConnectionKind {
                 SCREEN_GATED_INPUT,
                 SCREEN_GATED_PROMPT,
                 SCREEN_GATED_SEND,
+                SPAWN_FAILURE_REASON,
                 TERMINAL_LIFECYCLE_READ,
             ]),
             Self::Keeper => capability_set(&[PARENT, PROGRAMS, PTY, RECOVERY, REEXEC]),

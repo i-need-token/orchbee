@@ -13,9 +13,9 @@ use orchbee_capability_node_protocol::{
     AuthorizedTerminalLaunch, AuthorizedTerminalStart, HostEpoch, HostLaunchAccepted,
     HostLaunchState, HostStartAccepted, HostTerminalId, HostTerminalIdentity, ProtocolError,
     TERMINAL_LAUNCH_CAPABILITY_VERSION, TerminalFence, TerminalId, TerminalLaunchFailure,
-    TerminalLaunchMode, TerminalLaunchOutcome, TerminalLaunchRejection, TerminalLaunchResult,
-    TerminalOperationAuthorization, TerminalStartFailure, TerminalStartOutcome,
-    TerminalStartRejection, TerminalStartResult, WorkerGeneration, WorkerId,
+    TerminalLaunchFailureCause, TerminalLaunchMode, TerminalLaunchOutcome, TerminalLaunchRejection,
+    TerminalLaunchResult, TerminalOperationAuthorization, TerminalStartFailure,
+    TerminalStartOutcome, TerminalStartRejection, TerminalStartResult, WorkerGeneration, WorkerId,
 };
 use orchbee_local_worker_protocol::WorkerId as LocalWorkerId;
 
@@ -94,6 +94,7 @@ pub(crate) enum LaunchHostCompletion {
     },
     Failed {
         host_epoch: HostEpoch,
+        cause: Option<TerminalLaunchFailureCause>,
     },
 }
 
@@ -519,10 +520,11 @@ impl AuthorizedHostOperationKernel {
                     host_epoch,
                 })
             }
-            LaunchHostCompletion::Failed { host_epoch } => {
+            LaunchHostCompletion::Failed { host_epoch, cause } => {
                 require_same_host_epoch(host_epoch, handed_off_epoch)?;
                 TerminalLaunchOutcome::Failed(TerminalLaunchFailure::HostReportedFailure {
                     host_epoch,
+                    cause,
                 })
             }
         };

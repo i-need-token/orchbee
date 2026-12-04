@@ -239,6 +239,14 @@ geometry with `transition: already-started`; a different geometry is a non-retry
 response nor `TerminalStarted` event; lifecycle ownership of those effects remains with Terminal
 Host.
 
+A Host that lists the capability `spawn-failure-reason` in its `worker-host` answer adds one member,
+`reason`, after `retryable` to the `spawn-failed` failure of a create or start whose working
+directory kept the process from starting, as the Host finds that directory after the failure:
+`directory-missing` when nothing exists there or a component of the path is not a directory,
+`not-a-directory` when something else exists there, and `directory-inaccessible` when the directory
+cannot be opened for listing. A failure that the directory did not cause, and every failure to a
+Worker whose offer lacks the name, carries no `reason`.
+
 `TerminateTerminal` and `ForceTerminateTerminal` are distinct request kinds. The wire permits
 Desktop to send force directly; the Host-owned lifecycle decides whether the current phase accepts
 the request and guarantees that force subsumes graceful intent. Neither request disposes retained
@@ -407,7 +415,8 @@ a mark after preparation, or a prompt without a mark time), and `settling` (rule
 when every other rule holds). Only `settling` is retryable: its sender waits out the quiet period
 and sends the line once more, and a second `settling` is a refusal like the others. Every other
 reason is non-retryable. A root that has exited fails `invalid-phase` like other input. Apart from
-the [Host handover](#host-handover) refusals, no other typed failure carries `reason`.
+the [Host handover](#host-handover) refusals and a [spawn failure](#start-termination-and-disposal),
+no other typed failure carries `reason`.
 
 A Host that serves `PromptLineInput` lists the capability `prompt-gated-input` in its `worker-host`
 handshake answer. A Worker whose Host answer lacks it refuses an idle-prompt send before any

@@ -27,6 +27,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         runtime_stops: true,
         unbounded_children: true,
         terminal_focus: true,
+        launch_failure_cause: true,
     };
     for (reason, named, older) in [
         (
@@ -215,4 +216,184 @@ fn a_panel_shows_more_than_sixteen_children_only_to_a_client_that_negotiated_it(
         named_for_client(published(20, 3), Naming::default()),
         published(16, 3)
     );
+}
+
+/// A Client whose handshake answer lacks `launch-failure-cause` refuses a Presentation whose launch
+/// failure names its cause, which would leave it without the Session's projection. Every Snapshot,
+/// Delta and layout event it reads carries each such failure without its cause and the directory
+/// beside it, as its own release did; one that lists the capability reads both.
+#[test]
+fn a_launch_failure_names_its_cause_only_to_a_client_that_negotiated_it() {
+    use orchbee_workbench_protocol::{
+        Delta, DeltaChange, Navigation, SemanticEvent, SemanticEventCursor, SemanticEventData,
+        SemanticEventKind, SemanticEventPosition, SemanticEventsOutcome, SemanticEventsResult,
+        Snapshot, TerminalContext, WorkbenchPublicationDocument, WorkbenchPublicationOutcome,
+        WorkbenchPublicationResult, WorkbenchSnapshotOutcome, WorkbenchSnapshotResult,
+    };
+    let session = SessionId::parse(&format!("{:032x}", 8)).unwrap();
+    let request = WorkbenchRequestId::parse(&format!("{:032x}", 7)).unwrap();
+    // A split whose first Panel's main terminal and second Panel's child terminal both failed in
+    // their folder.
+    let context = |cause: bool| -> TerminalContext {
+        let presentation = |id: char, folder: &str| {
+            let mut failure = serde_json::json!({
+                "executable": null,
+                "reason": "terminal-create-failed",
+            });
+            if cause {
+                failure["cause"] = "directory-missing".into();
+                failure["directory"] = folder.into();
+            }
+            serde_json::json!({
+                "binding": {
+                    "terminalId": id.to_string().repeat(32),
+                    "workerId": "b".repeat(32),
+                },
+                "customLabel": null,
+                "label": "Shell",
+                "launchFailure": failure,
+                "presentationId": id.to_string().repeat(32),
+            })
+        };
+        let panel = |id: char, primary, children: Vec<serde_json::Value>| {
+            serde_json::json!({
+                "childPresentations": children,
+                "kind": "panel",
+                "panelId": id.to_string().repeat(32),
+                "primaryPresentation": primary,
+            })
+        };
+        let unfailed = |id: char| {
+            serde_json::json!({
+                "binding": null,
+                "customLabel": null,
+                "label": "Shell",
+                "presentationId": id.to_string().repeat(32),
+            })
+        };
+        serde_json::from_value(serde_json::json!({
+            "groups": [],
+            "tabs": [{
+                "groupId": null,
+                "label": "Shell",
+                "pinned": false,
+                "root": {
+                    "children": [
+                        {
+                            "node": panel('1', presentation('a', "/home/user/project"), vec![]),
+                            "slotId": "6".repeat(32),
+                        },
+                        {
+                            "node": panel(
+                                '2',
+                                unfailed('c'),
+                                vec![presentation('d', "/srv/missing")],
+                            ),
+                            "slotId": "5".repeat(32),
+                        },
+                    ],
+                    "kind": "split",
+                    "orientation": "horizontal",
+                    "splitId": "7".repeat(32),
+                },
+                "tabId": "8".repeat(32),
+            }],
+            "terminalContextId": "3".repeat(32),
+        }))
+        .unwrap()
+    };
+    let responses = |cause: bool| {
+        let context = context(cause);
+        let snapshot = Snapshot {
+            navigation: Navigation {
+                directories: Vec::new(),
+                projects: Vec::new(),
+                workspaces: Vec::new(),
+                workspace_order: Vec::new(),
+                project_order: Vec::new(),
+            },
+            protocol_version: ProtocolVersion,
+            revision: WorkbenchRevision::new(2),
+            session_id: session.clone(),
+            terminal_contexts: vec![context.clone()],
+        };
+        let cursor = SemanticEventCursor {
+            epoch: request.clone(),
+            sequence: WorkbenchRevision::new(1),
+        };
+        let event = SemanticEvent {
+            workspace_id: None,
+            position: SemanticEventPosition::Journal {
+                cursor: cursor.clone(),
+            },
+            workbench_revision: WorkbenchRevision::new(2),
+            event: SemanticEventKind::LayoutUpdated,
+            data: SemanticEventData::Layout {
+                terminal_context_id: context.terminal_context_id.clone(),
+                tab_id: context.tabs[0].tab_id.clone(),
+                root: Box::new(context.tabs[0].root.clone()),
+            },
+        };
+        let events = |outcome| {
+            WorkbenchResponse::Events(SemanticEventsResult {
+                protocol_version: ProtocolVersion,
+                request_id: request.clone(),
+                session_id: session.clone(),
+                outcome,
+            })
+        };
+        [
+            WorkbenchResponse::Snapshot(WorkbenchSnapshotResult {
+                protocol_version: ProtocolVersion,
+                request_id: request.clone(),
+                outcome: WorkbenchSnapshotOutcome::Available {
+                    snapshot: snapshot.clone(),
+                },
+            }),
+            WorkbenchResponse::Publication(WorkbenchPublicationResult {
+                protocol_version: ProtocolVersion,
+                request_id: request.clone(),
+                outcome: WorkbenchPublicationOutcome::Published {
+                    publications: vec![
+                        WorkbenchPublicationDocument::Snapshot(snapshot),
+                        WorkbenchPublicationDocument::Delta(Delta {
+                            base_revision: WorkbenchRevision::new(2),
+                            changes: vec![DeltaChange::TerminalContextUpserted {
+                                terminal_context: context,
+                            }],
+                            protocol_version: ProtocolVersion,
+                            revision: WorkbenchRevision::new(3),
+                            session_id: session.clone(),
+                        }),
+                    ],
+                },
+            }),
+            events(SemanticEventsOutcome::Events {
+                subscription_id: request.clone(),
+                cursor: cursor.clone(),
+                events: vec![event.clone()],
+                gap: None,
+                more: false,
+            }),
+            events(SemanticEventsOutcome::Matched {
+                subscription_id: request.clone(),
+                cursor,
+                event: Box::new(event),
+            }),
+        ]
+    };
+    let named = Naming {
+        launch_failure_cause: true,
+        ..Naming::default()
+    };
+    for (with_cause, without_cause) in responses(true).into_iter().zip(responses(false)) {
+        assert_eq!(
+            named_for_client(WorkbenchExecution::Response(with_cause.clone()), named),
+            WorkbenchExecution::Response(with_cause.clone())
+        );
+        assert_eq!(
+            named_for_client(WorkbenchExecution::Response(with_cause), Naming::default()),
+            WorkbenchExecution::Response(without_cause)
+        );
+    }
 }

@@ -73,6 +73,7 @@ const testHandshakeResponseKind = harness.testHandshakeResponseKind;
 const testHandshakeResponseKindWithInputBytes = harness.testHandshakeResponseKindWithInputBytes;
 const testCreatePayload = harness.testCreatePayload;
 const testCreatePayloadWithConfiguration = harness.testCreatePayloadWithConfiguration;
+const testCreatePayloadInDirectory = harness.testCreatePayloadInDirectory;
 const testAttachPayload = harness.testAttachPayload;
 const testRawInputPayload = harness.testRawInputPayload;
 const SkippedNativeTarget = harness.SkippedNativeTarget;
@@ -605,6 +606,68 @@ test "two PTY runtimes route input independently and isolate spawn failure" {
     try std.testing.expectEqual(@as(usize, 0), serviceCore(&service).terminalCount());
     try std.testing.expectEqual(@as(usize, 0), serviceAggregate(&service).runtimeCount());
 }
+test "a spawn its working directory kept from starting says why only under spawn-failure-reason" {
+    const builtin = @import("builtin");
+    const windows_executable: ?[]u8 = if (builtin.os.tag == .windows)
+        try pty_process.environmentVariableOwned(std.testing.allocator, "ComSpec")
+    else
+        null;
+    defer if (windows_executable) |value| std.testing.allocator.free(value);
+    const executable = if (windows_executable) |value| value else "/bin/sh";
+
+    var temporary = std.testing.tmpDir(.{});
+    defer temporary.cleanup();
+    try temporary.dir.writeFile(std.testing.io, .{ .sub_path = "file", .data = "" });
+    const root = try temporary.parent_dir.realPathFileAlloc(std.testing.io, &temporary.sub_path, std.testing.allocator);
+    defer std.testing.allocator.free(root);
+    const missing = try std.fs.path.join(std.testing.allocator, &.{ root, "missing" });
+    defer std.testing.allocator.free(missing);
+    const file = try std.fs.path.join(std.testing.allocator, &.{ root, "file" });
+    defer std.testing.allocator.free(file);
+    const below_file = try std.fs.path.join(std.testing.allocator, &.{ root, "file", "below" });
+    defer std.testing.allocator.free(below_file);
+
+    var service = HostService.init(std.testing.allocator);
+    var connection: ConnectionState = .awaiting_hello;
+    defer {
+        service.disconnect(&connection);
+        service.deinit();
+    }
+    try testHandshake(&service, &connection, "22222222222222222222222222222222");
+
+    const failure = "{\"code\":\"spawn-failed\",\"message\":\"PTY or child creation failed\",\"retryable\":true";
+    const cases = [_]struct { negotiated: bool, directory: []const u8, expected: []const u8 }{
+        .{ .negotiated = true, .directory = missing, .expected = failure ++ ",\"reason\":\"directory-missing\"}" },
+        // A file standing for a parent component means the folder cannot exist.
+        .{ .negotiated = true, .directory = below_file, .expected = failure ++ ",\"reason\":\"directory-missing\"}" },
+        .{ .negotiated = true, .directory = file, .expected = failure ++ ",\"reason\":\"not-a-directory\"}" },
+        // A Worker that did not negotiate the name reads the failure its own release did.
+        .{ .negotiated = false, .directory = missing, .expected = failure ++ "}" },
+    };
+    for (cases, 0..) |case, index| {
+        service.admitSpawnReasons(case.negotiated);
+        var creation_id: [32]u8 = undefined;
+        @memset(&creation_id, '4');
+        creation_id[31] = '0' + @as(u8, @intCast(index));
+        const payload = try testCreatePayloadInDirectory(&creation_id, executable, &.{}, case.directory);
+        defer std.testing.allocator.free(payload);
+        var failed = try testRequest(
+            &service,
+            &connection,
+            MessageKind.create_terminal,
+            .control_json,
+            payload,
+            [_]u8{0x60 + @as(u8, @intCast(index))} ** 16,
+        );
+        defer failed.deinit();
+        try std.testing.expectEqual(@as(usize, 1), failed.records().len);
+        const envelope = try protocol.validateTransportEnvelope(failed.records()[0]);
+        try std.testing.expectEqual(MessageKind.typed_failure, envelope.kind);
+        try std.testing.expectEqualStrings(case.expected, envelope.payload);
+    }
+    try std.testing.expectEqual(@as(usize, 0), serviceCore(&service).terminalCount());
+}
+
 test "current protocol activates a lazy live projection and accepts semantic text" {
     const builtin = @import("builtin");
     const windows_executable: ?[]u8 = if (builtin.os.tag == .windows)

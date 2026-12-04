@@ -695,7 +695,7 @@ pub fn testCreatePayloadWithConfiguration(
     arguments: []const []const u8,
     configuration: ?TerminalConfigurationWire,
 ) ![]u8 {
-    return createPayload(creation_id, executable, arguments, configuration, .{ .columns = 80, .rows = 24 });
+    return createPayload(creation_id, executable, arguments, configuration, .{ .columns = 80, .rows = 24 }, null);
 }
 
 pub const TestGeometry = struct { columns: u16, rows: u16 };
@@ -708,7 +708,7 @@ pub fn testCreatePayloadSized(
     configuration: ?TerminalConfigurationWire,
     geometry: TestGeometry,
 ) ![]u8 {
-    return createPayload(creation_id, executable, arguments, configuration, geometry);
+    return createPayload(creation_id, executable, arguments, configuration, geometry, null);
 }
 
 /// A creation without geometry, which leaves the terminal awaiting its `StartTerminal`.
@@ -717,7 +717,17 @@ pub fn testAwaitingCreatePayload(
     executable: []const u8,
     arguments: []const []const u8,
 ) ![]u8 {
-    return createPayload(creation_id, executable, arguments, null, null);
+    return createPayload(creation_id, executable, arguments, null, null, null);
+}
+
+/// A creation of 80 × 24 cells that starts in `directory`.
+pub fn testCreatePayloadInDirectory(
+    creation_id: []const u8,
+    executable: []const u8,
+    arguments: []const []const u8,
+    directory: []const u8,
+) ![]u8 {
+    return createPayload(creation_id, executable, arguments, null, .{ .columns = 80, .rows = 24 }, directory);
 }
 
 pub fn testStartPayload(terminal_id: core_module.TerminalId) ![]u8 {
@@ -735,6 +745,7 @@ fn createPayload(
     arguments: []const []const u8,
     configuration: ?TerminalConfigurationWire,
     geometry: ?TestGeometry,
+    current_directory: ?[]const u8,
 ) ![]u8 {
     const environment = [_]EnvironmentWire{};
     const features = [_]u16{22};
@@ -750,7 +761,7 @@ fn createPayload(
             .cellPixelWidth = @as(?u16, if (geometry != null) 8 else null),
             .columns = @as(?u16, if (geometry) |size| size.columns else null),
             .configuration = configuration,
-            .currentDirectory = @as(?[]const u8, null),
+            .currentDirectory = current_directory,
             .environment = &environment,
             .executable = executable,
             .rows = @as(?u16, if (geometry) |size| size.rows else null),

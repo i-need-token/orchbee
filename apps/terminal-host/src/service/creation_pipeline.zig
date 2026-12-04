@@ -142,8 +142,8 @@ const BuildGate = if (target_builtin.is_test) struct {
     }
 } else void;
 
-/// One creation in progress. The dispatch thread owns every field except `outcome`, which the
-/// creator writes once under `mutex` and the dispatch thread reads after.
+/// One creation in progress. The dispatch thread owns every field but `outcome` and
+/// `directory_reason`, which the creator writes once under `mutex`, for it to read after.
 const Creation = struct {
     allocator: std.mem.Allocator,
     connection_id: core_module.ConnectionId,
@@ -160,6 +160,8 @@ const Creation = struct {
     mutex: thread_sync.Mutex = .{},
     finished: thread_sync.Condition = .{},
     outcome: ?BuildOutcome = null,
+    /// Why the working directory kept a failed create or start from spawning.
+    directory_reason: ?creation_failure.DirectoryReason = null,
     build_gate: if (target_builtin.is_test) ?*BuildGate else void =
         if (target_builtin.is_test) null else {},
 
@@ -176,6 +178,8 @@ pub const Pipeline = struct {
     holds: creation_holds.Holds = .{},
     /// Teardown abandoned a build that never returned.
     abandoned_build: bool = false,
+    /// The admitted Worker session negotiated `spawn-failure-reason`, so its answers say why.
+    spawn_reasons: bool = false,
     build_gate: if (target_builtin.is_test) ?*BuildGate else void =
         if (target_builtin.is_test) null else {},
 
@@ -264,7 +268,7 @@ pub const Pipeline = struct {
         creation.creator.join();
         self.in_progress = null;
         defer aggregate.allocator.destroy(creation);
-        var reply = settleOutcome(aggregate, creation, outcome);
+        var reply = settleOutcome(aggregate, creation, outcome, self.spawn_reasons);
         if (answer) return reply;
         reply.deinit();
         return null;
@@ -384,14 +388,20 @@ fn runBuild(creation: *Creation) void {
     };
     creation.leader_start.unpin();
     const outcome: BuildOutcome = if (built) |runtime| .{ .built = runtime } else |err| .{ .failed = err };
+    // A restore spawns nothing, and its launch is never set.
+    const directory_reason = if (outcome == .failed and creation.work != .restore)
+        creation_failure.spawnDirectoryReason(thread_sync.io(), outcome.failed, creation.launch.current_directory)
+    else
+        null;
     creation.mutex.lock();
+    creation.directory_reason = directory_reason;
     creation.outcome = outcome;
     creation.finished.broadcast();
     creation.mutex.unlock();
     output_wake.signal();
 }
 
-fn settleOutcome(aggregate: *Aggregate, creation: *Creation, outcome: BuildOutcome) Reply {
+fn settleOutcome(aggregate: *Aggregate, creation: *Creation, outcome: BuildOutcome, spawn_reasons: bool) Reply {
     switch (outcome) {
         .built => |runtime| switch (creation.work) {
             .create => |*create_build| {
@@ -430,7 +440,7 @@ fn settleOutcome(aggregate: *Aggregate, creation: *Creation, outcome: BuildOutco
                 "terminal creation failed to build its process and engine: {s}",
                 .{@errorName(err)},
             );
-            return failureReply(creation, creation_failure.details(if (err == error.OutOfMemory) .allocation else .spawn));
+            return failureReply(creation, creation_failure.buildFailure(err, if (spawn_reasons) creation.directory_reason else null));
         },
     }
 }

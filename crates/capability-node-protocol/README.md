@@ -542,8 +542,11 @@ Pre-admission rejection distinguishes wrong Worker, stale generation, expired le
 conflicting same-fence replay, unsupported capability, and retained-binding capacity. A
 `CapacityExceeded` result is valid only for a previously unseen `TerminalId` after one Worker
 generation counts 1,024 bindings that still occupy a terminal; it inserts no tombstone and changes no binding. Host-side
-rejection and failure retain the observed Host epoch. `HostUnavailableBeforeHandoff` is a definite
-pre-effect failure;
+rejection and failure retain the observed Host epoch. A Launch `HostReportedFailure` ends with one
+cause byte after that epoch: 0 when the Host named no cause, else 1 `DirectoryMissing`, 2
+`NotADirectory` or 3 `DirectoryInaccessible` for the launch's current directory, as the Host's
+`spawn-failed` reason names it. Start failures carry no cause. `HostUnavailableBeforeHandoff` is a
+definite pre-effect failure;
 `OutcomeUnknown` is the conservative result when a dispatched request has no observable result,
 because the Server cannot infer the Worker's internal handoff stage from carrier write completion.
 Launch success returns complete Host creation, epoch, and terminal identity plus either

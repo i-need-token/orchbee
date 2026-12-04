@@ -5,8 +5,9 @@ use orchbee_terminal_protocol::{
     MAXIMUM_CONTROL_JSON_BYTES, MAXIMUM_OPTIONAL_FEATURES, MAXIMUM_TERMINAL_FRAME_BYTES,
     MAXIMUM_TYPED_FAILURE_CODE_BYTES, MAXIMUM_TYPED_FAILURE_MESSAGE_BYTES, MessageRole,
     PayloadEncoding, PromptUnconfirmedReason, ProtocolError, ProtocolErrorCode, ProtocolRejected,
-    ProtocolRejectionReason, ProtocolVersion, TypedFailure, decode_connection_control,
-    decode_transport_envelope, encode_connection_control, encode_transport_envelope,
+    ProtocolRejectionReason, ProtocolVersion, SPAWN_FAILED_FAILURE_CODE, SpawnFailureReason,
+    TypedFailure, TypedFailureReason, decode_connection_control, decode_transport_envelope,
+    encode_connection_control, encode_transport_envelope,
 };
 use serde_json::Value;
 
@@ -391,7 +392,8 @@ fn public_values_are_revalidated_before_encoding() -> Result<(), Box<dyn Error>>
         ProtocolErrorCode::InvalidField,
     );
 
-    // A reason belongs to a prompt-unconfirmed refusal and to nothing else.
+    // A reason belongs to a prompt-unconfirmed refusal, and optionally to a spawn failure, each
+    // from its own vocabulary, and to nothing else.
     let mut prompt = TypedFailure {
         code: "prompt-unconfirmed".to_owned(),
         message: "nothing was typed".to_owned(),
@@ -403,19 +405,65 @@ fn public_values_are_revalidated_before_encoding() -> Result<(), Box<dyn Error>>
         ProtocolErrorCode::InvalidField,
     );
     prompt.code = "invalid-state".to_owned();
-    prompt.reason = Some(PromptUnconfirmedReason::Busy);
+    prompt.reason = Some(TypedFailureReason::PromptUnconfirmed(
+        PromptUnconfirmedReason::Busy,
+    ));
+    assert_code(
+        encode_connection_control(&ConnectionControl::TypedFailure(prompt.clone())),
+        ProtocolErrorCode::InvalidField,
+    );
+    prompt.code = "spawn-failed".to_owned();
     assert_code(
         encode_connection_control(&ConnectionControl::TypedFailure(prompt)),
         ProtocolErrorCode::InvalidField,
     );
-    assert!(
-        decode_connection_control(
-            5,
-            MessageRole::Response,
-            br#"{"code":"prompt-unconfirmed","message":"m","retryable":false,"reason":null}"#,
-        )
-        .is_err()
-    );
+    for payload in [
+        r#"{"code":"prompt-unconfirmed","message":"m","retryable":false,"reason":null}"#,
+        r#"{"code":"prompt-unconfirmed","message":"m","retryable":false,"reason":"directory-missing"}"#,
+        r#"{"code":"spawn-failed","message":"m","retryable":true,"reason":"busy"}"#,
+        r#"{"code":"spawn-failed","message":"m","retryable":true,"reason":null}"#,
+        r#"{"code":"spawn-failed","message":"m","retryable":true,"reason":"program-missing"}"#,
+        r#"{"code":"internal-error","message":"m","retryable":false,"reason":"directory-missing"}"#,
+    ] {
+        assert!(
+            decode_connection_control(5, MessageRole::Response, payload.as_bytes()).is_err(),
+            "{payload}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_spawn_failure_names_what_its_working_directory_was() -> Result<(), Box<dyn Error>> {
+    // The bytes a Host that negotiated `spawn-failure-reason` sends, and those of one that did
+    // not, which every Worker reads.
+    for (payload, reason) in [
+        (
+            r#"{"code":"spawn-failed","message":"PTY or child creation failed","retryable":true,"reason":"directory-missing"}"#,
+            Some(SpawnFailureReason::DirectoryMissing),
+        ),
+        (
+            r#"{"code":"spawn-failed","message":"PTY or child creation failed","retryable":true,"reason":"not-a-directory"}"#,
+            Some(SpawnFailureReason::NotADirectory),
+        ),
+        (
+            r#"{"code":"spawn-failed","message":"PTY or child creation failed","retryable":true,"reason":"directory-inaccessible"}"#,
+            Some(SpawnFailureReason::DirectoryInaccessible),
+        ),
+        (
+            r#"{"code":"spawn-failed","message":"PTY or child creation failed","retryable":true}"#,
+            None,
+        ),
+    ] {
+        let ConnectionControl::TypedFailure(failure) =
+            decode_connection_control(5, MessageRole::Response, payload.as_bytes())?
+        else {
+            panic!("a typed failure: {payload}");
+        };
+        assert_eq!(failure.code, SPAWN_FAILED_FAILURE_CODE);
+        assert_eq!(failure.reason, reason.map(TypedFailureReason::SpawnFailed));
+        assert_canonical_round_trip(5, MessageRole::Response, payload)?;
+    }
     Ok(())
 }
 

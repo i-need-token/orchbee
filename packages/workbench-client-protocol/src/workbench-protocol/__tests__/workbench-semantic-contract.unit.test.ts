@@ -26,6 +26,11 @@ const corpusUrl = new URL(
 	'../../../../../schemas/workbench/v1/workbench-conformance-v1.json',
 	import.meta.url,
 );
+/** The cases of `cause` on a launch failure, which arrived after the canonical corpus was sealed. */
+const launchFailureCauseCorpusUrl = new URL(
+	'../../../../../schemas/workbench/v1/workbench-launch-failure-cause-conformance-v1.json',
+	import.meta.url,
+);
 
 const MAXIMUM_DIRECTORIES = 256 * 256;
 const jsonObjectSchema = z.record(z.string(), z.unknown());
@@ -45,12 +50,15 @@ const corpusSchema = z.strictObject({
 });
 
 async function readContractArtifacts() {
-	const [schemaText, corpusText] = await Promise.all([
+	const [schemaText, corpusText, launchFailureCauseText] = await Promise.all([
 		readFile(schemaUrl, 'utf8'),
 		readFile(corpusUrl, 'utf8'),
+		readFile(launchFailureCauseCorpusUrl, 'utf8'),
 	]);
+	const corpus = corpusSchema.parse(JSON.parse(corpusText));
 	return {
-		corpus: corpusSchema.parse(JSON.parse(corpusText)),
+		corpora: [corpus, corpusSchema.parse(JSON.parse(launchFailureCauseText))],
+		corpus,
 		schema: jsonObjectSchema.parse(JSON.parse(schemaText)),
 	};
 }
@@ -162,33 +170,37 @@ function snapshotWithPanelDepth(depth: number): unknown {
 
 describe('Workbench cross-language semantic contract', () => {
 	it('keeps the JSON Schema oracle and TypeScript binding aligned on the canonical corpus', async () => {
-		const { corpus, schema } = await readContractArtifacts();
+		const { corpora, schema } = await readContractArtifacts();
 		const ajv = new Ajv2020({ allErrors: true, strict: true });
 		ajv.addFormat('orchbee-uint64', { type: 'string', validate: isCanonicalUint64 });
 		const validateSchema = ajv.compile(schema);
 
-		for (const name of corpus.validDocuments) {
-			const value = resolveDocument(corpus.documents, name);
-			const schemaAccepted = validateSchema(value);
-			expect({ name, schemaAccepted }).toEqual({ name, schemaAccepted: true });
-			expect({
-				bindingAccepted: documentSchema.safeParse(value).success,
-				name,
-			}).toEqual({ bindingAccepted: true, name });
-		}
+		for (const corpus of corpora) {
+			for (const name of corpus.validDocuments) {
+				const value = resolveDocument(corpus.documents, name);
+				const schemaAccepted = validateSchema(value);
+				expect({ name, schemaAccepted }).toEqual({ name, schemaAccepted: true });
+				expect({
+					bindingAccepted: documentSchema.safeParse(value).success,
+					name,
+				}).toEqual({ bindingAccepted: true, name });
+			}
 
-		for (const fixture of corpus.invalidDocuments.filter(({ boundary }) => boundary === 'schema')) {
-			const schemaAccepted = validateSchema(fixture.value);
-			expect({ name: fixture.name, schemaAccepted }).toEqual({
-				name: fixture.name,
-				schemaAccepted: false,
-			});
-		}
-		for (const fixture of corpus.invalidDocuments) {
-			expect({
-				bindingAccepted: documentSchema.safeParse(fixture.value).success,
-				name: fixture.name,
-			}).toEqual({ bindingAccepted: false, name: fixture.name });
+			for (const fixture of corpus.invalidDocuments.filter(
+				({ boundary }) => boundary === 'schema',
+			)) {
+				const schemaAccepted = validateSchema(fixture.value);
+				expect({ name: fixture.name, schemaAccepted }).toEqual({
+					name: fixture.name,
+					schemaAccepted: false,
+				});
+			}
+			for (const fixture of corpus.invalidDocuments) {
+				expect({
+					bindingAccepted: documentSchema.safeParse(fixture.value).success,
+					name: fixture.name,
+				}).toEqual({ bindingAccepted: false, name: fixture.name });
+			}
 		}
 	});
 

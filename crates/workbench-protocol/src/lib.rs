@@ -221,9 +221,9 @@ pub use model::{
     AgentNotResumedReason, AgentStartFailureReason, Delta, DeltaChange, DeltaRejectionReason,
     Directory, Navigation, PanelNode, PanelOrientation, PanelSlot, Presentation,
     PresentationAgentNotResumed, PresentationAgentStartFailure, PresentationBinding,
-    PresentationLaunchFailure, PresentationLaunchFailureReason, Project, Snapshot,
-    SnapshotReadIntent, Tab, TabGroup, TabGroupColor, TerminalContext, WorkbenchProtocolDocument,
-    WorkbenchPublicationDocument, Workspace, tab_display_label,
+    PresentationLaunchFailure, PresentationLaunchFailureCause, PresentationLaunchFailureReason,
+    Project, Snapshot, SnapshotReadIntent, Tab, TabGroup, TabGroupColor, TerminalContext,
+    WorkbenchProtocolDocument, WorkbenchPublicationDocument, Workspace, tab_display_label,
 };
 pub use validation::{
     ContractError, MAXIMUM_DELTA_CHANGES, MAXIMUM_DIRECTORIES, MAXIMUM_DIRECTORIES_PER_PROJECT,

@@ -1145,6 +1145,7 @@ fn worker_launch_outcomes_keep_rejection_failure_and_unknown_distinct() {
         (
             TerminalLaunchOutcome::Failed(TerminalLaunchFailure::HostReportedFailure {
                 host_epoch: epoch,
+                cause: None,
             }),
             CreateOutcome::Failed {
                 reason: CreateFailureReason::TerminalCreateFailed,

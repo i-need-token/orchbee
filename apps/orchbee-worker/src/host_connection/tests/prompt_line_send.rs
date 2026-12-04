@@ -14,9 +14,9 @@ use orchbee_terminal_protocol::{
     AttachmentCapabilities, AttachmentControl, AttachmentId, AttachmentTarget, ConnectionControl,
     Envelope, HostEpoch, InputAccepted, InputMessage, MessageRole, PROMPT_UNCONFIRMED_FAILURE_CODE,
     PayloadEncoding, PromptLineInput, PromptUnconfirmedReason, TRANSPORT_ENVELOPE_HEADER_BYTES,
-    TypedFailure, decode_attachment_control, decode_input_message, decode_transport_envelope,
-    encode_attachment_control, encode_connection_control, encode_input_message,
-    encode_transport_envelope,
+    TypedFailure, TypedFailureReason, decode_attachment_control, decode_input_message,
+    decode_transport_envelope, encode_attachment_control, encode_connection_control,
+    encode_input_message, encode_transport_envelope,
 };
 use std::{
     cell::RefCell,
@@ -253,7 +253,9 @@ fn idle_prompt_send_types_one_prompt_line_and_returns_the_host_refusal() -> Test
                         code: PROMPT_UNCONFIRMED_FAILURE_CODE.to_owned(),
                         message: "the prompt is still settling".to_owned(),
                         retryable: true,
-                        reason: Some(PromptUnconfirmedReason::Settling),
+                        reason: Some(TypedFailureReason::PromptUnconfirmed(
+                            PromptUnconfirmedReason::Settling,
+                        )),
                     }))?;
                 Ok((failure.kind, failure.role, failure.payload))
             },

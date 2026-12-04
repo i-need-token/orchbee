@@ -15,9 +15,10 @@ use orchbee_server::{
     WorkbenchTabCreateRuntimeUnavailableReason,
 };
 use orchbee_workbench_protocol::{
-    PresentationBinding, ProtocolVersion, TerminalPresentationId, WorkbenchAction,
-    WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
-    WorkbenchCommandUnavailableReason, WorkbenchRejectionReason, WorkbenchTerminalFailureReason,
+    PresentationBinding, PresentationLaunchFailure, PresentationLaunchFailureCause,
+    ProtocolVersion, TerminalPresentationId, WorkbenchAction, WorkbenchCommand,
+    WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchCommandUnavailableReason,
+    WorkbenchDirectoryPath, WorkbenchRejectionReason, WorkbenchTerminalFailureReason,
     WorkbenchTerminalGeometry, WorkbenchTerminalOutcome, WorkbenchTerminalUnavailableReason,
 };
 
@@ -436,6 +437,7 @@ impl SessionCoordinator {
             metadata.presentation_id(),
             metadata.binding(),
         );
+        let directory_cause = launch_directory_cause(terminal.command(), &completion);
         let terminal = terminals
             .prepare_completion(terminal, completion, current_worker)
             .map_err(|_mismatch| PostcommitCoordinationError)?;
@@ -455,6 +457,7 @@ impl SessionCoordinator {
             metadata.presentation_id(),
             metadata.binding(),
             launch.as_ref(),
+            directory_cause,
         );
         Ok(CompletedTerminalTabCreate {
             result,
@@ -463,19 +466,63 @@ impl SessionCoordinator {
     }
 }
 
-/// Publishes a definite launch failure on the created Presentation; other outcomes publish nothing.
+/// The directory a launch's failure names, with what the Host found there, when the Host reported
+/// that the launch's current directory kept its process from starting.
+pub(super) fn launch_directory_cause(
+    command: &CapabilityNodeMessage,
+    completion: &Completion,
+) -> Option<LaunchDirectoryCause> {
+    use orchbee_capability_node_protocol::{
+        TerminalLaunchFailure, TerminalLaunchFailureCause as Cause, TerminalLaunchOutcome,
+    };
+    let Completion::Launch(result) = completion else {
+        return None;
+    };
+    let TerminalLaunchOutcome::Failed(TerminalLaunchFailure::HostReportedFailure {
+        cause: Some(cause),
+        ..
+    }) = result.outcome()
+    else {
+        return None;
+    };
+    let CapabilityNodeMessage::AuthorizedTerminalLaunch(launch) = command else {
+        return None;
+    };
+    let directory = WorkbenchDirectoryPath::parse(launch.cwd()?.as_str()).ok()?;
+    Some((
+        directory,
+        match cause {
+            Cause::DirectoryMissing => PresentationLaunchFailureCause::DirectoryMissing,
+            Cause::NotADirectory => PresentationLaunchFailureCause::NotADirectory,
+            Cause::DirectoryInaccessible => PresentationLaunchFailureCause::DirectoryInaccessible,
+        },
+    ))
+}
+
+/// The directory a failed launch was to start in, and what kept it from starting there.
+pub(super) type LaunchDirectoryCause = (WorkbenchDirectoryPath, PresentationLaunchFailureCause);
+
+/// Publishes a definite launch failure on the created Presentation, naming `directory_cause` when
+/// the launch reported one; other outcomes publish nothing.
 pub(super) fn record_launch_failure(
     workbench: &mut WorkbenchAuthority,
     outcome: &WorkbenchTerminalOutcome,
     presentation_id: &TerminalPresentationId,
     binding: &PresentationBinding,
     launch: Option<&orchbee_client_server_protocol::LaunchSelection>,
+    directory_cause: Option<LaunchDirectoryCause>,
 ) {
     if matches!(outcome, WorkbenchTerminalOutcome::Failed { .. }) {
+        let executable = launch.map(|launch| launch.executable().to_owned());
         workbench.record_terminal_launch_failure(
             presentation_id,
             binding,
-            launch.map(orchbee_client_server_protocol::LaunchSelection::executable),
+            match directory_cause {
+                Some((directory, cause)) => {
+                    PresentationLaunchFailure::terminal_create_in(executable, directory, cause)
+                }
+                None => PresentationLaunchFailure::terminal_create(executable),
+            },
         );
     }
 }

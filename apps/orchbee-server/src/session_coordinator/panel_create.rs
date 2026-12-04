@@ -378,6 +378,8 @@ impl SessionCoordinator {
             metadata.presentation_id(),
             metadata.binding(),
         );
+        let directory_cause =
+            super::tab_create::launch_directory_cause(terminal.command(), &completion);
         let terminal = terminals
             .prepare_completion(terminal, completion, current_worker)
             .map_err(|_mismatch| PostcommitCoordinationError)?;
@@ -402,6 +404,7 @@ impl SessionCoordinator {
             metadata.presentation_id(),
             metadata.binding(),
             launch.as_ref(),
+            directory_cause,
         );
         Ok(CompletedTerminalPanelCreate {
             result,
