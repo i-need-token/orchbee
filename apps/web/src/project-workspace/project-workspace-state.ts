@@ -14,7 +14,7 @@ export interface WorkbenchWorkspace {
 }
 
 /** A folder one of a Project's Workspaces stands in, on the machine that Workspace runs on. */
-export interface WorkbenchProjectFolder {
+interface WorkbenchProjectFolder {
 	/** The machine whose folder `path` is; absent for this computer. */
 	readonly machine?: string | undefined;
 	readonly path: string;
