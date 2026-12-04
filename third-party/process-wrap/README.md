@@ -37,8 +37,14 @@ count and the member list read zero 0.4 ms after the call while the root still r
 came 3 ms later, after every member's exit. `start_kill` therefore lists the members first, opens a
 synchronize handle to each one still in the Job, then terminates; when the Job's total process count
 changed between that listing and the termination, a member may be untracked and only the notice
-settles that child. The blocking wait reads the port in 50 ms slices and checks the same fact
-between them, so a lost notice can no longer hold it forever.
+settles that child. Windows can also count a member it no longer lists: on the development machine
+(2026-12-03), a few milliseconds after a console command exited, one query counted its exiting
+console host but listed no process although the buffer had room, between a query that listed only
+the host and one that read zero for both; on a GitHub Windows runner, eight queries in a row counted
+a different number of members than they listed. A listing whose buffer had room is therefore final
+and only a full buffer is read again; a member counted but not listed is untracked in the same way.
+The blocking wait reads the port in 50 ms slices and checks the same fact between them, so a lost
+notice can no longer hold it forever.
 
 The upstream `src/windows.rs` SHA-256 before correction is
 `76214e10c89af6589af8fc9c2ae1d4c319596a07b2a2945afbc4a23b1d52a2b9`.

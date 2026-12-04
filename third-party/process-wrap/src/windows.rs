@@ -376,8 +376,18 @@ fn accounting(job: JobHandle) -> Result<JOBOBJECT_BASIC_ACCOUNTING_INFORMATION> 
 	Ok(accounting)
 }
 
-/// The IDs of the processes the job still counts as active.
-fn member_ids(job: JobHandle) -> Result<Vec<u32>> {
+/// The processes a job counts as active, as far as Windows lists them.
+struct Members {
+	ids: Vec<u32>,
+	/// Whether the list names every process the job counts. A member that is exiting can stay
+	/// counted after it left the list, so the list alone cannot show its exit.
+	complete: bool,
+}
+
+/// The IDs of the processes the job lists as active. A query whose buffer had room lists every
+/// member Windows still names, so only a full buffer is read again; a count above such a list is a
+/// member still counted while it exits, not a list cut short.
+fn member_ids(job: JobHandle) -> Result<Members> {
 	let header =
 		std::mem::offset_of!(JOBOBJECT_BASIC_PROCESS_ID_LIST, ProcessIdList) / size_of::<usize>();
 	let mut capacity = 32;
@@ -404,11 +414,14 @@ fn member_ids(job: JobHandle) -> Result<Vec<u32>> {
 			)
 		};
 		match queried {
-			Ok(()) if assigned == listed && listed <= capacity => {
-				return Ok(buffer[header..header + listed]
-					.iter()
-					.map(|&id| id as u32)
-					.collect());
+			Ok(()) if listed < capacity || (listed == capacity && assigned <= listed) => {
+				return Ok(Members {
+					ids: buffer[header..header + listed]
+						.iter()
+						.map(|&id| id as u32)
+						.collect(),
+					complete: assigned <= listed,
+				});
 			}
 			Ok(()) => {}
 			Err(error) if error.code() == ERROR_MORE_DATA.to_hresult() => {}
@@ -417,7 +430,7 @@ fn member_ids(job: JobHandle) -> Result<Vec<u32>> {
 		capacity = assigned.max(capacity) * 2;
 	}
 	Err(Error::other(
-		"the job's members kept changing while they were listed",
+		"the job's members kept outgrowing the buffer they were listed in",
 	))
 }
 
@@ -457,8 +470,9 @@ impl Termination {
 }
 
 /// Terminates the job as [`terminate_job`] does, first keeping a handle to each member. A process
-/// that joined while the members were read, or before the termination, leaves the result
-/// incomplete, since its exit could then not be seen.
+/// that joined while the members were read, or before the termination, or one the job still counts
+/// but no longer lists, as it does for a moment while a member exits, leaves the result incomplete,
+/// since its exit could then not be seen.
 #[cfg_attr(feature = "tracing", instrument(level = "debug"))]
 pub(crate) fn terminate_job_observed(job: JobHandle, exit_code: u32) -> Result<Termination> {
 	let mut joined = accounting(job)?.TotalProcesses;
@@ -479,13 +493,14 @@ pub(crate) fn terminate_job_observed(job: JobHandle, exit_code: u32) -> Result<T
 	Ok(Termination { members, complete })
 }
 
-/// A handle to each process the job counts as active, and whether every one opened. A process
-/// that no longer exists, or whose ID another process outside the job took since, has already
-/// left the job.
+/// A handle to each process the job lists as active, and whether the list named every counted
+/// process and every one opened. A process that no longer exists, or whose ID another process
+/// outside the job took since, has already left the job.
 fn open_members(job: JobHandle) -> Result<(Vec<MemberHandle>, bool)> {
+	let listed = member_ids(job)?;
 	let mut members = Vec::new();
-	let mut all = true;
-	for id in member_ids(job)? {
+	let mut all = listed.complete;
+	for id in listed.ids {
 		// SAFETY: the call takes no pointer; a returned handle is owned by the wrapper at once.
 		let opened = unsafe {
 			OpenProcess(
