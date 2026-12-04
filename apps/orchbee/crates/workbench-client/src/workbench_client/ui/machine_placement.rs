@@ -203,16 +203,19 @@ fn settle(command: &WorkbenchCommand, reply: Result<WorkbenchResponse, bool>) ->
 }
 
 impl WorkbenchClientUi {
-    /// Whether every level offers Change machine: the Session changes machines and another
-    /// machine is saved.
+    /// Whether every level offers Change machine: the Session changes machines, and another
+    /// machine is saved or, with none saved, a level runs on a machine no longer saved, which it
+    /// can leave only so.
     pub(super) fn machine_placement_offered(&self) -> bool {
-        self.machine_facts
-            .as_ref()
-            .is_some_and(|facts| !facts.machines.is_empty())
-            && serves(
-                self.start_jobs.session_capabilities().as_ref(),
-                SessionAction::ChangeMachine,
-            )
+        self.machine_facts.as_ref().is_some_and(|facts| {
+            !facts.machines.is_empty()
+                || self.state.as_ref().is_some_and(|state| {
+                    crate::machine_marks::runs_elsewhere(state.cache().canonical_snapshot())
+                })
+        }) && serves(
+            self.start_jobs.session_capabilities().as_ref(),
+            SessionAction::ChangeMachine,
+        )
     }
 
     /// Starts the change the person chose; one already under way keeps the lists from offering it.

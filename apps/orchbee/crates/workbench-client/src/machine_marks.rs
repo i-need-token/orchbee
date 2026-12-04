@@ -2,7 +2,8 @@
 //! theirs after their title: a Tab where its machine differs from its Workspace's, a Panel or a main
 //! terminal where theirs differs from their Tab's, and a child terminal where its machine differs
 //! from its main terminal's. It also counts the Session's terminals on each machine, as Change
-//! machine lists them. Drawing-free: each renderer paints the mark it is handed.
+//! machine lists them, and tells whether any level runs on another machine than this computer.
+//! Drawing-free: each renderer paints the mark it is handed.
 //! `apps/orchbee/docs/machines.md#machine-marks` owns the rules.
 
 // module-layer: values
@@ -13,7 +14,7 @@ use orchbee_workbench_protocol::{
     PanelNode, Snapshot, TerminalPresentationId, WorkbenchPlacement, WorkbenchTabId,
     WorkbenchTerminalContextId,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// The cells `" @"` takes before the machine's name.
 const LEAD: usize = 2;
@@ -196,6 +197,44 @@ impl Placements {
         let terminal = self.terminals.get(presentation)?;
         (terminal.machine != terminal.tab).then_some(&terminal.machine)
     }
+}
+
+/// Whether a Workspace, a Tab or a terminal of the Session runs on another machine than this
+/// computer: a Workspace whose primary Directory is on one, or a Tab or a terminal placed on one.
+pub(crate) fn runs_elsewhere(snapshot: &Snapshot) -> bool {
+    fn placed(node: &PanelNode) -> bool {
+        match node {
+            PanelNode::Panel {
+                primary_presentation,
+                child_presentations,
+                ..
+            } => std::iter::once(primary_presentation)
+                .chain(child_presentations.iter())
+                .any(|presentation| elsewhere(presentation.machine.as_ref())),
+            PanelNode::Split { children, .. } => children.iter().any(|child| placed(&child.node)),
+        }
+    }
+    fn elsewhere(machine: Option<&WorkbenchPlacement>) -> bool {
+        matches!(machine, Some(WorkbenchPlacement::Machine(_)))
+    }
+    let navigation = &snapshot.navigation;
+    let remote: HashSet<_> = navigation
+        .directories
+        .iter()
+        .filter(|directory| directory.machine.is_some())
+        .map(|directory| &directory.directory_id)
+        .collect();
+    navigation.workspaces.iter().any(|workspace| {
+        workspace
+            .primary_directory_id
+            .as_ref()
+            .is_some_and(|directory| remote.contains(directory))
+    }) || snapshot.terminal_contexts.iter().any(|context| {
+        context
+            .tabs
+            .iter()
+            .any(|tab| elsewhere(tab.machine.as_ref()) || placed(&tab.root))
+    })
 }
 
 /// How many of the Session's terminals run on each machine: every terminal a Presentation shows.
