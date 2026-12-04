@@ -48,6 +48,16 @@ Explicit labels remain unchanged. Default
 and Project-targeted creation use this same preparation path. A folder chosen in a Project row
 menu's New Workspace submenu replaces the default directory.
 
+A folder names a place on one machine only, so the new Workspace runs on the
+[machine](machines.md) whose folder it opens in: for a folder chosen in that submenu, the machine of
+the Workspace that stands there; otherwise the focused Workspace's machine, or this computer without
+one. Preparation names the focused Panel only while the terminal it shows runs on that machine;
+otherwise the Workspace's first terminal answers, which the Server counts only while it runs there.
+A directory typed in the form that Choose directory for new Workspace… opens names a folder of this
+computer, and a form that reopens for a refused folder keeps its launch's machine. A launch the
+Server refuses because a person disconnected that machine shows the notice that says how to connect
+it, as a new Tab there does.
+
 One revision-fenced `WorkspaceLaunch` accepts the directory and commits Workspace, Directory,
 Context, Tab, Panel and primary Presentation together. Project membership is a nullable property;
 no preliminary Default Project command is issued. Worker validates the literal directory and starts

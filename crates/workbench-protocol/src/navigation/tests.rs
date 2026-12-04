@@ -187,8 +187,8 @@ fn project_folders_are_member_current_paths_in_display_order_once_each() {
     assert_eq!(
         navigation.project_folders(&project_id),
         vec![
-            (&worker_id, &path("/third")),
-            (&worker_id, &path("/repo/src"))
+            (&navigation.directories[2], &path("/third")),
+            (&navigation.directories[0], &path("/repo/src"))
         ]
     );
 }

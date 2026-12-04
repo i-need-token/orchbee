@@ -6,7 +6,8 @@ use crate::workbench_state::workspace_setup::quick::{
 };
 use crate::workbench_state::workspace_setup::{SetupOperation, SetupStatus, SetupWorkerEvidence};
 use orchbee_workbench_protocol::{
-    Project, WorkbenchAction, WorkbenchDirectoryPath, WorkbenchProjectId,
+    Directory, Project, WorkbenchAction, WorkbenchDirectoryId, WorkbenchDirectoryPath,
+    WorkbenchMachineId, WorkbenchPlacement, WorkbenchProjectId,
 };
 
 #[test]
@@ -253,6 +254,66 @@ fn targeted_plan(state: &mut WorkbenchClientState) -> SetupOperation {
             OperationDeadlines::from_sample(Instant::now()).unwrap(),
         )
         .unwrap()
+}
+
+/// New Workspace beside a Workspace on another machine runs on that machine, in a folder of that
+/// machine: it names the focused Panel for the folder only while the terminal it shows runs there,
+/// and its launch names the machine, which a remote folder validated on this computer lacked.
+#[test]
+fn quick_workspace_beside_a_workspace_on_another_machine_runs_there() {
+    let machine = WorkbenchMachineId::parse(&id(81)).unwrap();
+    let directory_id = WorkbenchDirectoryId::parse(&id(80)).unwrap();
+    for (terminal, named) in [(None, true), (Some(WorkbenchPlacement::Local), false)] {
+        let mut snapshot = split_panel_baseline();
+        snapshot.navigation.directories.push(Directory {
+            directory_id: directory_id.clone(),
+            worker_id: worker_id(82),
+            path: WorkbenchDirectoryPath::parse("/home/far/repo").unwrap(),
+            machine: Some(machine.clone()),
+        });
+        snapshot.navigation.workspaces[0].primary_directory_id = Some(directory_id.clone());
+        let PanelNode::Split { children, .. } = &mut snapshot.terminal_contexts[0].tabs[0].root
+        else {
+            unreachable!()
+        };
+        let PanelNode::Panel {
+            primary_presentation,
+            ..
+        } = &mut children[0].node
+        else {
+            unreachable!()
+        };
+        primary_presentation.machine = terminal;
+        let mut state = ready_with_cache(project_preferred_workspace(&snapshot).unwrap());
+        let preparation = state
+            .begin_quick_preparation(
+                11,
+                OperationDeadlines::from_sample(Instant::now()).unwrap(),
+                None,
+            )
+            .unwrap();
+        assert_eq!(preparation.machine.as_ref(), Some(&machine));
+        assert_eq!(preparation.panel.is_some(), named);
+        settle_preparation_read(&mut state, &preparation, &snapshot);
+        state.finish_quick_preparation(
+            &preparation,
+            Some(WorkbenchDirectoryPath::parse("/home/far/now").unwrap()),
+            Locale::EnUs,
+            Vec::new(),
+        );
+        let operation = targeted_plan(&mut state);
+        let WorkbenchAction::WorkspaceLaunch { options, .. } = &operation.command.action else {
+            panic!("not a Workspace launch: {:?}", operation.command.action);
+        };
+        assert_eq!(
+            options.machine,
+            Some(WorkbenchPlacement::Machine(machine.clone()))
+        );
+        assert_eq!(
+            options.cwd.as_ref().map(WorkbenchDirectoryPath::as_str),
+            Some("/home/far/now")
+        );
+    }
 }
 
 #[test]

@@ -475,6 +475,7 @@ impl WorkbenchClientUi {
             | SetupResult::NotApplied
             | SetupResult::DirectoryRefused(_)
             | SetupResult::LaunchRequestTooLarge
+            | SetupResult::MachineDisconnected
             | SetupResult::Stale
             | SetupResult::ConfirmationRequired) => {
                 self.end_held_tab_moves();
@@ -485,6 +486,7 @@ impl WorkbenchClientUi {
                 let unknown = matches!(result, SetupResult::OutcomeUnknown);
                 let stale = matches!(result, SetupResult::Stale);
                 let too_large = matches!(result, SetupResult::LaunchRequestTooLarge);
+                let disconnected = matches!(result, SetupResult::MachineDisconnected);
                 let refused = match result {
                     SetupResult::DirectoryRefused(error) => Some(error),
                     _ => None,
@@ -500,6 +502,12 @@ impl WorkbenchClientUi {
                     }
                     if too_large {
                         state.setup_launch_too_large();
+                    }
+                    // A person disconnected the machine, so the words say where to connect it.
+                    if disconnected {
+                        state.set_notice(
+                            crate::localization::WorkbenchClientNotice::MachineDisconnected,
+                        );
                     }
                     if let Some(error) = refused {
                         state.reopen_refused_directory(&operation, error);

@@ -2,7 +2,7 @@
 use crate::{
     Directory, Navigation, Project, WorkbenchDirectoryId, WorkbenchDirectoryPath, WorkbenchLabel,
     WorkbenchPlacement, WorkbenchProjectId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
-    WorkerId, Workspace, same_directory_spelling,
+    Workspace, same_directory_spelling,
 };
 use serde::{Deserialize, Serialize};
 
@@ -96,17 +96,17 @@ impl Navigation {
     }
 
     /// A Project's folders: each member Workspace's current path in display order, one entry per
-    /// directory spelling, with the Worker of that Workspace's primary Directory. Empty when the
-    /// display order is invalid.
+    /// directory spelling, with that Workspace's primary Directory, which names the Worker and the
+    /// machine the folder is on. Empty when the display order is invalid.
     #[must_use]
     pub fn project_folders(
         &self,
         project_id: &WorkbenchProjectId,
-    ) -> Vec<(&WorkerId, &WorkbenchDirectoryPath)> {
+    ) -> Vec<(&Directory, &WorkbenchDirectoryPath)> {
         let Ok(ordered) = self.ordered_workspaces() else {
             return Vec::new();
         };
-        let mut folders: Vec<(&WorkerId, &WorkbenchDirectoryPath)> = Vec::new();
+        let mut folders: Vec<(&Directory, &WorkbenchDirectoryPath)> = Vec::new();
         for (_, workspace) in ordered
             .into_iter()
             .filter(|(project, _)| project.is_some_and(|project| &project.project_id == project_id))
@@ -121,7 +121,7 @@ impl Navigation {
                 .iter()
                 .any(|(_, folder)| same_directory_spelling(folder.as_str(), path.as_str()))
             {
-                folders.push((&directory.worker_id, path));
+                folders.push((directory, path));
             }
         }
         folders

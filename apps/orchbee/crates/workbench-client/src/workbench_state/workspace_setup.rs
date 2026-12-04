@@ -121,6 +121,8 @@ pub(crate) enum SetupResult {
     /// A definite Server refusal of the submitted directory, with the field error naming why.
     DirectoryRefused(crate::localization::FieldError),
     LaunchRequestTooLarge,
+    /// A definite refusal because a person disconnected the machine the launch runs on.
+    MachineDisconnected,
     /// A definite refusal proving this session's baseline is behind the Server.
     Stale,
     ConfirmationRequired,
@@ -375,6 +377,9 @@ impl WorkbenchClientState {
                     profile: None,
                     options: Box::new(orchbee_workbench_protocol::LaunchOptions {
                         cwd: Some(plan.cwd),
+                        machine: plan
+                            .machine
+                            .map(orchbee_workbench_protocol::WorkbenchPlacement::Machine),
                         ..Default::default()
                     }),
                 }

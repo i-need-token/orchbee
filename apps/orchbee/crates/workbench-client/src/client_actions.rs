@@ -175,6 +175,14 @@ impl ClientAction {
     }
 }
 
+/// A folder one of a Project's Workspaces stands in, on the machine that Workspace runs on.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProjectFolder {
+    pub path: orchbee_workbench_protocol::WorkbenchDirectoryPath,
+    /// The machine whose folder `path` is; none for this computer.
+    pub machine: Option<orchbee_workbench_protocol::WorkbenchMachineId>,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MenuAction {
     SplitPanel(PanelDirection),
@@ -255,7 +263,7 @@ pub enum MenuAction {
     LeaveWorkspaceProject,
     JoinWorkspaceProject(orchbee_workbench_protocol::WorkbenchProjectId),
     /// A new Workspace of the menu's Project in one of its recorded folders.
-    WorkspaceInFolder(orchbee_workbench_protocol::WorkbenchDirectoryPath),
+    WorkspaceInFolder(ProjectFolder),
     OpenWorktreeAt(orchbee_workbench_protocol::WorkbenchDirectoryPath),
     RemoveWorktree,
     DeleteWorkspace,

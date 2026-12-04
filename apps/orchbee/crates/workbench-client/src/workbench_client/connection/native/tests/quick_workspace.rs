@@ -30,6 +30,7 @@ fn quick(baseline: ClientContextTabs, panel: Option<CurrentDirectoryPanel>) -> Q
         token: SetupToken::for_test(1),
         baseline,
         panel,
+        machine: None,
         deadlines: OperationDeadlines::from_sample(Instant::now()).unwrap(),
     }
 }

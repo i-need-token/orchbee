@@ -3,6 +3,7 @@ use super::*;
 use crate::action_menu::{
     MenuAnchor, MenuHeading, MenuSelection, MenuTarget, MenuUnavailable, PROJECT_ACTIONS,
 };
+use crate::client_actions::ProjectFolder;
 use orchbee_workbench_protocol::{WorkbenchDirectoryPath, WorkbenchProjectId};
 
 /// Lines of the Project menu: two rows, a separator and the dissolve row.
@@ -120,9 +121,10 @@ fn project_menu(anchor: MenuAnchor) -> ActionMenu {
 fn creation_menu(folders: usize, anchor: MenuAnchor) -> (ActionMenu, u16) {
     let mut actions = vec![MenuAction::NewWorktree];
     actions.extend((0..folders).map(|index| {
-        MenuAction::WorkspaceInFolder(
-            WorkbenchDirectoryPath::parse(&format!("C:/folder-{index}")).unwrap(),
-        )
+        MenuAction::WorkspaceInFolder(ProjectFolder {
+            path: WorkbenchDirectoryPath::parse(&format!("C:/folder-{index}")).unwrap(),
+            machine: None,
+        })
     }));
     let mut menu = ActionMenu::default();
     assert!(menu.open_for(
@@ -132,8 +134,8 @@ fn creation_menu(folders: usize, anchor: MenuAnchor) -> (ActionMenu, u16) {
         Some(anchor),
     ));
     menu.set_labels(|action| match action {
-        MenuAction::WorkspaceInFolder(path) => {
-            Some(path.as_str().trim_start_matches("C:/").to_owned())
+        MenuAction::WorkspaceInFolder(folder) => {
+            Some(folder.path.as_str().trim_start_matches("C:/").to_owned())
         }
         _ => None,
     });

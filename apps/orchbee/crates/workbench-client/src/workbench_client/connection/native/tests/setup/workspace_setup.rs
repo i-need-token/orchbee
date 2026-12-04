@@ -97,6 +97,7 @@ impl UiDriver {
                     | SetupResult::NotApplied
                     | SetupResult::DirectoryRefused(_)
                     | SetupResult::LaunchRequestTooLarge
+                    | SetupResult::MachineDisconnected
                     | SetupResult::Stale
                     | SetupResult::ConfirmationRequired) => {
                         let unknown = matches!(result, SetupResult::OutcomeUnknown);
@@ -108,6 +109,11 @@ impl UiDriver {
                         });
                         if matches!(result, SetupResult::LaunchRequestTooLarge) {
                             self.state_mut().setup_launch_too_large();
+                        }
+                        if matches!(result, SetupResult::MachineDisconnected) {
+                            self.state_mut().set_notice(
+                                crate::localization::WorkbenchClientNotice::MachineDisconnected,
+                            );
                         }
                         if let SetupResult::DirectoryRefused(error) = result {
                             self.state_mut().reopen_refused_directory(&operation, error);

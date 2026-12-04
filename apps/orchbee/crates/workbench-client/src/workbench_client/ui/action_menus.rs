@@ -2610,14 +2610,14 @@ impl WorkbenchClientUi {
                 | MenuAction::WorkspaceAtDirectory
                 | MenuAction::WorkspaceInFolder(_)),
             ) => {
-                let directory = match &action {
-                    MenuAction::WorkspaceInFolder(directory) => Some(directory.clone()),
+                let folder = match &action {
+                    MenuAction::WorkspaceInFolder(folder) => Some(folder.clone()),
                     _ => None,
                 };
                 let request = crate::workbench_state::workspace_setup::quick::ProjectQuickWorkspaceRequest::capture(
                     self.state.as_ref()?,
                     project,
-                    directory,
+                    folder,
                     intent.stage().deadline()?,
                 )?;
                 if action == MenuAction::WorkspaceAtDirectory {

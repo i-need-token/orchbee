@@ -1,10 +1,12 @@
 //! The confirmed quick-launch fields and exact Project policy; I/O stays in the native executor.
 use super::super::line_editor::{LengthLimit, LineEditor};
 use super::ClientContextTabs;
+use crate::client_actions::ProjectFolder;
 use crate::localization::Locale;
 use orchbee_local_runtime::UserPathGrammar;
 use orchbee_workbench_protocol::{
-    Project, WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchProjectId, same_directory_spelling,
+    Project, WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchMachineId, WorkbenchPlacement,
+    WorkbenchProjectId, same_directory_spelling,
 };
 use std::time::Instant;
 
@@ -71,8 +73,9 @@ pub(crate) struct ProjectQuickWorkspaceRequest {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct QuickWorkspaceTarget {
     project: Project,
-    /// A folder chosen in the menu replaces the focused Workspace's directory as the default.
-    directory: Option<WorkbenchDirectoryPath>,
+    /// A folder chosen in the menu replaces the focused Workspace's directory and machine as the
+    /// default.
+    folder: Option<ProjectFolder>,
     source: ClientContextTabs,
     desired: Option<super::super::PaneKey>,
     focus: Option<super::super::PaneRef>,
@@ -80,7 +83,7 @@ pub(crate) struct QuickWorkspaceTarget {
 
 impl QuickWorkspaceTarget {
     pub(crate) fn directory(&self) -> Option<&WorkbenchDirectoryPath> {
-        self.directory.as_ref()
+        self.folder.as_ref().map(|folder| &folder.path)
     }
 
     fn matches(&self, state: &WorkbenchClientState) -> bool {
@@ -97,15 +100,16 @@ impl QuickWorkspaceTarget {
 }
 
 impl ProjectQuickWorkspaceRequest {
+    /// `folder` is one of the Project's folders chosen in the menu.
     pub(crate) fn capture(
         state: &WorkbenchClientState,
         project: &Project,
-        directory: Option<WorkbenchDirectoryPath>,
+        folder: Option<ProjectFolder>,
         deadline: Instant,
     ) -> Option<Self> {
         let target = QuickWorkspaceTarget {
             project: project.clone(),
-            directory,
+            folder,
             source: state.cache().clone(),
             desired: state.desired().cloned(),
             focus: state.focus_pane_ref(),
@@ -142,6 +146,9 @@ impl QuickProject {
 #[derive(Clone, Debug)]
 pub(crate) struct QuickWorkspaceFields {
     base: WorkbenchDirectoryPath,
+    /// The machine the Workspace runs on, whose folders the directory names; none for this
+    /// computer.
+    machine: Option<WorkbenchMachineId>,
     /// The grammar typed folders resolve in, which is the base's: a POSIX-rooted base resolves in
     /// the POSIX grammar and a drive base in the Windows grammar.
     grammar: UserPathGrammar,
@@ -157,6 +164,8 @@ pub(crate) struct QuickWorkspaceFields {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct QuickLaunchPlan {
     pub(crate) cwd: WorkbenchDirectoryPath,
+    /// The machine whose folder `cwd` is, which the Workspace runs on; none for this computer.
+    pub(crate) machine: Option<WorkbenchMachineId>,
     pub(crate) label: WorkbenchLabel,
     /// The generated name was never edited, so the Workspace label follows its first terminal.
     pub(crate) automatic_label: bool,
@@ -208,6 +217,7 @@ impl QuickWorkspaceFields {
                 UserPathGrammar::Windows
             },
             base: cwd,
+            machine: None,
             environment: Vec::new(),
             project,
             automatic_name: true,
@@ -305,6 +315,7 @@ impl QuickWorkspaceFields {
         let path = self.normalized_path()?;
         Some(QuickLaunchPlan {
             cwd: WorkbenchDirectoryPath::parse(&path).ok()?,
+            machine: self.machine.clone(),
             label: WorkbenchLabel::parse_workspace(self.name()).ok()?,
             automatic_label: self.automatic_name,
             project: self.project.clone(),
@@ -369,9 +380,13 @@ pub(crate) struct QuickPreparation {
     pub(crate) generation: u64,
     pub(crate) token: SetupToken,
     pub(crate) baseline: ClientContextTabs,
-    /// The focused Panel's shown Presentation when no menu row chose the target, so the default
-    /// follows a `cd` in that Panel; otherwise the Workspace's first terminal answers.
+    /// The focused Panel's shown Presentation when no menu row chose the target and its terminal
+    /// runs on `machine` or the person reviews the directory, so the default follows a `cd` in
+    /// that Panel; otherwise the Workspace's first terminal answers.
     pub(crate) panel: Option<orchbee_workbench_protocol::CurrentDirectoryPanel>,
+    /// The machine the new Workspace runs on: the chosen folder's, else the focused Workspace's;
+    /// none for this computer.
+    pub(crate) machine: Option<WorkbenchMachineId>,
     pub(crate) deadlines: OperationDeadlines,
 }
 
@@ -428,6 +443,23 @@ impl WorkbenchClientState {
         }
         None
     }
+    /// Whether the terminal `presentation` shows runs on `machine`, none for this computer; one
+    /// the snapshot does not hold counts as this computer's. A folder names a place on one machine
+    /// only, so a new Workspace follows a terminal's folder only there; elsewhere its source
+    /// Workspace's first terminal answers.
+    fn runs_on(
+        &self,
+        presentation: &orchbee_workbench_protocol::TerminalPresentationId,
+        machine: Option<&WorkbenchMachineId>,
+    ) -> bool {
+        let placement = self.cache.terminal_context_id().and_then(|context| {
+            crate::machine_marks::Placements::of(self.cache.canonical_snapshot(), context)
+                .terminal(presentation)
+                .map(|(placement, _)| placement.clone())
+        });
+        placement.unwrap_or(WorkbenchPlacement::Local) == WorkbenchPlacement::of(machine)
+    }
+
     pub(crate) fn begin_quick_preparation(
         &mut self,
         generation: u64,
@@ -452,10 +484,26 @@ impl WorkbenchClientState {
             return None;
         }
         let token = SetupToken(self.setup.last_token.checked_add(1)?);
+        // The new Workspace runs where its folder is: the chosen folder's machine, else the focused
+        // Workspace's. A directory the person reviews names a folder of this computer.
+        let machine = match request
+            .as_ref()
+            .and_then(|request| request.target.folder.as_ref())
+        {
+            _ if review_directory => None,
+            Some(folder) => folder.machine.clone(),
+            None => self
+                .cache
+                .directory()
+                .and_then(|directory| directory.machine.clone()),
+        };
         let panel = request
             .is_none()
             .then(|| self.focused_member())
             .flatten()
+            .filter(|member| {
+                review_directory || self.runs_on(&member.presentation, machine.as_ref())
+            })
             .map(|member| orchbee_workbench_protocol::CurrentDirectoryPanel {
                 panel_id: member.panel,
                 presentation_id: member.presentation,
@@ -467,6 +515,7 @@ impl WorkbenchClientState {
             token,
             baseline: self.cache.clone(),
             panel,
+            machine,
             deadlines,
         };
         if !self.start_pending_refresh(generation) {
@@ -553,6 +602,7 @@ impl WorkbenchClientState {
             None => QuickWorkspaceFields::new(&self.cache, cwd, locale),
         };
         fields.environment = environment;
+        fields.machine = preparation.machine.clone();
         // Current directory first, then recent selections, then other known Workspaces.
         // Choices are frozen with the draft and bounded independently of navigation size.
         let locations = self.navigation_memory.recent_locations().chain(

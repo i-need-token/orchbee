@@ -80,6 +80,10 @@ impl ClientExecutor {
                     ..
                 }) {
                     SetupResult::LaunchRequestTooLarge
+                } else if matches!(&reason, WorkbenchSetupPrecommit::Unavailable {
+                    reason: orchbee_workbench_protocol::WorkbenchCommandUnavailableReason::MachineDisconnected,
+                }) {
+                    SetupResult::MachineDisconnected
                 } else if let WorkbenchSetupPrecommit::Unavailable { reason } = &reason
                     && let Some(error) = crate::localization::FieldError::refused_directory(*reason)
                 {

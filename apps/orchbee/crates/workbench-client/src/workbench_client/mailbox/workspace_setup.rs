@@ -486,6 +486,7 @@ impl MailboxState {
             SetupResult::NotApplied
             | SetupResult::DirectoryRefused(_)
             | SetupResult::LaunchRequestTooLarge
+            | SetupResult::MachineDisconnected
             | SetupResult::Stale
             | SetupResult::ConfirmationRequired => flight.not_applied
                 && flight.known.is_none()

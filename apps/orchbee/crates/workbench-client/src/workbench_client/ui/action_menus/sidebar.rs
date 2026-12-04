@@ -4,6 +4,7 @@ use super::{
     ClientContextLocation, Discovery, MenuAction, MenuContextSource, MenuTarget, RowFacts, Stage,
     Target, WorkbenchClientState, WorkbenchClientUi, intent_availability, visible_unavailable,
 };
+use crate::client_actions::ProjectFolder;
 use crate::workbench_client::worktree_lane::Action;
 use crate::workbench_state::worktree_launch::addressed::SidebarWorktreeTarget;
 use crate::workbench_state::worktree_launch::addressed::{
@@ -74,7 +75,7 @@ impl ChoiceLabels {
         let folders: Vec<_> = actions
             .iter()
             .filter_map(|action| match action {
-                MenuAction::WorkspaceInFolder(path) => Some(path),
+                MenuAction::WorkspaceInFolder(folder) => Some(folder),
                 _ => None,
             })
             .collect();
@@ -88,20 +89,20 @@ impl ChoiceLabels {
                 .to_owned()
         };
         let mut labels = Vec::new();
-        for path in &folders {
-            let name = base(path);
+        for folder in &folders {
+            let name = base(&folder.path);
             // A shared folder name is ambiguous, so those rows show their whole path.
             let label = if folders
                 .iter()
-                .filter(|other| base(other).eq_ignore_ascii_case(&name))
+                .filter(|other| base(&other.path).eq_ignore_ascii_case(&name))
                 .count()
                 > 1
             {
-                path.as_str().to_owned()
+                folder.path.as_str().to_owned()
             } else {
                 name
             };
-            labels.push((MenuAction::WorkspaceInFolder((*path).clone()), label));
+            labels.push((MenuAction::WorkspaceInFolder((*folder).clone()), label));
         }
         let entries = episode
             .and_then(Discovery::recognized)
@@ -175,11 +176,12 @@ fn checkouts(
         .collect()
 }
 
-/// The folders a Project's creation menu offers: its Workspaces' current directories.
+/// The folders a Project's creation menu offers: its Workspaces' current directories, each on the
+/// machine of the Workspace that stands there.
 pub(super) fn creation_folders(
     entry: &MenuTarget,
     state: Option<&WorkbenchClientState>,
-) -> Vec<orchbee_workbench_protocol::WorkbenchDirectoryPath> {
+) -> Vec<ProjectFolder> {
     let (MenuTarget::WorkspaceCreation(project) | MenuTarget::Create(Some(project))) = entry else {
         return Vec::new();
     };
@@ -191,7 +193,10 @@ pub(super) fn creation_folders(
                 .navigation
                 .project_folders(project)
                 .into_iter()
-                .map(|(_, path)| path.clone())
+                .map(|(directory, path)| ProjectFolder {
+                    path: path.clone(),
+                    machine: directory.machine.clone(),
+                })
                 .collect()
         })
         .unwrap_or_default()
@@ -201,7 +206,7 @@ pub(super) fn actions(
     entry: &MenuTarget,
     actions: Vec<MenuAction>,
     episode: Option<&Discovery>,
-    folders: &[orchbee_workbench_protocol::WorkbenchDirectoryPath],
+    folders: &[ProjectFolder],
     visible: impl Fn(&MenuAction) -> bool,
 ) -> Vec<MenuAction> {
     let episode = episode.filter(|episode| belongs(entry, episode));
