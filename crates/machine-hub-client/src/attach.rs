@@ -4,6 +4,9 @@
 //! connects to it. The first `attach` names the client's local Session where the hub's answer
 //! lists `sessions`. A hub without it, of an earlier release, serves one catalog to every client,
 //! so only a client of `default` uses it, and any other treats it as a hub of another version.
+//! A release hub admits every offer whose generations overlap its own, so a hub that outlived an
+//! update admits the newer client; the client never uses a hub older than itself and replaces it
+//! instead.
 
 use super::{
     AttachFailure, Attached, Attachment, HUB_ENTRY, Incompatible, Target,
@@ -16,8 +19,8 @@ use orchbee_connection_handshake::{
     ProductVersion, Rejection, RejectionReason, SESSIONS, conclude_offer,
 };
 use orchbee_local_runtime::{
-    DataRoot, RetainedChild, SessionName, create_private_directory, machine_hub_endpoint,
-    spawn_retained,
+    DataRoot, PRODUCT_VERSION, RetainedChild, SessionName, compare_product_versions,
+    create_private_directory, machine_hub_endpoint, spawn_retained,
 };
 use orchbee_machine_protocol::{
     Connection, Delivery, FrameDecoder, Gates, Message,
@@ -202,8 +205,8 @@ pub(super) fn attach(
             Err(Attempt::Stopping) => stopping = true,
             Err(Attempt::Lost) => {}
             Err(Attempt::Violation) => return Err(AttachFailure::Lost),
-            Err(Attempt::OneCatalog(version)) => {
-                // Its one catalog is not this Session's.
+            // Its one catalog is not this Session's, or it serves an earlier release's behavior.
+            Err(Attempt::OneCatalog(version) | Attempt::Older(version)) => {
                 if matches!(start, Start::Never | Start::Present) {
                     return Err(held(version));
                 }
@@ -306,7 +309,7 @@ fn held(version: String) -> AttachFailure {
 }
 
 /// Drains an incompatible hub of this environment, of version `version`, when nothing holds it;
-/// otherwise reports it.
+/// otherwise reports it. No Session holds a hub older than this client.
 fn replace(
     endpoint: &Path,
     version: String,
@@ -317,7 +320,7 @@ fn replace(
         // Whatever cannot be proved unheld stays.
         return Err(held(version));
     };
-    if holders::held(process_id, deadline) {
+    if holders::held(process_id, older(&version), deadline) {
         return Err(held(version));
     }
     // A closed owner leaves the hub as it found it.
@@ -340,6 +343,8 @@ enum Attempt {
     /// The hub, of the version it names, serves one catalog to every client, and this client's
     /// Session is not `default`.
     OneCatalog(String),
+    /// The hub admitted the offer but is of the earlier version it names.
+    Older(String),
     /// The answer was not a handshake answer to this offer.
     Foreign,
     /// The hub answered the attachment `stopping`, sent `bye`, or closed in `closing`.
@@ -378,6 +383,9 @@ fn attempt(
         return Err(Attempt::Lost);
     };
     let answer = offer(&stream, deadline)?;
+    if older(answer.product_version.as_str()) {
+        return Err(Attempt::Older(answer.product_version.as_str().to_owned()));
+    }
     let named = if answer.capabilities.contains(SESSIONS) {
         orchbee_machine_protocol::SessionName::new(session.as_str()).ok()
     } else if session.is_default() {
@@ -393,12 +401,16 @@ fn attempt(
         .map(|exchanged| (exchanged, answer.capabilities))
 }
 
+/// Whether a hub of product version `version` is older than this client.
+fn older(version: &str) -> bool {
+    compare_product_versions(version, PRODUCT_VERSION).is_lt()
+}
+
 /// Offers `machine-hub` and returns the hub's answer.
 fn offer(stream: &LocalStream, deadline: Instant) -> Result<Answer, Attempt> {
     let offer = Offer::local(
         ConnectionKind::MachineHub,
-        ProductVersion::new(orchbee_local_runtime::PRODUCT_VERSION)
-            .expect("the product version is printable ASCII"),
+        ProductVersion::new(PRODUCT_VERSION).expect("the product version is printable ASCII"),
         Build::default(),
         orchbee_local_runtime::environment_name(),
     );

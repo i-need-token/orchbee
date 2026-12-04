@@ -335,10 +335,12 @@ version reads `local-needs-update`.
 
 `local-needs-update` asks this computer to update itself through its own path: automatic updates,
 About's Check for updates or `orchbee update` put the newer release in its store, and the Update
-control moves the Session there with the restart that keeps every terminal. The hub of the newer
-version replaces the older one once nothing holds it ([incompatible hubs](#incompatible-hubs)) and
-connects the Machine on matching releases. A development build has no store and is built again
-from a newer checkout. A machine lent to two computers on different releases thus makes the older
+control moves the Session there with the restart that keeps every terminal. The first client of
+the newer version to reach an older hub replaces it, unless a client of the older version may still
+use it ([incompatible hubs](#incompatible-hubs)), and the new hub connects the Machine on matching
+releases; nothing has to restart for the update to take effect. A development build has no store
+and is built again from a newer checkout. A machine lent to two computers on different releases
+thus makes the older
 computer update: the newer one installs its release there, and the older one then reads
 `local-needs-update`.
 
@@ -1392,8 +1394,14 @@ wakes only the threads of the two sides it touches.
   activation lock, so a read at that instant is the one meeting with a Server left open.
 - **The incompatible-hub check errs toward holding.** No record shows an incompatible client a
   hub's `presence` attachments, so every process that could be a client of that version counts as
-  a holder, as do a process whose program file cannot be read and a Session read that cannot
-  finish, and the hub stays; the person closes that program, or uninstall ends the hub.
+  a holder, as does a process whose program file cannot be read, and so, for a hub that is not
+  older than the caller, does a Session read that cannot finish; the hub stays until the person
+  closes that program, or uninstall ends the hub.
+- **Replacing an older hub drops what it carried.** A client of a newer release replaces an older
+  hub while Sessions use it: routes still open get the 60-second allowance, each Machine's link
+  then ends as a lost link, and the new hub connects it again as after any lost link. The
+  terminals there keep running, and each Session's node reaches them again once its Machine is
+  back.
 - **A carrier child keeps the hub's `PATH`.** `ssh` reads its own configuration, and an askpass,
   `ProxyCommand` or `Match exec` program it starts finds programs through `PATH`, so the child
   keeps the `PATH` of the client that started the hub, which may be a terminal's or an Agent's.
@@ -1551,21 +1559,28 @@ when none runs, and restores the caller's last `presence`, `asks` and `watch`.
 
 #### Incompatible hubs
 
-A hub of another version of this environment refuses the offer but answers control requests. A hub
-of an earlier release that admits the offer without listing `sessions` serves one catalog to every
-client, the one in `internal/state/machines.json`: a client of `default` uses it, as before, and a
-client of any other Session counts it as a hub of another version, since its catalog is not that
-Session's. A catalog `default` saves of its own while such a hub runs reaches the hub that replaces
-it. The owner replaces such a hub only when nothing holds it:
+A hub of another build of a development or test environment refuses the offer, and so does a hub
+whose generations do not overlap the client's; each still answers control requests. A release hub
+compares generations alone, so a hub that outlived an update admits the newer client's offer. The
+client reads the product version in the answer and counts a hub older than itself as a hub of
+another version, since it would serve the earlier release's behavior. A hub of an earlier release
+that admits the offer without listing `sessions` serves one catalog to every client, the one in
+`internal/state/machines.json`: a client of `default` uses it, as before, and a client of any other
+Session counts it as a hub of another version, since its catalog is not that Session's. A catalog
+`default` saves of its own while such a hub runs reaches the hub that replaces it. The owner
+replaces such a hub only when nothing holds it:
 
 1. `query` proves the endpoint is a `machine-hub` of this environment and gives its process id.
-2. The holder check reads every Session as the hub does, in the same runtime base; a read that
-   cannot finish counts as a holder. It also scans the processes whose program file name equals
-   the hub's: each may be a client of that version attached with `presence`, so it counts as a
-   holder, except the hub, the caller and the caller's ancestors, a launcher in a store's `bin\`
-   folder, which only waits for the client it started, and any process running the caller's own
-   program file. A process whose program file cannot be read, or a scan that fails, counts as a
-   holder.
+2. A hub whose product version, from its answer or its refusal, orders below the caller's has no
+   Session holder: an update must take effect while the computer keeps running, and a Session
+   reconnects its Machines through the hub that replaces the older one. For any other hub, the
+   holder check reads every Session as the hub does, in the same runtime base; a live Session, or a
+   read that cannot finish, counts as a holder. For every hub it scans the processes whose program
+   file name equals the hub's: each may be a client of that version attached with `presence`, so
+   it counts as a holder, except the hub, the caller and the caller's ancestors, a launcher in a
+   store's `bin\` folder, which only waits for the client it started, and any process running the
+   caller's own program file. A process whose program file cannot be read, or a scan that fails,
+   counts as a holder.
 3. With no holder, the owner sends `drain` once and continues attach or start: `stopping`, then no
    endpoint, then a start of its own version's hub. With a holder, it fails `incompatible` with the
    running version and leaves the hub alone.

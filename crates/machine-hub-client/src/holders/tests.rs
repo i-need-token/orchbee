@@ -42,14 +42,17 @@ fn the_launcher_ancestors_and_this_version_never_hold() {
         // An ancestor named like the hub's program, whatever it runs.
         (SHELL, Some(program("0.1.0"))),
     ]);
-    assert!(!decide(SessionRead::NoneLive, Some(&scan)));
+    assert!(!decide(SessionRead::NoneLive, false, Some(&scan)));
 }
 
 #[test]
 fn a_run_of_another_version_holds() {
     for version in ["0.1.0", "0.1.5"] {
         let scan = release(&[(300, Some(program(version)))]);
-        assert!(decide(SessionRead::NoneLive, Some(&scan)), "{version}");
+        assert!(
+            decide(SessionRead::NoneLive, false, Some(&scan)),
+            "{version}"
+        );
     }
 }
 
@@ -57,20 +60,31 @@ fn a_run_of_another_version_holds() {
 fn a_process_that_cannot_be_classified_holds() {
     assert!(decide(
         SessionRead::NoneLive,
+        false,
         Some(&release(&[(300, None)]))
     ));
     let mut unknown_self = release(&[(300, Some(program("0.2.0")))]);
     unknown_self.caller_image = None;
-    assert!(decide(SessionRead::NoneLive, Some(&unknown_self)));
-    assert!(decide(SessionRead::NoneLive, None));
+    assert!(decide(SessionRead::NoneLive, false, Some(&unknown_self)));
+    assert!(decide(SessionRead::NoneLive, false, None));
 }
 
 #[test]
-fn a_live_session_or_a_read_that_cannot_finish_holds() {
+fn a_live_session_or_a_read_that_cannot_finish_holds_a_hub_not_older() {
     let scan = release(&[]);
-    assert!(!decide(SessionRead::NoneLive, Some(&scan)));
-    assert!(decide(SessionRead::Live, Some(&scan)));
-    assert!(decide(SessionRead::Unknown, Some(&scan)));
+    assert!(!decide(SessionRead::NoneLive, false, Some(&scan)));
+    assert!(decide(SessionRead::Live, false, Some(&scan)));
+    assert!(decide(SessionRead::Unknown, false, Some(&scan)));
+}
+
+#[test]
+fn no_session_holds_an_older_hub_but_a_client_of_its_version_does() {
+    let scan = release(&[]);
+    assert!(!decide(SessionRead::Live, true, Some(&scan)));
+    assert!(!decide(SessionRead::Unknown, true, Some(&scan)));
+    let client = release(&[(300, Some(program("0.1.0")))]);
+    assert!(decide(SessionRead::Live, true, Some(&client)));
+    assert!(decide(SessionRead::NoneLive, true, Some(&client)));
 }
 
 #[test]
@@ -85,10 +99,12 @@ fn outside_a_release_store_no_process_is_a_launcher() {
     };
     assert!(decide(
         SessionRead::NoneLive,
+        false,
         Some(&development(r"C:\checkout\bin\ob-dev-client.exe"))
     ));
     assert!(!decide(
         SessionRead::NoneLive,
+        false,
         Some(&development(r"D:\other\cohort\ob-dev-client.exe"))
     ));
 }

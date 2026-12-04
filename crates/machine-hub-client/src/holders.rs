@@ -1,9 +1,11 @@
-//! Whether something may hold an incompatible hub, which this client cannot attach to and so cannot
-//! ask. No record shows such a client the hub's `presence` attachments, so the check errs toward
-//! holding: a live Session holds it, and so does a Session read that cannot finish; among the
-//! processes, a holder is a live client that could be attached to that hub, and a process that
-//! cannot be classified counts as one. `apps/orchbee/docs/machines.md#incompatible-hubs` owns the
-//! rule.
+//! Whether something may hold an incompatible hub, which this client cannot use and so cannot ask.
+//! No record shows such a client the hub's `presence` attachments, so the check errs toward
+//! holding: a live Session holds a hub of this version's other build or of a later version, and so
+//! does a Session read that cannot finish; among the processes, a holder is a live client that
+//! could be attached to that hub, and a process that cannot be classified counts as one. No
+//! Session holds a hub older than this client: a Session reconnects its Machines through the hub
+//! that replaces it, so only a client of that older version still needs it.
+//! `apps/orchbee/docs/machines.md#incompatible-hubs` owns the rule.
 
 use super::sessions::{self, SessionRead};
 use std::{path::Path, time::Instant};
@@ -24,13 +26,14 @@ use platform::scan;
 #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 const ANCESTORS: usize = 64;
 
-/// Whether a live Session or a client process may hold the hub `process_id`.
-pub(super) fn held(process_id: u32, deadline: Instant) -> bool {
+/// Whether a live Session or a client process may hold the hub `process_id`, which is `older` than
+/// this client or not.
+pub(super) fn held(process_id: u32, older: bool, deadline: Instant) -> bool {
     let sessions = sessions::runtime_base(|name| std::env::var_os(name))
         .map_or(SessionRead::Unknown, |base| {
             sessions::read_sessions(&base, deadline)
         });
-    decide(sessions, scan(process_id).as_ref())
+    decide(sessions, older, scan(process_id).as_ref())
 }
 
 /// The processes the check measures, against the hub and this process.
@@ -51,11 +54,11 @@ pub(super) struct Scan {
     pub(super) named: Vec<(u32, Option<String>)>,
 }
 
-/// The decision over what the reads found: held unless the Session read found no live Session and
-/// no process named like the hub's program may be a client attached to it. `None` stands for
-/// processes that could not be listed.
-pub(super) fn decide(sessions: SessionRead, scan: Option<&Scan>) -> bool {
-    if sessions != SessionRead::NoneLive {
+/// The decision over what the reads found: held unless the Session read found no live Session, or
+/// the hub is `older` than this client, and no process named like the hub's program may be a
+/// client attached to it. `None` stands for processes that could not be listed.
+pub(super) fn decide(sessions: SessionRead, older: bool, scan: Option<&Scan>) -> bool {
+    if !older && sessions != SessionRead::NoneLive {
         return true;
     }
     let Some(scan) = scan else {
