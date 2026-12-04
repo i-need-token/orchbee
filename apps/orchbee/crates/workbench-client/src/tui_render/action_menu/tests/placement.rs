@@ -427,6 +427,36 @@ fn a_context_menu_keeps_its_height_and_shows_a_reason_on_its_bottom_edge() {
     assert_eq!(line(&elsewhere, edge), border);
 }
 
+/// A reason longer than the rows widens the menu only while the candidate shows it, and then whole.
+#[test]
+fn a_reason_widens_a_context_menu_only_while_it_shows() {
+    let theme = Theme::terminal_native();
+    let reason = MenuUnavailable::OtherMachine;
+    let words = Locale::EnUs.menu_unavailable(reason).unwrap();
+    let lines = u16::try_from(PROJECT_ACTIONS.len()).unwrap() + 1;
+    let mut menu = project_menu(MenuAnchor::Pointer { column: 6, row: 2 });
+    menu.select_action(MenuAction::DeleteProject);
+    let plain = paint((80, 24), None, menu.view().unwrap(), &[], &theme).frame(lines);
+
+    menu.refresh_availability(|action| {
+        matches!(action, MenuAction::RenameProject).then_some(reason)
+    });
+    let elsewhere = paint((80, 24), None, menu.view().unwrap(), &[], &theme);
+    assert_eq!(
+        elsewhere.frame(lines),
+        plain,
+        "a reason that does not show adds no width"
+    );
+
+    menu.select_action(MenuAction::RenameProject);
+    let shown = paint((80, 24), None, menu.view().unwrap(), &[], &theme);
+    let frame = shown.frame(lines);
+    let edge = (frame.x..frame.right())
+        .map(|x| shown.buffer[(x, frame.bottom() - 1)].symbol())
+        .collect::<String>();
+    assert!(edge.contains(words), "the reason shows whole: {edge}");
+}
+
 #[test]
 fn clicked_submenu_paints_no_candidate_or_reason_until_a_key_reveals_its_first_row() {
     let theme = Theme::terminal_native();

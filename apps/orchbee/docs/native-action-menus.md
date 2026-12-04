@@ -331,8 +331,8 @@ a row reveals its reason when it has one; Enter or clicking keeps the menu open 
 cannot confirm or navigate. A fixed reason row leaves the global exit instruction and
 selection count visible even at the smallest presentable geometry, while a context menu paints
 the reason on its bottom edge, where its heading sits on the top one, without adding a row or
-footer chrome. A menu grows to fit the longest reason any of its rows has, so a reason shows whole
-and is cut only where the screen is narrower. The global footer omits the Enter action
+footer chrome. While a reason shows, the menu grows to fit it, so it shows whole and is cut only
+where the screen is narrower; a reason that does not show adds no width. The global footer omits the Enter action
 for a disabled or offscreen selection.
 Actions unsupported by the current host are hidden rather than presented as disabled learning
 rows; no placeholder or unsupported-host reason row is emitted. Context-relevant

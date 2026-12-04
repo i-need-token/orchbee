@@ -66,6 +66,8 @@ struct Measured<'v> {
     footer_rows: usize,
     search_rows: usize,
     reason_rows: usize,
+    /// The words the frame paints for its candidate, if any.
+    reason: Option<&'static str>,
     exit_label: &'static str,
 }
 
@@ -119,8 +121,18 @@ pub(super) fn render(
         ),
     };
     let mut levels = Vec::with_capacity(parents.len() + 1);
-    for view in parents.iter().copied().chain(std::iter::once(menu)) {
-        let Some(measured) = measure(view, content, bindings, locale, theme, &keys) else {
+    for (index, view) in parents
+        .iter()
+        .copied()
+        .chain(std::iter::once(menu))
+        .enumerate()
+    {
+        let level = if index == parents.len() {
+            Level::Active
+        } else {
+            Level::Parent
+        };
+        let Some(measured) = measure(view, level, content, bindings, locale, theme, &keys) else {
             return ModalPresentation::NotPresented;
         };
         levels.push(measured);
@@ -236,6 +248,7 @@ pub(super) fn render(
 
 fn measure<'v>(
     menu: MenuView<'v>,
+    level: Level,
     content: Rect,
     bindings: &Bindings,
     locale: Locale,
@@ -363,18 +376,15 @@ fn measure<'v>(
     } else {
         desired
     };
-    // A row's reason shows whole wherever the screen is wide enough: on a context menu's bottom
-    // edge, between its corner, rule and a blank cell on each side, or on the global menu's reason
-    // row inside the frame and its padding. Every row counts, as for the labels, so neither moving
-    // the candidate nor typing a query changes the width.
+    // The candidate's reason shows whole wherever the screen is wide enough: on a context menu's
+    // bottom edge, between its corner, rule and a blank cell on each side, or on the global menu's
+    // reason row inside the frame and its padding. Only a reason the frame shows counts, so a
+    // reason on any other row, or on a hidden candidate, adds no width.
+    let reason = shown_reason(&menu, &result_actions, selected, level, locale);
     let reason_room = if menu.context_menu { 6 } else { 4 };
-    let desired = menu
-        .unavailable
-        .iter()
-        .flatten()
-        .filter_map(|reason| locale.menu_unavailable(*reason))
-        .map(|reason| display_width(reason).saturating_add(reason_room))
-        .fold(desired, usize::max);
+    let desired = reason.map_or(desired, |reason| {
+        desired.max(display_width(reason).saturating_add(reason_room))
+    });
     let width = u16::try_from(desired.max(26))
         .unwrap_or(u16::MAX)
         .min(content.width);
@@ -414,8 +424,24 @@ fn measure<'v>(
         footer_rows,
         search_rows,
         reason_rows,
+        reason,
         exit_label,
     })
+}
+
+/// The words a frame paints for its candidate: only the open menu's visible candidate explains why
+/// it is unavailable, and only a reason its locale words.
+fn shown_reason(
+    menu: &MenuView<'_>,
+    result_actions: &[usize],
+    selected: usize,
+    level: Level,
+    locale: Locale,
+) -> Option<&'static str> {
+    if level != Level::Active || menu.candidate_hidden {
+        return None;
+    }
+    locale.menu_unavailable(menu.unavailable[*result_actions.get(selected)?]?)
 }
 
 /// The complete trigger that owns an anchor cell in the frame being drawn, else the cell itself.
@@ -996,13 +1022,7 @@ fn paint_frame(
         }
     }
 
-    // Only the candidate explains why it is unavailable; a hidden candidate explains nothing.
-    let unavailable = (level == Level::Active && !menu.candidate_hidden)
-        .then(|| measured.result_actions.get(measured.selected))
-        .flatten()
-        .and_then(|index| menu.unavailable[*index])
-        .and_then(|reason| locale.menu_unavailable(reason));
-    if let Some(reason) = unavailable {
+    if let Some(reason) = measured.reason {
         if menu.context_menu {
             paint_edge_reason(frame, area, reason, theme);
             return;
