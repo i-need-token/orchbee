@@ -1332,7 +1332,7 @@ impl Attachment {
             seen: Vec::new(),
             task: Some(task),
         };
-        attachment.wait_for(b"\0opened\0");
+        attachment.wait_for(b"\0opened\0", session::OPENING);
         attachment
     }
 
@@ -1343,11 +1343,11 @@ impl Attachment {
         let stdin = self.child.stdin.as_mut().unwrap();
         writeln!(stdin, "{input}").unwrap();
         stdin.flush().unwrap();
-        self.wait_for(marker.as_bytes());
+        self.wait_for(marker.as_bytes(), WAIT);
     }
 
-    fn wait_for(&mut self, needle: &[u8]) {
-        let deadline = Instant::now() + WAIT;
+    fn wait_for(&mut self, needle: &[u8], within: Duration) {
+        let deadline = Instant::now() + within;
         while !self
             .seen
             .windows(needle.len())

@@ -26,6 +26,11 @@ use std::{
 const STARTUP: Duration = Duration::from_secs(40);
 /// Bounds each wait for an observation of the Client.
 pub const OBSERVATION: Duration = Duration::from_secs(10);
+/// Bounds a controlling attachment's opening by the command's own allowances: 20 seconds for each
+/// of its two Windows PowerShell helpers to start, then five-second steps to admit the attachment,
+/// take control, resize the terminal and report the opening. A command that ends without opening
+/// fails the wait at once.
+pub const OPENING: Duration = Duration::from_secs(60);
 /// A modal state is settled once the Client reports one phase on this many reads in a row,
 /// 200 ms apart; the Client's own transient work holds it busy only for moments.
 const SETTLED_READS: usize = 4;
@@ -894,7 +899,7 @@ impl Control {
             child,
             output: Some(output),
         };
-        if open.recv_timeout(OBSERVATION).is_err() {
+        if open.recv_timeout(OPENING).is_err() {
             panic!(
                 "the control attachment never opened: {:?}",
                 control.child.try_wait()
