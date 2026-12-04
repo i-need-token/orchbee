@@ -108,8 +108,10 @@ function renderWorkspace(projectWorkspaceRuntime: WorkbenchProjectWorkspaceRunti
 					actionRuntime={actionRuntime}
 					authority={authority}
 					childTerminalCreation={() => undefined}
+					childTerminalDrawerStart={null}
 					closeChildTerminal={() => undefined}
 					requestTerminalFocus={() => true}
+					resizeChildTerminalDrawer={() => undefined}
 					createPanelTerminal={unexpected}
 					machineMarks={null}
 					panelWorkspaceStore={context.panelWorkspaceStore}

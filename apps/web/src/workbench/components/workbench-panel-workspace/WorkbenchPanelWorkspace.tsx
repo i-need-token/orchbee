@@ -36,6 +36,7 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly actionRuntime: ActionRuntime;
 	readonly authority: WorkbenchAuthority;
 	readonly childTerminalCreation: WorkbenchPanelWorkspaceView['childTerminalCreation'];
+	readonly childTerminalDrawerStart: WorkbenchPanelWorkspaceView['childTerminalDrawerStart'];
 	readonly closeChildTerminal: WorkbenchChildTerminalClose;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	readonly machineMarks: WorkbenchPanelWorkspaceView['machineMarks'];
@@ -48,6 +49,7 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly presentationAgentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
 	/** Reports a refusal or failure of an Action a person invoked, unless a surface already said it. */
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
+	readonly resizeChildTerminalDrawer: WorkbenchPanelWorkspaceView['resizeChildTerminalDrawer'];
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 	readonly terminalAutoFocusAllowed: boolean;
 	readonly terminalContextId: string;
@@ -68,6 +70,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	actionRuntime,
 	authority,
 	childTerminalCreation,
+	childTerminalDrawerStart,
 	closeChildTerminal,
 	createPanelTerminal,
 	machineMarks,
@@ -78,6 +81,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	presentationAgentStatuses,
 	reportActionOutcome,
 	requestTerminalFocus,
+	resizeChildTerminalDrawer,
 	shortcutLabelForAction,
 	terminalAutoFocusAllowed,
 	terminalContextId,
@@ -93,6 +97,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		actionRuntime,
 		authority,
 		childTerminalCreation,
+		childTerminalDrawerStart,
 		closeChildTerminal,
 		createPanelTerminal,
 		machineMarks,
@@ -103,6 +108,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		presentationAgentStatuses,
 		reportActionOutcome,
 		requestTerminalFocus,
+		resizeChildTerminalDrawer,
 		shortcutLabelForAction,
 		terminalContextId,
 		terminalMenuEntries,

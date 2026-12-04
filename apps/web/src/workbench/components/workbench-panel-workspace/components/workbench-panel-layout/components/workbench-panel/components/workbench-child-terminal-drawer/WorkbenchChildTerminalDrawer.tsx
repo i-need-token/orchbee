@@ -9,6 +9,7 @@ import {
 } from '@orchbee/ui/components';
 import * as React from 'react';
 
+import { ViewSectionSash } from '../../../../../../../../../view-section';
 import { WorkbenchActionContextMenuContent } from '../../../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { WorkbenchAgentStateGlyph } from '../../../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
 import { WorkbenchMachineMarkText } from '../../../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
@@ -19,6 +20,9 @@ import {
 } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import styles from './WorkbenchChildTerminalDrawer.module.css';
+
+/** Where the drawer starts below the top of the Panel's terminal area. */
+const DRAWER_START = '--ob-comp-workbench-child-terminal-drawer-block-start';
 
 interface WorkbenchChildTerminalDrawerProps {
 	readonly panel: PanelLeaf;
@@ -39,7 +43,8 @@ interface WorkbenchChildTerminalDrawerProps {
  * terminal's rows above it collapses it too, and either gives the keyboard back to the main
  * terminal. Below the header each child the Panel keeps mounted takes the whole content area, only
  * the shown one visible, so the drawer changes child in place and every child's size is the content
- * area's. A shown child that closes takes the drawer away at once.
+ * area's. A shown child that closes takes the drawer away at once. Dragging its top edge moves it
+ * up or down; on release every drawer in the window starts at that share of its terminal area.
  */
 export function WorkbenchChildTerminalDrawer({
 	panel,
@@ -62,6 +67,31 @@ export function WorkbenchChildTerminalDrawer({
 	const collapse = () => {
 		view.showPrimaryTerminal(panel.id, 'button');
 		view.requestTerminalFocus();
+	};
+	const start = view.childTerminalDrawerStart;
+	const rootReference = React.useRef<HTMLDivElement>(null);
+	const gapReference = React.useRef<HTMLDivElement>(null);
+	const edgeReference = React.useRef<HTMLDivElement>(null);
+	// Where the edge was as the drag began, and whether it has moved since: a press that stays in
+	// place changes nothing.
+	const drag = React.useRef<{ moved: boolean; origin: number } | null>(null);
+	const startDrag = () => {
+		drag.current = { moved: false, origin: edgeReference.current?.offsetTop ?? 0 };
+	};
+	// The drag moves this drawer alone, which its own styles keep within bounds, until its release.
+	const moveDrag = (offset: number) => {
+		if (drag.current === null) return;
+		drag.current.moved = true;
+		gapReference.current?.style.setProperty(DRAWER_START, `${drag.current.origin + offset}px`);
+	};
+	const endDrag = () => {
+		const moved = drag.current?.moved === true;
+		drag.current = null;
+		const edge = edgeReference.current;
+		const height = rootReference.current?.clientHeight ?? 0;
+		if (moved && edge !== null && height > 0)
+			view.resizeChildTerminalDrawer(edge.offsetTop / height);
+		gapReference.current?.style.removeProperty(DRAWER_START);
 	};
 	const title = headed === undefined ? '' : getTerminalDisplayTitle(headed);
 	const agentStatus =
@@ -118,9 +148,17 @@ export function WorkbenchChildTerminalDrawer({
 			data-closed={closed || undefined}
 			data-open={open || undefined}
 			data-slot='workbench-child-terminal-drawer'
+			ref={rootReference}
+			style={{
+				'--ob-comp-workbench-child-terminal-drawer-block-start':
+					start === null ? undefined : `${start * 100}%`,
+			}}
 		>
 			{/* The main terminal's rows above the drawer: a press there collapses it, as its × does. */}
-			<div aria-hidden='true' className={styles['gap']} onClick={collapse} />
+			<div aria-hidden='true' className={styles['gap']} onClick={collapse} ref={gapReference} />
+			<div className={styles['edge']} ref={edgeReference}>
+				<ViewSectionSash onDrag={moveDrag} onDragEnd={endDrag} onDragStart={startDrag} />
+			</div>
 			<div aria-label={title} className={styles['sheet']} role='group'>
 				{menuEntries.length === 0 ? (
 					<div className={styles['header']}>{header}</div>

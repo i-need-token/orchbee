@@ -999,6 +999,7 @@ export function Workbench({
 												actionRuntime={actionRuntime}
 												authority={view.authority}
 												childTerminalCreation={view.childTerminalCreation}
+												childTerminalDrawerStart={view.childTerminalDrawerStart}
 												closeChildTerminal={view.closeAgentPanel}
 												createPanelTerminal={view.createPanelTerminal}
 												machineMarks={machineMarks}
@@ -1009,6 +1010,7 @@ export function Workbench({
 												presentationAgentStatuses={agentPresentation.presentationAgentStatuses}
 												reportActionOutcome={view.reportActionOutcome}
 												requestTerminalFocus={view.requestTerminalFocus}
+												resizeChildTerminalDrawer={view.resizeChildTerminalDrawer}
 												shortcutLabelForAction={shortcutLabelForAction}
 												terminalAutoFocusAllowed={view.terminalAutoFocusAllowed}
 												terminalContextId={terminalContext.terminalContextId}

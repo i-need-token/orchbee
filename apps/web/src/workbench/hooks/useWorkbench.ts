@@ -302,6 +302,12 @@ export interface WorkbenchView {
 	readonly newTabSections: readonly TabStripNewTabSection[] | undefined;
 	/** How a new child terminal of a Panel starts, with the New Tab menu's choices. */
 	readonly childTerminalCreation: (panelId: string) => WorkbenchChildTerminalCreation | undefined;
+	/**
+	 * Where every child terminal drawer starts below the top of its Panel's terminal area, as a share
+	 * of that area, once a person has dragged a drawer's top edge in this window; null before then.
+	 */
+	readonly childTerminalDrawerStart: number | null;
+	readonly resizeChildTerminalDrawer: (start: number) => void;
 	readonly onCloseTabs: TabStripCloseCallback;
 	/** Present when an authority decides the Tabs, which then show only as it answers. */
 	readonly onTabsChange: TabStripChangeCallback;
@@ -579,6 +585,9 @@ export function useWorkbench({
 	const tabStripOrientation = sidebar.mobile
 		? TabStripOrientation.Vertical
 		: TabStripOrientation.Horizontal;
+	const [childTerminalDrawerStart, setChildTerminalDrawerStart] = React.useState<number | null>(
+		null,
+	);
 	const [defaultLeftPanelWidth] = React.useState(() => readWorkbenchLeftPanelWidth(storage));
 	const leftPanelWidth = React.useRef(defaultLeftPanelWidth);
 	const leftPanelReference = React.useRef<ResizablePanelHandle>(null);
@@ -1482,6 +1491,8 @@ export function useWorkbench({
 		newTab,
 		newTabSections,
 		childTerminalCreation,
+		childTerminalDrawerStart,
+		resizeChildTerminalDrawer: setChildTerminalDrawerStart,
 		onCloseTabs: closeTabs,
 		createPanelTerminal,
 		onTabsChange: changeSharedTabs,

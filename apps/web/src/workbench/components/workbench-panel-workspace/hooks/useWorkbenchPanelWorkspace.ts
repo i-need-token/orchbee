@@ -70,6 +70,7 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly actionRuntime: ActionRuntime;
 	readonly authority: WorkbenchAuthority;
 	readonly childTerminalCreation: WorkbenchPanelWorkspaceView['childTerminalCreation'];
+	readonly childTerminalDrawerStart: WorkbenchPanelWorkspaceView['childTerminalDrawerStart'];
 	readonly closeChildTerminal: WorkbenchChildTerminalClose;
 	/** Gives the keyboard back to the focused Panel's shown terminal. */
 	readonly requestTerminalFocus: () => void;
@@ -84,6 +85,7 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly presentationAgentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
 	/** Reports a refusal or failure of an Action a person invoked, unless a surface already said it. */
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
+	readonly resizeChildTerminalDrawer: WorkbenchPanelWorkspaceView['resizeChildTerminalDrawer'];
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 	readonly terminalContextId: string;
 	/** Where the File Bar's files and folders drop on terminals; absent where it is not offered. */
@@ -141,6 +143,7 @@ export function useWorkbenchPanelWorkspace({
 	actionRuntime,
 	authority,
 	childTerminalCreation,
+	childTerminalDrawerStart,
 	closeChildTerminal,
 	requestTerminalFocus,
 	createPanelTerminal,
@@ -151,6 +154,7 @@ export function useWorkbenchPanelWorkspace({
 	parentActionScope,
 	presentationAgentStatuses,
 	reportActionOutcome,
+	resizeChildTerminalDrawer,
 	shortcutLabelForAction,
 	terminalContextId,
 	terminalMenuEntries,
@@ -831,6 +835,8 @@ export function useWorkbenchPanelWorkspace({
 		onTerminalEdit,
 		openTerminalFile,
 		childTerminalCreation,
+		childTerminalDrawerStart,
+		resizeChildTerminalDrawer,
 		// A Panel runs where its main terminal runs.
 		panelMachineMenu: (panelId) => {
 			const panel = activeTab === null ? null : findPanel(activeTab.root, panelId);

@@ -23,10 +23,19 @@
 /* The main terminal's first rows under the subtle scrim, as the File Bar's overlay dims what it
    covers, so the drawer reads as a layer over them in either polarity: the inactive tint alone
    left the dark drawer level with them. The scrim runs on under the sheet's rounded top corners,
-   so the rows beside them are dimmed too. */
+   so the rows beside them are dimmed too. The drawer starts where its top edge was dragged to, but
+   leaves the main terminal at least a row and its child at least its header and five rows; a Panel
+   too short for both gives up the main terminal's rows first, down to none. */
 .gap {
 	flex: none;
-	height: calc(var(--ob-ref-space-12) + var(--ob-ref-radius-xl));
+	height: calc(
+		min(
+				max(var(--ob-ref-space-6), var(--ob-comp-workbench-child-terminal-drawer-block-start)),
+				100% - var(--ob-comp-workbench-panel-header-height) - var(--ob-ref-space-24)
+			) +
+			var(--ob-ref-radius-xl)
+	);
+	min-height: var(--ob-ref-radius-xl);
 	margin-block-end: calc(var(--ob-ref-radius-xl) * -1);
 	background: var(--ob-sys-color-surface-scrim-subtle);
 	transition: opacity var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-exit);
@@ -39,6 +48,19 @@
 
 .root:not([data-open]) .gap {
 	opacity: 0;
+}
+
+/* The drawer's top edge, where a drag moves the drawer up or down: along the sheet's straight edge,
+   between its rounded corners. */
+.edge {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	margin-inline: var(--ob-ref-radius-xl);
+}
+
+.root[data-open] .edge {
+	pointer-events: auto;
 }
 
 /* Rounded at the top only and square where it meets the bottom bar, as a drawer pulled out of it.
