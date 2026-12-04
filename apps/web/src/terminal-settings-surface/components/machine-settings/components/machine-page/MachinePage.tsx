@@ -6,6 +6,7 @@ import type {
 	TerminalSettingsMachine,
 	TerminalSettingsMachines,
 } from '../../../../types/terminal-settings-surface';
+import { answersConfirmation } from '../../../../utils/answersConfirmation';
 import { SettingsGroup } from '../../../settings-group/SettingsGroup';
 import { SettingsRow } from '../../../settings-row/SettingsRow';
 import { MachineColorSelect } from '../machine-color-select/MachineColorSelect';
@@ -207,14 +208,22 @@ function RemoveRow({ machine, machines }: Omit<MachinePageProps, 'passwords'>): 
 		>
 			{confirming ? (
 				<span className={styles['confirm']}>
-					<Button size='sm' type='button' variant='ghost' onClick={() => setConfirming(false)}>
+					<Button
+						size='sm'
+						type='button'
+						variant='ghost'
+						onClick={(event) => {
+							if (answersConfirmation(event)) setConfirming(false);
+						}}
+					>
 						{intl.formatMessage(messages.pageMachinesRemoveNotNow)}
 					</Button>
 					<Button
 						size='sm'
 						type='button'
 						variant='destructive'
-						onClick={() => {
+						onClick={(event) => {
+							if (!answersConfirmation(event)) return;
 							setConfirming(false);
 							request();
 						}}

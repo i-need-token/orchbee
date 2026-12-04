@@ -6,6 +6,7 @@ import type {
 	TerminalSettingsLent,
 	TerminalSettingsMachines,
 } from '../../../../types/terminal-settings-surface';
+import { answersConfirmation } from '../../../../utils/answersConfirmation';
 import { SettingsRow } from '../../../settings-row/SettingsRow';
 import styles from './LentRow.module.css';
 
@@ -43,7 +44,14 @@ export function LentRow({ lent, machines, query }: LentRowProps): React.ReactNod
 		>
 			{confirming ? (
 				<span className={styles['confirm']}>
-					<Button size='sm' type='button' variant='ghost' onClick={() => setConfirming(false)}>
+					<Button
+						size='sm'
+						type='button'
+						variant='ghost'
+						onClick={(event) => {
+							if (answersConfirmation(event)) setConfirming(false);
+						}}
+					>
 						{intl.formatMessage(messages.pageMachinesLentNotNow)}
 					</Button>
 					<Button
@@ -51,7 +59,8 @@ export function LentRow({ lent, machines, query }: LentRowProps): React.ReactNod
 						size='sm'
 						type='button'
 						variant='destructive'
-						onClick={() => {
+						onClick={(event) => {
+							if (!answersConfirmation(event)) return;
 							setConfirming(false);
 							machines.request({ act: 'reclaim', node: lent.node });
 						}}

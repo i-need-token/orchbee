@@ -13,6 +13,7 @@ import {
 import * as React from 'react';
 
 import type { TerminalLaunchProfileControl } from '../../../terminal-launch-profile-control';
+import { answersConfirmation } from '../../utils/answersConfirmation';
 import { matchesSettingsQuery } from '../../utils/matchesSettingsQuery';
 import { SettingFailure } from '../setting-failure/SettingFailure';
 import { SettingsChildPage } from '../settings-child-page/SettingsChildPage';
@@ -40,6 +41,7 @@ export function TerminalLaunchProfileSettings({
 }: TerminalLaunchProfileSettingsProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const view = useTerminalLaunchProfileSettings(client);
+	const { resetAction } = view;
 	const [editingId, setEditingId] = React.useState<string | null>(null);
 	const [adding, setAdding] = React.useState(false);
 	const [filter, setFilter] = React.useState('');
@@ -65,26 +67,30 @@ export function TerminalLaunchProfileSettings({
 	return (
 		<SettingsGroup
 			action={
-				view.resetAction.kind === 'confirm' ? (
+				resetAction.kind === 'confirm' ? (
 					<span className={styles['resetConfirm']}>
 						<Button
-							disabled={view.resetAction.disabled}
+							disabled={resetAction.disabled}
 							size='xs'
 							type='button'
 							variant='ghost'
-							onClick={view.resetAction.onCancel}
+							onClick={(event) => {
+								if (answersConfirmation(event)) resetAction.onCancel();
+							}}
 						>
-							{view.resetAction.cancelLabel}
+							{resetAction.cancelLabel}
 						</Button>
 						<Button
 							data-slot='terminal-launch-profile-reset'
-							disabled={view.resetAction.disabled}
+							disabled={resetAction.disabled}
 							size='xs'
 							type='button'
 							variant='destructive'
-							onClick={view.resetAction.onConfirm}
+							onClick={(event) => {
+								if (answersConfirmation(event)) resetAction.onConfirm();
+							}}
 						>
-							{view.resetAction.confirmLabel}
+							{resetAction.confirmLabel}
 						</Button>
 					</span>
 				) : undefined
@@ -93,7 +99,7 @@ export function TerminalLaunchProfileSettings({
 			effect='new-terminals'
 			label={intl.formatMessage(terminalSettingsMessages.pageGroupLaunchProfiles)}
 			modified={view.modified}
-			onRestore={view.resetAction.kind === 'request' ? view.resetAction.onRequest : undefined}
+			onRestore={resetAction.kind === 'request' ? resetAction.onRequest : undefined}
 		>
 			{searching ? null : <SettingFailure message={view.warning} />}
 			{filterVisible ? (
@@ -420,7 +426,9 @@ function ProfileEditor({
 								size='sm'
 								type='button'
 								variant='destructive'
-								onClick={deleteAction.onConfirm}
+								onClick={(event) => {
+									if (answersConfirmation(event)) deleteAction.onConfirm();
+								}}
 							>
 								{deleteAction.confirmLabel}
 							</Button>
@@ -429,7 +437,9 @@ function ProfileEditor({
 								size='sm'
 								type='button'
 								variant='ghost'
-								onClick={deleteAction.onCancel}
+								onClick={(event) => {
+									if (answersConfirmation(event)) deleteAction.onCancel();
+								}}
 							>
 								{deleteAction.cancelLabel}
 							</Button>

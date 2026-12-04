@@ -161,6 +161,44 @@ describe('TerminalLaunchProfileSettings', () => {
 
 		await harness.dispose();
 	});
+
+	it('takes no answer from the second click of the double click that asked', async () => {
+		const harness = await createHarness();
+		await act(async () => buttonWithText(harness.container, 'Add profile').click());
+		const name = requiredElement<HTMLInputElement>(
+			harness.container.querySelector("input[placeholder='Profile name']"),
+		);
+		await act(async () => {
+			setInputValue(name, 'Development');
+			name.dispatchEvent(new Event('input', { bubbles: true }));
+		});
+		await act(async () => buttonWithText(harness.container, 'Add profile').click());
+		await vi.waitFor(() => expect(harness.container.textContent).toContain('Development'));
+		await act(async () => {
+			[...harness.container.querySelectorAll<HTMLButtonElement>('button')]
+				.find((button) => button.getAttribute('aria-label') === 'Edit: Development')
+				?.click();
+		});
+		await act(async () => buttonWithText(harness.container, 'Delete').click());
+
+		const secondClick = new MouseEvent('click', { bubbles: true, detail: 2 });
+		await act(async () => {
+			buttonWithText(harness.container, 'Delete this profile').dispatchEvent(secondClick);
+		});
+		expect(harness.container.textContent).toContain('Delete this profile');
+		expect(harness.commands.map(({ type }) => type)).not.toContain(
+			'desktop-terminal-launch-profile-delete-requested',
+		);
+
+		await act(async () => buttonWithText(harness.container, 'Delete this profile').click());
+		await vi.waitFor(() =>
+			expect(harness.commands.at(-1)?.type).toBe(
+				'desktop-terminal-launch-profile-delete-requested',
+			),
+		);
+
+		await harness.dispose();
+	});
 });
 
 async function createHarness() {

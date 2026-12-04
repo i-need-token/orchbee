@@ -132,7 +132,8 @@ implemented with Orchbee's semantic tokens and shared primitives.
   that obscure other settings.
 - No action changes a row's or a group heading's height, so the page never jumps under the pointer.
   An action that appears on hover or only after a change, such as Restore default, keeps its place
-  reserved while hidden; a confirmation replaces the action in place; an editor or a longer
+  reserved while hidden; a confirmation replaces the action in place, and the second click of the
+  double click that asked does not answer it; an editor or a longer
   explanation opens on a child page instead of expanding the list. Only a dependent setting that
   follows the chosen value may add or remove rows. A fact about one row, such as a default shortcut
   that a configured command holds, is a marker beside the row's control with the detail in its
