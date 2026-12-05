@@ -1,5 +1,6 @@
 //! Dedicated hidden Win32 owner and pump; Unicode writes have no fallback or replay.
 use super::super::terminal_effects::{Job, Outcome};
+use super::ClipboardWriter;
 use std::{
     sync::{
         Arc,
@@ -22,9 +23,10 @@ impl Writer {
     pub(in crate::workbench_client) fn new() -> Self {
         Self::default()
     }
-
+}
+impl ClipboardWriter for Writer {
     /// Every job stays with this owner; none is handed back for the outer terminal.
-    pub(in crate::workbench_client) fn submit(&mut self, job: Job) -> Option<Job> {
+    fn submit(&mut self, job: Job) -> Option<Job> {
         if self.stop.load(Ordering::Acquire) {
             return None;
         }
@@ -46,20 +48,17 @@ impl Writer {
             .try_send(job);
         None
     }
-    pub(in crate::workbench_client) fn close(&mut self) {
+    fn close(&mut self) {
         self.request_stop();
         let _ = self.task.join();
     }
     /// Abandons undelivered clipboard writes without waiting.
-    pub(in crate::workbench_client) fn request_stop(&mut self) {
+    fn request_stop(&mut self) {
         self.stop.store(true, Ordering::Release);
         self.sender.take();
     }
     /// Process exit: a delivery still running at the deadline is abandoned.
-    pub(in crate::workbench_client) fn stop_before(
-        &mut self,
-        deadline: Instant,
-    ) -> std::io::Result<()> {
+    fn stop_before(&mut self, deadline: Instant) -> std::io::Result<()> {
         self.request_stop();
         self.task.join_before(deadline)
     }

@@ -1830,7 +1830,7 @@ pub(super) struct WorkbenchClientUi {
     history_positions: history_positions::Coordinator,
     effects: super::terminal_effects::Queue,
     terminal_effect: Option<super::terminal_effects::Job>,
-    clipboard: super::terminal_clipboard::Writer,
+    clipboard: Option<Box<dyn super::terminal_clipboard::ClipboardWriter>>,
     pending_draws: Vec<PendingDraw>,
     poll_cursor: usize,
     ordinary_poll_serial: Option<u64>,
@@ -1920,6 +1920,14 @@ impl WorkbenchClientUi {
     pub(super) fn outer_title_focused(&self) -> bool {
         self.outer_focused.unwrap_or(false)
     }
+    /// Installs the writer that copied text reaches; without one, every copy settles as
+    /// unsupported.
+    pub(super) fn set_clipboard(
+        &mut self,
+        writer: Box<dyn super::terminal_clipboard::ClipboardWriter>,
+    ) {
+        self.clipboard = Some(writer);
+    }
     pub(super) fn configuration_clock(&self) -> LocalOperationClock {
         self.clock.clone()
     }
@@ -2000,7 +2008,7 @@ impl WorkbenchClientUi {
             history_positions: history_positions::Coordinator::default(),
             effects: super::terminal_effects::Queue::default(),
             terminal_effect: None,
-            clipboard: super::terminal_clipboard::Writer::new(),
+            clipboard: None,
 
             pending_draws: Vec::new(),
             poll_cursor: 0,
@@ -2328,7 +2336,9 @@ impl WorkbenchClientUi {
         self.links.request_stop();
         self.copy_query.request_stop();
         self.popup.request_stop();
-        self.clipboard.request_stop();
+        if let Some(clipboard) = &mut self.clipboard {
+            clipboard.request_stop();
+        }
         self.worktrees.request_stop();
     }
 
@@ -2347,7 +2357,9 @@ impl WorkbenchClientUi {
             self.links.stop_before(deadline),
             self.copy_query.stop_before(deadline),
             self.popup.stop_before(deadline),
-            self.clipboard.stop_before(deadline),
+            self.clipboard
+                .as_mut()
+                .map_or(Ok(()), |clipboard| clipboard.stop_before(deadline)),
             self.worktrees.stop_before(deadline),
         ]
         .into_iter()
@@ -5565,7 +5577,9 @@ impl WorkbenchClientUi {
         }
         self.effects.close();
         self.terminal_effect.take();
-        self.clipboard.close();
+        if let Some(clipboard) = &mut self.clipboard {
+            clipboard.close();
+        }
         self.settle_effect_delivery();
         if self.retirement_failure.is_none() {
             self.retirement_poll_serial = self.ordinary_poll_serial;

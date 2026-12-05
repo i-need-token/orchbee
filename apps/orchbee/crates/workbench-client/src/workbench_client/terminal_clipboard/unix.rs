@@ -2,6 +2,7 @@
 //! program run on one owned thread, or an OSC 52 sequence handed back for the lifecycle writer.
 //! A session without a route settles every admitted job as unsupported.
 use super::super::terminal_effects::{Job, Outcome};
+use super::ClipboardWriter;
 use crate::{
     background_thread::BackgroundThread,
     host_capabilities::unix::{self as host, ClipboardRoute, Exit, Overrun, Program},
@@ -34,24 +35,6 @@ impl Writer {
         Self::default()
     }
 
-    /// Returns the job when the outer terminal's writer must deliver it as an OSC 52 sequence.
-    pub(in crate::workbench_client) fn submit(&mut self, job: Job) -> Option<Job> {
-        match &host::facts().clipboard {
-            None => job.dispatch_clipboard(|_text| Outcome::Unsupported),
-            Some(ClipboardRoute::Terminal) => {
-                if job
-                    .text()
-                    .is_none_or(|text| text.len() <= TERMINAL_TEXT_LIMIT)
-                {
-                    return Some(job);
-                }
-                job.dispatch_clipboard(|_text| Outcome::Failed);
-            }
-            Some(ClipboardRoute::Program(program)) => self.send(program, job),
-        }
-        None
-    }
-
     fn send(&mut self, program: &'static Program, job: Job) {
         if self.stop.load(Ordering::Acquire) {
             return;
@@ -73,21 +56,37 @@ impl Writer {
             .expect("initialized sender")
             .try_send(job);
     }
+}
+impl ClipboardWriter for Writer {
+    /// Returns the job when the outer terminal's writer must deliver it as an OSC 52 sequence.
+    fn submit(&mut self, job: Job) -> Option<Job> {
+        match &host::facts().clipboard {
+            None => job.dispatch_clipboard(|_text| Outcome::Unsupported),
+            Some(ClipboardRoute::Terminal) => {
+                if job
+                    .text()
+                    .is_none_or(|text| text.len() <= TERMINAL_TEXT_LIMIT)
+                {
+                    return Some(job);
+                }
+                job.dispatch_clipboard(|_text| Outcome::Failed);
+            }
+            Some(ClipboardRoute::Program(program)) => self.send(program, job),
+        }
+        None
+    }
 
-    pub(in crate::workbench_client) fn close(&mut self) {
+    fn close(&mut self) {
         self.request_stop();
         let _ = self.task.join();
     }
     /// Abandons undelivered clipboard writes without waiting.
-    pub(in crate::workbench_client) fn request_stop(&mut self) {
+    fn request_stop(&mut self) {
         self.stop.store(true, Ordering::Release);
         self.sender.take();
     }
     /// Process exit: a delivery still running at the deadline is abandoned.
-    pub(in crate::workbench_client) fn stop_before(
-        &mut self,
-        deadline: Instant,
-    ) -> std::io::Result<()> {
+    fn stop_before(&mut self, deadline: Instant) -> std::io::Result<()> {
         self.request_stop();
         self.task.join_before(deadline)
     }

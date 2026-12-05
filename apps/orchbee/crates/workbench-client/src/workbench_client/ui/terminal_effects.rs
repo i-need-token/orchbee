@@ -120,11 +120,14 @@ impl WorkbenchClientUi {
         {
             match job.kind() {
                 // A clipboard route through the outer terminal hands the job back for its writer.
-                Kind::Clipboard => {
-                    if let Some(job) = self.clipboard.submit(job) {
-                        self.terminal_effect = Some(job);
+                Kind::Clipboard => match &mut self.clipboard {
+                    Some(clipboard) => {
+                        if let Some(job) = clipboard.submit(job) {
+                            self.terminal_effect = Some(job);
+                        }
                     }
-                }
+                    None => job.dispatch_clipboard(|_text| Outcome::Unsupported),
+                },
                 Kind::Bell => self.terminal_effect = Some(job),
             }
         }
