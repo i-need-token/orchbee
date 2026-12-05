@@ -1,6 +1,6 @@
 use super::*;
 use crate::client_view::KeyLabelGlyphs;
-use orchbee_local_runtime::{KeyChord, KeyOverride, KeySettings, KeyTrigger};
+use orchbee_user_settings::keys::{KeyChord, KeyOverride, KeySettings, KeyTrigger};
 
 fn chord(key: &str, ctrl: bool) -> KeyChord {
     KeyChord {

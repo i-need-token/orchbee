@@ -83,12 +83,14 @@ impl Default for AgentNotificationPolicy {
 
 impl AgentNotificationPolicy {
     /// The policy one validated notification profile asks for.
-    pub(crate) fn of(settings: &orchbee_local_runtime::NotificationSettings) -> Self {
-        use orchbee_local_runtime::AgentSoundSetting;
+    pub(crate) fn of(
+        settings: &orchbee_user_settings::notification_policy::NotificationSettings,
+    ) -> Self {
+        use orchbee_user_settings::notification_policy::AgentSoundSetting;
         Self {
             delay_millis: settings.delay_seconds.saturating_mul(1000),
             popup_enabled: settings.agent_delivery
-                != orchbee_local_runtime::NotificationDelivery::Off,
+                != orchbee_user_settings::notification_policy::NotificationDelivery::Off,
             sound_enabled: settings.sound_enabled,
             agent_sounds: settings
                 .agent_sounds()

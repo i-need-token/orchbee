@@ -194,12 +194,12 @@ impl Picker {
     pub fn wants_spaces(&self) -> bool {
         self.spaces.visible() || self.search_reads
     }
-    pub fn space_settings(&self) -> &orchbee_local_runtime::SpaceSidebarSettings {
+    pub fn space_settings(&self) -> &orchbee_user_settings::space_sidebar::SpaceSidebarSettings {
         &self.spaces.settings
     }
     pub(crate) fn configure_space_sidebar(
         &mut self,
-        settings: orchbee_local_runtime::SpaceSidebarSettings,
+        settings: orchbee_user_settings::space_sidebar::SpaceSidebarSettings,
     ) {
         if self.spaces.settings.as_ref() != &settings {
             self.spaces.settings = std::sync::Arc::new(settings);

@@ -3,7 +3,7 @@ use super::{
     Binding, KeyCode, KeyEvent, KeySet, PREFIX_CHORD, PREFIX_GROUPS, PrefixDesc, PrefixMember,
 };
 use super::{ClientAction, Modifiers, PanelDirection, PrefixAction, ShellCommand};
-use orchbee_local_runtime::DefaultActionBindings;
+use orchbee_user_settings::reference::DefaultActionBindings;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Entry {
@@ -72,7 +72,7 @@ impl Default for Bindings {
 impl Bindings {
     pub fn default_key_action_bindings() -> Vec<DefaultActionBindings> {
         let defaults = Self::default();
-        orchbee_local_runtime::KeySettings::registered_actions()
+        orchbee_user_settings::keys::KeySettings::registered_actions()
             .iter()
             .map(|&name| {
                 let (action, _, _) = action(name);
@@ -172,7 +172,7 @@ impl Bindings {
         }
     }
 
-    pub fn configured(settings: &orchbee_local_runtime::KeySettings) -> Self {
+    pub fn configured(settings: &orchbee_user_settings::keys::KeySettings) -> Self {
         let prefix = chord(&settings.prefix);
         let mut user = Vec::new();
         let mut replaced = Vec::new();
@@ -389,7 +389,7 @@ fn shifted_agent_digit(member: &PrefixMember, event: KeyEvent) -> bool {
     })
 }
 
-fn chord(value: &orchbee_local_runtime::KeyChord) -> Binding {
+fn chord(value: &orchbee_user_settings::keys::KeyChord) -> Binding {
     let code = match value.key.as_str() {
         "esc" => KeyCode::Esc,
         "backspace" => KeyCode::Backspace,

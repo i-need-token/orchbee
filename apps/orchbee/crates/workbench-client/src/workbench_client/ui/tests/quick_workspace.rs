@@ -612,7 +612,7 @@ fn effective_create_binding_invokes_workspace_or_canonical_tab_with_guidance_onl
         tui_hit_map::HitMapBuilder,
         tui_theme::Theme,
     };
-    use orchbee_local_runtime::{KeyChord, KeyOverride, KeySettings, KeyTrigger};
+    use orchbee_user_settings::keys::{KeyChord, KeyOverride, KeySettings, KeyTrigger};
     use orchbee_workbench_protocol::{
         Directory, WorkbenchDirectoryId, WorkbenchDirectoryPath, WorkerId,
     };

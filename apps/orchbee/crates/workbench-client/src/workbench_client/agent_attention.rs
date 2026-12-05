@@ -134,7 +134,7 @@ impl AgentAttention {
     pub(super) fn configure_notifications(
         &mut self,
         revision: u64,
-        settings: &orchbee_local_runtime::NotificationSettings,
+        settings: &orchbee_user_settings::notification_policy::NotificationSettings,
     ) -> bool {
         self.physical.configure_notifications(revision, settings)
     }
@@ -147,7 +147,7 @@ impl AgentAttention {
         &mut self,
         sink_available: bool,
     ) -> Option<(
-        orchbee_local_runtime::NotificationDelivery,
+        orchbee_user_settings::notification_policy::NotificationDelivery,
         crate::agent_notifications::AgentNotificationCommand,
     )> {
         self.physical.take_notification(sink_available)

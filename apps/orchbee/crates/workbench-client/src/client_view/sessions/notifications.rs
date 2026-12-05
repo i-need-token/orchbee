@@ -14,7 +14,8 @@ use orchbee_agent_observation_protocol::{
     AgentAttachmentGeneration, AgentHostEpoch, AgentHostTerminalId, AgentLaunchBinding,
     AgentPresentationId,
 };
-use orchbee_local_runtime::{NotificationDelivery, NotificationEvent, NotificationSettings};
+use orchbee_local_runtime::NotificationEvent;
+use orchbee_user_settings::notification_policy::{NotificationDelivery, NotificationSettings};
 use orchbee_workbench_protocol::{Notification, NotificationSound};
 use std::time::Instant;
 

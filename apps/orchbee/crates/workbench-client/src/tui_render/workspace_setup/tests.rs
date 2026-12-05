@@ -290,7 +290,7 @@ fn directory_guidance_uses_the_effective_action_binding_only_without_a_capture_o
     use crate::client_view::ClientView;
     use crate::localization::DisplayPhase;
     use crate::tui_theme::Theme;
-    use orchbee_local_runtime::{KeyChord, KeySettings};
+    use orchbee_user_settings::keys::{KeyChord, KeySettings};
 
     let mut client = ClientView::new(100);
     client.configure_keys(&KeySettings {

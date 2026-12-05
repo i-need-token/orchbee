@@ -271,7 +271,7 @@ pub struct Picker {
     agent_attention_key: Option<(Choice, Option<(u64, usize)>)>,
     agent_attention_refresh: bool,
     agent_attention: crate::machine_agents::attention::Attention,
-    spaces: sidebar::Sidebar<orchbee_local_runtime::SpaceSidebarSettings>,
+    spaces: sidebar::Sidebar<orchbee_user_settings::space_sidebar::SpaceSidebarSettings>,
     sidebar_width: crate::sidebar_width::SidebarWidth,
     navigation: navigation::SidebarNavigation,
     working_motion: sidebar::Motion,

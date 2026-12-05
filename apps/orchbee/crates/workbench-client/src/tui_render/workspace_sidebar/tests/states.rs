@@ -306,7 +306,7 @@ fn hover_press_and_navigation_compose_one_full_row_without_bolding_supporting_li
 
 #[test]
 fn explicit_identity_color_and_plain_override_survive_row_composition_without_promoting_metadata() {
-    use orchbee_local_runtime::SidebarTokenStyle;
+    use orchbee_user_settings::sidebar_tokens::SidebarTokenStyle;
     // Named themes need truecolor; reduced color always resolves to terminal-native.
     for base in [
         Theme::terminal_native(),

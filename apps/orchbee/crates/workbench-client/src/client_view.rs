@@ -857,7 +857,7 @@ impl ClientView {
         &self.bindings
     }
 
-    pub(crate) fn configure_keys(&mut self, keys: &orchbee_local_runtime::KeySettings) {
+    pub(crate) fn configure_keys(&mut self, keys: &orchbee_user_settings::keys::KeySettings) {
         self.bindings = std::sync::Arc::new(Bindings::configured(keys));
         self.prefix_active = false;
     }

@@ -1305,7 +1305,7 @@ impl Theme {
     pub(crate) fn sidebar_token_style(
         &self,
         role: Role,
-        token: orchbee_local_runtime::SidebarTokenStyle,
+        token: orchbee_user_settings::sidebar_tokens::SidebarTokenStyle,
         current: bool,
         focused: bool,
     ) -> Style {
@@ -1360,7 +1360,7 @@ impl Theme {
     pub(crate) fn workspace_token_style(
         &self,
         role: Role,
-        token: orchbee_local_runtime::SidebarTokenStyle,
+        token: orchbee_user_settings::sidebar_tokens::SidebarTokenStyle,
         current: bool,
         focused: bool,
     ) -> Style {
@@ -1482,22 +1482,24 @@ impl Theme {
                 u32::from(theme.canvas().foreground),
                 u32::from(theme.canvas().background),
             )),
-            (appearance, palette) => orchbee_local_runtime::UserTerminalColors::resolve(
-                if palette.is_some() {
-                    preferences.application_theme
-                } else {
-                    ApplicationAppearance::System
-                },
-                appearance,
-                &orchbee_local_runtime::UserColorThemes::new(
-                    preferences.light_theme.to_owned(),
-                    preferences.dark_theme.to_owned(),
-                ),
-                preferences.custom_foreground,
-                preferences.custom_background,
-            )
-            .expect("validated appearance preferences")
-            .map(orchbee_local_runtime::UserTerminalColors::rgb),
+            (appearance, palette) => {
+                orchbee_user_settings::terminal_colors::UserTerminalColors::resolve(
+                    if palette.is_some() {
+                        preferences.application_theme
+                    } else {
+                        ApplicationAppearance::System
+                    },
+                    appearance,
+                    &orchbee_user_settings::terminal_colors::UserColorThemes::new(
+                        preferences.light_theme.to_owned(),
+                        preferences.dark_theme.to_owned(),
+                    ),
+                    preferences.custom_foreground,
+                    preferences.custom_background,
+                )
+                .expect("validated appearance preferences")
+                .map(orchbee_user_settings::terminal_colors::UserTerminalColors::rgb)
+            }
         };
         self.terminal_color_source = if colors.is_none() {
             TerminalColorSource::RetainedFrame

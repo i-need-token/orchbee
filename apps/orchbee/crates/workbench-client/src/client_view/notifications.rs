@@ -2,7 +2,9 @@
 //! the one pending outside effect. Painting, transport, and host effects live in `notifications`.
 use crate::client_view::sessions::AgentOpening;
 use crate::machine_agents::checkpoint::Target;
-use orchbee_local_runtime::{NotificationDelivery as Delivery, NotificationSettings};
+use orchbee_user_settings::notification_policy::{
+    NotificationDelivery as Delivery, NotificationSettings,
+};
 use orchbee_workbench_protocol::{
     Notification, NotificationPosition as Position, NotificationSound,
 };

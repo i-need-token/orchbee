@@ -202,7 +202,7 @@ fn long_navigator_lists_paint_only_complete_scrolled_rows_in_both_locales_and_si
     use crate::localization::Locale;
     use crate::tui_hit_map::{HitMapBuilder, HitTarget};
 
-    use orchbee_local_runtime::{KeyChord, KeySettings};
+    use orchbee_user_settings::keys::{KeyChord, KeySettings};
     use orchbee_workbench_protocol::*;
     use ratatui::{Terminal, backend::TestBackend};
     let mut source = super::super::tests::membership::snapshot(20, 1);

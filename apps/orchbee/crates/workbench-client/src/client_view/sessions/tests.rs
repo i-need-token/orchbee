@@ -83,7 +83,7 @@ fn an_agent_of_a_session_in_the_background_notifies_and_its_card_switches_there(
     use crate::localization::Locale;
     use std::time::{Duration, Instant};
 
-    let settings = orchbee_local_runtime::NotificationSettings::default();
+    let settings = orchbee_user_settings::notification_policy::NotificationSettings::default();
     let rows = |state, sequence| {
         let mut work = row("work");
         work.label = Some("Personal".to_owned());

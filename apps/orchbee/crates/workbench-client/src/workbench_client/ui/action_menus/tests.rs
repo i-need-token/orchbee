@@ -1152,7 +1152,7 @@ fn global_menu_renders_the_resolved_configured_binding_with_ascii_fallback() {
         tui_hit_map::HitTarget,
         tui_theme::GlyphSet,
     };
-    use orchbee_local_runtime::{KeyChord, KeyOverride, KeySettings, KeyTrigger};
+    use orchbee_user_settings::keys::{KeyChord, KeyOverride, KeySettings, KeyTrigger};
 
     let chord = |key: &str, ctrl| KeyChord {
         key: key.into(),

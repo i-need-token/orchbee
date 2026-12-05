@@ -186,7 +186,7 @@ fn divider_focus_loss_rolls_back_and_late_release_fences_only_its_packet() {
 
 #[test]
 fn divider_menu_chord_and_direct_binding_refuse_without_canceling_the_drag() {
-    use orchbee_local_runtime::{KeyChord, KeyOverride, KeySettings, KeyTrigger};
+    use orchbee_user_settings::keys::{KeyChord, KeyOverride, KeySettings, KeyTrigger};
 
     for binding in 0..3 {
         let (mut dispatcher, mut view, mut port) = fixture();

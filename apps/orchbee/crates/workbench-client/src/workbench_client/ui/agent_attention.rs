@@ -147,14 +147,14 @@ impl WorkbenchClientUi {
     pub(in crate::workbench_client) fn configure_agent_notifications(
         &mut self,
         revision: u64,
-        settings: &orchbee_local_runtime::NotificationSettings,
+        settings: &orchbee_user_settings::notification_policy::NotificationSettings,
     ) -> bool {
         self.notification_base = (revision, settings.clone());
         self.apply_notification_preferences()
     }
 
     pub(super) fn apply_notification_preferences(&mut self) -> bool {
-        use orchbee_local_runtime::NotificationDelivery as Delivery;
+        use orchbee_user_settings::notification_policy::NotificationDelivery as Delivery;
         use orchbee_workbench_protocol::AgentReminderMode;
         let (revision, base) = &self.notification_base;
         let mut effective = base.clone();
@@ -200,7 +200,7 @@ impl WorkbenchClientUi {
         sink_available: bool,
         session: Option<&str>,
     ) -> Option<(
-        orchbee_local_runtime::NotificationDelivery,
+        orchbee_user_settings::notification_policy::NotificationDelivery,
         orchbee_workbench_protocol::Notification,
         Option<crate::machine_agents::Target>,
         orchbee_local_runtime::NotificationEvent,
@@ -211,7 +211,7 @@ impl WorkbenchClientUi {
         let (delivery, command) = self.attention.take_notification(sink_available)?;
         debug_assert_eq!(
             command.popup,
-            delivery != orchbee_local_runtime::NotificationDelivery::Off
+            delivery != orchbee_user_settings::notification_policy::NotificationDelivery::Off
         );
         debug_assert!(command.sequence > 0);
         let placement = self

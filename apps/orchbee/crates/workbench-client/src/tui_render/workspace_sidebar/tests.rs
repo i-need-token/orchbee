@@ -136,7 +136,7 @@ fn token(name: &str) -> serde_json::Value {
 }
 fn configure(view: &mut ClientView, rows: serde_json::Value, gap: u16) {
     view.machines.configure_space_sidebar(
-        orchbee_local_runtime::SpaceSidebarSettings::from_profile(
+        orchbee_user_settings::space_sidebar::SpaceSidebarSettings::from_profile(
             &serde_json::json!({"rows":rows,"row_gap":gap}).to_string(),
         )
         .unwrap(),

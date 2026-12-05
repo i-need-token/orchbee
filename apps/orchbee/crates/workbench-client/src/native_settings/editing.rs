@@ -440,7 +440,7 @@ impl Editor {
         let State::Open(page) = &mut self.state else {
             return None;
         };
-        let changes = orchbee_local_runtime::value_changes(&page.values, &requested, &[]);
+        let changes = orchbee_user_settings::values::value_changes(&page.values, &requested, &[]);
         if changes.is_empty() {
             return None;
         }
@@ -543,7 +543,8 @@ impl Editor {
             self.redraw();
             return None;
         }
-        let changes = orchbee_local_runtime::value_changes(&page.confirmed.values, &requested, &[]);
+        let changes =
+            orchbee_user_settings::values::value_changes(&page.confirmed.values, &requested, &[]);
         let change = Change::new(
             Row::LaunchProfiles,
             changes,

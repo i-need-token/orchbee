@@ -11,7 +11,7 @@ use serde_json::json;
 
 fn enable_shared_notifications(
     ui: &mut WorkbenchClientUi,
-    settings: &orchbee_local_runtime::NotificationSettings,
+    settings: &orchbee_user_settings::notification_policy::NotificationSettings,
 ) {
     ui.apply_user_preferences(&orchbee_workbench_protocol::UserSettingsValues {
         agent_notification_mode: orchbee_workbench_protocol::AgentReminderMode::Hidden,
@@ -50,7 +50,7 @@ fn shared_never_remains_disabled_after_legacy_notification_reload() {
     use orchbee_workbench_protocol::{
         AgentReminderMode, PanelAgentState, UserSettingsValues, WorkbenchRevision,
     };
-    let settings = orchbee_local_runtime::NotificationSettings::from_profile(
+    let settings = orchbee_user_settings::notification_policy::NotificationSettings::from_profile(
         "[ui.toast]\nagent_delivery='orchbee'\ndelay_seconds=0\n[ui.sound]\nenabled=true",
     )
     .unwrap();
@@ -194,7 +194,9 @@ fn physical_seen(
 
 #[test]
 fn hidden_physical_transition_emits_after_draw_but_visible_transition_is_seen() {
-    use orchbee_local_runtime::{NotificationDelivery as Delivery, NotificationSettings};
+    use orchbee_user_settings::notification_policy::{
+        NotificationDelivery as Delivery, NotificationSettings,
+    };
     use orchbee_workbench_protocol::{NotificationSound, PanelAgentState, WorkbenchRevision};
 
     let settings =
@@ -262,7 +264,7 @@ fn hidden_physical_transition_emits_after_draw_but_visible_transition_is_seen() 
 
 #[test]
 fn unfocused_exact_visible_paint_suppresses_only_that_notification_version() {
-    use orchbee_local_runtime::NotificationSettings;
+    use orchbee_user_settings::notification_policy::NotificationSettings;
     use orchbee_workbench_protocol::{NotificationSound, PanelAgentState, WorkbenchRevision};
 
     let settings = NotificationSettings::from_profile(
@@ -313,7 +315,9 @@ fn unfocused_exact_visible_paint_suppresses_only_that_notification_version() {
 
 #[test]
 fn shared_hidden_request_uses_localized_context_and_per_agent_sound_mute_is_hard() {
-    use orchbee_local_runtime::{NotificationDelivery as Delivery, NotificationSettings};
+    use orchbee_user_settings::notification_policy::{
+        NotificationDelivery as Delivery, NotificationSettings,
+    };
     use orchbee_workbench_protocol::{NotificationSound, PanelAgentState, WorkbenchRevision};
 
     for (override_line, expected) in [("", true), ("[ui.sound.agents]\npi='off'", false)] {

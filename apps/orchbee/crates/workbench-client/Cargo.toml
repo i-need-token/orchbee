@@ -31,6 +31,8 @@ orchbee-client-server-protocol = { path = "../../../../crates/client-server-prot
 orchbee-terminal-protocol = { path = "../../../../crates/terminal-protocol" }
 orchbee-local-client-protocol = { path = "../../../../crates/local-client-protocol" }
 orchbee-workbench-protocol = { path = "../../../../crates/workbench-protocol" }
+# The settings model that the interface reads; local-runtime keeps the settings files.
+orchbee-user-settings = { path = "../../../../crates/user-settings" }
 # The platform-neutral part of the terminal interface, which the browser builds as well.
 orchbee-tui = { path = "../../../../crates/tui" }
 ratatui.workspace = true

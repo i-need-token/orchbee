@@ -10,7 +10,7 @@ use crate::agent_notifications::{
 };
 use crate::workbench_client::agent_read_port::LaneFailure;
 use orchbee_agent_observation_protocol::AgentLaunchBinding;
-use orchbee_local_runtime::{NotificationDelivery, NotificationSettings};
+use orchbee_user_settings::notification_policy::{NotificationDelivery, NotificationSettings};
 use std::rc::Rc;
 
 pub(super) struct PhysicalObserver {

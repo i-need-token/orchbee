@@ -41,7 +41,8 @@ pub(in crate::workbench_client) fn settings_snapshot(
     revision: u64,
     values: &UserSettingsValues,
 ) -> SettingsSnapshot {
-    let changes = orchbee_local_runtime::value_changes(&UserSettingsValues::default(), values, &[]);
+    let changes =
+        orchbee_user_settings::values::value_changes(&UserSettingsValues::default(), values, &[]);
     SettingsSnapshot {
         revision: WorkbenchRevision::new(revision),
         file_path: None,
@@ -234,7 +235,8 @@ pub fn a_change_made_elsewhere_shows_on_the_open_page_at_once(paint_frame: Setti
         ..UserSettingsValues::default()
     };
     assert!(ui.settings.observe_snapshot(settings_snapshot(2, &latest)));
-    let confirmed = orchbee_local_runtime::snapshot_values(&ui.take_settings_snapshot().unwrap());
+    let confirmed =
+        orchbee_user_settings::values::snapshot_values(&ui.take_settings_snapshot().unwrap());
     ui.apply_user_preferences(&confirmed);
     shell.apply_user_preferences(confirmed);
     let preview = ui.view().settings_appearance_preview().unwrap();

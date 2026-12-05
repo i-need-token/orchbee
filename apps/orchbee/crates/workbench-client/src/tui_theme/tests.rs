@@ -754,7 +754,7 @@ fn style_colors(theme: &Theme) -> Vec<(Role, Option<Color>, Option<Color>)> {
 
 #[test]
 fn explicit_sidebar_styles_preserve_absence_and_clear_false_modifiers() {
-    use orchbee_local_runtime::SidebarTokenStyle;
+    use orchbee_user_settings::sidebar_tokens::SidebarTokenStyle;
     for theme in [Theme::terminal_native(), Theme::rgb_test_dark()] {
         assert_eq!(
             theme.sidebar_token_style(
@@ -807,7 +807,7 @@ fn explicit_sidebar_styles_preserve_absence_and_clear_false_modifiers() {
 
 #[test]
 fn sidebar_navigation_pairs_text_without_recoloring_status_or_explicit_tokens() {
-    use orchbee_local_runtime::SidebarTokenStyle;
+    use orchbee_user_settings::sidebar_tokens::SidebarTokenStyle;
     for theme in [
         Theme::terminal_native(),
         Theme::rgb_test_dark(),

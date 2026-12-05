@@ -14,7 +14,8 @@ fn snapshot(revision: u64, profile: &str) -> ConfigurationSnapshot {
         keys_profile: profile.into(),
         notification_profile: "[ui.toast]\ndelivery='off'\n".into(),
         agent_sidebar_profile: r#"{"rows":null,"rows_by_agent":{},"row_gap":0}"#.into(),
-        spaces_sidebar_profile: orchbee_local_runtime::SpaceSidebarSettings::default().profile(),
+        spaces_sidebar_profile:
+            orchbee_user_settings::space_sidebar::SpaceSidebarSettings::default().profile(),
         window_title: "{hostname}: {workspace}".into(),
         worktrees_directory: None,
         new_cwd: "follow".into(),

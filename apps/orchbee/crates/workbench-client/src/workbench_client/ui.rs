@@ -1762,7 +1762,10 @@ pub(super) struct WorkbenchClientUi {
     launch_profiles: launch_profiles::Coordinator,
     preferences: orchbee_workbench_protocol::UserSettingsValues,
     completion_reminders: super::completion_reminders::State,
-    notification_base: (u64, orchbee_local_runtime::NotificationSettings),
+    notification_base: (
+        u64,
+        orchbee_user_settings::notification_policy::NotificationSettings,
+    ),
     /// Whether the `ClientView` card announces an Agent now; composition writes it from that
     /// owner's answer on every automatic-notification tick.
     notification_target: bool,
@@ -1995,7 +1998,10 @@ impl WorkbenchClientUi {
             launch_profiles: launch_profiles::Coordinator::default(),
             preferences: orchbee_workbench_protocol::UserSettingsValues::default(),
             completion_reminders: super::completion_reminders::State::default(),
-            notification_base: (0, orchbee_local_runtime::NotificationSettings::default()),
+            notification_base: (
+                0,
+                orchbee_user_settings::notification_policy::NotificationSettings::default(),
+            ),
             attention: super::agent_attention::AgentAttention::new(clock.clone()),
             reports: super::panel_reports::PanelReports::new(clock.clone()),
             graphics: super::pane_graphics::Driver::new(clock.clone()),

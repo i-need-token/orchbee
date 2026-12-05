@@ -23,7 +23,10 @@ use crate::{
         TooltipText,
     },
 };
-use orchbee_local_runtime::{SidebarTokenStyle, SpaceSidebarToken, SpaceSidebarTokenKind as Kind};
+use orchbee_user_settings::{
+    sidebar_tokens::SidebarTokenStyle,
+    space_sidebar::{SpaceSidebarToken, SpaceSidebarTokenKind as Kind},
+};
 use ratatui::style::{Modifier, Style};
 use sidebar_text::{fit, marker_cells, state_role, truncate_machine_name};
 mod agent_status;

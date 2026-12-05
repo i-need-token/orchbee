@@ -1891,6 +1891,7 @@ dependencies = [
  "orchbee-machine-protocol",
  "orchbee-terminal-protocol",
  "orchbee-tui",
+ "orchbee-user-settings",
  "orchbee-windows-console-host",
  "orchbee-workbench-protocol",
  "process-wrap",

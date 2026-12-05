@@ -4,7 +4,7 @@ use crate::{
     client_view::{ClientAction, ClientView, KeyEvent, PrefixAction},
     tui_hit_map::{FrameHitMap, HitLayer, HitTarget},
 };
-use orchbee_local_runtime::{KeyChord, KeySettings};
+use orchbee_user_settings::keys::{KeyChord, KeySettings};
 use ratatui::{Terminal, backend::TestBackend, buffer::Buffer, style::Style, text::Span};
 
 mod placement;

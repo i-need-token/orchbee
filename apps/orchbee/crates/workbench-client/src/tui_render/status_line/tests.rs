@@ -290,8 +290,8 @@ fn prefix_mode_hint_uses_the_configured_effective_binding_without_repeating_the_
     );
 }
 
-fn configured_arrow_menu() -> orchbee_local_runtime::KeySettings {
-    use orchbee_local_runtime::{KeyChord, KeyOverride, KeySettings, KeyTrigger};
+fn configured_arrow_menu() -> orchbee_user_settings::keys::KeySettings {
+    use orchbee_user_settings::keys::{KeyChord, KeyOverride, KeySettings, KeyTrigger};
 
     let chord = |key: &str, ctrl| KeyChord {
         key: key.into(),

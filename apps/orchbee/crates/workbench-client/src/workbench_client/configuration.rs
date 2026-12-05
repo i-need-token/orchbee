@@ -8,7 +8,10 @@ use crate::{
     time::Clock,
     workbench_port::{PendingReply, RecordStream, WorkbenchPort},
 };
-use orchbee_local_runtime::{KeySettings, NotificationSettings, SpaceSidebarSettings};
+use orchbee_user_settings::{
+    keys::KeySettings, notification_policy::NotificationSettings,
+    space_sidebar::SpaceSidebarSettings,
+};
 use orchbee_workbench_protocol::{
     ConfigurationAction, ConfigurationOutcome, ConfigurationRequest, ConfigurationSnapshot,
     ConfiguredCommandDescriptor, ConfiguredCommandRequest, ProtocolVersion, SessionId,

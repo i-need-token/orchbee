@@ -391,7 +391,7 @@ fn paste_lease_failure_prevents_navigator_and_refresh_admission() {
 
 #[test]
 fn remapped_direct_and_disabled_toggles_stay_beneath_local_capture() {
-    use orchbee_local_runtime::{KeyChord, KeyOverride, KeySettings, KeyTrigger};
+    use orchbee_user_settings::keys::{KeyChord, KeyOverride, KeySettings, KeyTrigger};
     let chord = |key: &str, ctrl| KeyChord {
         key: key.into(),
         ctrl,

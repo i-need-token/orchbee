@@ -3,7 +3,7 @@ use crate::client_view::{KeyCode, KeyEvent};
 use crate::terminal_copy_mode::EpisodeId;
 use crate::terminal_find::{FindControl, FindToken};
 use crate::tui_hit_map::{HitLayer, HitMapBuilder, HitTarget, InteractionAvailability};
-use orchbee_local_runtime::{KeyChord, KeyOverride, KeySettings, KeyTrigger};
+use orchbee_user_settings::keys::{KeyChord, KeyOverride, KeySettings, KeyTrigger};
 use ratatui::layout::Rect;
 use std::num::NonZeroU64;
 
