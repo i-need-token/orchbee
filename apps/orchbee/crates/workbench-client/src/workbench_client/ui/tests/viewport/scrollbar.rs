@@ -2,6 +2,7 @@
 use super::*;
 use crate::{
     localization::Locale,
+    terminal_scrollbar::ScrollbarSnapshotTestAccess,
     tui_hit_map::{HitMapBuilder, HitTarget},
     tui_render::test_capture::capture_screen,
     tui_theme::{Role, Theme},

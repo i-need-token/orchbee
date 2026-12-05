@@ -143,6 +143,10 @@ const commands = new Map([
 // Development dependencies re-enable test-support features under --all-targets, so only library
 // and binary targets with default features compile the product shape a release build sees.
 const productLint = ['clippy', '--workspace', '--locked', '--', '-D', 'warnings'];
+// Members that a browser application builds as well; see docs/RUST.md#platform-specific-code.
+// Clippy compiles their libraries for the browser target, so a native-only API fails here first.
+const browserPackages = Object.freeze(['orchbee-tui']);
+const browserTarget = 'wasm32-unknown-unknown';
 const command = commands.get(task);
 
 if (command === undefined) {
@@ -254,7 +258,10 @@ if (metadata.packages.length === 0) {
 						},
 					]),
 			...(task === 'lint'
-				? [{ name: 'cargo lint product targets', command: 'cargo', args: scoped(productLint) }]
+				? [
+						{ name: 'cargo lint product targets', command: 'cargo', args: scoped(productLint) },
+						...browserLintCommands(),
+					]
 				: []),
 			// Of the parts, the workspace part runs every documentation test.
 			...(task === 'test' &&
@@ -272,6 +279,35 @@ if (metadata.packages.length === 0) {
 		cwd: repositoryRoot,
 		verbose,
 	});
+}
+
+// The browser members in the lint's scope. With `--package`, only the selected ones.
+function browserLintCommands() {
+	const packages = browserPackages.filter(
+		(name) =>
+			(selectedPackages.length === 0 || selectedPackages.includes(name)) &&
+			metadata.packages.some(
+				(entry) => entry.name === name && metadata.workspace_members.includes(entry.id),
+			),
+	);
+	return packages.length
+		? [
+				{
+					name: `cargo lint ${browserTarget}`,
+					command: 'cargo',
+					args: [
+						'clippy',
+						...packages.flatMap((name) => ['--package', name]),
+						'--target',
+						browserTarget,
+						'--locked',
+						'--',
+						'-D',
+						'warnings',
+					],
+				},
+			]
+		: [];
 }
 
 // The local gate's tests. The terminal client's test targets start real Sessions, which several

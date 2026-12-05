@@ -228,7 +228,7 @@ fn handshake_refusals_name_the_older_side_in_both_locales() {
 #[test]
 fn a_start_notice_names_the_picker_key_by_its_effective_label() {
     use super::{AgentStartStatus, WorkbenchClientNotice};
-    use crate::terminal_events::keys::tests::host_label;
+    use crate::terminal_events::keys::host_label;
     let notice = WorkbenchClientNotice::AgentStart(AgentStartStatus::NotFound("Codex"));
     for locale in [Locale::EnUs, Locale::ZhCn] {
         let keys = crate::client_view::ClientView::new(80)

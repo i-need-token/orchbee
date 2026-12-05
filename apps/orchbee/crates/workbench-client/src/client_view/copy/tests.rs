@@ -32,7 +32,7 @@ fn every_discovered_binding_is_unique_exact_and_repeatable() {
             super::super::KeyLabelGlyphs::Unicode
         )
         .as_deref(),
-        Some(crate::terminal_events::keys::tests::host_label("Ctrl+r").as_str())
+        Some(crate::terminal_events::keys::host_label("Ctrl+r").as_str())
     );
 }
 

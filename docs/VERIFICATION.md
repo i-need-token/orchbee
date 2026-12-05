@@ -235,7 +235,8 @@ results remain unchanged.
   default-feature library and binary targets of every member. Development dependencies re-enable
   test-support features under `--all-targets`, so only the second pass compiles the product feature
   set and reports the warnings a release build would emit, such as imports that only test-support
-  code reads.
+  code reads. A third pass compiles the libraries of the
+  [members a browser also builds](RUST.md#platform-specific-code) for `wasm32-unknown-unknown`.
 - The Terminal Host Zig tests run under two deadlines, because one hung test otherwise stalls
   `pnpm verify` indefinitely. Zig's `--test-timeout 120s` bounds each unit test, reports a hung test
   by name, and continues with the next one; the slowest unit test took 18 s on a Windows

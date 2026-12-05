@@ -695,7 +695,7 @@ fn effective_create_binding_invokes_workspace_or_canonical_tab_with_guidance_onl
             assert_eq!(
                 main_text.contains(&format!(
                     "{} {label}",
-                    crate::terminal_events::keys::tests::host_label("Ctrl+a n")
+                    crate::terminal_events::keys::host_label("Ctrl+a n")
                 )),
                 canonical,
                 "{text}"
@@ -706,13 +706,13 @@ fn effective_create_binding_invokes_workspace_or_canonical_tab_with_guidance_onl
                 assert!(
                     status_text.contains(&format!(
                         "{} {label}",
-                        crate::terminal_events::keys::tests::host_label("Ctrl+a n")
+                        crate::terminal_events::keys::host_label("Ctrl+a n")
                     )),
                     "the fixed status hint still advertises the effective creation binding"
                 );
             }
             assert!(
-                !text.contains(&crate::terminal_events::keys::tests::host_label("Ctrl+b c")),
+                !text.contains(&crate::terminal_events::keys::host_label("Ctrl+b c")),
                 "{text}"
             );
             let prefix = view.decide(PrefixInput::Key(KeyEvent::press(

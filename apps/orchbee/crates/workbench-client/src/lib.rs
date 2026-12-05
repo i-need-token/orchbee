@@ -3,44 +3,43 @@
 //! communication lanes. The `orchbee` binary owns process entry, command-line grammar, and the
 //! terminal shell loop; this crate never depends on them.
 
+// The platform-neutral modules live in `orchbee-tui`; these imports keep their `crate::` paths.
+use orchbee_tui::{
+    agent_provider, agent_unread, child_drawer, client_context, host_appearance, host_graphics,
+    machine_capacity, machine_color, machine_overview, machine_refusal, sidebar_width,
+    terminal_buffer_text, terminal_events, terminal_graphics, terminal_links, terminal_live_view,
+    terminal_scrollbar, terminal_text, terminal_viewport, tui_composition, tui_presentation,
+    worktree_destination,
+};
+
 mod action_menu;
 mod action_projection;
 mod agent_board;
 mod agent_notifications;
-mod agent_provider;
 mod agent_runtime;
 mod agent_start;
-mod agent_unread;
 mod background_thread;
-mod child_drawer;
 mod client_actions;
-mod client_context;
 mod client_view;
 mod desktop_machines;
 mod environment_marker;
 mod exchange_values;
-mod host_appearance;
 mod host_capabilities;
-mod host_graphics;
 mod independent_popup;
 mod local_activation;
 mod local_client;
 mod localization;
 mod machine_add;
 mod machine_agents;
-mod machine_capacity;
 mod machine_change;
-mod machine_color;
 mod machine_credentials;
 mod machine_discovery;
 mod machine_lent;
 mod machine_login;
 mod machine_marks;
 mod machine_observation;
-mod machine_overview;
 mod machine_picker;
 mod machine_question;
-mod machine_refusal;
 mod machine_retry;
 mod machine_settings;
 mod machine_settings_exchange;
@@ -54,41 +53,30 @@ mod notifications;
 mod pane_canvas;
 mod release_update;
 mod session_capabilities;
-mod sidebar_width;
 mod startup_directory;
 mod startup_preference;
 mod startup_status;
-mod terminal_buffer_text;
 mod terminal_content;
 mod terminal_copy;
 mod terminal_copy_mode;
 mod terminal_copy_query;
 mod terminal_device;
-mod terminal_events;
 mod terminal_find;
 mod terminal_grapheme_admission;
-mod terminal_graphics;
 mod terminal_host_appearance;
 mod terminal_input;
 mod terminal_lifecycle;
 mod terminal_link_activation;
-mod terminal_links;
-mod terminal_live_view;
 mod terminal_pointer_admission;
 mod terminal_projection;
-mod terminal_scrollbar;
-mod terminal_text;
 mod terminal_title;
-mod terminal_viewport;
 mod termination_signal;
 mod transient_notice;
 mod tui_capabilities;
-mod tui_composition;
 mod tui_graphics;
 mod tui_hit_map;
 mod tui_layout;
 mod tui_pointer;
-mod tui_presentation;
 mod tui_render;
 mod tui_theme;
 mod ui_wakeup;
@@ -99,7 +87,6 @@ mod windows_signal;
 mod workbench_client;
 mod workbench_projection;
 mod workbench_state;
-mod worktree_destination;
 
 /// The surface the `orchbee` application consumes, grouped by the top-level module that owns each
 /// item. A nested module appears only where an owner's children export the same names. Every
@@ -597,15 +584,11 @@ pub mod test_support {
 
     pub mod terminal_events {
         pub use crate::terminal_events::DecodedItemTestAccess;
-
-        pub mod keys {
-            pub use crate::terminal_events::keys::KeyEventTestAccess;
-        }
     }
 
     pub mod terminal_graphics {
         pub use crate::terminal_graphics::{
-            Facts, FactsTestAccess, Probe, ProbeTestAccess, Query, QueryFixture, Reply,
+            Facts, FactsTestAccess, Probe, Query, QueryFixture, Reply,
         };
     }
 
@@ -675,7 +658,7 @@ pub mod test_support {
         pub use crate::tui_layout::{
             DividerDragTestAccess, DividerSource, DividerSourceFixture, DrawnDivider,
             DrawnDividerFixture, DrawnDividerTestAccess, DrawnSidebarWidthTestAccess,
-            ShellAreasTestAccess, SidebarAreaTestAccess, SidebarWidth, SidebarWidthTestAccess,
+            ShellAreasTestAccess, SidebarAreaTestAccess, SidebarWidth,
         };
     }
 

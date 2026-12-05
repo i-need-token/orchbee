@@ -822,9 +822,10 @@ fn renders_visible_prefix_mode() {
     let mut view = ClientView::new(120);
     commit(&mut view, ctrl_b());
     let prefix_mode = rendered_text(120, 32, &view, Locale::ZhCn);
-    assert!(without_cell_padding(&prefix_mode).contains(
-        &crate::terminal_events::keys::tests::host_label("前缀Ctrl+b")
-    ));
+    assert!(
+        without_cell_padding(&prefix_mode)
+            .contains(&crate::terminal_events::keys::host_label("前缀Ctrl+b"))
+    );
 }
 
 #[test]
@@ -870,22 +871,14 @@ fn overlays_never_cover_the_status_row() {
 fn degrades_to_minimal_chrome_below_sixty_columns_or_twelve_rows() {
     let view = ClientView::new(50);
     let rendered = rendered_text(50, 10, &view, Locale::EnUs);
-    assert!(
-        !rendered.contains(&crate::terminal_events::keys::tests::host_label(
-            "Ctrl+b q · exit"
-        ))
-    );
+    assert!(!rendered.contains(&crate::terminal_events::keys::host_label("Ctrl+b q · exit")));
     assert!(!rendered.contains("ORCHBEE"));
     assert!(!rendered.contains("WORKBENCH · "));
 
     // Width alone qualifies as Full; height forces Minimal.
     let view = ClientView::new(120);
     let short = rendered_text(120, 10, &view, Locale::EnUs);
-    assert!(
-        !short.contains(&crate::terminal_events::keys::tests::host_label(
-            "Ctrl+b q · exit"
-        ))
-    );
+    assert!(!short.contains(&crate::terminal_events::keys::host_label("Ctrl+b q · exit")));
     assert!(!short.contains("ORCHBEE"));
 }
 
@@ -1056,7 +1049,7 @@ fn zoom_context_and_restore_hint_are_projected_separately_in_both_locales() {
         let context = copy.zoomed;
         let hint = format!(
             "{} {}",
-            crate::terminal_events::keys::tests::host_label("Ctrl+b z"),
+            crate::terminal_events::keys::host_label("Ctrl+b z"),
             copy.zoom_restore
         );
         let mut terminal = infallible(Terminal::new(TestBackend::new(120, 1)));

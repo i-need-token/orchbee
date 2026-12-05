@@ -1,6 +1,6 @@
 //! Full pointer traces distinguish scrollbar chrome from pane-owned input.
 use super::*;
-use crate::terminal_scrollbar::ScrollbarSnapshot;
+use crate::terminal_scrollbar::{ScrollbarSnapshot, ScrollbarSnapshotTestAccess};
 use orchbee_terminal_protocol::{AttachmentId, HostEpoch};
 use std::num::NonZeroU64;
 
@@ -191,7 +191,7 @@ fn scrollbar_pending_window_keeps_capture_but_changed_generation_cancels() {
     let mut changed = original;
     for region in &mut changed.regions {
         if let HitTarget::Scrollbar { source, .. } = &mut region.target {
-            source.generation = NonZeroU64::new(2).unwrap();
+            source.set_generation(NonZeroU64::new(2).unwrap());
         }
     }
     pointer.publish(changed);
@@ -221,9 +221,9 @@ fn scrollbar_chrome_never_forwards_any_mouse_tracking_mode_and_range_growth_canc
         for region in &mut map.regions {
             if let HitTarget::Scrollbar { source, .. } = &mut region.target {
                 *source = ScrollbarSnapshot::new(
-                    source.attachment,
-                    source.epoch,
-                    source.generation,
+                    source.attachment(),
+                    source.epoch(),
+                    source.generation(),
                     (80, 10),
                     10,
                     150,

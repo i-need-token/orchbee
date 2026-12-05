@@ -986,7 +986,7 @@ fn wide_english_row_keeps_the_full_label_and_effective_chord_in_separate_slots()
         .unwrap();
     assert_eq!(
         chord,
-        crate::terminal_events::keys::tests::host_label("Ctrl+b Shift+M")
+        crate::terminal_events::keys::host_label("Ctrl+b Shift+M")
     );
     let (buffer, map, token) = render_machines_row(width, height, &client, Locale::EnUs, &theme);
 
@@ -1025,8 +1025,7 @@ fn wide_english_row_keeps_the_full_label_and_effective_chord_in_separate_slots()
 
 #[test]
 fn compact_chinese_row_truncates_only_the_label_and_keeps_a_custom_chord_whole() {
-    let chord =
-        crate::terminal_events::keys::tests::host_label("Ctrl+Alt+Shift+Super+PageDown Shift+M");
+    let chord = crate::terminal_events::keys::host_label("Ctrl+Alt+Shift+Super+PageDown Shift+M");
     // Apple glyphs spell this chord in 15 cells instead of 37; the overlay keeps 9 cells beside
     // it either way, too few for the whole Chinese label, so only the label truncates.
     let width = 9 + u16::try_from(display_width(&chord)).unwrap();
@@ -1051,8 +1050,7 @@ fn compact_chinese_row_truncates_only_the_label_and_keeps_a_custom_chord_whole()
 
 #[test]
 fn minimal_row_omits_an_unfit_chord_as_one_unit_without_shrinking_its_hit_geometry() {
-    let chord =
-        crate::terminal_events::keys::tests::host_label("Ctrl+Alt+Shift+Super+PageDown Shift+M");
+    let chord = crate::terminal_events::keys::host_label("Ctrl+Alt+Shift+Super+PageDown Shift+M");
     // The minimum overlay width when the chord cannot fit there; the shorter Apple spelling would
     // fit, so that host narrows until the frame edges, the padding cell and the binding gap leave
     // no room for the chord beside even an empty label.

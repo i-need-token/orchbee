@@ -21,7 +21,6 @@ use orchbee_workbench_client::test_support::machine_picker::Mode;
 use orchbee_workbench_client::test_support::machine_picker::PickerAction;
 use orchbee_workbench_client::test_support::machine_picker::PickerSourceTestAccess;
 use orchbee_workbench_client::test_support::machine_picker::PickerTestAccess;
-use orchbee_workbench_client::test_support::terminal_events::keys::KeyEventTestAccess;
 use orchbee_workbench_client::test_support::tui_theme::GlyphSetTestAccess;
 use orchbee_workbench_client::test_support::tui_theme::ThemeTestAccess;
 use orchbee_workbench_client::test_support::workbench_client::ClientMemberTargetFixture;

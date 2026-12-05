@@ -4,7 +4,7 @@ use super::super::{
     CommandMailbox, ControllerMode, Geometry, ViewportOutcome, ViewportStep, WorkbenchClientUi,
 };
 use super::*;
-use crate::terminal_viewport::ViewportWindow;
+use crate::terminal_viewport::{ReadingPositionTestAccess, ViewportWindow};
 use crate::workbench_client::{
     mailbox::QueuedCommand,
     ui::{
@@ -253,7 +253,7 @@ fn clipped_read_only_tab_roundtrip_restores_only_with_unchanged_physical_height(
                 .unwrap()
                 .reading_position()
                 .unwrap();
-            assert_eq!(restored.start_row, saved.start_row);
+            assert_eq!(restored.start_row(), saved.start_row());
             assert_eq!(restored.viewport_rows, saved.viewport_rows);
             assert_eq!(restored.generation, saved.generation);
             assert_eq!(restored.columns, saved.columns);
@@ -281,7 +281,7 @@ fn tab_projection_replacement_restores_only_after_enter_facts_and_content_valida
         .unwrap()
         .reading_position()
         .unwrap();
-    assert_eq!(saved.start_row, 100);
+    assert_eq!(saved.start_row(), 100);
     ui.clear_projections();
     let key = install_projection(&mut ui, Some((400, false, 24)), 0);
     let focus = ui.state.as_ref().unwrap().focus_pane_ref();

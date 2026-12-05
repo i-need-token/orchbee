@@ -70,7 +70,7 @@ fn native_reload_keeps_shared_appearance_while_updating_hints_and_sidebars() {
             crate::client_view::PrefixAction::Client(ClientAction::OpenSettings),
             crate::client_view::KeyLabelGlyphs::Unicode,
         ),
-        [crate::terminal_events::keys::tests::host_label("Ctrl+a F6")],
+        [crate::terminal_events::keys::host_label("Ctrl+a F6")],
         "discovery uses the effective configured action"
     );
 }

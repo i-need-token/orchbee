@@ -27,6 +27,7 @@ members = [
 	"crates/machine-protocol",
 	"crates/release-records",
 	"crates/terminal-protocol",
+	"crates/tui",
 	"crates/windows-console-host",
 	"crates/workbench-protocol",
 ]

@@ -127,14 +127,14 @@ fn poll_failure_retirement_during_geometry_requests_one_redraw() -> TestResult {
                 "{after}"
             );
             assert!(
-                after.contains(&crate::terminal_events::keys::tests::host_label(
+                after.contains(&crate::terminal_events::keys::host_label(
                     "Esc / Ctrl+b w return  │  Enter open"
                 )),
                 "{after}"
             );
         } else {
             assert!(
-                after.contains(&crate::terminal_events::keys::tests::host_label(
+                after.contains(&crate::terminal_events::keys::host_label(
                     "Ctrl+b q / Ctrl+b d exit"
                 )),
                 "{after}"

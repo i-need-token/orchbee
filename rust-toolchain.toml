@@ -2,3 +2,5 @@
 channel = "1.97.0"
 profile = "minimal"
 components = ["clippy", "rustfmt"]
+# The browser build of `orchbee-tui`; docs/RUST.md#platform-specific-code.
+targets = ["wasm32-unknown-unknown"]

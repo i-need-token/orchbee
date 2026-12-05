@@ -1,0 +1,27 @@
+[package]
+name = "orchbee-tui"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+# Exposes the fixtures that the Workbench Client's tests build on.
+test-support = []
+
+[dependencies]
+orchbee-agent-integration = { path = "../agent-integration" }
+orchbee-agent-observation-protocol = { path = "../agent-observation-protocol" }
+# The machine color presets behind each saved machine's color.
+orchbee-color-themes = { path = "../color-themes" }
+orchbee-client-server-protocol = { path = "../client-server-protocol" }
+# The `machine-hub` records the TUI's machine views exchange with the hub.
+orchbee-machine-protocol = { path = "../machine-protocol" }
+orchbee-terminal-protocol = { path = "../terminal-protocol" }
+orchbee-workbench-protocol = { path = "../workbench-protocol" }
+ratatui.workspace = true
+serde.workspace = true
+unicode-segmentation.workspace = true
+
+[lints]
+workspace = true

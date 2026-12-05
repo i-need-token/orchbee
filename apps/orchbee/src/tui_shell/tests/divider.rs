@@ -9,7 +9,6 @@ use crate::{
 use orchbee_workbench_client::test_support::localization::LocaleTestAccess;
 use orchbee_workbench_client::test_support::machine_picker::PickerSourceTestAccess;
 use orchbee_workbench_client::test_support::machine_picker::PickerTestAccess;
-use orchbee_workbench_client::test_support::terminal_graphics::ProbeTestAccess;
 use orchbee_workbench_client::test_support::tui_graphics::SurfaceTestAccess;
 use orchbee_workbench_client::test_support::tui_layout::DividerDragTestAccess;
 use orchbee_workbench_client::test_support::tui_layout::DividerSource;
@@ -18,7 +17,6 @@ use orchbee_workbench_client::test_support::tui_layout::DrawnDivider;
 use orchbee_workbench_client::test_support::tui_layout::DrawnDividerFixture;
 use orchbee_workbench_client::test_support::tui_layout::DrawnDividerTestAccess;
 use orchbee_workbench_client::test_support::tui_layout::DrawnSidebarWidthTestAccess;
-use orchbee_workbench_client::test_support::tui_layout::SidebarWidthTestAccess;
 use orchbee_workbench_client::test_support::tui_pointer::HitLayer;
 use orchbee_workbench_client::test_support::tui_pointer::HitMapBuilderTestAccess;
 use orchbee_workbench_client::test_support::tui_pointer::HitTarget;

@@ -283,8 +283,8 @@ fn configured_agent_ordinal_uses_binding_digit_and_lists_actual_keys() {
         ]
     );
     let numbered_agents = key_labels(&view, crate::client_view::PrefixAction::SelectAgentDigit);
-    assert!(numbered_agents.contains(&crate::terminal_events::keys::tests::host_label("Alt+1")));
-    assert!(numbered_agents.contains(&crate::terminal_events::keys::tests::host_label("Alt+9")));
+    assert!(numbered_agents.contains(&crate::terminal_events::keys::host_label("Alt+1")));
+    assert!(numbered_agents.contains(&crate::terminal_events::keys::host_label("Alt+9")));
     view.machines
         .key(KeyEvent::press(KeyCode::Esc, Modifiers::NONE));
     let shifted = KeySettings::from_profile("[keys]\nfocus_agent='alt+shift+3'").unwrap();
@@ -508,7 +508,7 @@ fn configured_discovery_and_snapshot_follow_the_dispatch_registry() {
         let text = bound.text();
         assert!(
             text.prefix_active
-                .ends_with(&crate::terminal_events::keys::tests::host_label("Ctrl+a"))
+                .ends_with(&crate::terminal_events::keys::host_label("Ctrl+a"))
         );
         let menu = key_labels(
             &view,
@@ -590,7 +590,7 @@ fn configured_indexed_direct_keys_keep_modifiers_and_all_discovery_chords() {
     let indexed_tabs = key_labels(&view, crate::client_view::PrefixAction::SelectTabDigit);
     for digit in 1..=9 {
         assert!(
-            indexed_tabs.contains(&crate::terminal_events::keys::tests::host_label(&format!(
+            indexed_tabs.contains(&crate::terminal_events::keys::host_label(&format!(
                 "Alt+{digit}"
             )))
         );
@@ -613,7 +613,7 @@ fn configured_indexed_direct_keys_keep_modifiers_and_all_discovery_chords() {
             &view,
             crate::client_view::PrefixAction::Client(ClientAction::SelectPreviousTab)
         )
-        .contains(&crate::terminal_events::keys::tests::host_label("Ctrl+b p"))
+        .contains(&crate::terminal_events::keys::host_label("Ctrl+b p"))
     );
 }
 
@@ -671,6 +671,6 @@ fn configured_direct_resize_uses_registry_and_never_forwards_the_chord() {
             direction: crate::client_view::PanelDirection::Left,
         }),
     );
-    assert!(resize.contains(&crate::terminal_events::keys::tests::host_label("Ctrl+")));
+    assert!(resize.contains(&crate::terminal_events::keys::host_label("Ctrl+")));
     assert!(resize.contains("Left") || resize.contains("←"));
 }

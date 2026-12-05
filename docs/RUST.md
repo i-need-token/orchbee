@@ -174,6 +174,11 @@ the record rule.
 - Tests carry the same predicate as the behavior they exercise. Platform behavior is proven on a
   native runner for that platform according to [Testing](TESTING.md#native-application-tests);
   compiling the gated code elsewhere is not evidence.
+- A member that a browser application also builds compiles for `wasm32-unknown-unknown`, where
+  there are no files, processes, sockets, or threads, and `Instant::now` panics. It performs no I/O
+  and reads no clock or environment; its caller passes every time and host fact in. The Rust runner
+  lists these members, and its lint task runs Clippy on them for that target, which the root
+  `rust-toolchain.toml` installs.
 
 ## Documentation comments
 
@@ -471,7 +476,8 @@ minimal, and release configurations and the compilation and native runtime evide
 A workspace build's unified dependency features do not prove that an independently shipped package
 builds with its own declared configuration. The second lint pass compiles library and binary
 targets with default features because development dependencies re-enable test-support features
-under `--all-targets`.
+under `--all-targets`. A third pass compiles the libraries of the
+[browser members](#platform-specific-code) for `wasm32-unknown-unknown`.
 
 Focused iteration may use a package-selected Cargo command, but completion uses the root gate.
 Release automation builds an exact package and binary with the pinned toolchain, `--locked`, and

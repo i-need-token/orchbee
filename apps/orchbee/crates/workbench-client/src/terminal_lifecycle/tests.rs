@@ -966,10 +966,10 @@ fn notification_terminal_writer_is_fenced_after_restoration() -> io::Result<()> 
 #[test]
 fn graphics_queries_use_the_lifecycle_writer_and_cannot_write_after_restoration_or_fencing() {
     use crossterm::Command;
-    let query = crate::terminal_graphics::Query {
+    let query = crate::terminal_graphics::Query::from(crate::terminal_graphics::QueryFixture {
         cell: true,
         image_id: Some(31),
-    };
+    });
     let mut bytes = String::new();
     super::GraphicsQuery(query).write_ansi(&mut bytes).unwrap();
     assert_eq!(

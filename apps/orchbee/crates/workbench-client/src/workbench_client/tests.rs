@@ -203,7 +203,7 @@ fn assert_ready_prefix_client(
 
     // Beside the sidebar the chip keeps the leading hints; later ones drop whole.
     for hint in [
-        crate::terminal_events::keys::tests::host_label("PREFIX Ctrl+b").as_str(),
+        crate::terminal_events::keys::host_label("PREFIX Ctrl+b").as_str(),
         "Esc cancel",
         "Tab sidebar",
     ] {
@@ -1687,7 +1687,7 @@ fn workspace_geometry_changes_require_a_separate_controller_grant() -> TestResul
             "{navigator}"
         );
         assert!(
-            navigator.contains(&crate::terminal_events::keys::tests::host_label(
+            navigator.contains(&crate::terminal_events::keys::host_label(
                 "Esc / Ctrl+b w return  │  Enter open"
             )),
             "{navigator}"

@@ -737,17 +737,6 @@ impl DividerDragTestAccess for DividerDrag {
     }
 }
 
-/// Crate-internal `SidebarWidth` operations the application's tests drive.
-#[cfg(any(test, feature = "test-support"))]
-pub trait SidebarWidthTestAccess: Sized {
-    const DEFAULT: Self;
-}
-
-#[cfg(any(test, feature = "test-support"))]
-impl SidebarWidthTestAccess for SidebarWidth {
-    const DEFAULT: Self = SidebarWidth::DEFAULT;
-}
-
 /// Crate-internal `DrawnSidebarWidth` operations the application's tests drive.
 #[cfg(any(test, feature = "test-support"))]
 pub trait DrawnSidebarWidthTestAccess {

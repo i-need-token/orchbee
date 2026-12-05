@@ -51,7 +51,7 @@ fn workspace_and_tab_creation_hints_retain_the_same_effective_action_binding_and
         assert_eq!(workspace.key, tab.key);
         assert_eq!(
             workspace.key,
-            crate::terminal_events::keys::tests::host_label("Ctrl+a c")
+            crate::terminal_events::keys::host_label("Ctrl+a c")
         );
         assert_eq!(workspace.label, locale.status().create_workspace);
         assert_eq!(tab.label, locale.status().create_tab);
@@ -279,13 +279,13 @@ fn prefix_mode_hint_uses_the_configured_effective_binding_without_repeating_the_
     let (terminal, _) = paint(&view, 120, facts("Ready"), &theme);
     let text = row(&terminal, 120);
     assert!(
-        text.contains(&crate::terminal_events::keys::tests::host_label(
+        text.contains(&crate::terminal_events::keys::host_label(
             "PREFIX Ctrl+a · Esc cancel · Tab sidebar · ← actions"
         )),
         "{text}"
     );
     assert!(
-        !text.contains(&crate::terminal_events::keys::tests::host_label("Ctrl+a ←")),
+        !text.contains(&crate::terminal_events::keys::host_label("Ctrl+a ←")),
         "{text}"
     );
 }

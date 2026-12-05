@@ -33,8 +33,9 @@ the application does not name keep crate or narrower visibility.
 ## Dependency direction
 
 The application depends on this crate; this crate never depends on the application target. It
-depends on the sibling [local client](../local-client/README.md) for Client Connection transport
-and on shared protocol and runtime crates under [`crates/`](../../../../crates). When runtime
+depends on the sibling [local client](../local-client/README.md) for Client Connection transport,
+on [`orchbee-tui`](../../../../crates/tui/README.md) for the platform-neutral part of the terminal
+interface, and on shared protocol and runtime crates under [`crates/`](../../../../crates). When runtime
 behavior needs an entry-layer value, such as an exit mapping or a shell painter, the application
 passes it in.
 
@@ -96,7 +97,7 @@ import the trait from the facade. Tests build values whose fields stay crate-int
 `<Type>Fixture` structs through `From`.
 
 Only the application's development dependency enables the feature, together with
-`orchbee-local-client/test-support`. Release builds and the production boundary never include it,
+`orchbee-local-client/test-support` and `orchbee-tui/test-support`. Release builds and the production boundary never include it,
 and application code consumes only the production boundary.
 
 ## Benchmarks

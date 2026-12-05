@@ -579,7 +579,7 @@ fn ended_single_terminal_names_its_exit_in_the_floating_chip_beside_its_fix() {
                         let compact = named(&locale.terminal_end_compact(end));
                         let fix = format!(
                             "{} {}",
-                            crate::terminal_events::keys::tests::host_label("Ctrl+b c"),
+                            crate::terminal_events::keys::host_label("Ctrl+b c"),
                             locale.status().create_tab
                         );
                         let buffer = terminal.backend().buffer();

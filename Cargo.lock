@@ -1827,6 +1827,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "orchbee-tui"
+version = "0.1.0"
+dependencies = [
+ "orchbee-agent-integration",
+ "orchbee-agent-observation-protocol",
+ "orchbee-client-server-protocol",
+ "orchbee-color-themes",
+ "orchbee-machine-protocol",
+ "orchbee-terminal-protocol",
+ "orchbee-workbench-protocol",
+ "ratatui",
+ "serde",
+ "unicode-segmentation",
+]
+
+[[package]]
 name = "orchbee-windows-console-host"
 version = "0.1.0"
 dependencies = [
@@ -1860,6 +1876,7 @@ dependencies = [
  "orchbee-machine-hub-client",
  "orchbee-machine-protocol",
  "orchbee-terminal-protocol",
+ "orchbee-tui",
  "orchbee-windows-console-host",
  "orchbee-workbench-protocol",
  "process-wrap",
