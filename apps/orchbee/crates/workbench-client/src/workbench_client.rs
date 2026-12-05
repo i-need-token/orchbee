@@ -11,6 +11,7 @@ mod command_notice;
 mod completion_reminders;
 mod copy_episode;
 mod diagnostic_events;
+mod diagnostics_port;
 mod host_facts;
 pub(crate) mod input;
 pub use input::InputAction;
@@ -401,6 +402,7 @@ impl WorkbenchClient {
             crate::tui_capabilities::Capabilities::for_host(),
         );
         native.set_clipboard(Box::new(terminal_clipboard::Writer::new()));
+        native.set_diagnostics(Box::new(diagnostic_events::Log));
         native.set_host_facts(host_facts());
         crate::native_settings::detect_installed_shells(orchbee_local_runtime::installed_shells);
         // Every feature uses a logical scope on this carrier. An ambiguous Agent read

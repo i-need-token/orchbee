@@ -6,7 +6,7 @@
 //! stops, with the refused record's class in the log. The Session and connection stay.
 use super::{CausalSettlement, ClientProjectionStatus, PendingDraw, WorkbenchClientUi};
 use crate::terminal_projection::{ProjectionRejection, RejectedRecord};
-use crate::workbench_client::diagnostic_events::{self, RecordContainment};
+use crate::workbench_client::diagnostics_port::RecordContainment;
 use crate::workbench_client::mailbox::PollKey;
 use crate::workbench_state::CarrierFailure;
 use orchbee_terminal_protocol::decode_transport_envelope;
@@ -55,11 +55,13 @@ impl WorkbenchClientUi {
         let rejected = projection.value.resync_after_rejection(record);
         let settlement = match rejected {
             RejectedRecord::Effect => {
-                diagnostic_events::record_contained(
-                    class.operation,
-                    class.stage,
-                    RecordContainment::Dropped,
-                );
+                if let Some(diagnostics) = &self.diagnostics {
+                    diagnostics.record_contained(
+                        class.operation,
+                        class.stage,
+                        RecordContainment::Dropped,
+                    );
+                }
                 CausalSettlement::NoFeedback
             }
             RejectedRecord::Unreadable => {
@@ -83,11 +85,13 @@ impl WorkbenchClientUi {
                     self.retire(CarrierFailure::Protocol);
                     return true;
                 }
-                diagnostic_events::record_contained(
-                    class.operation,
-                    class.stage,
-                    RecordContainment::Resynced,
-                );
+                if let Some(diagnostics) = &self.diagnostics {
+                    diagnostics.record_contained(
+                        class.operation,
+                        class.stage,
+                        RecordContainment::Resynced,
+                    );
+                }
                 match rejected {
                     RejectedRecord::Frame(feedback) => CausalSettlement::Feedback(feedback),
                     _ => CausalSettlement::NoFeedback,
@@ -115,11 +119,9 @@ impl WorkbenchClientUi {
             state.invalidate_projection_frame(&key);
             self.retained_frames.invalidate(state, key.pane().panel());
         }
-        diagnostic_events::record_contained(
-            class.operation,
-            class.stage,
-            RecordContainment::Stopped,
-        );
+        if let Some(diagnostics) = &self.diagnostics {
+            diagnostics.record_contained(class.operation, class.stage, RecordContainment::Stopped);
+        }
     }
 
     /// Whether this pane stopped on refused records and takes no further polls.

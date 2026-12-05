@@ -4,6 +4,7 @@
 //! interrupted and the source location that closed the mailbox, by directory, file stem and line; a
 //! contained fault names the command and the answer, and a contained record its family, validation
 //! stage and containment. None holds terminal content, input or paths.
+use super::diagnostics_port::{Diagnostics, RecordContainment};
 use super::mailbox::ClosedSite;
 use crate::workbench_state::CarrierFailure;
 use orchbee_client_server_protocol::{
@@ -13,6 +14,24 @@ use orchbee_client_server_protocol::{
 use orchbee_local_runtime::{LogLevel, LogValue, log_event};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
+
+/// The diagnostic log of this process, where the UI's records go.
+pub(super) struct Log;
+
+impl Diagnostics for Log {
+    fn record_contained(
+        &self,
+        operation: &'static str,
+        stage: &'static str,
+        containment: RecordContainment,
+    ) {
+        record_contained(operation, stage, containment);
+    }
+
+    fn connection_retired(&self, failure: CarrierFailure, site: ClosedSite) {
+        connection_retired(failure, site);
+    }
+}
 
 /// A command whose fault the Client contained to one Panel.
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -74,35 +93,10 @@ fn record(command: ContainedCommand, answer: &'static str) {
     );
 }
 
-/// What the Client did with one projection record it refused.
-#[derive(Clone, Copy, Eq, PartialEq)]
-pub(super) enum RecordContainment {
-    /// The record was dropped alone; a program effect never touches the frame.
-    Dropped,
-    /// The record was dropped and the Panel's frame invalidated until a snapshot replaces it.
-    Resynced,
-    /// The Panel alone stopped updating: past its resync bound, or on a record it could not read.
-    Stopped,
-}
-
-impl RecordContainment {
-    const fn token(self) -> &'static str {
-        match self {
-            Self::Dropped => "dropped",
-            Self::Resynced => "resynced",
-            Self::Stopped => "stopped",
-        }
-    }
-}
-
 /// Records the class of a projection record the Client refused (the record family and the
 /// validation stage) and how it contained the refusal to the Panel. A stop always writes, so every
 /// stopped Panel's class stays in the log; drops and resyncs share the once-a-minute bound per stage.
-pub(super) fn record_contained(
-    operation: &'static str,
-    stage: &'static str,
-    containment: RecordContainment,
-) {
+fn record_contained(operation: &'static str, stage: &'static str, containment: RecordContainment) {
     let suppressed = if containment == RecordContainment::Stopped {
         0
     } else {
@@ -220,7 +214,7 @@ fn admit_once_a_minute(command: ContainedCommand, answer: &'static str) -> Optio
 /// Records the failure that retired the connection, the command the worker held then, and where
 /// the mailbox closed: the mailbox check that hit the failure, or the Client step that decided it. A
 /// process exit's close writes nothing.
-pub(super) fn connection_retired(failure: CarrierFailure, site: ClosedSite) {
+fn connection_retired(failure: CarrierFailure, site: ClosedSite) {
     let Some(failure) = failure_token(failure) else {
         return;
     };

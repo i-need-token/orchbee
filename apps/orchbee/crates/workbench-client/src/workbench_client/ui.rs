@@ -1839,6 +1839,7 @@ pub(super) struct WorkbenchClientUi {
     effects: super::terminal_effects::Queue,
     terminal_effect: Option<super::terminal_effects::Job>,
     clipboard: Option<Box<dyn super::clipboard_port::ClipboardWriter>>,
+    diagnostics: Option<Box<dyn super::diagnostics_port::Diagnostics>>,
     host: super::host_facts::HostFacts,
     pending_draws: Vec<PendingDraw>,
     poll_cursor: usize,
@@ -1936,6 +1937,13 @@ impl WorkbenchClientUi {
         writer: Box<dyn super::clipboard_port::ClipboardWriter>,
     ) {
         self.clipboard = Some(writer);
+    }
+    /// Installs the diagnostic log the UI writes its records to; without one, it records nothing.
+    pub(super) fn set_diagnostics(
+        &mut self,
+        diagnostics: Box<dyn super::diagnostics_port::Diagnostics>,
+    ) {
+        self.diagnostics = Some(diagnostics);
     }
     /// Installs what the UI reads about its host; until then it reads a host that reports none.
     pub(super) fn set_host_facts(&mut self, facts: super::host_facts::HostFacts) {
@@ -2036,6 +2044,7 @@ impl WorkbenchClientUi {
             effects: super::terminal_effects::Queue::default(),
             terminal_effect: None,
             clipboard: None,
+            diagnostics: None,
             host: super::host_facts::HostFacts::default(),
 
             pending_draws: Vec::new(),
@@ -5647,7 +5656,9 @@ impl WorkbenchClientUi {
         });
         if self.retirement_failure.is_none() {
             self.retirement_failure = Some(failure);
-            super::diagnostic_events::connection_retired(failure, site);
+            if let Some(diagnostics) = &self.diagnostics {
+                diagnostics.connection_retired(failure, site);
+            }
         }
         self.clear_projections();
     }
