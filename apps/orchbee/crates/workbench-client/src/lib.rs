@@ -574,8 +574,7 @@ pub mod test_support {
 
     pub mod machine_picker {
         pub use crate::machine_picker::{
-            Control, DrawnPickerTargetTestAccess, Mode, PickerAction, PickerSourceTestAccess,
-            PickerTestAccess, Selection, SidebarTarget,
+            PickerAction, PickerSourceTestAccess, PickerTestAccess, Selection, SidebarTarget,
         };
     }
 
@@ -701,8 +700,8 @@ pub mod test_support {
             native_workbench_client, spin, spin_with_draw,
         };
         pub use crate::workbench_client::{
-            CaptureContext, ClientMemberTargetFixture, CloseConfirmationToken, InputAction,
-            PaneGraphicsCanvas, WorkbenchClientViewTestAccess, WorkspaceCloseToken,
+            CaptureContext, CloseConfirmationToken, InputAction, PaneGraphicsCanvas,
+            WorkbenchClientViewTestAccess, WorkspaceCloseToken,
         };
 
         pub mod input {

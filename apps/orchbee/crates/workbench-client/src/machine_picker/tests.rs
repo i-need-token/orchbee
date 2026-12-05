@@ -1,4 +1,5 @@
 use super::*;
+use crate::localization::Locale;
 use crate::machines::Draft;
 use crate::tui_hit_map::{FrameHitMap, HitMapBuilder, HitTarget};
 use crate::tui_theme::Theme;
@@ -17,8 +18,6 @@ struct Paint {
     text: String,
     rows: Vec<String>,
     hits: FrameHitMap,
-    /// The real terminal cursor, when a query editor owns it.
-    cursor: Option<ratatui::layout::Position>,
     width: u16,
     height: u16,
 }
@@ -84,15 +83,10 @@ fn paint(picker: &Picker, locale: Locale, width: u16, height: u16) -> Paint {
         })
         .collect::<Vec<_>>();
     let text = rows.concat();
-    let cursor = terminal
-        .backend()
-        .cursor_visible()
-        .then(|| ratatui::backend::Backend::get_cursor_position(terminal.backend_mut()).unwrap());
     Paint {
         text,
         rows,
         hits: hits.finish(),
-        cursor,
         width,
         height,
     }
@@ -180,7 +174,7 @@ fn picker_wheel_moves_only_the_viewport_and_enter_waits_for_a_painted_selection(
 }
 
 #[test]
-fn picker_categories_query_controls_and_close_are_visible_mouse_paths() {
+fn picker_close_is_a_visible_mouse_path() {
     for locale in [Locale::EnUs, Locale::ZhCn] {
         for (width, height) in [(38, 14), (80, 24), (120, 40)] {
             let mut picker = Picker {
@@ -189,54 +183,10 @@ fn picker_categories_query_controls_and_close_are_visible_mouse_paths() {
             };
             picker.show();
             let painted = paint(&picker, locale, width, height);
-            for mode in [Mode::Machines, Mode::Workspaces, Mode::Agents] {
-                assert!(painted.has_target(PickerAction::Mode(mode)));
-            }
-            let agents = painted.target(PickerAction::Mode(Mode::Agents));
-            assert!(picker.activate_drawn_picker(&agents));
-            let painted = paint(&picker, locale, width, height);
-            let search = painted.target(PickerAction::Control(Control::Search));
-            assert!(picker.activate_drawn_picker(&search));
-            picker.key(KeyEvent::press(KeyCode::Char('z'), Modifiers::NONE));
-            let painted = paint(&picker, locale, width, height);
-            let clear = painted.target(PickerAction::Control(Control::Clear));
-            assert!(picker.activate_drawn_picker(&clear));
-            assert!(picker.agent_view.query.text().is_empty());
-            let painted = paint(&picker, locale, width, height);
-            let done = painted.target(PickerAction::Control(Control::Done));
-            assert!(picker.activate_drawn_picker(&done));
-            assert!(!picker.editing_query);
-            let painted = paint(&picker, locale, width, height);
             let close = painted.target(PickerAction::Close);
             assert!(picker.activate_drawn_picker(&close));
             assert!(!picker.open);
             assert!(picker.selection_scope().is_none());
-        }
-    }
-}
-
-#[test]
-fn picker_mode_strip_keeps_every_label_separate_in_every_mode() {
-    let modes = [Mode::Machines, Mode::Workspaces, Mode::Agents];
-    for current in modes {
-        let mut picker = Picker {
-            available: true,
-            ..Picker::default()
-        };
-        picker.show();
-        picker.set_mode(current);
-        let painted = paint(&picker, Locale::EnUs, 80, 24);
-        let strip = painted
-            .rows
-            .iter()
-            .find(|row| row.contains("Machines") && row.contains("Agents"))
-            .expect("the mode strip is painted");
-        assert!(
-            strip.contains("Machines  Workspaces  Agents"),
-            "{current:?}: {strip}"
-        );
-        for mode in modes {
-            assert!(painted.has_target(PickerAction::Mode(mode)), "{current:?}");
         }
     }
 }
@@ -281,19 +231,6 @@ fn too_small_picker_paints_only_an_atomic_escape_hint_without_publishing_targets
             assert!(picker.open);
             assert!(picker.selection_scope().is_some());
         }
-
-        let mut editing = Picker {
-            available: true,
-            ..Picker::default()
-        };
-        editing.show_agent_search();
-        let painted = paint(&editing, locale, 19, 24);
-        assert!(painted.contains("Esc"), "{locale:?}: {:?}", painted.text);
-        assert!(
-            !painted.contains("Enter") && !painted.contains("Ctrl"),
-            "{locale:?}: only the first complete hint fits: {:?}",
-            painted.text
-        );
     }
 
     let mut picker = Picker {
@@ -427,88 +364,6 @@ fn context(n: u8) -> Context {
         workspace: Some("same workspace".into()),
     }
 }
-#[test]
-fn workspace_mode_scrolls_and_refuses_stale_hits_after_small_resize() {
-    let mut picker = Picker {
-        available: true,
-        ..Picker::default()
-    };
-    picker.observe_local((1..=30).map(context).collect());
-    picker.show();
-    let painted = paint(&picker, Locale::EnUs, 80, 24);
-    let workspaces = painted.target(PickerAction::Mode(Mode::Workspaces));
-    assert!(picker.activate_drawn_picker(&workspaces));
-    for _ in 1..picker.visible_rows().len() {
-        picker.key(KeyEvent::press(KeyCode::Down, Modifiers::NONE));
-    }
-    let text = paint(&picker, Locale::EnUs, 80, 24);
-    assert!(text.contains("30/30"));
-    let last = text.target(PickerAction::Row(29));
-    assert_eq!(
-        last.source().0.rows[29].selection.context,
-        Some(context(30).target.into())
-    );
-    let tiny = paint(&picker, Locale::ZhCn, 20, 5);
-    assert!(!tiny.has_target(PickerAction::Row(29)));
-    assert!(picker.request.is_none());
-    picker.observe_local(Vec::new());
-    assert!(paint(&picker, Locale::EnUs, 80, 24).contains("No available workspaces"));
-}
-/// Same-named Workspaces show their names alone, with no ID, and the selected one's details name
-/// its grouping before opening.
-#[test]
-fn workspace_search_names_same_labelled_workspaces_alone_with_their_grouping() {
-    let workspace = |n: u8, label: &str| Context {
-        target: ClientContextTarget {
-            session_id: orchbee_workbench_protocol::SessionId::parse(&format!("{:032x}", 9))
-                .unwrap(),
-            location: crate::workbench_projection::ClientContextLocation::Workspace {
-                workspace_id: orchbee_workbench_protocol::WorkbenchWorkspaceId::parse(&format!(
-                    "{n:032x}"
-                ))
-                .unwrap(),
-                terminal_context_id: orchbee_workbench_protocol::WorkbenchTerminalContextId::parse(
-                    &format!("{:032x}", u16::from(n) + 0x100),
-                )
-                .unwrap(),
-            },
-        },
-        project_id: None,
-        project: None,
-        workspace: Some(label.into()),
-    };
-    let mut grouped = workspace(0x1b, "cli-alpha");
-    grouped.project_id = Some(
-        orchbee_workbench_protocol::WorkbenchProjectId::parse(&format!("{:032x}", 0x40)).unwrap(),
-    );
-    grouped.project = Some("demo".into());
-    let mut picker = Picker {
-        available: true,
-        ..Picker::default()
-    };
-    picker.observe_local(vec![
-        workspace(0x08, "cli-alpha"),
-        grouped,
-        workspace(0x30, "other"),
-    ]);
-    picker.show();
-    picker.key(KeyEvent::press(KeyCode::Tab, Modifiers::NONE));
-    assert_eq!(picker.mode, Mode::Workspaces);
-    let painted = paint(&picker, Locale::EnUs, 80, 24);
-    assert_eq!(
-        painted.matches("cli-alpha").count(),
-        3,
-        "two results and the details"
-    );
-    assert!(!painted.contains("00000008") && !painted.contains("0000001b"));
-    assert!(
-        painted.contains("Ungrouped"),
-        "the selected result names its grouping"
-    );
-    picker.key(KeyEvent::press(KeyCode::Down, Modifiers::NONE));
-    let painted = paint(&picker, Locale::ZhCn, 80, 24);
-    assert!(painted.contains("demo") && !painted.contains("未分组"));
-}
 fn agent_row() -> crate::machine_agents::checkpoint::Row {
     crate::machine_agents::checkpoint::Row {
         primary: None,
@@ -528,99 +383,6 @@ fn agent_row() -> crate::machine_agents::checkpoint::Row {
         tokens: orchbee_workbench_protocol::MetadataTokens::default(),
         mark: None,
     }
-}
-#[test]
-fn agent_mode_routes_duplicate_local_and_remote_identities_and_invalidates_stale_hits() {
-    use crate::machine_agents::checkpoint::Observation as Agents;
-    let a = profile(1, "same machine", true);
-    let b = profile(2, "same machine", true);
-    let mut picker = Picker {
-        available: true,
-        ..Picker::default()
-    };
-    picker.replace(&[a.clone(), b.clone()]);
-    let rows = crate::machine_agents::test_support::checkpoint(vec![agent_row()]);
-    picker.observe_agents(vec![
-        (Choice::Local, Agents::Ready(rows.clone())),
-        (Choice::Remote(a.id.clone()), Agents::Ready(rows.clone())),
-        (Choice::Remote(b.id.clone()), Agents::Ready(rows)),
-    ]);
-    picker.show();
-    picker.key(KeyEvent::press(KeyCode::Tab, Modifiers::NONE));
-    picker.key(KeyEvent::press(KeyCode::Tab, Modifiers::NONE));
-    assert!(picker.wants_agents());
-    assert_eq!(picker.visible_rows().len(), 3);
-    let text = paint(&picker, Locale::EnUs, 100, 30);
-    assert!(text.contains("Working"));
-    let remote_b = text.target(PickerAction::Row(2));
-    assert!(picker.activate_drawn_picker(&remote_b));
-    let expected = Selection {
-        machine: Choice::Remote(b.id.clone()),
-        context: Some(ClientStartupTarget::Agent(Box::new(agent_row().target))),
-    };
-    assert_eq!(picker.request.take(), Some(expected.clone()));
-    picker.replace(&[b.clone(), a.clone()]);
-    assert_eq!(picker.selection(), Some(expected));
-    let painted = paint(&picker, Locale::ZhCn, 100, 30);
-    let old = painted.target(PickerAction::Row(picker.selected));
-    picker.observe_agents(vec![(
-        Choice::Local,
-        Agents::Ready(crate::machine_agents::test_support::checkpoint(vec![
-            agent_row(),
-        ])),
-    )]);
-    assert!(!picker.activate_drawn_picker(&old));
-    assert!(
-        picker.request.is_none(),
-        "old frame is no authority for activation"
-    );
-    picker.key(KeyEvent::press(KeyCode::Home, Modifiers::NONE));
-    picker.key(KeyEvent::press(KeyCode::Enter, Modifiers::NONE));
-    assert_eq!(picker.request.take().unwrap().machine, Choice::Local);
-    picker.key(KeyEvent::press(KeyCode::Tab, Modifiers::NONE));
-    assert_eq!(picker.mode, Mode::Machines);
-}
-#[test]
-fn agent_mode_distinguishes_empty_loading_and_unavailable_without_fallback_selection() {
-    use crate::machine_agents::checkpoint::Observation as Agents;
-    let mut picker = Picker {
-        available: true,
-        ..Picker::default()
-    };
-    picker.replace(&[profile(1, "remote", true)]);
-    picker.show();
-    let painted = paint(&picker, Locale::EnUs, 100, 30);
-    let agents = painted.target(PickerAction::Mode(Mode::Agents));
-    assert!(picker.activate_drawn_picker(&agents));
-    for (observation, key) in [
-        (Agents::Loading, "agents-loading"),
-        (
-            Agents::Ready(crate::machine_agents::test_support::checkpoint(Vec::new())),
-            "no-agents",
-        ),
-        (Agents::Unavailable, "agents-unavailable"),
-    ] {
-        picker.observe_agents(vec![(Choice::Local, observation)]);
-        picker.key(KeyEvent::press(KeyCode::Home, Modifiers::NONE));
-        picker.key(KeyEvent::press(KeyCode::Enter, Modifiers::NONE));
-        assert!(picker.request.is_none());
-        assert_eq!(picker.error, Some(key));
-        for locale in [Locale::EnUs, Locale::ZhCn] {
-            let text = paint(&picker, locale, 100, 30);
-            let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
-            let expected: String = locale
-                .machine_picker_text(key)
-                .chars()
-                .filter(|c| !c.is_whitespace())
-                .collect();
-            assert!(compact.contains(&expected));
-        }
-    }
-    let old = paint(&picker, Locale::EnUs, 100, 30).target(PickerAction::Row(0));
-    let tiny = paint(&picker, Locale::ZhCn, 20, 5);
-    assert!(!tiny.has_target(PickerAction::Row(0)));
-    assert!(!picker.activate_drawn_picker(&old));
-    assert!(picker.request.is_none());
 }
 
 mod agents;

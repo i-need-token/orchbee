@@ -3,7 +3,6 @@
 // module-layer: state
 
 use crate::client_view::{KeyCode, KeyEvent, KeyKind, Modifiers};
-use crate::localization::Locale;
 use crate::machine_color::MachineColor;
 use crate::machine_overview::{Context, Observation};
 use crate::machines::{Profile, ProfileId};
@@ -25,8 +24,6 @@ mod search;
 mod sidebar;
 mod spaces;
 mod waiting;
-mod workspace_query;
-pub use agents::Control;
 use agents::Navigation;
 pub(crate) use host_replacement::HostReplacementQuestion;
 pub(crate) use login::{LoginControl, LoginOverlay};
@@ -83,38 +80,10 @@ pub enum SelectionOrigin {
     /// Outside the picker: a sidebar row, a Search row, or a key that moves to another Agent.
     Direct,
 }
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum Mode {
-    #[default]
-    Machines,
-    Workspaces,
-    Agents,
-}
-
 /// One live opening of the centered picker. It is minted by the existing
 /// selection scope, rather than by paint or pointer motion.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct PickerEpisode(NonZeroU64);
-
-/// Inputs from the accepted Agent view that can change source evaluation or
-/// its stable ordering without appearing in a row's display copy.
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct AgentSourceBasis {
-    session: orchbee_workbench_protocol::SessionId,
-    view_revision: orchbee_workbench_protocol::WorkbenchRevision,
-    source_order_locked: bool,
-}
-
-/// Exact nonvisual inputs used to project the Agent catalog in this frame.
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct PickerAgentBasis {
-    view: crate::machine_agents::view::View,
-    editing_query: bool,
-    current: Choice,
-    current_context: Option<ClientContextTarget>,
-    current_member: Option<ClientMemberTarget>,
-    source: Option<AgentSourceBasis>,
-}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct PickerCatalogRow {
@@ -127,9 +96,6 @@ struct PickerCatalogRow {
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct PickerCatalog {
     episode: PickerEpisode,
-    mode: Mode,
-    agent: Option<PickerAgentBasis>,
-    workspace_query: Option<(String, usize)>,
     rows: Box<[PickerCatalogRow]>,
     manage: manage::Basis,
 }
@@ -141,8 +107,6 @@ pub struct PickerSource(Arc<PickerCatalog>);
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PickerAction {
     Close,
-    Mode(Mode),
-    Control(Control),
     Row(usize),
     /// Open the form that adds a Machine.
     AddMachine,
@@ -196,28 +160,12 @@ impl DrawnPickerList {
 impl PickerSource {
     fn admits(&self, action: PickerAction) -> bool {
         let list = self.0.manage.page == manage::PageKind::List;
-        let machines = list && self.0.mode == Mode::Machines;
         match action {
             PickerAction::Close => true,
-            PickerAction::Mode(_) => list,
-            PickerAction::Control(control) => {
-                // Management pages open only in the Machines mode, so these never meet one.
-                (self.0.mode == Mode::Workspaces
-                    && matches!(control, Control::Search | Control::Clear))
-                    || self.0.mode == Mode::Agents
-                        && match control {
-                            Control::Done => self
-                                .0
-                                .agent
-                                .as_ref()
-                                .is_some_and(|basis| basis.editing_query),
-                            Control::State | Control::Search | Control::Clear => true,
-                        }
-            }
             PickerAction::Row(index) => list && index < self.0.rows.len(),
-            PickerAction::AddMachine => machines,
+            PickerAction::AddMachine => list,
             PickerAction::RowAction(index) | PickerAction::Menu(index) => {
-                machines && index < self.0.rows.len()
+                list && index < self.0.rows.len()
             }
             PickerAction::MenuItem(item) => self.0.manage.menu.contains(&item),
             PickerAction::Form(control) => match (self.0.manage.page, control) {
@@ -262,15 +210,6 @@ impl PickerSource {
     }
 }
 
-impl Mode {
-    pub(crate) fn label(self, locale: Locale) -> &'static str {
-        locale.machine_picker_text(match self {
-            Self::Machines => "machines-mode",
-            Self::Workspaces => "workspaces-mode",
-            Self::Agents => "agents-mode",
-        })
-    }
-}
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Row {
     pub(crate) choice: Choice,
@@ -288,9 +227,6 @@ pub struct Row {
 impl Row {
     pub(crate) fn context(&self) -> Option<&Context> {
         self.context.as_ref()
-    }
-    pub(crate) fn agent(&self) -> Option<&crate::machine_agents::checkpoint::Row> {
-        self.agent.as_ref()
     }
     pub(crate) const fn fixed_status(&self) -> Option<&'static str> {
         self.fixed_status
@@ -327,8 +263,6 @@ pub struct Picker {
     pub(crate) current_context: Option<ClientContextTarget>,
     local_contexts: std::sync::Arc<[Context]>,
     workspace_rows: std::sync::Arc<[Row]>,
-    workspace_matches: std::sync::Arc<[Row]>,
-    workspace_query: crate::terminal_text::line_editor::LineEditor,
     agent_rows: std::sync::Arc<[Row]>,
     agent_observations: Vec<(Choice, crate::machine_agents::checkpoint::Observation)>,
     /// Counts the changes of `agent_observations`.
@@ -336,9 +270,7 @@ pub struct Picker {
     agent_sources: Vec<(Choice, crate::machine_agents::checkpoint::Observation)>,
     agent_attention_key: Option<(Choice, Option<(u64, usize)>)>,
     agent_attention_refresh: bool,
-    mode: Mode,
     agent_attention: crate::machine_agents::attention::Attention,
-    agent_view: crate::machine_agents::view::View,
     spaces: sidebar::Sidebar<orchbee_local_runtime::SpaceSidebarSettings>,
     sidebar_width: crate::sidebar_width::SidebarWidth,
     navigation: navigation::SidebarNavigation,
@@ -369,7 +301,6 @@ pub struct Picker {
     /// An open Search lists the sidebar's Agents and Workspaces, so it reads them as a visible
     /// sidebar does.
     search_reads: bool,
-    editing_query: bool,
     current_member: Option<ClientMemberTarget>,
     pending_navigation: Option<Navigation>,
     selected: usize,
@@ -422,20 +353,13 @@ impl Default for Picker {
             current_context: None,
             local_contexts: std::sync::Arc::from([]),
             workspace_rows: std::sync::Arc::from([]),
-            workspace_matches: std::sync::Arc::from([]),
-            workspace_query: crate::terminal_text::line_editor::LineEditor::new(
-                String::new(),
-                crate::terminal_text::line_editor::LengthLimit::Scalars(128),
-            ),
             agent_rows: std::sync::Arc::from([]),
             agent_observations: Vec::new(),
             agent_revision: 0,
             agent_sources: Vec::new(),
             agent_attention_key: None,
             agent_attention_refresh: false,
-            mode: Mode::Machines,
             agent_attention: crate::machine_agents::attention::Attention::default(),
-            agent_view: crate::machine_agents::view::View::default(),
             spaces: sidebar::Sidebar::default(),
             sidebar_width: crate::sidebar_width::SidebarWidth::DEFAULT,
             navigation: navigation::SidebarNavigation::default(),
@@ -451,7 +375,6 @@ impl Default for Picker {
             reorder_held: None,
             held_switch: None,
             search_reads: false,
-            editing_query: false,
             current_member: None,
             pending_navigation: None,
             selected: 0,
@@ -534,56 +457,14 @@ impl Picker {
         }
     }
     /// Read access for the picker painter in `tui_render`; only this module writes these fields.
-    pub(crate) const fn mode(&self) -> Mode {
-        self.mode
-    }
     pub(crate) const fn selected(&self) -> usize {
         self.selected
     }
-    pub(crate) const fn editing_query(&self) -> bool {
-        self.editing_query
-    }
-    pub(crate) const fn workspace_query(&self) -> &crate::terminal_text::line_editor::LineEditor {
-        &self.workspace_query
-    }
-    pub(crate) fn workspace_rows(&self) -> &[Row] {
-        &self.workspace_rows
-    }
-    pub(crate) fn workspace_matches(&self) -> &[Row] {
-        &self.workspace_matches
-    }
-    pub(crate) const fn agent_view(&self) -> &crate::machine_agents::view::View {
-        &self.agent_view
-    }
     pub(crate) fn visible_rows(&self) -> &[Row] {
-        match self.mode {
-            Mode::Machines => &self.rows,
-            Mode::Workspaces => &self.workspace_matches,
-            Mode::Agents => &self.agent_rows,
-        }
+        &self.rows
     }
     fn selection(&self) -> Option<Selection> {
         self.visible_rows().get(self.selected).map(Row::selection)
-    }
-
-    fn agent_source_basis(&self) -> Option<AgentSourceBasis> {
-        self.agent_observations
-            .iter()
-            .find(|(choice, _)| choice == &self.current)
-            .and_then(|(_, observation)| match observation {
-                crate::machine_agents::checkpoint::Observation::Ready(checkpoint) => {
-                    Some(AgentSourceBasis {
-                        session: checkpoint.session_id.clone(),
-                        view_revision: checkpoint.view.revision,
-                        source_order_locked: checkpoint
-                            .view
-                            .spec
-                            .as_ref()
-                            .is_some_and(|spec| !spec.sort.is_empty()),
-                    })
-                }
-                _ => None,
-            })
     }
 
     /// Projects the exact nonvisual authority behind the currently open
@@ -593,14 +474,6 @@ impl Picker {
             self.available && self.open && scope.origin == SelectionOrigin::Picker
         })?;
         let episode = PickerEpisode(NonZeroU64::new(scope.generation)?);
-        let agent = (self.mode == Mode::Agents).then(|| PickerAgentBasis {
-            view: self.agent_view.clone(),
-            editing_query: self.editing_query,
-            current: self.current.clone(),
-            current_context: self.current_context.clone(),
-            current_member: self.current_member.clone(),
-            source: self.agent_source_basis(),
-        });
         let rows = self
             .visible_rows()
             .iter()
@@ -612,14 +485,6 @@ impl Picker {
             .into_boxed_slice();
         Some(PickerSource(Arc::new(PickerCatalog {
             episode,
-            mode: self.mode,
-            agent,
-            workspace_query: (self.mode == Mode::Workspaces).then(|| {
-                (
-                    self.workspace_query.text().to_owned(),
-                    self.workspace_query.cursor(),
-                )
-            }),
             rows,
             manage: self.manage_basis(),
         })))
@@ -649,7 +514,6 @@ impl Picker {
     fn close_picker(&mut self) {
         self.reset_manage();
         self.open = false;
-        self.editing_query = false;
         self.cancel_selection();
     }
 
@@ -678,7 +542,6 @@ impl Picker {
         }
         self.cancel_sidebar_scroll();
         self.workspace_rows = rows.into();
-        self.filter_workspaces(selected.clone());
         self.reconcile_sidebar_navigation();
         self.rebuild_agents();
         self.selected = selected
@@ -699,10 +562,7 @@ impl Picker {
         true
     }
     pub fn wants_agents(&self) -> bool {
-        self.spaces.visible()
-            || self.search_reads
-            || self.pending_navigation.is_some()
-            || (self.open && matches!(self.mode, Mode::Agents | Mode::Workspaces))
+        self.spaces.visible() || self.search_reads || self.pending_navigation.is_some()
     }
     /// The shared Tab strip shows unread Agents even while the Sidebar is hidden.
     pub(crate) fn wants_agent_attention(&self) -> bool {
@@ -748,23 +608,6 @@ impl Picker {
         self.agent_revision = self.agent_revision.wrapping_add(1);
         self.rebuild_workspaces(selected);
         true
-    }
-    fn set_mode(&mut self, mode: Mode) {
-        self.reset_manage();
-        self.mode = mode;
-        self.editing_query = false;
-        self.pending_navigation = None;
-        self.selected = 0;
-        self.top = 0;
-        self.wheel_capacity = None;
-        self.error = None;
-    }
-    fn toggle_mode(&mut self) {
-        self.set_mode(match self.mode {
-            Mode::Machines => Mode::Workspaces,
-            Mode::Workspaces => Mode::Agents,
-            Mode::Agents => Mode::Machines,
-        });
     }
     pub fn replace(&mut self, profiles: &[Profile]) {
         let selected = self.selection();
@@ -917,18 +760,6 @@ impl Picker {
         if self.forget_key(key) {
             return;
         }
-        if self.agent_key(code, mods) {
-            return;
-        }
-        if self.workspace_query_key(code, mods) {
-            return;
-        }
-        if (code == KeyCode::Char('i') && mods == Modifiers::CTRL)
-            || (code == KeyCode::Tab && mods == Modifiers::NONE)
-        {
-            self.toggle_mode();
-            return;
-        }
         if code == KeyCode::Char('m') && mods == Modifiers::CTRL {
             if !hidden {
                 self.choose(self.selected);
@@ -941,13 +772,11 @@ impl Picker {
         match code {
             KeyCode::Esc => self.close_picker(),
             KeyCode::Up => self.selected = self.selected.saturating_sub(1),
-            KeyCode::Char('k') if self.mode != Mode::Workspaces => {
-                self.selected = self.selected.saturating_sub(1)
-            }
+            KeyCode::Char('k') => self.selected = self.selected.saturating_sub(1),
             KeyCode::Down => {
                 self.selected = (self.selected + 1).min(self.visible_rows().len().saturating_sub(1))
             }
-            KeyCode::Char('j') if self.mode != Mode::Workspaces => {
+            KeyCode::Char('j') => {
                 self.selected = (self.selected + 1).min(self.visible_rows().len().saturating_sub(1))
             }
             KeyCode::Home => self.selected = 0,
@@ -983,19 +812,6 @@ impl Picker {
     }
 }
 
-/// Crate-internal `DrawnPickerTarget` operations the application's tests drive.
-#[cfg(any(test, feature = "test-support"))]
-pub trait DrawnPickerTargetTestAccess {
-    fn available(&self) -> bool;
-}
-
-#[cfg(any(test, feature = "test-support"))]
-impl DrawnPickerTargetTestAccess for DrawnPickerTarget {
-    fn available(&self) -> bool {
-        DrawnPickerTarget::available(self)
-    }
-}
-
 /// Crate-internal `PickerSource` operations the application's tests drive.
 #[cfg(any(test, feature = "test-support"))]
 pub trait PickerSourceTestAccess {
@@ -1019,7 +835,6 @@ pub trait PickerTestAccess {
     fn enter_sidebar_navigation(&mut self) -> bool;
     fn sidebar_width(&self) -> crate::sidebar_width::SidebarWidth;
     fn activate_sidebar_agent(&mut self, selected: &Selection) -> bool;
-    fn show_workspaces(&mut self);
     fn activate_sidebar_workspace(&mut self, selected: &Selection) -> bool;
 }
 
@@ -1045,9 +860,6 @@ impl PickerTestAccess for Picker {
     }
     fn activate_sidebar_agent(&mut self, selected: &Selection) -> bool {
         Picker::activate_sidebar_agent(self, selected)
-    }
-    fn show_workspaces(&mut self) {
-        Picker::show_workspaces(self)
     }
     fn activate_sidebar_workspace(&mut self, selected: &Selection) -> bool {
         Picker::activate_sidebar_workspace(self, selected)

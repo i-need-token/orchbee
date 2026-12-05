@@ -86,7 +86,7 @@ its effect.
 
 | Surface                         | Mouse flow                                                                                                                                                |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Machine/Workspace/Agent search  | Bracketed categories switch views; complete rows select exact identities. Agent filters, search, Clear/Done and X remain local to the picker.             |
+| Machine picker                  | Complete rows select exact Machines; Add, row actions, form controls and X remain local to the picker.                                                    |
 | Workspace navigator             | X closes; each column has its own scroll area. Scrolling changes local focus without activating a context or Tab.                                         |
 | Native confirmations and rename | X, Cancel and Confirm/Submit share keyboard owners. Destructive confirmation remains unavailable unless the full warning and action row were drawn.       |
 | Workspace/Worktree forms        | Clickable fields, exact choice rows, Cancel/Submit and stage-specific status/hide controls; accepted operations retain their existing completion owner.   |

@@ -267,7 +267,9 @@ fn empty_agent_result_keeps_only_the_global_picker_entry() {
             let view = view(120, 40, 0);
             let (rows, hits) = paint(&view, locale, &theme, 120, 40);
             let text = rows.join("\n");
-            assert!(text.contains(locale.machine_picker_text("agent-search")));
+            assert!(text.contains(
+                locale.sidebar_navigation_action(crate::machine_picker::SidebarCommand::Search)
+            ));
             assert!(!text.contains(locale.machine_picker_text("no-agents")));
             assert!((0..40).all(|y| (0..30).all(|x| !matches!(
                 hits.hit_target_at(x, y),
@@ -281,40 +283,6 @@ fn empty_agent_result_keeps_only_the_global_picker_entry() {
 }
 
 #[test]
-fn filtering_out_the_last_agent_closes_disclosure_and_keeps_global_picker_entry() {
-    let mut view = view(120, 40, 1);
-    let owner = view
-        .machines
-        .sidebar_navigation_rows()
-        .iter()
-        .find_map(|entry| match entry {
-            crate::machine_picker::SidebarRow::Context { .. } => Some(entry.target()),
-            _ => None,
-        })
-        .unwrap();
-    // A Workspace with one main Agent row starts folded; the person unfolds it.
-    assert!(view.machines.toggle_sidebar_context_agents(&owner));
-    assert!(view.machines.sidebar_context_agents_expanded(&owner));
-    view.machines.show_agents();
-    view.machines
-        .key(KeyEvent::press(KeyCode::Char('f'), Modifiers::NONE));
-    view.machines
-        .key(KeyEvent::press(KeyCode::Esc, Modifiers::NONE));
-    assert!(!view.machines.sidebar_context_agents_expanded(&owner));
-    for locale in [Locale::EnUs, Locale::ZhCn] {
-        let (rows, hits) = paint(&view, locale, &Theme::terminal_native(), 120, 40);
-        assert!(
-            rows.join("\n")
-                .contains(locale.machine_picker_text("agent-search"))
-        );
-        assert!((0..40).all(|y| !matches!(
-            hits.hit_target_at(2, y),
-            Some(HitTarget::MachineAgentRow { .. })
-        )));
-    }
-}
-
-#[test]
 fn nested_agents_share_one_tree_without_a_second_sidebar_region() {
     let view = view(120, 40, 2);
     let theme = Theme::terminal_native();
@@ -324,7 +292,9 @@ fn nested_agents_share_one_tree_without_a_second_sidebar_region() {
         assert!(text.contains(theme.glyphs.tree_guide), "{rows:?}");
         assert!(!text.contains("├─") && !text.contains("╰─"), "{rows:?}");
         assert!(!text.contains(&format!("{} 2", locale.shell().agents)));
-        assert!(text.contains(locale.machine_picker_text("agent-search")));
+        assert!(text.contains(
+            locale.sidebar_navigation_action(crate::machine_picker::SidebarCommand::Search)
+        ));
         assert_eq!(
             (0..40)
                 .filter(|y| matches!(

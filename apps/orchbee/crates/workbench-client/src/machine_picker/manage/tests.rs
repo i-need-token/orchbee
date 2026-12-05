@@ -83,7 +83,6 @@ impl Bench {
             picker.observe(&[(machine(), observation)]);
         }
         picker.show();
-        picker.mode = Mode::Machines;
         Self {
             view,
             dispatcher: InputDispatcher::default(),

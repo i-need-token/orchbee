@@ -1766,10 +1766,9 @@ fn shortest_sidebar_keeps_complete_current_context_and_agent_when_both_fit() {
             );
             // The footer divider yields; only the Agent's tree connector draws a rule glyph.
             assert!(!rows.iter().any(|row| row.contains("───")), "{rows:?}");
-            assert!(
-                rows.join("\n")
-                    .contains(locale.machine_picker_text("agent-search"))
-            );
+            assert!(rows.join("\n").contains(
+                locale.sidebar_navigation_action(crate::machine_picker::SidebarCommand::Search)
+            ));
         }
     }
 }

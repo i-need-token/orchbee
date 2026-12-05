@@ -34,7 +34,7 @@ mod machine_waiting;
 pub(crate) use machine_waiting::WaitingLabel;
 mod machines;
 pub(crate) use machines::SidebarActionLabel;
-pub(crate) use machines::{MachineControlLabel, SidebarPlacementLabel};
+pub(crate) use machines::SidebarPlacementLabel;
 mod navigator;
 mod notification;
 pub(crate) use notification::NotificationTerminal;

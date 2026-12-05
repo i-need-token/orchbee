@@ -4,7 +4,7 @@
 //! carries what they asked for to discovery and the machines store.
 //! `apps/orchbee/docs/machines.md` owns the rules.
 
-use super::{Choice, Mode, Picker};
+use super::{Choice, Picker};
 use crate::client_view::{KeyCode, KeyEvent, Modifiers};
 use crate::machine_add::Stage;
 use crate::machine_color::{MachineColor, Preset};
@@ -304,9 +304,6 @@ impl Picker {
 
     /// The remote Machine of the row at `index` in the Machines list.
     pub(crate) fn row_machine(&self, index: usize) -> Option<&ProfileId> {
-        if self.mode != Mode::Machines {
-            return None;
-        }
         match &self.rows.get(index)?.choice {
             Choice::Remote(id) => Some(id),
             Choice::Local => None,
@@ -418,13 +415,12 @@ impl Picker {
                 .iter()
                 .position(|row| row.choice == Choice::Remote(machine.clone()))
         {
-            self.mode = Mode::Machines;
             self.selected = index;
             self.manage.add_focused = false;
         }
     }
 
-    /// Leaves every page and the Add row as the picker opens, closes or changes mode.
+    /// Leaves every page and the Add row as the picker opens or closes.
     pub(super) fn reset_manage(&mut self) {
         self.manage.back();
         self.manage.add_focused = false;
@@ -665,9 +661,6 @@ impl Picker {
     }
 
     fn list_key(&mut self, key: KeyEvent, hidden: bool) -> bool {
-        if self.mode != Mode::Machines {
-            return false;
-        }
         if self.manage.add_focused {
             if ENTER.matches(key) {
                 self.open_add();
@@ -678,9 +671,9 @@ impl Picker {
                 self.manage.add_focused = false;
                 self.selected = 0;
             } else if !(DOWN.matches(key) || DOWN_LETTER.matches(key) || END.matches(key)) {
-                // The Add row has no Machine: the mode keys and Esc still reach the picker; row
-                // keys have nothing to act on.
-                if TAB.matches(key) || ESC.matches(key) {
+                // The Add row has no Machine: Esc still reaches the picker; row keys have nothing
+                // to act on.
+                if ESC.matches(key) {
                     self.manage.add_focused = false;
                     return false;
                 }

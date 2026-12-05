@@ -71,8 +71,6 @@ pub use crate::workbench_projection::{
 };
 pub(crate) use crate::workbench_projection::{ClientPanel, ClientPanelTree, ClientPresentation};
 
-#[cfg(any(test, feature = "test-support"))]
-pub use crate::workbench_projection::ClientMemberTargetFixture;
 #[cfg(test)]
 pub(crate) use ui::KeyedProjection;
 #[cfg(any(test, feature = "test-support"))]

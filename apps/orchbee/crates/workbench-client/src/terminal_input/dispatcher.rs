@@ -1056,18 +1056,16 @@ impl InputDispatcher {
                 }
                 DecodedKind::Paste { text, .. } => {
                     // A login field takes the run into its buffer and wipes the run.
-                    // A login notice takes no paste; a management page's field takes it.
-                    if let Some(text) = view
+                    // A login notice takes no paste; a management page's field takes it. A paste
+                    // none of them takes is dropped.
+                    let _dropped = view
                         .machines
                         .login_paste(text)
                         .and_then(|text| view.machines.waiting_paste(text))
                         .and_then(|text| view.machines.move_paste(text))
                         .and_then(|text| view.machines.host_replacement_paste(text))
                         .and_then(|text| view.machines.refusal_paste(text))
-                        .and_then(|text| view.machines.manage_paste(text))
-                    {
-                        view.machines.paste_workspace_query(&text);
-                    }
+                        .and_then(|text| view.machines.manage_paste(text));
                     regions_changed = true;
                 }
                 DecodedKind::Mouse(event) if login && self.pointer.capture_enabled() => {

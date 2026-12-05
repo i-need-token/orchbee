@@ -48,7 +48,7 @@ fn unified_window(picker: &Picker, cells: u16) -> SidebarWindow {
 }
 
 #[test]
-fn sidebar_and_picker_are_independent_agent_read_consumers_and_last_row_prunes_disclosure() {
+fn sidebar_and_search_are_independent_agent_read_consumers_and_last_row_prunes_disclosure() {
     let mut picker = sidebar_picker(1);
     let context = owner(&picker);
     assert!(picker.wants_agents());
@@ -56,13 +56,10 @@ fn sidebar_and_picker_are_independent_agent_read_consumers_and_last_row_prunes_d
     assert!(picker.toggle_sidebar_context_agents(&context));
     assert!(picker.sidebar_context_agents_expanded(&context));
 
-    picker.show_agents();
+    picker.settle_search_open(true);
     picker.observe_agent_sidebar(false);
-    assert!(
-        picker.wants_agents(),
-        "the open global picker remains a consumer"
-    );
-    picker.key(KeyEvent::press(KeyCode::Esc, Modifiers::NONE));
+    assert!(picker.wants_agents(), "an open Search remains a consumer");
+    picker.settle_search_open(false);
     assert!(!picker.wants_agents());
     assert!(
         picker.sidebar_context_agents_expanded(&context),
@@ -183,7 +180,7 @@ fn current_agent_defers_busy_and_noop_to_session_and_hidden_rows_cannot_activate
 }
 
 #[test]
-fn direct_agent_selection_replaces_unadmitted_intent_and_explicit_search_retires_it() {
+fn direct_agent_selection_replaces_unadmitted_intent_and_an_explicit_picker_retires_it() {
     let mut picker = sidebar_picker(2);
     let first = picker.agent_rows[0].selection();
     let second = picker.agent_rows[1].selection();
@@ -195,11 +192,10 @@ fn direct_agent_selection_replaces_unadmitted_intent_and_explicit_search_retires
     assert!(!picker.open);
 
     let direct = picker.selection_scope().unwrap();
-    picker.show_agent_search();
+    picker.show();
     assert!(!picker.selection_current(direct));
     assert!(picker.request.is_none());
-    assert!(picker.open && picker.editing_query);
-    assert_eq!(picker.mode, Mode::Agents);
+    assert!(picker.open);
     assert_eq!(
         picker.selection_scope().unwrap().origin,
         SelectionOrigin::Picker
@@ -230,12 +226,12 @@ fn unified_wheel_coalesces_caps_reverses_and_cancels_on_hide_or_picker_open() {
     assert!(!picker.settle_sidebar_scroll());
     picker.observe_agent_sidebar(true);
     picker.queue_space_scroll(unified_window(&picker, 4), false);
-    picker.show_agents();
+    picker.show();
     assert!(!picker.settle_sidebar_scroll());
 }
 
 #[test]
-fn source_view_updates_preserve_the_anchor_and_explicit_query_edits_reset_the_window() {
+fn source_view_updates_preserve_the_anchor() {
     let mut picker = sidebar_picker(20);
     let owner = owner(&picker);
     assert!(picker.sidebar_context_agents_expanded(&owner));
@@ -259,21 +255,6 @@ fn source_view_updates_preserve_the_anchor_and_explicit_query_edits_reset_the_wi
         Agents::Ready(std::sync::Arc::new(after)),
     )]);
     assert_eq!(unified_window(&picker, 4), before_window);
-    assert!(!picker.settle_sidebar_scroll());
-    assert!(picker.request.is_none());
-
-    assert!(picker.sidebar_context_has_agents(&owner));
-    if !picker.sidebar_context_agents_expanded(&owner) {
-        assert!(picker.toggle_sidebar_context_agents(&owner));
-    }
-    picker.queue_space_scroll(unified_window(&picker, 4), false);
-    assert!(picker.settle_sidebar_scroll());
-    assert!(unified_window(&picker, 4).top > 0);
-    picker.mode = Mode::Agents;
-    picker.open = true;
-    picker.editing_query = true;
-    assert!(picker.agent_key(KeyCode::Char('b'), Modifiers::NONE));
-    assert_eq!(unified_window(&picker, 4).top, 0);
     assert!(!picker.settle_sidebar_scroll());
     assert!(picker.request.is_none());
 }

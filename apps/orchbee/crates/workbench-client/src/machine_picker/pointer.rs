@@ -2,9 +2,7 @@
 
 // module-layer: input
 
-use super::{
-    Control, DrawnPickerList, DrawnPickerTarget, Mode, Picker, PickerAction, SidebarWindow,
-};
+use super::{DrawnPickerList, DrawnPickerTarget, Picker, PickerAction, SidebarWindow};
 
 impl Picker {
     /// Applies a release only when its complete catalog still describes the
@@ -31,14 +29,6 @@ impl Picker {
                 self.reset_manage();
             }
             PickerAction::Close => self.close_picker(),
-            PickerAction::Mode(mode) => self.set_mode(mode),
-            PickerAction::Control(control) if self.mode == Mode::Workspaces => {
-                if control == Control::Clear {
-                    self.workspace_query.clear();
-                    self.filter_workspaces(self.selection());
-                }
-            }
-            PickerAction::Control(control) => self.agent_control(control),
             PickerAction::Row(index) => {
                 let Some(catalog_row) = source.0.rows.get(index) else {
                     return false;

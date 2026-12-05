@@ -6,109 +6,19 @@ use super::checkpoint::Row;
 use crate::client_context::{ClientContextLocation, ClientContextTarget};
 use crate::machine_overview::display_label;
 use crate::machines::Choice;
-use crate::terminal_text::line_editor::{LengthLimit, LineEditor};
 use crate::terminal_title::ChromeName;
 use orchbee_workbench_protocol::{
     AgentViewSpec, MetadataState, PanelAgentState, TerminalTitleObservation,
 };
 mod source;
+pub(crate) use source::project_source;
 
-/// The Agent search query's scalar budget.
-const MAXIMUM_QUERY_SCALARS: usize = 128;
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct View {
-    pub(crate) state: Option<MetadataState>,
-    pub(crate) query: LineEditor,
-}
-impl Default for View {
-    fn default() -> Self {
-        Self {
-            state: None,
-            query: Self::query_editor(String::new()),
-        }
-    }
-}
 pub(crate) struct Entry<'a> {
     pub(crate) machine: &'a Choice,
     pub(crate) label: &'a str,
     pub(crate) row: &'a Row,
 }
-impl View {
-    #[cfg(test)]
-    pub(crate) fn project<'a>(
-        &self,
-        candidates: impl IntoIterator<Item = Entry<'a>>,
-        current: &Choice,
-        context: Option<&ClientContextTarget>,
-    ) -> Vec<Entry<'a>> {
-        self.project_source(candidates, current, context, None, None)
-    }
-
-    pub(crate) fn query_editor(query: String) -> LineEditor {
-        LineEditor::new(query, LengthLimit::Scalars(MAXIMUM_QUERY_SCALARS))
-    }
-
-    /// Inserts one typed scalar at the query cursor; a scalar without a display label or one past
-    /// the budget is dropped.
-    pub(crate) fn push(&mut self, c: char) {
-        let text = c.to_string();
-        if !display_label(&text).is_empty() {
-            let _ = self.query.insert(&text);
-        }
-    }
-    pub(crate) fn cycle_state(&mut self) {
-        self.state = match self.state {
-            None => Some(MetadataState::Blocked),
-            Some(MetadataState::Blocked) => Some(MetadataState::Error),
-            Some(MetadataState::Error) => Some(MetadataState::Done),
-            Some(MetadataState::Done) => Some(MetadataState::Working),
-            Some(MetadataState::Working) => Some(MetadataState::Idle),
-            Some(MetadataState::Idle) => Some(MetadataState::Unknown),
-            Some(MetadataState::Unknown) => None,
-        };
-    }
-    pub(crate) fn includes(&self, machine: &Choice, label: &str, row: &Row) -> bool {
-        if self.state.is_some_and(|state| state != row.display_state()) {
-            return false;
-        }
-        let query = self.query.text().trim().to_lowercase();
-        query.is_empty()
-            || [
-                if machine == &Choice::Local {
-                    "local"
-                } else {
-                    label
-                },
-                label,
-                row.name.as_deref().unwrap_or_default(),
-                &row.workspace,
-                &row.label,
-                row.provider(),
-                row.title(),
-                row.target.member.as_str(),
-            ]
-            .into_iter()
-            .any(|s| display_label(s).to_lowercase().contains(&query))
-            || row.tokens.as_map().iter().any(|(k, v)| {
-                format!(
-                    "{}:{}",
-                    display_label(k.as_str()),
-                    display_label(v.as_str())
-                )
-                .to_lowercase()
-                .contains(&query)
-            })
-    }
-}
-
 impl Row {
-    pub(crate) fn display_name(&self) -> &str {
-        self.name
-            .as_deref()
-            .filter(|name| !name.trim().is_empty())
-            .unwrap_or_else(|| self.provider())
-    }
-
     pub(crate) fn title(&self) -> &str {
         self.metadata
             .title

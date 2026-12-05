@@ -190,7 +190,7 @@ dispatch.
 Action fields invoke existing native actions; Workspace means the native Workbench location, vertical split
 is rightward and horizontal is downward. Agent previous/next defaults to prefix `{`/`}` and walks
 every Agent of the stable [machine Agent
-list](machines.md#agent-metadata-view-controls-and-navigation) that the active source view admits,
+list](machines.md#agent-metadata-and-navigation) that the active source view admits,
 with exact physical target revalidation. The same owning contract defines configured ordinal Agent
 focus and source-owned view JSON.
 
@@ -735,8 +735,8 @@ were configurable, so matched cohorts read it unchanged. The TUI does not read i
 The main sidebar places Workspaces under their Projects and eligible Agents under
 their exact Workspace owner, with one shared scroll window. The
 [sidebar navigation model](tui-shell-layout.md#sidebar-navigation-model) owns
-disclosure and keyboard navigation. The Workspace picker remains available by
-opening Machines then pressing Tab.
+disclosure and keyboard navigation. [Search](native-action-menus.md#search) lists the Workspaces
+too.
 Row clicks retain complete machine/Session/context identity even when names coincide.
 `appearance.sidebar.workspaces` controls Workspace rows; their Agent children are fixed one-line rows
 with no gap between them. Workspace `row_gap` applies before the next Context row and at least one

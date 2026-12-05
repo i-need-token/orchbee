@@ -29,21 +29,6 @@ pub(crate) enum SidebarPlacementLabel {
     End,
 }
 
-/// Already-selected Agent filter/control label; filter choices remain in machine_picker.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum MachineControlLabel {
-    Done,
-    Clear,
-    AllStates,
-    Blocked,
-    DoneState,
-    Error,
-    Working,
-    Idle,
-    Unknown,
-    Search,
-}
-
 impl Locale {
     /// The bottom drop target of a Project drag; a Workspace drag has none.
     pub(crate) const fn sidebar_drop_zone(self) -> &'static str {
@@ -174,18 +159,8 @@ impl Locale {
             (Self::ZhCn, "picker-choose-hint") => "选择",
             (Self::EnUs, "picker-open-hint") => "Open",
             (Self::ZhCn, "picker-open-hint") => "打开",
-            (Self::EnUs, "picker-mode-hint") => "Mode",
-            (Self::ZhCn, "picker-mode-hint") => "模式",
-            (Self::EnUs, "picker-finish-hint") => "Finish",
-            (Self::ZhCn, "picker-finish-hint") => "完成",
-            (Self::EnUs, "picker-clear-hint") => "Clear",
-            (Self::ZhCn, "picker-clear-hint") => "清空",
             (Self::EnUs, "machines-mode") => "Machines",
             (Self::ZhCn, "machines-mode") => "机器",
-            (Self::EnUs, "workspaces-mode") => "Workspaces",
-            (Self::ZhCn, "workspaces-mode") => "工作区",
-            (Self::EnUs, "agents-mode") => "Agents",
-            (Self::ZhCn, "agents-mode") => "智能体",
             (Self::EnUs, "sidebar-create") => "Create",
             (Self::ZhCn, "sidebar-create") => "新建",
             (Self::EnUs, "sidebar-recents") => "Workspaces",
@@ -200,24 +175,6 @@ impl Locale {
             (Self::ZhCn, "agent-done") => "完成",
             (Self::EnUs, "agent-error") => "Failed",
             (Self::ZhCn, "agent-error") => "失败",
-            (Self::EnUs, "agent-source") => "View",
-            (Self::ZhCn, "agent-source") => "视图",
-            (Self::EnUs, "agent-search") => "Search",
-            (Self::ZhCn, "agent-search") => "搜索",
-            (Self::EnUs, "agent-search-prompt") => "to search agents",
-            (Self::ZhCn, "agent-search-prompt") => "搜索智能体",
-            (Self::EnUs, "workspace-search") => "Search Workspaces",
-            (Self::ZhCn, "workspace-search") => "搜索工作区",
-            (Self::EnUs, "workspaces-no-matches") => "No matching Workspaces.",
-            (Self::ZhCn, "workspaces-no-matches") => "暂无匹配的工作区。",
-            (Self::EnUs, "workspace-query-limit") => "Search is limited to 128 characters.",
-            (Self::ZhCn, "workspace-query-limit") => "搜索词最多 128 个字符。",
-            (Self::EnUs, "workspace-query-invalid") => {
-                "Search accepts single-line text without controls."
-            }
-            (Self::ZhCn, "workspace-query-invalid") => "搜索词须为不含控制字符的单行文本。",
-            (Self::EnUs, "agent-all-states") => "All states",
-            (Self::ZhCn, "agent-all-states") => "全部状态",
             (Self::EnUs, "agents-loading") => "Reading agents",
             (Self::ZhCn, "agents-loading") => "读取智能体中",
             (Self::EnUs, "agents-unavailable") => "Agents unavailable",
@@ -232,18 +189,6 @@ impl Locale {
             (Self::ZhCn, "agent-blocked") => "需要处理",
             (Self::EnUs, "agent-unknown") => "Status unknown",
             (Self::ZhCn, "agent-unknown") => "状态未知",
-            (Self::EnUs, "no-workspace") => "No workspace",
-            (Self::ZhCn, "no-workspace") => "未打开工作区",
-            (Self::EnUs, "ungrouped") => "Ungrouped",
-            (Self::ZhCn, "ungrouped") => "未分组",
-            (Self::EnUs, "no-workspaces") => "No available workspaces.",
-            (Self::ZhCn, "no-workspaces") => "暂无可用工作区。",
-            (Self::EnUs, "hint") => {
-                "↑/↓ Choose · Enter/Click Open\nTab Machines/Workspaces/Agents · Esc Close"
-            }
-            (Self::ZhCn, "hint") => {
-                "↑/↓ 选择 · Enter/点击打开\nTab 切换机器/工作区/智能体 · Esc 关闭"
-            }
             (Self::EnUs, "connecting") => {
                 "Switching… Esc cancels selection; background discovery continues."
             }
@@ -368,33 +313,5 @@ impl Locale {
             }
         };
         Some(text)
-    }
-
-    pub(crate) fn machine_agent_control(self, control: MachineControlLabel) -> String {
-        let label = match control {
-            MachineControlLabel::Done => {
-                return match self {
-                    Self::EnUs => "Done",
-                    Self::ZhCn => "完成",
-                }
-                .into();
-            }
-            MachineControlLabel::Clear => {
-                return match self {
-                    Self::EnUs => "Clear",
-                    Self::ZhCn => "清空",
-                }
-                .into();
-            }
-            MachineControlLabel::AllStates => "agent-all-states",
-            MachineControlLabel::Blocked => "agent-blocked",
-            MachineControlLabel::DoneState => "agent-done",
-            MachineControlLabel::Error => "agent-error",
-            MachineControlLabel::Working => "agent-working",
-            MachineControlLabel::Idle => "agent-idle",
-            MachineControlLabel::Unknown => "agent-unknown",
-            MachineControlLabel::Search => "agent-search",
-        };
-        self.machine_picker_text(label).to_owned()
     }
 }

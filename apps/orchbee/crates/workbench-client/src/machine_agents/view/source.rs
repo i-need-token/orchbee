@@ -1,7 +1,6 @@
 //! Raw canonical fields, separate from display metadata and terminal routing authority.
 use super::{
     AgentViewSpec, Choice, ClientContextLocation, ClientContextTarget, Entry, PanelAgentState, Row,
-    View,
 };
 use orchbee_workbench_protocol::agent_view::evaluation::{self, Context, Entry as ViewEntry};
 
@@ -67,39 +66,35 @@ impl ViewEntry for Entry<'_> {
         }
     }
 }
-impl View {
-    pub(crate) fn project_source<'a>(
-        &self,
-        candidates: impl IntoIterator<Item = Entry<'a>>,
-        current: &Choice,
-        context: Option<&ClientContextTarget>,
-        member: Option<&crate::workbench_projection::ClientMemberTarget>,
-        spec: Option<&AgentViewSpec>,
-    ) -> Vec<Entry<'a>> {
-        let evaluation_context = Context {
-            scope: scope(current),
-            workspace_id: context.and_then(|c| match &c.location {
-                ClientContextLocation::Workspace { workspace_id, .. } => {
-                    Some(workspace_id.as_str())
-                }
-                _ => None,
-            }),
-            tab_id: member.map(|m| m.tab.as_str()),
-        };
-        let mut rows: Vec<_> = candidates
-            .into_iter()
-            .filter(|e| self.includes(e.machine, e.label, e.row))
-            .filter(|e| {
-                spec.and_then(|s| s.filter.as_ref())
-                    .is_none_or(|f| evaluation::matches_filter(&evaluation_context, e, f))
-            })
-            .collect();
-        // Without a source sort the rows keep their canonical placement order.
-        if let Some(spec) = spec.filter(|s| !s.sort.is_empty()) {
-            rows.sort_by(|a, b| evaluation::compare_entries(a, b, &spec.sort));
-        }
-        rows
+/// The Agents of `candidates` the source view `spec` admits, in its order; without a source view
+/// every one, in the canonical placement order.
+pub(crate) fn project_source<'a>(
+    candidates: impl IntoIterator<Item = Entry<'a>>,
+    current: &Choice,
+    context: Option<&ClientContextTarget>,
+    member: Option<&crate::workbench_projection::ClientMemberTarget>,
+    spec: Option<&AgentViewSpec>,
+) -> Vec<Entry<'a>> {
+    let evaluation_context = Context {
+        scope: scope(current),
+        workspace_id: context.and_then(|c| match &c.location {
+            ClientContextLocation::Workspace { workspace_id, .. } => Some(workspace_id.as_str()),
+            _ => None,
+        }),
+        tab_id: member.map(|m| m.tab.as_str()),
+    };
+    let mut rows: Vec<_> = candidates
+        .into_iter()
+        .filter(|e| {
+            spec.and_then(|s| s.filter.as_ref())
+                .is_none_or(|f| evaluation::matches_filter(&evaluation_context, e, f))
+        })
+        .collect();
+    // Without a source sort the rows keep their canonical placement order.
+    if let Some(spec) = spec.filter(|s| !s.sort.is_empty()) {
+        rows.sort_by(|a, b| evaluation::compare_entries(a, b, &spec.sort));
     }
+    rows
 }
 impl Row {
     pub(crate) fn status(&self) -> &'static str {

@@ -293,9 +293,4 @@ fn a_failed_git_read_of_the_same_directory_keeps_the_branch_without_a_marker() {
     trace.read(true, [None, None]);
     assert_eq!(trace.moved, ["moved / main"]);
     assert_eq!(trace.other, ["other / main"]);
-    let row = trace.view.machines.space_rows()[0].clone();
-    assert!(
-        trace.view.machines.space_checkpoint_stale(&row),
-        "the Workspace picker still reports it"
-    );
 }

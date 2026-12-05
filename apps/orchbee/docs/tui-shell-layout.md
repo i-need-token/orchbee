@@ -472,7 +472,7 @@ has sub-Agents, while location or branch text joins the first line. Opening the 
 that main terminal. Unfolded, the Workspace shows its location again and the main row beneath it,
 as with more main rows. A fold or unfold the person chose lasts while the Workspace exists, through
 main rows that come and go. Loading, unavailable, empty and
-no-match placeholders stay in the Agents picker.
+no-match placeholders never become sidebar rows.
 
 Agent, Workspace status-line and Tab state glyphs keep completed turns green after focus or reading; only the
 independent unread marker clears. Accepted terminal text, paste, deletion, completion or line-editing
@@ -523,8 +523,8 @@ suppresses the sidebar focus border, row navigation cue and owner-local labels s
 surface remains the only visible keyboard owner.
 The existing global `Ctrl+b Shift+N` creation route remains available. Query editing and
 cancellation follow the action menu's capture rules, and opening either action consumes the
-input packet tail. Search's Agents and Workspaces filters take the place of the Machine picker's
-Workspaces and Agents modes; this layout does not assign browse/filter controls to group headings. The fixed bottom Settings entry opens the existing settings editor directly,
+input packet tail. Search's Agents and Workspaces filters browse the Agents and the Workspaces;
+this layout does not assign browse/filter controls to group headings. The fixed bottom Settings entry opens the existing settings editor directly,
 matching the GUI sidebar entry. It stays outside the scrolling tree and has no Menu or machine
 label. Its complete configured key path appears when it fits, using the binding registry rather
 than a hard-coded default. Keyboard users open Settings with the configured action (default `Ctrl+b ,`); `Ctrl+b F2`

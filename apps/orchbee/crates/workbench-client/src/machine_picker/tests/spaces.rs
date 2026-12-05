@@ -35,113 +35,6 @@ fn picker(count: u64) -> Picker {
     picker
 }
 
-fn compact_text(value: &str) -> String {
-    value
-        .chars()
-        .filter(|character| !character.is_whitespace())
-        .collect()
-}
-
-#[test]
-fn workspace_search_owns_unicode_spaces_parentheses_and_navigation_letters_until_acceptance() {
-    let mut picker = picker(3);
-    let mut source = contexts(3);
-    for (context, label) in source
-        .iter_mut()
-        .zip(["project", "project (2) 中文", "project (3)"])
-    {
-        context.workspace = Some(label.into());
-    }
-    let expected = source[1].target.clone();
-    picker.observe_local(source.clone());
-    picker.show_workspaces();
-    let old = paint(&picker, Locale::EnUs, 120, 40).target(PickerAction::Row(0));
-    for character in "project (2) 中文".chars() {
-        picker.key(KeyEvent::press(KeyCode::Char(character), Modifiers::NONE));
-    }
-    assert_eq!(picker.workspace_query.text(), "project (2) 中文");
-    assert_eq!(picker.visible_rows().len(), 1);
-    assert_eq!(
-        picker.visible_rows()[0].context.as_ref().unwrap().target,
-        expected
-    );
-    assert!(!picker.activate_drawn_picker(&old));
-    assert!(picker.request.is_none());
-    picker.key(KeyEvent::press(KeyCode::Enter, Modifiers::NONE));
-    assert_eq!(
-        picker.request.as_ref().unwrap().context,
-        Some(expected.into())
-    );
-
-    picker.show_workspaces();
-    picker.paste_workspace_query("project (3)");
-    assert_eq!(picker.visible_rows().len(), 1);
-    let query = picker.workspace_query.clone();
-    picker.paste_workspace_query(&"界".repeat(129));
-    assert_eq!(picker.workspace_query, query, "over-limit paste is atomic");
-    picker.paste_workspace_query("\n");
-    assert_eq!(
-        picker.workspace_query, query,
-        "controls cannot enter the query"
-    );
-    picker.key(KeyEvent::press(KeyCode::Char('u'), Modifiers::CTRL));
-    picker.paste_workspace_query("jkj");
-    assert!(picker.visible_rows().is_empty(), "j/k are query characters");
-    picker.key(KeyEvent::press(KeyCode::Esc, Modifiers::NONE));
-    assert!(!picker.open);
-    assert!(picker.request.is_none());
-    assert_eq!(picker.local_contexts.as_ref(), source);
-}
-
-#[test]
-fn workspace_search_keeps_its_field_and_selection_identity_across_query_and_checkpoint_changes() {
-    let mut picker = picker(3);
-    picker.show_workspaces();
-    picker.key(KeyEvent::press(KeyCode::Down, Modifiers::NONE));
-    let selected = picker.selection();
-    picker.paste_workspace_query("same 工作区");
-    for (code, cursor) in [(KeyCode::Home, 0), (KeyCode::End, "same 工作区".len())] {
-        picker.key(KeyEvent::press(code, Modifiers::NONE));
-        assert_eq!(picker.workspace_query.cursor(), cursor);
-        assert_eq!(picker.selection(), selected, "Home/End belong to the query");
-        assert!(picker.request.is_none());
-    }
-    let mut source = contexts(3);
-    source.reverse();
-    picker.observe_local(source);
-    assert_eq!(picker.selection(), selected);
-    for (width, height) in [(120, 40), (80, 24), (60, 12), (40, 10), (19, 4)] {
-        for locale in [Locale::EnUs, Locale::ZhCn] {
-            let before = paint(&picker, locale, width, height);
-            picker.paste_workspace_query("missing");
-            let after = paint(&picker, locale, width, height);
-            if width >= 34 && height >= 10 {
-                // The field keeps its row; its label may yield cells to the Clear action.
-                let before_field = search_row(&before);
-                assert!(before_field.is_some(), "{locale:?} {width}x{height}");
-                assert_eq!(before_field, search_row(&after));
-                assert!(compact_text(&after).contains(&compact_text(
-                    locale.machine_picker_text("workspaces-no-matches")
-                )));
-            }
-            assert!(after.contains("Esc"));
-            picker.key(KeyEvent::press(KeyCode::Char('u'), Modifiers::CTRL));
-            picker.paste_workspace_query("same 工作区");
-        }
-    }
-}
-fn search_row(paint: &Paint) -> Option<u16> {
-    (0..paint.height).find(|row| {
-        (0..paint.width).any(|column| {
-            matches!(
-                paint.hits.hit_target_at(column, *row),
-                Some(HitTarget::MachinePicker(target))
-                    if target.action() == PickerAction::Control(Control::Search)
-            )
-        })
-    })
-}
-
 fn window(picker: &Picker, heights: &[u16], cells: u16, gap: u16) -> SidebarWindow {
     let rows = picker.sidebar_navigation_rows();
     assert_eq!(rows.len(), heights.len());
@@ -233,7 +126,6 @@ fn failed_and_missing_workspace_rounds_retain_git_groups_scroll_and_current_iden
             );
             assert_eq!(picker.spaces, top);
             assert_eq!(picker.current_context, Some(current.clone()));
-            assert!(picker.space_checkpoint_stale(&picker.workspace_rows[0]));
             assert_eq!(
                 picker
                     .space_checkpoint_row(&picker.workspace_rows[0])
@@ -249,7 +141,6 @@ fn failed_and_missing_workspace_rounds_retain_git_groups_scroll_and_current_iden
         picker.observe_spaces(vec![(Choice::Local, Spaces::Ready(git_checkpoint(1)))]);
         assert!(picker.workspace_checkpoint_covers(&current.session_id, WorkbenchRevision::new(2)));
         picker.observe_spaces(vec![(Choice::Local, Spaces::Ready(git_checkpoint(3)))]);
-        assert!(!picker.space_checkpoint_stale(&picker.workspace_rows[0]));
         picker.forget_space_observations(&Choice::Local);
         assert!(
             picker
@@ -412,15 +303,9 @@ fn workspace_geometry_changes_discard_queued_wheel_and_rows_require_exact_curren
     assert!(!picker.activate_sidebar_workspace(&valid));
 }
 #[test]
-fn workspace_keyboard_picker_and_sidebar_request_the_same_duplicate_label_target() {
+fn the_sidebar_requests_the_exact_duplicate_label_target() {
     let mut picker = picker(3);
     let exact = picker.workspace_rows[1].selection();
-    picker.show_workspaces();
-    picker.key(KeyEvent::press(KeyCode::Down, Modifiers::NONE));
-    picker.key(KeyEvent::press(KeyCode::Enter, Modifiers::NONE));
-    assert_eq!(picker.request, Some(exact.clone()));
-    picker.open = false;
-    picker.request = None;
     assert!(picker.activate_sidebar_workspace(&exact));
     assert!(!picker.open);
     assert_eq!(picker.request, Some(exact));
@@ -439,7 +324,7 @@ fn sidebar_selection_scopes_supersede_old_targets_without_opening_a_picker() {
     let direct = picker.selection_scope().unwrap();
     assert_eq!(picker.request, Some(last));
     assert!(!picker.open);
-    picker.show_workspaces();
+    picker.show();
     assert!(!picker.selection_current(direct));
     assert!(!picker.direct_selection_pending());
     assert!(picker.open);
@@ -564,74 +449,5 @@ fn workspace_state_priority_uses_explicit_facts_without_acknowledgement() {
             picker.workspace_state(&picker.workspace_rows[0]),
             Some(expected)
         );
-    }
-}
-
-/// R-002: same-named long Workspaces paint their names alone, with no ID, and details show the
-/// distinguishing tail of the selected one's directory.
-#[test]
-fn long_duplicate_workspace_results_paint_names_alone_and_keep_directory_tail() {
-    use crate::machine_spaces::checkpoint::{Checkpoint, Observation as Spaces, Row};
-    let long = "shared-long-workspace-name-used-for-reviewing-search-disambiguation-with-a-full-width-terminal-result";
-    let mut contexts = contexts(2);
-    for context in &mut contexts {
-        context.project_id = None;
-        context.project = None;
-        context.workspace = Some(crate::machine_discovery::display_label(long));
-    }
-    let checkpoint = std::sync::Arc::new(Checkpoint {
-        session_id: contexts[0].target.session_id.clone(),
-        revision: WorkbenchRevision::new(2),
-        metadata_revision: WorkbenchRevision::new(2),
-        git_requested: false,
-        known_git: Vec::new().into(),
-        projects: Vec::new().into(),
-        rows: contexts
-            .iter()
-            .zip(0_u8..)
-            .map(|(context, n)| Row {
-                terminal_directory: None,
-                target: context.target.clone(),
-                project_id: None,
-                label: context.workspace.clone(),
-                tokens: Default::default(),
-                directory: Some(Directory {
-                    directory_id: WorkbenchDirectoryId::parse(&format!("{:032x}", 10 + n)).unwrap(),
-                    worker_id: WorkerId::parse(&format!("{:032x}", 11)).unwrap(),
-                    path: WorkbenchDirectoryPath::parse(&format!(
-                        "C:/checkouts/{}review-{n}",
-                        "nested/".repeat(12)
-                    ))
-                    .unwrap(),
-                    machine: None,
-                }),
-                git: None,
-                git_stale: false,
-                held: None,
-            })
-            .collect(),
-    });
-    let mut picker = Picker {
-        available: true,
-        ..Picker::default()
-    };
-    picker.observe_local(contexts);
-    picker.observe_spaces(vec![(Choice::Local, Spaces::Ready(checkpoint))]);
-    picker.show();
-    picker.key(KeyEvent::press(KeyCode::Tab, Modifiers::NONE));
-    assert_eq!(picker.mode, Mode::Workspaces);
-    for (selected, other) in [(0, 1), (1, 0)] {
-        let painted = paint(&picker, Locale::EnUs, 80, 24);
-        // Both results cut only the name, and no line adds either Workspace's ID.
-        let rows = painted.rows.join("\n");
-        assert_eq!(painted.matches("shared-long").count(), 3, "{rows}");
-        assert_eq!(painted.matches("…").count(), 4, "{rows}");
-        for n in [100_u8, 101] {
-            assert!(!rows.contains(&format!("{n:08x}")), "{rows}");
-        }
-        assert!(painted.contains(&format!("review-{selected}")));
-        assert!(!painted.contains(&format!("review-{other}")));
-        assert!(painted.contains("Ungrouped"));
-        picker.key(KeyEvent::press(KeyCode::Down, Modifiers::NONE));
     }
 }

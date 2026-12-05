@@ -1175,7 +1175,6 @@ enum Event {
     Reverse,
     Agents(u8),
     Toggle(u8),
-    Filter,
     Hide,
     Enter,
     Regroup(u8),
@@ -1258,7 +1257,6 @@ fn replay(events: &[Event]) -> Result<(), &'static str> {
                     picker.toggle_sidebar_context_agents(owner);
                 }
             }
-            Event::Filter => picker.agent_control(crate::machine_picker::agents::Control::State),
             Event::Hide => picker.observe_agent_sidebar(false),
             Event::Enter => {
                 picker.observe_agent_sidebar(true);
@@ -1316,15 +1314,14 @@ fn bounded_sidebar_traces_preserve_identity_focus_and_activation_separation() {
                 random ^= random << 13;
                 random ^= random >> 7;
                 random ^= random << 17;
-                match random % 9 {
+                match random % 8 {
                     0 => Event::Retain(((random >> 8) % 8) as u8),
                     1 => Event::Reverse,
                     2 => Event::Agents(((random >> 8) % 8) as u8),
                     3 => Event::Toggle(((random >> 8) % 4) as u8),
-                    4 => Event::Filter,
-                    5 => Event::Hide,
-                    6 => Event::Enter,
-                    7 => Event::Regroup(((random >> 8) % 3) as u8),
+                    4 => Event::Hide,
+                    5 => Event::Enter,
+                    6 => Event::Regroup(((random >> 8) % 3) as u8),
                     _ => Event::Key(((random >> 8) % 9) as u8),
                 }
             })

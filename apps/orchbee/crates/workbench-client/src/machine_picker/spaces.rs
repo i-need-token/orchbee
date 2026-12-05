@@ -1,6 +1,6 @@
 //! Workspace projection and identity-checked input over complete read-only checkpoints.
 use super::{
-    Choice, Mode, Picker, Row, Selection, SelectionOrigin, SidebarRow, SidebarTarget, SidebarWindow,
+    Choice, Picker, Row, Selection, SelectionOrigin, SidebarRow, SidebarTarget, SidebarWindow,
 };
 use orchbee_workbench_protocol::MetadataState;
 use std::time::{Duration, Instant};
@@ -192,7 +192,7 @@ impl Picker {
         })
     }
     pub fn wants_spaces(&self) -> bool {
-        self.spaces.visible() || self.search_reads || (self.open && self.mode == Mode::Workspaces)
+        self.spaces.visible() || self.search_reads
     }
     pub fn space_settings(&self) -> &orchbee_local_runtime::SpaceSidebarSettings {
         &self.spaces.settings
@@ -308,13 +308,6 @@ impl Picker {
             Some(observation) => Some(observation.key()),
             None => self.space_stale.contains(choice).then_some("unknown"),
         }
-    }
-
-    pub(crate) fn space_checkpoint_stale(&self, row: &Row) -> bool {
-        self.space_stale.contains(&row.choice)
-            || self
-                .space_checkpoint_row(row)
-                .is_some_and(|row| row.git_stale)
     }
 
     /// What a row keeps presenting while the Git facts of its new directory are unknown. No answer
@@ -614,20 +607,6 @@ impl Picker {
     /// Scrolls the visible sidebar list so row `top` of the painted `window` leads it.
     pub(crate) fn scroll_sidebar_to(&mut self, window: SidebarWindow, top: usize) -> bool {
         self.available && self.spaces.visible() && !self.open && self.spaces.scroll_to(window, top)
-    }
-    /// Only tests still open the Workspaces list; Search lists the Workspaces.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn show_workspaces(&mut self) {
-        self.cancel_sidebar_scroll();
-        self.workspace_query.clear();
-        self.filter_workspaces(None);
-        self.show();
-        self.set_mode(Mode::Workspaces);
-        self.selected = self
-            .workspace_matches
-            .iter()
-            .position(|r| self.current_workspace(r))
-            .unwrap_or(0);
     }
     fn sidebar_workspace_index(&self, selected: &Selection) -> Option<usize> {
         if !self.available || !self.spaces.visible() || self.open {

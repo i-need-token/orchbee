@@ -164,17 +164,6 @@ impl Picker {
         }
         self.spaces.settle(self.sidebar_navigation_rows().len())
     }
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn show_agents(&mut self) {
-        self.cancel_sidebar_scroll();
-        self.show();
-        self.set_mode(super::Mode::Agents);
-    }
-    #[cfg(test)]
-    pub(crate) fn show_agent_search(&mut self) {
-        self.show_agents();
-        self.agent_control(super::Control::Search);
-    }
     pub(crate) fn activate_sidebar_agent(&mut self, selected: &Selection) -> bool {
         if !self.available || !self.spaces.visible() || self.open {
             return false;

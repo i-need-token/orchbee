@@ -3,27 +3,15 @@
 use super::*;
 use crate::{
     client_view::{KeyCode, Modifiers},
-    machine_picker::Choice,
     terminal_input::InputDispatcher,
     tui_theme::Theme,
-    workbench_client::ClientMemberTarget,
 };
 use orchbee_workbench_client::test_support::client_view::KeyEvent;
 use orchbee_workbench_client::test_support::localization::LocaleTestAccess;
 use orchbee_workbench_client::test_support::localization::ShellTextTestAccess;
-use orchbee_workbench_client::test_support::machine_agents::Observation as AgentObservation;
-use orchbee_workbench_client::test_support::machine_agents::RowTestAccess;
-use orchbee_workbench_client::test_support::machine_agents::TargetTestAccess;
-use orchbee_workbench_client::test_support::machine_agents::{checkpoint, row};
-use orchbee_workbench_client::test_support::machine_picker::Control;
-use orchbee_workbench_client::test_support::machine_picker::DrawnPickerTargetTestAccess;
-use orchbee_workbench_client::test_support::machine_picker::Mode;
-use orchbee_workbench_client::test_support::machine_picker::PickerAction;
-use orchbee_workbench_client::test_support::machine_picker::PickerSourceTestAccess;
 use orchbee_workbench_client::test_support::machine_picker::PickerTestAccess;
 use orchbee_workbench_client::test_support::tui_theme::GlyphSetTestAccess;
 use orchbee_workbench_client::test_support::tui_theme::ThemeTestAccess;
-use orchbee_workbench_client::test_support::workbench_client::ClientMemberTargetFixture;
 
 #[derive(Default)]
 struct Surface {
@@ -38,16 +26,6 @@ impl TerminalInputPort for Surface {
 }
 
 impl super::super::TerminalSurface for Surface {}
-
-fn screen_text(terminal: &Terminal<TestBackend>) -> String {
-    let buffer = terminal.backend().buffer();
-    buffer
-        .content()
-        .chunks(usize::from(buffer.area.width))
-        .map(|row| row.iter().map(|cell| cell.symbol()).collect::<String>())
-        .collect::<Vec<_>>()
-        .join("\n")
-}
 
 fn screen_rows(terminal: &Terminal<TestBackend>) -> Vec<String> {
     let buffer = terminal.backend().buffer();
@@ -102,16 +80,6 @@ fn find_ascii(terminal: &Terminal<TestBackend>, needle: &str) -> (u16, u16) {
     panic!("missing painted text {needle:?}");
 }
 
-fn draw(
-    terminal: &mut Terminal<TestBackend>,
-    shell: &mut ClientView,
-    surface: &mut Surface,
-    dispatcher: &mut InputDispatcher,
-    theme: &Theme,
-) {
-    draw_locale(terminal, shell, surface, dispatcher, Locale::EnUs, theme);
-}
-
 fn draw_locale(
     terminal: &mut Terminal<TestBackend>,
     shell: &mut ClientView,
@@ -157,168 +125,13 @@ fn dispatch_pointer(
 }
 
 #[test]
-fn machine_picker_root_frame_captures_real_agents_and_activates_search_on_exact_release() {
-    const WIDTH: u16 = 120;
-    const HEIGHT: u16 = 40;
-
-    let current = row(23);
-    let provisional = row(24);
-    let focus = current.target().clone();
-    let mut shell = ClientView::new(WIDTH);
-    shell.machines.available = true;
-    assert!(shell.machines.observe_agents(vec![(
-        Choice::Local,
-        AgentObservation::Ready(checkpoint(vec![current, provisional])),
-    )]));
-    assert!(shell.machines.observe_focus(
-        Choice::Local,
-        Some(focus.context().clone()),
-        Some(ClientMemberTarget::from(ClientMemberTargetFixture {
-            tab: focus.tab().clone(),
-            panel: focus.panel().clone(),
-            presentation: focus.member().clone(),
-        })),
-    ));
-    shell.machines.show_agents();
-    shell
-        .machines
-        .key(KeyEvent::press(KeyCode::Down, Modifiers::NONE));
-
-    let mut terminal = Terminal::new(TestBackend::new(WIDTH, HEIGHT)).unwrap();
-    let mut surface = Surface::default();
-    let mut dispatcher = InputDispatcher::default();
-    dispatcher.set_pointer_capture(&mut shell, &mut surface, true);
-    dispatcher
-        .synchronize(&mut shell, &mut surface, Instant::now(), &mut |_| {
-            Ok::<(), io::Error>(())
-        })
-        .unwrap();
-    let theme = Theme::terminal_native();
-    draw(
-        &mut terminal,
-        &mut shell,
-        &mut surface,
-        &mut dispatcher,
-        &theme,
-    );
-
-    let text = screen_text(&terminal);
-    for visible in [
-        "Agents 2/2",
-        "Machines",
-        "Workspaces",
-        "All states",
-        "/ to search agents",
-        "Clear",
-        "Esc",
-        "Close",
-        "Enter",
-        "Open",
-        "Tab",
-        "Mode",
-    ] {
-        assert!(text.contains(visible), "missing {visible:?} in {text:?}");
-    }
-
-    // A local-only list omits the machine prefix; a distinct task title follows the name.
-    let first = find_ascii(&terminal, "1 Codex · build");
-    let second = find_ascii(&terminal, "2 Codex · build");
-    let buffer = terminal.backend().buffer();
-    assert_eq!(
-        buffer[(first.0 - 2, first.1)].symbol(),
-        theme.glyphs().active_marker(),
-        "the first real Agent remains current"
-    );
-    assert_eq!(
-        buffer[(second.0 - 1, second.1)].symbol(),
-        theme.glyphs().navigation_marker(),
-        "the second real Agent is the distinct provisional row"
-    );
-
-    let source = shell.machines.picker_source().unwrap();
-    for action in [
-        PickerAction::Close,
-        PickerAction::Mode(Mode::Machines),
-        PickerAction::Mode(Mode::Workspaces),
-        PickerAction::Mode(Mode::Agents),
-        PickerAction::Control(Control::State),
-        PickerAction::Control(Control::Search),
-        PickerAction::Control(Control::Clear),
-        PickerAction::Row(0),
-        PickerAction::Row(1),
-    ] {
-        assert!(
-            source
-                .drawn(action)
-                .is_some_and(|target| target.available()),
-            "the composed frame source must expose {action:?} as a typed Machine control"
-        );
-    }
-    assert!(
-        source.drawn(PickerAction::Control(Control::Done)).is_none(),
-        "the raw Agent query has not entered editing mode"
-    );
-
-    orchbee_workbench_client::test_support::tui_render::test_capture::capture_screen(
-        &mut terminal,
-        "alignment-machine-picker-en-us-120x40-terminal-native",
-        Locale::EnUs,
-        &theme,
-    );
-
-    let search = find_ascii(&terminal, "/ to search agents");
-    dispatch_pointer(&mut dispatcher, &mut shell, &mut surface, search, false);
-    assert_eq!(
-        shell.machines.picker_source(),
-        Some(source.clone()),
-        "press only arms the successfully published typed target"
-    );
-    assert!(shell.machines.request.is_none());
-
-    draw(
-        &mut terminal,
-        &mut shell,
-        &mut surface,
-        &mut dispatcher,
-        &theme,
-    );
-    dispatch_pointer(&mut dispatcher, &mut shell, &mut surface, search, true);
-    let editing = shell.machines.picker_source().unwrap();
-    assert_ne!(editing, source);
-    assert!(
-        editing
-            .drawn(PickerAction::Control(Control::Done))
-            .is_some_and(|target| target.available()),
-        "the matching release alone activates Search"
-    );
-    assert!(shell.machines.request.is_none());
-    assert!(surface.forwarded.is_empty());
-}
-
-#[test]
 fn too_small_machine_frames_preserve_the_root_notice_and_only_keyboard_escape_closes() {
     let theme = Theme::terminal_native();
     for locale in [Locale::EnUs, Locale::ZhCn] {
         for (width, height) in [(100, 1), (100, 3), (100, 4), (19, 24)] {
-            let current = row(23);
-            let provisional = row(24);
-            let focus = current.target().clone();
             let mut shell = ClientView::new(width);
             shell.machines.available = true;
-            assert!(shell.machines.observe_agents(vec![(
-                Choice::Local,
-                AgentObservation::Ready(checkpoint(vec![current, provisional])),
-            )]));
-            assert!(shell.machines.observe_focus(
-                Choice::Local,
-                Some(focus.context().clone()),
-                Some(ClientMemberTarget::from(ClientMemberTargetFixture {
-                    tab: focus.tab().clone(),
-                    panel: focus.panel().clone(),
-                    presentation: focus.member().clone(),
-                })),
-            ));
-            shell.machines.show_agents();
+            shell.machines.show();
             shell
                 .machines
                 .key(KeyEvent::press(KeyCode::Down, Modifiers::NONE));
@@ -378,7 +191,6 @@ fn too_small_machine_frames_preserve_the_root_notice_and_only_keyboard_escape_cl
                     close_hint.clone(),
                     format!("↑/↓ {}", locale.machine_picker_text("picker-choose-hint")),
                     format!("Enter {}", locale.machine_picker_text("picker-open-hint")),
-                    format!("Tab {}", locale.machine_picker_text("picker-mode-hint")),
                 ];
                 let separator = format!(" {} ", theme.glyphs().middle_dot());
                 let mut expected_status = String::new();

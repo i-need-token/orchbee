@@ -155,7 +155,7 @@ fn direct_workspace_cancel_or_explicit_picker_retires_only_unadmitted_intent() {
         request(&mut view, &targets[2]);
         tick(&mut manager, &mut view, &mut surface, now);
         if explicit {
-            view.machines.show_workspaces();
+            view.machines.show();
         } else {
             view.machines.cancel_selection();
         }
@@ -409,7 +409,7 @@ fn direct_agent_cancel_search_failure_and_deadline_never_replace_session_or_open
         verified_agent(&mut manager, &mut view, &targets[1], now);
         match outcome {
             0 => view.machines.cancel_selection(),
-            1 => view.machines.show_workspaces(),
+            1 => view.machines.show(),
             2 => state.borrow_mut().unavailable = true,
             _ => state.borrow_mut().pending = Some(targets[0].clone()),
         }
@@ -460,7 +460,7 @@ fn cancelled_verification_result_cannot_switch_or_reopen_explicit_navigator() {
             result,
         });
         if explicit {
-            view.machines.show_workspaces();
+            view.machines.show();
         } else {
             view.machines.cancel_selection();
         }

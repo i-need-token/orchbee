@@ -2002,7 +2002,7 @@ cancellation owner; stale completion cannot switch the active machine.
 
 ## Cross-machine workspace navigation
 
-The machine picker has Machines, Workspaces and Agents modes. Every build withholds the sidebar Search entry and its key until search is finished, while the Machines action opens Settings › Machines; see [withheld search](tui-shell-layout.md#withheld-search). Workspaces lists this Session's last accepted canonical navigation; rows carry the Session ID and a stable Workspace/context ID pair. Nullable Project membership is metadata, not part of selection identity, and labels and row positions never route a selection. Duplicate names are allowed, so same-named Workspaces show their names alone, as in the Sidebar, and the selected result's details name its Project or Ungrouped and the tail of its observed directory, which tells same-named results apart. Filtering never changes the main sidebar, and the query field's position does not move when the number of matches changes. Renaming, regrouping or reordering preserves selection identity; removal invalidates painted hits and cannot retarget a pending selection.
+The machine picker lists Machines alone; the sidebar and [Search](native-action-menus.md#search) list the Workspaces and the Agents. Every build withholds the sidebar Search entry and its key until search is finished, while the Machines action opens Settings › Machines; see [withheld search](tui-shell-layout.md#withheld-search). The Workspaces follow this Session's last accepted canonical navigation; their rows carry the Session ID and a stable Workspace/context ID pair. Nullable Project membership is metadata, not part of selection identity, and labels and row positions never route a selection. Duplicate names are allowed, so same-named Workspaces show their names alone. Renaming, regrouping or reordering preserves selection identity; removal invalidates painted hits and cannot retarget a pending selection.
 
 Context selection inside an explicitly opened picker uses a separately admitted native lane. The
 candidate reads a
@@ -2046,7 +2046,7 @@ replacement.
 
 ## Cross-machine Agent navigation
 
-Agents mode reads on-demand physical Agent observations of this Session. Each complete read joins a native Workbench snapshot to
+The Agent list reads on-demand physical Agent observations of this Session. Each complete read joins a native Workbench snapshot to
 bounded physical state batches at one Workbench/report revision. Missing,
 unavailable or stale observations are distinct from a successful empty list.
 Only observations with a reported Agent label become rows; primary and child
@@ -2082,7 +2082,7 @@ requires drawable content. There is no replay of terminal input or mutations.
 
 The native canonical Agent list retains unattached canonical sessions; cross-machine aggregation of those sessions is a separate capability.
 
-## Agent metadata, view controls and navigation
+## Agent metadata and navigation
 
 The Agent list joins physical-state and Agent-report facts with independently
 owned metadata only across overlapping stable reads: every batch has the same Workbench revision,
@@ -2096,7 +2096,7 @@ labels and tokens never replace the physical navigation target.
 
 `Ctrl+b {` or `Ctrl+b }` requests the previous or next Agent; the configured
 `previous_agent`/`next_agent` actions use the same projector over every Agent the active source
-view admits, whatever status filter or query the picker shows. An eight-second intent
+view admits. An eight-second intent
 waits for bounded observations, wraps relative to the exact current member, chooses
 last/first if it is absent, and excludes unavailable rows. Nothing shows while it waits, and keys
 keep reaching the terminal; another choice cancels it. Empty lists, an intent that finds no Agent
@@ -2130,8 +2130,8 @@ native workspace identities (required for every terminal), Tab IDs are native
 Tab identities, and pane IDs are exact Presentation identities, including child
 Presentations. Placement order comes from the snapshot's ordered workspace, Tab
 and pane placement. A missing context operand compares as missing, and two missing
-operands compare as equal. UI presets/search further narrow the
-source filter; explicit source sorting applies, otherwise canonical placement order applies.
+operands compare as equal. Explicit source sorting applies, otherwise canonical placement order
+applies.
 The source specification is read before and fenced after physical checkpoints;
 a changed or unavailable source never silently means an empty override.
 
@@ -2153,8 +2153,7 @@ acknowledgements remain Client-owned, and removed/disabled sources are pruned.
 Windows `[keys] focus_agent` accepts configured `1..9` digits or ranges, with
 prefix/direct modifiers and explicit disabling. It is unbound by default. A
 matched binding digit selects the corresponding zero-based entry in the same
-active-source-filtered, stable merged list used by previous/next actions; the picker's
-status filter and query never narrow that list. The
+active-source-filtered, stable merged list used by previous/next actions. The
 first nine eligible Agent rows display those numbers; loading/unavailable/empty
 placeholders never take an ordinal. The binding registry keeps the actual
 configured triggers, including disabled bindings. Shifted digit symbols from
@@ -2170,18 +2169,17 @@ No terminal acknowledgement follows from choosing or reading an ordinal.
 
 ## Main Agent sidebar
 
-On Windows, the main sidebar joins the Agents picker's eligible projection to
+On Windows, the main sidebar joins the eligible Agent projection to
 each exact Machine/Session/Context and renders Agents beneath their owning Workspace,
 including the nonempty legacy Workspace. Labels never establish ownership. The active machine's source
-view and Client-local status and search still define eligibility.
+view defines eligibility.
 The first nine eligible entries retain their global filtered-list ordinals for
 ordinal focus even when other parents are collapsed; the sidebar does not paint them.
 The focused physical member is marked.
 [Sidebar navigation](tui-shell-layout.md#sidebar-navigation-model) owns disclosure
 and the shared tree window. The sidebar's Search opens [Search](native-action-menus.md#search),
-whose Agents and Workspaces filters take the place of the picker's Workspaces and Agents modes;
-nothing opens those modes any longer. Loading, unavailable, empty and no-match placeholders remain
-in the picker; they never become nested Agent rows or navigation targets.
+which lists the same Agents and Workspaces. Loading, unavailable, empty and no-match placeholders
+never become nested Agent rows or navigation targets.
 Sidebar rows are navigation entries: a left press
 freezes their painted endpoint/member/physical identity, re-resolves eligibility,
 and starts the existing revalidated drawable candidate. A current target is a
@@ -2190,10 +2188,10 @@ replacement row. Other buttons, modifiers, releases and drags cannot activate. A
 row for an Agent or a Workspace starts the same selection as a press on that sidebar row, whether
 or not the sidebar shows the row, and goes nowhere once the row is gone.
 
-A visible sidebar, an open Search, or an open Workspace or Agents picker mode is a read consumer.
+A visible sidebar or an open Search is a read consumer.
 Their shared collector
 uses the existing endpoint, freshness, deadline, row/byte and cancellation bounds;
-closing only the picker leaves a visible sidebar current, while hiding the last
+closing only Search leaves a visible sidebar current, while hiding the last
 consumer releases source rows/specifications and cancels reads. Sidebar rendering,
 scrolling and opening the list do not acknowledge terminal versions. Geometric
 sidebar overlays suppress terminal-draw acknowledgements even when short height
@@ -2280,8 +2278,7 @@ retains only the last result for the exact Workspace/context, directory ID, path
 and Worker. An observed null branch confirms absence and clears the old branch; a changed directory
 or Session never inherits it. A complete round that asked for Git and got none makes the retained
 fact stale; a commit, a metadata-only read and a read that asked about other Workspaces say nothing
-about Git and leave its freshness unchanged. The Workspace picker reports Stale; the sidebar paints
-no marker for it.
+about Git and leave its freshness unchanged. The sidebar paints no marker for it.
 A directory change moves the row once: its name and `location` line change together, to their final
 value, and neither shows another directory's facts. The Client keeps the Session's last Git answer
 for up to 64 directories, so a return to a known directory paints with the commit. For an unknown

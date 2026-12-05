@@ -1732,29 +1732,5 @@ fn retained_structure_tuples(current: &[ClientTab], candidate: &[ClientTab]) -> 
         .all(|tab| structure_tuples_retained(&tab.tree, &tab.tab_id, &splits, &slots))
 }
 
-/// Field-for-field `ClientMemberTarget` fixture the application's tests build values from.
-#[cfg(any(test, feature = "test-support"))]
-pub struct ClientMemberTargetFixture {
-    pub tab: WorkbenchTabId,
-    pub panel: WorkbenchPanelId,
-    pub presentation: TerminalPresentationId,
-}
-
-#[cfg(any(test, feature = "test-support"))]
-impl From<ClientMemberTargetFixture> for ClientMemberTarget {
-    fn from(fixture: ClientMemberTargetFixture) -> Self {
-        let ClientMemberTargetFixture {
-            tab,
-            panel,
-            presentation,
-        } = fixture;
-        Self {
-            tab,
-            panel,
-            presentation,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests;

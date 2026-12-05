@@ -191,7 +191,6 @@ fn picker() -> Picker {
         ),
     ]);
     picker.show();
-    picker.set_mode(Mode::Agents);
     picker
 }
 
@@ -304,96 +303,6 @@ fn focus(picker: &mut Picker) {
     );
 }
 #[test]
-fn query_enter_escape_clear_and_bounds_never_activate_a_terminal() {
-    let mut picker = picker();
-    picker.show_agent_search();
-    for c in "same terminal".chars() {
-        picker.key(KeyEvent::press(KeyCode::Char(c), Modifiers::NONE));
-    }
-    assert_eq!(picker.agent_view.query.text(), "same terminal");
-    picker.key(KeyEvent::press(KeyCode::Enter, Modifiers::NONE));
-    assert!(!picker.editing_query);
-    assert!(picker.open);
-    assert!(picker.request.is_none());
-    picker.key(KeyEvent::press(KeyCode::Char('/'), Modifiers::NONE));
-    picker.key(KeyEvent::press(KeyCode::Backspace, Modifiers::NONE));
-    assert_eq!(picker.agent_view.query.text(), "same termina");
-    picker.key(KeyEvent::press(KeyCode::Char('u'), Modifiers::CTRL));
-    for _ in 0..140 {
-        picker.key(KeyEvent::press(KeyCode::Char('界'), Modifiers::NONE));
-    }
-    picker.key(KeyEvent::press(KeyCode::Char('\u{202e}'), Modifiers::NONE));
-    assert_eq!(picker.agent_view.query.text().chars().count(), 128);
-    let painted = paint(&picker, Locale::ZhCn, 50, 30);
-    let cursor = painted
-        .cursor
-        .expect("the query editor owns the terminal cursor");
-    let row = &painted.rows[usize::from(cursor.y)];
-    let before: String = row
-        .chars()
-        .take(usize::from(cursor.x))
-        .filter(|c| !c.is_whitespace())
-        .collect();
-    assert!(
-        before.ends_with('界'),
-        "the editor keeps its end visible for wide characters: {row:?}"
-    );
-    picker.key(KeyEvent::press(KeyCode::Esc, Modifiers::NONE));
-    assert!(picker.open);
-    assert!(!picker.editing_query);
-    assert!(picker.request.is_none());
-    picker.key(KeyEvent::press(KeyCode::Esc, Modifiers::NONE));
-    assert!(!picker.open);
-}
-#[test]
-fn drawn_controls_filter_without_reusing_old_mouse_authority() {
-    let mut picker = picker();
-    for locale in [Locale::EnUs, Locale::ZhCn] {
-        let text = paint(&picker, locale, 100, 30);
-        let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
-        let prompt: String = locale
-            .machine_picker_text("agent-search-prompt")
-            .chars()
-            .filter(|c| !c.is_whitespace())
-            .collect();
-        assert!(compact.contains(&format!("/{prompt}")), "{compact}");
-    }
-    let painted = paint(&picker, Locale::EnUs, 100, 30);
-    let old_row = painted.target(PickerAction::Row(1));
-    let state = painted.target(PickerAction::Control(Control::State));
-    assert!(picker.activate_drawn_picker(&state));
-    assert_eq!(
-        picker.agent_view.state,
-        Some(orchbee_workbench_protocol::MetadataState::Blocked)
-    );
-    assert!(!picker.activate_drawn_picker(&old_row));
-    assert!(picker.request.is_none());
-    assert!(picker.visible_rows().iter().all(|r| !r.enabled));
-    assert!(paint(&picker, Locale::EnUs, 100, 30).contains("No matching agents"));
-    picker.key(KeyEvent::press(KeyCode::Char('f'), Modifiers::NONE));
-    assert_eq!(
-        picker.agent_view.state,
-        Some(orchbee_workbench_protocol::MetadataState::Error)
-    );
-    assert!(picker.visible_rows().iter().all(|r| !r.enabled));
-    picker.key(KeyEvent::press(KeyCode::Char('f'), Modifiers::NONE));
-    assert_eq!(
-        picker.agent_view.state,
-        Some(orchbee_workbench_protocol::MetadataState::Done)
-    );
-    assert!(picker.visible_rows().iter().all(|r| !r.enabled));
-    picker.key(KeyEvent::press(KeyCode::Char('f'), Modifiers::NONE));
-    assert_eq!(
-        picker.visible_rows().iter().filter(|r| r.enabled).count(),
-        2
-    );
-    let tiny = paint(&picker, Locale::ZhCn, 20, 5);
-    assert!(!tiny.has_target(PickerAction::Control(Control::State)));
-    let view = picker.agent_view.clone();
-    assert!(!picker.activate_drawn_picker(&state));
-    assert_eq!(picker.agent_view, view);
-}
-#[test]
 fn global_agent_navigation_waits_wraps_and_uses_stable_order() {
     let mut picker = picker();
     focus(&mut picker);
@@ -441,21 +350,6 @@ fn global_agent_navigation_waits_wraps_and_uses_stable_order() {
     assert_eq!(picker.request.take().unwrap().machine, remote);
 }
 #[test]
-fn agent_navigation_walks_every_agent_whatever_the_picker_filters_show() {
-    let mut picker = picker();
-    focus(&mut picker);
-    let remote = Choice::Remote(profile(1, "remote", true).id);
-    let now = Instant::now();
-    // The status filter and the query hide the other machine's Agent from the picker's list.
-    picker.agent_view.state = Some(orchbee_workbench_protocol::MetadataState::Blocked);
-    picker.agent_view.query = crate::machine_agents::view::View::query_editor("absent".into());
-    picker.rebuild_workspaces(None);
-    assert!(picker.agent_rows.iter().all(|r| r.agent.is_none()));
-    picker.navigate_agent(false, now);
-    assert!(picker.drive_agent_navigation(now));
-    assert_eq!(picker.request.take().unwrap().machine, remote);
-}
-#[test]
 fn agent_navigation_expires_and_never_selects_unavailable_or_empty_rows() {
     let mut picker = picker();
     let now = Instant::now();
@@ -484,45 +378,4 @@ fn agent_navigation_expires_and_never_selects_unavailable_or_empty_rows() {
         assert!(picker.drive_agent_navigation(now));
         assert_eq!(picker.request.take().unwrap().machine, Choice::Local);
     }
-}
-#[test]
-fn agent_metadata_is_visible_without_changing_activation_identity() {
-    use orchbee_workbench_protocol::{
-        MetadataState, MetadataTokenKey, MetadataTokenValue, MetadataTokens,
-    };
-    let mut picker = picker();
-    let mut row = agent_row();
-    row.metadata.title = Some(MetadataTokenValue::parse("Fix docs").unwrap());
-    row.metadata.display_agent = Some(MetadataTokenValue::parse("Friendly Agent").unwrap());
-    row.metadata.state_labels.insert(
-        MetadataState::Working,
-        MetadataTokenValue::parse("Reviewing").unwrap(),
-    );
-    row.tokens = MetadataTokens::new(
-        [(
-            MetadataTokenKey::parse("issue").unwrap(),
-            MetadataTokenValue::parse("ORCH-42").unwrap(),
-        )]
-        .into(),
-    )
-    .unwrap();
-    picker.observe_agents(vec![(
-        Choice::Local,
-        Agents::Ready(crate::machine_agents::test_support::checkpoint(vec![
-            row.clone(),
-        ])),
-    )]);
-    let text = paint(&picker, Locale::EnUs, 100, 30);
-    for label in ["Fix docs", "Friendly Agent", "Reviewing", "issue: ORCH-42"] {
-        assert!(text.contains(label), "{label}: {}", text.text.as_str());
-    }
-    let target = text.target(PickerAction::Row(0));
-    assert!(picker.activate_drawn_picker(&target));
-    assert_eq!(
-        picker.request.take(),
-        Some(Selection {
-            machine: Choice::Local,
-            context: Some(ClientStartupTarget::Agent(Box::new(row.target)))
-        })
-    );
 }

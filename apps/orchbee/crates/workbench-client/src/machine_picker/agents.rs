@@ -1,20 +1,8 @@
-//! Ephemeral Agent view controls and a bounded global-navigation intent.
-use super::{
-    Choice, ClientContextTarget, ClientMemberTarget, KeyCode, Mode, Modifiers, Picker, Row,
-    SelectionOrigin,
-};
-use crate::client_view::KeyEvent;
+//! The Agents the sidebar lists, their attention, and a bounded global-navigation intent.
+use super::{Choice, ClientContextTarget, ClientMemberTarget, Picker, Row, SelectionOrigin};
 use crate::machine_agents::Observation as Agents;
-use crate::machine_agents::view::{Entry, View};
-use crate::terminal_text::line_editor::LineKey;
+use crate::machine_agents::view::{Entry, project_source};
 use std::time::{Duration, Instant};
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Control {
-    State,
-    Search,
-    Done,
-    Clear,
-}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct Navigation {
@@ -28,15 +16,6 @@ pub(super) enum NavigationTarget {
 }
 
 impl Picker {
-    pub(crate) fn source_spec(&self) -> Option<&orchbee_workbench_protocol::AgentViewSpec> {
-        self.agent_observations
-            .iter()
-            .find(|(id, _)| id == &self.current)
-            .and_then(|(_, o)| match o {
-                Agents::Ready(c) => c.view.spec.as_ref(),
-                _ => None,
-            })
-    }
     /// How many of `machine`'s Agents work now, while their read is current.
     pub fn working_agents(&self, machine: &crate::machines::ProfileId) -> Option<usize> {
         self.agent_observations
@@ -70,14 +49,14 @@ impl Picker {
     pub(super) fn rebuild_agents(&mut self) {
         // A queued wheel packet owns the painted heights, not later metadata/state geometry.
         self.cancel_sidebar_scroll();
-        self.agent_rows = self.project_agents(&self.agent_view).into();
+        self.agent_rows = self.project_agents().into();
         // Agent disclosure is Client-local presentation state. New rows never open it;
         // removed or filtered last children close their obsolete owner deterministically.
         self.reconcile_sidebar_navigation();
     }
-    /// The Agent rows `view` admits from every enabled machine, in the source view's order, with
-    /// one placeholder for each machine that shows none.
-    fn project_agents(&self, view: &View) -> Vec<Row> {
+    /// The Agent rows of every enabled machine the source view admits, in its order, with one
+    /// placeholder for each machine that shows none.
+    fn project_agents(&self) -> Vec<Row> {
         let source = self
             .agent_observations
             .iter()
@@ -123,7 +102,7 @@ impl Picker {
                 row,
             })
         });
-        let eligible = view.project_source(
+        let eligible = project_source(
             candidates.filter(|_| source.is_some()),
             &self.current,
             self.current_context.as_ref(),
@@ -282,8 +261,8 @@ impl Picker {
             self.pending_navigation = None;
             return false;
         }
-        // Every Agent the source view admits, whatever status filter or query the picker shows.
-        let all = self.project_agents(&View::default());
+        // Every Agent the source view admits.
+        let all = self.project_agents();
         if all.iter().any(|r| r.fixed_status == Some("agents-loading")) {
             return false;
         }
@@ -314,77 +293,6 @@ impl Picker {
         // Chosen as a sidebar activation chooses: the Session reaches its own Agent without a new
         // connection.
         self.request = Some(rows[index].selection());
-        true
-    }
-    pub(super) fn agent_control(&mut self, control: Control) {
-        self.pending_navigation = None;
-        let selected = self.selection();
-        match control {
-            Control::State => self.agent_view.cycle_state(),
-            Control::Search => self.editing_query = true,
-            Control::Done => self.editing_query = false,
-            Control::Clear => self.agent_view.query.clear(),
-        };
-        self.error = None;
-        self.spaces.reset();
-        self.rebuild_workspaces(selected);
-    }
-    pub(super) fn agent_key(&mut self, code: KeyCode, mods: Modifiers) -> bool {
-        if self.mode != Mode::Agents {
-            return false;
-        }
-        if self.editing_query {
-            // The query budget is enforced inside the editor; an over-budget yank is dropped like
-            // an over-budget typed scalar.
-            let line_key = LineKey::for_key(KeyEvent::press(code, mods));
-            if let Some(key) = line_key {
-                let _ = self.agent_view.query.apply(key);
-            } else {
-                match (code, mods) {
-                    (KeyCode::Esc | KeyCode::Enter, Modifiers::NONE)
-                    | (KeyCode::Char('m'), Modifiers::CTRL) => self.editing_query = false,
-                    (KeyCode::Backspace, Modifiers::NONE) => {
-                        self.agent_view.query.backspace();
-                    }
-                    (KeyCode::Delete, Modifiers::NONE) => {
-                        self.agent_view.query.delete();
-                    }
-                    (KeyCode::Left, Modifiers::NONE) => {
-                        self.agent_view.query.left();
-                    }
-                    (KeyCode::Right, Modifiers::NONE) => {
-                        self.agent_view.query.right();
-                    }
-                    (KeyCode::Home, Modifiers::NONE) | (KeyCode::Char('a'), Modifiers::CTRL) => {
-                        self.agent_view.query.home();
-                    }
-                    (KeyCode::End, Modifiers::NONE) | (KeyCode::Char('e'), Modifiers::CTRL) => {
-                        self.agent_view.query.end();
-                    }
-                    (KeyCode::Char(c), m)
-                        if m == Modifiers::NONE || m == Modifiers::NONE.with_shift() =>
-                    {
-                        self.agent_view
-                            .push(if m.shift { c.to_ascii_uppercase() } else { c })
-                    }
-                    _ => {}
-                }
-            }
-            let selected = self.selection();
-            self.error = None;
-            self.spaces.reset();
-            self.rebuild_workspaces(selected);
-            return true;
-        }
-        if mods != Modifiers::NONE {
-            return false;
-        }
-        let control = match code {
-            KeyCode::Char('f') => Control::State,
-            KeyCode::Char('/') => Control::Search,
-            _ => return false,
-        };
-        self.agent_control(control);
         true
     }
 }

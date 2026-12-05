@@ -317,9 +317,9 @@ image, the same choice typing makes in history.
 ## Direct sidebar switching
 
 Windows sidebar Agent activation is immediate navigation intent, shared by a valid primary release
-and sidebar `Enter`. It keeps the Machines/Workspaces/Agents picker closed. A separate selection
-generation owns verification and waiting; opening Search explicitly retains its capturing picker
-contract and invalidates any unadmitted direct selection.
+and sidebar `Enter`. It keeps the Machine picker closed. A separate selection
+generation owns verification and waiting; opening the Machine picker explicitly invalidates any
+unadmitted direct selection.
 
 | Transition                 | Owner and result                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -328,7 +328,7 @@ contract and invalidates any unadmitted direct selection.
 | Select an exact member     | `ui/direct_navigation.rs` resolves Session, context, Tab, Panel, Presentation and binding again. Same-context selection reuses the switch transaction; cross-context selection carries an exact member through snapshot validation and cleanup, without visiting a default member.                                                                                                                                                                     |
 | Keep current or move focus | Both fast paths require a live exact pane incarnation whose attached Host epoch and terminal match the verified target. A missing or different physical identity takes the fenced switch path.                                                                                                                                                                                                                                                         |
 | Attach and paint           | The selected member and physical Host fence survive membership cleanup. An unexpected attached Host is detached before polling, control acquisition or frame intake. Input and feedback remain unavailable until the existing first-frame contract admits them. A same-context switch whose snapshot no longer binds the member to the fenced terminal lands on what the Server now holds there, without the fence; a cross-context selection refuses. |
-| Cancel or fail             | Escape, a newer selection or explicit Search retires unadmitted work; stale verification cannot install or reopen a surface. Accepted Session work retains its own settlement. A direct failure reports a localized retry notice without opening a picker.                                                                                                                                                                                             |
+| Cancel or fail             | Escape, a newer selection or an explicitly opened Machine picker retires unadmitted work; stale verification cannot install or reopen a surface. Accepted Session work retains its own settlement. A direct failure reports a localized retry notice without opening a picker.                                                                                                                                                                         |
 
 `ui/retained_frames.rs` owns the render-only image bank: at most eight panes and 16 MiB. Reuse requires
 exact Session/context/Tab/Panel/Presentation/binding and geometry. Agent selection additionally evicts

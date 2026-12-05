@@ -133,7 +133,6 @@ enum Under {
     Picker,
     /// The add form, whose checks the login belongs to.
     AddForm,
-    WorkspaceQuery,
     Nothing,
 }
 
@@ -163,7 +162,6 @@ impl Bench {
                 view.machines.show();
                 view.machines.open_add();
             }
-            Under::WorkspaceQuery => view.machines.show_workspaces(),
             Under::Nothing => {}
         }
         let mut bench = Self {
@@ -375,7 +373,7 @@ fn after_a_login_ends_by_itself_only_esc_or_enter_reach_its_overlay() {
         b"\x1b[200~pasted\x1b[201~",
     ];
     let theme = Theme::terminal_native();
-    for under in [Under::Picker, Under::WorkspaceQuery, Under::Nothing] {
+    for under in [Under::Picker, Under::Nothing] {
         for end in [End::Ended, End::Lost] {
             for close in [&b"\r"[..], b"\x1b[27u"] {
                 let case = format!("{under:?} {end:?} {close:?}");
@@ -403,7 +401,7 @@ fn after_a_login_ends_by_itself_only_esc_or_enter_reach_its_overlay() {
                     assert!(bench.login().ended(), "{case} {keys:?}");
                     assert_eq!(bench.login().presented.field.characters(), 0, "{case}");
                 }
-                // No picker, query field, pane or action saw a key, and no login started.
+                // No picker, pane or action saw a key, and no login started.
                 assert_eq!(beneath(&bench.view.machines), left, "{case}");
                 assert!(bench.view.machines.request.is_none(), "{case}");
                 assert!(bench.port.forwarded.is_empty(), "{case}");
@@ -416,11 +414,6 @@ fn after_a_login_ends_by_itself_only_esc_or_enter_reach_its_overlay() {
                 assert!(bench.view.machines.login().is_none(), "{case}");
                 assert!(bench.discovery.login_presented().is_none(), "{case}");
                 assert_eq!(bench.view.machines, left, "{case}");
-                if matches!(under, Under::WorkspaceQuery) {
-                    // The query was live underneath all along: it takes keys again now.
-                    bench.send(b"z");
-                    assert_eq!(bench.view.machines.workspace_query.text(), "z", "{case}");
-                }
             }
         }
     }
