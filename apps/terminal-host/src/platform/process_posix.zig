@@ -55,6 +55,9 @@ pub const Process = if (builtin.os.tag == .windows) void else struct {
     // it is safe to pass to the session signaler only while the leader is
     // retained (see SessionIdentityState).
     identity: SessionIdentityState = .{},
+    /// The process samples' argument buffer, owned with `allocator`; see
+    /// `process_query_posix.Scratch`. Only a sample inside the identity fence uses it.
+    argument_scratch: []u8 = &.{},
 
     /// A terminal that moves here or leaves; see `process_posix_handover.zig`.
     pub const Held = handover.Held;
@@ -151,6 +154,7 @@ pub const Process = if (builtin.os.tag == .windows) void else struct {
         // TerminalRuntime.shutdown before this infallible resource destructor.
         std.debug.assert(self.exit_reaped);
         if (comptime posix_keeper) self.keeper.destroy(self.allocator);
+        self.allocator.free(self.argument_scratch);
         self.pty.deinit();
         self.* = undefined;
     }
@@ -220,15 +224,20 @@ pub const Process = if (builtin.os.tag == .windows) void else struct {
     /// leader is reaped its session identifier may name a later session, so the
     /// sample keeps the root PID and lists no members.
     pub fn sampleProcesses(self: *Process, allocator: std.mem.Allocator) process_sample.Error!process_sample.Sample {
+        const query = @import("process_query_posix.zig");
         const Sampler = struct {
             allocator: std.mem.Allocator,
+            scratch: query.Scratch,
             pub fn observe(sampler: @This(), session_id: posix.pid_t) process_sample.Error!process_sample.Sample {
-                return @import("process_query_posix.zig").collect(sampler.allocator, session_id);
+                return query.collect(sampler.allocator, session_id, sampler.scratch);
             }
         };
         const root_pid = std.math.cast(u32, self.child_id) orelse return error.ProcessSampleUnavailable;
         if (!self.sessionNamed()) return .{ .allocator = allocator, .root_pid = root_pid, .processes = &.{} };
-        return try self.identity.observe(process_sample.Sample, self.child_id, Sampler{ .allocator = allocator }) orelse
+        return try self.identity.observe(process_sample.Sample, self.child_id, Sampler{
+            .allocator = allocator,
+            .scratch = .{ .allocator = self.allocator, .kept = &self.argument_scratch },
+        }) orelse
             .{ .allocator = allocator, .root_pid = root_pid, .processes = &.{} };
     }
 

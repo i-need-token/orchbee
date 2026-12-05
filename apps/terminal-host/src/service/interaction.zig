@@ -61,8 +61,46 @@ pub const HistoryAccess = host_runtime_aggregate.HistoryAccess;
 pub const SelectionAccess = host_runtime_aggregate.SelectionAccess;
 pub const SelectionExportHandoff = host_runtime_aggregate.SelectionExportHandoff;
 
+/// The records one turn appends, each committed, or rolled back on failure, before the turn
+/// returns, so no turn reads another's.
+const PendingRecords = struct {
+    const Cancellation = struct {
+        prepared: terminal_runtime.PreparedSelectionExportCancellation,
+        runtime: *terminal_runtime.TerminalRuntime,
+    };
+    const Clipboard = struct {
+        prepared: terminal_runtime.PreparedClipboardWriteRequest,
+        runtime: *terminal_runtime.TerminalRuntime,
+    };
+    const Mutation = union(enum) {
+        history: struct {
+            attachment_id: core_module.AttachmentId,
+            event: terminal_runtime.HistoryEvent,
+            runtime: *terminal_runtime.TerminalRuntime,
+        },
+        selection: struct {
+            attachment_id: core_module.AttachmentId,
+            event: terminal_runtime.SelectionSnapshot,
+            runtime: *terminal_runtime.TerminalRuntime,
+        },
+        selection_export_chunk: struct {
+            runtime: *terminal_runtime.TerminalRuntime,
+            token: terminal_runtime.SelectionExportChunkToken,
+        },
+    };
+
+    cancellations: [max_scheduled_attachments_per_poll]Cancellation = undefined,
+    bells: [max_scheduled_attachments_per_poll]core_module.BellDeliveryToken = undefined,
+    clipboards: [max_scheduled_attachments_per_poll]Clipboard = undefined,
+    mutations: [max_scheduled_attachments_per_poll * 3]Mutation = undefined,
+};
+
 pub const Scheduler = struct {
     scan_index: usize = 0,
+    /// Kept between turns: a safety-checked build fills an `undefined` local on every call, and
+    /// with a selection preview in each mutation these records take about 100 KB, filled on every
+    /// poll of every connection.
+    pending: PendingRecords = .{},
     testing_hooks: SchedulerTestingHooks = .{},
 
     fn notifyAfterCancellationRecordsAppended(
@@ -92,38 +130,13 @@ pub const Scheduler = struct {
         var scanned: usize = 0;
         var scheduled: usize = 0;
         var outcome: ScheduleOutcome = .complete;
-        const PendingCancellation = struct {
-            prepared: terminal_runtime.PreparedSelectionExportCancellation,
-            runtime: *terminal_runtime.TerminalRuntime,
-        };
-        const PendingBell = core_module.BellDeliveryToken;
-        const PendingClipboard = struct {
-            prepared: terminal_runtime.PreparedClipboardWriteRequest,
-            runtime: *terminal_runtime.TerminalRuntime,
-        };
-        const PendingMutation = union(enum) {
-            history: struct {
-                attachment_id: core_module.AttachmentId,
-                event: terminal_runtime.HistoryEvent,
-                runtime: *terminal_runtime.TerminalRuntime,
-            },
-            selection: struct {
-                attachment_id: core_module.AttachmentId,
-                event: terminal_runtime.SelectionSnapshot,
-                runtime: *terminal_runtime.TerminalRuntime,
-            },
-            selection_export_chunk: struct {
-                runtime: *terminal_runtime.TerminalRuntime,
-                token: terminal_runtime.SelectionExportChunkToken,
-            },
-        };
-        var pending_cancellations: [max_scheduled_attachments_per_poll]PendingCancellation = undefined;
+        const pending_cancellations = &self.pending.cancellations;
         var pending_cancellation_count: usize = 0;
-        var pending_bells: [max_scheduled_attachments_per_poll]PendingBell = undefined;
+        const pending_bells = &self.pending.bells;
         var pending_bell_count: usize = 0;
-        var pending_clipboards: [max_scheduled_attachments_per_poll]PendingClipboard = undefined;
+        const pending_clipboards = &self.pending.clipboards;
         var pending_clipboard_count: usize = 0;
-        var pending_mutations: [max_scheduled_attachments_per_poll * 3]PendingMutation = undefined;
+        const pending_mutations = &self.pending.mutations;
         var pending_mutation_count: usize = 0;
         errdefer {
             var clipboard_index = pending_clipboard_count;
