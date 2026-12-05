@@ -8,6 +8,7 @@
 use super::Build;
 use crate::local_client::{LocalClientOrigin, LocalOperationClock, subscription::Request};
 use crate::session_capabilities::{SessionAction, serves};
+use crate::update_status::{CheckUnavailable, UpdateCheck, UpdatePhase};
 use orchbee_connection_handshake::UPDATE_PHASES;
 use orchbee_local_runtime::EnvironmentKind;
 use orchbee_workbench_protocol::{
@@ -24,71 +25,15 @@ const READ_PAUSE: Duration = Duration::from_secs(1);
 /// store's answer as final.
 const STORE_WAIT: Duration = Duration::from_secs(15);
 
-/// What About's Updates row reports.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub(crate) enum UpdateCheck {
-    /// Nothing to report: no check was asked for here, or it ended in the Update control.
-    #[default]
-    Idle,
-    /// A run is queued or reads the release feed and the store.
-    Checking,
-    /// The run downloads `version`, and `percent` of everything it downloads has arrived.
-    Downloading {
-        version: String,
-        percent: u8,
-    },
-    /// The run installs what it downloaded, or the version it installed is being read from the
-    /// store.
-    Installing,
-    UpToDate,
-    /// The run this TUI asked for failed in this phase.
-    Failed(UpdatePhase),
-    /// This TUI cannot ask, for this reason.
-    Unavailable(CheckUnavailable),
-}
-
-impl UpdateCheck {
-    /// A run is queued or under way, so a press joins it.
-    pub(crate) const fn running(&self) -> bool {
-        matches!(
-            self,
-            Self::Checking | Self::Downloading { .. } | Self::Installing
-        )
-    }
-}
-
-/// The phase a failed run ended in.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum UpdatePhase {
-    /// Reading the release feed and the store; also a run that ran nothing or whose answer was
-    /// lost, and any failure a Session without `update-phases` reports.
-    Check,
-    Download,
-    Install,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum CheckUnavailable {
-    /// A development build never updates.
-    Development,
-    /// The Session runs a version that does not take the request.
-    Session,
-    /// Nothing updates this TUI's store from here: the platform keeps none, the TUI belongs to
-    /// another computer's Session, or the Session's Server runs no automatic updates.
-    Installation,
-}
-
-impl CheckUnavailable {
-    /// The reason for a TUI that has no update state at all, as one attached to a saved machine.
-    pub(crate) const fn without_updater() -> Self {
-        if matches!(
-            orchbee_local_runtime::environment_kind(),
-            EnvironmentKind::Development
-        ) {
-            Self::Development
-        } else {
-            Self::Installation
-        }
+/// The reason for a TUI that has no update state at all, as one attached to a saved machine.
+pub(crate) const fn unavailable_without_updater() -> CheckUnavailable {
+    if matches!(
+        orchbee_local_runtime::environment_kind(),
+        EnvironmentKind::Development
+    ) {
+        CheckUnavailable::Development
+    } else {
+        CheckUnavailable::Installation
     }
 }
 

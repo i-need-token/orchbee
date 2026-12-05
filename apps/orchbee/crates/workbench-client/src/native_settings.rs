@@ -693,7 +693,7 @@ impl Editor {
     pub(crate) fn observe_update(
         &mut self,
         update: Option<&str>,
-        check: crate::release_update::UpdateCheck,
+        check: crate::update_status::UpdateCheck,
     ) -> bool {
         if !self.about.observe(update, check) {
             return false;
@@ -703,7 +703,7 @@ impl Editor {
     }
 
     /// What the last press on About's Updates row asked for, once.
-    pub(crate) fn take_update_request(&mut self) -> Option<crate::release_update::UpdateRequest> {
+    pub(crate) fn take_update_request(&mut self) -> Option<crate::update_status::UpdateRequest> {
         self.about.take_request()
     }
 

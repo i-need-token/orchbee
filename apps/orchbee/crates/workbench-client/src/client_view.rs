@@ -806,10 +806,10 @@ impl ClientView {
     }
     /// A click on Update that did not switch says why, and its restart says what it reached; a
     /// click whose decision is still to come says nothing yet.
-    pub fn update_refused(&mut self, switch: crate::release_update::UpdateSwitch) {
+    pub fn update_refused(&mut self, switch: crate::update_status::UpdateSwitch) {
         self.notice = Some(match switch {
-            crate::release_update::UpdateSwitch::Started => return,
-            crate::release_update::UpdateSwitch::SessionUpdated => {
+            crate::update_status::UpdateSwitch::Started => return,
+            crate::update_status::UpdateSwitch::SessionUpdated => {
                 if matches!(
                     self.notice,
                     Some(Notice::SessionUpdating | Notice::SessionUpdateWaiting(_))
@@ -818,18 +818,18 @@ impl ClientView {
                 }
                 return;
             }
-            crate::release_update::UpdateSwitch::SessionUpdating => Notice::SessionUpdating,
-            crate::release_update::UpdateSwitch::SessionWaiting(wait) => {
+            crate::update_status::UpdateSwitch::SessionUpdating => Notice::SessionUpdating,
+            crate::update_status::UpdateSwitch::SessionWaiting(wait) => {
                 Notice::SessionUpdateWaiting(wait)
             }
-            crate::release_update::UpdateSwitch::HostReplacement(staying) => {
+            crate::update_status::UpdateSwitch::HostReplacement(staying) => {
                 self.machines.ask_host_replacement(staying);
                 return;
             }
-            crate::release_update::UpdateSwitch::Restarting => Notice::UpdateRestarting,
-            crate::release_update::UpdateSwitch::Waiting => Notice::UpdateWaiting,
-            crate::release_update::UpdateSwitch::Unavailable
-            | crate::release_update::UpdateSwitch::Leave => Notice::UpdateUnavailable,
+            crate::update_status::UpdateSwitch::Restarting => Notice::UpdateRestarting,
+            crate::update_status::UpdateSwitch::Waiting => Notice::UpdateWaiting,
+            crate::update_status::UpdateSwitch::Unavailable
+            | crate::update_status::UpdateSwitch::Leave => Notice::UpdateUnavailable,
         });
     }
     pub fn clear_workspace_navigation_notice(&mut self) {

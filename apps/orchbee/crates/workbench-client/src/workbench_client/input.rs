@@ -460,12 +460,12 @@ pub trait TerminalInputPort {
 
     /// Runs a click on Update: leave for the active version, wait for the Session to move, or
     /// refuse because the control is no longer Ready. The default has no control.
-    fn switch_to_update(&mut self) -> crate::release_update::UpdateSwitch {
-        crate::release_update::UpdateSwitch::Unavailable
+    fn switch_to_update(&mut self) -> crate::update_status::UpdateSwitch {
+        crate::update_status::UpdateSwitch::Unavailable
     }
 
     /// What the last press on Settings' About Updates row asked for, once.
-    fn take_settings_update(&mut self) -> Option<crate::release_update::UpdateRequest> {
+    fn take_settings_update(&mut self) -> Option<crate::update_status::UpdateRequest> {
         None
     }
 

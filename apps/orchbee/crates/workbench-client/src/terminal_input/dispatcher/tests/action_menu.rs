@@ -731,9 +731,9 @@ impl Port {
 }
 
 impl TerminalInputPort for Port {
-    fn switch_to_update(&mut self) -> crate::release_update::UpdateSwitch {
+    fn switch_to_update(&mut self) -> crate::update_status::UpdateSwitch {
         self.update.as_mut().map_or(
-            crate::release_update::UpdateSwitch::Unavailable,
+            crate::update_status::UpdateSwitch::Unavailable,
             |(updater, marker)| {
                 updater.switch(
                     *marker,

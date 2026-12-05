@@ -12,7 +12,8 @@
 
 // module-layer: workflow
 
-use crate::local_client::{CLIENT_VERSION, LocalClient, LocalClientConnectError, client_offer};
+use crate::client_version::CLIENT_VERSION;
+use crate::local_client::{LocalClient, LocalClientConnectError, client_offer};
 use crate::startup_status::RefusedVersions;
 use orchbee_connection_handshake::RejectionReason as Refusal;
 use orchbee_local_client_protocol::{

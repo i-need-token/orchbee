@@ -1,5 +1,5 @@
 use super::Locale;
-use crate::release_update::{CheckUnavailable, UpdateCheck, UpdatePhase, moves_session};
+use crate::update_status::{CheckUnavailable, UpdateCheck, UpdatePhase, moves_session};
 use orchbee_local_runtime::EnvironmentKind;
 
 impl Locale {

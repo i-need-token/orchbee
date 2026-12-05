@@ -2,7 +2,7 @@
 //! Server's settings; Automatic updates beside them is an ordinary setting row. What the Updates row
 //! shows mirrors the release update state the TUI owns (`crate::release_update`), and a press only
 //! records what it asks for, which the TUI takes.
-use crate::release_update::{UpdateCheck, UpdateRequest};
+use crate::update_status::{UpdateCheck, UpdateRequest};
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct About {

@@ -8,7 +8,6 @@ use crate::{
         Category, Choice, Control, Entry, Group, Measure, Page, PageView, Pane, Row, SettingsDraw,
         View, footer_bindings, shown_name,
     },
-    release_update::UpdateCheck,
     search_match::{MatchRange, SearchMatch},
     terminal_text::{
         display_width, project_terminal_text, sanitize_terminal_text, truncate_display,
@@ -20,6 +19,7 @@ use crate::{
     },
     tui_presentation::ModalPresentation,
     tui_theme::{GlyphMode, Role, Theme},
+    update_status::UpdateCheck,
 };
 use ratatui::{
     Frame,

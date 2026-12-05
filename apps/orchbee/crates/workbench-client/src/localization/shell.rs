@@ -5,7 +5,7 @@ use super::PrefixDesc;
 use super::agent_board::AgentBoardText;
 use super::prefix::{en_us_prefix_desc, zh_cn_prefix_desc};
 use super::{BackendAction, Notice};
-use crate::release_update::SessionWait;
+use crate::update_status::SessionWait;
 
 const EN_US_TUI_UNAVAILABLE: &str = "The Orchbee TUI is unavailable in this development slice.\n";
 

@@ -592,7 +592,7 @@ impl WorkbenchClient {
     }
 
     /// The next report of a restart a click on Update started, once.
-    pub fn take_update_progress(&mut self) -> Option<crate::release_update::UpdateSwitch> {
+    pub fn take_update_progress(&mut self) -> Option<crate::update_status::UpdateSwitch> {
         self.updater
             .as_mut()
             .and_then(crate::release_update::Updater::take_restart)
@@ -601,15 +601,15 @@ impl WorkbenchClient {
     /// The person's answer to a Host replacement's question: [`UpdateSwitch::Started`] when the
     /// replacement started, else what the update says instead.
     ///
-    /// [`UpdateSwitch::Started`]: crate::release_update::UpdateSwitch::Started
+    /// [`UpdateSwitch::Started`]: crate::update_status::UpdateSwitch::Started
     pub fn replace_host_for_update(
         &mut self,
         confirmed: bool,
-    ) -> crate::release_update::UpdateSwitch {
+    ) -> crate::update_status::UpdateSwitch {
         let runtime = self.local_runtime.as_deref();
         self.updater
             .as_mut()
-            .map_or(crate::release_update::UpdateSwitch::Waiting, |updater| {
+            .map_or(crate::update_status::UpdateSwitch::Waiting, |updater| {
                 updater.replace_host(confirmed, runtime)
             })
     }
@@ -652,8 +652,8 @@ impl WorkbenchClient {
         };
         let Some(updater) = self.updater.as_mut() else {
             // Nothing here can update, as in a TUI attached to a saved machine.
-            let check = crate::release_update::UpdateCheck::Unavailable(
-                crate::release_update::CheckUnavailable::without_updater(),
+            let check = crate::update_status::UpdateCheck::Unavailable(
+                crate::release_update::unavailable_without_updater(),
             );
             return native.observe_about(None, check);
         };
@@ -666,7 +666,7 @@ impl WorkbenchClient {
             .is_some_and(|version| {
                 orchbee_local_runtime::compare_product_versions(
                     version.as_str(),
-                    crate::local_client::CLIENT_VERSION,
+                    crate::client_version::CLIENT_VERSION,
                 ) == std::cmp::Ordering::Less
             });
         updater.move_older_session(
@@ -1164,9 +1164,9 @@ impl WorkbenchClient {
 }
 
 impl TerminalInputPort for WorkbenchClient {
-    fn switch_to_update(&mut self) -> crate::release_update::UpdateSwitch {
+    fn switch_to_update(&mut self) -> crate::update_status::UpdateSwitch {
         let Some(updater) = self.updater.as_mut() else {
-            return crate::release_update::UpdateSwitch::Unavailable;
+            return crate::update_status::UpdateSwitch::Unavailable;
         };
         let (marker, negotiated) = crate::release_update::session_facts(self.origin.as_ref());
         // The local Session's runtime folder carries its name.
@@ -1178,7 +1178,7 @@ impl TerminalInputPort for WorkbenchClient {
         updater.switch(marker, negotiated, session)
     }
 
-    fn take_settings_update(&mut self) -> Option<crate::release_update::UpdateRequest> {
+    fn take_settings_update(&mut self) -> Option<crate::update_status::UpdateRequest> {
         self.backend.native_mut()?.take_settings_update()
     }
 

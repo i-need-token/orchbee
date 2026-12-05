@@ -162,7 +162,7 @@ pub(super) fn setting_value<'a>(
             Some(profile) => SettingsValue::ProfileName(profile.into()),
             None => SettingsValue::Empty,
         },
-        Row::Version => SettingsValue::Text(crate::local_client::CLIENT_VERSION),
+        Row::Version => SettingsValue::Text(crate::client_version::CLIENT_VERSION),
         _ => return None,
     })
 }

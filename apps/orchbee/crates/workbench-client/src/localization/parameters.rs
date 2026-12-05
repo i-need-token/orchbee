@@ -57,7 +57,7 @@ pub enum Notice {
     /// The Session runs an older version than this Client, which moves it onto its own version.
     SessionUpdating,
     /// The Session's move onto this Client's version waits, for the reason named.
-    SessionUpdateWaiting(crate::release_update::SessionWait),
+    SessionUpdateWaiting(crate::update_status::SessionWait),
     NavigatorChanged,
     NavigatorTooSmall,
     ResizeBusy,

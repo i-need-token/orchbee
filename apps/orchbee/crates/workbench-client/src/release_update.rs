@@ -13,7 +13,9 @@
 
 use crate::background_thread::BackgroundThread;
 use crate::localization::Locale;
-pub(crate) use check::{CheckContext, CheckUnavailable, UpdateCheck, UpdatePhase};
+use crate::update_status::{SessionWait, UpdateCheck};
+pub(crate) use crate::update_status::{UpdateRequest, UpdateSwitch};
+pub(crate) use check::{CheckContext, unavailable_without_updater};
 use orchbee_connection_handshake::{COMPATIBILITY_WINDOW, Generation, GenerationRange};
 use orchbee_local_runtime::{ActiveRelease, EnvironmentKind};
 use std::{
@@ -102,64 +104,6 @@ pub(crate) fn joins(
 /// component; `None` when the manifest cannot be read or lists none. The application supplies it,
 /// since it owns the manifest format.
 pub type ClientGenerations = Box<dyn Fn(&ActiveRelease) -> Option<GenerationRange> + Send>;
-
-/// What a press on About's Updates row asks for.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum UpdateRequest {
-    /// Ask the Session Server to run its update job now.
-    Check,
-    /// Run the Update control's switch, as a click on it does.
-    Switch,
-}
-
-/// Whether Update offering `version` moves the Session rather than switching this Client: only
-/// that move offers this Client's own version, since a version to switch to is always newer.
-pub(crate) fn moves_session(version: &str) -> bool {
-    version == crate::local_client::CLIENT_VERSION
-}
-
-/// Why the move of an older Session onto this Client's version waits.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum SessionWait {
-    /// A configured command or plugin job runs in the Session, which the move would end.
-    BackgroundPrograms,
-    /// An older Client that cannot come back to a new Server by itself is connected.
-    Clients,
-    /// A Terminal Host must be replaced, which restarts every terminal: the person decides.
-    HostRequired,
-    /// A failed move stopped moving terminals off a Terminal Host older than the Session's Worker,
-    /// so they still run on an older version; a restart's Worker moves them again.
-    MovesStopped,
-    /// Another reason, such as the restart failing.
-    Other,
-}
-
-/// What a click on Update came to, or what its restart reached since.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum UpdateSwitch {
-    /// The control is no longer Ready, so the click is refused.
-    Unavailable,
-    /// The active version cannot join this Session yet; the Session must move first.
-    Waiting,
-    /// The TUI leaves for the active version.
-    Leave,
-    /// The active version decides on a restart first; its progress follows.
-    Started,
-    /// The Session's Server and Worker restart for the active version, keeping every terminal.
-    Restarting,
-    /// A Terminal Host of the Session must be replaced, which restarts the terminals: the TUI asks
-    /// the person, and only a confirmed [`Updater::replace_host`] goes on. `Some` counts the
-    /// terminals that could not move once the Session runs the new version.
-    HostReplacement(Option<u32>),
-    /// The Session runs an older version than this Client, which moves it onto its own version,
-    /// keeping every terminal.
-    SessionUpdating,
-    /// The Session runs this Client's version now.
-    SessionUpdated,
-    /// The Session still runs an older version, or a failed move left terminals on an older
-    /// Terminal Host; Update offers the move again.
-    SessionWaiting(SessionWait),
-}
 
 /// The move of an older Session onto this Client's version: made once by itself, then on a click.
 #[derive(Default)]
@@ -311,7 +255,7 @@ impl Updater {
     fn observe(&mut self, active: Option<ActiveRelease>) -> bool {
         let control = control(
             self.build,
-            crate::local_client::CLIENT_VERSION,
+            crate::client_version::CLIENT_VERSION,
             active.as_ref().map(|release| release.version.as_str()),
         );
         self.active = active;
@@ -328,7 +272,7 @@ impl Updater {
             return Some(version);
         }
         if matches!(self.session_move, SessionMove::Waiting(_)) {
-            return Some(crate::local_client::CLIENT_VERSION);
+            return Some(crate::client_version::CLIENT_VERSION);
         }
         None
     }

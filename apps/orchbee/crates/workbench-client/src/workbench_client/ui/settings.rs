@@ -165,13 +165,13 @@ impl WorkbenchClientUi {
     pub(in crate::workbench_client) fn observe_about(
         &mut self,
         update: Option<&str>,
-        check: crate::release_update::UpdateCheck,
+        check: crate::update_status::UpdateCheck,
     ) -> bool {
         self.settings.editor.observe_update(update, check)
     }
     pub(in crate::workbench_client) fn take_settings_update(
         &mut self,
-    ) -> Option<crate::release_update::UpdateRequest> {
+    ) -> Option<crate::update_status::UpdateRequest> {
         self.settings.editor.take_update_request()
     }
     pub(in crate::workbench_client) fn scroll_settings(

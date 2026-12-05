@@ -223,56 +223,54 @@ fn every_description_fits_its_row_at_the_reference_width_in_both_locales() {
             }
         }
         for (update, check) in [
-            (None, crate::release_update::UpdateCheck::Idle),
-            (None, crate::release_update::UpdateCheck::Checking),
+            (None, crate::update_status::UpdateCheck::Idle),
+            (None, crate::update_status::UpdateCheck::Checking),
             (
                 None,
-                crate::release_update::UpdateCheck::Downloading {
+                crate::update_status::UpdateCheck::Downloading {
                     version: "0.1.0-beta.26".to_owned(),
                     percent: 100,
                 },
             ),
-            (None, crate::release_update::UpdateCheck::Installing),
-            (None, crate::release_update::UpdateCheck::UpToDate),
+            (None, crate::update_status::UpdateCheck::Installing),
+            (None, crate::update_status::UpdateCheck::UpToDate),
             (
                 None,
-                crate::release_update::UpdateCheck::Failed(
-                    crate::release_update::UpdatePhase::Check,
+                crate::update_status::UpdateCheck::Failed(crate::update_status::UpdatePhase::Check),
+            ),
+            (
+                None,
+                crate::update_status::UpdateCheck::Failed(
+                    crate::update_status::UpdatePhase::Download,
                 ),
             ),
             (
                 None,
-                crate::release_update::UpdateCheck::Failed(
-                    crate::release_update::UpdatePhase::Download,
+                crate::update_status::UpdateCheck::Failed(
+                    crate::update_status::UpdatePhase::Install,
                 ),
             ),
             (
                 None,
-                crate::release_update::UpdateCheck::Failed(
-                    crate::release_update::UpdatePhase::Install,
+                crate::update_status::UpdateCheck::Unavailable(
+                    crate::update_status::CheckUnavailable::Development,
                 ),
             ),
             (
                 None,
-                crate::release_update::UpdateCheck::Unavailable(
-                    crate::release_update::CheckUnavailable::Development,
+                crate::update_status::UpdateCheck::Unavailable(
+                    crate::update_status::CheckUnavailable::Session,
                 ),
             ),
             (
                 None,
-                crate::release_update::UpdateCheck::Unavailable(
-                    crate::release_update::CheckUnavailable::Session,
-                ),
-            ),
-            (
-                None,
-                crate::release_update::UpdateCheck::Unavailable(
-                    crate::release_update::CheckUnavailable::Installation,
+                crate::update_status::UpdateCheck::Unavailable(
+                    crate::update_status::CheckUnavailable::Installation,
                 ),
             ),
             (
                 Some("0.1.0-beta.16"),
-                crate::release_update::UpdateCheck::Idle,
+                crate::update_status::UpdateCheck::Idle,
             ),
         ] {
             let description = locale.about_updates(update, &check);

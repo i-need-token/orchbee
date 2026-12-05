@@ -284,7 +284,7 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
 /// Every Client notice, with the widest value of each count. The exhaustive match at the end fails
 /// to compile for a new variant until this list names it.
 fn every_client_notice() -> Vec<Notice> {
-    use crate::release_update::SessionWait;
+    use crate::update_status::SessionWait;
     use BackendAction as Action;
 
     let mut all = vec![

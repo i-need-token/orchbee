@@ -19,7 +19,7 @@
 //! nothing about this start: the Client starts or joins with its own cohort as before and tries
 //! again at the next start.
 use super::{ActivationFailure, StartupFailure};
-use crate::local_client::CLIENT_VERSION;
+use crate::client_version::CLIENT_VERSION;
 use orchbee_local_ipc::ChildOutputReader;
 use orchbee_local_runtime::{
     ActiveRelease, CohortArtifact, EnvironmentKind, LogLevel, LogValue,

@@ -1977,10 +1977,10 @@ fn divider_hover_and_press_style_every_exact_target_cell_without_leaking_to_the_
 
 #[test]
 fn update_notice_shows_on_settings_status_line_in_both_locales() {
-    use crate::release_update::UpdateSwitch;
     use crate::tui_hit_map::HitMapBuilder;
     use crate::tui_layout::ResizeProjection;
     use crate::tui_theme::Theme;
+    use crate::update_status::UpdateSwitch;
     use ratatui::layout::Rect;
 
     let area = Rect::new(0, 0, 120, 40);

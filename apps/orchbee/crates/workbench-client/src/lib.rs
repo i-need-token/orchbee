@@ -20,6 +20,7 @@ mod agent_runtime;
 mod agent_start;
 mod background_thread;
 mod client_actions;
+mod client_version;
 mod client_view;
 mod desktop_machines;
 mod environment_marker;
@@ -80,6 +81,7 @@ mod tui_pointer;
 mod tui_render;
 mod tui_theme;
 mod ui_wakeup;
+mod update_status;
 #[cfg(windows)]
 mod windows_console_input;
 #[cfg(windows)]
@@ -183,6 +185,7 @@ pub mod application {
     }
 
     pub mod local_client {
+        pub use crate::client_version::CLIENT_VERSION;
         pub use crate::local_client::agent::{
             AgentExchangeError, AgentExchangeFailure, AgentReadOperation,
         };
@@ -246,9 +249,9 @@ pub mod application {
             WorktreeListReadError, WorktreeListReadFailure,
         };
         pub use crate::local_client::{
-            CLIENT_VERSION, LocalClient, LocalClientConnectError, LocalClientOrigin,
-            LocalOperationClock, OutcomeUnknownReason, SubmissionError, client_offer,
-            exchange_wake_fault, exchange_wake_ready,
+            LocalClient, LocalClientConnectError, LocalClientOrigin, LocalOperationClock,
+            OutcomeUnknownReason, SubmissionError, client_offer, exchange_wake_fault,
+            exchange_wake_ready,
         };
     }
 
@@ -357,9 +360,10 @@ pub mod application {
 
     pub mod release_update {
         pub use crate::release_update::{
-            ClientGenerations, Departure, Launcher, RELAUNCH_STATUS, UpdateDeparture, UpdateSwitch,
-            Updater, depart,
+            ClientGenerations, Departure, Launcher, RELAUNCH_STATUS, UpdateDeparture, Updater,
+            depart,
         };
+        pub use crate::update_status::UpdateSwitch;
     }
 
     pub mod terminal_content {

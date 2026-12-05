@@ -19,7 +19,7 @@ struct Port {
     edits: usize,
     calls: Rc<RefCell<Vec<Call>>>,
     /// What About's Updates row reached the port with.
-    updates: Vec<crate::release_update::UpdateRequest>,
+    updates: Vec<crate::update_status::UpdateRequest>,
 }
 
 fn snapshot(values: &UserSettingsValues) -> SettingsSnapshot {
@@ -318,19 +318,19 @@ impl TerminalInputPort for Port {
         Ok(())
     }
 
-    fn take_settings_update(&mut self) -> Option<crate::release_update::UpdateRequest> {
+    fn take_settings_update(&mut self) -> Option<crate::update_status::UpdateRequest> {
         self.editor.take_update_request()
     }
 
     fn check_for_updates(&mut self) {
         self.updates
-            .push(crate::release_update::UpdateRequest::Check);
+            .push(crate::update_status::UpdateRequest::Check);
     }
 
-    fn switch_to_update(&mut self) -> crate::release_update::UpdateSwitch {
+    fn switch_to_update(&mut self) -> crate::update_status::UpdateSwitch {
         self.updates
-            .push(crate::release_update::UpdateRequest::Switch);
-        crate::release_update::UpdateSwitch::Leave
+            .push(crate::update_status::UpdateRequest::Switch);
+        crate::update_status::UpdateSwitch::Leave
     }
 
     fn scroll_list(
@@ -629,7 +629,7 @@ fn a_press_outside_the_settings_dialog_closes_it() {
 /// a run is under way or none can run; nothing reaches a pane.
 #[test]
 fn enter_on_about_updates_asks_for_a_check_or_the_switch() {
-    use crate::release_update::{CheckUnavailable, UpdateCheck, UpdatePhase, UpdateRequest};
+    use crate::update_status::{CheckUnavailable, UpdateCheck, UpdatePhase, UpdateRequest};
     for (offered, check, expected, outcome) in [
         (
             None,
