@@ -69,7 +69,7 @@ fn notification_subscription_uses_one_admission_and_cancels_its_stream() {
         .into_multiplexed()
         .unwrap();
     let mut listener = Subscription::spawn(
-        client.origin(),
+        crate::workbench_client::test_support::workbench_port(client.origin()),
         client.operation_clock(),
         SessionId::parse(&format!("{:032x}", 2)).unwrap(),
     )

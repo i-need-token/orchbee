@@ -58,6 +58,15 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// The native Workbench port over `origin`, for a unit test outside the Workbench Client that drives
+/// a feature over a fake Server's connection.
+#[cfg(test)]
+pub(crate) fn workbench_port(
+    origin: crate::local_client::LocalClientOrigin,
+) -> std::rc::Rc<dyn crate::workbench_port::WorkbenchPort> {
+    std::rc::Rc::new(super::native_lane_origin::NativeLaneOrigin::new(origin))
+}
+
 pub(crate) const ID: &str = "11111111111111111111111111111111";
 
 pub(crate) const SESSION_ID: &str = "22222222222222222222222222222222";

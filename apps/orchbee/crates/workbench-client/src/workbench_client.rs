@@ -802,11 +802,11 @@ impl WorkbenchClient {
                 view.settle_copy_mode(native.copy_mode_active());
                 view.settle_find_bar(native.find_bar_active());
                 if self.configuration.is_none()
-                    && let Some(origin) = &self.origin
+                    && let Some(port) = &self.workbench_port
                     && let Some((session, _)) = native.control_observation(false)
                 {
                     self.configuration = configuration::Watcher::spawn(
-                        origin.clone(),
+                        Rc::clone(port),
                         native.configuration_clock(),
                         session,
                     )
@@ -835,11 +835,11 @@ impl WorkbenchClient {
                     view.machines.current_agent_rows(),
                 ));
                 if self.notifications.is_none()
-                    && let Some(origin) = &self.origin
+                    && let Some(port) = &self.workbench_port
                     && let Some((session, _)) = native.control_observation(false)
                 {
                     self.notifications = crate::notifications::subscription::Subscription::spawn(
-                        origin.clone(),
+                        Rc::clone(port),
                         native.configuration_clock(),
                         session,
                     )

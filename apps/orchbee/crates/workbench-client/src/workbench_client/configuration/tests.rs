@@ -1,4 +1,5 @@
 use super::*;
+use crate::workbench_client::native_lane_origin::NativeLaneOrigin;
 use crate::{
     client_view::{ClientActionDisposition, KeyCode, KeyEvent, Modifiers, PrefixInput},
     local_client::{LocalClient, test_support::server::FakeServer},
@@ -306,7 +307,7 @@ fn closing_watcher_cancels_only_its_pending_stream() {
         .into_multiplexed()
         .unwrap();
     let mut watcher = Watcher::spawn(
-        client.origin(),
+        Rc::new(NativeLaneOrigin::new(client.origin())),
         client.operation_clock(),
         SessionId::parse(&format!("{:032x}", 2)).unwrap(),
     )

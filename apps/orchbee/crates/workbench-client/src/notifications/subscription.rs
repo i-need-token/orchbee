@@ -2,7 +2,8 @@
 
 // module-layer: workflow
 
-use crate::local_client::{LocalClientOrigin, LocalOperationClock, multiplex::StreamEvent};
+use crate::local_client::LocalOperationClock;
+use crate::workbench_port::{RecordStream, StreamEvent, WorkbenchPort};
 use orchbee_workbench_protocol::Notification;
 use orchbee_workbench_protocol::{
     NotificationAction, NotificationOutcome, NotificationRequest, ProtocolVersion, SessionId,
@@ -10,12 +11,13 @@ use orchbee_workbench_protocol::{
 };
 use std::{
     io::{self, Cursor},
+    rc::Rc,
     sync::Mutex,
 };
 struct Active {
     accepting: bool,
     request_id: WorkbenchRequestId,
-    stream: crate::local_client::multiplex::Subscription,
+    stream: Box<dyn RecordStream>,
 }
 #[derive(Default)]
 struct Handoff {
@@ -24,12 +26,12 @@ struct Handoff {
     active: Option<Active>,
 }
 pub(crate) struct Subscription {
-    source: Option<(LocalClientOrigin, SessionId)>,
+    source: Option<(Rc<dyn WorkbenchPort>, SessionId)>,
     state: Mutex<Handoff>,
 }
 impl Subscription {
     pub(crate) fn spawn(
-        origin: LocalClientOrigin,
+        origin: Rc<dyn WorkbenchPort>,
         _clock: LocalOperationClock,
         session: SessionId,
     ) -> io::Result<Self> {

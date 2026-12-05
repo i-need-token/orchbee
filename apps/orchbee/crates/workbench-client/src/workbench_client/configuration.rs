@@ -5,7 +5,8 @@
 
 use crate::{
     client_view::{ClientView, Notice},
-    local_client::{LocalClientOrigin, LocalOperationClock},
+    local_client::LocalOperationClock,
+    workbench_port::{PendingReply, RecordStream, WorkbenchPort},
 };
 use orchbee_local_runtime::{KeySettings, NotificationSettings, SpaceSidebarSettings};
 use orchbee_workbench_protocol::{
@@ -14,6 +15,7 @@ use orchbee_workbench_protocol::{
     WorkbenchRequestId,
 };
 use std::{
+    rc::Rc,
     sync::{Arc, Condvar, Mutex},
     time::Duration,
 };
@@ -62,20 +64,17 @@ pub(super) struct CreationDefaults {
     pub(super) worktrees_directory: Option<String>,
 }
 struct Connection {
-    origin: LocalClientOrigin,
+    origin: Rc<dyn WorkbenchPort>,
     clock: LocalOperationClock,
     session: SessionId,
     current_id: WorkbenchRequestId,
-    subscription: crate::local_client::multiplex::Subscription,
+    subscription: Box<dyn RecordStream>,
     serial: u64,
-    catalog: Option<(
-        ConfiguredCommandRequest,
-        crate::local_client::subscription::Request,
-    )>,
+    catalog: Option<(ConfiguredCommandRequest, Box<dyn PendingReply>)>,
 }
 impl Watcher {
     pub(super) fn spawn(
-        origin: LocalClientOrigin,
+        origin: Rc<dyn WorkbenchPort>,
         clock: LocalOperationClock,
         session: SessionId,
     ) -> std::io::Result<Self> {
@@ -181,7 +180,7 @@ impl Watcher {
             .take();
     }
     fn poll_connection(&self) {
-        use crate::local_client::multiplex::StreamEvent;
+        use crate::workbench_port::StreamEvent;
         use orchbee_workbench_protocol::{WorkbenchResponse, read_workbench_response};
         let Ok(mut connection) = self.connection.lock() else {
             return;
