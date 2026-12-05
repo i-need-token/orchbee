@@ -2,7 +2,7 @@ import { websiteDemoMessages, type MessageDescriptor } from '@orchbee/i18n';
 import { z } from 'zod';
 
 import type { WebApplicationRouting } from '../application-routing';
-import type { DemoWindowMode, DemoWorkbenchRuntime } from '../workbench-client';
+import type { DemoTarget, DemoWindowMode, DemoWorkbenchRuntime } from '../workbench-client';
 import {
 	createLiveDemoCues,
 	type DemoNoteContent,
@@ -93,6 +93,8 @@ function disposeEpisode(episode: DemoEpisodeParts): void {
  */
 export class DemoTour {
 	readonly #listeners = new Set<() => void>();
+	/** The targets already reported missing, each once for the page. */
+	readonly #missing = new Set<string>();
 	readonly #mounted = new Map<number, () => void>();
 	readonly #options: DemoTourOptions;
 	readonly #retired: DemoEpisode[] = [];
@@ -333,12 +335,25 @@ export class DemoTour {
 			movePointer: (point) => this.#movePointer(point),
 			pointer: () => this.#pointerAt,
 			pressPointer: () => this.#pressPointer(),
+			reportMissing: (target) => this.#reportMissing(target),
 			scope: () => this.#scope(episode),
 			setWindow: (mode) => this.#setWindow(mode),
 			showNote: (content) => this.#setNote(content),
 			stageRect: () => this.#stage?.getBoundingClientRect() ?? null,
 			window: () => this.#window,
 		};
+	}
+
+	/**
+	 * Says through the page's own error reporting, once for each target, that the window did not show
+	 * what a cue points at, so a change to the product's markup cannot leave the tour pointing at
+	 * nothing unnoticed, in a production build too.
+	 */
+	#reportMissing(target: DemoTarget): void {
+		const name = JSON.stringify(target);
+		if (this.#missing.has(name)) return;
+		this.#missing.add(name);
+		this.#options.view.reportError(new Error(`The demo tour found no element for ${name}.`));
 	}
 
 	#scope(episode: DemoEpisode): DemoTargetScope {

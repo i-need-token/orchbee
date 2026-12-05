@@ -32,6 +32,8 @@ export interface DemoTourHand {
 	pointer(): DemoPoint | null;
 	/** Plays the pointer's click. */
 	pressPointer(): void;
+	/** Says that the window did not show what a cue points at. */
+	reportMissing(target: DemoTarget): void;
 	scope(): DemoTargetScope;
 	setWindow(mode: DemoWindowMode): void;
 	showNote(note: DemoNoteContent): void;
@@ -105,6 +107,18 @@ export function createLiveDemoCues(
 		};
 	};
 
+	const shows = (target: DemoTarget): boolean => demoTargetElement(hand.scope(), target) !== null;
+
+	/**
+	 * Waits out a note or key shown over `target`, which counts as missing only when the window shows
+	 * it neither as the cue starts nor as it ends: what a click just opened may still be on its way.
+	 */
+	const show = async (target: DemoTarget, duration: number): Promise<void> => {
+		const shownAtStart = shows(target);
+		await wait(duration);
+		if (!shownAtStart && !shows(target)) hand.reportMissing(target);
+	};
+
 	/** Moves the pointer onto `target` over `duration`, following the element should it move. */
 	const travel = async (target: DemoTarget, duration: number): Promise<HTMLElement | null> => {
 		const started = timeline.now();
@@ -165,6 +179,7 @@ export function createLiveDemoCues(
 		click: async (target, effect) => {
 			hand.hideNote();
 			const element = await travel(target, DEMO_CUE_MILLISECONDS.click - PRESS_MILLISECONDS);
+			if (element === null) hand.reportMissing(target);
 			hand.pressPointer();
 			element?.click();
 			story.view.apply(session, effect);
@@ -175,16 +190,13 @@ export function createLiveDemoCues(
 		note: async (message, target, duration) => {
 			story.view.note = { message, target };
 			hand.showNote({ kind: 'note', message, target });
-			await wait(duration);
+			await show(target, duration);
 		},
 		press: async (presentationId, key) => {
 			hand.hideNote();
-			hand.showNote({
-				kind: 'key',
-				label: KEY_LABELS[key] ?? key,
-				target: { kind: 'panel', presentationId },
-			});
-			await wait(DEMO_CUE_MILLISECONDS.press);
+			const target: DemoTarget = { kind: 'panel', presentationId };
+			hand.showNote({ kind: 'key', label: KEY_LABELS[key] ?? key, target });
+			await show(target, DEMO_CUE_MILLISECONDS.press);
 			session.input(presentationId, { key, kind: 'key' });
 			hand.hideNote();
 		},
