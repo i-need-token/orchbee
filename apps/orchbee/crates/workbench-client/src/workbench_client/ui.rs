@@ -1838,7 +1838,7 @@ pub(super) struct WorkbenchClientUi {
     history_positions: history_positions::Coordinator,
     effects: super::terminal_effects::Queue,
     terminal_effect: Option<super::terminal_effects::Job>,
-    clipboard: Option<Box<dyn super::terminal_clipboard::ClipboardWriter>>,
+    clipboard: Option<Box<dyn super::clipboard_port::ClipboardWriter>>,
     host: super::host_facts::HostFacts,
     pending_draws: Vec<PendingDraw>,
     poll_cursor: usize,
@@ -1933,7 +1933,7 @@ impl WorkbenchClientUi {
     /// unsupported.
     pub(super) fn set_clipboard(
         &mut self,
-        writer: Box<dyn super::terminal_clipboard::ClipboardWriter>,
+        writer: Box<dyn super::clipboard_port::ClipboardWriter>,
     ) {
         self.clipboard = Some(writer);
     }

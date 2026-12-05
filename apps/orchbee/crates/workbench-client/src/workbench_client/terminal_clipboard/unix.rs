@@ -1,8 +1,8 @@
 //! Linux and macOS clipboard writes through the session's frozen route: a desktop clipboard
 //! program run on one owned thread, or an OSC 52 sequence handed back for the lifecycle writer.
 //! A session without a route settles every admitted job as unsupported.
+use super::super::clipboard_port::ClipboardWriter;
 use super::super::terminal_effects::{Job, Outcome};
-use super::ClipboardWriter;
 use crate::{
     background_thread::BackgroundThread,
     host_capabilities::unix::{self as host, ClipboardRoute, Exit, Overrun, Program},

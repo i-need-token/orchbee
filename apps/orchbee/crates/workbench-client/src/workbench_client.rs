@@ -58,6 +58,7 @@ mod connection;
 mod mailbox;
 mod normal_exit_hold;
 pub use crate::startup_directory::{ClientStartupTarget, StartupDirectory};
+mod clipboard_port;
 mod status_recovery;
 mod terminal_clipboard;
 mod terminal_effects;
