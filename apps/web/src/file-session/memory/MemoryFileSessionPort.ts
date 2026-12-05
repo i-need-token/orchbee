@@ -119,7 +119,7 @@ function boundRescan(
  * dropped link releases what the connection held; and an overflow loses a Workspace's root updates
  * until a drain sends one rescan for them, as the backend's outbound queue does.
  *
- * @internal Tests drive it; production sessions come from the wire adapters.
+ * Tests and the website demo drive it; a Server's sessions come from the wire adapters.
  */
 export class MemoryFileSessionPort implements FileSessionPort {
 	public readonly capabilities: ReadonlySet<FileCapability>;

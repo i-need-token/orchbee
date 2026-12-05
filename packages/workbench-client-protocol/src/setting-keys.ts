@@ -1075,7 +1075,7 @@ function isSettingKey(path: string): path is SettingKey {
 	return definitions.has(path);
 }
 
-/** @internal Every scalar key, in table order, for the Web in-memory settings fixture. */
+/** Every scalar key, in table order, for the Web's in-memory settings in tests and the website demo. */
 export const SETTING_KEYS: readonly SettingKey[] = [...definitions.keys()].filter(isSettingKey);
 
 /**

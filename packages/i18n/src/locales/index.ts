@@ -31,4 +31,5 @@ export {
 	enUSWebsiteDesktopMessages,
 	enUSWebsiteCliMessages,
 	enUSWebsiteProductMessages,
+	enUSWebsiteDemoMessages,
 } from './en-US';

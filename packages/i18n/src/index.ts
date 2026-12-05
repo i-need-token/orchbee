@@ -40,4 +40,5 @@ export {
 	websiteDesktopMessages,
 	websiteCliMessages,
 	websiteProductMessages,
+	websiteDemoMessages,
 } from './descriptors';

@@ -59,7 +59,7 @@ export type {
 	UserLaunchProfileId,
 } from './user-launch-profile-contract';
 
-/** @internal Fixture parser for Web tests and Stories; production parses snapshots inside the settings result schema. */
+/** Parser for the Web's in-memory settings in tests, Stories and the website demo; a Server's snapshots parse inside the settings result schema. */
 export { SettingsSnapshotSchema } from './workbench-protocol';
 export type {
 	SettingChange,
@@ -74,7 +74,7 @@ export {
 	readSettingValue,
 	settingDefault,
 } from './setting-keys';
-/** @internal Every scalar key, for the Web in-memory settings fixture. */
+/** Every scalar key, for the Web's in-memory settings in tests and the website demo. */
 export { SETTING_KEYS } from './setting-keys';
 export type { SettingKey, SettingValues, SettingsPlatform } from './setting-keys';
 export { agentArgumentsKey, agentYoloKey } from './setting-keys';

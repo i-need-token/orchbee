@@ -5,5 +5,5 @@
 		"lib": ["es2022", "dom", "dom.iterable"],
 		"types": ["react", "react-dom", "vitest/globals"]
 	},
-	"include": ["src", "rsbuild.config.ts", "vitest.config.ts"]
+	"include": ["src", "rsbuild.config.ts", "rsbuild.demo.config.ts", "vitest.config.ts"]
 }

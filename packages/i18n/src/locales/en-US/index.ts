@@ -60,3 +60,5 @@ export { enUSWebsiteCliMessages } from './website-cli';
 export type { WebsiteCliMessageId } from './website-cli';
 export { enUSWebsiteProductMessages } from './website-product';
 export type { WebsiteProductMessageId } from './website-product';
+export { enUSWebsiteDemoMessages } from './website-demo';
+export type { WebsiteDemoMessageId } from './website-demo';

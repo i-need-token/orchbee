@@ -1,0 +1,186 @@
+import { normalizePermittedExternalTerminalUrl } from '@orchbee/terminal';
+import type { SettingsPlatform } from '@orchbee/workbench-client-protocol';
+import { createMemoryHistory } from '@tanstack/react-router';
+import { createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+
+import { ApplicationLocaleController } from '../application-locale';
+import { createWebApplicationRouting } from '../application-routing';
+import {
+	KeyboardShortcutSettingsController,
+	loadKeyboardShortcutScopedRules,
+} from '../keyboard-shortcuts';
+import { runApplicationCleanup } from '../runApplicationCleanup';
+import { TerminalInteractionSettingsController } from '../terminal-interaction-settings';
+import { TerminalSettingsController } from '../terminal-settings';
+import { loadWorkbenchFileBarHost, type WorkbenchShortcutPlatform } from '../workbench';
+import {
+	createBrowserTerminalPlatformEffects,
+	createDemoWorkbenchRuntime,
+	createServerTerminalColorsSource,
+	ProjectedTerminalSurface,
+	registerTerminalProductFonts,
+	WorkbenchClientApplication,
+} from '../workbench-client';
+import { DemoFailure } from './components/demo-failure/DemoFailure';
+import { createDemoUserSettings } from './createDemoUserSettings';
+import { readDemoOptions } from './readDemoOptions';
+
+/** The simulated machine's home folder, which paths show as `~`. */
+const HOME_DIRECTORY = '/Users/demo';
+
+type PageStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
+/** What the Workbench would keep on this device, kept for this visit alone. */
+function visitStorage(): PageStorage {
+	const items = new Map<string, string>();
+	return {
+		getItem: (key) => items.get(key) ?? null,
+		setItem: (key, value) => {
+			items.set(key, value);
+		},
+	};
+}
+
+/** The visitor's own system, so shortcuts and Settings read as theirs. */
+function readPlatform(platform: string): {
+	readonly ctrlCCopiesSelection: boolean;
+	readonly settings: SettingsPlatform;
+	readonly shortcuts: WorkbenchShortcutPlatform;
+} {
+	if (/^(?:Mac|iPhone|iPad|iPod)/u.test(platform)) {
+		return { ctrlCCopiesSelection: false, settings: 'macos', shortcuts: 'apple' };
+	}
+	const windows = platform.startsWith('Win');
+	return {
+		ctrlCCopiesSelection: windows,
+		settings: windows ? 'windows' : 'linux',
+		shortcuts: 'standard',
+	};
+}
+
+async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void> {
+	const { document, location, navigator } = targetWindow;
+	const documentElement = document.documentElement;
+	const options = readDemoOptions(location.search);
+	const platform = readPlatform(navigator.platform);
+	// The File Bar's code loads before anything lists its shortcuts or shows it, as in Desktop.
+	const [fileBarHost, scopedShortcutRules] = await Promise.all([
+		loadWorkbenchFileBarHost(),
+		loadKeyboardShortcutScopedRules(),
+	]);
+	const userSettings = createDemoUserSettings(
+		{ 'appearance.mode': options.theme, 'general.language': options.language },
+		platform.settings,
+	);
+	const applicationLocaleController = new ApplicationLocaleController({
+		documentElement,
+		preferredLocales: navigator.languages,
+		userSettings,
+	});
+	const keyboardShortcutSettingsController = new KeyboardShortcutSettingsController({
+		platform: platform.shortcuts,
+		scopedShortcuts: { entries: fileBarHost.scopedShortcuts, rules: scopedShortcutRules },
+		searchOffered: false,
+		storage: visitStorage(),
+	});
+	const systemTheme = targetWindow.matchMedia('(prefers-color-scheme: dark)');
+	const terminalSettingsController = new TerminalSettingsController({
+		systemTheme,
+		themeTarget: documentElement,
+		userSettings,
+	});
+	const terminalInteractionSettingsController = new TerminalInteractionSettingsController(
+		userSettings,
+	);
+	const openExternal = (target: string): void => {
+		const url = normalizePermittedExternalTerminalUrl(target);
+		if (url !== null) targetWindow.open(url, '_blank', 'noopener,noreferrer');
+	};
+	const runtime = createDemoWorkbenchRuntime({
+		applicationLocaleSource: applicationLocaleController,
+		ctrlCCopiesSelection: platform.ctrlCCopiesSelection,
+		documentElement,
+		homeDirectory: HOME_DIRECTORY,
+		interactionConfigurationSource: terminalInteractionSettingsController,
+		keepUnshownScreens: options.keepUnshownScreens,
+		platformEffects: createBrowserTerminalPlatformEffects({
+			getClipboardTextWriter: () => (text) => navigator.clipboard.writeText(text),
+			hasTransientUserActivation: () => navigator.userActivation.isActive,
+			isSecureContext: () => targetWindow.isSecureContext,
+			openExternal,
+		}),
+		preferredLocales: navigator.languages,
+		scene: options.scene,
+		shortcutBindingSource: keyboardShortcutSettingsController,
+		shortcutPlatform: platform.shortcuts,
+		terminalColorsSource: createServerTerminalColorsSource(terminalSettingsController, systemTheme),
+		terminalPresentationConfigurationSource: terminalSettingsController,
+		view: targetWindow,
+	});
+	// The page's own address stays as the website set it; the Workbench moves in memory.
+	const routing = createWebApplicationRouting(
+		{
+			actionRuntime: runtime.actionRuntime,
+			agentNameSource: runtime.agentNameSource,
+			agentObservationSource: runtime.agentObservationSource,
+			applicationLocaleController,
+			authority: runtime.authority,
+			fileBarHost,
+			fileSessionPort: runtime.fileSessionPort,
+			keyboardShortcutSettingsController,
+			layoutStorage: visitStorage(),
+			openExternal,
+			projectWorkspaceRuntime: runtime.projectWorkspaceRuntime,
+			searchOffered: false,
+			shortcutPlatform: platform.shortcuts,
+			subscribeAgentNavigation: runtime.subscribeAgentNavigation,
+			terminalInteractionSettingsController,
+			terminalSettingsController,
+			terminalSurface: ProjectedTerminalSurface,
+			workspaceLocationSource: runtime.workspaceLocationSource,
+		},
+		createMemoryHistory({ initialEntries: ['/'] }),
+	);
+	const reactRoot = createRoot(rootElement);
+	targetWindow.addEventListener(
+		'pagehide',
+		() => {
+			runApplicationCleanup(
+				[
+					() => reactRoot.unmount(),
+					() => routing.dispose(),
+					() => runtime.dispose(),
+					() => keyboardShortcutSettingsController.dispose(),
+					() => terminalSettingsController.dispose(),
+					() => terminalInteractionSettingsController.dispose(),
+					() => applicationLocaleController.dispose(),
+				],
+				'Demo cleanup failed.',
+			);
+		},
+		{ once: true },
+	);
+	reactRoot.render(
+		createElement(WorkbenchClientApplication, {
+			applicationLocaleSource: applicationLocaleController,
+			failure: createElement(DemoFailure, { onReload: () => location.reload() }),
+			router: routing.router,
+			terminalSurfaceCapability: runtime.terminalSurfaceCapability,
+		}),
+	);
+	runtime.start();
+}
+
+/**
+ * Starts the website demo: the real Workbench over a Session simulated in this page, which no
+ * Server backs and which ends with the page.
+ */
+export function startDemoRenderer(targetWindow: Window): void {
+	const rootElement = targetWindow.document.querySelector('#root');
+	if (!(rootElement instanceof HTMLElement)) {
+		throw new Error('The Orchbee demo root element is missing.');
+	}
+	registerTerminalProductFonts(targetWindow.document);
+	void run(targetWindow, rootElement);
+}

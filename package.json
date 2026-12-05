@@ -12,6 +12,8 @@
 		"desktop:package:test": "pnpm --filter @orchbee/desktop package:test",
 		"web": "pnpm --filter @orchbee/web dev",
 		"web:build": "pnpm --filter @orchbee/web... build",
+		"web:demo": "pnpm --filter @orchbee/web demo",
+		"web:demo:build": "pnpm --filter \"@orchbee/web^...\" build && pnpm --filter @orchbee/web demo:build",
 		"storybook": "pnpm --filter @orchbee/storybook dev",
 		"storybook:build": "pnpm --filter \"./packages/*\" build && pnpm --filter @orchbee/storybook build",
 		"verify": "node scripts/run-checks.mjs verify",

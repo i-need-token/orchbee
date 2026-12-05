@@ -115,7 +115,7 @@ const SettingsFileSchema = z.discriminatedUnion('status', [
 	z.strictObject({ status: z.literal('unreadable'), reason: TokenSchema }).readonly(),
 ]);
 
-/** @internal Fixture parser for Web tests and Stories; production parses snapshots inside the settings result schema. */
+/** Parser for the Web's in-memory settings in tests, Stories and the website demo; a Server's snapshots parse inside the settings result schema. */
 export const SettingsSnapshotSchema = z
 	.strictObject({
 		revision: WorkbenchRevisionSchema,

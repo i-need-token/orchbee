@@ -72,6 +72,7 @@ export default function createKnipConfiguration({ production, strict }) {
 				entry: [
 					'src/index.ts!',
 					'src/composition/entry.ts!',
+					'src/demo-composition/entry.ts!',
 					'src/**/*.unit.test.{ts,tsx}!',
 					'src/**/*.system-fixture.ts!',
 					'stories/**/*.stories.tsx',

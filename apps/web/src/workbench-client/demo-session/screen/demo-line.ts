@@ -1,0 +1,206 @@
+/** The sixteen ANSI colors, which the window repaints in the selected theme's palette. */
+export const DEMO_PALETTE = {
+	black: 0,
+	red: 1,
+	green: 2,
+	yellow: 3,
+	blue: 4,
+	magenta: 5,
+	cyan: 6,
+	white: 7,
+	brightBlack: 8,
+	brightRed: 9,
+	brightGreen: 10,
+	brightYellow: 11,
+	brightBlue: 12,
+	brightMagenta: 13,
+	brightCyan: 14,
+	brightWhite: 15,
+} as const;
+
+/** A palette color by name, which follows the theme, or a fixed `0xRRGGBB` color, which does not. */
+export type DemoColor = keyof typeof DEMO_PALETTE | number;
+
+export interface DemoStyle {
+	readonly background?: DemoColor | undefined;
+	readonly bold?: boolean | undefined;
+	readonly dim?: boolean | undefined;
+	readonly foreground?: DemoColor | undefined;
+	readonly inverse?: boolean | undefined;
+	readonly italic?: boolean | undefined;
+	readonly strikethrough?: boolean | undefined;
+	readonly underline?: boolean | undefined;
+}
+
+export interface DemoSpan {
+	readonly style?: DemoStyle | undefined;
+	readonly text: string;
+}
+
+/** One row of styled text, as a program lays it out before the screen sizes it into cells. */
+export type DemoLine = readonly DemoSpan[];
+
+const EMPTY_LINE: DemoLine = [];
+
+/**
+ * The columns one code point takes: two for the wide East Asian ranges this demo writes, none for
+ * combining marks and controls, one otherwise. Ambiguous-width symbols take one, as in Ghostty.
+ */
+export function demoCodePointWidth(codePoint: number): 0 | 1 | 2 {
+	if (codePoint < 0x20 || (codePoint >= 0x7f && codePoint < 0xa0)) return 0;
+	if (
+		(codePoint >= 0x0300 && codePoint <= 0x036f) ||
+		(codePoint >= 0x200b && codePoint <= 0x200f) ||
+		(codePoint >= 0xfe00 && codePoint <= 0xfe0f)
+	) {
+		return 0;
+	}
+	if (
+		(codePoint >= 0x1100 && codePoint <= 0x115f) ||
+		(codePoint >= 0x2e80 && codePoint <= 0x303e) ||
+		(codePoint >= 0x3041 && codePoint <= 0x33ff) ||
+		(codePoint >= 0x3400 && codePoint <= 0x4dbf) ||
+		(codePoint >= 0x4e00 && codePoint <= 0x9fff) ||
+		(codePoint >= 0xa000 && codePoint <= 0xa4cf) ||
+		(codePoint >= 0xac00 && codePoint <= 0xd7a3) ||
+		(codePoint >= 0xf900 && codePoint <= 0xfaff) ||
+		(codePoint >= 0xfe30 && codePoint <= 0xfe4f) ||
+		(codePoint >= 0xff00 && codePoint <= 0xff60) ||
+		(codePoint >= 0xffe0 && codePoint <= 0xffe6) ||
+		(codePoint >= 0x1f300 && codePoint <= 0x1f64f) ||
+		(codePoint >= 0x1f900 && codePoint <= 0x1f9ff) ||
+		(codePoint >= 0x20000 && codePoint <= 0x3fffd)
+	) {
+		return 2;
+	}
+	return 1;
+}
+
+export function demoTextWidth(text: string): number {
+	let width = 0;
+	for (const character of text) width += demoCodePointWidth(character.codePointAt(0) ?? 0);
+	return width;
+}
+
+/** Text with each tab replaced by the spaces up to the next stop, `tabWidth` columns apart. */
+export function expandDemoTabs(text: string, tabWidth: number): string {
+	if (!text.includes('\t')) return text;
+	let column = 0;
+	let expanded = '';
+	for (const character of text) {
+		if (character === '\t') {
+			const spaces = tabWidth - (column % tabWidth);
+			expanded += ' '.repeat(spaces);
+			column += spaces;
+		} else {
+			expanded += character;
+			column += demoCodePointWidth(character.codePointAt(0) ?? 0);
+		}
+	}
+	return expanded;
+}
+
+export function demoLineWidth(line: DemoLine): number {
+	let width = 0;
+	for (const piece of line) width += demoTextWidth(piece.text);
+	return width;
+}
+
+export function span(text: string, style?: DemoStyle): DemoSpan {
+	return style === undefined ? { text } : { style, text };
+}
+
+/** Breaks a line into rows of at most `columns` cells, preferring the last space as the break. */
+export function wrapDemoLine(line: DemoLine, columns: number, indent = 0): DemoLine[] {
+	return breakLine(line, columns, indent, true);
+}
+
+/** Breaks a line at exactly `columns` cells, as a terminal wraps what a program prints past its edge. */
+export function hardWrapDemoLine(line: DemoLine, columns: number): DemoLine[] {
+	return breakLine(line, columns, 0, false);
+}
+
+function breakLine(line: DemoLine, columns: number, indent: number, atSpaces: boolean): DemoLine[] {
+	if (columns <= 0) return [];
+	if (demoLineWidth(line) <= columns) return [line];
+	const characters: { readonly character: string; readonly style: DemoStyle | undefined }[] = [];
+	for (const piece of line) {
+		for (const character of piece.text) characters.push({ character, style: piece.style });
+	}
+	const rows: DemoLine[] = [];
+	let start = 0;
+	let first = true;
+	while (start < characters.length) {
+		const room = first ? columns : Math.max(1, columns - indent);
+		let width = 0;
+		let end = start;
+		let lastSpace = -1;
+		while (end < characters.length) {
+			const next = characters[end];
+			if (next === undefined) break;
+			const characterWidth = demoCodePointWidth(next.character.codePointAt(0) ?? 0);
+			if (width + characterWidth > room) break;
+			if (next.character === ' ') lastSpace = end;
+			width += characterWidth;
+			end += 1;
+		}
+		if (atSpaces && end < characters.length && lastSpace > start) end = lastSpace + 1;
+		if (end === start) end = start + 1;
+		const row = joinCharacters(characters.slice(start, end));
+		rows.push(first || indent === 0 ? row : [span(' '.repeat(indent)), ...row]);
+		first = false;
+		start = end;
+		if (atSpaces) {
+			while (start < characters.length && characters[start]?.character === ' ') start += 1;
+		}
+	}
+	return rows;
+}
+
+/** Cuts a line to `columns` cells, ending with an ellipsis when it had to cut. */
+export function truncateDemoLine(line: DemoLine, columns: number): DemoLine {
+	if (demoLineWidth(line) <= columns) return line;
+	if (columns <= 0) return EMPTY_LINE;
+	const result: DemoSpan[] = [];
+	let width = 0;
+	const room = columns - 1;
+	for (const piece of line) {
+		let text = '';
+		for (const character of piece.text) {
+			const characterWidth = demoCodePointWidth(character.codePointAt(0) ?? 0);
+			if (width + characterWidth > room) {
+				if (text.length > 0) result.push(span(text, piece.style));
+				result.push(span('…', piece.style));
+				return result;
+			}
+			text += character;
+			width += characterWidth;
+		}
+		if (text.length > 0) result.push(span(text, piece.style));
+	}
+	return result;
+}
+
+/** Fills a line with styled spaces up to `columns`, as a box or a highlighted row needs. */
+export function padDemoLine(line: DemoLine, columns: number, style?: DemoStyle): DemoLine {
+	const width = demoLineWidth(line);
+	return width >= columns ? line : [...line, span(' '.repeat(columns - width), style)];
+}
+
+function joinCharacters(
+	characters: readonly { readonly character: string; readonly style: DemoStyle | undefined }[],
+): DemoLine {
+	const row: DemoSpan[] = [];
+	let text = '';
+	let style: DemoStyle | undefined;
+	for (const entry of characters) {
+		if (entry.style !== style && text.length > 0) {
+			row.push(span(text, style));
+			text = '';
+		}
+		style = entry.style;
+		text += entry.character;
+	}
+	if (text.length > 0) row.push(span(text, style));
+	return row;
+}

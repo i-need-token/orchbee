@@ -27,6 +27,7 @@ import { sourceControlMessages } from '../source-control';
 
 import { terminalSettingsMessages } from '../terminal-settings';
 import { websiteCliMessages } from '../website-cli';
+import { websiteDemoMessages } from '../website-demo';
 import { websiteDesktopMessages } from '../website-desktop';
 import { websiteHomeMessages } from '../website-home';
 import { websiteProductMessages } from '../website-product';
@@ -65,6 +66,7 @@ const descriptorCollections: readonly (readonly [
 
 	['terminal settings', terminalSettingsMessages],
 	['website CLI', websiteCliMessages],
+	['website demo', websiteDemoMessages],
 	['website Desktop', websiteDesktopMessages],
 	['website home', websiteHomeMessages],
 	['website product', websiteProductMessages],
