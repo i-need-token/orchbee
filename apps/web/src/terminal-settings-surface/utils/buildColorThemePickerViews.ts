@@ -3,6 +3,7 @@ import { resolveTerminalColorTheme, type TerminalColorTheme } from '@orchbee/ter
 
 import type { TerminalAppearancePreferences } from '../../terminal-settings';
 import { COLOR_THEME_NAME_MESSAGES } from '../constants/color-theme-names';
+import { TERMINAL_SETTING_ENTRIES } from '../constants/terminal-setting-entries';
 import type {
 	TerminalColorThemeListView,
 	TerminalColorThemeOptionView,
@@ -23,11 +24,11 @@ interface BuildColorThemePickerViewsOptions {
 
 const LIST_MESSAGES = {
 	dark: {
-		label: terminalSettingsMessages.pageGroupDarkTheme,
+		label: TERMINAL_SETTING_ENTRIES.darkTheme.label,
 		note: terminalSettingsMessages.pageThemesAppliesDark,
 	},
 	light: {
-		label: terminalSettingsMessages.pageGroupLightTheme,
+		label: TERMINAL_SETTING_ENTRIES.lightTheme.label,
 		note: terminalSettingsMessages.pageThemesAppliesLight,
 	},
 } as const;
@@ -62,7 +63,10 @@ export function buildColorThemePickerViews({
 				.map((theme) => colorThemeOption(theme, formatMessage)),
 			polarity,
 			selectedId: resolveTerminalColorTheme(polarity, slot, colorThemes).id,
-			settingId: polarity === 'dark' ? 'themes.dark' : 'themes.light',
+			settingId:
+				polarity === 'dark'
+					? TERMINAL_SETTING_ENTRIES.darkTheme.id
+					: TERMINAL_SETTING_ENTRIES.lightTheme.id,
 		};
 	});
 }

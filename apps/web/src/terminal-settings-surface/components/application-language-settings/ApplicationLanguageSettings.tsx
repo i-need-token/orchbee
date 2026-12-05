@@ -6,6 +6,7 @@ import {
 	useApplicationLocale,
 } from '../../../application-locale';
 import type { UserSettingsControl } from '../../../user-settings';
+import { TERMINAL_SETTING_ENTRIES } from '../../constants/terminal-setting-entries';
 import { useSetting } from '../../hooks/useSetting';
 import { SettingFailure } from '../setting-failure/SettingFailure';
 import { SettingsRow } from '../settings-row/SettingsRow';
@@ -26,15 +27,13 @@ export function ApplicationLanguageSettings({
 	const intl = useOrchbeeIntl();
 	const snapshot = useApplicationLocale(controller);
 	const locale = useSetting(userSettings, 'general.language');
-	const label = intl.formatMessage(terminalSettingsMessages.pageLanguageLabel);
+	const label = intl.formatMessage(TERMINAL_SETTING_ENTRIES.language.label);
 	return (
 		<SettingsRow
 			description={intl.formatMessage(terminalSettingsMessages.pageLanguageDescription)}
-			label={label}
 			modified={locale.modified}
 			query={query}
-			searchTerms={['English', '中文', 'language', '语言']}
-			settingId='general.language'
+			setting={TERMINAL_SETTING_ENTRIES.language}
 			status={<SettingFailure message={locale.failureMessage} />}
 			onRestore={locale.readOnly ? undefined : locale.restore}
 		>

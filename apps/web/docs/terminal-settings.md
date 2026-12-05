@@ -496,9 +496,13 @@ so a background run shows nothing but its offer.
 
 ## Settings discovery and navigation model
 
-Search filters the page; it never changes a controller, storage, Host, terminal attachment, or
-remote environment. The query is trimmed, NFKC-normalized, lowercased in the effective locale, and
-split into terms; a row matches when every term appears in its name or description. A non-empty
+Search filters the page with the matcher the workbench Search uses; it never changes a controller,
+storage, Host, terminal attachment, or remote environment. The query splits into terms, each folded
+to compatibility form and lower case, and a row matches when every term appears in its name, its
+name in the other application language, one of its reviewed aliases, or its description. Aliases
+ship in both languages and never show. A row draws what a term matched in the link color, and a
+name in the other language that a term matched follows the row's own name. A row of the person's
+own, such as a launch profile, has only the name it shows. A non-empty
 query replaces the selected category with every available category's matching rows, grouped under
 their category names in navigation order, and each match keeps its working control. A long list's
 own filter box hides while the page is searched. Zero matches show a plain-words empty state.

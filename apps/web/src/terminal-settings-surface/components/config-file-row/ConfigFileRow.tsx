@@ -2,6 +2,7 @@ import { terminalSettingsMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Button } from '@orchbee/ui/components';
 import * as React from 'react';
 
+import { TERMINAL_SETTING_ENTRIES } from '../../constants/terminal-setting-entries';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
 import { SettingsRow } from '../settings-row/SettingsRow';
 
@@ -27,13 +28,7 @@ export function ConfigFileRow({ filePath, query }: ConfigFileRowProps): React.Re
 	};
 	return (
 		<SettingsGroup>
-			<SettingsRow
-				detail={filePath}
-				label={intl.formatMessage(terminalSettingsMessages.pageConfigFileLabel)}
-				query={query}
-				searchTerms={['config.toml']}
-				settingId='settings.config-file'
-			>
+			<SettingsRow detail={filePath} query={query} setting={TERMINAL_SETTING_ENTRIES.configFile}>
 				<Button
 					disabled={filePath === null}
 					size='sm'

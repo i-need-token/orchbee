@@ -4,6 +4,7 @@ import { isQuotaResumePrompt } from '@orchbee/workbench-client-protocol';
 import * as React from 'react';
 
 import type { UserSettingsControl } from '../../../../../user-settings';
+import { TERMINAL_SETTING_ENTRIES } from '../../../../constants/terminal-setting-entries';
 import { useSetting } from '../../../../hooks/useSetting';
 import { useSettingDraft } from '../../../../hooks/useSettingDraft';
 import { SettingFailure } from '../../../setting-failure/SettingFailure';
@@ -29,8 +30,8 @@ export function QuotaResumeSettings({
 
 	const heading = intl.formatMessage(terminalSettingsMessages.pageQuotaResumeGroup);
 	const description = intl.formatMessage(terminalSettingsMessages.pageQuotaResumeDescription);
-	const enabledLabel = intl.formatMessage(terminalSettingsMessages.pageQuotaResumeEnabled);
-	const promptLabel = intl.formatMessage(terminalSettingsMessages.pageQuotaResumePrompt);
+	const enabledLabel = intl.formatMessage(TERMINAL_SETTING_ENTRIES.quotaResumeEnabled.label);
+	const promptLabel = intl.formatMessage(TERMINAL_SETTING_ENTRIES.quotaResumePrompt.label);
 	const commit = (): void => {
 		if (prompt.readOnly) return;
 		setCheckedDraft(true);
@@ -41,11 +42,10 @@ export function QuotaResumeSettings({
 	return (
 		<SettingsGroup description={description} label={heading}>
 			<SettingsRow
-				label={enabledLabel}
 				modified={enabled.modified}
 				query={query}
 				searchTerms={[heading, description]}
-				settingId='agents.quota-resume.enabled'
+				setting={TERMINAL_SETTING_ENTRIES.quotaResumeEnabled}
 				status={<SettingFailure message={enabled.failureMessage} />}
 				onRestore={enabled.readOnly ? undefined : enabled.restore}
 			>
@@ -58,11 +58,10 @@ export function QuotaResumeSettings({
 			</SettingsRow>
 			<SettingsRow
 				description={intl.formatMessage(terminalSettingsMessages.pageQuotaResumePromptDescription)}
-				label={promptLabel}
 				modified={prompt.modified}
 				query={query}
 				searchTerms={[heading, description]}
-				settingId='agents.quota-resume.prompt'
+				setting={TERMINAL_SETTING_ENTRIES.quotaResumePrompt}
 				status={
 					<SettingFailure
 						message={

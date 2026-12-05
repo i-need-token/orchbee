@@ -2,16 +2,17 @@ import { terminalSettingsMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Button } from '@orchbee/ui/components';
 import * as React from 'react';
 
+import { matchSearchItem, searchNames, searchTerms } from '../../../search-match';
 import {
 	useTerminalSettings,
 	windowTerminalColors,
 	type TerminalSettingsController,
 } from '../../../terminal-settings';
+import { TERMINAL_SETTING_ENTRIES } from '../../constants/terminal-setting-entries';
 import { useSetting } from '../../hooks/useSetting';
 import { useSystemPrefersDark } from '../../hooks/useSystemPrefersDark';
 import type { TerminalColorThemeListView } from '../../types/terminal-settings-surface';
 import { buildColorThemePickerViews } from '../../utils/buildColorThemePickerViews';
-import { matchesSettingsQuery } from '../../utils/matchesSettingsQuery';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
 import { TerminalPreview } from '../terminal-preview/TerminalPreview';
 import styles from './ThemeSettings.module.css';
@@ -41,16 +42,20 @@ export function ThemeSettings({ controller, query }: ThemeSettingsProps): React.
 	});
 	const { presented } = snapshot;
 	const groups = lists.flatMap((list) => {
-		if (
-			query.trim() !== '' &&
-			!matchesSettingsQuery(
-				query,
-				[list.label, ...list.options.map((option) => option.name)],
-				intl.locale,
-			)
-		) {
-			return [];
-		}
+		const entry =
+			list.polarity === 'dark'
+				? TERMINAL_SETTING_ENTRIES.darkTheme
+				: TERMINAL_SETTING_ENTRIES.lightTheme;
+		const names = searchNames(intl, entry.label);
+		const found = matchSearchItem(
+			{
+				aliases: list.options.map((option) => option.name),
+				alternateName: names.alternateName,
+				name: list.label,
+			},
+			searchTerms(query),
+		);
+		if (found === null) return [];
 		const slot = list.polarity === 'dark' ? dark : light;
 		return [
 			<SettingsGroup

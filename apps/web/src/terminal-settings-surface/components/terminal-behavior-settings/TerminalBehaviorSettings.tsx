@@ -10,6 +10,7 @@ import {
 } from '../../../terminal-interaction-settings';
 import type { TerminalLaunchProfileControl } from '../../../terminal-launch-profile-control';
 import type { UserSettingsControl } from '../../../user-settings';
+import { TERMINAL_SETTING_ENTRIES } from '../../constants/terminal-setting-entries';
 import { useSetting } from '../../hooks/useSetting';
 import { useSettingDraft } from '../../hooks/useSettingDraft';
 import {
@@ -48,7 +49,7 @@ export function TerminalBehaviorSettings({
 	const intl = useOrchbeeIntl();
 	const interaction = useTerminalInteractionSettings(interactionController);
 	const copyOnSelect = useSetting(userSettings, 'terminal.copy_on_select');
-	const copyOnSelectLabel = intl.formatMessage(terminalSettingsMessages.pageCopyOnSelectLabel);
+	const copyOnSelectLabel = intl.formatMessage(TERMINAL_SETTING_ENTRIES.copyOnSelect.label);
 	return (
 		<>
 			{interactionController === undefined && macosInputController === undefined ? null : (
@@ -58,10 +59,9 @@ export function TerminalBehaviorSettings({
 					{interactionController === undefined ? null : (
 						<SettingsRow
 							description={intl.formatMessage(terminalSettingsMessages.pageCopyOnSelectDescription)}
-							label={copyOnSelectLabel}
 							modified={copyOnSelect.modified}
 							query={query}
-							settingId='terminal.copy-on-select'
+							setting={TERMINAL_SETTING_ENTRIES.copyOnSelect}
 							status={<SettingFailure message={copyOnSelect.failureMessage} />}
 							onRestore={copyOnSelect.readOnly ? undefined : copyOnSelect.restore}
 						>
@@ -112,15 +112,14 @@ interface SettingRowProps {
 function RestoreTerminalsRow({ query, userSettings }: SettingRowProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const setting = useSetting(userSettings, 'terminal.restore_after_restart');
-	const label = intl.formatMessage(terminalSettingsMessages.pageRestoreTerminalsLabel);
+	const label = intl.formatMessage(TERMINAL_SETTING_ENTRIES.restoreTerminals.label);
 	return (
 		<SettingsRow
 			description={intl.formatMessage(terminalSettingsMessages.pageRestoreTerminalsDescription)}
 			effect='next-restart'
-			label={label}
 			modified={setting.modified}
 			query={query}
-			settingId='terminal.restore-after-restart'
+			setting={TERMINAL_SETTING_ENTRIES.restoreTerminals}
 			status={<SettingFailure message={setting.failureMessage} />}
 			onRestore={setting.readOnly ? undefined : setting.restore}
 		>
@@ -162,15 +161,14 @@ function TerminalHistoryRow({
 		setInvalid(scrollbackBytes === null);
 		if (scrollbackBytes !== null && scrollbackBytes !== bytes) setting.set(scrollbackBytes);
 	};
-	const label = intl.formatMessage(terminalSettingsMessages.pageTerminalHistoryLabel);
+	const label = intl.formatMessage(TERMINAL_SETTING_ENTRIES.terminalHistory.label);
 	return (
 		<SettingsRow
 			description={intl.formatMessage(terminalSettingsMessages.pageTerminalHistoryDescription)}
 			effect='new-terminals'
-			label={label}
 			modified={setting.modified}
 			query={query}
-			settingId='terminal.history'
+			setting={TERMINAL_SETTING_ENTRIES.terminalHistory}
 			status={
 				<SettingFailure
 					message={

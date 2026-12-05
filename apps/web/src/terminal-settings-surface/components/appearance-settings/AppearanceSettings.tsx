@@ -4,6 +4,10 @@ import * as React from 'react';
 
 import { windowTerminalColors, type TerminalSettingsController } from '../../../terminal-settings';
 import { TERMINAL_FONT_SIZE_RANGE } from '../../constants/terminal-font-size-range';
+import {
+	TERMINAL_SETTING_ENTRIES,
+	type TerminalSettingName,
+} from '../../constants/terminal-setting-entries';
 import { useSetting } from '../../hooks/useSetting';
 import { useSystemPrefersDark } from '../../hooks/useSystemPrefersDark';
 import type { TerminalSettingsFontCatalog } from '../../types/terminal-settings-surface';
@@ -34,12 +38,11 @@ export function AppearanceSettings({
 	const applicationTheme = useSetting(controller.userSettings, 'appearance.mode');
 	const displayTheme = useSetting(controller.userSettings, 'appearance.terminal_colors');
 	const { preferences } = view;
-	const applicationThemeLabel = intl.formatMessage(
-		terminalSettingsMessages.pageApplicationThemeLabel,
-	);
-	const terminalColorsLabel = intl.formatMessage(terminalSettingsMessages.pageTerminalColorsLabel);
-	const fontLabel = intl.formatMessage(terminalSettingsMessages.pageFontLabel);
-	const fontSizeLabel = intl.formatMessage(terminalSettingsMessages.pageFontSizeLabel);
+	const entries = TERMINAL_SETTING_ENTRIES;
+	const applicationThemeLabel = intl.formatMessage(entries.applicationTheme.label);
+	const terminalColorsLabel = intl.formatMessage(entries.terminalColors.label);
+	const fontLabel = intl.formatMessage(entries.font.label);
+	const fontSizeLabel = intl.formatMessage(entries.fontSize.label);
 	const custom = preferences.terminalDisplayTheme === 'custom';
 	const systemDark = useSystemPrefersDark();
 	// The highlighted entry of the open font list, shown before it is chosen.
@@ -66,10 +69,9 @@ export function AppearanceSettings({
 			<SettingsGroup label={intl.formatMessage(terminalSettingsMessages.pageGroupAppAppearance)}>
 				<SettingsRow
 					description={intl.formatMessage(terminalSettingsMessages.pageApplicationThemeDescription)}
-					label={applicationThemeLabel}
 					modified={applicationTheme.modified}
 					query={query}
-					settingId='appearance.application-theme'
+					setting={entries.applicationTheme}
 					status={<SettingFailure message={applicationTheme.failureMessage} />}
 					onRestore={applicationTheme.readOnly ? undefined : applicationTheme.restore}
 				>
@@ -97,10 +99,9 @@ export function AppearanceSettings({
 			<SettingsGroup label={intl.formatMessage(terminalSettingsMessages.pageGroupTerminalColors)}>
 				<SettingsRow
 					description={intl.formatMessage(terminalSettingsMessages.pageTerminalColorsDescription)}
-					label={terminalColorsLabel}
 					modified={displayTheme.modified}
 					query={query}
-					settingId='appearance.terminal-colors'
+					setting={entries.terminalColors}
 					status={<SettingFailure message={displayTheme.failureMessage} />}
 					onRestore={displayTheme.readOnly ? undefined : displayTheme.restore}
 				>
@@ -131,9 +132,8 @@ export function AppearanceSettings({
 					<ColorRow
 						description={intl.formatMessage(terminalSettingsMessages.pageTextColorDescription)}
 						draft={view.foreground}
-						label={intl.formatMessage(terminalSettingsMessages.pageTextColorLabel)}
 						query={query}
-						settingId='appearance.text-color'
+						setting={entries.textColor}
 					/>
 				) : null}
 				{custom ? (
@@ -142,9 +142,8 @@ export function AppearanceSettings({
 							terminalSettingsMessages.pageBackgroundColorDescription,
 						)}
 						draft={view.background}
-						label={intl.formatMessage(terminalSettingsMessages.pageBackgroundColorLabel)}
 						query={query}
-						settingId='appearance.background-color'
+						setting={entries.backgroundColor}
 					/>
 				) : null}
 			</SettingsGroup>
@@ -152,10 +151,9 @@ export function AppearanceSettings({
 				{/* Size comes first, as in the reference, so the growing preview never moves the stepper. */}
 				<SettingsRow
 					description={intl.formatMessage(terminalSettingsMessages.pageFontSizeDescription)}
-					label={fontSizeLabel}
 					modified={view.fontSize.modified}
 					query={query}
-					settingId='appearance.font-size'
+					setting={entries.fontSize}
 					status={<SettingFailure message={view.fontSize.error} />}
 					onRestore={view.fontSize.onRestore}
 				>
@@ -175,11 +173,10 @@ export function AppearanceSettings({
 				</SettingsRow>
 				<SettingsRow
 					description={intl.formatMessage(terminalSettingsMessages.pageFontDescription)}
-					label={fontLabel}
 					modified={view.fontFamily.modified}
 					preview={preview}
 					query={query}
-					settingId='appearance.font'
+					setting={entries.font}
 					status={<SettingFailure message={view.fontFamily.error} />}
 					onRestore={view.fontFamily.onRestore}
 				>
@@ -205,20 +202,20 @@ export function AppearanceSettings({
 interface ColorRowProps {
 	readonly description: string;
 	readonly draft: ReturnType<typeof useAppearanceSettings>['foreground'];
-	readonly label: string;
 	readonly query: string;
-	readonly settingId: string;
+	readonly setting: TerminalSettingName;
 }
 
 /** A custom terminal color: the system color picker beside its hex value. */
-function ColorRow({ description, draft, label, query, settingId }: ColorRowProps): React.ReactNode {
+function ColorRow({ description, draft, query, setting }: ColorRowProps): React.ReactNode {
+	const intl = useOrchbeeIntl();
+	const label = intl.formatMessage(setting.label);
 	return (
 		<SettingsRow
 			description={description}
-			label={label}
 			modified={draft.modified}
 			query={query}
-			settingId={settingId}
+			setting={setting}
 			status={<SettingFailure message={draft.error} />}
 			onRestore={draft.onRestore}
 		>

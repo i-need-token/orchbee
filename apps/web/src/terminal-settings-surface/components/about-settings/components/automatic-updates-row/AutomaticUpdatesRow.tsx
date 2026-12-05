@@ -4,6 +4,7 @@ import { isSettingOnPage } from '@orchbee/workbench-client-protocol';
 import type * as React from 'react';
 
 import type { UserSettingsControl } from '../../../../../user-settings';
+import { TERMINAL_SETTING_ENTRIES } from '../../../../constants/terminal-setting-entries';
 import { useSetting } from '../../../../hooks/useSetting';
 import { SettingFailure } from '../../../setting-failure/SettingFailure';
 import { SettingsRow } from '../../../settings-row/SettingsRow';
@@ -21,14 +22,14 @@ export function AutomaticUpdatesRow({
 	const intl = useOrchbeeIntl();
 	const automaticUpdates = useSetting(userSettings, 'update.automatic');
 	if (!isSettingOnPage('update.automatic')) return null;
-	const label = intl.formatMessage(terminalSettingsMessages.pageAutomaticUpdatesLabel);
+	const setting = TERMINAL_SETTING_ENTRIES.automaticUpdates;
+	const label = intl.formatMessage(setting.label);
 	return (
 		<SettingsRow
 			description={intl.formatMessage(terminalSettingsMessages.pageAutomaticUpdatesDescription)}
-			label={label}
 			modified={automaticUpdates.modified}
 			query={query}
-			settingId='about.automatic-updates'
+			setting={setting}
 			status={<SettingFailure message={automaticUpdates.failureMessage} />}
 			onRestore={automaticUpdates.readOnly ? undefined : automaticUpdates.restore}
 		>

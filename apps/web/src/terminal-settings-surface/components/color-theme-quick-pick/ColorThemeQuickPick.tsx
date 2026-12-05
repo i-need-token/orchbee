@@ -72,8 +72,8 @@ function ColorThemeList({ controller, list, open }: ColorThemeListProps): React.
 	const intl = useOrchbeeIntl();
 	const [query, setQuery] = React.useState('');
 	const options = React.useMemo(
-		() => list.options.filter((option) => matchesSettingsQuery(query, [option.name], intl.locale)),
-		[intl.locale, list.options, query],
+		() => list.options.filter((option) => matchesSettingsQuery(query, [option.name])),
+		[list.options, query],
 	);
 	const selected = list.options.find((option) => option.id === list.selectedId) ?? null;
 	const anchor = React.useMemo(

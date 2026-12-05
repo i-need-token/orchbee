@@ -7,6 +7,7 @@ import {
 	TerminalCompletionReminderMode,
 	type TerminalFeedbackSettingsController,
 } from '../../../terminal-feedback-settings';
+import { TERMINAL_SETTING_ENTRIES } from '../../constants/terminal-setting-entries';
 import { useSetting } from '../../hooks/useSetting';
 import { SettingFailure } from '../setting-failure/SettingFailure';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
@@ -27,9 +28,9 @@ export function NotificationSettings({
 	const agentMode = useSetting(controller.userSettings, 'notifications.agent_reminder');
 	const reminderMode = useSetting(controller.userSettings, 'notifications.completion_reminder');
 	const sound = useSetting(controller.userSettings, 'notifications.sound');
-	const agentLabel = intl.formatMessage(terminalSettingsMessages.pageAgentNotificationsLabel);
-	const reminderLabel = intl.formatMessage(terminalSettingsMessages.pageCompletionRemindersLabel);
-	const soundLabel = intl.formatMessage(terminalSettingsMessages.pageSoundLabel);
+	const agentLabel = intl.formatMessage(TERMINAL_SETTING_ENTRIES.agentNotifications.label);
+	const reminderLabel = intl.formatMessage(TERMINAL_SETTING_ENTRIES.completionReminders.label);
+	const soundLabel = intl.formatMessage(TERMINAL_SETTING_ENTRIES.notificationSound.label);
 	return (
 		<>
 			<SettingsGroup label={intl.formatMessage(terminalSettingsMessages.pageGroupWhenToNotify)}>
@@ -37,10 +38,9 @@ export function NotificationSettings({
 					description={intl.formatMessage(
 						terminalSettingsMessages.pageAgentNotificationsDescription,
 					)}
-					label={agentLabel}
 					modified={agentMode.modified}
 					query={query}
-					settingId='notifications.agent-mode'
+					setting={TERMINAL_SETTING_ENTRIES.agentNotifications}
 					status={<SettingFailure message={agentMode.failureMessage} />}
 					onRestore={agentMode.readOnly ? undefined : agentMode.restore}
 				>
@@ -67,10 +67,9 @@ export function NotificationSettings({
 					description={intl.formatMessage(
 						terminalSettingsMessages.pageCompletionRemindersDescription,
 					)}
-					label={reminderLabel}
 					modified={reminderMode.modified}
 					query={query}
-					settingId='notifications.completion-reminders'
+					setting={TERMINAL_SETTING_ENTRIES.completionReminders}
 					status={<SettingFailure message={reminderMode.failureMessage} />}
 					onRestore={reminderMode.readOnly ? undefined : reminderMode.restore}
 				>
@@ -103,10 +102,9 @@ export function NotificationSettings({
 			<SettingsGroup label={intl.formatMessage(terminalSettingsMessages.pageGroupSoundAndDelivery)}>
 				<SettingsRow
 					description={intl.formatMessage(terminalSettingsMessages.pageSoundDescription)}
-					label={soundLabel}
 					modified={sound.modified}
 					query={query}
-					settingId='notifications.sound'
+					setting={TERMINAL_SETTING_ENTRIES.notificationSound}
 					status={<SettingFailure message={sound.failureMessage} />}
 					onRestore={sound.readOnly ? undefined : sound.restore}
 				>

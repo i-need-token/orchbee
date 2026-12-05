@@ -212,28 +212,34 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.themes.appliesDark': 'Applies when the app appearance is Dark.',
 	'terminal.settings.page.themes.appliesLight': 'Applies when the app appearance is Light.',
 	'terminal.settings.page.language.label': 'Language',
+	'terminal.settings.page.language.aliases': 'English, Chinese, locale',
 	'terminal.settings.page.language.description':
 		'Language for menus and messages, in every Session on this computer.',
 	'terminal.settings.page.restoreTerminals.label': 'Restore terminals after restart',
 	'terminal.settings.page.restoreTerminals.description':
 		'Resumes supported Agent conversations; other terminals show their recent output again. Kept on this computer; may include secrets.',
 	'terminal.settings.page.automaticUpdates.label': 'Automatic updates',
+	'terminal.settings.page.automaticUpdates.aliases': 'upgrade',
 	'terminal.settings.page.automaticUpdates.description':
 		'Download and install new versions in the background, for every Session on this computer. Nothing restarts until you click Update.',
 	'terminal.settings.page.applicationTheme.label': 'Application theme',
+	'terminal.settings.page.applicationTheme.aliases': 'dark mode, light mode',
 	'terminal.settings.page.applicationTheme.description':
 		'Light, dark, or follow the system. Pick the light and dark themes under Themes.',
 	'terminal.settings.page.terminalColors.label': 'Terminal colors',
+	'terminal.settings.page.terminalColors.aliases': 'color scheme',
 	'terminal.settings.page.terminalColors.description':
 		'Default text and background colors in terminals; colors a program sets stay as they are.',
 	'terminal.settings.page.terminalColors.theme': 'Match theme',
 	'terminal.settings.page.terminalColors.host': 'Built-in colors',
 	'terminal.settings.page.terminalColors.custom': 'Custom',
 	'terminal.settings.page.textColor.label': 'Text color',
+	'terminal.settings.page.textColor.aliases': 'foreground',
 	'terminal.settings.page.textColor.description': 'Terminal text color for Custom.',
 	'terminal.settings.page.backgroundColor.label': 'Background color',
 	'terminal.settings.page.backgroundColor.description': 'Terminal background color for Custom.',
 	'terminal.settings.page.font.label': 'Font',
+	'terminal.settings.page.font.aliases': 'typeface, font family',
 	'terminal.settings.page.font.description':
 		'Font for terminal text; another font fills in when it is missing.',
 	'terminal.settings.page.font.builtIn': 'JetBrains Mono (built in)',
@@ -244,20 +250,24 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.font.group.fixedWidth': 'Fixed width',
 	'terminal.settings.page.font.group.other': 'Other fonts',
 	'terminal.settings.page.fontSize.label': 'Font size',
+	'terminal.settings.page.fontSize.aliases': 'text size, zoom',
 	'terminal.settings.page.fontSize.description': 'Size of terminal text, in pixels.',
 	'terminal.settings.page.fontSize.decrease': 'Decrease font size',
 	'terminal.settings.page.fontSize.increase': 'Increase font size',
 	'terminal.settings.page.preview.label': 'Terminal preview',
 	'terminal.settings.page.unit.megabytes': 'MB',
 	'terminal.settings.page.copyOnSelect.label': 'Copy on select',
+	'terminal.settings.page.copyOnSelect.aliases': 'clipboard',
 	'terminal.settings.page.copyOnSelect.description':
 		'Copies text as soon as you finish selecting it.',
 	'terminal.settings.page.terminalHistory.label': 'Terminal history',
+	'terminal.settings.page.terminalHistory.aliases': 'scrollback',
 	'terminal.settings.page.terminalHistory.description':
 		'How much output each terminal keeps for scrolling back.',
 	'terminal.settings.page.terminalHistory.invalid':
 		'Enter a number from {minimum, number} to {maximum, number}.',
 	'terminal.settings.page.optionAsAlt.label': 'Use Option as Alt',
+	'terminal.settings.page.optionAsAlt.aliases': 'meta key',
 	'terminal.settings.page.optionAsAlt.description':
 		'The chosen Option key sends Alt combinations instead of special characters.',
 	'terminal.settings.page.optionAsAlt.off': 'Off',
@@ -265,17 +275,20 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.optionAsAlt.right': 'Right Option',
 	'terminal.settings.page.optionAsAlt.both': 'Both Option keys',
 	'terminal.settings.page.agentNotifications.label': 'Agent status notifications',
+	'terminal.settings.page.agentNotifications.aliases': 'alert',
 	'terminal.settings.page.agentNotifications.description':
 		'Tells you when an Agent you can’t see finishes or needs you.',
 	'terminal.settings.page.agentNotifications.never': 'Off',
 	'terminal.settings.page.agentNotifications.hidden': 'When the Agent isn’t visible',
 	'terminal.settings.page.completionReminders.label': 'Command completion reminders',
+	'terminal.settings.page.completionReminders.aliases': 'alert',
 	'terminal.settings.page.completionReminders.description':
 		'Reminds you when a long command finishes. Command text is never shown.',
 	'terminal.settings.page.completionReminders.never': 'Off',
 	'terminal.settings.page.completionReminders.unfocused': 'When the terminal isn’t focused',
 	'terminal.settings.page.completionReminders.always': 'Always',
 	'terminal.settings.page.sound.label': 'Notification sound',
+	'terminal.settings.page.sound.aliases': 'bell, beep',
 	'terminal.settings.page.sound.description': 'Plays a sound with notifications and reminders.',
 	'terminal.settings.page.permission.askTitle': 'System notifications are not allowed yet',
 	'terminal.settings.page.permission.askDescription':
@@ -335,6 +348,7 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.groups.explorer': 'Explorer',
 	'terminal.settings.page.fileBar.groups.sourceControl': 'Source Control',
 	'terminal.settings.page.fileBar.position.label': 'Position',
+	'terminal.settings.page.fileBar.position.aliases': 'side, left, right',
 	'terminal.settings.page.fileBar.position.description':
 		'Which side of the terminal area the File Bar docks on.',
 	'terminal.settings.page.fileBar.position.right': 'Right',
@@ -352,6 +366,7 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.autoOpenDroppedFile.description':
 		'Open a file dropped on Explorer from outside Orchbee.',
 	'terminal.settings.page.fileBar.excludeGitIgnore.label': 'Hide ignored files',
+	'terminal.settings.page.fileBar.excludeGitIgnore.aliases': 'gitignore',
 	'terminal.settings.page.fileBar.excludeGitIgnore.description':
 		'Hide files and folders in Explorer that .gitignore files ignore.',
 	'terminal.settings.page.fileBar.enableUndo.label': 'Undo',
@@ -370,6 +385,7 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.parentRepositories.never': 'Never',
 	'terminal.settings.page.fileBar.parentRepositories.prompt': 'Ask',
 	'terminal.settings.page.fileBar.smartCommit.label': 'Smart commit',
+	'terminal.settings.page.fileBar.smartCommit.aliases': 'git commit',
 	'terminal.settings.page.fileBar.smartCommit.description':
 		'Commit all changes when nothing is staged.',
 	'terminal.settings.page.fileBar.suggestSmartCommit.label': 'Suggest smart commit',
@@ -379,6 +395,7 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.confirmSync.description':
 		'Ask before syncing a branch with its remote.',
 	'terminal.settings.page.fileBar.autofetch.label': 'Autofetch',
+	'terminal.settings.page.fileBar.autofetch.aliases': 'git fetch',
 	'terminal.settings.page.fileBar.autofetch.description':
 		'Fetch each repository’s remotes periodically.',
 	'terminal.settings.page.fileBar.ignoreLimitWarning.label': 'Ignore the too-many-changes warning',

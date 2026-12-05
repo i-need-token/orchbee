@@ -6,6 +6,7 @@ import {
 	useMacosTerminalInputSettings,
 } from '../../../macos-terminal-input-settings';
 import type { UserSettingsControl } from '../../../user-settings';
+import { TERMINAL_SETTING_ENTRIES } from '../../constants/terminal-setting-entries';
 import { useSetting } from '../../hooks/useSetting';
 import { SettingFailure } from '../setting-failure/SettingFailure';
 import { SettingsRow } from '../settings-row/SettingsRow';
@@ -26,14 +27,13 @@ export function MacosTerminalInputSettings({
 	const intl = useOrchbeeIntl();
 	const snapshot = useMacosTerminalInputSettings(controller);
 	const setting = useSetting(userSettings, 'terminal.macos_option_as_alt');
-	const label = intl.formatMessage(terminalSettingsMessages.pageOptionAsAltLabel);
+	const label = intl.formatMessage(TERMINAL_SETTING_ENTRIES.optionAsAlt.label);
 	return (
 		<SettingsRow
 			description={intl.formatMessage(terminalSettingsMessages.pageOptionAsAltDescription)}
-			label={label}
 			modified={setting.modified}
 			query={query}
-			settingId='terminal.macos-option-as-alt'
+			setting={TERMINAL_SETTING_ENTRIES.optionAsAlt}
 			status={<SettingFailure message={setting.failureMessage} />}
 			onRestore={setting.readOnly ? undefined : () => controller.reset()}
 		>

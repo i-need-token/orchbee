@@ -85,6 +85,16 @@
 	white-space: nowrap;
 }
 
+/* The name in the other language, which the query matched, after the row's own. */
+.alternateName {
+	min-width: var(--ob-ref-space-0);
+	overflow: hidden;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .effect {
 	flex: none;
 	color: var(--ob-sys-color-text-muted);

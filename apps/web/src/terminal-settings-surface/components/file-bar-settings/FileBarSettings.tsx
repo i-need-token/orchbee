@@ -4,6 +4,10 @@ import { isSettingOnPage } from '@orchbee/workbench-client-protocol';
 import type * as React from 'react';
 
 import type { UserSettingsControl } from '../../../user-settings';
+import {
+	TERMINAL_SETTING_ENTRIES,
+	type TerminalSettingEntry,
+} from '../../constants/terminal-setting-entries';
 import { useSetting } from '../../hooks/useSetting';
 import { SettingFailure } from '../setting-failure/SettingFailure';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
@@ -33,47 +37,39 @@ type FileBarSwitchKey =
 interface FileBarSwitch {
 	readonly description: MessageDescriptor;
 	readonly key: FileBarSwitchKey;
-	readonly label: MessageDescriptor;
-	/** The row's stable identifier in the settings page. */
-	readonly settingId: string;
+	readonly setting: TerminalSettingEntry;
 }
 
 const EXPLORER_SWITCHES: readonly FileBarSwitch[] = [
 	{
 		description: terminalSettingsMessages.pageFileBarConfirmDeleteDescription,
 		key: 'explorer.confirm_delete',
-		label: terminalSettingsMessages.pageFileBarConfirmDeleteLabel,
-		settingId: 'file-bar.confirm-delete',
+		setting: TERMINAL_SETTING_ENTRIES.fileBarConfirmDelete,
 	},
 	{
 		description: terminalSettingsMessages.pageFileBarConfirmDragAndDropDescription,
 		key: 'explorer.confirm_drag_and_drop',
-		label: terminalSettingsMessages.pageFileBarConfirmDragAndDropLabel,
-		settingId: 'file-bar.confirm-drag-and-drop',
+		setting: TERMINAL_SETTING_ENTRIES.fileBarConfirmDragAndDrop,
 	},
 	{
 		description: terminalSettingsMessages.pageFileBarConfirmPasteNativeDescription,
 		key: 'explorer.confirm_paste_native',
-		label: terminalSettingsMessages.pageFileBarConfirmPasteNativeLabel,
-		settingId: 'file-bar.confirm-paste-native',
+		setting: TERMINAL_SETTING_ENTRIES.fileBarConfirmPasteNative,
 	},
 	{
 		description: terminalSettingsMessages.pageFileBarAutoOpenDroppedFileDescription,
 		key: 'explorer.auto_open_dropped_file',
-		label: terminalSettingsMessages.pageFileBarAutoOpenDroppedFileLabel,
-		settingId: 'file-bar.auto-open-dropped-file',
+		setting: TERMINAL_SETTING_ENTRIES.fileBarAutoOpenDroppedFile,
 	},
 	{
 		description: terminalSettingsMessages.pageFileBarExcludeGitIgnoreDescription,
 		key: 'explorer.exclude_git_ignore',
-		label: terminalSettingsMessages.pageFileBarExcludeGitIgnoreLabel,
-		settingId: 'file-bar.exclude-git-ignore',
+		setting: TERMINAL_SETTING_ENTRIES.fileBarExcludeGitIgnore,
 	},
 	{
 		description: terminalSettingsMessages.pageFileBarEnableUndoDescription,
 		key: 'explorer.enable_undo',
-		label: terminalSettingsMessages.pageFileBarEnableUndoLabel,
-		settingId: 'file-bar.enable-undo',
+		setting: TERMINAL_SETTING_ENTRIES.fileBarEnableUndo,
 	},
 ];
 
@@ -82,38 +78,32 @@ const SOURCE_CONTROL_SWITCHES: readonly FileBarSwitch[] = [
 	{
 		description: terminalSettingsMessages.pageFileBarSmartCommitDescription,
 		key: 'git.enable_smart_commit',
-		label: terminalSettingsMessages.pageFileBarSmartCommitLabel,
-		settingId: 'file-bar.smart-commit',
+		setting: TERMINAL_SETTING_ENTRIES.fileBarSmartCommit,
 	},
 	{
 		description: terminalSettingsMessages.pageFileBarSuggestSmartCommitDescription,
 		key: 'git.suggest_smart_commit',
-		label: terminalSettingsMessages.pageFileBarSuggestSmartCommitLabel,
-		settingId: 'file-bar.suggest-smart-commit',
+		setting: TERMINAL_SETTING_ENTRIES.fileBarSuggestSmartCommit,
 	},
 	{
 		description: terminalSettingsMessages.pageFileBarConfirmSyncDescription,
 		key: 'git.confirm_sync',
-		label: terminalSettingsMessages.pageFileBarConfirmSyncLabel,
-		settingId: 'file-bar.confirm-sync',
+		setting: TERMINAL_SETTING_ENTRIES.fileBarConfirmSync,
 	},
 	{
 		description: terminalSettingsMessages.pageFileBarAutofetchDescription,
 		key: 'git.autofetch',
-		label: terminalSettingsMessages.pageFileBarAutofetchLabel,
-		settingId: 'file-bar.autofetch',
+		setting: TERMINAL_SETTING_ENTRIES.fileBarAutofetch,
 	},
 	{
 		description: terminalSettingsMessages.pageFileBarIgnoreLimitWarningDescription,
 		key: 'git.ignore_limit_warning',
-		label: terminalSettingsMessages.pageFileBarIgnoreLimitWarningLabel,
-		settingId: 'file-bar.ignore-limit-warning',
+		setting: TERMINAL_SETTING_ENTRIES.fileBarIgnoreLimitWarning,
 	},
 	{
 		description: terminalSettingsMessages.pageFileBarIgnoreMissingGitWarningDescription,
 		key: 'git.ignore_missing_git_warning',
-		label: terminalSettingsMessages.pageFileBarIgnoreMissingGitWarningLabel,
-		settingId: 'file-bar.ignore-missing-git-warning',
+		setting: TERMINAL_SETTING_ENTRIES.fileBarIgnoreMissingGitWarning,
 	},
 ];
 
@@ -151,14 +141,13 @@ function PositionRow({ query, userSettings }: FileBarSettingsProps): React.React
 	const intl = useOrchbeeIntl();
 	const position = useSetting(userSettings, 'appearance.file_bar.position');
 	if (!isSettingOnPage('appearance.file_bar.position')) return null;
-	const label = intl.formatMessage(terminalSettingsMessages.pageFileBarPositionLabel);
+	const label = intl.formatMessage(TERMINAL_SETTING_ENTRIES.fileBarPosition.label);
 	return (
 		<SettingsRow
 			description={intl.formatMessage(terminalSettingsMessages.pageFileBarPositionDescription)}
-			label={label}
 			modified={position.modified}
 			query={query}
-			settingId='file-bar.position'
+			setting={TERMINAL_SETTING_ENTRIES.fileBarPosition}
 			status={<SettingFailure message={position.failureMessage} />}
 			onRestore={position.readOnly ? undefined : position.restore}
 		>
@@ -189,14 +178,13 @@ function ConfirmUndoRow({ query, userSettings }: FileBarSettingsProps): React.Re
 	const intl = useOrchbeeIntl();
 	const confirmUndo = useSetting(userSettings, 'explorer.confirm_undo');
 	if (!isSettingOnPage('explorer.confirm_undo')) return null;
-	const label = intl.formatMessage(terminalSettingsMessages.pageFileBarConfirmUndoLabel);
+	const label = intl.formatMessage(TERMINAL_SETTING_ENTRIES.fileBarConfirmUndo.label);
 	return (
 		<SettingsRow
 			description={intl.formatMessage(terminalSettingsMessages.pageFileBarConfirmUndoDescription)}
-			label={label}
 			modified={confirmUndo.modified}
 			query={query}
-			settingId='file-bar.confirm-undo'
+			setting={TERMINAL_SETTING_ENTRIES.fileBarConfirmUndo}
 			status={<SettingFailure message={confirmUndo.failureMessage} />}
 			onRestore={confirmUndo.readOnly ? undefined : confirmUndo.restore}
 		>
@@ -231,16 +219,15 @@ function ParentRepositoriesRow({ query, userSettings }: FileBarSettingsProps): R
 	const intl = useOrchbeeIntl();
 	const parentRepositories = useSetting(userSettings, 'git.open_repository_in_parent_folders');
 	if (!isSettingOnPage('git.open_repository_in_parent_folders')) return null;
-	const label = intl.formatMessage(terminalSettingsMessages.pageFileBarParentRepositoriesLabel);
+	const label = intl.formatMessage(TERMINAL_SETTING_ENTRIES.fileBarParentRepositories.label);
 	return (
 		<SettingsRow
 			description={intl.formatMessage(
 				terminalSettingsMessages.pageFileBarParentRepositoriesDescription,
 			)}
-			label={label}
 			modified={parentRepositories.modified}
 			query={query}
-			settingId='file-bar.parent-repositories'
+			setting={TERMINAL_SETTING_ENTRIES.fileBarParentRepositories}
 			status={<SettingFailure message={parentRepositories.failureMessage} />}
 			onRestore={parentRepositories.readOnly ? undefined : parentRepositories.restore}
 		>
@@ -280,14 +267,13 @@ function FileBarSwitchRow({ query, row, userSettings }: FileBarSwitchRowProps): 
 	const intl = useOrchbeeIntl();
 	const setting = useSetting(userSettings, row.key);
 	if (!isSettingOnPage(row.key)) return null;
-	const label = intl.formatMessage(row.label);
+	const label = intl.formatMessage(row.setting.label);
 	return (
 		<SettingsRow
 			description={intl.formatMessage(row.description)}
-			label={label}
 			modified={setting.modified}
 			query={query}
-			settingId={row.settingId}
+			setting={row.setting}
 			status={<SettingFailure message={setting.failureMessage} />}
 			onRestore={setting.readOnly ? undefined : setting.restore}
 		>

@@ -1,0 +1,1 @@
+export { SearchMatchText } from './SearchMatchText';

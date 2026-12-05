@@ -89,23 +89,17 @@ export function AgentLaunchSettings({
 		.filter((agent) => snapshot?.values[agentArgumentsKey(agent.providerId)] !== undefined)
 		.sort(compareAgentsByPopularity);
 	const matching = offered.filter((agent) =>
-		matchesSettingsQuery(
-			query,
-			[
-				agent.productName,
-				agent.command,
-				groupLabel,
-				intl.formatMessage(messages.pageAgentLaunchYolo),
-				intl.formatMessage(messages.pageAgentLaunchArguments),
-			],
-			intl.locale,
-		),
+		matchesSettingsQuery(query, [
+			agent.productName,
+			agent.command,
+			groupLabel,
+			intl.formatMessage(messages.pageAgentLaunchYolo),
+			intl.formatMessage(messages.pageAgentLaunchArguments),
+		]),
 	);
 	const canFilter = matching.length > 8;
 	const shown = canFilter
-		? matching.filter((agent) =>
-				matchesSettingsQuery(filter, [agent.productName, agent.command], intl.locale),
-			)
+		? matching.filter((agent) => matchesSettingsQuery(filter, [agent.productName, agent.command]))
 		: matching;
 	if (matching.length === 0) return null;
 	return (

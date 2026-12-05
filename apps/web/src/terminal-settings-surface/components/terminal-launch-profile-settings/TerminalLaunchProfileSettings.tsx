@@ -49,7 +49,7 @@ export function TerminalLaunchProfileSettings({
 	const filterVisible = !searching && view.profiles.length > SETTINGS_LIST_FILTER_THRESHOLD;
 	const profiles = filterVisible
 		? view.profiles.filter((profile) =>
-				matchesSettingsQuery(filter, [profile.label, profile.detail ?? ''], intl.locale),
+				matchesSettingsQuery(filter, [profile.label, profile.detail ?? '']),
 			)
 		: view.profiles;
 	// The editor follows the selected profile, so a deleted or reset profile closes its page.

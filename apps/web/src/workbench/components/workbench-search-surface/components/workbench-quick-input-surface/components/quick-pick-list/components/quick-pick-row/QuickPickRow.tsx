@@ -2,6 +2,7 @@ import { Checkbox, Kbd, ProductIcon } from '@orchbee/ui/components';
 import { FileIcon } from '@orchbee/ui/file-icon';
 import * as React from 'react';
 
+import { SearchMatchText } from '../../../../../../../../../search-match';
 import type {
 	WorkbenchQuickInputSessions,
 	WorkbenchQuickPickRow,
@@ -9,8 +10,6 @@ import type {
 import { keepFocus } from '../../../../utils/keepFocus';
 import { QuickPickButton } from '../../../quick-pick-button/QuickPickButton';
 import styles from './QuickPickRow.module.css';
-
-type QuickPickRange = readonly [start: number, end: number];
 
 type QuickPickItem = Extract<WorkbenchQuickPickRow, { readonly kind: 'item' }>;
 
@@ -106,11 +105,11 @@ export const QuickPickRow = React.memo(function QuickPickRow({
 			</span>
 			<span className={styles['rowContent']} data-italic={row.italic ? '' : undefined}>
 				<span className={styles['rowLabel']}>
-					<HighlightedText ranges={row.highlights.label} text={row.label} />
+					<SearchMatchText ranges={row.highlights.label} text={row.label} />
 				</span>
 				{row.description === undefined ? null : (
 					<span className={styles['rowDescription']}>
-						<HighlightedText ranges={row.highlights.description} text={row.description} />
+						<SearchMatchText ranges={row.highlights.description} text={row.description} />
 					</span>
 				)}
 			</span>
@@ -131,32 +130,6 @@ function RowIcon({ icon }: { readonly icon: QuickPickItem['icon'] }): React.Reac
 	) : (
 		<ProductIcon name={icon.name} />
 	);
-}
-
-/** A row's text with the spans the query matched highlighted, as VS Code's quick pick draws them. */
-function HighlightedText({
-	ranges,
-	text,
-}: {
-	readonly ranges: readonly QuickPickRange[] | undefined;
-	readonly text: string;
-}): React.ReactNode {
-	if (ranges === undefined || ranges.length === 0) return text;
-	const parts: React.ReactNode[] = [];
-	let position = 0;
-	for (const [start, end] of ranges) {
-		if (end <= start || end <= position) continue;
-		const from = Math.max(position, start);
-		if (position < from) parts.push(text.slice(position, from));
-		parts.push(
-			<span className={styles['highlight']} key={from}>
-				{text.slice(from, end)}
-			</span>,
-		);
-		position = end;
-	}
-	if (position < text.length) parts.push(text.slice(position));
-	return parts;
 }
 
 /**

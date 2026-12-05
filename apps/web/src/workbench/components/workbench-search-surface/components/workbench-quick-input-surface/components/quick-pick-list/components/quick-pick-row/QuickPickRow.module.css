@@ -98,11 +98,6 @@
 	white-space: nowrap;
 }
 
-/* VS Code colors the characters a query matched with its list highlight foreground, a link blue. */
-.highlight {
-	color: var(--ob-sys-color-text-link);
-}
-
 .rowEnd {
 	display: flex;
 	flex: none;
