@@ -1811,7 +1811,7 @@ pub(super) struct WorkbenchClientUi {
     links: crate::terminal_link_activation::Driver,
     copy_mode: super::copy_episode::CopyModeEpisodes,
     /// The copy motion and search driver whose answers settle into `copy_mode`.
-    copy_query: crate::terminal_copy_query::lane::Driver,
+    copy_query: crate::terminal_copy_query::driver::Driver,
     popup: crate::independent_popup::Driver,
     command_notice: super::command_notice::CommandNotice,
     /// Whether closing one Tab or Panel first asks the Server if it may close unasked. Harnesses
@@ -1983,7 +1983,7 @@ impl WorkbenchClientUi {
             overlays: super::plugin_overlays::Driver::new(clock.clone()),
             links: crate::terminal_link_activation::Driver::new(clock.clone()),
             copy_mode: super::copy_episode::CopyModeEpisodes::default(),
-            copy_query: crate::terminal_copy_query::lane::Driver::new(clock.clone()),
+            copy_query: crate::terminal_copy_query::driver::Driver::new(clock.clone()),
             popup: crate::independent_popup::Driver::new(clock.clone()),
             command_notice: super::command_notice::CommandNotice::default(),
             idle_close: true,

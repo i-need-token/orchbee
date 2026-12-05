@@ -13,7 +13,7 @@ use crate::terminal_copy::{TerminalTextPoint, TerminalTextRange};
 use crate::terminal_copy_mode::SearchEdit;
 use crate::terminal_copy_query::{
     Action as QueryAction, Admission as QueryAdmission, QueryIdentity, Request as QueryRequest,
-    Value as QueryValue, lane::JOB_BUDGET,
+    Value as QueryValue, driver::JOB_BUDGET,
 };
 use crate::terminal_events::keys::Binding;
 use crate::terminal_find::{FindBar, FindControl, FindOutcome, FindRead, FindStep, FindToken};

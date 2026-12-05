@@ -11,6 +11,7 @@ use crate::{
     terminal_copy_mode::{EpisodeId, QueryId},
 };
 
+pub(crate) mod driver;
 pub(crate) mod lane;
 
 /// Exact copy episode and query identities carried through the worker lane.

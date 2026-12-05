@@ -1,16 +1,14 @@
 use std::{
+    cell::Cell,
+    io,
     num::NonZeroU64,
-    sync::{
-        Arc,
-        atomic::{AtomicU8, AtomicU64},
-        mpsc,
-    },
+    rc::Rc,
+    sync::{Arc, atomic::AtomicU64},
+    time::Instant,
 };
 
-use orchbee_local_ipc::LocalStream;
-
-use super::{Driver, Lane, Pending};
-use crate::background_thread::BackgroundThread;
+use super::{CopyQueryLane, CopyQueryLaneOrigin, Driver, Job, Pending, Refusal};
+use crate::local_client::LocalOperationClock;
 use crate::terminal_content::{ContentSource, PaintedRows, SnapshotMember, TerminalScreen};
 use crate::terminal_copy::{CopySearchDirection, TerminalTextPoint};
 use crate::terminal_copy_mode::{EpisodeId, QueryId};
@@ -76,7 +74,7 @@ fn episode_cancel_clears_the_exact_flight_but_retains_the_session_origin() {
         AtomicU64::new(0),
     ));
     let mut driver = Driver::new(clock);
-    driver.set_origin(crate::local_client::test_support::server::disconnected_origin());
+    driver.set_origin(Rc::new(NoLanes));
     driver.inflight = Some(Pending {
         identity: identity(4, 5),
         source: source(),
@@ -100,7 +98,7 @@ fn worker_loss_is_reported_against_the_retained_identity_and_complete_source() {
         source: source(),
     };
     driver.inflight = Some(pending.clone());
-    driver.lane = Some(finished_lane(None));
+    driver.lane = Some(ended_lane(None));
     let outcome = driver.take_outcome().unwrap();
     assert_eq!(outcome.identity, pending.identity);
     assert_eq!(outcome.source, pending.source);
@@ -122,7 +120,7 @@ fn mismatched_worker_source_returns_unexpected_for_the_retained_request() {
     let mut foreign = source();
     foreign.rows.revision += 1;
     driver.inflight = Some(pending.clone());
-    driver.lane = Some(finished_lane(Some(Outcome {
+    driver.lane = Some(ended_lane(Some(Outcome {
         identity: pending.identity,
         source: foreign,
         result: Err(Failure::TransportUnavailable),
@@ -133,23 +131,42 @@ fn mismatched_worker_source_returns_unexpected_for_the_retained_request() {
     assert_eq!(outcome.result, Err(Failure::Unexpected));
 }
 
-fn finished_lane(outcome: Option<Outcome>) -> Lane {
-    let (sender, commands) = mpsc::sync_channel(1);
-    drop(commands);
-    let (output, outcomes) = mpsc::sync_channel(1);
-    if let Some(outcome) = outcome {
-        output.send(outcome).unwrap();
+/// An origin that opens no lane, as under a host without copy queries.
+struct NoLanes;
+
+impl CopyQueryLaneOrigin for NoLanes {
+    fn copy_query_lane(&self, _: &LocalOperationClock) -> io::Result<Box<dyn CopyQueryLane>> {
+        Err(io::ErrorKind::Unsupported.into())
     }
-    drop(output);
-    let (reader, wake) = LocalStream::pair().unwrap();
-    drop(reader);
-    Lane {
-        sender: Some(sender),
-        outcomes,
-        wake,
-        stopping: Arc::new(AtomicU8::new(0)),
-        task: BackgroundThread::ended(),
+}
+
+/// A lane whose worker ended, after delivering at most `outcome`.
+struct EndedLane(Cell<Option<Outcome>>);
+
+impl CopyQueryLane for EndedLane {
+    fn send(&self, _: Job) -> Result<(), Refusal> {
+        Err(Refusal::Ended)
     }
+
+    fn take_outcome(&self) -> Option<Outcome> {
+        self.0.take()
+    }
+
+    fn finished(&self) -> bool {
+        true
+    }
+
+    fn interrupt(&mut self) {}
+
+    fn stop_before(&mut self, _: Instant) -> io::Result<()> {
+        Ok(())
+    }
+
+    fn close(self: Box<Self>) {}
+}
+
+fn ended_lane(outcome: Option<Outcome>) -> Box<dyn CopyQueryLane> {
+    Box::new(EndedLane(Cell::new(outcome)))
 }
 
 fn identity(episode: u64, query: u64) -> QueryIdentity {
