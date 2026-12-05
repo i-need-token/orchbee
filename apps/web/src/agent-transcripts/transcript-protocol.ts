@@ -1,0 +1,97 @@
+import type {
+	AgentConversation,
+	AgentConversationSource,
+	ConversationContent,
+	ConversationItem,
+	ConversationSeparator,
+	ConversationTurn,
+} from '../agent-conversation-model';
+import type { TranscriptSummary } from './transcript-summaries';
+import type { TranscriptFileRole } from './transcriptFileRoles';
+
+/** A file the person picked, with the id the page knows it by and what it is. */
+export interface PickedTranscriptFile {
+	readonly fileId: number;
+	readonly file: File;
+	readonly role: TranscriptFileRole;
+}
+
+/** What the page knows of a transcript it opens besides the file. */
+export interface TranscriptOpenContext {
+	readonly id: string | null;
+	readonly title: string | null;
+	readonly workspace: string | null;
+}
+
+/**
+ * How far an opened transcript has been read: `provisional` holds only the end of a large file,
+ * shown while the whole file is read; `final` holds all of it.
+ */
+export type ConversationStage = 'final' | 'provisional';
+
+/** A conversation without its entries, which follow as pieces. */
+export type ConversationHeader = Omit<AgentConversation, 'entries'>;
+
+/**
+ * A part of a conversation small enough to pass between threads without holding either up: a
+ * separator, whose rewound turns follow it; a turn with its first items; or more items of the turn
+ * before.
+ */
+export type ConversationPiece =
+	| { readonly kind: 'items'; readonly items: readonly ConversationItem[] }
+	| { readonly kind: 'separator'; readonly separator: ConversationSeparator }
+	| { readonly kind: 'turn'; readonly rewound: boolean; readonly turn: ConversationTurn };
+
+export type TranscriptRequest =
+	| { readonly kind: 'cancel'; readonly requestId: number }
+	| {
+			readonly context: TranscriptOpenContext;
+			readonly file: File;
+			readonly kind: 'open';
+			readonly requestId: number;
+			readonly source: AgentConversationSource;
+	  }
+	| {
+			readonly file: File;
+			readonly kind: 'read-content';
+			readonly requestId: number;
+			readonly token: string;
+	  }
+	| {
+			readonly files: readonly PickedTranscriptFile[];
+			readonly kind: 'summarize';
+			readonly requestId: number;
+	  };
+
+export type TranscriptResponse =
+	| { readonly kind: 'content'; readonly requestId: number; readonly result: ConversationContent }
+	| {
+			readonly kind: 'conversation-end';
+			readonly requestId: number;
+			readonly stage: ConversationStage;
+	  }
+	| {
+			readonly kind: 'conversation-pieces';
+			readonly pieces: readonly ConversationPiece[];
+			readonly requestId: number;
+	  }
+	| {
+			readonly header: ConversationHeader;
+			readonly kind: 'conversation-start';
+			readonly requestId: number;
+			readonly stage: ConversationStage;
+	  }
+	| { readonly kind: 'failed'; readonly message: string; readonly requestId: number }
+	| {
+			readonly kind: 'progress';
+			readonly read: number;
+			readonly requestId: number;
+			readonly total: number;
+	  }
+	| {
+			readonly done: number;
+			readonly kind: 'summaries';
+			readonly requestId: number;
+			readonly summaries: readonly TranscriptSummary[];
+			readonly total: number;
+	  };
