@@ -16,7 +16,6 @@ use crate::agent_board::{
     AgentBoardView,
 };
 use crate::client_view::{KeyCode, KeyEvent, Modifiers, PanelDirection};
-use crate::workbench_client::lane_origin::LaneOrigin;
 use crate::workbench_client::native_lane_origin::NativeLaneOrigin;
 use crate::workbench_projection::{ClientContextLocation, ClientContextTarget};
 use std::rc::Rc;
@@ -37,7 +36,7 @@ impl WorkbenchClientUi {
                 }
             });
         }
-        let lanes: Rc<dyn LaneOrigin> = Rc::new(NativeLaneOrigin::new(origin.clone()));
+        let lanes = Rc::new(NativeLaneOrigin::new(origin.clone()));
         self.launch_profiles.set_origin(&origin);
         self.attention.set_origin(origin.clone());
         self.reports.set_origin(origin.clone());
@@ -46,8 +45,8 @@ impl WorkbenchClientUi {
         self.links.set_origin(origin.clone());
         self.copy_query.set_origin(origin.clone());
         self.popup.set_origin(origin.clone());
-        self.worktrees.set_origin(Rc::clone(&lanes));
-        self.settings.set_origin(lanes);
+        self.worktrees.set_origin(lanes.clone());
+        self.settings.set_origin(lanes.clone());
         self.duplication.set_origin(origin.clone());
         self.held_restore.set_origin(origin.clone());
         self.machine_placement.set_origin(origin.clone());
@@ -56,7 +55,7 @@ impl WorkbenchClientUi {
         self.machine_release.set_origin(origin.clone());
         self.start_jobs.set_origin(origin.clone());
         self.terminal_runtime.set_origin(origin.clone());
-        self.agent_catalog.set_origin(origin);
+        self.agent_catalog.set_origin(lanes);
     }
 
     /// `Ctrl+B G`: the Start Agent picker, opened over whatever the Panel shows; a second press

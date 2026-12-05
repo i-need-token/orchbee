@@ -7,11 +7,8 @@
 // module-layer: workflow
 
 use crate::agent_board::AgentCatalogEvent;
-use crate::local_client::{
-    LocalClientOrigin, LocalOperationClock,
-    multiplex::{StreamEvent, Subscription as Stream},
-    subscription::Request,
-};
+use crate::local_client::LocalOperationClock;
+use crate::workbench_port::{PendingReply, RecordStream, StreamEvent, WorkbenchPort};
 use orchbee_workbench_protocol::{
     AgentCatalogAction, AgentCatalogFailure, AgentCatalogOutcome, AgentCatalogRequest,
     ProtocolVersion, SessionId, StreamMode, WorkbenchRequest, WorkbenchResponse,
@@ -19,6 +16,7 @@ use orchbee_workbench_protocol::{
 };
 use std::{
     io::Cursor,
+    rc::Rc,
     time::{Duration, Instant},
 };
 
@@ -31,12 +29,12 @@ const REFRESH_DEADLINE: Duration = Duration::from_secs(2);
 /// The open stream and the request it answers.
 struct Open {
     request: AgentCatalogRequest,
-    stream: Stream,
+    stream: Box<dyn RecordStream>,
 }
 
 #[derive(Default)]
 pub(super) struct Lane {
-    origin: Option<LocalClientOrigin>,
+    origin: Option<Rc<dyn WorkbenchPort>>,
     /// The Session the stream follows, once one is known.
     session: Option<SessionId>,
     /// A catalog of another origin or Session may be held: the next poll reports a reset.
@@ -44,12 +42,12 @@ pub(super) struct Lane {
     open: Option<Open>,
     reopen_at: Option<Instant>,
     /// The one refresh in flight; its answer is not read, since the stream carries the change.
-    refresh: Option<Request>,
+    refresh: Option<Box<dyn PendingReply>>,
 }
 
 impl Lane {
     /// Follows the catalog on `origin` from the next poll; nothing the old origin sent stays.
-    pub(super) fn set_origin(&mut self, origin: LocalClientOrigin) {
+    pub(super) fn set_origin(&mut self, origin: Rc<dyn WorkbenchPort>) {
         let followed = self.session.is_some();
         self.close();
         self.reset |= followed;
@@ -93,7 +91,7 @@ impl Lane {
             self.open = self
                 .origin
                 .as_ref()
-                .and_then(|origin| open(origin, session));
+                .and_then(|origin| open(origin.as_ref(), session));
             if self.open.is_none() {
                 events.push(AgentCatalogEvent::Refused);
             }
@@ -175,7 +173,7 @@ impl Drop for Lane {
     }
 }
 
-fn open(origin: &LocalClientOrigin, session: &SessionId) -> Option<Open> {
+fn open(origin: &dyn WorkbenchPort, session: &SessionId) -> Option<Open> {
     let request = AgentCatalogRequest {
         protocol_version: ProtocolVersion,
         request_id: crate::machine_observation::request_id().ok()?,
