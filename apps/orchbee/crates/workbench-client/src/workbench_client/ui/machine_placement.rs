@@ -275,11 +275,7 @@ impl WorkbenchClientUi {
             action,
         };
         let deadline = now + REPLY;
-        match origin.request(
-            &WorkbenchRequest::Command(command.clone()),
-            deadline,
-            self.clock.clone(),
-        ) {
+        match origin.request(&WorkbenchRequest::Command(command.clone()), deadline) {
             Ok(request) => {
                 self.machine_placement.change = Some(Change {
                     choice,

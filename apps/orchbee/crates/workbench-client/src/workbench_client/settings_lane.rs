@@ -77,7 +77,6 @@ impl Lane {
         match state.origin.request(
             &WorkbenchRequest::Settings(job.request),
             state.clock.now() + Duration::from_secs(2),
-            state.clock.clone(),
         ) {
             Ok(request) => {
                 state.pending = Some(Pending {

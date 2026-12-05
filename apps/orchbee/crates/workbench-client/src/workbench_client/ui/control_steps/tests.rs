@@ -14,7 +14,6 @@ impl crate::workbench_client::client_control::ClientControlOrigin for NoRuns {
     fn client_control_run(
         &self,
         _handoff: crate::workbench_client::client_control::ControlHandoff,
-        _clock: &LocalOperationClock,
         _session_id: orchbee_workbench_protocol::SessionId,
     ) -> std::io::Result<Box<dyn crate::workbench_client::client_control::ClientControlRun>> {
         Err(std::io::ErrorKind::Unsupported.into())

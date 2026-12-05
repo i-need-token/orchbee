@@ -71,11 +71,7 @@ impl MachineRelease {
         };
         let deadline = clock.now() + REPLY;
         let request = origin
-            .request(
-                &WorkbenchRequest::MachineRelease(sent.clone()),
-                deadline,
-                clock.clone(),
-            )
+            .request(&WorkbenchRequest::MachineRelease(sent.clone()), deadline)
             .map_err(|_| Unsent::Failed)?;
         self.flight = Some(Flight {
             machine: machine.to_owned(),

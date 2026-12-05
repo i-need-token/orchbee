@@ -18,7 +18,7 @@ impl WorkbenchClient {
         let Some(native) = self.backend.native_mut() else {
             return false;
         };
-        let (mailbox, clock, deadline, membership) = if let Some((mailbox, clock)) =
+        let (mailbox, deadline, membership) = if let Some((mailbox, clock)) =
             native.begin_status_recovery()
         {
             let Some(deadline) = clock.now().checked_add(workbench_state::OPERATION_TOTAL) else {
@@ -31,14 +31,13 @@ impl WorkbenchClient {
                 native.release_mailbox();
                 return true;
             };
-            (mailbox, clock, deadline, false)
-        } else if let Some((mailbox, clock, deadline)) = native.begin_retired_membership_recovery()
-        {
-            (mailbox, clock, deadline, true)
+            (mailbox, deadline, false)
+        } else if let Some((mailbox, deadline)) = native.begin_retired_membership_recovery() {
+            (mailbox, deadline, true)
         } else {
             return false;
         };
-        match lanes.status_recovery(mailbox, clock, deadline, membership) {
+        match lanes.status_recovery(mailbox, deadline, membership) {
             Ok(connection) => self.connection = Some(connection),
             Err(_) => {
                 native.finish_retired_peer_join(None, true);

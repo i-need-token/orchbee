@@ -3,7 +3,6 @@
 //! Create. The Client never copies, cancels or replays a member itself.
 use super::{ClientActionDisposition, WorkbenchClientUi};
 use crate::{
-    local_client::LocalOperationClock,
     localization::{DuplicateProgress, DuplicateStop},
     workbench_client::mailbox::CommandMailbox,
     workbench_port::{PendingReply, WorkbenchPort},
@@ -361,7 +360,6 @@ impl WorkbenchClientUi {
                     follow,
                     self.duplication.origin.as_deref(),
                     self.mailbox.as_deref(),
-                    &self.clock,
                     now,
                 );
             }
@@ -374,7 +372,6 @@ fn send(
     follow: &mut Follow,
     origin: Option<&dyn WorkbenchPort>,
     mailbox: Option<&CommandMailbox>,
-    clock: &LocalOperationClock,
     now: Instant,
 ) {
     let (Some(origin), Some(Ok(request_id))) = (
@@ -396,7 +393,7 @@ fn send(
         action,
         ..follow.start.clone()
     });
-    match origin.request(&request, now + REPLY, clock.clone()) {
+    match origin.request(&request, now + REPLY) {
         Ok(pending) => follow.flight = Some((request_id, pending)),
         Err(_) => follow.end(Some(DuplicateStop::Recovery), now),
     }

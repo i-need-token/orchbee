@@ -4,7 +4,6 @@
 // module-layer: workflow
 
 use crate::{
-    local_client::LocalOperationClock,
     terminal_events::{
         DecodedItem, DecodedKind, MouseAction, MouseButton, MouseEvent, PaneEncode, PaneMouseEvent,
         encode_cursor_arrows, encode_pane_report,
@@ -86,7 +85,6 @@ pub(crate) struct PopupLaunch {
     spec: PopupSpec,
     /// The geometry the popup opens at.
     geometry: Geometry,
-    clock: LocalOperationClock,
     /// Where the run publishes the popup's phase, title and projection.
     output: Arc<Mutex<Latest>>,
     /// The geometry the Driver last asked for, which the run follows.
@@ -224,9 +222,9 @@ pub(crate) fn resolve_geometry(
     ))
 }
 
+#[derive(Default)]
 pub(crate) struct Driver {
     origin: Option<Rc<dyn PopupOrigin>>,
-    clock: LocalOperationClock,
     lane: Option<Lane>,
     id: Option<WorkbenchRequestId>,
     spec: Option<PopupSpec>,
@@ -237,20 +235,6 @@ pub(crate) struct Driver {
     mouse_pressed: bool,
 }
 impl Driver {
-    pub(crate) fn new(clock: LocalOperationClock) -> Self {
-        Self {
-            origin: None,
-            clock,
-            lane: None,
-            id: None,
-            spec: None,
-            latest: None,
-            surface: None,
-            close_had_popup: false,
-            last_mouse_cell: None,
-            mouse_pressed: false,
-        }
-    }
     pub(crate) fn set_origin(&mut self, origin: Rc<dyn PopupOrigin>) {
         self.shutdown();
         self.origin = Some(origin);
@@ -377,7 +361,6 @@ impl Driver {
                 id: id.clone(),
                 spec: spec.clone(),
                 geometry,
-                clock: self.clock.clone(),
                 output: Arc::clone(&latest),
                 desired: Arc::clone(&resize),
                 close: Arc::clone(&closing),

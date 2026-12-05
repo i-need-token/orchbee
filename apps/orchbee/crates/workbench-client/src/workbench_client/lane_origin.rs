@@ -12,13 +12,14 @@ use super::{
 };
 use crate::{
     agent_board::start::jobs::StartOrigin, independent_popup::PopupOrigin,
-    local_client::LocalOperationClock, terminal_copy_query::driver::CopyQueryLaneOrigin,
+    terminal_copy_query::driver::CopyQueryLaneOrigin,
     terminal_link_activation::driver::LinkLaneOrigin, workbench_port::WorkbenchPort,
 };
 use std::{io, sync::Arc, time::Instant};
 
 /// The Server that the UI's lanes reach. A feature outside the Workbench Client owns its lane
-/// factory beside its lane, and this port takes each such factory as a supertrait.
+/// factory beside its lane, and this port takes each such factory as a supertrait. Its lanes
+/// measure their deadlines with the host's clock, as [`WorkbenchPort`] does.
 pub(super) trait LaneOrigin:
     WorkbenchPort
     + StartOrigin
@@ -27,19 +28,17 @@ pub(super) trait LaneOrigin:
     + PopupOrigin
     + ClientControlOrigin
 {
-    /// The owner of this Session's plugin overlays, whose deadlines `clock` measures; none under a
-    /// host without plugins.
-    fn plugin_overlays(&self, clock: &LocalOperationClock) -> Option<Box<dyn PluginOverlays>>;
-    /// Opens a lane for Agent and Panel reads, whose deadlines `clock` measures.
-    fn agent_read_lane(&self, clock: &LocalOperationClock) -> io::Result<Box<dyn AgentReadLane>>;
-    /// Opens a lane for Worktree queries and operations, whose deadlines `clock` measures.
-    fn worktree_lane(&self, clock: &LocalOperationClock) -> io::Result<Box<dyn WorktreeLane>>;
+    /// The owner of this Session's plugin overlays; none under a host without plugins.
+    fn plugin_overlays(&self) -> Option<Box<dyn PluginOverlays>>;
+    /// Opens a lane for Agent and Panel reads.
+    fn agent_read_lane(&self) -> io::Result<Box<dyn AgentReadLane>>;
+    /// Opens a lane for Worktree queries and operations.
+    fn worktree_lane(&self) -> io::Result<Box<dyn WorktreeLane>>;
     /// Starts a connection over `mailbox` that observes the retained close status, or recovers a
     /// retired membership when `membership`, until `deadline`.
     fn status_recovery(
         &self,
         mailbox: Arc<CommandMailbox>,
-        clock: LocalOperationClock,
         deadline: Instant,
         membership: bool,
     ) -> io::Result<Box<dyn ClientConnection>>;

@@ -321,7 +321,7 @@ impl Driver {
             previous,
         };
         if self.lane.is_none() {
-            match origin.agent_read_lane(&self.clock) {
+            match origin.agent_read_lane() {
                 Ok(lane) => self.lane = Some(lane),
                 Err(_) => {
                     self.pending_sources = usize::MAX;

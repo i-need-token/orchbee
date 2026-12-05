@@ -8,7 +8,6 @@ use std::{
 };
 
 use super::{CopyQueryLane, CopyQueryLaneOrigin, Driver, Job, Pending, Refusal};
-use crate::local_client::LocalOperationClock;
 use crate::terminal_content::{ContentSource, PaintedRows, SnapshotMember, TerminalScreen};
 use crate::terminal_copy::{CopySearchDirection, TerminalTextPoint};
 use crate::terminal_copy_mode::{EpisodeId, QueryId};
@@ -135,7 +134,7 @@ fn mismatched_worker_source_returns_unexpected_for_the_retained_request() {
 struct NoLanes;
 
 impl CopyQueryLaneOrigin for NoLanes {
-    fn copy_query_lane(&self, _: &LocalOperationClock) -> io::Result<Box<dyn CopyQueryLane>> {
+    fn copy_query_lane(&self) -> io::Result<Box<dyn CopyQueryLane>> {
         Err(io::ErrorKind::Unsupported.into())
     }
 }

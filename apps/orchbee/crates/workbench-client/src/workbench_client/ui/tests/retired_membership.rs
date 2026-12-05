@@ -147,7 +147,8 @@ fn removed_origin_context_lands_on_the_surviving_context_and_consumes_the_permit
         };
         let old_key = evidence.poll.attachment().clone();
         retire(&mut ui, Some(evidence), true);
-        let (mailbox, clock, cutoff) = ui.begin_retired_membership_recovery().unwrap();
+        let (mailbox, cutoff) = ui.begin_retired_membership_recovery().unwrap();
+        let clock = ui.clock.clone();
         let lease = mailbox.try_recv().unwrap().unwrap();
         let QueuedCommand::Refresh(marker) = lease.record() else {
             panic!("Snapshot flight");
@@ -205,7 +206,8 @@ fn malformed_removal_snapshot_parks_the_attempt_truthfully() {
     let (mut ui, _old, _lease, evidence) = ready(Arc::clone(&elapsed));
     retire(&mut ui, Some(evidence), true);
     let baseline = ui.state.as_ref().unwrap().cache().clone();
-    let (mailbox, clock, cutoff) = ui.begin_retired_membership_recovery().unwrap();
+    let (mailbox, cutoff) = ui.begin_retired_membership_recovery().unwrap();
+    let clock = ui.clock.clone();
     let lease = mailbox.try_recv().unwrap().unwrap();
     let QueuedCommand::Refresh(marker) = lease.record() else {
         panic!("Snapshot flight");
@@ -306,7 +308,8 @@ fn recovery_checks_original_forward_deadline_and_installs_empty_or_one_successor
             let old_key = evidence.poll.attachment().clone();
             retire(&mut ui, Some(evidence), true);
             let baseline = ui.state.as_ref().unwrap().cache().clone();
-            let (mailbox, clock, cutoff) = ui.begin_retired_membership_recovery().unwrap();
+            let (mailbox, cutoff) = ui.begin_retired_membership_recovery().unwrap();
+            let clock = ui.clock.clone();
             let lease = mailbox.try_recv().unwrap().unwrap();
             let QueuedCommand::Refresh(marker) = lease.record() else {
                 panic!("Snapshot flight");
@@ -377,7 +380,8 @@ fn unavailable_present_and_invalid_candidates_preserve_origin_for_fresh_explicit
         let (mut ui, _old, _lease, evidence) = ready(Arc::new(AtomicU64::new(0)));
         retire(&mut ui, Some(evidence), true);
         let baseline = ui.state.as_ref().unwrap().cache().clone();
-        let (mailbox, clock, deadline) = ui.begin_retired_membership_recovery().unwrap();
+        let (mailbox, deadline) = ui.begin_retired_membership_recovery().unwrap();
+        let clock = ui.clock.clone();
         assert!(
             ui.begin_retired_membership_recovery().is_none(),
             "single active attempt"
@@ -414,7 +418,8 @@ fn unavailable_present_and_invalid_candidates_preserve_origin_for_fresh_explicit
         ui.finish_retired_peer_join(None, true);
         ui.finalize_retirement(None, None, CloseWorkerReturn::Returned(None));
         ui.release_mailbox();
-        let (retry, clock, deadline) = ui.begin_retired_membership_recovery().unwrap();
+        let (retry, deadline) = ui.begin_retired_membership_recovery().unwrap();
+        let clock = ui.clock.clone();
         let retry_lease = retry.try_recv().unwrap().unwrap();
         let QueuedCommand::Refresh(marker) = retry_lease.record() else {
             panic!("retry Refresh");
@@ -443,7 +448,8 @@ fn cancelled_old_reply_cannot_install_into_a_later_explicit_attempt() {
     let (mut ui, _old, _lease, evidence) = ready(Arc::new(AtomicU64::new(0)));
     retire(&mut ui, Some(evidence), true);
     let baseline = ui.state.as_ref().unwrap().cache().clone();
-    let (first, clock, deadline) = ui.begin_retired_membership_recovery().unwrap();
+    let (first, deadline) = ui.begin_retired_membership_recovery().unwrap();
+    let clock = ui.clock.clone();
     let lease = first.try_recv().unwrap().unwrap();
     let QueuedCommand::Refresh(marker) = lease.record() else {
         panic!("first Refresh");
@@ -464,7 +470,7 @@ fn cancelled_old_reply_cannot_install_into_a_later_explicit_attempt() {
     ui.finish_retired_peer_join(None, true);
     ui.finalize_retirement(None, None, CloseWorkerReturn::Returned(None));
     ui.release_mailbox();
-    let (second, _, _) = ui.begin_retired_membership_recovery().unwrap();
+    let (second, _) = ui.begin_retired_membership_recovery().unwrap();
     let cursor = second.cursors();
     assert!(!ui.apply_event(&first, stale));
     assert_eq!(ui.state.as_ref().unwrap().cache(), &baseline);
@@ -528,7 +534,7 @@ fn armed_attempt_suppresses_tick_scheduling_and_keeps_refresh_only_queue() {
     let (mut ui, _old, _lease, evidence) = ready(Arc::clone(&elapsed));
     retire(&mut ui, Some(evidence), true);
     let panel = ui.state.as_ref().unwrap().focus_panel_id().unwrap().clone();
-    let (mailbox, _clock, _cutoff) = ui.begin_retired_membership_recovery().unwrap();
+    let (mailbox, _cutoff) = ui.begin_retired_membership_recovery().unwrap();
     // The retained pane set diverges from live attachments exactly like the
     // close witness: the old anchor owes a reconcile episode whose anchor the
     // recovery mailbox must reject, not see.
@@ -557,7 +563,7 @@ fn armed_attempt_suppresses_observed_geometry_and_pane_reconcile_admission() {
     let (mut ui, _old, _lease, evidence) = ready_controlling(Arc::clone(&elapsed));
     let panel = ui.state.as_ref().unwrap().focus_panel_id().unwrap().clone();
     retire(&mut ui, Some(evidence), true);
-    let (mailbox, _clock, _cutoff) = ui.begin_retired_membership_recovery().unwrap();
+    let (mailbox, _cutoff) = ui.begin_retired_membership_recovery().unwrap();
     let moved = Geometry::new(100, 30, 8, 16).unwrap();
     let resized = Geometry::new(90, 28, 8, 16).unwrap();
     // Redraw-driven inputs inside the armed window mint nothing: the pane
@@ -585,7 +591,8 @@ fn armed_attempt_expired_wait_and_failed_refresh_settle_truthfully_without_zombi
         let (mut ui, _old, _lease, evidence) = ready(Arc::clone(&elapsed));
         retire(&mut ui, Some(evidence), true);
         let baseline = ui.state.as_ref().unwrap().cache().clone();
-        let (mailbox, clock, cutoff) = ui.begin_retired_membership_recovery().unwrap();
+        let (mailbox, cutoff) = ui.begin_retired_membership_recovery().unwrap();
+        let clock = ui.clock.clone();
         let lease = mailbox.try_recv().unwrap().unwrap();
         let QueuedCommand::Refresh(marker) = lease.record() else {
             panic!("Refresh");
@@ -637,7 +644,8 @@ fn installed_survivor_clears_marker_and_resumes_ordinary_admission() {
     let elapsed = Arc::new(AtomicU64::new(0));
     let (mut ui, _old, _lease, evidence) = ready(Arc::clone(&elapsed));
     retire(&mut ui, Some(evidence), true);
-    let (mailbox, clock, cutoff) = ui.begin_retired_membership_recovery().unwrap();
+    let (mailbox, cutoff) = ui.begin_retired_membership_recovery().unwrap();
+    let clock = ui.clock.clone();
     let lease = mailbox.try_recv().unwrap().unwrap();
     let QueuedCommand::Refresh(marker) = lease.record() else {
         panic!("Refresh");
@@ -705,7 +713,8 @@ fn empty_install_stays_inert_and_ready_control_admits_pending_reconcile() {
     let elapsed = Arc::new(AtomicU64::new(0));
     let (mut ui, _old, _lease, evidence) = ready(Arc::clone(&elapsed));
     retire(&mut ui, Some(evidence), true);
-    let (mailbox, clock, cutoff) = ui.begin_retired_membership_recovery().unwrap();
+    let (mailbox, cutoff) = ui.begin_retired_membership_recovery().unwrap();
+    let clock = ui.clock.clone();
     let lease = mailbox.try_recv().unwrap().unwrap();
     let QueuedCommand::Refresh(marker) = lease.record() else {
         panic!("Refresh");
@@ -1055,7 +1064,8 @@ fn retired_workspace_replacement_attaches_same_panel_only_with_fresh_physical_id
         let old_key = evidence.poll.attachment().clone();
         let old_panel = evidence.poll.pane().panel().clone();
         retire(&mut ui, Some(evidence), true);
-        let (mailbox, clock, cutoff) = ui.begin_retired_membership_recovery().unwrap();
+        let (mailbox, cutoff) = ui.begin_retired_membership_recovery().unwrap();
+        let clock = ui.clock.clone();
         let lease = mailbox.try_recv().unwrap().unwrap();
         let QueuedCommand::Refresh(marker) = lease.record() else {
             panic!("refresh")

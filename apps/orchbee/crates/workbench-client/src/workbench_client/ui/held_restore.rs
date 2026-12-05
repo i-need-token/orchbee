@@ -306,11 +306,7 @@ impl WorkbenchClientUi {
             },
         };
         let deadline = now + REPLY;
-        match origin.request(
-            &WorkbenchRequest::Command(command),
-            deadline,
-            self.clock.clone(),
-        ) {
+        match origin.request(&WorkbenchRequest::Command(command), deadline) {
             Ok(request) => {
                 self.held_restore.flight = Some(Flight {
                     request_id,

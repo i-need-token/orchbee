@@ -1995,7 +1995,7 @@ impl WorkbenchClientUi {
             links: crate::terminal_link_activation::Driver::new(clock.clone()),
             copy_mode: super::copy_episode::CopyModeEpisodes::default(),
             copy_query: crate::terminal_copy_query::driver::Driver::new(clock.clone()),
-            popup: crate::independent_popup::Driver::new(clock.clone()),
+            popup: crate::independent_popup::Driver::default(),
             command_notice: super::command_notice::CommandNotice::default(),
             idle_close: true,
             agent_index: crate::agent_board::PresentationIndex::default(),

@@ -25,7 +25,6 @@ use orchbee_workbench_protocol::WorkbenchPanelId;
 use super::{Drain, Phase, State};
 use crate::{
     agent_start::{Failure, Progress, Report, ReservationState, StartFailure, Verdict},
-    local_client::LocalOperationClock,
     localization::AgentStartRefusal,
     workbench_port::WorkbenchPort,
 };
@@ -48,9 +47,8 @@ pub(crate) trait StartOrigin: WorkbenchPort {
 pub(crate) struct RunRequest {
     pub(crate) panel: WorkbenchPanelId,
     pub(crate) provider: AgentProviderId,
-    /// The workflow ends by this deadline, which `clock` measures.
+    /// The workflow ends by this deadline.
     pub(crate) deadline: Instant,
-    pub(crate) clock: LocalOperationClock,
     /// The latest progress, which the next drain takes.
     pub(crate) progress: Arc<Mutex<Option<Progress>>>,
     /// Takes the workflow's one report; dropped without one, the workflow counts as lost.
@@ -133,7 +131,6 @@ impl Jobs {
         provider: &'static str,
         place: Place,
         fallback: bool,
-        clock: LocalOperationClock,
     ) -> bool {
         let Place::Panel(panel) = place;
         if self.start.iter().any(|task| task.panel == panel) {
@@ -156,7 +153,6 @@ impl Jobs {
             operation.generation,
             operation.panel,
             &*origin,
-            clock,
             operation.provider,
             deadline,
         ) {
@@ -272,7 +268,6 @@ impl StartTask {
         generation: u64,
         panel: WorkbenchPanelId,
         origin: &dyn StartOrigin,
-        clock: LocalOperationClock,
         provider: AgentProviderId,
         deadline: Instant,
     ) -> std::io::Result<Self> {
@@ -282,7 +277,6 @@ impl StartTask {
             panel: panel.clone(),
             provider,
             deadline,
-            clock,
             progress: Arc::clone(&progress),
             reports,
         })?;

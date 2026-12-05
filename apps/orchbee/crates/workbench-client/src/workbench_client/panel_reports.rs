@@ -237,7 +237,7 @@ impl PanelReports {
             return changed;
         }
         if self.lane.is_none() {
-            match origin.agent_read_lane(&self.clock) {
+            match origin.agent_read_lane() {
                 Ok(lane) => self.lane = Some(lane),
                 Err(_) => {
                     self.next_read = now.checked_add(INTERVAL);

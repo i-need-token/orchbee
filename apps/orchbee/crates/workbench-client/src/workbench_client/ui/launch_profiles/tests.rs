@@ -65,13 +65,14 @@ fn system_one_shot_requires_local_origin_while_ordinary_defaults_stay_unpinned()
         (Some(remote), Some(local), true),
     ] {
         for one_shot in [false, true] {
-            let (mut ui, mailbox, _, _) = ready_ui();
+            let (mut ui, mailbox, clock, _) = ready_ui();
             for origin in [initial.as_ref(), replacement.as_ref()]
                 .into_iter()
                 .flatten()
             {
                 ui.set_agent_board_origin(crate::workbench_client::test_support::lane_origin(
                     origin.clone(),
+                    clock.clone(),
                 ));
             }
             let profile = ui.preferences.launch_profiles.profiles[0].clone();
@@ -108,9 +109,10 @@ fn remote_custom_selection_is_literal_and_local_system_selection_still_checks_pr
         disconnected_origin, disconnected_remote_origin,
     };
 
-    let (mut ui, mailbox, _, _) = ready_ui();
+    let (mut ui, mailbox, clock, _) = ready_ui();
     ui.set_agent_board_origin(crate::workbench_client::test_support::lane_origin(
         disconnected_remote_origin(),
+        clock,
     ));
     let profile = custom();
     ui.preferences
@@ -135,9 +137,10 @@ fn remote_custom_selection_is_literal_and_local_system_selection_still_checks_pr
     assert_eq!(ui.preferences, saved);
     assert!(mailbox.try_recv().unwrap().is_some());
 
-    let (mut ui, mailbox, _, _) = ready_ui();
+    let (mut ui, mailbox, clock, _) = ready_ui();
     ui.set_agent_board_origin(crate::workbench_client::test_support::lane_origin(
         disconnected_origin(),
+        clock,
     ));
     let profile = ui.preferences.launch_profiles.profiles[0].clone();
     ui.preferences.launch_profiles.profiles[0].name = Some("Changed system profile".into());

@@ -347,7 +347,7 @@ impl ClientControl {
             return false;
         };
         if self.lane.is_none() {
-            match ClientControlLane::open(&*self.origin, &self.clock, session_id.clone()) {
+            match ClientControlLane::open(&*self.origin, session_id.clone()) {
                 Ok(lane) => self.lane = Some(lane),
                 Err(_) => {
                     self.close();

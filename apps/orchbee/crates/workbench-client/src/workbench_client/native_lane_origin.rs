@@ -33,32 +33,38 @@ use orchbee_connection_handshake::CapabilitySet;
 use orchbee_workbench_protocol::{SessionId, StreamMode, WorkbenchRequest, WorkbenchResponse};
 use std::{io, sync::Arc, time::Instant};
 
-pub(super) struct NativeLaneOrigin(LocalClientOrigin);
+/// The Session's Server over the Client Connection that `origin` reaches, with `clock`, that
+/// connection's operation clock, which the host also gives the UI.
+pub(super) struct NativeLaneOrigin {
+    origin: LocalClientOrigin,
+    clock: LocalOperationClock,
+}
 
 impl NativeLaneOrigin {
-    pub(super) fn new(origin: LocalClientOrigin) -> Self {
-        Self(origin)
+    pub(super) const fn new(origin: LocalClientOrigin, clock: LocalOperationClock) -> Self {
+        Self { origin, clock }
     }
 }
 
 impl WorkbenchPort for NativeLaneOrigin {
     fn is_local(&self) -> bool {
-        self.0.is_local()
+        self.origin.is_local()
     }
 
     fn session_capabilities(&self) -> Option<CapabilitySet> {
-        self.0.session_capabilities()
+        self.origin.session_capabilities()
     }
 
     fn request(
         &self,
         request: &WorkbenchRequest,
         deadline: Instant,
-        clock: LocalOperationClock,
     ) -> io::Result<Box<dyn PendingReply>> {
-        Ok(Box::new(NativeReply(
-            self.0.request(request, deadline, clock)?,
-        )))
+        Ok(Box::new(NativeReply(self.origin.request(
+            request,
+            deadline,
+            self.clock.clone(),
+        )?)))
     }
 
     fn subscribe(
@@ -66,45 +72,57 @@ impl WorkbenchPort for NativeLaneOrigin {
         request: &WorkbenchRequest,
         mode: StreamMode,
     ) -> io::Result<Box<dyn RecordStream>> {
-        Ok(Box::new(NativeStream(self.0.subscribe(request, mode)?)))
+        Ok(Box::new(NativeStream(
+            self.origin.subscribe(request, mode)?,
+        )))
     }
 
     fn watch_changes(&self) -> io::Result<Box<dyn ChangeWatch>> {
-        Ok(Box::new(NativeChangeWatch(self.0.watch_changes()?)))
+        Ok(Box::new(NativeChangeWatch(self.origin.watch_changes()?)))
     }
 
     fn watch_publications(&self) -> io::Result<Box<dyn ChangeWatch>> {
-        Ok(Box::new(NativeChangeWatch(self.0.watch_publications()?)))
+        Ok(Box::new(NativeChangeWatch(
+            self.origin.watch_publications()?,
+        )))
     }
 }
 
 impl CopyQueryLaneOrigin for NativeLaneOrigin {
-    fn copy_query_lane(&self, clock: &LocalOperationClock) -> io::Result<Box<dyn CopyQueryLane>> {
+    fn copy_query_lane(&self) -> io::Result<Box<dyn CopyQueryLane>> {
         Ok(Box::new(copy_query_lane::Lane::spawn(
-            self.0.clone(),
-            clock.clone(),
+            self.origin.clone(),
+            self.clock.clone(),
         )?))
     }
 }
 
 impl LinkLaneOrigin for NativeLaneOrigin {
-    fn link_lane(&self, clock: &LocalOperationClock) -> io::Result<Box<dyn LinkLane>> {
+    fn link_lane(&self) -> io::Result<Box<dyn LinkLane>> {
         Ok(Box::new(link_lane::Lane::spawn(
-            self.0.clone(),
-            clock.clone(),
+            self.origin.clone(),
+            self.clock.clone(),
         )?))
     }
 }
 
 impl StartOrigin for NativeLaneOrigin {
     fn start_run(&self, run: RunRequest) -> io::Result<Box<dyn StartRun>> {
-        Ok(Box::new(agent_start_lane::Run::spawn(self.0.clone(), run)?))
+        Ok(Box::new(agent_start_lane::Run::spawn(
+            self.origin.clone(),
+            self.clock.clone(),
+            run,
+        )?))
     }
 }
 
 impl PopupOrigin for NativeLaneOrigin {
     fn popup_run(&self, launch: PopupLaunch) -> io::Result<Box<dyn PopupRun>> {
-        Ok(Box::new(popup_lane::Run::spawn(self.0.clone(), launch)?))
+        Ok(Box::new(popup_lane::Run::spawn(
+            self.origin.clone(),
+            self.clock.clone(),
+            launch,
+        )?))
     }
 }
 
@@ -112,49 +130,47 @@ impl ClientControlOrigin for NativeLaneOrigin {
     fn client_control_run(
         &self,
         handoff: ControlHandoff,
-        clock: &LocalOperationClock,
         session_id: SessionId,
     ) -> io::Result<Box<dyn ClientControlRun>> {
         Ok(Box::new(client_control::lane::Run::spawn(
-            self.0.clone(),
+            self.origin.clone(),
             handoff,
-            clock.clone(),
+            self.clock.clone(),
             session_id,
         )?))
     }
 }
 
 impl LaneOrigin for NativeLaneOrigin {
-    fn plugin_overlays(&self, clock: &LocalOperationClock) -> Option<Box<dyn PluginOverlays>> {
-        let mut overlays = plugin_overlays::Driver::new(clock.clone());
-        overlays.set_origin(self.0.clone());
+    fn plugin_overlays(&self) -> Option<Box<dyn PluginOverlays>> {
+        let mut overlays = plugin_overlays::Driver::new(self.clock.clone());
+        overlays.set_origin(self.origin.clone());
         Some(Box::new(overlays))
     }
 
-    fn agent_read_lane(&self, clock: &LocalOperationClock) -> io::Result<Box<dyn AgentReadLane>> {
+    fn agent_read_lane(&self) -> io::Result<Box<dyn AgentReadLane>> {
         Ok(Box::new(agent_read_lane::Lane::spawn(
-            self.0.clone(),
-            clock.clone(),
+            self.origin.clone(),
+            self.clock.clone(),
         )?))
     }
 
-    fn worktree_lane(&self, clock: &LocalOperationClock) -> io::Result<Box<dyn WorktreeLane>> {
+    fn worktree_lane(&self) -> io::Result<Box<dyn WorktreeLane>> {
         Ok(Box::new(worktree_lane::Lane::spawn(
-            self.0.clone(),
-            clock.clone(),
+            self.origin.clone(),
+            self.clock.clone(),
         )?))
     }
 
     fn status_recovery(
         &self,
         mailbox: Arc<CommandMailbox>,
-        clock: LocalOperationClock,
         deadline: Instant,
         membership: bool,
     ) -> io::Result<Box<dyn ClientConnection>> {
         Ok(Box::new(ConnectionRun::recover(
-            self.0.clone(),
-            clock,
+            self.origin.clone(),
+            self.clock.clone(),
             mailbox,
             deadline,
             membership,

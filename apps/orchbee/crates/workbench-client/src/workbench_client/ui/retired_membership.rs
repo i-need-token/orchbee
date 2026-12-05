@@ -6,7 +6,6 @@ use super::{
     CommandMailbox, OperationDeadlines, RefreshDecision, RefreshSettlement, UiReply,
     WorkbenchClientUi,
 };
-use crate::local_client::LocalOperationClock;
 use crate::workbench_client::mailbox::{DesiredInstall, MutationResult, UiWaitKey};
 use crate::workbench_state::retired_membership::{RetiredMembershipOrigin, UnavailablePoll};
 use crate::workbench_state::{CarrierFailure, MembershipInstallDecision};
@@ -43,7 +42,7 @@ impl WorkbenchClientUi {
 
     pub(in crate::workbench_client) fn begin_retired_membership_recovery(
         &mut self,
-    ) -> Option<(Arc<CommandMailbox>, LocalOperationClock, Instant)> {
+    ) -> Option<(Arc<CommandMailbox>, Instant)> {
         if !self.retirement_finalized
             || self.mailbox.is_some()
             || self.retired_peer_attempt.is_some()
@@ -78,7 +77,7 @@ impl WorkbenchClientUi {
         self.retirement_finalized = false;
         self.pending_draws.clear();
         self.ordinary_poll_serial = None;
-        Some((mailbox, self.clock.clone(), deadlines.forward_cutoff()))
+        Some((mailbox, deadlines.forward_cutoff()))
     }
 
     pub(super) fn apply_retired_membership_result(

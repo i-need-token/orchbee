@@ -85,11 +85,17 @@ fn panic_after_close_handoff_preserves_uncertainty_after_exact_join() -> TestRes
         agent_confirmations: None,
         agent_confirmations_check: None,
         client_control: None,
-        backend: ClientBackend::Native(Box::new(ui::WorkbenchClientUi::new(mailbox, clock))),
+        backend: ClientBackend::Native(Box::new(ui::WorkbenchClientUi::new(
+            mailbox,
+            clock.clone(),
+        ))),
         connection: Some(Box::new(connection::native::Run::adopt(task, shutdown))),
         retirement_redraw_pending: false,
         lanes: Some(std::rc::Rc::new(
-            crate::workbench_client::native_lane_origin::NativeLaneOrigin::new(origin.clone()),
+            crate::workbench_client::native_lane_origin::NativeLaneOrigin::new(
+                origin.clone(),
+                clock,
+            ),
         )),
         origin: Some(origin),
         updater: None,

@@ -4,7 +4,7 @@
 
 // module-layer: workflow
 
-use crate::local_client::{LocalOperationClock, workbench::split_ratio::SplitRatioFailure};
+use crate::local_client::workbench::split_ratio::SplitRatioFailure;
 use orchbee_workbench_protocol::{
     ClientViewCompletion, ClientViewControl, ClientViewControlReason as Reason,
     ClientViewObservation, ClientViewSequence, SessionId, Snapshot, WorkbenchRequestId,
@@ -153,11 +153,10 @@ impl Handoff {
 
 /// Starts the runs that carry client control lanes to the Session's Server.
 pub(in crate::workbench_client) trait ClientControlOrigin {
-    /// Starts the run for `session_id` over `handoff`, whose deadlines `clock` measures.
+    /// Starts the run for `session_id` over `handoff`.
     fn client_control_run(
         &self,
         handoff: ControlHandoff,
-        clock: &LocalOperationClock,
         session_id: SessionId,
     ) -> io::Result<Box<dyn ClientControlRun>>;
 }
@@ -241,16 +240,13 @@ impl ClientControlLane {
     pub(in crate::workbench_client) fn take_invocation_result(&self) -> Option<CommandCompletion> {
         self.shared.0.lock().ok()?.invocation_result.take()
     }
-    /// Opens the lane over a run that `origin` starts for `session_id`, whose deadlines `clock`
-    /// measures.
+    /// Opens the lane over a run that `origin` starts for `session_id`.
     pub(in crate::workbench_client) fn open(
         origin: &dyn ClientControlOrigin,
-        clock: &LocalOperationClock,
         session_id: SessionId,
     ) -> io::Result<Self> {
         let shared = Arc::new((Mutex::new(Handoff::default()), Condvar::new()));
-        let run =
-            origin.client_control_run(ControlHandoff(Arc::clone(&shared)), clock, session_id)?;
+        let run = origin.client_control_run(ControlHandoff(Arc::clone(&shared)), session_id)?;
         Ok(Self { shared, run })
     }
     pub(in crate::workbench_client) fn publish(&self, sample: Sample) -> bool {

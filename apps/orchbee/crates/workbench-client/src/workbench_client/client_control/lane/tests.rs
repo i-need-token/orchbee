@@ -22,8 +22,7 @@ fn open_native(
     session_id: SessionId,
 ) -> io::Result<ClientControlLane> {
     ClientControlLane::open(
-        &crate::workbench_client::native_lane_origin::NativeLaneOrigin::new(origin),
-        &clock,
+        &crate::workbench_client::native_lane_origin::NativeLaneOrigin::new(origin, clock),
         session_id,
     )
 }

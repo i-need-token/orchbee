@@ -1,5 +1,4 @@
 use super::*;
-use crate::local_client::test_support::server::adjustable_operation_clock;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 fn id(value: u64) -> String {
@@ -9,9 +8,6 @@ fn spec() -> PluginPopupSpec {
     serde_json::from_value(serde_json::json!({"selector":{"pluginId":"tools","entrypointId":"dashboard"},
         "source":{"terminalContextId":id(4),"tabId":id(5),"panelId":id(6),"member":{"presentationId":id(7),"selectionGeneration":"1"}},
         "context":{"tabId":id(5),"focusedPanelId":id(6)},"cwd":null,"environment":[],"width":null,"height":null})).unwrap()
-}
-fn clock() -> LocalOperationClock {
-    adjustable_operation_clock(Arc::new(std::sync::atomic::AtomicU64::new(0)))
 }
 /// An origin that starts no run: these tests end before the Driver asks for one.
 struct NoRuns;
@@ -25,7 +21,7 @@ impl Driver {
         closing: Option<bool>,
         size: Option<PluginPopupSize>,
     ) -> Self {
-        let mut driver = Self::new(clock());
+        let mut driver = Self::default();
         if let Some(closing) = closing {
             let mut spec = spec();
             spec.width = size;
@@ -76,7 +72,7 @@ fn popup_geometry_clamps_cells_percent_defaults_and_too_small_without_zero_resiz
 
 #[test]
 fn popup_open_names_a_surface_that_cannot_fit_the_smallest_frame() -> TestResult {
-    let mut driver = Driver::new(clock());
+    let mut driver = Driver::default();
     driver.set_origin(Rc::new(NoRuns));
     let open = |driver: &mut Driver| -> Result<Result<(), Reason>, Box<dyn std::error::Error>> {
         Ok(driver.begin_open(

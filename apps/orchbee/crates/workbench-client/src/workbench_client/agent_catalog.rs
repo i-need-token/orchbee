@@ -120,7 +120,7 @@ impl Lane {
             action: AgentCatalogAction::Refresh {},
         });
         self.refresh = origin
-            .request(&request, clock.now() + REFRESH_DEADLINE, clock.clone())
+            .request(&request, clock.now() + REFRESH_DEADLINE)
             .ok();
     }
 

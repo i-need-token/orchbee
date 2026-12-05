@@ -38,13 +38,16 @@ pub(crate) struct Run {
 }
 impl Run {
     /// Starts the run `launch` describes over a lane that `origin` opens.
-    pub(crate) fn spawn(origin: LocalClientOrigin, launch: PopupLaunch) -> io::Result<Self> {
+    pub(crate) fn spawn(
+        origin: LocalClientOrigin,
+        clock: LocalOperationClock,
+        launch: PopupLaunch,
+    ) -> io::Result<Self> {
         let PopupLaunch {
             session,
             id,
             spec,
             geometry,
-            clock,
             output,
             desired,
             close,

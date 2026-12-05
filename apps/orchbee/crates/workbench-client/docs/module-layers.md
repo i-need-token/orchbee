@@ -155,7 +155,8 @@ The UI reaches the Session's Server and the host's clipboard only through ports 
 `workbench_client::native_lane_origin` implements every factory over the Client Connection, and the
 native lanes, runs, and writers it starts stay in their own modules, so the code that holds a port
 never names them. A factory that a host cannot serve answers with an error or with none, which the
-feature already treats as unavailable.
+feature already treats as unavailable. A port measures the deadlines it is given, and its lanes
+measure theirs, with the same clock that `composition` gives the UI, so no factory takes a clock.
 
 ## Maintenance
 

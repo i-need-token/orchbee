@@ -44,7 +44,7 @@ impl WorkbenchClientUi {
         if let Some(mut overlays) = self.overlays.take() {
             overlays.close();
         }
-        self.overlays = lanes.plugin_overlays(&self.clock);
+        self.overlays = lanes.plugin_overlays();
         self.links.set_origin(lanes.clone());
         self.copy_query.set_origin(lanes.clone());
         self.popup.set_origin(lanes.clone());
@@ -240,13 +240,11 @@ impl WorkbenchClientUi {
                 // A start this Panel refuses moves to a new Tab, unless that Tab opens on another
                 // machine.
                 let fallback = !self.starts_elsewhere(super::launch_profiles::NewTerminal::Tab);
-                let clock = self.clock.clone();
                 if !self.start_jobs.start(
                     self.board.start_state(),
                     picked.provider,
                     Place::Panel(panel),
                     fallback,
-                    clock,
                 ) {
                     if fallback {
                         self.start_in_new_tab(picked.provider);

@@ -31,8 +31,8 @@ struct Pending {
 
 /// Opens the lanes that run one Session's copy queries.
 pub(crate) trait CopyQueryLaneOrigin {
-    /// Opens a lane whose deadlines `clock` measures.
-    fn copy_query_lane(&self, clock: &LocalOperationClock) -> io::Result<Box<dyn CopyQueryLane>>;
+    /// Opens a lane.
+    fn copy_query_lane(&self) -> io::Result<Box<dyn CopyQueryLane>>;
 }
 
 /// Why a lane did not take a job.
@@ -114,7 +114,7 @@ impl Driver {
             return Admission::Unavailable;
         };
         if self.lane.is_none() {
-            let Ok(lane) = origin.copy_query_lane(&self.clock) else {
+            let Ok(lane) = origin.copy_query_lane() else {
                 return Admission::Unavailable;
             };
             self.lane = Some(lane);

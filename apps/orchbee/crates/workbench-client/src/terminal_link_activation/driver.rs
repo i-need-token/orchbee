@@ -46,8 +46,8 @@ pub(crate) struct Job {
 
 /// Opens the lanes that run one Session's link activations.
 pub(crate) trait LinkLaneOrigin {
-    /// Opens a lane whose deadlines `clock` measures.
-    fn link_lane(&self, clock: &LocalOperationClock) -> io::Result<Box<dyn LinkLane>>;
+    /// Opens a lane.
+    fn link_lane(&self) -> io::Result<Box<dyn LinkLane>>;
 }
 
 /// Why a lane did not take a job.
@@ -138,7 +138,7 @@ impl Driver {
             return Admission::Unavailable;
         };
         if self.lane.is_none() {
-            let Ok(lane) = origin.link_lane(&self.clock) else {
+            let Ok(lane) = origin.link_lane() else {
                 return Admission::Unavailable;
             };
             self.lane = Some(lane);

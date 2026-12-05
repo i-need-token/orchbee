@@ -11,7 +11,7 @@ use crate::{
     agent_board::start::jobs::{RunRequest, StartRun},
     agent_start::Request,
     background_thread::BackgroundThread,
-    local_client::LocalClientOrigin,
+    local_client::{LocalClientOrigin, LocalOperationClock},
 };
 
 pub(super) struct Run {
@@ -21,12 +21,15 @@ pub(super) struct Run {
 }
 
 impl Run {
-    pub(super) fn spawn(origin: LocalClientOrigin, run: RunRequest) -> std::io::Result<Self> {
+    pub(super) fn spawn(
+        origin: LocalClientOrigin,
+        clock: LocalOperationClock,
+        run: RunRequest,
+    ) -> std::io::Result<Self> {
         let RunRequest {
             panel,
             provider,
             deadline,
-            clock,
             progress,
             reports,
         } = run;

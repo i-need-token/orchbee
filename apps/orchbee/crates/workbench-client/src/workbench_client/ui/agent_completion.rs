@@ -73,11 +73,7 @@ impl WorkbenchClientUi {
             },
         };
         let deadline = self.clock.now() + REPLY;
-        let Ok(request) = origin.request(
-            &WorkbenchRequest::PanelAgent(request),
-            deadline,
-            self.clock.clone(),
-        ) else {
+        let Ok(request) = origin.request(&WorkbenchRequest::PanelAgent(request), deadline) else {
             return false;
         };
         self.completion_acknowledgements

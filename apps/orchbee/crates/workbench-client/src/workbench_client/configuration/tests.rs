@@ -307,7 +307,10 @@ fn closing_watcher_cancels_only_its_pending_stream() {
         .into_multiplexed()
         .unwrap();
     let mut watcher = Watcher::spawn(
-        Rc::new(NativeLaneOrigin::new(client.origin())),
+        Rc::new(NativeLaneOrigin::new(
+            client.origin(),
+            client.operation_clock(),
+        )),
         client.operation_clock(),
         SessionId::parse(&format!("{:032x}", 2)).unwrap(),
     )

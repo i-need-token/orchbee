@@ -334,11 +334,7 @@ impl WorkbenchClientUi {
             action,
         };
         let deadline = now + REPLY;
-        let Ok(request) = origin.request(
-            &WorkbenchRequest::PanelAgent(request),
-            deadline,
-            self.clock.clone(),
-        ) else {
+        let Ok(request) = origin.request(&WorkbenchRequest::PanelAgent(request), deadline) else {
             return false;
         };
         self.agent_confirmations.flight = Some(Flight {

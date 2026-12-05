@@ -55,7 +55,10 @@ fn title_uses_one_admission_and_cancellation_preserves_the_carrier() {
         .into_multiplexed()
         .unwrap();
     let mut listener = Subscription::spawn(
-        Rc::new(NativeLaneOrigin::new(client.origin())),
+        Rc::new(NativeLaneOrigin::new(
+            client.origin(),
+            client.operation_clock(),
+        )),
         client.operation_clock(),
         SessionId::parse(&format!("{:032x}", 2)).unwrap(),
     )
@@ -131,7 +134,10 @@ fn title_latest_value_is_consumed_once_without_a_lane_thread() {
         .into_multiplexed()
         .unwrap();
     let mut listener = Subscription::spawn(
-        Rc::new(NativeLaneOrigin::new(client.origin())),
+        Rc::new(NativeLaneOrigin::new(
+            client.origin(),
+            client.operation_clock(),
+        )),
         client.operation_clock(),
         SessionId::parse(&format!("{:032x}", 2)).unwrap(),
     )

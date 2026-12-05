@@ -116,7 +116,7 @@ impl Coordinator {
             .as_mut()
             .map_or(Ok(()), |lane| lane.stop_before(deadline))
     }
-    pub(super) fn ensure_lane(&mut self, clock: &crate::local_client::LocalOperationClock) -> bool {
+    pub(super) fn ensure_lane(&mut self) -> bool {
         if self.lane.as_ref().is_some_and(|lane| lane.failed()) {
             if !self.close() {
                 return false;
@@ -127,7 +127,7 @@ impl Coordinator {
             let Some(origin) = self.origin.clone() else {
                 return false;
             };
-            self.lane = origin.worktree_lane(clock).ok();
+            self.lane = origin.worktree_lane().ok();
         }
         self.lane.is_some()
     }
@@ -293,7 +293,7 @@ impl WorkbenchClientUi {
             state.set_notice(notice);
             return ClientActionDisposition::KeepNavigator;
         }
-        if !self.worktrees.ensure_lane(&self.clock) {
+        if !self.worktrees.ensure_lane() {
             return ClientActionDisposition::KeepNavigator;
         }
         if state.background_refresh_only() {
@@ -522,7 +522,7 @@ impl WorkbenchClientUi {
         self.issue_worktree_before(action, self.clock.now() + Duration::from_secs(10))
     }
     pub(super) fn issue_worktree_before(&mut self, action: Action, deadline: Instant) -> bool {
-        if !self.worktrees.ensure_lane(&self.clock) {
+        if !self.worktrees.ensure_lane() {
             return false;
         }
         if self.clock.now() >= deadline

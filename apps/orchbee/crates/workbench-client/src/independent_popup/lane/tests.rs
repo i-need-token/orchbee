@@ -30,7 +30,7 @@ fn clock() -> LocalOperationClock {
 struct Native(LocalClientOrigin);
 impl PopupOrigin for Native {
     fn popup_run(&self, launch: PopupLaunch) -> io::Result<Box<dyn PopupRun>> {
-        Ok(Box::new(Run::spawn(self.0.clone(), launch)?))
+        Ok(Box::new(Run::spawn(self.0.clone(), clock(), launch)?))
     }
 }
 fn admit(stream: &mut LocalStream) -> io::Result<()> {
@@ -271,7 +271,7 @@ fn popup_lane_projects_inputs_resizes_and_waits_for_known_disposal() -> TestResu
     let client = LocalClient::connect(server.endpoint())?;
     let origin = client.origin();
     drop(client);
-    let mut driver = Driver::new(clock());
+    let mut driver = Driver::default();
     driver.set_origin(Rc::new(Native(origin)));
     let area = Rect::new(0, 0, geometry.columns() + 20, geometry.rows() + 10);
     driver.observe_surface(
@@ -405,7 +405,7 @@ fn popup_shutdown_interrupts_open_without_replay_and_known_refusal_allows_retry(
         let client = LocalClient::connect(server.endpoint())?;
         let origin = client.origin();
         drop(client);
-        let mut driver = Driver::new(clock());
+        let mut driver = Driver::default();
         driver.set_origin(Rc::new(Native(origin)));
         driver.observe_surface(Rect::new(0, 0, 80, 24), (0, 0));
         driver

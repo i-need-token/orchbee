@@ -251,7 +251,6 @@ fn poll_catalog(shared: &Shared, c: &mut Connection) {
     if let Ok(pending) = c.origin.request(
         &WorkbenchRequest::ConfiguredCommand(request.clone()),
         c.clock.now() + Duration::from_secs(2),
-        c.clock.clone(),
     ) {
         c.catalog = Some((request, pending));
     }

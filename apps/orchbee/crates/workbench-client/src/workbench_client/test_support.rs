@@ -56,21 +56,28 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// The native lane origin over `origin`, for a unit test that gives the UI its Session.
+/// The native lane origin over `origin`, measuring with the UI's `clock`, for a unit test that
+/// gives the UI its Session.
 #[cfg(test)]
 pub(in crate::workbench_client) fn lane_origin(
     origin: crate::local_client::LocalClientOrigin,
+    clock: crate::local_client::LocalOperationClock,
 ) -> std::rc::Rc<dyn super::lane_origin::LaneOrigin> {
-    std::rc::Rc::new(super::native_lane_origin::NativeLaneOrigin::new(origin))
+    std::rc::Rc::new(super::native_lane_origin::NativeLaneOrigin::new(
+        origin, clock,
+    ))
 }
 
-/// The native Workbench port over `origin`, for a unit test outside the Workbench Client that drives
-/// a feature over a fake Server's connection.
+/// The native Workbench port over `origin`, measuring with `clock`, for a unit test outside the
+/// Workbench Client that drives a feature over a fake Server's connection.
 #[cfg(test)]
 pub(crate) fn workbench_port(
     origin: crate::local_client::LocalClientOrigin,
+    clock: crate::local_client::LocalOperationClock,
 ) -> std::rc::Rc<dyn crate::workbench_port::WorkbenchPort> {
-    std::rc::Rc::new(super::native_lane_origin::NativeLaneOrigin::new(origin))
+    std::rc::Rc::new(super::native_lane_origin::NativeLaneOrigin::new(
+        origin, clock,
+    ))
 }
 
 pub(crate) const ID: &str = "11111111111111111111111111111111";
@@ -519,12 +526,15 @@ pub(super) fn workbench_client_with_identity(
             client_control: None,
             backend: ClientBackend::Native(Box::new(ui::WorkbenchClientUi::new(
                 Arc::clone(&mailbox),
-                clock,
+                clock.clone(),
             ))),
             connection: Some(Box::new(connection)),
             retirement_redraw_pending: false,
             lanes: Some(std::rc::Rc::new(
-                crate::workbench_client::native_lane_origin::NativeLaneOrigin::new(origin.clone()),
+                crate::workbench_client::native_lane_origin::NativeLaneOrigin::new(
+                    origin.clone(),
+                    clock,
+                ),
             )),
             origin: Some(origin),
             updater: None,
