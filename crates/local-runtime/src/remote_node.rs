@@ -20,57 +20,8 @@ use crate::{
     process_registration::{Creator, KeptKeepers, ProcessRole},
     registered_child::{Generation, spawn_in_generation},
 };
+use orchbee_user_settings::node_name::NodeName;
 use std::{ffi::OsStr, io, path::Path, time::Instant};
-
-/// One remote node's name: the installation of the Session's computer and the Session's ID there,
-/// each 32 lowercase hexadecimal digits.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct NodeName {
-    installation: String,
-    session: String,
-}
-
-impl NodeName {
-    /// The node `installation` and `session` name, or `None` when either is not 32 lowercase
-    /// hexadecimal digits.
-    #[must_use]
-    pub fn parse(installation: &str, session: &str) -> Option<Self> {
-        let identity = crate::digest_hex::is_identity;
-        (identity(installation) && identity(session)).then(|| Self {
-            installation: installation.to_owned(),
-            session: session.to_owned(),
-        })
-    }
-
-    /// The installation of the Session's computer.
-    #[must_use]
-    pub fn installation(&self) -> &str {
-        &self.installation
-    }
-
-    /// The Session, as its computer names it.
-    #[must_use]
-    pub fn session(&self) -> &str {
-        &self.session
-    }
-
-    /// The node's one-word ID, which commands print and take: the installation's 32 digits
-    /// followed by the Session's.
-    #[must_use]
-    pub fn id(&self) -> String {
-        format!("{}{}", self.installation, self.session)
-    }
-
-    /// The node an [`id`](Self::id) names, or `None` when `id` is not one.
-    #[must_use]
-    pub fn from_id(id: &str) -> Option<Self> {
-        if id.len() != 64 || !id.is_ascii() {
-            return None;
-        }
-        let (installation, session) = id.split_at(32);
-        Self::parse(installation, session)
-    }
-}
 
 /// What the computer whose Session a node serves calls itself and the Session, as that computer's
 /// open gave them: each 1 to 64 characters, not only spaces, without control characters.
@@ -172,8 +123,8 @@ impl NodeGeneration {
         if activation_id == [0; 16] {
             return Err(io::ErrorKind::InvalidInput.into());
         }
-        let directory = Directory::create_nodes(root, &name.installation)?;
-        let scope = SessionScope::parse(&name.session).map_err(io::Error::other)?;
+        let directory = Directory::create_nodes(root, name.installation())?;
+        let scope = SessionScope::parse(name.session()).map_err(io::Error::other)?;
         // Elsewhere than on Windows, which canonicalizes the runtime folder itself, activation
         // admits a runtime folder only through the canonical path, as a Session's runtime base.
         #[cfg(unix)]
@@ -182,11 +133,11 @@ impl NodeGeneration {
         let base = directory.path().to_owned();
         let rendezvous =
             Rendezvous::prepare_mode_checked(&base, scope).map_err(io::Error::other)?;
-        let session = SessionName::parse(&name.session)?;
-        let _writer = directory.writer_before(&name.session, deadline)?;
+        let session = SessionName::parse(name.session())?;
+        let _writer = directory.writer_before(name.session(), deadline)?;
         // A node's record is only ever Active: its generations end with their channels.
         let previous = directory
-            .read(&name.session)?
+            .read(name.session())?
             .filter(|record| record.lifecycle == Lifecycle::Active);
         if let Some(previous) = &previous {
             if previous.activation_id == Some(activation_id) {
@@ -238,14 +189,14 @@ impl NodeGeneration {
             .reserve(ProcessRole::Server, Creator::Activator)
             .and_then(|()| record.processes.identify(ProcessRole::Server, parent))
             .map_err(|_| io::Error::from(io::ErrorKind::InvalidData))?;
-        directory.publish(&name.session, &record)?;
+        directory.publish(name.session(), &record)?;
         // The Worker starts only in a runtime folder whose activation began; an earlier
         // generation's marker already reads so.
         match rendezvous.commit_activation() {
             Err(error) if error.kind() != io::ErrorKind::AlreadyExists => Err(error),
             Ok(()) | Err(_) => Ok(Some(Self {
                 directory,
-                scope: name.session.clone(),
+                scope: name.session().to_owned(),
                 activation_id,
                 rendezvous,
             })),
@@ -335,15 +286,15 @@ impl NodeGeneration {
 /// record cannot be read or written before `deadline` or a process of the node cannot be proven
 /// ended by then; the mark stays, and the node's next start ends what is left.
 pub fn reclaim_node(root: &DataRoot, name: &NodeName, deadline: Instant) -> io::Result<()> {
-    let directory = Directory::open_nodes(root, &name.installation)?
+    let directory = Directory::open_nodes(root, name.installation())?
         .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
-    let _writer = directory.writer_before(&name.session, deadline)?;
+    let _writer = directory.writer_before(name.session(), deadline)?;
     let mut record = directory
-        .read(&name.session)?
+        .read(name.session())?
         .filter(|record| record.lifecycle == Lifecycle::Active)
         .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
     record.mark_reclaimed();
-    directory.publish(&name.session, &record)?;
+    directory.publish(name.session(), &record)?;
     end_node(&record, deadline)
 }
 

@@ -5,10 +5,11 @@ key and the reference file derived from it, the common values that both Clients 
 notification, sidebar, and terminal color settings with their profiles, the bounded diagnostics of
 their admission, the shells a new launch profile can start, the user path grammars that path
 settings and operands follow, the Session name grammar that a Session's folder and a saved
-machine's Session follow, and the local date and minute a computer's time zone gives an instant.
-The [local runtime](../local-runtime/README.md) reads and edits the files, converts the instants,
-and re-exports these items unchanged; its [user settings](../local-runtime/README.md#user-settings)
-section describes the files, the keys, and their compatibility.
+machine's Session follow, the name of a remote node, and the local date and minute a computer's
+time zone gives an instant. The [local runtime](../local-runtime/README.md) reads and edits the
+files, converts the instants, and re-exports these items unchanged; its
+[user settings](../local-runtime/README.md#user-settings) section describes the files, the keys,
+and their compatibility.
 
 It is admitted as one deliberately independent contract: the terminal interface's browser build
 reads the same model, so this crate builds for `wasm32-unknown-unknown` as well as for the native
@@ -19,8 +20,9 @@ environment and current directory that path resolution needs.
 
 Each module is public by path. Items that only the local runtime's reader, editor, and snapshot
 use, such as `DiagnosticsCollector` and the lenient parsers, are public for that reader and are not
-an application API; so is `session_name::valid`, which the local runtime's Session records check
-their folder names with.
+an application API; so are `session_name::valid`, which the local runtime's Session records check
+their folder names with, and `node_name::is_identity`, which its records check their identities
+with.
 
 ## User path operands
 

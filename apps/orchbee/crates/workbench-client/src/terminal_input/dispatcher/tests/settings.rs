@@ -764,8 +764,11 @@ fn a_double_click_asks_and_only_a_later_click_on_the_asking_row_answers() {
     lent.editor
         .observe_machines(crate::machine_settings::Facts {
             lent: vec![crate::machine_settings::Lent {
-                node: orchbee_local_runtime::NodeName::parse(&"1".repeat(32), &"2".repeat(32))
-                    .unwrap(),
+                node: orchbee_user_settings::node_name::NodeName::parse(
+                    &"1".repeat(32),
+                    &"2".repeat(32),
+                )
+                .unwrap(),
                 computer: Some("Luna-PC".into()),
                 label: None,
                 terminals: 2,

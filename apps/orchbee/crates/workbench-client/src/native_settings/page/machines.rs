@@ -41,7 +41,7 @@ pub(in crate::native_settings) struct Listing {
     /// The system password store can be used, so a machine's page shows Saved password.
     passwords: bool,
     /// Every node the Lent group lists, in the facts' order.
-    lent: Vec<orchbee_local_runtime::NodeName>,
+    lent: Vec<orchbee_user_settings::node_name::NodeName>,
     /// The Lent row the first Enter asked to reclaim, as the facts last reported it; the second
     /// reclaims it.
     pub(in crate::native_settings) confirm_reclaim: Option<Lent>,

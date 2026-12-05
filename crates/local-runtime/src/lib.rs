@@ -198,8 +198,9 @@ pub use durable_sessions::{
 mod exact_process;
 pub use exact_process::ExactProcess;
 mod remote_node;
+pub use orchbee_user_settings::node_name::NodeName;
 pub use remote_node::{
-    Borrower, HostUsage, LentNode, NodeGeneration, NodeName, is_node_base, lent_nodes, reclaim_node,
+    Borrower, HostUsage, LentNode, NodeGeneration, is_node_base, lent_nodes, reclaim_node,
 };
 mod successor_record;
 pub use successor_record::{

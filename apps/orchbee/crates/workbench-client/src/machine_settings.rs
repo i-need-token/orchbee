@@ -36,7 +36,7 @@ pub struct Facts {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Lent {
     /// The node: that computer's installation and the Session's ID there.
-    pub node: orchbee_local_runtime::NodeName,
+    pub node: orchbee_user_settings::node_name::NodeName,
     /// What that computer calls itself; `None` reads as another computer.
     pub computer: Option<String>,
     /// The Session's name there; `None` for its `default` Session without a display name.
@@ -220,7 +220,7 @@ pub enum Request {
     },
     /// Reclaims the terminals one Session of another computer runs here, which the Lent group
     /// lists: they stop, and the programs in them end.
-    Reclaim(orchbee_local_runtime::NodeName),
+    Reclaim(orchbee_user_settings::node_name::NodeName),
 }
 
 /// How the Session's release of a machine ended, which comes before the removal of its record
