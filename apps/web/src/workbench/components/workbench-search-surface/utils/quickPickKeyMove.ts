@@ -1,6 +1,6 @@
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 
-import type { WorkbenchQuickPickMove } from '../../../model/movedQuickPickItem';
+import type { WorkbenchQuickPickMove } from '../model/movedQuickPickItem';
 
 /** What a list key of a pick does to its active item; a page is as much of the list as shows. */
 export type QuickPickKeyMove = WorkbenchQuickPickMove | 'next-page' | 'previous-page';

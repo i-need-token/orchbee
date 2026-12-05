@@ -23,7 +23,7 @@ function unavailable(label: string): WorkbenchSearchProviderArgumentRead {
  * Search's checkout choice for Open Worktree from the focused Panel, as the TUI's `Ctrl+B O` lists
  * the checkouts Git reports where that Panel's terminal stands. Each choice names the Panel it was
  * read for, so the opening acts on the discovery the person was shown. Until Git answers, and when
- * it answers with nothing to open, one disabled row says why in the sidebar menu's words.
+ * it answers with nothing to open, one line says why in the sidebar menu's words.
  */
 export function createFocusedPanelWorktreePicker({
 	intl,

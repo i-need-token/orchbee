@@ -32,7 +32,6 @@ function providerResult(
 ): WorkbenchSearchProviderResult {
 	return {
 		availability: { kind: 'enabled' },
-		canonicalLabel: id,
 		icon: 'action',
 		id,
 		invocation: {
@@ -67,8 +66,8 @@ function createProvider(
 		filters: ['all', 'agents'],
 		getDefaultSections: () => [providerSection(`${id}-default`)],
 		id,
+		kind: 'agents',
 		label: id,
-		priority: 20,
 		resultLimit: 5,
 		search: (query) => [providerSection(`${id}-${query}`)],
 		...overrides,
@@ -470,21 +469,18 @@ describe('WorkbenchSearchProviderCoordinator', () => {
 		expect(releaseCurrent).toHaveBeenCalledOnce();
 	});
 
-	it('normalizes identities, removes hidden and duplicate results, and enforces the provider limit', async () => {
+	it('normalizes identities and kinds, removes hidden and duplicate results, and enforces the provider limit', async () => {
 		const coordinator = new WorkbenchSearchProviderCoordinator(
 			[
 				createProvider('agents', {
 					resultLimit: 2,
 					search: () => [
 						providerSection('people', [
-							providerResult('alpha', { recommended: true }),
+							providerResult('alpha', { keywords: ['first'] }),
 							providerResult('hidden', { availability: { kind: 'hidden' } }),
 							providerResult('alpha'),
 						]),
-						providerSection('people', [
-							providerResult('beta', { visibility: 'when-no-results' }),
-							providerResult('gamma'),
-						]),
+						providerSection('people', [providerResult('beta'), providerResult('gamma')]),
 					],
 				}),
 			],
@@ -506,16 +502,13 @@ describe('WorkbenchSearchProviderCoordinator', () => {
 				results: [
 					expect.objectContaining({
 						actionId: 'action.alpha',
+						aliases: ['first'],
 						id: 'agents:alpha',
+						kind: 'agents',
+						order: 0,
 						providerId: 'agents',
-						providerPriority: 20,
-						recommended: true,
-						visibility: 'always',
 					}),
-					expect.objectContaining({
-						id: 'agents:beta',
-						visibility: 'when-no-results',
-					}),
+					expect.objectContaining({ id: 'agents:beta', order: 1 }),
 				],
 			},
 		]);

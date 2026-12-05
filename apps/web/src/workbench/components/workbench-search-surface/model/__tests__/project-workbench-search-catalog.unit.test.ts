@@ -6,10 +6,13 @@ import { WORKBENCH_ACTION_IDS } from '../../../../actions/workbench-action-ids';
 import { projectWorkbenchSearchCatalog } from '../project-workbench-search-catalog';
 
 describe('Workbench search catalog projection', () => {
-	it('projects ready, disabled, settings, and nested-input results from runtime discovery', () => {
+	it('projects Settings and each Action once, from the terminal in focus', () => {
 		const runtime = new ActionRuntime();
 		const scope = runtime.createScope('workbench');
-		const terminalScope = runtime.createScope('terminal', scope);
+		const terminalScopes = [
+			runtime.createScope('terminal:left', scope),
+			runtime.createScope('terminal:right', scope),
+		];
 		const execution = {
 			concurrency: 'parallel' as const,
 			concurrencyKey: () => 'test',
@@ -27,21 +30,24 @@ describe('Workbench search catalog projection', () => {
 				title: workbenchMessages.settings,
 			}),
 		);
-		runtime.register(
-			terminalScope,
-			defineAction({
-				category: { id: 'terminal', title: workbenchMessages.actionCategoryTerminal },
-				execution,
-				getAvailability: () => ({ kind: 'enabled' }),
-				handler: { execute: () => ({ kind: 'completed' }) },
-				id: 'terminal.clipboard.paste',
-				input: noActionInput,
-				title: { defaultMessage: 'Paste', id: 'test.terminal.paste' },
-			}),
-		);
+		for (const terminalScope of terminalScopes) {
+			runtime.register(
+				terminalScope,
+				defineAction({
+					category: { id: 'terminal', title: workbenchMessages.actionCategoryTerminal },
+					execution,
+					getAvailability: () => ({ kind: 'enabled' }),
+					handler: { execute: () => ({ kind: 'completed' }) },
+					id: 'terminal.clipboard.paste',
+					input: noActionInput,
+					title: { defaultMessage: 'Paste', id: 'test.terminal.paste' },
+				}),
+			);
+		}
 
 		const catalog = projectWorkbenchSearchCatalog({
 			argumentPickerForAction: () => undefined,
+			focusScopeId: 'terminal:right',
 			intl: createOrchbeeIntl('en-US'),
 			runtime,
 			scope,
@@ -61,8 +67,13 @@ describe('Workbench search catalog projection', () => {
 				shortcut: '⌘,',
 			},
 		]);
-		expect(
-			catalog.actionResults.find((result) => result.actionId === 'terminal.clipboard.paste'),
-		).toMatchObject({ shortcut: '⌘V' });
+		const pastes = catalog.actionResults.filter(
+			(result) => result.actionId === 'terminal.clipboard.paste',
+		);
+		expect(pastes).toMatchObject([{ shortcut: '⌘V' }]);
+		const invocation = pastes[0]?.invocation;
+		expect(invocation?.kind === 'ready' && invocation.prepared.invocation.scope).toBe(
+			terminalScopes[1],
+		);
 	});
 });

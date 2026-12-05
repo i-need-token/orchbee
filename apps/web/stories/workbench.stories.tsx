@@ -71,8 +71,8 @@ const unavailableSearchProvider: NonNullable<
 	filters: ['all', 'agents'],
 	getDefaultSections: () => Promise.reject(new Error('Story provider unavailable')),
 	id: 'remote-agents',
+	kind: 'agents',
 	label: 'Remote agents',
-	priority: 20,
 	resultLimit: 5,
 	search: () => Promise.reject(new Error('Story provider unavailable')),
 };

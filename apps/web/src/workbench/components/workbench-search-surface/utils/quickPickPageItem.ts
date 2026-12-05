@@ -1,6 +1,6 @@
 import { flushSync } from 'react-dom';
 
-import type { WorkbenchQuickPickViewport } from '../../../model/WorkbenchQuickPickViewport';
+import type { WorkbenchQuickPickViewport } from '../model/WorkbenchQuickPickViewport';
 
 /**
  * The item a page key makes active, as VS Code's list pages: the last or the first item that shows

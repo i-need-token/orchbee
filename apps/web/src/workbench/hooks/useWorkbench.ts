@@ -9,6 +9,7 @@ import type {
 	ActionScope,
 } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
+import type { KeyboardShortcutEvent } from '@orchbee/keyboard-shortcuts';
 import type { ResizablePanelHandle } from '@orchbee/ui/components';
 import {
 	type TabStripChangeCallback,
@@ -82,6 +83,7 @@ import {
 import {
 	formatWorkbenchShortcut,
 	WORKBENCH_SHORTCUTS,
+	workbenchSearchEntryFilter,
 	type WorkbenchScopedShortcutBinding,
 	type WorkbenchScopedShortcutDefinition,
 	type WorkbenchShortcutBindings,
@@ -134,6 +136,7 @@ import {
 	type WorkbenchSharedPanelTerminalCreate,
 } from '../actions/createSharedPanelTerminal';
 import { closeReturningToTerminal } from '../actions/closeReturningToTerminal';
+import { terminalActionScopeId } from '../actions/terminal-action-contracts';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import { resolveFocusedPanel } from '../utils/resolveFocusedPanel';
 import type { WorkbenchMachineChoice } from '../types/workbench-machine-menu';
@@ -187,6 +190,9 @@ import {
 
 /** A window that withholds Search keeps the Actions filter, the TUI's action menu counterpart. */
 const ACTION_SEARCH_FILTERS: readonly WorkbenchSearchFilter[] = ['actions'];
+
+/** How many results chosen in Search the Workbench remembers in a run, for Search to offer again. */
+const SEARCH_RECENT_LIMIT = 20;
 
 const ACTIVE_TAB_UNAVAILABLE = { code: 'active-tab-unavailable', kind: 'blocked' } as const;
 
@@ -374,6 +380,14 @@ export interface WorkbenchView {
 		actionId: string,
 	) => WorkbenchSearchProviderArgumentPicker | undefined;
 	readonly updateSearch: React.Dispatch<WorkbenchSearchEvent>;
+	/** The results chosen in Search in this run, the latest first. */
+	readonly searchRecent: readonly string[];
+	/** Notes a result chosen in Search. */
+	readonly chooseSearchResult: (resultId: string) => void;
+	/** The Search filter whose window key an event presses, which Search answers while open. */
+	readonly searchEntryFilter: (event: KeyboardShortcutEvent) => WorkbenchSearchFilter | null;
+	/** The scope of the terminal in focus while Search is open, whose copy of a terminal's Action it lists. */
+	readonly searchFocusScopeId: string | null;
 	readonly searchShortcutId: string;
 	readonly searchShortcutLabel: string | undefined;
 	readonly settingsLabel: string;
@@ -624,6 +638,18 @@ export function useWorkbench({
 	>(null);
 	const automaticNamePlaceholder = nameEditor?.unnamed === true ? nameEditor.title : undefined;
 	const searchFilters = searchOffered ? WORKBENCH_SEARCH_FILTERS : ACTION_SEARCH_FILTERS;
+	const [searchRecent, setSearchRecent] = React.useState<readonly string[]>([]);
+	const chooseSearchResult = useMemoizedFn((resultId: string): void => {
+		setSearchRecent((recent) =>
+			[resultId, ...recent.filter((id) => id !== resultId)].slice(0, SEARCH_RECENT_LIMIT),
+		);
+	});
+	const searchEntryFilter = useMemoizedFn(
+		(event: KeyboardShortcutEvent): WorkbenchSearchFilter | null =>
+			workbenchSearchEntryFilter(event, shortcutPlatform, shortcutBindings),
+	);
+	const searchTerminal = searchState.kind === 'closed' ? null : resolveTerminalFocusTarget();
+	const searchFocusScopeId = searchTerminal === null ? null : terminalActionScopeId(searchTerminal);
 	const openSearch = useMemoizedFn((input: { readonly filter: WorkbenchSearchFilter }) => {
 		searchHasOpened.current = true;
 		if (
@@ -1629,8 +1655,12 @@ export function useWorkbench({
 		renameProject,
 		search: searchOffered ? openSearchReturningFocus : undefined,
 		searchArgumentPickerForAction,
+		searchEntryFilter,
 		searchFilters,
+		searchFocusScopeId,
+		searchRecent,
 		searchState,
+		chooseSearchResult,
 		searchLabel: intl.formatMessage(workbenchMessages.search),
 		searchShortcutId: WORKBENCH_SHORTCUTS.search.id,
 		searchShortcutLabel: visibleShortcutLabel(

@@ -10,7 +10,10 @@ import { useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
 import type { ProductIconName } from '@orchbee/ui/components';
 import * as React from 'react';
 
-import { TERMINAL_ACTION_IDS } from '../../../../../../../../../actions/terminal-action-contracts';
+import {
+	TERMINAL_ACTION_IDS,
+	terminalActionScopeId,
+} from '../../../../../../../../../actions/terminal-action-contracts';
 import type { WorkbenchActionMenuCommand } from '../../../../../../../../../types/workbench-action-menu';
 import type {
 	WorkbenchTerminalActionContextCapture,
@@ -97,7 +100,7 @@ export function useWorkbenchTerminalActions({
 	const [menuShown, setMenuShown] = React.useState(false);
 	const menuShownRef = React.useRef(false);
 	const scope = React.useMemo(
-		() => runtime.createScope(`workbench.terminal:${presentationId}`, parentScope),
+		() => runtime.createScope(terminalActionScopeId(presentationId), parentScope),
 		[parentScope, presentationId, runtime],
 	);
 

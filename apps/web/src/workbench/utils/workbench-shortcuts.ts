@@ -13,6 +13,7 @@ import type {
 	WorkbenchPanelPositionInput,
 	WorkbenchTabPositionInput,
 } from '../actions/workbench-action-ids';
+import type { WorkbenchSearchFilter } from '../types/workbench-search';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 
 interface WorkbenchShortcutDefinition {
@@ -872,6 +873,25 @@ export function resolveWorkbenchShortcut(
 		}
 	}
 	return null;
+}
+
+/**
+ * The Search filter whose window key an event presses; null for any other key. Search, which keeps
+ * the keys while it is open, answers these itself.
+ */
+export function workbenchSearchEntryFilter(
+	event: KeyboardShortcutEvent,
+	platform: WorkbenchShortcutPlatform,
+	bindings: WorkbenchShortcutBindings,
+): WorkbenchSearchFilter | null {
+	switch (resolveWorkbenchShortcut(event, platform, bindings)?.action) {
+		case 'actionsSearch':
+			return WORKBENCH_SHORTCUTS.actionsSearch.input.filter;
+		case 'search':
+			return WORKBENCH_SHORTCUTS.search.input.filter;
+		default:
+			return null;
+	}
 }
 
 function defaultBindingsFor(platform: WorkbenchShortcutPlatform): WorkbenchShortcutDefaults {

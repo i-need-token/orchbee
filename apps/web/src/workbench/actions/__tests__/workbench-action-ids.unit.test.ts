@@ -291,6 +291,10 @@ describe('workbench action contracts', () => {
 			data: { filter: 'actions' },
 		});
 		expect(workbenchSearchOpenInput.parse({ filter: 'files' })).toEqual({
+			success: true,
+			data: { filter: 'files' },
+		});
+		expect(workbenchSearchOpenInput.parse({ filter: 'machines' })).toEqual({
 			success: false,
 			code: 'expected-workbench-search-filter',
 		});

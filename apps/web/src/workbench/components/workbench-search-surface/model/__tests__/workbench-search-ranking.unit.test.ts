@@ -1,189 +1,177 @@
 import type { PreparedActionInvocation } from '@orchbee/actions';
 import { describe, expect, it } from 'vitest';
 
+import { WORKBENCH_SEARCH_FILTERS } from '../../../../types/workbench-search';
 import {
-	filterWorkbenchSearchArgumentOptions,
-	isWorkbenchSearchResultEnabled,
-	resolveWorkbenchSearchHighlight,
-	selectWorkbenchSearchSections,
+	listWorkbenchSearch,
+	matchWorkbenchSearchOptions,
+	type WorkbenchSearchEntry,
 } from '../workbench-search-ranking';
-import type { WorkbenchSearchCatalog, WorkbenchSearchResult } from '../workbench-search-result';
+import type { WorkbenchSearchResult } from '../workbench-search-result';
 
 const prepared: PreparedActionInvocation = {
 	actionId: 'test',
-	invocation: {
-		scope: { id: 'test', parent: null },
-		source: 'command-surface',
-	},
+	invocation: { scope: { id: 'test', parent: null }, source: 'command-surface' },
 };
+
+let order = 0;
 
 function result(
 	id: string,
 	label: string,
 	overrides: Partial<WorkbenchSearchResult> = {},
 ): WorkbenchSearchResult {
+	order += 1;
 	return {
 		actionId: id,
+		aliases: [],
 		availability: { kind: 'enabled' },
-		canonicalLabel: label,
-		groupId: 'actions',
-		groupLabel: 'Actions',
-		groupOrder: 20,
+		groupId: 'view',
+		groupLabel: 'View',
+		groupOrder: 0,
 		icon: 'action',
 		id,
 		invocation: { kind: 'ready', prepared },
-		keywords: [],
+		kind: 'actions',
 		label,
+		order,
 		providerId: 'actions',
-		recommended: false,
 		...overrides,
 	};
 }
 
+/** What each row shows, in order: a heading's section, a result's id, or another row's kind. */
+function shown(entries: readonly WorkbenchSearchEntry[]): readonly string[] {
+	return entries.map((entry) => {
+		switch (entry.kind) {
+			case 'heading':
+				return entry.heading.kind === 'section'
+					? `# ${entry.heading.section}`
+					: `# ${entry.heading.label}`;
+			case 'result':
+				return entry.result.id;
+			case 'show-all':
+				return `show all ${String(entry.count)} ${entry.of}`;
+			case 'search-all':
+				return `search all ${String(entry.count)}`;
+			case 'no-match':
+				return `no match in ${entry.in}`;
+		}
+	});
+}
+
+function list(
+	results: readonly WorkbenchSearchResult[],
+	options: Partial<Parameters<typeof listWorkbenchSearch>[0]> = {},
+) {
+	return listWorkbenchSearch({
+		filter: 'all',
+		offered: WORKBENCH_SEARCH_FILTERS,
+		pending: false,
+		query: '',
+		recent: [],
+		results,
+		...options,
+	});
+}
+
 describe('Workbench search ranking', () => {
-	it('uses exact, prefix, token, keyword, canonical, then fuzzy title tiers', () => {
-		const catalog: WorkbenchSearchCatalog = {
-			actionResults: [
-				result('fuzzy', 'T-e-r-m-i-n-a-l action'),
-				result('canonical', '新建终端', { canonicalLabel: 'Terminal creator' }),
-				result('keyword', 'New session', { keywords: ['terminal'] }),
-				result('token', 'New terminal'),
-				result('prefix', 'Terminal settings'),
-				result('exact', 'terminal'),
-			],
-			recommendedGroupLabel: 'Recommended Actions',
-			settingsResults: [],
-		};
+	it('puts the best result first in All, then each kind in its place, a few of each', () => {
+		const results = [
+			result('setting', 'Tab Width', { kind: 'settings' }),
+			result('grey', 'Tab Grey', { availability: { kind: 'disabled' } }),
+			...['a', 'b', 'c', 'd', 'e'].map((letter) => result(letter, `Tab ${letter}`)),
+			result('file', 'tab.ts', { kind: 'files' }),
+			result('exact', 'Tab', { kind: 'settings' }),
+		];
 
-		const resultIds = selectWorkbenchSearchSections({
-			catalog,
-			filter: 'actions',
-			query: 'terminal',
-		}).flatMap((section) => section.results.map((item) => item.id));
-
-		expect(resultIds).toEqual(['exact', 'prefix', 'token', 'keyword', 'canonical', 'fuzzy']);
+		expect(shown(list(results, { query: 'tab' }).entries)).toEqual([
+			'# top',
+			'exact',
+			'# actions',
+			'a',
+			'b',
+			'c',
+			'd',
+			'show all 5 actions',
+			'# settings',
+			'setting',
+			'# files',
+			'file',
+		]);
 	});
 
-	it('shows a curated All projection without duplicating Settings in typed results', () => {
-		const settings = result('settings', 'Settings', {
-			actionId: 'settings',
-			groupId: 'settings',
-			groupLabel: 'Settings',
-			providerId: 'settings',
-		});
-		const catalog: WorkbenchSearchCatalog = {
-			actionResults: [
-				result('recommended', 'New Terminal', { recommended: true }),
-				result('settings-action', 'Settings', { actionId: 'settings' }),
-			],
-			recommendedGroupLabel: 'Recommended Actions',
-			settingsResults: [settings],
-		};
+	it('shows a result that cannot run only where the text matches it, after those that can', () => {
+		const results = [
+			result('grey', 'Split', { availability: { kind: 'disabled' } }),
+			result('ready', 'Split Down'),
+		];
 
-		expect(
-			selectWorkbenchSearchSections({ catalog, filter: 'all', query: '' }).map(
-				(section) => section.label,
-			),
-		).toEqual(['Recommended Actions', 'Settings']);
-		expect(
-			selectWorkbenchSearchSections({ catalog, filter: 'all', query: 'settings' }).flatMap(
-				(section) => section.results,
-			),
-		).toHaveLength(1);
+		expect(shown(list(results, { filter: 'actions' }).entries)).toEqual(['# View', 'ready']);
+		const searched = list(results, { filter: 'actions', query: 'split' });
+		expect(shown(searched.entries)).toEqual(['ready', 'grey']);
+		expect(searched.total).toBe(1);
 	});
 
-	it('ranks provider results independently from completion order', () => {
-		const catalog: WorkbenchSearchCatalog = {
-			actionResults: [],
-			recommendedGroupLabel: 'Recommended Actions',
-			settingsResults: [],
-		};
-		const first = {
-			id: 'first',
-			label: 'First',
-			order: 20,
-			results: [
-				result('provider-z', 'Run', {
-					groupId: 'first',
-					groupLabel: 'First',
-					providerId: 'z',
-					providerPriority: 20,
-				}),
-			],
-		};
-		const second = {
-			id: 'second',
-			label: 'Second',
-			order: 20,
-			results: [
-				result('provider-a', 'Run', {
-					groupId: 'second',
-					groupLabel: 'Second',
-					providerId: 'a',
-					providerPriority: 10,
-				}),
-			],
-		};
-		const selectIds = (providerSections: readonly (typeof first)[]) =>
-			selectWorkbenchSearchSections({
-				catalog,
-				filter: 'all',
-				providerSections,
-				query: 'run',
-			}).flatMap((section) => section.results.map((item) => item.id));
+	it('breaks a tie by what was chosen in this run, then by the shorter name', () => {
+		const results = [result('long', 'Open Folder'), result('short', 'Open')];
 
-		expect(selectIds([first, second])).toEqual(['provider-a', 'provider-z']);
-		expect(selectIds([second, first])).toEqual(['provider-a', 'provider-z']);
+		expect(shown(list(results, { filter: 'actions', query: 'op' }).entries)).toEqual([
+			'short',
+			'long',
+		]);
+		expect(
+			shown(list(results, { filter: 'actions', query: 'op', recent: ['long'] }).entries),
+		).toEqual(['long', 'short']);
 	});
 
-	it('shows a provider fallback only when no ordinary result matches', () => {
-		const catalog: WorkbenchSearchCatalog = {
-			actionResults: [result('local', 'Settings')],
-			recommendedGroupLabel: 'Recommended Actions',
-			settingsResults: [],
-		};
-		const fallback = result('fallback', 'Ask Agent', {
-			groupId: 'agents',
-			groupLabel: 'Agents',
-			providerId: 'agents',
-			visibility: 'when-no-results',
-		});
-		const providerSections = [{ id: 'agents', label: 'Agents', order: 20, results: [fallback] }];
+	it('offers what was chosen in this run, then suggestions, before anything is typed', () => {
+		const results = [
+			result('chosen', 'Close Tab'),
+			result('first', 'Start Agent', { suggestion: 0 }),
+			result('second', 'Settings', { suggestion: 1 }),
+			result('grey', 'Split', { availability: { kind: 'disabled' }, suggestion: 2 }),
+		];
 
-		expect(
-			selectWorkbenchSearchSections({
-				catalog,
-				filter: 'all',
-				providerSections,
-				query: 'settings',
-			}).flatMap((section) => section.results.map((item) => item.id)),
-		).toEqual(['local']);
-		expect(
-			selectWorkbenchSearchSections({
-				catalog,
-				filter: 'all',
-				providerSections,
-				query: 'unknown',
-			}).flatMap((section) => section.results.map((item) => item.id)),
-		).toEqual(['fallback']);
+		expect(shown(list(results, { recent: ['second', 'chosen', 'grey'] }).entries)).toEqual([
+			'# recent',
+			'second',
+			'chosen',
+			'# suggested',
+			'first',
+		]);
 	});
 
-	it('keeps disabled rows searchable and filters nested argument options', () => {
-		const disabled = result('disabled', 'Split panel', {
-			surfaceDisabled: true,
-		});
-		expect(isWorkbenchSearchResultEnabled(disabled)).toBe(false);
-		expect(resolveWorkbenchSearchHighlight('stale', ['disabled', 'ready'], ['ready'])).toBe(
-			'ready',
+	it('says a filter found nothing and offers every kind, unless results are still coming', () => {
+		const results = [
+			result('action', 'Close Tab'),
+			result('setting', 'Font', { kind: 'settings' }),
+		];
+
+		expect(shown(list(results, { filter: 'settings', query: 'close' }).entries)).toEqual([
+			'no match in settings',
+			'search all 1',
+		]);
+		expect(
+			shown(list(results, { filter: 'settings', offered: ['settings'], query: 'close' }).entries),
+		).toEqual(['no match in settings']);
+		expect(list(results, { filter: 'settings', pending: true, query: 'close' }).entries).toEqual(
+			[],
 		);
-		expect(
-			filterWorkbenchSearchArgumentOptions(
-				[
-					{ id: 'horizontal', input: {}, keywords: ['top'], label: 'Horizontal tabs' },
-					{ id: 'vertical', input: {}, keywords: ['left'], label: 'Vertical tabs' },
-				],
-				'left',
-			).map((option) => option.id),
-		).toEqual(['vertical']);
+		expect(shown(list(results, { query: 'zzz' }).entries)).toEqual(['no match in all']);
+	});
+
+	it('matches an Action’s options by their names and words, best first', () => {
+		const options = [
+			{ id: 'horizontal', input: {}, keywords: ['top'], label: 'Horizontal tabs' },
+			{ id: 'vertical', input: {}, keywords: ['left'], label: 'Vertical tabs' },
+		];
+
+		expect(matchWorkbenchSearchOptions(options, 'left').map(({ option }) => option.id)).toEqual([
+			'vertical',
+		]);
+		expect(matchWorkbenchSearchOptions(options, 'ver').map(({ option }) => option.id)).toEqual([
+			'vertical',
+		]);
 	});
 });

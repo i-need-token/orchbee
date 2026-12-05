@@ -1148,12 +1148,17 @@ export function Workbench({
 					actionRuntime={actionRuntime}
 					actionScope={view.actionScope}
 					argumentPickerForAction={view.searchArgumentPickerForAction}
+					entryFilterOf={view.searchEntryFilter}
 					filters={view.searchFilters}
+					focusScopeId={view.searchFocusScopeId}
+					platform={shortcutPlatform}
 					providers={searchProviders}
+					recent={view.searchRecent}
 					reportActionOutcome={view.reportActionOutcome}
 					shortcutLabelForAction={shortcutLabelForAction}
 					state={view.searchState}
 					update={view.updateSearch}
+					onChosen={view.chooseSearchResult}
 				/>
 			)}
 			{fileBarView === null ? null : (

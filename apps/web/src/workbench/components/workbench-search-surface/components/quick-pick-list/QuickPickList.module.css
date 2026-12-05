@@ -13,6 +13,11 @@
 	outline: none;
 }
 
+/* Search keeps one height as its results change, so its footer stays where it is as text is typed. */
+.root[data-fixed-height] {
+	height: var(--ob-comp-workbench-search-list-height);
+}
+
 /* As tall as every row together, with those drawn at their places. */
 .content {
 	position: relative;

@@ -1,35 +1,54 @@
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useOrchbeeIntl, workbenchMessages, type IntlShape } from '@orchbee/i18n';
-import type { ProductIconName } from '@orchbee/ui/components';
+import type { KeyboardShortcutEvent, KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import * as React from 'react';
 
+import { workbenchActionNotAppliedDescriptor } from '../../../actions/workbenchActionNotAppliedDescriptor';
 import type { WorkbenchAuthorityNoticeView } from '../../../hooks/useWorkbenchAuthorityNotice';
 import type { WorkbenchSearchFilter } from '../../../types/workbench-search';
 import type { WorkbenchSearchProvider } from '../../../types/workbench-search-provider';
-import { revealInScrollOwner } from '../../../utils/revealInScrollOwner';
-import { formatWorkbenchActionMessage } from '../model/project-workbench-search-catalog';
-import {
-	filterWorkbenchSearchArgumentOptions,
-	isWorkbenchSearchResultEnabled,
-	resolveWorkbenchSearchHighlight,
-	selectWorkbenchSearchSections,
-} from '../model/workbench-search-ranking';
+import type { SearchBoxField } from '../components/search-box/SearchBox';
+import type { SearchFooterHint } from '../components/search-footer/SearchFooter';
+import { movedQuickPickItem, type WorkbenchQuickPickMove } from '../model/movedQuickPickItem';
+import type { WorkbenchQuickPickListPort } from '../model/workbench-quick-pick-list-port';
+import type { WorkbenchQuickPickRow } from '../model/workbench-quick-pick-row';
+import { WorkbenchQuickPickViewport } from '../model/WorkbenchQuickPickViewport';
+import { listWorkbenchSearch } from '../model/workbench-search-ranking';
 import type {
 	WorkbenchSearchArgumentPicker,
 	WorkbenchSearchResult,
 } from '../model/workbench-search-result';
-import type { WorkbenchSearchEvent, WorkbenchSearchState } from '../model/workbench-search-state';
+import {
+	workbenchSearchOptionRows,
+	workbenchSearchRows,
+	type WorkbenchSearchChoice,
+	type WorkbenchSearchProviderStatus,
+} from '../model/workbench-search-rows';
+import {
+	workbenchSearchQuery,
+	type WorkbenchSearchEvent,
+	type WorkbenchSearchState,
+} from '../model/workbench-search-state';
+import { useQuickPickKeys } from './useQuickPickKeys';
 import { useWorkbenchSearchArgumentRead } from './useWorkbenchSearchArgumentRead';
 import { useWorkbenchSearchCatalog } from './useWorkbenchSearchCatalog';
 import { useWorkbenchSearchProviders } from './useWorkbenchSearchProviders';
-import { workbenchActionNotAppliedDescriptor } from '../../../actions/workbenchActionNotAppliedDescriptor';
 
 interface UseWorkbenchSearchSurfaceOptions {
 	readonly argumentPickerForAction: (actionId: string) => WorkbenchSearchArgumentPicker | undefined;
-	/** The filters the window offers, in order; one filter shows no filter tabs. */
+	/** The filter whose window key an event presses, which shows that filter or closes Search. */
+	readonly entryFilterOf: (event: KeyboardShortcutEvent) => WorkbenchSearchFilter | null;
+	/** The filters the window offers, in order; one filter shows no filter strip. */
 	readonly filters: readonly WorkbenchSearchFilter[];
+	/** The scope in focus, whose copy Search lists of an Action several scopes register. */
+	readonly focusScopeId: string | null;
+	/** Notes a result chosen, which Search offers again first in this run. */
+	readonly onChosen: (resultId: string) => void;
+	readonly platform: KeyboardShortcutPlatform;
 	readonly providers: readonly WorkbenchSearchProvider[];
+	/** The results chosen in this run, the latest first. */
+	readonly recent: readonly string[];
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
@@ -39,85 +58,80 @@ interface UseWorkbenchSearchSurfaceOptions {
 }
 
 interface WorkbenchSearchFilterView {
-	readonly id: WorkbenchSearchFilter;
+	/** How many results of the filter's kind match the text; null without text, and on All. */
+	readonly count: number | null;
+	readonly filter: WorkbenchSearchFilter;
 	readonly label: string;
-	readonly onKeyDown: React.KeyboardEventHandler<HTMLButtonElement>;
-	readonly onPointerDown: React.PointerEventHandler<HTMLButtonElement>;
-	readonly onSelect: () => void;
 	readonly selected: boolean;
-}
-
-interface WorkbenchSearchRowView {
-	readonly description?: string | undefined;
-	readonly disabled: boolean;
-	readonly disabledReason?: string | undefined;
-	readonly elementId: string;
-	readonly elementRef?: React.Ref<HTMLDivElement> | undefined;
-	readonly icon: ProductIconName;
-	readonly id: string;
-	readonly label: string;
-	readonly onInvoke: () => void;
-	readonly onPointerDown: React.PointerEventHandler<HTMLDivElement>;
-	readonly onPointerMove: () => void;
-	readonly selected: boolean;
-	readonly shortcut?: string | undefined;
-	readonly showsPicker: boolean;
-}
-
-interface WorkbenchSearchSectionView {
-	readonly id: string;
-	readonly label: string;
-	readonly labelId: string;
-	readonly rows: readonly WorkbenchSearchRowView[];
-}
-
-interface WorkbenchSearchProviderStatusView {
-	readonly id: string;
-	readonly message: string;
-	readonly onRetry?: (() => void) | undefined;
-	readonly phase: 'failed' | 'loading';
 }
 
 interface WorkbenchSearchSurfaceView {
-	readonly activeDescendant: string | undefined;
-	readonly dialogDescription: string;
-	readonly dialogTitle: string;
-	readonly emptyMessage: string;
-	readonly filters: readonly WorkbenchSearchFilterView[];
+	readonly activeId: string | null;
+	readonly busy: boolean;
+	readonly busyLabel: string;
+	/** How many results the text found, at the field's end; null without text. */
+	readonly count: string | null;
+	readonly description: string;
+	readonly empty: string;
+	/** The filters to choose from; null where there is one, and while an Action asks for a choice. */
+	readonly filters: readonly WorkbenchSearchFilterView[] | null;
 	readonly filtersLabel: string;
-	/** Filter tabs show only outside an argument picker and with more than one filter offered. */
-	readonly showsFilters: boolean;
-	readonly footerBackOrClose: string;
-	readonly footerRun: string;
-	readonly footerSelect: string;
-	readonly inputElementRef: React.Ref<HTMLInputElement>;
-	readonly isPickingArgument: boolean;
+	readonly fixedHeight: boolean;
+	readonly hints: readonly SearchFooterHint[];
+	readonly input: SearchBoxField;
+	readonly label: string;
 	readonly listId: string;
+	readonly listLabel: string;
 	readonly liveMessage: string;
-	readonly onInputChange: React.ChangeEventHandler<HTMLInputElement>;
-	readonly onInputKeyDown: React.KeyboardEventHandler<HTMLInputElement>;
+	readonly onFilter: (filter: WorkbenchSearchFilter) => void;
 	readonly onOpenChange: (open: boolean) => void;
-	readonly onPickerBack: React.MouseEventHandler<HTMLButtonElement>;
-	readonly onResultsScroll: React.UIEventHandler<HTMLDivElement>;
-	readonly pickerBackLabel: string;
-	readonly pickerPrompt: string | null;
-	readonly placeholder: string;
-	readonly providerStatuses: readonly WorkbenchSearchProviderStatusView[];
-	readonly query: string;
-	readonly retryLabel: string;
-	readonly resultCountAnnouncement: string;
-	readonly resultsElementRef: React.Ref<HTMLDivElement>;
-	readonly resultsLabel: string;
-	readonly sections: readonly WorkbenchSearchSectionView[];
-	readonly showEmpty: boolean;
+	readonly onPickerBack: () => void;
+	/** The choice an Action asks for; null while browsing. */
+	readonly picker: { readonly backLabel: string; readonly prompt: string } | null;
+	readonly port: WorkbenchQuickPickListPort;
+	readonly rows: readonly WorkbenchQuickPickRow[];
+	readonly viewport: WorkbenchQuickPickViewport;
 }
 
-const PICKER_STATUS_ID = 'argument-status';
+/** Search moves stop at the list's ends, where results may still be coming. */
+const MOVE_MODE = { cycles: false, navigating: false } as const;
+
+const FILTER_LABELS = {
+	actions: workbenchMessages.searchFilterActions,
+	agents: workbenchMessages.searchFilterAgents,
+	all: workbenchMessages.searchFilterAll,
+	files: workbenchMessages.searchFilterFiles,
+	settings: workbenchMessages.searchFilterSettings,
+	workspaces: workbenchMessages.searchFilterWorkspaces,
+} as const;
+
+const PLACEHOLDERS = {
+	actions: workbenchMessages.searchInputActions,
+	agents: workbenchMessages.searchInputAgents,
+	all: workbenchMessages.searchInputAll,
+	files: workbenchMessages.searchInputFiles,
+	settings: workbenchMessages.searchInputSettings,
+	workspaces: workbenchMessages.searchInputWorkspaces,
+} as const;
+
+const EMPTY_MESSAGES = {
+	actions: workbenchMessages.searchEmptyActions,
+	agents: workbenchMessages.searchEmptyAgents,
+	all: workbenchMessages.searchEmptyAll,
+	files: workbenchMessages.searchEmptyFiles,
+	settings: workbenchMessages.searchEmptySettings,
+	workspaces: workbenchMessages.searchEmptyWorkspaces,
+} as const;
 
 export function useWorkbenchSearchSurface({
 	argumentPickerForAction,
-	filters: offeredFilters,
+	entryFilterOf,
+	filters: offered,
+	focusScopeId,
+	onChosen,
+	platform,
 	providers,
+	recent,
 	reportActionOutcome,
 	runtime,
 	scope,
@@ -127,51 +141,47 @@ export function useWorkbenchSearchSurface({
 }: UseWorkbenchSearchSurfaceOptions): WorkbenchSearchSurfaceView {
 	const intl = useOrchbeeIntl();
 	const [liveMessage, setLiveMessage] = React.useState('');
-	const highlightedElement = React.useRef<HTMLDivElement | null>(null);
-	const inputElement = React.useRef<HTMLInputElement | null>(null);
-	const resultsElement = React.useRef<HTMLDivElement | null>(null);
-	const reportedScrollTop = React.useRef(0);
-	const [revealRequest, setRevealRequest] = React.useState(0);
+	const [viewport] = React.useState(() => new WorkbenchQuickPickViewport());
 	const catalog = useWorkbenchSearchCatalog({
 		argumentPickerForAction,
+		focusScopeId,
 		intl,
 		runtime,
 		scope,
 		shortcutLabelForAction,
 	});
-	const providerView = useWorkbenchSearchProviders({
-		locale: intl.locale,
-		providers,
-		state,
-	});
-	const searchSnapshot = state.kind === 'browsing' ? state : state.parent;
-	const providerSections = React.useMemo(
-		() => providerView.runs.flatMap((run) => (run.phase === 'ready' ? run.sections : [])),
-		[providerView.runs],
+	const providerView = useWorkbenchSearchProviders({ locale: intl.locale, providers, state });
+	const browsing = state.kind === 'browsing' ? state : state.parent;
+	const { filter } = browsing;
+	const query = workbenchSearchQuery(filter, browsing.query);
+	const results = React.useMemo(
+		() => [
+			...catalog.actionResults,
+			...catalog.settingsResults,
+			...providerView.runs.flatMap((run) =>
+				run.phase === 'ready' ? run.sections.flatMap((section) => section.results) : [],
+			),
+		],
+		[catalog, providerView.runs],
 	);
-	const rankedBrowsingSections = React.useMemo(
+	const pending = providerView.runs.some((run) => run.phase === 'loading');
+	const listing = React.useMemo(
+		() => listWorkbenchSearch({ filter, offered, pending, query, recent, results }),
+		[filter, offered, pending, query, recent, results],
+	);
+	const providerStatuses = React.useMemo(
 		() =>
-			selectWorkbenchSearchSections({
-				catalog,
-				filter: searchSnapshot.filter,
-				providerSections,
-				query: searchSnapshot.query,
+			providerView.runs.flatMap((run): WorkbenchSearchProviderStatus[] => {
+				const provider = providerView.providersById.get(run.providerId);
+				return run.phase === 'ready' || provider === undefined
+					? []
+					: [{ id: run.providerId, label: provider.label, phase: run.phase }];
 			}),
-		[catalog, providerSections, searchSnapshot],
-	);
-	const browsingSections = React.useMemo(
-		() => (state.kind === 'browsing' ? rankedBrowsingSections : []),
-		[rankedBrowsingSections, state.kind],
-	);
-	const browsingResults = React.useMemo(
-		() => browsingSections.flatMap((section) => section.results),
-		[browsingSections],
+		[providerView],
 	);
 	const pickerAction =
 		state.kind === 'picking-argument'
-			? (rankedBrowsingSections
-					.flatMap((section) => section.results)
-					.find((result) => result.id === state.actionResultId) ?? null)
+			? (results.find((result) => result.id === state.actionResultId) ?? null)
 			: null;
 	const picker =
 		pickerAction?.invocation.kind === 'requires-input'
@@ -181,68 +191,57 @@ export function useWorkbenchSearchSurface({
 		picker,
 		state.kind === 'picking-argument' ? `${state.sessionId}:${state.actionResultId}` : null,
 	);
-	const pickerOptions = React.useMemo(
-		() =>
-			state.kind === 'picking-argument' && pickerChoices?.kind === 'options'
-				? filterWorkbenchSearchArgumentOptions(pickerChoices.options, state.query)
-				: [],
-		[pickerChoices, state],
-	);
-	/** A picker still reading, or with nothing to choose, says so in one disabled row. */
+	const pickerOptions = pickerChoices?.kind === 'options' ? pickerChoices.options : null;
 	const pickerStatus = pickerChoices?.kind === 'status' ? pickerChoices.label : null;
-	const optionIds = pickerOptions.map((option) => `argument:${option.id}`);
-	const pickerIds = pickerStatus === null ? optionIds : [PICKER_STATUS_ID];
-	const resultIds =
-		state.kind === 'browsing' ? browsingResults.map((result) => result.id) : pickerIds;
-	const enabledResultIds =
-		state.kind === 'browsing'
-			? browsingResults.filter(isWorkbenchSearchResultEnabled).map((result) => result.id)
-			: optionIds;
-	const highlightedResultId = resolveWorkbenchSearchHighlight(
-		state.highlightedResultId,
-		resultIds,
-		enabledResultIds,
+	const pickerQuery = state.kind === 'picking-argument' ? state.query : null;
+	const { choices, rows } = React.useMemo(
+		() =>
+			pickerQuery === null
+				? workbenchSearchRows({
+						entries: listing.entries,
+						intl,
+						providers: providerStatuses,
+						query,
+					})
+				: workbenchSearchOptionRows({
+						intl,
+						options: pickerOptions,
+						query: pickerQuery,
+						status: pickerStatus,
+					}),
+		[intl, listing, pickerOptions, pickerQuery, pickerStatus, providerStatuses, query],
 	);
-	const listId = `workbench-search-results-${state.sessionId}`;
-	const invokeBrowsingResult = useMemoizedFn((result: WorkbenchSearchResult) => {
-		if (!isWorkbenchSearchResultEnabled(result)) {
-			const disabledReason = workbenchSearchDisabledReason(intl, result);
-			setLiveMessage(
-				disabledReason === undefined ? result.label : `${result.label}. ${disabledReason}`,
-			);
-			return;
-		}
+	const activeId = React.useMemo(
+		() => activeRowId(rows, state.highlightedResultId),
+		[rows, state.highlightedResultId],
+	);
+	const listId = `workbench-search-results-${String(state.sessionId)}`;
+
+	const runResult = useMemoizedFn((result: WorkbenchSearchResult): void => {
+		if (result.availability.kind !== 'enabled') return;
 		if (result.invocation.kind === 'requires-input') {
-			if (result.invocation.picker === undefined) {
-				return;
+			if (result.invocation.picker !== undefined) {
+				update({ actionResultId: result.id, type: 'start-argument-picker' });
 			}
-			update({ actionResultId: result.id, type: 'start-argument-picker' });
 			return;
 		}
+		const { prepared } = result.invocation;
+		onChosen(result.id);
 		update({ type: 'close' });
-		const prepared = result.invocation.prepared;
 		reportActionOutcome(
 			'command-surface',
 			() => runtime.executePrepared(prepared),
 			workbenchActionNotAppliedDescriptor(prepared.actionId),
 		);
 	});
-	const invokePickerOption = useMemoizedFn((optionId: string) => {
-		if (
-			pickerAction?.invocation.kind !== 'requires-input' ||
-			pickerAction.invocation.picker === undefined
-		) {
-			return;
-		}
-		const option = pickerOptions.find((candidate) => candidate.id === optionId);
-		if (option === undefined) {
-			return;
-		}
-		const prepared = runtime.prepareInvocation(pickerAction.invocation.unbound, option.input);
+	const runOption = useMemoizedFn((input: unknown): void => {
+		if (pickerAction?.invocation.kind !== 'requires-input') return;
+		const prepared = runtime.prepareInvocation(pickerAction.invocation.unbound, input);
 		if (prepared === null) {
 			setLiveMessage(intl.formatMessage(workbenchMessages.searchActionsNeedContext));
 			return;
 		}
+		onChosen(pickerAction.id);
 		update({ type: 'close' });
 		reportActionOutcome(
 			'command-surface',
@@ -250,308 +249,223 @@ export function useWorkbenchSearchSurface({
 			workbenchActionNotAppliedDescriptor(prepared.invocation.actionId),
 		);
 	});
-	const sections = React.useMemo<readonly WorkbenchSearchSectionView[]>(() => {
-		if (state.kind === 'picking-argument') {
-			const statusRow = (label: string): WorkbenchSearchRowView => ({
-				disabled: true,
-				elementId: `workbench-search-option-${state.sessionId}-${PICKER_STATUS_ID}`,
-				icon: 'layout',
-				id: PICKER_STATUS_ID,
-				label,
-				onInvoke: () => setLiveMessage(label),
-				onPointerDown: (event) => event.preventDefault(),
-				onPointerMove: () => undefined,
-				selected: false,
-				showsPicker: false,
-			});
-			return picker === null
-				? []
-				: [
-						{
-							id: 'arguments',
-							label: intl.formatMessage(workbenchMessages.searchArgumentOptions),
-							labelId: `workbench-search-group-${state.sessionId}-arguments`,
-							rows: [
-								...(pickerStatus === null ? [] : [statusRow(pickerStatus)]),
-								...pickerOptions.map((option): WorkbenchSearchRowView => {
-									const id = `argument:${option.id}`;
-									const selected = highlightedResultId === id;
-									return {
-										...(option.description === undefined
-											? {}
-											: { description: option.description }),
-										disabled: false,
-										elementId: `workbench-search-option-${state.sessionId}-${id}`,
-										...(selected
-											? {
-													elementRef: (element: HTMLDivElement | null) => {
-														highlightedElement.current = element;
-													},
-												}
-											: {}),
-										icon: 'layout',
-										id,
-										label: option.label,
-										onInvoke: () => invokePickerOption(option.id),
-										onPointerDown: (event) => event.preventDefault(),
-										onPointerMove: () => update({ resultId: id, type: 'highlight' }),
-										selected,
-										showsPicker: false,
-									};
-								}),
-							],
-						},
-					];
-		}
-		return browsingSections.map((section) => ({
-			id: section.id,
-			label: section.label,
-			labelId: `workbench-search-group-${state.sessionId}-${section.id}`,
-			rows: section.results.map((result) => {
-				const selected = highlightedResultId === result.id;
-				const disabledReason = workbenchSearchDisabledReason(intl, result);
-				return {
-					...(result.description === undefined ? {} : { description: result.description }),
-					disabled: !isWorkbenchSearchResultEnabled(result),
-					...(disabledReason === undefined ? {} : { disabledReason }),
-					elementId: `workbench-search-option-${state.sessionId}-${result.id}`,
-					...(selected
-						? {
-								elementRef: (element: HTMLDivElement | null) => {
-									highlightedElement.current = element;
-								},
-							}
-						: {}),
-					icon: result.icon,
-					id: result.id,
-					label: result.label,
-					onInvoke: () => invokeBrowsingResult(result),
-					onPointerDown: (event) => event.preventDefault(),
-					onPointerMove: () => update({ resultId: result.id, type: 'highlight' }),
-					selected,
-					...(result.shortcut === undefined ? {} : { shortcut: result.shortcut }),
-					showsPicker:
-						result.invocation.kind === 'requires-input' && result.invocation.picker !== undefined,
-				};
-			}),
-		}));
-	}, [
-		browsingSections,
-		highlightedResultId,
-		intl,
-		invokeBrowsingResult,
-		invokePickerOption,
-		picker,
-		pickerOptions,
-		pickerStatus,
-		state,
-		update,
-	]);
-	const rows = sections.flatMap((section) => section.rows);
-	const providerStatuses =
-		state.kind === 'browsing'
-			? providerView.runs.flatMap<WorkbenchSearchProviderStatusView>((run) => {
-					if (run.phase === 'ready') {
-						return [];
-					}
-					const provider = providerView.providersById.get(run.providerId);
-					if (provider === undefined) {
-						return [];
-					}
-					return [
-						run.phase === 'loading'
-							? {
-									id: run.providerId,
-									message: intl.formatMessage(workbenchMessages.searchProviderLoading, {
-										provider: provider.label,
-									}),
-									phase: 'loading',
-								}
-							: {
-									id: run.providerId,
-									message: intl.formatMessage(workbenchMessages.searchProviderFailed, {
-										provider: provider.label,
-									}),
-									onRetry: () => providerView.retry(run.providerId),
-									phase: 'failed',
-								},
-					];
-				})
-			: [];
-
-	// The list reports its own scrolling; only a scroll the state changed on its own, a reset for new
-	// results or the browsing scroll restored on Back, is written back. Writing a reported value again
-	// would cancel a wheel scroll still under way.
-	React.useLayoutEffect(() => {
-		const results = resultsElement.current;
-		if (results === null || state.scrollTop === reportedScrollTop.current) {
-			return;
-		}
-		reportedScrollTop.current = state.scrollTop;
-		results.scrollTop = state.scrollTop;
-	}, [state.scrollTop]);
-
-	// Up and Down keep the highlight fully inside the list, which alone scrolls. A pointer highlight
-	// and the wheel never move the list to it.
-	React.useLayoutEffect(() => {
-		const results = resultsElement.current;
-		const highlighted = highlightedElement.current;
-		if (revealRequest === 0 || results === null || highlighted === null) {
-			return;
-		}
-		revealInScrollOwner(results, highlighted);
-	}, [revealRequest]);
-
-	const filtersById = {
-		actions: intl.formatMessage(workbenchMessages.searchFilterActions),
-		agents: intl.formatMessage(workbenchMessages.searchFilterAgents),
-		all: intl.formatMessage(workbenchMessages.searchFilterAll),
-		settings: intl.formatMessage(workbenchMessages.searchFilterSettings),
-	};
-	const filterIds = offeredFilters;
-	const filters = filterIds.map((filter, index) => ({
-		id: filter,
-		label: filtersById[filter],
-		onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => {
-			let nextIndex: number | null = null;
-			switch (event.key) {
-				case 'ArrowLeft':
-					nextIndex = (index - 1 + filterIds.length) % filterIds.length;
-					break;
-				case 'ArrowRight':
-					nextIndex = (index + 1) % filterIds.length;
-					break;
-				case 'Home':
-					nextIndex = 0;
-					break;
-				case 'End':
-					nextIndex = filterIds.length - 1;
-					break;
-			}
-			if (nextIndex === null) {
+	const accept = useMemoizedFn((rowId: string): void => {
+		const choice = choices.get(rowId);
+		if (choice === undefined) return;
+		switch (choice.kind) {
+			case 'filter':
+				update({ filter: choice.filter, type: 'filter-changed' });
 				return;
-			}
-			event.preventDefault();
-			const nextFilter = filterIds[nextIndex];
-			if (nextFilter === undefined) {
+			case 'option':
+				runOption(choice.option.input);
 				return;
-			}
-			update({ filter: nextFilter, type: 'filter-changed' });
-			const tabs =
-				event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-			tabs?.[nextIndex]?.focus();
-		},
-		onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => event.preventDefault(),
-		onSelect: () => update({ filter, type: 'filter-changed' }),
-		selected: state.kind === 'browsing' && state.filter === filter,
+			case 'result':
+				runResult(choice.result);
+				return;
+			case 'retry':
+				providerView.retry(choice.providerId);
+				return;
+		}
+	});
+	const highlight = useMemoizedFn((rowId: string): void => {
+		update({ resultId: rowId, type: 'highlight' });
+	});
+	const move = useMemoizedFn((moved: WorkbenchQuickPickMove): string | null => {
+		const next = movedQuickPickItem(rows, activeId, moved, MOVE_MODE);
+		if (next !== null && next !== activeId) highlight(next);
+		return next;
+	});
+	const onListKey = useQuickPickKeys({ activate: highlight, move, platform, viewport });
+	const [port] = React.useState<WorkbenchQuickPickListPort>(() => ({
+		accept: (rowId) => accept(rowId),
+		// Search keeps nothing open behind an Action it runs.
+		acceptInBackground: () => undefined,
+		activate: (rowId) => highlight(rowId),
+		pressButton: () => undefined,
+		toggle: () => undefined,
 	}));
-	const filter = state.kind === 'browsing' ? state.filter : state.parent.filter;
-	const emptyMessages = {
-		actions: intl.formatMessage(workbenchMessages.searchEmptyActions),
-		agents: intl.formatMessage(workbenchMessages.searchEmptyAgents),
-		all: intl.formatMessage(workbenchMessages.searchEmptyAll),
-		settings: intl.formatMessage(workbenchMessages.searchEmptySettings),
-	};
-	const placeholders = {
-		actions: intl.formatMessage(workbenchMessages.searchInputActions),
-		agents: intl.formatMessage(workbenchMessages.searchInputAgents),
-		all: intl.formatMessage(workbenchMessages.searchInputAll),
-		settings: intl.formatMessage(workbenchMessages.searchInputSettings),
-	};
 
-	return {
-		activeDescendant:
-			highlightedResultId === null
-				? undefined
-				: rows.find((row) => row.id === highlightedResultId)?.elementId,
-		dialogDescription: intl.formatMessage(workbenchMessages.searchDialogDescription),
-		dialogTitle: intl.formatMessage(workbenchMessages.searchDialogTitle),
-		emptyMessage: emptyMessages[filter],
-		filters,
-		filtersLabel: intl.formatMessage(workbenchMessages.searchFiltersLabel),
-		footerBackOrClose: intl.formatMessage(
-			state.kind === 'picking-argument'
-				? workbenchMessages.searchFooterBack
-				: workbenchMessages.searchFooterClose,
-		),
-		footerRun: intl.formatMessage(workbenchMessages.searchFooterRun),
-		footerSelect: intl.formatMessage(workbenchMessages.searchFooterSelect),
-		inputElementRef: inputElement,
-		isPickingArgument: state.kind === 'picking-argument',
-		listId,
-		liveMessage,
-		onInputChange: (event) => {
-			setLiveMessage('');
-			update({ query: event.currentTarget.value, type: 'query-changed' });
-		},
-		onInputKeyDown: (event) => {
-			if (event.nativeEvent.isComposing) {
-				return;
-			}
-			if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-				event.preventDefault();
-				if (highlightedResultId !== null) {
-					update({ resultId: highlightedResultId, type: 'highlight' });
-				}
-				update({
-					direction: event.key === 'ArrowDown' ? 1 : -1,
-					resultIds,
-					type: 'move',
-				});
-				setRevealRequest((request) => request + 1);
-				return;
-			}
-			if (event.key === 'Enter') {
-				event.preventDefault();
-				rows.find((row) => row.id === highlightedResultId)?.onInvoke();
-				return;
-			}
-			if (event.key === 'Escape') {
+	const stripShown = state.kind === 'browsing' && offered.length > 1;
+	const cycleFilter = (step: 1 | -1): void => {
+		const index = offered.indexOf(filter);
+		const next = offered[(index + step + offered.length) % offered.length];
+		if (next !== undefined) update({ filter: next, type: 'filter-changed' });
+	};
+	const onKeyDown = useMemoizedFn((event: React.KeyboardEvent<HTMLInputElement>): void => {
+		if (event.nativeEvent.isComposing) return;
+		const entry = entryFilterOf(event.nativeEvent);
+		if (entry !== null && offered.includes(entry)) {
+			event.preventDefault();
+			update({ filter: entry, type: 'open' });
+			return;
+		}
+		switch (event.key) {
+			case 'Escape':
 				event.preventDefault();
 				event.stopPropagation();
 				update({ type: state.kind === 'picking-argument' ? 'back' : 'close' });
-			}
+				return;
+			case 'Enter':
+				event.preventDefault();
+				if (activeId !== null) accept(activeId);
+				return;
+			case 'Tab':
+				// The keys stay in the field, where Tab changes the filter rather than the focus.
+				event.preventDefault();
+				if (stripShown) cycleFilter(event.shiftKey ? -1 : 1);
+				return;
+			default:
+				if (onListKey(event)) event.preventDefault();
+		}
+	});
+
+	// New text or another filter shows its list from the top; Back shows the browsing list where its
+	// highlight is, which the list reveals by itself.
+	const listKey = `${state.kind}\u0000${filter}\u0000${state.query}`;
+	const shownList = React.useRef({ key: listKey, kind: state.kind });
+	React.useLayoutEffect(() => {
+		const shown = shownList.current;
+		shownList.current = { key: listKey, kind: state.kind };
+		if (shown.key === listKey) return;
+		if (shown.kind === 'picking-argument' && state.kind === 'browsing') return;
+		viewport.scrollToEdge('start');
+	}, [listKey, state.kind, viewport]);
+
+	const activeChoice = activeId === null ? undefined : choices.get(activeId);
+	const searching = listing.total !== null && pending;
+	return {
+		activeId,
+		busy: state.kind === 'browsing' && pending,
+		busyLabel: intl.formatMessage(workbenchMessages.searchSearching),
+		count: resultCount(intl, state, listing.total, searching, rows),
+		description: intl.formatMessage(workbenchMessages.searchDialogDescription),
+		empty:
+			state.kind === 'browsing'
+				? intl.formatMessage(EMPTY_MESSAGES[filter])
+				: intl.formatMessage(workbenchMessages.quickInputNoMatches),
+		filters: stripShown
+			? offered.map((each) => ({
+					count: each === 'all' ? null : (listing.counts?.get(each) ?? null),
+					filter: each,
+					label: intl.formatMessage(FILTER_LABELS[each]),
+					selected: each === filter,
+				}))
+			: null,
+		filtersLabel: intl.formatMessage(workbenchMessages.searchFiltersLabel),
+		fixedHeight: state.kind === 'browsing',
+		hints: footerHints(intl, activeChoice, stripShown, state.kind === 'picking-argument'),
+		input: {
+			'aria-activedescendant': activeId === null ? undefined : `${listId}-${activeId}`,
+			'aria-autocomplete': 'list',
+			'aria-controls': listId,
+			'aria-expanded': true,
+			'aria-label': intl.formatMessage(workbenchMessages.searchDialogTitle),
+			onChange: (event) => {
+				setLiveMessage('');
+				update({ query: event.currentTarget.value, type: 'query-changed' });
+			},
+			onKeyDown,
+			placeholder:
+				state.kind === 'picking-argument' && picker !== null
+					? picker.placeholder
+					: intl.formatMessage(PLACEHOLDERS[filter]),
+			role: 'combobox',
+			type: 'text',
+			value: state.query,
 		},
+		label: intl.formatMessage(workbenchMessages.searchDialogTitle),
+		listId,
+		listLabel: intl.formatMessage(workbenchMessages.searchResultsLabel),
+		liveMessage,
+		onFilter: (next) => update({ filter: next, type: 'filter-changed' }),
 		onOpenChange: (open) => {
-			if (!open) {
-				update({ type: 'close' });
-			}
+			if (!open) update({ type: 'close' });
 		},
-		onPickerBack: (event) => {
-			event.preventDefault();
-			update({ type: 'back' });
-			queueMicrotask(() => inputElement.current?.focus());
-		},
-		onResultsScroll: (event) => {
-			reportedScrollTop.current = event.currentTarget.scrollTop;
-			update({ scrollTop: event.currentTarget.scrollTop, type: 'scroll-changed' });
-		},
-		pickerBackLabel: intl.formatMessage(workbenchMessages.searchFooterBack),
-		pickerPrompt: picker?.prompt ?? null,
-		placeholder:
+		onPickerBack: () => update({ type: 'back' }),
+		picker:
 			state.kind === 'picking-argument' && picker !== null
-				? picker.placeholder
-				: placeholders[filter],
-		providerStatuses,
-		query: state.query,
-		retryLabel: intl.formatMessage(workbenchMessages.searchProviderRetry),
-		resultCountAnnouncement: intl.formatMessage(workbenchMessages.searchResultsCount, {
-			count: rows.length,
-		}),
-		resultsElementRef: resultsElement,
-		resultsLabel: intl.formatMessage(workbenchMessages.searchResultsLabel),
-		sections,
-		showEmpty: sections.length === 0 && providerStatuses.length === 0,
-		showsFilters: state.kind !== 'picking-argument' && filters.length > 1,
+				? {
+						backLabel: intl.formatMessage(workbenchMessages.searchFooterBack),
+						prompt: picker.prompt,
+					}
+				: null,
+		port,
+		rows,
+		viewport,
 	};
 }
 
-/** A grey row says why only when its Action names a reason. */
-function workbenchSearchDisabledReason(
+/** The item the highlight names while it can take it, or else the first that can. */
+function activeRowId(
+	rows: readonly WorkbenchQuickPickRow[],
+	highlighted: string | null,
+): string | null {
+	let first: string | null = null;
+	for (const row of rows) {
+		if (row.kind !== 'item' || row.disabled === true) continue;
+		if (row.id === highlighted) return row.id;
+		first ??= row.id;
+	}
+	return first;
+}
+
+/** How many results the text found, as the field's end says it; null before anything is typed. */
+function resultCount(
 	intl: IntlShape,
-	result: WorkbenchSearchResult,
-): string | undefined {
-	return result.availability.kind === 'disabled' && result.availability.reason !== undefined
-		? formatWorkbenchActionMessage(intl, result.availability.reason)
-		: undefined;
+	state: Exclude<WorkbenchSearchState, { readonly kind: 'closed' }>,
+	total: number | null,
+	searching: boolean,
+	rows: readonly WorkbenchQuickPickRow[],
+): string | null {
+	if (state.kind === 'picking-argument') {
+		if (state.query.trim().length === 0) return null;
+		const options = rows.filter((row) => row.kind === 'item').length;
+		return intl.formatMessage(workbenchMessages.searchResultsCount, { count: options });
+	}
+	if (total === null) return null;
+	return searching
+		? intl.formatMessage(workbenchMessages.searchSearching)
+		: intl.formatMessage(workbenchMessages.searchResultsCount, { count: total });
+}
+
+/** The keys Search answers to now; Enter says what it does to the selected row. */
+function footerHints(
+	intl: IntlShape,
+	choice: WorkbenchSearchChoice | undefined,
+	filters: boolean,
+	picking: boolean,
+): readonly SearchFooterHint[] {
+	const hint = (keys: readonly string[], label: MessageOf): SearchFooterHint => ({
+		keys,
+		label: intl.formatMessage(label),
+	});
+	const verb = choice === undefined ? null : enterVerb(choice);
+	return [
+		hint(['↑', '↓'], workbenchMessages.searchFooterSelect),
+		...(verb === null ? [] : [hint(['Enter'], verb)]),
+		...(filters ? [hint(['Tab'], workbenchMessages.searchFooterFilter)] : []),
+		hint(
+			['Esc'],
+			picking ? workbenchMessages.searchFooterBack : workbenchMessages.searchFooterClose,
+		),
+	];
+}
+
+type MessageOf = (typeof workbenchMessages)[keyof typeof workbenchMessages];
+
+function enterVerb(choice: WorkbenchSearchChoice): MessageOf {
+	switch (choice.kind) {
+		case 'filter':
+			return choice.filter === 'all'
+				? workbenchMessages.searchFooterSearchAll
+				: workbenchMessages.searchFooterShowAll;
+		case 'option':
+			return workbenchMessages.searchFooterConfirm;
+		case 'result':
+			return choice.result.kind === 'settings'
+				? workbenchMessages.searchFooterOpenSetting
+				: workbenchMessages.searchFooterRun;
+		case 'retry':
+			return workbenchMessages.searchProviderRetry;
+	}
 }

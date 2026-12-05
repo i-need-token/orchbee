@@ -5,8 +5,8 @@ import type {
 	ActionScope,
 } from '@orchbee/actions';
 import { workbenchMessages, type IntlShape, type MessageDescriptor } from '@orchbee/i18n';
-import type { ProductIconName } from '@orchbee/ui/components';
 
+import { alternateIntl } from '../../../../search-match';
 import { WORKBENCH_ACTION_IDS } from '../../../actions/workbench-action-ids';
 import type {
 	WorkbenchSearchArgumentPicker,
@@ -17,98 +17,160 @@ import type {
 interface ProjectWorkbenchSearchCatalogOptions {
 	/** Pickers the composition supplies for Actions whose choices only it can read. */
 	readonly argumentPickerForAction: (actionId: string) => WorkbenchSearchArgumentPicker | undefined;
+	/** The scope in focus, whose copy is listed of an Action several scopes register; null for none. */
+	readonly focusScopeId: string | null;
 	readonly intl: IntlShape;
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 }
 
+/** What Search offers before anything is typed, in this order, to someone new to the window. */
+const SUGGESTED_ACTION_IDS: readonly string[] = [
+	WORKBENCH_ACTION_IDS.openAgentStart,
+	WORKBENCH_ACTION_IDS.createWorkspace,
+	WORKBENCH_ACTION_IDS.goToFile,
+	WORKBENCH_ACTION_IDS.openSettings,
+	WORKBENCH_ACTION_IDS.openShortcuts,
+];
+
+/** The order of the categories an unsearched list of Actions groups them by. */
+const CATEGORY_ORDER: readonly string[] = ['navigation', 'terminal', 'tabs', 'panels', 'view'];
+
 export function projectWorkbenchSearchCatalog({
 	argumentPickerForAction,
+	focusScopeId,
 	intl,
 	runtime,
 	scope,
 	shortcutLabelForAction,
 }: ProjectWorkbenchSearchCatalogOptions): WorkbenchSearchCatalog {
-	const discovery = runtime.discover(
-		{ scope, source: 'command-surface' },
-		{
-			includeDescendants: true,
-			inputByActionId: {
-				[WORKBENCH_ACTION_IDS.openSearch]: { filter: 'all' },
+	const discovery = oneCopyEach(
+		runtime.discover(
+			{ scope, source: 'command-surface' },
+			{
+				includeDescendants: true,
+				inputByActionId: {
+					[WORKBENCH_ACTION_IDS.openSearch]: { filter: 'all' },
+				},
 			},
-		},
+		),
+		focusScopeId,
 	);
-	const actionResults = discovery.map((result) =>
-		projectActionResult(result, intl, shortcutLabelForAction, argumentPickerForAction),
+	const alternate = alternateIntl(intl);
+	const actionResults = discovery.flatMap((result, order) =>
+		projectActionResult(
+			result,
+			order,
+			intl,
+			alternate,
+			shortcutLabelForAction,
+			argumentPickerForAction,
+		),
 	);
 	const settingsResults = actionResults
 		.filter((result) => result.actionId === WORKBENCH_ACTION_IDS.openSettings)
 		.map((result) => ({
 			...result,
+			description: undefined,
 			groupId: 'settings',
 			groupLabel: intl.formatMessage(workbenchMessages.searchGroupSettings),
-			groupOrder: 70,
+			groupOrder: 0,
 			icon: 'settings' as const,
 			id: `settings:${result.id}`,
-			providerId: 'settings' as const,
-			recommended: true,
+			kind: 'settings' as const,
+			providerId: 'settings',
+			suggestion: undefined,
 		}));
 
-	return {
-		actionResults,
-		recommendedGroupLabel: intl.formatMessage(workbenchMessages.searchGroupRecommendedActions),
-		settingsResults,
-	};
+	return { actionResults, settingsResults };
 }
 
+/**
+ * An Action several scopes register, as every mounted terminal registers its own, is listed once: the
+ * copy in the scope in focus, so it acts where the person was, or else the first found.
+ */
+function oneCopyEach(
+	discovery: readonly ActionDiscoveryResult[],
+	focusScopeId: string | null,
+): readonly ActionDiscoveryResult[] {
+	const kept = new Map<string, ActionDiscoveryResult>();
+	for (const result of discovery) {
+		const held = kept.get(result.descriptor.id);
+		if (
+			held === undefined ||
+			(!inFocus(held.scope, focusScopeId) && inFocus(result.scope, focusScopeId))
+		) {
+			kept.set(result.descriptor.id, result);
+		}
+	}
+	return discovery.filter((result) => kept.get(result.descriptor.id) === result);
+}
+
+function inFocus(scope: ActionScope, focusScopeId: string | null): boolean {
+	for (let each: ActionScope | null = scope; each !== null; each = each.parent) {
+		if (each.id === focusScopeId) return true;
+	}
+	return false;
+}
+
+/**
+ * An Action as one result: its name in both languages, its keywords in both as aliases, and its
+ * category after the name. One that needs a choice Search cannot offer is no result: it could never
+ * run from here.
+ */
 function projectActionResult(
 	result: ActionDiscoveryResult,
+	order: number,
 	intl: IntlShape,
+	alternate: IntlShape,
 	shortcutLabelForAction: (actionId: string) => string | undefined,
 	argumentPickerForAction: (actionId: string) => WorkbenchSearchArgumentPicker | undefined,
-): WorkbenchSearchResult {
+): readonly WorkbenchSearchResult[] {
+	const { descriptor } = result;
 	const picker =
-		result.kind === 'requires-input' ? argumentPickerForAction(result.descriptor.id) : undefined;
+		result.kind === 'requires-input' ? argumentPickerForAction(descriptor.id) : undefined;
+	if (result.kind === 'requires-input' && picker === undefined) return [];
 	const invocation =
 		result.kind === 'ready'
-			? {
-					kind: 'ready' as const,
-					prepared: result.invocation,
-				}
+			? { kind: 'ready' as const, prepared: result.invocation }
 			: {
 					kind: 'requires-input' as const,
 					...(picker === undefined ? {} : { picker }),
 					unbound: result.invocation,
 				};
-	const categoryId = result.descriptor.category.id;
-
-	return {
-		actionId: result.descriptor.id,
-		availability: result.availability,
-		canonicalLabel:
-			result.descriptor.title.defaultMessage ??
-			formatWorkbenchActionMessage(intl, result.descriptor.title),
-		...(result.descriptor.description === undefined
-			? {}
-			: { description: formatWorkbenchActionMessage(intl, result.descriptor.description) }),
-		groupId: categoryId,
-		groupLabel: formatWorkbenchActionMessage(intl, result.descriptor.category.title),
-		groupOrder: actionCategoryOrder(categoryId),
-		icon: actionCategoryIcon(categoryId),
-		id: `action:${result.scope.id}:${result.descriptor.id}`,
-		invocation,
-		keywords: (result.descriptor.keywords ?? []).map((keyword) =>
-			formatWorkbenchActionMessage(intl, keyword),
-		),
-		label: formatWorkbenchActionMessage(intl, result.descriptor.title),
-		providerId: 'actions',
-		recommended: isRecommendedAction(result.descriptor.id),
-		...(shortcutLabelForAction(result.descriptor.id) === undefined
-			? {}
-			: { shortcut: shortcutLabelForAction(result.descriptor.id) }),
-		...(result.kind === 'requires-input' && picker === undefined ? { surfaceDisabled: true } : {}),
-	};
+	const categoryId = descriptor.category.id;
+	const category = formatWorkbenchActionMessage(intl, descriptor.category.title);
+	const label = formatWorkbenchActionMessage(intl, descriptor.title);
+	const alternateLabel = formatWorkbenchActionMessage(alternate, descriptor.title);
+	const keywords = descriptor.keywords ?? [];
+	const shortcut = shortcutLabelForAction(descriptor.id);
+	const categoryPlace = CATEGORY_ORDER.indexOf(categoryId);
+	const suggestion = SUGGESTED_ACTION_IDS.indexOf(descriptor.id);
+	return [
+		{
+			actionId: descriptor.id,
+			aliases: [
+				...keywords.map((keyword) => formatWorkbenchActionMessage(intl, keyword)),
+				...keywords.map((keyword) => formatWorkbenchActionMessage(alternate, keyword)),
+			],
+			...(alternateLabel === label ? {} : { alternateLabel }),
+			availability: result.availability,
+			description: category,
+			groupId: categoryId,
+			groupLabel: category,
+			groupOrder: categoryPlace < 0 ? CATEGORY_ORDER.length : categoryPlace,
+			icon: 'action',
+			id: `action:${descriptor.id}`,
+			invocation,
+			kind: 'actions',
+			label,
+			order,
+			providerId: 'actions',
+			...(shortcut === undefined ? {} : { shortcut }),
+			...(suggestion < 0 ? {} : { suggestion }),
+		},
+	];
 }
 
 export function formatWorkbenchActionMessage(
@@ -121,45 +183,4 @@ export function formatWorkbenchActionMessage(
 		...(message.id === undefined ? {} : { id: message.id }),
 	};
 	return intl.formatMessage(descriptor, message.values);
-}
-
-function actionCategoryOrder(categoryId: string): number {
-	switch (categoryId) {
-		case 'navigation':
-			return 20;
-		case 'terminal':
-			return 30;
-		case 'tabs':
-			return 40;
-		case 'panels':
-			return 50;
-		case 'view':
-			return 60;
-		default:
-			return 100;
-	}
-}
-
-function actionCategoryIcon(categoryId: string): ProductIconName {
-	switch (categoryId) {
-		case 'navigation':
-			return 'search';
-		case 'terminal':
-			return 'terminal';
-		case 'tabs':
-			return 'tabs';
-		case 'panels':
-			return 'panels';
-		case 'view':
-			return 'layout';
-		default:
-			return 'action';
-	}
-}
-
-function isRecommendedAction(actionId: string): boolean {
-	return (
-		actionId === WORKBENCH_ACTION_IDS.createTerminal ||
-		actionId === WORKBENCH_ACTION_IDS.toggleSidebar
-	);
 }

@@ -12,9 +12,9 @@ const browsingState: Exclude<WorkbenchSearchState, { readonly kind: 'closed' }> 
 	highlightedResultId: null,
 	kind: 'browsing',
 	nextSessionId: 2,
+	prefixFrom: null,
 	query: '',
 	queryRevision: 0,
-	scrollTop: 0,
 	sessionId: 1,
 };
 
@@ -28,8 +28,8 @@ describe('useWorkbenchSearchProviders', () => {
 			filters: ['all'],
 			getDefaultSections,
 			id: 'remote',
+			kind: 'agents',
 			label: 'Remote',
-			priority: 20,
 			resultLimit: 5,
 			search,
 		};

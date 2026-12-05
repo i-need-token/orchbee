@@ -46,6 +46,7 @@ describe('useWorkbenchSearchCatalog', () => {
 			() =>
 				useWorkbenchSearchCatalog({
 					argumentPickerForAction: () => undefined,
+					focusScopeId: null,
 					intl: useOrchbeeIntl(),
 					runtime,
 					scope,
@@ -67,6 +68,7 @@ describe('useWorkbenchSearchCatalog', () => {
 				const intl = useOrchbeeIntl();
 				return useWorkbenchSearchCatalog({
 					argumentPickerForAction: () => undefined,
+					focusScopeId: null,
 					intl,
 					runtime,
 					scope,

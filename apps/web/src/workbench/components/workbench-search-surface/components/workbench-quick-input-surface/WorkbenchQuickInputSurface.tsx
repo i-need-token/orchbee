@@ -1,24 +1,26 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { type IntlShape, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
-import { Button, Dialog, DialogContent, ProductIcon, ViewProgress } from '@orchbee/ui/components';
+import { Button } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import {
 	useWorkbenchKeyboardScope,
 	type WorkbenchKeyboardScope,
 } from '../../../../../workbench-keyboard-scopes';
+import { useQuickPickKeys } from '../../hooks/useQuickPickKeys';
+import type { WorkbenchQuickPickListPort } from '../../model/workbench-quick-pick-list-port';
 import type {
 	WorkbenchQuickInputSession,
 	WorkbenchQuickInputSessions,
 } from '../../model/WorkbenchQuickInputSessions';
 import { WorkbenchQuickPickViewport } from '../../model/WorkbenchQuickPickViewport';
+import { keepFocus } from '../../utils/keepFocus';
+import { QuickPickButton } from '../quick-pick-button/QuickPickButton';
+import { QuickPickList } from '../quick-pick-list/QuickPickList';
+import { SearchBox } from '../search-box/SearchBox';
 import { SearchFooter, type SearchFooterHint } from '../search-footer/SearchFooter';
-import { QuickPickButton } from './components/quick-pick-button/QuickPickButton';
-import { QuickPickList } from './components/quick-pick-list/QuickPickList';
-import { useQuickPickKeys } from './hooks/useQuickPickKeys';
 import { useWorkbenchQuickInputFocusReturn } from './hooks/useWorkbenchQuickInputFocusReturn';
-import { keepFocus } from './utils/keepFocus';
 import styles from './WorkbenchQuickInputSurface.module.css';
 
 /** An open picker is the narrowest keyboard scope, so its own bindings win while it has focus. */
@@ -112,7 +114,23 @@ function QuickInputSession({
 	React.useLayoutEffect(() => {
 		if (selectedId !== null) field?.select();
 	}, [field, selectedId]);
-	const onListKey = useQuickPickKeys({ platform, session, sessions, viewport });
+	const onListKey = useQuickPickKeys({
+		activate: (itemId) => sessions.activate(session.id, itemId),
+		move: (move) => sessions.moveActive(session.id, move),
+		platform,
+		viewport,
+	});
+	const [port] = React.useState<WorkbenchQuickPickListPort>(() => ({
+		accept: (itemId) => sessions.accept(session.id, itemId),
+		acceptInBackground: (itemId) => {
+			sessions.acceptInBackground(session.id, itemId);
+		},
+		activate: (itemId) => sessions.activate(session.id, itemId),
+		pressButton: (rowId, buttonId) => sessions.pressButton(session.id, rowId, buttonId),
+		toggle: (itemId) => {
+			sessions.toggle(session.id, itemId);
+		},
+	}));
 
 	const onOpenChange = useMemoizedFn(
 		(open: boolean, { reason }: { readonly reason: string }): void => {
@@ -141,7 +159,7 @@ function QuickInputSession({
 				if (!acceptsInBackground(event) || !sessions.acceptInBackground(session.id)) return;
 				break;
 			default:
-				if (!onListKey(event)) return;
+				if (session.kind !== 'pick' || !onListKey(event)) return;
 		}
 		event.preventDefault();
 	});
@@ -154,116 +172,105 @@ function QuickInputSession({
 	const inputHidden = session.kind === 'pick' && session.inputHidden;
 
 	return (
-		<Dialog onOpenChange={onOpenChange} open>
-			<DialogContent
-				aria-label={label}
-				className={styles['surface']}
-				data-slot='workbench-quick-input'
-				finalFocus={false}
-				ref={surfaceReference}
-				showCloseButton={false}
-			>
-				<div className={styles['scope']} ref={scopeReference}>
-					<div className={styles['inputRegion']} data-hidden={inputHidden ? '' : undefined}>
-						<ProductIcon name='search' />
-						<input
-							aria-activedescendant={activeId === null ? undefined : `${listId}-${activeId}`}
-							aria-controls={session.kind === 'pick' ? listId : undefined}
-							aria-expanded={session.kind === 'pick' ? true : undefined}
-							aria-invalid={validation?.severity === 'error' || undefined}
-							aria-label={label}
-							autoComplete='off'
-							autoFocus
-							className={styles['input']}
-							placeholder={session.frame.placeholder}
-							readOnly={inputHidden}
-							ref={setField}
-							role={session.kind === 'pick' ? 'combobox' : undefined}
-							spellCheck={false}
-							type={session.kind === 'input' && session.password ? 'password' : 'text'}
-							value={session.kind === 'input' ? session.value : session.filter}
-							onChange={onChange}
-							onKeyDown={onKeyDown}
-							onKeyUp={onKeyUp}
+		<SearchBox
+			busy={busy}
+			busyLabel={intl.formatMessage(workbenchMessages.quickInputBusy)}
+			fieldEnd={
+				<>
+					{fieldButtons.map((button) => (
+						<QuickPickButton
+							hoverIcon={button.hoverIcon}
+							icon={button.icon}
+							key={button.id}
+							label={button.label}
+							// The keys reach it, as VS Code's, where a row's leave them in the field.
+							reachable
+							onPress={() => sessions.pressFieldButton(session.id, button.id)}
 						/>
-						{fieldButtons.map((button) => (
-							<QuickPickButton
-								hoverIcon={button.hoverIcon}
-								icon={button.icon}
-								key={button.id}
-								label={button.label}
-								// The keys reach it, as VS Code's, where a row's leave them in the field.
-								reachable
-								onPress={() => sessions.pressFieldButton(session.id, button.id)}
-							/>
-						))}
-						{checked === null ? null : (
-							<span className={styles['count']} role='status'>
-								{intl.formatMessage(workbenchMessages.quickInputSelectedCount, {
-									count: checked.length,
-								})}
-							</span>
-						)}
-						{session.kind === 'pick' && session.okButton ? (
-							<Button
-								size='sm'
-								onClick={() => sessions.accept(session.id)}
-								onPointerDown={keepFocus}
-							>
-								{intl.formatMessage(workbenchMessages.quickInputOk)}
-							</Button>
-						) : null}
-						{session.kind === 'pick' && session.cancelButton ? (
-							<Button
-								size='sm'
-								variant='secondary'
-								onClick={() => sessions.cancel(session.id)}
-								onPointerDown={keepFocus}
-							>
-								{intl.formatMessage(workbenchMessages.quickInputCancel)}
-							</Button>
-						) : null}
-					</div>
-					{/* VS Code's busy quick input runs a progress line under its field. */}
-					<div className={styles['progress']}>
-						{busy ? (
-							<ViewProgress label={intl.formatMessage(workbenchMessages.quickInputBusy)} />
-						) : null}
-					</div>
-					{prompt === undefined && step === undefined ? null : (
-						<div aria-live='polite' className={styles['frameLine']}>
-							{prompt === undefined ? null : <span>{prompt}</span>}
-							{step === undefined ? null : (
-								<span>{intl.formatMessage(workbenchMessages.quickInputStep, step)}</span>
-							)}
-						</div>
+					))}
+					{checked === null ? null : (
+						<span className={styles['count']} role='status'>
+							{intl.formatMessage(workbenchMessages.quickInputSelectedCount, {
+								count: checked.length,
+							})}
+						</span>
 					)}
-					{validation === null ? null : (
-						<div
-							className={styles['message']}
-							data-severity={validation.severity}
-							role={validation.severity === 'error' ? 'alert' : 'status'}
+					{session.kind === 'pick' && session.okButton ? (
+						<Button size='sm' onClick={() => sessions.accept(session.id)} onPointerDown={keepFocus}>
+							{intl.formatMessage(workbenchMessages.quickInputOk)}
+						</Button>
+					) : null}
+					{session.kind === 'pick' && session.cancelButton ? (
+						<Button
+							size='sm'
+							variant='secondary'
+							onClick={() => sessions.cancel(session.id)}
+							onPointerDown={keepFocus}
 						>
-							{validation.message}
-						</div>
+							{intl.formatMessage(workbenchMessages.quickInputCancel)}
+						</Button>
+					) : null}
+				</>
+			}
+			fieldHidden={inputHidden}
+			input={{
+				'aria-activedescendant': activeId === null ? undefined : `${listId}-${activeId}`,
+				'aria-controls': session.kind === 'pick' ? listId : undefined,
+				'aria-expanded': session.kind === 'pick' ? true : undefined,
+				'aria-invalid': validation?.severity === 'error' || undefined,
+				'aria-label': label,
+				onChange,
+				onKeyDown,
+				onKeyUp,
+				placeholder: session.frame.placeholder,
+				ref: setField,
+				role: session.kind === 'pick' ? 'combobox' : undefined,
+				type: session.kind === 'input' && session.password ? 'password' : 'text',
+				value: session.kind === 'input' ? session.value : session.filter,
+			}}
+			label={label}
+			scopeReference={scopeReference}
+			slot='workbench-quick-input'
+			surfaceReference={surfaceReference}
+			onOpenChange={onOpenChange}
+		>
+			{prompt === undefined && step === undefined ? null : (
+				<div aria-live='polite' className={styles['frameLine']}>
+					{prompt === undefined ? null : <span>{prompt}</span>}
+					{step === undefined ? null : (
+						<span>{intl.formatMessage(workbenchMessages.quickInputStep, step)}</span>
 					)}
-					{session.kind === 'pick' ? (
-						<QuickPickList
-							busyLabel={intl.formatMessage(workbenchMessages.quickInputBusy)}
-							empty={empty}
-							id={listId}
-							label={label}
-							session={session}
-							sessions={sessions}
-							viewport={viewport}
-						/>
-					) : null}
-					{/* A field-less quick navigate answers to the keys held, not to these. */}
-					{session.kind === 'pick' && !inputHidden ? (
-						<SearchFooter hints={pickHints(intl, checked !== null)} />
-					) : null}
 				</div>
-			</DialogContent>
-		</Dialog>
+			)}
+			{validation === null ? null : (
+				<div
+					className={styles['message']}
+					data-severity={validation.severity}
+					role={validation.severity === 'error' ? 'alert' : 'status'}
+				>
+					{validation.message}
+				</div>
+			)}
+			{session.kind === 'pick' ? (
+				<QuickPickList
+					activeId={session.activeId}
+					busy={busy}
+					busyLabel={intl.formatMessage(workbenchMessages.quickInputBusy)}
+					checked={session.checked}
+					empty={empty}
+					fixedHeight={false}
+					followsPointer={session.followsPointer}
+					id={listId}
+					label={label}
+					port={port}
+					rows={session.rows}
+					viewport={viewport}
+				/>
+			) : null}
+			{/* A field-less quick navigate answers to the keys held, not to these. */}
+			{session.kind === 'pick' && !inputHidden ? (
+				<SearchFooter hints={pickHints(intl, checked !== null)} />
+			) : null}
+		</SearchBox>
 	);
 }

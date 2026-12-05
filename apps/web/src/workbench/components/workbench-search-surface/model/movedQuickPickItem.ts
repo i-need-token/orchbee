@@ -24,7 +24,14 @@ export interface WorkbenchQuickPickMoveMode {
 	readonly navigating: boolean;
 }
 
-type QuickPickRow = { readonly id: string; readonly kind: 'item' } | { readonly kind: 'separator' };
+type QuickPickRow =
+	| { readonly disabled?: boolean | undefined; readonly id: string; readonly kind: 'item' }
+	| { readonly kind: 'message' | 'separator' };
+
+/** Whether a move can make the row active: an item that is not disabled. */
+function reachable(row: QuickPickRow): row is Extract<QuickPickRow, { readonly kind: 'item' }> {
+	return row.kind === 'item' && row.disabled !== true;
+}
 
 /** The first item of each section, and the place of the section `activeId` is in; -1 without one. */
 function sectionStarts(
@@ -39,6 +46,7 @@ function sectionStarts(
 			startsSection = true;
 			continue;
 		}
+		if (!reachable(row)) continue;
 		if (startsSection) starts.push(row.id);
 		if (row.id === activeId) current = starts.length - 1;
 		startsSection = false;
@@ -47,10 +55,11 @@ function sectionStarts(
 }
 
 /**
- * The item `move` makes active among a pick's rows; null while they hold none. With none active, an
- * item's or a section's move takes the first item, as VS Code's list does. A section's move takes its
- * section's first item: back, the active item's own section comes before the previous one, and on,
- * the last item takes the place of the last section's. Past an end a move stops, unless it cycles.
+ * The item `move` makes active among a pick's rows; null while they hold none. A disabled item and a
+ * line of words are no choice, which moves pass over. With none active, an item's or a section's
+ * move takes the first item, as VS Code's list does. A section's move takes its section's first
+ * item: back, the active item's own section comes before the previous one, and on, the last item
+ * takes the place of the last section's. Past an end a move stops, unless it cycles.
  */
 export function movedQuickPickItem(
 	rows: readonly QuickPickRow[],
@@ -58,7 +67,7 @@ export function movedQuickPickItem(
 	move: WorkbenchQuickPickMove,
 	{ cycles, navigating }: WorkbenchQuickPickMoveMode,
 ): string | null {
-	const items = rows.flatMap((row) => (row.kind === 'item' ? [row.id] : []));
+	const items = rows.flatMap((row) => (reachable(row) ? [row.id] : []));
 	const index = activeId === null ? -1 : items.indexOf(activeId);
 	const itemAt = (step: 1 | -1): string | null => {
 		if (index < 0) return items[0] ?? null;

@@ -1097,11 +1097,6 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Explanation for a discovered action that needs a target not available in unified search.',
 	},
-	searchArgumentOptions: {
-		id: 'workbench.search.arguments.options',
-		defaultMessage: enUSWorkbenchMessages['workbench.search.arguments.options'],
-		description: 'Group heading for choices in a nested unified-search argument picker.',
-	},
 	searchArgumentPlaceholder: {
 		id: 'workbench.search.arguments.placeholder',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.arguments.placeholder'],
@@ -1125,22 +1120,34 @@ export const workbenchMessages = defineMessages({
 	searchEmptyActions: {
 		id: 'workbench.search.empty.actions',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.empty.actions'],
-		description: 'Empty state for the Actions unified-search filter.',
+		description:
+			'What the Actions filter of unified search says when it has none to list before anything is typed.',
 	},
 	searchEmptyAgents: {
 		id: 'workbench.search.empty.agents',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.empty.agents'],
-		description: 'Empty state for the Agents unified-search filter.',
+		description: 'What the Agents filter of unified search says when it has none to list.',
 	},
 	searchEmptyAll: {
 		id: 'workbench.search.empty.all',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.empty.all'],
-		description: 'Empty state for the All unified-search filter.',
+		description:
+			'What the All filter of unified search says when it has nothing to offer before anything is typed.',
+	},
+	searchEmptyFiles: {
+		id: 'workbench.search.empty.files',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.empty.files'],
+		description: 'What the Files filter of unified search says before a file name is typed.',
 	},
 	searchEmptySettings: {
 		id: 'workbench.search.empty.settings',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.empty.settings'],
-		description: 'Empty state for the Settings unified-search filter.',
+		description: 'What the Settings filter of unified search says when it has none to list.',
+	},
+	searchEmptyWorkspaces: {
+		id: 'workbench.search.empty.workspaces',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.empty.workspaces'],
+		description: 'What the Workspaces filter of unified search says when there are none to list.',
 	},
 	searchFilterActions: {
 		id: 'workbench.search.filters.actions',
@@ -1157,6 +1164,11 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.search.filters.all'],
 		description: 'All-results filter in unified search.',
 	},
+	searchFilterFiles: {
+		id: 'workbench.search.filters.files',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.filters.files'],
+		description: 'Unified-search filter that lists files.',
+	},
 	searchFiltersLabel: {
 		id: 'workbench.search.filters.label',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.filters.label'],
@@ -1166,6 +1178,11 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.search.filters.settings',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.filters.settings'],
 		description: 'Settings filter in unified search.',
+	},
+	searchFilterWorkspaces: {
+		id: 'workbench.search.filters.workspaces',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.filters.workspaces'],
+		description: 'Unified-search filter that lists Workspaces.',
 	},
 	searchFooterBack: {
 		id: 'workbench.search.footer.back',
@@ -1182,15 +1199,35 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.confirm'],
 		description: 'Footer hint for accepting the choice in a pick box, as Enter does.',
 	},
+	searchFooterFilter: {
+		id: 'workbench.search.footer.filter',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.filter'],
+		description: 'Footer hint: Tab moves to the next unified-search filter.',
+	},
+	searchFooterOpenSetting: {
+		id: 'workbench.search.footer.openSetting',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.openSetting'],
+		description: 'Footer hint: Enter opens Settings at the selected setting.',
+	},
 	searchFooterRun: {
 		id: 'workbench.search.footer.run',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.run'],
-		description: 'Footer hint for invoking the highlighted unified-search result.',
+		description: 'Footer hint: Enter runs the selected action.',
+	},
+	searchFooterSearchAll: {
+		id: 'workbench.search.footer.searchAll',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.searchAll'],
+		description: 'Footer hint: Enter searches every kind of result for the typed text.',
 	},
 	searchFooterSelect: {
 		id: 'workbench.search.footer.select',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.select'],
 		description: 'Footer hint for moving the unified-search highlight.',
+	},
+	searchFooterShowAll: {
+		id: 'workbench.search.footer.showAll',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.showAll'],
+		description: 'Footer hint: Enter shows every result of the selected kind.',
 	},
 	searchFooterToggle: {
 		id: 'workbench.search.footer.toggle',
@@ -1198,15 +1235,28 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Footer hint for checking or unchecking the selected item in a pick box of several.',
 	},
-	searchGroupRecommendedActions: {
-		id: 'workbench.search.groups.recommendedActions',
-		defaultMessage: enUSWorkbenchMessages['workbench.search.groups.recommendedActions'],
-		description: 'Unified-search group containing recommended product actions.',
+	searchGroupRecent: {
+		id: 'workbench.search.groups.recent',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.groups.recent'],
+		description:
+			'Section of unified search that lists what was chosen in it earlier in this run, before anything is typed.',
 	},
 	searchGroupSettings: {
 		id: 'workbench.search.groups.settings',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.groups.settings'],
 		description: 'Unified-search group containing settings destinations.',
+	},
+	searchGroupSuggested: {
+		id: 'workbench.search.groups.suggested',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.groups.suggested'],
+		description:
+			'Section of unified search that offers a few actions to someone new, before anything is typed.',
+	},
+	searchGroupTop: {
+		id: 'workbench.search.groups.top',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.groups.top'],
+		description:
+			'Section of unified search that holds the one result that matches best, above every kind.',
 	},
 	searchInputActions: {
 		id: 'workbench.search.input.actions',
@@ -1223,10 +1273,61 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.search.input.all'],
 		description: 'Input placeholder while the All unified-search filter is selected.',
 	},
+	searchInputFiles: {
+		id: 'workbench.search.input.files',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.input.files'],
+		description: 'Placeholder for the Files filter of unified search.',
+	},
 	searchInputSettings: {
 		id: 'workbench.search.input.settings',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.input.settings'],
 		description: 'Input placeholder while the Settings unified-search filter is selected.',
+	},
+	searchInputWorkspaces: {
+		id: 'workbench.search.input.workspaces',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.input.workspaces'],
+		description: 'Placeholder for the Workspaces filter of unified search.',
+	},
+	searchNoMatchActions: {
+		id: 'workbench.search.noMatch.actions',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.noMatch.actions'],
+		description:
+			'Line in unified search when the typed text matches no action; {query} is the text.',
+	},
+	searchNoMatchAgents: {
+		id: 'workbench.search.noMatch.agents',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.noMatch.agents'],
+		description:
+			'Line in unified search when the typed text matches no agent; {query} is the text.',
+	},
+	searchNoMatchAll: {
+		id: 'workbench.search.noMatch.all',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.noMatch.all'],
+		description:
+			'Line in unified search when the typed text matches nothing of any kind; {query} is the text.',
+	},
+	searchNoMatchFiles: {
+		id: 'workbench.search.noMatch.files',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.noMatch.files'],
+		description: 'Line in unified search when the typed text matches no file; {query} is the text.',
+	},
+	searchNoMatchOptions: {
+		id: 'workbench.search.noMatch.options',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.noMatch.options'],
+		description:
+			'Line in the choice an action asks for in unified search when the typed text matches no option; {query} is the text.',
+	},
+	searchNoMatchSettings: {
+		id: 'workbench.search.noMatch.settings',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.noMatch.settings'],
+		description:
+			'Line in unified search when the typed text matches no setting; {query} is the text.',
+	},
+	searchNoMatchWorkspaces: {
+		id: 'workbench.search.noMatch.workspaces',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.noMatch.workspaces'],
+		description:
+			'Line in unified search when the typed text matches no Workspace; {query} is the text.',
 	},
 	searchProviderFailed: {
 		id: 'workbench.search.providers.failed',
@@ -1287,12 +1388,54 @@ export const workbenchMessages = defineMessages({
 	searchResultsCount: {
 		id: 'workbench.search.results.count',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.results.count'],
-		description: 'Live announcement for the current unified-search result count.',
+		description: 'How many results the typed text found, at the end of the unified-search field.',
 	},
 	searchResultsLabel: {
 		id: 'workbench.search.results.label',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.results.label'],
 		description: 'Accessible name for the unified-search results list.',
+	},
+	searchSearchAll: {
+		id: 'workbench.search.searchAll',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.searchAll'],
+		description:
+			'Row in a unified-search filter that matched nothing: Enter searches every kind for {query}, which finds {count} results; none says no count.',
+	},
+	searchSearching: {
+		id: 'workbench.search.searching',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.searching'],
+		description:
+			'Shown at the end of the unified-search field while results are still being found.',
+	},
+	searchShowAllActions: {
+		id: 'workbench.search.showAll.actions',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.showAll.actions'],
+		description:
+			'Row under the actions unified search lists: Enter shows all {count} of them in the Actions filter.',
+	},
+	searchShowAllAgents: {
+		id: 'workbench.search.showAll.agents',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.showAll.agents'],
+		description:
+			'Row under the agents unified search lists: Enter shows all {count} of them in the Agents filter.',
+	},
+	searchShowAllFiles: {
+		id: 'workbench.search.showAll.files',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.showAll.files'],
+		description:
+			'Row under the files unified search lists: Enter shows all {count} of them in the Files filter.',
+	},
+	searchShowAllSettings: {
+		id: 'workbench.search.showAll.settings',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.showAll.settings'],
+		description:
+			'Row under the settings unified search lists: Enter shows all {count} of them in the Settings filter.',
+	},
+	searchShowAllWorkspaces: {
+		id: 'workbench.search.showAll.workspaces',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.showAll.workspaces'],
+		description:
+			'Row under the Workspaces unified search lists: Enter shows all {count} of them in the Workspaces filter.',
 	},
 	settings: {
 		id: 'workbench.sidebar.items.settings',

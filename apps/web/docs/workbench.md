@@ -142,9 +142,9 @@ The maintained behavior, ownership, transition, and correctness model lives in [
 
 ### Release-withheld Search
 
-Every distribution withholds Search across Agents, Actions and Settings until it is polished; the
-TUI withholds its sidebar search in every build as well, and the Search implementation stays in
-place. The sidebar Search row and its `/` key are absent, the All-search binding is neither
+Every distribution withholds Search across Agents, Workspaces, Actions, Settings and Files until it
+is polished; the TUI withholds its sidebar search in every build as well, and the Search
+implementation stays in place. The sidebar Search row and its `/` key are absent, the All-search binding is neither
 registered nor listed in the shortcut settings or their search, and the Search Action is hidden for
 every filter except `Actions`. `Mod+Shift+P` still opens the surface with the `Actions` filter alone
 and no filter tabs, because it is the counterpart of the TUI's action menu, which stays, and the
@@ -155,18 +155,10 @@ renderer reads only for the environment marker, About's build and whether Check 
 run. A Web Client gets the Workbench's default, which also withholds Search; the shortcut settings
 controller still defaults to offered, so pass `searchOffered: false` to it too.
 
-The sidebar Search control and the All-search binding, `Mod+Shift+K` on both platforms, open one upper-viewport modal with the `All` filter and an empty query. `Mod+Shift+P` opens the same surface with the `Actions` filter. Each global open starts a new in-memory session; switching among `All`, `Agents`, `Actions`, and `Settings` preserves the current query, while closing discards the session. Files are found through [Quick Open](unified-search.md#quick-input-sessions) instead, where the File Bar is offered.
-
-The current local provider projects Actions by requesting subtree discovery from the mounted application `ActionRuntime`. It keeps every runtime-owned prepared or unbound invocation intact, groups results by localized Action category, explains disabled capabilities, displays the composing application's current shortcut label for Workbench and descendant terminal Actions, and invokes a selected ready result through `executePrepared(...)`. An Action that needs input opens an in-surface picker supplied by `argumentPickerForAction`, binds the selected value through `prepareInvocation(...)`, and then executes that same scope-bound token. The Settings provider projects the stable root Settings destination through `workbench.settings.open`.
-
-`All` shows curated recommended Actions plus Settings before a query, then searches the complete local catalog after typing. Matching normalizes Unicode, case, and repeated whitespace and ranks exact localized titles, title prefixes, title-token prefixes, localized keywords, canonical English titles, and fuzzy subsequences in deterministic tiers. The `Agents` filter is present as the accepted navigation slot but remains empty because no Agent-owned searchable read model is composed; the Workspace overview's exact navigation Action requires an internal Session row input and is deliberately not a searchable catalog item. The provider coordinator accepts bounded synchronous or asynchronous providers and rejects stale completions. Agent fallback, persistent MRU, and user-editable keybindings remain outside the current implementation.
-
-The dialog keeps DOM focus in its combobox. Up and Down move `aria-activedescendant` through inspectable results, Enter opens or runs the highlighted row, Escape returns from a nested picker or closes the surface, and pointer movement updates the same visual highlight. Input, filters, and footer remain fixed while grouped results scroll. The results keep their usual minimum height while the window has room and give it up in a short one, so the dialog always fits below its top offset, the query stays in view at every window size, and only the results scroll. Up and Down scroll the results just enough to show the whole highlighted row; neither a pointer highlight nor the wheel scrolls back to it. Closing occurs before a selected Action begins; it does not cancel or assume ownership of that Action's asynchronous lifecycle.
-
 ### Search modeling record
 
 - **Problem and inputs:** A person needs to discover and invoke product capabilities without knowing a menu location or shortcut. Trusted inputs are a reviewed open filter, the mounted Action scope, localized Action descriptors, and pointer or keyboard events. Query text is local user input. Missing Action input remains an unbound runtime token and is never guessed.
-- **Data and ownership:** `WorkbenchSearchState` is the sole owner of the open session, filter, query revision, query, highlight, and nested parent snapshot. Semantic owners remain authoritative for Action availability and effects. Projected results carry stable provider, group, result, Action, and scope identity plus a runtime-owned prepared or unbound invocation.
+- **Data and ownership:** `WorkbenchSearchState` is the sole owner of the open session, filter, query revision, query, highlight, the filter a leading `>` left, and nested parent snapshot. Semantic owners remain authoritative for Action availability and effects. Projected results carry stable provider, group, result, Action, and scope identity plus a runtime-owned prepared or unbound invocation.
 - **Invariants:** A rendered highlight always names one current visible row; hidden Actions never render; disabled or unsupported unbound rows never execute; prepared input is bound only through the originating runtime token; one accepted row reaches at most one `executePrepared(...)` call; and closing or nested cancellation performs no domain mutation.
 - **Dependencies and exclusions:** React owns the mounted dialog lifecycle and focus adapter; `@orchbee/actions` owns registration, discovery, preparation, availability, confirmation, and execution; `@orchbee/i18n` owns product copy; and design tokens own geometry and appearance. Network, storage, telemetry, process state, Agent data, and async provider coordination are excluded until their semantic owners expose the required contracts.
 

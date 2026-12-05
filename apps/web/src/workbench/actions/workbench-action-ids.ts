@@ -20,7 +20,7 @@ import {
 	type WorkbenchAgentStartInput,
 } from '../types/workbench-agent-start';
 import type { WorkbenchAgentConfirmationAnswer } from '../types/workbench-agent-confirmations';
-import type { WorkbenchSearchFilter } from '../types/workbench-search';
+import { WORKBENCH_SEARCH_FILTERS, type WorkbenchSearchFilter } from '../types/workbench-search';
 import type { WorkbenchProjectCreationReceipt } from '../types/workbench-project-folder-acquisition';
 import type { WorkbenchWorktreeFailureCause } from '../types/workbench-worktrees';
 
@@ -702,7 +702,7 @@ function isId(value: unknown): value is string {
 }
 
 function isWorkbenchSearchFilter(input: unknown): input is WorkbenchSearchFilter {
-	return input === 'all' || input === 'agents' || input === 'actions' || input === 'settings';
+	return WORKBENCH_SEARCH_FILTERS.some((filter) => filter === input);
 }
 
 export const workbenchTerminalCreateInput: ActionInputValidation<WorkbenchTerminalCreateInput> = {

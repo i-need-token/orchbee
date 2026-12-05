@@ -1,0 +1,249 @@
+import { workbenchMessages, type IntlShape, type MessageDescriptor } from '@orchbee/i18n';
+
+import type { WorkbenchSearchFilter, WorkbenchSearchKind } from '../../../types/workbench-search';
+import { formatWorkbenchActionMessage } from './project-workbench-search-catalog';
+import type { WorkbenchQuickPickRow } from './workbench-quick-pick-row';
+import {
+	matchWorkbenchSearchOptions,
+	type WorkbenchSearchEntry,
+	type WorkbenchSearchHeading,
+} from './workbench-search-ranking';
+import type {
+	WorkbenchSearchArgumentOption,
+	WorkbenchSearchResult,
+} from './workbench-search-result';
+
+/** What Enter or a click on a row of Search does. */
+export type WorkbenchSearchChoice =
+	| { readonly kind: 'result'; readonly result: WorkbenchSearchResult }
+	/** Shows another filter over the same text, as Show All and Search Everything do. */
+	| { readonly filter: WorkbenchSearchFilter; readonly kind: 'filter' }
+	| { readonly kind: 'retry'; readonly providerId: string }
+	| { readonly kind: 'option'; readonly option: WorkbenchSearchArgumentOption };
+
+/** A list's rows, and what each item does. */
+export interface WorkbenchSearchRows {
+	readonly choices: ReadonlyMap<string, WorkbenchSearchChoice>;
+	readonly rows: readonly WorkbenchQuickPickRow[];
+}
+
+/** A provider whose results are still coming, or that could not search. */
+export interface WorkbenchSearchProviderStatus {
+	readonly id: string;
+	readonly label: string;
+	readonly phase: 'failed' | 'loading';
+}
+
+interface WorkbenchSearchRowsOptions {
+	readonly entries: readonly WorkbenchSearchEntry[];
+	readonly intl: IntlShape;
+	readonly providers: readonly WorkbenchSearchProviderStatus[];
+	/** The text as typed, which the lines that found nothing quote. */
+	readonly query: string;
+}
+
+const SECTION_LABELS: Readonly<
+	Record<
+		Extract<WorkbenchSearchHeading, { readonly kind: 'section' }>['section'],
+		MessageDescriptor
+	>
+> = {
+	actions: workbenchMessages.searchFilterActions,
+	agents: workbenchMessages.searchFilterAgents,
+	files: workbenchMessages.searchFilterFiles,
+	recent: workbenchMessages.searchGroupRecent,
+	settings: workbenchMessages.searchFilterSettings,
+	suggested: workbenchMessages.searchGroupSuggested,
+	top: workbenchMessages.searchGroupTop,
+	workspaces: workbenchMessages.searchFilterWorkspaces,
+};
+
+const SHOW_ALL: Readonly<Record<WorkbenchSearchKind, MessageDescriptor>> = {
+	actions: workbenchMessages.searchShowAllActions,
+	agents: workbenchMessages.searchShowAllAgents,
+	files: workbenchMessages.searchShowAllFiles,
+	settings: workbenchMessages.searchShowAllSettings,
+	workspaces: workbenchMessages.searchShowAllWorkspaces,
+};
+
+const NO_MATCH: Readonly<Record<WorkbenchSearchFilter, MessageDescriptor>> = {
+	actions: workbenchMessages.searchNoMatchActions,
+	agents: workbenchMessages.searchNoMatchAgents,
+	all: workbenchMessages.searchNoMatchAll,
+	files: workbenchMessages.searchNoMatchFiles,
+	settings: workbenchMessages.searchNoMatchSettings,
+	workspaces: workbenchMessages.searchNoMatchWorkspaces,
+};
+
+/** Search's rows for what it lists, then a line for each provider still searching or that failed. */
+export function workbenchSearchRows({
+	entries,
+	intl,
+	providers,
+	query,
+}: WorkbenchSearchRowsOptions): WorkbenchSearchRows {
+	const choices = new Map<string, WorkbenchSearchChoice>();
+	const quoted = query.trim();
+	const rows = entries.map((entry, index): WorkbenchQuickPickRow => {
+		switch (entry.kind) {
+			case 'heading':
+				return {
+					buttons: [],
+					id: null,
+					kind: 'separator',
+					label:
+						entry.heading.kind === 'category'
+							? entry.heading.label
+							: intl.formatMessage(SECTION_LABELS[entry.heading.section]),
+				};
+			case 'no-match':
+				return {
+					id: `no-match-${String(index)}`,
+					kind: 'message',
+					text: intl.formatMessage(NO_MATCH[entry.in], { query: quoted }),
+				};
+			case 'show-all':
+				choices.set(`show-all:${entry.of}`, { filter: entry.of, kind: 'filter' });
+				return leadingRow(
+					`show-all:${entry.of}`,
+					'chevron-right',
+					intl.formatMessage(SHOW_ALL[entry.of], { count: entry.count }),
+				);
+			case 'search-all':
+				choices.set('search-all', { filter: 'all', kind: 'filter' });
+				return leadingRow(
+					'search-all',
+					'search',
+					intl.formatMessage(workbenchMessages.searchSearchAll, {
+						count: entry.count,
+						query: quoted,
+					}),
+				);
+			case 'result':
+				choices.set(entry.result.id, { kind: 'result', result: entry.result });
+				return resultRow(entry, intl);
+		}
+	});
+	for (const provider of providers) {
+		const values = { provider: provider.label };
+		if (provider.phase === 'loading') {
+			rows.push({
+				id: `provider:${provider.id}`,
+				kind: 'message',
+				text: intl.formatMessage(workbenchMessages.searchProviderLoading, values),
+			});
+			continue;
+		}
+		rows.push({
+			id: `provider:${provider.id}`,
+			kind: 'message',
+			text: intl.formatMessage(workbenchMessages.searchProviderFailed, values),
+		});
+		choices.set(`retry:${provider.id}`, { kind: 'retry', providerId: provider.id });
+		rows.push(
+			leadingRow(
+				`retry:${provider.id}`,
+				'refresh',
+				intl.formatMessage(workbenchMessages.searchProviderRetry),
+			),
+		);
+	}
+	return { choices, rows };
+}
+
+interface WorkbenchSearchOptionRowsOptions {
+	readonly intl: IntlShape;
+	/** The choices the picker read; null until it has, or when it has none to offer. */
+	readonly options: readonly WorkbenchSearchArgumentOption[] | null;
+	readonly query: string;
+	/** Why the picker offers no choice yet, as while it reads them. */
+	readonly status: string | null;
+}
+
+/** The rows of an Action's choice: the options that match, or a line saying why there are none. */
+export function workbenchSearchOptionRows({
+	intl,
+	options,
+	query,
+	status,
+}: WorkbenchSearchOptionRowsOptions): WorkbenchSearchRows {
+	const choices = new Map<string, WorkbenchSearchChoice>();
+	if (status !== null) {
+		return { choices, rows: [{ id: 'option-status', kind: 'message', text: status }] };
+	}
+	const matched = matchWorkbenchSearchOptions(options ?? [], query);
+	if (matched.length === 0 && query.trim().length > 0) {
+		const text = intl.formatMessage(workbenchMessages.searchNoMatchOptions, {
+			query: query.trim(),
+		});
+		return { choices, rows: [{ id: 'no-match', kind: 'message', text }] };
+	}
+	const rows = matched.map(({ match, option }): WorkbenchQuickPickRow => {
+		const id = `option:${option.id}`;
+		choices.set(id, { kind: 'option', option });
+		return {
+			buttons: [],
+			description: option.description,
+			highlights: { description: match.detail, label: match.name },
+			id,
+			italic: false,
+			kind: 'item',
+			label: option.label,
+		};
+	});
+	return { choices, rows };
+}
+
+/** A row that leads on to more results rather than being one. */
+function leadingRow(
+	id: string,
+	icon: 'chevron-right' | 'refresh' | 'search',
+	label: string,
+): WorkbenchQuickPickRow {
+	return {
+		buttons: [],
+		highlights: {},
+		icon: { kind: 'product', name: icon },
+		id,
+		italic: false,
+		kind: 'item',
+		label,
+		leads: true,
+	};
+}
+
+/**
+ * A result's row. Matched by its name in the other language, the row shows that name first after its
+ * own. One that cannot run says why at its end, where its keys would be.
+ */
+function resultRow(
+	{ match, result, showsDescription }: Extract<WorkbenchSearchEntry, { readonly kind: 'result' }>,
+	intl: IntlShape,
+): WorkbenchQuickPickRow {
+	const { availability } = result;
+	const reason =
+		availability.kind === 'disabled' && availability.reason !== undefined
+			? formatWorkbenchActionMessage(intl, availability.reason)
+			: undefined;
+	const detail = showsDescription ? result.description : undefined;
+	const alternate = match.alternateName === null ? undefined : result.alternateLabel;
+	let description = detail;
+	let described = match.detail;
+	if (alternate !== undefined) {
+		description = detail === undefined ? alternate : `${alternate} · ${detail}`;
+		described = match.alternateName ?? [];
+	}
+	return {
+		buttons: [],
+		description,
+		disabled: availability.kind !== 'enabled',
+		end: reason === undefined ? undefined : { text: reason, tone: 'disabled' },
+		highlights: { description: described, label: match.name },
+		icon: { kind: 'product', name: result.icon },
+		id: result.id,
+		italic: false,
+		keys: reason === undefined ? result.shortcut : undefined,
+		kind: 'item',
+		label: result.label,
+	};
+}

@@ -1,5 +1,6 @@
 .section,
-.row {
+.row,
+.message {
 	position: absolute;
 	inset-block-start: var(--ob-comp-workbench-quick-pick-row-start);
 	inset-inline: 0;
@@ -31,6 +32,25 @@
 	white-space: nowrap;
 }
 
+/* A line of words where an item would be, as one saying that nothing matched, under the labels. */
+.message {
+	display: flex;
+	align-items: center;
+	height: var(--ob-comp-workbench-search-row-height);
+	padding-inline: calc(
+		var(--ob-ref-space-2-5) + var(--ob-ref-size-icon-md) + var(--ob-ref-space-2-5)
+	);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.messageText {
+	min-width: var(--ob-ref-space-0);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 /* One line: the icon, the label, the description after it, and the keys or buttons at the end. */
 .row {
 	display: grid;
@@ -50,6 +70,24 @@
 
 .row[data-highlighted='true'] {
 	background: var(--ob-sys-color-surface-selected);
+}
+
+/* A row that cannot run is grey, its name, icon and keys alike; its description stays as it is. */
+.row[data-disabled] {
+	color: var(--ob-sys-color-text-disabled);
+}
+
+.row[data-disabled] .rowIcon {
+	color: var(--ob-sys-color-icon-disabled);
+}
+
+.row[data-disabled] .keys {
+	color: var(--ob-sys-color-text-disabled);
+}
+
+/* A row that leads on to more results, rather than being one, says so more quietly. */
+.row[data-leads] .rowLabel {
+	color: var(--ob-sys-color-text-secondary);
 }
 
 /* A pick whose active item the pointer does not move shows the row under it as VS Code's does. */
@@ -105,6 +143,20 @@
 	gap: var(--ob-ref-space-2);
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
+}
+
+/* Words in place of keys, as why the row cannot run, keep their width. */
+.endText {
+	flex: none;
+	white-space: nowrap;
+}
+
+.endText[data-tone='disabled'] {
+	color: var(--ob-sys-color-text-disabled);
+}
+
+.endText[data-tone='muted'] {
+	color: var(--ob-sys-color-text-muted);
 }
 
 /* VS Code shows a row's buttons while the row is active or under the pointer. */

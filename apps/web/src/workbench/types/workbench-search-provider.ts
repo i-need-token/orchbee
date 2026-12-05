@@ -7,7 +7,7 @@ import type {
 import type { OrchbeeLocale } from '@orchbee/i18n';
 import type { ProductIconName } from '@orchbee/ui/components';
 
-import type { WorkbenchSearchFilter } from './workbench-search';
+import type { WorkbenchSearchFilter, WorkbenchSearchKind } from './workbench-search';
 
 interface WorkbenchSearchProviderContext {
 	readonly filter: WorkbenchSearchFilter;
@@ -22,7 +22,7 @@ export interface WorkbenchSearchProviderArgumentOption {
 	readonly label: string;
 }
 
-/** What a picker read: its options, or why it has none, which shows as one disabled row. */
+/** What a picker read: its options, or why it has none, which shows as one line. */
 export type WorkbenchSearchProviderArgumentRead =
 	| {
 			readonly kind: 'options';
@@ -40,7 +40,7 @@ export type WorkbenchSearchProviderArgumentPicker = {
 	  }
 	/**
 	 * Options read each time the picker opens; the signal aborts once it closes or goes back. Until
-	 * the read settles one disabled row says `reading`, and a read that rejects says `readFailed`.
+	 * the read settles one line says `reading`, and a read that rejects says `readFailed`.
 	 */
 	| {
 			readonly kind: 'read';
@@ -62,18 +62,17 @@ export type WorkbenchSearchProviderResultInvocation =
 	  };
 
 export interface WorkbenchSearchProviderResult {
+	/** The result's name in the other application language, which matches as its own name does. */
+	readonly alternateLabel?: string | undefined;
 	readonly availability: ActionAvailability;
-	readonly canonicalLabel: string;
 	readonly description?: string | undefined;
 	readonly icon: ProductIconName;
 	readonly id: string;
 	readonly invocation: WorkbenchSearchProviderResultInvocation;
+	/** Reviewed words that find the result, in both application languages; they never show. */
 	readonly keywords: readonly string[];
 	readonly label: string;
-	readonly recommended?: boolean | undefined;
 	readonly shortcut?: string | undefined;
-	readonly surfaceDisabled?: true | undefined;
-	readonly visibility?: 'always' | 'when-no-results' | undefined;
 }
 
 export interface WorkbenchSearchProviderSection {
@@ -90,8 +89,9 @@ type WorkbenchSearchProviderOutput =
 export interface WorkbenchSearchProvider {
 	readonly filters: readonly WorkbenchSearchFilter[];
 	readonly id: string;
+	/** What the provider's results are, which groups and orders them among the others. */
+	readonly kind: WorkbenchSearchKind;
 	readonly label: string;
-	readonly priority: number;
 	readonly resultLimit: number;
 	getDefaultSections(
 		context: WorkbenchSearchProviderContext,

@@ -10,6 +10,7 @@ import type {
 
 interface UseWorkbenchSearchCatalogOptions {
 	readonly argumentPickerForAction: (actionId: string) => WorkbenchSearchArgumentPicker | undefined;
+	readonly focusScopeId: string | null;
 	readonly intl: IntlShape;
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
@@ -18,6 +19,7 @@ interface UseWorkbenchSearchCatalogOptions {
 
 export function useWorkbenchSearchCatalog({
 	argumentPickerForAction,
+	focusScopeId,
 	intl,
 	runtime,
 	scope,
@@ -39,10 +41,19 @@ export function useWorkbenchSearchCatalog({
 		void runtimeRevision;
 		return projectWorkbenchSearchCatalog({
 			argumentPickerForAction,
+			focusScopeId,
 			intl,
 			runtime,
 			scope,
 			shortcutLabelForAction,
 		});
-	}, [argumentPickerForAction, intl, runtime, runtimeRevision, scope, shortcutLabelForAction]);
+	}, [
+		argumentPickerForAction,
+		focusScopeId,
+		intl,
+		runtime,
+		runtimeRevision,
+		scope,
+		shortcutLabelForAction,
+	]);
 }

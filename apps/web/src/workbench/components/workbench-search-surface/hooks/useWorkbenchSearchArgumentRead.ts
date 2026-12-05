@@ -7,7 +7,7 @@ import type {
 	WorkbenchSearchArgumentRead,
 } from '../model/workbench-search-result';
 
-/** What an open picker shows: its options, or one disabled row saying why there are none yet. */
+/** What an open picker shows: its options, or one line saying why there are none yet. */
 export type WorkbenchSearchArgumentChoices =
 	| { readonly kind: 'options'; readonly options: readonly WorkbenchSearchArgumentOption[] }
 	| { readonly kind: 'status'; readonly label: string };

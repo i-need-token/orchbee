@@ -1,10 +1,10 @@
 import * as React from 'react';
 
-import type { WorkbenchQuickPickRow } from '../../../../../model/WorkbenchQuickInputSessions';
+import type { WorkbenchQuickPickRow } from '../../../model/workbench-quick-pick-row';
 import type {
 	WorkbenchQuickPickView,
 	WorkbenchQuickPickViewport,
-} from '../../../../../model/WorkbenchQuickPickViewport';
+} from '../../../model/WorkbenchQuickPickViewport';
 
 /**
  * What a pick's list draws, which settles each time it is drawn: what was drawn first is measured,

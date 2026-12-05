@@ -314,7 +314,7 @@ function normalizeProviderSections(
 				continue;
 			}
 			resultIds.add(result.id);
-			results.push(normalizeProviderResult(provider, section, result));
+			results.push(normalizeProviderResult(provider, section, result, acceptedResultCount));
 			acceptedResultCount += 1;
 		}
 		normalizedSections[sectionIndex] = { ...normalizedSection, results };
@@ -327,14 +327,16 @@ function normalizeProviderResult(
 	provider: WorkbenchSearchProvider,
 	section: WorkbenchSearchProviderSection,
 	result: WorkbenchSearchProviderResult,
+	order: number,
 ): WorkbenchSearchResult {
 	return {
 		actionId:
 			result.invocation.kind === 'ready'
 				? result.invocation.prepared.actionId
 				: result.invocation.unbound.actionId,
+		aliases: [...result.keywords],
+		...(result.alternateLabel === undefined ? {} : { alternateLabel: result.alternateLabel }),
 		availability: result.availability,
-		canonicalLabel: result.canonicalLabel,
 		...(result.description === undefined ? {} : { description: result.description }),
 		groupId: `${provider.id}:${section.id}`,
 		groupLabel: section.label,
@@ -342,13 +344,10 @@ function normalizeProviderResult(
 		icon: result.icon,
 		id: `${provider.id}:${result.id}`,
 		invocation: result.invocation,
-		keywords: [...result.keywords],
+		kind: provider.kind,
 		label: result.label,
+		order,
 		providerId: provider.id,
-		providerPriority: provider.priority,
-		recommended: result.recommended ?? false,
 		...(result.shortcut === undefined ? {} : { shortcut: result.shortcut }),
-		...(result.surfaceDisabled === true ? { surfaceDisabled: true } : {}),
-		visibility: result.visibility ?? 'always',
 	};
 }

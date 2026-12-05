@@ -237,7 +237,9 @@ without Shift. A row without a default for a platform does not exist there, so a
 whole window on one platform and only inside the File Bar on another is two rows. A picker
 registers `{ kind: 'quick-input' }` while it is open and is the narrowest scope: inside a dialog or
 a menu, which otherwise keeps every key, its rows still run and nothing wider does. A picker admits
-no sequence, so `Mod+K` there is one chord.
+no sequence, so `Mod+K` there is one chord. Search's dialog keeps every key too, but answers the
+bindings that open it, as the person set them, by closing or changing its filter; see
+[Unified search](unified-search.md#interaction).
 
 A sequence's waiting text and a missed step's text replace the status notice for as long as they
 last: five seconds of waiting, ten seconds for the miss. The confirmation offer waits for that line

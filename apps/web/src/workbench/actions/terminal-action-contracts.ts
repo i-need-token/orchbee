@@ -27,6 +27,11 @@ export const TERMINAL_ACTION_IDS = {
 export type WorkbenchTerminalActionId =
 	(typeof TERMINAL_ACTION_IDS)[keyof typeof TERMINAL_ACTION_IDS];
 
+/** The scope a mounted terminal registers its Actions in, named by the terminal it presents. */
+export function terminalActionScopeId(presentationId: string): string {
+	return `workbench.terminal:${presentationId}`;
+}
+
 /** Revision-pinned link facts captured when a terminal context menu opens. */
 export interface WorkbenchTerminalLinkActionInput {
 	readonly context?:

@@ -961,10 +961,8 @@
 	--ob-comp-workbench-search-inline-size: 45rem;
 	--ob-comp-workbench-search-input-height: 3.5rem;
 	--ob-comp-workbench-search-filter-height: 2.5rem;
-	--ob-comp-workbench-search-results-min-height: 18rem;
 	--ob-comp-workbench-search-row-height: 2rem;
 	--ob-comp-workbench-search-list-height: 25rem;
-	--ob-comp-workbench-search-empty-height: 18rem;
 	--ob-comp-workbench-search-footer-height: 2.25rem;
 	/* A quick pick's rows sit at their own offsets in a content as tall as all of them. */
 	--ob-comp-workbench-quick-pick-content-height: 0px;

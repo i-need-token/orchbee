@@ -1,197 +1,308 @@
-import type { WorkbenchSearchFilter } from '../../../types/workbench-search';
+import { matchSearchItem, searchTerms, type SearchMatch } from '../../../../search-match';
+import type { WorkbenchSearchFilter, WorkbenchSearchKind } from '../../../types/workbench-search';
 import type {
 	WorkbenchSearchArgumentOption,
-	WorkbenchSearchCatalog,
 	WorkbenchSearchResult,
-	WorkbenchSearchSection,
 } from './workbench-search-result';
 
-interface SelectWorkbenchSearchSectionsOptions {
-	readonly catalog: WorkbenchSearchCatalog;
+/** The kinds in the order every list groups them, which never changes as the text does. */
+const KIND_ORDER: readonly WorkbenchSearchKind[] = [
+	'agents',
+	'workspaces',
+	'actions',
+	'settings',
+	'files',
+];
+
+/** How many results of a kind All lists before a row that shows them all. */
+const KIND_CAP = 4;
+
+/** How many results chosen in this run All offers before anything is typed. */
+const RECENT_IN_ALL = 5;
+
+/** How many Actions run in this run the Actions filter offers before anything is typed. */
+const RECENT_IN_ACTIONS = 3;
+
+/** A section's label: one Search names, or a category already in the window's language. */
+export type WorkbenchSearchHeading =
+	| { readonly kind: 'category'; readonly label: string }
+	| {
+			readonly kind: 'section';
+			readonly section: 'recent' | 'suggested' | 'top' | WorkbenchSearchKind;
+	  };
+
+/** One row of Search's list, before it is drawn. */
+export type WorkbenchSearchEntry =
+	| { readonly heading: WorkbenchSearchHeading; readonly kind: 'heading' }
+	| {
+			readonly kind: 'result';
+			readonly match: SearchMatch;
+			readonly result: WorkbenchSearchResult;
+			/** Whether the row says what its section's label already does, as an Action's category. */
+			readonly showsDescription: boolean;
+	  }
+	/** Shows every result of a kind, as its filter does: how many there are. */
+	| { readonly count: number; readonly kind: 'show-all'; readonly of: WorkbenchSearchKind }
+	/** Searches every kind for the text, which matched none in this filter: how many can run. */
+	| { readonly count: number; readonly kind: 'search-all' }
+	/** Says that the text matched nothing in a filter. */
+	| { readonly in: WorkbenchSearchFilter; readonly kind: 'no-match' };
+
+export interface WorkbenchSearchListing {
+	/** How many results each kind matched that can run, while text is typed; null while none is. */
+	readonly counts: ReadonlyMap<WorkbenchSearchKind, number> | null;
+	readonly entries: readonly WorkbenchSearchEntry[];
+	/** How many results that can run the list holds, while text is typed; null while none is. */
+	readonly total: number | null;
+}
+
+interface ListWorkbenchSearchOptions {
 	readonly filter: WorkbenchSearchFilter;
-	readonly providerSections?: readonly WorkbenchSearchSection[] | undefined;
+	/** The filters the window offers; a filter's fallback offers only those. */
+	readonly offered: readonly WorkbenchSearchFilter[];
+	/** Whether results are still coming, which keeps the list from saying that none matched. */
+	readonly pending: boolean;
+	/** The text to match, without a leading `>` that chose the Actions filter. */
 	readonly query: string;
-	readonly recentResultIds?: readonly string[] | undefined;
+	/** The results chosen in this run, the latest first. */
+	readonly recent: readonly string[];
+	readonly results: readonly WorkbenchSearchResult[];
 }
 
-export function selectWorkbenchSearchSections({
-	catalog,
+interface Ranked {
+	readonly match: SearchMatch;
+	readonly result: WorkbenchSearchResult;
+}
+
+/** Whether a result can run now. */
+function isWorkbenchSearchResultEnabled(result: WorkbenchSearchResult): boolean {
+	return result.availability.kind === 'enabled';
+}
+
+/**
+ * The rows Search lists for a filter and its text. Unsearched, a filter offers what is likely
+ * wanted first; searched, results rank by how well they match, then by having been chosen in this
+ * run, then by their kind, then by the shorter name, then by their own order. All shows the best
+ * result that is no file first, then each kind in its fixed place, a few of each; a result that
+ * cannot run shows only where the text matched it, after those that can.
+ */
+export function listWorkbenchSearch({
 	filter,
-	providerSections = [],
+	offered,
+	pending,
 	query,
-	recentResultIds = [],
-}: SelectWorkbenchSearchSectionsOptions): readonly WorkbenchSearchSection[] {
-	const normalizedQuery = normalizeSearchText(query);
-	let localResults: readonly WorkbenchSearchResult[];
-	if (filter === 'settings') {
-		localResults = catalog.settingsResults;
-	} else if (filter === 'actions') {
-		localResults = catalog.actionResults;
-	} else if (filter === 'agents') {
-		localResults = [];
-	} else if (normalizedQuery.length === 0) {
-		localResults = [
-			...catalog.actionResults
-				.filter((result) => result.recommended)
-				.map((result) => ({
-					...result,
-					groupId: 'recommended-actions',
-					groupLabel: catalog.recommendedGroupLabel,
-					groupOrder: 10,
-				})),
-			...catalog.settingsResults,
-		];
-	} else {
-		localResults = [
-			...catalog.actionResults.filter(
-				(result) =>
-					!catalog.settingsResults.some((setting) => setting.actionId === result.actionId),
-			),
-			...catalog.settingsResults,
-		];
+	recent,
+	results,
+}: ListWorkbenchSearchOptions): WorkbenchSearchListing {
+	const terms = searchTerms(query);
+	if (terms.length === 0) {
+		return { counts: null, entries: unsearchedEntries(filter, results, recent), total: null };
 	}
-
-	const results = [...localResults, ...providerSections.flatMap((section) => section.results)];
-	const ordinaryMatching = results
-		.filter((result) => result.visibility !== 'when-no-results')
-		.filter((result) => matchSearchResult(result, normalizedQuery) !== null)
-		.sort((left, right) => compareSearchResults(left, right, normalizedQuery, recentResultIds));
-	const matching =
-		ordinaryMatching.length > 0
-			? ordinaryMatching
-			: results
-					.filter((result) => result.visibility === 'when-no-results')
-					.sort((left, right) =>
-						compareSearchResults(left, right, normalizedQuery, recentResultIds),
-					);
-	const groups = new Map<string, WorkbenchSearchSection>();
-	for (const result of matching) {
-		const current = groups.get(result.groupId);
-		groups.set(result.groupId, {
-			id: result.groupId,
-			label: result.groupLabel,
-			order: result.groupOrder,
-			results: current === undefined ? [result] : [...current.results, result],
+	const compare = comparing(recent);
+	const ranked = new Map<WorkbenchSearchKind, readonly Ranked[]>();
+	for (const kind of KIND_ORDER) {
+		const matched = results.flatMap((result) => {
+			if (result.kind !== kind) return [];
+			const match = matchSearchItem(searchItem(result), terms);
+			return match === null ? [] : [{ match, result }];
 		});
+		ranked.set(kind, runnableFirst(matched.sort(compare)));
 	}
-	const sections = [...groups.values()];
-	return normalizedQuery.length === 0
-		? sections.sort(
-				(left, right) => left.order - right.order || compareStableText(left.id, right.id),
-			)
-		: sections;
+	const counts = new Map(
+		KIND_ORDER.map((kind) => [
+			kind,
+			(ranked.get(kind) ?? []).filter((each) => isWorkbenchSearchResultEnabled(each.result)).length,
+		]),
+	);
+	const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
+	if (filter === 'all') {
+		const entries = allEntries(ranked, compare);
+		return {
+			counts,
+			entries: entries.length > 0 || pending ? entries : [{ in: 'all', kind: 'no-match' }],
+			total,
+		};
+	}
+	const matched = ranked.get(filter) ?? [];
+	const entries: WorkbenchSearchEntry[] = matched.map((each) => resultEntry(each, true));
+	if (matched.length === 0 && !pending) {
+		entries.push({ in: filter, kind: 'no-match' });
+		if (offered.includes('all')) entries.push({ count: total, kind: 'search-all' });
+	}
+	return { counts, entries, total: counts.get(filter) ?? 0 };
 }
 
-export function filterWorkbenchSearchArgumentOptions(
+/** The options of an Action's choice that match the text, best first; all of them unsearched. */
+export function matchWorkbenchSearchOptions(
 	options: readonly WorkbenchSearchArgumentOption[],
 	query: string,
-): readonly WorkbenchSearchArgumentOption[] {
-	const normalizedQuery = normalizeSearchText(query);
-	if (normalizedQuery.length === 0) {
-		return options;
-	}
-	return options
-		.slice()
-		.filter((option) =>
-			[option.label, ...option.keywords].some((candidate) =>
-				normalizeSearchText(candidate).includes(normalizedQuery),
-			),
-		)
-		.sort((left, right) => compareStableText(left.id, right.id));
+): readonly { readonly match: SearchMatch; readonly option: WorkbenchSearchArgumentOption }[] {
+	const terms = searchTerms(query);
+	const matched = options.flatMap((option, order) => {
+		const match = matchSearchItem(
+			{ aliases: option.keywords, detail: option.description, name: option.label },
+			terms,
+		);
+		return match === null ? [] : [{ match, option, order }];
+	});
+	return matched
+		.sort((left, right) => left.match.score - right.match.score || left.order - right.order)
+		.map(({ match, option }) => ({ match, option }));
 }
 
-export function isWorkbenchSearchResultEnabled(result: WorkbenchSearchResult): boolean {
-	return result.availability.kind === 'enabled' && result.surfaceDisabled !== true;
+function searchItem(result: WorkbenchSearchResult) {
+	return {
+		aliases: result.aliases,
+		alternateName: result.alternateLabel,
+		detail: result.description,
+		name: result.label,
+	};
 }
 
-export function resolveWorkbenchSearchHighlight(
-	currentId: string | null,
-	resultIds: readonly string[],
-	enabledResultIds: readonly string[],
-): string | null {
-	if (currentId !== null && resultIds.includes(currentId)) {
-		return currentId;
-	}
-	return enabledResultIds[0] ?? resultIds[0] ?? null;
+function comparing(recent: readonly string[]): (left: Ranked, right: Ranked) => number {
+	const recency = (result: WorkbenchSearchResult): number => {
+		const place = recent.indexOf(result.id);
+		return place < 0 ? recent.length : place;
+	};
+	return (left, right) =>
+		left.match.score - right.match.score ||
+		recency(left.result) - recency(right.result) ||
+		KIND_ORDER.indexOf(left.result.kind) - KIND_ORDER.indexOf(right.result.kind) ||
+		left.result.label.length - right.result.label.length ||
+		left.result.order - right.result.order ||
+		compareText(left.result.id, right.result.id);
 }
 
-function compareSearchResults(
-	left: WorkbenchSearchResult,
-	right: WorkbenchSearchResult,
-	query: string,
-	recentResultIds: readonly string[],
-): number {
-	const tierDifference =
-		(matchSearchResult(left, query) ?? Number.POSITIVE_INFINITY) -
-		(matchSearchResult(right, query) ?? Number.POSITIVE_INFINITY);
-	if (tierDifference !== 0) {
-		return tierDifference;
-	}
-	if (left.recommended !== right.recommended) {
-		return left.recommended ? -1 : 1;
-	}
-	const leftRecency = recentResultIds.indexOf(left.id);
-	const rightRecency = recentResultIds.indexOf(right.id);
-	if (leftRecency !== rightRecency) {
-		if (leftRecency === -1) return 1;
-		if (rightRecency === -1) return -1;
-		return leftRecency - rightRecency;
-	}
-	const priorityDifference = (left.providerPriority ?? 0) - (right.providerPriority ?? 0);
-	if (priorityDifference !== 0) {
-		return priorityDifference;
-	}
-	return compareStableText(left.id, right.id);
+/** Results that can run before those that cannot, each in their order. */
+function runnableFirst(ranked: readonly Ranked[]): readonly Ranked[] {
+	const enabled = (each: Ranked): boolean => isWorkbenchSearchResultEnabled(each.result);
+	return [...ranked.filter(enabled), ...ranked.filter((each) => !enabled(each))];
 }
 
-function matchSearchResult(result: WorkbenchSearchResult, normalizedQuery: string): number | null {
-	if (normalizedQuery.length === 0) {
-		return 0;
+/**
+ * All's searched rows: the top hit, then each kind's first few, and a row that shows them all while
+ * more of the kind can run; what cannot run waits in the kind's own filter.
+ */
+function allEntries(
+	ranked: ReadonlyMap<WorkbenchSearchKind, readonly Ranked[]>,
+	compare: (left: Ranked, right: Ranked) => number,
+): readonly WorkbenchSearchEntry[] {
+	// A file comes last, often late, so it never takes the first row from what is already there.
+	const top =
+		KIND_ORDER.filter((kind) => kind !== 'files')
+			.flatMap((kind) => {
+				const best = (ranked.get(kind) ?? [])[0];
+				return best !== undefined && isWorkbenchSearchResultEnabled(best.result) ? [best] : [];
+			})
+			.sort(compare)[0] ?? null;
+	const entries: WorkbenchSearchEntry[] =
+		top === null ? [] : [section('top'), resultEntry(top, true)];
+	for (const kind of KIND_ORDER) {
+		const all = ranked.get(kind) ?? [];
+		const rest = all.filter((each) => each !== top);
+		if (rest.length === 0) continue;
+		const shown = rest.slice(0, KIND_CAP);
+		entries.push(section(kind), ...shown.map((each) => resultEntry(each, true)));
+		const runnable = all.filter((each) => isWorkbenchSearchResultEnabled(each.result)).length;
+		const shownRunnable =
+			shown.filter((each) => isWorkbenchSearchResultEnabled(each.result)).length +
+			(top !== null && top.result.kind === kind ? 1 : 0);
+		if (runnable > shownRunnable) entries.push({ count: runnable, kind: 'show-all', of: kind });
 	}
-	const label = normalizeSearchText(result.label);
-	if (label === normalizedQuery) {
-		return 0;
-	}
-	if (label.startsWith(normalizedQuery)) {
-		return 1;
-	}
-	if (label.split(' ').some((token) => token.startsWith(normalizedQuery))) {
-		return 2;
-	}
-	if (result.keywords.some((keyword) => normalizeSearchText(keyword).startsWith(normalizedQuery))) {
-		return 3;
-	}
-	const canonicalLabel = normalizeSearchText(result.canonicalLabel);
-	if (canonicalLabel !== label && canonicalLabel.includes(normalizedQuery)) {
-		return 4;
-	}
-	if (
-		isSubsequence(normalizedQuery, label) ||
-		result.keywords.some((keyword) => isSubsequence(normalizedQuery, normalizeSearchText(keyword)))
-	) {
-		return 5;
-	}
-	return null;
+	return entries;
 }
 
-function normalizeSearchText(value: string): string {
-	return value.normalize('NFKC').toLocaleLowerCase().trim().replaceAll(/\s+/gu, ' ');
-}
-
-function isSubsequence(needle: string, candidate: string): boolean {
-	let needleIndex = 0;
-	for (const character of candidate) {
-		if (character === needle[needleIndex]) {
-			needleIndex += 1;
+/** What a filter offers before anything is typed. */
+function unsearchedEntries(
+	filter: WorkbenchSearchFilter,
+	results: readonly WorkbenchSearchResult[],
+	recent: readonly string[],
+): readonly WorkbenchSearchEntry[] {
+	const runnable = results.filter(isWorkbenchSearchResultEnabled);
+	switch (filter) {
+		case 'all': {
+			const recentResults = chosen(runnable, recent).slice(0, RECENT_IN_ALL);
+			const suggested = runnable
+				.filter((result) => result.suggestion !== undefined && !recentResults.includes(result))
+				.sort((left, right) => (left.suggestion ?? 0) - (right.suggestion ?? 0));
+			return [...titled('recent', recentResults), ...titled('suggested', suggested)];
 		}
-		if (needleIndex === needle.length) {
-			return true;
+		case 'actions':
+		case 'settings': {
+			const ofKind = runnable.filter((result) => result.kind === filter);
+			const recentResults =
+				filter === 'actions' ? chosen(ofKind, recent).slice(0, RECENT_IN_ACTIONS) : [];
+			return [
+				...titled('recent', recentResults),
+				...byCategory(ofKind.filter((result) => !recentResults.includes(result))),
+			];
 		}
+		case 'agents':
+		case 'files':
+		case 'workspaces':
+			return runnable
+				.filter((result) => result.kind === filter)
+				.map((result) => plainEntry(result, true));
 	}
-	return false;
 }
 
-function compareStableText(left: string, right: string): number {
+/** The results chosen in this run, the latest first. */
+function chosen(
+	results: readonly WorkbenchSearchResult[],
+	recent: readonly string[],
+): readonly WorkbenchSearchResult[] {
+	return recent.flatMap((id) => results.filter((result) => result.id === id));
+}
+
+/** Results under their categories, in the categories' order, each without saying its category. */
+function byCategory(results: readonly WorkbenchSearchResult[]): readonly WorkbenchSearchEntry[] {
+	const categories = new Map<string, WorkbenchSearchResult[]>();
+	const ordered = [...results].sort(
+		(left, right) => left.groupOrder - right.groupOrder || left.order - right.order,
+	);
+	for (const result of ordered) {
+		const category = categories.get(result.groupId);
+		if (category === undefined) categories.set(result.groupId, [result]);
+		else category.push(result);
+	}
+	return [...categories.values()].flatMap((category) => {
+		const [first] = category;
+		return first === undefined
+			? []
+			: [
+					{ heading: { kind: 'category', label: first.groupLabel }, kind: 'heading' } as const,
+					...category.map((result) => plainEntry(result, false)),
+				];
+	});
+}
+
+function titled(
+	name: 'recent' | 'suggested',
+	results: readonly WorkbenchSearchResult[],
+): readonly WorkbenchSearchEntry[] {
+	return results.length === 0
+		? []
+		: [section(name), ...results.map((result) => plainEntry(result, true))];
+}
+
+function section(name: 'recent' | 'suggested' | 'top' | WorkbenchSearchKind): WorkbenchSearchEntry {
+	return { heading: { kind: 'section', section: name }, kind: 'heading' };
+}
+
+const UNMATCHED: SearchMatch = { alternateName: null, detail: [], name: [], score: 0 };
+
+function plainEntry(
+	result: WorkbenchSearchResult,
+	showsDescription: boolean,
+): WorkbenchSearchEntry {
+	return { kind: 'result', match: UNMATCHED, result, showsDescription };
+}
+
+function resultEntry({ match, result }: Ranked, showsDescription: boolean): WorkbenchSearchEntry {
+	return { kind: 'result', match, result, showsDescription };
+}
+
+function compareText(left: string, right: string): number {
 	if (left < right) return -1;
 	if (left > right) return 1;
 	return 0;

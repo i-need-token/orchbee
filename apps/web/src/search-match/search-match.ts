@@ -28,9 +28,12 @@ export interface SearchMatch {
 	readonly score: number;
 }
 
-/** A query's terms: its words, in compatibility form and lower case, each of which must match. */
+/**
+ * A query's terms: its words, in compatibility form and lower case, each of which must match. They
+ * fold character by character as the texts they match do, so "New Project…" finds itself.
+ */
 export function searchTerms(query: string): readonly string[] {
-	return query.normalize('NFKC').toLowerCase().split(/\s+/u).filter(Boolean);
+	return foldedString(query).split(/\s+/u).filter(Boolean);
 }
 
 /** No query: everything matches, and nothing shows as matched. */
@@ -56,7 +59,7 @@ export function matchSearchItem(
 	const name = foldedText(item.name);
 	const alternate = item.alternateName === undefined ? null : foldedText(item.alternateName);
 	const detail = item.detail === undefined ? null : foldedText(item.detail);
-	const aliases = (item.aliases ?? []).map((alias) => alias.normalize('NFKC').toLowerCase());
+	const aliases = (item.aliases ?? []).map(foldedString);
 	const nameRanges: SearchMatchRange[] = [];
 	const alternateRanges: SearchMatchRange[] = [];
 	const detailRanges: SearchMatchRange[] = [];
@@ -106,7 +109,7 @@ interface TermMatch {
 
 /** An item's texts, folded for matching. */
 interface FoldedItem {
-	/** Aliases show nowhere, so they fold whole, length and all. */
+	/** Aliases show nowhere, so they fold as the terms do and keep no word starts. */
 	readonly aliases: readonly string[];
 	readonly alternate: FoldedText | null;
 	readonly detail: FoldedText | null;
@@ -141,6 +144,10 @@ function foldedText(text: string): FoldedText {
 		index += character.length;
 	}
 	return { starts, text: folded };
+}
+
+function foldedString(text: string): string {
+	return Array.from(text, foldedCharacter).join('');
 }
 
 function foldedCharacter(character: string): string {

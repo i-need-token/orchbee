@@ -1,5 +1,7 @@
 import type { ActionAvailability } from '@orchbee/actions';
 import type { ProductIconName } from '@orchbee/ui/components';
+
+import type { WorkbenchSearchKind } from '../../../types/workbench-search';
 import type {
 	WorkbenchSearchProviderArgumentOption,
 	WorkbenchSearchProviderArgumentPicker,
@@ -17,23 +19,31 @@ type WorkbenchSearchResultInvocation = WorkbenchSearchProviderResultInvocation;
 
 export interface WorkbenchSearchResult {
 	readonly actionId: string;
+	/** Reviewed words that find the result, in both application languages; they never show. */
+	readonly aliases: readonly string[];
+	/** The result's name in the other application language, which matches as its own name does. */
+	readonly alternateLabel?: string | undefined;
 	readonly availability: ActionAvailability;
-	readonly canonicalLabel: string;
+	/** What shows after the name, as an Action's category; it matches after the name and aliases. */
 	readonly description?: string | undefined;
+	/** The part of its kind the result belongs to, as an Action's category, for listing it unsearched. */
 	readonly groupId: string;
 	readonly groupLabel: string;
 	readonly groupOrder: number;
 	readonly icon: ProductIconName;
 	readonly id: string;
 	readonly invocation: WorkbenchSearchResultInvocation;
-	readonly keywords: readonly string[];
+	readonly kind: WorkbenchSearchKind;
 	readonly label: string;
+	/** Its place among the results of its kind as they come, which settles ties last. */
+	readonly order: number;
 	readonly providerId: string;
-	readonly providerPriority?: number | undefined;
-	readonly recommended: boolean;
 	readonly shortcut?: string | undefined;
-	readonly surfaceDisabled?: true | undefined;
-	readonly visibility?: 'always' | 'when-no-results' | undefined;
+	/**
+	 * Its place among the few results Search offers before anything is typed, to someone new to the
+	 * window; none for the rest.
+	 */
+	readonly suggestion?: number | undefined;
 }
 
 export interface WorkbenchSearchSection {
@@ -45,6 +55,5 @@ export interface WorkbenchSearchSection {
 
 export interface WorkbenchSearchCatalog {
 	readonly actionResults: readonly WorkbenchSearchResult[];
-	readonly recommendedGroupLabel: string;
 	readonly settingsResults: readonly WorkbenchSearchResult[];
 }

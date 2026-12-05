@@ -1,6 +1,6 @@
 import { HeightIndex } from '../../../../list-scrolling';
 
-import type { WorkbenchQuickPickRow } from './WorkbenchQuickInputSessions';
+import type { WorkbenchQuickPickRow } from './workbench-quick-pick-row';
 
 /** A row the list draws, and where. */
 interface WorkbenchQuickPickDrawnRow {
@@ -43,6 +43,7 @@ type RowShape = keyof typeof FIRST_HEIGHTS;
 
 const EMPTY_VIEW: WorkbenchQuickPickView = { drawn: [], height: 0, itemCount: 0 };
 
+/** A line of words stands where an item would, as tall as one. */
 function shapeOf(row: WorkbenchQuickPickRow): RowShape {
 	if (row.kind === 'separator') return row.label === undefined ? 'gap' : 'label';
 	return 'item';
@@ -227,7 +228,10 @@ export class WorkbenchQuickPickViewport {
 		this.#scrollToGoal({ index: label, offset: 0 });
 	}
 
-	/** The index of the outermost item that shows whole, at the list's end or its start; -1 for none. */
+	/**
+	 * The index of the outermost item that shows whole and can be active, at the list's end or its
+	 * start; -1 for none.
+	 */
 	outermostShown(direction: 'next' | 'previous'): number {
 		const heights = this.#heights;
 		const bottom = this.#top + this.#height - this.#padding;
@@ -239,7 +243,8 @@ export class WorkbenchQuickPickViewport {
 			index >= first && index <= last;
 			index += step
 		) {
-			if (this.#rows[index]?.kind !== 'item') continue;
+			const row = this.#rows[index];
+			if (row?.kind !== 'item' || row.disabled === true) continue;
 			const start = heights.positionOf(index);
 			if (start < this.#top - this.#padding - LEEWAY) continue;
 			if (start + heights.heightOf(index) <= bottom + LEEWAY) return index;

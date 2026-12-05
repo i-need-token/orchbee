@@ -1,37 +1,14 @@
-import type { ProductIconName } from '@orchbee/ui/components';
-
 import {
 	movedQuickPickItem,
 	type WorkbenchQuickPickMove,
 	type WorkbenchQuickPickMoveMode,
 } from './movedQuickPickItem';
-
-/** The icon a pick's item shows before its label: VS Code's icon for a file, or one of its own. */
-type WorkbenchQuickPickIcon =
-	| { readonly kind: 'file'; readonly name: string; readonly path: string }
-	| { readonly kind: 'product'; readonly name: ProductIconName };
-
-/** A span of an item's label or description that matched, `[start, end)` in UTF-16 units. */
-type WorkbenchQuickPickRange = readonly [start: number, end: number];
-
-/** What of an item's label and description shows as matched, as VS Code's quick pick highlights. */
-interface WorkbenchQuickPickHighlights {
-	readonly description?: readonly WorkbenchQuickPickRange[] | undefined;
-	readonly label?: readonly WorkbenchQuickPickRange[] | undefined;
-}
-
-/** A button at an item's end, as VS Code's Remove from Recently Opened; pressing it keeps the pick. */
-interface WorkbenchQuickPickButton {
-	/**
-	 * The icon in `icon`'s place while the pointer is over the item, as VS Code's editor picker turns
-	 * the dot of unsaved edits into a cross. The button then shows at all times.
-	 */
-	readonly hoverIcon?: ProductIconName | undefined;
-	readonly icon: ProductIconName;
-	readonly id: string;
-	/** The button's accessible name and tooltip. */
-	readonly label: string;
-}
+import type {
+	WorkbenchQuickPickButton,
+	WorkbenchQuickPickHighlights,
+	WorkbenchQuickPickIcon,
+	WorkbenchQuickPickRow,
+} from './workbench-quick-pick-row';
 
 /** The buttons at a separator's end, and what a press of one hands over. */
 interface WorkbenchQuickPickSeparatorActions<Value> {
@@ -273,30 +250,6 @@ export interface WorkbenchQuickInputRequest extends WorkbenchQuickInputFrame {
 export type WorkbenchQuickInputOutcome<Value> =
 	| { readonly kind: 'accepted'; readonly value: Value }
 	| { readonly kind: 'cancelled' };
-
-/** A row of a pick as the surface renders it, without the requester's value. */
-export type WorkbenchQuickPickRow =
-	| {
-			readonly accessibleName?: string | undefined;
-			readonly buttons: readonly WorkbenchQuickPickButton[];
-			readonly completes?: string | undefined;
-			readonly description?: string | undefined;
-			readonly highlights: WorkbenchQuickPickHighlights;
-			readonly icon?: WorkbenchQuickPickIcon | undefined;
-			readonly id: string;
-			readonly italic: boolean;
-			readonly keys?: string | undefined;
-			readonly kind: 'item';
-			readonly label: string;
-	  }
-	| {
-			readonly buttons: readonly WorkbenchQuickPickButton[];
-			readonly description?: string | undefined;
-			/** What a press of one of its buttons names it by; null for a separator without any. */
-			readonly id: string | null;
-			readonly kind: 'separator';
-			readonly label?: string | undefined;
-	  };
 
 /** The current session as the surface renders it, without the requester's values. */
 export type WorkbenchQuickInputSession =
@@ -867,7 +820,8 @@ export class WorkbenchQuickInputSessions {
 		const active = this.#current(sessionId);
 		if (active?.kind !== 'pick') return;
 		const row = active.snapshot.rows.find((each) => each.id === rowId);
-		if (row?.buttons.some((button) => button.id === buttonId) === true) {
+		if (row === undefined || row.kind === 'message') return;
+		if (row.buttons.some((button) => button.id === buttonId)) {
 			active.press(rowId, buttonId);
 		}
 	}

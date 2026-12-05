@@ -12,6 +12,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { WORKBENCH_SEARCH_FILTERS } from '../../../types/workbench-search';
 import {
 	createWorkbenchSearchState,
 	transitionWorkbenchSearch,
@@ -52,11 +53,17 @@ function SearchHarness({
 			actionRuntime={runtime}
 			actionScope={scope}
 			argumentPickerForAction={argumentPickerForAction}
+			entryFilterOf={() => null}
+			filters={WORKBENCH_SEARCH_FILTERS}
+			focusScopeId={null}
+			platform='standard'
 			providers={providers}
+			recent={[]}
 			reportActionOutcome={(_source, start) => start()}
 			shortcutLabelForAction={() => undefined}
 			state={state}
 			update={update}
+			onChosen={noop}
 		/>
 	);
 }
@@ -70,8 +77,8 @@ function createProvider(
 		filters: ['all'],
 		getDefaultSections: sections,
 		id: 'remote',
+		kind: 'agents',
 		label: 'Remote commands',
-		priority: 20,
 		resultLimit: 5,
 		search: sections,
 	};
@@ -141,18 +148,16 @@ function renderReadPicker() {
 	return { chosen, reads, unmount: rendered.unmount };
 }
 
-function onlyOption(): HTMLElement {
-	const options = screen.getAllByRole('option');
-	expect(options).toHaveLength(1);
-	const [option] = options;
-	if (option === undefined) throw new Error('Expected one option.');
-	return option;
+/** A line of words in the list, which no key or pointer can choose. */
+async function expectLine(text: string): Promise<void> {
+	await waitFor(() => expect(screen.getByText(text)).toBeDefined());
+	expect(screen.queryAllByRole('option')).toHaveLength(0);
 }
 
 afterEach(() => cleanup());
 
 describe('WorkbenchSearchSurface', () => {
-	it('keeps pointer filter changes in the combobox and roves keyboard focus between filters', async () => {
+	it('keeps the keys in the field as a click or Tab changes the filter', async () => {
 		const runtime = new ActionRuntime();
 		const scope = runtime.createScope('workbench');
 		render(
@@ -162,21 +167,23 @@ describe('WorkbenchSearchSurface', () => {
 		);
 
 		const input = await screen.findByRole('combobox', { name: 'Search Orchbee' });
-		const actionsFilter = screen.getByRole('tab', { name: 'Actions' });
-		const settingsFilter = screen.getByRole('tab', { name: 'Settings' });
-
+		const selected = () => screen.getByRole('tab', { selected: true }).textContent;
 		expect(document.activeElement).toBe(input);
+		fireEvent.change(input, { target: { value: 'set' } });
+		const settingsFilter = screen.getByRole('tab', { name: /Settings/u });
 		fireEvent.pointerDown(settingsFilter);
 		fireEvent.click(settingsFilter);
 		expect(document.activeElement).toBe(input);
-		expect(settingsFilter.getAttribute('aria-selected')).toBe('true');
+		expect(selected()).toContain('Settings');
 
-		settingsFilter.focus();
-		fireEvent.keyDown(settingsFilter, { key: 'ArrowLeft' });
-		expect(document.activeElement).toBe(actionsFilter);
-		expect(actionsFilter.getAttribute('aria-selected')).toBe('true');
-		expect(actionsFilter.getAttribute('tabindex')).toBe('0');
-		expect(settingsFilter.getAttribute('tabindex')).toBe('-1');
+		fireEvent.keyDown(input, { key: 'Tab' });
+		expect(selected()).toContain('Files');
+		fireEvent.keyDown(input, { key: 'Tab' });
+		expect(selected()).toContain('All');
+		fireEvent.keyDown(input, { key: 'Tab', shiftKey: true });
+		expect(selected()).toContain('Files');
+		expect(document.activeElement).toBe(input);
+		expect((input as HTMLInputElement).value).toBe('set');
 	});
 
 	it('keeps focus in the combobox while filtering and running a nested action input', async () => {
@@ -259,7 +266,7 @@ describe('WorkbenchSearchSurface', () => {
 		expect(screen.queryByRole('dialog')).toBeNull();
 	});
 
-	it('reads a picker once per opening, shows one disabled row until it can offer choices, and drops a read it left', async () => {
+	it('reads a picker once per opening, says why it offers nothing until it can, and drops a read it left', async () => {
 		const { chosen, reads } = renderReadPicker();
 		const input = await screen.findByRole('combobox', { name: 'Search Orchbee' });
 		const enter = async (count: number) => {
@@ -271,25 +278,23 @@ describe('WorkbenchSearchSurface', () => {
 
 		await enter(1);
 		expect(screen.getByText('Choose a checkout')).toBeDefined();
-		expect(onlyOption().textContent).toContain('Reading repository…');
-		expect(onlyOption().getAttribute('aria-disabled')).toBe('true');
+		await expectLine('Reading repository…');
 		back();
 		expect(reads[0]?.signal.aborted).toBe(true);
 		reads[0]?.resolve({ kind: 'unavailable', label: 'Too late' });
 
 		// A new opening reads again instead of showing what an earlier one learned.
 		await enter(2);
-		expect(onlyOption().textContent).toContain('Reading repository…');
+		await expectLine('Reading repository…');
 		reads[1]?.reject(new Error('lost'));
-		await waitFor(() => expect(onlyOption().textContent).toContain('Checkouts unavailable'));
-		expect(onlyOption().getAttribute('aria-disabled')).toBe('true');
+		await expectLine('Checkouts unavailable');
 		expect(screen.queryByText('Too late')).toBeNull();
 
 		back();
 		await enter(3);
 		reads[2]?.resolve({ kind: 'unavailable', label: 'Not in a Git repository' });
-		await waitFor(() => expect(onlyOption().textContent).toContain('Not in a Git repository'));
-		fireEvent.click(onlyOption());
+		await expectLine('Not in a Git repository');
+		fireEvent.keyDown(input, { key: 'Enter' });
 		expect(chosen).not.toHaveBeenCalled();
 
 		back();
@@ -298,8 +303,7 @@ describe('WorkbenchSearchSurface', () => {
 			kind: 'options',
 			options: [{ id: 'main', input: { value: 'main' }, keywords: [], label: 'main' }],
 		});
-		await waitFor(() => expect(onlyOption().getAttribute('aria-disabled')).not.toBe('true'));
-		fireEvent.click(onlyOption());
+		fireEvent.click(await screen.findByRole('option', { name: 'main' }));
 		await waitFor(() => expect(chosen).toHaveBeenCalledExactlyOnceWith('main'));
 		expect(screen.queryByRole('dialog')).toBeNull();
 	});
@@ -356,7 +360,8 @@ describe('WorkbenchSearchSurface', () => {
 
 		const input = await screen.findByRole('combobox', { name: 'Search Orchbee' });
 		expect(document.activeElement).toBe(input);
-		expect((await screen.findByRole('status')).textContent).toContain('Searching Remote commands…');
+		fireEvent.change(input, { target: { value: 'remote' } });
+		expect(await screen.findByText('Searching Remote commands…')).toBeDefined();
 		resolveSections([
 			{
 				id: 'remote',
@@ -365,7 +370,6 @@ describe('WorkbenchSearchSurface', () => {
 				results: [
 					{
 						availability: { kind: 'enabled' },
-						canonicalLabel: 'Open remote item',
 						icon: 'action',
 						id: 'open',
 						invocation: { kind: 'ready', prepared: discovered.invocation },
@@ -377,7 +381,7 @@ describe('WorkbenchSearchSurface', () => {
 		]);
 
 		const option = await screen.findByRole('option', { name: 'Open remote item' });
-		expect(screen.queryByRole('status')).toBeNull();
+		expect(screen.queryByText('Searching Remote commands…')).toBeNull();
 		expect(document.activeElement).toBe(input);
 		fireEvent.click(option);
 		await waitFor(() => expect(execute).toHaveBeenCalledOnce());
@@ -409,12 +413,10 @@ describe('WorkbenchSearchSurface', () => {
 			</OrchbeeI18nProvider>,
 		);
 
-		expect((await screen.findByRole('status')).textContent).toContain(
-			"Couldn't search Remote commands.",
-		);
+		expect(await screen.findByText("Couldn't search Remote commands.")).toBeDefined();
 		expect(attempt).toBe(1);
-		fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+		fireEvent.click(screen.getByRole('option', { name: 'Retry' }));
 		await waitFor(() => expect(attempt).toBe(2));
-		await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+		await waitFor(() => expect(screen.queryByText("Couldn't search Remote commands.")).toBeNull());
 	});
 });
