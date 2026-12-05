@@ -7,8 +7,8 @@
 use super::{NoticeContext, WorkbenchClientNotice, WorkbenchClientUi};
 use crate::{
     action_menu::{MenuAction, MenuTarget},
-    local_client::{LocalClientOrigin, subscription::Request},
     localization::ConfirmationAnswer,
+    workbench_port::{PendingReply, WorkbenchPort},
     workbench_projection::ClientTerminalBinding,
     workbench_state::WorkbenchClientState,
 };
@@ -20,6 +20,7 @@ use orchbee_workbench_protocol::{
 };
 use std::{
     collections::HashMap,
+    rc::Rc,
     time::{Duration, Instant},
 };
 
@@ -31,7 +32,7 @@ const NOTICE: Duration = Duration::from_secs(4);
 
 #[derive(Default)]
 pub(super) struct AgentConfirmations {
-    origin: Option<LocalClientOrigin>,
+    origin: Option<Rc<dyn WorkbenchPort>>,
     /// The Presentations whose terminal runs an Agent the Server can answer for.
     rows: HashMap<TerminalPresentationId, Entry>,
     flight: Option<Flight>,
@@ -50,13 +51,13 @@ struct Entry {
 
 struct Flight {
     request_id: WorkbenchRequestId,
-    request: Request,
+    request: Box<dyn PendingReply>,
     presentation: TerminalPresentationId,
     deadline: Instant,
 }
 
 impl AgentConfirmations {
-    pub(super) fn set_origin(&mut self, origin: LocalClientOrigin) {
+    pub(super) fn set_origin(&mut self, origin: Rc<dyn WorkbenchPort>) {
         self.origin = Some(origin);
     }
 

@@ -4,13 +4,14 @@
 
 use super::WorkbenchClientUi;
 use crate::{
-    local_client::{LocalClientOrigin, subscription::Request},
     session_capabilities::{SessionAction, serves},
+    workbench_port::{PendingReply, WorkbenchPort},
 };
 use orchbee_workbench_protocol::{
     PanelAgentAction, PanelAgentRequest, PresentationBinding, ProtocolVersion,
     TerminalPresentationId, WorkbenchRequest,
 };
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 /// How long one request waits for its reply. The Server answers at once, so a later answer means
@@ -19,13 +20,13 @@ const REPLY: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
 pub(super) struct CompletionAcknowledgements {
-    origin: Option<LocalClientOrigin>,
+    origin: Option<Rc<dyn WorkbenchPort>>,
     /// Each request still waiting for its reply, with its deadline.
-    flights: Vec<(Request, Instant)>,
+    flights: Vec<(Box<dyn PendingReply>, Instant)>,
 }
 
 impl CompletionAcknowledgements {
-    pub(super) fn set_origin(&mut self, origin: LocalClientOrigin) {
+    pub(super) fn set_origin(&mut self, origin: Rc<dyn WorkbenchPort>) {
         self.origin = Some(origin);
     }
 

@@ -10,9 +10,9 @@
 
 use super::{ClientActionDisposition, WorkbenchClientUi};
 use crate::{
-    local_client::{LocalClientOrigin, subscription::Request},
     localization::{HeldRestoreAction, WorkbenchClientNotice},
     tui_hit_map::HeldRestoreTarget,
+    workbench_port::{PendingReply, WorkbenchPort},
     workbench_state::{ClientPhaseKind, WorkbenchClientState},
 };
 use orchbee_workbench_protocol::{
@@ -23,6 +23,7 @@ use orchbee_workbench_protocol::{
 };
 use std::{
     collections::HashSet,
+    rc::Rc,
     time::{Duration, Instant},
 };
 
@@ -64,7 +65,7 @@ pub(super) fn actions(
 
 #[derive(Default)]
 pub(super) struct HeldRestore {
-    origin: Option<LocalClientOrigin>,
+    origin: Option<Rc<dyn WorkbenchPort>>,
     flight: Option<Flight>,
     /// The focused action of the one placeholder that last held keyboard focus.
     focus: Option<(TerminalPresentationId, HeldRestoreAction)>,
@@ -76,7 +77,7 @@ pub(super) struct HeldRestore {
 
 struct Flight {
     request_id: WorkbenchRequestId,
-    request: Request,
+    request: Box<dyn PendingReply>,
     presentation: TerminalPresentationId,
     directory: WorkbenchRestoreDirectory,
     agent_resume: bool,
@@ -106,7 +107,7 @@ enum Key {
 }
 
 impl HeldRestore {
-    pub(super) fn set_origin(&mut self, origin: LocalClientOrigin) {
+    pub(super) fn set_origin(&mut self, origin: Rc<dyn WorkbenchPort>) {
         self.origin = Some(origin);
     }
 

@@ -3,9 +3,10 @@
 //! Create. The Client never copies, cancels or replays a member itself.
 use super::{ClientActionDisposition, WorkbenchClientUi};
 use crate::{
-    local_client::{LocalClientOrigin, LocalOperationClock, subscription::Request},
+    local_client::LocalOperationClock,
     localization::{DuplicateProgress, DuplicateStop},
     workbench_client::mailbox::CommandMailbox,
+    workbench_port::{PendingReply, WorkbenchPort},
     workbench_state::WorkbenchClientState,
 };
 use orchbee_workbench_protocol::{
@@ -15,6 +16,7 @@ use orchbee_workbench_protocol::{
     WorkbenchTabDuplicateRequest, WorkbenchTabId, WorkbenchTerminalGeometry,
     WorkbenchTerminalOutcome,
 };
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 /// How long this Client follows one operation: the Server's 120 seconds and room for a last read.
@@ -30,7 +32,7 @@ const MAXIMUM_RESENDS: u8 = 4;
 
 #[derive(Default)]
 pub(super) struct Duplication {
-    origin: Option<LocalClientOrigin>,
+    origin: Option<Rc<dyn WorkbenchPort>>,
     follow: Option<Follow>,
 }
 
@@ -39,7 +41,7 @@ struct Follow {
     start: WorkbenchTabDuplicateRequest,
     /// The Server retained the operation; it is observed by Read from now on.
     admitted: bool,
-    flight: Option<(WorkbenchRequestId, Request)>,
+    flight: Option<(WorkbenchRequestId, Box<dyn PendingReply>)>,
     /// A Start refused for this revision goes again once this Client holds it.
     stale: Option<WorkbenchRevision>,
     resends: u8,
@@ -50,7 +52,7 @@ struct Follow {
 }
 
 impl Duplication {
-    pub(super) fn set_origin(&mut self, origin: LocalClientOrigin) {
+    pub(super) fn set_origin(&mut self, origin: Rc<dyn WorkbenchPort>) {
         self.origin = Some(origin);
     }
 
@@ -357,7 +359,7 @@ impl WorkbenchClientUi {
             if ready && follow.ended_at.is_none() {
                 send(
                     follow,
-                    self.duplication.origin.as_ref(),
+                    self.duplication.origin.as_deref(),
                     self.mailbox.as_deref(),
                     &self.clock,
                     now,
@@ -370,7 +372,7 @@ impl WorkbenchClientUi {
 
 fn send(
     follow: &mut Follow,
-    origin: Option<&LocalClientOrigin>,
+    origin: Option<&dyn WorkbenchPort>,
     mailbox: Option<&CommandMailbox>,
     clock: &LocalOperationClock,
     now: Instant,

@@ -47,11 +47,11 @@ impl WorkbenchClientUi {
         self.popup.set_origin(origin.clone());
         self.worktrees.set_origin(lanes.clone());
         self.settings.set_origin(lanes.clone());
-        self.duplication.set_origin(origin.clone());
-        self.held_restore.set_origin(origin.clone());
+        self.duplication.set_origin(lanes.clone());
+        self.held_restore.set_origin(lanes.clone());
         self.machine_placement.set_origin(origin.clone());
-        self.agent_confirmations.set_origin(origin.clone());
-        self.completion_acknowledgements.set_origin(origin.clone());
+        self.agent_confirmations.set_origin(lanes.clone());
+        self.completion_acknowledgements.set_origin(lanes.clone());
         self.machine_release.set_origin(origin.clone());
         self.start_jobs.set_origin(origin.clone());
         self.terminal_runtime.set_origin(lanes.clone());
