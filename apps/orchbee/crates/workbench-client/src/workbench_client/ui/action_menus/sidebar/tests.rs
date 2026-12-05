@@ -197,7 +197,6 @@ fn keyboard_cascade_starts_on_first_rows_and_left_esc_or_the_parent_frame_return
         let view = ui.view();
         assert!(view.action_menu_cascade().is_empty());
         assert!(!view.action_menu().unwrap().has_parent);
-        drop(view);
         assert_eq!(
             candidate(&ui),
             Some(MenuAction::WorkspaceCreation),

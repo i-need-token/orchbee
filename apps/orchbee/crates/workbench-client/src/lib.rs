@@ -24,6 +24,7 @@ mod client_version;
 mod client_view;
 mod desktop_machines;
 mod environment_marker;
+mod graphics_surface_port;
 mod host_capabilities;
 mod independent_popup;
 mod local_activation;

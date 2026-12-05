@@ -160,7 +160,7 @@ pub fn actual_native_shell_places_confirmed_pixels_inside_one_frame_and_clears_u
         let buffer = terminal
             .draw(|frame| {
                 let mut native = ui.view();
-                native.set_graphics_surface(Some(graphics.clone()));
+                native.set_graphics_surface(&graphics);
                 receipt = crate::tui_render::render_terminal_shell(
                     frame,
                     &ClientView::new(80),

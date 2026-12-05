@@ -3,12 +3,13 @@
 // module-layer: workflow
 
 use crate::{
+    graphics_surface_port::{Choice, GraphicsSurface},
     pane_canvas::{Canvas as PaneGraphicsCanvas, Draw as PaneGraphicsDraw},
     terminal_graphics::{Facts, Reply},
     terminal_lifecycle::{SynchronizedUpdateLease, graphics::delete},
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
-use orchbee_workbench_protocol::{SessionId, WorkbenchRevision};
+use orchbee_workbench_protocol::SessionId;
 use ratatui::layout::{Position, Rect};
 use std::{
     cell::RefCell,
@@ -26,9 +27,6 @@ const REPLY_DEADLINE: Duration = Duration::from_secs(5);
 
 #[derive(Clone)]
 pub struct Surface(Rc<RefCell<State>>);
-pub struct Choice {
-    pub(crate) revision: Option<WorkbenchRevision>,
-}
 struct State {
     lease: Arc<SynchronizedUpdateLease>,
     probe_id: u32,
@@ -134,12 +132,12 @@ impl Surface {
         state.frame_allowed =
             !covered && !state.disabled && state.facts.kitty && state.facts.measurement.is_some();
     }
-    pub(crate) fn cover(&self) {
+    fn cover(&self) {
         let mut state = self.0.borrow_mut();
         state.frame_allowed = false;
         state.staged.clear();
     }
-    pub(crate) fn select(
+    fn select(
         &self,
         session: &SessionId,
         canvas: &PaneGraphicsCanvas,
@@ -327,6 +325,20 @@ impl Surface {
                 .iter()
                 .any(|scene| !state.active.iter().any(|ready| ready.scene.same(scene)));
         state.staged.clear();
+    }
+}
+
+impl GraphicsSurface for Surface {
+    fn cover(&self) {
+        Surface::cover(self);
+    }
+    fn select(
+        &self,
+        session: &SessionId,
+        canvas: &PaneGraphicsCanvas,
+        body: Rect,
+    ) -> Option<Choice> {
+        Surface::select(self, session, canvas, body)
     }
 }
 

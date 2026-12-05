@@ -2,7 +2,7 @@ use super::*;
 use crate::terminal_graphics::{Probe, Reply};
 use orchbee_workbench_protocol::{
     PaneGraphicsLayer, PaneGraphicsPlacement, PaneGraphicsTarget, TerminalPresentationId,
-    WorkbenchPanelId,
+    WorkbenchPanelId, WorkbenchRevision,
 };
 
 fn canvas(

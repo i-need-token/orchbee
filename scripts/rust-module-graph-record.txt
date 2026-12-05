@@ -128,12 +128,10 @@ cycle apps/orchbee/crates/workbench-client lib terminal_copy_query -> terminal_c
 cycle apps/orchbee/crates/workbench-client lib terminal_copy_query -> terminal_copy_mode
 cycle apps/orchbee/crates/workbench-client lib terminal_find -> terminal_copy_mode
 cycle apps/orchbee/crates/workbench-client lib terminal_input -> tui_pointer
-cycle apps/orchbee/crates/workbench-client lib terminal_lifecycle -> terminal_host_appearance
 cycle apps/orchbee/crates/workbench-client lib terminal_link_activation -> terminal_content
 cycle apps/orchbee/crates/workbench-client lib terminal_title -> localization
 cycle apps/orchbee/crates/workbench-client lib tui_capabilities -> client_actions
 cycle apps/orchbee/crates/workbench-client lib tui_capabilities -> host_capabilities
-cycle apps/orchbee/crates/workbench-client lib tui_graphics -> terminal_lifecycle
 cycle apps/orchbee/crates/workbench-client lib tui_hit_map -> tui_layout
 cycle apps/orchbee/crates/workbench-client lib tui_pointer -> terminal_input
 cycle apps/orchbee/crates/workbench-client lib tui_render::sidebar_chrome -> tui_render::sidebar_touch

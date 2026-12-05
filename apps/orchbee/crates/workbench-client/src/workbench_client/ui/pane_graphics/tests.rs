@@ -189,7 +189,7 @@ fn host_kitty_frames_reach_the_shell_as_physical_images_or_cell_raster() {
         let buffer = terminal
             .draw(|frame| {
                 let mut native = ui.view();
-                native.set_graphics_surface(Some(graphics.clone()));
+                native.set_graphics_surface(graphics);
                 receipt = crate::tui_render::render_terminal_shell(
                     frame,
                     &ClientView::new(80),

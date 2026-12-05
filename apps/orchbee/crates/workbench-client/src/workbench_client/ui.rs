@@ -370,7 +370,7 @@ pub struct WorkbenchClientView<'a> {
     attention: Option<&'a super::agent_attention::AgentAttention>,
     reports: Option<&'a super::panel_reports::PanelReports>,
     graphics: Option<&'a super::pane_graphics::Driver>,
-    graphics_surface: Option<crate::tui_graphics::Surface>,
+    graphics_surface: Option<&'a dyn crate::graphics_surface_port::GraphicsSurface>,
     popup_failed: bool,
     command_notice: Option<WorkbenchClientNotice>,
     notice_context: Option<&'a NoticeContext>,

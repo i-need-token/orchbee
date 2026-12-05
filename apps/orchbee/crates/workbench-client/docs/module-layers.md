@@ -138,8 +138,9 @@ tests.
 
 ## Host ports
 
-The UI reaches the Session's Server and the host's clipboard, diagnostic log, and installed shells
-only through ports that `composition` supplies, so another host can supply its own or none:
+The UI reaches the Session's Server and the host's clipboard, diagnostic log, graphics surface,
+and installed shells only through ports that `composition` supplies, so another host can supply its
+own or none:
 
 - `workbench_client::connection::ClientConnection` is the command mailbox's worker side. The
   composition starts it beside the UI, which reaches it only through the mailbox, and joins it for
@@ -154,6 +155,8 @@ only through ports that `composition` supplies, so another host can supply its o
 - `workbench_client::clipboard_port::ClipboardWriter` writes copied text.
 - `workbench_client::diagnostics_port::Diagnostics` writes the UI's records to the host's
   diagnostic log, which bounds how often each repeats.
+- `graphics_surface_port::GraphicsSurface` places a Panel's images on the outer terminal itself;
+  the Shell lends it to each frame, and a frame without it falls back to cell drawing.
 - `native_settings::detect_installed_shells` installs how the host finds the shells that Settings'
   Add profile lists.
 - `time::Clock`, from `orchbee-tui`, is the host's monotonic and wall clocks, which the UI and its

@@ -94,8 +94,8 @@ pub(super) fn render(
             );
         }
         let mut session = surface.view();
-        if let Some(native) = session.as_mut() {
-            native.set_graphics_surface(graphics.cloned());
+        if let (Some(native), Some(graphics)) = (session.as_mut(), graphics) {
+            native.set_graphics_surface(graphics);
         }
         let receipt = crate::tui_render::render_terminal_shell_with_resize(
             frame,

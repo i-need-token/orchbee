@@ -8,17 +8,20 @@ use super::{WorkbenchClientUi, WorkbenchClientView};
 pub(super) mod test_support;
 #[cfg(test)]
 mod tests;
+use crate::graphics_surface_port::{Choice, GraphicsSurface};
 use crate::pane_canvas::{Lane, terminal};
 use crate::workbench_client::pane_graphics::{Scope, Source};
 use crate::workbench_client::{PaneGraphicsCanvas, PaneGraphicsDraw, ViewportSurface};
 use crate::workbench_projection::ClientPanel;
 
-impl WorkbenchClientView<'_> {
-    pub fn set_graphics_surface(&mut self, surface: Option<crate::tui_graphics::Surface>) {
-        self.graphics_surface = surface;
+impl<'a> WorkbenchClientView<'a> {
+    /// Lends this frame the host's graphics surface; without one, its images fall back to cell
+    /// drawing.
+    pub fn set_graphics_surface(&mut self, surface: &'a dyn GraphicsSurface) {
+        self.graphics_surface = Some(surface);
     }
     pub(crate) fn cover_graphics(&self) {
-        if let Some(surface) = &self.graphics_surface {
+        if let Some(surface) = self.graphics_surface {
             surface.cover();
         }
     }
@@ -26,8 +29,8 @@ impl WorkbenchClientView<'_> {
         &self,
         panel: &ClientPanel,
         body: ratatui::layout::Rect,
-    ) -> Option<crate::tui_graphics::Choice> {
-        self.graphics_surface.as_ref()?.select(
+    ) -> Option<Choice> {
+        self.graphics_surface?.select(
             self.navigation_session()?,
             self.panel_graphics(panel)?,
             body,
@@ -100,9 +103,8 @@ impl WorkbenchClientView<'_> {
         &self,
         canvas: &PaneGraphicsCanvas,
         body: ratatui::layout::Rect,
-    ) -> Option<crate::tui_graphics::Choice> {
-        self.graphics_surface
-            .as_ref()?
+    ) -> Option<Choice> {
+        self.graphics_surface?
             .select(self.navigation_session()?, canvas, body)
     }
 
