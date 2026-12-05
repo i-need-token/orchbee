@@ -28,7 +28,9 @@ use std::time::{Duration, Instant};
 
 pub(in crate::local_terminal_service) mod process_sampling;
 mod routing;
+mod shown;
 pub(super) use process_sampling::{CapturedAgentExplanation, PendingCleanup, ScreenNeeds};
+pub(super) use shown::ShownTerminals;
 
 const MAXIMUM_CONNECTION_VIEWERS: usize = 8;
 /// How often an attach waiting for a terminal's start looks again; a start answers in hundreds of
@@ -52,6 +54,8 @@ pub(super) struct ViewerAttachment<'service> {
     ready_route: Option<ViewerReadyRoute>,
     /// The steps a remote node's Worker took for this sampler's viewer, which answer its requests.
     sample: Option<process_sampling::Replay>,
+    /// A Client's viewer counts its terminal as shown while it lasts; a sampling viewer never does.
+    shown: Option<shown::Shown<'service>>,
 }
 
 struct IssuedViewer<'service> {
@@ -275,7 +279,10 @@ impl<'service> LocalTerminalConnection<'service> {
         };
         // The first Client view opens the resume gate; observation viewers never come here.
         service.note_client_view(viewer.target);
-        *slot = candidate.take();
+        *slot = candidate.take().map(|mut viewer| {
+            viewer.shown = Some(service.shown_terminals.show(viewer.target));
+            viewer
+        });
         Outcome::Attached {
             attachment_id,
             creation_id,
@@ -450,6 +457,7 @@ impl LocalTerminalService {
                 projection,
                 ready_route: None,
                 sample: None,
+                shown: None,
                 cleanup: Some(WorkerRequest {
                     request_id: identities.cleanup,
                     worker_id: target.worker.worker_id,

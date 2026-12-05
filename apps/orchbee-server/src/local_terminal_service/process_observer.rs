@@ -17,6 +17,8 @@ use std::{
 };
 const INTERVAL: Duration = Duration::from_millis(50);
 const DISCOVERY_INTERVAL: Duration = Duration::from_millis(250);
+/// The least time between two samples of a terminal that no Client shows.
+const UNSEEN_INTERVAL: Duration = Duration::from_secs(1);
 const TURN_BUDGET: Duration = Duration::from_millis(100);
 const TARGETS_PER_TURN: usize = 8;
 type Cursor = (String, String);
@@ -27,6 +29,9 @@ pub(super) struct Schedule {
     quota_resumes: QuotaResumes,
     /// The Agents whose last captured screen held a dialog told apart by style.
     styled: std::collections::BTreeSet<Cursor>,
+    /// When each terminal was last sampled, from which one that no Client shows waits
+    /// `UNSEEN_INTERVAL`.
+    sampled: std::collections::BTreeMap<Cursor, Instant>,
 }
 mod agent_resume;
 mod close;
@@ -193,8 +198,15 @@ impl LocalTerminalService {
         Ok(())
     }
 
+    /// One turn a second after the last, when every terminal is due again.
     #[cfg(all(test, windows))]
     pub(super) fn process_observer_turn_for_test(&self, schedule: &mut Schedule) {
+        schedule.sampled.clear();
+        self.process_observer_next_turn_for_test(schedule);
+    }
+    /// One turn right after the last.
+    #[cfg(all(test, windows))]
+    pub(super) fn process_observer_next_turn_for_test(&self, schedule: &mut Schedule) {
         turn(
             self,
             &self.process_observer.wake,
@@ -322,12 +334,35 @@ fn turn(
     schedule
         .styled
         .retain(|key| agents.iter().any(|target| target.key() == *key));
+    schedule.sampled.retain(|key, _| {
+        agents
+            .iter()
+            .chain(&discovery)
+            .any(|target| target.key() == *key)
+    });
     if agents.is_empty() {
         schedule.agents = None;
     }
     if discovery.is_empty() {
         schedule.discovery = None;
     }
+    // The cadence still follows every known Agent, shown or not, so a terminal that some Client
+    // shows is sampled as often as before; one that no Client shows waits about a second.
+    let interval = if agents.is_empty() {
+        DISCOVERY_INTERVAL
+    } else {
+        INTERVAL
+    };
+    let now = Instant::now();
+    let due = |target: &ProcessObservationTarget| {
+        service.shown_terminals.contains(target.target)
+            || schedule
+                .sampled
+                .get(&target.key())
+                .is_none_or(|at| now.saturating_duration_since(*at) >= UNSEEN_INTERVAL)
+    };
+    let agents: Vec<_> = agents.into_iter().filter(|target| due(target)).collect();
+    let discovery: Vec<_> = discovery.into_iter().filter(|target| due(target)).collect();
     // Reserve one fair discovery sample, then return to known Agents. Ten idle shells must
     // not force a detected Agent to wait for an entire scan; discovery must not starve either.
     let discovery_limit = if agents.is_empty() {
@@ -361,6 +396,7 @@ fn turn(
             schedule.discovery = Some(target.key());
         }
         let key = target.key();
+        schedule.sampled.insert(key.clone(), Instant::now());
         let mut needs = ScreenNeeds {
             agent: is_agent,
             styles: schedule.styled.contains(&key),
@@ -385,11 +421,7 @@ fn turn(
             break;
         }
     }
-    if agents.is_empty() {
-        DISCOVERY_INTERVAL
-    } else {
-        INTERVAL
-    }
+    interval
 }
 fn run(service: Weak<LocalTerminalService>, wake: Arc<Wake>, mut detector: ScreenDetector) {
     let _manifest_lifetime = manifests::Lifetime(&wake.manifests);

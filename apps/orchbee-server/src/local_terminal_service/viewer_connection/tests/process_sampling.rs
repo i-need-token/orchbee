@@ -1,5 +1,6 @@
 use super::fixture::{
-    Effect, Fixture, SOURCE_EXITED, SOURCE_EXITED_UNREAD, SOURCE_UNPAINTED, static_codex_process,
+    Effect, Fixture, SOURCE_EXITED, SOURCE_EXITED_UNREAD, SOURCE_UNPAINTED, client_id,
+    static_codex_process,
 };
 use std::{
     sync::atomic::Ordering,
@@ -64,6 +65,55 @@ fn explanation_process_refusal_releases_viewer_and_uncertain_detach_keeps_owners
     assert_eq!(a, b);
     assert_eq!(b, c);
     assert_eq!(c, d);
+}
+#[test]
+fn a_terminal_some_client_shows_is_due_every_turn_and_any_other_waits_after_its_sample() {
+    use orchbee_client_server_protocol::{
+        ClientMessage, ServerMessage, TerminalViewerOutcome, TerminalViewerRequest,
+    };
+    use std::collections::BTreeSet;
+    fn next_turn(
+        fixture: &Fixture,
+        schedule: &mut crate::local_terminal_service::process_observer::Schedule,
+    ) -> BTreeSet<usize> {
+        fixture.barrier().unwrap();
+        fixture.effects.lock().unwrap().clear();
+        fixture
+            .service
+            .process_observer_next_turn_for_test(schedule);
+        let effects = fixture.barrier().unwrap();
+        effects
+            .iter()
+            .filter_map(|effect| match effect {
+                Effect::Attach(_, target) => Some(*target),
+                _ => None,
+            })
+            .collect()
+    }
+    let fixture = Fixture::new();
+    let mut connection = fixture.service.client_connection();
+    let ServerMessage::TerminalViewerResult(result) =
+        connection.execute(ClientMessage::TerminalViewer(TerminalViewerRequest::new(
+            client_id(9100),
+            fixture.attach(3, true),
+        )))
+    else {
+        panic!("viewer result")
+    };
+    assert!(matches!(
+        result.into_outcome(),
+        TerminalViewerOutcome::Attached { .. }
+    ));
+    let mut schedule = Default::default();
+    // Eight terminals a turn: the next takes the two never sampled, and the shown one again.
+    let first = next_turn(&fixture, &mut schedule);
+    assert_eq!(first.len(), 8);
+    let mut due: BTreeSet<_> = (0..10).filter(|target| !first.contains(target)).collect();
+    due.insert(3);
+    assert_eq!(next_turn(&fixture, &mut schedule), due);
+    assert_eq!(next_turn(&fixture, &mut schedule), BTreeSet::from([3]));
+    drop(connection);
+    assert!(next_turn(&fixture, &mut schedule).is_empty());
 }
 #[test]
 fn periodic_turns_observe_lifecycle_and_content_before_process_refusal_and_release_before_next_attach()
