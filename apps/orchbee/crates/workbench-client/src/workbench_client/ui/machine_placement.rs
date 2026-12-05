@@ -6,11 +6,11 @@
 
 use super::WorkbenchClientUi;
 use crate::{
-    local_client::{LocalClientOrigin, subscription::Request},
     localization::WorkbenchClientNotice,
     machine_change::{Name, Question, Stops},
     machine_refusal::{Refusal, Refused},
     session_capabilities::{SessionAction, serves},
+    workbench_port::{PendingReply, WorkbenchPort},
 };
 use orchbee_workbench_protocol::{
     ProtocolVersion, TabConfiguration, TerminalPresentationId, WorkbenchAction, WorkbenchCommand,
@@ -19,6 +19,7 @@ use orchbee_workbench_protocol::{
     WorkbenchResponse, WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId,
     WorkbenchTerminalGeometry, WorkbenchWorkspaceId,
 };
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 /// How long one change waits for its reply: a Workspace's finds its folder on that machine, and a
@@ -59,7 +60,7 @@ pub(super) struct Choice {
 
 #[derive(Default)]
 pub(super) struct MachinePlacement {
-    origin: Option<LocalClientOrigin>,
+    origin: Option<Rc<dyn WorkbenchPort>>,
     change: Option<Change>,
     /// The question for the machine manager, until it takes it.
     question: Option<Question>,
@@ -74,7 +75,7 @@ struct Change {
 enum Stage {
     Flight {
         command: Box<WorkbenchCommand>,
-        request: Request,
+        request: Box<dyn PendingReply>,
         deadline: Instant,
     },
     /// The person answers whether to restart the busy terminal.
@@ -92,7 +93,7 @@ enum Settled {
 }
 
 impl MachinePlacement {
-    pub(super) fn set_origin(&mut self, origin: LocalClientOrigin) {
+    pub(super) fn set_origin(&mut self, origin: Rc<dyn WorkbenchPort>) {
         self.origin = Some(origin);
     }
 

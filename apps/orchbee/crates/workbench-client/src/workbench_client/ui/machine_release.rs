@@ -6,8 +6,9 @@
 
 use super::WorkbenchClientUi;
 use crate::{
-    local_client::{LocalClientOrigin, LocalOperationClock, subscription::Request},
+    local_client::LocalOperationClock,
     machine_settings::{Facts, Release, Request as MachineRequest, SessionTerminals},
+    workbench_port::{PendingReply, WorkbenchPort},
 };
 use orchbee_connection_handshake::MACHINE_RELEASE;
 use orchbee_workbench_protocol::{
@@ -15,6 +16,7 @@ use orchbee_workbench_protocol::{
     WorkbenchMachineId, WorkbenchMachineReleaseRequest, WorkbenchPlacement, WorkbenchRequest,
     WorkbenchResponse,
 };
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 /// The Server spends up to fifteen seconds ending the terminals; the rest admits and carries.
@@ -22,7 +24,7 @@ const REPLY: Duration = Duration::from_secs(25);
 
 #[derive(Default)]
 pub(super) struct MachineRelease {
-    origin: Option<LocalClientOrigin>,
+    origin: Option<Rc<dyn WorkbenchPort>>,
     /// The release under way, while it waits for its reply.
     flight: Option<Flight>,
 }
@@ -31,7 +33,7 @@ struct Flight {
     /// The saved machine the person removes.
     machine: String,
     sent: WorkbenchMachineReleaseRequest,
-    request: Request,
+    request: Box<dyn PendingReply>,
     deadline: Instant,
 }
 
@@ -45,7 +47,7 @@ enum Unsent {
 }
 
 impl MachineRelease {
-    pub(super) fn set_origin(&mut self, origin: LocalClientOrigin) {
+    pub(super) fn set_origin(&mut self, origin: Rc<dyn WorkbenchPort>) {
         self.origin = Some(origin);
     }
 
