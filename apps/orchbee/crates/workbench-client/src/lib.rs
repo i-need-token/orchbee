@@ -86,6 +86,7 @@ mod windows_console_input;
 #[cfg(windows)]
 mod windows_signal;
 mod workbench_client;
+mod workbench_port;
 mod workbench_projection;
 mod workbench_state;
 

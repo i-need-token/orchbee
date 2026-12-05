@@ -1,22 +1,19 @@
 //! Settings observes pushed snapshots in revision order and submits each explicit edit exactly
-//! once.
+//! once, through the Workbench port.
 
 // module-layer: workflow
 
 use crate::{
-    local_client::{
-        LocalClientOrigin, LocalOperationClock,
-        multiplex::{StreamEvent, Subscription},
-        subscription::Request,
-    },
+    local_client::LocalOperationClock,
     native_settings::Token,
+    workbench_port::{PendingReply, RecordStream, StreamEvent, WorkbenchPort},
 };
 use orchbee_workbench_protocol::{
     ProtocolVersion, SessionId, SettingsOperation, SettingsOutcome, SettingsRequest,
     SettingsResult, SettingsSnapshot, StreamMode, WorkbenchRequest, WorkbenchRequestId,
     WorkbenchResponse, read_workbench_response,
 };
-use std::{io, sync::Mutex, time::Duration};
+use std::{io, rc::Rc, sync::Mutex, time::Duration};
 
 pub(super) struct Job {
     pub(super) token: Token,
@@ -29,13 +26,13 @@ pub(super) struct Reply {
 struct Pending {
     token: Token,
     id: WorkbenchRequestId,
-    request: Request,
+    request: Box<dyn PendingReply>,
 }
 struct State {
-    origin: LocalClientOrigin,
+    origin: Rc<dyn WorkbenchPort>,
     clock: LocalOperationClock,
     session: SessionId,
-    subscription: Subscription,
+    subscription: Box<dyn RecordStream>,
     pending: Option<Pending>,
     reply: Option<Reply>,
     observation: Option<SettingsSnapshot>,
@@ -47,11 +44,11 @@ pub(super) struct Lane {
 }
 impl Lane {
     pub(super) fn spawn(
-        origin: LocalClientOrigin,
+        origin: Rc<dyn WorkbenchPort>,
         clock: LocalOperationClock,
         session: SessionId,
     ) -> io::Result<Self> {
-        let subscription = observe(&origin, &session)?;
+        let subscription = observe(&*origin, &session)?;
         Ok(Self {
             state: Mutex::new(Some(State {
                 origin,
@@ -122,7 +119,7 @@ impl Drop for Lane {
         self.close();
     }
 }
-fn observe(origin: &LocalClientOrigin, session: &SessionId) -> io::Result<Subscription> {
+fn observe(origin: &dyn WorkbenchPort, session: &SessionId) -> io::Result<Box<dyn RecordStream>> {
     origin.subscribe(
         &WorkbenchRequest::Settings(SettingsRequest {
             protocol_version: ProtocolVersion,

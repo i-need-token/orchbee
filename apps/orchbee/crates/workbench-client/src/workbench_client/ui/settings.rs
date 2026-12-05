@@ -9,11 +9,13 @@ use crate::{
     },
     tui_presentation::{GeometrySettlement, PresentationPhase},
     workbench_client::settings_lane::{Job, Lane},
+    workbench_port::WorkbenchPort,
 };
 use orchbee_workbench_protocol::{
     ProtocolVersion, SessionId, SettingsOperation, SettingsOutcome, SettingsRefusal,
     SettingsRequest, SettingsSnapshot, WorkbenchRequestId,
 };
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 #[cfg(any(test, feature = "test-support"))]
 pub(super) mod test_support;
@@ -48,7 +50,7 @@ fn refusal_notice(reason: SettingsRefusal, detail: Option<&str>) -> Notice {
 #[derive(Default)]
 pub(super) struct Coordinator {
     pub(super) editor: Editor,
-    origin: Option<crate::local_client::LocalClientOrigin>,
+    origin: Option<Rc<dyn WorkbenchPort>>,
     lane: Option<Lane>,
     session: Option<SessionId>,
     serial: u64,
@@ -66,7 +68,7 @@ impl Coordinator {
             ..Self::default()
         }
     }
-    pub(super) fn set_origin(&mut self, origin: crate::local_client::LocalClientOrigin) {
+    pub(super) fn set_origin(&mut self, origin: Rc<dyn WorkbenchPort>) {
         self.origin = Some(origin);
     }
     pub(super) fn close(&mut self) {

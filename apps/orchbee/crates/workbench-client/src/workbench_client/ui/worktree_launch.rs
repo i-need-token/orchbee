@@ -3,10 +3,11 @@ use super::{
     ClientActionDisposition, CommandMailbox, ModalPresentation, OperationDeadlines,
     WorkbenchClientNotice, WorkbenchClientUi, WorkbenchClientView,
 };
-use crate::workbench_client::lane_origin::{ChangeWatch, LaneOrigin};
+use crate::workbench_client::lane_origin::LaneOrigin;
 use crate::workbench_client::worktree_port::{
     Action, ConfiguredRoot, Exchange, Job, Reply, WorktreeLane,
 };
+use crate::workbench_port::ChangeWatch;
 use crate::workbench_state::worktree_launch::addressed::SidebarDiscovery;
 use crate::workbench_state::worktree_launch::{Launcher, Origin, Plan, Preparation};
 pub(crate) use crate::workbench_state::worktree_launch::{

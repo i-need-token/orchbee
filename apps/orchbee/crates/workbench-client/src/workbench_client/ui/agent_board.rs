@@ -46,8 +46,8 @@ impl WorkbenchClientUi {
         self.links.set_origin(origin.clone());
         self.copy_query.set_origin(origin.clone());
         self.popup.set_origin(origin.clone());
-        self.worktrees.set_origin(lanes);
-        self.settings.set_origin(origin.clone());
+        self.worktrees.set_origin(Rc::clone(&lanes));
+        self.settings.set_origin(lanes);
         self.duplication.set_origin(origin.clone());
         self.held_restore.set_origin(origin.clone());
         self.machine_placement.set_origin(origin.clone());

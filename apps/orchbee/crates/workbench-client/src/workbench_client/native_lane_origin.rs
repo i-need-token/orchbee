@@ -1,14 +1,19 @@
-//! The native lane origin: the UI's lanes and change watch over this Session's Client Connection.
+//! The native lane origin: the Workbench port and the UI's lanes over this Session's Client
+//! Connection.
 
 // module-layer: composition
 
-use super::lane_origin::{ChangeWatch, LaneOrigin};
+use super::lane_origin::LaneOrigin;
 use super::worktree_lane;
 use super::worktree_port::WorktreeLane;
 use crate::local_client::{
-    LocalClientOrigin, LocalOperationClock, subscription::ChangeSubscription,
+    LocalClientOrigin, LocalOperationClock,
+    multiplex::{self, Subscription},
+    subscription::{ChangeSubscription, Request},
 };
-use std::io;
+use crate::workbench_port::{ChangeWatch, PendingReply, RecordStream, StreamEvent, WorkbenchPort};
+use orchbee_workbench_protocol::{StreamMode, WorkbenchRequest, WorkbenchResponse};
+use std::{io, time::Instant};
 
 pub(super) struct NativeLaneOrigin(LocalClientOrigin);
 
@@ -18,16 +23,57 @@ impl NativeLaneOrigin {
     }
 }
 
-impl LaneOrigin for NativeLaneOrigin {
+impl WorkbenchPort for NativeLaneOrigin {
+    fn request(
+        &self,
+        request: &WorkbenchRequest,
+        deadline: Instant,
+        clock: LocalOperationClock,
+    ) -> io::Result<Box<dyn PendingReply>> {
+        Ok(Box::new(NativeReply(
+            self.0.request(request, deadline, clock)?,
+        )))
+    }
+
+    fn subscribe(
+        &self,
+        request: &WorkbenchRequest,
+        mode: StreamMode,
+    ) -> io::Result<Box<dyn RecordStream>> {
+        Ok(Box::new(NativeStream(self.0.subscribe(request, mode)?)))
+    }
+
     fn watch_changes(&self) -> io::Result<Box<dyn ChangeWatch>> {
         Ok(Box::new(NativeChangeWatch(self.0.watch_changes()?)))
     }
+}
 
+impl LaneOrigin for NativeLaneOrigin {
     fn worktree_lane(&self, clock: &LocalOperationClock) -> io::Result<Box<dyn WorktreeLane>> {
         Ok(Box::new(worktree_lane::Lane::spawn(
             self.0.clone(),
             clock.clone(),
         )?))
+    }
+}
+
+struct NativeReply(Request);
+
+impl PendingReply for NativeReply {
+    fn poll(&self) -> Option<Result<WorkbenchResponse, bool>> {
+        self.0.poll()
+    }
+}
+
+struct NativeStream(Subscription);
+
+impl RecordStream for NativeStream {
+    fn poll(&self) -> io::Result<Option<StreamEvent>> {
+        Ok(self.0.poll()?.map(|event| match event {
+            multiplex::StreamEvent::Record(bytes) => StreamEvent::Record(bytes),
+            multiplex::StreamEvent::Gap => StreamEvent::Gap,
+            multiplex::StreamEvent::Disconnected => StreamEvent::Disconnected,
+        }))
     }
 }
 
