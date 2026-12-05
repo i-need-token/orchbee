@@ -43,7 +43,7 @@ impl WorkbenchClientUi {
         self.reports.set_origin(lanes.clone());
         self.graphics.set_origin(lanes.clone());
         self.overlays.set_origin(origin.clone());
-        self.links.set_origin(origin.clone());
+        self.links.set_origin(lanes.clone());
         self.copy_query.set_origin(lanes.clone());
         self.popup.set_origin(origin.clone());
         self.worktrees.set_origin(lanes.clone());

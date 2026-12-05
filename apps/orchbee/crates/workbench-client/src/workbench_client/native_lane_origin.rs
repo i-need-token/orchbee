@@ -16,6 +16,10 @@ use crate::terminal_copy_query::{
     driver::{CopyQueryLane, CopyQueryLaneOrigin},
     lane as copy_query_lane,
 };
+use crate::terminal_link_activation::{
+    driver::{LinkLane, LinkLaneOrigin},
+    lane as link_lane,
+};
 use crate::workbench_port::{ChangeWatch, PendingReply, RecordStream, StreamEvent, WorkbenchPort};
 use orchbee_connection_handshake::CapabilitySet;
 use orchbee_workbench_protocol::{StreamMode, WorkbenchRequest, WorkbenchResponse};
@@ -69,6 +73,15 @@ impl WorkbenchPort for NativeLaneOrigin {
 impl CopyQueryLaneOrigin for NativeLaneOrigin {
     fn copy_query_lane(&self, clock: &LocalOperationClock) -> io::Result<Box<dyn CopyQueryLane>> {
         Ok(Box::new(copy_query_lane::Lane::spawn(
+            self.0.clone(),
+            clock.clone(),
+        )?))
+    }
+}
+
+impl LinkLaneOrigin for NativeLaneOrigin {
+    fn link_lane(&self, clock: &LocalOperationClock) -> io::Result<Box<dyn LinkLane>> {
+        Ok(Box::new(link_lane::Lane::spawn(
             self.0.clone(),
             clock.clone(),
         )?))

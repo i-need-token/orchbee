@@ -10,7 +10,8 @@
 
 mod browser;
 pub(crate) mod context;
-mod lane;
+pub(crate) mod driver;
+pub(crate) mod lane;
 pub(crate) mod plugin;
 mod reader;
 
@@ -18,6 +19,6 @@ pub(crate) use crate::terminal_content::ContentSource as PaintedLinkSource;
 #[cfg(test)]
 pub(crate) use crate::terminal_content::PaintedRows;
 pub use crate::terminal_content::{Guard, SnapshotMember};
-pub(crate) use lane::{Admission, Driver, Notice};
+pub(crate) use driver::{Admission, Driver, Notice};
 pub use plugin::{Activation, Error};
 pub(crate) use reader::ReadAttachment;
