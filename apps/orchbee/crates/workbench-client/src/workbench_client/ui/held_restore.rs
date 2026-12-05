@@ -1,11 +1,12 @@
 //! A Panel a restore held shows a placeholder in place of its terminal. One whose saved directory
 //! was unavailable offers Retry, Start in home folder and Close; one whose terminal had ended
 //! before the restart says how it ended and offers Reopen, which starts a new shell in its folder
-//! below its earlier output, and Close. The global Actions menu offers the same Reopen. This owner
-//! keeps the placeholder's keyboard focus, sends one restore request at a time and answers its
-//! outcome with a short notice. The Server decides whether the directory is back; this Client
-//! never retries on its own. Close closes the held terminal: a main terminal with its Panel, a
-//! child terminal alone, which a Session that closes no child terminal alone does not offer.
+//! below its earlier output, and Close; once a Reopen here finds that folder gone, it offers Start
+//! in home folder between them. The global Actions menu offers the same Reopen. This owner keeps
+//! the placeholder's keyboard focus, sends one restore request at a time and answers its outcome
+//! with a short notice. The Server decides whether the directory is back; this Client never retries
+//! on its own. Close closes the held terminal: a main terminal with its Panel, a child terminal
+//! alone, which a Session that closes no child terminal alone does not offer.
 
 use super::{ClientActionDisposition, WorkbenchClientUi};
 use crate::{
@@ -20,7 +21,10 @@ use orchbee_workbench_protocol::{
     WorkbenchRequestId, WorkbenchResponse, WorkbenchRestoreDirectory, WorkbenchTabId,
     WorkbenchTerminalContextId, WorkbenchTerminalOutcome,
 };
-use std::time::{Duration, Instant};
+use std::{
+    collections::HashSet,
+    time::{Duration, Instant},
+};
 
 /// How long one restore waits for its reply; the launch itself runs inside it.
 const REPLY: Duration = Duration::from_secs(30);
@@ -34,14 +38,26 @@ const DIRECTORY_ACTIONS: [HeldRestoreAction; 3] = [
 ];
 /// The actions of a placeholder whose terminal had ended before the restart, in reading order.
 const ENDED_ACTIONS: [HeldRestoreAction; 2] = [HeldRestoreAction::Reopen, HeldRestoreAction::Close];
+/// The actions of a placeholder whose terminal had ended before the restart once a Reopen found its
+/// folder gone, in reading order.
+const ENDED_FOLDER_GONE_ACTIONS: [HeldRestoreAction; 3] = [
+    HeldRestoreAction::Reopen,
+    HeldRestoreAction::StartInHome,
+    HeldRestoreAction::Close,
+];
 
-/// The actions a placeholder offers in reading order: those of its hold, less Close where the held
-/// terminal does not close from here. Close is last in each, and the first leads.
-pub(super) fn actions(ended: bool, closable: bool) -> &'static [HeldRestoreAction] {
-    let all: &'static [HeldRestoreAction] = if ended {
-        &ENDED_ACTIONS
-    } else {
-        &DIRECTORY_ACTIONS
+/// The actions a placeholder offers in reading order: those of its hold, with Start in home folder
+/// for an ended terminal whose folder a Reopen found gone, less Close where the held terminal does
+/// not close from here. Close is last in each, and the first leads.
+pub(super) fn actions(
+    ended: bool,
+    folder_gone: bool,
+    closable: bool,
+) -> &'static [HeldRestoreAction] {
+    let all: &'static [HeldRestoreAction] = match (ended, folder_gone) {
+        (false, _) => &DIRECTORY_ACTIONS,
+        (true, false) => &ENDED_ACTIONS,
+        (true, true) => &ENDED_FOLDER_GONE_ACTIONS,
     };
     if closable { all } else { &all[..all.len() - 1] }
 }
@@ -52,6 +68,9 @@ pub(super) struct HeldRestore {
     flight: Option<Flight>,
     /// The focused action of the one placeholder that last held keyboard focus.
     focus: Option<(TerminalPresentationId, HeldRestoreAction)>,
+    /// The held terminals whose last start in their saved folder here found it gone, until one of
+    /// them starts.
+    folder_gone: HashSet<TerminalPresentationId>,
     changed: bool,
 }
 
@@ -101,6 +120,11 @@ impl HeldRestore {
             .as_ref()
             .filter(|(focused, _)| focused == presentation)
             .map(|(_, action)| *action)
+    }
+
+    /// Whether the last start of `presentation` in its saved folder here found that folder gone.
+    pub(super) fn folder_gone(&self, presentation: &TerminalPresentationId) -> bool {
+        self.folder_gone.contains(presentation)
     }
 
     /// Whether a restore request is in flight; the placeholder then admits no action.
@@ -319,6 +343,19 @@ impl WorkbenchClientUi {
         changed = true;
         let notice = match reply {
             Ok(WorkbenchResponse::Command(result)) if result.request_id == flight.request_id => {
+                match &result.outcome {
+                    WorkbenchCommandOutcome::PanelTerminalCreated { .. } => {
+                        self.held_restore.folder_gone.remove(&flight.presentation);
+                    }
+                    WorkbenchCommandOutcome::Unavailable {
+                        reason: WorkbenchCommandUnavailableReason::DirectoryUnavailable,
+                    } if flight.directory == WorkbenchRestoreDirectory::Saved => {
+                        self.held_restore
+                            .folder_gone
+                            .insert(flight.presentation.clone());
+                    }
+                    _ => {}
+                }
                 match result.outcome {
                     WorkbenchCommandOutcome::PanelTerminalCreated { .. }
                         if flight.directory == WorkbenchRestoreDirectory::Home
@@ -354,7 +391,11 @@ impl WorkbenchClientUi {
     /// The actions `held`'s placeholder offers: all of its hold's, except Close for a child
     /// terminal where the Session closes no child terminal alone.
     fn held_actions(&self, held: &Held) -> &'static [HeldRestoreAction] {
-        actions(held.ended, !held.child || self.child_terminal_actions())
+        actions(
+            held.ended,
+            self.held_restore.folder_gone(&held.presentation_id),
+            !held.child || self.child_terminal_actions(),
+        )
     }
 
     /// The hold of `panel` in the active Tab, while this Client may act on it.

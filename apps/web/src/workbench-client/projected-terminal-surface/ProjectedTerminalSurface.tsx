@@ -68,6 +68,7 @@ function ProjectedTerminalSurfaceContent({
 						onCreateChildTerminal={view.createChildTerminal}
 						onCreateTab={view.createTab}
 						onRestore={view.restoreTerminal}
+						restoreFolderGone={view.restoreFolderGone}
 						rootRef={view.launchFailureRoot}
 					/>
 				)}

@@ -115,6 +115,11 @@ export interface WorkbenchTerminalSurfaceProps {
 	 * saved directory again, or in the home folder. Absent where nothing can hold a restore.
 	 */
 	readonly restoreTerminal?: ((directory: 'home' | 'saved') => Promise<void>) | undefined;
+	/**
+	 * Whether this window's last start of this held terminal in its saved folder found that folder
+	 * gone, so a terminal that had ended before the restart offers the home folder too.
+	 */
+	readonly restoreFolderGone?: boolean | undefined;
 	/** Report actual display readiness for both initial active and incoming surfaces. */
 	readonly onPresentationReady: (readiness: WorkbenchTerminalPresentationReadiness) => void;
 	readonly presentation: WorkbenchTerminalPresentation;

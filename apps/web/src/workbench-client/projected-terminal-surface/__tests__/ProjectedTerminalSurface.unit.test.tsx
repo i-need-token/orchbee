@@ -49,6 +49,7 @@ function surfaceView(
 			readiness: { kind: 'unavailable' },
 		},
 		projectionState: 'requested',
+		restoreFolderGone: false,
 		restoreTerminal: null,
 		root: { current: null },
 		sendMobileKey: () => false,

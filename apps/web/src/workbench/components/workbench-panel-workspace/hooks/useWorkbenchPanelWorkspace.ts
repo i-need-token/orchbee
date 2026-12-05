@@ -318,6 +318,11 @@ export function useWorkbenchPanelWorkspace({
 	);
 	const minimumSplitPercent = authority.minimumSplitPercent;
 	const heldRestores = authority.heldRestores;
+	// The held terminals whose last start in their saved folder found it gone, which then offer the
+	// home folder too, as the TUI's placeholders do.
+	const [heldFoldersGone, setHeldFoldersGone] = React.useState<ReadonlySet<string>>(
+		() => new Set(),
+	);
 	const sharedSplitResize = React.useMemo<SharedSplitResize>(
 		() => ({ commit: commitSplitRatio, minimumChildPercent: minimumSplitPercent }),
 		[commitSplitRatio, minimumSplitPercent],
@@ -882,8 +887,23 @@ export function useWorkbenchPanelWorkspace({
 			heldRestores === undefined
 				? undefined
 				: async (presentationId, directory) => {
-						await heldRestores.restore(presentationId, directory);
+						const outcome = await heldRestores.restore(presentationId, directory);
+						let gone: boolean;
+						if (outcome.kind === 'created') gone = false;
+						else if (outcome.kind === 'directory-unavailable' && directory === 'saved') gone = true;
+						else return;
+						setHeldFoldersGone((current) => {
+							if (current.has(presentationId) === gone) return current;
+							const next = new Set(current);
+							if (gone) next.add(presentationId);
+							else next.delete(presentationId);
+							return next;
+						});
 					},
+		heldFolderGone:
+			heldRestores === undefined
+				? undefined
+				: (presentationId) => heldFoldersGone.has(presentationId),
 		createTerminalTab: (source: ActionInvocationSource = 'programmatic') => {
 			reportActionOutcome(
 				source,

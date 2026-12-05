@@ -1,11 +1,11 @@
 //! The placeholder of a Panel a restore held: its heading, which names the unavailable saved
 //! directory or how the terminal had ended before the restart, the directory it starts in when it
 //! names one, and the buttons of its actions, the first leading: Retry, Start in home folder and
-//! Close, or Reopen and Close, Close where the held terminal closes from here. Buttons that no
-//! longer fit beside the previous one move to the next row; a button that fits nowhere is not
-//! painted and so cannot be clicked. The focused button shows its focus only while the Panel owns
-//! keyboard input, so a sidebar, navigator or overlay that holds the keys is the only region
-//! showing focus.
+//! Close, or Reopen, Start in home folder once a Reopen found the folder gone, and Close, Close
+//! where the held terminal closes from here. Buttons that no longer fit beside the previous one
+//! move to the next row; a button that fits nowhere is not painted and so cannot be clicked. The
+//! focused button shows its focus only while the Panel owns keyboard input, so a sidebar,
+//! navigator or overlay that holds the keys is the only region showing focus.
 
 use super::controls::{
     ActionKind, ActionSpec, Availability, CheckedState, ControlSurface, CurrentState, FocusState,

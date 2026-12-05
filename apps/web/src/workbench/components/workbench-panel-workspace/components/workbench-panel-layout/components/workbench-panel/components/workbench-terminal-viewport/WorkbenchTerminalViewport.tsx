@@ -175,6 +175,7 @@ export function WorkbenchTerminalViewport({
 								: async (directory) =>
 										view.restoreHeldTerminal?.(terminal.presentationId, directory)
 						}
+						restoreFolderGone={view.heldFolderGone?.(terminal.presentationId) === true}
 						onTerminalEdit={() => view.onTerminalEdit?.(terminal.presentationId)}
 						onPresentationReady={(readiness) => {
 							setDisplayReady((current) =>

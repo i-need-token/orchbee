@@ -15,7 +15,8 @@ pub(crate) enum TerminalEnd {
 }
 
 /// One action of a Panel a restore held: Retry and Start in home folder where its saved directory
-/// was unavailable, Reopen where its terminal had ended before the restart, and Close for both.
+/// was unavailable, Reopen where its terminal had ended before the restart, with Start in home folder
+/// once a Reopen found its folder gone, and Close for both.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum HeldRestoreAction {
     Retry,

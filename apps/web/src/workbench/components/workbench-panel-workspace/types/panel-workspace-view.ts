@@ -163,6 +163,11 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly restoreHeldTerminal?:
 		| ((presentationId: string, directory: 'home' | 'saved') => Promise<void>)
 		| undefined;
+	/**
+	 * Whether this window's last start of a held terminal in its saved folder found that folder
+	 * gone, until the terminal starts; absent where the authority holds no restore.
+	 */
+	readonly heldFolderGone?: ((presentationId: string) => boolean) | undefined;
 	readonly displayedRoot: PanelLayoutNode | null;
 	readonly focusPanel: (panelId: string, source?: ActionInvocationSource) => void;
 	readonly handlePanelVisualSelectionKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => void;

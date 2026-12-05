@@ -28,6 +28,11 @@ interface ProjectedTerminalLaunchFailureProps {
 	readonly onCreateTab: () => void;
 	/** Starts a held restore's terminal; null where this surface cannot. */
 	readonly onRestore: ((directory: 'home' | 'saved') => Promise<void>) | null;
+	/**
+	 * Whether this window's last start of the held terminal in its saved folder found that folder
+	 * gone, so a terminal that had ended before the restart offers the home folder too.
+	 */
+	readonly restoreFolderGone: boolean;
 	readonly rootRef: RefObject<HTMLElement | null>;
 }
 
@@ -35,7 +40,8 @@ interface ProjectedTerminalLaunchFailureProps {
  * Takes keyboard focus itself rather than a button, so a key typed as it appears runs nothing.
  * Nothing here retries by itself: a person opens another Tab, or for a child terminal another child
  * terminal, or closes this terminal, and a held restore starts only when a person asks for it again
- * or in the home folder, or reopens a terminal that had ended before the restart.
+ * or in the home folder, or reopens a terminal that had ended before the restart, which also starts
+ * in the home folder once a Reopen found its folder gone.
  */
 export function ProjectedTerminalLaunchFailure({
 	failure,
@@ -43,6 +49,7 @@ export function ProjectedTerminalLaunchFailure({
 	onCreateChildTerminal,
 	onCreateTab,
 	onRestore,
+	restoreFolderGone,
 	rootRef,
 }: ProjectedTerminalLaunchFailureProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -55,6 +62,16 @@ export function ProjectedTerminalLaunchFailure({
 			void onRestore(directory).finally(() => setRestoring(false));
 		};
 		const ended = failure.kind === 'ended-before-restart';
+		const home = (
+			<Button
+				data-slot='projected-terminal-held-restore-home'
+				disabled={restoring}
+				onClick={() => restore('home')}
+				variant='outline'
+			>
+				{intl.formatMessage(projectedTerminalMessages.heldRestoreStartInHome)}
+			</Button>
+		);
 		return (
 			<section
 				aria-busy={restoring}
@@ -78,13 +95,16 @@ export function ProjectedTerminalLaunchFailure({
 					)}
 					<div className={styles['actions']}>
 						{onRestore !== null && ended ? (
-							<Button
-								data-slot='projected-terminal-held-restore-reopen'
-								disabled={restoring}
-								onClick={() => restore('saved')}
-							>
-								{intl.formatMessage(projectedTerminalMessages.endedBeforeRestartReopen)}
-							</Button>
+							<>
+								<Button
+									data-slot='projected-terminal-held-restore-reopen'
+									disabled={restoring}
+									onClick={() => restore('saved')}
+								>
+									{intl.formatMessage(projectedTerminalMessages.endedBeforeRestartReopen)}
+								</Button>
+								{restoreFolderGone ? home : null}
+							</>
 						) : null}
 						{onRestore === null || ended ? null : (
 							<>
@@ -95,14 +115,7 @@ export function ProjectedTerminalLaunchFailure({
 								>
 									{intl.formatMessage(projectedTerminalMessages.heldRestoreRetry)}
 								</Button>
-								<Button
-									data-slot='projected-terminal-held-restore-home'
-									disabled={restoring}
-									onClick={() => restore('home')}
-									variant='outline'
-								>
-									{intl.formatMessage(projectedTerminalMessages.heldRestoreStartInHome)}
-								</Button>
+								{home}
 							</>
 						)}
 						{onClose === null ? null : (

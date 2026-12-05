@@ -207,9 +207,11 @@ ended, such as "Terminal exited before the restart · code 3", then the folder a
 in, when it names one, and Reopen and Close. The status line names it as Terminal exited, or
 Terminal failed, with that marker. Reopen is focused first and sends the same
 `panel.restore-terminal` as Retry: a new shell starts in that folder below the terminal's earlier
-output, and a folder that is gone shows "Couldn't find the folder.". While the focused Panel shows
-such a terminal, the global Actions menu lists Reopen terminal, which does the same. A GUI window has
-no global action list; its page's buttons take the keyboard.
+output, and a folder that is gone shows "Couldn't find the folder." and adds Start in home folder
+between Reopen and Close, as the unavailable directory's placeholder offers it. The Client keeps
+that button until the terminal starts. While the focused Panel shows such a terminal, the global
+Actions menu lists Reopen terminal, which does the same. A GUI window has no global action list;
+its page's buttons take the keyboard.
 
 ## Executable names
 

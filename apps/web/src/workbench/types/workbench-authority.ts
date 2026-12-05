@@ -313,11 +313,11 @@ export interface WorkbenchAuthorityCloseContext extends WorkbenchAuthorityContex
 	readonly markLeft?: (() => void) | undefined;
 }
 
-/** How starting the terminal of a Presentation a restore held for an unavailable directory ended. */
+/** How starting the terminal of a Presentation a restore held ended. */
 export type WorkbenchHeldRestoreOutcome =
 	/** The terminal was created; a failed launch shows its own guidance in the Panel. */
 	| { readonly agentNotResumed: boolean; readonly kind: 'created' }
-	/** Retry found the saved directory still unavailable, so the Panel stays held. */
+	/** Retry or Reopen found the saved directory unavailable, so the Panel stays held. */
 	| { readonly kind: 'directory-unavailable' }
 	/** Nothing started: the hold changed, the Server refused, or the outcome is unknown. */
 	| { readonly kind: 'not-started' };

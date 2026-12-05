@@ -82,6 +82,7 @@ type ProjectedTerminalSurfaceWorkbenchHost = Pick<
 			| 'createChildTerminal'
 			| 'createTab'
 			| 'restoreTerminal'
+			| 'restoreFolderGone'
 			| 'focusRequest'
 			| 'onPresentationReady'
 			| 'presentationMode'
@@ -109,6 +110,7 @@ export function useProjectedTerminalSurface(
 	const createChildTerminal = workbenchHost?.createChildTerminal;
 	const createTab = workbenchHost?.createTab;
 	const restoreTerminal = workbenchHost?.restoreTerminal;
+	const restoreFolderGone = workbenchHost?.restoreFolderGone ?? false;
 	const focusRequest = workbenchHost?.focusRequest ?? 0;
 	const onPresentationReady = workbenchHost?.onPresentationReady;
 	const onTerminalEdit = workbenchHost?.onTerminalEdit;
@@ -494,6 +496,7 @@ export function useProjectedTerminalSurface(
 		createTab: () => createTab?.('button'),
 		launchFailure,
 		launchFailureRoot,
+		restoreFolderGone,
 		restoreTerminal: restoreTerminal ?? null,
 		liveCropped: currentControl?.liveCropped === true,
 		mobileInputState,

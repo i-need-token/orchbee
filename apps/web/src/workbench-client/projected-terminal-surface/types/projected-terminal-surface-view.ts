@@ -58,6 +58,8 @@ export interface ProjectedTerminalSurfaceView {
 	createTab(): void;
 	/** Starts a held restore's terminal; null where this surface cannot. */
 	readonly restoreTerminal: ((directory: 'home' | 'saved') => Promise<void>) | null;
+	/** Whether this window's last start of the held terminal in its saved folder found it gone. */
+	readonly restoreFolderGone: boolean;
 	sendMobileKey(key: MobileTerminalKey): boolean;
 	takeControl(): void;
 	toggleMobileKeyboard(): boolean;

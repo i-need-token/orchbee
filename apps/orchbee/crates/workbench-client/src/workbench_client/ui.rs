@@ -547,6 +547,7 @@ impl<'a> WorkbenchClientView<'a> {
                 hold,
                 orchbee_workbench_protocol::PresentationHold::EndedBeforeRestart { .. }
             ),
+            owner.folder_gone(presentation),
             presentation == panel.presentation_id() || self.child_closes_alone,
         );
         // Focus left on an action no longer offered rests on the first, as the keys find it.
