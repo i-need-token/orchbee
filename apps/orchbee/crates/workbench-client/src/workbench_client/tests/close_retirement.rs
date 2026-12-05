@@ -91,6 +91,9 @@ fn panic_after_close_handoff_preserves_uncertainty_after_exact_join() -> TestRes
         )),
         shutdown,
         retirement_redraw_pending: false,
+        workbench_port: Some(std::rc::Rc::new(
+            crate::workbench_client::native_lane_origin::NativeLaneOrigin::new(origin.clone()),
+        )),
         origin: Some(origin),
         recovery_shutdown: None,
         updater: None,

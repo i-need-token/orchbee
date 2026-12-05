@@ -2,7 +2,8 @@
 
 // module-layer: workflow
 
-use crate::local_client::{LocalClientOrigin, LocalOperationClock, multiplex::StreamEvent};
+use crate::local_client::LocalOperationClock;
+use crate::workbench_port::{RecordStream, StreamEvent, WorkbenchPort};
 use orchbee_workbench_protocol::{
     ProtocolVersion, SessionId, WindowTitleAction, WindowTitleContext, WindowTitleOutcome,
     WindowTitleRequest, WindowTitleSnapshot, WorkbenchRequest, WorkbenchRequestId,
@@ -10,6 +11,7 @@ use orchbee_workbench_protocol::{
 };
 use std::{
     io::{self, Cursor},
+    rc::Rc,
     sync::Mutex,
 };
 
@@ -17,7 +19,7 @@ struct Active {
     focused: bool,
     context: WindowTitleContext,
     request_id: WorkbenchRequestId,
-    stream: crate::local_client::multiplex::Subscription,
+    stream: Box<dyn RecordStream>,
 }
 #[derive(Default)]
 struct Handoff {
@@ -37,12 +39,12 @@ impl Handoff {
     }
 }
 pub(super) struct Subscription {
-    source: Option<(LocalClientOrigin, SessionId)>,
+    source: Option<(Rc<dyn WorkbenchPort>, SessionId)>,
     state: Mutex<Handoff>,
 }
 impl Subscription {
     pub(super) fn spawn(
-        origin: LocalClientOrigin,
+        origin: Rc<dyn WorkbenchPort>,
         _clock: LocalOperationClock,
         session: SessionId,
     ) -> io::Result<Self> {

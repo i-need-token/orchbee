@@ -337,6 +337,7 @@ fn a_viewer_with_stale_host_focus_claims_the_size_from_raw_focus_click_or_key() 
             shutdown: crate::local_client::test_support::server::shutdown_handle(shutdown),
             retirement_redraw_pending: false,
             origin: None,
+            workbench_port: None,
             recovery_shutdown: None,
             updater: None,
             local_runtime: None,

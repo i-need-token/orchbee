@@ -36,7 +36,7 @@ use crate::{
     },
 };
 use orchbee_client_server_protocol::Geometry;
-use std::{io, sync::Arc};
+use std::{io, rc::Rc, sync::Arc};
 
 mod agent_attention;
 mod pane_graphics;
@@ -146,6 +146,8 @@ pub struct WorkbenchClient {
     shutdown: LocalClientShutdown,
     retirement_redraw_pending: bool,
     origin: Option<crate::local_client::LocalClientOrigin>,
+    /// The Workbench port through which this Client's own streams reach the Session over `origin`.
+    workbench_port: Option<Rc<dyn crate::workbench_port::WorkbenchPort>>,
     recovery_shutdown: Option<connection::RecoveryShutdown>,
     /// The Update control; only a local TUI that the application gave a manifest reader has one.
     updater: Option<crate::release_update::Updater>,
@@ -390,6 +392,7 @@ impl WorkbenchClient {
         // Every feature uses a logical scope on this carrier. An ambiguous Agent read
         // retires that scope; only the shared connection actor owns physical reconnect.
         native.set_agent_board_origin(origin.clone());
+        let workbench_port = Rc::new(native_lane_origin::NativeLaneOrigin::new(origin.clone()));
         Ok(Self {
             position_writer: None,
             position_startup: None,
@@ -405,6 +408,7 @@ impl WorkbenchClient {
             shutdown,
             retirement_redraw_pending: false,
             origin: Some(origin),
+            workbench_port: Some(workbench_port),
             recovery_shutdown: None,
             updater: None,
             local_runtime: None,
@@ -842,11 +846,11 @@ impl WorkbenchClient {
                     .ok();
                 }
                 if self.window_title.is_none()
-                    && let Some(origin) = &self.origin
+                    && let Some(port) = &self.workbench_port
                     && let Some((session, _)) = native.control_observation(false)
                 {
                     self.window_title = window_title::Subscription::spawn(
-                        origin.clone(),
+                        Rc::clone(port),
                         native.configuration_clock(),
                         session,
                     )
@@ -860,7 +864,7 @@ impl WorkbenchClient {
                 {
                     view.window_title = Some(snapshot);
                 }
-                if let Some(origin) = &self.origin
+                if let Some(port) = &self.workbench_port
                     && let Some((session, _)) = native.control_observation(false)
                     && self
                         .terminal_titles
@@ -869,7 +873,7 @@ impl WorkbenchClient {
                 {
                     self.terminal_titles = Some(presentation_rows::Subscription::spawn(
                         presentation_rows::TITLES,
-                        origin.clone(),
+                        Rc::clone(port),
                         native.configuration_clock(),
                         session,
                     ));
@@ -882,7 +886,7 @@ impl WorkbenchClient {
                     let rows = titles.poll(native.title_presentations());
                     configuration_changed |= native.receive_presentation_titles(rows);
                 }
-                if let Some(origin) = &self.origin
+                if let Some(port) = &self.workbench_port
                     && let Some((session, _)) = native.control_observation(false)
                 {
                     let now = native.configuration_clock().now();
@@ -903,13 +907,13 @@ impl WorkbenchClient {
                     {
                         self.agent_confirmations_check =
                             Some(now + std::time::Duration::from_secs(5));
-                        if origin.session_capabilities().is_some_and(|answer| {
+                        if port.session_capabilities().is_some_and(|answer| {
                             answer.contains(orchbee_connection_handshake::AGENT_CONFIRMATION)
                         }) {
                             self.agent_confirmations =
                                 Some(presentation_rows::Subscription::spawn(
                                     presentation_rows::CONFIRMATIONS,
-                                    origin.clone(),
+                                    Rc::clone(port),
                                     native.configuration_clock(),
                                     session,
                                 ));

@@ -251,6 +251,7 @@ fn decoded_local_input_reaches_pending_focus_before_terminal_routing() {
                 shutdown: crate::local_client::test_support::server::shutdown_handle(shutdown),
                 retirement_redraw_pending: false,
                 origin: None,
+                workbench_port: None,
                 recovery_shutdown: None,
                 updater: None,
                 local_runtime: None,

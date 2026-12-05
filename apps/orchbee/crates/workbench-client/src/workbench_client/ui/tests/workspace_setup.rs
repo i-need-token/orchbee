@@ -439,6 +439,7 @@ fn shell_control_tick_lands_all_launch_entries_unless_newer_focus_revokes_them()
                     shutdown: crate::local_client::test_support::server::shutdown_handle(shutdown),
                     retirement_redraw_pending: false,
                     origin: None,
+                    workbench_port: None,
                     recovery_shutdown: None,
                     updater: None,
                     local_runtime: None,

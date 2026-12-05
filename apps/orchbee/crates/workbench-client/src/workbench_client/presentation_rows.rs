@@ -2,10 +2,8 @@
 //! thread: the Session's bound Presentations in groups of at most the read's row bound, each group
 //! one stream. They keep no row. A failed or closed stream changes nothing, since its consumer
 //! keeps what it last read, and it opens again after a delay.
-use crate::local_client::{
-    LocalClientOrigin, LocalOperationClock,
-    multiplex::{StreamEvent, Subscription as Stream},
-};
+use crate::local_client::LocalOperationClock;
+use crate::workbench_port::{RecordStream, StreamEvent, WorkbenchPort};
 use orchbee_workbench_protocol::{
     MAXIMUM_AGENT_CONFIRMATION_ROWS, MAXIMUM_PRESENTATION_TITLE_ROWS, PanelAgentAction,
     PanelAgentOutcome, PanelAgentRequest, PresentationConfirmationRow, PresentationTitleRow,
@@ -14,6 +12,7 @@ use orchbee_workbench_protocol::{
 };
 use std::{
     io::Cursor,
+    rc::Rc,
     time::{Duration, Instant},
 };
 
@@ -54,7 +53,7 @@ pub(super) const CONFIRMATIONS: Read<PresentationConfirmationRow> = Read {
 struct Group {
     presentations: Vec<TerminalPresentationId>,
     /// The open stream and the request it answers.
-    open: Option<(PanelAgentRequest, Stream)>,
+    open: Option<(PanelAgentRequest, Box<dyn RecordStream>)>,
     reopen_at: Option<Instant>,
 }
 
@@ -63,14 +62,14 @@ struct Invalid;
 
 pub(super) struct Subscription<Row> {
     read: Read<Row>,
-    source: Option<(LocalClientOrigin, LocalOperationClock, SessionId)>,
+    source: Option<(Rc<dyn WorkbenchPort>, LocalOperationClock, SessionId)>,
     groups: Vec<Group>,
 }
 
 impl<Row> Subscription<Row> {
     pub(super) fn spawn(
         read: Read<Row>,
-        origin: LocalClientOrigin,
+        origin: Rc<dyn WorkbenchPort>,
         clock: LocalOperationClock,
         session: SessionId,
     ) -> Self {
@@ -117,7 +116,7 @@ impl<Row> Subscription<Row> {
         for group in &mut self.groups {
             if group.open.is_none() && group.reopen_at.is_some_and(|at| now >= at) {
                 group.open = open(
-                    origin,
+                    origin.as_ref(),
                     session,
                     (self.read.action)(group.presentations.clone()),
                 );
@@ -168,10 +167,10 @@ impl<Row> Drop for Subscription<Row> {
 }
 
 fn open(
-    origin: &LocalClientOrigin,
+    origin: &dyn WorkbenchPort,
     session: &SessionId,
     action: PanelAgentAction,
-) -> Option<(PanelAgentRequest, Stream)> {
+) -> Option<(PanelAgentRequest, Box<dyn RecordStream>)> {
     let request = PanelAgentRequest {
         protocol_version: ProtocolVersion,
         request_id: crate::machine_observation::request_id().ok()?,

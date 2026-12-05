@@ -327,6 +327,7 @@ fn empty_create_tab_shell_tick_installs_and_enters_its_exact_workspace_unless_ne
                     shutdown: crate::local_client::test_support::server::shutdown_handle(shutdown),
                     retirement_redraw_pending: false,
                     origin: None,
+                    workbench_port: None,
                     recovery_shutdown: None,
                     updater: None,
                     local_runtime: None,

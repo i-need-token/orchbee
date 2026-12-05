@@ -6,6 +6,7 @@ use crate::local_client::{
         server::FakeServer,
     },
 };
+use crate::workbench_client::native_lane_origin::NativeLaneOrigin;
 use orchbee_workbench_protocol::{WindowTitleResult, WorkbenchRevision, read_workbench_request};
 use std::{
     sync::mpsc,
@@ -54,7 +55,7 @@ fn title_uses_one_admission_and_cancellation_preserves_the_carrier() {
         .into_multiplexed()
         .unwrap();
     let mut listener = Subscription::spawn(
-        client.origin(),
+        Rc::new(NativeLaneOrigin::new(client.origin())),
         client.operation_clock(),
         SessionId::parse(&format!("{:032x}", 2)).unwrap(),
     )
@@ -130,7 +131,7 @@ fn title_latest_value_is_consumed_once_without_a_lane_thread() {
         .into_multiplexed()
         .unwrap();
     let mut listener = Subscription::spawn(
-        client.origin(),
+        Rc::new(NativeLaneOrigin::new(client.origin())),
         client.operation_clock(),
         SessionId::parse(&format!("{:032x}", 2)).unwrap(),
     )
