@@ -36,7 +36,10 @@ mod requests {
             Tried,
         },
     };
-    use orchbee_workbench_client::application::{machine_add::Proposal, machines::hub_target};
+    use orchbee_workbench_client::application::{
+        machine_add::Proposal,
+        machines::{hub_target, new_profile_id},
+    };
     use std::{
         sync::{Arc, mpsc},
         thread,
@@ -63,7 +66,9 @@ mod requests {
         locale: Locale,
     ) -> Result<(), Error> {
         let catalog = store.read().map_err(Error::Catalog)?;
-        let mut proposal = Proposal::new(draft.clone(), &catalog).map_err(Error::Catalog)?;
+        let mut proposal = new_profile_id()
+            .and_then(|id| Proposal::new(id, draft.clone(), &catalog))
+            .map_err(Error::Catalog)?;
         proposal.color = color;
         report.id = Some(proposal.id.clone());
         let console = draft
@@ -118,7 +123,7 @@ mod requests {
                 })) => {
                     report.remote = Remote::Ready;
                     report.remote_version = Some(remote_version.as_str().to_owned());
-                    let (catalog, changed) = proposal.save(store).map_err(Error::Catalog)?;
+                    let (catalog, changed) = store.save(proposal).map_err(Error::Catalog)?;
                     report.catalog = Some(catalog);
                     report.changed = changed;
                     report.committed = changed;

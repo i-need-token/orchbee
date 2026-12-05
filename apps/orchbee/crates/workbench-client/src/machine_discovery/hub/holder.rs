@@ -243,7 +243,7 @@ fn attach(
         asks: shared.lock().asks,
         ..ATTACHMENT
     };
-    let opened = crate::machines::hub_target().and_then(|target| {
+    let opened = crate::machine_store::hub_target().and_then(|target| {
         HubClient::open_with(
             target,
             attachment,

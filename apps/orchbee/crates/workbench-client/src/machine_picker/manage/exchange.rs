@@ -3,12 +3,15 @@
 //! record changes only through `Store::commit`; the catalog a commit returns goes back to the
 //! shell, which refreshes the picker from it at once.
 
+// module-layer: workflow
+
 use super::{Check, Notice, Page, Problem, Work};
 use crate::machine_add::{Adding, Proposal, Stage};
 use crate::machine_discovery::Discovery;
 use crate::machine_picker::Picker;
 use crate::machine_ssh_config::HostRead;
-use crate::machines::{Catalog, Draft, Edit, ProfileId, Store};
+use crate::machine_store::{Store, new_profile_id};
+use crate::machines::{Catalog, Draft, Edit, ProfileId};
 use crate::ui_wakeup::UiWakeup;
 use std::time::Instant;
 
@@ -140,7 +143,9 @@ impl Picker {
                     .ok_or(Some(Problem::Save))?
                     .read()
                     .map_err(|_| Some(Problem::Save))?;
-                Proposal::new(draft, &catalog).map_err(|_| Some(Problem::Save))
+                new_profile_id()
+                    .and_then(|id| Proposal::new(id, draft, &catalog))
+                    .map_err(|_| Some(Problem::Save))
             })
             .map(|mut proposal| {
                 proposal.color = Some(color);
@@ -202,7 +207,7 @@ impl Picker {
             Adding::Passed => {
                 form.check = Some(Check::Saving);
                 let proposal = discovery.proposal()?.clone();
-                match store.map(|store| proposal.save(store)) {
+                match store.map(|store| store.save(&proposal)) {
                     Some(Ok((catalog, _))) => {
                         discovery.add_saved(catalog.revision);
                         if let Some(added) = &mut self.manage.settings_add {

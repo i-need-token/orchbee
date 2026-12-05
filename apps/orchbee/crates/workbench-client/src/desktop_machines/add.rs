@@ -12,7 +12,8 @@ use crate::{
     machine_picker::ManageProblem,
     machine_ssh_config::HostRead,
     machine_status::{self, Explanation},
-    machines::{Catalog, Draft, ProfileId, Store, added_label, valid_target},
+    machine_store::{Store, new_profile_id},
+    machines::{Catalog, Draft, ProfileId, added_label, valid_target},
     ui_wakeup::UiWakeup,
 };
 use std::{sync::Arc, time::Instant};
@@ -124,8 +125,9 @@ impl Add {
                     .ok_or(ManageProblem::Save)?
                     .read()
                     .map_err(|_| ManageProblem::Save)?;
-                let mut proposal =
-                    Proposal::new(draft, &catalog).map_err(|_| ManageProblem::Save)?;
+                let mut proposal = new_profile_id()
+                    .and_then(|id| Proposal::new(id, draft, &catalog))
+                    .map_err(|_| ManageProblem::Save)?;
                 proposal.color = Some(color.unwrap_or_else(|| catalog.default_color()));
                 Ok(proposal)
             });
@@ -193,7 +195,7 @@ impl Add {
             Adding::Passed => {
                 self.check = Some(Check::Saving);
                 let proposal = discovery.proposal()?.clone();
-                if let Some(Ok((catalog, _))) = store.map(|store| proposal.save(store)) {
+                if let Some(Ok((catalog, _))) = store.map(|store| store.save(&proposal)) {
                     discovery.add_saved(catalog.revision);
                     self.saved = Some(proposal.id);
                     Some(catalog)

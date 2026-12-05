@@ -1,7 +1,7 @@
 //! Complete canonical pages overlap one physical checkpoint and its final revision fence.
 use super::{MAXIMUM_BYTES, Row};
 use crate::local_client::Cancellation;
-use crate::{local_client::LocalClient, machine_agents, machine_observation, machines::ProfileId};
+use crate::{local_client::LocalClient, machine_agents, machine_observation, machines};
 use orchbee_agent_observation_protocol::{
     AgentListCursor, AgentListOutcome, AgentListRejectionReason, AgentReadRequest, AgentReadResult,
     AgentSafeInteger, AgentSessionSummary, ObapRequestId,
@@ -51,7 +51,7 @@ fn page(
 > {
     check(deadline, cancel)?;
     let id = ObapRequestId::parse(
-        ProfileId::generate()
+        machines::new_profile_id()
             .map_err(|_| Error::Unavailable)?
             .as_str(),
     )

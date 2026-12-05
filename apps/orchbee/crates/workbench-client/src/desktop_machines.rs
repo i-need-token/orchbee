@@ -21,7 +21,8 @@ use crate::{
     machine_discovery::Discovery,
     machine_login::Act,
     machine_settings_exchange::Exchange,
-    machines::{Catalog, Error, Profile, Store},
+    machine_store::Store,
+    machines::{Catalog, Error, Profile},
     ui_wakeup::UiWakeup,
 };
 use serde_json::Value;

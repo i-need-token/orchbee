@@ -2,37 +2,9 @@
 
 // module-layer: state
 
-mod store;
 use crate::machine_color::MachineColor;
-use orchbee_local_runtime::{DataRoot, SessionName};
-use orchbee_machine_hub_client::{AttachFailure, Target, data_root};
+use orchbee_user_settings::session_name::SessionName;
 use serde_json::{Value, json};
-pub use store::Store;
-
-/// The hub this Client process attaches to: the one serving its environment's data root, for the
-/// Session this invocation targets, started from this program when none runs.
-///
-/// # Errors
-///
-/// [`AttachFailure::DataRoot`] when the data root or the Session cannot be told, and
-/// [`AttachFailure::Unavailable`] when this program's path cannot be read.
-pub fn hub_target() -> Result<Target, AttachFailure> {
-    Ok(Target {
-        root: data_root()?,
-        session: crate::local_activation::target_session_name().ok_or(AttachFailure::DataRoot)?,
-        program: std::env::current_exe().map_err(|_| AttachFailure::Unavailable)?,
-    })
-}
-
-/// Whether a Session of this computer still saves the Machine `id`, so the answers this computer
-/// remembers for it stay: a Session made with `session create --copy` keeps its machines' IDs and
-/// shares those answers. A data root or catalog that cannot be read counts as saving it.
-pub fn still_saved(id: &str) -> bool {
-    match DataRoot::resolve(|name| std::env::var_os(name)) {
-        Ok(root) => Store::still_saved(&root, id),
-        Err(_) => true,
-    }
-}
 
 const MAX_REVISION: u64 = 9_007_199_254_740_991;
 
@@ -53,12 +25,6 @@ impl ProfileId {
                 .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
             && value.bytes().any(|b| b != b'0'))
         .then(|| Self(value.to_owned()))
-    }
-    pub fn generate() -> Result<Self, Error> {
-        let mut bytes = [0_u8; 16];
-        getrandom::fill(&mut bytes).map_err(|_| Error::Storage)?;
-        Self::parse(&bytes.iter().map(|b| format!("{b:02x}")).collect::<String>())
-            .ok_or(Error::Storage)
     }
     pub fn as_str(&self) -> &str {
         &self.0

@@ -47,6 +47,7 @@ mod machine_spaces;
 mod machine_ssh;
 mod machine_ssh_config;
 mod machine_status;
+mod machine_store;
 mod machines;
 mod native_settings;
 mod notifications;
@@ -346,10 +347,10 @@ pub mod application {
 
     pub mod machines {
         pub use crate::machine_color::{MachineColor, Preset};
+        pub use crate::machine_store::{Store, hub_target, new_profile_id, still_saved};
         pub use crate::machines::{
             Catalog, Connection, Draft, Edit, Error, LOCAL, Profile, ProfileId, RemoteInstall,
-            Store, default_label, hub_target, names_this_computer, still_saved, valid_label,
-            valid_target,
+            default_label, names_this_computer, valid_label, valid_target,
         };
     }
 

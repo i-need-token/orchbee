@@ -203,7 +203,9 @@ fn after_a_failed_add_and_esc_a_selections_login_asks() {
     bench.manage_work_clear();
     // A discovery that holds no hub fails every add at once.
     let draft = Draft::parse("devbox2", "devbox2", SESSION).unwrap();
-    let proposal = crate::machine_add::Proposal::new(draft, &crate::machines::Catalog::default());
+    let id = crate::machine_store::new_profile_id().unwrap();
+    let proposal =
+        crate::machine_add::Proposal::new(id, draft, &crate::machines::Catalog::default());
     bench.discovery.add(proposal.unwrap(), false);
     bench.exchange();
     let Page::Add(form) = &bench.manage().page else {
@@ -252,9 +254,9 @@ fn an_adds_login_names_the_machine_by_its_host_never_by_its_draft_id() {
     let temp = std::env::temp_dir();
     let root = temp.join(format!(
         "orchbee-machine-test-{}",
-        ProfileId::generate().unwrap().as_str()
+        crate::machine_store::new_profile_id().unwrap().as_str()
     ));
-    let store = crate::machines::Store::in_session(
+    let store = crate::machine_store::Store::in_session(
         orchbee_local_runtime::DataRoot::at(root.join("machines")),
         &orchbee_local_runtime::SessionName::default_session(),
     );

@@ -1,4 +1,5 @@
 use super::*;
+use crate::machines::ProfileId;
 use crate::{
     local_client::test_support::server::FakeServer,
     machine_agents::{Checkpoint, test_support::checkpoint, tests::accept},

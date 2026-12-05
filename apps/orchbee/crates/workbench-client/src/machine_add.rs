@@ -7,7 +7,7 @@
 //! Drawing-free: an interface shows [`Stage`] and the hub's state in its own words.
 use crate::machine_color::MachineColor;
 use crate::machine_status::Explanation;
-use crate::machines::{Catalog, Draft, Edit, Error, ProfileId, Store};
+use crate::machines::{Catalog, Draft, Edit, Error, ProfileId};
 use orchbee_machine_protocol::{
     MachineId, SessionName, Target,
     hub::{
@@ -126,9 +126,8 @@ pub struct Proposal {
 }
 
 impl Proposal {
-    /// A new machine `draft` under a fresh id; `catalog` must be able to take it.
-    pub fn new(draft: Draft, catalog: &Catalog) -> Result<Self, Error> {
-        let id = ProfileId::generate()?;
+    /// A new machine `draft` under `id`, a fresh id; `catalog` must be able to take it.
+    pub fn new(id: ProfileId, draft: Draft, catalog: &Catalog) -> Result<Self, Error> {
         let proposal = Self {
             id,
             draft,
@@ -138,7 +137,8 @@ impl Proposal {
         Ok(proposal)
     }
 
-    fn edit(&self) -> Edit {
+    /// The catalog edit that saves the record: an add under its id.
+    pub(crate) fn edit(&self) -> Edit {
         Edit::Add {
             id: self.id.clone(),
             draft: self.draft.clone(),
@@ -168,11 +168,5 @@ impl Proposal {
             draft: Some(self.hub_draft()?),
             install,
         }))
-    }
-
-    /// Saves the record once the draft is `online`; the hub that rereads the catalog keeps the
-    /// draft's link.
-    pub fn save(&self, store: &Store) -> Result<(Catalog, bool), Error> {
-        store.commit(&self.edit())
     }
 }

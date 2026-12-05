@@ -1,11 +1,17 @@
 //! The only writer of the private saved-machine catalogs: each Session keeps its own in
 //! `sessions/<name>/machines.json`, and a Session that reads the shared copies, `default` or one
 //! `session create` did not make, reads the copy an earlier release kept in
-//! `internal/state/machines.json` until it saves its own, leaving that copy as it was.
-use super::{Catalog, Edit, Error, ProfileId};
+//! `internal/state/machines.json` until it saves its own, leaving that copy as it was. It also
+//! draws the ids of new machines and names the hub that serves this Client's Session.
+
+// module-layer: workflow
+
+use crate::machine_add::Proposal;
+use crate::machines::{Catalog, Edit, Error, ProfileId};
 use orchbee_local_runtime::{
     DataRoot, OpenedRecord, SessionName, VersionedFile, VersionedRecord, VersionedWriter,
 };
+use orchbee_machine_hub_client::{AttachFailure, Target, data_root};
 use std::{
     io,
     sync::Mutex,
@@ -16,6 +22,43 @@ use std::{
 /// The catalog this process keeps while the record's version is one it cannot use: such a record
 /// is never rewritten, so the store starts empty and keeps changes here until the process ends.
 static MEMORY: Mutex<Option<Catalog>> = Mutex::new(None);
+
+/// The hub this Client process attaches to: the one serving its environment's data root, for the
+/// Session this invocation targets, started from this program when none runs.
+///
+/// # Errors
+///
+/// [`AttachFailure::DataRoot`] when the data root or the Session cannot be told, and
+/// [`AttachFailure::Unavailable`] when this program's path cannot be read.
+pub fn hub_target() -> Result<Target, AttachFailure> {
+    Ok(Target {
+        root: data_root()?,
+        session: crate::local_activation::target_session_name().ok_or(AttachFailure::DataRoot)?,
+        program: std::env::current_exe().map_err(|_| AttachFailure::Unavailable)?,
+    })
+}
+
+/// Whether a Session of this computer still saves the Machine `id`, so the answers this computer
+/// remembers for it stay: a Session made with `session create --copy` keeps its machines' IDs and
+/// shares those answers. A data root or catalog that cannot be read counts as saving it.
+pub fn still_saved(id: &str) -> bool {
+    match DataRoot::resolve(|name| std::env::var_os(name)) {
+        Ok(root) => Store::still_saved(&root, id),
+        Err(_) => true,
+    }
+}
+
+/// A fresh machine id: 128 random bits as 32 lowercase hexadecimal digits.
+///
+/// # Errors
+///
+/// [`Error::Storage`] when this computer gives no random bits.
+pub fn new_profile_id() -> Result<ProfileId, Error> {
+    let mut bytes = [0_u8; 16];
+    getrandom::fill(&mut bytes).map_err(|_| Error::Storage)?;
+    ProfileId::parse(&bytes.iter().map(|b| format!("{b:02x}")).collect::<String>())
+        .ok_or(Error::Storage)
+}
 
 /// The largest `machines.json` read or written, which a copy of a Session's catalog keeps too.
 const MAX_BYTES: usize = orchbee_local_runtime::MACHINES_RECORD_LIMIT;
@@ -207,5 +250,13 @@ fn storage(error: io::Error) -> Error {
         Error::Storage
     }
 }
+impl Store {
+    /// Saves `proposal`'s record once its draft is `online`; the hub that rereads the catalog keeps
+    /// the draft's link.
+    pub fn save(&self, proposal: &Proposal) -> Result<(Catalog, bool), Error> {
+        self.commit(&proposal.edit())
+    }
+}
+
 #[cfg(all(test, windows))]
 mod tests;

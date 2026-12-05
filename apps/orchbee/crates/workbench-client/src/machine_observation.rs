@@ -8,7 +8,7 @@ use crate::local_client::LocalClient;
 use crate::local_client::cancellation::{Cancellation, OwnedCancellation};
 use crate::local_client::subscription::{ChangeEvent, ChangeSubscription};
 use crate::machine_discovery::Connection;
-use crate::machines::{Choice, ProfileId};
+use crate::machines::Choice;
 use crate::ui_wakeup::UiWakeup;
 use orchbee_workbench_protocol::{
     ProtocolVersion, Snapshot, SnapshotReadIntent, WorkbenchRequestId, WorkbenchSnapshotOutcome,
@@ -46,7 +46,12 @@ type Reader<T> = fn(&mut LocalClient, Instant, Cancellation<'_>) -> Result<Arc<T
 pub type ExpeditedRead<T> =
     Box<dyn FnOnce(&mut LocalClient, Instant, Cancellation<'_>) -> Result<Arc<T>, ()> + Send>;
 pub(crate) fn request_id() -> Result<WorkbenchRequestId, ()> {
-    WorkbenchRequestId::parse(ProfileId::generate().map_err(|_| ())?.as_str()).map_err(|_| ())
+    WorkbenchRequestId::parse(
+        crate::machine_store::new_profile_id()
+            .map_err(|_| ())?
+            .as_str(),
+    )
+    .map_err(|_| ())
 }
 pub(crate) fn check(deadline: Instant, cancel: Cancellation<'_>) -> Result<(), ()> {
     if Instant::now() >= deadline || cancel.is_cancelled().map_err(|_| ())? {

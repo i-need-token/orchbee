@@ -44,7 +44,7 @@ impl Drop for Root {
 }
 #[test]
 fn store_reloads_concurrent_changes_and_preserves_corruption_under_real_private_lock() {
-    let id = ProfileId::generate().unwrap();
+    let id = new_profile_id().unwrap();
     let root = Root::new(&id);
     let store = Store::in_session(
         DataRoot::at(root.0.join("machines")),
@@ -80,7 +80,7 @@ fn store_reloads_concurrent_changes_and_preserves_corruption_under_real_private_
     });
     released.join().unwrap();
     renamed.unwrap();
-    let other = ProfileId::generate().unwrap();
+    let other = new_profile_id().unwrap();
     store
         .commit(&Edit::Add {
             id: other,
@@ -108,7 +108,7 @@ fn store_reloads_concurrent_changes_and_preserves_corruption_under_real_private_
 // the Machine.
 #[test]
 fn a_machine_stays_saved_while_any_session_saves_it() {
-    let id = ProfileId::generate().unwrap();
+    let id = new_profile_id().unwrap();
     let root = Root::new(&id);
     let data = DataRoot::at(root.0.join("data"));
     let session = |name: &str| orchbee_local_runtime::SessionName::parse(name).unwrap();
@@ -154,7 +154,7 @@ fn a_machine_stays_saved_while_any_session_saves_it() {
 }
 #[test]
 fn extensions_survive_a_commit_and_a_newer_record_is_never_rewritten() {
-    let id = ProfileId::generate().unwrap();
+    let id = new_profile_id().unwrap();
     let root = Root::new(&id);
     let store = Store::in_session(
         DataRoot::at(root.0.join("machines")),
@@ -200,12 +200,12 @@ fn extensions_survive_a_commit_and_a_newer_record_is_never_rewritten() {
 #[test]
 fn every_stored_sample_opens_through_the_reader() {
     let samples = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("src/machines/store/tests/record-samples");
+        .join("src/machine_store/tests/record-samples");
     let mut current = false;
     for entry in fs::read_dir(samples).unwrap() {
         let path = entry.unwrap().path();
         let bytes = fs::read(&path).unwrap();
-        let id = ProfileId::generate().unwrap();
+        let id = new_profile_id().unwrap();
         let root = Root::new(&id);
         let store = Store::in_session(
             DataRoot::at(root.0.join("machines")),

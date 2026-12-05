@@ -12,9 +12,8 @@ use crate::machine_settings::{
     Action, Facts, Machine, Outcome, Release, Request, State, natural_order,
 };
 use crate::machine_status::Explanation;
-use crate::machines::{
-    Catalog, Edit, Error, Profile, ProfileId, Store, names_this_computer, valid_label,
-};
+use crate::machine_store::Store;
+use crate::machines::{Catalog, Edit, Error, Profile, ProfileId, names_this_computer, valid_label};
 use orchbee_machine_protocol::hub::MachineStateName;
 use std::time::{Duration, Instant};
 
