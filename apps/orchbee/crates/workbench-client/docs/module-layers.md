@@ -138,8 +138,8 @@ tests.
 
 ## Host ports
 
-The UI reaches the Session's Server and the host's clipboard only through ports that
-`composition` supplies, so another host can supply its own or none:
+The UI reaches the Session's Server and the host's clipboard, diagnostic log, and installed shells
+only through ports that `composition` supplies, so another host can supply its own or none:
 
 - `workbench_client::connection::ClientConnection` is the command mailbox's worker side. The
   composition starts it beside the UI, which reaches it only through the mailbox, and joins it for
@@ -151,7 +151,11 @@ The UI reaches the Session's Server and the host's clipboard only through ports 
   `workbench_client` owns its factory trait beside its lane handle, and `LaneOrigin` takes that
   factory as a supertrait; `set_agent_board_origin` gives each feature the port it needs. It also
   starts the connection that observes a retained close after the first connection ended.
-- `workbench_client::terminal_clipboard::ClipboardWriter` writes copied text.
+- `workbench_client::clipboard_port::ClipboardWriter` writes copied text.
+- `workbench_client::diagnostics_port::Diagnostics` writes the UI's records to the host's
+  diagnostic log, which bounds how often each repeats.
+- `native_settings::detect_installed_shells` installs how the host finds the shells that Settings'
+  Add profile lists.
 - `time::Clock`, from `orchbee-tui`, is the host's monotonic and wall clocks, which the UI and its
   features read; code that reads no clock of its own takes the current instant from its caller. The
   composition gives them one over the Client Connection's operation clock and this computer's wall
