@@ -1,0 +1,28 @@
+/* Hints past the width wrap onto lines the footer's height leaves out, so only whole ones show. */
+.root {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--ob-ref-space-4);
+	height: var(--ob-comp-workbench-search-footer-height);
+	padding-inline: var(--ob-ref-space-4);
+	overflow: hidden;
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.hint {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	height: var(--ob-comp-workbench-search-footer-height);
+	white-space: nowrap;
+}
+
+.keys {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+}

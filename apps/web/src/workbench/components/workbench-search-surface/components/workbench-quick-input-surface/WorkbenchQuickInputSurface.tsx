@@ -1,7 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import { type IntlShape, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
-import { Button, Dialog, DialogContent, ProductIcon } from '@orchbee/ui/components';
+import { Button, Dialog, DialogContent, ProductIcon, ViewProgress } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import {
@@ -13,6 +13,7 @@ import type {
 	WorkbenchQuickInputSessions,
 } from '../../model/WorkbenchQuickInputSessions';
 import { WorkbenchQuickPickViewport } from '../../model/WorkbenchQuickPickViewport';
+import { SearchFooter, type SearchFooterHint } from '../search-footer/SearchFooter';
 import { QuickPickButton } from './components/quick-pick-button/QuickPickButton';
 import { QuickPickList } from './components/quick-pick-list/QuickPickList';
 import { useQuickPickKeys } from './hooks/useQuickPickKeys';
@@ -60,6 +61,17 @@ function acceptsInBackground(event: React.KeyboardEvent<HTMLInputElement>): bool
 	if (event.key !== 'ArrowRight' || event.shiftKey || event.nativeEvent.isComposing) return false;
 	const { selectionEnd, selectionStart, value } = event.currentTarget;
 	return selectionStart === value.length && selectionEnd === value.length;
+}
+
+/** The keys a pick answers to, in order of use. */
+function pickHints(intl: IntlShape, many: boolean): readonly SearchFooterHint[] {
+	const hint = (keys: readonly string[], label: string): SearchFooterHint => ({ keys, label });
+	return [
+		hint(['↑', '↓'], intl.formatMessage(workbenchMessages.searchFooterSelect)),
+		...(many ? [hint(['Space'], intl.formatMessage(workbenchMessages.searchFooterToggle))] : []),
+		hint(['Enter'], intl.formatMessage(workbenchMessages.searchFooterConfirm)),
+		hint(['Esc'], intl.formatMessage(workbenchMessages.searchFooterClose)),
+	];
 }
 
 function QuickInputSession({
@@ -212,13 +224,18 @@ function QuickInputSession({
 							</Button>
 						) : null}
 					</div>
-					{prompt === undefined && step === undefined && !busy ? null : (
+					{/* VS Code's busy quick input runs a progress line under its field. */}
+					<div className={styles['progress']}>
+						{busy ? (
+							<ViewProgress label={intl.formatMessage(workbenchMessages.quickInputBusy)} />
+						) : null}
+					</div>
+					{prompt === undefined && step === undefined ? null : (
 						<div aria-live='polite' className={styles['frameLine']}>
 							{prompt === undefined ? null : <span>{prompt}</span>}
 							{step === undefined ? null : (
 								<span>{intl.formatMessage(workbenchMessages.quickInputStep, step)}</span>
 							)}
-							{busy ? <span>{intl.formatMessage(workbenchMessages.quickInputBusy)}</span> : null}
 						</div>
 					)}
 					{validation === null ? null : (
@@ -232,6 +249,7 @@ function QuickInputSession({
 					)}
 					{session.kind === 'pick' ? (
 						<QuickPickList
+							busyLabel={intl.formatMessage(workbenchMessages.quickInputBusy)}
 							empty={empty}
 							id={listId}
 							label={label}
@@ -239,6 +257,10 @@ function QuickInputSession({
 							sessions={sessions}
 							viewport={viewport}
 						/>
+					) : null}
+					{/* A field-less quick navigate answers to the keys held, not to these. */}
+					{session.kind === 'pick' && !inputHidden ? (
+						<SearchFooter hints={pickHints(intl, checked !== null)} />
 					) : null}
 				</div>
 			</DialogContent>

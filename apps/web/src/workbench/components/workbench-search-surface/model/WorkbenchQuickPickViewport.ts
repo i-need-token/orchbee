@@ -37,7 +37,7 @@ const OVERSCAN = 400;
 const LEEWAY = 0.5;
 
 /** What a row is taken to measure, in CSS pixels, until a row of its shape has been drawn. */
-const FIRST_HEIGHTS = { described: 42, gap: 8, label: 24, plain: 32 } as const;
+const FIRST_HEIGHTS = { gap: 8, item: 32, label: 24 } as const;
 
 type RowShape = keyof typeof FIRST_HEIGHTS;
 
@@ -45,7 +45,7 @@ const EMPTY_VIEW: WorkbenchQuickPickView = { drawn: [], height: 0, itemCount: 0 
 
 function shapeOf(row: WorkbenchQuickPickRow): RowShape {
 	if (row.kind === 'separator') return row.label === undefined ? 'gap' : 'label';
-	return row.description === undefined ? 'plain' : 'described';
+	return 'item';
 }
 
 function sameView(one: WorkbenchQuickPickView, other: WorkbenchQuickPickView): boolean {
@@ -66,10 +66,11 @@ function sameView(one: WorkbenchQuickPickView, other: WorkbenchQuickPickView): b
 }
 
 /**
- * The window a pick's list shows onto its rows, which draws only the rows in sight and near it. Rows
- * differ in height, as a description wraps, so a row's height is what it measured once drawn and what
- * rows like it measured until then. Measuring moves no row that shows: the list scrolls by what the
- * rows before it turned out to differ. The active item is always drawn, for assistive tools.
+ * The window a pick's list shows onto its rows, which draws only the rows in sight and near it. Items,
+ * section labels and gaps differ in height, and a label with buttons is taller than one without, so a
+ * row's height is what it measured once drawn and what rows like it measured until then. Measuring
+ * moves no row that shows: the list scrolls by what the rows before it turned out to differ. The
+ * active item is always drawn, for assistive tools.
  *
  * Views read it through `subscribe` and `viewOf`, which returns the same object until what it
  * describes changes, and call `settle` each time they have drawn it.
@@ -89,6 +90,8 @@ export class WorkbenchQuickPickViewport {
 	#measured = new WeakMap<WorkbenchQuickPickRow, number>();
 	/** The room the list leaves before its first row, and after its last one. */
 	#padding = 0;
+	/** The item the pointer made active, which shows already and so is not scrolled to. */
+	#pointed: string | null = null;
 	#positions: readonly number[] = [];
 	#revealing = false;
 	#rows: readonly WorkbenchQuickPickRow[] = [];
@@ -174,10 +177,33 @@ export class WorkbenchQuickPickViewport {
 		};
 	}
 
-	/** Scrolls as little as shows the active item, and its section's label while it is the first. */
+	/**
+	 * Scrolls as little as shows the active item, and its section's label while it is the first,
+	 * unless the pointer made it active where it shows.
+	 */
 	reveal(): void {
+		const pointed = this.#pointed;
+		this.#pointed = null;
+		if (pointed !== null && pointed === this.#activeId) return;
 		this.#revealing = true;
 		this.#settled = false;
+	}
+
+	/** Shows the active item now, where the list scrolled away from it. */
+	revealActive(): void {
+		this.#pointed = null;
+		this.reveal();
+		this.settle();
+	}
+
+	/** Whether any of the active item shows; true without one. */
+	activeShows(): boolean {
+		return this.#activeIndex < 0 || this.#shows(this.#activeIndex);
+	}
+
+	/** Notes that the pointer is making an item active, which the list then leaves where it is. */
+	point(itemId: string): void {
+		this.#pointed = itemId;
 	}
 
 	/** Scrolls the list by a distance, as far as its ends. */

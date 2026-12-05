@@ -147,6 +147,12 @@ severity, and surviving blur on request; it settles with the value).
 - An open session registers the `quick-input` keyboard scope, the narrowest, so keys a picker binds
   win over wider bindings while it has focus; see
   [Keyboard scopes](keyboard-shortcuts.md#keyboard-scopes).
+- A pick lists one line per item and ends in a footer naming the keys it answers to. The arrows
+  stop at either end of the list, while a quick navigate's chords cycle round it; once the list
+  has scrolled its active item out of sight, the first arrow only brings that item back. The item
+  under a moving pointer becomes active, unless the pick puts its active item's text in its field,
+  as Save As does; a pointer at rest, as the list opens, scrolls or changes under it, moves
+  nothing. A busy pick runs a progress line under its field.
 
 ## Maintenance
 

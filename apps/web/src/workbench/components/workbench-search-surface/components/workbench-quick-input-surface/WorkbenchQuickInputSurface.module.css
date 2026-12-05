@@ -1,3 +1,8 @@
+/* A pick box dims the window behind it as Search does. */
+:global([data-slot='dialog-overlay']):has(~ .surface) {
+	background: var(--ob-sys-color-surface-scrim);
+}
+
 .surface {
 	inset-block-start: var(--ob-comp-workbench-search-block-start);
 	inset-inline-start: 50%;
@@ -27,6 +32,14 @@
 	padding-inline: var(--ob-ref-space-4);
 	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	color: var(--ob-sys-color-icon-muted);
+}
+
+/* The progress line lies over the field's divider and what is under it, so nothing moves for it. */
+.progress {
+	position: relative;
+	flex: none;
+	height: var(--ob-ref-space-0);
+	margin-block-start: calc(-1 * var(--ob-ref-border-width-default));
 }
 
 /* A field standing alone, over a hidden list, keeps no divider under it. */

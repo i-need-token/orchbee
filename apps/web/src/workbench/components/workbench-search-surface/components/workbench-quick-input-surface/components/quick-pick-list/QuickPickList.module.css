@@ -1,12 +1,15 @@
 /* The rows before those in sight change height as they are measured, which the list scrolls by
-   itself. */
+   itself. The list is at most about twelve rows tall and gives up height first in a short window. */
 .root {
 	min-width: var(--ob-ref-space-0);
-	flex: 1;
+	min-height: var(--ob-ref-space-0);
+	max-height: var(--ob-comp-workbench-search-list-height);
+	flex: 1 1 auto;
 	overflow-x: hidden;
 	overflow-y: auto;
 	overflow-anchor: none;
-	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	overscroll-behavior: contain;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-1-5);
 	outline: none;
 }
 
@@ -16,13 +19,11 @@
 	height: var(--ob-comp-workbench-quick-pick-content-height);
 }
 
-.empty {
+/* A row's worth of words where the list holds no item, at the place of a row's label. */
+.message {
 	display: flex;
-	height: var(--ob-comp-workbench-search-empty-height);
-	max-height: 100%;
 	align-items: center;
-	justify-content: center;
-	padding: var(--ob-ref-space-8);
+	min-height: var(--ob-comp-workbench-search-row-height);
+	padding-inline: var(--ob-ref-space-2-5);
 	color: var(--ob-sys-color-text-muted);
-	text-align: center;
 }

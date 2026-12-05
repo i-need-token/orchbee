@@ -1177,6 +1177,11 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.close'],
 		description: 'Footer hint for closing unified search.',
 	},
+	searchFooterConfirm: {
+		id: 'workbench.search.footer.confirm',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.confirm'],
+		description: 'Footer hint for accepting the choice in a pick box, as Enter does.',
+	},
 	searchFooterRun: {
 		id: 'workbench.search.footer.run',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.run'],
@@ -1186,6 +1191,12 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.search.footer.select',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.select'],
 		description: 'Footer hint for moving the unified-search highlight.',
+	},
+	searchFooterToggle: {
+		id: 'workbench.search.footer.toggle',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.toggle'],
+		description:
+			'Footer hint for checking or unchecking the selected item in a pick box of several.',
 	},
 	searchGroupRecommendedActions: {
 		id: 'workbench.search.groups.recommendedActions',

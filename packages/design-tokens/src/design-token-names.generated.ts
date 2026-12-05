@@ -212,6 +212,7 @@ export const designTokenNames = [
 	'--ob-comp-workbench-search-footer-height',
 	'--ob-comp-workbench-search-inline-size',
 	'--ob-comp-workbench-search-input-height',
+	'--ob-comp-workbench-search-list-height',
 	'--ob-comp-workbench-search-results-min-height',
 	'--ob-comp-workbench-search-row-height',
 	'--ob-comp-workbench-session-switcher-inline-size',

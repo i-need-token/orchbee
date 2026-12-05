@@ -5,37 +5,41 @@
 	inset-inline: 0;
 }
 
+/* A section's label stands on a line of its own, small and quiet, just over its first row. */
 .section {
 	display: flex;
-	align-items: center;
+	align-items: flex-end;
 	gap: var(--ob-ref-space-2);
-	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
-	font: var(--ob-sys-typography-label-sm);
+	min-height: var(--ob-ref-size-control-xs);
+	padding: var(--ob-ref-space-0) var(--ob-ref-space-2-5) var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
 }
 
 .sectionLabel {
 	min-width: var(--ob-ref-space-0);
-	color: var(--ob-sys-color-text-label);
-	overflow-wrap: anywhere;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .sectionDescription {
 	min-width: var(--ob-ref-space-0);
 	flex: 1;
 	overflow: hidden;
-	color: var(--ob-sys-color-text-muted);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
+/* One line: the icon, the label, the description after it, and the keys or buttons at the end. */
 .row {
 	display: grid;
-	grid-template-columns: var(--ob-ref-size-icon-lg) minmax(var(--ob-ref-space-0), 1fr) auto;
+	grid-template-columns: var(--ob-ref-size-icon-md) minmax(var(--ob-ref-space-0), 1fr) auto;
 	align-items: center;
-	gap: var(--ob-ref-space-2);
-	min-height: var(--ob-comp-workbench-search-row-height);
-	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
-	border-radius: var(--ob-ref-radius-ui-lg);
+	gap: var(--ob-ref-space-2-5);
+	height: var(--ob-comp-workbench-search-row-height);
+	padding-inline: var(--ob-ref-space-2-5);
+	border-radius: var(--ob-ref-radius-ui-md);
 	color: var(--ob-sys-color-text-primary);
 	cursor: default;
 }
@@ -48,8 +52,9 @@
 	background: var(--ob-sys-color-surface-selected);
 }
 
-.row[data-highlighted='true']:hover {
-	background: var(--ob-sys-color-surface-selected-hover);
+/* A pick whose active item the pointer does not move shows the row under it as VS Code's does. */
+[data-follows-pointer='false'] .row:not([data-highlighted='true']):hover {
+	background: var(--ob-sys-color-surface-hovered);
 }
 
 /* A row takes the click that changes its check. */
@@ -66,13 +71,17 @@
 	font: var(--ob-sys-typography-body-md);
 }
 
+/* Too narrow, the description gives way first, then the label; the end keeps its width. */
 .rowContent {
 	display: flex;
 	min-width: var(--ob-ref-space-0);
-	flex-direction: column;
+	align-items: baseline;
+	gap: var(--ob-ref-space-2-5);
 }
 
 .rowLabel {
+	min-width: var(--ob-ref-space-0);
+	flex: 0 1 auto;
 	overflow: hidden;
 	font: var(--ob-sys-typography-body-sm);
 	text-overflow: ellipsis;
@@ -80,9 +89,13 @@
 }
 
 .rowDescription {
+	min-width: var(--ob-ref-space-0);
+	flex: 1 1 0;
+	overflow: hidden;
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
-	white-space: normal;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 /* VS Code colors the characters a query matched with its list highlight foreground, a link blue. */
@@ -92,8 +105,11 @@
 
 .rowEnd {
 	display: flex;
+	flex: none;
 	align-items: center;
 	gap: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
 }
 
 /* VS Code shows a row's buttons while the row is active or under the pointer. */
@@ -112,6 +128,7 @@
 
 .section .rowButtons {
 	margin-inline-start: auto;
+	align-self: center;
 }
 
 /* VS Code sets an item in italics, label and description alike, as it does an editor in preview. */

@@ -1,3 +1,4 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
 import type {
@@ -10,6 +11,8 @@ import { useQuickPickView } from './hooks/useQuickPickView';
 import styles from './QuickPickList.module.css';
 
 interface QuickPickListProps {
+	/** What the list says while it holds no item yet and its rows are still coming. */
+	readonly busyLabel: string;
 	/** What the list says while it holds no item. */
 	readonly empty: string;
 	/** The list's identity, which its items' extend. */
@@ -20,8 +23,19 @@ interface QuickPickListProps {
 	readonly viewport: WorkbenchQuickPickViewport;
 }
 
-/** A pick's rows, of which only those in sight, near it and the active one are drawn. */
+/** Where the pointer last was over the list, in client coordinates. */
+interface PointerPlace {
+	readonly x: number;
+	readonly y: number;
+}
+
+/**
+ * A pick's rows, of which only those in sight, near it and the active one are drawn. The item under a
+ * moving pointer becomes active; a pointer at rest, as the list opens, scrolls or changes under it,
+ * leaves the active item where it is.
+ */
 export function QuickPickList({
+	busyLabel,
 	empty,
 	id,
 	label,
@@ -29,27 +43,45 @@ export function QuickPickList({
 	sessions,
 	viewport,
 }: QuickPickListProps): React.ReactNode {
-	const { activeId, checked, frame, rows } = session;
+	const { activeId, checked, followsPointer, frame, rows } = session;
 	const listReference = React.useRef<HTMLDivElement>(null);
 	const { drawn, height, itemCount } = useQuickPickView(listReference, viewport, rows, activeId);
-	const settledEmpty = itemCount === 0 && frame.busy !== true;
+	const busy = frame.busy === true;
+	// What the list says in place of its rows; null while it holds an item.
+	const said = busy ? busyLabel : empty;
+	const message = itemCount > 0 ? null : said;
+	const pointer = React.useRef<PointerPlace | null>(null);
+	const onPointerMove = useMemoizedFn((event: React.PointerEvent<HTMLDivElement>): void => {
+		if (event.pointerType === 'touch') return;
+		const { clientX: x, clientY: y } = event;
+		const last = pointer.current;
+		pointer.current = { x, y };
+		if (!followsPointer || last === null || (last.x === x && last.y === y)) return;
+		const { target } = event;
+		const itemId =
+			target instanceof Element
+				? target.closest<HTMLElement>('[data-item-id]')?.dataset['itemId']
+				: undefined;
+		if (itemId === undefined || itemId === activeId) return;
+		viewport.point(itemId);
+		sessions.activate(session.id, itemId);
+	});
 	return (
 		<div
+			aria-busy={busy || undefined}
 			aria-label={label}
 			aria-multiselectable={checked === null ? undefined : true}
 			className={styles['root']}
+			data-follows-pointer={followsPointer}
 			// With no item and nothing to say, as Quick Open before any file was opened, the field
 			// stands alone, as VS Code's does, rather than above a blank block.
-			hidden={settledEmpty && empty === ''}
+			hidden={message === ''}
 			id={id}
 			ref={listReference}
 			role='listbox'
+			onPointerMove={onPointerMove}
 		>
-			{settledEmpty ? (
-				empty === '' ? null : (
-					<div className={styles['empty']}>{empty}</div>
-				)
-			) : (
+			{message === null ? (
 				<div
 					className={styles['content']}
 					role='presentation'
@@ -73,7 +105,13 @@ export function QuickPickList({
 						/>
 					))}
 				</div>
+			) : (
+				<ListMessage message={message} />
 			)}
 		</div>
 	);
+}
+
+function ListMessage({ message }: { readonly message: string }): React.ReactNode {
+	return message === '' ? null : <div className={styles['message']}>{message}</div>;
 }

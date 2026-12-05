@@ -1,6 +1,10 @@
 import type { ProductIconName } from '@orchbee/ui/components';
 
-import { movedQuickPickItem, type WorkbenchQuickPickMove } from './movedQuickPickItem';
+import {
+	movedQuickPickItem,
+	type WorkbenchQuickPickMove,
+	type WorkbenchQuickPickMoveMode,
+} from './movedQuickPickItem';
 
 /** The icon a pick's item shows before its label: VS Code's icon for a file, or one of its own. */
 type WorkbenchQuickPickIcon =
@@ -309,6 +313,12 @@ export type WorkbenchQuickInputSession =
 			readonly fieldButtons: readonly WorkbenchQuickPickButton[];
 			/** What the field holds, which the rows match. */
 			readonly filter: string;
+			/**
+			 * Whether the item under a moving pointer becomes active. A pick whose active item puts text
+			 * in its field, as Save As's picker does, keeps its active item where the keys put it, so
+			 * that the pointer passing over it never changes what was typed.
+			 */
+			readonly followsPointer: boolean;
 			readonly frame: WorkbenchQuickInputFrame;
 			readonly id: number;
 			readonly ignoreFocusOut: boolean;
@@ -522,6 +532,7 @@ export class WorkbenchQuickInputSessions {
 					empty: undefined,
 					fieldButtons: NO_BUTTONS,
 					filter,
+					followsPointer: onActive === undefined,
 					frame: load === undefined ? request : { ...request, busy: true },
 					id,
 					ignoreFocusOut: request.ignoreFocusOut === true,
@@ -686,6 +697,7 @@ export class WorkbenchQuickInputSessions {
 					empty: undefined,
 					fieldButtons: NO_BUTTONS,
 					filter: '',
+					followsPointer: true,
 					frame: { ...request, busy: true },
 					id,
 					ignoreFocusOut: false,
@@ -869,18 +881,15 @@ export class WorkbenchQuickInputSessions {
 		}
 	}
 
-	/** Moves a pick's active item among its shown ones, and answers which is active now. */
+	/**
+	 * Moves a pick's active item among its shown ones, and answers which is active now. A move stops
+	 * at either end, unless held keys quick navigate, whose moves cycle.
+	 */
 	moveActive(sessionId: number, move: WorkbenchQuickPickMove): string | null {
 		const active = this.#current(sessionId);
 		if (active?.kind !== 'pick') return null;
-		const { activeId, rows } = active.snapshot;
 		const navigating = active.quickNavigate.length > 0;
-		const moved =
-			active.many !== null && leavesQuickPick(rows, activeId, move)
-				? null
-				: movedQuickPickItem(rows, activeId, move, navigating);
-		this.#activate(active, moved);
-		return moved;
+		return this.#move(active, move, { cycles: navigating, navigating });
 	}
 
 	/** Makes a shown item of a pick active. */
@@ -893,7 +902,7 @@ export class WorkbenchQuickInputSessions {
 	}
 
 	/**
-	 * VS Code's Quick Open navigate: moves the current pick's active item as `moveActive` does, and
+	 * VS Code's Quick Open navigate: moves the current pick's active item round its shown ones, and
 	 * arms quick navigate with the chords that ran it. Answers whether a pick was open.
 	 */
 	navigate(
@@ -903,7 +912,7 @@ export class WorkbenchQuickInputSessions {
 		const active = this.#active;
 		if (active?.kind !== 'pick') return false;
 		active.quickNavigate = quickNavigate;
-		this.moveActive(active.snapshot.id, direction);
+		this.#move(active, direction, { cycles: true, navigating: quickNavigate.length > 0 });
 		return true;
 	}
 
@@ -957,6 +966,17 @@ export class WorkbenchQuickInputSessions {
 		const id = this.#nextId;
 		this.#nextId += 1;
 		return id;
+	}
+
+	#move(
+		active: PickSession,
+		move: WorkbenchQuickPickMove,
+		mode: WorkbenchQuickPickMoveMode,
+	): string | null {
+		const { activeId, rows } = active.snapshot;
+		const moved = movedQuickPickItem(rows, activeId, move, mode);
+		this.#activate(active, moved);
+		return moved;
 	}
 
 	#activate(active: PickSession, activeId: string | null): void {
@@ -1062,19 +1082,6 @@ function activeItemId(
 		case 'last':
 			return items.at(-1) ?? null;
 	}
-}
-
-/** Whether a move from a pick's active item leaves its list, as VS Code's pick of several does. */
-function leavesQuickPick(
-	rows: readonly WorkbenchQuickPickRow[],
-	activeId: string | null,
-	move: WorkbenchQuickPickMove,
-): boolean {
-	if (activeId === null) return false;
-	const items = rows.flatMap((row) => (row.kind === 'item' ? [row.id] : []));
-	return (
-		(move === 'next' && activeId === items.at(-1)) || (move === 'previous' && activeId === items[0])
-	);
 }
 
 /**

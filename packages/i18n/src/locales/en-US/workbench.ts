@@ -260,6 +260,8 @@ export const enUSWorkbenchMessages = {
 	'workbench.search.footer.run': 'Open or Run',
 	'workbench.search.footer.back': 'Back',
 	'workbench.search.footer.close': 'Close',
+	'workbench.search.footer.confirm': 'Confirm',
+	'workbench.search.footer.toggle': 'Toggle',
 	'workbench.panels.actions.cancel': 'Cancel',
 	'workbench.panels.actions.close': 'Close',
 	'workbench.panels.actions.equalize': 'Equalize Panels',

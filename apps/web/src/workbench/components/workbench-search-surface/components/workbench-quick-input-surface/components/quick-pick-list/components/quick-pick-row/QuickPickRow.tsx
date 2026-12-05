@@ -78,6 +78,7 @@ export const QuickPickRow = React.memo(function QuickPickRow({
 			className={styles['row']}
 			data-checks={checked === null ? undefined : ''}
 			data-highlighted={active}
+			data-item-id={row.id}
 			data-row-index={index}
 			id={`${listId}-${row.id}`}
 			role='option'

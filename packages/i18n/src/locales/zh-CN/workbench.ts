@@ -241,6 +241,8 @@ export const zhCNWorkbenchMessages = {
 	'workbench.search.footer.run': '打开或运行',
 	'workbench.search.footer.back': '返回',
 	'workbench.search.footer.close': '关闭',
+	'workbench.search.footer.confirm': '确定',
+	'workbench.search.footer.toggle': '勾选',
 	'workbench.panels.actions.cancel': '取消',
 	'workbench.panels.actions.close': '关闭',
 	'workbench.panels.actions.equalize': '均分面板',
