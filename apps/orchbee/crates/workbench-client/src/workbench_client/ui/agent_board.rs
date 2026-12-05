@@ -16,7 +16,10 @@ use crate::agent_board::{
     AgentBoardView,
 };
 use crate::client_view::{KeyCode, KeyEvent, Modifiers, PanelDirection};
+use crate::workbench_client::lane_origin::LaneOrigin;
+use crate::workbench_client::native_lane_origin::NativeLaneOrigin;
 use crate::workbench_projection::{ClientContextLocation, ClientContextTarget};
+use std::rc::Rc;
 
 impl WorkbenchClientUi {
     pub(in crate::workbench_client) fn set_agent_board_origin(
@@ -34,6 +37,7 @@ impl WorkbenchClientUi {
                 }
             });
         }
+        let lanes: Rc<dyn LaneOrigin> = Rc::new(NativeLaneOrigin::new(origin.clone()));
         self.launch_profiles.set_origin(&origin);
         self.attention.set_origin(origin.clone());
         self.reports.set_origin(origin.clone());
@@ -42,7 +46,7 @@ impl WorkbenchClientUi {
         self.links.set_origin(origin.clone());
         self.copy_query.set_origin(origin.clone());
         self.popup.set_origin(origin.clone());
-        self.worktrees.set_origin(origin.clone());
+        self.worktrees.set_origin(lanes);
         self.settings.set_origin(origin.clone());
         self.duplication.set_origin(origin.clone());
         self.held_restore.set_origin(origin.clone());

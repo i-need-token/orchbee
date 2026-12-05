@@ -1,17 +1,18 @@
-//! Bounded Worktree commands share the Client carrier and retain joined domain cancellation.
+//! The native lane behind the Worktree port: bounded Worktree commands share the Client carrier and
+//! retain joined domain cancellation.
 
 // module-layer: workflow
 
-use crate::local_client::{LocalClient, LocalClientOrigin, LocalOperationClock};
-use crate::workbench_state::worktree_launch::{
-    Discovery, Origin, Plan, WorktreeNotice, WorktreeToken,
+use super::worktree_port::{
+    Action, ConfiguredRoot, Exchange, Job, Reply, WorktreeLane, listing_failure,
 };
+use crate::local_client::{LocalClient, LocalClientOrigin, LocalOperationClock};
+use crate::workbench_state::worktree_launch::{Discovery, WorktreeNotice};
 use orchbee_local_ipc::{AsLocalIo, LocalStream};
 use orchbee_workbench_protocol::{
-    ProtocolVersion, Snapshot, SnapshotReadIntent, WorkbenchDirectoryPath, WorkbenchRequestId,
-    WorkbenchSnapshotOutcome, WorkbenchWorktreeAction, WorkbenchWorktreeOutcome,
-    WorkbenchWorktreeQuery, WorkbenchWorktreeQueryOutcome, WorkbenchWorktreeRequest,
-    WorktreeListStage, WorktreeQueryFailure, WorktreeSource,
+    ProtocolVersion, Snapshot, SnapshotReadIntent, WorkbenchRequestId, WorkbenchSnapshotOutcome,
+    WorkbenchWorktreeAction, WorkbenchWorktreeOutcome, WorkbenchWorktreeQuery,
+    WorkbenchWorktreeQueryOutcome, WorkbenchWorktreeRequest,
 };
 use std::{
     io,
@@ -23,55 +24,6 @@ use crate::background_thread::BackgroundThread;
 use crate::workbench_state::worktree_launch::addressed::{
     AddressedWorktreeSource, SidebarDiscovery,
 };
-/// The single exchange whose receipt is settling; Read never submits a mutation.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum Exchange {
-    Start,
-    Read,
-    Resume,
-}
-pub(super) enum Action {
-    SidebarQuery {
-        episode: u64,
-        source: Box<AddressedWorktreeSource>,
-    },
-    Query {
-        token: WorktreeToken,
-        source: WorktreeSource,
-        origin: Box<Origin>,
-    },
-    Start(Box<Plan>),
-    Read(Box<Plan>),
-    Resume {
-        plan: Box<Plan>,
-        expected_attempt: u32,
-    },
-}
-pub(super) struct Job {
-    pub(crate) action: Action,
-    pub(crate) requests: [WorkbenchRequestId; 6],
-    pub(crate) deadline: Instant,
-    /// `worktrees.directory` from the applied Server configuration snapshot at submission.
-    pub(crate) configured_root: ConfiguredRoot,
-}
-/// The Client never reads `config.toml`; an unapplied or unusable snapshot value stays unavailable.
-pub(super) type ConfiguredRoot = Result<Option<WorkbenchDirectoryPath>, WorktreeNotice>;
-pub(super) enum Reply {
-    SidebarQuery {
-        episode: u64,
-        result: Result<Box<SidebarDiscovery>, WorktreeNotice>,
-    },
-    Query {
-        token: WorktreeToken,
-        result: Result<Discovery, WorktreeNotice>,
-    },
-    Operation {
-        operation: WorkbenchRequestId,
-        exchange: Exchange,
-        result: Result<WorkbenchWorktreeOutcome, bool>,
-        snapshot: Option<Snapshot>,
-    },
-}
 #[derive(Default)]
 struct Handoff {
     job: Option<Job>,
@@ -97,13 +49,15 @@ impl Lane {
         })?;
         Ok(Self { shared, wake, task })
     }
-    pub(crate) fn idle(&self) -> bool {
+}
+impl WorktreeLane for Lane {
+    fn idle(&self) -> bool {
         self.shared
             .0
             .lock()
             .is_ok_and(|h| !h.failed && !h.stopped && !h.busy && h.reply.is_none())
     }
-    pub(crate) fn submit(&self, job: Job) -> bool {
+    fn submit(&self, job: Job) -> bool {
         let Ok(mut h) = self.shared.0.lock() else {
             return false;
         };
@@ -115,26 +69,24 @@ impl Lane {
         self.shared.1.notify_one();
         true
     }
-    pub(crate) fn take(&self) -> Option<Reply> {
+    fn take(&self) -> Option<Reply> {
         self.shared.0.lock().ok()?.reply.take()
     }
-    pub(crate) fn failed(&self) -> bool {
+    fn failed(&self) -> bool {
         self.shared.0.lock().map_or(true, |h| h.failed)
     }
-    pub(crate) fn close(&mut self) -> bool {
+    fn close(&mut self) -> bool {
         self.request_stop();
         self.task.join().is_none_or(|joined| joined.is_ok())
     }
-    /// Stops admission and wakes the lane without waiting.
-    pub(crate) fn request_stop(&mut self) {
+    fn request_stop(&mut self) {
         if let Ok(mut h) = self.shared.0.lock() {
             h.stopped = true;
         }
         self.shared.1.notify_all();
         let _wake_closed = self.wake.shutdown(std::net::Shutdown::Both);
     }
-    /// Process exit: observes the lane thread's end against the shared deadline.
-    pub(crate) fn stop_before(&mut self, deadline: Instant) -> io::Result<()> {
+    fn stop_before(&mut self, deadline: Instant) -> io::Result<()> {
         self.request_stop();
         self.task.join_before(deadline)
     }
@@ -224,27 +176,6 @@ fn snapshot(
             None
         }
     }
-}
-/// Names the one listing failure a person can act on directly: Git's refusal of a directory outside
-/// a repository, which is exit status 128 at the probe, the same rule the Server applies. Any other
-/// probe failure, including one without an exit status, is transient and stays generic.
-fn listing_failure(outcome: &WorkbenchWorktreeQueryOutcome) -> WorktreeNotice {
-    match outcome {
-        WorkbenchWorktreeQueryOutcome::Failed {
-            reason:
-                WorktreeQueryFailure::GitFailed {
-                    stage: WorktreeListStage::Probe,
-                    status: Some(128),
-                },
-        } => WorktreeNotice::NotRepository,
-        _ => WorktreeNotice::ListingUnavailable,
-    }
-}
-pub(super) fn configured_root(directory: Option<&str>) -> ConfiguredRoot {
-    directory
-        .map(WorkbenchDirectoryPath::parse)
-        .transpose()
-        .map_err(|_| WorktreeNotice::ConfigurationUnavailable)
 }
 fn execute(
     client: &mut Option<LocalClient>,

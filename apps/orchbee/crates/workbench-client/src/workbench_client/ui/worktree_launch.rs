@@ -3,13 +3,17 @@ use super::{
     ClientActionDisposition, CommandMailbox, ModalPresentation, OperationDeadlines,
     WorkbenchClientNotice, WorkbenchClientUi, WorkbenchClientView,
 };
-use crate::workbench_client::worktree_lane::{Action, ConfiguredRoot, Exchange, Job, Lane, Reply};
+use crate::workbench_client::lane_origin::{ChangeWatch, LaneOrigin};
+use crate::workbench_client::worktree_port::{
+    Action, ConfiguredRoot, Exchange, Job, Reply, WorktreeLane,
+};
 use crate::workbench_state::worktree_launch::addressed::SidebarDiscovery;
 use crate::workbench_state::worktree_launch::{Launcher, Origin, Plan, Preparation};
 pub(crate) use crate::workbench_state::worktree_launch::{
     WorktreeEdit, WorktreeMode, WorktreeNotice, WorktreeStage, WorktreeToken, WorktreeView,
 };
 use orchbee_workbench_protocol::WorkbenchRequestId;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -33,11 +37,11 @@ pub(crate) struct WorktreeInputContext {
 #[derive(Default)]
 pub(super) struct Coordinator {
     pub(super) launcher: Launcher,
-    origin: Option<crate::local_client::LocalClientOrigin>,
-    lane: Option<Lane>,
+    origin: Option<Rc<dyn LaneOrigin>>,
+    lane: Option<Box<dyn WorktreeLane>>,
     query: Option<WorktreeToken>,
     read_at: Option<Instant>,
-    changes: Option<crate::local_client::subscription::ChangeSubscription>,
+    changes: Option<Box<dyn ChangeWatch>>,
     changes_dirty: bool,
     observation_until: Option<Instant>,
     /// The last automatic read delay; zero restarts the backoff.
@@ -91,13 +95,13 @@ impl Coordinator {
         self.launcher.dismiss();
         self.entry = None;
     }
-    pub(super) fn set_origin(&mut self, origin: crate::local_client::LocalClientOrigin) {
+    pub(super) fn set_origin(&mut self, origin: Rc<dyn LaneOrigin>) {
         self.changes = origin.watch_changes().ok();
         self.changes_dirty = true;
         self.origin = Some(origin);
     }
     pub(super) fn close(&mut self) -> bool {
-        self.lane.as_mut().is_none_or(Lane::close)
+        self.lane.as_mut().is_none_or(|lane| lane.close())
     }
     /// Process exit: asks the Worktree lane thread to stop without waiting.
     pub(super) fn request_stop(&mut self) {
@@ -112,7 +116,7 @@ impl Coordinator {
             .map_or(Ok(()), |lane| lane.stop_before(deadline))
     }
     pub(super) fn ensure_lane(&mut self, clock: &crate::local_client::LocalOperationClock) -> bool {
-        if self.lane.as_ref().is_some_and(Lane::failed) {
+        if self.lane.as_ref().is_some_and(|lane| lane.failed()) {
             if !self.close() {
                 return false;
             }
@@ -122,7 +126,7 @@ impl Coordinator {
             let Some(origin) = self.origin.clone() else {
                 return false;
             };
-            self.lane = Lane::spawn(origin, clock.clone()).ok();
+            self.lane = origin.worktree_lane(clock).ok();
         }
         self.lane.is_some()
     }
@@ -173,7 +177,7 @@ impl WorkbenchClientUi {
         directory: Option<&str>,
     ) {
         self.worktrees.configured_root = Some(
-            crate::workbench_client::worktree_lane::configured_root(directory),
+            crate::workbench_client::worktree_port::configured_root(directory),
         );
     }
     pub(in crate::workbench_client) fn choose_worktree(
@@ -563,7 +567,7 @@ impl WorkbenchClientUi {
             self.worktrees.read_at = Some(self.clock.now());
         }
         let mut changed = false;
-        if let Some(reply) = self.worktrees.lane.as_ref().and_then(Lane::take) {
+        if let Some(reply) = self.worktrees.lane.as_ref().and_then(|lane| lane.take()) {
             changed = true;
             match reply {
                 Reply::SidebarQuery { episode, result } => {
@@ -625,13 +629,18 @@ impl WorkbenchClientUi {
             }
         }
         changed |= self.drive_sidebar_worktrees();
-        if self.worktrees.lane.as_ref().is_some_and(Lane::failed) {
+        if self
+            .worktrees
+            .lane
+            .as_ref()
+            .is_some_and(|lane| lane.failed())
+        {
             changed |= self.worktrees.launcher.carrier_lost();
             self.worktrees.read_at = None;
         }
         if let Some((p, source)) = self.worktrees.launcher.query_input()
             && self.worktrees.query.is_none()
-            && self.worktrees.lane.as_ref().is_some_and(Lane::idle)
+            && self.worktrees.lane.as_ref().is_some_and(|lane| lane.idle())
         {
             let (token, origin, source) = (p.token, p.origin.clone(), source.clone());
             if self.issue_worktree(Action::Query {
@@ -665,7 +674,7 @@ impl WorkbenchClientUi {
             .worktrees
             .read_at
             .is_some_and(|at| self.clock.now() >= at)
-            && self.worktrees.lane.as_ref().is_none_or(Lane::idle)
+            && self.worktrees.lane.as_ref().is_none_or(|lane| lane.idle())
         {
             if let Some(plan) = self.worktrees.launcher.begin_read() {
                 if self.worktrees.observation_until.is_none() {

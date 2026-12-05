@@ -1107,7 +1107,9 @@ fn pending_removal_status_is_read_again_with_bounded_backoff_until_it_settles() 
     let client = LocalClient::connect(server.endpoint()).unwrap();
     let (mut ui, _mailbox, _clock, elapsed) =
         super::ready::ready_ui_with_snapshot(origin.cache.canonical_snapshot().clone());
-    ui.worktrees.set_origin(client.origin());
+    ui.worktrees.set_origin(std::rc::Rc::new(
+        crate::workbench_client::native_lane_origin::NativeLaneOrigin::new(client.origin()),
+    ));
     ui.worktrees.launcher = launcher;
     let applied = |ui: &mut WorkbenchClientUi, outcome: &WorkbenchWorktreeOutcome| {
         let until = std::time::Instant::now() + Duration::from_secs(3);

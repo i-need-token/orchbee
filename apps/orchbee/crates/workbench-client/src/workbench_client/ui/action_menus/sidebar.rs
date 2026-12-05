@@ -5,7 +5,7 @@ use super::{
     Target, WorkbenchClientState, WorkbenchClientUi, intent_availability, visible_unavailable,
 };
 use crate::client_actions::ProjectFolder;
-use crate::workbench_client::worktree_lane::Action;
+use crate::workbench_client::worktree_port::Action;
 use crate::workbench_state::worktree_launch::addressed::SidebarWorktreeTarget;
 use crate::workbench_state::worktree_launch::addressed::{
     AddressedWorktreeSource, SidebarDiscovery,

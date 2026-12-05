@@ -14,12 +14,15 @@ mod diagnostic_events;
 pub(crate) mod input;
 pub use input::InputAction;
 mod configuration;
+mod lane_origin;
+mod native_lane_origin;
 mod presentation_rows;
 mod settings_lane;
 mod settings_notice;
 mod terminal_runtime;
 mod window_title;
 mod worktree_lane;
+mod worktree_port;
 #[cfg(test)]
 use crate::terminal_projection::TerminalProjection;
 use crate::tui_hit_map::ListScrollTarget;
