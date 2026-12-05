@@ -122,10 +122,12 @@ pub fn select_locale(mut read_environment: impl FnMut(&str) -> Option<OsString>)
 }
 
 /// Effective locale plus the variable that selected it (`default` when none),
-/// reading only LC_ALL/LC_MESSAGES/LANG.
-pub fn locale_source() -> (&'static str, &'static str) {
+/// reading only LC_ALL/LC_MESSAGES/LANG through `read_environment`.
+pub fn locale_source(
+    mut read_environment: impl FnMut(&str) -> Option<OsString>,
+) -> (&'static str, &'static str) {
     for name in ["LC_ALL", "LC_MESSAGES", "LANG"] {
-        let Some(value) = std::env::var_os(name) else {
+        let Some(value) = read_environment(name) else {
             continue;
         };
         if value.is_empty() {

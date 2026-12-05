@@ -381,7 +381,7 @@ fn cohort_report(result: std::io::Result<Cohort>) -> CheckReport {
 }
 
 fn locale_check() -> CheckReport {
-    let (locale, source) = crate::localization::locale_source();
+    let (locale, source) = crate::localization::locale_source(|name| std::env::var_os(name));
     pass(
         "locale",
         detail([
