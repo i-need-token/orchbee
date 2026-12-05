@@ -715,7 +715,7 @@ impl Picker {
                 text_line(frame, body, &mut y, &text, Role::StatusPending, theme);
             }
             Some(Check::Installing(explanation)) => {
-                for line in locale.machine_status_lines(explanation, &label) {
+                for line in locale.machine_status_lines(explanation, &label, self.manage().here()) {
                     text_line(frame, body, &mut y, &line, Role::StatusPending, theme);
                 }
             }
@@ -726,7 +726,7 @@ impl Picker {
             }) => {
                 let text = locale.machine_check_failed(*stage);
                 text_line(frame, body, &mut y, &text, Role::StatusError, theme);
-                for line in locale.machine_status_lines(explanation, &label) {
+                for line in locale.machine_status_lines(explanation, &label, self.manage().here()) {
                     text_line(frame, body, &mut y, &line, Role::TextSecondary, theme);
                 }
                 if *retry {

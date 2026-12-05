@@ -50,6 +50,8 @@ pub(in crate::native_settings) struct Listing {
     /// The open page's machine as the facts last reported it, whose Status description sets that
     /// row's height.
     shown: Option<Machine>,
+    /// What that description's words read from this computer, as the facts last reported it.
+    here: crate::machine_status::Here,
 }
 
 /// The open page's machine and this Session's terminals there, which removing it stops, as Remove's
@@ -103,7 +105,7 @@ impl Listing {
     pub(in crate::native_settings) fn status_lines(&self, measure: super::Measure) -> usize {
         self.shown.as_ref().map_or(1, |machine| {
             crate::terminal_text::wrap_str(
-                &measure.locale.machine_status(machine),
+                &measure.locale.machine_status(machine, self.here),
                 usize::from(measure.row_width),
             )
             .len()
@@ -228,7 +230,10 @@ pub(in crate::native_settings) fn enabled(
             .is_some_and(|lent| !lent.reclaiming),
         Row::MachineName | Row::MachineColor => idle,
         Row::MachineRemove => idle && machines.removing.is_none(),
-        Row::MachineStatus => idle && shown.is_some_and(|machine| machine.action().is_some()),
+        Row::MachineStatus => {
+            idle && shown
+                .is_some_and(|machine| machine.action(machines.facts.here.release).is_some())
+        }
         Row::MachinePassword => idle && machines.facts.passwords,
         _ => return None,
     })
@@ -315,6 +320,7 @@ impl PageState {
             .and_then(|id| facts.machines.iter().find(|machine| &machine.id == id));
         listing.online = shown.is_some_and(|machine| machine.state == MachineState::Online);
         listing.shown = shown.cloned();
+        listing.here = facts.here;
         // A removal's confirmation states this Session's terminals on the machine as they now
         // are; once none runs there, Remove asks no more.
         if let Some(asked) = &mut listing.confirm_remove {
@@ -509,7 +515,8 @@ impl Editor {
             // This computer's update is About's: it opens there and checks, unless an update
             // already waits there for the person to take.
             Row::MachineStatus => {
-                match shown.and_then(|machine| Some((machine.action()?, machine.id))) {
+                let release = machines.facts.here.release;
+                match shown.and_then(|machine| Some((machine.action(release)?, machine.id))) {
                     Some((Action::UpdateThisComputer, _)) => {
                         page.show_updates();
                         if self.about.update().is_none() {

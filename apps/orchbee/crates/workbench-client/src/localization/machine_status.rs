@@ -2,46 +2,47 @@
 //! `machine_status` chooses the facts; each line fits the 70-column picker.
 
 use super::Locale;
-use crate::machine_status::{Action, Explanation, Line, Unreachable};
+use crate::machine_status::{Action, Explanation, Here, Line, Unreachable};
 use crate::terminal_text::sanitize_terminal_text;
 use orchbee_machine_protocol::hub::{InstallFailure, InstallMethod, Tried};
 
 impl Locale {
-    /// The detail lines of `explanation` for the Machine named `label`.
+    /// The detail lines of `explanation` for the Machine named `label`, as `here` reads them.
     pub(crate) fn machine_status_lines(
         self,
         explanation: &Explanation,
         label: &str,
+        here: Here,
     ) -> Vec<String> {
         let label = sanitize_terminal_text(label);
         explanation
             .lines
             .iter()
-            .flat_map(|line| self.machine_status_line(line, &label))
+            .flat_map(|line| self.machine_status_line(line, &label, here))
             .collect()
     }
 
     /// The detail lines of `explanation` that say how an install went or why none can be made,
-    /// for the Machine named `label`.
+    /// for the Machine named `label`, as `here` reads them.
     pub(crate) fn machine_install_lines(
         self,
         explanation: &Explanation,
         label: &str,
+        here: Here,
     ) -> Vec<String> {
         let label = sanitize_terminal_text(label);
         explanation
             .lines
             .iter()
             .filter(|line| line.reports_install())
-            .flat_map(|line| self.machine_status_line(line, &label))
+            .flat_map(|line| self.machine_status_line(line, &label, here))
             .collect()
     }
 
-    fn machine_status_line(self, line: &Line, label: &str) -> Vec<String> {
+    fn machine_status_line(self, line: &Line, label: &str, here: Here) -> Vec<String> {
         // A host without a local clock shows no time rather than a wrong one.
         let clock = |at: u64| {
-            orchbee_local_runtime::local_clock(at)
-                .map(|clock| format!("{:02}:{:02}", clock.hour, clock.minute))
+            (here.clock)(at).map(|clock| format!("{:02}:{:02}", clock.hour, clock.minute))
         };
         let text = match (self, line) {
             (_, Line::Login(state)) => return self.machine_login_detail(state),
@@ -215,12 +216,12 @@ impl Locale {
             }
             (_, Line::InstallTried(tried)) => self.install_tried(*tried, label),
             (_, Line::InstallYourself { version, platform }) => {
-                return self.install_yourself(version, platform.as_deref(), label);
+                return self.install_yourself(version, platform.as_deref(), label, here.release);
             }
-            (Self::EnUs, Line::NotInstalled) if orchbee_local_runtime::is_release() => {
+            (Self::EnUs, Line::NotInstalled) if here.release => {
                 format!("Orchbee isn't on {label}.")
             }
-            (Self::ZhCn, Line::NotInstalled) if orchbee_local_runtime::is_release() => {
+            (Self::ZhCn, Line::NotInstalled) if here.release => {
                 format!("{label} 上没有 Orchbee。")
             }
             // A development or test build runs only its own environment's Orchbee there.
@@ -379,10 +380,16 @@ impl Locale {
     }
 
     /// How to install Orchbee `version` on the Machine `label` by hand once the ways failed: in a
-    /// release, the official installer's command for its system; otherwise this build.
-    fn install_yourself(self, version: &str, platform: Option<&str>, label: &str) -> Vec<String> {
+    /// `release`, the official installer's command for its system; otherwise this build.
+    fn install_yourself(
+        self,
+        version: &str,
+        platform: Option<&str>,
+        label: &str,
+        release: bool,
+    ) -> Vec<String> {
         let version = sanitize_terminal_text(version);
-        if !orchbee_local_runtime::is_release() {
+        if !release {
             return vec![match self {
                 Self::EnUs => {
                     format!(

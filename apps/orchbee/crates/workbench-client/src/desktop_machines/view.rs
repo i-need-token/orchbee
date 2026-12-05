@@ -55,12 +55,12 @@ pub(super) fn project(
                 "cancel": locale.machine_manage_text(ManageText::Cancel),
                 "add": locale.machine_manage_text(ManageText::Add),
             },
-            "form": add.map(|add| self::add(locale, add)),
+            "form": add.map(|add| self::add(locale, add, facts.here)),
         }),
         "machines": facts
             .machines
             .iter()
-            .map(|machine| self::machine(locale, machine))
+            .map(|machine| self::machine(locale, machine, facts.here))
             .collect::<Vec<_>>(),
         "lent": facts
             .lent
@@ -76,7 +76,7 @@ pub(super) fn project(
     })
 }
 
-fn machine(locale: Locale, machine: &Machine) -> Value {
+fn machine(locale: Locale, machine: &Machine, here: machine_status::Here) -> Value {
     json!({
         "machine": machine.id,
         "label": machine.label,
@@ -84,9 +84,9 @@ fn machine(locale: Locale, machine: &Machine) -> Value {
         "color": machine.color.to_string(),
         "state": state(machine.state),
         "word": locale.machine_state_word(machine),
-        "status": locale.machine_status(machine),
-        "lines": locale.machine_status_lines(&machine.explanation, &machine.label),
-        "action": machine.action().map(|action| json!({
+        "status": locale.machine_status(machine, here),
+        "lines": locale.machine_status_lines(&machine.explanation, &machine.label, here),
+        "action": machine.action(here.release).map(|action| json!({
             "act": self::action(action),
             "label": locale.machine_action(action),
         })),
@@ -98,7 +98,7 @@ fn machine(locale: Locale, machine: &Machine) -> Value {
 
 /// How the add in progress stands: the check running or the one that failed with its lines, the
 /// problem that kept it from starting, the label of the primary button, and the machine it saved.
-fn add(locale: Locale, add: &Add) -> Value {
+fn add(locale: Locale, add: &Add, here: machine_status::Here) -> Value {
     let mut status = None;
     let mut lines = Vec::new();
     let mut submit = locale.machine_manage_text(ManageText::Add);
@@ -109,7 +109,7 @@ fn add(locale: Locale, add: &Add) -> Value {
         Some(Check::Checking(stage)) => status = Some(("pending", locale.machine_checking(*stage))),
         Some(Check::Installing(explanation)) => {
             let mut words = locale
-                .machine_status_lines(explanation, &add.label)
+                .machine_status_lines(explanation, &add.label, here)
                 .into_iter();
             status = words.next().map(|text| ("pending", text));
             lines = words.collect();
@@ -120,7 +120,7 @@ fn add(locale: Locale, add: &Add) -> Value {
             retry,
         }) => {
             status = Some(("error", locale.machine_check_failed(*stage)));
-            lines = locale.machine_status_lines(explanation, &add.label);
+            lines = locale.machine_status_lines(explanation, &add.label, here);
             if *retry {
                 submit = locale.machine_status_action(
                     explanation.action.unwrap_or(machine_status::Action::Retry),

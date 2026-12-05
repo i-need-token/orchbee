@@ -209,9 +209,9 @@ fn parts(row: Row, page: PageView<'_>, locale: Locale) -> Option<Parts> {
             parts.name_always = true;
             parts.tag = Some((locale.machine_state_word(machine), state_role(machine)));
             parts.button = machine
-                .action()
+                .action(facts.here.release)
                 .map(|action| (locale.machine_action(action), ActionTone::Ordinary));
-            parts.description.0 = locale.machine_status(machine);
+            parts.description.0 = locale.machine_status(machine, facts.here);
         }
         Row::MachineFree => {
             parts.description.0 = locale.machine_capacity_long(machine.capacity.as_ref());

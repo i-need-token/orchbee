@@ -603,7 +603,8 @@ impl Picker {
                 && let Some(row) = self.visible_rows().get(self.selected())
             {
                 // The row shows one word; why, and what to do, read here.
-                lines.extend(locale.machine_status_lines(&explanation, &row.label));
+                let here = self.manage().here();
+                lines.extend(locale.machine_status_lines(&explanation, &row.label, here));
             }
             let mut text_rows = details.saturating_sub(1);
             if details >= 7 {

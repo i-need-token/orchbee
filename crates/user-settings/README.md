@@ -4,11 +4,11 @@
 key and the reference file derived from it, the common values that both Clients present, the key,
 notification, sidebar, and terminal color settings with their profiles, the bounded diagnostics of
 their admission, the shells a new launch profile can start, the user path grammars that path
-settings and operands follow, and the Session name grammar that a Session's folder and a saved
-machine's Session follow. The
-[local runtime](../local-runtime/README.md) reads and edits the files and re-exports these items
-unchanged; its [user settings](../local-runtime/README.md#user-settings) section describes the
-files, the keys, and their compatibility.
+settings and operands follow, the Session name grammar that a Session's folder and a saved
+machine's Session follow, and the local date and minute a computer's time zone gives an instant.
+The [local runtime](../local-runtime/README.md) reads and edits the files, converts the instants,
+and re-exports these items unchanged; its [user settings](../local-runtime/README.md#user-settings)
+section describes the files, the keys, and their compatibility.
 
 It is admitted as one deliberately independent contract: the terminal interface's browser build
 reads the same model, so this crate builds for `wasm32-unknown-unknown` as well as for the native

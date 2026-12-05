@@ -241,6 +241,7 @@ impl Exchange {
             outcome: self.outcome.take(),
             added,
             lent: self.lent.lent(),
+            here: crate::machine_discovery::here(),
         }
     }
 

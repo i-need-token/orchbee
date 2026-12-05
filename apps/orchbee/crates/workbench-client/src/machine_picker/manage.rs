@@ -8,7 +8,7 @@ use super::{Choice, Picker};
 use crate::client_view::{KeyCode, KeyEvent, Modifiers};
 use crate::machine_add::Stage;
 use crate::machine_color::{MachineColor, Preset};
-use crate::machine_status::{Action, Explanation, Facts};
+use crate::machine_status::{Action, Explanation, Facts, Here};
 use crate::machines::{
     Profile, ProfileId, added_label, names_this_computer, valid_label, valid_target,
 };
@@ -247,6 +247,8 @@ pub(crate) struct Manage {
     add_focused: bool,
     records: Vec<Record>,
     explanations: Vec<(ProfileId, Explanation)>,
+    /// What the explanations' words read from this computer, which discovery gives with them.
+    here: Here,
     notice: Option<Notice>,
     work: Vec<Work>,
     /// The Machine the next catalog refresh selects: the one just added.
@@ -263,6 +265,11 @@ impl Manage {
 
     pub(crate) const fn add_focused(&self) -> bool {
         self.add_focused
+    }
+
+    /// What the explanations' words read from this computer.
+    pub(crate) const fn here(&self) -> Here {
+        self.here
     }
 
     pub(crate) fn notice(&self) -> Option<&Notice> {

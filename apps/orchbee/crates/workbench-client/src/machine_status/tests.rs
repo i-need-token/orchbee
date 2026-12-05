@@ -198,7 +198,7 @@ fn each_failed_check_reads_as_its_state_detail_and_action() {
         for locale in [Locale::EnUs, Locale::ZhCn] {
             assert!(
                 locale
-                    .machine_status_lines(&explanation, "devbox")
+                    .machine_status_lines(&explanation, "devbox", Here::default())
                     .iter()
                     .all(|line| !line.is_empty()),
                 "{failure:?} {locale:?}"

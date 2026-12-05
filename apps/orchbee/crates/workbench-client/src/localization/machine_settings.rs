@@ -6,6 +6,7 @@
 use super::{Locale, RememberText};
 use crate::machine_capacity::{UNKNOWN, gigabyte_number};
 use crate::machine_settings::{Action, Machine, Outcome, SessionTerminals, State};
+use crate::machine_status::Here;
 use crate::terminal_text::sanitize_terminal_text;
 use orchbee_machine_protocol::capacity::Capacity;
 
@@ -87,11 +88,11 @@ impl Locale {
         })
     }
 
-    /// The sentence under a machine's Status: its state's own, then how the install the person
-    /// asked for went, way by way, or why nothing can be installed there.
-    pub(crate) fn machine_status(self, machine: &Machine) -> String {
-        let state = self.machine_state_sentence(machine);
-        let install = self.machine_install_lines(&machine.explanation, &machine.label);
+    /// The sentence under a machine's Status, as `here` reads it: its state's own, then how the
+    /// install the person asked for went, way by way, or why nothing can be installed there.
+    pub(crate) fn machine_status(self, machine: &Machine, here: Here) -> String {
+        let state = self.machine_state_sentence(machine, here);
+        let install = self.machine_install_lines(&machine.explanation, &machine.label, here);
         if install.is_empty() {
             return state;
         }
@@ -105,12 +106,12 @@ impl Locale {
             .join(separator)
     }
 
-    fn machine_state_sentence(self, machine: &Machine) -> String {
+    fn machine_state_sentence(self, machine: &Machine, here: Here) -> String {
         let label = sanitize_terminal_text(&machine.label);
         // A host without a local clock shows no time rather than a wrong one.
         let clock = machine
             .last_attempt
-            .and_then(orchbee_local_runtime::local_clock)
+            .and_then(here.clock)
             .map(|clock| format!("{:02}:{:02}", clock.hour, clock.minute));
         let version = machine.version().map(sanitize_terminal_text);
         match (self, machine.state) {
@@ -139,12 +140,12 @@ impl Locale {
             (Self::EnUs, State::Connecting) => "Connecting…".to_owned(),
             (Self::ZhCn, State::Connecting) => "正在连接…".to_owned(),
             (Self::EnUs, State::NeedsUpdate)
-                if matches!(machine.action(), Some(Action::Update)) =>
+                if matches!(machine.action(here.release), Some(Action::Update)) =>
             {
                 format!("Orchbee on {label} is too old. Update it from this computer.")
             }
             (Self::ZhCn, State::NeedsUpdate)
-                if matches!(machine.action(), Some(Action::Update)) =>
+                if matches!(machine.action(here.release), Some(Action::Update)) =>
             {
                 format!("{label} 上的 Orchbee 太旧，可以从这台电脑更新它。")
             }
@@ -162,7 +163,7 @@ impl Locale {
             }
             // Every interface's first detail line of the state, which names its cause.
             (_, State::Other(_)) => self
-                .machine_status_lines(&machine.explanation, &machine.label)
+                .machine_status_lines(&machine.explanation, &machine.label, here)
                 .into_iter()
                 .map(|line| line.trim().to_owned())
                 .find(|line| !line.is_empty())

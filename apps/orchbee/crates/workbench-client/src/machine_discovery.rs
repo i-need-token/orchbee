@@ -15,7 +15,7 @@ use crate::machine_add::{Adding, Proposal, Stage};
 use crate::machine_login::Notice as LoginNotice;
 use crate::machine_login::{Act, Effect, Logins, Offered, Presented, Token};
 use crate::machine_overview::{HubStatus, Observation};
-use crate::machine_status::{Explanation, Facts, Line};
+use crate::machine_status::{Explanation, Facts, Here, Line};
 use crate::machines::{Connection as MachineConnection, Profile, ProfileId};
 use crate::remembered_answers::Forgotten;
 use crate::ui_wakeup::UiWakeup;
@@ -74,6 +74,15 @@ fn ssh_target(profiles: &[Profile], adding: Option<&Proposal>, machine: &str) ->
             MachineConnection::Ssh { target } => Some(target.clone()),
             MachineConnection::Unsupported(_) => None,
         })
+}
+
+/// What a Machine's words read from this computer: whether this build is a release, and its local
+/// clock.
+pub(crate) const fn here() -> Here {
+    Here {
+        release: orchbee_local_runtime::is_release(),
+        clock: orchbee_local_runtime::local_clock,
+    }
 }
 
 pub fn same_endpoint(a: &Profile, b: &Profile) -> bool {

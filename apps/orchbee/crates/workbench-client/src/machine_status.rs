@@ -8,6 +8,38 @@ use orchbee_machine_protocol::hub::{
     InstallFailure, InstallMethod, InstallOffer, MachineState, NeedsUpdateCause, OfflineCause,
     ReconnectCause, Remote, Stage, Tried, UnsupportedCause,
 };
+use orchbee_user_settings::local_clock::LocalClock;
+
+/// What a Machine's words read from the computer that shows them, which the machine layer of its
+/// host samples: whether this build is a release, and the local clock its times read in.
+#[derive(Clone, Copy, Debug)]
+pub struct Here {
+    /// A release installs Orchbee there with the official installer and updates this computer; a
+    /// development or test build runs only its own environment's Orchbee there.
+    pub release: bool,
+    /// The local date and minute at an instant in Unix milliseconds; `None` where the computer
+    /// cannot tell, which shows no time rather than a wrong one.
+    pub clock: fn(u64) -> Option<LocalClock>,
+}
+
+impl Default for Here {
+    /// A computer that tells nothing: not a release, and no time.
+    fn default() -> Self {
+        Self {
+            release: false,
+            clock: |_| None,
+        }
+    }
+}
+
+/// The same release reading the same clock.
+impl PartialEq for Here {
+    fn eq(&self, other: &Self) -> bool {
+        self.release == other.release && std::ptr::fn_addr_eq(self.clock, other.clock)
+    }
+}
+
+impl Eq for Here {}
 
 /// The facts the hub last reported with a Machine's state.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

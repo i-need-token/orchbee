@@ -39,6 +39,7 @@ impl Picker {
     ) -> Managed {
         let mut managed = Managed::default();
         let explanations = discovery.explanations(now);
+        self.manage.here = crate::machine_discovery::here();
         if explanations != self.manage.explanations {
             self.manage.explanations = explanations;
             managed.redraw = true;

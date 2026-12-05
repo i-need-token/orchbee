@@ -8,15 +8,7 @@ mod system_zone;
 #[cfg(any(unix, test))]
 mod tzif;
 
-/// A local date and minute.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct LocalClock {
-    pub year: u16,
-    pub month: u16,
-    pub day: u16,
-    pub hour: u16,
-    pub minute: u16,
-}
+use orchbee_user_settings::local_clock::LocalClock;
 
 /// The local wall clock at `unix_milliseconds`, or `None` when the host cannot convert it.
 #[must_use]

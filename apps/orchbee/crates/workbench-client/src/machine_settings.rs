@@ -5,7 +5,7 @@
 
 // module-layer: values
 
-use crate::machine_status::{Explanation, Line};
+use crate::machine_status::{Explanation, Here, Line};
 use orchbee_machine_protocol::capacity::Capacity;
 use std::cmp::Ordering;
 
@@ -27,6 +27,8 @@ pub struct Facts {
     pub added: Option<String>,
     /// The terminals other computers' Sessions run on this computer, in [`Lent::order`].
     pub lent: Vec<Lent>,
+    /// What the page's words read from this computer.
+    pub here: Here,
 }
 
 /// The terminals one Session of another computer runs on this computer, as the Lent group lists
@@ -120,9 +122,9 @@ impl Machine {
     }
 
     /// The one action its Status row offers now; none while a connection is being made. A machine this computer can install its Orchbee on offers that;
-    /// one whose Orchbee is newer offers, in a release, to update this computer.
+    /// one whose Orchbee is newer offers, in a `release`, to update this computer.
     #[must_use]
-    pub const fn action(&self) -> Option<Action> {
+    pub const fn action(&self, release: bool) -> Option<Action> {
         match self.explanation.action {
             Some(crate::machine_status::Action::Install) => return Some(Action::Install),
             Some(crate::machine_status::Action::Update) => return Some(Action::Update),
@@ -136,9 +138,7 @@ impl Machine {
             State::NeedsLogin => Some(Action::LogIn),
             State::Connecting => None,
             // A development or test build has no update of its own.
-            State::LocalNeedsUpdate if orchbee_local_runtime::is_release() => {
-                Some(Action::UpdateThisComputer)
-            }
+            State::LocalNeedsUpdate if release => Some(Action::UpdateThisComputer),
             // It keeps trying in the background: the one thing to offer is to stop that.
             State::NeedsUpdate | State::LocalNeedsUpdate | State::Other(_) => {
                 Some(Action::Disconnect)

@@ -167,6 +167,9 @@ own or none:
   this process's environment, this computer's home variables, the folder this Client process
   stands in, and the environment of this build. The composition samples them once: none of them
   changes while the process runs.
+- `machine_status::Here` is what a Machine's words read from this computer: whether this build is
+  a release, and its local clock. The native machine layer samples it and hands it to the picker
+  with the explanations and to Settings › Machines with its facts; without it, no time shows.
 
 `workbench_client::native_lane_origin` implements every factory over the Client Connection, and the
 native lanes, runs, and writers it starts stay in their own modules, so the code that holds a port
