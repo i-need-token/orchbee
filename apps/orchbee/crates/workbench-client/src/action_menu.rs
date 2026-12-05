@@ -10,7 +10,11 @@ use crate::client_view::{
 use crate::terminal_text::line_editor::{LengthLimit, LineEditor, LineKey};
 use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
 
+mod labels;
+mod listing;
 mod tab_presentation;
+pub(crate) use labels::{action_name, machine_name};
+pub(crate) use listing::{Listed, Listing};
 pub(crate) use tab_presentation::{TabMenuPresentation, TabMenuScope};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -506,6 +510,8 @@ pub(crate) struct MenuView<'a> {
     /// The query cursor's byte offset; always a grapheme boundary of `query`.
     pub(crate) query_cursor: usize,
     pub(crate) search_children: &'a [MenuSearchChild],
+    /// The global menu's rows, which its owner lists rather than the renderer filters.
+    pub(crate) listing: Option<&'a Listing>,
     pub(crate) selected: usize,
     pub(crate) pending_selected_action: Option<&'a MenuAction>,
     pub(crate) first: usize,
@@ -519,7 +525,9 @@ pub(crate) struct MenuView<'a> {
 
 impl MenuView<'_> {
     pub(crate) fn result_separator_before(&self, results: &[usize], position: usize) -> bool {
-        position > 0
+        // A listing's groups are parted by their headings alone.
+        self.listing.is_none()
+            && position > 0
             && self.query.is_none_or(str::is_empty)
             && separator_before(self.source, self.actions, results[position])
     }
@@ -531,6 +539,9 @@ impl MenuView<'_> {
         results: &[usize],
         position: usize,
     ) -> Option<MenuHeading> {
+        if let Some(listing) = self.listing {
+            return listing.rows.get(position).and_then(|row| row.heading);
+        }
         self.query
             .is_none_or(str::is_empty)
             .then(|| heading_before(self.source, self.actions, results[position]))
@@ -763,6 +774,8 @@ struct Menu {
     result_actions: Vec<usize>,
     query: Option<LineEditor>,
     search_children: Vec<MenuSearchChild>,
+    /// The global menu lists its rows itself, in its language and by what ran in this run.
+    listing: Option<ListingState>,
     pending_selected_action: Option<MenuAction>,
     selected: usize,
     first: usize,
@@ -776,6 +789,91 @@ struct Menu {
     surface_presented: bool,
     anchor: Option<MenuAnchor>,
     candidate_hidden: bool,
+}
+
+/// How many Actions the global menu remembers having run, for its ties as well as its rows.
+const RECENT_MEMORY: usize = 16;
+
+struct ListingState {
+    locale: crate::localization::Locale,
+    /// The Actions run in this run, the latest first.
+    recent: Vec<MenuAction>,
+    listing: Listing,
+}
+
+impl Menu {
+    /// Lists the global menu's rows again for its query and what it knows now. A new query starts
+    /// at the first row; anything else keeps the candidate on the row it was, where it still is.
+    fn relist(&mut self, query_changed: bool) {
+        let Some(state) = &mut self.listing else {
+            return;
+        };
+        let kept = (!query_changed)
+            .then(|| {
+                self.result_actions
+                    .get(self.selected)
+                    .and_then(|index| self.actions.get(*index))
+                    .cloned()
+            })
+            .flatten();
+        state.listing = listing::list(
+            &listing::Rows {
+                actions: &self.actions,
+                labels: &self.labels,
+                scopes: self.tabs.as_ref().map(|tabs| tabs.rows.as_slice()),
+                unavailable: &self.unavailable,
+                children: &self.search_children,
+                locale: state.locale,
+                recent: &state.recent,
+            },
+            self.query.as_ref().map_or("", LineEditor::text),
+        );
+        self.result_actions = state.listing.rows.iter().map(|row| row.action).collect();
+        let selectable =
+            |position: &usize| self.unavailable[self.result_actions[*position]].is_none();
+        let kept = kept.and_then(|action| {
+            (0..self.result_actions.len())
+                .find(|position| self.actions[self.result_actions[*position]] == action)
+                .filter(selectable)
+        });
+        self.selected = kept
+            .or_else(|| (0..self.result_actions.len()).find(selectable))
+            .unwrap_or(0);
+        if query_changed {
+            self.first = 0;
+        }
+        self.pending_selected_action = None;
+    }
+
+    /// Where a key moves a listing's candidate: only to rows that can run, stopping at either end.
+    /// After a scroll took the candidate out of view, Up or Down first brings it back.
+    fn listed_selection(&self, selection: MenuSelection) -> Option<usize> {
+        let selectable =
+            |position: &usize| self.unavailable[self.result_actions[*position]].is_none();
+        let count = self.result_actions.len();
+        let hidden = self.drawn.is_some_and(|draw| {
+            !(draw.first..draw.first.saturating_add(draw.visible_rows)).contains(&self.selected)
+        });
+        if !self.follow_selection
+            && hidden
+            && matches!(selection, MenuSelection::Previous | MenuSelection::Next)
+        {
+            return Some(self.selected);
+        }
+        match selection {
+            MenuSelection::Previous => (0..self.selected).rev().find(selectable),
+            MenuSelection::Next => (self.selected.saturating_add(1)..count).find(selectable),
+            MenuSelection::First => (0..count).find(selectable),
+            MenuSelection::Last => (0..count).rev().find(selectable),
+        }
+    }
+}
+
+/// Whether no result names the same action twice.
+fn distinct(results: &[usize]) -> bool {
+    let mut seen = results.to_vec();
+    seen.sort_unstable();
+    seen.windows(2).all(|pair| pair[0] != pair[1])
 }
 
 /// A parent kept painted, without input, beside its cascaded child.
@@ -827,6 +925,7 @@ impl RetainedMenu {
             query: None,
             query_cursor: 0,
             search_children: &[],
+            listing: None,
             selected: self.open_row,
             pending_selected_action: None,
             first: self.first,
@@ -855,6 +954,8 @@ pub(crate) struct ActionMenu {
     /// Right or the row's `▸` confirmed a split row, so it opens its submenu instead of running.
     confirmed_opening: bool,
     presentation: PresentationPhase,
+    /// What the global menu ran in this run, the latest first, which its listing puts first.
+    recent: Vec<MenuAction>,
 }
 
 impl ActionMenu {
@@ -868,9 +969,11 @@ impl ActionMenu {
 
     pub(crate) fn select_action(&mut self, action: MenuAction) {
         if self.menu.as_ref().is_some_and(|menu| {
-            menu.query
-                .as_ref()
-                .is_some_and(|query| !query.text().is_empty())
+            menu.listing.is_none()
+                && menu
+                    .query
+                    .as_ref()
+                    .is_some_and(|query| !query.text().is_empty())
                 && menu.actions.contains(&action)
         }) {
             let Some(token) = self.allocate() else {
@@ -891,9 +994,11 @@ impl ActionMenu {
             return;
         }
         if let Some(index) = self.menu.as_ref().and_then(|menu| {
-            menu.result_actions
-                .iter()
-                .position(|action_index| menu.actions.get(*action_index) == Some(&action))
+            // Only a row that can run takes a listing's candidate.
+            menu.result_actions.iter().position(|action_index| {
+                menu.actions.get(*action_index) == Some(&action)
+                    && (menu.listing.is_none() || menu.unavailable[*action_index].is_none())
+            })
         }) {
             self.select_row(index);
         }
@@ -1090,6 +1195,7 @@ impl ActionMenu {
                 )
             }),
             search_children: Vec::new(),
+            listing: None,
             pending_selected_action: None,
             actions,
             selected: 0,
@@ -1126,6 +1232,61 @@ impl ActionMenu {
         menu.follow_selection = true;
         menu.drawn = None;
         menu.visible_rows = 0;
+    }
+
+    /// Makes the open menu list its own rows, as the global menu does, in `locale`: the Actions
+    /// it ran in this run lead its rows and win its ties.
+    pub(crate) fn set_listing(&mut self, locale: crate::localization::Locale) {
+        if self.confirmed.is_some() || self.menu.is_none() {
+            return;
+        }
+        let Some(token) = self.allocate() else {
+            self.cancel();
+            return;
+        };
+        let Some(menu) = &mut self.menu else {
+            return;
+        };
+        menu.listing = Some(ListingState {
+            locale,
+            recent: self.recent.clone(),
+            listing: Listing::default(),
+        });
+        menu.token = token;
+        menu.drawn = None;
+        menu.visible_rows = 0;
+        menu.follow_selection = true;
+        menu.relist(true);
+    }
+
+    /// Lists the rows again in another language, as a changed language setting asks. Reports
+    /// whether it changed.
+    pub(crate) fn set_listing_locale(&mut self, locale: crate::localization::Locale) -> bool {
+        let Some(state) = self.menu.as_ref().and_then(|menu| menu.listing.as_ref()) else {
+            return false;
+        };
+        if state.locale == locale {
+            return false;
+        }
+        if self.confirmed.is_some() {
+            self.cancel();
+            return true;
+        }
+        let Some(token) = self.allocate() else {
+            self.cancel();
+            return true;
+        };
+        let Some(menu) = &mut self.menu else {
+            return false;
+        };
+        if let Some(state) = &mut menu.listing {
+            state.locale = locale;
+        }
+        menu.token = token;
+        menu.drawn = None;
+        menu.visible_rows = 0;
+        menu.relist(false);
+        true
     }
 
     pub(crate) fn candidate_hidden(&self) -> bool {
@@ -1202,6 +1363,7 @@ impl ActionMenu {
         menu.token = token;
         menu.drawn = None;
         menu.visible_rows = 0;
+        menu.relist(false);
     }
 
     pub(crate) fn set_labels(&mut self, label: impl Fn(MenuAction) -> Option<String>) {
@@ -1231,6 +1393,7 @@ impl ActionMenu {
         menu.token = token;
         menu.drawn = None;
         menu.visible_rows = 0;
+        menu.relist(false);
     }
 
     /// The heading is a display fact under the same successful-draw fence as row copy. Reports
@@ -1360,6 +1523,7 @@ impl ActionMenu {
         menu.token = token;
         menu.drawn = None;
         menu.visible_rows = 0;
+        menu.relist(false);
     }
 
     pub(crate) fn view(&self) -> Option<MenuView<'_>> {
@@ -1382,6 +1546,7 @@ impl ActionMenu {
             query: menu.query.as_ref().map(LineEditor::text),
             query_cursor: menu.query.as_ref().map_or(0, LineEditor::cursor),
             search_children: &menu.search_children,
+            listing: menu.listing.as_ref().map(|state| &state.listing),
             selected: menu.selected,
             pending_selected_action: menu.pending_selected_action.as_ref(),
             first: menu.first,
@@ -1421,10 +1586,15 @@ impl ActionMenu {
                 .result_actions
                 .iter()
                 .any(|index| *index >= menu.actions.len())
-            || draw
-                .result_actions
-                .windows(2)
-                .any(|indices| indices[0] >= indices[1])
+            || !distinct(&draw.result_actions)
+            || menu.listing.as_ref().is_some_and(|state| {
+                !state
+                    .listing
+                    .rows
+                    .iter()
+                    .map(|row| row.action)
+                    .eq(draw.result_actions.iter().copied())
+            })
         {
             self.revoke_exact_draw();
             return false;
@@ -1505,6 +1675,12 @@ impl ActionMenu {
             return;
         };
         if menu.result_actions.is_empty() {
+            return;
+        }
+        if menu.listing.is_some() {
+            if let Some(selected) = menu.listed_selection(selection) {
+                self.select_row(selected);
+            }
             return;
         }
         if menu.candidate_hidden {
@@ -1628,7 +1804,9 @@ impl ActionMenu {
         menu.visible_rows = 0;
         menu.follow_selection = true;
         menu.drawn = None;
-        if menu
+        if menu.listing.is_some() {
+            menu.relist(true);
+        } else if menu
             .query
             .as_ref()
             .is_some_and(|query| query.text().is_empty())
@@ -1667,6 +1845,16 @@ impl ActionMenu {
             return false;
         };
         menu.unavailable = unavailable;
+        let rows = menu.result_actions.clone();
+        menu.relist(false);
+        if menu.listing.is_some() && menu.result_actions != rows {
+            // Rows that moved are no longer where a held press found them.
+            menu.token = token;
+            menu.drawn = None;
+            menu.refreshed_draw = None;
+            menu.visible_rows = 0;
+            return true;
+        }
         menu.token = MenuToken {
             lineage: menu.token.lineage,
             ..token
@@ -1829,6 +2017,15 @@ impl ActionMenu {
 
     pub(crate) fn take(&mut self) -> Option<MenuAction> {
         let action = self.confirmed.take()?;
+        if self
+            .menu
+            .as_ref()
+            .is_some_and(|menu| menu.listing.is_some())
+        {
+            self.recent.retain(|recent| *recent != action);
+            self.recent.insert(0, action.clone());
+            self.recent.truncate(RECENT_MEMORY);
+        }
         self.menu = None;
         self.confirmed_by_pointer = false;
         self.confirmed_opening = false;

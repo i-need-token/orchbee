@@ -1131,6 +1131,7 @@ impl Picker {
                 label,
                 query,
                 cursor: self.agent_view().query.cursor(),
+                placeholder: None,
             }
         } else if query.is_empty() {
             QueryField::Rest {
@@ -1261,6 +1262,7 @@ impl Picker {
                 label: locale.machine_picker_text("workspace-search"),
                 query: self.workspace_query().text(),
                 cursor: self.workspace_query().cursor(),
+                placeholder: None,
             },
             theme,
         );

@@ -7,7 +7,7 @@
 use super::controls::{
     ActionKind, ActionSpec, Availability, CheckedState, ControlSurface, CurrentState, FocusState,
     InteractionState, NavigationState, OperationState, PointerPresentation, RowContentBand,
-    RowFocusCue, RowTracks, paint_row_interaction, render_action,
+    RowFocusCue, RowTracks, paint_row_interaction, render_action, render_frame_divider,
 };
 use super::modal::{
     Dialog, DialogClass, DialogFooter, DialogRow, DialogTargets, FieldTone, ModalAction,
@@ -100,22 +100,6 @@ fn put(
         .buffer_mut()
         .set_stringn(x, y, &text, usize::from(width), style)
         .0
-}
-
-/// A divider across a frame of `width` at `y`, joined to both sides.
-fn divider(frame: &mut Frame<'_>, x: u16, y: u16, width: u16, theme: &Theme) {
-    let middle = theme
-        .corners
-        .to_border_set()
-        .horizontal_top
-        .repeat(usize::from(width.saturating_sub(2)));
-    frame.buffer_mut().set_stringn(
-        x,
-        y,
-        format!("├{middle}┤"),
-        usize::from(width),
-        theme.style(Role::FrameUnfocused),
-    );
 }
 
 /// A note on a frame's bottom edge, set like a heading on its top edge.
@@ -492,7 +476,7 @@ fn paint_menu(
             frame.set_cursor_position((x.saturating_add(column).min(right), search));
         }
     }
-    divider(frame, area.x, area.y + 2, width, theme);
+    render_frame_divider(frame, area.x, area.y + 2, width, theme);
     let anchor = match &menu.cursor {
         Cursor::Session(name) => listed.iter().position(|row| row.name == *name),
         Cursor::New => Some(listed.len()),
@@ -560,7 +544,7 @@ fn paint_menu(
         theme,
     );
     let bottom = area.y + 3 + u16::try_from(shown_rows).ok()?;
-    divider(frame, area.x, bottom, width, theme);
+    render_frame_divider(frame, area.x, bottom, width, theme);
     let new_rect = Rect::new(area.x + 1, bottom + 1, width.saturating_sub(2), 1);
     let new_target = target(menu, Control::New);
     let pointer = pointer_on(hits, &[(new_rect, &new_target, true)]);
@@ -660,7 +644,7 @@ fn paint_actions(
     let mut line = area.y + 1;
     for (index, (action, enabled)) in actions.iter().enumerate() {
         if index == 1 && divided {
-            divider(frame, area.x, line, width, theme);
+            render_frame_divider(frame, area.x, line, width, theme);
             line += 1;
         }
         let rect = Rect::new(area.x + 1, line, width.saturating_sub(2), 1);

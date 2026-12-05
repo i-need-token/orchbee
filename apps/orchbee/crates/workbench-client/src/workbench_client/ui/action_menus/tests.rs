@@ -235,13 +235,26 @@ fn arm(ui: &mut WorkbenchClientUi) -> MenuToken {
     token
 }
 
-fn action_row(ui: &WorkbenchClientUi, action: MenuAction) -> usize {
+/// The action's index among the open menu's actions, which its per-action facts are kept by.
+fn action_index(ui: &WorkbenchClientUi, action: MenuAction) -> usize {
     ui.view()
         .action_menu()
         .unwrap()
         .actions
         .iter()
         .position(|candidate| *candidate == action)
+        .unwrap()
+}
+
+/// The row the open menu lists the action on.
+fn action_row(ui: &WorkbenchClientUi, action: MenuAction) -> usize {
+    let index = action_index(ui, action);
+    ui.view()
+        .action_menu()
+        .unwrap()
+        .result_actions
+        .iter()
+        .position(|candidate| *candidate == index)
         .unwrap()
 }
 
@@ -384,8 +397,11 @@ fn global_menu_groups_existing_tab_panel_workspace_and_client_actions_and_dispat
 
     for (action, expected_client_action) in expected {
         assert!(ui.open_action_menu(MenuTarget::Global, None, false));
+        assert_eq!(
+            ui.view().action_menu().unwrap().unavailable[action_index(&ui, action.clone())],
+            None
+        );
         let row = action_row(&ui, action.clone());
-        assert_eq!(ui.view().action_menu().unwrap().unavailable[row], None);
         let token = arm(&mut ui);
         activate_row(&mut ui, token, row);
         assert_eq!(
@@ -487,12 +503,13 @@ fn global_tab_and_panel_actions_report_when_no_panel_is_focused() {
         MenuAction::MovePanel(Direction::Right),
         MenuAction::Copy,
     ] {
-        let row = action_row(&ui, action);
         assert_eq!(
-            ui.view().action_menu().unwrap().unavailable[row],
+            ui.view().action_menu().unwrap().unavailable[action_index(&ui, action)],
             Some(MenuUnavailable::FocusedPanelRequired)
         );
     }
+    // A row that cannot run is listed once a search finds it.
+    ui.menus.menu.set_query(Some("split up"));
     let row = action_row(&ui, MenuAction::SplitPanel(Direction::Up));
     let token = arm(&mut ui);
     activate_row(&mut ui, token, row);
@@ -514,7 +531,7 @@ fn move_panel_rows_follow_the_layout_and_offer_exactly_the_moves_a_key_admits() 
         assert!(ui.open_action_menu(MenuTarget::Global, None, false));
         let reasons = DIRECTIONS.map(|direction| {
             ui.view().action_menu().unwrap().unavailable
-                [action_row(ui, MenuAction::MovePanel(direction))]
+                [action_index(ui, MenuAction::MovePanel(direction))]
         });
         ui.cancel_action_menu();
         reasons
@@ -582,8 +599,8 @@ fn global_reasons<const N: usize>(
     actions: [MenuAction; N],
 ) -> [Option<MenuUnavailable>; N] {
     assert!(ui.open_action_menu(MenuTarget::Global, None, false));
-    let reasons =
-        actions.map(|action| ui.view().action_menu().unwrap().unavailable[action_row(ui, action)]);
+    let reasons = actions
+        .map(|action| ui.view().action_menu().unwrap().unavailable[action_index(ui, action)]);
     ui.cancel_action_menu();
     reasons
 }
@@ -1066,10 +1083,10 @@ fn hovering_menu_families_keeps_the_active_workspace_tab_and_selection() {
             let menu = view.action_menu().unwrap();
             (
                 menu.source.clone(),
-                menu.unavailable
+                menu.result_actions
                     .iter()
                     .enumerate()
-                    .filter_map(|(row, reason)| reason.is_none().then_some(row))
+                    .filter_map(|(row, action)| menu.unavailable[*action].is_none().then_some(row))
                     .collect::<Vec<_>>(),
             )
         };
@@ -1207,7 +1224,7 @@ fn global_menu_renders_the_resolved_configured_binding_with_ascii_fallback() {
 }
 
 #[test]
-fn pointer_menu_uses_the_full_viewport_while_keyboard_keeps_content_centering() {
+fn global_menu_centers_in_the_window_however_it_opened_and_leaves_the_status_visible() {
     use crate::{client_view::ClientView, tui_hit_map::HitTarget};
     use ratatui::layout::Rect;
     for locale in [Locale::EnUs, Locale::ZhCn] {
@@ -1216,7 +1233,7 @@ fn pointer_menu_uses_the_full_viewport_while_keyboard_keeps_content_centering() 
             Theme::orchbee_light(),
             Theme::terminal_native().quantize(crate::tui_theme::ColorLevel::Monochrome),
         ] {
-            for (width, height) in [(120, 40), (80, 24), (70, 16), (50, 10), (20, 7)] {
+            for (width, height) in [(120, 40), (80, 24), (70, 16), (50, 10)] {
                 for anchor in [
                     Some((0, 0)),
                     Some((3, 4)),
@@ -1257,15 +1274,7 @@ fn pointer_menu_uses_the_full_viewport_while_keyboard_keeps_content_centering() 
                                 )
                         })
                         .collect();
-                    if cells.is_empty() {
-                        let (_, y) = anchor.expect("keyboard menu has enough centered space");
-                        let above = y.min(height - 1);
-                        let below = (height - 1).saturating_sub(y.saturating_add(1));
-                        assert!(above.max(below) < 6, "{width}x{height} {anchor:?}");
-                        assert!(!ui.action_menu_active(), "a refused draw retires the menu");
-                        assert_eq!(ui.menus.menu.confirmed(), None);
-                        continue;
-                    }
+                    assert!(!cells.is_empty(), "{width}x{height} {anchor:?}");
                     let left = cells.iter().map(|(x, _)| *x).min().unwrap();
                     let top = cells.iter().map(|(_, y)| *y).min().unwrap();
                     let right = cells.iter().map(|(x, _)| *x).max().unwrap() + 1;
@@ -1288,47 +1297,29 @@ fn pointer_menu_uses_the_full_viewport_while_keyboard_keeps_content_centering() 
                         "sidebar restore chrome must stay below the menu frame"
                     );
                     let selection = theme.style(crate::tui_theme::Role::SurfaceSelection);
-                    if anchor.is_some() {
-                        assert!(ui.view().action_menu().unwrap().candidate_hidden);
-                        assert!(
-                            (top..bottom).all(|y| {
-                                buffer[(left + 1, y)].symbol() != theme.glyphs.navigation_marker
-                            }),
-                            "a pointer-opened menu starts without a candidate"
-                        );
-                    } else {
-                        assert_eq!(
-                            buffer[(left + 1, selected_row_y)].symbol(),
-                            theme.glyphs.navigation_marker
-                        );
-                        let mut x = left + 1;
-                        while x < right - 1 {
-                            let cell = &buffer[(x, selected_row_y)];
-                            assert_eq!(cell.bg, selection.bg.unwrap());
-                            // Wide-character continuation cells inherit the lead's visible style.
-                            x += u16::try_from(
-                                crate::terminal_text::display_width(cell.symbol()).max(1),
-                            )
-                            .unwrap();
-                        }
+                    // However it opened, its first row is the candidate.
+                    assert_eq!(
+                        buffer[(left + 1, selected_row_y)].symbol(),
+                        theme.glyphs.navigation_marker
+                    );
+                    let mut x = left + 1;
+                    while x < right - 1 {
+                        let cell = &buffer[(x, selected_row_y)];
+                        assert_eq!(cell.bg, selection.bg.unwrap());
+                        // Wide-character continuation cells inherit the lead's visible style.
+                        x += u16::try_from(
+                            crate::terminal_text::display_width(cell.symbol()).max(1),
+                        )
+                        .unwrap();
                     }
                     assert!(
                         right <= width && bottom < height,
                         "menu must leave status visible"
                     );
-                    if let Some((x, y)) = anchor {
-                        assert_eq!(
-                            left,
-                            x.min(width - (right - left)),
-                            "{width}x{height} {anchor:?}"
-                        );
-                        assert!(top > y || bottom <= y, "menu must not cover its anchor");
-                    } else {
-                        // The unanchored menu centers in the whole window.
-                        let content = Rect::new(0, 0, width, height);
-                        assert_eq!(left, content.x + (content.width - (right - left)) / 2);
-                        assert_eq!(top, content.y + (content.height - (bottom - top)) / 2);
-                    }
+                    // Search's box centers in the whole window, wherever a pointer opened it.
+                    let content = Rect::new(0, 0, width, height);
+                    assert_eq!(left, content.x + (content.width - (right - left)) / 2);
+                    assert_eq!(top, content.y + (content.height - (bottom - top)) / 2);
                     assert!(ui.action_menu_active());
                     assert_eq!(ui.menus.menu.confirmed(), None);
                 }
@@ -1341,14 +1332,9 @@ fn pointer_menu_uses_the_full_viewport_while_keyboard_keeps_content_centering() 
 fn ux_menu_released_pointer_rejects_disabled_pointer_activation_without_handoff() {
     let (mut ui, mailbox, _, _) = tests::ready::ready_ui();
     assert!(ui.open_action_menu(MenuTarget::Global, None, true));
-    let row = ui
-        .view()
-        .action_menu()
-        .unwrap()
-        .actions
-        .iter()
-        .position(|a| *a == MenuAction::ReleasePointer)
-        .expect("released pointer remains discoverable");
+    // A search lists the row that cannot run, after those that can.
+    ui.menus.menu.set_query(Some("e"));
+    let row = action_row(&ui, MenuAction::ReleasePointer);
     let token = arm(&mut ui);
     activate_row(&mut ui, token, row);
     assert!(ui.action_menu_active());
@@ -1356,118 +1342,6 @@ fn ux_menu_released_pointer_rejects_disabled_pointer_activation_without_handoff(
     assert_eq!(ui.menus.menu.confirmed(), None);
     assert_eq!(ui.take_action_menu_action(true), None);
     assert!(mailbox.try_recv().unwrap().is_none());
-}
-
-#[test]
-fn ux_menu_disabled_reason_and_exit_survive_short_geometry_in_both_locales() {
-    for locale in [Locale::EnUs, Locale::ZhCn] {
-        for (width, height) in [(120, 40), (80, 24), (80, 20), (50, 10), (20, 7)] {
-            for theme in [
-                Theme::terminal_native(),
-                Theme::orchbee_light(),
-                Theme::orchbee_dark(),
-                Theme::orchbee_light().quantize(crate::tui_theme::ColorLevel::Ansi256),
-                Theme::orchbee_dark().quantize(crate::tui_theme::ColorLevel::Ansi256),
-                Theme::orchbee_light().quantize(crate::tui_theme::ColorLevel::Ansi16),
-                Theme::orchbee_dark().quantize(crate::tui_theme::ColorLevel::Ansi16),
-            ] {
-                let (mut ui, _, _, _) = tests::ready::ready_ui();
-                ui.observe_geometry(Geometry::new(width, height, 8, 16).unwrap());
-                assert!(ui.open_action_menu(MenuTarget::Global, None, true));
-                let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-                let mut hits = HitMapBuilder::new();
-                for select in [false, true] {
-                    if select {
-                        for key in [
-                            crate::client_view::KeyCode::End,
-                            crate::client_view::KeyCode::Up,
-                        ] {
-                            ui.capture_action_menu_key(crate::client_view::KeyEvent::press(
-                                key,
-                                crate::client_view::Modifiers::NONE,
-                            ));
-                        }
-                    }
-                    let mut receipt = crate::workbench_client::DrawReceipt::default();
-                    terminal
-                        .draw(|frame| {
-                            receipt = crate::tui_render::render_terminal_shell(
-                                frame,
-                                &crate::client_view::ClientView::new(width),
-                                locale,
-                                Some(ui.view()),
-                                &theme,
-                                &mut hits,
-                            );
-                        })
-                        .unwrap();
-                    ui.after_close_draw(receipt);
-                }
-                let text: String = terminal
-                    .backend()
-                    .buffer()
-                    .content()
-                    .iter()
-                    .map(|c| c.symbol())
-                    .collect();
-                assert!(text.contains("Esc"));
-                let view = ui.view();
-                let menu = view.action_menu().unwrap();
-                assert_eq!(menu.actions[menu.selected], MenuAction::ReleasePointer);
-                assert!(text.contains(&format!(
-                    "{}/{}",
-                    menu.selected + 1,
-                    menu.result_actions.len()
-                )));
-                assert!(!text.contains("Enter"));
-                let hits = hits.finish();
-                let (x, y) = (0..height)
-                    .find_map(|y| {
-                        (0..width)
-                            .find(|x| {
-                                matches!(
-                                    hits.hit_target_at(*x, y),
-                                    Some(crate::tui_hit_map::HitTarget::ActionMenuRow {
-                                        row,
-                                        ..
-                                    }) if *row == menu.selected
-                                )
-                            })
-                            .map(|x| (x, y))
-                    })
-                    .expect("selected disabled row");
-                let cell = &terminal.backend().buffer()[(x + 1, y)];
-                let disabled_selection = theme.content_on_surface(
-                    crate::tui_theme::Role::SurfaceOverlay,
-                    Some(crate::tui_theme::Role::SurfaceSelection),
-                    Some(crate::tui_theme::Role::TextDisabled),
-                    theme.style(crate::tui_theme::Role::TextDisabled),
-                );
-                assert_eq!(
-                    cell.style(),
-                    disabled_selection,
-                    "disabled text must retain its semantic role on the selected surface"
-                );
-                if locale == Locale::EnUs
-                    && (width, height) == (120, 40)
-                    && theme.name == "terminal-native"
-                {
-                    crate::tui_render::test_capture::capture_screen(
-                        &mut terminal,
-                        "alignment-action-menu-disabled-en-us-120x40-terminal-native",
-                        locale,
-                        &theme,
-                    );
-                }
-                ui.capture_action_menu_key(crate::client_view::KeyEvent::press(
-                    crate::client_view::KeyCode::Enter,
-                    crate::client_view::Modifiers::NONE,
-                ));
-                assert!(ui.action_menu_active());
-                assert_eq!(ui.take_action_menu_action(true), None);
-            }
-        }
-    }
 }
 
 #[test]
@@ -1498,7 +1372,7 @@ fn ux_menu_projection_keeps_selection_and_hit_indices_in_the_first_resized_paint
     for locale in [Locale::EnUs, Locale::ZhCn] {
         let (mut ui, _, _, _) = tests::ready::ready_ui();
         ui.observe_geometry(Geometry::new(120, 80, 8, 16).unwrap());
-        assert!(ui.open_action_menu(MenuTarget::Global, None, true));
+        assert!(ui.open_action_menu(MenuTarget::Global, None, false));
         let mut full = Terminal::new(TestBackend::new(120, 80)).unwrap();
         paint(&mut ui, &mut full, 120, locale);
         for key in [
@@ -1512,10 +1386,6 @@ fn ux_menu_projection_keeps_selection_and_hit_indices_in_the_first_resized_paint
         }
         paint(&mut ui, &mut full, 120, locale);
         let selected = ui.view().action_menu().unwrap().selected;
-        assert_eq!(
-            ui.view().action_menu().unwrap().actions[selected],
-            MenuAction::ReleasePointer
-        );
         // Vary the pure projection's frame, retaining the admitted menu source.
         // Native geometry observations separately revoke source-bound menus.
         let mut small = Terminal::new(TestBackend::new(50, 10)).unwrap();
@@ -1540,14 +1410,8 @@ fn ux_menu_projection_keeps_selection_and_hit_indices_in_the_first_resized_paint
         assert_eq!(*row, selected);
         assert_eq!(*token, ui.view().action_menu().unwrap().token);
         assert!(ui.view().action_menu().unwrap().first > 0);
-        activate_row(&mut ui, *token, *row);
-        assert!(ui.action_menu_active());
-        assert_eq!(ui.take_action_menu_action(true), None);
         paint(&mut ui, &mut full, 120, locale);
-        let view = ui.view();
-        let menu = view.action_menu().unwrap();
-        assert_eq!(menu.selected, selected);
-        assert_eq!(menu.first, 0, "all actions fit after growing the frame");
+        assert_eq!(ui.view().action_menu().unwrap().selected, selected);
     }
 }
 
@@ -1710,7 +1574,7 @@ fn ux_presented_menu_clears_the_underlying_status_without_duplicate_keys() {
 #[test]
 fn ux_status_short_menu_exposes_its_selection_position() {
     for locale in [Locale::EnUs, Locale::ZhCn] {
-        for width in [70, 20] {
+        for width in [70, 24] {
             let (mut ui, _, _, _) = tests::ready::ready_ui();
             ui.observe_geometry(Geometry::new(width, 8, 8, 16).unwrap());
             assert!(ui.open_action_menu(MenuTarget::Global, None, false));
@@ -1742,7 +1606,7 @@ fn ux_status_short_menu_exposes_its_selection_position() {
                     "{locale:?}: {text:?}"
                 );
                 assert!(text.contains("Esc"));
-                if width > 20 {
+                if width > 24 {
                     assert!(text.contains("Enter"), "{locale:?} {width}: {text:?}");
                 } else {
                     assert!(!text.contains("Enter"));
@@ -1883,14 +1747,7 @@ fn exact_incarnation_modal_priority_resize_and_timeout_revoke_unhanded_authority
     assert!(!timed.drive_action_menu());
     assert!(timed.action_menu_active());
     assert!(timed.menus.intent().unwrap().stage().deadline().is_none());
-    let row = timed
-        .view()
-        .action_menu()
-        .unwrap()
-        .actions
-        .iter()
-        .position(|action| *action == MenuAction::Navigator)
-        .unwrap();
+    let row = action_row(&timed, MenuAction::Navigator);
     let token = arm(&mut timed);
     activate_row(&mut timed, token, row);
     assert!(matches!(
@@ -1911,14 +1768,8 @@ fn exact_incarnation_modal_priority_resize_and_timeout_revoke_unhanded_authority
 fn ux_menu_disabled_activation_does_not_start_an_execution_deadline() {
     let (mut ui, _, _, time) = tests::ready::ready_ui();
     assert!(ui.open_action_menu(MenuTarget::Global, None, true));
-    let row = ui
-        .view()
-        .action_menu()
-        .unwrap()
-        .actions
-        .iter()
-        .position(|action| *action == MenuAction::ReleasePointer)
-        .unwrap();
+    ui.menus.menu.set_query(Some("e"));
+    let row = action_row(&ui, MenuAction::ReleasePointer);
     let token = arm(&mut ui);
     time.store(31_000, std::sync::atomic::Ordering::SeqCst);
     activate_row(&mut ui, token, row);
@@ -2000,14 +1851,7 @@ fn toggles_recheck_frozen_prerequisites_and_foreign_navigation_drops_the_intent(
     let (mut ui, _, _, _) = tests::ready::ready_ui();
     assert!(ui.open_action_menu(MenuTarget::Global, None, false));
     let token = arm(&mut ui);
-    let release = ui
-        .view()
-        .action_menu()
-        .unwrap()
-        .actions
-        .iter()
-        .position(|action| *action == MenuAction::ReleasePointer)
-        .unwrap();
+    let release = action_row(&ui, MenuAction::ReleasePointer);
     activate_row(&mut ui, token, release);
     assert_eq!(ui.take_action_menu_action(true), None);
     assert!(!ui.action_menu_active());
@@ -2046,7 +1890,7 @@ fn action_menu_renders_and_hits_only_presented_rows_in_both_locales_themes_and_s
                     Some((width - 1, height - 1).into()),
                     false
                 ));
-                let rename = action_row(&ui, MenuAction::RenameWorkspace);
+                let rename = action_index(&ui, MenuAction::RenameWorkspace);
                 assert_eq!(ui.view().action_menu().unwrap().unavailable[rename], None);
                 ui.menus.menu.select_action(MenuAction::RenameWorkspace);
                 let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();

@@ -4,7 +4,7 @@ use crate::{
     action_menu::menu_binding_action,
     action_menu::{
         KeyRow, MenuAction, MenuAnchor, MenuControl, MenuDraw, MenuHeading, MenuRowNote,
-        MenuTarget, MenuView, TabMenuScope,
+        MenuTarget, MenuView, TabMenuScope, action_name, machine_name,
     },
     client_view::{
         Binding, Bindings, KeyCode, KeyLabelGlyphs, LabelStyle, Modifiers,
@@ -30,6 +30,7 @@ use ratatui::{
 };
 use std::borrow::Cow;
 
+mod listed;
 mod machines;
 
 use super::controls::{
@@ -258,6 +259,11 @@ fn measure<'v>(
     theme: &Theme,
     keys: &Keys,
 ) -> Option<Measured<'v>> {
+    if let Some(listing) = menu.listing {
+        return Some(listed::measure(
+            menu, listing, content, bindings, locale, keys,
+        ));
+    }
     let footer_rows = usize::from(!menu.context_menu);
     let binding_labels = menu
         .actions
@@ -344,13 +350,7 @@ fn measure<'v>(
     } else {
         desired
     };
-    let exit_label = if menu.transferring {
-        locale.menu_cancel_hint()
-    } else if menu.has_parent {
-        locale.menu_back_button()
-    } else {
-        locale.menu_close_button()
-    };
+    let exit_label = exit_label(&menu, locale);
     // A footer-owning menu widens until its exit button, exit and run hints, and the widest
     // position counter share one row inside the frame and its padding.
     let desired = if menu.context_menu {
@@ -451,6 +451,18 @@ fn measure<'v>(
     })
 }
 
+/// The words of the footer's exit: Cancel while an action is under way, Back in a submenu that
+/// replaced its parent, otherwise Close.
+fn exit_label(menu: &MenuView<'_>, locale: Locale) -> &'static str {
+    if menu.transferring {
+        locale.menu_cancel_hint()
+    } else if menu.has_parent {
+        locale.menu_back_button()
+    } else {
+        locale.menu_close_button()
+    }
+}
+
 /// The words a frame paints for its candidate: only the open menu's visible candidate explains why
 /// it is unavailable, and only a reason its locale words.
 fn shown_reason(
@@ -488,7 +500,12 @@ fn trigger(hits: &HitMapBuilder, content: Rect, column: u16, row: u16) -> Rect {
 fn place_root(measured: &Measured<'_>, content: Rect, hits: &HitMapBuilder) -> Option<Rect> {
     let width = measured.width.min(content.width);
     let height = measured.height.min(content.height);
-    match measured.menu.anchor {
+    // Search's box centers however it opened.
+    let anchor = measured
+        .menu
+        .anchor
+        .filter(|_| measured.menu.listing.is_none());
+    match anchor {
         None => Some(Rect::new(
             content.x + (content.width - width) / 2,
             content.y + (content.height - height) / 2,
@@ -723,7 +740,9 @@ impl Chrome {
         keys: &Keys,
     ) -> Option<Self> {
         let menu = &measured.menu;
-        let position = if measured.result_actions.is_empty() {
+        let position = if menu.listing.is_some() {
+            listed::position(measured)
+        } else if measured.result_actions.is_empty() {
             "0/0".to_owned()
         } else {
             format!(
@@ -912,6 +931,11 @@ fn paint_frame(
 
     frame.render_widget(block, area);
 
+    if let Some(listing) = menu.listing {
+        listed::paint(frame, measured, listing, layout, level, locale, theme, hits);
+        return;
+    }
+
     if let Some(query) = menu.query {
         render_search_row(
             frame,
@@ -1087,10 +1111,15 @@ fn visible_action_rows(menu: &MenuView<'_>, results: &[usize], first: usize, row
     let mut painted_rows = 0;
     let mut used_rows = 0;
     for position in first..results.len() {
-        let lead = usize::from(position > first && menu.result_separator_before(results, position))
-            + usize::from(menu.result_heading_before(results, position).is_some());
+        let mut lead =
+            usize::from(position > first && menu.result_separator_before(results, position))
+                + usize::from(menu.result_heading_before(results, position).is_some());
         if used_rows + lead >= rows {
-            break;
+            // Search's box gives up the heading of its first row before the row itself.
+            if painted_rows > 0 || menu.listing.is_none() {
+                break;
+            }
+            lead = 0;
         }
         used_rows += lead + 1;
         painted_rows += 1;
@@ -1230,6 +1259,7 @@ fn render_search_row(
             label,
             query,
             cursor,
+            placeholder: None,
         },
         theme,
     );
@@ -1774,15 +1804,6 @@ fn trailing_width(trailing: &[(Cow<'_, str>, Role)]) -> usize {
         .fold(0, usize::saturating_add)
 }
 
-/// A saved machine's name as a person sees it; an empty one is this computer.
-fn machine_name(label: &str, locale: Locale) -> Cow<'static, str> {
-    if label.is_empty() {
-        locale.machine_change_here().into()
-    } else {
-        sanitize_terminal_text(label).into_owned().into()
-    }
-}
-
 /// The words a search that finds nothing shows.
 fn no_results(menu: &MenuView<'_>, locale: Locale) -> &'static str {
     if menu.machines.is_some() {
@@ -1821,103 +1842,11 @@ fn action_label(
     separator: &str,
     disclosure: &str,
 ) -> String {
-    // A choice row under its group shows only its own name.
-    let choice = matches!(
-        action,
-        MenuAction::JoinWorkspaceProject(_)
-            | MenuAction::WorkspaceInFolder(_)
-            | MenuAction::OpenWorktreeAt(_)
-            | MenuAction::JoinGroup(_)
-    );
-    // The Child terminals list names the list, not the child terminal its Close row acts on.
-    let text = if source.context_menu() && !matches!(source, MenuTarget::PanelTerminals(_)) {
-        action.object_title(locale, scope)
-    } else {
-        scope.map_or_else(
-            || action.title(locale).to_owned(),
-            |scope| action.scoped_title(locale, scope),
-        )
-    };
-    if let MenuAction::Key(row) = action {
-        return key_row_label(locale, *row, separator);
-    }
-    if let MenuAction::MoveToMachine(_) = action {
-        return machine_name(label.unwrap_or_default(), locale).into_owned();
-    }
-    if matches!(action, MenuAction::ShowPanelTerminal { .. }) {
-        return sanitize_terminal_text(label.unwrap_or_default()).into_owned();
-    }
-    let label = label.filter(|_| !matches!(action, MenuAction::ChangeMachine));
-    if let MenuAction::StartAgentInTab(provider) | MenuAction::StartAgentInChild(provider) = action
-    {
-        // Under the Agents heading a row names only its Agent, as the picker does.
-        return crate::agent_provider::product_name(provider).to_owned();
-    }
-    if let (
-        MenuAction::AgentConfirmation(crate::localization::ConfirmationAnswer::AgentType),
-        Some(agent),
-    ) = (action, label)
-    {
-        return action.title_naming(locale, agent);
-    }
-    if let MenuAction::NewTabWithProfile(profile) | MenuAction::NewChildTerminal(Some(profile)) =
-        action
-    {
-        let name =
-            locale.launch_profile_label(&crate::localization::LaunchProfileName::from(&**profile));
-        // The new-Tab button's own menu lists only the profile each row opens.
-        return if matches!(
-            source,
-            MenuTarget::TabProfiles(_) | MenuTarget::ChildProfiles(_)
-        ) {
-            name
-        } else {
-            format!("{text} {separator} {name}")
-        };
-    }
-    if let (MenuAction::Update, Some(version)) = (action, label) {
-        // The row carries the control's tooltip sentence, naming the version it switches to.
-        let sentence = locale.update_tooltip(&sanitize_terminal_text(version));
-        return format!("{text} {separator} {sentence}");
-    }
-    let text = if let Some(label) = label {
-        let label = if matches!(action, MenuAction::JoinWorkspaceProject(_)) {
-            crate::machine_discovery::display_label(label)
-        } else if label.is_empty() && matches!(action, MenuAction::JoinGroup(_)) {
-            locale.shell().unnamed_tab_group.to_owned()
-        } else {
-            sanitize_terminal_text(label).into_owned()
-        };
-        if choice {
-            label
-        } else {
-            format!("{text} {separator} {label}")
-        }
-    } else {
-        text
-    };
+    let name = action_name(locale, source, action, label, scope, separator);
     if action.submenu() {
-        format!("{text} {disclosure}")
+        format!("{name} {disclosure}")
     } else {
-        text
-    }
-}
-
-/// A key row names the mode its key works in, then the key's own words: `Copy mode · Search …`.
-fn key_row_label(locale: Locale, row: KeyRow, separator: &str) -> String {
-    let describe = |desc| (locale.shell().prefix_desc)(desc).unwrap_or_default();
-    match row {
-        KeyRow::Prefix(desc) => describe(desc).to_owned(),
-        KeyRow::Copy(desc) => format!(
-            "{} {separator} {}",
-            locale.menu_key_mode(false),
-            describe(desc)
-        ),
-        KeyRow::Sidebar(command) => format!(
-            "{} {separator} {}",
-            locale.menu_key_mode(true),
-            locale.sidebar_navigation_action(command)
-        ),
+        name
     }
 }
 

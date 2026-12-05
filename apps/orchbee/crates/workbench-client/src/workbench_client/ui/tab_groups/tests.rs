@@ -65,10 +65,15 @@ fn choose(ui: &mut WorkbenchClientUi, action: MenuAction) {
     present_action_menu(ui);
     let view = ui.view();
     let menu = view.action_menu().unwrap();
-    let row = menu
+    let index = menu
         .actions
         .iter()
         .position(|candidate| *candidate == action)
+        .unwrap();
+    let row = menu
+        .result_actions
+        .iter()
+        .position(|candidate| *candidate == index)
         .unwrap();
     // Navigation revokes any previous painted window before confirmation.
     ui.capture_action_menu_key(crate::client_view::KeyEvent::press(
@@ -791,23 +796,33 @@ fn selected_tab_group_composed_screen_keeps_set_markers_and_scrollable_menu_rout
             ui.after_close_draw(receipt.take().unwrap());
             ui.cancel_action_menu();
             assert!(ui.open_action_menu(MenuTarget::Global, None, false));
-            // Keyboard traversal scrolls past the global movement rows, which the lone pinned Tab
-            // leaves disabled; paint, then pointer invokes the selection row after them.
-            let target = ui
-                .view()
-                .action_menu()
-                .unwrap()
-                .actions
-                .iter()
-                .position(|action| *action == MenuAction::ClearTabSelection)
-                .unwrap();
-            for _ in 0..target {
+            // Keyboard traversal scrolls down to the selection row; paint, then pointer invokes it.
+            let (target, rows) = {
+                let view = ui.view();
+                let menu = view.action_menu().unwrap();
+                let index = menu
+                    .actions
+                    .iter()
+                    .position(|action| *action == MenuAction::ClearTabSelection)
+                    .unwrap();
+                let row = menu
+                    .result_actions
+                    .iter()
+                    .position(|candidate| *candidate == index)
+                    .unwrap();
+                (row, menu.result_actions.len())
+            };
+            for _ in 0..rows {
+                if ui.view().action_menu().unwrap().selected == target {
+                    break;
+                }
                 present_action_menu(&mut ui);
                 ui.capture_action_menu_key(crate::client_view::KeyEvent::press(
                     crate::client_view::KeyCode::Down,
                     crate::client_view::Modifiers::NONE,
                 ));
             }
+            assert_eq!(ui.view().action_menu().unwrap().selected, target);
             let view = ui.view();
             let menu = view.action_menu().unwrap();
             let source = menu.source.clone();

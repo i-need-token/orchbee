@@ -19,9 +19,9 @@ press never reaches the pane's program, even one that reports mouse tracking. Sh
 the host-terminal bypass. Machines retains `Ctrl+b Shift+M`.
 The sidebar footer opens Settings directly; no permanent Menu or Machines footer remains.
 The Panel menu offers Rename after terminal commands, using the primary Presentation's shared override; the global
-Panel group exposes the same operation as Rename Panel. Empty input restores the original name.
+menu exposes the same operation as Rename Panel. Empty input restores the original name.
 Both entry points use the [Panel label editor](native-panel-labels.md) without a new default key.
-Clear terminal precedes Rename in the Panel menu and is also in the global Panel group. Its
+Clear terminal precedes Rename in the Panel menu and is also in the global menu. Its
 English and Chinese labels match the GUI terminal viewport command, which precedes the GUI
 Panel section. It runs without a confirmation, as the CLI and GUI do: it invokes the existing
 [exact-terminal clear](native-cli-query.md#clear-terminal-output) on the displayed primary or
@@ -34,7 +34,7 @@ view-only Panel still clears. While the focused terminal waits to reattach after
 lost, the row shows the GUI's Terminal disconnected reason, and the request refuses by the same rule;
 a refusal only the Server can answer, such as a full-screen program, stays a status after the attempt.
 Rename continues to address the primary Presentation independently of the displayed child.
-The global Panel group also holds Back to last focused panel, the [Last Panel](native-context-selection.md#last-panel) step (`Ctrl+b ;`), which shares the GUI
+The global menu also holds Back to last focused panel, the [Last Panel](native-context-selection.md#last-panel) step (`Ctrl+b ;`), which shares the GUI
 Workbench identity `workbench.panel.focus-last`.
 The Workspace sidebar admits right-click only for an exact, still-present row on the
 current machine and painted Session. It uses the existing Workspace menu and never
@@ -45,10 +45,10 @@ Panel menus do. **New child terminal** starts a child terminal with the default 
 **Start in new child terminal ▸** lists the saved Launch Profiles and available Agents in the same
 order as the New Tab menu, under a search field. The second row is omitted where it would list the
 default alone, such as on another machine than this computer, which starts its System shell alone.
-An Agent starts as the new shell's first command. The global Actions menu holds the same group, and also offers **Child terminals ▸** for a
+An Agent starts as the new shell's first command. The global menu holds the same two rows, and also offers **Child terminals ▸** for a
 Panel with children: it lists the child terminals, where choosing the shown one returns to the main
-terminal, then the same group and, while a child is shown, **Close child terminal…**. Its Panel
-group holds **Select next child terminal** and **Select previous child terminal** (`Ctrl+b )` and
+terminal, then the same group and, while a child is shown, **Close child terminal…**. It also
+holds **Select next child terminal** and **Select previous child terminal** (`Ctrl+b )` and
 `Ctrl+b (`, `[keys].next_child_terminal` and `[keys].previous_child_terminal`), which share the GUI
 Workbench identities `workbench.panel.child-terminal.select-next` and
 `workbench.panel.child-terminal.select-previous`. They show the focused Panel's next or previous
@@ -120,7 +120,7 @@ not focused or has no frame omits the row, because the copy acts only on the foc
 Keyboard copy mode keeps its own entry and keys.
 
 Find in terminal sits in the pane menu between Copy and Clear terminal and in the global
-Panel group before copy mode, both showing the Find shortcut. Choosing the pane row focuses that
+menu, both showing the Find shortcut. Choosing the pane row focuses that
 panel, then opens the [Find bar](native-terminal-find.md) on it. Both rows share the shortcut's
 rule: they are disabled with Terminal disconnected exactly when the shortcut would refuse with that
 notice. A panel too small for the bar keeps the row enabled; choosing it shows the bar's notice.
@@ -130,9 +130,9 @@ the last two scroll after twelve rows. Printable characters and Space edit the
 query directly; Backspace removes the previous grapheme, Ctrl+u clears it from the end, and the
 other shared readline keys of the [native line editor](native-line-editor.md) edit it at its cursor
 while arrows and Home/End keep navigating the menu. The query is limited
-to 128 UTF-8 bytes, and menu capture keeps typed characters out of the terminal program. Matching
-uses a case-insensitive fuzzy subsequence over localized action labels, reviewed localized semantic
-aliases and the current effective shortcut. A matching child action makes its parent submenu
+to 128 UTF-8 bytes, and menu capture keeps typed characters out of the terminal program. Outside the
+global menu, matching uses a case-insensitive fuzzy subsequence over localized action labels,
+reviewed localized semantic aliases and the current effective shortcut. A matching child action makes its parent submenu
 searchable; opening it carries the query into the ordinary child menu, where the child actions are
 filtered under their existing ownership and availability rules. The query row shows the filtered
 count, and an empty result set shows a localized no-results state. A Change machine list past eight
@@ -141,6 +141,23 @@ parent row is no machine's name, and matches a machine's name or address as the 
 A press on a level's [machine mark](machines.md#machine-marks) opens the same list as a context menu
 of its own below the mark, with no parent to return to; a sidebar row whose mark opened it stays held
 as for the row's own menu.
+
+The global menu lists Actions as the GUI's Search does. It is a fixed box, `min(96, width − 4)` by
+`min(26, height − 2)` cells, centered in the window however it opened, with a blank row above its
+query from 18 rows and a placeholder in the query until something is typed. Before any text it
+lists up to three Actions chosen from it since the Client started, a submenu included, under
+Recent, then every other Action that can run under the category it declares: Navigation, Panels,
+Tabs, Workspaces, Projects, Agents, Input, Application and Window. Each word of a query must match
+the name in either language, a reviewed alias, a submenu's own rows or the category; `search_match`
+ranks the matches, and a tie goes to the Action chosen more recently, then to the shorter name.
+Rows that cannot run follow every row that can, each ending with its reason where the reason has
+words and otherwise, as a key row always does, with its key; the query row counts the rows that can
+run once something is typed. A row shows the matched
+characters bold and underlined, then its category unless a heading names it, after its name in the
+other language when that is what matched, and ends with its key.
+Below 60 columns a row shows its name alone. Keys move only through rows that can run and stop at
+both ends; after the wheel took the candidate out of view, Up or Down first brings it back. A
+heading gives way before the only row there is room for.
 
 Keys that work only inside a mode also have rows, so a search finds every key the Client takes.
 These key rows answer a search only: the unsearched menu lists what it can run, and a key row
@@ -268,8 +285,8 @@ A Tab whose close stopped offers no separate row: its Close row takes the ordina
 
 In a menu with a query row, Up/Down select rows while printable characters,
 including Space, edit the query. In other menus, Up/Down or j/k select a row. Home/End select the
-first/last row; Enter executes the selected action or opens its submenu. A menu opened by the
-pointer, and a submenu opened by a click, starts without a candidate: no row shows the selection
+first/last row; Enter executes the selected action or opens its submenu. A menu other than the
+global menu opened by the pointer, and a submenu opened by a click, starts without a candidate: no row shows the selection
 fill, marker or reason until the first navigation or confirmation key reveals one, without
 executing. Up and End reveal the last row; Down, Home, Right and Enter reveal the first. A menu or
 submenu opened from the keyboard starts on its first row. Keyboard selection reveals its row with the smallest viewport movement. Once the
@@ -295,20 +312,22 @@ Esc at the root or a click outside cancels. Wheel outside the list is inert. Ins
 contributes three rows to a bounded, viewport-capped stream without wrapping or executing; wheel
 movement changes only the viewport and may leave keyboard selection offscreen. Reversal drops the
 previous direction's backlog and retains the first new notch. Separators are noninteractive and
-consume layout rows, while the global footer counts filtered actions only. Rows scroll within the menu, leaving the
-status line visible. The global menu's fixed footer shows the selected row and filtered total (`current/total`) plus ordered,
+consume layout rows, while the global footer counts rows that can run only. Rows scroll within the menu, leaving the
+status line visible. The global menu's fixed footer shows the selected row's place among them
+(`current/total`, empty when none can run) plus ordered,
 atomic key hints styled as key and localized verb. Exit is first; Enter and navigation disappear as
 whole items when space runs out. Shared Back or Close actions are shown when they fit. The menu
 footer owns routine key discovery, so a normally presented global menu floats no session status.
 During geometry recovery, the status chip instead shows one localized, key-free refusal or suspension
 notice plus one shared Esc Back or Close hint; it never mixes underlying notice or Machines text.
-Menu width includes the borders, one cell of padding on each side (the left one holds the
+Outside the global menu, menu width includes the borders, one cell of padding on each side (the left one holds the
 navigation marker) and one blank cell after the widest row's content, so no label or chord touches
 the right border; labels that exceed the available width truncate on grapheme boundaries with the
 theme's ellipsis.
 Selection fills the complete inner row and uses the shared navigation-marker track; hover uses the
-independent shared pointer state. The global menu reserves a reason row only when it has an unavailable
-action whose reason has words, and a context menu reserves none, so hover never changes row geometry. Each frame derives
+independent shared pointer state. A menu that replaced the global menu reserves a reason row only
+when it has an unavailable action whose reason has words; the global menu ends such a row with its
+reason, and a context menu reserves none, so hover never changes row geometry. Each frame derives
 its visible window from the current row budget. Keyboard navigation keeps the selected action visible, while a manually scrolled
 viewport remains where the user placed it. The successful draw commits the exact first action,
 visible action count and selected action for pointer and activation admission; a larger frame fills
@@ -328,7 +347,7 @@ Known unavailable actions use the full disabled text style, retaining its modifi
 at every color level. A reason has words only where the menu's locale gives it some, each in one
 form, such as `Terminal disconnected`; any other disabled row stays grey without a reason. Selecting
 a row reveals its reason when it has one; Enter or clicking keeps the menu open and
-cannot confirm or navigate. A fixed reason row leaves the global exit instruction and
+cannot confirm or navigate. A fixed reason row leaves the exit instruction and
 selection count visible even at the smallest presentable geometry, while a context menu paints
 the reason on its bottom edge, where its heading sits on the top one, without adding a row or
 footer chrome. While a reason shows, the menu grows to fit it, so it shows whole and is cut only
@@ -450,16 +469,15 @@ composition mints a fresh menu token and requires a new complete draw; late repl
 cancelled menus or retarget another episode. The [shell layout](tui-shell-layout.md#quick-creation-controls)
 owns the entry geometry and direct Tab-strip create gesture.
 
-The global menu groups its existing actions under Tab, Panel, Workspace and Session sections. Tab
-includes new-Tab options, New Tab to right, Duplicate Tab, Rename Tab, Next and Previous Tab, moving the current Tab left,
+The global menu holds existing actions. Its Tab rows are the new-Tab options, New Tab to right, Duplicate Tab, Rename Tab, Next and Previous Tab, moving the current Tab left,
 right, to the start or to the end, Select all Tabs, Keep only current Tab selected, Close Tab… and
-Close Tabs to the right…; these act on the current Tab and name the selected set where it applies.
+Close Tabs to the right…, which act on the current Tab and name the selected set where it applies.
 Close Tab… is the current-Tab close request that `Ctrl+b x` makes, with that key and its confirmation
-rules: the Server decides whether closing asks first, as it does when terminals still run. Panel
-includes Back to last focused panel, directional focus, split, move and resize, close, maximize,
-Find in terminal and copy mode. Workspace includes
+rules: the Server decides whether closing asks first, as it does when terminals still run. Its
+Panel rows are Back to last focused panel, directional focus, split, move and resize, close, maximize,
+Find in terminal and copy mode; its Workspace rows are
 creation, Worktree actions, Next and Previous Workspace, Rename, Change machine ▸ for the current
-Workspace and Close Workspace; Session includes
+Workspace and Close Workspace; its other rows include
 the sidebar toggle, Focus sidebar, Next and Previous Agent, and Detach. Each configured command
 follows as Run configured command · its name, running the same command its key runs. A row whose keyboard action has the same
 meaning shows the current binding registry's shortcut and dispatches that same existing
@@ -478,8 +496,7 @@ the last wraps to their start, as the GUI's move backward and forward do, so tho
 Tab with none to pass: only one Tab, no other pinned Tab or no other unpinned Tab. `Ctrl+b <` and
 `Ctrl+b >` run the Previous and Next rows themselves: a key gives its row's result in every position, group edges included, and stays silent where the row is disabled. Moving to the start or end also shows that an ungrouped Tab
 already stands there; a grouped Tab there stays enabled, because the move takes it out of its group. Copy mode shows Terminal disconnected as Clear terminal does,
-unless the focused Panel shows a launch failure, which Copy mode then presents. Other global actions
-follow these sections. Ordinary confirmed Close retains its compatibility behavior; sidebar
+unless the focused Panel shows a launch failure, which Copy mode then presents. Ordinary confirmed Close retains its compatibility behavior; sidebar
 conditional Delete follows the authority admission above. Settings delegates to its existing editor;
 checkout deletion, policy editing and custom or plugin-defined menus are outside this surface.
 
@@ -514,7 +531,8 @@ writing a color or changing terminal focus.
 Single-target rows say **Pin** or **Close** in a Tab menu and **Pin Tab** or **Close Tab** in the
 global menu; multi-target rows include the selected count.
 The global menu's Tab rows address the current Tab. Close N other Tabs… disappears when its exact
-set is empty, while the global Close Tabs to the right… stays grey. Disabled rows remain visible. Counts are `NonZeroUsize` projection facts, never parsed labels or command
+set is empty, while the global Close Tabs to the right… stays grey. Disabled rows remain visible, in
+the global menu once a search finds them. Counts are `NonZeroUsize` projection facts, never parsed labels or command
 targets. The existing coordinator captures and revalidates source, member/group metadata, marks,
 focus and action availability before any handoff.
 The private Tab target also captures the ordered canonical Tab IDs, pin states and group IDs used

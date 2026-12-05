@@ -535,14 +535,21 @@ fn close_set_menu_keyboard_and_pointer_routes_capture_exact_ids_and_one_drawn_co
                         };
                         assert!(ui.open_action_menu(target, None, false));
                     }
-                    let row = ui
-                        .view()
-                        .action_menu()
-                        .unwrap()
-                        .actions
-                        .iter()
-                        .position(|candidate| *candidate == action)
-                        .unwrap();
+                    let (index, row) = {
+                        let view = ui.view();
+                        let menu = view.action_menu().unwrap();
+                        let index = menu
+                            .actions
+                            .iter()
+                            .position(|candidate| *candidate == action)
+                            .unwrap();
+                        let row = menu
+                            .result_actions
+                            .iter()
+                            .position(|candidate| *candidate == index)
+                            .unwrap();
+                        (index, row)
+                    };
                     // A searchable menu takes each key only after the previous one is painted.
                     for _ in 0..row {
                         let (_, hits) = draw(&mut ui, locale, width, height, None);
@@ -559,7 +566,7 @@ fn close_set_menu_keyboard_and_pointer_routes_capture_exact_ids_and_one_drawn_co
                     let label = {
                         let view = ui.view();
                         let projection = view.action_menu().unwrap();
-                        let scope = projection.tabs.unwrap().rows[row];
+                        let scope = projection.tabs.unwrap().rows[index];
                         if projection.source.context_menu() {
                             action.object_title(locale, Some(scope))
                         } else {

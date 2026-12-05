@@ -25,6 +25,28 @@ pub(crate) fn render_divider(frame: &mut Frame<'_>, area: Rect, theme: &Theme) {
     );
 }
 
+/// A divider across a frame of `width` at `y`, joined to both of its sides.
+pub(crate) fn render_frame_divider(
+    frame: &mut Frame<'_>,
+    x: u16,
+    y: u16,
+    width: u16,
+    theme: &Theme,
+) {
+    let middle = theme
+        .corners
+        .to_border_set()
+        .horizontal_top
+        .repeat(usize::from(width.saturating_sub(2)));
+    frame.buffer_mut().set_stringn(
+        x,
+        y,
+        format!("├{middle}┤"),
+        usize::from(width),
+        theme.style(Role::FrameUnfocused),
+    );
+}
+
 /// The colon after a query label, in the label's own punctuation: a label that ends in a wide
 /// character, as zh-CN copy does, takes the full-width colon, which carries its own spacing.
 fn label_colon(label: &str) -> &'static str {
@@ -43,11 +65,13 @@ pub(crate) enum QueryField<'a> {
     Rest { key: &'a str, prompt: &'a str },
     /// Not editing while a query remains applied: the label and that query.
     Retained { label: &'a str, query: &'a str },
-    /// Editing: the label, the raw draft, and the raw cursor byte offset inside it.
+    /// Editing: the label, the raw draft, and the raw cursor byte offset inside it, and what the
+    /// empty draft says it finds, if anything.
     Editing {
         label: &'a str,
         query: &'a str,
         cursor: usize,
+        placeholder: Option<&'a str>,
     },
 }
 
@@ -101,6 +125,7 @@ pub(crate) fn render_query_field(
             label,
             query,
             cursor,
+            placeholder,
         } => {
             // The label yields only what the draft needs to stay legible beside it.
             let label = sanitize_terminal_text(label);
@@ -138,7 +163,29 @@ pub(crate) fn render_query_field(
                 value_area.x + u16::try_from(cursor_column - left).unwrap_or(0),
                 value_area.y,
             ));
+            // The placeholder starts one blank cell past the cursor, quieter than the label.
+            if let Some(placeholder) = placeholder.filter(|_| query.is_empty())
+                && value_width > PLACEHOLDER_GAP
+            {
+                frame.render_widget(
+                    Paragraph::new(truncate_display(
+                        &sanitize_terminal_text(placeholder),
+                        value_width - PLACEHOLDER_GAP,
+                        theme.glyphs.ellipsis,
+                    ))
+                    .style(theme.style(Role::TextMuted)),
+                    Rect::new(
+                        value_area.x + u16::try_from(PLACEHOLDER_GAP).ok()?,
+                        value_area.y,
+                        u16::try_from(value_width - PLACEHOLDER_GAP).ok()?,
+                        1,
+                    ),
+                );
+            }
         }
     }
     Some(row)
 }
+
+/// The cursor's cell and one blank before an empty draft's placeholder.
+const PLACEHOLDER_GAP: usize = 2;

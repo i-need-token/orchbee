@@ -52,6 +52,7 @@ mod native_settings;
 mod notifications;
 mod pane_canvas;
 mod release_update;
+mod search_match;
 mod session_capabilities;
 mod startup_directory;
 mod startup_preference;

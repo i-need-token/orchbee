@@ -300,6 +300,7 @@ fn render_nav(
                 label: key,
                 query,
                 cursor: page.search_cursor(),
+                placeholder: None,
             }
         } else if query.is_empty() {
             QueryField::Rest {

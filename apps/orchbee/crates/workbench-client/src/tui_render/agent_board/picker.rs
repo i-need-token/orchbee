@@ -173,6 +173,7 @@ pub(super) fn render(
             label: copy.search,
             query: picker.query(),
             cursor: picker.query_cursor(),
+            placeholder: None,
         },
         theme,
     );

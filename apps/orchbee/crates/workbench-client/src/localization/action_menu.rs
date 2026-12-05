@@ -12,6 +12,10 @@ pub(crate) enum MenuHeading {
     /// The machines a Workspace's or a Tab's Change machine lists where remote nodes run, where its
     /// later terminals start.
     NewTerminalsOpenOn,
+    /// The global menu's Actions run in this run, before any text.
+    Recent,
+    /// The global menu's Actions of one category, before any text: the category's name.
+    Category(super::Words),
 }
 
 /// Secondary text that ends a row, such as the default launch profile's mark.
@@ -95,6 +99,31 @@ impl Locale {
         }
     }
 
+    /// What the global menu's query row shows until something is typed.
+    pub(crate) const fn menu_search_placeholder(self) -> &'static str {
+        match self {
+            Self::EnUs => "Search actions…",
+            Self::ZhCn => "搜索操作…",
+        }
+    }
+
+    /// How many results a search found, as Search counts them.
+    pub(crate) fn search_result_count(self, count: usize) -> String {
+        match self {
+            Self::EnUs if count == 1 => "1 result".to_owned(),
+            Self::EnUs => format!("{count} results"),
+            Self::ZhCn => format!("{count} 个结果"),
+        }
+    }
+
+    /// The global menu's words for a query that finds no Action; the query is shown as typed.
+    pub(crate) fn menu_no_actions_match(self, query: &str) -> String {
+        match self {
+            Self::EnUs => format!("No actions match “{query}”"),
+            Self::ZhCn => format!("没有匹配“{query}”的操作"),
+        }
+    }
+
     /// The New Tab menu holds shells and Agents, so its empty result names neither.
     pub(crate) const fn new_tab_menu_no_results(self) -> &'static str {
         match self {
@@ -174,8 +203,9 @@ impl Locale {
             (Self::ZhCn, false) => format!("移动 {count} 个标签页 · 此处松手取消 · Esc 取消"),
         }
     }
-    /// The words a grey row shows when it is the candidate. Only a reason whose fix is not obvious
-    /// has words; every other unavailable row is simply grey.
+    /// The words a grey row shows: on the row itself in the global menu's listing, and elsewhere
+    /// when it is the candidate. Only a reason whose fix is not obvious has words; every other
+    /// unavailable row is simply grey.
     pub(crate) const fn menu_unavailable(self, reason: MenuUnavailable) -> Option<&'static str> {
         Some(match (self, reason) {
             (Self::EnUs, MenuUnavailable::TerminalDisconnected) => "Terminal disconnected",
@@ -215,6 +245,9 @@ impl Locale {
             (Self::ZhCn, MenuHeading::RunsOn) => "运行在",
             (Self::EnUs, MenuHeading::NewTerminalsOpenOn) => "New terminals open on",
             (Self::ZhCn, MenuHeading::NewTerminalsOpenOn) => "新终端开在",
+            (Self::EnUs, MenuHeading::Recent) => "Recent",
+            (Self::ZhCn, MenuHeading::Recent) => "最近",
+            (locale, MenuHeading::Category(words)) => locale.words(words),
         }
     }
     /// `[v]` beside the Tab strip's `[+]`, which opens the new-Tab menu.

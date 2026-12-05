@@ -27,6 +27,24 @@ pub(crate) enum ActionCategory {
     Input,
 }
 
+impl ActionCategory {
+    /// The category's name, which heads its Actions and describes each of them in a search, in the
+    /// GUI's words where it has the same category.
+    pub(crate) const fn words(self) -> Words {
+        match self {
+            Self::Application => crate::localization::words("Application", "应用"),
+            Self::Client => crate::localization::words("Window", "窗口"),
+            Self::Workspace => crate::localization::words("Workspaces", "工作区"),
+            Self::Project => crate::localization::words("Projects", "项目"),
+            Self::Tab => crate::localization::words("Tabs", "标签页"),
+            Self::Pane => crate::localization::words("Panels", "面板"),
+            Self::Navigation => crate::localization::words("Navigation", "导航"),
+            Self::Agent => crate::localization::words("Agents", "智能体"),
+            Self::Input => crate::localization::words("Input", "输入"),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct ActionMetadata<'a> {
     pub(crate) identity: ActionIdentity<'a>,

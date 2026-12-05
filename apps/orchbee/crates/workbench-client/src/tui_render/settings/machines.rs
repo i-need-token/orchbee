@@ -513,6 +513,7 @@ fn render_tool(
                     label,
                     query: draft,
                     cursor,
+                    placeholder: None,
                 }),
                 None if !query.is_empty() => Some(QueryField::Retained { label, query }),
                 None => None,

@@ -28,7 +28,7 @@ pub(crate) use icon::{
     IconActionGlyph, IconActionSpec, TOUCH_ICON_ACTION_WIDTH, frame_close_rect, icon_action_rect,
     icon_action_style, render_frame_icon_action, render_icon_action, render_touch_icon_action,
 };
-pub(crate) use query::{QueryField, render_divider, render_query_field};
+pub(crate) use query::{QueryField, render_divider, render_frame_divider, render_query_field};
 pub(crate) use row::{RowContentBand, RowFocusCue, RowTracks, paint_row_interaction};
 
 /// Applies pointer feedback to one already-painted semantic child target.

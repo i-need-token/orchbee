@@ -1353,6 +1353,9 @@ impl WorkbenchClientUi {
             return false;
         }
         self.menus.menu.set_search_children(search_children);
+        if matches!(intent.entry(), MenuTarget::Global) {
+            self.menus.menu.set_listing(self.authored_locale());
+        }
         // The product the "always" answer names, and the answer in force.
         let confirmation = match intent.entry() {
             MenuTarget::AgentConfirmations {
@@ -1474,7 +1477,8 @@ impl WorkbenchClientUi {
                     },
                 );
             }
-            if hidden {
+            // The global menu is Search's box, whose first row is the candidate however it opened.
+            if hidden && !matches!(intent.entry(), MenuTarget::Global) {
                 self.menus.menu.hide_candidate();
             }
         }
@@ -2043,6 +2047,8 @@ impl WorkbenchClientUi {
                     self.fail_action_menu();
                     return true;
                 }
+                let locale = self.authored_locale();
+                changed |= self.menus.menu.set_listing_locale(locale);
                 let state = self.state.as_ref();
                 let (menu, _, discovery) = self.menus.menu_with_facts();
                 changed |= menu.refresh_availability(|action| {
