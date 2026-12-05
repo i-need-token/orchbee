@@ -1,6 +1,6 @@
 //! The port through which the Client's features reach the Session's Server: one-shot Workbench
-//! requests, Workbench streams, and the watch on canonical changes. A feature that reaches the
-//! Server here instead of over the Client Connection runs under any host that supplies the port.
+//! requests, Workbench streams, and the watches on its changes. A feature that reaches the Server
+//! here instead of over the Client Connection runs under any host that supplies the port.
 
 // module-layer: workflow
 
@@ -11,6 +11,9 @@ use std::{io, time::Instant};
 
 /// The Session's Server, as the Client's features reach it.
 pub(crate) trait WorkbenchPort {
+    /// Whether the Session runs on this computer, so the Client may resolve what its Worker would
+    /// start here, such as the system shell.
+    fn is_local(&self) -> bool;
     /// The capabilities the Session's handshake answer listed on the current connection; a
     /// reconnect replaces them. `None` while no connection has answered.
     fn session_capabilities(&self) -> Option<CapabilitySet>;
@@ -29,6 +32,10 @@ pub(crate) trait WorkbenchPort {
     ) -> io::Result<Box<dyn RecordStream>>;
     /// Watches the Server for canonical changes.
     fn watch_changes(&self) -> io::Result<Box<dyn ChangeWatch>>;
+    /// Watches the Server for changes of the Workbench snapshot itself: unlike
+    /// [`Self::watch_changes`], a commit that leaves the snapshot as it was, such as an Agent
+    /// report, is not one.
+    fn watch_publications(&self) -> io::Result<Box<dyn ChangeWatch>>;
 }
 
 /// A request sent through [`WorkbenchPort::request`]; dropping it abandons the reply.
@@ -55,8 +62,12 @@ pub(crate) enum StreamEvent {
     Disconnected,
 }
 
-/// A watch on the Server's canonical changes.
+/// A watch opened through [`WorkbenchPort::watch_changes`] or
+/// [`WorkbenchPort::watch_publications`]; dropping it ends the watch.
 pub(crate) trait ChangeWatch {
     /// Whether a change arrived since the last call.
     fn changed(&self) -> io::Result<bool>;
+    /// Calls `listener` after each change arrives and when the watch ends, from whichever thread
+    /// delivers it, so it must not block. The first listener stays.
+    fn on_change(&self, listener: Box<dyn Fn() + Send + Sync>);
 }

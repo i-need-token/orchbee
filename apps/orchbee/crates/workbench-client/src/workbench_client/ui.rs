@@ -1839,7 +1839,7 @@ pub(super) struct WorkbenchClientUi {
     workspace_close_read: Option<u64>,
     next_empty_poll: Option<std::time::Instant>,
     next_fallback_poll: Option<std::time::Instant>,
-    publications: Option<crate::local_client::subscription::ChangeSubscription>,
+    publications: Option<Box<dyn crate::workbench_port::ChangeWatch>>,
     held_intents: held_intent::HeldIntents,
     /// The Panel focus history Last Panel steps back through.
     panel_focus_history: last_panel::PanelFocusHistory,

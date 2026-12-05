@@ -14,7 +14,7 @@ pub(super) struct Coordinator {
 }
 
 impl Coordinator {
-    pub(super) fn set_origin(&mut self, origin: &crate::local_client::LocalClientOrigin) {
+    pub(super) fn set_origin(&mut self, origin: &dyn crate::workbench_port::WorkbenchPort) {
         // A managed Session admits only its same-device Worker. Until an origin
         // establishes direct local IPC, this Client cannot resolve that Worker's shell.
         self.local_system_shell = origin.is_local();

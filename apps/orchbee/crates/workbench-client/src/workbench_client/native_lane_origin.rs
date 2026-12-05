@@ -26,6 +26,10 @@ impl NativeLaneOrigin {
 }
 
 impl WorkbenchPort for NativeLaneOrigin {
+    fn is_local(&self) -> bool {
+        self.0.is_local()
+    }
+
     fn session_capabilities(&self) -> Option<CapabilitySet> {
         self.0.session_capabilities()
     }
@@ -51,6 +55,10 @@ impl WorkbenchPort for NativeLaneOrigin {
 
     fn watch_changes(&self) -> io::Result<Box<dyn ChangeWatch>> {
         Ok(Box::new(NativeChangeWatch(self.0.watch_changes()?)))
+    }
+
+    fn watch_publications(&self) -> io::Result<Box<dyn ChangeWatch>> {
+        Ok(Box::new(NativeChangeWatch(self.0.watch_publications()?)))
     }
 }
 
@@ -95,5 +103,9 @@ struct NativeChangeWatch(ChangeSubscription);
 impl ChangeWatch for NativeChangeWatch {
     fn changed(&self) -> io::Result<bool> {
         self.0.changed()
+    }
+
+    fn on_change(&self, listener: Box<dyn Fn() + Send + Sync>) {
+        self.0.on_change(listener);
     }
 }

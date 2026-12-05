@@ -17,6 +17,7 @@ use crate::agent_board::{
 };
 use crate::client_view::{KeyCode, KeyEvent, Modifiers, PanelDirection};
 use crate::workbench_client::native_lane_origin::NativeLaneOrigin;
+use crate::workbench_port::WorkbenchPort;
 use crate::workbench_projection::{ClientContextLocation, ClientContextTarget};
 use std::rc::Rc;
 
@@ -25,19 +26,19 @@ impl WorkbenchClientUi {
         &mut self,
         origin: crate::local_client::LocalClientOrigin,
     ) {
+        let lanes = Rc::new(NativeLaneOrigin::new(origin.clone()));
         // Snapshot publications only: output-only commits must not keep a refresh in flight.
-        self.publications = origin.watch_publications().ok();
+        self.publications = lanes.watch_publications().ok();
         // A change made outside this Client shows at once, not when the shell's wait next ends.
         if let (Some(publications), Some(mailbox)) = (&self.publications, &self.mailbox) {
             let mailbox = Arc::downgrade(mailbox);
-            publications.on_change(move || {
+            publications.on_change(Box::new(move || {
                 if let Some(mailbox) = mailbox.upgrade() {
                     mailbox.wake_ui();
                 }
-            });
+            }));
         }
-        let lanes = Rc::new(NativeLaneOrigin::new(origin.clone()));
-        self.launch_profiles.set_origin(&origin);
+        self.launch_profiles.set_origin(&*lanes);
         self.attention.set_origin(lanes.clone());
         self.reports.set_origin(lanes.clone());
         self.graphics.set_origin(lanes.clone());
