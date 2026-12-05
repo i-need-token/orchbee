@@ -2,8 +2,9 @@
 
 `orchbee-tui` is the platform-neutral part of the native Client's terminal interface: decoded host
 input, terminal text projection and the line editor, terminal viewports and live views, the geometry
-of the scrollbar, sidebar, and drawers, the presentation lifetime of TUI surfaces, and the values
-that the Client's views hold about Agents, machines, Workspaces, and the host terminal. The
+of the scrollbar, sidebar, and drawers, the presentation lifetime of TUI surfaces, the values that
+the Client's views hold about Agents, machines, Workspaces, and the host terminal, the canonical
+xterm palette, and the cell frames that a browser host draws. The
 [Workbench Client](../../apps/orchbee/crates/workbench-client/README.md) composes it with the native
 host.
 
