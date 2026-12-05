@@ -171,7 +171,6 @@ jobs:
       # The failure record below reads Defender's events from this moment on.
       - name: Record the job's start time
         id: job-start
-        if: ${{ matrix.part == 'client' }}
         shell: pwsh
         run: |
           "time=$([DateTime]::UtcNow.ToString('o'))" >> $env:GITHUB_OUTPUT
@@ -219,13 +218,15 @@ jobs:
       - name: Verify the Rust workspace natively
         run: pnpm verify:rust-native --part ${{ matrix.part }} --verbose
 
-      # The Windows PowerShell helpers of this part's tests have stalled together for 12 to 40
-      # seconds on some runners, and a failing test prints each helper's start times. This keeps
-      # what the machine was doing: Defender's status and its events since the job started, and
-      # every process with its start time and CPU time. The log is public, so nothing here prints a
-      # command line or an environment value: a runner's command lines can carry tokens.
+      # Some runners stall: the client part's Windows PowerShell helpers together for 12 to 40
+      # seconds, and in the client-long-commands part a Terminal Host start past its five seconds.
+      # A failing test prints its own traces, each helper's start times or the Session's diagnostic
+      # records. This keeps what the machine was doing: Defender's status and its events since the
+      # job started, and every process with its start time and CPU time. The log is public, so
+      # nothing here prints a command line or an environment value: a runner's command lines can
+      # carry tokens.
       - name: Record Defender and process state after a failure
-        if: ${{ failure() && matrix.part == 'client' }}
+        if: ${{ failure() }}
         timeout-minutes: 5
         shell: pwsh
         env:
