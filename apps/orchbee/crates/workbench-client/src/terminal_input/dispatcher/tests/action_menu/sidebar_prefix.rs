@@ -137,8 +137,8 @@ fn sidebar_workspace_activation_and_pending_escape_capture_tail_without_opening_
 }
 
 #[test]
-fn sidebar_fixed_creation_and_search_entries_share_keyboard_and_pointer_capture() {
-    for (create, pointer) in [(true, false), (true, true), (false, false), (false, true)] {
+fn sidebar_fixed_creation_shares_keyboard_and_pointer_capture() {
+    for pointer in [false, true] {
         let input = if pointer {
             let (mut reference, _) = sidebar_view_with_agent();
             assert!(reference.machines.enter_sidebar_navigation());
@@ -146,63 +146,40 @@ fn sidebar_fixed_creation_and_search_entries_share_keyboard_and_pointer_capture(
             let cell = (0..40)
                 .find_map(|y| {
                     (0..120).find_map(|x| {
-                        let matches_action = matches!(
-                            (create, map.hit_target_at(x, y)),
-                            (true, Some(HitTarget::NewWorkspaceButton))
-                                | (false, Some(HitTarget::SearchButton))
-                        );
-                        matches_action.then_some((x, y))
+                        matches!(map.hit_target_at(x, y), Some(HitTarget::NewWorkspaceButton))
+                            .then_some((x, y))
                     })
                 })
                 .expect("the rendered Sidebar exposes the fixed action");
             format!(
-                "\x1b[<0;{};{}M\x1b[<0;{};{}m",
+                "[<0;{};{}M[<0;{};{}m",
                 cell.0 + 1,
                 cell.1 + 1,
                 cell.0 + 1,
                 cell.1 + 1
             )
             .into_bytes()
-        } else if create {
-            b"N".to_vec()
         } else {
-            b"/".to_vec()
+            b"N".to_vec()
         };
         for split in 0..=input.len() {
             let (mut view, _) = sidebar_view_with_agent();
             let mut port = Port::new(MenuAction::Machines);
             let mut dispatcher = InputDispatcher::default();
             dispatcher.set_pointer_capture(&mut view, &mut port, true);
-            dispatch_all(&mut dispatcher, &mut view, &mut port, b"\x02B");
+            dispatch_all(&mut dispatcher, &mut view, &mut port, b"B");
             dispatcher.publish_hit_map(rendered_sidebar_map(&view));
             let mut packet = input.clone();
-            packet.extend_from_slice(b"tail\x1b[200~literal\x1b[201~");
+            packet.extend_from_slice(b"tail[200~literal[201~");
             dispatch_all(&mut dispatcher, &mut view, &mut port, &packet[..split]);
             dispatch_all(&mut dispatcher, &mut view, &mut port, &packet[split..]);
             assert!(forwarded_bytes(&port.calls).is_empty());
             assert!(!view.machines.sidebar_navigation_active());
-            if create {
-                assert_eq!(
-                    *port.calls.borrow(),
-                    [Call::Action(ClientAction::RequestQuickWorkspace)]
-                );
-                assert!(!view.machines.open);
-            } else {
-                assert!(view.machines.open);
-                assert!(port.calls.borrow().is_empty());
-                dispatcher.publish_hit_map(HitMapBuilder::new().finish());
-                dispatch_all(&mut dispatcher, &mut view, &mut port, b"\r");
-                assert_eq!(
-                    view.machines.request.as_ref().unwrap().context,
-                    Some(sidebar_context().into()),
-                    "Enter opens the selected Workspace directly from search"
-                );
-                view.machines.show_workspaces();
-                dispatcher.publish_hit_map(HitMapBuilder::new().finish());
-                dispatch_all(&mut dispatcher, &mut view, &mut port, b"\x1b[27u");
-                assert!(!view.machines.open);
-                assert!(forwarded_bytes(&port.calls).is_empty());
-            }
+            assert_eq!(
+                *port.calls.borrow(),
+                [Call::Action(ClientAction::RequestQuickWorkspace)]
+            );
+            assert!(!view.machines.open);
         }
     }
 }

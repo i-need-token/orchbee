@@ -82,7 +82,12 @@ impl Category {
     }
 
     pub(crate) const fn name(self, locale: Locale) -> &'static str {
-        locale.words(match self {
+        locale.words(self.words())
+    }
+
+    /// The category's name in both languages.
+    pub(crate) const fn words(self) -> Words {
+        match self {
             Self::General => words("General", "通用"),
             Self::Appearance => words("Appearance", "外观"),
             Self::Themes => words("Themes", "主题"),
@@ -92,7 +97,7 @@ impl Category {
             Self::Agents => words("Agents", "智能体"),
             Self::Machines => words("Machines", "机器"),
             Self::About => words("About", "关于"),
-        })
+        }
     }
 
     /// Every category of settings but Themes ends with the line that points to the settings
@@ -102,7 +107,7 @@ impl Category {
     }
 
     /// Search finds settings, so it skips Machines.
-    const fn searched(self) -> bool {
+    pub(super) const fn searched(self) -> bool {
         !matches!(self, Self::Machines)
     }
 }
@@ -372,7 +377,7 @@ impl Filter<'_> {
         self.published.contains(&key)
     }
 
-    fn shows(self, row: Row) -> bool {
+    pub(super) fn shows(self, row: Row) -> bool {
         match row {
             Row::Foreground | Row::Background => self.custom_colors,
             Row::CompletionThreshold => self.completion_reminders,

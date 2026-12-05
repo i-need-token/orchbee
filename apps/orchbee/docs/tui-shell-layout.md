@@ -510,23 +510,20 @@ contrast, and reduced-color hosts use bright/dim intensity. Truecolor System the
 interpolation while their canvas stays host-relative: observed outer-host colors or neutral endpoints
 for the theme polarity drive the fade, independently of child-terminal color preferences.
 
-The fixed Search row opens the Workspaces picker with its name query focused. Existing Workspaces
-are immediately visible even without Agents; typing filters names, Enter opens the selected exact
-target and Esc returns to the terminal. Machine and Agent modes remain available through Tab or
-their painted controls; Agent scope and filters retain their existing semantics. See the
-[workspace search owner](machines.md#cross-machine-workspace-navigation).
+The fixed Search row opens [Search](native-action-menus.md#search) on All with its query taking
+the keys; Esc returns to the terminal.
 Within explicit sidebar keyboard ownership, `Shift+N` invokes the same
-New workspace action and `/` enters the same search editor; the action menu's search lists these
-bindings as sidebar key rows. The fixed
+New workspace action and `/` opens the same Search, which gives the keys back to the sidebar when it
+closes; the action menu's search lists these bindings as sidebar key rows. The fixed
 actions show those local key labels only while that owner is active, and derive them from
 `SIDEBAR_BINDINGS` rather than embedded copy. If the complete key label does not fit, it is omitted.
 An exclusive input capture may preserve the Picker's remembered row focus for recovery, but it
 suppresses the sidebar focus border, row navigation cue and owner-local labels so the capturing
 surface remains the only visible keyboard owner.
 The existing global `Ctrl+b Shift+N` creation route remains available. Query editing and
-cancellation retain the picker's capture rules, and opening either action consumes the
-input packet tail. Workspace browsing and Agent filters remain reachable through the existing
-Machine picker modes; this layout does not assign new browse/filter controls to group headings. The fixed bottom Settings entry opens the existing settings editor directly,
+cancellation follow the action menu's capture rules, and opening either action consumes the
+input packet tail. Search's Agents and Workspaces filters take the place of the Machine picker's
+Workspaces and Agents modes; this layout does not assign browse/filter controls to group headings. The fixed bottom Settings entry opens the existing settings editor directly,
 matching the GUI sidebar entry. It stays outside the scrolling tree and has no Menu or machine
 label. Its complete configured key path appears when it fits, using the binding registry rather
 than a hard-coded default. Keyboard users open Settings with the configured action (default `Ctrl+b ,`); `Ctrl+b F2`

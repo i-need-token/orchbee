@@ -1330,6 +1330,15 @@ impl TerminalInputPort for WorkbenchClient {
             .native_mut()
             .is_some_and(|native| native.open_action_menu(target, anchor, pointer_released))
     }
+    fn open_search(
+        &mut self,
+        filter: crate::localization::SearchFilter,
+        pointer_released: bool,
+    ) -> bool {
+        self.backend
+            .native_mut()
+            .is_some_and(|native| native.open_search(filter, pointer_released))
+    }
     fn take_action_menu_action(&mut self, pointer_released: bool) -> Option<InputAction> {
         self.backend
             .native_mut()?

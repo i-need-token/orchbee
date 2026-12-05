@@ -71,6 +71,8 @@ pub(crate) use location_labels::{LocationLabelStatus, LocationLabelTarget};
 mod panel_close;
 mod prefix;
 pub(crate) use prefix::PrefixDesc;
+mod search;
+pub(crate) use search::{SearchFilter, SearchKind, SearchVerb};
 mod session_status;
 mod sessions;
 pub(crate) use session_status::{

@@ -64,8 +64,9 @@ Pointer interaction preserves these separate facts:
 | Activation            | A semantic intent dispatched after its gesture satisfies the owner's commit rule; it is an event, not focus |
 
 - Movement may change hover styling, reveal a local affordance, or start the rest that opens a
-  [pointer tooltip](overlays-and-status.md#pointer-tooltips). An open action menu may update its
-  provisional candidate through its owner on an enabled painted row, and a rest may open or leave
+  [pointer tooltip](overlays-and-status.md#pointer-tooltips). An open action menu, including one
+  with a filter strip such as Search, may update its provisional candidate through its owner on an
+  enabled painted row, and a rest may open or leave
   a cascaded submenu as [components](components.md) describes; other collections retain
   provisional selection. Movement never moves keyboard focus, activates an action, commits data,
   mutates shared domain state, or writes terminal input.

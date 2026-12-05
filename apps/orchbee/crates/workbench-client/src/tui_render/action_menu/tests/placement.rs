@@ -362,16 +362,16 @@ fn cascade_opens_level_with_its_row_right_else_left_else_over_the_parent_end() {
                 first.y,
                 theme.glyphs.navigation_marker,
             );
-            let heading = Locale::EnUs.menu_heading(MenuHeading::Folders);
+            let heading = Locale::EnUs.menu_heading(MenuHeading::Folders, "");
             let heading_y = (frame.y + 1..frame.bottom() - 1)
                 .find(|y| {
                     visible_row_text(&painted.buffer, Rect::new(frame.x, *y, frame.width, 1))
-                        .contains(heading)
+                        .contains(heading.as_ref())
                 })
                 .expect("the Folders heading is painted");
             let label_x =
                 first.x + u16::try_from(display_width(theme.glyphs.navigation_marker)).unwrap();
-            assert_text_at(&painted.buffer, label_x, heading_y, heading);
+            assert_text_at(&painted.buffer, label_x, heading_y, &heading);
             let secondary = theme.style(Role::TextSecondary);
             let cell = &painted.buffer[(label_x, heading_y)];
             assert!(secondary.fg.is_none_or(|fg| cell.fg == fg), "{context}");

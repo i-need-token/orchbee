@@ -8,9 +8,11 @@ use super::{
 use crate::action_menu::{
     DrawnMenuSource, MenuAction, MenuAnchor, MenuControl, MenuDraw, MenuInputContext,
     MenuInputReadiness, MenuSearchChild, MenuTarget, MenuToken, MenuUnavailable, MenuView,
+    SearchRow,
 };
 use crate::action_projection::ActionAvailability;
 use crate::client_view::KeyEvent;
+use crate::localization::SearchFilter;
 use crate::tui_presentation::GeometrySettlement;
 use crate::workbench_projection::{
     ClientContextLocation, MenuContextSource, project_native_context_tabs,
@@ -23,6 +25,7 @@ pub(super) use episode::{MenuEpisode, NavigationKey};
 use std::time::Duration;
 mod episode;
 mod machines;
+mod search;
 mod sidebar;
 #[cfg(test)]
 mod tests;
@@ -206,6 +209,13 @@ fn action_availability(
 ) -> ActionAvailability<MenuUnavailable> {
     if let MenuAction::Key(row) = action {
         return key_row_availability(capabilities, row);
+    }
+    // Search's own rows go where they name; only the terminal it would look in can be gone.
+    if let MenuAction::Search(row) = action {
+        return ActionAvailability::from_disabled_reason(
+            (row == SearchRow::FindInTerminal && !facts.find_ready)
+                .then_some(MenuUnavailable::TerminalDisconnected),
+        );
     }
     if action == MenuAction::ReopenTerminal {
         return match (target, facts.reopen) {
@@ -776,15 +786,17 @@ impl WorkbenchClientUi {
     ) -> bool {
         // A pointer-opened menu waits for the pointer or a key to choose its candidate.
         let hidden = anchor.is_some_and(MenuAnchor::pointer);
-        self.open_action_menu_hidden(target, anchor, pointer_released, hidden)
+        self.open_action_menu_hidden(target, anchor, pointer_released, hidden, None)
     }
 
-    fn open_action_menu_hidden(
+    /// Opens a menu; the global menu opens as Search on `search`'s filter.
+    pub(super) fn open_action_menu_hidden(
         &mut self,
         target: MenuTarget,
         anchor: Option<MenuAnchor>,
         pointer_released: bool,
         hidden: bool,
+        search: Option<SearchFilter>,
     ) -> bool {
         if self.action_menu_active()
             || self.modal_owns_input()
@@ -1355,6 +1367,11 @@ impl WorkbenchClientUi {
         self.menus.menu.set_search_children(search_children);
         if matches!(intent.entry(), MenuTarget::Global) {
             self.menus.menu.set_listing(self.authored_locale());
+            if let Some(filter) = search {
+                self.menus.menu.set_search(filter);
+                let entries = self.search_entries();
+                self.menus.menu.set_search_entries(entries);
+            }
         }
         // The product the "always" answer names, and the answer in force.
         let confirmation = match intent.entry() {
@@ -1580,6 +1597,7 @@ impl WorkbenchClientUi {
             anchor,
             selected,
             query,
+            search,
             retained,
         }) = self.menus.pop_parent()
         else {
@@ -1591,7 +1609,7 @@ impl WorkbenchClientUi {
         let released = self.menus.intent().is_some_and(Intent::pointer_released);
         self.menus.menu.cancel();
         self.menus.release_intent();
-        if self.open_action_menu_hidden(target, anchor, released, false) {
+        if self.open_action_menu_hidden(target, anchor, released, false, search) {
             self.menus.menu.set_query(query.as_deref());
             self.menus.menu.select_action(selected);
         } else {
@@ -1649,6 +1667,15 @@ impl WorkbenchClientUi {
             MenuControl::OpenSubmenu(row) => {
                 if self.menus.menu.click_open(token, row) {
                     self.confirm_action_menu();
+                }
+            }
+            // A strip label shows its filter as Tab does; the query keeps its text.
+            MenuControl::Filter(filter) => {
+                if self
+                    .action_menu_input_context()
+                    .is_some_and(|context| context.readiness() != MenuInputReadiness::Recovery)
+                {
+                    self.menus.menu.set_search_filter(filter);
                 }
             }
             MenuControl::Close => self.cancel_action_menu(),
@@ -2049,6 +2076,7 @@ impl WorkbenchClientUi {
                 }
                 let locale = self.authored_locale();
                 changed |= self.menus.menu.set_listing_locale(locale);
+                changed |= self.refresh_search_entries();
                 let state = self.state.as_ref();
                 let (menu, _, discovery) = self.menus.menu_with_facts();
                 changed |= menu.refresh_availability(|action| {
@@ -2442,6 +2470,13 @@ impl WorkbenchClientUi {
             let _disposition = self.request_machine_settings();
             return None;
         }
+        if let MenuAction::Search(row) = action {
+            let matched = self.menus.menu.matched_query().map(str::to_owned);
+            self.menus.menu.take()?;
+            self.menus.end();
+            self.go_to_search_row(row, matched.as_deref().unwrap_or_default());
+            return None;
+        }
         match &action {
             MenuAction::NewChildTerminal(_) | MenuAction::StartAgentInChild(_) => {
                 let MenuTarget::ChildProfiles(drawn) = intent.entry() else {
@@ -2781,11 +2816,14 @@ impl WorkbenchClientUi {
         let cascade = intent.entry().context_menu();
         // A list of machines filters by machine; what found its parent row is no machine's name.
         let inherits_query = !cascade && !matches!(child, MenuTarget::Machines(_));
+        // A child of Search filters by the text Search matched, without a `>` that chose Actions.
+        let matched = self.menus.menu.matched_query().map(str::to_owned);
         let parent = ParentMenu {
             target: intent.entry().clone(),
             anchor: menu.anchor,
             selected,
             query: self.menus.menu.query().map(str::to_owned),
+            search: self.menus.menu.search_origin(),
             retained: if cascade {
                 self.menus.menu.retain()
             } else {
@@ -2798,9 +2836,9 @@ impl WorkbenchClientUi {
             return;
         }
         self.menus.release_intent();
-        if self.open_action_menu_hidden(child, parent.anchor, pointer_released, hidden) {
+        if self.open_action_menu_hidden(child, parent.anchor, pointer_released, hidden, None) {
             if inherits_query {
-                self.menus.menu.set_query(parent.query.as_deref());
+                self.menus.menu.set_query(matched.as_deref());
             }
             self.menus.push_parent(parent);
         } else {

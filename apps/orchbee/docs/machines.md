@@ -2178,10 +2178,10 @@ The first nine eligible entries retain their global filtered-list ordinals for
 ordinal focus even when other parents are collapsed; the sidebar does not paint them.
 The focused physical member is marked.
 [Sidebar navigation](tui-shell-layout.md#sidebar-navigation-model) owns disclosure
-and the shared tree window. Search opens Workspace-name filtering; its Agents mode retains
-keyboard navigation, filters, Agent search, source status and complete details. The configured
-machine-picker binding followed by Tab twice also reaches Agents. Loading, unavailable, empty and no-match placeholders remain in the picker;
-they never become nested Agent rows or navigation targets.
+and the shared tree window. The sidebar's Search opens [Search](native-action-menus.md#search),
+whose Agents and Workspaces filters take the place of the picker's Workspaces and Agents modes;
+nothing opens those modes any longer. Loading, unavailable, empty and no-match placeholders remain
+in the picker; they never become nested Agent rows or navigation targets.
 Sidebar rows are navigation entries: a left press
 freezes their painted endpoint/member/physical identity, re-resolves eligibility,
 and starts the existing revalidated drawable candidate. A current target is a

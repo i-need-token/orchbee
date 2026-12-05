@@ -25,6 +25,7 @@ mod page;
 use page::PageState;
 pub(crate) use page::{Measure, PageView, Pane, STATUS_LINES, agent_yolo_overridden};
 mod rows;
+mod search;
 #[cfg(any(test, feature = "test-support"))]
 mod test_support;
 #[cfg(test)]
@@ -270,8 +271,12 @@ pub(crate) struct Editor {
     surface_presented: bool,
     /// Why a change the person asked for was not kept, for the Settings notice.
     notice: Option<crate::localization::SettingsNotice>,
-    /// The category the page opening now shows first, instead of General.
-    landing: Option<Category>,
+    /// The category the page opening now shows first, instead of General, and the row it starts
+    /// on there.
+    landing: Option<(Category, Option<Row>)>,
+    /// The newest settings the Server confirmed, followed while Settings is closed, which Search
+    /// lists.
+    latest: Option<Confirmed>,
 }
 impl Editor {
     pub(crate) fn new(login_shell_supported: bool) -> Self {
@@ -323,7 +328,15 @@ impl Editor {
     /// Opens on `category`'s rows, as Manage machines… opens Machines.
     pub(crate) fn open_at(&mut self, category: Category) -> Option<Token> {
         let token = self.open()?;
-        self.landing = Some(category);
+        self.landing = Some((category, None));
+        Some(token)
+    }
+    /// Opens on the setting Search lists at `place`, its row in focus: Search goes to a setting
+    /// and changes nothing.
+    pub(crate) fn open_at_setting(&mut self, place: u16) -> Option<Token> {
+        let (category, row) = search::landing(place)?;
+        let token = self.open()?;
+        self.landing = Some((category, Some(row)));
         Some(token)
     }
     pub(crate) fn loaded(&mut self, token: Token, snapshot: &SettingsSnapshot) -> bool {
@@ -377,15 +390,24 @@ impl Editor {
             machines: machines::Listing::default(),
         };
         page.follow_machines(self.machines.facts());
-        if let Some(category) = self
+        if let Some((category, row)) = self
             .landing
             .take()
-            .filter(|category| Category::all().contains(category))
+            .filter(|(category, _)| Category::all().contains(category))
         {
             page.show_category(category);
             page.pane = Pane::Rows;
+            // A theme slot lands on the theme in use, which its list shows as a row of its own.
+            let row = row.map(|row| match Choice::from_values(row, &page.values) {
+                Some(Choice::ColorTheme(theme)) => Row::ThemeOption(theme),
+                _ => row,
+            });
+            if let Some(row) = row.filter(|row| page.rows().contains(row)) {
+                page.row = row;
+            }
         }
         page.settle_focus();
+        self.follow_latest(&page.confirmed);
         self.state = State::Open(Box::new(page));
         true
     }
@@ -393,6 +415,13 @@ impl Editor {
     /// waiting, and its file state names a file the page cannot use. A file that stops being usable
     /// drops the waiting changes, with its reason shown once. Returns whether a visible page changed.
     pub(crate) fn observe(&mut self, snapshot: &SettingsSnapshot) -> bool {
+        if self
+            .latest
+            .as_ref()
+            .is_none_or(|latest| snapshot.revision.value() > latest.revision)
+        {
+            self.latest = Some(Confirmed::of(snapshot));
+        }
         let file = FileState::of(snapshot);
         let file_changed = self.file != file;
         self.file = file;
@@ -498,6 +527,28 @@ impl Editor {
     pub(crate) fn retire(&mut self) {
         self.state = State::Closed;
         self.surface_presented = false;
+        self.latest = None;
+    }
+    /// Keeps `confirmed` as the newest settings where nothing newer was seen.
+    fn follow_latest(&mut self, confirmed: &Confirmed) {
+        if self
+            .latest
+            .as_ref()
+            .is_none_or(|latest| confirmed.revision > latest.revision)
+        {
+            self.latest = Some(confirmed.clone());
+        }
+    }
+    /// The settings Search lists, in `locale`, as the newest confirmed values set them; none
+    /// before the first values arrive.
+    pub(crate) fn search_settings(
+        &self,
+        locale: crate::localization::Locale,
+    ) -> Vec<crate::client_actions::SearchEntry> {
+        self.latest
+            .as_ref()
+            .map(|confirmed| search::entries(confirmed, self.unlisted, locale))
+            .unwrap_or_default()
     }
     /// The appearance the page shows: the confirmed or requested values, with an open list's
     /// candidate, or a focused theme line not yet in use, previewed over them.

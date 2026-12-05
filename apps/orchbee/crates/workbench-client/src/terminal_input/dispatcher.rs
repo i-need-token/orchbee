@@ -1986,15 +1986,22 @@ impl InputDispatcher {
                             mode,
                         );
                     }
+                    // Search opens over the sidebar, which has the focus again once it closes.
                     crate::machine_picker::SidebarIntent::Search
                         if view.capabilities().offers_search() =>
                     {
-                        view.machines.leave_sidebar_navigation();
                         view.dismiss_overlay();
-                        view.machines.show_workspaces();
-                        self.machine_packet = true;
-                        self.keys.capture_pending();
-                        self.pointer.invalidate_map_with_port(port);
+                        mode(ModeRequest::BracketedPaste(true))?;
+                        if port.open_search(
+                            crate::localization::SearchFilter::All,
+                            view.pointer_released(),
+                        ) {
+                            self.menu_packet = true;
+                            self.keys.capture_pending();
+                            self.pointer.invalidate_map_with_port(port);
+                        } else {
+                            mode(ModeRequest::BracketedPaste(view.surface_owns_input()))?;
+                        }
                     }
                     // A withheld Search key behaves as an unbound key.
                     crate::machine_picker::SidebarIntent::None
@@ -2352,8 +2359,19 @@ impl InputDispatcher {
                                         {
                                             view.machines.leave_sidebar_navigation();
                                             view.dismiss_overlay();
-                                            view.machines.show_workspaces();
-                                            self.machine_packet = true;
+                                            mode(ModeRequest::BracketedPaste(true))?;
+                                            if port.open_search(
+                                                crate::localization::SearchFilter::All,
+                                                view.pointer_released(),
+                                            ) {
+                                                self.menu_packet = true;
+                                                self.keys.capture_pending();
+                                                self.pointer.invalidate_map_with_port(port);
+                                            } else {
+                                                mode(ModeRequest::BracketedPaste(
+                                                    view.surface_owns_input(),
+                                                ))?;
+                                            }
                                             self.reconcile(view, port, now);
                                             after_layout(view, port)?;
                                         }

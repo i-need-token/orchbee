@@ -1,4 +1,5 @@
 use super::{Locale, PanelDirection};
+use std::borrow::Cow;
 
 /// A labeled group inside a submenu; never a candidate and never an action.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -12,10 +13,21 @@ pub(crate) enum MenuHeading {
     /// The machines a Workspace's or a Tab's Change machine lists where remote nodes run, where its
     /// later terminals start.
     NewTerminalsOpenOn,
-    /// The global menu's Actions run in this run, before any text.
+    /// The global menu's Actions run in this run, before any text; in Search, what was chosen.
     Recent,
-    /// The global menu's Actions of one category, before any text: the category's name.
+    /// The global menu's Actions of one category, before any text: the category's name; in
+    /// Search, a setting's too.
     Category(super::Words),
+    /// Search's best result, above every kind.
+    TopHit,
+    /// Search's Agents that wait for the person, before any text.
+    Waiting,
+    /// What Search suggests before any text.
+    Suggested,
+    /// Search's results of one kind, in All.
+    Kind(super::SearchKind),
+    /// The line that says Search's text matched nothing under a filter, above where else to look.
+    NoMatch(super::SearchFilter),
 }
 
 /// Secondary text that ends a row, such as the default launch profile's mark.
@@ -99,28 +111,12 @@ impl Locale {
         }
     }
 
-    /// What the global menu's query row shows until something is typed.
-    pub(crate) const fn menu_search_placeholder(self) -> &'static str {
-        match self {
-            Self::EnUs => "Search actions…",
-            Self::ZhCn => "搜索操作…",
-        }
-    }
-
     /// How many results a search found, as Search counts them.
     pub(crate) fn search_result_count(self, count: usize) -> String {
         match self {
             Self::EnUs if count == 1 => "1 result".to_owned(),
             Self::EnUs => format!("{count} results"),
             Self::ZhCn => format!("{count} 个结果"),
-        }
-    }
-
-    /// The global menu's words for a query that finds no Action; the query is shown as typed.
-    pub(crate) fn menu_no_actions_match(self, query: &str) -> String {
-        match self {
-            Self::EnUs => format!("No actions match “{query}”"),
-            Self::ZhCn => format!("没有匹配“{query}”的操作"),
         }
     }
 
@@ -233,8 +229,9 @@ impl Locale {
         }
     }
 
-    pub(crate) const fn menu_heading(self, heading: MenuHeading) -> &'static str {
-        match (self, heading) {
+    /// A heading's words; the text a line that says nothing matched shows as typed.
+    pub(crate) fn menu_heading(self, heading: MenuHeading, query: &str) -> Cow<'static, str> {
+        Cow::Borrowed(match (self, heading) {
             (Self::EnUs, MenuHeading::Folders) => "Folders",
             (Self::ZhCn, MenuHeading::Folders) => "文件夹",
             (Self::EnUs, MenuHeading::Worktrees) => "Git Worktrees",
@@ -248,7 +245,17 @@ impl Locale {
             (Self::EnUs, MenuHeading::Recent) => "Recent",
             (Self::ZhCn, MenuHeading::Recent) => "最近",
             (locale, MenuHeading::Category(words)) => locale.words(words),
-        }
+            (Self::EnUs, MenuHeading::TopHit) => "Top hit",
+            (Self::ZhCn, MenuHeading::TopHit) => "最佳匹配",
+            (Self::EnUs, MenuHeading::Waiting) => "Waiting for you",
+            (Self::ZhCn, MenuHeading::Waiting) => "等你处理",
+            (Self::EnUs, MenuHeading::Suggested) => "Suggested",
+            (Self::ZhCn, MenuHeading::Suggested) => "建议",
+            (locale, MenuHeading::Kind(kind)) => locale.search_kind(kind),
+            (locale, MenuHeading::NoMatch(filter)) => {
+                return Cow::Owned(locale.search_no_match(filter, query));
+            }
+        })
     }
     /// `[v]` beside the Tab strip's `[+]`, which opens the new-Tab menu.
     pub(crate) const fn new_tab_menu_label(self) -> &'static str {

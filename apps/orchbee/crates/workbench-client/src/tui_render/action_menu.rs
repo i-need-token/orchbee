@@ -67,6 +67,8 @@ struct Measured<'v> {
     footer_rows: usize,
     /// The query row and the divider under it, or none.
     search_rows: usize,
+    /// Whether Search's filter strip sits between the query row and the divider.
+    strip: bool,
     reason_rows: usize,
     /// The words the frame paints for its candidate, if any.
     reason: Option<&'static str>,
@@ -83,6 +85,8 @@ struct Placed {
     rows_y: u16,
     /// Whether the divider under the query row fits; it is the first row a short frame gives up.
     divider: bool,
+    /// Whether Search's filter strip fits, which a short frame gives up after the divider.
+    strip: bool,
 }
 
 /// How a frame's rows take input: the open menu, or a cascade parent kept painted beside it.
@@ -337,7 +341,7 @@ fn measure<'v>(
         .map(|heading| {
             marker_width
                 .saturating_add(heading_indent(menu.source, theme))
-                .saturating_add(display_width(locale.menu_heading(heading)))
+                .saturating_add(display_width(&locale.menu_heading(heading, "")))
                 .saturating_add(heading_note(&menu, heading, locale).map_or(0, |note| {
                     display_width(&note).saturating_add(usize::from(ROW_BINDING_GAP))
                 }))
@@ -445,6 +449,7 @@ fn measure<'v>(
         height,
         footer_rows,
         search_rows,
+        strip: false,
         reason_rows,
         reason,
         exit_label,
@@ -577,12 +582,15 @@ fn layout(measured: &Measured<'_>, area: Rect, theme: &Theme) -> Option<Placed> 
     let menu = &measured.menu;
     let inner = super::overlay_surface(theme, Padding::horizontal(1)).inner(area);
     let chrome = measured.footer_rows + measured.reason_rows;
-    let search_rows = if usize::from(inner.height) > chrome + measured.search_rows {
-        measured.search_rows
+    let room = usize::from(inner.height).saturating_sub(chrome);
+    // A short frame gives up its blank row and its divider first, then Search's strip; the query
+    // row and one row of results stay.
+    let (search_rows, strip) = if room > measured.search_rows + usize::from(measured.strip) {
+        (measured.search_rows, measured.strip)
     } else {
-        measured.search_rows.min(1)
+        (measured.search_rows.min(1), measured.strip && room > 2)
     };
-    let rows = usize::from(inner.height).saturating_sub(chrome + search_rows);
+    let rows = room.saturating_sub(search_rows + usize::from(strip));
     if rows == 0 {
         return None;
     }
@@ -597,8 +605,9 @@ fn layout(measured: &Measured<'_>, area: Rect, theme: &Theme) -> Option<Placed> 
         rows,
         first,
         visible_rows,
-        rows_y: inner.y + u16::try_from(search_rows).unwrap_or(0),
+        rows_y: inner.y + u16::try_from(search_rows + usize::from(strip)).unwrap_or(0),
         divider: search_rows > 1,
+        strip,
     })
 }
 
@@ -700,6 +709,8 @@ fn title(measured: &Measured<'_>, area: Rect, locale: Locale, theme: &Theme) -> 
             crate::machine_discovery::display_label(&crate::machine_picker::main_label(
                 main, locale,
             ))
+        } else if menu.search.is_some() {
+            locale.search_title().to_owned()
         } else if menu.context_menu && !menu.title.is_empty() {
             sanitize_terminal_text(menu.title).into_owned()
         } else if menu.title.is_empty() && legacy {
@@ -786,12 +797,27 @@ impl Chrome {
         let mut hints = vec![(keys.exit.clone(), measured.exit_label)];
         if !menu.transferring
             && selected_visible
-            && selected_action.is_some_and(|index| menu.unavailable[index].is_none())
+            && let Some(index) = selected_action.filter(|index| menu.unavailable[*index].is_none())
         {
-            hints.push((keys.enter.clone(), locale.menu_run_hint()));
+            // A row Search adds names what Enter does to it: go to it, switch to it, open it.
+            let verb = match &menu.actions[index] {
+                MenuAction::Search(row) => locale.search_verb(row.verb()),
+                _ => locale.menu_run_hint(),
+            };
+            hints.push((keys.enter.clone(), verb));
         }
         if !menu.transferring {
             hints.push((navigation_key, locale.menu_select_hint()));
+        }
+        if !menu.transferring && menu.search.is_some() {
+            hints.push((
+                format_binding_with_glyphs(
+                    &Binding::new(KeyCode::Tab, Modifiers::NONE),
+                    keys.style,
+                    keys.glyphs,
+                ),
+                locale.search_filter_hint(),
+            ));
         }
         let key_hints = hints
             .iter()
@@ -1003,13 +1029,13 @@ fn paint_frame(
                     .saturating_sub(ROW_BINDING_GAP);
                 (usize::from(words) >= machines::NAME_MINIMUM).then_some((note, width, words))
             });
-            let words = locale.menu_heading(heading);
+            let words = locale.menu_heading(heading, "");
             let (words, room) = match &note {
                 Some((_, _, room)) => (
-                    truncate_display(words, usize::from(*room), theme.glyphs.ellipsis),
+                    truncate_display(&words, usize::from(*room), theme.glyphs.ellipsis),
                     *room,
                 ),
-                None => (words.to_owned(), inner.right().saturating_sub(x)),
+                None => (words.into_owned(), inner.right().saturating_sub(x)),
             };
             frame.render_widget(
                 Paragraph::new(words).style(theme.style(Role::TextSecondary)),

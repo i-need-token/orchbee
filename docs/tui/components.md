@@ -130,7 +130,8 @@ still shows where it folds. `BOLD` marks press and any current identity whose ow
 bold. An open action menu updates its provisional
 candidate on real unmodified, button-free movement over an enabled painted row, using the same
 full-row selection fill and navigation marker as keyboard navigation. This never executes an
-action. A cascaded submenu row also opens its child after the pointer rests on it briefly, as a
+action; a click on a row acts as `Enter` does. An action menu with a filter strip, such as
+Search, follows the same rules for its rows. A cascaded submenu row also opens its child after the pointer rests on it briefly, as a
 click does at once. A submenu row that is also a command is the exception: a click or `Enter` runs
 the command, `→` or a click on its painted `▸` cell opens the child, and a rest opens nothing.
 While a child is open, coming to rest on another parent row returns to the parent with that row as
@@ -329,6 +330,9 @@ padding and continuation rows retain their declared owner.
   active tab and press.
 - Activating a tab changes content and leaves focus on that tab unless the owning flow explicitly
   transfers focus into the new panel. Focus movement alone never changes the active tab.
+- A filter strip, such as Search's, is a tab list inside its owner's surface, whose query keeps
+  the keyboard: `Tab` and `Shift+Tab` change the filter. A strip too narrow for its labels shows
+  the current one between controls for the one before and the one after.
 - Overflow follows the owning layout tier through wrapping, scrolling, or a documented overflow
   control. The exit path remains visible, and the active tab does too unless the person scrolls
   the tabs; a hidden label is represented by the overflow control, never silently dropped.

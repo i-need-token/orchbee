@@ -2,6 +2,7 @@
 	"contractVersion": 1,
 	"catalogs": {
 		"workbench": [
+			"workbench.agent.navigate",
 			"workbench.client.update",
 			"workbench.focus.sidebar",
 			"workbench.panel.active.focus-down",
@@ -30,12 +31,14 @@
 			"workbench.project.dissolve",
 			"workbench.project.rename",
 			"workbench.settings.open",
+			"workbench.settings.open-setting",
 			"workbench.sidebar.toggle",
 			"workbench.tab.select-by-position",
 			"workbench.tab.select-next",
 			"workbench.tab.select-previous",
 			"workbench.tab.title.set",
 			"workbench.terminal.create",
+			"workbench.workspace.activate",
 			"workbench.workspace.create",
 			"workbench.workspace.create-project",
 			"workbench.workspace.delete",

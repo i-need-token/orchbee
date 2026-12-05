@@ -7,7 +7,7 @@
 use orchbee_workbench_protocol::TabGroupColor;
 
 use super::{ActionCategory, ActionIdentity, ActionMetadata, ActionTone};
-use crate::client_actions::{KeyRow, MenuAction};
+use crate::client_actions::{KeyRow, MenuAction, SearchRow};
 use crate::localization::{ConfirmationAnswer, Locale, PanelDirection, PrefixDesc, Words, words};
 
 /// The words a search finds an action by, beyond its title and its key.
@@ -720,6 +720,32 @@ impl MenuAction {
                 ),
             ),
             Self::Key(row) => declared(words("Shortcut", "快捷键"), key_row(*row)),
+            // A place or a setting Search goes to shares the GUI's Action that goes there, and its
+            // title is what Enter does there.
+            Self::Search(SearchRow::Agent(_)) => declared(
+                words("Go to agent", "跳转到智能体"),
+                built_in("workbench.agent.navigate", C::Agent, &[]),
+            ),
+            Self::Search(SearchRow::Workspace(_)) => declared(
+                words("Switch to workspace", "切换到工作区"),
+                built_in("workbench.workspace.activate", C::Workspace, &[]),
+            ),
+            Self::Search(SearchRow::Setting(_)) => declared(
+                words("Open in Settings", "打开设置"),
+                built_in("workbench.settings.open-setting", C::Application, &[]),
+            ),
+            Self::Search(SearchRow::ShowAll(_)) => declared(
+                words("Show all", "显示全部"),
+                built_in("orchbee.native.search.show-all", C::Navigation, &[]),
+            ),
+            Self::Search(SearchRow::SearchEverything) => declared(
+                words("Search everything", "在全部中搜索"),
+                built_in("orchbee.native.search.everything", C::Navigation, &[]),
+            ),
+            Self::Search(SearchRow::FindInTerminal) => declared(
+                words("Find", "查找"),
+                built_in("orchbee.native.search.find-in-terminal", C::Pane, &[]),
+            ),
         }
     }
 

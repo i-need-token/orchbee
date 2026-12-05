@@ -61,6 +61,14 @@ pub(super) struct Coordinator {
     pub(super) pending: bool,
     notice: crate::workbench_client::settings_notice::SettingsNotice,
 }
+/// Where Settings opens: on its first category, on another, or on one setting's row.
+#[derive(Clone, Copy)]
+enum Landing {
+    First,
+    Category(crate::native_settings::Category),
+    Setting(u16),
+}
+
 impl Coordinator {
     pub(super) fn new(login_shell_supported: bool) -> Self {
         Self {
@@ -204,16 +212,19 @@ impl WorkbenchClientUi {
         self.apply_notification_preferences();
     }
     pub(super) fn request_settings(&mut self) -> ClientActionDisposition {
-        self.request_settings_at(None)
+        self.request_settings_at(Landing::First)
     }
     /// Opens Settings on Machines, as the last row of a Change machine list does.
     pub(super) fn request_machine_settings(&mut self) -> ClientActionDisposition {
-        self.request_settings_at(Some(crate::native_settings::Category::Machines))
+        self.request_settings_at(Landing::Category(
+            crate::native_settings::Category::Machines,
+        ))
     }
-    fn request_settings_at(
-        &mut self,
-        category: Option<crate::native_settings::Category>,
-    ) -> ClientActionDisposition {
+    /// Opens Settings on the setting Search lists at `place`, its row in focus.
+    pub(super) fn request_setting(&mut self, place: u16) -> ClientActionDisposition {
+        self.request_settings_at(Landing::Setting(place))
+    }
+    fn request_settings_at(&mut self, landing: Landing) -> ClientActionDisposition {
         self.settings.clear_notice();
         let busy = self.modal_owns_input();
         let busy = busy
@@ -228,9 +239,10 @@ impl WorkbenchClientUi {
             self.settings.note(Notice::Failed);
             return ClientActionDisposition::KeepNavigator;
         }
-        let opened = match category {
-            Some(category) => self.settings.editor.open_at(category),
-            None => self.settings.editor.open(),
+        let opened = match landing {
+            Landing::First => self.settings.editor.open(),
+            Landing::Category(category) => self.settings.editor.open_at(category),
+            Landing::Setting(place) => self.settings.editor.open_at_setting(place),
         };
         let Some(token) = opened else {
             self.settings.note(Notice::Busy);

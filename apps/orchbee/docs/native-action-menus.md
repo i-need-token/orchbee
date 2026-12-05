@@ -504,6 +504,46 @@ When the carrier is unavailable, the global menu remains independently available
 Tab actions show the focused-panel-required reason. Member menus require a live
 carrier. An observed geometry is required even before the first session state arrives.
 
+## Search
+
+Search is the global menu with a filter strip below its query, as the GUI's Search is its window
+with one: All, Agents, Workspaces, Actions and Settings. The sidebar's Search row and its `/` key
+open it on All; `Ctrl+b Space` and `Ctrl+b ?` still open the global menu without a strip. Search
+keeps the global menu's box, keys, pointer rules and footer, under the title Search. Tab and
+Shift+Tab show the next and the previous filter, going round at either end, and a click on a label
+shows its filter; changing the filter keeps the text. A leading `>` shows Actions, and deleting it
+shows the filter it left again. While text is typed, each label but All follows its name with how
+many of its results can run. Below 60 columns, or where the labels do not fit, the strip shows the
+current filter alone between `‹` and `›`, which show the filter before and after it when clicked.
+
+Before any text, All lists the Agents that wait for the person, the most urgent first, then up to
+five results chosen since the Client started under Recent, leaving out the Workspace the person is
+in, then Start Agent, New Workspace and Settings under Suggested where Recent does not list them.
+Actions lists as the global menu does. Settings lists every setting under its category in the
+Settings window's order. Agents lists those that wait first, then the rest in their order;
+Workspaces lists the current one first, then those shown most recently, with the candidate on the
+second, so Enter goes back.
+
+With text, each word must match a result's name in either language, one of its aliases or its
+detail. Results rank by how well they match, then by how urgently an Agent waits, then by how
+recently the result was chosen, then by kind, then by the shorter name and then by their own order;
+results that cannot run follow the rest. All shows the best result that can run first under Top
+hit, then each kind under its name in the strip's order, at most four of each, and a kind with more
+ends with a row that shows all of them under its filter. A filter that matched nothing says so and
+offers to search everything for the text, with how many results All has for it; All that matched
+nothing offers to find the text in the terminal in focus, where one is, and opens that terminal's
+find bar with the text. These two rows and Show all change the filter and keep Search open. A
+submenu opened from Search starts with the text it matched, without a leading `>`, and returns to
+Search under the filter it was opened from.
+
+A setting's row shows its name, then its category, or for a setting named after an Agent the group
+that names it, and ends with what the setting is set to, except a prompt, which is the person's own
+words. Search matches a setting's name in either language, its description, its group and its
+category, never its value. Enter opens [Settings](native-settings.md) on that row with the row in
+focus, not its control: Search goes to a setting and changes nothing. The footer names what Enter
+does to the candidate: Run for an Action, Open for a setting, Show all, Search or Find; it adds Tab
+Filter.
+
 ## Tab scope and current values
 
 Across these menus, titles, drag hints, Close and Rename tasks, English user copy uses **Tab** and

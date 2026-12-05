@@ -6,7 +6,7 @@
 
 // module-layer: values
 
-use crate::localization::{BackendAction, PanelDirection};
+use crate::localization::{BackendAction, PanelDirection, SearchKind, SearchVerb, Words};
 
 /// Plain Client view intent; executable menu captures and their proofs remain with Workbench.
 // Not `Copy`: `FocusPanel` carries a `WorkbenchPanelId` (heap identity).
@@ -311,6 +311,77 @@ pub enum MenuAction {
     ConfiguredCommand(String),
     /// A key the global menu lists only for search; the menu cannot run it.
     Key(KeyRow),
+    /// A row Search lists besides the Actions.
+    Search(SearchRow),
+}
+
+/// A row Search lists besides an Action: a place or a setting it goes to, or a step its text
+/// offers. It names its subject by identity alone; what the row shows lives with the open Search.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SearchRow {
+    Agent(orchbee_workbench_protocol::TerminalPresentationId),
+    Workspace(crate::client_context::ClientContextLocation),
+    /// A setting, by its place among every setting the Settings page can list.
+    Setting(u16),
+    /// Lists every result of a kind, as its filter does.
+    ShowAll(SearchKind),
+    /// Searches every kind for a text that the shown filter's kind does not match.
+    SearchEverything,
+    /// Looks for a text that matched nothing in the terminal in focus.
+    FindInTerminal,
+}
+
+impl SearchRow {
+    /// What Enter does to the row, which the footer names.
+    pub(crate) const fn verb(&self) -> SearchVerb {
+        match self {
+            Self::Agent(_) => SearchVerb::GoToAgent,
+            Self::Workspace(_) => SearchVerb::SwitchWorkspace,
+            Self::Setting(_) => SearchVerb::OpenSetting,
+            Self::ShowAll(_) => SearchVerb::ShowAll,
+            Self::SearchEverything => SearchVerb::SearchEverything,
+            Self::FindInTerminal => SearchVerb::Find,
+        }
+    }
+}
+
+/// What Search shows of an Agent, a Workspace or a setting, from the owner of each. Its texts are
+/// safe to paint as they are: an owner strips what a name it did not write may carry.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct SearchEntry {
+    pub(crate) row: SearchRow,
+    pub(crate) name: String,
+    /// The name in the other language, where it differs, which finds the row as the name does.
+    pub(crate) alternate: Option<String>,
+    /// Words that also find the row, in either language; never shown.
+    pub(crate) aliases: Vec<String>,
+    /// What follows the name: where an Agent runs, a Workspace's branch or folder, a setting's
+    /// category.
+    pub(crate) detail: String,
+    /// What ends the row: an Agent's state, Current, what a setting is set to.
+    pub(crate) end: Option<String>,
+    /// The group a list before any text puts the row under, and the group's place among the
+    /// others: a setting's category.
+    pub(crate) group: Option<(usize, Words)>,
+    /// How soon an Agent wants the person, the most urgent lowest; none for a row that waits for
+    /// nobody.
+    pub(crate) waiting: Option<u8>,
+    /// The Workspace the person is in.
+    pub(crate) current: bool,
+    /// The row's place in its own list: the sidebar's, the Settings window's.
+    pub(crate) order: usize,
+    /// On a machine that is not connected now; the row dims, and Enter still goes there.
+    pub(crate) disconnected: bool,
+}
+
+impl SearchEntry {
+    pub(crate) const fn kind(&self) -> SearchKind {
+        match self.row {
+            SearchRow::Agent(_) => SearchKind::Agents,
+            SearchRow::Workspace(_) => SearchKind::Workspaces,
+            _ => SearchKind::Settings,
+        }
+    }
 }
 
 /// A key without a runnable menu row: it works only inside its mode, or it picks one of many
@@ -426,7 +497,8 @@ impl MenuAction {
             Self::PreviousAgent => ClientAction::PreviousAgent,
             Self::FocusSidebar => ClientAction::FocusBusinessSidebar,
             Self::ConfiguredCommand(id) => ClientAction::ConfiguredCommand(id.clone()),
-            Self::Key(_) => return None,
+            // Search runs its own rows: each goes to its place, opens its setting, or moves the list.
+            Self::Key(_) | Self::Search(_) => return None,
             Self::WorkspaceProjects
             | Self::WorkspaceCreation
             | Self::WorkspaceWorktrees

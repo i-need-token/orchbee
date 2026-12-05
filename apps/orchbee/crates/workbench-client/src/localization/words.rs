@@ -16,6 +16,14 @@ pub(crate) const fn words(en_us: &'static str, zh_cn: &'static str) -> Words {
 }
 
 impl Locale {
+    /// The shipped locale this one is not, whose names a search finds as well.
+    pub(crate) const fn other(self) -> Self {
+        match self {
+            Self::EnUs => Self::ZhCn,
+            Self::ZhCn => Self::EnUs,
+        }
+    }
+
     pub(crate) const fn words(self, words: Words) -> &'static str {
         match self {
             Self::EnUs => words.en_us,

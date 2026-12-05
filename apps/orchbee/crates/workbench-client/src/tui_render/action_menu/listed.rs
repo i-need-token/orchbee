@@ -1,21 +1,24 @@
 //! The global menu as Search's box: a fixed frame centered in the window, the query with its
-//! placeholder and count, a divider joined to the frame, the rows its owner lists under their
-//! headings, and the footer. A row names its Action with what the query matched in bold and
-//! underlined, then its category, and ends with its key, or with why it cannot run.
+//! placeholder and count, Search's filter strip, a divider joined to the frame, the rows its owner
+//! lists under their headings, and the footer. A row names its Action with what the query matched
+//! in bold and underlined, then its category, and ends with its key, or with why it cannot run;
+//! an Agent, a Workspace or a setting shows what its owner gives Search.
 
 use super::super::controls::{
-    CheckedState, ControlSurface, NavigationState, PointerPresentation, QueryField, RowContentBand,
-    RowFocusCue, RowTracks, paint_row_interaction, render_frame_divider, render_query_field,
+    Availability, CheckedState, ControlSurface, CurrentState, FocusState, InteractionState,
+    NavigationState, OperationState, PointerPresentation, QueryField, RowContentBand, RowFocusCue,
+    RowTracks, paint_row_interaction, render_frame_divider, render_query_field,
 };
 use super::{
     Keys, Level, Measured, Placed, Row, RowState, effective_binding, exit_label, interaction_spec,
     interaction_state, pointer_presentation, trailing, trailing_width,
 };
 use crate::action_menu::{
-    Listed, Listing, MenuAction, MenuControl, MenuRowNote, MenuView, action_name,
+    Listed, Listing, MenuAction, MenuControl, MenuRowNote, MenuView, SearchRow, SearchView,
+    action_name,
 };
 use crate::client_view::Bindings;
-use crate::localization::Locale;
+use crate::localization::{Locale, SearchFilter, SearchKind};
 use crate::search_match::MatchRange;
 use crate::terminal_text::{display_width, sanitize_terminal_text, truncate_display};
 use crate::tui_hit_map::{HitLayer, HitMapBuilder, InteractionTarget};
@@ -38,6 +41,15 @@ const BLANK_ROW_HEIGHT: u16 = 18;
 const NAME_MINIMUM: u16 = 4;
 /// The blank cells between a name and its description, and before what the row ends with.
 const GAP: u16 = 2;
+
+/// The filter the box lists under: Search's, or Actions for the global menu, which lists what
+/// Search's Actions filter does.
+fn filter(menu: &MenuView<'_>) -> SearchFilter {
+    menu.search
+        .map_or(SearchFilter::Only(SearchKind::Actions), |search| {
+            search.filter
+        })
+}
 
 /// The box at its fixed size: `min(96, width − 4)` by `min(26, height − 2)`, whatever it lists.
 pub(super) fn measure<'v>(
@@ -66,6 +78,7 @@ pub(super) fn measure<'v>(
         height,
         footer_rows: 1,
         search_rows: 2 + usize::from(height >= BLANK_ROW_HEIGHT),
+        strip: menu.search.is_some(),
         reason_rows: 0,
         reason: None,
         exit_label,
@@ -87,7 +100,7 @@ pub(super) fn position(measured: &Measured<'_>) -> String {
     format!("{place}/{}", runnable.len())
 }
 
-/// Paints the box inside its frame: the query, the divider and the listed rows.
+/// Paints the box inside its frame: the query, Search's strip, the divider and the listed rows.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn paint(
     frame: &mut Frame<'_>,
@@ -103,7 +116,13 @@ pub(super) fn paint(
     let inner = layout.inner;
     // Below the Mobile width a row keeps only its name.
     let narrow = frame.area().width < crate::tui_layout::COMPACT_MINIMUM_COLUMNS;
-    let query_y = layout.rows_y - 1 - u16::from(layout.divider);
+    // The rows that repeat the query show the text the filter matches, as it can be painted.
+    let query = sanitize_terminal_text(menu.query.unwrap_or_default());
+    let matched = menu
+        .search
+        .map_or(query.as_ref(), |search| search.matched(&query))
+        .trim();
+    let query_y = layout.rows_y - 1 - u16::from(layout.divider) - u16::from(layout.strip);
     paint_query(
         frame,
         Rect::new(inner.x, query_y, inner.width, 1),
@@ -112,6 +131,20 @@ pub(super) fn paint(
         locale,
         theme,
     );
+    if let Some(search) = menu.search.filter(|_| layout.strip) {
+        paint_strip(
+            frame,
+            Rect::new(inner.x, query_y + 1, inner.width, 1),
+            menu,
+            search,
+            listing,
+            level == Level::Active && !menu.transferring,
+            narrow,
+            locale,
+            theme,
+            hits,
+        );
+    }
     if layout.divider {
         render_frame_divider(
             frame,
@@ -136,7 +169,7 @@ pub(super) fn paint(
             // A heading only groups the rows after it, so it is quieter than they are.
             frame.render_widget(
                 Paragraph::new(truncate_display(
-                    locale.menu_heading(heading),
+                    &locale.menu_heading(heading, matched),
                     usize::from(inner.width),
                     theme.glyphs.ellipsis,
                 ))
@@ -169,6 +202,7 @@ pub(super) fn paint(
                 state,
             },
             measured.binding_labels[listed.action].as_deref(),
+            matched,
             narrow,
             locale,
             theme,
@@ -177,10 +211,14 @@ pub(super) fn paint(
         used += 1;
     }
     if listing.rows.is_empty() {
-        let query = sanitize_terminal_text(menu.query.unwrap_or_default());
+        let words = if matched.is_empty() {
+            locale.search_empty(filter(menu)).to_owned()
+        } else {
+            locale.search_no_match(filter(menu), matched)
+        };
         frame.render_widget(
             Paragraph::new(truncate_display(
-                &locale.menu_no_actions_match(&query),
+                &words,
                 usize::from(inner.width),
                 theme.glyphs.ellipsis,
             ))
@@ -223,7 +261,7 @@ fn paint_query(
             label: locale.menu_search_label(),
             query: menu.query.unwrap_or_default(),
             cursor: menu.query_cursor,
-            placeholder: Some(locale.menu_search_placeholder()),
+            placeholder: Some(locale.search_placeholder(filter(menu))),
         },
         theme,
     );
@@ -232,6 +270,219 @@ fn paint_query(
             Paragraph::new(count).style(theme.style(Role::TextMuted)),
             Rect::new(area.right() - count_width, area.y, count_width, 1),
         );
+    }
+}
+
+/// One label of Search's strip: its whole extent, its name, and the count after the name.
+struct StripLabel<'a> {
+    rect: Rect,
+    primary: Rect,
+    name: &'a str,
+    count: Option<(Rect, String)>,
+    current: bool,
+    /// The filter a press shows; none while the box takes no pointer input.
+    shows: Option<SearchFilter>,
+}
+
+/// Search's filter strip: each filter's name, and once something is typed how many results it
+/// holds, the shown one current. Where the whole strip does not fit, the shown filter's name sits
+/// between the controls that show the filter before and after it.
+#[allow(clippy::too_many_arguments)]
+fn paint_strip(
+    frame: &mut Frame<'_>,
+    area: Rect,
+    menu: &MenuView<'_>,
+    search: SearchView<'_>,
+    listing: &Listing,
+    live: bool,
+    narrow: bool,
+    locale: Locale,
+    theme: &Theme,
+    hits: &mut HitMapBuilder,
+) {
+    let cells = |text: &str| u16::try_from(display_width(text)).unwrap_or(u16::MAX);
+    let labels: Vec<(SearchFilter, &str, Option<String>)> = SearchFilter::STRIP
+        .iter()
+        .map(|filter| {
+            let count = match filter {
+                SearchFilter::Only(kind) => {
+                    listing.kind_count(*kind).map(|count| count.to_string())
+                }
+                SearchFilter::All => None,
+            };
+            (*filter, locale.search_filter(*filter), count)
+        })
+        .collect();
+    // A label is its name and count between blanks, all of it the target.
+    let width = |name: &str, count: Option<&String>| {
+        cells(name)
+            .saturating_add(count.map_or(0, |count| cells(count).saturating_add(1)))
+            .saturating_add(2)
+    };
+    let whole = labels.iter().fold(0u16, |sum, (_, name, count)| {
+        sum.saturating_add(width(name, count.as_ref()))
+    });
+    let mut painted = Vec::new();
+    if narrow || whole > area.width {
+        let name = locale.search_filter(search.filter);
+        let (previous, next) = (theme.glyphs.previous, theme.glyphs.next);
+        let named = cells(name).saturating_add(2);
+        if cells(previous)
+            .saturating_add(named)
+            .saturating_add(cells(next))
+            > area.width
+        {
+            return;
+        }
+        let back = Rect::new(area.x, area.y, cells(previous), 1);
+        let shown = Rect::new(back.right(), area.y, named, 1);
+        let forward = Rect::new(shown.right(), area.y, cells(next), 1);
+        painted.push(StripLabel {
+            rect: back,
+            primary: back,
+            name: previous,
+            count: None,
+            current: false,
+            shows: live.then(|| search.filter.cycled(false)),
+        });
+        painted.push(StripLabel {
+            rect: shown,
+            primary: Rect::new(shown.x + 1, area.y, cells(name), 1),
+            name,
+            count: None,
+            current: true,
+            shows: None,
+        });
+        painted.push(StripLabel {
+            rect: forward,
+            primary: forward,
+            name: next,
+            count: None,
+            current: false,
+            shows: live.then(|| search.filter.cycled(true)),
+        });
+    } else {
+        let mut x = area.x;
+        for (filter, name, count) in labels {
+            let rect = Rect::new(x, area.y, width(name, count.as_ref()), 1);
+            let primary = Rect::new(x + 1, area.y, cells(name), 1);
+            let count = count.map(|count| {
+                (
+                    Rect::new(primary.right() + 1, area.y, cells(&count), 1),
+                    count,
+                )
+            });
+            painted.push(StripLabel {
+                rect,
+                primary,
+                name,
+                count,
+                current: filter == search.filter,
+                shows: live.then_some(filter),
+            });
+            x = rect.right();
+        }
+    }
+    for label in painted {
+        paint_strip_label(frame, menu, label, theme, hits);
+    }
+}
+
+/// A strip label: the shown filter's name is current, primary, bold and underlined; another rests
+/// secondary and rises to primary under the pointer; a count stays muted.
+fn paint_strip_label(
+    frame: &mut Frame<'_>,
+    menu: &MenuView<'_>,
+    label: StripLabel<'_>,
+    theme: &Theme,
+    hits: &mut HitMapBuilder,
+) {
+    let spec = interaction_spec(true);
+    let target = label
+        .shows
+        .map(|filter| InteractionTarget::ActionMenuControl {
+            source: menu.source.clone(),
+            token: menu.token,
+            control: MenuControl::Filter(filter),
+        });
+    let pointer = target.as_ref().map_or(PointerPresentation::Rest, |target| {
+        pointer_presentation(hits.projected_pointer(
+            HitLayer::Overlay,
+            label.rect,
+            label.rect,
+            target,
+            spec,
+        ))
+    });
+    let pressed = matches!(pointer, PointerPresentation::Pressed);
+    let role = if label.current || pressed || matches!(pointer, PointerPresentation::Hovered) {
+        Role::TextPrimary
+    } else {
+        Role::TextSecondary
+    };
+    let buffer = frame.buffer_mut();
+    buffer.set_string(
+        label.primary.x,
+        label.primary.y,
+        label.name,
+        theme.style(role),
+    );
+    let mut bands = Vec::new();
+    if let Some((rect, count)) = &label.count {
+        buffer.set_string(rect.x, rect.y, count, theme.style(Role::TextMuted));
+        bands.push(RowContentBand::semantic(*rect, Role::TextMuted));
+    }
+    let state = InteractionState::new(
+        FocusState::Unfocused,
+        pointer,
+        NavigationState::None,
+        if label.current {
+            CurrentState::Current
+        } else {
+            CurrentState::NotCurrent
+        },
+        CheckedState::Unchecked,
+        Availability::Enabled,
+        OperationState::Idle,
+    );
+    if paint_row_interaction(
+        frame,
+        label.rect,
+        RowTracks::new(RowFocusCue::EnclosingFrame, label.primary).with_primary_role(role),
+        &bands,
+        ControlSurface::Overlay,
+        state,
+        theme,
+    )
+    .is_none()
+    {
+        return;
+    }
+    // Being current already makes the name bold; a press does too.
+    let mut marks = Modifier::empty();
+    if label.current {
+        marks |= Modifier::UNDERLINED;
+    }
+    if pressed {
+        marks |= Modifier::BOLD;
+    }
+    frame
+        .buffer_mut()
+        .set_style(label.primary, Style::new().add_modifier(marks));
+    if let Some(target) = target {
+        hits.record_interaction(HitLayer::Overlay, label.rect, label.rect, target, spec);
+    }
+}
+
+/// What a row Search adds says when it offers another place to look, with the text it repeats.
+fn fallback_name(row: &SearchRow, count: Option<usize>, matched: &str, locale: Locale) -> String {
+    let count = count.unwrap_or_default();
+    match row {
+        SearchRow::ShowAll(kind) => locale.search_show_all(*kind, count),
+        SearchRow::SearchEverything => locale.search_everything(matched, count),
+        SearchRow::FindInTerminal => locale.search_find_in_terminal(matched),
+        // An Agent, a Workspace and a setting are named by their owners.
+        SearchRow::Agent(_) | SearchRow::Workspace(_) | SearchRow::Setting(_) => String::new(),
     }
 }
 
@@ -249,12 +500,14 @@ fn render_row(
         state: row_state,
     }: Row,
     binding: Option<&str>,
+    matched: &str,
     narrow: bool,
     locale: Locale,
     theme: &Theme,
     hits: &mut HitMapBuilder,
 ) {
     let action = &menu.actions[action_index];
+    let entry = menu.search.and_then(|search| search.entry(action_index));
     let primary_role = action.declaration().tone.content_role(Role::TextPrimary);
     let marker_width = u16::try_from(display_width(theme.glyphs.navigation_marker).max(1))
         .unwrap_or(u16::MAX)
@@ -268,6 +521,15 @@ fn render_row(
     // the reason.
     let ending: Vec<(Cow<'_, str>, Role)> = if narrow {
         Vec::new()
+    } else if let Some(entry) = entry {
+        let end = if entry.disconnected {
+            Some(locale.search_not_connected())
+        } else {
+            entry.end.as_deref()
+        };
+        end.map(|end| (end.into(), Role::TextSecondary))
+            .into_iter()
+            .collect()
     } else if let Some(reason) = unavailable
         .filter(|_| !matches!(action, MenuAction::Key(_)))
         .and_then(|reason| locale.menu_unavailable(reason))
@@ -288,14 +550,19 @@ fn render_row(
 
     let label = menu.labels[action_index].as_deref();
     let scope = menu.tabs.map(|tabs| tabs.rows[action_index]);
-    let name = action_name(
-        locale,
-        menu.source,
-        action,
-        label,
-        scope,
-        theme.glyphs.middle_dot,
-    );
+    let name: Cow<'_, str> = match (entry, action) {
+        (Some(entry), _) => entry.name.as_str().into(),
+        (None, MenuAction::Search(row)) => fallback_name(row, listed.count, matched, locale).into(),
+        _ => action_name(
+            locale,
+            menu.source,
+            action,
+            label,
+            scope,
+            theme.glyphs.middle_dot,
+        )
+        .into(),
+    };
     // A submenu's mark follows its name, which gives way first.
     let disclosure = action.submenu().then_some(theme.glyphs.disclosure_closed);
     let disclosure_width = disclosure.map_or(0, |mark| display_width(mark) + 1);
@@ -320,32 +587,37 @@ fn render_row(
 
     let mut bands = Vec::new();
     if !narrow && listed.described {
-        let category = locale.words(action.declaration().action.category.words());
+        let detail = entry.map_or_else(
+            || locale.words(action.declaration().action.category.words()),
+            |entry| entry.detail.as_str(),
+        );
         // The other language's name, when the query found that one, says why the row is here.
         let (text, ranges) = match &listed.matched.alternate {
             Some(ranges) => {
-                let other = match locale {
-                    Locale::EnUs => Locale::ZhCn,
-                    Locale::ZhCn => Locale::EnUs,
+                let alternate: Cow<'_, str> = match entry {
+                    Some(entry) => entry.alternate.as_deref().unwrap_or_default().into(),
+                    None => action_name(
+                        locale.other(),
+                        menu.source,
+                        action,
+                        label,
+                        scope,
+                        theme.glyphs.middle_dot,
+                    )
+                    .into(),
                 };
-                let alternate = action_name(
-                    other,
-                    menu.source,
-                    action,
-                    label,
-                    scope,
-                    theme.glyphs.middle_dot,
-                );
-                (
-                    format!("{alternate} {} {category}", theme.glyphs.middle_dot),
-                    ranges.as_slice(),
-                )
+                let text = if detail.is_empty() {
+                    alternate.into_owned()
+                } else {
+                    format!("{alternate} {} {detail}", theme.glyphs.middle_dot)
+                };
+                (text, ranges.as_slice())
             }
-            None => (category.to_owned(), listed.matched.detail.as_slice()),
+            None => (detail.to_owned(), listed.matched.detail.as_slice()),
         };
         let x = primary.right().saturating_add(GAP);
         let room = name_end.saturating_sub(x);
-        if room >= NAME_MINIMUM {
+        if room >= NAME_MINIMUM && !text.is_empty() {
             let (spans, width) = highlighted(
                 &text,
                 ranges,

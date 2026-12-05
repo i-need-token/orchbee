@@ -268,6 +268,8 @@ pub(super) struct ParentMenu {
     pub(super) anchor: Option<MenuAnchor>,
     pub(super) selected: MenuAction,
     pub(super) query: Option<String>,
+    /// The filter a Search parent opens on again; none for any other menu.
+    pub(super) search: Option<crate::localization::SearchFilter>,
     /// The painted parent of a cascaded context submenu; a replaced page retains none.
     pub(super) retained: Option<RetainedMenu>,
 }

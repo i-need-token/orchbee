@@ -89,6 +89,16 @@ impl WorkbenchClientUi {
         ClientActionDisposition::DismissNavigator
     }
 
+    /// Opens the bar with `text` as its query, as Search's row that finds what matched nothing
+    /// does.
+    pub(super) fn find_text_in_terminal(&mut self, text: &str) -> ClientActionDisposition {
+        let disposition = self.find_in_terminal();
+        if self.find_bar_active() && !text.is_empty() {
+            self.edit_find(SearchEdit::Insert(text));
+        }
+        disposition
+    }
+
     /// Whether the bar can open on `key` as far as its terminal goes: the Client is ready, the
     /// pane is not closing and its frame has cells to read. The shortcut and the menu rows share
     /// this rule, so a disabled row means the shortcut refuses too.

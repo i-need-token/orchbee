@@ -406,6 +406,15 @@ pub trait TerminalInputPort {
         false
     }
 
+    /// Opens Search on `filter`; the default opens nothing.
+    fn open_search(
+        &mut self,
+        _filter: crate::localization::SearchFilter,
+        _pointer_released: bool,
+    ) -> bool {
+        false
+    }
+
     fn take_action_menu_action(&mut self, _pointer_released: bool) -> Option<InputAction> {
         None
     }

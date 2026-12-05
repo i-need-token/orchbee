@@ -3,7 +3,7 @@
 ## Interaction and scope
 
 `Ctrl+b ,`, the sidebar Settings row and the global action menu open Settings on supported native
-TUI hosts. Settings is a large dialog over the workspace that captures input while pane output continues. It
+TUI hosts, and [Search](native-action-menus.md#search) opens it on one setting's row, in focus. Settings is a large dialog over the workspace that captures input while pane output continues. It
 covers every common setting both Clients present in the
 [settings registry](../../../crates/local-runtime/README.md#user-settings), including launch profiles
 and new-terminal scrollback defaults, plus the TUI-only

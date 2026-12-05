@@ -12,9 +12,11 @@ use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
 
 mod labels;
 mod listing;
+mod search;
 mod tab_presentation;
 pub(crate) use labels::{action_name, machine_name};
 pub(crate) use listing::{Listed, Listing};
+pub(crate) use search::SearchView;
 pub(crate) use tab_presentation::{TabMenuPresentation, TabMenuScope};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -121,7 +123,8 @@ impl From<(u16, u16)> for MenuAnchor {
     }
 }
 
-pub use crate::client_actions::{KeyRow, MenuAction};
+pub(crate) use crate::client_actions::SearchEntry;
+pub use crate::client_actions::{KeyRow, MenuAction, SearchRow};
 
 pub(crate) use crate::localization::{MenuHeading, MenuRowNote, MenuUnavailable};
 
@@ -393,6 +396,8 @@ pub enum MenuControl {
     ParentRow(usize),
     /// A split row's `▸`: opens the row's submenu instead of running the row.
     OpenSubmenu(usize),
+    /// A filter in Search's strip, or the strip's arrow that shows the filter before or after.
+    Filter(crate::localization::SearchFilter),
     Close,
 }
 
@@ -474,6 +479,9 @@ pub(crate) enum MenuSelection {
     Next,
     First,
     Last,
+    /// A window's worth of rows up or down a listing, stopping at its ends.
+    PageUp,
+    PageDown,
 }
 
 pub(crate) struct TerminalCue {
@@ -512,6 +520,8 @@ pub(crate) struct MenuView<'a> {
     pub(crate) search_children: &'a [MenuSearchChild],
     /// The global menu's rows, which its owner lists rather than the renderer filters.
     pub(crate) listing: Option<&'a Listing>,
+    /// Search's filter and the rows it adds to the Actions.
+    pub(crate) search: Option<SearchView<'a>>,
     pub(crate) selected: usize,
     pub(crate) pending_selected_action: Option<&'a MenuAction>,
     pub(crate) first: usize,
@@ -791,17 +801,35 @@ struct Menu {
     candidate_hidden: bool,
 }
 
-/// How many Actions the global menu remembers having run, for its ties as well as its rows.
-const RECENT_MEMORY: usize = 16;
+/// How many choices the global menu and Search remember, for their ties as well as their rows.
+const RECENT_MEMORY: usize = 20;
 
 struct ListingState {
     locale: crate::localization::Locale,
-    /// The Actions run in this run, the latest first.
+    /// What was chosen in this run, the latest first.
     recent: Vec<MenuAction>,
     listing: Listing,
+    /// Search's filter and its rows besides the Actions; none for the global menu.
+    search: Option<search::SearchState>,
 }
 
 impl Menu {
+    /// Every column a row holds follows the rows: the first `kept` rows keep theirs, and the rows
+    /// after them start with nothing.
+    fn fit_rows(&mut self, kept: usize) {
+        let count = self.actions.len();
+        self.labels.truncate(kept);
+        self.labels.resize(count, None);
+        self.notes.truncate(kept);
+        self.notes.resize(count, None);
+        self.unavailable.truncate(kept);
+        self.unavailable.resize(count, None);
+        if let Some(tabs) = &mut self.tabs {
+            tabs.rows.truncate(kept);
+            tabs.rows.resize(count, TabMenuScope::Addressed);
+        }
+    }
+
     /// Lists the global menu's rows again for its query and what it knows now. A new query starts
     /// at the first row; anything else keeps the candidate on the row it was, where it still is.
     fn relist(&mut self, query_changed: bool) {
@@ -825,6 +853,7 @@ impl Menu {
                 children: &self.search_children,
                 locale: state.locale,
                 recent: &state.recent,
+                search: state.search.as_ref().map(search::SearchState::view),
             },
             self.query.as_ref().map_or("", LineEditor::text),
         );
@@ -836,7 +865,12 @@ impl Menu {
                 .find(|position| self.actions[self.result_actions[*position]] == action)
                 .filter(selectable)
         });
+        let preferred = state
+            .listing
+            .preferred
+            .filter(|position| *position < self.result_actions.len() && selectable(position));
         self.selected = kept
+            .or(preferred)
             .or_else(|| (0..self.result_actions.len()).find(selectable))
             .unwrap_or(0);
         if query_changed {
@@ -856,15 +890,35 @@ impl Menu {
         });
         if !self.follow_selection
             && hidden
-            && matches!(selection, MenuSelection::Previous | MenuSelection::Next)
+            && !matches!(selection, MenuSelection::First | MenuSelection::Last)
         {
             return Some(self.selected);
         }
+        // A page keeps one row of the window it leaves in view.
+        let page = self
+            .drawn
+            .map_or(1, |draw| draw.visible_rows.saturating_sub(1).max(1));
         match selection {
             MenuSelection::Previous => (0..self.selected).rev().find(selectable),
             MenuSelection::Next => (self.selected.saturating_add(1)..count).find(selectable),
             MenuSelection::First => (0..count).find(selectable),
             MenuSelection::Last => (0..count).rev().find(selectable),
+            MenuSelection::PageUp => {
+                let target = self.selected.saturating_sub(page);
+                (target..self.selected)
+                    .find(selectable)
+                    .or_else(|| (0..target).rev().find(selectable))
+            }
+            MenuSelection::PageDown => {
+                let target = self
+                    .selected
+                    .saturating_add(page)
+                    .min(count.saturating_sub(1));
+                (self.selected.saturating_add(1)..=target)
+                    .rev()
+                    .find(selectable)
+                    .or_else(|| (target.saturating_add(1)..count).find(selectable))
+            }
         }
     }
 }
@@ -926,6 +980,7 @@ impl RetainedMenu {
             query_cursor: 0,
             search_children: &[],
             listing: None,
+            search: None,
             selected: self.open_row,
             pending_selected_action: None,
             first: self.first,
@@ -1019,6 +1074,18 @@ impl ActionMenu {
             }
             return self.confirm_as(false);
         }
+        if let Some(forward) = [true, false].into_iter().find(|forward| {
+            let mods = if *forward {
+                Modifiers::NONE
+            } else {
+                Modifiers::NONE.with_shift()
+            };
+            Binding::new(KeyCode::Tab, mods).matches(event)
+        }) && let Some(filter) = self.search_filter()
+        {
+            self.set_search_filter(filter.cycled(forward));
+            return false;
+        }
         let searchable = self.menu.as_ref().is_some_and(|menu| menu.query.is_some());
         if searchable && let Some(key) = LineKey::for_key(event) {
             let changed = self
@@ -1101,6 +1168,8 @@ impl ActionMenu {
             KeyCode::Down | KeyCode::Char('j') => self.select(MenuSelection::Next),
             KeyCode::Home => self.select(MenuSelection::First),
             KeyCode::End => self.select(MenuSelection::Last),
+            KeyCode::PageUp => self.select(MenuSelection::PageUp),
+            KeyCode::PageDown => self.select(MenuSelection::PageDown),
             _ => {}
         }
         false
@@ -1251,6 +1320,7 @@ impl ActionMenu {
             locale,
             recent: self.recent.clone(),
             listing: Listing::default(),
+            search: None,
         });
         menu.token = token;
         menu.drawn = None;
@@ -1287,6 +1357,161 @@ impl ActionMenu {
         menu.visible_rows = 0;
         menu.relist(false);
         true
+    }
+
+    /// Makes the open global menu Search, under `filter`: its Actions, then the rows Search adds,
+    /// whose entries its owner supplies.
+    pub(crate) fn set_search(&mut self, filter: crate::localization::SearchFilter) {
+        if self.confirmed.is_some()
+            || self
+                .menu
+                .as_ref()
+                .and_then(|menu| menu.listing.as_ref())
+                .is_none_or(|state| state.search.is_some())
+        {
+            return;
+        }
+        let Some(token) = self.allocate() else {
+            self.cancel();
+            return;
+        };
+        let Some(menu) = &mut self.menu else {
+            return;
+        };
+        let base = menu.actions.len();
+        let search = search::SearchState::new(filter, base);
+        menu.actions.extend(search.rows());
+        menu.fit_rows(base);
+        if let Some(state) = &mut menu.listing {
+            state.search = Some(search);
+        }
+        menu.token = token;
+        menu.drawn = None;
+        menu.visible_rows = 0;
+        menu.follow_selection = true;
+        menu.relist(true);
+    }
+
+    /// Search's filter; none while no Search is open.
+    pub(crate) fn search_filter(&self) -> Option<crate::localization::SearchFilter> {
+        let state = self.menu.as_ref()?.listing.as_ref()?;
+        state.search.as_ref().map(|search| search.filter)
+    }
+
+    /// The filter a Search that comes back opens on: the one its `>` left, which its query then
+    /// chooses Actions from again.
+    pub(crate) fn search_origin(&self) -> Option<crate::localization::SearchFilter> {
+        let search = self.menu.as_ref()?.listing.as_ref()?.search.as_ref()?;
+        Some(search.prefix_from.unwrap_or(search.filter))
+    }
+
+    /// The query as Search's filter matches it, without the `>` that chose Actions.
+    pub(crate) fn matched_query(&self) -> Option<&str> {
+        let menu = self.menu.as_ref()?;
+        let text = menu.query.as_ref()?.text();
+        Some(
+            match menu
+                .listing
+                .as_ref()
+                .and_then(|state| state.search.as_ref())
+            {
+                Some(search) => search::matched_text(search.filter, text),
+                None => text,
+            },
+        )
+    }
+
+    /// What Search lists of the Agents, the Workspaces and the settings now. Like a machine list's
+    /// newer reading, entries that leave every row in its place keep the lineage and the draw
+    /// still on screen; entries that move a row start a new one.
+    pub(crate) fn set_search_entries(&mut self, mut entries: Vec<SearchEntry>) {
+        entries.truncate(search::MAXIMUM_ENTRIES);
+        let Some(search) = self
+            .menu
+            .as_ref()
+            .and_then(|menu| menu.listing.as_ref())
+            .and_then(|state| state.search.as_ref())
+        else {
+            return;
+        };
+        if self.confirmed.is_some() || search.entries == entries {
+            return;
+        }
+        let Some(token) = self.allocate() else {
+            self.cancel();
+            return;
+        };
+        let Some(menu) = &mut self.menu else {
+            return;
+        };
+        let Some(search) = menu
+            .listing
+            .as_mut()
+            .and_then(|state| state.search.as_mut())
+        else {
+            return;
+        };
+        let moved = search.entries.len() != entries.len()
+            || search
+                .entries
+                .iter()
+                .zip(&entries)
+                .any(|(was, now)| was.row != now.row);
+        search.entries = entries;
+        if moved {
+            let base = search.base;
+            let rows: Vec<MenuAction> = search.rows().collect();
+            menu.actions.truncate(base);
+            menu.actions.extend(rows);
+            menu.fit_rows(base);
+        }
+        let rows = menu.result_actions.clone();
+        menu.relist(false);
+        if moved || menu.result_actions != rows {
+            menu.token = token;
+            menu.drawn = None;
+            menu.refreshed_draw = None;
+            menu.visible_rows = 0;
+            return;
+        }
+        menu.token = MenuToken {
+            lineage: menu.token.lineage,
+            ..token
+        };
+        if let Some(draw) = menu.drawn.take() {
+            menu.refreshed_draw = Some(draw);
+        }
+        menu.visible_rows = 0;
+    }
+
+    /// Shows Search's `filter`, keeping the text without a `>` that chose Actions, from its first
+    /// row or the one it prefers.
+    pub(crate) fn set_search_filter(&mut self, filter: crate::localization::SearchFilter) {
+        if self.confirmed.is_some() || self.search_filter().is_none_or(|shown| shown == filter) {
+            return;
+        }
+        let Some(menu) = &mut self.menu else {
+            return;
+        };
+        if let Some(search) = menu
+            .listing
+            .as_mut()
+            .and_then(|state| state.search.as_mut())
+        {
+            search.filter = filter;
+            search.prefix_from = None;
+        }
+        if let Some(query) = &mut menu.query
+            && let Some(text) = query.text().strip_prefix(search::PREFIX)
+        {
+            let mut next = LineEditor::new(
+                String::new(),
+                LengthLimit::Bytes(MAXIMUM_ACTION_MENU_QUERY_BYTES),
+            );
+            let _ = next.insert(text);
+            *query = next;
+        }
+        self.query_changed();
     }
 
     pub(crate) fn candidate_hidden(&self) -> bool {
@@ -1547,6 +1772,11 @@ impl ActionMenu {
             query_cursor: menu.query.as_ref().map_or(0, LineEditor::cursor),
             search_children: &menu.search_children,
             listing: menu.listing.as_ref().map(|state| &state.listing),
+            search: menu
+                .listing
+                .as_ref()
+                .and_then(|state| state.search.as_ref())
+                .map(search::SearchState::view),
             selected: menu.selected,
             pending_selected_action: menu.pending_selected_action.as_ref(),
             first: menu.first,
@@ -1686,18 +1916,24 @@ impl ActionMenu {
         if menu.candidate_hidden {
             // The first key reveals a candidate at the end it names, without moving past it.
             let selected = match selection {
-                MenuSelection::Previous | MenuSelection::Last => menu.result_actions.len() - 1,
-                MenuSelection::Next | MenuSelection::First => 0,
+                MenuSelection::Previous | MenuSelection::Last | MenuSelection::PageUp => {
+                    menu.result_actions.len() - 1
+                }
+                MenuSelection::Next | MenuSelection::First | MenuSelection::PageDown => 0,
             };
             menu.follow_selection = false;
             self.select_row(selected);
             return;
         }
+        let page = menu.visible_rows.saturating_sub(1).max(1);
+        let last = menu.result_actions.len() - 1;
         let selected = match selection {
             MenuSelection::Previous => menu.selected.saturating_sub(1),
-            MenuSelection::Next => (menu.selected + 1).min(menu.result_actions.len() - 1),
+            MenuSelection::Next => (menu.selected + 1).min(last),
             MenuSelection::First => 0,
-            MenuSelection::Last => menu.result_actions.len() - 1,
+            MenuSelection::Last => last,
+            MenuSelection::PageUp => menu.selected.saturating_sub(page),
+            MenuSelection::PageDown => menu.selected.saturating_add(page).min(last),
         };
         self.select_row(selected);
     }
@@ -1797,6 +2033,25 @@ impl ActionMenu {
         let Some(menu) = &mut self.menu else {
             return;
         };
+        // A leading `>` chooses Actions from any other filter; deleting it shows that filter again.
+        let prefixed = menu
+            .query
+            .as_ref()
+            .is_some_and(|query| query.text().starts_with(search::PREFIX));
+        if let Some(search) = menu
+            .listing
+            .as_mut()
+            .and_then(|state| state.search.as_mut())
+        {
+            let actions =
+                crate::localization::SearchFilter::Only(crate::localization::SearchKind::Actions);
+            if prefixed && search.filter != actions {
+                search.prefix_from = Some(search.filter);
+                search.filter = actions;
+            } else if !prefixed && let Some(previous) = search.prefix_from.take() {
+                search.filter = previous;
+            }
+        }
         menu.token = token;
         menu.selected = 0;
         menu.pending_selected_action = None;
@@ -1889,9 +2144,26 @@ impl ActionMenu {
         {
             return false;
         }
-        self.confirmed = Some(menu.actions[action_index].clone());
+        let action = menu.actions[action_index].clone();
+        if self.shows_filter(&action) {
+            return false;
+        }
+        self.confirmed = Some(action);
         self.confirmed_by_pointer = false;
         self.confirmed_opening = opening;
+        true
+    }
+
+    /// A row that shows another of Search's filters shows it, keeping the text, rather than being
+    /// chosen. Reports whether the row was one.
+    fn shows_filter(&mut self, action: &MenuAction) -> bool {
+        use crate::localization::SearchFilter;
+        let filter = match action {
+            MenuAction::Search(SearchRow::ShowAll(kind)) => SearchFilter::Only(*kind),
+            MenuAction::Search(SearchRow::SearchEverything) => SearchFilter::All,
+            _ => return false,
+        };
+        self.set_search_filter(filter);
         true
     }
 
@@ -1967,12 +2239,18 @@ impl ActionMenu {
     }
 
     fn activate_row(&mut self, row: usize, opening: bool) -> bool {
+        let Some(action) = self.row_action(row).cloned() else {
+            return false;
+        };
+        if self.shows_filter(&action) {
+            return false;
+        }
         let Some(menu) = &mut self.menu else {
             return false;
         };
         menu.selected = row;
         menu.candidate_hidden = false;
-        self.confirmed = Some(menu.actions[menu.result_actions[row]].clone());
+        self.confirmed = Some(action);
         self.confirmed_by_pointer = true;
         self.confirmed_opening = opening;
         true
@@ -2017,10 +2295,12 @@ impl ActionMenu {
 
     pub(crate) fn take(&mut self) -> Option<MenuAction> {
         let action = self.confirmed.take()?;
+        // A row that only offers another place to look is no place the person went.
         if self
             .menu
             .as_ref()
             .is_some_and(|menu| menu.listing.is_some())
+            && !matches!(action, MenuAction::Search(SearchRow::FindInTerminal))
         {
             self.recent.retain(|recent| *recent != action);
             self.recent.insert(0, action.clone());

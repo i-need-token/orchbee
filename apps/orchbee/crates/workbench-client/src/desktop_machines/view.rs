@@ -204,8 +204,8 @@ fn placement(locale: Locale, facts: &Facts) -> Value {
         "here": orchbee_workbench_protocol::WorkbenchPlacement::LOCAL,
         "labels": {
             "title": MenuAction::ChangeMachine.title(locale),
-            "newTerminals": locale.menu_heading(MenuHeading::NewTerminalsOpenOn),
-            "runsOn": locale.menu_heading(MenuHeading::RunsOn),
+            "newTerminals": locale.menu_heading(MenuHeading::NewTerminalsOpenOn, ""),
+            "runsOn": locale.menu_heading(MenuHeading::RunsOn, ""),
             "cpu": locale.machine_change_column(MachineColumn::Cpu),
             "memory": locale.machine_change_column(MachineColumn::Memory),
             "disk": locale.machine_change_column(MachineColumn::Disk),

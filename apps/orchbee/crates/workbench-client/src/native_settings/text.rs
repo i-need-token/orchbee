@@ -4,7 +4,7 @@ use crate::localization::{
     SettingsChoice, SettingsDetail, SettingsDetailKind, SettingsFieldRequirement, SettingsFileFact,
     SettingsProfileLabel, SettingsValue,
 };
-use orchbee_workbench_protocol::{UserLaunchCommand, UserLaunchField};
+use orchbee_workbench_protocol::{UserLaunchCommand, UserLaunchField, UserSettingsValues};
 
 impl From<Choice> for SettingsChoice {
     fn from(choice: Choice) -> Self {
@@ -113,51 +113,69 @@ impl<'a> From<PageView<'a>> for SettingsDetail<'a> {
     }
 }
 
+/// What a category's row is set to, from the values alone, where `text` is the value of a row that
+/// edits a text key the values do not carry; none for a row of a child page, which its page
+/// decides.
+pub(super) fn setting_value<'a>(
+    values: &'a UserSettingsValues,
+    row: Row,
+    text: Option<&'a str>,
+) -> Option<SettingsValue<'a>> {
+    if let Some(flag) = row.flag() {
+        return Some(SettingsValue::Toggle((flag.read)(values)));
+    }
+    Some(match row {
+        Row::Language => SettingsValue::Choice(SettingsChoice::Locale(values.locale)),
+        Row::Theme => {
+            SettingsValue::Choice(SettingsChoice::ApplicationTheme(values.application_theme))
+        }
+        Row::LightTheme | Row::DarkTheme => match Choice::from_values(row, values) {
+            Some(choice) => SettingsValue::Choice(choice.into()),
+            None => SettingsValue::Empty,
+        },
+        Row::ThemeOption(theme) => SettingsValue::Choice(Choice::ColorTheme(theme).into()),
+        Row::TerminalTheme => {
+            SettingsValue::Choice(SettingsChoice::TerminalTheme(values.terminal_display_theme))
+        }
+        Row::Foreground => SettingsValue::Text(&values.custom_foreground),
+        Row::Background => SettingsValue::Text(&values.custom_background),
+        Row::QuotaResumePrompt => SettingsValue::Text(&values.quota_resume_prompt),
+        Row::Reminders => SettingsValue::Choice(SettingsChoice::AgentReminders(
+            values.agent_notification_mode,
+        )),
+        Row::CompletionReminders => SettingsValue::Choice(SettingsChoice::CompletionReminders(
+            values.completion_reminder_mode,
+        )),
+        Row::CompletionThreshold => {
+            SettingsValue::Seconds(u64::from(values.completion_reminder_minimum_seconds))
+        }
+        Row::Scrollback => {
+            SettingsValue::ScrollbackMegabytes(super::scrollback_megabytes(values.scrollback_bytes))
+        }
+        Row::PrefixKey => text.map_or(SettingsValue::Default, SettingsValue::Text),
+        Row::LaunchProfiles => match values
+            .launch_profiles
+            .profiles
+            .iter()
+            .find(|profile| profile.id == values.launch_profiles.default_profile_id)
+        {
+            Some(profile) => SettingsValue::ProfileName(profile.into()),
+            None => SettingsValue::Empty,
+        },
+        Row::Version => SettingsValue::Text(crate::local_client::CLIENT_VERSION),
+        _ => return None,
+    })
+}
+
 impl<'a> From<(PageView<'a>, Row)> for SettingsValue<'a> {
     fn from((page, row): (PageView<'a>, Row)) -> Self {
         let values = page.values();
+        if let Some(value) = setting_value(values, row, page.text_value(row)) {
+            return value;
+        }
         let profiles = &values.launch_profiles.profiles;
         let profile = &profiles[page.profile().min(profiles.len() - 1)];
-        if let Some(flag) = row.flag() {
-            return Self::Toggle((flag.read)(values));
-        }
         match row {
-            Row::Language => Self::Choice(SettingsChoice::Locale(values.locale)),
-            Row::Theme => Self::Choice(SettingsChoice::ApplicationTheme(values.application_theme)),
-            Row::LightTheme | Row::DarkTheme => match Choice::from_values(row, values) {
-                Some(choice) => Self::Choice(choice.into()),
-                None => Self::Empty,
-            },
-            Row::ThemeOption(theme) => Self::Choice(Choice::ColorTheme(theme).into()),
-            Row::TerminalTheme => {
-                Self::Choice(SettingsChoice::TerminalTheme(values.terminal_display_theme))
-            }
-            Row::Foreground => Self::Text(&values.custom_foreground),
-            Row::Background => Self::Text(&values.custom_background),
-            Row::QuotaResumePrompt => Self::Text(&values.quota_resume_prompt),
-            Row::Reminders => Self::Choice(SettingsChoice::AgentReminders(
-                values.agent_notification_mode,
-            )),
-            Row::CompletionReminders => Self::Choice(SettingsChoice::CompletionReminders(
-                values.completion_reminder_mode,
-            )),
-            Row::CompletionThreshold => {
-                Self::Seconds(u64::from(values.completion_reminder_minimum_seconds))
-            }
-            Row::Scrollback => {
-                Self::ScrollbackMegabytes(super::scrollback_megabytes(values.scrollback_bytes))
-            }
-            Row::PrefixKey => match page.text_value(row) {
-                Some(text) => Self::Text(text),
-                None => Self::Default,
-            },
-            Row::LaunchProfiles => match profiles
-                .iter()
-                .find(|p| p.id == values.launch_profiles.default_profile_id)
-            {
-                Some(profile) => Self::ProfileName(profile.into()),
-                None => Self::Empty,
-            },
             Row::Profile | Row::ProfileName => Self::ProfileName(profile.into()),
             Row::CommandType => match &profile.command {
                 UserLaunchCommand::SystemShell { .. } => Self::SystemShell,
@@ -196,7 +214,6 @@ impl<'a> From<(PageView<'a>, Row)> for SettingsValue<'a> {
             Row::SetDefault if profile.id == values.launch_profiles.default_profile_id => {
                 Self::Default
             }
-            Row::Version => Self::Text(crate::local_client::CLIENT_VERSION),
             _ => Self::Empty,
         }
     }

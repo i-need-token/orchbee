@@ -615,6 +615,8 @@ impl Picker {
     pub(crate) fn scroll_sidebar_to(&mut self, window: SidebarWindow, top: usize) -> bool {
         self.available && self.spaces.visible() && !self.open && self.spaces.scroll_to(window, top)
     }
+    /// Only tests still open the Workspaces list; Search lists the Workspaces.
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn show_workspaces(&mut self) {
         self.cancel_sidebar_scroll();
         self.workspace_query.clear();

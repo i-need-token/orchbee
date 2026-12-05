@@ -239,6 +239,9 @@ pub struct GlyphSet {
     /// one. The ASCII forms appear only inside that bracketed toggle, never in a marker track.
     pub(crate) sidebar_hide: &'static str,
     pub(crate) sidebar_show: &'static str,
+    /// The controls beside a narrow strip's current item that show the item before and after it.
+    pub(crate) previous: &'static str,
+    pub(crate) next: &'static str,
     /// Upper and lower half blocks that show half a fill on a touch-spaced list's blank lines;
     /// a host without them keeps every fill to its text lines.
     pub(crate) half_blocks: Option<(&'static str, &'static str)>,
@@ -272,6 +275,8 @@ impl GlyphSet {
         tree_guide_current: "┃",
         sidebar_hide: "«",
         sidebar_show: "»",
+        previous: "‹",
+        next: "›",
         half_blocks: Some(("▀", "▄")),
         working_frames: &["⬢"],
     };
@@ -302,6 +307,8 @@ impl GlyphSet {
         tree_guide_current: "#",
         sidebar_hide: "<",
         sidebar_show: ">",
+        previous: "<",
+        next: ">",
         half_blocks: None,
         working_frames: &["-", "\\", "|", "/"],
     };
