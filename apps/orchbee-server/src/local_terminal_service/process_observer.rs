@@ -202,16 +202,24 @@ impl LocalTerminalService {
     #[cfg(all(test, windows))]
     pub(super) fn process_observer_turn_for_test(&self, schedule: &mut Schedule) {
         schedule.sampled.clear();
-        self.process_observer_next_turn_for_test(schedule);
-    }
-    /// One turn right after the last.
-    #[cfg(all(test, windows))]
-    pub(super) fn process_observer_next_turn_for_test(&self, schedule: &mut Schedule) {
         turn(
             self,
             &self.process_observer.wake,
             schedule,
             &ScreenDetector::bundled().unwrap(),
+            Instant::now,
+        );
+    }
+    /// One turn at `now`, on a clock that stands still while it runs, so the time the turn and
+    /// the test take neither ends its budget nor makes a terminal due.
+    #[cfg(all(test, windows))]
+    pub(super) fn process_observer_turn_at_for_test(&self, schedule: &mut Schedule, now: Instant) {
+        turn(
+            self,
+            &self.process_observer.wake,
+            schedule,
+            &ScreenDetector::bundled().unwrap(),
+            || now,
         );
     }
     #[cfg(all(test, windows))]
@@ -296,13 +304,16 @@ fn select_turn(
         .map(|n| (start + n) % targets.len())
         .collect()
 }
+/// One turn, reading the time from `clock`: the budget, which terminals are due, and when each was
+/// sampled.
 fn turn(
     service: &LocalTerminalService,
     wake: &Wake,
     schedule: &mut Schedule,
     detector: &ScreenDetector,
+    clock: impl Fn() -> Instant,
 ) -> Duration {
-    let deadline = Instant::now() + TURN_BUDGET;
+    let deadline = clock() + TURN_BUDGET;
     let pending = match wake.pending.lock() {
         Ok(mut p) => p.take(),
         Err(_) => return DISCOVERY_INTERVAL,
@@ -356,7 +367,7 @@ fn turn(
         INTERVAL
     };
     let watched = service.watched_agent_confirmations();
-    let now = Instant::now();
+    let now = clock();
     let due = |target: &ProcessObservationTarget| {
         service.shown_terminals.contains(target.target)
             || watched.contains(&target.target)
@@ -388,7 +399,7 @@ fn turn(
     {
         // A queued read waits at most one sample; the cursors resume here next turn.
         if wake.stop.load(Ordering::Acquire)
-            || (Instant::now() >= deadline && (!is_agent || observed_agent))
+            || (clock() >= deadline && (!is_agent || observed_agent))
             || wake.reads_waiting()
         {
             break;
@@ -400,7 +411,7 @@ fn turn(
             schedule.discovery = Some(target.key());
         }
         let key = target.key();
-        schedule.sampled.insert(key.clone(), Instant::now());
+        schedule.sampled.insert(key.clone(), clock());
         let mut needs = ScreenNeeds {
             agent: is_agent,
             styles: schedule.styled.contains(&key),
@@ -456,7 +467,7 @@ fn run(service: Weak<LocalTerminalService>, wake: Arc<Wake>, mut detector: Scree
             agent_resume::serve(service, &wake);
             explanation::serve(service, &wake, &detector);
             service.sample_configuration(&mut configuration, Instant::now());
-            interval = turn(service, &wake, &mut schedule, &detector);
+            interval = turn(service, &wake, &mut schedule, &detector, Instant::now);
         }
         drop(service);
         match wake.wait.lock() {

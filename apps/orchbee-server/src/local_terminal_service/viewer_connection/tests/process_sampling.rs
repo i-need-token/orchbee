@@ -75,12 +75,13 @@ fn a_terminal_some_client_shows_is_due_every_turn_and_any_other_waits_after_its_
     fn next_turn(
         fixture: &Fixture,
         schedule: &mut crate::local_terminal_service::process_observer::Schedule,
+        now: std::time::Instant,
     ) -> BTreeSet<usize> {
         fixture.barrier().unwrap();
         fixture.effects.lock().unwrap().clear();
         fixture
             .service
-            .process_observer_next_turn_for_test(schedule);
+            .process_observer_turn_at_for_test(schedule, now);
         let effects = fixture.barrier().unwrap();
         effects
             .iter()
@@ -105,15 +106,20 @@ fn a_terminal_some_client_shows_is_due_every_turn_and_any_other_waits_after_its_
         TerminalViewerOutcome::Attached { .. }
     ));
     let mut schedule = Default::default();
+    // The turns all read one instant, however long the test takes; the last reads a second later.
+    let now = std::time::Instant::now();
     // Eight terminals a turn: the next takes the two never sampled, and the shown one again.
-    let first = next_turn(&fixture, &mut schedule);
+    let first = next_turn(&fixture, &mut schedule, now);
     assert_eq!(first.len(), 8);
     let mut due: BTreeSet<_> = (0..10).filter(|target| !first.contains(target)).collect();
     due.insert(3);
-    assert_eq!(next_turn(&fixture, &mut schedule), due);
-    assert_eq!(next_turn(&fixture, &mut schedule), BTreeSet::from([3]));
+    assert_eq!(next_turn(&fixture, &mut schedule, now), due);
+    assert_eq!(next_turn(&fixture, &mut schedule, now), BTreeSet::from([3]));
     drop(connection);
-    assert!(next_turn(&fixture, &mut schedule).is_empty());
+    assert!(next_turn(&fixture, &mut schedule, now).is_empty());
+    // A second after their samples every terminal is due again, eight a turn.
+    let later = now + std::time::Duration::from_secs(1);
+    assert_eq!(next_turn(&fixture, &mut schedule, later).len(), 8);
 }
 #[test]
 fn periodic_turns_observe_lifecycle_and_content_before_process_refusal_and_release_before_next_attach()
