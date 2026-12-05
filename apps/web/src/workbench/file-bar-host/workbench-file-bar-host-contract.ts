@@ -95,6 +95,7 @@ export interface WorkbenchFileBarHostOptions {
 		| 'projectWorkspaceState'
 		| 'reportActionOutcome'
 		| 'returnToTerminal'
+		| 'searchFilesFromGoToFile'
 		| 'shortcutScopeReference'
 		| 'sidebarPresentation'
 		| 'supplyFocusRegion'

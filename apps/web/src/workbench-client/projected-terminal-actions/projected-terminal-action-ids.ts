@@ -2,6 +2,7 @@ import type { ActionInputValidation } from '@orchbee/actions';
 import {
 	TERMINAL_ACTION_IDS,
 	type WorkbenchTerminalActionCatalog,
+	type WorkbenchTerminalFindInput,
 	type WorkbenchTerminalLinkActionInput,
 	type WorkbenchTerminalPathsInput,
 } from '../../workbench';
@@ -95,6 +96,20 @@ export const projectedTerminalLinkActionInput: ActionInputValidation<ProjectedTe
 			}
 		},
 	};
+
+/** Nothing, or a nonempty text of at most 16,384 characters for the find to look for. */
+export const projectedTerminalFindActionInput: ActionInputValidation<
+	WorkbenchTerminalFindInput | undefined
+> = {
+	name: 'terminal-find-query',
+	parse(input) {
+		if (input === undefined) return { data: undefined, success: true };
+		const query = isRecord(input) ? boundedString(input['query']) : null;
+		return query === null
+			? { code: 'invalid-terminal-find-query', success: false }
+			: { data: { query }, success: true };
+	},
+};
 
 /** At least one path, each a nonempty string of at most 16,384 characters, for a POSIX or Windows shell. */
 export const projectedTerminalPathsActionInput: ActionInputValidation<WorkbenchTerminalPathsInput> =

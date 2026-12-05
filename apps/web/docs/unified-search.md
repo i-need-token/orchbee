@@ -14,8 +14,9 @@ files, deterministic ranking, nested Action input, retry, failure isolation, acc
 and stale-completion rejection. No active Terminal-instance provider is composed, and a window that
 opens no files offers no `Files` filter.
 
-Go to File's Quick Open in `src/file-search/` remains a [quick input session](#quick-input-sessions)
-of its own, whose file search Search's Files share. Persistent query or action history, user-defined keybindings, action chaining, opaque
+Where Search offers `Files`, Go to File opens Search there; elsewhere Go to File's Quick Open in
+`src/file-search/` remains a [quick input session](#quick-input-sessions) of its own, whose file
+search Search's Files share. Persistent query or action history, user-defined keybindings, action chaining, opaque
 ranking, telemetry containing query or result data, and Workbench-owned Agent or Terminal runtime
 state are excluded.
 
@@ -81,10 +82,11 @@ Raw exceptions never enter product presentation.
 ## Interaction
 
 The sidebar Search row and the All-search binding, `Mod+Shift+K`, open Search at `All`;
-`Mod+Shift+P` opens it at `Actions`. Each opening starts afresh, with no text, at its entry filter
-and the first row, and closing keeps nothing. Search answers those entry keys itself while it is
-open, because its dialog keeps every key it does not bind: the key of the filter it shows closes
-it, and another's turns to that filter and keeps the text. A `>` typed first outside `Actions` turns
+`Mod+Shift+P` opens it at `Actions`, and Go to File, by its keys or as an Action, at `Files`. Each
+opening starts afresh, with no text, at its entry filter and the first row, and closing keeps
+nothing. Search answers those entry keys itself while it is open, Go to File's included wherever
+it was opened from, because its dialog keeps every key it does not bind: the key of the filter it
+shows closes it, and another's turns to that filter and keeps the text. A `>` typed first outside `Actions` turns
 to `Actions` and takes no part in matching; deleting it returns to the filter it left, and choosing
 a filter drops it.
 
@@ -116,7 +118,9 @@ to that kind's filter. A filter lists every match. A result that cannot run is l
 text matches it, after those that can, in grey with its reason in place of keys; choosing it runs
 nothing, and no count includes it. Where nothing matches, one line says so; a filter also offers to
 search everything for the text, with how many results `All` holds, which turns to `All` and keeps
-the text. A kind whose provider still searches says so in its place, under its label in `All` and
+the text. Where nothing matches in `All` and no kind still searches, it offers to find the text in
+the terminal in focus, whose find opens with it, and, where Search finds files, in the Workspace's
+files, which the Search view searches for it. A kind whose provider still searches says so in its place, under its label in `All` and
 in place of the line that nothing matched in its filter, and the progress line runs under the field;
 one that failed says so there, with a Retry row. Until its results come, a filter's count shows `…`,
 and one that failed shows none.
@@ -180,7 +184,8 @@ searching, and searches as soon as the machine connects.
 
 The dialog keeps DOM focus in its combobox, which names the highlighted row through
 `aria-activedescendant`. Closing occurs before a selected Action begins; it does not cancel or
-assume ownership of that Action's asynchronous lifecycle.
+assume ownership of that Action's asynchronous lifecycle. The keys go back to where they were before
+Search opened unless what it ran took them, as an opened file, a terminal's find, or a dialog does.
 
 ## Transitions
 

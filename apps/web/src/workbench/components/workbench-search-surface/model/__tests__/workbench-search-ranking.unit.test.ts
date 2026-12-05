@@ -60,6 +60,8 @@ function shown(entries: readonly WorkbenchSearchEntry[]): readonly string[] {
 				return `search all ${String(entry.count)}`;
 			case 'no-match':
 				return `no match in ${entry.in}`;
+			case 'find':
+				return `find in ${entry.place}`;
 			case 'status':
 				return entry.status.kind === 'offline'
 					? `offline ${entry.status.machine}`
@@ -84,6 +86,7 @@ function list(
 	return listWorkbenchSearch({
 		filesLimited: false,
 		filter: 'all',
+		finds: [],
 		offered: WORKBENCH_SEARCH_FILTERS,
 		query: '',
 		recent: [],
@@ -192,7 +195,7 @@ describe('Workbench search ranking', () => {
 		expect(listing.preferredId).toBe('second');
 	});
 
-	it('says a filter found nothing and offers every kind, or that its results are still coming', () => {
+	it('says a filter found nothing and offers every kind or other places, or that results are coming', () => {
 		const results = [
 			result('action', 'Close Tab'),
 			result('setting', 'Font', { kind: 'settings' }),
@@ -212,6 +215,16 @@ describe('Workbench search ranking', () => {
 			),
 		).toEqual(['loading settings']);
 		expect(shown(list(results, { query: 'zzz' }).entries)).toEqual(['no match in all']);
+		expect(shown(list(results, { finds: ['terminal', 'files'], query: 'zzz' }).entries)).toEqual([
+			'no match in all',
+			'find in terminal',
+			'find in files',
+		]);
+		expect(
+			shown(
+				list(results, { finds: ['terminal'], query: 'zzz', statuses: searching('files') }).entries,
+			),
+		).toEqual(['# files', 'loading files']);
 		expect(shown(list(results, { query: 'close', statuses: searching('files') }).entries)).toEqual([
 			'# top',
 			'action',

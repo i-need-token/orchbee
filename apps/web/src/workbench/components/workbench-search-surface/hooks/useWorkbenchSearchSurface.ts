@@ -12,12 +12,14 @@ import type { WorkbenchSearchSetting } from '../../../types/workbench-search-set
 import type { SearchBoxField } from '../components/search-box/SearchBox';
 import type { SearchFooterHint } from '../components/search-footer/SearchFooter';
 import { movedQuickPickItem, type WorkbenchQuickPickMove } from '../model/movedQuickPickItem';
+import { prepareWorkbenchSearchTerminalFind } from '../model/project-workbench-search-catalog';
 import { projectWorkbenchSearchSettings } from '../model/projectWorkbenchSearchSettings';
 import type { WorkbenchQuickPickListPort } from '../model/workbench-quick-pick-list-port';
 import type { WorkbenchQuickPickRow } from '../model/workbench-quick-pick-row';
 import { WorkbenchQuickPickViewport } from '../model/WorkbenchQuickPickViewport';
 import {
 	listWorkbenchSearch,
+	type WorkbenchSearchFindPlace,
 	type WorkbenchSearchKindStatus,
 } from '../model/workbench-search-ranking';
 import type {
@@ -50,6 +52,11 @@ interface UseWorkbenchSearchSurfaceOptions {
 	readonly entryFilterOf: (event: KeyboardShortcutEvent) => WorkbenchSearchFilter | null;
 	/** The filters the window offers, in order; one filter shows no filter strip. */
 	readonly filters: readonly WorkbenchSearchFilter[];
+	/**
+	 * Shows the File Bar's Search view with a text's results, where a text that matched nothing can
+	 * still be found; null where the window opens no files.
+	 */
+	readonly findInFiles: ((query: string) => void) | null;
 	/** The scope in focus, whose copy Search lists of an Action several scopes register. */
 	readonly focusScopeId: string | null;
 	/** Notes a result chosen, which Search offers again first in this run. */
@@ -148,6 +155,7 @@ export function useWorkbenchSearchSurface({
 	argumentPickerForAction,
 	entryFilterOf,
 	filters: offered,
+	findInFiles,
 	focusScopeId,
 	onChosen,
 	places,
@@ -254,9 +262,25 @@ export function useWorkbenchSearchSurface({
 	const pending = [...statuses].some(
 		([kind, status]) => status.kind === 'loading' && (filter === 'all' || kind === filter),
 	);
+	const finds = React.useMemo(() => {
+		const findPlaces: WorkbenchSearchFindPlace[] = [];
+		if (catalog.terminalFind !== null) findPlaces.push('terminal');
+		if (findInFiles !== null) findPlaces.push('files');
+		return findPlaces;
+	}, [catalog.terminalFind, findInFiles]);
 	const listing = React.useMemo(
-		() => listWorkbenchSearch({ filesLimited, filter, offered, query, recent, results, statuses }),
-		[filesLimited, filter, offered, query, recent, results, statuses],
+		() =>
+			listWorkbenchSearch({
+				filesLimited,
+				filter,
+				finds,
+				offered,
+				query,
+				recent,
+				results,
+				statuses,
+			}),
+		[filesLimited, filter, finds, offered, query, recent, results, statuses],
 	);
 	const pickerAction =
 		state.kind === 'picking-argument'
@@ -327,12 +351,38 @@ export function useWorkbenchSearchSurface({
 			workbenchActionNotAppliedDescriptor(prepared.invocation.actionId),
 		);
 	});
+	// The text goes on to the place that looks for it, which takes the keys as Search closes.
+	const findElsewhere = useMemoizedFn((place: WorkbenchSearchFindPlace): void => {
+		const text = query.trim();
+		if (place === 'files') {
+			update({ type: 'close' });
+			findInFiles?.(text);
+			return;
+		}
+		const prepared =
+			catalog.terminalFind === null
+				? null
+				: prepareWorkbenchSearchTerminalFind(runtime, catalog.terminalFind, text);
+		if (prepared === null) {
+			setLiveMessage(intl.formatMessage(workbenchMessages.searchActionsNeedContext));
+			return;
+		}
+		update({ type: 'close' });
+		reportActionOutcome(
+			'command-surface',
+			() => runtime.executePrepared(prepared),
+			workbenchActionNotAppliedDescriptor(prepared.actionId),
+		);
+	});
 	const accept = useMemoizedFn((rowId: string): void => {
 		const choice = choices.get(rowId);
 		if (choice === undefined) return;
 		switch (choice.kind) {
 			case 'filter':
 				update({ filter: choice.filter, type: 'filter-changed' });
+				return;
+			case 'find':
+				findElsewhere(choice.place);
 				return;
 			case 'option':
 				runOption(choice.option.input);
@@ -561,6 +611,8 @@ function enterVerb(choice: WorkbenchSearchChoice): MessageOf {
 			return choice.filter === 'all'
 				? workbenchMessages.searchFooterSearchAll
 				: workbenchMessages.searchFooterShowAll;
+		case 'find':
+			return workbenchMessages.searchFooterFind;
 		case 'option':
 			return workbenchMessages.searchFooterConfirm;
 		case 'result':

@@ -876,13 +876,15 @@ export function resolveWorkbenchShortcut(
 }
 
 /**
- * The Search filter whose window key an event presses; null for any other key. Search, which keeps
- * the keys while it is open, answers these itself.
+ * The Search filter whose window key an event presses, Files for a key of Go to File, which opens
+ * Search there; null for any other key. Search, which keeps the keys while it is open, answers these
+ * itself.
  */
 export function workbenchSearchEntryFilter(
 	event: KeyboardShortcutEvent,
 	platform: WorkbenchShortcutPlatform,
 	bindings: WorkbenchShortcutBindings,
+	scopedBindings: readonly WorkbenchScopedShortcutBinding[],
 ): WorkbenchSearchFilter | null {
 	switch (resolveWorkbenchShortcut(event, platform, bindings)?.action) {
 		case 'actionsSearch':
@@ -890,8 +892,15 @@ export function workbenchSearchEntryFilter(
 		case 'search':
 			return WORKBENCH_SHORTCUTS.search.input.filter;
 		default:
-			return null;
+			break;
 	}
+	const goesToFile = scopedBindings.some(
+		({ definition, sequence: [first, step] }) =>
+			definition.actionId === WORKBENCH_ACTION_IDS.goToFile &&
+			step === undefined &&
+			matchesKeyboardShortcutChord(event, first, platform),
+	);
+	return goesToFile ? 'files' : null;
 }
 
 function defaultBindingsFor(platform: WorkbenchShortcutPlatform): WorkbenchShortcutDefaults {

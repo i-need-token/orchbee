@@ -108,10 +108,7 @@ import type {
 	WorkbenchTerminalContext,
 } from '../model/WorkbenchProjectWorkspaceRuntime';
 import { findActiveTerminalFocusTarget } from '../utils/workbench-terminal-focus-target';
-import {
-	hasWorkbenchExclusiveFocusSurface,
-	resolveWorkbenchFocusRegionFromTarget,
-} from '../utils/workbench-focus-dom';
+import { hasWorkbenchExclusiveFocusSurface } from '../utils/workbench-focus-dom';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type {
 	WorkbenchAgentStartElsewhere,
@@ -383,6 +380,8 @@ export interface WorkbenchView {
 	readonly searchLabel: string;
 	/** Absent when the window withholds Search. */
 	readonly search: ((returnFocus: HTMLElement) => void) | undefined;
+	/** Opens Search at Files, which Go to File does where Search offers them; null where it does not. */
+	readonly searchFilesFromGoToFile: (() => void) | null;
 	/** The filters Search offers; a window that withholds Search keeps only Actions. */
 	readonly searchFilters: readonly WorkbenchSearchFilter[];
 	readonly searchState: WorkbenchSearchState;
@@ -685,7 +684,7 @@ export function useWorkbench({
 	});
 	const searchEntryFilter = useMemoizedFn(
 		(event: KeyboardShortcutEvent): WorkbenchSearchFilter | null =>
-			workbenchSearchEntryFilter(event, shortcutPlatform, shortcutBindings),
+			workbenchSearchEntryFilter(event, shortcutPlatform, shortcutBindings, scopedShortcutBindings),
 	);
 	const searchTerminal = searchState.kind === 'closed' ? null : resolveTerminalFocusTarget();
 	const searchFocusScopeId = searchTerminal === null ? null : terminalActionScopeId(searchTerminal);
@@ -703,6 +702,7 @@ export function useWorkbench({
 		}
 		updateSearch({ filter: input.filter, type: 'open' });
 	});
+	const openSearchAtFiles = useMemoizedFn(() => openSearch({ filter: 'files' }));
 	React.useEffect(() => {
 		if (
 			searchState.kind !== 'closed' ||
@@ -718,11 +718,11 @@ export function useWorkbench({
 				: (document.querySelector<HTMLElement>('[data-slot="workbench-sidebar-search"]') ??
 					document.querySelector<HTMLElement>('[data-slot="workbench-sidebar-toggle"]'));
 		searchReturnFocus.current = null;
-		// A Search action can open a dialog, or a file that takes the keys, in the same commit that
-		// closes Search.
-		const fileOpened =
-			resolveWorkbenchFocusRegionFromTarget(document.activeElement) === 'file-overlay';
-		if (!fileOpened && !hasWorkbenchExclusiveFocusSurface(document)) {
+		// What Search ran can take the keys in the same commit that closes it, as a file, a terminal's
+		// find or the Search view does, or open a dialog that takes them after. Only keys that went
+		// with Search's field go back.
+		const focusTaken = document.activeElement !== null && document.activeElement !== document.body;
+		if (!focusTaken && !hasWorkbenchExclusiveFocusSurface(document)) {
 			returnFocus?.focus({ preventScroll: true });
 		}
 	}, [searchState.kind]);
@@ -1712,6 +1712,7 @@ export function useWorkbench({
 		search: searchOffered ? openSearchReturningFocus : undefined,
 		searchArgumentPickerForAction,
 		searchEntryFilter,
+		searchFilesFromGoToFile: searchFilters.includes('files') ? openSearchAtFiles : null,
 		searchFilters,
 		searchFocusScopeId,
 		searchRecent,

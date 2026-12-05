@@ -259,6 +259,8 @@ export const enUSWorkbenchMessages = {
 	'workbench.search.noMatch.options': 'No options match “{query}”',
 	'workbench.search.searchAll':
 		'{count, plural, =0 {Search everything for “{query}”} one {Search everything for “{query}” (# result)} other {Search everything for “{query}” (# results)}}',
+	'workbench.search.find.terminal': 'Find “{query}” in the terminal',
+	'workbench.search.find.files': 'Find “{query}” in files',
 	'workbench.search.empty.all': 'Nothing to show yet',
 	'workbench.search.empty.agents': 'No agents',
 	'workbench.search.empty.workspaces': 'No workspaces',
@@ -294,6 +296,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.search.footer.switchWorkspace': 'Switch to workspace',
 	'workbench.search.footer.showAll': 'Show all',
 	'workbench.search.footer.searchAll': 'Search everything',
+	'workbench.search.footer.find': 'Find',
 	'workbench.search.footer.filter': 'Filter',
 	'workbench.search.footer.back': 'Back',
 	'workbench.search.footer.close': 'Close',

@@ -3,11 +3,13 @@ import type {
 	ActionMessageDescriptor,
 	ActionRuntime,
 	ActionScope,
+	PreparedActionInvocation,
 	UnboundActionInvocation,
 } from '@orchbee/actions';
 import type { IntlShape, MessageDescriptor } from '@orchbee/i18n';
 
 import { alternateIntl } from '../../../../search-match';
+import { TERMINAL_ACTION_IDS } from '../../../actions/terminal-action-contracts';
 import { WORKBENCH_ACTION_IDS } from '../../../actions/workbench-action-ids';
 import type {
 	WorkbenchSearchArgumentPicker,
@@ -70,6 +72,9 @@ export function projectWorkbenchSearchCatalog({
 		),
 	);
 
+	const terminalFind = discovery.find(
+		(result) => result.descriptor.id === TERMINAL_ACTION_IDS.findOpen,
+	);
 	return {
 		actionResults,
 		openSetting: unboundAction(discovery, WORKBENCH_ACTION_IDS.openSetting),
@@ -77,7 +82,29 @@ export function projectWorkbenchSearchCatalog({
 			activateWorkspace: unboundAction(discovery, WORKBENCH_ACTION_IDS.activateWorkspace),
 			navigateAgent: unboundAction(discovery, WORKBENCH_ACTION_IDS.navigateAgent),
 		},
+		terminalFind:
+			terminalFind?.availability.kind === 'enabled' && inFocus(terminalFind.scope, focusScopeId)
+				? terminalFind.scope
+				: null,
 	};
+}
+
+/** The find of a terminal's scope, opened with a text; null once the terminal cannot find. */
+export function prepareWorkbenchSearchTerminalFind(
+	runtime: ActionRuntime,
+	scope: ActionScope,
+	query: string,
+): PreparedActionInvocation | null {
+	const found = runtime
+		.discover(
+			{ scope, source: 'command-surface' },
+			{ inputByActionId: { [TERMINAL_ACTION_IDS.findOpen]: { query } } },
+		)
+		.find(
+			(result) =>
+				result.descriptor.id === TERMINAL_ACTION_IDS.findOpen && result.scope.id === scope.id,
+		);
+	return found?.kind === 'ready' && found.availability.kind === 'enabled' ? found.invocation : null;
 }
 
 /** An Action that needs its target before it runs, which Search binds to each result it lists. */

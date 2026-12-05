@@ -120,6 +120,7 @@ export type { WorkbenchPanelPosition, WorkbenchTabPosition } from './actions/wor
 export { TERMINAL_ACTION_IDS } from './actions/terminal-action-contracts';
 export type {
 	WorkbenchTerminalActionCatalog,
+	WorkbenchTerminalFindInput,
 	WorkbenchTerminalLinkActionInput,
 	WorkbenchTerminalPathsInput,
 } from './actions/terminal-action-contracts';

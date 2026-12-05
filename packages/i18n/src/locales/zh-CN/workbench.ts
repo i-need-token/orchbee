@@ -241,6 +241,8 @@ export const zhCNWorkbenchMessages = {
 	'workbench.search.noMatch.options': '没有匹配“{query}”的选项',
 	'workbench.search.searchAll':
 		'{count, plural, =0 {在全部中搜索“{query}”} other {在全部中搜索“{query}”（# 个结果）}}',
+	'workbench.search.find.terminal': '在终端中查找“{query}”',
+	'workbench.search.find.files': '在文件中查找“{query}”',
 	'workbench.search.empty.all': '暂时没有可显示的内容',
 	'workbench.search.empty.agents': '没有智能体',
 	'workbench.search.empty.workspaces': '没有工作区',
@@ -275,6 +277,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.search.footer.switchWorkspace': '切换到工作区',
 	'workbench.search.footer.showAll': '显示全部',
 	'workbench.search.footer.searchAll': '在全部中搜索',
+	'workbench.search.footer.find': '查找',
 	'workbench.search.footer.filter': '筛选',
 	'workbench.search.footer.back': '返回',
 	'workbench.search.footer.close': '关闭',

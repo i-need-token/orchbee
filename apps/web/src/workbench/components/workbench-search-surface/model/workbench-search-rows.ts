@@ -6,6 +6,7 @@ import type { WorkbenchQuickPickRow } from './workbench-quick-pick-row';
 import {
 	matchWorkbenchSearchOptions,
 	type WorkbenchSearchEntry,
+	type WorkbenchSearchFindPlace,
 	type WorkbenchSearchHeading,
 	type WorkbenchSearchKindStatus,
 } from './workbench-search-ranking';
@@ -19,6 +20,8 @@ export type WorkbenchSearchChoice =
 	| { readonly kind: 'result'; readonly result: WorkbenchSearchResult }
 	/** Shows another filter over the same text, as Show All and Search Everything do. */
 	| { readonly filter: WorkbenchSearchFilter; readonly kind: 'filter' }
+	/** Looks for the text in another place, which takes it from Search. */
+	| { readonly kind: 'find'; readonly place: WorkbenchSearchFindPlace }
 	| { readonly kind: 'retry'; readonly providerId: string }
 	| { readonly kind: 'option'; readonly option: WorkbenchSearchArgumentOption };
 
@@ -58,6 +61,11 @@ const SHOW_ALL: Readonly<Record<WorkbenchSearchKind, MessageDescriptor>> = {
 	files: workbenchMessages.searchShowAllFiles,
 	settings: workbenchMessages.searchShowAllSettings,
 	workspaces: workbenchMessages.searchShowAllWorkspaces,
+};
+
+const FIND_IN: Readonly<Record<WorkbenchSearchFindPlace, MessageDescriptor>> = {
+	files: workbenchMessages.searchFindInFiles,
+	terminal: workbenchMessages.searchFindInTerminal,
 };
 
 const NO_MATCH: Readonly<Record<WorkbenchSearchFilter, MessageDescriptor>> = {
@@ -120,6 +128,15 @@ export function workbenchSearchRows({
 							count: entry.count,
 							query: quoted,
 						}),
+					),
+				];
+			case 'find':
+				choices.set(`find:${entry.place}`, { kind: 'find', place: entry.place });
+				return [
+					leadingRow(
+						`find:${entry.place}`,
+						'search',
+						intl.formatMessage(FIND_IN[entry.place], { query: quoted }),
 					),
 				];
 			case 'limited':

@@ -54,6 +54,11 @@ export interface WorkbenchTerminalLinkActionInput {
 		| { readonly kind: 'url'; readonly url: string };
 }
 
+/** A text for the terminal's find to look for, as Search hands over one that matched nothing. */
+export interface WorkbenchTerminalFindInput {
+	readonly query: string;
+}
+
 /** Files and folders to type into a terminal, as absolute paths on the machine that holds them. */
 export interface WorkbenchTerminalPathsInput {
 	readonly paths: readonly string[];
@@ -81,7 +86,8 @@ export interface WorkbenchTerminalActionCatalog {
 	readonly 'terminal.paths.insert': ActionSignature<WorkbenchTerminalPathsInput>;
 	readonly 'terminal.reset': ActionSignature<void>;
 	readonly 'terminal.search.next': ActionSignature<void>;
-	readonly 'terminal.search.open': ActionSignature<void>;
+	/** Opens the find with the text given, else with the selected text, else with its last text. */
+	readonly 'terminal.search.open': ActionSignature<WorkbenchTerminalFindInput | undefined>;
 	readonly 'terminal.search.previous': ActionSignature<void>;
 	readonly 'terminal.selection.copy': ActionSignature<void>;
 	readonly 'terminal.selection.select-all': ActionSignature<void>;

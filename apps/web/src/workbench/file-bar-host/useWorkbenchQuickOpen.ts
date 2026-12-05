@@ -68,6 +68,8 @@ interface UseWorkbenchQuickOpenOptions {
 	readonly recordStorage: FileRecordStorage | undefined;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	readonly scopedShortcutBindings: readonly WorkbenchScopedShortcutBinding[];
+	/** Opens Search at Files, which Go to File does where Search offers them; null for Quick Open. */
+	readonly searchFilesFromGoToFile: (() => void) | null;
 	readonly sessions: FileSessionRegistry | null;
 	readonly shortcutBindings: WorkbenchShortcutBindings;
 	/** The keys bound to an Action; undefined for none. */
@@ -106,11 +108,12 @@ const QUICK_OPEN_NAVIGATIONS = [
 ] as const;
 
 /**
- * VS Code's Go to File for the shown Workspace: Quick Open in the quick input, which opens the chosen
- * file in the overlay or the link typed, or goes on in the Search view, and its navigate keys. A link
- * that is no `file:` address opens under the rules of a terminal's links. Each file the shown
- * overlay's active tab shows joins the Workspace's history, as VS Code's editor history follows its
- * active editor. The Actions exist while the window has file sessions.
+ * VS Code's Go to File for the shown Workspace: Search at Files where the window offers them, and
+ * elsewhere Quick Open in the quick input, which opens the chosen file in the overlay or the link
+ * typed, or goes on in the Search view, and its navigate keys. A link that is no `file:` address
+ * opens under the rules of a terminal's links. Each file the shown overlay's active tab shows joins
+ * the Workspace's history, as VS Code's editor history follows its active editor. The Actions exist
+ * while the window has file sessions.
  */
 export function useWorkbenchQuickOpen({
 	actionRuntime,
@@ -124,6 +127,7 @@ export function useWorkbenchQuickOpen({
 	recordStorage,
 	reportActionOutcome,
 	scopedShortcutBindings,
+	searchFilesFromGoToFile,
 	sessions,
 	shortcutBindings,
 	shortcutLabelForAction,
@@ -323,6 +327,11 @@ export function useWorkbenchQuickOpen({
 					getAvailability: () => ENABLED,
 					handler: {
 						execute: async (context) => {
+							if (searchFilesFromGoToFile !== null) {
+								searchFilesFromGoToFile();
+								context.markCommitted();
+								return COMPLETED;
+							}
 							const signal = AbortSignal.any([context.signal, registered.signal]);
 							const choice = await quickOpen.show(
 								workspaceId,
@@ -385,6 +394,7 @@ export function useWorkbenchQuickOpen({
 		quickInput,
 		quickNavigateKeys,
 		quickOpen,
+		searchFilesFromGoToFile,
 		typedRuntime,
 		workspaceId,
 	]);

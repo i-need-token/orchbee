@@ -32,6 +32,8 @@ interface WorkbenchSearchSurfaceProps {
 	readonly entryFilterOf: (event: KeyboardShortcutEvent) => WorkbenchSearchFilter | null;
 	/** The filters the window offers, in order; one filter shows no filter strip. */
 	readonly filters: readonly WorkbenchSearchFilter[];
+	/** Shows the File Bar's Search view with a text's results; none where the window opens no files. */
+	readonly findInFiles?: ((query: string) => void) | undefined;
 	/** The scope in focus, whose copy Search lists of an Action several scopes register. */
 	readonly focusScopeId: string | null;
 	/** Notes a result chosen, which Search offers again first in this run. */
@@ -76,6 +78,7 @@ export function WorkbenchSearchSurface({
 	argumentPickerForAction = noArgumentPicker,
 	entryFilterOf,
 	filters,
+	findInFiles,
 	focusScopeId,
 	onChosen,
 	places,
@@ -93,6 +96,7 @@ export function WorkbenchSearchSurface({
 		argumentPickerForAction,
 		entryFilterOf,
 		filters,
+		findInFiles: findInFiles ?? null,
 		focusScopeId,
 		onChosen,
 		places,

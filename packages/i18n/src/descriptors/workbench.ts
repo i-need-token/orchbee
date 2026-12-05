@@ -1235,6 +1235,12 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.searchAll'],
 		description: 'Footer hint: Enter searches every kind of result for the typed text.',
 	},
+	searchFooterFind: {
+		id: 'workbench.search.footer.find',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.find'],
+		description:
+			'Footer hint: Enter looks for the typed text, which matched nothing, in the terminal or in the files.',
+	},
 	searchFooterSelect: {
 		id: 'workbench.search.footer.select',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.select'],
@@ -1440,6 +1446,18 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.search.results.label',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.results.label'],
 		description: 'Accessible name for the unified-search results list.',
+	},
+	searchFindInTerminal: {
+		id: 'workbench.search.find.terminal',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.find.terminal'],
+		description:
+			'Row in unified search when the text {query} matched nothing: Enter opens the find of the terminal in focus with that text.',
+	},
+	searchFindInFiles: {
+		id: 'workbench.search.find.files',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.find.files'],
+		description:
+			'Row in unified search when the text {query} matched nothing: Enter searches the text of the files in the Search view of the File Bar.',
 	},
 	searchSearchAll: {
 		id: 'workbench.search.searchAll',

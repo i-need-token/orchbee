@@ -35,6 +35,7 @@ import {
 import {
 	PROJECTED_TERMINAL_ACTION_IDS,
 	type ProjectedTerminalActionCatalog,
+	projectedTerminalFindActionInput,
 	projectedTerminalLinkActionInput,
 	projectedTerminalPathsActionInput,
 } from './projected-terminal-action-ids';
@@ -358,18 +359,18 @@ export function registerProjectedTerminalActions({
 				},
 				getAvailability: () => ({ kind: 'enabled' }),
 				handler: {
-					execute: (context) => {
-						findController.open(
-							terminal.selection.state === 'active'
-								? (terminal.selection.preview ?? undefined)
-								: undefined,
-						);
+					execute: (context, input) => {
+						let query = input?.query;
+						if (query === undefined && terminal.selection.state === 'active') {
+							query = terminal.selection.preview ?? undefined;
+						}
+						findController.open(query);
 						context.markCommitted();
 						return { kind: 'completed' };
 					},
 				},
 				id: PROJECTED_TERMINAL_ACTION_IDS.findOpen,
-				input: noActionInput,
+				input: projectedTerminalFindActionInput,
 				title: projectedTerminalMessages.findOpenAction,
 			}),
 		),

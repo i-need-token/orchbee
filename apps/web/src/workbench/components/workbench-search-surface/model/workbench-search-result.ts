@@ -1,4 +1,4 @@
-import type { ActionAvailability, UnboundActionInvocation } from '@orchbee/actions';
+import type { ActionAvailability, ActionScope, UnboundActionInvocation } from '@orchbee/actions';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import type { WorkbenchSearchKind } from '../../../types/workbench-search';
@@ -96,4 +96,6 @@ export interface WorkbenchSearchCatalog {
 	/** Open Setting, unbound until Search binds it to each setting it lists. */
 	readonly openSetting: UnboundActionInvocation | null;
 	readonly placeActions: WorkbenchSearchPlaceActions;
+	/** The scope of the terminal in focus, whose find can look for a text; null without one. */
+	readonly terminalFind: ActionScope | null;
 }

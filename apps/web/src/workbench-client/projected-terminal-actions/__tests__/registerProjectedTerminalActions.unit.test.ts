@@ -278,7 +278,7 @@ describe('registerProjectedTerminalActions', () => {
 		runtime.dispose();
 	});
 
-	it('seeds every Find invocation from the latest bounded active selection preview', async () => {
+	it('seeds every Find invocation from the text given, else the latest active selection preview', async () => {
 		const runtime = new ActionRuntime();
 		const scope = runtime.createScope('terminal.projected');
 		const updateSearch = vi.fn<(query: string, options: TerminalSearchOptions) => void>();
@@ -334,6 +334,14 @@ describe('registerProjectedTerminalActions', () => {
 			regex: false,
 			wholeWord: false,
 		});
+
+		await runtime.execute(
+			PROJECTED_TERMINAL_ACTION_IDS.findOpen,
+			{ query: 'given' },
+			{ scope, source: 'command-surface' },
+		).completion;
+
+		expect(controller.getSnapshot().query).toBe('given');
 		for (const registration of registrations) registration.dispose();
 		runtime.dispose();
 	});

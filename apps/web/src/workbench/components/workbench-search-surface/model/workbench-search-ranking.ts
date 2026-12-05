@@ -36,6 +36,9 @@ export type WorkbenchSearchHeading =
 
 type WorkbenchSearchSection = 'recent' | 'suggested' | 'top' | 'waiting' | WorkbenchSearchKind;
 
+/** Where a text that matched nothing can still be looked for: the terminal in focus, the files. */
+export type WorkbenchSearchFindPlace = 'files' | 'terminal';
+
 /** One row of Search's list, before it is drawn. */
 export type WorkbenchSearchEntry =
 	| { readonly heading: WorkbenchSearchHeading; readonly kind: 'heading' }
@@ -52,6 +55,8 @@ export type WorkbenchSearchEntry =
 	| { readonly count: number; readonly kind: 'search-all' }
 	/** Says that the text matched nothing in a filter. */
 	| { readonly in: WorkbenchSearchFilter; readonly kind: 'no-match' }
+	/** Looks for the text, which matched nothing anywhere, in another place. */
+	| { readonly kind: 'find'; readonly place: WorkbenchSearchFindPlace }
 	/** Says what a kind's results still wait for, or why they did not come. */
 	| { readonly kind: 'status'; readonly status: WorkbenchSearchKindStatus }
 	/** Says that the Files filter lists only the first of the files that match: how many it lists. */
@@ -85,6 +90,8 @@ interface ListWorkbenchSearchOptions {
 	/** Whether more files match than their provider listed, which the Files filter then says. */
 	readonly filesLimited: boolean;
 	readonly filter: WorkbenchSearchFilter;
+	/** Where `All` offers to look for a text that matched nothing, in this order. */
+	readonly finds: readonly WorkbenchSearchFindPlace[];
 	/** The filters the window offers; a filter's fallback offers only those. */
 	readonly offered: readonly WorkbenchSearchFilter[];
 	/** The text to match, without a leading `>` that chose the Actions filter. */
@@ -120,6 +127,7 @@ function isWorkbenchSearchResultEnabled(result: WorkbenchSearchResult): boolean 
 export function listWorkbenchSearch({
 	filesLimited,
 	filter,
+	finds,
 	offered,
 	query,
 	recent,
@@ -157,7 +165,13 @@ export function listWorkbenchSearch({
 		const entries = allEntries(ranked, compare, statuses);
 		return {
 			counts,
-			entries: entries.length > 0 ? entries : [{ in: 'all', kind: 'no-match' }],
+			entries:
+				entries.length > 0
+					? entries
+					: [
+							{ in: 'all', kind: 'no-match' },
+							...finds.map((place) => ({ kind: 'find' as const, place })),
+						],
 			preferredId: null,
 			total,
 		};

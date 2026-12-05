@@ -419,6 +419,7 @@ export function useWorkbenchFileBarHost({
 		recordStorage,
 		reportActionOutcome: view.reportActionOutcome,
 		scopedShortcutBindings: fileBarShortcutBindings,
+		searchFilesFromGoToFile: view.searchFilesFromGoToFile,
 		sessions,
 		shortcutBindings,
 		shortcutLabelForAction,

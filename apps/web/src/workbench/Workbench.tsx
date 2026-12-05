@@ -342,6 +342,12 @@ export function Workbench({
 		() => (searchFiles === null ? searchProviders : [...searchProviders, searchFiles]),
 		[searchFiles, searchProviders],
 	);
+	// Where Search finds files, a text that matched nothing can still be found in their text.
+	const findText = searchFiles === null ? undefined : fileBarView?.fileBar.findText;
+	const findInFiles = React.useMemo(
+		() => (findText === undefined ? undefined : (query: string) => findText(query, null)),
+		[findText],
+	);
 	const fileBarColumn = fileBar?.column ?? null;
 	const fileBarOverlay = fileBar?.overlay ?? null;
 	const fileBarContent = fileBarColumn ?? fileBarOverlay;
@@ -1168,6 +1174,7 @@ export function Workbench({
 					argumentPickerForAction={view.searchArgumentPickerForAction}
 					entryFilterOf={view.searchEntryFilter}
 					filters={view.searchFilters}
+					findInFiles={findInFiles}
 					focusScopeId={view.searchFocusScopeId}
 					places={{
 						agentOverviews: agentPresentation.workspaceAgentOverviews,
