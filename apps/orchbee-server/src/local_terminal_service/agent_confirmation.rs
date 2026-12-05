@@ -496,6 +496,18 @@ impl LocalTerminalService {
         }
     }
 
+    /// The terminals whose Agent run waits to press the prompt on their screen.
+    pub(super) fn awaiting_agent_confirmations(&self) -> Vec<BindingViewerTarget> {
+        let saved = self.confirmation_saved();
+        let Ok(runs) = self.agent_confirmations.runs.lock() else {
+            return Vec::new();
+        };
+        runs.values()
+            .filter(|entry| entry.run.awaits_press(saved.settings(entry.agent.provider)))
+            .map(|entry| entry.target)
+            .collect()
+    }
+
     /// Sends one hold and records its answer. True when what Clients show changed.
     fn hold_confirmation(
         &self,

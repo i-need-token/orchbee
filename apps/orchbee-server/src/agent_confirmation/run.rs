@@ -296,6 +296,17 @@ impl Run {
                 .is_some_and(|current| current.sent == Sent::Unknown)
     }
 
+    /// Whether the run waits to press the prompt it last saw: the choice is on and the prompt is
+    /// one it presses once it has settled, or once a refused key may be decided again.
+    pub(crate) fn awaits_press(&self, settings: Settings) -> bool {
+        self.on(settings)
+            && !self.hold_pending
+            && !self.unsupported
+            && self.current.as_ref().is_some_and(|current| {
+                current.verdict.is_ok() && !current.person && current.sent == Sent::No
+            })
+    }
+
     /// Takes one observation of the run's screen and says what to send, if anything. A hold is
     /// asked for again on every observation until it is answered.
     pub(crate) fn observe(&mut self, now: Instant, settings: Settings, seen: Seen<'_>) -> Step {

@@ -347,15 +347,18 @@ fn turn(
         schedule.discovery = None;
     }
     // The cadence still follows every known Agent, shown or not, so a terminal that some Client
-    // shows is sampled as often as before; one that no Client shows waits about a second.
+    // shows is sampled as often as before, and so is one whose Agent shows a prompt that its run
+    // will press, so the press follows the prompt's settle time; any other waits about a second.
     let interval = if agents.is_empty() {
         DISCOVERY_INTERVAL
     } else {
         INTERVAL
     };
+    let pressing = service.awaiting_agent_confirmations();
     let now = Instant::now();
     let due = |target: &ProcessObservationTarget| {
         service.shown_terminals.contains(target.target)
+            || pressing.contains(&target.target)
             || schedule
                 .sampled
                 .get(&target.key())
