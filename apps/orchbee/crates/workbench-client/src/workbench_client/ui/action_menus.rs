@@ -639,8 +639,10 @@ fn workspace_title(context: &crate::workbench_projection::ClientContext) -> Stri
 
 impl WorkbenchClientView<'_> {
     /// Whether `[v]` beside `[+]` offers the new-Tab menu: more than one shell, or an Agent.
-    pub(crate) const fn new_tab_menu(&self) -> bool {
-        self.new_tab_menu
+    pub(crate) fn new_tab_menu(&self) -> bool {
+        self.new_tab_menu.is_some_and(|menu| {
+            menu.shells + menu.agents.map_or(0, |board| board.menu_agents().len()) > 1
+        })
     }
 
     /// Whether a press on an `@machine` mark opens its level's Change machine list.

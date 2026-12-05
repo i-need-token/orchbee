@@ -110,15 +110,18 @@ impl WorkbenchClientUi {
     /// A Workspace's Start Agent ▸ rows, as the new-Tab menu's, or `None` where no Agent can start
     /// there, so the row is absent.
     pub(super) fn menu_agents(&self) -> Option<Vec<&'static str>> {
-        if self.retirement_failure.is_some()
-            || !self
+        self.menu_agent_board()
+            .map(crate::agent_board::AgentBoard::menu_agents)
+    }
+
+    /// The board whose Agents the menus list, or `None` where no Agent can start.
+    pub(super) fn menu_agent_board(&self) -> Option<&crate::agent_board::AgentBoard> {
+        (self.retirement_failure.is_none()
+            && self
                 .capabilities
                 .supports(crate::tui_capabilities::Capability::AgentLaunch)
-            || !self.board.can_start_agent()
-        {
-            return None;
-        }
-        Some(self.board.menu_agents())
+            && self.board.can_start_agent())
+        .then_some(&self.board)
     }
 
     /// The Session's Agents as the sidebar last observed them.

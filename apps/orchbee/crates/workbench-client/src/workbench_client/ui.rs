@@ -326,6 +326,15 @@ const fn client_notice(notice: ViewportNotice) -> Option<WorkbenchClientNotice> 
     }
 }
 
+/// The new-Tab menu's shells, and the board whose Agents it lists where an Agent can start. Those
+/// Agents are counted only when a draw asks whether `[v]` opens the menu: the view is built
+/// several times on every wake of an idle Client, too often to sort the catalog each time.
+#[derive(Clone, Copy)]
+struct NewTabMenu<'a> {
+    shells: usize,
+    agents: Option<&'a crate::agent_board::AgentBoard>,
+}
+
 pub struct WorkbenchClientView<'a> {
     outer_focused: bool,
     attention_visible: bool,
@@ -374,8 +383,8 @@ pub struct WorkbenchClientView<'a> {
     terminal_stops: &'a [TerminalRuntimeStop],
     /// The saved machines, which name a machine in what a stop says; set at each draw.
     machines: Option<&'a crate::machine_picker::Picker>,
-    /// Whether the new-Tab menu offers more than `[+]`'s own click, so `[v]` beside it opens it.
-    new_tab_menu: bool,
+    /// What the new-Tab menu holds, unless its Tab starts on another machine.
+    new_tab_menu: Option<NewTabMenu<'a>>,
     /// Whether a press on an `@machine` mark opens its level's Change machine list: where remote
     /// nodes run and every level offers Change machine.
     machine_marks: bool,
@@ -1580,7 +1589,7 @@ impl<'a> WorkbenchClientView<'a> {
             terminal_machines: &[],
             terminal_stops: &[],
             machines: None,
-            new_tab_menu: false,
+            new_tab_menu: None,
             machine_marks: false,
             child_closes_alone: false,
         }
@@ -1635,7 +1644,7 @@ impl<'a> WorkbenchClientView<'a> {
             terminal_machines: &[],
             terminal_stops: &[],
             machines: None,
-            new_tab_menu: false,
+            new_tab_menu: None,
             machine_marks: false,
             child_closes_alone: false,
         }
@@ -2091,10 +2100,12 @@ impl WorkbenchClientUi {
             // `[v]` is painted only beside a current Workspace's `[+]`, so this skips the
             // new-Tab menu's own Workspace check, which reads this view. On another machine the
             // menu holds that machine's System shell alone, `[+]`'s own click.
-            new_tab_menu: !self.starts_elsewhere(launch_profiles::NewTerminal::Tab)
-                && self.preferences.launch_profiles.profiles.len()
-                    + self.menu_agents().map_or(0, |agents| agents.len())
-                    > 1,
+            new_tab_menu: (!self.starts_elsewhere(launch_profiles::NewTerminal::Tab)).then(|| {
+                NewTabMenu {
+                    shells: self.preferences.launch_profiles.profiles.len(),
+                    agents: self.menu_agent_board(),
+                }
+            }),
             machine_marks: self.machine_placement_offered(),
             child_closes_alone: self.child_terminal_actions(),
             worktree: Some(&self.worktrees.launcher),

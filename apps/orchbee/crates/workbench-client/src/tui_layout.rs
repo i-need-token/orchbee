@@ -16,7 +16,7 @@ pub(crate) use pane_geometry::arranged_pane_area;
 pub(crate) use pane_geometry::arranged_terminal_geometry;
 pub(crate) use pane_geometry::{PaneArrangement, TabPanes, focused_pane, pane_geometries};
 pub use pane_geometry::{active_pane_area, terminal_geometry};
-use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::layout::Rect;
 pub use resize::ResizeProjection;
 pub use sidebar::{DrawnSidebarWidth, SidebarWidthDrag};
 
@@ -208,11 +208,7 @@ pub fn project_shell_areas(area: Rect, sidebar_surface: SidebarSurface) -> Shell
     let surface = effective_sidebar_surface(tier, sidebar_surface, area.width);
     let (workbench, sidebar) = match surface {
         SidebarSurface::Docked(width) => {
-            let [sidebar, workbench] = Layout::horizontal([
-                Constraint::Length(width.effective_columns(area.width)),
-                Constraint::Min(0),
-            ])
-            .areas(body);
+            let [sidebar, workbench] = split_columns(body, width.effective_columns(area.width));
             (
                 workbench,
                 Some(SidebarArea {
@@ -244,8 +240,7 @@ pub fn project_shell_areas(area: Rect, sidebar_surface: SidebarSurface) -> Shell
     };
     let strip_rows = tier.tab_strip_rows(area.height);
     let (tabs, panel) = if strip_rows > 0 {
-        let [tabs, panel] =
-            Layout::vertical([Constraint::Length(strip_rows), Constraint::Min(0)]).areas(workbench);
+        let [tabs, panel] = split_rows(workbench, strip_rows);
         (tabs, panel)
     } else {
         (Rect::new(workbench.x, workbench.y, 0, 0), workbench)
@@ -278,6 +273,40 @@ pub fn project_shell_areas(area: Rect, sidebar_surface: SidebarSurface) -> Shell
         tier,
         workbench,
     }
+}
+
+/// `area`'s first `columns` columns and the rest, as a `Length` then `Min(0)` layout splits it.
+/// The shell areas are projected several times on every wake of an idle Client, too often for the
+/// layout solver.
+fn split_columns(area: Rect, columns: u16) -> [Rect; 2] {
+    let columns = columns.min(area.width);
+    [
+        Rect {
+            width: columns,
+            ..area
+        },
+        Rect {
+            x: area.x + columns,
+            width: area.width - columns,
+            ..area
+        },
+    ]
+}
+
+/// `area`'s first `rows` rows and the rest, as [`split_columns`] splits columns.
+fn split_rows(area: Rect, rows: u16) -> [Rect; 2] {
+    let rows = rows.min(area.height);
+    [
+        Rect {
+            height: rows,
+            ..area
+        },
+        Rect {
+            y: area.y + rows,
+            height: area.height - rows,
+            ..area
+        },
+    ]
 }
 
 fn effective_sidebar_surface(
