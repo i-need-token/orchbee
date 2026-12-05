@@ -17,10 +17,10 @@ use crate::tui_theme::Theme;
 /// fails to compile for a new variant until this list names it.
 fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
     use crate::localization::AgentStartRefusal as Refusal;
+    use crate::versioned_records::{RecordProblem as Problem, VersionedRecord};
     use AgentStartStatus as Start;
     use SettingsNotice as Settings;
     use WorkbenchClientNotice as N;
-    use orchbee_local_runtime::{RecordProblem as Problem, VersionedRecord};
     use orchbee_workbench_protocol::{AgentNotResumedReason as Why, ConfiguredCommandFailure as F};
 
     let mut all = vec![

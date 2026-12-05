@@ -82,6 +82,7 @@ mod tui_render;
 mod tui_theme;
 mod ui_wakeup;
 mod update_status;
+mod versioned_records;
 #[cfg(windows)]
 mod windows_console_input;
 #[cfg(windows)]

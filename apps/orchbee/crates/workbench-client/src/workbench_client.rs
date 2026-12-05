@@ -327,7 +327,13 @@ impl WorkbenchClient {
             .unwrap_or_default()
             .into_iter()
             .chain(orchbee_local_runtime::reported_record_notices())
-            .next();
+            .next()
+            .map(|notice| {
+                (
+                    crate::localization::named_record(notice.record),
+                    crate::localization::named_problem(notice.problem),
+                )
+            });
         let mut workbench_client = Self::start_with_context(client, geometry, context)?;
         workbench_client.position_writer = writer;
         workbench_client.local_runtime = Some(runtime.to_owned());
@@ -352,8 +358,8 @@ impl WorkbenchClient {
             {
                 native.report_position_fallback(startup.saved.as_ref());
             }
-            if let Some(record) = startup.record {
-                native.report_record_notice(record.record, record.problem);
+            if let Some((record, problem)) = startup.record {
+                native.report_record_notice(record, problem);
             }
         }
     }

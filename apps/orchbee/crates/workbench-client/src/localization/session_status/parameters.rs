@@ -44,8 +44,8 @@ pub(crate) enum WorkbenchClientNotice {
     /// an earlier one. Its store works without it. The state lasts, so its notice is persistent:
     /// it stays until the next Client action, and no transient notice replaces it.
     RecordUnusable(
-        orchbee_local_runtime::VersionedRecord,
-        orchbee_local_runtime::RecordProblem,
+        crate::versioned_records::VersionedRecord,
+        crate::versioned_records::RecordProblem,
     ),
     Settings(super::super::SettingsNotice),
     MenuUnavailable,

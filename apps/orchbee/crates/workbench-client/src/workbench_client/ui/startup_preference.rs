@@ -78,8 +78,8 @@ impl WorkbenchClientUi {
     /// Shows the message of a record this Session's stores cannot use, after any position notice.
     pub(in crate::workbench_client) fn report_record_notice(
         &mut self,
-        record: orchbee_local_runtime::VersionedRecord,
-        problem: orchbee_local_runtime::RecordProblem,
+        record: crate::versioned_records::VersionedRecord,
+        problem: crate::versioned_records::RecordProblem,
     ) {
         if let Some(state) = self.state.as_mut() {
             state.set_notice(WorkbenchClientNotice::RecordUnusable(record, problem));

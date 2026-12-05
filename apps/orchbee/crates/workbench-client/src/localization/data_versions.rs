@@ -1,8 +1,36 @@
 //! Localized copy for persisted data versions (ORC-397): the refusal of a data folder whose layout
 //! this version cannot read, and the two record messages with each record's name and consequence.
 use super::Locale;
-use orchbee_local_runtime::{LayoutRefusal, RecordNotice, RecordProblem, VersionedRecord};
+use crate::versioned_records::{RecordProblem, VersionedRecord};
+use orchbee_local_runtime::{LayoutRefusal, RecordNotice};
 use std::path::Path;
+
+/// How the messages name a record of Local Runtime's stores.
+pub(crate) const fn named_record(
+    record: orchbee_local_runtime::VersionedRecord,
+) -> VersionedRecord {
+    match record {
+        orchbee_local_runtime::VersionedRecord::Machines => VersionedRecord::Machines,
+        orchbee_local_runtime::VersionedRecord::GitParentRepositories => {
+            VersionedRecord::GitParentRepositories
+        }
+        orchbee_local_runtime::VersionedRecord::PluginRegistry => VersionedRecord::PluginRegistry,
+        orchbee_local_runtime::VersionedRecord::SessionLifecycle => {
+            VersionedRecord::SessionLifecycle
+        }
+        orchbee_local_runtime::VersionedRecord::TuiPosition => VersionedRecord::TuiPosition,
+        orchbee_local_runtime::VersionedRecord::SessionDetails => VersionedRecord::SessionDetails,
+        orchbee_local_runtime::VersionedRecord::SessionPlugins => VersionedRecord::SessionPlugins,
+    }
+}
+
+/// How the messages name why a record of Local Runtime's stores cannot be used.
+pub(crate) const fn named_problem(problem: orchbee_local_runtime::RecordProblem) -> RecordProblem {
+    match problem {
+        orchbee_local_runtime::RecordProblem::NotUpdated => RecordProblem::NotUpdated,
+        orchbee_local_runtime::RecordProblem::Newer => RecordProblem::Newer,
+    }
+}
 
 impl Locale {
     /// Why this version will not open the data folder at `root`, before it reads anything else. A
@@ -53,11 +81,15 @@ impl Locale {
             .parent()
             .and_then(Path::file_name)
             .and_then(|name| name.to_str());
-        self.record_message(notice.record, notice.problem, session)
+        self.record_message(
+            named_record(notice.record),
+            named_problem(notice.problem),
+            session,
+        )
     }
 
     /// The message for `record`; a Session record without `session` is the current Session's.
-    pub fn record_message(
+    pub(crate) fn record_message(
         self,
         record: VersionedRecord,
         problem: RecordProblem,

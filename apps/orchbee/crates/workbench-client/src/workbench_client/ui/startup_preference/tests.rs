@@ -100,7 +100,7 @@ fn startup_preference_render_proof_rejects_covered_small_and_stale_selection() {
 
 #[test]
 fn a_startup_record_notice_stays_readable_through_startup_until_a_client_action() {
-    use orchbee_local_runtime::{RecordProblem, VersionedRecord};
+    use crate::versioned_records::{RecordProblem, VersionedRecord};
     use std::sync::atomic::Ordering;
     let (mut ui, _mailbox, _clock, elapsed) = super::super::tests::viewport::controlling_ui();
     super::super::tests::viewport::install_projection(&mut ui, Some((9, false, 24)), 0);
