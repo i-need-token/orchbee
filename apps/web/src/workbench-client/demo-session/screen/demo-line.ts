@@ -134,17 +134,23 @@ function breakLine(line: DemoLine, columns: number, indent: number, atSpaces: bo
 		const room = first ? columns : Math.max(1, columns - indent);
 		let width = 0;
 		let end = start;
-		let lastSpace = -1;
+		// Where the next row may begin: after a space, or on either side of a wide character, since
+		// Chinese and Japanese text breaks between any two characters.
+		let lastBreak = -1;
 		while (end < characters.length) {
 			const next = characters[end];
 			if (next === undefined) break;
 			const characterWidth = demoCodePointWidth(next.character.codePointAt(0) ?? 0);
-			if (width + characterWidth > room) break;
-			if (next.character === ' ') lastSpace = end;
+			const breaksAround = next.character === ' ' || characterWidth > 1;
+			if (width + characterWidth > room) {
+				if (breaksAround) lastBreak = end;
+				break;
+			}
+			if (breaksAround) lastBreak = end + 1;
 			width += characterWidth;
 			end += 1;
 		}
-		if (atSpaces && end < characters.length && lastSpace > start) end = lastSpace + 1;
+		if (atSpaces && end < characters.length && lastBreak > start) end = lastBreak;
 		if (end === start) end = start + 1;
 		const row = joinCharacters(characters.slice(start, end));
 		rows.push(first || indent === 0 ? row : [span(' '.repeat(indent)), ...row]);
