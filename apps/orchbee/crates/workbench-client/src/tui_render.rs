@@ -1065,8 +1065,8 @@ pub fn render_terminal_shell_with_resize<'a>(
                 _ => None,
             };
             let title = menu_title(menu.source);
-            let terminal_cues = panel_terminal_cues(menu.source, native, view, locale);
-            let marks = folder_marks(menu.actions, view, locale);
+            let terminal_cues = panel_terminal_cues(menu.source, native, view);
+            let marks = folder_marks(menu.actions, view);
             let mut menu = menu;
             menu.terminal_cues = &terminal_cues;
             menu.folder_marks = &marks;
@@ -1081,11 +1081,11 @@ pub fn render_terminal_shell_with_resize<'a>(
                 .collect();
             let parent_cues: Vec<_> = parents
                 .iter()
-                .map(|parent| panel_terminal_cues(parent.source, native, view, locale))
+                .map(|parent| panel_terminal_cues(parent.source, native, view))
                 .collect();
             let parent_marks: Vec<_> = parents
                 .iter()
-                .map(|parent| folder_marks(parent.actions, view, locale))
+                .map(|parent| folder_marks(parent.actions, view))
                 .collect();
             for (((parent, title), cues), marks) in parents
                 .iter_mut()
@@ -1631,7 +1631,7 @@ fn render_native_workbench(
     if areas.tier != ViewportTier::Mobile
         && let Some(mark) = strip_panel
             .and_then(|panel| placements.as_ref()?.shown_mark(panel.presentation_id()))
-            .map(|machine| machine_marks::Mark::of(client_view, machine, locale))
+            .map(|machine| machine_marks::Mark::of(client_view, machine))
     {
         let width = u16::try_from(mark.width() + 1)
             .unwrap_or(u16::MAX)
@@ -1885,7 +1885,7 @@ fn render_native_workbench(
             let mark = tab
                 .panel(leaf.panel_index)
                 .and_then(|panel| placements.as_ref()?.shown_mark(panel.presentation_id()))
-                .map(|machine| machine_marks::Mark::of(client_view, machine, locale));
+                .map(|machine| machine_marks::Mark::of(client_view, machine));
             pane_titles::paint(
                 frame,
                 leaf,
@@ -2226,7 +2226,7 @@ fn paint_child_drawer(
         state: panel_reports::agent_state(report),
         mark: placements
             .and_then(|placements| placements.terminal_mark(child.presentation_id()))
-            .map(|machine| machine_marks::Mark::of(client_view, machine, locale)),
+            .map(|machine| machine_marks::Mark::of(client_view, machine)),
         pane: native.pane_ref_for_panel(panel.panel_id()),
         working_frame: client_view.machines.working_frame(),
     };
@@ -3343,7 +3343,6 @@ fn clear_crossing_wide_buffer_cells(buffer: &mut ratatui::buffer::Buffer, area: 
 fn folder_marks(
     actions: &[crate::client_actions::MenuAction],
     view: &ClientView,
-    locale: Locale,
 ) -> Vec<Option<machine_marks::Mark>> {
     actions
         .iter()
@@ -3353,7 +3352,6 @@ fn folder_marks(
                     machine_marks::Mark::of(
                         view,
                         &orchbee_workbench_protocol::WorkbenchPlacement::Machine(machine.clone()),
-                        locale,
                     )
                 })
             }
@@ -3366,7 +3364,6 @@ fn panel_terminal_cues(
     source: &crate::action_menu::MenuTarget,
     native: &WorkbenchClientView<'_>,
     view: &ClientView,
-    locale: Locale,
 ) -> Vec<crate::action_menu::TerminalCue> {
     let crate::action_menu::MenuTarget::PanelTerminals(drawn) = source else {
         return Vec::new();
@@ -3402,7 +3399,7 @@ fn panel_terminal_cues(
                 mark: placements
                     .as_ref()
                     .and_then(|placements| placements.terminal_mark(member.presentation_id()))
-                    .map(|machine| machine_marks::Mark::of(view, machine, locale)),
+                    .map(|machine| machine_marks::Mark::of(view, machine)),
                 presentation: member.presentation_id().clone(),
                 state: panel_reports::agent_state(native.presentation_report(panel, member))
                     .or_else(|| agent.map(crate::machine_agents::Row::display_state)),

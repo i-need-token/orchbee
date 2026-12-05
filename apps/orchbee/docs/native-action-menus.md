@@ -537,13 +537,28 @@ find bar with the text. These two rows and Show all change the filter and keep S
 submenu opened from Search starts with the text it matched, without a leading `>`, and returns to
 Search under the filter it was opened from.
 
+Search lists every Agent and Workspace the sidebar names, in its order, folded groups included, and
+reads them as a visible sidebar does while it is open. An Agent's row starts with its state's
+hexagon in the state's color, as its sidebar row does, and shows its title, else its provider; then
+the provider where the title names it, its Workspace, and after `@` the machine it runs on where
+that is not this computer; it ends with its state in the state's color. A Workspace's row starts
+with `▪` for the one the person is in and `▫` for another, shows its name, then its branch, else its
+folder, and after `@` the machine its directory is on, and the current one ends with Current.
+Wherever a row starts with a mark, every name moves over to line up after it. An Agent waits for the
+person while it stops on a prompt, and while it failed or finished since the person last looked at
+it, in that order. A Workspace the person goes to by any way is the most recent one. A row whose
+machine is not connected is grey and ends with Not connected, and Enter still goes there, where the
+machine's card shows. Enter on an Agent goes to its Workspace and Tab with its terminal in focus,
+and on a Workspace to that Workspace with the panel last in focus there, as a press on the sidebar
+row does. Below 60 columns a row keeps its mark and its name, and an Agent its state.
+
 A setting's row shows its name, then its category, or for a setting named after an Agent the group
 that names it, and ends with what the setting is set to, except a prompt, which is the person's own
 words. Search matches a setting's name in either language, its description, its group and its
 category, never its value. Enter opens [Settings](native-settings.md) on that row with the row in
 focus, not its control: Search goes to a setting and changes nothing. The footer names what Enter
-does to the candidate: Run for an Action, Open for a setting, Show all, Search or Find; it adds Tab
-Filter.
+does to the candidate: Go for an Agent, Switch for a Workspace, Run for an Action, Open for a
+setting, Show all, Search or Find; it adds Tab Filter.
 
 ## Tab scope and current values
 

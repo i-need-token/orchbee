@@ -2186,9 +2186,12 @@ Sidebar rows are navigation entries: a left press
 freezes their painted endpoint/member/physical identity, re-resolves eligibility,
 and starts the existing revalidated drawable candidate. A current target is a
 no-op. Changed, removed, disabled or unavailable identities never redirect to a
-replacement row. Other buttons, modifiers, releases and drags cannot activate.
+replacement row. Other buttons, modifiers, releases and drags cannot activate. A chosen Search
+row for an Agent or a Workspace starts the same selection as a press on that sidebar row, whether
+or not the sidebar shows the row, and goes nowhere once the row is gone.
 
-A visible sidebar or open Workspace or Agents picker mode is a read consumer. Their shared collector
+A visible sidebar, an open Search, or an open Workspace or Agents picker mode is a read consumer.
+Their shared collector
 uses the existing endpoint, freshness, deadline, row/byte and cancellation bounds;
 closing only the picker leaves a visible sidebar current, while hiding the last
 consumer releases source rows/specifications and cancels reads. Sidebar rendering,

@@ -22,6 +22,7 @@ use episode::{
     Discovery, Intent, Origin, ParentMenu, ProjectContext, Stage, TabResolverSource, Target,
 };
 pub(super) use episode::{MenuEpisode, NavigationKey};
+pub(super) use search::SearchSources;
 use std::time::Duration;
 mod episode;
 mod machines;

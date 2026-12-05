@@ -192,7 +192,7 @@ impl Picker {
                     || self.sidebar_status_agents(row).contains(&target)
             })
         };
-        if !admitted || !self.begin_selection(SelectionOrigin::Sidebar) {
+        if !admitted || !self.begin_selection(SelectionOrigin::Direct) {
             return false;
         }
         // The Session checks busy before exact-current. A click on A during A -> B

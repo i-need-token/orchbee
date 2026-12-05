@@ -2317,9 +2317,7 @@ impl ActionMenu {
             .is_some_and(|menu| menu.listing.is_some())
             && !matches!(action, MenuAction::Search(SearchRow::FindInTerminal))
         {
-            self.recent.retain(|recent| *recent != action);
-            self.recent.insert(0, action.clone());
-            self.recent.truncate(RECENT_MEMORY);
+            self.note_recent(action.clone());
         }
         self.menu = None;
         self.confirmed_by_pointer = false;
@@ -2327,6 +2325,14 @@ impl ActionMenu {
         self.presentation = PresentationPhase::Pending;
         self.chosen = true;
         Some(action)
+    }
+
+    /// Notes `action` as the latest the person chose or went to, which the lists before any text
+    /// show first among the recent ones; a list already shown keeps its order.
+    pub(crate) fn note_recent(&mut self, action: MenuAction) {
+        self.recent.retain(|recent| *recent != action);
+        self.recent.insert(0, action);
+        self.recent.truncate(RECENT_MEMORY);
     }
 
     /// Whether no menu is open and the last one closed by taking a row; none while one is open.

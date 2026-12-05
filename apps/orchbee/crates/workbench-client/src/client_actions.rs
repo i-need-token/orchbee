@@ -366,12 +366,21 @@ pub(crate) struct SearchEntry {
     /// How soon an Agent wants the person, the most urgent lowest; none for a row that waits for
     /// nobody.
     pub(crate) waiting: Option<u8>,
-    /// The Workspace the person is in.
+    /// The Agent or the Workspace the person is in.
     pub(crate) current: bool,
     /// The row's place in its own list: the sidebar's, the Settings window's.
     pub(crate) order: usize,
     /// On a machine that is not connected now; the row dims, and Enter still goes there.
     pub(crate) disconnected: bool,
+    /// What the row starts with, as the sidebar marks the same place; none for a setting.
+    pub(crate) glyph: Option<SearchGlyph>,
+}
+
+/// The mark a Search row starts with: an Agent's state, or whether a Workspace is the current one.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum SearchGlyph {
+    Agent(orchbee_workbench_protocol::MetadataState),
+    Workspace { current: bool },
 }
 
 impl SearchEntry {

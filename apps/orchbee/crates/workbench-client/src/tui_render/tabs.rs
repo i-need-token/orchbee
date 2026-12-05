@@ -114,9 +114,7 @@ pub(super) fn shown_tabs<'a>(
                             mark: placements
                                 .as_ref()
                                 .and_then(|placements| placements.tab_mark(tab.tab_id()))
-                                .map(|machine| {
-                                    super::machine_marks::Mark::of(view, machine, locale)
-                                }),
+                                .map(|machine| super::machine_marks::Mark::of(view, machine)),
                         },
                         group: tab.group(),
                         collapsed: tab

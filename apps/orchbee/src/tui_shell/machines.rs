@@ -566,7 +566,7 @@ impl Manager {
                 self.fail_selection(view, "failed");
             } else if self
                 .selection_scope
-                .is_some_and(|scope| scope.origin == SelectionOrigin::Sidebar)
+                .is_some_and(|scope| scope.origin == SelectionOrigin::Direct)
                 && let Destination::Startup(Some(target)) = &queued.destination
                 // Reuse this Session's per-location tab/panel memory. One accepted
                 // transition settles before the latest queued intent is admitted.
@@ -621,7 +621,7 @@ impl Manager {
                 };
                 let direct_agent = self
                     .selection_scope
-                    .filter(|scope| scope.origin == SelectionOrigin::Sidebar)
+                    .filter(|scope| scope.origin == SelectionOrigin::Direct)
                     .and_then(|_| match &context {
                         Some(ClientStartupTarget::Agent(target)) => Some(target.clone()),
                         _ => None,
@@ -739,7 +739,7 @@ impl Manager {
     fn direct_navigation(&self, view: &ClientView) -> Option<&ClientContextTarget> {
         if !self
             .selection_scope
-            .is_some_and(|scope| scope.origin == SelectionOrigin::Sidebar)
+            .is_some_and(|scope| scope.origin == SelectionOrigin::Direct)
             || !self.selection_current(view)
         {
             return None;

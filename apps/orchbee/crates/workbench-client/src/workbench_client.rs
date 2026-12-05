@@ -838,6 +838,8 @@ impl WorkbenchClient {
                 native.observe_session_agents(crate::agent_board::SessionAgents::from_rows(
                     view.machines.current_agent_rows(),
                 ));
+                view.machines.settle_search_open(native.search_open());
+                native.observe_search_places(view.machines.search_places(view.home_folder()));
                 if self.notifications.is_none()
                     && let Some(port) = &self.workbench_port
                     && let Some((session, _)) = native.control_observation(false)
@@ -1352,6 +1354,10 @@ impl TerminalInputPort for WorkbenchClient {
         match &self.backend {
             ClientBackend::Native(native) => native.action_menu_closed_by_choice(),
         }
+    }
+
+    fn take_search_place(&mut self) -> Option<crate::machine_picker::SidebarTarget> {
+        self.backend.native_mut()?.take_search_place()
     }
 
     fn forward(&mut self, input: &[u8]) -> Result<(), TerminalInputUnavailable> {

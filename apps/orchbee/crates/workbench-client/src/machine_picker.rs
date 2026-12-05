@@ -21,6 +21,7 @@ mod moving;
 mod navigation;
 mod pointer;
 mod refusal;
+mod search;
 mod sidebar;
 mod spaces;
 mod waiting;
@@ -44,9 +45,11 @@ pub(crate) use navigation::{
 };
 pub(crate) use navigation::{PanelAgents, main_label};
 pub(crate) use refusal::RefusalNotice;
+pub(crate) use search::{AgentPlace, SearchPlaces, WorkspacePlace};
 #[cfg(test)]
 pub(crate) use spaces::SPACE_HOLD_BOUND;
 pub(crate) use spaces::TabAgent;
+pub(crate) use spaces::{folder_name, location_line, repeats_name};
 pub(crate) use spaces::{most_urgent, urgency};
 pub(crate) use waiting::{WaitingControl, WaitingNotice};
 
@@ -72,10 +75,13 @@ pub struct SelectionScope {
     pub origin: SelectionOrigin,
 }
 
+/// Where a choice of a machine, a Workspace or an Agent was made.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SelectionOrigin {
+    /// The open picker, whose episode the choice belongs to.
     Picker,
-    Sidebar,
+    /// Outside the picker: a sidebar row, a Search row, or a key that moves to another Agent.
+    Direct,
 }
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Mode {
@@ -360,6 +366,9 @@ pub struct Picker {
     reorder_held: Option<SidebarTarget>,
     /// The Workspace a finished drag switched to, shown as current until that switch settles.
     held_switch: Option<SidebarTarget>,
+    /// An open Search lists the sidebar's Agents and Workspaces, so it reads them as a visible
+    /// sidebar does.
+    search_reads: bool,
     editing_query: bool,
     current_member: Option<ClientMemberTarget>,
     pending_navigation: Option<Navigation>,
@@ -441,6 +450,7 @@ impl Default for Picker {
             reorder_preview: None,
             reorder_held: None,
             held_switch: None,
+            search_reads: false,
             editing_query: false,
             current_member: None,
             pending_navigation: None,
@@ -470,11 +480,58 @@ impl Picker {
     }
     /// The color of the saved machine `choice` names; none for this computer or a machine no
     /// longer saved.
-    pub(crate) fn machine_color(&self, choice: &Choice) -> Option<MachineColor> {
-        self.rows
-            .iter()
-            .find(|row| row.choice == *choice)
-            .and_then(|row| row.color)
+    /// The mark of another machine than this computer: a saved machine by its name and color,
+    /// its name followed by the start of its identity where another enabled machine has the same
+    /// name; a machine no longer saved by the start of its identity.
+    pub(crate) fn remote_mark(
+        &self,
+        machine: &orchbee_workbench_protocol::WorkbenchMachineId,
+    ) -> crate::machine_marks::Mark {
+        let saved = ProfileId::parse(machine.as_str()).and_then(|id| {
+            let choice = Choice::Remote(id);
+            self.rows.iter().find(|row| row.choice == choice)
+        });
+        let Some(row) = saved else {
+            return crate::machine_marks::Mark {
+                name: machine.as_str().chars().take(8).collect(),
+                color: None,
+            };
+        };
+        let label = crate::machine_overview::display_label(&row.label);
+        let name = match &row.choice {
+            Choice::Remote(id)
+                if self
+                    .rows
+                    .iter()
+                    .filter(|other| {
+                        other.enabled
+                            && crate::machine_overview::display_label(&other.label) == label
+                    })
+                    .count()
+                    > 1 =>
+            {
+                let width = (8..=32)
+                    .step_by(4)
+                    .find(|width| {
+                        self.rows
+                            .iter()
+                            .filter(|other| {
+                                matches!(&other.choice, Choice::Remote(other_id)
+                                    if other.enabled
+                                        && other_id.as_str()[..*width] == id.as_str()[..*width])
+                            })
+                            .count()
+                            == 1
+                    })
+                    .unwrap_or(32);
+                format!("{label} [{}]", &id.as_str()[..width])
+            }
+            _ => label,
+        };
+        crate::machine_marks::Mark {
+            name,
+            color: row.color,
+        }
     }
     /// Read access for the picker painter in `tui_render`; only this module writes these fields.
     pub(crate) const fn mode(&self) -> Mode {
@@ -643,6 +700,7 @@ impl Picker {
     }
     pub fn wants_agents(&self) -> bool {
         self.spaces.visible()
+            || self.search_reads
             || self.pending_navigation.is_some()
             || (self.open && matches!(self.mode, Mode::Agents | Mode::Workspaces))
     }
@@ -817,7 +875,7 @@ impl Picker {
     }
     pub fn selection_current(&self, scope: SelectionScope) -> bool {
         self.selection_scope == Some(scope)
-            && (scope.origin == SelectionOrigin::Sidebar || self.open)
+            && (scope.origin == SelectionOrigin::Direct || self.open)
     }
     pub fn cancel_selection(&mut self) {
         self.selection_scope = None;
@@ -836,7 +894,7 @@ impl Picker {
     }
     pub fn direct_selection_pending(&self) -> bool {
         self.selection_scope
-            .is_some_and(|scope| scope.origin == SelectionOrigin::Sidebar)
+            .is_some_and(|scope| scope.origin == SelectionOrigin::Direct)
     }
 
     /// All keys, paste and malformed events are consumed by the caller while open.

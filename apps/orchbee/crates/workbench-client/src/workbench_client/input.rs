@@ -425,6 +425,12 @@ pub trait TerminalInputPort {
         Some(false)
     }
 
+    /// The sidebar row of the Agent or the Workspace a chosen Search row goes to, once. The
+    /// default lists none.
+    fn take_search_place(&mut self) -> Option<crate::machine_picker::SidebarTarget> {
+        None
+    }
+
     fn activate_navigator(
         &mut self,
         _row: &crate::client_view::navigator::Row,

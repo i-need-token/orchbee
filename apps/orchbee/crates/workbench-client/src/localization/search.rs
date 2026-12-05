@@ -194,6 +194,14 @@ impl Locale {
         }
     }
 
+    /// The end of the Workspace's row the person is in.
+    pub(crate) const fn search_current(self) -> &'static str {
+        match self {
+            Self::EnUs => "Current",
+            Self::ZhCn => "当前",
+        }
+    }
+
     /// A row's end while the machine it is on is not connected.
     pub(crate) const fn search_not_connected(self) -> &'static str {
         match self {

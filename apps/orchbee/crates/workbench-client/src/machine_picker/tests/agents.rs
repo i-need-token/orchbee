@@ -273,7 +273,7 @@ fn agent_steps_choose_as_the_sidebar_does_on_this_and_another_machine() {
     assert!(!picker.open, "this machine's Agent needs no picker");
     assert_eq!(
         picker.selection_scope().map(|scope| scope.origin),
-        Some(SelectionOrigin::Sidebar)
+        Some(SelectionOrigin::Direct)
     );
 
     picker.navigate_agent(true, now);
@@ -288,7 +288,7 @@ fn agent_steps_choose_as_the_sidebar_does_on_this_and_another_machine() {
     assert!(!picker.open, "another machine connects without a picker");
     assert_eq!(
         picker.selection_scope().map(|scope| scope.origin),
-        Some(SelectionOrigin::Sidebar)
+        Some(SelectionOrigin::Direct)
     );
 }
 fn focus(picker: &mut Picker) {

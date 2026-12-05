@@ -111,6 +111,7 @@ pub(super) fn entries(confirmed: &Confirmed, unlisted: bool, locale: Locale) -> 
                 current: false,
                 order: place,
                 disconnected: false,
+                glyph: None,
             })
         })
         .collect()

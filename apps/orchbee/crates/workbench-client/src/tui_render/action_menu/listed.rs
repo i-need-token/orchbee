@@ -2,7 +2,8 @@
 //! placeholder and count, Search's filter strip, a divider joined to the frame, the rows its owner
 //! lists under their headings, and the footer. A row names its Action with what the query matched
 //! in bold and underlined, then its category, and ends with its key, or with why it cannot run;
-//! an Agent, a Workspace or a setting shows what its owner gives Search.
+//! an Agent, a Workspace or a setting shows what its owner gives Search. An Agent and a Workspace
+//! start with the mark the sidebar gives them, and every name moves over to line up after it.
 
 use super::super::controls::{
     Availability, CheckedState, ControlSurface, CurrentState, FocusState, InteractionState,
@@ -17,6 +18,7 @@ use crate::action_menu::{
     Listed, Listing, MenuAction, MenuControl, MenuRowNote, MenuView, SearchRow, SearchView,
     action_name,
 };
+use crate::client_actions::SearchGlyph;
 use crate::client_view::Bindings;
 use crate::localization::{Locale, SearchFilter, SearchKind};
 use crate::search_match::MatchRange;
@@ -129,8 +131,16 @@ pub(super) fn paint(
 ) {
     let menu = &measured.menu;
     let inner = layout.inner;
-    // Below the Mobile width a row keeps only its name.
+    // Below the Mobile width a row keeps only its name, and an Agent its state.
     let narrow = frame.area().width < crate::tui_layout::COMPACT_MINIMUM_COLUMNS;
+    // Where a listed row starts with a mark, every row leaves its track so the names line up.
+    let glyphs = menu.search.is_some_and(|search| {
+        listing.rows.iter().any(|listed| {
+            search
+                .entry(listed.action)
+                .is_some_and(|entry| entry.glyph.is_some())
+        })
+    });
     // The rows that repeat the query show the text the filter matches, as it can be painted.
     let query = sanitize_terminal_text(menu.query.unwrap_or_default());
     let matched = menu
@@ -218,7 +228,7 @@ pub(super) fn paint(
             },
             measured.binding_labels[listed.action].as_deref(),
             matched,
-            narrow,
+            Tracks { narrow, glyphs },
             locale,
             theme,
             hits,
@@ -501,8 +511,35 @@ fn fallback_name(row: &SearchRow, count: Option<usize>, matched: &str, locale: L
     }
 }
 
-/// One listed row: the candidate's marker, the name with its submenu mark, the description, and
-/// what the row ends with.
+/// What every listed row of one paint leaves room for.
+#[derive(Clone, Copy)]
+struct Tracks {
+    /// The window is narrower than the Compact tier.
+    narrow: bool,
+    /// A listed row starts with a mark.
+    glyphs: bool,
+}
+
+/// The mark a row starts with, as the sidebar paints it, in its role: an Agent's in its state's,
+/// the current Workspace's in primary text, and every mark of a place whose machine is not
+/// connected grey.
+fn mark(glyph: SearchGlyph, disconnected: bool, theme: &Theme) -> (&'static str, Role) {
+    let text = match glyph {
+        SearchGlyph::Agent(state) => theme.agent_glyph(state),
+        SearchGlyph::Workspace { current: true } => theme.glyphs.workspace_mark_current,
+        SearchGlyph::Workspace { current: false } => theme.glyphs.workspace_mark,
+    };
+    let role = match glyph {
+        _ if disconnected => Role::TextMuted,
+        SearchGlyph::Agent(state) => Theme::agent_role(state),
+        SearchGlyph::Workspace { current: true } => Role::TextPrimary,
+        SearchGlyph::Workspace { current: false } => Role::TextSecondary,
+    };
+    (text, role)
+}
+
+/// One listed row: the candidate's marker, an Agent's or a Workspace's mark, the name with its
+/// submenu mark, the description, and what the row ends with.
 #[allow(clippy::too_many_arguments)]
 fn render_row(
     frame: &mut Frame<'_>,
@@ -516,35 +553,65 @@ fn render_row(
     }: Row,
     binding: Option<&str>,
     matched: &str,
-    narrow: bool,
+    Tracks { narrow, glyphs }: Tracks,
     locale: Locale,
     theme: &Theme,
     hits: &mut HitMapBuilder,
 ) {
     let action = &menu.actions[action_index];
     let entry = menu.search.and_then(|search| search.entry(action_index));
-    let primary_role = action.declaration().tone.content_role(Role::TextPrimary);
+    let disconnected = entry.is_some_and(|entry| entry.disconnected);
+    // A place on a machine that is not connected is grey throughout.
+    let primary_role = if disconnected {
+        Role::TextMuted
+    } else {
+        action.declaration().tone.content_role(Role::TextPrimary)
+    };
     let marker_width = u16::try_from(display_width(theme.glyphs.navigation_marker).max(1))
         .unwrap_or(u16::MAX)
         .min(row.width.saturating_sub(1));
     let navigation = Rect::new(row.x, row.y, marker_width, 1);
-    let name_x = navigation.right();
+    // The mark's track is one cell and the blank after it.
+    let name_x = navigation
+        .right()
+        .saturating_add(if glyphs { 2 } else { 0 });
+    let mut bands = Vec::new();
+    if let Some(glyph) = entry.and_then(|entry| entry.glyph).filter(|_| glyphs) {
+        let (text, role) = mark(glyph, disconnected, theme);
+        let rect = Rect::new(navigation.right(), row.y, 1, 1);
+        frame.render_widget(Paragraph::new(text).style(theme.style(role)), rect);
+        // An Agent's state keeps its own color over the row's surface, as on a sidebar row.
+        bands.push(if matches!(glyph, SearchGlyph::Agent(_)) && !disconnected {
+            RowContentBand::explicit(rect)
+        } else {
+            RowContentBand::semantic(rect, role)
+        });
+    }
     // Text stops before the row's right padding cell.
     let content_right = row.right().saturating_sub(1);
     let unavailable = menu.unavailable[action_index];
+    // An Agent's state word is in the state's color, which no text role names.
+    let state_word = entry.and_then(|entry| match entry.glyph {
+        Some(SearchGlyph::Agent(state)) if !entry.disconnected => Some(Theme::agent_role(state)),
+        _ => None,
+    });
     // A Key row ends with its key, which is what runs it; any other row that cannot run ends with
-    // the reason.
-    let ending: Vec<(Cow<'_, str>, Role)> = if narrow {
-        Vec::new()
-    } else if let Some(entry) = entry {
+    // the reason. A narrow row ends only with an Agent's state.
+    let ending: Vec<(Cow<'_, str>, Role)> = if let Some(entry) = entry {
         let end = if entry.disconnected {
-            Some(locale.search_not_connected())
+            Some((locale.search_not_connected(), Role::TextMuted))
         } else {
-            entry.end.as_deref()
+            entry
+                .end
+                .as_deref()
+                .map(|end| (end, state_word.unwrap_or(Role::TextSecondary)))
         };
-        end.map(|end| (end.into(), Role::TextSecondary))
+        end.filter(|_| !narrow || matches!(entry.glyph, Some(SearchGlyph::Agent(_))))
+            .map(|(end, role)| (end.into(), role))
             .into_iter()
             .collect()
+    } else if narrow {
+        Vec::new()
     } else if let Some(reason) = unavailable
         .filter(|_| !matches!(action, MenuAction::Key(_)))
         .and_then(|reason| locale.menu_unavailable(reason))
@@ -600,7 +667,11 @@ fn render_row(
         .set_line(name_x, row.y, &Line::from(spans), name_cells);
     let primary = Rect::new(name_x, row.y, name_cells, 1);
 
-    let mut bands = Vec::new();
+    let detail_role = if disconnected {
+        Role::TextMuted
+    } else {
+        Role::TextSecondary
+    };
     if !narrow && listed.described {
         let detail = entry.map_or_else(
             || locale.words(action.declaration().action.category.words()),
@@ -637,7 +708,7 @@ fn render_row(
                 &text,
                 ranges,
                 usize::from(room),
-                theme.style(Role::TextSecondary),
+                theme.style(detail_role),
                 theme.glyphs.ellipsis,
             );
             frame
@@ -647,7 +718,7 @@ fn render_row(
             if width > 0 {
                 bands.push(RowContentBand::semantic(
                     Rect::new(x, row.y, width, 1),
-                    Role::TextSecondary,
+                    detail_role,
                 ));
             }
         }
@@ -658,7 +729,11 @@ fn render_row(
             let width = u16::try_from(display_width(text)).unwrap_or(u16::MAX);
             let run = Rect::new(x, rect.y, width.min(rect.right().saturating_sub(x)), 1);
             frame.render_widget(Paragraph::new(text.as_ref()).style(theme.style(*role)), run);
-            bands.push(RowContentBand::semantic(run, *role));
+            bands.push(if state_word == Some(*role) {
+                RowContentBand::explicit(run)
+            } else {
+                RowContentBand::semantic(run, *role)
+            });
             x = x.saturating_add(width);
         }
     }

@@ -1,9 +1,5 @@
 //! Shared sidebar text projection; no observation or navigation authority.
-use super::{ClientView, Line, Locale, Modifier, Role, Span, Theme, truncate_display};
-use crate::{
-    machine_discovery::display_label,
-    machine_picker::{Choice, Row},
-};
+use super::{Line, Modifier, Role, Span, Theme, truncate_display};
 use orchbee_workbench_protocol::MetadataState;
 use ratatui::style::Style;
 
@@ -174,26 +170,4 @@ pub(super) fn fit(line: Line<'static>, width: usize, ellipsis: &str) -> Line<'st
         spans.push(Span::styled(ellipsis.to_owned(), line.style));
     }
     Line { spans, ..line }
-}
-
-pub(super) fn machine_label(view: &ClientView, row: &Row, locale: Locale) -> String {
-    if row.choice == Choice::Local {
-        return locale.machine_picker_text("local").into();
-    }
-    let label = display_label(&row.label);
-    if let Choice::Remote(id) = &row.choice
-        && view
-            .machines
-            .rows
-            .iter()
-            .filter(|other| other.enabled && display_label(&other.label) == label)
-            .count()
-            > 1
-    {
-        let width = (8..=32).step_by(4).find(|width| view.machines.rows.iter().filter(|other|
-            matches!(&other.choice, Choice::Remote(other_id) if other.enabled && other_id.as_str()[..*width] == id.as_str()[..*width]))
-            .count() == 1).unwrap_or(32);
-        return format!("{label} [{}]", &id.as_str()[..width]);
-    }
-    label
 }

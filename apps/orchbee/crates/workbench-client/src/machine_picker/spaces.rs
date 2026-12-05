@@ -192,7 +192,7 @@ impl Picker {
         })
     }
     pub fn wants_spaces(&self) -> bool {
-        self.spaces.visible() || (self.open && self.mode == Mode::Workspaces)
+        self.spaces.visible() || self.search_reads || (self.open && self.mode == Mode::Workspaces)
     }
     pub fn space_settings(&self) -> &orchbee_local_runtime::SpaceSidebarSettings {
         &self.spaces.settings
@@ -633,10 +633,8 @@ impl Picker {
         if !self.available || !self.spaces.visible() || self.open {
             return None;
         }
-        // A Workspace of a machine that is not connected is chosen too: its card shows.
         self.workspace_rows.iter().position(|r| {
-            (self.workspace_row_available(r)
-                || (r.enabled && self.unconnected_state(&r.choice).is_some()))
+            self.workspace_reachable(r)
                 && r.context.is_some()
                 && &r.selection() == selected
                 && r.sidebar_target().is_some_and(|target| {
@@ -648,7 +646,7 @@ impl Picker {
     }
     pub(crate) fn activate_sidebar_workspace(&mut self, selected: &Selection) -> bool {
         if self.sidebar_workspace_index(selected).is_none()
-            || !self.begin_selection(SelectionOrigin::Sidebar)
+            || !self.begin_selection(SelectionOrigin::Direct)
         {
             return false;
         }
@@ -660,11 +658,102 @@ impl Picker {
 
         true
     }
+
+    /// Whether a press on a Workspace's row goes there: a Workspace of this computer, or one on a
+    /// machine that is not connected, whose card then shows.
+    pub(crate) fn workspace_reachable(&self, row: &Row) -> bool {
+        self.workspace_row_available(row)
+            || (row.enabled && self.unconnected_state(&row.choice).is_some())
+    }
+
+    /// The name a Workspace's row shows: what a held row keeps while its new directory settles,
+    /// else the newest observed name, else the name its machine lists it by. A blank name is an
+    /// unnamed Workspace's, and a row without a Workspace has none.
+    pub(crate) fn workspace_name<'a>(&'a self, row: &'a Row) -> Option<&'a str> {
+        match self.space_held_row(row) {
+            Some(held) => held.label.as_deref(),
+            None => self
+                .space_checkpoint_row(row)
+                .and_then(|observed| observed.label.as_deref()),
+        }
+        .or_else(|| row.workspace_label())
+    }
+
+    /// The Git facts a Workspace's row shows, which a held row keeps until those of its new
+    /// directory are known.
+    pub(crate) fn workspace_git(&self, row: &Row) -> Option<&crate::machine_spaces::Git> {
+        match self.space_held_row(row) {
+            Some(held) => held.git.as_ref(),
+            None => self.space_checkpoint_row(row)?.git.as_ref(),
+        }
+    }
+
+    /// The directory a Workspace's location stands for when no branch is observed: a held row's
+    /// new folder, else the first terminal's current directory, else the Workspace's own.
+    pub(crate) fn workspace_directory(&self, row: &Row) -> Option<&str> {
+        match self.space_held_row(row) {
+            Some(held) => held.folder.as_ref(),
+            None => self.space_checkpoint_row(row)?.source_path(),
+        }
+        .map(orchbee_workbench_protocol::WorkbenchDirectoryPath::as_str)
+    }
 }
 impl Row {
     pub(crate) fn workspace_label(&self) -> Option<&str> {
         self.context.as_ref()?.workspace.as_deref()
     }
+}
+
+/// A directory by its last folder's name, so a location line never shows a whole path. The home
+/// folder itself reads `~`, compared under Windows spelling equivalence: either separator, ASCII
+/// case and trailing separators. A root has no folder name and keeps its own spelling.
+pub(crate) fn folder_name(path: &str, home: Option<&str>) -> String {
+    const SEPARATORS: [char; 2] = ['\\', '/'];
+    let trimmed = path.trim_end_matches(SEPARATORS);
+    let separator = |byte: u8| matches!(byte, b'\\' | b'/');
+    if let Some(home) = home.map(|home| home.trim_end_matches(SEPARATORS))
+        && !home.is_empty()
+        && trimmed.len() == home.len()
+        && trimmed
+            .bytes()
+            .zip(home.bytes())
+            .all(|(a, b)| a.eq_ignore_ascii_case(&b) || separator(a) && separator(b))
+    {
+        return "~".to_owned();
+    }
+    trimmed
+        .rsplit(SEPARATORS)
+        .next()
+        .filter(|name| !name.is_empty() && !name.ends_with(':'))
+        .map_or_else(|| path.to_owned(), str::to_owned)
+}
+
+/// Whether `value` only repeats the Workspace name `name`: the name itself, or the numbered name
+/// the Server gives a second Workspace named after the same folder, as `Desktop (2)`.
+pub(crate) fn repeats_name(name: &str, value: &str) -> bool {
+    let name = name.trim();
+    let value = value.trim();
+    name == value
+        || name
+            .strip_prefix(value)
+            .and_then(|rest| rest.strip_prefix(" ("))
+            .and_then(|rest| rest.strip_suffix(')'))
+            .is_some_and(|ordinal| {
+                !ordinal.is_empty() && ordinal.bytes().all(|byte| byte.is_ascii_digit())
+            })
+}
+
+/// What a location line shows beside a Workspace named `name`: its branch, else its folder, each
+/// only where it does not repeat the name, as a worktree named after its branch or a Workspace
+/// named after its folder would, so the word appears once.
+pub(crate) fn location_line<'a>(
+    name: &str,
+    branch: Option<&'a str>,
+    folder: Option<&'a str>,
+) -> Option<&'a str> {
+    branch
+        .filter(|branch| !repeats_name(name, branch))
+        .or_else(|| folder.filter(|folder| !repeats_name(name, folder)))
 }
 
 /// One Tab's Agent cue: the most urgent sidebar state and whether any Agent is unread.

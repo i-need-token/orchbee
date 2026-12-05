@@ -3,36 +3,21 @@
 //! measured against, belongs to `crate::machine_marks`, which also holds the mark's text; this
 //! module only words and paints it.
 
-use super::{ClientView, Frame, Locale, Rect, Role, Span, Theme, sidebar_text};
+use super::{ClientView, Frame, Rect, Role, Span, Theme, sidebar_text};
 pub(crate) use crate::machine_marks::Mark;
-use crate::machine_picker::Choice;
 use crate::terminal_text::display_width;
 use crate::tui_hit_map::ProjectedPointer;
 use orchbee_workbench_protocol::WorkbenchPlacement;
 use ratatui::style::{Modifier, Style};
 
 impl Mark {
-    /// The mark of `placement`: a saved machine by the name its Workspace rows give it, this
-    /// computer as `local` in every language, as the command line names it, and a machine no
-    /// longer saved by the start of its identity.
-    pub(crate) fn of(view: &ClientView, placement: &WorkbenchPlacement, locale: Locale) -> Self {
-        let Some(machine) = placement.machine() else {
-            return Self {
-                name: WorkbenchPlacement::LOCAL.to_owned(),
-                color: None,
-            };
-        };
-        let row = crate::machines::ProfileId::parse(machine.as_str()).and_then(|id| {
-            let choice = Choice::Remote(id);
-            view.machines.rows.iter().find(|row| row.choice == choice)
-        });
-        match row {
-            Some(row) => Self {
-                name: sidebar_text::machine_label(view, row, locale),
-                color: view.machines.machine_color(&row.choice),
-            },
+    /// The mark of `placement`: this computer as `local` in every language, as the command line
+    /// names it, and another machine as the picker names it.
+    pub(crate) fn of(view: &ClientView, placement: &WorkbenchPlacement) -> Self {
+        match placement.machine() {
+            Some(machine) => view.machines.remote_mark(machine),
             None => Self {
-                name: machine.as_str().chars().take(8).collect(),
+                name: WorkbenchPlacement::LOCAL.to_owned(),
                 color: None,
             },
         }

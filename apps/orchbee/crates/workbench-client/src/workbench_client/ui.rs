@@ -1772,6 +1772,8 @@ pub(super) struct WorkbenchClientUi {
     /// kept until this Client exits.
     child_drawer_start: crate::child_drawer::DrawerStart,
     menus: action_menus::MenuEpisode,
+    /// What Search lists of the sidebar's places; composition hands them over on every tick.
+    search: action_menus::SearchSources,
     /// The installed configured commands the global menu lists, from the applied key profile,
     /// each with the Server's name for it.
     configured_commands: Vec<(String, Option<String>)>,
@@ -1966,6 +1968,7 @@ impl WorkbenchClientUi {
             runtime_served: false,
             worktrees: worktree_launch::Coordinator::default(),
             menus: action_menus::MenuEpisode::default(),
+            search: action_menus::SearchSources::default(),
             configured_commands: Vec::new(),
             machine_facts: None,
             machine_placement: machine_placement::MachinePlacement::default(),

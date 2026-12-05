@@ -705,8 +705,10 @@ pub(super) fn context_identity<'a>(
     }
 }
 
+/// Appends a Workspace's row, then its Agents' rows where `navigation` shows them; without
+/// `navigation`, every Agent's row, as Search lists them.
 fn append_context<'a>(
-    navigation: &SidebarNavigation,
+    navigation: Option<&SidebarNavigation>,
     held: Option<&SidebarTarget>,
     agent_children: &std::collections::BTreeMap<ContextIdentity<'a>, Vec<PanelAgents<'a>>>,
     entries: &mut Vec<SidebarRow<'a>>,
@@ -725,6 +727,13 @@ fn append_context<'a>(
         has_agents: children.is_some_and(|children| !children.is_empty()),
     });
     let Some(groups) = children else {
+        return;
+    };
+    let Some(navigation) = navigation else {
+        for group in groups {
+            entries.push(group.main());
+            entries.extend(group.child_rows());
+        }
         return;
     };
     // A held Workspace moves as its one row; its Agents return when the drag ends.
@@ -763,6 +772,14 @@ impl Picker {
     }
 
     pub(crate) fn sidebar_navigation_rows(&self) -> Vec<SidebarRow<'_>> {
+        self.navigation_rows(true)
+    }
+
+    /// The sidebar's rows in its order: as it shows them with `folds`, else every row whatever is
+    /// folded or held, as Search lists them.
+    pub(super) fn navigation_rows(&self, folds: bool) -> Vec<SidebarRow<'_>> {
+        let navigation = folds.then_some(&self.navigation);
+        let held = self.reorder_held.as_ref().filter(|_| folds);
         // Join the accepted Agent projection to its exact endpoint + Session + Context once.
         // Labels and physical placement are presentation data, never ownership keys.
         let agent_children = agent_groups::by_workspace(&self.agent_rows);
@@ -820,7 +837,7 @@ impl Picker {
                 session_id: session_id.clone(),
                 project_id: project_id.clone(),
             };
-            let expanded = self.sidebar_group_expanded(&target);
+            let expanded = !folds || self.sidebar_group_expanded(&target);
             entries.push(SidebarRow::Project {
                 machine,
                 session_id,
@@ -829,13 +846,7 @@ impl Picker {
             });
             if expanded && let Some(rows) = children.get(project_id.as_str()) {
                 for row in rows {
-                    append_context(
-                        &self.navigation,
-                        self.reorder_held.as_ref(),
-                        &agent_children,
-                        &mut entries,
-                        row,
-                    );
+                    append_context(navigation, held, &agent_children, &mut entries, row);
                 }
             }
         }
@@ -850,17 +861,11 @@ impl Picker {
                     .target
                     .session_id,
             };
-            let expanded = self.sidebar_group_expanded(&heading.target());
+            let expanded = !folds || self.sidebar_group_expanded(&heading.target());
             entries.push(heading);
             if expanded {
                 for row in ungrouped {
-                    append_context(
-                        &self.navigation,
-                        self.reorder_held.as_ref(),
-                        &agent_children,
-                        &mut entries,
-                        row,
-                    );
+                    append_context(navigation, held, &agent_children, &mut entries, row);
                 }
             }
         }

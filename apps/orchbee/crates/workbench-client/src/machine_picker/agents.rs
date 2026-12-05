@@ -308,7 +308,7 @@ impl Picker {
                 (None, false) => 0,
             },
         };
-        if current == Some(index) || !self.begin_selection(SelectionOrigin::Sidebar) {
+        if current == Some(index) || !self.begin_selection(SelectionOrigin::Direct) {
             return false;
         }
         // Chosen as a sidebar activation chooses: the Session reaches its own Agent without a new

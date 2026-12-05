@@ -14,7 +14,10 @@ use crate::{
     client_view::ClientAction,
     localization::TooltipLabel,
     machine_discovery::display_label,
-    machine_picker::{Row, SidebarPart, SidebarRow, SidebarSource, SidebarTarget},
+    machine_picker::{
+        Row, SidebarPart, SidebarRow, SidebarSource, SidebarTarget, folder_name, location_line,
+        repeats_name,
+    },
     tui_hit_map::{
         InteractionSpec, InteractionTarget, PrimaryContract, ProjectedPointer, TooltipContent,
         TooltipText,
@@ -146,14 +149,16 @@ struct LineShape {
 }
 
 struct Context<'a> {
-    row: &'a Row,
     observed: Option<&'a crate::machine_spaces::Row>,
     state: Option<&'static str>,
     role: Role,
     no_workspace: &'static str,
     unnamed: &'static str,
-    /// What this row keeps until the Git facts of its new directory are known.
-    held: Option<&'a crate::machine_spaces::HeldRow>,
+    /// The name the row shows, before the words for an unnamed row and a row without a Workspace.
+    name: Option<&'a str>,
+    /// The Git facts the row shows, which a held row keeps until those of its new directory are
+    /// known.
+    git: Option<&'a crate::machine_spaces::Git>,
     /// The directory `location` stands for when no branch is observed: the first terminal's
     /// current directory, else the Workspace's own directory.
     directory: Option<&'a str>,
@@ -167,26 +172,19 @@ impl<'a> Context<'a> {
         let glyph_state = view.machines.workspace_state(row);
         let (key, role) =
             state_role(glyph_state.unwrap_or(orchbee_workbench_protocol::MetadataState::Unknown));
-        let observed = view.machines.space_checkpoint_row(row);
-        let held = view.machines.space_held_row(row);
-        let directory = held
-            .map_or_else(
-                || observed.and_then(crate::machine_spaces::Row::source_path),
-                |held| held.folder.as_ref(),
-            )
-            .map(orchbee_workbench_protocol::WorkbenchDirectoryPath::as_str);
+        let directory = view.machines.workspace_directory(row);
         let home = (row.choice == crate::machine_picker::Choice::Local)
             .then(|| view.home_folder())
             .flatten();
         let folder = directory.map(|path| folder_name(path, home));
         Self {
-            row,
-            observed,
+            observed: view.machines.space_checkpoint_row(row),
             state: glyph_state.map(|_| locale.machine_picker_text(key)),
             role,
             no_workspace: locale.shell().no_workspace,
             unnamed: locale.unnamed_workspace(),
-            held,
+            name: view.machines.workspace_name(row),
+            git: view.machines.workspace_git(row),
             directory,
             folder,
             unconnected: view
@@ -195,43 +193,20 @@ impl<'a> Context<'a> {
                 .map(|key| locale.machine_picker_text(key)),
         }
     }
-    fn git(&self) -> Option<&'a crate::machine_spaces::Git> {
-        match self.held {
-            Some(held) => held.git.as_ref(),
-            None => self.observed?.git.as_ref(),
-        }
+    const fn git(&self) -> Option<&'a crate::machine_spaces::Git> {
+        self.git
     }
     fn branch(&self) -> Option<&'a str> {
         self.git()?.branch.as_deref()
     }
-    /// Whether `value` only repeats the Workspace's name: the name itself, or the numbered name the
-    /// Server gives a second Workspace named after the same folder, as `Desktop (2)`.
-    fn repeats_name(&self, value: &str) -> bool {
-        let Some(name) = self.value(Kind::Workspace).map(str::trim) else {
-            return false;
-        };
-        let value = value.trim();
-        name == value
-            || name
-                .strip_prefix(value)
-                .and_then(|rest| rest.strip_prefix(" ("))
-                .and_then(|rest| rest.strip_suffix(')'))
-                .is_some_and(|ordinal| {
-                    !ordinal.is_empty() && ordinal.bytes().all(|byte| byte.is_ascii_digit())
-                })
-    }
-    /// The branch a branch or location line shows: none when it repeats the Workspace's name, as a
-    /// worktree named after its branch does, so the word appears once. A location line then gives
-    /// the folder instead.
+    /// The branch a branch line shows: none when it repeats the Workspace's name, as a worktree
+    /// named after its branch does, so the word appears once.
     fn distinct_branch(&self) -> Option<&'a str> {
-        self.branch().filter(|branch| !self.repeats_name(branch))
-    }
-    /// The folder a location line shows: none when it repeats the Workspace's name, as a Workspace
-    /// named after its folder does, so that line leaves the row.
-    fn distinct_folder(&self) -> Option<&str> {
-        self.folder
-            .as_deref()
-            .filter(|folder| !self.repeats_name(folder))
+        self.branch().filter(|branch| {
+            !self
+                .value(Kind::Workspace)
+                .is_some_and(|name| repeats_name(name, branch))
+        })
     }
     /// Branch text is a name, while a folder location is a path.
     fn shows_branch(&self, kind: Kind<'_>) -> bool {
@@ -253,12 +228,7 @@ impl<'a> Context<'a> {
             Kind::StateIcon | Kind::GitStatus => None,
             Kind::StateText => self.state,
             Kind::Workspace => Some(
-                self.held
-                    .map_or_else(
-                        || self.observed.and_then(|r| r.label.as_deref()),
-                        |held| held.label.as_deref(),
-                    )
-                    .or_else(|| self.row.workspace_label())
+                self.name
                     .map(|label| {
                         if label.trim().is_empty() {
                             self.unnamed
@@ -269,7 +239,11 @@ impl<'a> Context<'a> {
                     .unwrap_or(self.no_workspace),
             ),
             Kind::Branch => self.distinct_branch(),
-            Kind::Location => self.distinct_branch().or(self.distinct_folder()),
+            Kind::Location => location_line(
+                self.value(Kind::Workspace)?,
+                self.branch(),
+                self.folder.as_deref(),
+            ),
             Kind::Custom(key) => self
                 .observed?
                 .tokens
@@ -294,29 +268,6 @@ impl<'a> Context<'a> {
                 .is_some_and(|v| !display_label(v).is_empty()),
         }
     }
-}
-/// A directory by its last folder's name, so a location line never shows a whole path. The home
-/// folder itself reads `~`, compared under Windows spelling equivalence: either separator, ASCII
-/// case and trailing separators. A root has no folder name and keeps its own spelling.
-fn folder_name(path: &str, home: Option<&str>) -> String {
-    const SEPARATORS: [char; 2] = ['\\', '/'];
-    let trimmed = path.trim_end_matches(SEPARATORS);
-    let separator = |byte: u8| matches!(byte, b'\\' | b'/');
-    if let Some(home) = home.map(|home| home.trim_end_matches(SEPARATORS))
-        && !home.is_empty()
-        && trimmed.len() == home.len()
-        && trimmed
-            .bytes()
-            .zip(home.bytes())
-            .all(|(a, b)| a.eq_ignore_ascii_case(&b) || separator(a) && separator(b))
-    {
-        return "~".to_owned();
-    }
-    trimmed
-        .rsplit(SEPARATORS)
-        .next()
-        .filter(|name| !name.is_empty() && !name.ends_with(':'))
-        .map_or_else(|| path.to_owned(), str::to_owned)
 }
 /// Ahead/behind counts painted as right-aligned metadata on their configured line. Like common
 /// Git tools, commits to push read green and commits to pull read as a caution; the arrows still
@@ -357,7 +308,7 @@ fn lines(
     let context = Context::new(view, row, locale);
     let identity_width = width.saturating_sub(shape.disclosure);
     let text_style = |role| theme.workspace_token_style(role, Default::default(), false, false);
-    let (marker, marker_color) = workspace_mark(view, &context, locale);
+    let (marker, marker_color) = workspace_mark(view, &context);
     // Metadata keeps one blank cell before it; the identity line also leaves the unread cells.
     let slot = |metadata: usize| match metadata {
         0 => 0,
@@ -678,7 +629,6 @@ fn lines(
 fn workspace_mark(
     view: &ClientView,
     context: &Context<'_>,
-    locale: Locale,
 ) -> (Option<String>, Option<crate::machine_color::MachineColor>) {
     let Some(observed) = context.observed else {
         return (None, None);
@@ -697,7 +647,7 @@ fn workspace_mark(
     if !saved && placement == orchbee_workbench_protocol::WorkbenchPlacement::Local {
         return (None, None);
     }
-    let mark = super::machine_marks::Mark::of(view, &placement, locale);
+    let mark = super::machine_marks::Mark::of(view, &placement);
     (Some(mark.name().to_owned()), mark.color())
 }
 
@@ -751,9 +701,8 @@ fn label(row: &SidebarRow<'_>, locale: Locale) -> String {
 fn agent_mark(
     view: &ClientView,
     mark: Option<&orchbee_workbench_protocol::WorkbenchPlacement>,
-    locale: Locale,
 ) -> Option<super::machine_marks::Mark> {
-    mark.map(|placement| super::machine_marks::Mark::of(view, placement, locale))
+    mark.map(|placement| super::machine_marks::Mark::of(view, placement))
 }
 
 /// A main terminal's row without an Agent: its name, then its mark, within `width`.
@@ -766,11 +715,7 @@ fn main_line(
 ) -> Line<'static> {
     let name = terminal_identity(row, locale);
     let style = theme.style(Role::TextPrimary);
-    let Some(mark) = agent_mark(
-        view,
-        row.plain_main().and_then(|main| main.mark.as_ref()),
-        locale,
-    ) else {
+    let Some(mark) = agent_mark(view, row.plain_main().and_then(|main| main.mark.as_ref())) else {
         return Line::styled(name, style);
     };
     let (cells, mark_cells) = mark.split(display_width(&name), width);
@@ -1698,7 +1643,7 @@ pub(super) fn render(
                 },
             ),
             SidebarRow::Agent { machine, agent } => {
-                let mark = agent_mark(view, agent.mark.as_ref(), locale);
+                let mark = agent_mark(view, agent.mark.as_ref());
                 let mut projected = agent_tokens::default_row(
                     agent,
                     mark.as_ref(),
@@ -1733,7 +1678,7 @@ pub(super) fn render(
                 },
             );
             let mut line = if let Some(agent) = main.agent() {
-                let mark = agent_mark(view, agent.mark.as_ref(), locale);
+                let mark = agent_mark(view, agent.mark.as_ref());
                 agent_tokens::default_row(
                     agent,
                     mark.as_ref(),

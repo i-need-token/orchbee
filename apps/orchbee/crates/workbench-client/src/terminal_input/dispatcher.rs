@@ -303,6 +303,14 @@ impl InputDispatcher {
                 after_layout(view, port)?;
             }
         }
+        // A chosen Agent or Workspace goes where a press on its sidebar row goes.
+        if let Some(target) = port.take_search_place()
+            && view.machines.go_to_search_place(&target)
+        {
+            self.machine_packet = true;
+            self.keys.capture_pending();
+            self.pointer.invalidate_map_with_port(port);
+        }
         let Some(action) = action else {
             return Ok(None);
         };
