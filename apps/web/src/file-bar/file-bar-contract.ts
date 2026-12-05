@@ -193,7 +193,7 @@ export interface FileBarGitSessionProps {
 	readonly session: FileWorkspaceSession | null;
 	/** The user's settings, which the notices read and answer into; without them they keep defaults. */
 	readonly settings: UserSettingsControl | undefined;
-	/** Where the autofetch question's answer is kept; absent, only the run remembers it. */
+	/** Where an answer that ends a warning is kept; absent, only the run remembers it. */
 	readonly storage: FileRecordStorage | undefined;
 	/** The overlay's text editors, where a warning adds to `.gitignore`. */
 	readonly textFiles: SourceControlTextFiles;

@@ -289,10 +289,6 @@ export const enUSSourceControlMessages = {
 	'sourceControl.menu.worktrees': 'Worktrees',
 	'sourceControl.multiDiffTitle':
 		'Git: {group, select, index {Staged Changes} merge {Merge Changes} other {Changes}}',
-	'sourceControl.notice.autofetch': 'Would you like Orchbee to periodically run “git fetch”?',
-	'sourceControl.notice.autofetchLater': 'Ask Me Later',
-	'sourceControl.notice.autofetchNo': 'No',
-	'sourceControl.notice.autofetchYes': 'Yes',
 	'sourceControl.notice.dontShowAgain': 'Don’t Show Again',
 	'sourceControl.notice.downloadGit': 'Download Git',
 	'sourceControl.notice.headUnavailable': 'HEAD version of “{name}” is not available.',

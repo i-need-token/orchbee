@@ -269,7 +269,7 @@ Each key is declared, validated and bounded in its module's `*-storage.ts`, unde
 | `orchbee:file-timeline:excluded-sources:v1`                                          | `file-timeline/`           | The device                                                          |
 | `orchbee:source-control:view-state:v1`                                               | `source-control/`          | Each Workspace, except sections and selection mode                  |
 | `orchbee:source-control:commit-inputs:v1`                                            | `source-control/`          | Each repository of a Workspace                                      |
-| `orchbee:source-control:{autofetch,branch-publish,rebased-branch}-question:v1`       | `source-control/`          | The device                                                          |
+| `orchbee:source-control:{branch-publish,rebased-branch}-question:v1`                 | `source-control/`          | The device                                                          |
 | `orchbee:source-control:{legacy,windows}-git-warning:v1`                             | `source-control/`          | The device                                                          |
 | `orchbee:file-saves:conflict-help:v1`                                                | `workbench/file-bar-host/` | The device                                                          |
 | `orchbee:file-saves:hidden-dot-files:v1`                                             | `workbench/file-bar-host/` | Each Workspace                                                      |
@@ -313,6 +313,8 @@ Beyond those:
 - Reveal in the file manager shows only for files on this computer, Download only for files on another.
 - Worktree commands run Orchbee's worktree flows, and a worktree opens in a new Workspace where VS Code
   opens a window.
+- Autofetch stays off until it is turned on in Settings › File Bar; VS Code asks whether to turn it
+  on after the first operation on a remote.
 - The card about files that are not all watched offers Reload, which watches again (`fs.rewatch`)
   where VS Code reloads the window, and names `fs.inotify.max_user_watches` where VS Code links
   instructions.

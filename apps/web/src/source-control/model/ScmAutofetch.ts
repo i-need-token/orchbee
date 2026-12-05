@@ -1,38 +1,18 @@
-import { sourceControlMessages, type IntlShape } from '@orchbee/i18n';
-
-import type { FileRecordStorage, FileWorkspaceSession, GitSummary } from '../../file-session';
+import type { FileWorkspaceSession, GitSummary } from '../../file-session';
 import { readSetting, type UserSettingsControl } from '../../user-settings';
-import type { SourceControlNotifications } from '../types/source-control-ports';
 import { gitRequestId } from '../utils/gitRequestId';
 import { scmRemoteOperationsOf } from './scmRemoteOperationsOf';
 import type { ScmRemoteOperations } from './ScmRemoteOperations';
-import {
-	isSourceControlQuestionAnswered,
-	keepSourceControlQuestionAnswered,
-} from './source-control-questions-storage';
 
 /** VS Code's `git.autofetchPeriod`, in milliseconds. */
 const PERIOD_MS = 180_000;
 /** Git's failure after which VS Code fetches a repository no more until the setting changes. */
 const AUTHENTICATION_FAILED = 'authentication-failed';
 
-/** The question's answers, in the order its card shows them. */
-const ANSWERS = [
-	sourceControlMessages.noticeAutofetchYes,
-	sourceControlMessages.noticeAutofetchNo,
-	sourceControlMessages.noticeAutofetchLater,
-] as const;
-const YES = 0;
-const ASK_LATER = 2;
-
 /** What autofetch keeps in the window's run, which outlives each session it follows. */
 interface ScmAutofetchMemory {
-	/** Whether the question was answered in this run, or shows, as one card asks for every repository. */
-	question: 'answered' | 'open' | 'unasked';
 	/** When each repository's last background fetch ended, by its machine and path. */
 	readonly fetched: Map<string, number>;
-	/** The repositories whose first operation on a remote ended well in this run. */
-	readonly operated: Set<string>;
 }
 
 /** What of the window lets background fetches run. */
@@ -45,13 +25,9 @@ interface ScmAutofetchWindow {
 }
 
 interface ScmAutofetchOptions {
-	/** The window's current locale, read as the question shows. */
-	readonly intl: () => IntlShape;
 	readonly memory: ScmAutofetchMemory;
-	readonly notifications: Pick<SourceControlNotifications, 'notify'>;
 	readonly session: FileWorkspaceSession;
 	readonly settings: UserSettingsControl;
-	readonly storage: FileRecordStorage | undefined;
 	readonly window: ScmAutofetchWindow;
 }
 
@@ -60,13 +36,11 @@ interface ScmAutofetchOptions {
  * from its default remote at once and three minutes after every fetch, with the window focused and
  * no change of it running; a metered connection pauses it, and a refused credential ends it for that
  * repository until the setting is turned on again. Nothing shows of a fetch, and it asks for nothing.
- * While the setting is off, the first operation on a remote that ends well in a repository asks whether
- * to turn it on, once; Ask Me Later leaves it to another repository's, or to the next run.
  */
 export class ScmAutofetch {
 	/** A run's memory, which every session's autofetch in the window shares. */
 	static createMemory(): ScmAutofetchMemory {
-		return { fetched: new Map(), operated: new Set(), question: 'unasked' };
+		return { fetched: new Map() };
 	}
 
 	readonly #abort = new AbortController();
@@ -93,7 +67,6 @@ export class ScmAutofetch {
 			}),
 			settings.subscribe(() => this.#review()),
 			window.subscribe(() => this.#review()),
-			this.#operations.subscribe(({ repository }) => this.#operated(repository)),
 		];
 	}
 
@@ -170,52 +143,6 @@ export class ScmAutofetch {
 			this.#refused.add(repository);
 		}
 		this.#review();
-	}
-
-	#operated(repository: string): void {
-		const enabled = this.#enabled();
-		const { memory, storage } = this.#options;
-		const key = this.#key(repository);
-		if (enabled === null || memory.operated.has(key)) return;
-		memory.operated.add(key);
-		if (memory.question !== 'unasked') return;
-		if (isSourceControlQuestionAnswered(storage, 'autofetch')) return;
-		if (enabled) this.#answered();
-		else void this.#ask(key);
-	}
-
-	#answered(): void {
-		const { memory, storage } = this.#options;
-		memory.question = 'answered';
-		keepSourceControlQuestionAnswered(storage, 'autofetch');
-	}
-
-	async #ask(key: string): Promise<void> {
-		const { memory, notifications, settings } = this.#options;
-		const { signal } = this.#abort;
-		const intl = this.#options.intl();
-		memory.question = 'open';
-		const outcome = await notifications.notify({
-			buttons: ANSWERS.map((answer) => intl.formatMessage(answer)),
-			message: intl.formatMessage(sourceControlMessages.noticeAutofetch),
-			severity: 'info',
-			signal,
-		});
-		if (signal.aborted) {
-			// Leaving the Workspace withdraws the question, which its next operation asks again.
-			memory.question = 'unasked';
-			memory.operated.delete(key);
-			return;
-		}
-		if (outcome.kind === 'chosen' && outcome.index === ASK_LATER) {
-			memory.question = 'unasked';
-			return;
-		}
-		// Closing the card is VS Code's No.
-		this.#answered();
-		if (outcome.kind === 'chosen' && outcome.index === YES) {
-			void settings.set('git.autofetch', true);
-		}
 	}
 
 	#stopTimer(): void {

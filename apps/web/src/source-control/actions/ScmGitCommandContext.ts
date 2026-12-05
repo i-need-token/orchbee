@@ -13,7 +13,6 @@ import {
 } from '../../file-session';
 import { readGitRefs, type GitRefs } from '../model/readGitRefs';
 import type { ScmGitCommand } from '../model/scm-git-command';
-import { scmRemoteOperationsOf } from '../model/scmRemoteOperationsOf';
 import type { ScmLocalActivity, SourceControlModel } from '../model/SourceControlModel';
 import type {
 	SourceControlNotifications,
@@ -85,16 +84,6 @@ interface ScmUnsavedWording {
 	/** The answer that saves the files first, the primary one. */
 	readonly saveAll: MessageDescriptor;
 }
-
-/** The changes VS Code's Git counts as operations on a remote. */
-const REMOTE_OPERATIONS: ReadonlySet<GitMutation['op']> = new Set([
-	'branch-delete-remote',
-	'fetch',
-	'pull',
-	'push',
-	'sync',
-	'tag-delete-remote',
-]);
 
 /** How the question about unsaved files ended; `kept` when nothing was saved, or had to be. */
 type ScmUnsavedOutcome =
@@ -253,21 +242,14 @@ export class ScmGitCommandContext {
 	}
 
 	/** Runs a change, which shows the activity given in its repository meanwhile. */
-	async run(
+	run(
 		context: ActionExecutionContext,
 		mutation: Extract<GitMutation, { readonly repository: string }>,
 		activity: 'running' | 'syncing' | null = null,
 	): Promise<FileResult<unknown>> {
 		context.markCommitted();
-		const { git } = this.session;
-		const run = () => git.run(gitRequestId(), mutation, context.signal);
-		const result = await (activity === null
-			? run()
-			: this.during(mutation.repository, activity, run));
-		if (result.kind === 'ok' && REMOTE_OPERATIONS.has(mutation.op)) {
-			scmRemoteOperationsOf(git).ran(mutation.repository);
-		}
-		return result;
+		const run = () => this.session.git.run(gitRequestId(), mutation, context.signal);
+		return activity === null ? run() : this.during(mutation.repository, activity, run);
 	}
 
 	/** The repository's remotes as they are now: one added in a terminal counts at once. */
@@ -394,32 +376,5 @@ export class ScmGitCommandContext {
 		if (answer !== 0) return { kind: 'kept' };
 		await this.unsavedFiles.save(workspaceId, paths, rules);
 		return { kind: 'saved', paths };
-	}
-
-	/**
-	 * VS Code's modal question answered OK or OK, Don’t Show Again, as a pick that shows the question
-	 * where its filter would be; null when dismissed.
-	 */
-	async confirm(
-		question: string,
-		again: MessageDescriptor,
-		signal: AbortSignal,
-	): Promise<'again' | 'ok' | null> {
-		const answers: SourceControlPickEntry<'again' | 'ok'>[] = [
-			{
-				id: 'ok',
-				kind: 'item',
-				label: this.intl.formatMessage(sourceControlMessages.remoteOk),
-				value: 'ok',
-			},
-			{ id: 'again', kind: 'item', label: this.intl.formatMessage(again), value: 'again' },
-		];
-		const outcome = await this.quickInput.pick({
-			entries: answers,
-			placeholder: question,
-			signal,
-			title: question,
-		});
-		return outcome.kind === 'accepted' ? outcome.value : null;
 	}
 }

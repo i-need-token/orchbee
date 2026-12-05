@@ -1,26 +1,13 @@
-import { createOrchbeeIntl } from '@orchbee/i18n';
 import type { SettingValues } from '@orchbee/workbench-client-protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { memoryUserSettings } from '../../../__tests__/memoryUserSettings';
-import {
-	MemoryFileSessionPort,
-	type FileRecordStorage,
-	type GitRepositorySummary,
-} from '../../../file-session';
-import type { SourceControlNotifications } from '../../types/source-control-ports';
+import { MemoryFileSessionPort, type GitRepositorySummary } from '../../../file-session';
 import { ScmAutofetch } from '../ScmAutofetch';
-import { scmRemoteOperationsOf } from '../scmRemoteOperationsOf';
 
 const ROOT = '/work/app';
 const OTHER = '/work/app/other';
 const PERIOD_MS = 180_000;
-
-/** The question's card, which the test answers with a button's label or closes. */
-interface Question {
-	readonly answer: (label?: string) => void;
-	readonly buttons: readonly string[];
-}
 
 /** Lets every queued answer, stream record and due timer land. */
 async function settled(): Promise<void> {
@@ -53,36 +40,9 @@ function windowOver(values: Partial<SettingValues> = {}) {
 	port.setRoot('w', ROOT);
 	const session = port.open('w');
 	const settings = memoryUserSettings({ values });
-	const stored = new Map<string, string>();
-	const storage: FileRecordStorage = {
-		getItem: (key) => stored.get(key) ?? null,
-		scopeOf: () => ({ machine: 'local', session: 'default' }),
-		setItem: (key, value) => void stored.set(key, value),
-	};
-	const questions: Question[] = [];
-	const notify: SourceControlNotifications['notify'] = ({ buttons = [], signal }) =>
-		new Promise((resolve) => {
-			const close = (outcome: Parameters<typeof resolve>[0]): void => {
-				const index = questions.indexOf(question);
-				if (index !== -1) questions.splice(index, 1);
-				resolve(outcome);
-			};
-			const question: Question = {
-				answer: (label) =>
-					close(
-						label === undefined
-							? { kind: 'dismissed' }
-							: { index: buttons.indexOf(label), kind: 'chosen' },
-					),
-				buttons,
-			};
-			signal?.addEventListener('abort', () => close({ kind: 'dismissed' }), { once: true });
-			questions.push(question);
-		});
 	const listeners = new Set<() => void>();
 	const state = { focused: true, metered: false };
-	const intl = createOrchbeeIntl('en-US');
-	let memory = ScmAutofetch.createMemory();
+	const memory = ScmAutofetch.createMemory();
 	return {
 		/** The repositories fetched in the background, in order. */
 		fetched: (): readonly string[] =>
@@ -95,12 +55,9 @@ function windowOver(values: Partial<SettingValues> = {}) {
 				),
 		follow: (): ScmAutofetch =>
 			new ScmAutofetch({
-				intl: () => intl,
 				memory,
-				notifications: { notify },
 				session,
 				settings,
-				storage,
 				window: {
 					isFocused: () => state.focused,
 					isMetered: () => state.metered,
@@ -110,17 +67,7 @@ function windowOver(values: Partial<SettingValues> = {}) {
 					},
 				},
 			}),
-		/** An operation on a repository's remote that the person ran ended well. */
-		operated: async (repository: string): Promise<void> => {
-			scmRemoteOperationsOf(session.git).ran(repository);
-			await settled();
-		},
 		port,
-		questions,
-		/** Starts the next run of the window, which remembers only what was stored. */
-		restart: (): void => {
-			memory = ScmAutofetch.createMemory();
-		},
 		settings,
 		show: async (...repositories: readonly GitRepositorySummary[]): Promise<void> => {
 			port.git.setSummary('w', {
@@ -220,67 +167,5 @@ describe('background fetches', () => {
 		expect(fetched()).toEqual([ROOT]);
 		await vi.advanceTimersByTimeAsync(1);
 		expect(fetched()).toEqual([ROOT, ROOT]);
-	});
-});
-
-describe('the autofetch question', () => {
-	it('follows the first operation on a remote that ended well, and Yes turns the setting on', async () => {
-		const { fetched, follow, operated, questions, show } = windowOver();
-		await show(summaryOf(ROOT, {}));
-		follow();
-		await settled();
-		expect(questions).toEqual([]);
-		await operated(ROOT);
-		expect(questions[0]?.buttons).toEqual(['Yes', 'No', 'Ask Me Later']);
-		questions[0]?.answer('Yes');
-		await settled();
-		expect(fetched()).toEqual([ROOT]);
-	});
-
-	it.each(['Yes', 'No', undefined])('shows no more once answered with %s', async (answer) => {
-		const { follow, operated, questions, restart, settings, show } = windowOver();
-		await show(summaryOf(ROOT, {}), summaryOf(OTHER, {}));
-		follow();
-		await operated(ROOT);
-		questions[0]?.answer(answer);
-		await settled();
-		await settings.set('git.autofetch', false);
-		await operated(OTHER);
-		restart();
-		follow();
-		await operated(ROOT);
-		expect(questions).toEqual([]);
-	});
-
-	it('leaves Ask Me Later to another repository or to the next run', async () => {
-		const { follow, operated, questions, restart, show } = windowOver();
-		await show(summaryOf(ROOT, {}), summaryOf(OTHER, {}));
-		const left = follow();
-		await operated(ROOT);
-		questions[0]?.answer('Ask Me Later');
-		await operated(ROOT);
-		expect(questions).toEqual([]);
-		await operated(OTHER);
-		questions[0]?.answer('Ask Me Later');
-		await settled();
-		left.dispose();
-		restart();
-		follow();
-		await operated(ROOT);
-		expect(questions).toHaveLength(1);
-	});
-
-	it('goes with the Workspace left, whose next operation asks again', async () => {
-		const { follow, operated, questions, show } = windowOver();
-		await show(summaryOf(ROOT, {}));
-		const left = follow();
-		await operated(ROOT);
-		expect(questions).toHaveLength(1);
-		left.dispose();
-		await settled();
-		expect(questions).toEqual([]);
-		follow();
-		await operated(ROOT);
-		expect(questions).toHaveLength(1);
 	});
 });

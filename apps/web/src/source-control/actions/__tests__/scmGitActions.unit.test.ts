@@ -4,10 +4,7 @@ import { REPOSITORY, sourceControl } from './scm-git-fixture';
 
 describe('Git commands that overlap', () => {
 	it('turns away a second sync and a pull while a sync runs, which reaches Git once', async () => {
-		const { commands, model, port, ran } = await sourceControl({
-			answering: 'manual',
-			pick: () => 'ok',
-		});
+		const { commands, model, port, ran } = await sourceControl({ answering: 'manual', ask: 0 });
 
 		const first = commands.run(REPOSITORY, { kind: 'sync' }, 'button');
 		// Whether the branch looks rebased is read first, then the sync waits for its answer.
@@ -28,10 +25,10 @@ describe('Git commands that overlap', () => {
 
 describe('cancelling a Git command', () => {
 	it('runs nothing when cancelled while its question is open', async () => {
-		const { asked, commands, notifications, ran } = await sourceControl({ pick: () => 'hold' });
+		const { commands, notifications, questions, ran } = await sourceControl({ ask: 'hold' });
 
 		const sync = commands.run(REPOSITORY, { kind: 'sync' }, 'button');
-		await vi.waitFor(() => expect(asked).toHaveLength(1));
+		await vi.waitFor(() => expect(questions.ask).toHaveBeenCalledOnce());
 		sync.cancel();
 
 		expect(await sync.completion).toEqual({ kind: 'cancelled' });
@@ -201,7 +198,7 @@ describe('a branch that looks rebased', () => {
 	});
 
 	it('is still pushed by a sync that is not to pull', async () => {
-		const { commands, notifications, port, ran } = await sourceControl({ pick: () => 'ok' });
+		const { commands, notifications, port, ran } = await sourceControl({ ask: 0 });
 		port.git.setRebased(REPOSITORY);
 		notifications.notify.mockResolvedValueOnce({ index: 2, kind: 'chosen' });
 
@@ -213,8 +210,8 @@ describe('a branch that looks rebased', () => {
 
 describe('pushing a branch without upstream', () => {
 	it('offers to publish it, and publishes without asking again after Don’t Ask Again', async () => {
-		const { asked, commands, port, ran } = await sourceControl({
-			pick: () => 'again',
+		const { commands, port, questions, ran } = await sourceControl({
+			ask: 1,
 			repository: { upstream: null },
 		});
 		port.git.handle((mutation) =>
@@ -236,6 +233,6 @@ describe('pushing a branch without upstream', () => {
 			tags: false,
 		};
 		expect(ran()).toMatchObject([{ remote: null }, publish, { remote: null }, publish]);
-		expect(asked).toHaveLength(1);
+		expect(questions.ask).toHaveBeenCalledOnce();
 	});
 });

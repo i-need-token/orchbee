@@ -149,8 +149,8 @@ function scriptedQuickInput(answer: (asked: number) => QuickAnswer) {
 
 interface SourceControlOptions {
 	readonly answering?: 'immediate' | 'manual';
-	/** The index each modal question is answered with; null, its Cancel. */
-	readonly ask?: number | null;
+	/** The index each modal question is answered with; null, its Cancel; `hold` keeps it open. */
+	readonly ask?: number | null | 'hold';
 	readonly capabilities?: readonly FileCapability[];
 	readonly pick?: (asked: number) => QuickAnswer;
 	readonly refs?: readonly GitRef[];
@@ -237,8 +237,15 @@ export async function sourceControl(
 		showChanges: () => undefined,
 		showGitOutput: () => undefined,
 	};
+	const { ask = null } = options;
 	const questions = {
-		ask: vi.fn<SourceControlQuestions['ask']>(() => Promise.resolve(options.ask ?? null)),
+		ask: vi.fn<SourceControlQuestions['ask']>((_question, signal) =>
+			ask === 'hold'
+				? new Promise((resolve) => {
+						signal.addEventListener('abort', () => resolve(null), { once: true });
+					})
+				: Promise.resolve(ask),
+		),
 	};
 	const unsavedFiles = {
 		list: () => options.unsaved ?? [],

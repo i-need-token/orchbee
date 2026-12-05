@@ -55,6 +55,18 @@ const REBASED_ANSWERS = [
 const ALWAYS_PULL = 0;
 const DONT_PULL = 2;
 
+/** The answers to the questions before a sync and a publish, the primary one first. */
+const SYNC_ANSWERS = [
+	sourceControlMessages.remoteOk,
+	sourceControlMessages.remoteOkDontShowAgain,
+] as const;
+const PUBLISH_ANSWERS = [
+	sourceControlMessages.remoteOk,
+	sourceControlMessages.remoteOkDontAskAgain,
+] as const;
+/** OK, Don’t Show Again or OK, Don’t Ask Again, which also stops the question. */
+const OK_STOP_ASKING = 1;
+
 /** VS Code's commands that reach a repository's remotes. */
 export function scmRemoteCommands(
 	git: ScmGitCommandContext,
@@ -160,14 +172,14 @@ export function scmRemoteCommands(
 		if (result.kind === 'ok') return SCM_GIT_COMPLETED;
 		if (result.error.gitErrorCode !== 'no-upstream-branch') return git.settle(result.error);
 		if (branchPublishQuestion.asks()) {
-			const answer = await git.confirm(
+			const answer = await git.ask(
+				context,
 				intl.formatMessage(sourceControlMessages.remotePublishQuestion, { branch }),
-				sourceControlMessages.remoteOkDontAskAgain,
-				context.signal,
+				PUBLISH_ANSWERS,
 			);
 			// The push already ran and changed nothing, so declining leaves the repository as it was.
 			if (answer === null) return SCM_GIT_UNCHANGED;
-			if (answer === 'again') branchPublishQuestion.stopAsking();
+			if (answer === OK_STOP_ASKING) branchPublishQuestion.stopAsking();
 		}
 		return publish(context, repository, true);
 	};
@@ -234,16 +246,16 @@ export function scmRemoteCommands(
 		const readOnly = remote !== null && scmRemoteReadOnly(remote);
 		if (!readOnly && model.state.settings.confirmSync) {
 			const separator = remote === null ? upstream.name.indexOf('/') : remote.name.length;
-			const answer = await git.confirm(
+			const answer = await git.ask(
+				context,
 				intl.formatMessage(sourceControlMessages.remoteConfirmSync, {
 					branch: separator < 0 ? upstream.name : upstream.name.slice(separator + 1),
 					remote: separator < 0 ? '' : upstream.name.slice(0, separator),
 				}),
-				sourceControlMessages.remoteOkDontShowAgain,
-				context.signal,
+				SYNC_ANSWERS,
 			);
 			if (answer === null) return SCM_GIT_CANCELLED;
-			if (answer === 'again') model.writeSetting('git.confirm_sync', false);
+			if (answer === OK_STOP_ASKING) model.writeSetting('git.confirm_sync', false);
 		}
 		return git.during(repository, 'syncing', async () => {
 			const settled = await settleRebased(context, repository);

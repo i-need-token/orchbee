@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 import type { FileRecordStorage } from '../../file-session';
 
-const AUTOFETCH_QUESTION_STORAGE_KEY = 'orchbee:source-control:autofetch-question:v1';
 const BRANCH_PUBLISH_QUESTION_STORAGE_KEY = 'orchbee:source-control:branch-publish-question:v1';
 const LEGACY_GIT_WARNING_STORAGE_KEY = 'orchbee:source-control:legacy-git-warning:v1';
 const REBASED_BRANCH_QUESTION_STORAGE_KEY = 'orchbee:source-control:rebased-branch-question:v1';
@@ -10,7 +9,6 @@ const WINDOWS_GIT_WARNING_STORAGE_KEY = 'orchbee:source-control:windows-git-warn
 
 /** The questions and warnings an answer can keep from being shown again. */
 export type SourceControlQuestion =
-	| 'autofetch'
 	| 'branch-publish'
 	| 'legacy-git'
 	| 'rebased-branch'
@@ -20,8 +18,6 @@ const StoredQuestionSchema = z.strictObject({ answered: z.literal(true) });
 
 function questionKey(question: SourceControlQuestion): string {
 	switch (question) {
-		case 'autofetch':
-			return AUTOFETCH_QUESTION_STORAGE_KEY;
 		case 'branch-publish':
 			return BRANCH_PUBLISH_QUESTION_STORAGE_KEY;
 		case 'legacy-git':

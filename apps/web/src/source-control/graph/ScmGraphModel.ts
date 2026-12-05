@@ -269,8 +269,8 @@ export class ScmGraphModel {
 		const unsubscribe = [
 			sourceControl.subscribe(() => this.#follow()),
 			// What a background fetch moved is looked for as it ends, before anything else moves more.
-			this.#operations.subscribe(({ background, repository }) => {
-				if (!background || repository !== this.#state.repository) return;
+			this.#operations.subscribe((repository) => {
+				if (repository !== this.#state.repository) return;
 				this.#background = true;
 				void this.#check();
 			}),

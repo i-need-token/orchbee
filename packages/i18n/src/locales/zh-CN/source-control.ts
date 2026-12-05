@@ -278,10 +278,6 @@ export const zhCNSourceControlMessages = {
 	'sourceControl.menu.worktrees': '工作树',
 	'sourceControl.multiDiffTitle':
 		'Git: {group, select, index {暂存的更改} merge {合并更改} other {更改}}',
-	'sourceControl.notice.autofetch': '是否希望 Orchbee 定期运行“git fetch”？',
-	'sourceControl.notice.autofetchLater': '稍后询问',
-	'sourceControl.notice.autofetchNo': '否',
-	'sourceControl.notice.autofetchYes': '是',
 	'sourceControl.notice.dontShowAgain': '不再显示',
 	'sourceControl.notice.downloadGit': '下载 Git',
 	'sourceControl.notice.headUnavailable': '“{name}”的 HEAD 版本不可用。',
