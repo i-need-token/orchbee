@@ -17,12 +17,15 @@ import styles from './SettingsRow.module.css';
 /** A row's name: a setting's, found by its name in either language and its aliases, or another. */
 type SettingsRowName =
 	| {
-			/** A name with no other language's, as a launch profile's or a saved machine's. */
+			/** The name in the other application language, where the name has one, as an action's. */
+			readonly alternateName?: string | undefined;
+			/** The name as it shows; a launch profile's or a saved machine's has no other language's. */
 			readonly label: string;
 			readonly setting?: undefined;
 			readonly settingId?: string | undefined;
 	  }
 	| {
+			readonly alternateName?: undefined;
 			readonly label?: undefined;
 			/** The setting the row shows, which names it and gives its id. */
 			readonly setting: TerminalSettingName;
@@ -76,6 +79,7 @@ type SettingsRowProps = SettingsRowName & {
  * shifts.
  */
 export function SettingsRow({
+	alternateName,
 	children,
 	confirmation,
 	description,
@@ -95,7 +99,7 @@ export function SettingsRow({
 	status,
 }: SettingsRowProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const names = rowNames(intl, setting, label);
+	const names = rowNames(intl, setting, label, alternateName);
 	const match = matchSearchItem(
 		{
 			aliases: [...names.aliases, ...searchTerms],
@@ -208,9 +212,14 @@ function rowNames(
 	intl: IntlShape,
 	setting: TerminalSettingName | undefined,
 	label: string | undefined,
-): { readonly aliases: readonly string[]; readonly alternateName?: string; readonly name: string } {
+	alternateName: string | undefined,
+): {
+	readonly aliases: readonly string[];
+	readonly alternateName?: string | undefined;
+	readonly name: string;
+} {
 	if (setting !== undefined) return searchNames(intl, setting.label, setting.aliases);
-	return { aliases: [], name: label ?? '' };
+	return { aliases: [], alternateName, name: label ?? '' };
 }
 
 /** The setting's name in the other language, beside its own while the query matched that name. */

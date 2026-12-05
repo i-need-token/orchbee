@@ -138,6 +138,7 @@ export function KeyboardShortcutSettings({
 				return (
 					<SettingsRow
 						key={row.shortcutId}
+						alternateName={row.alternateActionName}
 						description={row.description}
 						label={row.actionName}
 						modified={row.sourceKind === 'custom'}

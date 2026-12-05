@@ -9,7 +9,7 @@ import {
 	type KeyboardShortcutPlatform,
 	type KeyboardShortcutSequence,
 } from '@orchbee/keyboard-shortcuts';
-import { keyboardShortcutMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { keyboardShortcutMessages, useOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
 import * as React from 'react';
 
 import {
@@ -34,9 +34,12 @@ import {
 	type KeyboardShortcutScope,
 	type KeyboardShortcutSettingsController,
 } from '../../../../keyboard-shortcuts';
+import { alternateIntl } from '../../../../search-match';
 
 interface KeyboardShortcutSettingsRowView {
 	readonly actionName: string;
+	/** The action's name in the other application language, which a search also finds it by. */
+	readonly alternateActionName: string;
 	readonly availability: string;
 	readonly chord: string;
 	/** Where a File Bar family shortcut applies; a window shortcut's line says nothing more. */
@@ -121,12 +124,22 @@ export function useKeyboardShortcutSettingsView({
 	takenByConfiguredCommands,
 }: UseKeyboardShortcutSettingsViewOptions): KeyboardShortcutSettingsView {
 	const intl = useOrchbeeIntl();
-	const actionNameFor = (
+	const actionNameIn = (
+		messages: IntlShape,
 		declaration: KeyboardShortcutDeclaration | KeyboardShortcutScopedDeclaration,
 	): string =>
 		'definition' in declaration
-			? intl.formatMessage(declaration.definition.name.message, declaration.definition.name.values)
-			: formatKeyboardShortcutActionName(intl, declaration);
+			? messages.formatMessage(
+					declaration.definition.name.message,
+					declaration.definition.name.values,
+				)
+			: formatKeyboardShortcutActionName(messages, declaration);
+	const actionNameFor = (
+		declaration: KeyboardShortcutDeclaration | KeyboardShortcutScopedDeclaration,
+	): string => actionNameIn(intl, declaration);
+	const alternateActionNameFor = (
+		declaration: KeyboardShortcutDeclaration | KeyboardShortcutScopedDeclaration,
+	): string => actionNameIn(alternateIntl(intl), declaration);
 	const scopeNameFor = (scope: KeyboardShortcutScope): string => {
 		switch (scope) {
 			case 'active-panel':
@@ -302,6 +315,7 @@ export function useKeyboardShortcutSettingsView({
 		const chord = formatKeyboardShortcutChord(binding, platform);
 		return {
 			actionName: actionNameFor(declaration),
+			alternateActionName: alternateActionNameFor(declaration),
 			availability: availabilityNameFor(declaration.availability),
 			chord,
 			description: null,
@@ -328,6 +342,7 @@ export function useKeyboardShortcutSettingsView({
 		const shadowed = shadowedShortcutId === undefined ? null : describeShortcut(shadowedShortcutId);
 		return {
 			actionName: actionNameFor(declaration),
+			alternateActionName: alternateActionNameFor(declaration),
 			availability,
 			chord,
 			description: availability,
@@ -371,7 +386,8 @@ export function useKeyboardShortcutSettingsView({
 	const rows = projectedRows
 		.filter((row) => matchingShortcutIds.has(row.shortcutId))
 		.map((row) => {
-			const { actionName, availability, chord, description, note, scope, shortcutId } = row;
+			const { actionName, alternateActionName, availability, chord, description } = row;
+			const { note, scope, shortcutId } = row;
 			const { source, sourceKind } = row;
 			const target: KeyboardShortcutRowTarget = row.target;
 			const rowRecording = recording?.shortcutId === shortcutId ? recording : null;
@@ -381,6 +397,7 @@ export function useKeyboardShortcutSettingsView({
 			};
 			return {
 				actionName,
+				alternateActionName,
 				availability,
 				chord,
 				description,
