@@ -533,6 +533,27 @@ pub use error::{JsError, JsResult};
 pub use realm::Realm;
 pub use value::JsValue;
 `,
+			'bacon.toml': `# \`bacon release\` builds on every change; \`bacon suite\` and \`bacon bench\` run
+# the JS suite and the benchmarks on every release binary it makes.
+
+[jobs.release]
+command = ["cargo", "build", "--release"]
+need_stdout = false
+
+[jobs.suite]
+command = ["sh", "-c", "./target/release/tolva test test/js"]
+need_stdout = true
+default_watch = false
+watch = ["target/release/tolva"]
+apply_gitignore = false
+
+[jobs.bench]
+command = ["./bench/compare.sh"]
+need_stdout = true
+default_watch = false
+watch = ["target/release/tolva"]
+apply_gitignore = false
+`,
 			'bench/compare.sh': `#!/bin/sh
 # Times each benchmark on the Zig build and on the Rust build, and prints them side by side.
 set -eu

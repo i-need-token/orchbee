@@ -92,6 +92,11 @@ const ParentCommandSchema = z.union([
 		type: z.literal(MESSAGE_TYPE),
 	}),
 	z.object({ command: z.enum(['pause', 'play']), type: z.literal(MESSAGE_TYPE) }),
+	z.object({
+		command: z.literal('theme'),
+		theme: z.enum(['dark', 'light']),
+		type: z.literal(MESSAGE_TYPE),
+	}),
 ]);
 
 function isAbort(error: unknown): boolean {
@@ -192,6 +197,11 @@ export class DemoTour {
 	public readonly rail = (): DemoRailState => this.#railState;
 
 	public readonly note = (): DemoNoteState | null => this.#note;
+
+	/** Inside another page's frame, which shows the tour's place and controls in its stead. */
+	public get embedded(): boolean {
+		return this.#options.embedded;
+	}
 
 	public start(): void {
 		const { embedded, view } = this.#options;
@@ -556,6 +566,10 @@ export class DemoTour {
 			this.#setGoal(message.step);
 			return;
 		}
+		if (message.command === 'theme') {
+			this.#options.setDark(message.theme === 'dark');
+			return;
+		}
 		if (message.command === 'play') this.#unfreeze();
 		else {
 			this.#frozen = true;
@@ -579,9 +593,11 @@ export class DemoTour {
 	}
 
 	#setNote(content: DemoNoteContent | null): void {
-		if (content === null && this.#note === null) return;
+		// Inside another page's frame, that page words each step, so the tour shows no note.
+		const shown = this.#options.embedded ? null : content;
+		if (shown === null && this.#note === null) return;
 		this.#noteIds += 1;
-		this.#note = content === null ? null : { content, id: this.#noteIds };
+		this.#note = shown === null ? null : { content: shown, id: this.#noteIds };
 		for (const listener of new Set(this.#listeners)) listener();
 	}
 

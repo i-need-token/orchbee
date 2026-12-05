@@ -1,10 +1,9 @@
-/* The cursor's layer lies over the window, and clips what reaches past the window's edge. */
+/* The cursor's layer lies over the window. The cursor stays whole at the window's edges: acting near
+   one, it reaches past it onto the page. */
 .layer {
 	position: absolute;
 	z-index: var(--ob-ref-layer-toast);
 	inset: 0;
-	overflow: hidden;
-	border-radius: var(--ob-ref-radius-xl);
 	pointer-events: none;
 }
 

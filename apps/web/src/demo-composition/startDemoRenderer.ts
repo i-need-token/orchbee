@@ -153,8 +153,15 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 		);
 		return { routing, runtime };
 	};
+	const embedded = targetWindow.parent !== targetWindow;
+	if (embedded) {
+		// The framing page shows through around the window. A frame stays clear only while its
+		// document keeps the light scheme of the page around it, whatever theme the window takes.
+		documentElement.style.colorScheme = 'light';
+		document.body.style.background = 'transparent';
+	}
 	const tour = new DemoTour({
-		embedded: targetWindow.parent !== targetWindow,
+		embedded,
 		openEpisode,
 		paused: options.paused,
 		reducedMotion: targetWindow.matchMedia('(prefers-reduced-motion: reduce)').matches,

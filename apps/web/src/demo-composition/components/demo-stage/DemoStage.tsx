@@ -22,7 +22,8 @@ export interface DemoStageProps {
  * The demo's page: a window that shows the real Workbench, or a terminal over the same Session,
  * the tour's cursor and notes over it, and the tour's rail below. The window only plays: it is
  * inert, so no pointer, key or focus reaches it. The page keeps its light look; the window takes
- * the theme the Workbench's settings choose.
+ * the theme the Workbench's settings choose. Inside another page's frame, the window stands alone
+ * on that page's backdrop, which words and steers the story in the tour's stead.
  */
 export function DemoStage({ applicationLocaleSource, onReload, tour }: DemoStageProps): ReactNode {
 	const stage = useSyncExternalStore(tour.subscribe, tour.stage);
@@ -46,7 +47,12 @@ export function DemoStage({ applicationLocaleSource, onReload, tour }: DemoStage
 
 	return (
 		<ApplicationLocaleProvider source={applicationLocaleSource}>
-			<div className={styles['page']} data-slot='demo-page' data-theme='light'>
+			<div
+				className={styles['page']}
+				data-embedded={tour.embedded || undefined}
+				data-slot='demo-page'
+				data-theme='light'
+			>
 				<div className={styles['stage']} ref={tour.attachStage}>
 					<div
 						className={styles['window']}
@@ -72,7 +78,7 @@ export function DemoStage({ applicationLocaleSource, onReload, tour }: DemoStage
 					<DemoNote tour={tour} />
 					<DemoCursor tour={tour} />
 				</div>
-				<DemoRail tour={tour} />
+				{tour.embedded ? null : <DemoRail tour={tour} />}
 			</div>
 		</ApplicationLocaleProvider>
 	);

@@ -121,16 +121,15 @@ const ALIGNED_ERROR: TolvaBuildError = {
 	message: 'no method named `zeroed_aligned` found for struct `Allocator` in the current scope',
 };
 /**
- * What the Build & test Tab runs: the release build on every change; the whole suite and the
- * benchmarks on every binary it makes, which Git ignores, so their watchers read ignored files too;
- * and the suite once on the Zig build, the baseline.
+ * What the Build & test Tab runs: the jobs of the repository's `bacon.toml`, which build the release
+ * binary on every change and run the whole suite and the benchmarks on every binary it makes; and
+ * the suite once on the Zig build, the baseline.
  */
 const CHECK_COMMANDS = {
 	baseline: 'zig build -Doptimize=ReleaseFast && ./zig-out/bin/tolva test test/js',
-	bench: 'cargo watch --postpone --no-vcs-ignores -w target/release/tolva -s ./bench/compare.sh',
-	release: "cargo watch -x 'build --release'",
-	suite:
-		"cargo watch --postpone --no-vcs-ignores -w target/release/tolva -s './target/release/tolva test test/js'",
+	bench: 'bacon bench',
+	release: 'bacon release',
+	suite: 'bacon suite',
 } as const;
 /** How Claude Code describes its background wait, which it names again when the wait ends. */
 const LEADS_WAIT = 'Wait for the three leads to finish';
@@ -783,16 +782,13 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 		const checked: DemoChecks | null = checks;
 		if (checked !== null) {
 			await worker.run(
-				`orchbee terminal read --panel ${session.panelHandle(checked.suite)} --lines 2 && orchbee terminal read --panel ${session.panelHandle(checked.bench)} --lines 7`,
+				`orchbee terminal read --panel ${session.panelHandle(checked.suite)} && orchbee terminal read --panel ${session.panelHandle(checked.bench)}`,
 				async () => {
 					await until(() => build.verified());
-					return folded(
-						[
-							...(session.readTerminal(checked.suite.primary.presentationId, 2) ?? []),
-							...(session.readTerminal(checked.bench.primary.presentationId, 7) ?? []),
-						],
-						4,
-					);
+					// Each read prints bacon's whole screen, its badges and the run's output at the top.
+					const screen = (panel: DemoWorldPanel): string[] =>
+						session.readTerminal(panel.primary.presentationId, Number.MAX_SAFE_INTEGER) ?? [];
+					return folded([...screen(checked.suite), ...screen(checked.bench)], 3);
 				},
 				{ beats: 1 },
 			);

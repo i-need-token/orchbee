@@ -1,5 +1,6 @@
 import type { DemoShellCommand, DemoShellIo } from '../programs';
 import { span, type DemoLine, type DemoStyle } from '../screen';
+import { BaconScreen } from './BaconScreen';
 import {
 	DEMO_PORT_MODULES,
 	DEMO_PORT_TESTS,
@@ -43,6 +44,21 @@ interface TolvaBenchmark {
 const RELEASE_BINARY = 'target/release/tolva';
 const SUITE_COMMAND = './target/release/tolva test test/js';
 const BENCH_COMMAND = './bench/compare.sh';
+const RELEASE_COMMAND = 'cargo build --release';
+/** The package bacon names its badge after. */
+const BACON_PROJECT = 'tolva';
+/**
+ * The jobs of the port's `bacon.toml`: each runs as bacon starts, and again on a change to what it
+ * watches: Cargo's sources, or the release binary alone.
+ */
+const BACON_JOBS: ReadonlyMap<
+	string,
+	{ readonly command: string; readonly watch: 'binary' | 'sources' }
+> = new Map([
+	['bench', { command: BENCH_COMMAND, watch: 'binary' }],
+	['release', { command: RELEASE_COMMAND, watch: 'sources' }],
+	['suite', { command: SUITE_COMMAND, watch: 'binary' }],
+]);
 const ZIG_SUITE_COMMAND = './zig-out/bin/tolva test test/js';
 /** Crates every module's crate depends on: a change to one rebuilds them all. */
 const SHARED_CRATES = ['tolva-core', 'tolva-bridge'] as const;
@@ -56,7 +72,7 @@ const SUITE_MILLISECONDS = 1_370;
 const BENCH_MILLISECONDS = 600;
 const ZIG_BUILD_MILLISECONDS = 380;
 const ZIG_SUITE_MILLISECONDS = 1_460;
-/** How often a watcher looks for a change, and how long it lets changes settle before it runs. */
+/** How often bacon looks for a change, and how long it lets changes settle before it runs. */
 const WATCH_POLL_MILLISECONDS = 100;
 const WATCH_DEBOUNCE_MILLISECONDS = 100;
 const BENCHMARKS: readonly TolvaBenchmark[] = [
@@ -73,6 +89,11 @@ const GREEN: DemoStyle = { foreground: 'green' };
 const GREEN_BOLD: DemoStyle = { bold: true, foreground: 'green' };
 const RED: DemoStyle = { foreground: 'red' };
 const RED_BOLD: DemoStyle = { bold: true, foreground: 'red' };
+
+/** Where a run of the toolchain prints and lets time pass: a shell, or bacon's screen. */
+type TolvaRun = Pick<DemoShellIo, 'now' | 'place' | 'wait'> & {
+	print(...lines: readonly DemoLine[]): void;
+};
 
 /** How long a run took, as Cargo and the runtime's test runner word it. */
 export function cargoDuration(seconds: number): string {
@@ -167,20 +188,19 @@ export class TolvaBuild {
 	/** The commands the scene adds to every shell, as the port's toolchain answers them. */
 	public commands(): ReadonlyMap<string, DemoShellCommand> {
 		return new Map<string, DemoShellCommand>([
+			['bacon', (io) => this.#bacon(io)],
 			['cargo', (io) => this.#cargo(io)],
 			['zig', (io) => this.#zig(io)],
 		]);
 	}
 
-	#inPort(io: DemoShellIo): boolean {
+	#inPort(io: TolvaRun): boolean {
 		return io.place.path === this.#path || io.place.path.startsWith(`${this.#path}/`);
 	}
 
 	#cargo(io: DemoShellIo): number | Promise<number> {
 		const [command, ...rest] = io.args;
 		switch (command) {
-			case 'watch':
-				return this.#watch(io, rest);
 			case 'build':
 				return this.#build(io, rest.includes('--release'));
 			case '--version':
@@ -194,60 +214,64 @@ export class TolvaBuild {
 	}
 
 	/**
-	 * `cargo watch`: runs its commands one after another, as it starts unless told to postpone, and
-	 * again after each change to what it watches: the sources, or the release binary.
+	 * `bacon <job>`: shows the job's screen and runs the job as it starts, then again after each
+	 * change to what the job watches. Only the port changes; elsewhere, the first run stays.
 	 */
-	async #watch(io: DemoShellIo, args: readonly string[]): Promise<number> {
-		let postpone = false;
-		const watched: string[] = [];
-		const commands: string[] = [];
-		for (let index = 0; index < args.length; index += 1) {
-			const arg = args[index];
-			if (arg === '--postpone') postpone = true;
-			else if (arg === '-w' || arg === '--watch') {
-				index += 1;
-				watched.push((args[index] ?? '').replace(/^\.\//u, ''));
-			} else if (arg === '-x' || arg === '--exec') {
-				index += 1;
-				commands.push(`cargo ${args[index] ?? ''}`);
-			} else if (arg === '-s' || arg === '--shell') {
-				index += 1;
-				commands.push(args[index] ?? '');
-			}
+	#bacon(io: DemoShellIo): number | Promise<number> {
+		const name = io.args[0] ?? 'check';
+		const job = BACON_JOBS.get(name);
+		if (job === undefined) {
+			io.print([span(`Error: job not found: "${name}"`)]);
+			return 1;
 		}
-		if (commands.length === 0) commands.push('cargo check');
-		const onBinary = watched.includes(RELEASE_BINARY);
-		const port = this.#inPort(io);
+		return new Promise<number>((resolve) => {
+			const screen = new BaconScreen({
+				directory: io.place.path,
+				job: name,
+				project: BACON_PROJECT,
+				quit: () => resolve(0),
+				title: ['bacon', ...io.args].join(' '),
+			});
+			io.launch((host) => screen.open(host));
+			const run: TolvaRun = {
+				now: () => io.now(),
+				place: io.place,
+				print: (...lines) => screen.print(...lines),
+				wait: (milliseconds) => io.wait(milliseconds),
+			};
+			void this.#watch(run, screen, job);
+		});
+	}
+
+	async #watch(
+		run: TolvaRun,
+		screen: BaconScreen,
+		job: { readonly command: string; readonly watch: 'binary' | 'sources' },
+	): Promise<void> {
+		const port = this.#inPort(run);
 		let seenBinary = this.#binary?.id ?? 0;
 		let seenChanges = this.#changes;
-		for (let first = !postpone; ; first = false) {
+		for (let first = true; ; first = false) {
 			if (!first) {
-				if (!port) return await new Promise<number>(() => undefined);
-				if (onBinary) {
-					while ((this.#binary?.id ?? 0) === seenBinary) await io.wait(WATCH_POLL_MILLISECONDS);
+				if (!port) return;
+				if (job.watch === 'binary') {
+					while ((this.#binary?.id ?? 0) === seenBinary) await run.wait(WATCH_POLL_MILLISECONDS);
 				} else {
-					while (this.#changes === seenChanges) await io.wait(WATCH_POLL_MILLISECONDS);
+					while (this.#changes === seenChanges) await run.wait(WATCH_POLL_MILLISECONDS);
 				}
-				await io.wait(WATCH_DEBOUNCE_MILLISECONDS);
+				await run.wait(WATCH_DEBOUNCE_MILLISECONDS);
 			}
 			seenBinary = this.#binary?.id ?? 0;
 			seenChanges = this.#changes;
-			for (const command of commands) {
-				io.print([span(`[Running '${command}']`)]);
-				const status = await this.#run(io, command);
-				io.print([span(`[Finished running. Exit status: ${status}]`)]);
-				if (status !== 0) break;
-			}
+			screen.start();
+			screen.finish(await this.#run(run, job.command));
 		}
 	}
 
-	#run(io: DemoShellIo, command: string): number | Promise<number> {
+	#run(io: TolvaRun, command: string): number | Promise<number> {
 		switch (command) {
-			case 'cargo build --release':
+			case RELEASE_COMMAND:
 				return this.#build(io, true);
-			case 'cargo build':
-			case 'cargo check':
-				return this.#build(io, false);
 			case SUITE_COMMAND:
 				return this.#suite(io);
 			case BENCH_COMMAND:
@@ -259,7 +283,7 @@ export class TolvaBuild {
 	}
 
 	/** Compiles what changed since the last build: every crate the first time, and after a shared one. */
-	async #build(io: DemoShellIo, release: boolean): Promise<number> {
+	async #build(io: TolvaRun, release: boolean): Promise<number> {
 		const started = io.now();
 		const port = this.#inPort(io);
 		const changed = port ? [...this.#pending] : [];
@@ -291,7 +315,7 @@ export class TolvaBuild {
 						[span(`error[${error.code}]`, RED_BOLD), span(`: ${error.message}`, BOLD)],
 						[
 							span('error', RED_BOLD),
-							span(`: could not compile \`${crate}\` (lib) due to 1 previous error`, BOLD),
+							span(`: could not compile \`${crate}\` (lib) due to 1 previous error`),
 						],
 					);
 				}
@@ -304,7 +328,8 @@ export class TolvaBuild {
 					` \`${release ? 'release' : 'dev'}\` profile [${release ? 'optimized' : 'unoptimized + debuginfo'}] target(s) in ${cargoDuration(seconds)}`,
 				),
 			]);
-			if (port && release) {
+			// With nothing compiled, Cargo leaves the binary as it was, so nothing watching it runs.
+			if (port && release && crates.length > 0) {
 				let failing = 0;
 				for (const state of this.#crates.values()) failing += state.failing;
 				this.#binary = {
@@ -320,7 +345,7 @@ export class TolvaBuild {
 	}
 
 	/** The runtime's whole test suite on the release binary, which fails where a ported module still does. */
-	async #suite(io: DemoShellIo): Promise<number> {
+	async #suite(io: TolvaRun): Promise<number> {
 		const binary = this.#inPort(io) ? this.#binary : null;
 		if (binary === null) {
 			io.print([span(`sh: ${SUITE_COMMAND.split(' ')[0] ?? ''}: No such file or directory`)]);
@@ -334,7 +359,7 @@ export class TolvaBuild {
 	}
 
 	/** Each benchmark on the Zig build and the release binary: the more it runs in Rust, the less the bridge costs. */
-	async #bench(io: DemoShellIo): Promise<number> {
+	async #bench(io: TolvaRun): Promise<number> {
 		const binary = this.#inPort(io) ? this.#binary : null;
 		if (binary === null) {
 			io.print([span(`${BENCH_COMMAND}: line 4: ./${RELEASE_BINARY}: No such file or directory`)]);
