@@ -27,19 +27,14 @@ import {
 	presentServerTerminalColors,
 	type ServerTerminalColorsSource,
 } from '../../server-workbench';
-import { buildChapterOne, buildSwarm, viewDemoScene } from '../scenes';
+import { DemoClock } from '../DemoClock';
+import { buildChapterOne, viewDemoScene } from '../scenes';
 import {
 	createDemoAuthority,
 	createDemoFileSessions,
 	DemoSession,
 	type DemoSessionOptions,
 } from '../session';
-
-/** Which simulated Session the page shows. */
-export type DemoSceneChoice =
-	| { readonly kind: 'chapter-one' }
-	/** The many-Agent scene, with this many Agents in all. */
-	| { readonly agents: number; readonly kind: 'swarm' };
 
 export interface DemoWorkbenchRuntimeOptions {
 	readonly applicationLocaleSource: ApplicationLocaleSource;
@@ -52,7 +47,6 @@ export interface DemoWorkbenchRuntimeOptions {
 	readonly keepUnshownScreens: boolean;
 	readonly platformEffects: ProjectedTerminalPlatformEffects;
 	readonly preferredLocales: readonly string[];
-	readonly scene: DemoSceneChoice;
 	readonly shortcutBindingSource: ProjectedTerminalShortcutBindingSource;
 	readonly shortcutPlatform: WorkbenchShortcutPlatform;
 	readonly terminalColorsSource: ServerTerminalColorsSource;
@@ -84,16 +78,15 @@ export interface DemoWorkbenchRuntime {
 export function createDemoWorkbenchRuntime(
 	options: DemoWorkbenchRuntimeOptions,
 ): DemoWorkbenchRuntime {
+	const clock = new DemoClock(options.view);
 	const session = new DemoSession({
+		clock,
 		homeDirectory: options.homeDirectory,
 		keepUnshownScreens: options.keepUnshownScreens,
 		locale: options.applicationLocaleSource,
 		view: options.view,
 	});
-	const scene =
-		options.scene.kind === 'swarm'
-			? buildSwarm(session, options.homeDirectory, options.scene.agents)
-			: buildChapterOne(session, options.homeDirectory);
+	const scene = buildChapterOne(session, options.homeDirectory);
 	const projectWorkspaceRuntime = session.start((publication) =>
 		viewDemoScene(publication, scene.view),
 	);
@@ -133,7 +126,12 @@ export function createDemoWorkbenchRuntime(
 			disposed = true;
 			presentationSnapshots.clear();
 			runApplicationCleanup(
-				[() => fileSessions.stop(), () => actionRuntime.dispose(), () => session.dispose()],
+				[
+					() => fileSessions.stop(),
+					() => actionRuntime.dispose(),
+					() => session.dispose(),
+					() => clock.dispose(),
+				],
 				'Demo Workbench runtime cleanup failed',
 			);
 		},
@@ -143,6 +141,7 @@ export function createDemoWorkbenchRuntime(
 			if (started || disposed) return;
 			started = true;
 			scene.start();
+			clock.play();
 		},
 		subscribeAgentNavigation: session.subscribeAgentNavigation,
 		terminalSurfaceCapability,

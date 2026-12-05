@@ -261,7 +261,7 @@ async function runTests(io: DemoShellIo, runner: string): Promise<number> {
 		[],
 	);
 	let tests = 0;
-	const started = performance.now();
+	const started = io.now();
 	for (const [index, file] of found.entries()) {
 		await io.wait(260 + ((index * 137) % 300));
 		const count = 3 + ((file.length * 7) % 9);
@@ -275,7 +275,7 @@ async function runTests(io: DemoShellIo, runner: string): Promise<number> {
 		]);
 	}
 	await io.wait(200);
-	const seconds = ((performance.now() - started) / 1_000 + 0.4).toFixed(2);
+	const seconds = ((io.now() - started) / 1_000 + 0.4).toFixed(2);
 	io.print(
 		[],
 		[

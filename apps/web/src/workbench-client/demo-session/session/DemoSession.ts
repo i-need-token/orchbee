@@ -20,6 +20,7 @@ import {
 	projectServerSnapshot,
 	readServerTerminalTask,
 } from '../../server-workbench';
+import type { DemoClock } from '../DemoClock';
 import { DemoIdentifiers } from '../DemoIdentifiers';
 import { DemoTicker, DemoTimeline } from '../demo-timeline';
 import {
@@ -71,6 +72,8 @@ const MAXIMUM_CLI_PANELS = 4;
 type FrameView = Pick<Window, 'cancelAnimationFrame' | 'requestAnimationFrame'>;
 
 export interface DemoSessionOptions {
+	/** The Session's time, which every script of it waits on. */
+	readonly clock: DemoClock;
 	/** The home folder, which shells and Workspace rows show as `~`. */
 	readonly homeDirectory: string;
 	/** Whether terminals nobody shows keep their screens laid out as their programs change them. */
@@ -136,7 +139,7 @@ export class DemoSession {
 	public readonly identifiers = new DemoIdentifiers();
 	public readonly projectionClient: DemoTerminalProjectionClient;
 	public readonly ticker: DemoTicker;
-	public readonly timeline = new DemoTimeline();
+	public readonly timeline: DemoTimeline;
 	public readonly world: DemoWorld;
 
 	readonly #agents = new Map<string, DemoAgent>();
@@ -179,6 +182,7 @@ export class DemoSession {
 		this.#options = options;
 		this.#intl = createOrchbeeIntl(options.locale.current());
 		this.#clock = new DemoFrameClock(options.view);
+		this.timeline = new DemoTimeline(options.clock);
 		this.ticker = new DemoTicker(this.timeline);
 		this.world = {
 			projects: [],
@@ -342,10 +346,12 @@ export class DemoSession {
 		return this.#runtime;
 	}
 
-	/** Publishes what changed since the last publication, which the Workbench then shows. */
+	/**
+	 * Publishes what changed since the last publication, which the Workbench then shows. Before
+	 * {@link start}, it only settles where every terminal stands, as a story played ahead needs.
+	 */
 	public publish(): void {
-		if (this.#runtime === null) return;
-		this.#runtime.applyPublishedWorkbench(this.#nextPublication());
+		if (this.#runtime !== null) this.#runtime.applyPublishedWorkbench(this.#nextPublication());
 		this.#afterPublication();
 	}
 

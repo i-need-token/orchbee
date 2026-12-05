@@ -247,6 +247,7 @@ export class DemoShell implements DemoProgram {
 					this.#options.environment.agentProgram(label, lines, this.#place),
 				);
 			},
+			now: () => timeline.now(),
 			place: this.#place,
 			print: (...lines) => {
 				if (!timeline.disposed) this.#print(...lines);

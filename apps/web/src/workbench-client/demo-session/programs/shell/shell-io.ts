@@ -12,6 +12,8 @@ export interface DemoShellIo {
 	clear(): void;
 	/** Runs an Agent CLI in this terminal, in the foreground, as typing its name does. */
 	launchAgent(label: DemoAgentLabel): void;
+	/** Milliseconds of the Session's time, which a command measures its own run by. */
+	now(): number;
 	print(...lines: readonly DemoShellOutput[]): void;
 	/** Lets time pass in a running command; never settles once the person interrupted it. */
 	wait(milliseconds: number): Promise<void>;

@@ -71,38 +71,6 @@ export const enUSWebsiteDemoMessages = {
 		'Two steps assume you already have Node. I will add the version it needs and say where to get it.',
 	'website.demo.story.guide.done':
 		'Fixed three typos, added the Node version to the requirements, and split the long first step in two.',
-	'website.demo.swarm.task.flakyTest': 'Fix the flaky checkout test',
-	'website.demo.swarm.task.pagination': 'Add pagination to the orders API',
-	'website.demo.swarm.task.sdk': 'Upgrade the payment SDK',
-	'website.demo.swarm.task.releaseNotes': 'Write the release notes',
-	'website.demo.swarm.task.auth': 'Refactor the auth middleware',
-	'website.demo.swarm.task.darkMode': 'Add dark mode to the settings page',
-	'website.demo.swarm.task.slowQuery': 'Profile the slow search query',
-	'website.demo.swarm.task.retry': 'Add retries to the webhook sender',
-	'website.demo.swarm.task.deploy': 'Document the deployment steps',
-	'website.demo.swarm.task.cache': 'Cache the product images',
-	'website.demo.swarm.task.a11y': 'Fix the contrast issues on the checkout page',
-	'website.demo.swarm.task.ci': 'Speed up the CI pipeline',
-	'website.demo.swarm.task.migration': 'Write the database migration for refunds',
-	'website.demo.swarm.task.rateLimit': 'Rate-limit the login endpoint',
-	'website.demo.swarm.task.docsSearch': 'Add search to the docs site',
-	'website.demo.swarm.task.onboarding': 'Shorten the onboarding flow',
-	'website.demo.swarm.task.errors': 'Make the checkout error messages clearer',
-	'website.demo.swarm.subtask.search': 'Find every caller of the old API',
-	'website.demo.swarm.subtask.tests': 'Run the test suite and report failures',
-	'website.demo.swarm.subtask.review': 'Review the diff for mistakes',
-	'website.demo.swarm.subtask.benchmark': 'Benchmark before and after',
-	'website.demo.swarm.result.search':
-		'Found 4 callers. None of them needs more than a one-line change.',
-	'website.demo.swarm.result.tests': 'Ran the whole suite: everything passes.',
-	'website.demo.swarm.result.review':
-		'The diff looks right. One suggestion: give the magic number a name.',
-	'website.demo.swarm.result.benchmark': 'The new version is 38% faster on the same data.',
-	'website.demo.swarm.step.reading': 'Reading the code around it first.',
-	'website.demo.swarm.step.change': 'I see the problem. Making the change now.',
-	'website.demo.swarm.step.subagents':
-		'I will hand part of this to {count, plural, one {a sub-Agent} other {# sub-Agents}}.',
-	'website.demo.swarm.step.done': 'Done. The tests pass and the change is ready for review.',
 } as const;
 
 export type WebsiteDemoMessageId = keyof typeof enUSWebsiteDemoMessages;

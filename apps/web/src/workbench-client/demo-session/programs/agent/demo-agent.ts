@@ -77,6 +77,8 @@ export class DemoAgent implements DemoProgram {
 	readonly #options: DemoAgentOptions;
 	readonly #timeline: DemoTimeline;
 	#activity: { readonly since: number; readonly verb: string } | null = null;
+	/** How many times the Agent started working, which picks its spinner's verb in turn. */
+	#activityCount = 0;
 	#disposed = false;
 	#exitArmed: (() => void) | null = null;
 	#frame = 0;
@@ -187,7 +189,10 @@ export class DemoAgent implements DemoProgram {
 			lines.push(
 				...look.activity(
 					{
-						elapsedSeconds: Math.max(0, Math.floor((performance.now() - activity.since) / 1_000)),
+						elapsedSeconds: Math.max(
+							0,
+							Math.floor((this.#timeline.now() - activity.since) / 1_000),
+						),
 						frame: this.#frame,
 						verb: activity.verb,
 					},
@@ -480,9 +485,10 @@ export class DemoAgent implements DemoProgram {
 		if (state === 'working' && this.#activity === null) {
 			const verbs = this.#options.look.verbs;
 			this.#activity = {
-				since: performance.now(),
-				verb: verbs[Math.floor(Math.random() * verbs.length)] ?? 'Working',
+				since: this.#timeline.now(),
+				verb: verbs[this.#activityCount % verbs.length] ?? 'Working',
 			};
+			this.#activityCount += 1;
 		}
 		if (state !== 'working' && state !== 'blocked') this.#activity = null;
 		const changed = this.#state !== state;

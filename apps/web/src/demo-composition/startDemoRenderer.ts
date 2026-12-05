@@ -111,7 +111,6 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 			openExternal,
 		}),
 		preferredLocales: navigator.languages,
-		scene: options.scene,
 		shortcutBindingSource: keyboardShortcutSettingsController,
 		shortcutPlatform: platform.shortcuts,
 		terminalColorsSource: createServerTerminalColorsSource(terminalSettingsController, systemTheme),
