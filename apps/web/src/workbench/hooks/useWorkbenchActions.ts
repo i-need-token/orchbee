@@ -108,7 +108,7 @@ interface UseWorkbenchActionsOptions {
 		| undefined;
 	readonly openAgentStart: (places: readonly WorkbenchAgentStartPlace[]) => void;
 	readonly openSearch: (input: WorkbenchSearchOpenInput) => void;
-	/** The Search filters the window offers; a release offers only Actions. */
+	/** The Search filters the window offers; a window that opens no files offers no Files. */
 	readonly searchFilters: readonly WorkbenchSearchFilter[];
 	readonly openTabTitleEditor: (request: WorkbenchTabTitleEditorRequest) => void;
 	readonly openPanelNameEditor: (request: WorkbenchPanelNameEditorRequest) => void;
@@ -491,7 +491,7 @@ export function useWorkbenchActions({
 				defineAction({
 					category: categoryNavigation,
 					execution,
-					// A filter the window withholds is not offered, so no key, list or row opens it.
+					// A filter the window does not offer has no key, list or row.
 					getAvailability: (_context, input) =>
 						searchFilters.includes(input.filter) ? { kind: 'enabled' } : { kind: 'hidden' },
 					handler: {

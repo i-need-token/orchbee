@@ -697,16 +697,9 @@ derived from the compiled environment stem, is the only owner of the decision.
 | `plugin` and `popup` families | Help, completion and the `--skill` guide leave them out. Any invocation that reaches one, including `help plugin`, a family without a verb or a usage error, is refused before grammar or runtime work with `stage: "release"`, `reason: "withheld-in-release"`, `feature: "plugin"` or `"popup"`, exit `4`.                      |
 | `channel` family              | Withheld the same way, `channel show` included, with `feature: "channel"`. `update` is offered in every Windows, macOS and Linux build; 0.1.0-beta.1 withheld it with `feature: "update"`. A development build's `update` and `channel set` refuse with `non-release-build` before saving a channel or touching the installation. |
 
-Sidebar Search is withheld in every build, not only in a release, until it is finished (ORC-424):
-the TUI leaves out the Search row and its `/` key, and its code stays in place. The Machines action
-(`Ctrl+b Shift+M`) opens Settings › Machines, because remote machines ship. See
-[shell layout](docs/tui-shell-layout.md#withheld-search).
-
 The `--skill` guide encloses withheld passages between `<!-- unreleased -->` and
 `<!-- /unreleased -->` lines; a release leaves the passages out and every build drops the marker
-lines. Unit tests describe the development grammar on every host. The Desktop and Web Client
-withhold their Search too and keep the Actions-only palette, as the TUI keeps its action
-menu; see the [Web Workbench](../web/docs/workbench.md#release-withheld-search).
+lines. Unit tests describe the development grammar on every host.
 
 ## Worktree operations
 

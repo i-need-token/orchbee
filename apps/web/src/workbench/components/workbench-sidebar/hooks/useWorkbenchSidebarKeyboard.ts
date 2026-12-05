@@ -28,7 +28,7 @@ function isTreeKey(key: string): key is SidebarNavigationKey {
 interface UseWorkbenchSidebarKeyboardOptions {
 	readonly activateWorkspace: (workspaceId: string) => void;
 	readonly createWorkspace: () => void;
-	readonly onSearch: ((returnFocus: HTMLElement) => void) | undefined;
+	readonly onSearch: (returnFocus: HTMLElement) => void;
 	readonly onShortcuts: (() => void) | undefined;
 	readonly reorderModifier: 'ctrl' | 'meta';
 	readonly reorderProject: (projectId: string, beforeProjectId: string | null) => Promise<unknown>;
@@ -280,11 +280,8 @@ export function useWorkbenchSidebarKeyboard({
 		} else if (altKey || ctrlKey || metaKey) {
 			return;
 		} else if (key === '/') {
-			// A window that withholds Search leaves the key unbound.
-			if (onSearch !== undefined) {
-				onSearch(target);
-				handled = true;
-			}
+			onSearch(target);
+			handled = true;
 		} else if (shiftKey) {
 			if (key === 'N') {
 				createWorkspace();

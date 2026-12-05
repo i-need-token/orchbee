@@ -32,29 +32,23 @@ pub(crate) const fn login_shell_supported() -> bool {
 pub struct Capabilities {
     effects: u16,
     pub(crate) login_shell: bool,
-    /// Whether sidebar search is offered: the fixed Search row and its key. No host build offers
-    /// them yet; the machine picker they open stays reachable through the Machines action. This is
-    /// a build policy, independent of the host effects above, and composed traces still offer it.
-    search: bool,
 }
 impl Capabilities {
-    /// No optional host effect; build policy still offers every entry point.
+    /// No optional host effect.
     pub(crate) const fn none() -> Self {
         Self {
             effects: 0,
             login_shell: false,
-            search: true,
         }
     }
     pub(crate) const fn all() -> Self {
         Self {
             effects: (1 << 11) - 1,
             login_shell: true,
-            search: true,
         }
     }
     /// Admits exactly the effects whose host adapters exist on this build and, for the
-    /// session-dependent ones, can reach this session; and the entry points every build offers.
+    /// session-dependent ones, can reach this session.
     pub fn for_host() -> Self {
         let mut effects = Self::none().effects;
         let mut index = 0;
@@ -68,15 +62,9 @@ impl Capabilities {
         Self {
             effects,
             login_shell: login_shell_supported(),
-            // Search is withheld until it is finished (ORC-424); its code stays in place.
-            search: false,
         }
     }
     pub const fn supports(self, capability: Capability) -> bool {
         self.effects & (1 << capability as u8) != 0
-    }
-    /// Whether the sidebar Search row and its key are offered.
-    pub(crate) const fn offers_search(self) -> bool {
-        self.search
     }
 }

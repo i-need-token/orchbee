@@ -140,21 +140,6 @@ The host carries out a switch: Desktop loads the window again for the chosen Ses
 
 The maintained behavior, ownership, transition, and correctness model lives in [`unified-search.md`](unified-search.md).
 
-### Release-withheld Search
-
-Every distribution withholds Search across Agents, Workspaces, Actions, Settings and Files until it
-is polished; the TUI withholds its sidebar search in every build as well, and the Search
-implementation stays in place. The sidebar Search row and its `/` key are absent, the All-search binding is neither
-registered nor listed in the shortcut settings or their search, and the Search Action is hidden for
-every filter except `Actions`. `Mod+Shift+P` still opens the surface with the `Actions` filter alone
-and no filter tabs, because it is the counterpart of the TUI's action menu, which stays, and the
-only route to Actions without a default key. The renderer passes `searchOffered` as `false` to the
-shortcut settings controller and the Workbench in every distribution. Desktop Main still names its
-distribution (`development`, `release` or `test`) in the document's connection bootstrap, which the
-renderer reads only for the environment marker, About's build and whether Check for updates can
-run. A Web Client gets the Workbench's default, which also withholds Search; the shortcut settings
-controller still defaults to offered, so pass `searchOffered: false` to it too.
-
 ### Search modeling record
 
 - **Problem and inputs:** A person needs to discover and invoke product capabilities without knowing a menu location or shortcut. Trusted inputs are a reviewed open filter, the mounted Action scope, localized Action descriptors, and pointer or keyboard events. Query text is local user input. Missing Action input remains an unbound runtime token and is never guessed.

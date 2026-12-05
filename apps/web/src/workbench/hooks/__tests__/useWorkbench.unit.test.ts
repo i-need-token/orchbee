@@ -33,7 +33,6 @@ function WorkbenchHarness({ actionRuntime, isUserInteraction, storage }: Workben
 		onSettings: undefined,
 		projectWorkspaceRuntime: createSnapshotRuntime(oneWorkspaceSnapshot(1, [snapshotTab(1)])),
 		searchFilesOffered: false,
-		searchOffered: true,
 		shortcutBindings: defaultWorkbenchShortcutBindings('apple'),
 		shortcutPlatform: 'apple',
 		storage,

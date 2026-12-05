@@ -205,7 +205,6 @@ fn render_actions(
         SidebarCommand::NewWorkspace => view
             .capabilities()
             .supports(crate::tui_capabilities::Capability::DirectoryInput),
-        SidebarCommand::Search => view.capabilities().offers_search(),
         _ => true,
     })
     .collect::<Vec<_>>();
@@ -412,12 +411,9 @@ pub(super) fn render(
         },
         hits.as_deref_mut(),
     );
-    // A withheld Search row gives its line back to the list.
-    let action_rows = inner.height.min(
-        if frame.area().height >= 24 { 3 } else { 2 }
-            - u16::from(!view.capabilities().offers_search())
-            + u16::from(view.sessions.offered()),
-    );
+    let action_rows = inner
+        .height
+        .min(if frame.area().height >= 24 { 3 } else { 2 } + u16::from(view.sessions.offered()));
     inner.y += action_rows;
     inner.height -= action_rows;
     // Build the exact Workspace -> Agent projection once for this frame. The same

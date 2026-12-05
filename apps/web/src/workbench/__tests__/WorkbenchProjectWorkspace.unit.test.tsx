@@ -169,7 +169,6 @@ type WorkbenchTestProps = Pick<
 > & {
 	readonly authority?: WorkbenchAuthority | undefined;
 	readonly locale?: 'en-US' | 'zh-CN' | undefined;
-	readonly searchOffered?: boolean | undefined;
 	readonly shortcutPlatform?: 'apple' | 'standard' | undefined;
 };
 
@@ -180,7 +179,6 @@ function renderWorkbench({
 	navigation,
 	projectFolderAcquisition,
 	projectWorkspaceRuntime,
-	searchOffered,
 	shortcutPlatform = 'apple',
 	terminalSurface,
 }: WorkbenchTestProps) {
@@ -194,7 +192,6 @@ function renderWorkbench({
 					navigation={navigation}
 					projectFolderAcquisition={projectFolderAcquisition}
 					projectWorkspaceRuntime={projectWorkspaceRuntime}
-					searchOffered={searchOffered}
 					shortcutPlatform={shortcutPlatform}
 					terminalSurface={terminalSurface}
 				/>
@@ -442,7 +439,6 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		renderWorkbench({
 			authority: inertWorkbenchAuthority({ change, create }),
 			projectWorkspaceRuntime: runtime,
-			searchOffered: true,
 			shortcutPlatform: 'standard',
 		});
 		const newWorkspace = screen.getByRole('button', { name: /^New workspace/ });
@@ -719,7 +715,6 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		});
 		renderWorkbench({
 			projectWorkspaceRuntime,
-			searchOffered: true,
 			terminalSurface: FocusTestTerminalSurface,
 		});
 		const overlay = () => document.querySelector('[data-slot="workbench-sidebar-overlay"]');
@@ -1201,7 +1196,6 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 				authority: inertWorkbenchAuthority({ create: authorityCreate }),
 				locale,
 				projectWorkspaceRuntime,
-				searchOffered: true,
 			});
 
 			// Without the host's new-folder capability, New Project offers only an existing Folder.
@@ -1315,7 +1309,6 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 					selectExistingFolder: async () => ({ kind: 'cancelled' }),
 				},
 				projectWorkspaceRuntime: runtime,
-				searchOffered: true,
 				shortcutPlatform: 'standard',
 			});
 			const open = async () => {
@@ -1360,7 +1353,6 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			authority: inertWorkbenchAuthority({ create }),
 			projectFolderAcquisition: { selectExistingFolder },
 			projectWorkspaceRuntime,
-			searchOffered: true,
 		});
 
 		await startNewProject('New Project…', 'Select Folder…');
@@ -1386,7 +1378,6 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 				}),
 			},
 			projectWorkspaceRuntime,
-			searchOffered: true,
 		});
 
 		await startNewProject('新建项目…', '选择文件夹…');

@@ -14,7 +14,7 @@ import type {
 } from '../../workbench';
 import {
 	defaultKeyboardShortcutBindings,
-	offeredKeyboardShortcutDeclarations,
+	KEYBOARD_SHORTCUT_CATALOG,
 	type KeyboardShortcutBindings,
 	type KeyboardShortcutDeclaration,
 	type KeyboardShortcutId,
@@ -93,8 +93,6 @@ interface KeyboardShortcutSettingsControllerOptions {
 				readonly rules: KeyboardShortcutScopedRules;
 		  }
 		| undefined;
-	/** Whether the window offers Search; a release withholds it. Defaults to offered. */
-	readonly searchOffered?: boolean | undefined;
 	readonly storage: KeyboardShortcutStorage;
 }
 
@@ -105,7 +103,7 @@ const NO_SCOPED_OVERRIDES: readonly KeyboardShortcutScopedOverride[] = Object.fr
 
 export class KeyboardShortcutSettingsController implements ProjectedTerminalShortcutBindingSource {
 	/** The shortcuts this window lists and offers, in catalog order. */
-	readonly declarations: readonly KeyboardShortcutDeclaration[];
+	readonly declarations: readonly KeyboardShortcutDeclaration[] = KEYBOARD_SHORTCUT_CATALOG;
 	/** The File Bar family's shortcuts this window lists; none without the File Bar. */
 	readonly scopedDeclarations: readonly KeyboardShortcutScopedDeclaration[];
 	readonly #listeners = new Set<Listener>();
@@ -118,13 +116,7 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 	#revision = 0;
 	#snapshot: KeyboardShortcutSettingsSnapshot;
 
-	constructor({
-		platform,
-		scopedShortcuts,
-		searchOffered = true,
-		storage,
-	}: KeyboardShortcutSettingsControllerOptions) {
-		this.declarations = offeredKeyboardShortcutDeclarations(searchOffered);
+	constructor({ platform, scopedShortcuts, storage }: KeyboardShortcutSettingsControllerOptions) {
 		this.#scopedRules = scopedShortcuts?.rules;
 		this.scopedDeclarations =
 			scopedShortcuts === undefined

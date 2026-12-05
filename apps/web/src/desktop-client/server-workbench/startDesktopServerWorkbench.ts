@@ -355,9 +355,6 @@ async function run(
 		subscribeWaiting: windowUpdate.subscribeWaiting,
 	};
 
-	// Search is withheld in every distribution until it is finished (ORC-424); its code stays
-	// for later.
-	const searchOffered = false;
 	// The File Bar's code loads before anything that lists its shortcuts, opens its sessions or shows
 	// it, so nothing ever shows part of it.
 	const [openFileSessions, fileBarHost, scopedShortcutRules] = await Promise.all([
@@ -393,7 +390,6 @@ async function run(
 	const keyboardShortcutSettingsController = new KeyboardShortcutSettingsController({
 		platform: shortcutPlatform,
 		scopedShortcuts: { entries: fileBarHost.scopedShortcuts, rules: scopedShortcutRules },
-		searchOffered,
 		storage: storage.preferences,
 	});
 	const macosTerminalInputSettingsController =
@@ -559,7 +555,6 @@ async function run(
 		openExternal: (target: string) => {
 			openExternalBrowserUrl(targetWindow, target);
 		},
-		searchOffered,
 		sessions,
 		shortcutPlatform,
 		terminalDefaultSettingsControl: terminalDefaultSettingsClient,

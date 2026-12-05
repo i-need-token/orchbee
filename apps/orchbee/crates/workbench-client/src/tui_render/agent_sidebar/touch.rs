@@ -4,9 +4,8 @@
 //!
 //! Lines from the top: blank, New workspace and the toggle, blank, Search, blank, blank, then the
 //! list; Settings, Update while it shows, and Help take the line above the last, which their
-//! targets share. A build that withholds Search leaves its lines blank. A build that offers the
-//! Session switcher gives its control and the toggle the first touch row, and New workspace,
-//! Search and the list each start two lines lower.
+//! targets share. A build that offers the Session switcher gives its control and the toggle the
+//! first touch row, and New workspace, Search and the list each start two lines lower.
 
 use super::super::environment_marker;
 use super::super::sidebar_chrome::{self, TRAILING_GAP, TouchRow};
@@ -179,8 +178,6 @@ pub(super) fn render(
         SidebarCommand::NewWorkspace => view
             .capabilities()
             .supports(crate::tui_capabilities::Capability::DirectoryInput),
-        // A withheld Search leaves its lines blank, so the list keeps its place.
-        SidebarCommand::Search => view.capabilities().offers_search(),
         _ => true,
     })
     .collect::<Vec<_>>();

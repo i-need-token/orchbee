@@ -21,8 +21,8 @@ pub(in crate::workbench_client::ui) struct SearchSources {
 }
 
 impl WorkbenchClientUi {
-    /// Opens Search on `filter`, where this Client offers it. While Search is open, its key shows
-    /// `filter` and keeps the text, or closes Search if it already shows `filter`.
+    /// Opens Search on `filter`. While Search is open, its key shows `filter` and keeps the text,
+    /// or closes Search if it already shows `filter`.
     pub(in crate::workbench_client) fn open_search(
         &mut self,
         filter: SearchFilter,
@@ -36,14 +36,13 @@ impl WorkbenchClientUi {
             }
             return true;
         }
-        self.capabilities.offers_search()
-            && self.open_action_menu_hidden(
-                MenuTarget::Global,
-                None,
-                pointer_released,
-                false,
-                Some(filter),
-            )
+        self.open_action_menu_hidden(
+            MenuTarget::Global,
+            None,
+            pointer_released,
+            false,
+            Some(filter),
+        )
     }
 
     /// Whether Search is open.

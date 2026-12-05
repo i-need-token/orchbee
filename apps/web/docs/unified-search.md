@@ -20,9 +20,6 @@ search Search's Files share. Persistent query or action history, user-defined ke
 ranking, telemetry containing query or result data, and Workbench-owned Agent or Terminal runtime
 state are excluded.
 
-Every distribution offers only the `Actions` filter, without filter tabs, and no entry point to
-the others; see [release-withheld Search](workbench.md#release-withheld-search).
-
 ## Domain contract
 
 | Field           | Contract                                                                                                                                      |

@@ -68,8 +68,6 @@ those surfaces owns another binding copy.
 | `terminal.selection.select-all`                  | Focused terminal                  | `Cmd+A`                  | `Ctrl+Shift+A`         |
 | `terminal.clear`                                 | Focused terminal                  | `Cmd+K`                  | `Ctrl+Shift+L`         |
 
-No distribution offers `workbench.search.all.open`; see [release-withheld Search](workbench.md#release-withheld-search).
-
 The application registers separate defaults for new Tab, active-terminal close, Panel maximization, splits, paste and Tab navigation. Apple All search uses `Cmd+Shift+K`, Standard's key with Command,
 leaving the familiar `Cmd+K` to clear only the focused terminal and `Cmd+Shift+F` to Find in Files
 where the File Bar is offered. Standard Clear uses `Ctrl+Shift+L`;

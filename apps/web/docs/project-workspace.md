@@ -185,7 +185,7 @@ The list's keys follow the TUI. Tab enters at the current Workspace, else the he
 it, else the first row. ↑ ↓ Home End move between headings, Workspaces, main Agent rows and sub-Agent rows; → unfolds a
 row and then moves into it; ← folds it and then moves to its parent. Enter or Space folds a heading
 and opens a Workspace or Agent, then hands the keyboard to its terminal, as a pointer click does.
-Shift+N starts a Workspace and F1 opens the shortcut reference; Ctrl+↑ and Ctrl+↓, ⌘ on macOS, move
+Shift+N starts a Workspace, `/` opens Search and F1 opens the shortcut reference; Ctrl+↑ and Ctrl+↓, ⌘ on macOS, move
 a Project or Workspace among its siblings, as a drag does; Esc returns to the terminal. F2 renames
 the focused Project or Workspace, as F2 renames in a file list. The width changes only by dragging
 the divider. The global New Workspace and shortcut-reference keys wait for shortcut catalog entries.

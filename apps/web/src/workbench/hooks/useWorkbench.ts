@@ -188,8 +188,6 @@ import {
 	type WorkbenchTerminalLocationActivationOrigin,
 } from '../model/workbench-terminal-location-activation';
 
-/** A window that withholds Search keeps the Actions filter, the TUI's action menu counterpart. */
-const ACTION_SEARCH_FILTERS: readonly WorkbenchSearchFilter[] = ['actions'];
 /** Search in a window that opens no files. */
 const SEARCH_FILTERS_WITHOUT_FILES: readonly WorkbenchSearchFilter[] =
 	WORKBENCH_SEARCH_FILTERS.filter((filter) => filter !== 'files');
@@ -378,11 +376,10 @@ export interface WorkbenchView {
 	) => Promise<unknown>;
 	readonly renameProject: (projectId: string, name: string) => void;
 	readonly searchLabel: string;
-	/** Absent when the window withholds Search. */
-	readonly search: ((returnFocus: HTMLElement) => void) | undefined;
+	readonly search: (returnFocus: HTMLElement) => void;
 	/** Opens Search at Files, which Go to File does where Search offers them; null where it does not. */
 	readonly searchFilesFromGoToFile: (() => void) | null;
-	/** The filters Search offers; a window that withholds Search keeps only Actions. */
+	/** The filters Search offers; a window that opens no files offers no Files. */
 	readonly searchFilters: readonly WorkbenchSearchFilter[];
 	readonly searchState: WorkbenchSearchState;
 	/** Pickers for Search's Actions whose choices the Workbench reads when the picker opens. */
@@ -504,11 +501,6 @@ interface UseWorkbenchOptions {
 	readonly otherMachines?: WorkbenchOtherMachines | undefined;
 	readonly projectFolderAcquisition?: WorkbenchProjectFolderAcquisition | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
-	/**
-	 * Whether the window offers Search across Agents, Actions and Settings. A release withholds it
-	 * and keeps only the Actions filter, the TUI's action menu counterpart.
-	 */
-	readonly searchOffered: boolean;
 	/** Whether the window opens files, which Search then finds in the shown Workspace. */
 	readonly searchFilesOffered: boolean;
 	/** The File Bar family's keys, where the File Bar is offered. */
@@ -539,7 +531,6 @@ export function useWorkbench({
 	projectFolderAcquisition,
 	projectWorkspaceRuntime,
 	searchFilesOffered,
-	searchOffered,
 	scopedShortcutBindings = NO_SCOPED_SHORTCUT_BINDINGS,
 	shortcutBindings,
 	shortcutPlatform,
@@ -657,10 +648,9 @@ export function useWorkbench({
 		| null
 	>(null);
 	const automaticNamePlaceholder = nameEditor?.unnamed === true ? nameEditor.title : undefined;
-	let searchFilters = ACTION_SEARCH_FILTERS;
-	if (searchOffered) {
-		searchFilters = searchFilesOffered ? WORKBENCH_SEARCH_FILTERS : SEARCH_FILTERS_WITHOUT_FILES;
-	}
+	const searchFilters = searchFilesOffered
+		? WORKBENCH_SEARCH_FILTERS
+		: SEARCH_FILTERS_WITHOUT_FILES;
 	// A Workspace shown, however it came to show, is noted as a result chosen is, so Search lists the
 	// Workspaces most recently shown first.
 	const shownWorkspaceId =
@@ -1709,7 +1699,7 @@ export function useWorkbench({
 		reorderProject,
 		moveWorkspace,
 		renameProject,
-		search: searchOffered ? openSearchReturningFocus : undefined,
+		search: openSearchReturningFocus,
 		searchArgumentPickerForAction,
 		searchEntryFilter,
 		searchFilesFromGoToFile: searchFilters.includes('files') ? openSearchAtFiles : null,

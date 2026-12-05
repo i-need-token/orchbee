@@ -108,8 +108,6 @@ export interface WebApplicationProps {
 	readonly otherMachines?: WorkbenchOtherMachines | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly projectFolderAcquisition?: WorkbenchProjectFolderAcquisition | undefined;
-	/** Whether the window offers Search, which the Workbench follows. Search defaults to withheld. */
-	readonly searchOffered?: boolean | undefined;
 	/** This computer's Sessions, which the Session switcher lists; without them it shows none. */
 	readonly sessions?: WorkbenchSessions | undefined;
 
@@ -156,7 +154,6 @@ export const WebApplication = React.memo(function WebApplication({
 	otherMachines,
 	projectWorkspaceRuntime,
 	projectFolderAcquisition,
-	searchOffered,
 	sessions,
 	shortcutPlatform,
 	subscribeAgentNavigation,
@@ -299,7 +296,6 @@ export const WebApplication = React.memo(function WebApplication({
 					projectWorkspaceRuntime={projectWorkspaceRuntime}
 					projectFolderAcquisition={projectFolderAcquisition}
 					scopedShortcutBindings={keyboardShortcuts.scopedBindings}
-					searchOffered={searchOffered}
 					searchSettings={searchSettings}
 					sessions={sessions}
 					shortcutBindings={keyboardShortcuts.bindings}

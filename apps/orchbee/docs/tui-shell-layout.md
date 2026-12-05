@@ -528,26 +528,12 @@ this layout does not assign browse/filter controls to group headings. The fixed 
 matching the GUI sidebar entry. It stays outside the scrolling tree and has no Menu or machine
 label. Its complete configured key path appears when it fits, using the binding registry rather
 than a hard-coded default. Keyboard users open Settings with the configured action (default `Ctrl+b ,`); `Ctrl+b F2`
-renames a Tab. Global actions remain on `Ctrl+b Space`, Search on `Ctrl+b /` and machine selection
-on `Ctrl+b Shift+M`. Hidden sidebars publish no sidebar hits. All entry points retain existing
-admission and capture ownership.
+renames a Tab. Global actions remain on `Ctrl+b Space`, Search on `Ctrl+b /` and
+Settings › Machines on `Ctrl+b Shift+M`. Hidden sidebars publish no sidebar hits. All entry
+points retain existing admission and capture ownership.
 
 Rendering consumes trusted picker rows, the shared window, geometry and binding registry. It
 performs no observation or backend command.
-
-### Withheld search
-
-Every build, not only a release, withholds sidebar search until it is finished (ORC-424); the
-Search code stays in place. The composition input `Capabilities` carries that build policy beside
-the host effects: `Capabilities::for_host()` sets `search` to `false`, while pure UI traces still
-compose every entry point. The TUI leaves out the fixed Search row, whose plain-layout line then
-joins the list while a touch-spaced list leaves its lines blank, the `/` key, which then
-behaves as an unbound sidebar key and leaves the action menu's search, and the global menu's Search
-row; `Ctrl+b /` then opens nothing. Without New workspace either, the toggle keeps the
-first row on its own. Remote machines are not withheld: `Ctrl+b Shift+M` and its action-menu row,
-`Machines…` (`机器…`), open Settings › Machines.
-The GUI withholds its Search too; see the
-[Web Workbench](../../web/docs/workbench.md#release-withheld-search).
 
 ## Sidebar navigation model
 

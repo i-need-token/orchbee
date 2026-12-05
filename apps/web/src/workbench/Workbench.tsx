@@ -157,8 +157,6 @@ interface WorkbenchProps {
 	readonly searchProviders?: readonly WorkbenchSearchProvider[] | undefined;
 	/** The settings the Settings window shows, in its order, which Search lists. */
 	readonly searchSettings?: readonly WorkbenchSearchSetting[] | undefined;
-	/** Whether the window offers Search in the Workbench. Search defaults to withheld. */
-	readonly searchOffered?: boolean | undefined;
 	/**
 	 * This computer's Sessions, which the Session switcher after the sidebar button lists; without
 	 * them, or before their first reading, the window shows no switcher.
@@ -214,7 +212,6 @@ export function Workbench({
 	projectFolderAcquisition,
 	searchProviders = EMPTY_WORKBENCH_SEARCH_PROVIDERS,
 	searchSettings,
-	searchOffered = false,
 	sessions,
 	scopedShortcutBindings,
 	shortcutBindings,
@@ -271,7 +268,6 @@ export function Workbench({
 		projectFolderAcquisition,
 		projectWorkspaceRuntime,
 		searchFilesOffered: mountedFileBarHost !== undefined && fileSessionPort !== undefined,
-		searchOffered,
 		scopedShortcutBindings: effectiveScopedShortcutBindings,
 		shortcutBindings: effectiveShortcutBindings,
 		shortcutPlatform,

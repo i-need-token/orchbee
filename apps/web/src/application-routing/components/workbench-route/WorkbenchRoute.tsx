@@ -31,7 +31,6 @@ export function WorkbenchRoute(): ReactNode {
 		otherMachines,
 		projectFolderAcquisition,
 		projectWorkspaceRuntime,
-		searchOffered,
 		sessions,
 		shortcutPlatform,
 		subscribeAgentNavigation,
@@ -69,7 +68,6 @@ export function WorkbenchRoute(): ReactNode {
 			otherMachines={otherMachines}
 			projectFolderAcquisition={projectFolderAcquisition}
 			projectWorkspaceRuntime={projectWorkspaceRuntime}
-			searchOffered={searchOffered}
 			sessions={sessions}
 			shortcutPlatform={shortcutPlatform}
 			subscribeAgentNavigation={subscribeAgentNavigation}

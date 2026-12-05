@@ -2027,9 +2027,7 @@ impl InputDispatcher {
                         );
                     }
                     // Search opens over the sidebar, which has the keys again once it closes.
-                    crate::machine_picker::SidebarIntent::Search
-                        if view.capabilities().offers_search() =>
-                    {
+                    crate::machine_picker::SidebarIntent::Search => {
                         mode(ModeRequest::BracketedPaste(true))?;
                         if port.open_search(
                             crate::localization::SearchFilter::All,
@@ -2043,9 +2041,7 @@ impl InputDispatcher {
                             mode(ModeRequest::BracketedPaste(view.surface_owns_input()))?;
                         }
                     }
-                    // A withheld Search key behaves as an unbound key.
-                    crate::machine_picker::SidebarIntent::None
-                    | crate::machine_picker::SidebarIntent::Search => {
+                    crate::machine_picker::SidebarIntent::None => {
                         // Focus/window changes invalidate the row geometry until repaint.
                         self.pointer.invalidate_map_with_port(port);
                     }
@@ -2396,9 +2392,7 @@ impl InputDispatcher {
                                         }
                                         // Search opens over the sidebar and gives the keys back
                                         // to what had them once it closes.
-                                        Some(SidebarFixedActivation::Search)
-                                            if view.capabilities().offers_search() =>
-                                        {
+                                        Some(SidebarFixedActivation::Search) => {
                                             mode(ModeRequest::BracketedPaste(true))?;
                                             if port.open_search(
                                                 crate::localization::SearchFilter::All,
@@ -2429,7 +2423,7 @@ impl InputDispatcher {
                                                 mode,
                                             );
                                         }
-                                        Some(SidebarFixedActivation::Search) | None => {}
+                                        None => {}
                                     }
                                 }
                                 _ => {}

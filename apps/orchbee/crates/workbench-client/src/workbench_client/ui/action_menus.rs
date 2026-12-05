@@ -235,10 +235,6 @@ fn action_availability(
     {
         return ActionAvailability::Hidden;
     }
-    // Search's row follows Search, which a build may withhold.
-    if action == MenuAction::OpenSearch && !capabilities.offers_search() {
-        return ActionAvailability::Hidden;
-    }
     // Every level changes its machine within its Session, once the Session serves that and
     // another machine is saved.
     if action == MenuAction::ChangeMachine && !facts.machine_placement {
@@ -569,11 +565,6 @@ fn key_row_availability(
     match row {
         KeyRow::Copy(crate::localization::PrefixDesc::CopySubmit)
             if !capabilities.supports(crate::tui_capabilities::Capability::Clipboard) =>
-        {
-            ActionAvailability::Hidden
-        }
-        KeyRow::Sidebar(crate::machine_picker::SidebarCommand::Search)
-            if !capabilities.offers_search() =>
         {
             ActionAvailability::Hidden
         }

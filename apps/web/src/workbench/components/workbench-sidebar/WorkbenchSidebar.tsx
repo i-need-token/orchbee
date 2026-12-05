@@ -71,8 +71,7 @@ interface WorkbenchSidebarProps {
 	readonly newWorkspaceLabel: string;
 	readonly newWorkspaceShortcutId: string;
 	readonly newWorkspaceShortcutLabel: string | undefined;
-	/** Absent when the window withholds Search, which removes its item and key. */
-	readonly onSearch?: ((returnFocus: HTMLElement) => void) | undefined;
+	readonly onSearch: (returnFocus: HTMLElement) => void;
 	readonly onSettings?: (() => void) | undefined;
 	readonly onShortcuts?: (() => void) | undefined;
 	/** Each level's machine where remote nodes run and the Session has saved a machine. */
@@ -280,26 +279,24 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 							)}
 						</Button>
 					</li>
-					{onSearch === undefined ? null : (
-						<li>
-							<Button
-								className={styles['primaryItem']}
-								data-shortcut-action={searchShortcutId}
-								data-slot='workbench-sidebar-search'
-								size='sm'
-								variant='ghost'
-								onClick={(event) => onSearch(event.currentTarget)}
-							>
-								<span className={styles['icon']}>
-									<ProductIcon name='search' />
-								</span>
-								<span className={styles['label']}>{searchLabel}</span>
-								{searchShortcutLabel === undefined ? null : (
-									<Kbd className={styles['shortcut']}>{searchShortcutLabel}</Kbd>
-								)}
-							</Button>
-						</li>
-					)}
+					<li>
+						<Button
+							className={styles['primaryItem']}
+							data-shortcut-action={searchShortcutId}
+							data-slot='workbench-sidebar-search'
+							size='sm'
+							variant='ghost'
+							onClick={(event) => onSearch(event.currentTarget)}
+						>
+							<span className={styles['icon']}>
+								<ProductIcon name='search' />
+							</span>
+							<span className={styles['label']}>{searchLabel}</span>
+							{searchShortcutLabel === undefined ? null : (
+								<Kbd className={styles['shortcut']}>{searchShortcutLabel}</Kbd>
+							)}
+						</Button>
+					</li>
 				</ul>
 				<div ref={scrollbar.sectionReference} className={styles['projectSection']}>
 					<div
