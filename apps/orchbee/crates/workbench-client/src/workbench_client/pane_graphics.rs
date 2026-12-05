@@ -5,7 +5,7 @@
 use super::agent_read_port::{AgentReadLane, LaneCommand, LaneOutcome};
 use super::lane_origin::LaneOrigin;
 use super::{ClientPanel, ClientPresentation};
-use crate::local_client::LocalOperationClock;
+use crate::time::Clock;
 use crate::workbench_port::ChangeWatch;
 use crate::workbench_state::WorkbenchClientState;
 use orchbee_workbench_protocol::{
@@ -25,7 +25,7 @@ pub(super) use crate::pane_canvas::Source;
 pub use crate::pane_canvas::{Canvas, Draw};
 pub(super) struct Driver {
     host: crate::terminal_graphics::Facts,
-    clock: LocalOperationClock,
+    clock: Clock,
     origin: Option<Rc<dyn LaneOrigin>>,
     changes: Option<Box<dyn ChangeWatch>>,
     pending_sources: usize,
@@ -93,7 +93,7 @@ impl Driver {
                 .collect(),
         })
     }
-    pub(super) fn new(clock: LocalOperationClock) -> Self {
+    pub(super) fn new(clock: Clock) -> Self {
         Self {
             host: crate::terminal_graphics::Facts::default(),
             clock,

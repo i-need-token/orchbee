@@ -59,7 +59,6 @@ fn title_uses_one_admission_and_cancellation_preserves_the_carrier() {
             client.origin(),
             client.operation_clock(),
         )),
-        client.operation_clock(),
         SessionId::parse(&format!("{:032x}", 2)).unwrap(),
     )
     .unwrap();
@@ -138,7 +137,6 @@ fn title_latest_value_is_consumed_once_without_a_lane_thread() {
             client.origin(),
             client.operation_clock(),
         )),
-        client.operation_clock(),
         SessionId::parse(&format!("{:032x}", 2)).unwrap(),
     )
     .unwrap();

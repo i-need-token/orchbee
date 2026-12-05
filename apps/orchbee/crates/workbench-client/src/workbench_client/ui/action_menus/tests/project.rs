@@ -528,7 +528,8 @@ fn project_quick_handoff_expiry_refuses_and_accepted_launch_keeps_its_budget() {
         let location = workspace(&snapshot, &snapshot.navigation.projects[0]);
         let (mut ui, mailbox) = ready(&snapshot, &location);
         let elapsed = Arc::new(AtomicU64::new(0));
-        ui.clock = adjustable_operation_clock(Arc::clone(&elapsed));
+        ui.clock =
+            crate::local_client::tui_clock(&adjustable_operation_clock(Arc::clone(&elapsed)));
         let clock = ui.clock.clone();
         let action = confirm_quick(&mut ui, &snapshot.navigation.projects[1], true);
         if expired_before_acceptance {
@@ -964,7 +965,8 @@ fn project_rename_handoff_expires_or_rejects_replacement_but_editor_does_not_exp
         let location = workspace(&snapshot, &snapshot.navigation.projects[0]);
         let (mut ui, mailbox) = ready(&snapshot, &location);
         let elapsed = Arc::new(AtomicU64::new(0));
-        ui.clock = adjustable_operation_clock(Arc::clone(&elapsed));
+        ui.clock =
+            crate::local_client::tui_clock(&adjustable_operation_clock(Arc::clone(&elapsed)));
         let action = confirm_project_action(
             &mut ui,
             &snapshot.navigation.projects[1],
@@ -1088,7 +1090,8 @@ fn project_rename_dispatcher_captures_fragmented_handoff_and_paste_tail_even_whe
         let location = workspace(&snapshot, &snapshot.navigation.projects[0]);
         let (mut ui, mailbox) = ready(&snapshot, &location);
         let elapsed = Arc::new(AtomicU64::new(0));
-        ui.clock = adjustable_operation_clock(Arc::clone(&elapsed));
+        ui.clock =
+            crate::local_client::tui_clock(&adjustable_operation_clock(Arc::clone(&elapsed)));
         assert!(open(&mut ui, &snapshot.navigation.projects[1]));
         let row = ui
             .view()

@@ -5,7 +5,7 @@
 
 use crate::{
     client_view::{ClientView, Notice},
-    local_client::LocalOperationClock,
+    time::Clock,
     workbench_port::{PendingReply, RecordStream, WorkbenchPort},
 };
 use orchbee_local_runtime::{KeySettings, NotificationSettings, SpaceSidebarSettings};
@@ -65,7 +65,7 @@ pub(super) struct CreationDefaults {
 }
 struct Connection {
     origin: Rc<dyn WorkbenchPort>,
-    clock: LocalOperationClock,
+    clock: Clock,
     session: SessionId,
     current_id: WorkbenchRequestId,
     subscription: Box<dyn RecordStream>,
@@ -75,7 +75,7 @@ struct Connection {
 impl Watcher {
     pub(super) fn spawn(
         origin: Rc<dyn WorkbenchPort>,
-        clock: LocalOperationClock,
+        clock: Clock,
         session: SessionId,
     ) -> std::io::Result<Self> {
         let current_id = WorkbenchRequestId::parse("00000000000000000000000000000001")

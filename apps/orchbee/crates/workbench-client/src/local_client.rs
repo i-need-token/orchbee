@@ -17,6 +17,13 @@ pub(crate) use orchbee_local_client::test_support;
 
 use orchbee_connection_handshake::{Build, CohortIdentity, ConnectionKind, Offer, ProductVersion};
 
+/// The interface's clock over the Client Connection's operation `clock`; both read the same
+/// instants.
+pub(crate) fn tui_clock(clock: &LocalOperationClock) -> crate::time::Clock {
+    let clock = clock.clone();
+    crate::time::Clock::new(move || clock.now())
+}
+
 /// This build's product version, which every Client offer and refusal names.
 pub const CLIENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 

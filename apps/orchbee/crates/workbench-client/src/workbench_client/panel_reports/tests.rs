@@ -19,7 +19,7 @@ fn scope() -> Scope {
 fn fixture(epoch: u64, outcome_epoch: u64) -> (PanelReports, Arc<AtomicU64>) {
     let elapsed = Arc::new(AtomicU64::new(0));
     let clock = adjustable_operation_clock(Arc::clone(&elapsed));
-    let mut state = PanelReports::new(clock.clone());
+    let mut state = PanelReports::new(crate::local_client::tui_clock(&clock));
     state.scope = Some(scope());
     state.inflight = Some((epoch, clock.now() + DEADLINE));
     state.lane = Some(Box::new(Lane::for_test(vec![LaneOutcome::PanelReports {

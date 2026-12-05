@@ -424,10 +424,7 @@ impl WorkbenchClientUi {
     }
     pub(in crate::workbench_client) fn begin_status_recovery(
         &mut self,
-    ) -> Option<(
-        Arc<CommandMailbox>,
-        crate::local_client::LocalOperationClock,
-    )> {
+    ) -> Option<(Arc<CommandMailbox>, crate::time::Clock)> {
         if !self.retirement_finalized || self.mailbox.is_some() {
             return None;
         }

@@ -4,13 +4,14 @@
 input, terminal text projection and the line editor, terminal viewports and live views, the geometry
 of the scrollbar, sidebar, and drawers, the presentation lifetime of TUI surfaces, the values that
 the Client's views hold about Agents, machines, Workspaces, and the host terminal, the canonical
-xterm palette, and the cell frames that a browser host draws. The
-[Workbench Client](../../apps/orchbee/crates/workbench-client/README.md) composes it with the native
-host.
+xterm palette, the host's clock as the interface reads it, and the cell frames that a browser host
+draws. The [Workbench Client](../../apps/orchbee/crates/workbench-client/README.md) composes it
+with the native host.
 
 It is admitted as one deliberately independent contract: this code builds for the browser target
 `wasm32-unknown-unknown` as well as for the native hosts. It therefore performs no I/O, starts no
-thread, and reads no clock or environment; a caller passes in every time and host fact.
+thread, and reads no clock or environment of its own; a caller passes in every host fact, and every
+time or the clock that reads it.
 
 ## Public boundary
 

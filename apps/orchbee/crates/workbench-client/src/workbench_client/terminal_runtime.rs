@@ -6,7 +6,7 @@
 //! While no stream answers, the state is serving and no machine or stop is named, so each terminal
 //! keeps its own recovery as it would without the read; an ended or refused stream opens again
 //! after a delay.
-use crate::local_client::LocalOperationClock;
+use crate::time::Clock;
 use crate::workbench_port::{RecordStream, StreamEvent, WorkbenchPort};
 use orchbee_connection_handshake::TERMINAL_RUNTIME;
 use orchbee_workbench_protocol::{
@@ -82,7 +82,7 @@ impl Lane {
     pub(super) fn poll(
         &mut self,
         session: Option<&SessionId>,
-        clock: &LocalOperationClock,
+        clock: &Clock,
     ) -> TerminalRuntimeState {
         let (Some(origin), Some(session)) = (&self.origin, session) else {
             return self.state;

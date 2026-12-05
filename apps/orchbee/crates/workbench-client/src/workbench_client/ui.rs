@@ -47,17 +47,18 @@ use crate::workbench_state::{
 };
 use crate::{
     client_view::{ClientAction, ClientActionDisposition, PanelDirection},
-    local_client::{
-        LocalOperationClock,
-        workbench::{WorkbenchTabCreatePrecommit, WorkbenchTabCreateRequest},
-    },
+    local_client::workbench::{WorkbenchTabCreatePrecommit, WorkbenchTabCreateRequest},
     terminal_projection::TerminalProjection,
     terminal_title::{ChromeName, Program},
     terminal_viewport::{
         self, TerminalViewport, ViewportEffect, ViewportNav, ViewportNotice, ViewportStep,
         ViewportWindow, decode_history_changed,
     },
+    time::Clock,
 };
+// The UI's tests build it over the Client Connection's test clock.
+#[cfg(test)]
+use crate::local_client::LocalOperationClock;
 use orchbee_client_server_protocol::{ControlInput, Geometry, TerminalViewerAction};
 use orchbee_workbench_protocol::{
     ProtocolVersion, TerminalRuntimeMachine, TerminalRuntimeMachineState, TerminalRuntimeState,
@@ -1782,7 +1783,7 @@ pub(super) struct WorkbenchClientUi {
     /// Where remote nodes run, the change of a level's machine under way.
     machine_placement: machine_placement::MachinePlacement,
     mailbox: Option<Arc<CommandMailbox>>,
-    clock: LocalOperationClock,
+    clock: Clock,
     outer_focused: Option<bool>,
     focus_control: control_takeover::FocusControl,
     state: Option<WorkbenchClientState>,
@@ -1930,14 +1931,21 @@ impl WorkbenchClientUi {
     ) {
         self.clipboard = Some(writer);
     }
-    pub(super) fn configuration_clock(&self) -> LocalOperationClock {
+    pub(super) fn configuration_clock(&self) -> Clock {
         self.clock.clone()
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub(super) fn new(mailbox: Arc<CommandMailbox>, clock: LocalOperationClock) -> Self {
-        Self::with_capabilities(mailbox, clock, crate::tui_capabilities::Capabilities::all())
-            .confirming_every_close()
+    pub(super) fn new(
+        mailbox: Arc<CommandMailbox>,
+        clock: crate::local_client::LocalOperationClock,
+    ) -> Self {
+        Self::with_capabilities(
+            mailbox,
+            crate::local_client::tui_clock(&clock),
+            crate::tui_capabilities::Capabilities::all(),
+        )
+        .confirming_every_close()
     }
 
     /// Presents every Tab and Panel close confirmation without asking the Server first, for
@@ -1949,7 +1957,7 @@ impl WorkbenchClientUi {
     }
     pub(super) fn with_capabilities(
         mailbox: Arc<CommandMailbox>,
-        clock: LocalOperationClock,
+        clock: Clock,
         capabilities: crate::tui_capabilities::Capabilities,
     ) -> Self {
         Self {

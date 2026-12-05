@@ -5,7 +5,7 @@
 use super::agent_read_port::{AgentReadLane, LaneCommand, LaneOutcome, ROUND_FRESH_FOR};
 use super::lane_origin::LaneOrigin;
 use super::{ClientPanel, ClientPresentation};
-use crate::local_client::LocalOperationClock;
+use crate::time::Clock;
 use crate::workbench_state::WorkbenchClientState;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -24,7 +24,7 @@ pub(crate) enum PanelReportView<'a> {
 }
 
 pub(super) struct PanelReports {
-    clock: LocalOperationClock,
+    clock: Clock,
     origin: Option<Rc<dyn LaneOrigin>>,
     lane: Option<Box<dyn AgentReadLane>>,
     scope: Option<Scope>,
@@ -46,7 +46,7 @@ impl PanelReports {
         self.round_at = Some(self.clock.now());
         self.unavailable = false;
     }
-    pub(super) fn new(clock: LocalOperationClock) -> Self {
+    pub(super) fn new(clock: Clock) -> Self {
         Self {
             clock,
             origin: None,

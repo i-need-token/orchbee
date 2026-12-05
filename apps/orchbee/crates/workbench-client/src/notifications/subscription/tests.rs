@@ -73,7 +73,6 @@ fn notification_subscription_uses_one_admission_and_cancels_its_stream() {
             client.origin(),
             client.operation_clock(),
         ),
-        client.operation_clock(),
         SessionId::parse(&format!("{:032x}", 2)).unwrap(),
     )
     .unwrap();

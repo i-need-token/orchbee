@@ -11,7 +11,7 @@ use std::{
 };
 
 use super::{Action, Admission, Failure, Outcome, QueryIdentity, Request};
-use crate::{local_client::LocalOperationClock, terminal_content::ContentSource};
+use crate::{terminal_content::ContentSource, time::Clock};
 
 /// Each job, including its source checks and detach, ends by this budget.
 pub(crate) const JOB_BUDGET: Duration = Duration::from_secs(5);
@@ -61,14 +61,14 @@ pub(crate) trait CopyQueryLane {
 
 /// UI-thread owner for one independent, bounded, non-queueing read lane.
 pub(crate) struct Driver {
-    clock: LocalOperationClock,
+    clock: Clock,
     origin: Option<Rc<dyn CopyQueryLaneOrigin>>,
     lane: Option<Box<dyn CopyQueryLane>>,
     inflight: Option<Pending>,
 }
 
 impl Driver {
-    pub(crate) fn new(clock: LocalOperationClock) -> Self {
+    pub(crate) fn new(clock: Clock) -> Self {
         Self {
             clock,
             origin: None,

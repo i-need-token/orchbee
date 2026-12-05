@@ -6,8 +6,8 @@
 
 use super::WorkbenchClientUi;
 use crate::{
-    local_client::LocalOperationClock,
     machine_settings::{Facts, Release, Request as MachineRequest, SessionTerminals},
+    time::Clock,
     workbench_port::{PendingReply, WorkbenchPort},
 };
 use orchbee_connection_handshake::MACHINE_RELEASE;
@@ -57,7 +57,7 @@ impl MachineRelease {
     }
 
     /// Asks the Session to release `machine`.
-    fn start(&mut self, machine: &str, clock: &LocalOperationClock) -> Result<(), Unsent> {
+    fn start(&mut self, machine: &str, clock: &Clock) -> Result<(), Unsent> {
         // Without a connection the Session cannot be asked at all.
         let origin = self.origin.as_ref().ok_or(Unsent::Failed)?;
         let capabilities = origin.session_capabilities().ok_or(Unsent::Failed)?;

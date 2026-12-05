@@ -11,10 +11,10 @@ pub use super::settings::test_support::{
 };
 use super::{
     Arc, ClientProjectionStatus, CommandMailbox, ControllerMode, FrameIdentity, Geometry,
-    KeyedProjection, LocalOperationClock, PaneRef, ProtocolVersion, TerminalProjection,
-    WorkbenchClientUi, WorkbenchPanelId, WorkbenchTabId, WorkerEvent,
+    KeyedProjection, PaneRef, ProtocolVersion, TerminalProjection, WorkbenchClientUi,
+    WorkbenchPanelId, WorkbenchTabId, WorkerEvent,
 };
-use crate::local_client::test_support::server::adjustable_operation_clock;
+use crate::local_client::{LocalOperationClock, test_support::server::adjustable_operation_clock};
 use crate::workbench_client::mailbox::EventDeadline;
 use orchbee_client_server_protocol::ControllerId;
 use orchbee_terminal_protocol::{

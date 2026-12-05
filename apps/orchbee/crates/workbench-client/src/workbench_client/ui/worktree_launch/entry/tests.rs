@@ -387,8 +387,11 @@ fn a_settled_opened_result_states_its_notice_for_the_transient_lifetime_only() {
     };
     let (mut ui, _, _) = case_with_mode(WorktreeMode::Create);
     let elapsed = Arc::new(AtomicU64::new(0));
-    ui.clock =
-        crate::local_client::test_support::server::adjustable_operation_clock(Arc::clone(&elapsed));
+    ui.clock = crate::local_client::tui_clock(
+        &crate::local_client::test_support::server::adjustable_operation_clock(Arc::clone(
+            &elapsed,
+        )),
+    );
     ui.worktrees.launcher.entry_started();
     ui.worktrees.launcher.entry_notice(WorktreeNotice::Opened);
     assert!(ui.worktrees.entry.is_none());
@@ -840,7 +843,12 @@ fn worktree_entry_current_context_child_uses_existing_primary_presentation_switc
             .unwrap()
             .geometry,
     ));
-    let mut ui = WorkbenchClientUi::new(mailbox.clone(), original.clock.clone());
+    let mut ui = WorkbenchClientUi::with_capabilities(
+        mailbox.clone(),
+        original.clock.clone(),
+        crate::tui_capabilities::Capabilities::all(),
+    )
+    .confirming_every_close();
     let mut selected = entry.member.clone();
     selected.presentation = child;
     let wait = mailbox

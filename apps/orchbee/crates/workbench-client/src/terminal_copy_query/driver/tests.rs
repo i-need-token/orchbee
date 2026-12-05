@@ -19,7 +19,7 @@ fn oversized_query_is_refused_before_a_lane_or_connection_exists() {
     let clock = crate::local_client::test_support::server::adjustable_operation_clock(Arc::new(
         AtomicU64::new(0),
     ));
-    let mut driver = Driver::new(clock);
+    let mut driver = Driver::new(crate::local_client::tui_clock(&clock));
     assert_eq!(
         driver.admit(Request {
             identity: identity(1, 1),
@@ -43,7 +43,7 @@ fn busy_driver_never_queues_or_replaces_the_exact_inflight_identity() {
     let clock = crate::local_client::test_support::server::adjustable_operation_clock(Arc::new(
         AtomicU64::new(0),
     ));
-    let mut driver = Driver::new(clock);
+    let mut driver = Driver::new(crate::local_client::tui_clock(&clock));
     let retained = Pending {
         identity: identity(1, 1),
         source: source(),
@@ -72,7 +72,7 @@ fn episode_cancel_clears_the_exact_flight_but_retains_the_session_origin() {
     let clock = crate::local_client::test_support::server::adjustable_operation_clock(Arc::new(
         AtomicU64::new(0),
     ));
-    let mut driver = Driver::new(clock);
+    let mut driver = Driver::new(crate::local_client::tui_clock(&clock));
     driver.set_origin(Rc::new(NoLanes));
     driver.inflight = Some(Pending {
         identity: identity(4, 5),
@@ -91,7 +91,7 @@ fn worker_loss_is_reported_against_the_retained_identity_and_complete_source() {
     let clock = crate::local_client::test_support::server::adjustable_operation_clock(Arc::new(
         AtomicU64::new(0),
     ));
-    let mut driver = Driver::new(clock);
+    let mut driver = Driver::new(crate::local_client::tui_clock(&clock));
     let pending = Pending {
         identity: identity(2, 3),
         source: source(),
@@ -111,7 +111,7 @@ fn mismatched_worker_source_returns_unexpected_for_the_retained_request() {
     let clock = crate::local_client::test_support::server::adjustable_operation_clock(Arc::new(
         AtomicU64::new(0),
     ));
-    let mut driver = Driver::new(clock);
+    let mut driver = Driver::new(crate::local_client::tui_clock(&clock));
     let pending = Pending {
         identity: identity(6, 7),
         source: source(),

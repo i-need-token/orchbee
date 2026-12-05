@@ -13,7 +13,7 @@ mod sidebar;
 pub(in crate::workbench_client::ui) fn finish_preparation(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &dyn crate::workbench_client::mailbox::MailboxClock,
     snapshot: &Snapshot,
     cancelled: bool,
 ) {
@@ -30,7 +30,7 @@ pub(in crate::workbench_client::ui) fn finish_preparation(
 pub(in crate::workbench_client::ui) fn finish_preparation_with_directory(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &dyn crate::workbench_client::mailbox::MailboxClock,
     snapshot: &Snapshot,
     cancelled: bool,
     cwd: Option<WorkbenchDirectoryPath>,

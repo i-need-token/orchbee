@@ -4,8 +4,8 @@
 // module-layer: workflow
 
 use crate::{
-    local_client::LocalOperationClock,
     native_settings::Token,
+    time::Clock,
     workbench_port::{PendingReply, RecordStream, StreamEvent, WorkbenchPort},
 };
 use orchbee_workbench_protocol::{
@@ -30,7 +30,7 @@ struct Pending {
 }
 struct State {
     origin: Rc<dyn WorkbenchPort>,
-    clock: LocalOperationClock,
+    clock: Clock,
     session: SessionId,
     subscription: Box<dyn RecordStream>,
     pending: Option<Pending>,
@@ -45,7 +45,7 @@ pub(super) struct Lane {
 impl Lane {
     pub(super) fn spawn(
         origin: Rc<dyn WorkbenchPort>,
-        clock: LocalOperationClock,
+        clock: Clock,
         session: SessionId,
     ) -> io::Result<Self> {
         let subscription = observe(&*origin, &session)?;

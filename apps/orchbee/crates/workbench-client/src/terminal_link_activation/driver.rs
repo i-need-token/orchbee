@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{local_client::LocalOperationClock, terminal_link_activation::PaintedLinkSource};
+use crate::{terminal_link_activation::PaintedLinkSource, time::Clock};
 
 const JOB_BUDGET: Duration = Duration::from_secs(5);
 const NOTICE_FOR: Duration = Duration::from_secs(3);
@@ -76,7 +76,7 @@ pub(crate) trait LinkLane {
 
 /// UI-thread owner for one bounded worker lane, its admission bit, and expiring notice.
 pub(crate) struct Driver {
-    clock: LocalOperationClock,
+    clock: Clock,
     origin: Option<Rc<dyn LinkLaneOrigin>>,
     lane: Option<Box<dyn LinkLane>>,
     inflight: bool,
@@ -85,7 +85,7 @@ pub(crate) struct Driver {
 
 impl Driver {
     /// Create an inactive owner using the session's monotonic operation clock.
-    pub(crate) fn new(clock: LocalOperationClock) -> Self {
+    pub(crate) fn new(clock: Clock) -> Self {
         Self {
             clock,
             origin: None,

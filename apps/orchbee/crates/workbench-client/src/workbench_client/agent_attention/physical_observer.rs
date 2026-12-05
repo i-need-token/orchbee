@@ -1,7 +1,7 @@
 //! Lifecycle of the isolated physical observation reader; the state owner stays pure.
 use super::physical::PhysicalAttentionState;
 use super::{
-    AgentReadLane, ChangeWatch, Instant, LaneCommand, LaneOrigin, LaneOutcome, LocalOperationClock,
+    AgentReadLane, ChangeWatch, Clock, Instant, LaneCommand, LaneOrigin, LaneOutcome,
     PhysicalRound, READ_BUDGET, READ_INTERVAL, ROUND_FRESH_FOR,
 };
 use crate::agent_notifications::{
@@ -17,7 +17,7 @@ pub(super) struct PhysicalObserver {
     pub(super) state: PhysicalAttentionState,
     scheduler: AgentNotificationScheduler,
     notification_delivery: NotificationDelivery,
-    clock: LocalOperationClock,
+    clock: Clock,
     time_origin: Instant,
     origin: Option<Rc<dyn LaneOrigin>>,
     changes: Option<Box<dyn ChangeWatch>>,
@@ -31,7 +31,7 @@ pub(super) struct PhysicalObserver {
 }
 
 impl PhysicalObserver {
-    pub(super) fn new(clock: LocalOperationClock) -> Self {
+    pub(super) fn new(clock: Clock) -> Self {
         let time_origin = clock.now();
         let mut scheduler = AgentNotificationScheduler::default();
         scheduler.configure(

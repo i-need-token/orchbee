@@ -58,7 +58,7 @@ fn run_poll(
 pub(in crate::workbench_client) fn settle_queued_refresh(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &dyn crate::workbench_client::mailbox::MailboxClock,
     outcome: orchbee_workbench_protocol::WorkbenchSnapshotOutcome,
 ) {
     let lease = mailbox.try_recv().unwrap().expect("Refresh queued");

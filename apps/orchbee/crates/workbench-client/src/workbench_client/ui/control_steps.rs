@@ -1,6 +1,6 @@
 //! UI-owned remote navigation. The lane transports observations; only this owner advances UI steps.
 use super::WorkbenchClientUi;
-use crate::local_client::LocalOperationClock;
+use crate::time::Clock;
 use orchbee_workbench_protocol::{
     ClientLayoutAdjustment, ClientViewCompletion, ClientViewCompletionOutcome, ClientViewControl,
     ClientViewControlReason as Reason, ClientViewIntent, ClientViewObservation, ClientViewSequence,
@@ -217,7 +217,7 @@ struct Pending {
 }
 pub(in crate::workbench_client) struct ClientControl {
     origin: Rc<dyn ClientControlOrigin>,
-    clock: LocalOperationClock,
+    clock: Clock,
     lane: Option<ClientControlLane>,
     stopped: bool,
     heartbeat: u64,
@@ -256,7 +256,7 @@ impl ClientControl {
     }
     pub(in crate::workbench_client) const fn new(
         origin: Rc<dyn ClientControlOrigin>,
-        clock: LocalOperationClock,
+        clock: Clock,
     ) -> Self {
         Self {
             origin,

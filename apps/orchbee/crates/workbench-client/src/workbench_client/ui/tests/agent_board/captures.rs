@@ -22,17 +22,16 @@ fn admit_fake_client<Stream: Read + Write>(stream: &mut Stream) -> io::Result<()
 }
 
 /// Gives the UI a local origin whose connection was admitted, as a started Session does.
-fn install_origin(ui: &mut WorkbenchClientUi) {
+fn install_origin(ui: &mut WorkbenchClientUi, clock: &crate::local_client::LocalOperationClock) {
     let server = crate::local_client::test_support::server::FakeServer::start_connections(
         1,
         |_, mut stream| admit_fake_client(&mut stream),
     )
     .unwrap();
     let client = crate::local_client::LocalClient::connect(server.endpoint()).unwrap();
-    let clock = ui.clock.clone();
     ui.set_agent_board_origin(crate::workbench_client::test_support::lane_origin(
         client.origin(),
-        clock,
+        clock.clone(),
     ));
     drop(client);
     server.finish().unwrap();
@@ -145,7 +144,7 @@ fn picker_fixture(found: &[&'static str]) -> WorkbenchClientUi {
     let (mut ui, mailbox, clock) = fixture();
     bootstrap(&mut ui, &mailbox, &clock);
     ready(&mut ui);
-    install_origin(&mut ui);
+    install_origin(&mut ui, &clock);
     ui.board.install_start_catalog_t(found);
     ui.board.accept_start_without_task_t();
     ui.open_agent_picker();
@@ -363,7 +362,7 @@ fn terminal_enter_starts_the_picked_provider_from_every_entry() {
         let (mut ui, mailbox, clock) = fixture();
         bootstrap(&mut ui, &mailbox, &clock);
         ready(&mut ui);
-        install_origin(&mut ui);
+        install_origin(&mut ui, &clock);
         ui.board.install_start_catalog_t(&["codex"]);
         ui.board.accept_start_without_task_t();
         ui.observe_geometry(Geometry::new(120, 36, 8, 16).unwrap());
@@ -429,7 +428,7 @@ impl TerminalRoute {
         let (mut ui, mailbox, clock) = fixture();
         bootstrap(&mut ui, &mailbox, &clock);
         ready(&mut ui);
-        install_origin(&mut ui);
+        install_origin(&mut ui, &clock);
         ui.board.install_start_catalog_t(found);
         ui.board.accept_start_without_task_t();
         ui.observe_geometry(Geometry::new(120, 36, 8, 16).unwrap());

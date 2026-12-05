@@ -2,7 +2,7 @@
 //! thread: the Session's bound Presentations in groups of at most the read's row bound, each group
 //! one stream. They keep no row. A failed or closed stream changes nothing, since its consumer
 //! keeps what it last read, and it opens again after a delay.
-use crate::local_client::LocalOperationClock;
+use crate::time::Clock;
 use crate::workbench_port::{RecordStream, StreamEvent, WorkbenchPort};
 use orchbee_workbench_protocol::{
     MAXIMUM_AGENT_CONFIRMATION_ROWS, MAXIMUM_PRESENTATION_TITLE_ROWS, PanelAgentAction,
@@ -62,7 +62,7 @@ struct Invalid;
 
 pub(super) struct Subscription<Row> {
     read: Read<Row>,
-    source: Option<(Rc<dyn WorkbenchPort>, LocalOperationClock, SessionId)>,
+    source: Option<(Rc<dyn WorkbenchPort>, Clock, SessionId)>,
     groups: Vec<Group>,
 }
 
@@ -70,7 +70,7 @@ impl<Row> Subscription<Row> {
     pub(super) fn spawn(
         read: Read<Row>,
         origin: Rc<dyn WorkbenchPort>,
-        clock: LocalOperationClock,
+        clock: Clock,
         session: SessionId,
     ) -> Self {
         Self {

@@ -19,8 +19,8 @@ impl crate::workbench_client::client_control::ClientControlOrigin for NoRuns {
         Err(std::io::ErrorKind::Unsupported.into())
     }
 }
-fn controller(clock: LocalOperationClock) -> ClientControl {
-    let mut control = ClientControl::new(Rc::new(NoRuns), clock);
+fn controller(clock: crate::local_client::LocalOperationClock) -> ClientControl {
+    let mut control = ClientControl::new(Rc::new(NoRuns), crate::local_client::tui_clock(&clock));
     control.lane = Some(ClientControlLane::for_test());
     control
 }

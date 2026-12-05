@@ -7,7 +7,7 @@
 // module-layer: workflow
 
 use crate::agent_board::AgentCatalogEvent;
-use crate::local_client::LocalOperationClock;
+use crate::time::Clock;
 use crate::workbench_port::{PendingReply, RecordStream, StreamEvent, WorkbenchPort};
 use orchbee_workbench_protocol::{
     AgentCatalogAction, AgentCatalogFailure, AgentCatalogOutcome, AgentCatalogRequest,
@@ -60,7 +60,7 @@ impl Lane {
     pub(super) fn poll(
         &mut self,
         session: Option<&SessionId>,
-        clock: &LocalOperationClock,
+        clock: &Clock,
     ) -> Vec<AgentCatalogEvent> {
         let mut events = Vec::new();
         if self.origin.is_none() {
@@ -103,7 +103,7 @@ impl Lane {
 
     /// Asks the Server to look for installed Agents again, unless a refresh is in flight or no
     /// stream follows a Session.
-    pub(super) fn refresh(&mut self, clock: &LocalOperationClock) {
+    pub(super) fn refresh(&mut self, clock: &Clock) {
         let (Some(origin), Some(session)) = (&self.origin, &self.session) else {
             return;
         };
@@ -126,7 +126,7 @@ impl Lane {
 
     /// Opens a stream the Server ended at the next poll instead of after [`REOPEN_DELAY`], as it
     /// does once it serves again after replacing a lost Worker.
-    pub(super) fn reopen_now(&mut self, clock: &LocalOperationClock) {
+    pub(super) fn reopen_now(&mut self, clock: &Clock) {
         if self.open.is_none() && self.reopen_at.is_some() {
             self.reopen_at = Some(clock.now());
         }

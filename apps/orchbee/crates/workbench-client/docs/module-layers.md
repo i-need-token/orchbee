@@ -41,7 +41,8 @@ Layers are listed from lowest to highest.
 - External protocol, runtime, and rendering crates sit below `values`. The sibling Client Connection
   transport's handles are reachable only through `local_client`, a `workflow` module; state owners
   settle its exchange outcome values without holding a handle, and sample time through their own
-  clock port, which `composition` implements for the connection's operation clock.
+  clock port, which `composition` implements for the connection's operation clock and for
+  `time::Clock`.
 - Operating-system `cfg` selection belongs in `workflow` adapters whose path names the platform or
   capability, and in `composition`; the `host_capabilities` admission table is the one `values`
   exception. Other modules stay platform-neutral.
@@ -151,6 +152,8 @@ The UI reaches the Session's Server and the host's clipboard only through ports 
   factory as a supertrait; `set_agent_board_origin` gives each feature the port it needs. It also
   starts the connection that observes a retained close after the first connection ended.
 - `workbench_client::terminal_clipboard::ClipboardWriter` writes copied text.
+- `time::Clock`, from `orchbee-tui`, is the host's monotonic clock, which the UI and its features
+  read. The composition gives them one over the Client Connection's operation clock.
 
 `workbench_client::native_lane_origin` implements every factory over the Client Connection, and the
 native lanes, runs, and writers it starts stay in their own modules, so the code that holds a port

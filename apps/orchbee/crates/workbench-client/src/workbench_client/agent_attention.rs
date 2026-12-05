@@ -10,7 +10,7 @@ use std::{
 
 use super::agent_read_port::{AgentReadLane, LaneCommand, LaneOutcome, ROUND_FRESH_FOR};
 use super::lane_origin::LaneOrigin;
-use crate::local_client::LocalOperationClock;
+use crate::time::Clock;
 use crate::workbench_port::ChangeWatch;
 use crate::workbench_state::PaneRef;
 use orchbee_agent_observation_protocol::AgentChangesCursor;
@@ -54,7 +54,7 @@ impl PaintedPane {
 pub(super) struct AgentAttention {
     state: AttentionState,
     physical: PhysicalObserver,
-    clock: LocalOperationClock,
+    clock: Clock,
     origin: Option<Rc<dyn LaneOrigin>>,
     changes: Option<Box<dyn ChangeWatch>>,
     dirty: bool,
@@ -183,7 +183,7 @@ impl AgentAttention {
         self.cursor = Some(round.cursor.clone());
         self.revision = Some(round.revision);
     }
-    pub(super) fn new(clock: LocalOperationClock) -> Self {
+    pub(super) fn new(clock: Clock) -> Self {
         Self {
             state: AttentionState::default(),
             physical: PhysicalObserver::new(clock.clone()),

@@ -37,7 +37,7 @@ fn a_normal_exit_presents_no_settlement_until_its_hold_ends() {
 pub(super) fn poll(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &dyn crate::workbench_client::mailbox::MailboxClock,
     key: &PaneRef,
     record: Vec<u8>,
 ) {

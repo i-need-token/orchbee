@@ -8,7 +8,7 @@ use orchbee_tui::{
     agent_provider, agent_unread, child_drawer, client_context, host_appearance, host_graphics,
     machine_capacity, machine_color, machine_overview, machine_refusal, sidebar_width,
     terminal_buffer_text, terminal_events, terminal_graphics, terminal_links, terminal_live_view,
-    terminal_scrollbar, terminal_text, terminal_viewport, tui_composition, tui_presentation,
+    terminal_scrollbar, terminal_text, terminal_viewport, time, tui_composition, tui_presentation,
     worktree_destination, xterm_palette,
 };
 

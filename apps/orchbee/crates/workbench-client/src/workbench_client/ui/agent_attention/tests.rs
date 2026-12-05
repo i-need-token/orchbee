@@ -24,7 +24,7 @@ fn enable_shared_notifications(
 #[test]
 fn focused_completion_first_paint_has_no_unread_flash_and_seen_still_waits_for_the_draw() {
     use orchbee_workbench_protocol::{AgentCompletion, PanelAgentState, WorkbenchRevision};
-    let (mut ui, pane, mut state) = physical_fixture();
+    let (mut ui, pane, mut state, _) = physical_fixture();
     ui.observe_focus(true);
     state.sequence = WorkbenchRevision::new(2);
     state.state = PanelAgentState::Idle;
@@ -55,7 +55,7 @@ fn shared_never_remains_disabled_after_legacy_notification_reload() {
     )
     .unwrap();
     for enabled in [false, true] {
-        let (mut ui, _, mut state) = physical_fixture();
+        let (mut ui, _, mut state, _) = physical_fixture();
         ui.apply_user_preferences(&UserSettingsValues {
             agent_notification_mode: if enabled {
                 AgentReminderMode::Hidden
@@ -127,8 +127,9 @@ fn physical_fixture() -> (
     WorkbenchClientUi,
     PaneRef,
     orchbee_workbench_protocol::TerminalAgentStateSnapshot,
+    crate::local_client::LocalOperationClock,
 ) {
-    let (mut ui, _, _, _) = ready_ui();
+    let (mut ui, _, clock, _) = ready_ui();
     let pane = install_projection(&mut ui, Some((9, false, 24)), 0);
     let presentation = ui.view().attention_presentation(&pane).unwrap();
     let projection = &mut ui.projections[0].value;
@@ -156,7 +157,7 @@ fn physical_fixture() -> (
         },
     );
     publish_physical(&mut ui, &state);
-    (ui, pane, state)
+    (ui, pane, state, clock)
 }
 
 pub(in crate::workbench_client) fn focused_physical_agent_fixture() -> (
@@ -164,8 +165,7 @@ pub(in crate::workbench_client) fn focused_physical_agent_fixture() -> (
     orchbee_workbench_protocol::TerminalAgentStateSnapshot,
     crate::local_client::LocalOperationClock,
 ) {
-    let (ui, _, state) = physical_fixture();
-    let clock = ui.clock.clone();
+    let (ui, _, state, clock) = physical_fixture();
     (ui, state, clock)
 }
 fn publish_physical(
@@ -202,7 +202,7 @@ fn hidden_physical_transition_emits_after_draw_but_visible_transition_is_seen() 
             .unwrap();
     let shell = ClientView::new(120);
 
-    let (mut background, _, mut state) = physical_fixture();
+    let (mut background, _, mut state, _) = physical_fixture();
     enable_shared_notifications(&mut background, &settings);
     background.observe_focus(false);
     state.binding.presentation_id = orchbee_agent_observation_protocol::AgentPresentationId::parse(
@@ -242,7 +242,7 @@ fn hidden_physical_transition_emits_after_draw_but_visible_transition_is_seen() 
             .is_some_and(|body| body.contains("Tab"))
     );
 
-    let (mut visible, _, mut state) = physical_fixture();
+    let (mut visible, _, mut state, _) = physical_fixture();
     enable_shared_notifications(&mut visible, &settings);
     visible.observe_focus(true);
     state.sequence = WorkbenchRevision::new(2);
@@ -270,7 +270,7 @@ fn unfocused_exact_visible_paint_suppresses_only_that_notification_version() {
     )
     .unwrap();
     let shell = ClientView::new(120);
-    let (mut ui, _, mut state) = physical_fixture();
+    let (mut ui, _, mut state, _) = physical_fixture();
     enable_shared_notifications(&mut ui, &settings);
     ui.observe_focus(false);
 
@@ -321,7 +321,7 @@ fn shared_hidden_request_uses_localized_context_and_per_agent_sound_mute_is_hard
             "[ui.toast]\nagent_delivery='off'\ndelay_seconds=0\n[ui.sound]\nenabled=true\n{override_line}"
         ))
         .unwrap();
-        let (mut ui, _, mut state) = physical_fixture();
+        let (mut ui, _, mut state, _) = physical_fixture();
         enable_shared_notifications(&mut ui, &settings);
         ui.observe_focus(false);
         state.binding.presentation_id =
@@ -374,7 +374,7 @@ fn shared_hidden_request_uses_localized_context_and_per_agent_sound_mute_is_hard
 
 #[test]
 fn machine_view_reads_exact_physical_attention_without_consuming_it() {
-    let (mut ui, _, mut state) = physical_fixture();
+    let (mut ui, _, mut state, _) = physical_fixture();
     let bindings = [state.binding.clone()];
     let seen = |ui: &WorkbenchClientUi| {
         ui.view()
@@ -414,7 +414,7 @@ fn machine_view_reads_exact_physical_attention_without_consuming_it() {
 #[test]
 fn overlay_sidebar_cannot_acknowledge_covered_physical_terminals() {
     for managed in [false, true] {
-        let (mut ui, _, mut state) = physical_fixture();
+        let (mut ui, _, mut state, _) = physical_fixture();
         state.sequence = orchbee_workbench_protocol::WorkbenchRevision::new(2);
         publish_physical(&mut ui, &state);
         let mut shell = ClientView::new(120);
@@ -451,7 +451,7 @@ fn focus_command(
 fn agent_focus_cancels_only_after_validating_its_source_and_does_not_discard_history() {
     use crate::terminal_viewport::ViewportStep;
     use crate::workbench_client::mailbox::QueuedCommand;
-    let (mut ui, _, agent) = physical_fixture();
+    let (mut ui, _, agent, _) = physical_fixture();
     let command = focus_command(
         &ui,
         orchbee_agent_observation_protocol::AgentNameTarget::Terminal {
@@ -566,7 +566,7 @@ fn explicit_agent_focus_acknowledges_an_already_focused_agent_despite_outer_focu
     ui.finish_focus(&command).unwrap();
     assert_eq!(ui.view().panel_unseen_count(pane.pane().panel()), 0);
 
-    let (mut ui, _, mut state) = physical_fixture();
+    let (mut ui, _, mut state, _) = physical_fixture();
     let command = focus_command(
         &ui,
         AgentNameTarget::Terminal {
@@ -596,7 +596,7 @@ fn explicit_agent_focus_acknowledges_an_already_focused_agent_despite_outer_focu
 fn agent_focus_refuses_replacement_and_requires_the_matching_live_frame() {
     use orchbee_agent_observation_protocol::{AgentHostTerminalId, AgentNameTarget};
     use orchbee_workbench_protocol::ClientViewControlReason as Reason;
-    let (mut ui, _, mut state) = physical_fixture();
+    let (mut ui, _, mut state, _) = physical_fixture();
     let command = focus_command(
         &ui,
         AgentNameTarget::Terminal {
@@ -692,7 +692,7 @@ fn ordinary_panel_focus_marks_only_the_focused_panel_current_version() {
 
 #[test]
 fn physical_paint_requires_exact_terminal_and_current_visible_frame() {
-    let (mut ui, pane, mut state) = physical_fixture();
+    let (mut ui, pane, mut state, _) = physical_fixture();
     let shell = ClientView::new(120);
     assert!(!physical_seen(&ui, &state), "reading does not acknowledge");
     ui.board.open_picker(None, false, Default::default());
@@ -720,7 +720,7 @@ fn physical_paint_requires_exact_terminal_and_current_visible_frame() {
 
 #[test]
 fn physical_terminal_replacement_under_same_epoch_cannot_consume_old_frame() {
-    let (mut ui, _, mut state) = physical_fixture();
+    let (mut ui, _, mut state, _) = physical_fixture();
     let shell = ClientView::new(120);
     ui.after_close_draw(draw(&ui, 120, 40, &shell));
     assert!(physical_seen(&ui, &state));

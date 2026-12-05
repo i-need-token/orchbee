@@ -311,7 +311,7 @@ fn closing_watcher_cancels_only_its_pending_stream() {
             client.origin(),
             client.operation_clock(),
         )),
-        client.operation_clock(),
+        crate::local_client::tui_clock(&client.operation_clock()),
         SessionId::parse(&format!("{:032x}", 2)).unwrap(),
     )
     .unwrap();

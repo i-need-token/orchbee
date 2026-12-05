@@ -117,6 +117,13 @@ impl mailbox::MailboxClock for crate::local_client::LocalOperationClock {
     }
 }
 
+/// The UI samples the host's clock through the same port.
+impl mailbox::MailboxClock for crate::time::Clock {
+    fn now(&self) -> std::time::Instant {
+        crate::time::Clock::now(self)
+    }
+}
+
 impl ClientBackend {
     fn native_mut(&mut self) -> Option<&mut ui::WorkbenchClientUi> {
         match self {
@@ -377,13 +384,14 @@ impl WorkbenchClient {
             origin.clone(),
             clock.clone(),
         ));
+        let tui_clock = crate::local_client::tui_clock(&clock);
         let client_control = Some(ui::control_steps::ClientControl::new(
             lanes.clone(),
-            clock.clone(),
+            tui_clock.clone(),
         ));
         let mut native = ui::WorkbenchClientUi::with_capabilities(
             mailbox,
-            clock.clone(),
+            tui_clock,
             crate::tui_capabilities::Capabilities::for_host(),
         );
         native.set_clipboard(Box::new(terminal_clipboard::Writer::new()));
@@ -838,7 +846,6 @@ impl WorkbenchClient {
                 {
                     self.notifications = crate::notifications::subscription::Subscription::spawn(
                         port.clone(),
-                        native.configuration_clock(),
                         session,
                     )
                     .ok();
@@ -847,12 +854,8 @@ impl WorkbenchClient {
                     && let Some(port) = &self.lanes
                     && let Some((session, _)) = native.control_observation(false)
                 {
-                    self.window_title = window_title::Subscription::spawn(
-                        port.clone(),
-                        native.configuration_clock(),
-                        session,
-                    )
-                    .ok();
+                    self.window_title =
+                        window_title::Subscription::spawn(port.clone(), session).ok();
                 }
                 if let Some(watcher) = &self.window_title
                     && let Some(snapshot) = watcher.poll(
