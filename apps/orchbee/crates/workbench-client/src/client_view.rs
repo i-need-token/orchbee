@@ -176,6 +176,9 @@ pub struct ClientView {
     capabilities: crate::tui_capabilities::Capabilities,
     /// The build environment the sidebar marks; `None` for release and in pure UI traces.
     environment_marker: Option<crate::environment_marker::EnvironmentMarker>,
+    /// The person's home folder, which a local Workspace's location line shows as `~`; `None`
+    /// in pure UI traces.
+    home_folder: Option<String>,
     /// Confirmed common setting values. `apply_user_preferences` is the single writer;
     /// `WorkbenchClientUi` receives its copy from here in the same settlement.
     user_preferences: Option<orchbee_workbench_protocol::UserSettingsValues>,
@@ -230,6 +233,7 @@ impl ClientView {
         Self {
             capabilities,
             environment_marker: None,
+            home_folder: None,
             user_preferences: None,
             machines: crate::machine_picker::Picker::default(),
             bindings: std::sync::Arc::new(Bindings::default()),
@@ -290,14 +294,9 @@ impl ClientView {
         None
     }
 
-    /// Marks this build's environment in the sidebar, as the Shell does once at startup; release
-    /// stays unmarked.
-    pub fn mark_build_environment(&mut self) {
-        self.environment_marker = crate::environment_marker::EnvironmentMarker::for_build();
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_environment_marker(
+    /// Marks the build environment in the sidebar, which the Shell samples once at startup;
+    /// release passes none and stays unmarked.
+    pub fn mark_build_environment(
         &mut self,
         marker: Option<crate::environment_marker::EnvironmentMarker>,
     ) {
@@ -308,6 +307,15 @@ impl ClientView {
         &self,
     ) -> Option<crate::environment_marker::EnvironmentMarker> {
         self.environment_marker
+    }
+
+    /// Host facts are sampled by the Shell, never by a render consumer.
+    pub fn configure_home_folder(&mut self, home_folder: Option<String>) {
+        self.home_folder = home_folder;
+    }
+
+    pub(crate) fn home_folder(&self) -> Option<&str> {
+        self.home_folder.as_deref()
     }
 
     /// Host capabilities are sampled by the Shell, never by a render consumer.

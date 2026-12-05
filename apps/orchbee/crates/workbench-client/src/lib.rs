@@ -162,6 +162,10 @@ pub mod application {
         }
     }
 
+    pub mod environment_marker {
+        pub use crate::environment_marker::{EnvironmentMarker, MarkedEnvironment};
+    }
+
     pub mod local_activation {
         pub use crate::local_activation::restart_cohort_directory;
         pub use crate::local_activation::{

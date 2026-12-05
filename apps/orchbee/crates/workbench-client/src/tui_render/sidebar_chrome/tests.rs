@@ -416,7 +416,7 @@ fn environment_marker_takes_only_what_settings_and_help_leave() {
         let settings_width = u16::try_from(display_width(locale.settings_title())).unwrap() + 2;
         for width in 3..=40 {
             let mut view = visible_view(120, 40, 30);
-            view.set_environment_marker(Some(development));
+            view.mark_build_environment(Some(development));
             let area = Rect::new(0, 0, width, 12);
             let (buffer, hits) = paint_sidebar(&view, locale, area, SidebarLayer::Docked);
             let last = area.bottom() - 1;
@@ -456,7 +456,7 @@ fn environment_marker_takes_only_what_settings_and_help_leave() {
 
         // On the touch-spaced list Settings' target stops a blank cell short of the marker.
         let mut view = visible_view(120, 40, 30);
-        view.set_environment_marker(Some(development));
+        view.mark_build_environment(Some(development));
         let area = Rect::new(0, 0, 46, 28);
         let (buffer, hits) = paint_sidebar(&view, locale, area, SidebarLayer::Screen);
         let map = hits.finish();
@@ -485,7 +485,7 @@ fn environment_marker_takes_only_what_settings_and_help_leave() {
 #[test]
 fn environment_marker_without_a_checkout_shows_only_its_word() {
     let mut view = visible_view(120, 40, 30);
-    view.set_environment_marker(Some(EnvironmentMarker {
+    view.mark_build_environment(Some(EnvironmentMarker {
         environment: MarkedEnvironment::Test,
         checkout: None,
     }));
@@ -534,7 +534,7 @@ fn update_gives_way_after_help_without_crowding_its_neighbours() {
             for layer in [SidebarLayer::Docked, SidebarLayer::Overlay] {
                 for width in 3..=40 {
                     let mut view = visible_view(120, 40, 30);
-                    view.set_environment_marker(Some(test_build));
+                    view.mark_build_environment(Some(test_build));
                     let area = Rect::new(0, 0, width, 12);
                     let (buffer, hits) =
                         paint_sidebar_offering(&view, locale, area, layer, Some("9.9.9"), &theme);

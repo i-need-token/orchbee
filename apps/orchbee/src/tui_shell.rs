@@ -29,6 +29,7 @@ use std::os::fd::AsFd;
 
 use crate::{
     client_view::ClientView,
+    environment_marker::{EnvironmentMarker, MarkedEnvironment},
     localization::Locale,
     terminal_device::{InheritedTerminal, TerminalAdmissionError, WindowDimensions},
     terminal_input::{
@@ -47,6 +48,19 @@ const EVENT_POLL_INTERVAL_MILLISECONDS: u16 = 50;
 #[cfg(unix)]
 const MAXIMUM_INPUT_BYTES_PER_POLL: usize = 4096;
 const OUTPUT_BUFFER_CAPACITY: usize = 64 * 1024;
+
+/// This build's environment from its compiled stem, which the sidebar marks; release has none.
+const fn build_environment_marker() -> Option<EnvironmentMarker> {
+    let environment = match orchbee_local_runtime::environment_kind() {
+        orchbee_local_runtime::EnvironmentKind::Release => return None,
+        orchbee_local_runtime::EnvironmentKind::Development => MarkedEnvironment::Development,
+        orchbee_local_runtime::EnvironmentKind::Test => MarkedEnvironment::Test,
+    };
+    Some(EnvironmentMarker::new(
+        environment,
+        orchbee_local_runtime::checkout_name(),
+    ))
+}
 
 fn pointer_tracking_level(request: PointerCaptureRequest) -> Option<PointerTrackingLevel> {
     match request {
@@ -332,7 +346,10 @@ fn run_prepared_surface(
         dimensions.columns,
         crate::tui_capabilities::Capabilities::for_host(),
     );
-    initial_view.mark_build_environment();
+    initial_view.mark_build_environment(build_environment_marker());
+    initial_view.configure_home_folder(
+        std::env::home_dir().and_then(|home| home.into_os_string().into_string().ok()),
+    );
     if let Some(notice) = notice {
         initial_view.startup_notice(notice);
     }

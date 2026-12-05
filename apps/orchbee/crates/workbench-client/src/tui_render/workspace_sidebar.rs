@@ -176,7 +176,7 @@ impl<'a> Context<'a> {
             )
             .map(orchbee_workbench_protocol::WorkbenchDirectoryPath::as_str);
         let home = (row.choice == crate::machine_picker::Choice::Local)
-            .then(local_home)
+            .then(|| view.home_folder())
             .flatten();
         let folder = directory.map(|path| folder_name(path, home));
         Self {
@@ -294,14 +294,6 @@ impl<'a> Context<'a> {
                 .is_some_and(|v| !display_label(v).is_empty()),
         }
     }
-}
-/// The Client's home folder, read once; only a local Workspace can stand in it.
-fn local_home() -> Option<&'static str> {
-    static HOME: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
-    HOME.get_or_init(|| {
-        std::env::home_dir().and_then(|home| home.into_os_string().into_string().ok())
-    })
-    .as_deref()
 }
 /// A directory by its last folder's name, so a location line never shows a whole path. The home
 /// folder itself reads `~`, compared under Windows spelling equivalence: either separator, ASCII
