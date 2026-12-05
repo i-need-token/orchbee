@@ -63,17 +63,33 @@ export const enUSWebsiteDemoMessages = {
 	'website.demo.cli.worktreeOpened':
 		'Workspace associated\nOperation: {operation}\nWorkspace: {workspace}\nPath: {path}\nBranch: {branch}\nTerminal: started',
 	'website.demo.cli.sharedLayout': 'Shared layout (session scope)',
+	'website.demo.cli.tabCreated': 'Created tab "{label}".',
+	'website.demo.cli.tabRenamed': 'Renamed the tab to "{label}".',
+	'website.demo.cli.panelSplit': 'Split the panel.',
+	'website.demo.cli.receipt.tab': 'Tab',
+	'website.demo.cli.receipt.panel': 'Panel',
+	'website.demo.cli.receipt.newPanel': 'New panel',
+	'website.demo.cli.receipt.label': 'Label',
+	'website.demo.cli.receipt.direction': 'Direction',
+	'website.demo.cli.receipt.terminal': 'Terminal',
+	'website.demo.cli.receipt.started': 'started ({columns}x{rows})',
+	'website.demo.cli.receipt.next': 'Next: orchbee terminal list --panel {panel}',
+	'website.demo.cli.terminalSent': 'Sent to terminal {terminal}.',
 	'website.demo.story.coordinator.prompt':
 		'Port the runtime from Zig to Rust: split it by module, one sub-Agent per module, done only when the existing tests pass',
 	'website.demo.story.coordinator.task': 'Port the runtime to Rust',
 	'website.demo.story.coordinator.plan':
 		"{modules} modules, {lines, number} lines of Zig. I'll split them three ways and give each part to a lead Agent, which starts one sub-Agent per module.",
+	'website.demo.story.coordinator.tabs':
+		"I'll name this Tab {port} and open a {build} Tab beside it: the release build, the full suite, the Zig baseline and the benchmarks, each running again on every change.",
 	'website.demo.story.coordinator.waiting':
-		"Three leads are porting in the worktree. I'll wait until all of them are done.",
+		"Three leads are porting in the worktree. I'll wait for them in the background.",
 	'website.demo.story.coordinator.suite':
-		"Every part is done. I'll build the whole runtime in Rust and run the full test suite.",
+		"All three parts are done, and the {build} Tab has rebuilt the runtime and run the full suite again. I'll read the results.",
 	'website.demo.story.coordinator.commit':
-		"All {tests, number} existing tests pass on the Rust build. I'll commit the port and open one PR.",
+		"All {tests, number} existing tests pass on the Rust build, and it keeps pace with Zig in the benchmarks. I'll commit the port and open one PR.",
+	'website.demo.story.tab.port': 'Port',
+	'website.demo.story.tab.build': 'Build & test',
 	'website.demo.story.coordinator.done':
 		'Opened PR #{pr}: the runtime in Rust, and all {tests, number} existing tests pass.',
 	'website.demo.story.lead.prompt':
@@ -93,17 +109,20 @@ export const enUSWebsiteDemoMessages = {
 	'website.demo.note.onePrompt':
 		'One prompt to Claude Code: port a JavaScript runtime of about 68,000 lines from Zig to Rust.',
 	'website.demo.note.leads':
-		'Claude makes a worktree and starts Codex and Gemini CLI beside a Claude Code lead: three columns, one part each.',
+		'Claude makes a worktree and starts three lead Agents, opencode, Codex and Gemini CLI: three columns, one part each.',
 	'website.demo.note.children':
 		'Each lead opens 16 child terminals: 48 sub-Agents, one per module.',
 	'website.demo.note.subAgents':
 		'The Sidebar follows all 48 under their leads, from working to done.',
 	'website.demo.note.work':
 		"Each one reads the Zig, writes the Rust, and runs cargo build and the module's existing tests until they pass. Hours of work, sped up.",
+	'website.demo.note.build':
+		'Claude also opened a Build & test Tab: the release build, the full suite, the Zig baseline and the benchmarks, each rerun on every change.',
 	'website.demo.note.needsYou':
 		'A sub-Agent needs you: it wants to change the allocator every module shares.',
 	'website.demo.note.approve': 'Open it and approve the change right there.',
-	'website.demo.note.review': 'Before the port lands, review what changed.',
+	'website.demo.note.verified':
+		'Hours of work later, every part is done: all 10,864 tests pass on the Rust build, and it keeps pace with Zig.',
 	'website.demo.note.sourceControl': 'Source Control lists every ported module.',
 	'website.demo.note.diff': 'Open any file to read its diff, like Buffer, now in Rust.',
 	'website.demo.note.approveCommit':

@@ -18,6 +18,8 @@ const STREAM_CHARACTERS_PER_BEAT = 7;
 
 type DemoAgentEntry =
 	| { readonly kind: 'banner' }
+	/** The line a turn ends on while work it started runs on in the background. */
+	| { readonly elapsedSeconds: number; readonly kind: 'hand-over'; readonly running: string }
 	| { readonly kind: 'preamble'; readonly lines: readonly DemoLine[] }
 	| { readonly kind: 'prompt'; readonly text: DemoText }
 	| { readonly kind: 'message'; readonly revealed: number | null; readonly text: DemoText }
@@ -92,6 +94,8 @@ export class DemoAgent implements DemoProgram {
 	#exitArmed: (() => void) | null = null;
 	#frame = 0;
 	#input = '';
+	/** What the footer says of work the Agent left running in the background, if any. */
+	#notice: string | null = null;
 	#personTookOver = false;
 	#question: PendingQuestion | null = null;
 	#state: DemoAgentState = 'idle';
@@ -248,7 +252,7 @@ export class DemoAgent implements DemoProgram {
 			...look.footer(
 				columns,
 				this.#options.directory,
-				this.#exitArmed === null ? null : 'Press Ctrl-C again to exit',
+				this.#exitArmed === null ? this.#notice : 'Press Ctrl-C again to exit',
 			),
 		);
 		const overflow = Math.max(0, lines.length - rows);
@@ -284,6 +288,7 @@ export class DemoAgent implements DemoProgram {
 	 */
 	public turn(prompt: DemoText | null): DemoAgentTurn {
 		this.#turn?.end();
+		this.#notice = null;
 		const turn = new DemoAgentTurn(this, this.#timeline.scope());
 		if (this.#disposed || this.#personTookOver) {
 			turn.end();
@@ -376,6 +381,25 @@ export class DemoAgent implements DemoProgram {
 		question.resolve(Math.max(0, Math.min(question.options.length - 1, choice)));
 	}
 
+	/**
+	 * @internal For {@link DemoAgentTurn}: ends the turn idle while `running`, such as `1 shell`, goes
+	 * on in the background; an event from that work starts the next turn.
+	 */
+	public handOver(turn: DemoAgentTurn, running: string): void {
+		if (this.#turn !== turn) return;
+		const since = this.#activity?.since ?? this.#timeline.now();
+		this.#push({
+			elapsedSeconds: Math.max(
+				0,
+				Math.floor(((this.#timeline.now() - since) * this.#options.timeScale()) / 1_000),
+			),
+			kind: 'hand-over',
+			running,
+		});
+		this.#notice = `${running} · ↓ to manage`;
+		this.settle(turn, 'idle');
+	}
+
 	/** @internal For {@link DemoAgentTurn}: ends the turn in `state`. */
 	public settle(turn: DemoAgentTurn, state: 'done' | 'idle'): void {
 		if (this.#turn !== turn) return;
@@ -455,6 +479,13 @@ export class DemoAgent implements DemoProgram {
 		switch (entry.kind) {
 			case 'banner':
 				lines = look.banner(width, this.#options.directory);
+				break;
+			case 'hand-over':
+				lines =
+					look.handOver?.(
+						{ elapsedSeconds: entry.elapsedSeconds, running: entry.running },
+						width,
+					) ?? [];
 				break;
 			case 'preamble':
 				lines = entry.lines;
@@ -577,6 +608,17 @@ export class DemoAgentTurn {
 
 	public end(): void {
 		this.#timeline.dispose();
+	}
+
+	/** Shows `text` at once, as a CLI reports an event rather than streaming a reply. */
+	public event(text: DemoText): void {
+		if (this.live) this.#agent.addEntry({ kind: 'message', revealed: null, text });
+	}
+
+	/** Ends the turn idle while `running`, such as `1 shell`, goes on in the background. */
+	public handOver(running: string): void {
+		if (this.live) this.#agent.handOver(this, running);
+		this.end();
 	}
 
 	public finish(): void {

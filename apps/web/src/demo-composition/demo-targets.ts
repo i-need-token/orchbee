@@ -68,6 +68,28 @@ function changeRow(scope: DemoTargetScope, path: string): HTMLElement | null {
 	return null;
 }
 
+function stripOf(scope: DemoTargetScope, presentationId: string): HTMLElement | null {
+	const strip = panelOf(scope, presentationId)?.querySelector(
+		'[data-slot="workbench-panel-bottom-bar"]',
+	);
+	return shown(strip) ? strip : null;
+}
+
+/**
+ * A child terminal's item in its Panel's strip. The strip keeps the children's order and shows the
+ * first of them, the one its drawer shows taking the last place when it lies further on, so every
+ * item but the last stands at its child's index.
+ */
+function childItem(scope: DemoTargetScope, presentationId: string): HTMLElement | null {
+	const panel = scope.session.locate(presentationId)?.panel;
+	const index = panel?.children.findIndex((child) => child.presentationId === presentationId) ?? -1;
+	if (panel === undefined || index === -1) return null;
+	const items = stripOf(scope, presentationId)?.querySelectorAll('button[aria-pressed]') ?? [];
+	const item = items[index];
+	const settled = index < items.length - 1 || items.length === panel.children.length;
+	return settled && shown(item) ? item : null;
+}
+
 function agentRow(scope: DemoTargetScope, presentationId: string): HTMLElement | null {
 	const row = first(scope, `[data-agent-row]${attribute('data-presentation-id', presentationId)}`);
 	if (row !== null) return row;
@@ -94,16 +116,16 @@ export function demoTargetElement(scope: DemoTargetScope, target: DemoTarget): H
 			return panelOf(scope, target.presentationId);
 		case 'panels':
 			return first(scope, '[data-slot="workbench-panel"]');
+		case 'tab':
+			return first(scope, `[role="tab"]${attribute('data-tab-id', target.tabId)}`);
 		case 'sidebar-workspace':
 			return workspaceRow(scope, target.workspaceId);
 		case 'sidebar-agent':
 			return agentRow(scope, target.presentationId);
-		case 'child-strip': {
-			const strip = panelOf(scope, target.presentationId)?.querySelector(
-				'[data-slot="workbench-panel-bottom-bar"]',
-			);
-			return shown(strip) ? strip : null;
-		}
+		case 'child-strip':
+			return stripOf(scope, target.presentationId);
+		case 'child-item':
+			return childItem(scope, target.presentationId);
 		case 'file-bar-toggle':
 			return first(scope, '[data-slot="workbench-file-bar-toggle"]');
 		case 'file-bar-view':

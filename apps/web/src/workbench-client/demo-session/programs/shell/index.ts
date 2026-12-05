@@ -9,3 +9,4 @@ export type {
 	DemoShellEnvironment,
 	DemoShellPlace,
 } from './shell-environment';
+export type { DemoShellCommand, DemoShellIo } from './shell-io';

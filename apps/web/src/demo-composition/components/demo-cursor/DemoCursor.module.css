@@ -1,0 +1,60 @@
+/* The cursor's layer lies over the window, and clips what reaches past the window's edge. */
+.layer {
+	position: absolute;
+	z-index: var(--ob-ref-layer-toast);
+	inset: 0;
+	overflow: hidden;
+	border-radius: var(--ob-ref-radius-xl);
+	pointer-events: none;
+}
+
+/* Placed by the corner it acts at, which the tour sets as it moves. */
+.cursor {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	transform: translate(
+		var(--ob-comp-demo-cursor-inline-start),
+		var(--ob-comp-demo-cursor-block-start)
+	);
+	transition: opacity var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-standard);
+}
+
+.cursor:not([data-shown]) {
+	opacity: 0;
+}
+
+/* A drop with one sharp corner, twice a system pointer's size, in the page's own ink. */
+.body {
+	display: grid;
+	width: calc(var(--ob-ref-size-control-lg) * 1.125);
+	height: calc(var(--ob-ref-size-control-lg) * 1.125);
+	box-sizing: border-box;
+	place-items: center;
+	border: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-surface-canvas);
+	border-radius: 0 var(--ob-ref-radius-full) var(--ob-ref-radius-full) var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-surface-inverse);
+	box-shadow: var(--ob-sys-shadow-raised);
+	transform-origin: 0 0;
+}
+
+.mark {
+	width: calc(var(--ob-ref-size-icon-xs) * 0.625);
+	height: calc(var(--ob-ref-size-icon-xs) * 0.625);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-brand-accent);
+}
+
+/* Where a press lands: a ring that widens and fades. */
+.ripple {
+	position: absolute;
+	inset-block-start: var(--ob-comp-demo-cursor-ripple-block-start);
+	inset-inline-start: var(--ob-comp-demo-cursor-ripple-inline-start);
+	width: calc(var(--ob-ref-size-control-lg) * 1.5);
+	height: calc(var(--ob-ref-size-control-lg) * 1.5);
+	box-sizing: border-box;
+	border: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-surface-inverse);
+	border-radius: var(--ob-ref-radius-full);
+	opacity: 0;
+	translate: -50% -50%;
+}

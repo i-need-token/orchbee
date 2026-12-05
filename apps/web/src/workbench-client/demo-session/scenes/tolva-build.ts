@@ -1,0 +1,388 @@
+import type { DemoShellCommand, DemoShellIo } from '../programs';
+import { span, type DemoLine, type DemoStyle } from '../screen';
+import {
+	DEMO_PORT_MODULES,
+	DEMO_PORT_TESTS,
+	demoPortCrate,
+	type DemoPortModule,
+} from './tolva-port';
+
+/** A compiler error a crate stops at until the code it calls exists. */
+export interface TolvaBuildError {
+	/** Its code, such as `E0599`. */
+	readonly code: string;
+	readonly message: string;
+}
+
+/** A module's crate as its sub-Agent last left it. */
+export interface TolvaCrateState {
+	/** What stops it compiling, if anything does. */
+	readonly error: TolvaBuildError | null;
+	/** Of its module's existing tests, how many fail on a build of it. */
+	readonly failing: number;
+}
+
+/** A release binary: what the suite and the benchmarks find in it. */
+interface TolvaBinary {
+	readonly failing: number;
+	readonly id: number;
+	/** Of the modules, how many it runs in Rust; the rest still forward to Zig through the bridge. */
+	readonly ported: number;
+}
+
+/** One benchmark: its time on the Zig build, and the Rust build's share of it before and after the port. */
+interface TolvaBenchmark {
+	readonly name: string;
+	readonly zigMilliseconds: number;
+	/** With every call through the bridge, and with no call left there. */
+	readonly bridged: number;
+	readonly ported: number;
+}
+
+/** The binary every run of the suite and the benchmarks starts, which a release build replaces. */
+const RELEASE_BINARY = 'target/release/tolva';
+const SUITE_COMMAND = './target/release/tolva test test/js';
+const BENCH_COMMAND = './bench/compare.sh';
+const ZIG_SUITE_COMMAND = './zig-out/bin/tolva test test/js';
+/** Crates every module's crate depends on: a change to one rebuilds them all. */
+const SHARED_CRATES = ['tolva-core', 'tolva-bridge'] as const;
+/**
+ * Milliseconds of the Session's time each run takes. The agents' clocks count them as the hours
+ * they stand for, and the tools print what the agents' clocks count.
+ */
+const COMPILE_LINE_MILLISECONDS = 30;
+const BUILD_MILLISECONDS = 250;
+const SUITE_MILLISECONDS = 1_370;
+const BENCH_MILLISECONDS = 600;
+const ZIG_BUILD_MILLISECONDS = 380;
+const ZIG_SUITE_MILLISECONDS = 1_460;
+/** How often a watcher looks for a change, and how long it lets changes settle before it runs. */
+const WATCH_POLL_MILLISECONDS = 100;
+const WATCH_DEBOUNCE_MILLISECONDS = 100;
+const BENCHMARKS: readonly TolvaBenchmark[] = [
+	{ bridged: 1.31, name: 'startup.js', ported: 0.94, zigMilliseconds: 7.9 },
+	{ bridged: 1.42, name: 'http.js', ported: 1.02, zigMilliseconds: 412 },
+	{ bridged: 1.36, name: 'fs-read.js', ported: 0.97, zigMilliseconds: 236 },
+	{ bridged: 1.28, name: 'json.js', ported: 1.01, zigMilliseconds: 518 },
+	{ bridged: 1.39, name: 'bundle.js', ported: 0.96, zigMilliseconds: 1_920 },
+];
+const BENCH_COLUMNS = [14, 11, 11] as const;
+
+const BOLD: DemoStyle = { bold: true };
+const GREEN: DemoStyle = { foreground: 'green' };
+const GREEN_BOLD: DemoStyle = { bold: true, foreground: 'green' };
+const RED: DemoStyle = { foreground: 'red' };
+const RED_BOLD: DemoStyle = { bold: true, foreground: 'red' };
+
+/** How long a run took, as Cargo and the runtime's test runner word it. */
+export function cargoDuration(seconds: number): string {
+	if (seconds < 60) return `${seconds.toFixed(2)}s`;
+	const whole = Math.round(seconds);
+	return `${Math.floor(whole / 60)}m ${String(whole % 60).padStart(2, '0')}s`;
+}
+
+/** A benchmark's time as the script prints it: milliseconds, or seconds from one upward. */
+function benchTime(milliseconds: number): string {
+	if (milliseconds >= 1_000) return `${(milliseconds / 1_000).toFixed(2)} s`;
+	return milliseconds < 10 ? `${milliseconds.toFixed(1)} ms` : `${Math.round(milliseconds)} ms`;
+}
+
+function compiling(crate: string): DemoLine {
+	const folder = crate.replace(/^tolva-/u, '').replaceAll('-', '_');
+	return [span('   Compiling', GREEN_BOLD), span(` ${crate} v0.1.0 (crates/${folder})`)];
+}
+
+function suiteSummary(failing: number, seconds: number): DemoLine {
+	return [
+		span(`${DEMO_PORT_TESTS} tests: `),
+		span(`${DEMO_PORT_TESTS - failing} passed`, GREEN),
+		span(', '),
+		span(`${failing} failed`, failing > 0 ? RED : undefined),
+		span(` (${cargoDuration(seconds)})`),
+	];
+}
+
+function benchRow(cells: readonly string[], style?: DemoStyle): DemoLine {
+	return [
+		span(
+			cells.map((cell, index) => cell.padEnd(BENCH_COLUMNS[index] ?? cell.length)).join(''),
+			style,
+		),
+	];
+}
+
+/**
+ * The port's release build as the Build & test Tab follows it: which crates the sub-Agents changed
+ * since the last build, whether they compile, and what the whole suite and the benchmarks find in
+ * each binary. The scene's `cargo` and `zig` run over it in the worktree; elsewhere, they find the
+ * runtime as it was before the port.
+ */
+export class TolvaBuild {
+	readonly #crates = new Map<string, TolvaCrateState>();
+	/** Crates changed since the release build last started. */
+	readonly #pending = new Set<string>();
+	readonly #path: string;
+	readonly #timeScale: () => number;
+	#benched = 0;
+	#binary: TolvaBinary | null = null;
+	#building = false;
+	/** How many changes there were, which a watcher compares with the last it ran for. */
+	#changes = 0;
+	#tested = 0;
+
+	public constructor(options: { readonly path: string; readonly timeScale: () => number }) {
+		this.#path = options.path;
+		this.#timeScale = options.timeScale;
+	}
+
+	/** Records that a sub-Agent changed its module's crate, which stays as `state` until its next change. */
+	public change(module: DemoPortModule, state: TolvaCrateState): void {
+		this.#crates.set(module.name, state);
+		this.#pending.add(demoPortCrate(module));
+		this.#changes += 1;
+	}
+
+	/** Records a change to a crate every module's crate depends on, such as the bridge. */
+	public touch(crate: (typeof SHARED_CRATES)[number]): void {
+		this.#pending.add(crate);
+		this.#changes += 1;
+	}
+
+	/**
+	 * Whether the last change is built, and that binary passed the whole suite and ran the
+	 * benchmarks.
+	 */
+	public verified(): boolean {
+		const binary = this.#binary;
+		return (
+			binary !== null &&
+			binary.failing === 0 &&
+			!this.#building &&
+			this.#pending.size === 0 &&
+			this.#tested === binary.id &&
+			this.#benched === binary.id
+		);
+	}
+
+	/** The commands the scene adds to every shell, as the port's toolchain answers them. */
+	public commands(): ReadonlyMap<string, DemoShellCommand> {
+		return new Map<string, DemoShellCommand>([
+			['cargo', (io) => this.#cargo(io)],
+			['zig', (io) => this.#zig(io)],
+		]);
+	}
+
+	#inPort(io: DemoShellIo): boolean {
+		return io.place.path === this.#path || io.place.path.startsWith(`${this.#path}/`);
+	}
+
+	#cargo(io: DemoShellIo): number | Promise<number> {
+		const [command, ...rest] = io.args;
+		switch (command) {
+			case 'watch':
+				return this.#watch(io, rest);
+			case 'build':
+				return this.#build(io, rest.includes('--release'));
+			case '--version':
+			case '-V':
+				io.print([span('cargo 1.97.0')]);
+				return 0;
+			default:
+				io.print([span('error', RED_BOLD), span(`: no such command: \`${command ?? ''}\``)]);
+				return 101;
+		}
+	}
+
+	/**
+	 * `cargo watch`: runs its commands one after another, as it starts unless told to postpone, and
+	 * again after each change to what it watches: the sources, or the release binary.
+	 */
+	async #watch(io: DemoShellIo, args: readonly string[]): Promise<number> {
+		let postpone = false;
+		const watched: string[] = [];
+		const commands: string[] = [];
+		for (let index = 0; index < args.length; index += 1) {
+			const arg = args[index];
+			if (arg === '--postpone') postpone = true;
+			else if (arg === '-w' || arg === '--watch') {
+				index += 1;
+				watched.push((args[index] ?? '').replace(/^\.\//u, ''));
+			} else if (arg === '-x' || arg === '--exec') {
+				index += 1;
+				commands.push(`cargo ${args[index] ?? ''}`);
+			} else if (arg === '-s' || arg === '--shell') {
+				index += 1;
+				commands.push(args[index] ?? '');
+			}
+		}
+		if (commands.length === 0) commands.push('cargo check');
+		const onBinary = watched.includes(RELEASE_BINARY);
+		const port = this.#inPort(io);
+		let seenBinary = this.#binary?.id ?? 0;
+		let seenChanges = this.#changes;
+		for (let first = !postpone; ; first = false) {
+			if (!first) {
+				if (!port) return await new Promise<number>(() => undefined);
+				if (onBinary) {
+					while ((this.#binary?.id ?? 0) === seenBinary) await io.wait(WATCH_POLL_MILLISECONDS);
+				} else {
+					while (this.#changes === seenChanges) await io.wait(WATCH_POLL_MILLISECONDS);
+				}
+				await io.wait(WATCH_DEBOUNCE_MILLISECONDS);
+			}
+			seenBinary = this.#binary?.id ?? 0;
+			seenChanges = this.#changes;
+			for (const command of commands) {
+				io.print([span(`[Running '${command}']`)]);
+				const status = await this.#run(io, command);
+				io.print([span(`[Finished running. Exit status: ${status}]`)]);
+				if (status !== 0) break;
+			}
+		}
+	}
+
+	#run(io: DemoShellIo, command: string): number | Promise<number> {
+		switch (command) {
+			case 'cargo build --release':
+				return this.#build(io, true);
+			case 'cargo build':
+			case 'cargo check':
+				return this.#build(io, false);
+			case SUITE_COMMAND:
+				return this.#suite(io);
+			case BENCH_COMMAND:
+				return this.#bench(io);
+			default:
+				io.print([span(`sh: ${command.split(' ')[0] ?? ''}: command not found`)]);
+				return 127;
+		}
+	}
+
+	/** Compiles what changed since the last build: every crate the first time, and after a shared one. */
+	async #build(io: DemoShellIo, release: boolean): Promise<number> {
+		const started = io.now();
+		const port = this.#inPort(io);
+		const changed = port ? [...this.#pending] : [];
+		if (port) this.#pending.clear();
+		const broken = port
+			? DEMO_PORT_MODULES.flatMap((module) => {
+					const error = this.#crates.get(module.name)?.error ?? null;
+					return error === null ? [] : [{ crate: demoPortCrate(module), error }];
+				})
+			: [];
+		const everything =
+			!port ||
+			this.#binary === null ||
+			changed.some((crate) => SHARED_CRATES.some((shared) => shared === crate));
+		// A crate that failed stays to compile again, whatever changed since.
+		const crates = everything
+			? [...SHARED_CRATES, ...DEMO_PORT_MODULES.map((module) => demoPortCrate(module))]
+			: [...new Set([...changed, ...broken.map(({ crate }) => crate)])];
+		this.#building = port;
+		try {
+			for (const crate of crates) {
+				io.print(compiling(crate));
+				await io.wait(COMPILE_LINE_MILLISECONDS);
+			}
+			await io.wait(Math.max(0, started + BUILD_MILLISECONDS - io.now()));
+			if (broken.length > 0) {
+				for (const { crate, error } of broken) {
+					io.print(
+						[span(`error[${error.code}]`, RED_BOLD), span(`: ${error.message}`, BOLD)],
+						[
+							span('error', RED_BOLD),
+							span(`: could not compile \`${crate}\` (lib) due to 1 previous error`, BOLD),
+						],
+					);
+				}
+				return 101;
+			}
+			const seconds = ((io.now() - started) * this.#timeScale()) / 1_000;
+			io.print([
+				span('    Finished', GREEN_BOLD),
+				span(
+					` \`${release ? 'release' : 'dev'}\` profile [${release ? 'optimized' : 'unoptimized + debuginfo'}] target(s) in ${cargoDuration(seconds)}`,
+				),
+			]);
+			if (port && release) {
+				let failing = 0;
+				for (const state of this.#crates.values()) failing += state.failing;
+				this.#binary = {
+					failing,
+					id: (this.#binary?.id ?? 0) + 1,
+					ported: this.#crates.size,
+				};
+			}
+			return 0;
+		} finally {
+			this.#building = false;
+		}
+	}
+
+	/** The runtime's whole test suite on the release binary, which fails where a ported module still does. */
+	async #suite(io: DemoShellIo): Promise<number> {
+		const binary = this.#inPort(io) ? this.#binary : null;
+		if (binary === null) {
+			io.print([span(`sh: ${SUITE_COMMAND.split(' ')[0] ?? ''}: No such file or directory`)]);
+			return 127;
+		}
+		const started = io.now();
+		await io.wait(SUITE_MILLISECONDS);
+		io.print(suiteSummary(binary.failing, ((io.now() - started) * this.#timeScale()) / 1_000));
+		this.#tested = binary.id;
+		return binary.failing === 0 ? 0 : 1;
+	}
+
+	/** Each benchmark on the Zig build and the release binary: the more it runs in Rust, the less the bridge costs. */
+	async #bench(io: DemoShellIo): Promise<number> {
+		const binary = this.#inPort(io) ? this.#binary : null;
+		if (binary === null) {
+			io.print([span(`${BENCH_COMMAND}: line 4: ./${RELEASE_BINARY}: No such file or directory`)]);
+			return 127;
+		}
+		await io.wait(BENCH_MILLISECONDS);
+		const share = binary.ported / DEMO_PORT_MODULES.length;
+		io.print(
+			benchRow(['bench', 'zig', 'rust', 'rust/zig'], BOLD),
+			...BENCHMARKS.map((benchmark) => {
+				const ratio = benchmark.ported + (benchmark.bridged - benchmark.ported) * (1 - share);
+				return benchRow(
+					[
+						benchmark.name,
+						benchTime(benchmark.zigMilliseconds),
+						benchTime(benchmark.zigMilliseconds * ratio),
+						ratio.toFixed(2),
+					],
+					ratio <= 1 ? GREEN : undefined,
+				);
+			}),
+		);
+		this.#benched = binary.id;
+		return 0;
+	}
+
+	/** `zig build`, and the suite on the Zig build it makes, which every test passes. */
+	async #zig(io: DemoShellIo): Promise<number> {
+		const [command] = io.args;
+		if (command === 'version') {
+			io.print([span('0.16.0')]);
+			return 0;
+		}
+		if (command !== 'build') {
+			io.print([span('error', RED_BOLD), span(`: unknown command: ${command ?? ''}`)]);
+			return 1;
+		}
+		await io.wait(ZIG_BUILD_MILLISECONDS);
+		const chained = io.args.indexOf('&&');
+		if (chained === -1) return 0;
+		const next = io.args.slice(chained + 1).join(' ');
+		if (next !== ZIG_SUITE_COMMAND) {
+			io.print([span(`zsh: command not found: ${io.args[chained + 1] ?? ''}`)]);
+			return 127;
+		}
+		const started = io.now();
+		await io.wait(ZIG_SUITE_MILLISECONDS);
+		io.print(suiteSummary(0, ((io.now() - started) * this.#timeScale()) / 1_000));
+		return 0;
+	}
+}

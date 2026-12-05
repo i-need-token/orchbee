@@ -60,16 +60,32 @@ export const zhCNWebsiteDemoMessages = {
 	'website.demo.cli.worktreeOpened':
 		'已关联工作区\n操作: {operation}\nWorkspace: {workspace}\n路径: {path}\n分支: {branch}\n终端: started',
 	'website.demo.cli.sharedLayout': '共享布局（会话范围）',
+	'website.demo.cli.tabCreated': '已创建标签页 "{label}"。',
+	'website.demo.cli.tabRenamed': '已将该标签页重命名为 "{label}"。',
+	'website.demo.cli.panelSplit': '已分裂面板。',
+	'website.demo.cli.receipt.tab': '标签页',
+	'website.demo.cli.receipt.panel': '面板',
+	'website.demo.cli.receipt.newPanel': '新面板',
+	'website.demo.cli.receipt.label': '标签',
+	'website.demo.cli.receipt.direction': '方向',
+	'website.demo.cli.receipt.terminal': '终端',
+	'website.demo.cli.receipt.started': '已启动 ({columns}x{rows})',
+	'website.demo.cli.receipt.next': '下一步：orchbee terminal list --panel {panel}',
+	'website.demo.cli.terminalSent': '已发送至终端 {terminal}。',
 	'website.demo.story.coordinator.prompt':
 		'把运行时从 Zig 移植到 Rust：按模块拆开，每个模块交给一个子 Agent，现有测试全部通过才算完',
 	'website.demo.story.coordinator.task': '把运行时移植到 Rust',
 	'website.demo.story.coordinator.plan':
 		'共 {modules} 个模块、{lines, number} 行 Zig 代码。我会把它们分成三组，每组交给一个 Agent，再由它为每个模块启动一个子 Agent。',
-	'website.demo.story.coordinator.waiting': '三个 Agent 正在工作树里移植。我会等它们全部完成。',
+	'website.demo.story.coordinator.tabs':
+		'我把这个标签页命名为“{port}”，再在旁边开一个“{build}”标签页：release 构建、整套测试、Zig 基线和基准测试，每次改动后都会重新运行。',
+	'website.demo.story.coordinator.waiting': '三个 Agent 正在工作树里移植。我在后台等它们全部完成。',
 	'website.demo.story.coordinator.suite':
-		'每一组都完成了。我来用 Rust 构建整个运行时，再把整套测试跑一遍。',
+		'三组都完成了，“{build}”标签页也已重新构建运行时，再跑了一遍整套测试。我来看看结果。',
 	'website.demo.story.coordinator.commit':
-		'Rust 构建通过了全部 {tests, number} 个现有测试。我来提交这次移植并开一个 PR。',
+		'Rust 构建通过了全部 {tests, number} 个现有测试，基准测试也与 Zig 持平。我来提交这次移植并开一个 PR。',
+	'website.demo.story.tab.port': '移植',
+	'website.demo.story.tab.build': '构建与测试',
 	'website.demo.story.coordinator.done':
 		'已开 PR #{pr}：运行时已移植到 Rust，{tests, number} 个现有测试全部通过。',
 	'website.demo.story.lead.prompt':
@@ -87,15 +103,18 @@ export const zhCNWebsiteDemoMessages = {
 	'website.demo.note.onePrompt':
 		'给 Claude Code 一个提示：把约 6.8 万行的 JavaScript 运行时从 Zig 移植到 Rust。',
 	'website.demo.note.leads':
-		'Claude 新建了一个工作树，在一个 Claude Code 旁边启动 Codex 和 Gemini CLI：三列，各负责一组。',
+		'Claude 新建了一个工作树，启动 opencode、Codex 和 Gemini CLI 三个 Agent：三列，各负责一组。',
 	'website.demo.note.children': '每个 Agent 打开 16 个子终端：48 个子 Agent，每个模块一个。',
 	'website.demo.note.subAgents':
 		'边栏把这 48 个子 Agent 列在各自的 Agent 下，从工作中一直跟到完成。',
 	'website.demo.note.work':
 		'每个子 Agent 读 Zig、写 Rust，再运行 cargo build 和该模块的现有测试，直到全部通过。几个小时的工作，这里加速播放。',
+	'website.demo.note.build':
+		'Claude 还开了一个“构建与测试”标签页：release 构建、整套测试、Zig 基线和基准测试，每次改动后都会重新运行。',
 	'website.demo.note.needsYou': '一个子 Agent 需要你：它要修改所有模块共用的内存分配器。',
 	'website.demo.note.approve': '打开它，直接在这里批准修改。',
-	'website.demo.note.review': '移植合入之前，先审查改动。',
+	'website.demo.note.verified':
+		'几个小时的工作之后，每一组都完成了：Rust 构建通过全部 10,864 个测试，速度与 Zig 持平。',
 	'website.demo.note.sourceControl': '源代码管理列出了每个移植好的模块。',
 	'website.demo.note.diff': '打开任意文件即可查看差异，比如已经移植到 Rust 的 Buffer。',
 	'website.demo.note.approveCommit': '整套测试全部通过。批准提交：Claude 推送分支并开一个 PR。',

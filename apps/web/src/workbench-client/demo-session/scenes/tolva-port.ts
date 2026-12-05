@@ -533,6 +533,10 @@ pub use error::{JsError, JsResult};
 pub use realm::Realm;
 pub use value::JsValue;
 `,
+			'bench/compare.sh': `#!/bin/sh
+# Times each benchmark on the Zig build and on the Rust build, and prints them side by side.
+set -eu
+`,
 			'scripts/modules.sh': `#!/bin/sh
 # Lists the runtime's modules with their lines of Zig; --split n --out dir writes them in n parts.
 set -eu

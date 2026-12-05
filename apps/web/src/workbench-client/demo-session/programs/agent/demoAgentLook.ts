@@ -43,6 +43,13 @@ interface DemoActivityView {
 	readonly verb: string;
 }
 
+/** A turn that ended while work it started runs on in the background. */
+interface DemoHandOverView {
+	readonly elapsedSeconds: number;
+	/** What runs on, such as `1 shell`. */
+	readonly running: string;
+}
+
 interface DemoInputView {
 	/** Shown while the person has typed nothing. */
 	readonly hint: string | null;
@@ -77,6 +84,8 @@ export interface DemoAgentLook {
 	activity(view: DemoActivityView, width: number): DemoLine[];
 	banner(width: number, directory: string): DemoLine[];
 	footer(width: number, directory: string, notice: string | null): DemoLine[];
+	/** The line a turn ends on while work it started runs on; a CLI without one shows nothing. */
+	readonly handOver?: ((view: DemoHandOverView, width: number) => DemoLine[]) | undefined;
 	input(view: DemoInputView, width: number): DemoInputLines;
 	message(text: string, width: number): DemoLine[];
 	note(text: string, width: number): DemoLine[];
@@ -292,6 +301,12 @@ const claudeLook: DemoAgentLook = {
 	footer: (width, _directory, notice) => [
 		truncateDemoLine([span(notice === null ? '  ? for shortcuts' : `  ${notice}`, DIM)], width),
 	],
+	handOver: ({ elapsedSeconds, running }, width) =>
+		hanging(
+			[span('✻ ', { foreground: CLAUDE_ORANGE })],
+			[span(`Worked for ${elapsed(elapsedSeconds)} · ${running} still running`, DIM)],
+			width,
+		),
 	input: (view, width) => inputInBox(view, width, [span('> ')], BORDER),
 	message: (text, width) => hanging([span('● ')], [span(text)], width),
 	note: (text, width) => hanging([span('  ⎿  ', DIM)], [span(text, DIM)], width),

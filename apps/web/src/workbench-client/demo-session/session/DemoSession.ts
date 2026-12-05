@@ -33,6 +33,7 @@ import {
 	type DemoAgentStartOutcome,
 	type DemoAgentStartRequest,
 	type DemoRepository,
+	type DemoShellCommand,
 	type DemoShellEnvironment,
 	type DemoShellPlace,
 	type DemoTuiLayout,
@@ -158,6 +159,8 @@ function trimmedHex(identifier: string): string {
  */
 export class DemoSession {
 	public readonly agentReports = new DemoAgentReports();
+	/** Commands the story adds to every shell of the Session, such as its project's build tools. */
+	public readonly commands = new Map<string, DemoShellCommand>();
 	public readonly files = new DemoFiles();
 	public readonly identifiers = new DemoIdentifiers();
 	public readonly projectionClient: DemoTerminalProjectionClient;
@@ -579,10 +582,14 @@ export class DemoSession {
 	/** The last `count` rows the Agent in `handle` shows now, as plain text. */
 	public readAgent(handle: string, count: number): string[] | null {
 		const found = this.#presentationByHandle(handle);
-		const record = found === null ? undefined : this.#records.get(found.presentationId);
-		if (found === null || record === undefined || this.agentIn(found.presentationId) === null) {
-			return null;
-		}
+		if (found === null || this.agentIn(found.presentationId) === null) return null;
+		return this.readTerminal(found.presentationId, count);
+	}
+
+	/** The last `count` rows a terminal shows now, as plain text, as `orchbee terminal read` prints them. */
+	public readTerminal(presentationId: string, count: number): string[] | null {
+		const record = this.#records.get(presentationId);
+		if (record === undefined) return null;
 		const { terminal } = record.presentation;
 		const lines = terminal.foreground.render(terminal.size, this.context()).lines.map((line) =>
 			line
@@ -698,6 +705,7 @@ export class DemoSession {
 			onStatusChanged: () => this.#statusChanged(presentationId),
 			program: (host) => {
 				const shell = new DemoShell({
+					commands: this.commands,
 					environment: this.#environment(presentationId, workspace, timeline),
 					greet: seed.greet ?? false,
 					host,
@@ -1223,6 +1231,11 @@ export class DemoSession {
 	/** The Split that holds `node`, with the side it holds it on. */
 	public parentOf(tab: DemoWorldTab, node: DemoWorldNode): ReturnType<typeof demoParentOf> {
 		return demoParentOf(tab.root, node);
+	}
+
+	/** The Panels of a Tab, in the order it lays them out. */
+	public panelsOf(tab: DemoWorldTab): DemoWorldPanel[] {
+		return demoPanelsOf(tab.root);
 	}
 
 	/** Every terminal of a Tab, main terminals and children. */

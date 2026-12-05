@@ -24,6 +24,8 @@ export interface DemoWorkPlace {
 
 /** A long change a CLI made shows its first lines, then how many more there are. */
 const FOLDED_LINES_SHOWN = 8;
+/** What Claude Code reports of a command it runs in the background, in its own English. */
+const BACKGROUND_RESULT = 'Running in the background (↓ to manage)';
 
 /** What each CLI says once an edit is made, in its own words. */
 const EDIT_RESULTS: Readonly<
@@ -77,7 +79,7 @@ export class DemoWorker {
 	readonly #agent: DemoAgent;
 	readonly #pace: DemoPace;
 	readonly #place: DemoWorkPlace;
-	readonly #turn: DemoAgentTurn;
+	#turn: DemoAgentTurn;
 
 	/** Starts a turn on `prompt`, the Agent's title naming `task`. */
 	public constructor(
@@ -170,6 +172,30 @@ export class DemoWorker {
 			result,
 		});
 		return true;
+	}
+
+	/**
+	 * Runs `command` as a background task, as Claude Code runs a long command: the tool reports it
+	 * running, the Agent says `waiting`, and the turn ends while the command runs on. Once `job`
+	 * settles, the CLI's report that `description` completed starts the next turn.
+	 */
+	public async background(
+		command: string,
+		options: {
+			readonly description: string;
+			readonly job: () => Promise<void>;
+			readonly waiting: DemoText;
+		},
+	): Promise<void> {
+		await this.#turn.tool(this.#agent.look.tools.run, command, {
+			duration: this.#pace.beat,
+			result: BACKGROUND_RESULT,
+		});
+		await this.#turn.say(options.waiting);
+		this.#turn.handOver('1 shell');
+		await options.job();
+		this.#turn = this.#agent.turn(null);
+		this.#turn.event(`Background command "${options.description}" completed (exit code 0)`);
 	}
 
 	public finish(): void {

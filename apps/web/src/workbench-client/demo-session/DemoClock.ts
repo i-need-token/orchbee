@@ -48,6 +48,7 @@ export class DemoClock {
 	#now = 0;
 	#order = 0;
 	#playing = false;
+	#rate = 1;
 	#skipping = 0;
 
 	public constructor(view: FrameView | null) {
@@ -59,6 +60,15 @@ export class DemoClock {
 
 	public get playing(): boolean {
 		return this.#playing;
+	}
+
+	/** How many milliseconds of simulated time pass for each one the page plays: 1 but in a time-lapse. */
+	public get rate(): number {
+		return this.#rate;
+	}
+
+	public set rate(rate: number) {
+		this.#rate = Math.max(1, rate);
 	}
 
 	/** Milliseconds of simulated time since the Session began. */
@@ -96,7 +106,8 @@ export class DemoClock {
 
 	/**
 	 * Runs everything scheduled, in order and with no time passing, until `until` settles. It fails
-	 * when nothing is left to run and `until` still has not settled.
+	 * when nothing is left to run and `until` still has not settled, and when the clock is disposed
+	 * first.
 	 */
 	public async skip(until: Promise<unknown>): Promise<void> {
 		let settled = false;
@@ -129,6 +140,7 @@ export class DemoClock {
 					throw new Error('The demo story ran past its limit while skipping ahead.');
 				this.#advance(next.at);
 			}
+			if (!settled) throw new Error('The demo clock stopped while skipping ahead.');
 			await done;
 			await until;
 		} finally {
@@ -170,7 +182,7 @@ export class DemoClock {
 				? 0
 				: Math.min(MAXIMUM_FRAME_STEP_MILLISECONDS, time - this.#lastFrame);
 		this.#lastFrame = time;
-		this.#advance(this.#now + Math.max(0, step));
+		this.#advance(this.#now + Math.max(0, step) * this.#rate);
 		this.#request();
 	}
 

@@ -109,10 +109,9 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 		systemTheme,
 	);
 	// Each run of the story is a fresh Session in memory, with the Workbench's routes over it.
-	const openEpisode = async (chapter: number, settled: boolean): Promise<DemoEpisodeParts> => {
+	const openEpisode = async (steps: number, signal: AbortSignal): Promise<DemoEpisodeParts> => {
 		const runtime = await createDemoWorkbenchRuntime({
 			applicationLocaleSource: applicationLocaleController,
-			chapter,
 			ctrlCCopiesSelection: platform.ctrlCCopiesSelection,
 			documentElement,
 			homeDirectory: HOME_DIRECTORY,
@@ -120,9 +119,10 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 			keepUnshownScreens: options.keepUnshownScreens,
 			platformEffects,
 			preferredLocales: navigator.languages,
-			settled,
 			shortcutBindingSource: keyboardShortcutSettingsController,
 			shortcutPlatform: platform.shortcuts,
+			signal,
+			steps,
 			terminalColorsSource,
 			terminalPresentationConfigurationSource: terminalSettingsController,
 			view: targetWindow,
@@ -154,7 +154,6 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 		return { routing, runtime };
 	};
 	const tour = new DemoTour({
-		chapter: options.chapter,
 		embedded: targetWindow.parent !== targetWindow,
 		openEpisode,
 		paused: options.paused,
@@ -162,6 +161,7 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 		setDark: (dark) => {
 			void userSettings.edit([settingChange('appearance.mode', dark ? 'dark' : 'light')]);
 		},
+		step: options.step,
 		view: targetWindow,
 	});
 	const reactRoot = createRoot(rootElement);

@@ -192,6 +192,54 @@ export const websiteDemoMessages = defineMessages({
 		'website.demo.cli.sharedLayout',
 		'Heading the real orchbee layout set-split-ratio prints above its JSON result, as the product words it.',
 	),
+	cliTabCreated: message(
+		'website.demo.cli.tabCreated',
+		'Demo output of orchbee tab create, as the real command prints it in this language; {label} is the Tab label.',
+	),
+	cliTabRenamed: message(
+		'website.demo.cli.tabRenamed',
+		'Demo output of orchbee tab rename, as the real command prints it in this language; {label} is the Tab label.',
+	),
+	cliPanelSplit: message(
+		'website.demo.cli.panelSplit',
+		'Demo output of orchbee panel split, as the real command prints it in this language.',
+	),
+	cliReceiptTab: message(
+		'website.demo.cli.receipt.tab',
+		'Field name in the demo receipt of an orchbee command, as the real command words it: the Tab.',
+	),
+	cliReceiptPanel: message(
+		'website.demo.cli.receipt.panel',
+		'Field name in the demo receipt of an orchbee command, as the real command words it: the Panel.',
+	),
+	cliReceiptNewPanel: message(
+		'website.demo.cli.receipt.newPanel',
+		'Field name in the demo receipt of an orchbee command, as the real command words it: the Panel it made.',
+	),
+	cliReceiptLabel: message(
+		'website.demo.cli.receipt.label',
+		'Field name in the demo receipt of an orchbee command, as the real command words it: the label.',
+	),
+	cliReceiptDirection: message(
+		'website.demo.cli.receipt.direction',
+		'Field name in the demo receipt of an orchbee command, as the real command words it: the direction of a split.',
+	),
+	cliReceiptTerminal: message(
+		'website.demo.cli.receipt.terminal',
+		'Field name in the demo receipt of an orchbee command, as the real command words it: the terminal.',
+	),
+	cliReceiptStarted: message(
+		'website.demo.cli.receipt.started',
+		'How the demo receipt of an orchbee command reports a terminal that started, as the real command words it; {columns} and {rows} are its size.',
+	),
+	cliReceiptNext: message(
+		'website.demo.cli.receipt.next',
+		'Last line of the demo receipt of an orchbee command that started a terminal, as the real command prints it; {panel} is a Panel handle.',
+	),
+	cliTerminalSent: message(
+		'website.demo.cli.terminalSent',
+		'Demo output of orchbee terminal run without a wait, as the real command prints it in this language; {terminal} is a terminal ID.',
+	),
 	storyCoordinatorPrompt: message(
 		'website.demo.story.coordinator.prompt',
 		'The prompt the demo tour sends Claude Code; the demo recognizes it in either language.',
@@ -204,13 +252,17 @@ export const websiteDemoMessages = defineMessages({
 		'website.demo.story.coordinator.plan',
 		'What the demo Agent says once it made its worktree; {modules} and {lines} are numbers.',
 	),
+	storyCoordinatorTabs: message(
+		'website.demo.story.coordinator.tabs',
+		'What the demo Agent says before it names its Tab and opens another; {port} and {build} are Tab labels.',
+	),
 	storyCoordinatorWaiting: message(
 		'website.demo.story.coordinator.waiting',
-		'What the demo Agent says once the three lead Agents are working.',
+		'What the demo Agent says as it starts waiting in the background for the three lead Agents.',
 	),
 	storyCoordinatorSuite: message(
 		'website.demo.story.coordinator.suite',
-		'What the demo Agent says before it builds the runtime and runs the whole test suite.',
+		'What the demo Agent says once the three lead Agents are done, before it reads the build and test results; {build} is a Tab label.',
 	),
 	storyCoordinatorCommit: message(
 		'website.demo.story.coordinator.commit',
@@ -219,6 +271,14 @@ export const websiteDemoMessages = defineMessages({
 	storyCoordinatorDone: message(
 		'website.demo.story.coordinator.done',
 		'What the demo Agent says once the pull request is open; {pr} and {tests} are numbers.',
+	),
+	storyTabPort: message(
+		'website.demo.story.tab.port',
+		'Label the demo Agent gives the Tab of the three lead Agents.',
+	),
+	storyTabBuild: message(
+		'website.demo.story.tab.build',
+		'Label the demo Agent gives the Tab that builds and tests the port.',
 	),
 	storyLeadPrompt: message(
 		'website.demo.story.lead.prompt',
@@ -270,15 +330,22 @@ export const websiteDemoMessages = defineMessages({
 		'Tour note beside the Sidebar rows of the lead Agents.',
 	),
 	noteWork: message('website.demo.note.work', 'Tour note beside a sub-Agent at work.'),
+	noteBuild: message(
+		'website.demo.note.build',
+		'Tour note beside the Panels of the Tab that builds and tests the port; names that Tab as the Tab label message does.',
+	),
 	noteNeedsYou: message(
 		'website.demo.note.needsYou',
-		'Tour note beside the Sidebar row of a waiting sub-Agent.',
+		'Tour note beside the Tab that holds a waiting sub-Agent.',
 	),
 	noteApprove: message(
 		'website.demo.note.approve',
 		'Tour note beside an Agent that asks to make a change.',
 	),
-	noteReview: message('website.demo.note.review', 'Tour note before the review of the changes.'),
+	noteVerified: message(
+		'website.demo.note.verified',
+		'Tour note once every part of the port is done and the whole test suite passes.',
+	),
 	noteSourceControl: message(
 		'website.demo.note.sourceControl',
 		'Tour note beside the Source Control view of the File Bar.',

@@ -33,3 +33,8 @@
 .window[data-fading] {
 	opacity: 0;
 }
+
+/* Standing still at a step's end, the window's own animations stop with the Session's time. */
+.window[data-still] * {
+	animation-play-state: paused;
+}

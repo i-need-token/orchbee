@@ -9,8 +9,9 @@ import {
 	type DemoPoint,
 	type DemoTourHand,
 } from './createLiveDemoCues';
-import { demoTargetRect, type DemoTargetScope } from './demo-targets';
+import { demoTargetElement, demoTargetRect, type DemoTargetScope } from './demo-targets';
 import { placeDemoNote } from './placeDemoNote';
+import { restoreDemoFiles } from './restoreDemoFiles';
 
 /** What one run of the story needs: a fresh Session and the Workbench's routes over it. */
 export interface DemoEpisodeParts {
@@ -26,8 +27,10 @@ export interface DemoEpisode extends DemoEpisodeParts {
 export interface DemoStageState {
 	readonly colorTheme: string | null;
 	readonly episode: DemoEpisode | null;
-	/** Between the last chapter and the first, the window fades out and back. */
+	/** Before the story starts over, the window fades out and back. */
 	readonly fading: boolean;
+	/** Whether the window stands still: its own animations stop with the Session's time. */
+	readonly still: boolean;
 	readonly theme: string | null;
 	readonly window: DemoWindowMode;
 }
@@ -45,30 +48,51 @@ export interface DemoNoteState {
 }
 
 export interface DemoTourOptions {
-	/** The chapter the tour opens at, from 0. */
-	readonly chapter: number;
-	/** Inside another page's frame, the tour plays only when that page says so. */
+	/** Inside another page's frame, the tour shows the step that page asks for. */
 	readonly embedded: boolean;
-	readonly openEpisode: (chapter: number, settled: boolean) => Promise<DemoEpisodeParts>;
-	/** `?paused`: the tour opens without playing. */
+	/** A fresh Session that stands after the story's first `steps` steps. */
+	readonly openEpisode: (steps: number, signal: AbortSignal) => Promise<DemoEpisodeParts>;
+	/** `?paused`: the tour stands at its step without moving on. */
 	readonly paused: boolean;
-	/** The tour plays nothing by itself; a chapter shows as it ends, standing still. */
+	/** No step plays for the visitor: each shows as it ends, standing still. */
 	readonly reducedMotion: boolean;
 	readonly setDark: (dark: boolean) => void;
+	/** `?step=`: the step the tour opens at; its start otherwise. */
+	readonly step: number | null;
 	readonly view: Window;
 }
 
-/** The window's fade between the last chapter and the first. */
+type DemoPhase = 'loading' | 'playing' | 'settled';
+
+/** The window's fade before the story starts over. */
 const FADE_MILLISECONDS = 450;
+/** How long the tour, playing by itself, lets each step stand before the next, and the last. */
+const HOLD_MILLISECONDS = 2_200;
+const HOLD_LAST_MILLISECONDS = 4_000;
 /** How often the page's title looks for an Agent that waits for the person. */
 const TITLE_POLL_MILLISECONDS = 400;
+/** How often a resting cursor follows what it rests on, as the window lays itself out. */
+const CURSOR_FOLLOW_MILLISECONDS = 250;
+/** The cursor's point stays this far inside the window. */
+const CURSOR_EDGE = 4;
+/** The cursor's press, and the ripple it leaves. */
+const PRESS_MILLISECONDS = 280;
+const RIPPLE_MILLISECONDS = 520;
+/** One round of the cursor's idle drift. */
+const DRIFT_MILLISECONDS = 2_400;
 const PRODUCT_TITLE = 'Orchbee';
 /** The messages a framing page and the demo exchange. */
 const MESSAGE_TYPE = 'orchbee-demo';
-const ParentCommandSchema = z.object({
-	command: z.enum(['pause', 'play']),
-	type: z.literal(MESSAGE_TYPE),
-});
+/** The furthest step a framing page may ask for; the story's own count bounds it further. */
+const STEP_LIMIT = 99;
+const ParentCommandSchema = z.union([
+	z.object({
+		command: z.literal('step'),
+		step: z.number().int().min(0).max(STEP_LIMIT),
+		type: z.literal(MESSAGE_TYPE),
+	}),
+	z.object({ command: z.enum(['pause', 'play']), type: z.literal(MESSAGE_TYPE) }),
+]);
 
 function isAbort(error: unknown): boolean {
 	return error instanceof DOMException && error.name === 'AbortError';
@@ -79,12 +103,17 @@ function disposeEpisode(episode: DemoEpisodeParts): void {
 	episode.runtime.dispose();
 }
 
+function sameTarget(left: DemoTarget, right: DemoTarget): boolean {
+	return JSON.stringify(left) === JSON.stringify(right);
+}
+
 /**
- * The website demo's tour over the real Workbench. Each run of the story is an episode: a fresh
- * Session that plays the chapters before the one asked for ahead with no time to see them, then
- * plays on with the tour's pointer and notes. The visitor only watches: the window takes no pointer
- * or keys, and the rail under it pauses, plays and opens a chapter. After the last chapter the
- * story starts over.
+ * The website demo's tour over the real Workbench, told in steps. The page asks for a step, or the
+ * tour moves on by itself; the step after the one shown plays for the visitor, with the tour's
+ * cursor and notes, then stands still at its end. Any other step opens a fresh Session that played
+ * ahead to it with no time to see it: back to an earlier step's end, or forward to the start of the
+ * step asked for, which then plays. Steps passed quickly never queue. The visitor only watches: the
+ * window takes no pointer or keys.
  */
 export class DemoTour {
 	readonly #listeners = new Set<() => void>();
@@ -93,33 +122,60 @@ export class DemoTour {
 	readonly #mounted = new Map<number, () => void>();
 	readonly #options: DemoTourOptions;
 	readonly #retired: DemoEpisode[] = [];
-	#abort: AbortController | null = null;
-	#chapter: number;
+	/** Whether the Session stopped partway through a step, which no step's end can show. */
+	#abandoned = false;
+	/** Whether the next fresh Session stands before the step asked for, which then plays. */
+	#animateJump: boolean;
+	/** Whether the tour moves on by itself, step after step, starting over after the last. */
+	#autoplay: boolean;
+	/** Whether a build failed, after which the tour stays where it is. */
+	#broken = false;
+	/** The Session being built: the step it will stand after, and how to abandon it. */
+	#building: { readonly controller: AbortController; readonly steps: number } | null = null;
+	#cursor: HTMLElement | null = null;
+	#cursorAt: DemoPoint | null = null;
+	#cursorTimer: number | null = null;
 	#disposed = false;
+	#drift: Animation | null = null;
+	#driving = false;
 	#episode: DemoEpisode | null = null;
 	#fading = false;
-	#mode: 'live' | 'settled' = 'live';
+	/** Time stands still, as the visitor or the framing page asked. */
+	#frozen = false;
+	/** The step the tour should stand at the end of. */
+	#goal: number;
+	#hold: number | null = null;
+	/** How the step playing now is abandoned. */
+	#live: AbortController | null = null;
 	#note: DemoNoteState | null = null;
 	#noteIds = 0;
 	#observer: MutationObserver | null = null;
 	#openings = 0;
-	#pointer: HTMLElement | null = null;
-	#pointerAt: DemoPoint | null = null;
+	#phase: DemoPhase = 'loading';
+	/** How many steps the episode's Session stands after. */
+	#position = 0;
 	#posted = '';
 	#railState: DemoRailState;
+	/** Whether the episode's File Bar has yet to be shown as the story's view records it. */
+	#restoreFiles = false;
 	#stage: HTMLElement | null = null;
 	#stageState: DemoStageState;
 	#title = PRODUCT_TITLE;
 	#titleTimer: number | null = null;
-	/** Whether the tour should be playing, as the person or the framing page last asked. */
-	#wanted: boolean;
+	/** Wakes the step playing now, to look at the step asked for again. */
+	#wake: (() => void) | null = null;
 	#window: DemoWindowMode = 'desktop';
 	#windowElement: HTMLElement | null = null;
 
 	public constructor(options: DemoTourOptions) {
 		this.#options = options;
-		this.#chapter = options.chapter;
-		this.#wanted = !options.embedded && !options.paused && !options.reducedMotion;
+		const { embedded, paused, reducedMotion, step } = options;
+		this.#autoplay = !embedded && !paused && !reducedMotion;
+		this.#animateJump = this.#autoplay;
+		const asked = step ?? 0;
+		// Playing by itself, or standing still for a visitor who reduces motion, the tour opens on its
+		// first step rather than before it.
+		this.#goal = this.#autoplay || (reducedMotion && !embedded) ? Math.max(asked, 1) : asked;
 		this.#stageState = this.#nextStage(null);
 		this.#railState = this.#nextRail(null);
 	}
@@ -138,7 +194,7 @@ export class DemoTour {
 	public readonly note = (): DemoNoteState | null => this.#note;
 
 	public start(): void {
-		const { embedded, reducedMotion, view } = this.#options;
+		const { embedded, view } = this.#options;
 		this.#observer = new MutationObserver(() => this.#emit());
 		this.#observer.observe(view.document.documentElement, {
 			attributeFilter: ['data-color-theme', 'data-theme'],
@@ -146,17 +202,22 @@ export class DemoTour {
 		});
 		this.#titleTimer = view.setInterval(() => this.#syncTitle(), TITLE_POLL_MILLISECONDS);
 		if (embedded) view.addEventListener('message', this.#onMessage);
-		void this.#open(this.#chapter, reducedMotion ? 'settled' : 'live');
+		void this.#drive();
 	}
 
 	public dispose(): void {
 		const { view } = this.#options;
 		this.#disposed = true;
-		this.#openings += 1;
-		this.#abort?.abort();
+		this.#clearHold();
+		this.#stopFollowing();
+		this.#building?.controller.abort();
+		this.#live?.abort();
+		this.#wake?.();
 		this.#observer?.disconnect();
 		if (this.#titleTimer !== null) view.clearInterval(this.#titleTimer);
 		view.removeEventListener('message', this.#onMessage);
+		for (const resolve of this.#mounted.values()) resolve();
+		this.#mounted.clear();
 		this.attachStage(null);
 		for (const episode of this.#retired.splice(0)) disposeEpisode(episode);
 		if (this.#episode !== null) disposeEpisode(this.#episode);
@@ -181,8 +242,8 @@ export class DemoTour {
 		this.#windowElement = element;
 	};
 
-	public readonly attachPointer = (element: HTMLElement | null): void => {
-		this.#pointer = element;
+	public readonly attachCursor = (element: HTMLElement | null): void => {
+		this.#cursor = element;
 	};
 
 	/** Where a note of `size` stands on the stage, or null while its target is not shown. */
@@ -206,101 +267,257 @@ export class DemoTour {
 	};
 
 	public readonly togglePlay = (): void => {
-		const episode = this.#episode;
-		if (episode === null) return;
-		if (this.#mode === 'settled') {
-			this.#wanted = true;
-			void this.#open(this.#chapter, 'live');
-			return;
+		if (this.#autoplay && !this.#frozen) {
+			this.#frozen = true;
+			this.#episode?.runtime.clock.pause();
+			this.#clearHold();
+		} else {
+			this.#autoplay = true;
+			this.#unfreeze();
 		}
-		const { clock } = episode.runtime;
-		this.#wanted = !clock.playing;
-		if (this.#wanted) clock.play();
-		else clock.pause();
 		this.#emit();
 	};
 
 	public readonly chooseChapter = (chapter: number): void => {
-		this.#wanted = !this.#options.reducedMotion;
-		void this.#open(chapter, this.#options.reducedMotion ? 'settled' : 'live');
+		const steps = this.#episode?.runtime.story.steps ?? [];
+		const first = steps.findIndex((step) => step.chapter === chapter);
+		if (first === -1) return;
+		this.#abandoned = true;
+		this.#setGoal(first + 1, true);
 	};
 
 	public readonly toggleDark = (): void => {
 		this.#options.setDark(!this.#dark());
 	};
 
-	async #open(chapter: number, mode: 'live' | 'settled'): Promise<void> {
+	/**
+	 * Asks for the end of step `goal`. The step after the one shown plays; any other opens a fresh
+	 * Session there, which stands before it once `animate` says the step should play.
+	 */
+	#setGoal(goal: number, animate?: boolean): void {
+		const count = this.#episode?.runtime.story.steps.length ?? STEP_LIMIT;
+		const next = Math.max(0, Math.min(goal, count));
+		const from = this.#building?.steps ?? this.#position;
+		this.#animateJump = animate ?? next > from;
+		this.#goal = next;
+		this.#clearHold();
+		const building = this.#building;
+		if (building !== null && building.steps !== this.#buildTarget()) {
+			building.controller.abort();
+		}
+		this.#wake?.();
+		void this.#drive();
+	}
+
+	/** Where a fresh Session for the step asked for stands: at its end, or before it to play it. */
+	#buildTarget(): number {
+		const goal = this.#goal;
+		return this.#animateJump && !this.#options.reducedMotion && goal > 0 ? goal - 1 : goal;
+	}
+
+	async #drive(): Promise<void> {
+		if (this.#driving) return;
+		this.#driving = true;
+		try {
+			for (;;) {
+				if (this.#disposed || this.#broken) return;
+				const episode = this.#episode;
+				const goal = this.#goal;
+				if (episode === null || this.#abandoned) {
+					await this.#build(this.#buildTarget());
+					continue;
+				}
+				if (goal === this.#position) {
+					if (this.#phase !== 'settled') await this.#settle(episode);
+					if (this.#goal === goal && this.#episode === episode && !this.#abandoned) return;
+					continue;
+				}
+				if (goal === this.#position + 1 && !this.#options.reducedMotion) {
+					await this.#playStep(episode, this.#position);
+					continue;
+				}
+				this.#abandoned = true;
+			}
+		} finally {
+			this.#driving = false;
+		}
+	}
+
+	/** Opens a fresh Session that stands after `steps` steps, and shows it. */
+	async #build(steps: number): Promise<void> {
+		const controller = new AbortController();
+		this.#building = { controller, steps };
 		this.#openings += 1;
 		const id = this.#openings;
-		this.#stopTour();
+		this.#episode?.runtime.clock.pause();
+		this.#phase = 'loading';
+		this.#stopFollowing();
+		this.#hideCursor();
+		this.#setNote(null);
+		this.#emit();
 		let parts: DemoEpisodeParts;
 		try {
-			parts = await this.#options.openEpisode(chapter, mode === 'settled');
+			parts = await this.#options.openEpisode(steps, controller.signal);
 		} catch (error) {
-			this.#options.view.reportError(error);
+			if (this.#building?.controller === controller) this.#building = null;
+			if (!controller.signal.aborted && !this.#disposed) {
+				this.#options.view.reportError(error);
+				this.#broken = true;
+			}
 			return;
 		}
-		if (id !== this.#openings || this.#disposed) {
+		if (this.#building?.controller === controller) this.#building = null;
+		if (controller.signal.aborted || this.#disposed) {
 			disposeEpisode(parts);
 			return;
 		}
 		const previous = this.#episode;
 		if (previous !== null) this.#retired.push(previous);
-		const episode: DemoEpisode = { ...parts, id };
-		this.#episode = episode;
-		this.#chapter = chapter;
-		this.#mode = mode;
+		this.#episode = { ...parts, id };
+		this.#abandoned = false;
 		this.#fading = false;
+		this.#position = steps;
+		this.#restoreFiles = true;
 		this.#window = parts.runtime.story.view.window;
 		const mounted = new Promise<void>((resolve) => {
 			this.#mounted.set(id, resolve);
 		});
 		this.#emit();
 		await mounted;
-		if (id !== this.#openings || this.#disposed) return;
-		if (mode === 'settled') {
-			const { note } = parts.runtime.story.view;
-			if (note !== null) this.#setNote({ kind: 'note', ...note });
-		} else {
-			const abort = new AbortController();
-			this.#abort = abort;
-			this.#play(episode, chapter, abort.signal).catch((error: unknown) => {
-				if (!isAbort(error)) this.#options.view.reportError(error);
-			});
-			if (this.#wanted) parts.runtime.clock.play();
-		}
-		this.#emit();
 	}
 
-	async #play(episode: DemoEpisode, from: number, signal: AbortSignal): Promise<void> {
-		const { chapters } = episode.runtime.story;
-		const cues = createLiveDemoCues(episode.runtime, this.#handOf(episode), signal);
-		for (let index = from; index < chapters.length; index += 1) {
-			const chapter = chapters[index];
-			if (chapter === undefined) break;
-			this.#chapter = index;
-			this.#emit();
-			await chapter.play(cues);
-			this.#setNote(null);
-			this.#hidePointer();
-		}
-		if (signal.aborted) return;
-		this.#fading = true;
+	/** Plays step `index` for the visitor, until it ends or the page asks for another step. */
+	async #playStep(episode: DemoEpisode, index: number): Promise<void> {
+		const step = episode.runtime.story.steps[index];
+		if (step === undefined) return;
+		if (this.#restoreFiles) await this.#restore(episode);
+		if (this.#episode !== episode || this.#goal !== index + 1 || this.#disposed) return;
+		const { clock } = episode.runtime;
+		const controller = new AbortController();
+		this.#live = controller;
+		this.#phase = 'playing';
+		this.#stopFollowing();
 		this.#emit();
-		await new Promise<void>((resolve) => {
-			this.#options.view.setTimeout(resolve, FADE_MILLISECONDS);
-		});
-		if (signal.aborted) return;
-		await this.#open(0, 'live');
+		if (!this.#frozen) clock.play();
+		let finished = false;
+		let failure: unknown = null;
+		const ended = step
+			.play(createLiveDemoCues(episode.runtime, this.#handOf(episode), controller.signal))
+			.then(
+				() => {
+					finished = true;
+				},
+				(error: unknown) => {
+					finished = true;
+					failure = error;
+				},
+			);
+		while (!finished) {
+			const woken = new Promise<void>((resolve) => {
+				this.#wake = resolve;
+			});
+			await Promise.race([ended, woken]);
+			this.#wake = null;
+			if (finished) break;
+			if (this.#goal === index + 1 && !this.#disposed) continue;
+			// Asked for another step: this one stops where it is, and a fresh Session takes over.
+			controller.abort();
+			await ended;
+			this.#abandoned = true;
+		}
+		if (this.#live === controller) this.#live = null;
+		clock.pause();
+		clock.rate = 1;
+		this.#stopDrift();
+		if (this.#abandoned || this.#disposed) return;
+		if (failure !== null && !isAbort(failure)) this.#options.view.reportError(failure);
+		this.#position = index + 1;
+	}
+
+	/** Stands still at the end of the step shown, as the story's view records it. */
+	async #settle(episode: DemoEpisode): Promise<void> {
+		const { clock, story } = episode.runtime;
+		clock.pause();
+		clock.rate = 1;
+		this.#phase = 'settled';
+		this.#fading = false;
+		this.#window = story.view.window;
+		this.#emit();
+		if (this.#restoreFiles) await this.#restore(episode);
+		if (this.#episode !== episode || this.#goal !== this.#position || this.#disposed) return;
+		this.#restCursor(episode);
+		const { note } = story.view;
+		const shown = this.#note?.content;
+		if (note === null) this.#setNote(null);
+		else if (
+			shown?.kind !== 'note' ||
+			shown.message !== note.message ||
+			!sameTarget(shown.target, note.target)
+		) {
+			this.#setNote({ kind: 'note', ...note });
+		}
+		this.#emit();
+		this.#scheduleHold();
+	}
+
+	/** Shows a fresh Workbench's File Bar as the story's view records it, once it has laid out. */
+	async #restore(episode: DemoEpisode): Promise<void> {
+		this.#restoreFiles = false;
+		const { view } = this.#options;
+		const stale = (): boolean => this.#episode !== episode || this.#disposed;
+		for (let frame = 0; frame < 2; frame += 1) {
+			await new Promise<void>((resolve) => {
+				view.requestAnimationFrame(() => resolve());
+			});
+		}
+		if (stale()) return;
+		await restoreDemoFiles(this.#scope(episode), episode.runtime.story.view.files, view, stale);
+	}
+
+	/** Lets the tour, playing by itself, move on after a while: to the next step, or over again. */
+	#scheduleHold(): void {
+		this.#clearHold();
+		const episode = this.#episode;
+		if (!this.#autoplay || this.#frozen || episode === null || this.#phase !== 'settled') return;
+		const { view } = this.#options;
+		const last = this.#position >= episode.runtime.story.steps.length;
+		this.#hold = view.setTimeout(
+			() => {
+				this.#hold = null;
+				if (!last) {
+					this.#setGoal(this.#position + 1);
+					return;
+				}
+				this.#fading = true;
+				this.#emit();
+				this.#hold = view.setTimeout(() => {
+					this.#hold = null;
+					this.#abandoned = true;
+					this.#setGoal(1, true);
+				}, FADE_MILLISECONDS);
+			},
+			last ? HOLD_LAST_MILLISECONDS : HOLD_MILLISECONDS,
+		);
+	}
+
+	#clearHold(): void {
+		if (this.#hold !== null) this.#options.view.clearTimeout(this.#hold);
+		this.#hold = null;
+	}
+
+	#unfreeze(): void {
+		this.#frozen = false;
+		if (this.#phase === 'playing') this.#episode?.runtime.clock.play();
+		else if (this.#phase === 'settled') this.#scheduleHold();
 	}
 
 	#handOf(episode: DemoEpisode): DemoTourHand {
 		return {
+			cursor: () => this.#cursorAt,
 			fade: (fading) => this.#setFading(fading),
 			hideNote: () => this.#setNote(null),
-			movePointer: (point) => this.#movePointer(point),
-			pointer: () => this.#pointerAt,
-			pressPointer: () => this.#pressPointer(),
+			moveCursor: (point, resting) => this.#moveCursor(point, resting),
+			pressCursor: () => this.#pressCursor(),
 			reportMissing: (target) => this.#reportMissing(target),
 			scope: () => this.#scope(episode),
 			setWindow: (mode) => this.#setWindow(mode),
@@ -330,26 +547,20 @@ export class DemoTour {
 		};
 	}
 
-	#stopTour(): void {
-		this.#abort?.abort();
-		this.#abort = null;
-		this.#setNote(null);
-		this.#hidePointer();
-	}
-
 	readonly #onMessage = (event: MessageEvent): void => {
-		const { reducedMotion, view } = this.#options;
-		if (event.source !== view.parent) return;
+		if (event.source !== this.#options.view.parent) return;
 		const parsed = ParentCommandSchema.safeParse(event.data);
 		if (!parsed.success) return;
-		const clock = this.#episode?.runtime.clock;
-		if (parsed.data.command === 'play') {
-			if (reducedMotion) return;
-			this.#wanted = true;
-			if (this.#mode === 'live') clock?.play();
-		} else {
-			this.#wanted = false;
-			clock?.pause();
+		const message = parsed.data;
+		if (message.command === 'step') {
+			this.#setGoal(message.step);
+			return;
+		}
+		if (message.command === 'play') this.#unfreeze();
+		else {
+			this.#frozen = true;
+			this.#episode?.runtime.clock.pause();
+			this.#clearHold();
 		}
 		this.#emit();
 	};
@@ -357,6 +568,7 @@ export class DemoTour {
 	#setWindow(mode: DemoWindowMode): void {
 		if (this.#window === mode) return;
 		this.#window = mode;
+		if (mode !== 'desktop') this.#hideCursor();
 		this.#emit();
 	}
 
@@ -373,37 +585,108 @@ export class DemoTour {
 		for (const listener of new Set(this.#listeners)) listener();
 	}
 
-	#movePointer(point: DemoPoint): void {
-		this.#pointerAt = point;
-		const pointer = this.#pointer;
-		if (pointer === null) return;
-		pointer.style.setProperty('--ob-comp-demo-pointer-inline-start', `${Math.round(point.x)}px`);
-		pointer.style.setProperty('--ob-comp-demo-pointer-block-start', `${Math.round(point.y)}px`);
-		pointer.toggleAttribute('data-shown', true);
+	#cursorPart(name: 'body' | 'drift' | 'ripple'): HTMLElement | null {
+		const part = this.#cursor?.querySelector(`[data-demo-cursor-${name}]`);
+		return part instanceof HTMLElement ? part : null;
 	}
 
-	#hidePointer(): void {
-		this.#pointerAt = null;
-		this.#pointer?.toggleAttribute('data-shown', false);
+	/** Puts the cursor's point at `point`, kept inside the window; resting, it drifts gently there. */
+	#moveCursor(point: DemoPoint, resting: boolean): void {
+		const cursor = this.#cursor?.querySelector('[data-demo-cursor]');
+		const stage = this.#stage?.getBoundingClientRect();
+		if (!(cursor instanceof HTMLElement) || stage === undefined) return;
+		const at = {
+			x: Math.min(Math.max(point.x, CURSOR_EDGE), stage.width - CURSOR_EDGE),
+			y: Math.min(Math.max(point.y, CURSOR_EDGE), stage.height - CURSOR_EDGE),
+		};
+		this.#cursorAt = at;
+		cursor.style.setProperty('--ob-comp-demo-cursor-inline-start', `${at.x.toFixed(1)}px`);
+		cursor.style.setProperty('--ob-comp-demo-cursor-block-start', `${at.y.toFixed(1)}px`);
+		cursor.toggleAttribute('data-shown', true);
+		if (resting) this.#startDrift();
+		else this.#stopDrift();
 	}
 
-	#pressPointer(): void {
-		const ring = this.#pointer?.querySelector('[data-demo-pointer-ring]');
-		ring?.animate(
-			[
-				{ opacity: 0.9, scale: '0.3' },
-				{ opacity: 0, scale: '1.5' },
-			],
-			{ duration: 550, easing: 'ease-out' },
+	#hideCursor(): void {
+		this.#stopDrift();
+		this.#cursorAt = null;
+		this.#cursor?.querySelector('[data-demo-cursor]')?.toggleAttribute('data-shown', false);
+	}
+
+	/** Presses the cursor down and up where it stands, and sends a ripple out from there. */
+	#pressCursor(): void {
+		const at = this.#cursorAt;
+		if (at === null || this.#options.reducedMotion) return;
+		this.#cursorPart('body')?.animate(
+			[{ scale: '1' }, { offset: 0.4, scale: '0.84' }, { scale: '1' }],
+			{ duration: PRESS_MILLISECONDS, easing: 'ease-out' },
 		);
+		const ripple = this.#cursorPart('ripple');
+		if (ripple === null) return;
+		ripple.style.setProperty('--ob-comp-demo-cursor-ripple-inline-start', `${at.x.toFixed(1)}px`);
+		ripple.style.setProperty('--ob-comp-demo-cursor-ripple-block-start', `${at.y.toFixed(1)}px`);
+		ripple.animate(
+			[
+				{ opacity: 0.45, scale: '0.3' },
+				{ opacity: 0, scale: '1.4' },
+			],
+			{ duration: RIPPLE_MILLISECONDS, easing: 'ease-out' },
+		);
+	}
+
+	#startDrift(): void {
+		if (this.#drift !== null || this.#options.reducedMotion) return;
+		this.#drift =
+			this.#cursorPart('drift')?.animate(
+				[
+					{ translate: '0 0' },
+					{ translate: '2px -3px' },
+					{ translate: '-1.5px -1px' },
+					{ translate: '1px 2px' },
+					{ translate: '0 0' },
+				],
+				{ duration: DRIFT_MILLISECONDS, easing: 'ease-in-out', iterations: Infinity },
+			) ?? null;
+	}
+
+	#stopDrift(): void {
+		this.#drift?.cancel();
+		this.#drift = null;
+	}
+
+	/** Rests the cursor, still, on what it last went to, following it as the window lays out. */
+	#restCursor(episode: DemoEpisode): void {
+		this.#stopFollowing();
+		this.#stopDrift();
+		const target = episode.runtime.story.view.cursor;
+		if (target === null || this.#window !== 'desktop') {
+			this.#hideCursor();
+			return;
+		}
+		const rest = (): void => {
+			const element = demoTargetElement(this.#scope(episode), target);
+			const stage = this.#stage?.getBoundingClientRect();
+			if (element === null || stage === undefined) return;
+			const rect = element.getBoundingClientRect();
+			this.#moveCursor(
+				{
+					x: rect.left + rect.width / 2 - stage.left,
+					y: rect.top + rect.height / 2 - stage.top,
+				},
+				false,
+			);
+		};
+		rest();
+		this.#cursorTimer = this.#options.view.setInterval(rest, CURSOR_FOLLOW_MILLISECONDS);
+	}
+
+	#stopFollowing(): void {
+		if (this.#cursorTimer !== null) this.#options.view.clearInterval(this.#cursorTimer);
+		this.#cursorTimer = null;
 	}
 
 	#dark(): boolean {
 		return this.#options.view.document.documentElement.dataset['theme'] === 'dark';
-	}
-
-	#playing(): boolean {
-		return this.#mode === 'live' && this.#episode?.runtime.clock.playing === true;
 	}
 
 	#syncTitle(): void {
@@ -419,12 +702,20 @@ export class DemoTour {
 		this.#post();
 	}
 
+	/** The chapter of the step playing, or of the step whose end the window shows. */
+	#chapter(): number {
+		const steps = this.#episode?.runtime.story.steps ?? [];
+		const step = this.#phase === 'playing' ? steps[this.#position] : steps[this.#position - 1];
+		return step?.chapter ?? 0;
+	}
+
 	#nextStage(current: DemoStageState | null): DemoStageState {
 		const root = this.#options.view.document.documentElement;
 		const next: DemoStageState = {
 			colorTheme: root.getAttribute('data-color-theme'),
 			episode: this.#episode,
 			fading: this.#fading,
+			still: this.#phase !== 'playing' || this.#frozen,
 			theme: root.getAttribute('data-theme'),
 			window: this.#window,
 		};
@@ -432,6 +723,7 @@ export class DemoTour {
 			current.colorTheme === next.colorTheme &&
 			current.episode === next.episode &&
 			current.fading === next.fading &&
+			current.still === next.still &&
 			current.theme === next.theme &&
 			current.window === next.window
 			? current
@@ -439,17 +731,15 @@ export class DemoTour {
 	}
 
 	#nextRail(current: DemoRailState | null): DemoRailState {
-		const chapters = this.#episode?.runtime.story.chapters.map((chapter) => chapter.name) ?? [];
 		const next: DemoRailState = {
-			chapter: this.#chapter,
-			chapters,
+			chapter: this.#chapter(),
+			chapters: this.#episode?.runtime.story.chapters ?? [],
 			dark: this.#dark(),
-			playing: this.#playing(),
+			playing: this.#autoplay && !this.#frozen,
 		};
 		return current !== null &&
 			current.chapter === next.chapter &&
-			current.chapters.length === next.chapters.length &&
-			current.chapters.every((name, index) => name === next.chapters[index]) &&
+			current.chapters === next.chapters &&
 			current.dark === next.dark &&
 			current.playing === next.playing
 			? current
@@ -464,13 +754,18 @@ export class DemoTour {
 		for (const listener of new Set(this.#listeners)) listener();
 	}
 
-	/** Tells a framing page how the tour stands. */
+	/** Tells a framing page how the tour stands: the step it shows or plays, of how many. */
 	#post(): void {
 		const { embedded, view } = this.#options;
 		if (!embedded) return;
+		let step = this.#position;
+		if (this.#phase === 'loading') step = this.#goal;
+		else if (this.#phase === 'playing') step = this.#position + 1;
 		const message = {
-			chapter: this.#chapter + 1,
-			state: this.#playing() ? 'playing' : 'paused',
+			chapter: this.#chapter() + 1,
+			state: this.#frozen ? 'paused' : this.#phase,
+			step,
+			steps: this.#episode?.runtime.story.steps.length ?? null,
 			title: this.#title,
 			type: MESSAGE_TYPE,
 		};

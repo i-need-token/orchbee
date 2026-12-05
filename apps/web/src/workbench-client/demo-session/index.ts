@@ -1,5 +1,10 @@
 export { createDemoWorkbenchRuntime } from './runtime';
 export type { DemoWorkbenchRuntime } from './runtime';
-export { DEMO_CUE_MILLISECONDS, demoShowMilliseconds, demoTypingMilliseconds } from './scenes';
+export {
+	DEMO_CUE_MILLISECONDS,
+	DEMO_UNTIL_POLL_MILLISECONDS,
+	demoShowMilliseconds,
+	demoTypingMilliseconds,
+} from './scenes';
 export type { DemoCues, DemoTarget, DemoViewEffect, DemoWindowMode } from './scenes';
 export type { DemoSession } from './session';

@@ -10,6 +10,8 @@ export type {
 	DemoAgentStartOutcome,
 	DemoAgentStartRequest,
 	DemoRepository,
+	DemoShellCommand,
 	DemoShellEnvironment,
+	DemoShellIo,
 	DemoShellPlace,
 } from './shell';

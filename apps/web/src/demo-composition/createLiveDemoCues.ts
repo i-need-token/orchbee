@@ -1,5 +1,6 @@
 import {
 	DEMO_CUE_MILLISECONDS,
+	DEMO_UNTIL_POLL_MILLISECONDS,
 	demoShowMilliseconds,
 	demoTypingMilliseconds,
 	type DemoCues,
@@ -26,36 +27,44 @@ export type DemoNoteContent =
 
 /** The tour's hand on the page, which the stage lends the cues. */
 export interface DemoTourHand {
+	/** Where the cursor stands, or null while it is hidden. */
+	cursor(): DemoPoint | null;
 	/** Fades the window out, or back in. */
 	fade(fading: boolean): void;
 	hideNote(): void;
-	/** Moves the drawn pointer to `point` and shows it. */
-	movePointer(point: DemoPoint): void;
-	/** Where the drawn pointer is, or null while it is hidden. */
-	pointer(): DemoPoint | null;
-	/** Plays the pointer's click. */
-	pressPointer(): void;
+	/** Moves the cursor to `point` and shows it there; once `resting`, it idles there gently. */
+	moveCursor(point: DemoPoint, resting: boolean): void;
+	/** Presses the cursor where it stands, leaving a ripple there. */
+	pressCursor(): void;
 	/** Says that the window did not show what a cue points at. */
 	reportMissing(target: DemoTarget): void;
 	scope(): DemoTargetScope;
 	setWindow(mode: DemoWindowMode): void;
 	showNote(note: DemoNoteContent): void;
-	/** The stage's place on the page, which the pointer's coordinates start from. */
+	/** The stage's place on the page, which the cursor's coordinates start from. */
 	stageRect(): DOMRect | null;
 	window(): DemoWindowMode;
 }
 
-/** The step between two of the pointer's positions as it travels. */
-const POINTER_STEP_MILLISECONDS = 16;
-/** Of a click's time, what the press and what follows take after the pointer arrives. */
-const PRESS_MILLISECONDS = 300;
+/** The step between two of the cursor's positions as it travels. */
+const CURSOR_STEP_MILLISECONDS = 16;
+/** Of a click's time, the cursor's travel; its press and what the click opens take the rest. */
+const CLICK_TRAVEL_MILLISECONDS = 800;
 /** After a click, how long the tour gives the window to show what the click opened. */
 const SETTLE_MILLISECONDS = 120;
-const UNTIL_POLL_MILLISECONDS = 120;
 /** Of a change to another app, the window's fade out before the other shows. */
 const WINDOW_FADE_MILLISECONDS = 450;
-/** Where the pointer enters from, as a share of the stage, the first time a chapter moves it. */
-const POINTER_ENTRY = { x: 0.62, y: 0.92 } as const;
+/** Where the cursor enters from, as a share of the stage, the first time a step moves it. */
+const CURSOR_ENTRY = { x: 0.62, y: 0.92 } as const;
+/**
+ * The cursor's travel settles like a spring: damped, it passes its target by about 2% and comes
+ * back to it as the travel ends.
+ */
+const SPRING_DAMPING = 0.78;
+const SPRING_FREQUENCY = 5.3 / SPRING_DAMPING;
+/** How far its path bows from a straight line, as a share of the way, and at most. */
+const PATH_BOW = 0.18;
+const PATH_BOW_LIMIT = 120;
 const KEY_LABELS: Partial<Readonly<Record<DemoKey, string>>> = {
 	down: '↓',
 	enter: '⏎',
@@ -68,23 +77,50 @@ function abortError(): DOMException {
 	return new DOMException('The tour stopped.', 'AbortError');
 }
 
-/** Eases a travel's share of time into its share of the way: quick to start, gentle to land. */
-function ease(share: number): number {
-	return 1 - (1 - share) ** 3;
+function springAt(share: number): number {
+	const decay = SPRING_DAMPING * SPRING_FREQUENCY;
+	const damped = SPRING_FREQUENCY * Math.sqrt(1 - SPRING_DAMPING ** 2);
+	const exponent = Math.exp(-decay * share);
+	return 1 - exponent * (Math.cos(damped * share) + (decay / damped) * Math.sin(damped * share));
+}
+
+/** The share of the way a spring has come in a share of its time, landing exactly as time ends. */
+function spring(share: number): number {
+	return share >= 1 ? 1 : springAt(share) / springAt(1);
+}
+
+/** A point along a path from `from` to `to` that bows a little upward, as a hand's travel does. */
+function pathPoint(from: DemoPoint, to: DemoPoint, progress: number): DemoPoint {
+	const dx = to.x - from.x;
+	const dy = to.y - from.y;
+	const distance = Math.hypot(dx, dy);
+	if (distance === 0) return to;
+	const upward = dx / distance > 0 ? -1 : 1;
+	const bow = Math.min(distance * PATH_BOW, PATH_BOW_LIMIT);
+	const control = {
+		x: (from.x + to.x) / 2 + upward * (-dy / distance) * bow,
+		y: (from.y + to.y) / 2 + upward * (dx / distance) * bow,
+	};
+	const rest = 1 - progress;
+	return {
+		x: rest * rest * from.x + 2 * rest * progress * control.x + progress * progress * to.x,
+		y: rest * rest * from.y + 2 * rest * progress * control.y + progress * progress * to.y,
+	};
 }
 
 /**
- * The cues of a chapter the tour plays on the page: the drawn pointer travels to the real element
- * and clicks it, notes appear beside what they name, and keys and text reach the terminals as a
- * person's would. Each cue takes the time an instant cue takes, so a chapter ends where a jump would
- * leave it. Every cue rejects once `signal` aborts, which is how the tour stops.
+ * The cues of a step the tour plays on the page: the tour's cursor travels to the real element and
+ * clicks it, notes appear beside what they name, and keys and text reach the terminals as a
+ * person's would. Each cue takes the Session's time an instant cue takes, so a step ends where a
+ * jump would leave it. Every cue rejects once `signal` aborts, which is how the tour abandons a
+ * step.
  */
 export function createLiveDemoCues(
 	runtime: DemoWorkbenchRuntime,
 	hand: DemoTourHand,
 	signal: AbortSignal,
 ): DemoCues {
-	const { session, story } = runtime;
+	const { clock, session, story } = runtime;
 	const { timeline } = session;
 
 	const wait = async (milliseconds: number): Promise<void> => {
@@ -100,6 +136,13 @@ export function createLiveDemoCues(
 		} finally {
 			stop();
 		}
+	};
+
+	/** Waits until the Session's time reaches `at`. */
+	const waitUntil = (at: number): Promise<void> => wait(Math.max(0, at - timeline.now()));
+
+	const until = async (test: () => boolean): Promise<void> => {
+		while (!test()) await wait(DEMO_UNTIL_POLL_MILLISECONDS);
 	};
 
 	const centerOf = (element: Element): DemoPoint | null => {
@@ -124,28 +167,23 @@ export function createLiveDemoCues(
 		if (!shownAtStart && !shows(target)) hand.reportMissing(target);
 	};
 
-	/** Moves the pointer onto `target` over `duration`, following the element should it move. */
+	/** Moves the cursor onto `target` over `duration`, following the element should it move. */
 	const travel = async (target: DemoTarget, duration: number): Promise<HTMLElement | null> => {
 		const started = timeline.now();
+		const end = started + duration;
 		const stage = hand.stageRect();
-		const from: DemoPoint = hand.pointer() ?? {
-			x: (stage?.width ?? 0) * POINTER_ENTRY.x,
-			y: (stage?.height ?? 0) * POINTER_ENTRY.y,
+		const from: DemoPoint = hand.cursor() ?? {
+			x: (stage?.width ?? 0) * CURSOR_ENTRY.x,
+			y: (stage?.height ?? 0) * CURSOR_ENTRY.y,
 		};
-		let element = demoTargetElement(hand.scope(), target);
+		let element: HTMLElement | null = null;
 		for (;;) {
 			const share = Math.min(1, (timeline.now() - started) / duration);
 			element = demoTargetElement(hand.scope(), target) ?? element;
 			const to = element === null ? null : centerOf(element);
-			if (to !== null) {
-				const step = ease(share);
-				hand.movePointer({
-					x: from.x + (to.x - from.x) * step,
-					y: from.y + (to.y - from.y) * step,
-				});
-			}
+			if (to !== null) hand.moveCursor(pathPoint(from, to, spring(share)), share >= 1);
 			if (share >= 1) return element;
-			await wait(Math.min(POINTER_STEP_MILLISECONDS, duration - (timeline.now() - started)));
+			await wait(Math.min(CURSOR_STEP_MILLISECONDS, end - timeline.now()));
 		}
 	};
 
@@ -153,6 +191,7 @@ export function createLiveDemoCues(
 	const reveal = (effect: DemoViewEffect): void => {
 		switch (effect.kind) {
 			case 'none':
+			case 'files':
 				return;
 			case 'window':
 				hand.setWindow(effect.mode);
@@ -160,38 +199,44 @@ export function createLiveDemoCues(
 			case 'workspace':
 				session.revealWorkspace(effect.workspaceId);
 				return;
-			case 'terminal':
-				session.reveal(effect.presentationId);
+			case 'tab':
+			case 'terminal': {
+				const shown = story.view.shownTerminal(session);
+				if (shown !== null) session.reveal(shown);
 				return;
+			}
 		}
 	};
 
 	/** Leaves the window as the click would have, should the click not have reached it. */
 	const ensure = (effect: DemoViewEffect): void => {
+		const { page } = hand.scope();
 		switch (effect.kind) {
 			case 'none':
+			case 'files':
 				return;
 			case 'window':
 				if (hand.window() !== effect.mode) hand.setWindow(effect.mode);
 				return;
 			case 'workspace': {
-				const item = hand
-					.scope()
-					.page.querySelector(`li[data-workspace-id="${CSS.escape(effect.workspaceId)}"]`);
-				if (item?.hasAttribute('data-current') !== true)
-					session.revealWorkspace(effect.workspaceId);
+				const item = page.querySelector(
+					`li[data-workspace-id="${CSS.escape(effect.workspaceId)}"]`,
+				);
+				if (item?.hasAttribute('data-current') !== true) reveal(effect);
+				return;
+			}
+			case 'tab': {
+				// A Tab is chosen as the pointer goes down on it, which a click alone does not do.
+				const tab = page.querySelector(`[role="tab"][data-tab-id="${CSS.escape(effect.tabId)}"]`);
+				if (tab?.hasAttribute('data-active') !== true) reveal(effect);
 				return;
 			}
 			case 'terminal': {
-				const surface = hand
-					.scope()
-					.page.querySelector(
-						`[data-terminal-presentation-id="${CSS.escape(effect.presentationId)}"]`,
-					);
+				const surface = page.querySelector(
+					`[data-terminal-presentation-id="${CSS.escape(effect.presentationId)}"]`,
+				);
 				const rect = surface?.getBoundingClientRect();
-				if (rect === undefined || rect.width === 0 || rect.height === 0) {
-					session.reveal(effect.presentationId);
-				}
+				if (rect === undefined || rect.width === 0 || rect.height === 0) reveal(effect);
 				return;
 			}
 		}
@@ -199,22 +244,40 @@ export function createLiveDemoCues(
 
 	return {
 		click: async (target, effect) => {
+			const started = timeline.now();
+			story.view.note = null;
 			hand.hideNote();
-			const element = await travel(target, DEMO_CUE_MILLISECONDS.click - PRESS_MILLISECONDS);
+			const element = await travel(target, CLICK_TRAVEL_MILLISECONDS);
 			if (element === null) hand.reportMissing(target);
-			hand.pressPointer();
+			hand.pressCursor();
 			element?.click();
 			story.view.apply(session, effect);
-			await wait(SETTLE_MILLISECONDS);
+			story.view.cursor = target;
+			await waitUntil(started + CLICK_TRAVEL_MILLISECONDS + SETTLE_MILLISECONDS);
 			ensure(effect);
-			await wait(PRESS_MILLISECONDS - SETTLE_MILLISECONDS);
+			await waitUntil(started + DEMO_CUE_MILLISECONDS.click);
+		},
+		lapse: async (test, rate) => {
+			try {
+				clock.rate = rate;
+				await until(test);
+			} finally {
+				clock.rate = 1;
+			}
 		},
 		note: async (message, target, duration) => {
 			story.view.note = { message, target };
 			hand.showNote({ kind: 'note', message, target });
 			await show(target, duration);
 		},
+		point: async (target) => {
+			const started = timeline.now();
+			await travel(target, DEMO_CUE_MILLISECONDS.point);
+			story.view.cursor = target;
+			await waitUntil(started + DEMO_CUE_MILLISECONDS.point);
+		},
 		press: async (presentationId, key) => {
+			story.view.note = null;
 			hand.hideNote();
 			const target: DemoTarget = { kind: 'panel', presentationId };
 			hand.showNote({ kind: 'key', label: KEY_LABELS[key] ?? key, target });
@@ -223,34 +286,35 @@ export function createLiveDemoCues(
 			hand.hideNote();
 		},
 		show: async (effect) => {
+			const started = timeline.now();
 			const duration = demoShowMilliseconds(effect);
-			story.view.apply(session, effect);
 			if (effect.kind !== 'window') {
+				story.view.apply(session, effect);
 				reveal(effect);
-				await wait(duration);
+				await waitUntil(started + duration);
 				return;
 			}
+			story.view.note = null;
 			hand.hideNote();
 			hand.fade(true);
-			await wait(WINDOW_FADE_MILLISECONDS);
-			reveal(effect);
+			await waitUntil(started + WINDOW_FADE_MILLISECONDS);
+			story.view.apply(session, effect);
+			hand.setWindow(effect.mode);
 			hand.fade(false);
-			await wait(duration - WINDOW_FADE_MILLISECONDS);
+			await waitUntil(started + duration);
 		},
 		type: async (presentationId, text) => {
-			hand.hideNote();
 			const started = timeline.now();
+			story.view.note = null;
+			hand.hideNote();
 			for (const character of text) {
 				session.input(presentationId, { kind: 'text', text: character });
 				await wait(DEMO_CUE_MILLISECONDS.typeCharacter);
 			}
-			const typed = timeline.now() - started;
-			await wait(Math.max(0, demoTypingMilliseconds(text) - typed));
+			await waitUntil(started + demoTypingMilliseconds(text));
 			session.input(presentationId, { key: 'enter', kind: 'key' });
 		},
-		until: async (test) => {
-			while (!test()) await wait(UNTIL_POLL_MILLISECONDS);
-		},
+		until,
 		wait,
 	};
 }

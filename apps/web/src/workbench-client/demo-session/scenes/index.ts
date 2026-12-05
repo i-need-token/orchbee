@@ -2,6 +2,7 @@ export { buildDemoStory } from './buildDemoStory';
 export type { DemoStory } from './buildDemoStory';
 export {
 	DEMO_CUE_MILLISECONDS,
+	DEMO_UNTIL_POLL_MILLISECONDS,
 	demoShowMilliseconds,
 	demoTypingMilliseconds,
 	instantDemoCues,

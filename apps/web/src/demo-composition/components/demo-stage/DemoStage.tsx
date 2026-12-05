@@ -4,9 +4,9 @@ import type { ApplicationLocaleSource } from '../../../application-locale';
 import { ApplicationLocaleProvider } from '../../../application-locale-provider';
 import { WorkbenchClientApplication } from '../../../workbench-client';
 import type { DemoTour } from '../../DemoTour';
+import { DemoCursor } from '../demo-cursor/DemoCursor';
 import { DemoFailure } from '../demo-failure/DemoFailure';
 import { DemoNote } from '../demo-note/DemoNote';
-import { DemoPointer } from '../demo-pointer/DemoPointer';
 import { DemoRail } from '../demo-rail/DemoRail';
 import { DemoTerminalWindow } from '../demo-terminal-window/DemoTerminalWindow';
 
@@ -20,7 +20,7 @@ export interface DemoStageProps {
 
 /**
  * The demo's page: a window that shows the real Workbench, or a terminal over the same Session,
- * the tour's pointer and notes over it, and the tour's rail below. The window only plays: it is
+ * the tour's cursor and notes over it, and the tour's rail below. The window only plays: it is
  * inert, so no pointer, key or focus reaches it. The page keeps its light look; the window takes
  * the theme the Workbench's settings choose.
  */
@@ -52,6 +52,7 @@ export function DemoStage({ applicationLocaleSource, onReload, tour }: DemoStage
 						className={styles['window']}
 						data-color-theme={stage.colorTheme ?? undefined}
 						data-fading={stage.fading || undefined}
+						data-still={stage.still || undefined}
 						data-theme={stage.theme ?? 'light'}
 						data-window={stage.window}
 						inert
@@ -69,7 +70,7 @@ export function DemoStage({ applicationLocaleSource, onReload, tour }: DemoStage
 						)}
 					</div>
 					<DemoNote tour={tour} />
-					<DemoPointer tour={tour} />
+					<DemoCursor tour={tour} />
 				</div>
 				<DemoRail tour={tour} />
 			</div>

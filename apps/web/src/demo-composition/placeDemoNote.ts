@@ -10,6 +10,7 @@ const PANEL_HEADER = 40;
 
 /** Beside a row a note reads alongside it; over a large area it sits inside, clear of the prompt. */
 const SIDES: Readonly<Record<DemoTarget['kind'] | 'key', readonly DemoNoteSide[]>> = {
+	'child-item': ['above', 'left'],
 	'child-strip': ['above', 'inside-top'],
 	diff: ['inside-bottom'],
 	'file-bar-content': ['left', 'inside-top'],
@@ -22,6 +23,7 @@ const SIDES: Readonly<Record<DemoTarget['kind'] | 'key', readonly DemoNoteSide[]
 	'scm-file': ['left', 'below'],
 	'sidebar-agent': ['right', 'below'],
 	'sidebar-workspace': ['right', 'below'],
+	tab: ['below', 'right'],
 	window: ['inside-bottom'],
 };
 

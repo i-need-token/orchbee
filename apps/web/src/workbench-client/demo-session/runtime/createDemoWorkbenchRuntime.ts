@@ -38,8 +38,6 @@ import {
 
 export interface DemoWorkbenchRuntimeOptions {
 	readonly applicationLocaleSource: ApplicationLocaleSource;
-	/** The chapter the Session stands at the start of; the chapters before it play ahead unseen. */
-	readonly chapter: number;
 	readonly ctrlCCopiesSelection: boolean;
 	readonly documentElement: Pick<HTMLElement, 'dir' | 'lang'>;
 	/** The home folder of the simulated machine, which paths show as `~`. */
@@ -49,10 +47,12 @@ export interface DemoWorkbenchRuntimeOptions {
 	readonly keepUnshownScreens: boolean;
 	readonly platformEffects: ProjectedTerminalPlatformEffects;
 	readonly preferredLocales: readonly string[];
-	/** Whether `chapter` itself plays ahead too, leaving the Session as it ends. */
-	readonly settled: boolean;
 	readonly shortcutBindingSource: ProjectedTerminalShortcutBindingSource;
 	readonly shortcutPlatform: WorkbenchShortcutPlatform;
+	/** Abandons the build, which then fails with the signal's reason. */
+	readonly signal: AbortSignal | null;
+	/** How many of the story's steps the Session stands after: they play ahead unseen. */
+	readonly steps: number;
 	readonly terminalColorsSource: ServerTerminalColorsSource;
 	readonly terminalPresentationConfigurationSource: TerminalPresentationConfigurationSource;
 	/** What times terminal frames; null times them with a timeout. */
@@ -78,10 +78,10 @@ export interface DemoWorkbenchRuntime {
 }
 
 /**
- * Builds the story's Session in memory, plays the chapters before `chapter` ahead with no time to
- * see them, and gives the Workbench the same ports a Server's Session gives it, so the real
- * Workbench and terminal surfaces run with no Server behind them. Its clock stands still until the
- * tour plays it.
+ * Builds the story's Session in memory, plays its first `steps` steps ahead with no time to see
+ * them, and gives the Workbench the same ports a Server's Session gives it, so the real Workbench
+ * and terminal surfaces run with no Server behind them. Its clock stands still until the tour plays
+ * it.
  */
 export async function createDemoWorkbenchRuntime(
 	options: DemoWorkbenchRuntimeOptions,
@@ -94,20 +94,24 @@ export async function createDemoWorkbenchRuntime(
 		locale: options.applicationLocaleSource,
 		view: options.view,
 	});
+	const { signal } = options;
+	// Abandoning the build stops the clock, which ends the skip under way.
+	const stop = (): void => clock.dispose();
+	signal?.addEventListener('abort', stop, { once: true });
 	let story: DemoStory;
 	try {
+		signal?.throwIfAborted();
 		story = buildDemoStory(session, options.homeDirectory);
-		const played = story.chapters.slice(0, options.chapter + (options.settled ? 1 : 0));
 		const cues = instantDemoCues(session, session.timeline, story.view);
-		await clock.skip(
-			(async () => {
-				for (const chapter of played) await chapter.play(cues);
-			})(),
-		);
+		for (const step of story.steps.slice(0, options.steps)) await clock.skip(step.play(cues));
+		signal?.throwIfAborted();
 	} catch (error) {
 		session.dispose();
 		clock.dispose();
+		signal?.throwIfAborted();
 		throw error;
+	} finally {
+		signal?.removeEventListener('abort', stop);
 	}
 	const { view } = story;
 	const projectWorkspaceRuntime = session.start((publication) => viewDemoScene(publication, view));

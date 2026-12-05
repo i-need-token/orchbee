@@ -21,13 +21,15 @@ import type {
 } from '../../terminal';
 import { DEMO_SHELL_COMMANDS } from './shell-commands';
 import type { DemoShellEnvironment, DemoShellOutput, DemoShellPlace } from './shell-environment';
-import type { DemoShellIo } from './shell-io';
+import type { DemoShellCommand, DemoShellIo } from './shell-io';
 import { splitShellWords } from './splitShellWords';
 
 /** Rows kept above the screen; older output scrolls off for good. */
 const MAXIMUM_OUTPUT_ROWS = 500;
 
 export interface DemoShellOptions {
+	/** Commands the scene adds to the shell's own, such as its project's build tools. */
+	readonly commands: ReadonlyMap<string, DemoShellCommand>;
 	readonly environment: DemoShellEnvironment;
 	/** Whether the shell first says it is a demo and how to see its commands. */
 	readonly greet: boolean;
@@ -190,7 +192,7 @@ export class DemoShell implements DemoProgram {
 	#execute(line: string): void {
 		const [name, ...args] = splitShellWords(line);
 		if (name === undefined) return;
-		const command = DEMO_SHELL_COMMANDS.get(name);
+		const command = DEMO_SHELL_COMMANDS.get(name) ?? this.#options.commands.get(name);
 		if (command === undefined) {
 			this.#print([span(`zsh: command not found: ${name}`)]);
 			this.#failed = true;
