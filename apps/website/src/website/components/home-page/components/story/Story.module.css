@@ -1,0 +1,224 @@
+/* The stage is the column's width and as tall as 16:10 allows, at most what the screen leaves above
+   the 100 px band under it and between 16 px margins. The demo's 1280×800 frame scales to fit in its
+   middle, so the window inside it keeps its own layout at any size. */
+.story {
+	composes: homeColumn from '../../../page-shell/PageShell.module.css';
+}
+/* With script the stage stays in the middle of the screen while the steps' stretches pass under it. */
+:global(html[data-js]) .pin {
+	position: sticky;
+	top: max(
+		var(--ob-ref-length-website-16),
+		calc(
+			(var(--ob-ref-length-website-small-viewport-height) - 62.5cqw -
+					var(--ob-ref-length-website-100)) /
+				2
+		)
+	);
+}
+.stage {
+	position: relative;
+	width: 100%;
+	aspect-ratio: 16 / 10;
+	max-height: calc(
+		var(--ob-ref-length-website-small-viewport-height) - var(--ob-ref-length-website-100) - 2 *
+			var(--ob-ref-length-website-16)
+	);
+	overflow: hidden;
+	border-radius: var(--ob-ref-length-website-stage-radius);
+	background: var(--ob-sys-color-website-stage);
+	box-shadow: var(--ob-sys-shadow-website-stage);
+	container-type: size;
+}
+/* The frame and the window standing in for it share the frame's own size, scaled into the stage. */
+.placeholder,
+.stage iframe {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: var(--ob-ref-length-website-1280);
+	height: var(--ob-ref-length-website-800);
+	transform: translate(-50%, -50%)
+		scale(
+			min(
+				tan(atan2(100cqw, var(--ob-ref-length-website-1280))),
+				tan(atan2(100cqh, var(--ob-ref-length-website-800)))
+			)
+		);
+	transition: opacity var(--ob-sys-motion-duration-website-450)
+		var(--ob-sys-motion-easing-website-ease);
+}
+/* A quiet window where the demo's stands, as far inside the frame as the demo keeps its own. */
+.placeholder::before {
+	content: '';
+	position: absolute;
+	inset: calc(var(--ob-ref-size-control-lg) * 1.25);
+	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line);
+	border-radius: var(--ob-ref-radius-xl);
+	background: var(--ob-sys-color-website-bg);
+}
+/* The frame takes no pointer, so the wheel and touch scroll the page over it. */
+.stage iframe {
+	border: none;
+	opacity: 0;
+	pointer-events: none;
+	color-scheme: light;
+}
+.stage[data-ready] iframe {
+	opacity: var(--ob-ref-opacity-website-100);
+}
+.stage[data-ready] .placeholder {
+	opacity: 0;
+}
+.below {
+	composes: homeInset from '../../../page-shell/PageShell.module.css';
+	display: grid;
+	align-content: start;
+	row-gap: var(--ob-ref-length-website-10);
+	height: var(--ob-ref-length-website-100);
+	padding-top: var(--ob-ref-length-website-14);
+}
+/* The caption keeps room for one line, two on a phone, so the dots under it never move. */
+.caption {
+	display: grid;
+	min-height: 1lh;
+	color: var(--ob-sys-color-website-fg);
+	font: var(--ob-sys-typography-website-story-caption);
+	letter-spacing: var(--ob-sys-typography-website-story-caption-tracking);
+}
+.now,
+.was {
+	grid-area: 1 / 1;
+}
+.was {
+	opacity: 0;
+}
+/* A new caption fades in over the last one fading out; the turn restarts both fades. */
+@keyframes in-a {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes in-b {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes out-a {
+	from {
+		opacity: var(--ob-ref-opacity-website-100);
+	}
+}
+@keyframes out-b {
+	from {
+		opacity: var(--ob-ref-opacity-website-100);
+	}
+}
+:global(html[data-motion]) .caption[data-turn='a'] .now {
+	animation: in-a var(--ob-sys-motion-duration-website-300) var(--ob-sys-motion-easing-website-ease);
+}
+:global(html[data-motion]) .caption[data-turn='b'] .now {
+	animation: in-b var(--ob-sys-motion-duration-website-300) var(--ob-sys-motion-easing-website-ease);
+}
+:global(html[data-motion]) .caption[data-turn='a'] .was {
+	animation: out-a var(--ob-sys-motion-duration-website-300)
+		var(--ob-sys-motion-easing-website-ease);
+}
+:global(html[data-motion]) .caption[data-turn='b'] .was {
+	animation: out-b var(--ob-sys-motion-duration-website-300)
+		var(--ob-sys-motion-easing-website-ease);
+}
+.controls {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ob-ref-length-website-12);
+	height: var(--ob-ref-length-website-32);
+}
+.dots {
+	display: flex;
+	align-items: center;
+	margin-left: calc(-1 * var(--ob-ref-length-website-6));
+}
+/* A dot's target is taller and wider than the dot it draws. */
+.dot {
+	display: grid;
+	place-items: center;
+	width: var(--ob-ref-length-website-20);
+	height: var(--ob-ref-length-website-32);
+	cursor: pointer;
+}
+.dot::before {
+	content: '';
+	width: var(--ob-ref-length-website-7);
+	height: var(--ob-ref-length-website-7);
+	border-radius: var(--ob-ref-length-website-999);
+	background: var(--ob-sys-color-website-line-strong);
+	transition:
+		width var(--ob-sys-motion-duration-website-200) var(--ob-sys-motion-easing-website-ease),
+		background var(--ob-sys-motion-duration-website-200) var(--ob-sys-motion-easing-website-ease);
+}
+.dot:hover::before {
+	background: var(--ob-sys-color-website-fg3);
+}
+.dot[data-past]::before {
+	background: var(--ob-sys-color-website-fg3);
+}
+.dot[aria-current]::before {
+	width: var(--ob-ref-length-website-18);
+	background: var(--ob-sys-color-website-fg);
+}
+.dot[aria-current] {
+	width: var(--ob-ref-length-website-30);
+}
+.dark {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--ob-ref-length-website-32);
+	height: var(--ob-ref-length-website-32);
+	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line-strong);
+	border-radius: var(--ob-ref-length-website-999);
+	color: var(--ob-sys-color-website-fg);
+	cursor: pointer;
+	transition:
+		background var(--ob-sys-motion-duration-website-150) var(--ob-sys-motion-easing-website-ease),
+		color var(--ob-sys-motion-duration-website-150) var(--ob-sys-motion-easing-website-ease);
+}
+.dark:hover {
+	background: var(--ob-sys-color-website-hover-soft);
+}
+.dark[aria-pressed='true'] {
+	border-color: var(--ob-sys-color-website-fg);
+	background: var(--ob-sys-color-website-fg);
+	color: var(--ob-sys-color-website-on-button);
+}
+.dark[aria-pressed='true']:hover {
+	background: var(--ob-sys-color-website-button-hover);
+}
+/* Without script the captions read as a list under the stage. */
+.steps {
+	composes: homeInset from '../../../page-shell/PageShell.module.css';
+	display: grid;
+	gap: var(--ob-ref-length-website-8);
+	padding-block: var(--ob-ref-length-website-24);
+	color: var(--ob-sys-color-website-fg2);
+	font: var(--ob-sys-typography-website-story-caption);
+	letter-spacing: var(--ob-sys-typography-website-story-caption-tracking);
+	list-style: decimal inside;
+}
+/* With script each caption is one stretch of the scroll, which the stage stays over. */
+:global(html[data-js]) .steps {
+	display: block;
+	padding: 0;
+	visibility: hidden;
+}
+:global(html[data-js]) .step {
+	height: var(--ob-ref-length-website-story-stretch);
+	overflow: hidden;
+}
+@media (max-width: 48rem) {
+	.caption {
+		min-height: 2lh;
+	}
+}

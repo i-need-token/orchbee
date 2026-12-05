@@ -35,6 +35,13 @@ export function pageAtPath(path: string): { page: WebsitePage; locale: OrchbeeLo
 	return undefined;
 }
 
+/** A page's look: the home page is bright, every other page dark. Its root carries the value as data-theme. */
+export type PageTheme = 'dark' | 'light';
+
+export function pageTheme(page: RenderedPage): PageTheme {
+	return page === 'home' ? 'light' : 'dark';
+}
+
 export function otherLocale(locale: OrchbeeLocale): OrchbeeLocale {
 	return locale === 'zh-CN' ? 'en-US' : 'zh-CN';
 }

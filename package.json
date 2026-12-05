@@ -61,7 +61,7 @@
 		"audit:ghostty-panel": "node scripts/check-ghostty-panel-manifest.mjs && node scripts/generate-ghostty-nerd-font-constraints.mjs --check && node scripts/generate-ghostty-sprite-raster.mjs --check",
 		"generate:ghostty-panel-data": "node scripts/generate-ghostty-nerd-font-constraints.mjs && node scripts/generate-ghostty-sprite-raster.mjs",
 		"website": "pnpm --filter @orchbee/website dev",
-		"website:build": "pnpm --filter @orchbee/website... build",
+		"website:build": "pnpm web:demo:build && pnpm --filter @orchbee/website... build",
 		"website:preview": "pnpm --filter @orchbee/website preview",
 		"website:release": "node scripts/website-release.mjs"
 	},

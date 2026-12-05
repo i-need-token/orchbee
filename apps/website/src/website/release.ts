@@ -157,10 +157,9 @@ interface Platform {
 //    description for translators, and in both locales (en-US and zh-CN). The typecheck names a key that a locale
 //    lacks or the catalog does not know; then run `pnpm --filter @orchbee/i18n build`.
 // 5. The sentences that name platforms. They are copy, not generated: the install lead and start note
-//    (installLead* and installStartNote* in website-home), the home hero's line of facts and the platforms answer
-//    among the home questions (facts* and faqPlatformsAnswer* in website-home), and the desktop sections that
-//    describe macOS and Linux (DesktopBackground, DesktopHighlights, DesktopKeys). They read offeredPlatforms,
-//    offersMacos or offersLinux, so each names a platform only while it is published.
+//    (installLead* and installStartNote* in website-home), the home head's line of facts (facts* in website-home),
+//    and the desktop sections that describe macOS and Linux (DesktopBackground, DesktopHighlights, DesktopKeys).
+//    They read offeredPlatforms, offersMacos or offersLinux, so each names a platform only while it is published.
 // 6. The checks: `pnpm --filter @orchbee/website typecheck` and `pnpm --filter @orchbee/website test`. Then the
 //    call to action and the install section at 400 and 1440 pixels in both locales, with a visitor of each platform.
 // Nothing else needs a change: the call-to-action buttons, the download dialog's groups, the install tabs and rows,

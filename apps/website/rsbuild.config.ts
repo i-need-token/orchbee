@@ -1,6 +1,47 @@
-import { defineConfig } from '@rsbuild/core';
+import { createReadStream, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { defineConfig, type RequestHandler } from '@rsbuild/core';
 import { pluginReact } from '@rsbuild/plugin-react';
 import { pluginSourceBuild } from '@rsbuild/plugin-source-build';
+
+// The home page frames the website demo from /demo/. The build copies the demo's own build there
+// (scripts/generate-pages.mjs); development serves it from where `pnpm web:demo:build` writes it.
+const DEMO_BUILD = fileURLToPath(new URL('../web/dist-demo/', import.meta.url));
+const DEMO_TYPES: Readonly<Record<string, string>> = {
+	'.css': 'text/css; charset=utf-8',
+	'.html': 'text/html; charset=utf-8',
+	'.js': 'text/javascript; charset=utf-8',
+	'.png': 'image/png',
+	'.svg': 'image/svg+xml',
+	'.ttf': 'font/ttf',
+	'.txt': 'text/plain; charset=utf-8',
+	'.woff': 'font/woff',
+	'.woff2': 'font/woff2',
+};
+
+const serveDemoBuild: RequestHandler = (request, response, next) => {
+	const { pathname } = new URL(request.url ?? '/', 'http://127.0.0.1');
+	if (!pathname.startsWith('/demo/')) {
+		next();
+		return;
+	}
+	const file = path.join(
+		DEMO_BUILD,
+		decodeURIComponent(pathname.slice('/demo/'.length)) || 'index.html',
+	);
+	const found =
+		file.startsWith(DEMO_BUILD) && (statSync(file, { throwIfNoEntry: false })?.isFile() ?? false);
+	if (!found) {
+		response.statusCode = 404;
+		response.setHeader('Content-Type', 'text/plain; charset=utf-8');
+		response.end('No demo build here: run `pnpm web:demo:build`.\n');
+		return;
+	}
+	response.setHeader('Content-Type', DEMO_TYPES[path.extname(file)] ?? 'application/octet-stream');
+	createReadStream(file).pipe(response);
+};
 
 export default defineConfig(({ command }) => ({
 	...(command === 'dev'
@@ -52,6 +93,7 @@ export default defineConfig(({ command }) => ({
 				}
 			: {}),
 	},
+	dev: { setupMiddlewares: (middlewares) => middlewares.unshift(serveDemoBuild) },
 	server: {
 		host: '127.0.0.1',
 		port: 3100,

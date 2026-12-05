@@ -442,7 +442,7 @@ export function sessionFrame(state: SessionState, strings: SessionStrings): Sess
 }
 
 /** An Agent of the Session as the windows list it, with the binding keys of its values. */
-export interface SessionAgent {
+interface SessionAgent {
 	readonly id: AgentId;
 	readonly title: string;
 	readonly provider: string;
@@ -464,9 +464,7 @@ export interface SessionAgent {
 }
 
 /** The Agents of the Session in list order; Codex is shown once it has started. */
-export function sessionAgents(
-	frame: SessionFrame,
-): readonly [SessionAgent, SessionAgent, SessionAgent] {
+function sessionAgents(frame: SessionFrame): readonly [SessionAgent, SessionAgent, SessionAgent] {
 	const { states, texts, flags } = frame;
 	return [
 		{

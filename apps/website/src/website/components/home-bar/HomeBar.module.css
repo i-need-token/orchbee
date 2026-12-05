@@ -1,0 +1,32 @@
+.header {
+	composes: homeColumn from '../page-shell/PageShell.module.css';
+}
+.bar {
+	composes: homeInset from '../page-shell/PageShell.module.css';
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	height: var(--ob-ref-length-website-64);
+}
+.language {
+	display: inline-flex;
+	align-items: center;
+	height: var(--ob-ref-length-website-32);
+	padding: 0 var(--ob-ref-length-website-13);
+	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line-strong);
+	border-radius: var(--ob-ref-length-website-999);
+	color: var(--ob-sys-color-website-fg2);
+	font: var(--ob-sys-typography-website-pill-small);
+	transition:
+		color var(--ob-sys-motion-duration-website-150) var(--ob-sys-motion-easing-website-ease),
+		background var(--ob-sys-motion-duration-website-150) var(--ob-sys-motion-easing-website-ease);
+}
+.language:hover {
+	color: var(--ob-sys-color-website-fg);
+	background: var(--ob-sys-color-website-hover-soft);
+}
+@media (max-width: 48rem), (max-height: 48rem) {
+	.bar {
+		height: var(--ob-ref-length-website-56);
+	}
+}

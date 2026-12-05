@@ -29,7 +29,7 @@
 	background: var(--ob-sys-color-website-selection);
 }
 .root :focus-visible {
-	outline: var(--ob-ref-length-website-2) solid var(--ob-sys-color-website-honey);
+	outline: var(--ob-ref-length-website-2) solid var(--ob-sys-color-website-focus);
 	outline-offset: var(--ob-ref-length-website-3);
 	border-radius: var(--ob-ref-length-website-4);
 }
@@ -77,16 +77,54 @@
 	transform: translateY(var(--ob-ref-length-website-20));
 }
 
-/* The column every section shares. */
+/* The column of the client pages, and of the chrome every page shares. */
 .wrap {
 	max-width: var(--ob-ref-length-website-1320);
 	margin-inline: auto;
 	padding-left: max(var(--ob-ref-length-website-20), env(safe-area-inset-left));
 	padding-right: max(var(--ob-ref-length-website-20), env(safe-area-inset-right));
 }
-/* A section of the home page. */
+/* The home page's column, as wide as the screen allows up to 1320 px. It is a container, so what it
+   holds can line up with the demo window that the story section draws across it. */
+.homeColumn {
+	width: min(var(--ob-ref-length-website-1320), 100% - 2 * var(--ob-ref-length-website-gutter));
+	margin-inline: auto;
+	container-type: inline-size;
+}
+/* Inside a home column, the inset that lines content up with the demo window's edges. The story's
+   stage is the column's width and at most as tall as the screen leaves above its 100 px caption band
+   and between its 16 px margins; the demo's 16:10 frame scales into the stage, and the window stands
+   45/1280 of the frame's width inside the frame, so its edge is 0.4648 of the frame's width from the
+   stage's middle. */
+.homeInset {
+	padding-inline: calc(
+		50cqw - 0.4648 *
+			min(
+				100cqw,
+				1.6 *
+					(var(--ob-ref-length-website-small-viewport-height) - var(--ob-ref-length-website-100) -
+						2 * var(--ob-ref-length-website-16))
+			)
+	);
+}
+/* The home page above its footer. Its bright look draws faint lines down the edges of the column. */
+.home {
+	position: relative;
+}
+.home::before {
+	content: '';
+	position: absolute;
+	inset-block: 0;
+	inset-inline: calc(
+		(100% - min(var(--ob-ref-length-website-1320), 100% - 2 * var(--ob-ref-length-website-gutter))) /
+			2 - var(--ob-ref-length-website-1)
+	);
+	border-inline: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-stage-edge);
+	pointer-events: none;
+}
+/* A section of the home page, in the home column. */
 .section {
-	composes: wrap;
+	composes: homeColumn;
 	margin-top: var(--ob-ref-length-website-150);
 }
 /* A section of a client page. */

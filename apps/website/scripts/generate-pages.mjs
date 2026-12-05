@@ -1,11 +1,17 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { fileURLToPath } from 'node:url';
 
 const output = new URL('../dist/', import.meta.url);
+// The home page frames the website demo, the renderer's own build, from /demo/ on the site.
+const demo = new URL('../../web/dist-demo/', import.meta.url);
+if (!existsSync(new URL('index.html', demo)))
+	throw new Error(
+		'The home page frames the website demo from /demo/, and apps/web/dist-demo/ has no build of it. Build the site with `pnpm website:build`, which builds the demo first, or the demo alone with `pnpm web:demo:build`.',
+	);
 
 const { renderPage, WEBSITE_PAGES } = await import(
 	new URL('../dist/.prerender/render.mjs', import.meta.url).href
@@ -54,7 +60,7 @@ function documentFor(locale, page) {
 		description: page.description,
 	}).replaceAll('<', '\\u003c');
 	const scriptHash = createHash('sha256').update(structuredData).digest('base64');
-	const policy = `default-src 'self'; script-src 'self' 'sha256-${scriptHash}'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`;
+	const policy = `default-src 'self'; script-src 'self' 'sha256-${scriptHash}'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`;
 	const discovery = indexable
 		? `<link rel="canonical" href="${page.canonical}">
 ${alternateLinks(page, (language, href) => `<link rel="alternate" hreflang="${language}" href="${href}">\n`)}<meta property="og:type" content="website">
@@ -82,12 +88,20 @@ ${alternateLinks(page, (language, href) => `<link rel="alternate" hreflang="${la
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 ${discovery}`;
 	const html = shell
-		.replace(/<html[^>]*>/u, `<html lang="${locale}" dir="ltr" data-theme="dark">`)
+		.replace(/<html[^>]*>/u, `<html lang="${locale}" dir="ltr" data-theme="${page.theme}">`)
+		.replace(
+			/<meta name="color-scheme" content="[^"]*"\s*\/?>/u,
+			`<meta name="color-scheme" content="${page.theme}">`,
+		)
 		.replace(/<meta charset="[^"]+"\s*\/?>/u, '')
 		.replace('<head>', `<head><meta charset="utf-8">${metadata}`)
 		.replace(/<title>.*?<\/title>/u, `<title>${escape(page.title)}</title>`)
 		.replace('<div id="root"></div>', `<div id="root">${page.markup}</div>`);
-	if (!html.includes(page.markup) || html.includes('<div id="root"></div>'))
+	if (
+		!html.includes(page.markup) ||
+		html.includes('<div id="root"></div>') ||
+		!html.includes(`<meta name="color-scheme" content="${page.theme}">`)
+	)
 		throw new Error('Static website rendering did not fill the document.');
 	return html;
 }
@@ -108,6 +122,7 @@ for (const locale of LOCALES) {
 		documentFor(locale, renderPage(locale, 'not-found')),
 	);
 }
+await cp(demo, new URL('demo/', output), { recursive: true });
 await writeFile(
 	new URL('robots.txt', output),
 	`User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`,

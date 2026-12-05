@@ -8,6 +8,14 @@
 /static/*
   Cache-Control: public, max-age=31536000, immutable
 
+# The website demo, which the home page frames: only pages of this site may frame it.
+/demo/*
+  ! Content-Security-Policy
+  Content-Security-Policy: frame-ancestors 'self'
+
+/demo/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
 # The signed update feed: revalidated on every request, so a channel move is seen at once.
 /update/*
   Cache-Control: no-cache

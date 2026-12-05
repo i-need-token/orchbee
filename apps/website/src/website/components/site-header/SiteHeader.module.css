@@ -69,17 +69,8 @@
 	transition: color var(--ob-sys-motion-duration-website-150)
 		var(--ob-sys-motion-easing-website-ease);
 }
-/* The bar's Download steps aside while the page's own Download button is on screen. Visibility
-   stays visible for the whole transition, so it hides only once the fade ends. */
 .download {
 	display: flex;
-	transition:
-		opacity var(--ob-sys-motion-duration-website-150) var(--ob-sys-motion-easing-website-ease),
-		visibility var(--ob-sys-motion-duration-website-150) var(--ob-sys-motion-easing-website-ease);
-}
-.header[data-page-download-shown] .download {
-	visibility: hidden;
-	opacity: 0;
 }
 .menu {
 	display: none;

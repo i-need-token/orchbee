@@ -10,7 +10,7 @@ import {
 	type OrchbeeLocale,
 } from '@orchbee/i18n';
 
-import { pagePath, type RenderedPage, type WebsitePage } from './pages';
+import { pagePath, pageTheme, type PageTheme, type RenderedPage, type WebsitePage } from './pages';
 
 const SITE_ORIGIN = 'https://orchbee.com';
 
@@ -33,6 +33,8 @@ export interface PageMetadata {
 	readonly title: string;
 	readonly description: string;
 	readonly language: OrchbeeLocale;
+	/** The page's look, which its document root carries as data-theme and color-scheme. */
+	readonly theme: PageTheme;
 	readonly origin: string;
 	/** The page's absolute address; absent on the 404 page, which has no address of its own. */
 	readonly canonical: string | undefined;
@@ -48,6 +50,7 @@ export function getPageMetadata(locale: OrchbeeLocale, page: RenderedPage): Page
 			title: intl.formatMessage(websiteShellMessages.notFoundMetaTitle),
 			description: intl.formatMessage(websiteHomeMessages.metaDescription),
 			language: locale,
+			theme: pageTheme(page),
 			origin: SITE_ORIGIN,
 			canonical: undefined,
 			alternates: [],
@@ -56,6 +59,7 @@ export function getPageMetadata(locale: OrchbeeLocale, page: RenderedPage): Page
 		title: intl.formatMessage(META[page].title),
 		description: intl.formatMessage(META[page].description),
 		language: locale,
+		theme: pageTheme(page),
 		origin: SITE_ORIGIN,
 		canonical: `${SITE_ORIGIN}${pagePath(page, locale)}`,
 		alternates: ORCHBEE_LOCALES.map((language) => ({

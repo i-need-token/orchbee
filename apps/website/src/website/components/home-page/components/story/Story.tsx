@@ -1,0 +1,78 @@
+import { useOrchbeeIntl, websiteHomeMessages as messages, type OrchbeeLocale } from '@orchbee/i18n';
+import type { ReactElement } from 'react';
+
+import { Icon } from '../../../icon/Icon';
+import styles from './Story.module.css';
+
+// One caption per step of the demo's story, in the story's order.
+const CAPTIONS = [
+	messages.storyOnePrompt,
+	messages.storyWork,
+	messages.storySidebar,
+	messages.storyBuild,
+	messages.storyNeedsYou,
+	messages.storyVerified,
+	messages.storyReview,
+	messages.storyPullRequest,
+	messages.storyTerminalInterface,
+	messages.storyCommandLine,
+] as const;
+
+// The demo, played by scrolling. The stage holds the window the site serves from /demo/, which
+// `activateStory` frames once the section nears the screen; until then, and without script, a quiet
+// window stands in for it. Every caption is a stretch of the scroll: with script the stage stays put
+// while the stretches pass, the step under the screen plays, and its caption shows under the window
+// beside the dots that lead to each step. Without script the captions are a list under the stage.
+export function Story({ locale }: { locale: OrchbeeLocale }): ReactElement {
+	const { formatMessage: t } = useOrchbeeIntl();
+	return (
+		<section className={styles['story']} aria-label={t(messages.storyLabel)} data-story=''>
+			<div className={styles['pin']} data-story-pin=''>
+				<div
+					className={styles['stage']}
+					data-story-stage=''
+					data-story-source={`/demo/?lang=${locale}`}
+					data-story-title={t(messages.storyLabel)}
+				>
+					<div className={styles['placeholder']} aria-hidden='true' />
+				</div>
+				<div className={styles['below']}>
+					<p className={styles['caption']} aria-live='polite' data-story-caption='' hidden>
+						<span className={styles['now']} data-story-now='' />
+						<span className={styles['was']} aria-hidden='true' data-story-was='' />
+					</p>
+					<div className={styles['controls']} data-story-controls='' hidden>
+						<div className={styles['dots']} role='group' aria-label={t(messages.storySteps)}>
+							{CAPTIONS.map((caption, index) => (
+								<button
+									className={styles['dot']}
+									type='button'
+									aria-label={t(messages.storyStep, { number: index + 1 })}
+									data-story-dot={index + 1}
+									key={caption.id}
+								/>
+							))}
+						</div>
+						<button
+							className={styles['dark']}
+							type='button'
+							aria-pressed='false'
+							aria-label={t(messages.storyDark)}
+							title={t(messages.storyDark)}
+							data-story-dark=''
+						>
+							<Icon name='moon' />
+						</button>
+					</div>
+				</div>
+			</div>
+			<ol className={styles['steps']} data-story-steps=''>
+				{CAPTIONS.map((caption) => (
+					<li className={styles['step']} key={caption.id}>
+						{t(caption)}
+					</li>
+				))}
+			</ol>
+		</section>
+	);
+}

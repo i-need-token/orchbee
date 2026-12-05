@@ -1,74 +1,126 @@
-.column {
-	composes: wrap from '../../../page-shell/PageShell.module.css';
-}
-/* The words own the first screen: below the 64 px header the head fills all but the last 200 px of
-   the viewport, up to 640 px, so the stage starts near its bottom edge and only its top shows. */
-.head {
-	display: grid;
-	grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-	gap: var(--ob-ref-length-website-72);
-	align-items: end;
-	align-content: center;
-	min-height: min(
-		calc(
-			var(--ob-ref-length-website-viewport-height) - var(--ob-ref-length-website-64) -
-				var(--ob-ref-length-website-200)
-		),
-		var(--ob-ref-length-website-640)
+/* The first screen: the head in the middle of what the bar above and the peek of the demo below
+   leave of it. */
+.hero {
+	composes: homeColumn from '../../../page-shell/PageShell.module.css';
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	min-height: calc(
+		var(--ob-ref-length-website-small-viewport-height) - var(--ob-ref-length-website-64) -
+			var(--ob-ref-length-website-peek)
 	);
-	padding: var(--ob-ref-length-website-60) 0 var(--ob-ref-length-website-36);
+	padding: var(--ob-ref-length-website-24) 0 var(--ob-ref-length-website-hero-bottom);
 }
-.beta {
-	margin-bottom: var(--ob-ref-length-website-16);
-	color: var(--ob-sys-color-website-fg3);
-	font: var(--ob-sys-typography-website-label);
+.head {
+	composes: homeInset from '../../../page-shell/PageShell.module.css';
 }
 /* Chinese breaks only at its punctuation and spaces, never inside a phrase. */
-.title {
-	font: var(--ob-sys-typography-website-title);
-	letter-spacing: var(--ob-sys-typography-website-title-tracking);
+.slogan {
+	color: var(--ob-sys-color-website-fg);
+	font: var(--ob-sys-typography-website-slogan);
+	letter-spacing: var(--ob-sys-typography-website-slogan-tracking);
 	text-wrap: balance;
 	word-break: keep-all;
 	overflow-wrap: break-word;
 }
 .lead {
-	max-width: var(--ob-ref-length-website-measure-31);
-	margin-bottom: var(--ob-ref-length-website-22);
+	max-width: var(--ob-ref-length-website-measure-44);
+	margin-top: var(--ob-ref-length-website-hero-lead-gap);
 	color: var(--ob-sys-color-website-fg2);
-	font: var(--ob-sys-typography-website-lead);
-	/* Two even lines; Chinese breaks only at its punctuation and spaces, never inside a word. */
-	text-wrap: balance;
-	word-break: keep-all;
-	overflow-wrap: break-word;
+	font: var(--ob-sys-typography-website-hero-lead);
+	letter-spacing: var(--ob-sys-typography-website-hero-lead-tracking);
+	text-wrap: pretty;
 }
 .actions {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--ob-ref-length-website-10);
+	gap: var(--ob-ref-length-website-10) var(--ob-ref-length-website-12);
+	margin-top: var(--ob-ref-length-website-hero-action-gap);
+}
+.pill {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-length-website-9);
+	height: var(--ob-ref-length-website-pill-height);
+	padding: 0 var(--ob-ref-length-website-22);
+	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line-strong);
+	border-radius: var(--ob-ref-length-website-999);
+	background: var(--ob-sys-color-website-bg);
+	box-shadow: var(--ob-sys-shadow-website-pill-secondary);
+	color: var(--ob-sys-color-website-fg);
+	font: var(--ob-sys-typography-website-pill);
+	white-space: nowrap;
+	transition:
+		background var(--ob-sys-motion-duration-website-150) var(--ob-sys-motion-easing-website-ease),
+		border-color var(--ob-sys-motion-duration-website-150) var(--ob-sys-motion-easing-website-ease);
+}
+.pill:hover {
+	border-color: var(--ob-sys-color-website-line-hover);
+	background: var(--ob-sys-color-website-hover-faint);
+}
+.pill[data-primary] {
+	border-color: transparent;
+	background: var(--ob-sys-color-website-fg);
+	box-shadow: var(--ob-sys-shadow-website-pill);
+	color: var(--ob-sys-color-website-on-button);
+}
+.pill[data-primary]:hover {
+	background: var(--ob-sys-color-website-button-hover);
 }
 .facts {
-	margin-top: var(--ob-ref-length-website-16);
+	margin-left: var(--ob-ref-length-website-12);
 	color: var(--ob-sys-color-website-fg3);
-	font: var(--ob-sys-typography-website-label);
+	font: var(--ob-sys-typography-website-facts);
+	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
 }
 .repo {
 	color: var(--ob-sys-color-website-fg2);
 	border-bottom: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line-strong);
-	transition:
-		color var(--ob-sys-motion-duration-website-150) var(--ob-sys-motion-easing-website-ease),
-		border-color var(--ob-sys-motion-duration-website-150) var(--ob-sys-motion-easing-website-ease);
+	transition: color var(--ob-sys-motion-duration-website-150)
+		var(--ob-sys-motion-easing-website-ease);
 }
 .repo:hover {
 	color: var(--ob-sys-color-website-fg);
-	border-color: var(--ob-sys-color-website-fg);
 }
-@media (max-width: 64rem) {
-	.head {
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--ob-ref-length-website-28);
-		/* Stacked, the words already fill a phone's first screen; the stage follows them. */
-		min-height: 0;
-		padding: var(--ob-ref-length-website-44) 0 var(--ob-ref-length-website-60);
+/* The head rises into place as the page opens. */
+@keyframes rise {
+	from {
+		opacity: 0;
+		translate: 0 var(--ob-ref-length-website-12);
+	}
+}
+:global(html[data-motion]) .slogan {
+	animation: rise var(--ob-sys-motion-duration-website-800)
+		var(--ob-sys-motion-easing-website-settle) backwards;
+}
+:global(html[data-motion]) .lead {
+	animation: rise var(--ob-sys-motion-duration-website-800)
+		var(--ob-sys-motion-easing-website-settle) var(--ob-sys-motion-duration-website-100) backwards;
+}
+:global(html[data-motion]) .actions {
+	animation: rise var(--ob-sys-motion-duration-website-800)
+		var(--ob-sys-motion-easing-website-settle) var(--ob-sys-motion-duration-website-150) backwards;
+}
+@media (max-width: 48rem), (max-height: 48rem) {
+	.hero {
+		min-height: calc(
+			var(--ob-ref-length-website-small-viewport-height) - var(--ob-ref-length-website-56) -
+				var(--ob-ref-length-website-peek)
+		);
+	}
+}
+@media (max-width: 48rem) {
+	.hero {
+		padding-top: var(--ob-ref-length-website-10);
+	}
+	.facts {
+		flex-basis: 100%;
+		margin: var(--ob-ref-length-website-4) 0 0;
+	}
+}
+@media (max-width: 24rem) {
+	.pill {
+		padding: 0 var(--ob-ref-length-website-16);
 	}
 }

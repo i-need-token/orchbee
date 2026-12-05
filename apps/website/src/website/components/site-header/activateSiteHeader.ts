@@ -3,9 +3,8 @@ import type { ActivationContext } from '../../activation';
 // Past this scroll position the bar takes its background.
 const STUCK_AFTER_SCROLL = 8;
 
-// Gives the bar its background once the page scrolls, steps the bar's Download aside while the
-// page's own Download button is on screen, and shows the menu button that opens the sheet of links
-// at narrow widths. Choosing a link or pressing Escape closes the sheet.
+// Gives the bar its background once the page scrolls, and shows the menu button that opens the
+// sheet of links at narrow widths. Choosing a link or pressing Escape closes the sheet.
 export function activateSiteHeader({ document }: ActivationContext): void {
 	const header = document.querySelector<HTMLElement>('[data-site-header]');
 	const view = document.defaultView;
@@ -15,17 +14,6 @@ export function activateSiteHeader({ document }: ActivationContext): void {
 	};
 	view.addEventListener('scroll', stick, { passive: true });
 	stick();
-
-	const pageDownload = document.querySelector('[data-page-download]');
-	if (pageDownload !== null) {
-		new view.IntersectionObserver(
-			([entry]) => {
-				header.toggleAttribute('data-page-download-shown', entry?.isIntersecting === true);
-			},
-			// A button under the bar is not on screen.
-			{ rootMargin: `-${header.offsetHeight}px 0px 0px 0px` },
-		).observe(pageDownload);
-	}
 
 	const menu = header.querySelector<HTMLButtonElement>('[data-site-menu]');
 	if (menu === null) return;

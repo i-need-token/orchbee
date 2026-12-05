@@ -1454,6 +1454,23 @@
 	--ob-ref-font-family-website-terminal:
 		'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 	--ob-ref-color-website-bg: #0b0a08;
+	--ob-ref-color-website-bright-button-hover: #2a2a2e;
+	--ob-ref-color-website-bright-fg: #0a0a0b;
+	--ob-ref-color-website-bright-fg2: #5e5e64;
+	--ob-ref-color-website-bright-fg3: #707076;
+	--ob-ref-color-website-bright-focus: #2778c1;
+	--ob-ref-color-website-bright-hover-current: rgba(10, 10, 11, 0.05);
+	--ob-ref-color-website-bright-hover-faint: rgba(10, 10, 11, 0.03);
+	--ob-ref-color-website-bright-hover-soft: rgba(10, 10, 11, 0.04);
+	--ob-ref-color-website-bright-hover-strong: rgba(10, 10, 11, 0.07);
+	--ob-ref-color-website-bright-line: rgba(10, 10, 11, 0.08);
+	--ob-ref-color-website-bright-line-hover: rgba(10, 10, 11, 0.26);
+	--ob-ref-color-website-bright-line-strong: rgba(10, 10, 11, 0.15);
+	--ob-ref-color-website-bright-pressed: rgba(10, 10, 11, 0.06);
+	--ob-ref-color-website-bright-scrim: rgba(10, 10, 11, 0.32);
+	--ob-ref-color-website-bright-stage: #f4f4f6;
+	--ob-ref-color-website-bright-stage-edge: rgba(10, 10, 11, 0.05);
+	--ob-ref-color-website-bright-surface: rgba(10, 10, 11, 0.025);
 	--ob-ref-color-website-console-background: #0c0c0c;
 	--ob-ref-color-website-console-bar: #1f1f1f;
 	--ob-ref-color-website-console-dim: #7e7e7e;
@@ -1554,6 +1571,7 @@
 	--ob-sys-color-website-fg: var(--ob-ref-color-website-fg);
 	--ob-sys-color-website-fg2: var(--ob-ref-color-website-fg2);
 	--ob-sys-color-website-fg3: var(--ob-ref-color-website-fg3);
+	--ob-sys-color-website-focus: var(--ob-ref-color-website-honey);
 	--ob-sys-color-website-honey: var(--ob-ref-color-website-honey);
 	--ob-sys-color-website-host-bar: var(--ob-ref-color-website-host-bar);
 	--ob-sys-color-website-host-caption: var(--ob-ref-color-website-host-caption);
@@ -1580,6 +1598,8 @@
 	--ob-sys-color-website-ring-start: var(--ob-ref-color-website-ring-start);
 	--ob-sys-color-website-scrim: var(--ob-ref-color-website-scrim);
 	--ob-sys-color-website-selection: var(--ob-ref-color-website-selection);
+	--ob-sys-color-website-stage: var(--ob-ref-color-website-surface);
+	--ob-sys-color-website-stage-edge: var(--ob-ref-color-website-line);
 	--ob-sys-color-website-state-attention: var(--ob-ref-color-traffic-light-yellow);
 	--ob-sys-color-website-state-attention-on-paper: var(--ob-ref-color-agent-attention-light);
 	--ob-sys-color-website-state-done: var(--ob-ref-color-traffic-light-green);
@@ -1676,6 +1696,8 @@
 	--ob-sys-typography-website-display: 500 clamp(40px, 5.7vw, 86px) / 0.98
 		var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-display-tracking: -0.05em;
+	--ob-sys-typography-website-facts: 450 12.5px / 1.5 var(--ob-ref-font-family-website-mono);
+	--ob-sys-typography-website-facts-tracking: -0.01em;
 	--ob-sys-typography-website-fine-print: 400 11.5px / 1.5 var(--ob-ref-font-family-website-mono);
 	--ob-sys-typography-website-footer: 400 12px / 1.6 var(--ob-ref-font-family-website-mono);
 	--ob-sys-typography-website-footer-body: 400 14px / 1.6 var(--ob-ref-font-family-website-sans);
@@ -1685,6 +1707,9 @@
 	--ob-sys-typography-website-heading: 500 clamp(26px, 2.7vw, 38px) / 1.1
 		var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-heading-tracking: -0.035em;
+	--ob-sys-typography-website-hero-lead: 400 clamp(15px, 1.15vw, 17px) / 1.55
+		var(--ob-ref-font-family-website-sans);
+	--ob-sys-typography-website-hero-lead-tracking: -0.008em;
 	--ob-sys-typography-website-highlight-body: 400 14.5px / 1.6
 		var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-highlight-code: 400 0.9em / 1 var(--ob-ref-font-family-website-mono);
@@ -1713,6 +1738,8 @@
 		var(--ob-ref-font-family-website-terminal);
 	--ob-sys-typography-website-navigation: 500 14px / 1 var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-paragraph: 400 15.5px / 1.65 var(--ob-ref-font-family-website-sans);
+	--ob-sys-typography-website-pill: 500 15px / 1 var(--ob-ref-font-family-website-sans);
+	--ob-sys-typography-website-pill-small: 500 13px / 1 var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-rail-body: 400 13.5px / 1.5 var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-rail-code: 400 12px / 1 var(--ob-ref-font-family-website-terminal);
 	--ob-sys-typography-website-rail-command: 400 12px / 1.6
@@ -1761,7 +1788,13 @@
 	--ob-sys-typography-website-title: 500 clamp(29px, 3.3vw, 47px) / 1.08
 		var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-title-tracking: -0.04em;
+	--ob-sys-typography-website-slogan: 580 clamp(34px, min(4.3vw, 7.6vh), 62px) / 1.04
+		var(--ob-ref-font-family-website-sans);
+	--ob-sys-typography-website-slogan-tracking: -0.042em;
 	--ob-sys-typography-website-stage-hint: 400 13.5px / 1.3 var(--ob-ref-font-family-website-sans);
+	--ob-sys-typography-website-story-caption: 450 clamp(14px, 1.05vw, 16px) / 1.45
+		var(--ob-ref-font-family-website-sans);
+	--ob-sys-typography-website-story-caption-tracking: -0.008em;
 	--ob-sys-typography-website-tray-label: 400 11.5px / 1 var(--ob-ref-font-family-website-mono);
 	--ob-sys-typography-website-tray-menu: 400 12.5px / 1 var(--ob-ref-font-family-website-console);
 	--ob-sys-typography-website-tray-notice: 400 12.5px / 1.45
@@ -1772,6 +1805,11 @@
 		var(--ob-ref-font-family-website-console);
 	--ob-sys-shadow-website-logo-ring: 0 0 0 1px rgba(248, 247, 244, 0.2);
 	--ob-sys-shadow-website-menu-bar: 0 5px 0 var(--ob-sys-color-website-fg);
+	--ob-sys-shadow-website-pill:
+		inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(10, 10, 11, 0.18),
+		0 6px 16px -8px rgba(10, 10, 11, 0.4);
+	--ob-sys-shadow-website-pill-secondary: 0 1px 2px rgba(10, 10, 11, 0.05);
+	--ob-sys-shadow-website-stage: inset 0 0 0 1px var(--ob-sys-color-website-stage-edge);
 	--ob-sys-shadow-website-theme-swatch: inset 0 0 0 1px rgba(128, 128, 128, 0.4);
 	--ob-sys-shadow-website-theme-window:
 		0 0 0 1px rgba(248, 247, 244, 0.17), 0 50px 100px -60px #000000;
@@ -1866,6 +1904,17 @@
 	--ob-ref-length-website-measure-35: 35em;
 	--ob-ref-length-website-measure-44: 44em;
 	--ob-ref-length-website-viewport-height: 100vh;
+	--ob-ref-length-website-small-viewport-height: 100svh;
+	/* The first screen of the bright home page: the head, then this much of the demo below it. */
+	--ob-ref-length-website-peek: clamp(200px, 25vh, 260px);
+	--ob-ref-length-website-gutter: clamp(16px, 4.6vw, 88px);
+	--ob-ref-length-website-hero-action-gap: clamp(16px, 2.8vh, 28px);
+	--ob-ref-length-website-hero-bottom: clamp(36px, 8vh, 84px);
+	--ob-ref-length-website-hero-lead-gap: clamp(10px, 1.8vh, 18px);
+	--ob-ref-length-website-pill-height: clamp(40px, 5vh, 44px);
+	--ob-ref-length-website-stage-radius: clamp(14px, 1.5vw, 22px);
+	/* The scroll that moves the home page's story on by one step. */
+	--ob-ref-length-website-story-stretch: 60svh;
 	--ob-ref-length-website-1: 1px;
 	--ob-ref-length-website-1-3: 1.3px;
 	--ob-ref-length-website-1-5: 1.5px;
@@ -1938,20 +1987,53 @@
 	--ob-ref-length-website-560: 560px;
 	--ob-ref-length-website-640: 640px;
 	--ob-ref-length-website-660: 660px;
+	--ob-ref-length-website-800: 800px;
 	--ob-ref-length-website-820: 820px;
+	--ob-ref-length-website-999: 999px;
 	--ob-ref-length-website-1180: 1180px;
+	--ob-ref-length-website-1280: 1280px;
 	--ob-ref-length-website-1320: 1320px;
 }
 
 /* Chinese headings keep their natural spacing: the negative tracking that tightens the Latin
- * display type would crowd Han characters together. */
+ * display type would crowd Han characters together. The home page's slogan, the largest of them,
+ * keeps a slight tightening. */
 :root:lang(zh) {
 	--ob-sys-typography-website-away-title-tracking: 0;
 	--ob-sys-typography-website-display-tracking: 0;
 	--ob-sys-typography-website-heading-tracking: 0;
 	--ob-sys-typography-website-highlight-title-tracking: 0;
 	--ob-sys-typography-website-index-title-tracking: 0;
+	--ob-sys-typography-website-slogan-tracking: -0.02em;
 	--ob-sys-typography-website-title-tracking: 0;
+}
+
+/* The home page's bright look: dark text on white, quiet lines, and a pale studio behind the demo.
+ * The page renders with data-theme='light' on its root; every other page keeps the dark look. */
+:root[data-theme='light'] {
+	--ob-sys-color-website-bg: var(--ob-ref-color-website-white);
+	--ob-sys-color-website-button-hover: var(--ob-ref-color-website-bright-button-hover);
+	--ob-sys-color-website-fg: var(--ob-ref-color-website-bright-fg);
+	--ob-sys-color-website-fg2: var(--ob-ref-color-website-bright-fg2);
+	--ob-sys-color-website-fg3: var(--ob-ref-color-website-bright-fg3);
+	--ob-sys-color-website-focus: var(--ob-ref-color-website-bright-focus);
+	--ob-sys-color-website-hover-current: var(--ob-ref-color-website-bright-hover-current);
+	--ob-sys-color-website-hover-faint: var(--ob-ref-color-website-bright-hover-faint);
+	--ob-sys-color-website-hover-soft: var(--ob-ref-color-website-bright-hover-soft);
+	--ob-sys-color-website-hover-strong: var(--ob-ref-color-website-bright-hover-strong);
+	--ob-sys-color-website-line: var(--ob-ref-color-website-bright-line);
+	--ob-sys-color-website-line-hover: var(--ob-ref-color-website-bright-line-hover);
+	--ob-sys-color-website-line-strong: var(--ob-ref-color-website-bright-line-strong);
+	--ob-sys-color-website-on-button: var(--ob-ref-color-website-white);
+	--ob-sys-color-website-pressed: var(--ob-ref-color-website-bright-pressed);
+	--ob-sys-color-website-scrim: var(--ob-ref-color-website-bright-scrim);
+	--ob-sys-color-website-stage: var(--ob-ref-color-website-bright-stage);
+	--ob-sys-color-website-stage-edge: var(--ob-ref-color-website-bright-stage-edge);
+	--ob-sys-color-website-surface: var(--ob-ref-color-website-bright-surface);
+	--ob-sys-shadow-website-logo-ring: none;
+	--ob-sys-shadow-website-window:
+		0 0 0 1px rgba(10, 10, 11, 0.08), 0 24px 60px -14px rgba(10, 10, 11, 0.28),
+		0 2px 6px rgba(10, 10, 11, 0.05);
 }
 
 @media (prefers-reduced-motion: reduce) {
