@@ -103,7 +103,7 @@ fn poll_failure_retirement_during_geometry_requests_one_redraw() -> TestResult {
         // The real shell observes unchanged geometry before polling the session for redraw.
         workbench_client.observe_geometry(geometry);
         assert!(
-            workbench_client.task.is_none(),
+            workbench_client.connection.is_none(),
             "geometry observation joins the failed worker"
         );
         assert_eq!(workbench_client.status(), TerminalStatus::Unavailable);

@@ -145,13 +145,13 @@ fn recovery_rejects_foreign_target_without_adopting_its_operation() -> TestResul
     draw_recovery(&mut workbench_client)?;
     workbench_client.apply_client_action((ClientAction::ConfirmClose).into());
     assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        workbench_client.task.is_none()
+        workbench_client.connection.is_none()
     }));
     let wire_id = wire_receiver.recv_timeout(Duration::from_secs(1))?;
     workbench_client.apply_client_action((ClientAction::OpenWorkbenchNavigator).into());
-    assert!(workbench_client.task.is_some());
+    assert!(workbench_client.connection.is_some());
     assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        workbench_client.task.is_none()
+        workbench_client.connection.is_none()
     }));
     let ClientBackend::Native(native) = &workbench_client.backend;
     let (retained, canonical) = native.uncertain_close_identity().unwrap();
@@ -239,7 +239,7 @@ fn early_not_closing_preserves_uncertain_identity_until_explicit_read_resolves_i
     draw_recovery(&mut workbench_client)?;
     workbench_client.apply_client_action((ClientAction::ConfirmClose).into());
     assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        workbench_client.task.is_none()
+        workbench_client.connection.is_none()
     }));
     let wire_id = wire_receiver.recv_timeout(Duration::from_secs(1))?;
     workbench_client.apply_client_action((ClientAction::OpenWorkbenchNavigator).into());
@@ -259,7 +259,7 @@ fn early_not_closing_preserves_uncertain_identity_until_explicit_read_resolves_i
         },
         "early NotClosing remains inconclusive"
     );
-    assert!(workbench_client.task.is_some());
+    assert!(workbench_client.connection.is_some());
     let ClientBackend::Native(native) = &workbench_client.backend;
     let (retained, canonical) = native
         .uncertain_close_identity()

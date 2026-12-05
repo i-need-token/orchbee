@@ -6,7 +6,9 @@
 use super::agent_read_port::AgentReadLane;
 use super::agent_start_lane;
 use super::client_control::{self, ClientControlOrigin, ClientControlRun, ControlHandoff};
+use super::connection::{ClientConnection, native::Run as ConnectionRun};
 use super::lane_origin::LaneOrigin;
+use super::mailbox::CommandMailbox;
 use super::plugin_overlay_port::PluginOverlays;
 use super::plugin_overlays;
 use super::worktree_port::WorktreeLane;
@@ -29,7 +31,7 @@ use crate::terminal_link_activation::{
 use crate::workbench_port::{ChangeWatch, PendingReply, RecordStream, StreamEvent, WorkbenchPort};
 use orchbee_connection_handshake::CapabilitySet;
 use orchbee_workbench_protocol::{SessionId, StreamMode, WorkbenchRequest, WorkbenchResponse};
-use std::{io, time::Instant};
+use std::{io, sync::Arc, time::Instant};
 
 pub(super) struct NativeLaneOrigin(LocalClientOrigin);
 
@@ -140,6 +142,22 @@ impl LaneOrigin for NativeLaneOrigin {
         Ok(Box::new(worktree_lane::Lane::spawn(
             self.0.clone(),
             clock.clone(),
+        )?))
+    }
+
+    fn status_recovery(
+        &self,
+        mailbox: Arc<CommandMailbox>,
+        clock: LocalOperationClock,
+        deadline: Instant,
+        membership: bool,
+    ) -> io::Result<Box<dyn ClientConnection>> {
+        Ok(Box::new(ConnectionRun::recover(
+            self.0.clone(),
+            clock,
+            mailbox,
+            deadline,
+            membership,
         )?))
     }
 }

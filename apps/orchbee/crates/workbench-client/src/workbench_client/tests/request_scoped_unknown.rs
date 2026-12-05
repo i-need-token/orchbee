@@ -466,7 +466,7 @@ fn init_control_unknown_degrades_to_readonly_over_multiplex_without_retiring() -
         assert!(spin_with_draw(&mut workbench_client, |client| {
             client.status() == TerminalStatus::ReadOnly
         }));
-        assert!(workbench_client.task.is_some());
+        assert!(workbench_client.connection.is_some());
         assert!(workbench_client.forward(b"read-only").is_err());
         drop(workbench_client);
         server
@@ -537,7 +537,7 @@ fn tab_rename_and_workspace_rename_unknown_persist_until_keypress_without_replay
             client.view().notice() == Some(WorkbenchClientNotice::ChangeOutcomeUnknown)
         }));
         assert_eq!(workbench_client.status(), TerminalStatus::Controlling);
-        assert!(workbench_client.task.is_some());
+        assert!(workbench_client.connection.is_some());
 
         // Notice persists across frames and ticks until a keypress arrives.
         draw_workbench(&mut workbench_client, &view)?;
@@ -632,7 +632,7 @@ fn tab_rename_and_workspace_rename_unknown_persist_until_keypress_without_replay
             )
         }));
         assert_eq!(workbench_client.status(), TerminalStatus::Controlling);
-        assert!(workbench_client.task.is_some());
+        assert!(workbench_client.connection.is_some());
 
         draw_workbench(&mut workbench_client, &view)?;
         workbench_client.tick();
@@ -699,7 +699,7 @@ fn tab_and_workspace_close_unknown_keep_tab_interactive_until_keypress() -> Test
             client.view().announced_close_status().is_some()
         }));
         assert_eq!(workbench_client.status(), TerminalStatus::Controlling);
-        assert!(workbench_client.task.is_some());
+        assert!(workbench_client.connection.is_some());
 
         draw_workbench(&mut workbench_client, &view)?;
         workbench_client.tick();
@@ -762,7 +762,7 @@ fn tab_and_workspace_close_unknown_keep_tab_interactive_until_keypress() -> Test
                 .is_some_and(|status| status.status() == WorkspaceCloseStatus::Unknown)
         }));
         assert_eq!(workbench_client.status(), TerminalStatus::Controlling);
-        assert!(workbench_client.task.is_some());
+        assert!(workbench_client.connection.is_some());
 
         draw_workbench(&mut workbench_client, &view)?;
         workbench_client.tick();

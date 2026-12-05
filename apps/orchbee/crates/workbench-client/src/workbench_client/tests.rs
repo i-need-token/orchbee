@@ -1140,7 +1140,7 @@ fn semantic_create_retirement_finishes_before_the_tick_returns() -> TestResult {
         );
         thread::yield_now();
     }
-    assert!(workbench_client.task.is_some());
+    assert!(workbench_client.connection.is_some());
     assert!(
         workbench_client.tick(),
         "the exact semantic Retire event must redraw"
@@ -1152,7 +1152,7 @@ fn semantic_create_retirement_finishes_before_the_tick_returns() -> TestResult {
     });
 
     assert!(
-        workbench_client.task.is_none(),
+        workbench_client.connection.is_none(),
         "worker must be joined before read access"
     );
     assert_eq!(
@@ -1288,7 +1288,7 @@ fn closed_action_admission_preserves_a_worker_pending_commit() -> TestResult {
         ),
         Some(ClientActionDisposition::KeepNavigator)
     );
-    assert!(workbench_client.task.is_none());
+    assert!(workbench_client.connection.is_none());
     let ClientBackend::Native(native) = &workbench_client.backend;
     assert!(native.committed_target_retained_for_test());
     assert_eq!(native.view().phase(), DisplayPhase::Retired);

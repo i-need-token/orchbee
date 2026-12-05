@@ -321,7 +321,6 @@ fn a_viewer_with_stale_host_focus_claims_the_size_from_raw_focus_click_or_key() 
         b"x".as_slice(),
     ] {
         let (ui, mailbox, clock, _) = ready_ui();
-        let (shutdown, _peer) = orchbee_local_ipc::LocalStream::pair().unwrap();
         let mut client = WorkbenchClient {
             position_writer: None,
             position_startup: None,
@@ -333,12 +332,10 @@ fn a_viewer_with_stale_host_focus_claims_the_size_from_raw_focus_click_or_key() 
             agent_confirmations_check: None,
             client_control: None,
             backend: ClientBackend::Native(Box::new(ui)),
-            task: None,
-            shutdown: crate::local_client::test_support::server::shutdown_handle(shutdown),
+            connection: None,
             retirement_redraw_pending: false,
             origin: None,
-            workbench_port: None,
-            recovery_shutdown: None,
+            lanes: None,
             updater: None,
             local_runtime: None,
         };

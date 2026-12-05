@@ -303,10 +303,6 @@ impl super::super::LocalClient {
     }
 }
 
-pub fn shutdown_handle(stream: UnixStream) -> super::super::LocalClientShutdown {
-    super::super::LocalClientShutdown(super::super::ShutdownTarget::Direct(stream))
-}
-
 pub fn connect_with_checkpoint_clock(
     endpoint: &Path,
     expired: Arc<AtomicBool>,

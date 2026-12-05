@@ -135,7 +135,7 @@ fn status_only_closed_requires_a_new_drawn_manual_membership_transition_before_e
     draw_recovery(&mut workbench_client)?;
     workbench_client.apply_client_action((ClientAction::ConfirmClose).into());
     assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        workbench_client.task.is_none()
+        workbench_client.connection.is_none()
     }));
     workbench_client.apply_client_action((ClientAction::OpenWorkbenchNavigator).into());
     assert!(spin_with_draw(&mut workbench_client, |workbench_client| {

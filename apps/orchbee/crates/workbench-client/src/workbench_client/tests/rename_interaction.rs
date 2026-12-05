@@ -513,7 +513,7 @@ fn actual_rename_outcomes_install_recover_or_retire_without_replay() -> TestResu
             let ClientBackend::Native(native) = &workbench_client.backend;
             !server.commands.lock().unwrap().is_empty()
                 && (native.rename_receipts_for_test().0.is_none()
-                    || workbench_client.task.is_none())
+                    || workbench_client.connection.is_none())
         }));
         let command = server.commands.lock().unwrap()[0].clone();
         assert_eq!(command.expected_revision, WorkbenchRevision::new(1));
@@ -528,7 +528,7 @@ fn actual_rename_outcomes_install_recover_or_retire_without_replay() -> TestResu
             RenameResponse::Unknown => {
                 assert!(known.is_none());
                 assert_eq!(uncertain.unwrap().request_id(), &command.request_id);
-                assert!(workbench_client.task.is_none());
+                assert!(workbench_client.connection.is_none());
                 assert_eq!(server.snapshots.load(Ordering::SeqCst), 0);
             }
             _ => {
@@ -541,7 +541,7 @@ fn actual_rename_outcomes_install_recover_or_retire_without_replay() -> TestResu
                     response,
                     RenameResponse::WrongLabel | RenameResponse::LostSnapshot
                 ) {
-                    assert!(workbench_client.task.is_none());
+                    assert!(workbench_client.connection.is_none());
                 } else if matches!(response, RenameResponse::Successor) {
                     assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
                         let view = workbench_client.view();

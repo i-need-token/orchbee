@@ -140,12 +140,16 @@ tests.
 The UI reaches the Session's Server and the host's clipboard only through ports that
 `composition` supplies, so another host can supply its own or none:
 
+- `workbench_client::connection::ClientConnection` is the command mailbox's worker side. The
+  composition starts it beside the UI, which reaches it only through the mailbox, and joins it for
+  its retained evidence when the Client retires.
 - `workbench_port::WorkbenchPort` carries requests, record streams, and change watches. A feature
   whose work is a polled exchange keeps its protocol logic and uses only this port.
 - `workbench_client::lane_origin::LaneOrigin` adds a factory for each lane whose work blocks on
   its own thread, and hands out the native-only plugin overlays. A feature module outside
   `workbench_client` owns its factory trait beside its lane handle, and `LaneOrigin` takes that
-  factory as a supertrait; `set_agent_board_origin` gives each feature the port it needs.
+  factory as a supertrait; `set_agent_board_origin` gives each feature the port it needs. It also
+  starts the connection that observes a retained close after the first connection ended.
 - `workbench_client::terminal_clipboard::ClipboardWriter` writes copied text.
 
 `workbench_client::native_lane_origin` implements every factory over the Client Connection, and the

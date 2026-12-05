@@ -72,7 +72,7 @@ fn panic_after_close_handoff_preserves_uncertainty_after_exact_join() -> TestRes
     ));
     let worker_mailbox = Arc::clone(&mailbox);
     let task = thread::spawn(move || -> connection::ClientConnectionExit {
-        let _lost_return = connection::run_native(client, geometry, worker_mailbox, None);
+        let _lost_return = connection::native::run(client, geometry, worker_mailbox);
         panic!("injected worker panic after transport returned");
     });
     let mut workbench_client = WorkbenchClient {
@@ -86,16 +86,12 @@ fn panic_after_close_handoff_preserves_uncertainty_after_exact_join() -> TestRes
         agent_confirmations_check: None,
         client_control: None,
         backend: ClientBackend::Native(Box::new(ui::WorkbenchClientUi::new(mailbox, clock))),
-        task: Some(ClientTask::Native(
-            crate::background_thread::BackgroundThread::adopt(task),
-        )),
-        shutdown,
+        connection: Some(Box::new(connection::native::Run::adopt(task, shutdown))),
         retirement_redraw_pending: false,
-        workbench_port: Some(std::rc::Rc::new(
+        lanes: Some(std::rc::Rc::new(
             crate::workbench_client::native_lane_origin::NativeLaneOrigin::new(origin.clone()),
         )),
         origin: Some(origin),
-        recovery_shutdown: None,
         updater: None,
         local_runtime: None,
     };
@@ -112,7 +108,7 @@ fn panic_after_close_handoff_preserves_uncertainty_after_exact_join() -> TestRes
     ));
     workbench_client.apply_client_action((ClientAction::ConfirmClose).into());
     assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        workbench_client.task.is_none()
+        workbench_client.connection.is_none()
     }));
     assert!(saw_close.load(Ordering::SeqCst));
     let view = workbench_client.view();

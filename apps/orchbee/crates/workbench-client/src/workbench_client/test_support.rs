@@ -19,9 +19,7 @@ pub use close::{dispatch_close_input, interactive_close_server};
 pub use rename::RenameResponse;
 pub use rename::RenameServer;
 
-use super::{
-    ClientBackend, ClientTask, Geometry, LocalClient, WorkbenchClient, connection, io, mailbox, ui,
-};
+use super::{ClientBackend, Geometry, LocalClient, WorkbenchClient, connection, io, mailbox, ui};
 use crate::local_client::test_support::multiplex_peer::Peer as UnixStream;
 use crate::{
     client_view::ClientView,
@@ -501,17 +499,13 @@ pub(super) fn workbench_client_with_identity(
     client: LocalClient,
     geometry: Geometry,
 ) -> Result<(WorkbenchClient, Arc<mailbox::CommandMailbox>), Box<dyn std::error::Error>> {
-    let shutdown = client.shutdown_handle()?;
     let origin = client.origin();
     let clock = client.operation_clock();
     let mailbox = Arc::new(mailbox::CommandMailbox::new(
         NATIVE_TEST_IDENTITY_SEED,
         geometry,
     ));
-    let worker_mailbox = Arc::clone(&mailbox);
-    let task = thread::Builder::new()
-        .name("orchbee-native-ui-test-session".into())
-        .spawn(move || connection::run_native(client, geometry, worker_mailbox, None))?;
+    let connection = connection::native::Run::spawn(client, geometry, Arc::clone(&mailbox), None)?;
     Ok((
         WorkbenchClient {
             position_writer: None,
@@ -527,16 +521,12 @@ pub(super) fn workbench_client_with_identity(
                 Arc::clone(&mailbox),
                 clock,
             ))),
-            task: Some(ClientTask::Native(
-                crate::background_thread::BackgroundThread::adopt(task),
-            )),
-            shutdown,
+            connection: Some(Box::new(connection)),
             retirement_redraw_pending: false,
-            workbench_port: Some(std::rc::Rc::new(
+            lanes: Some(std::rc::Rc::new(
                 crate::workbench_client::native_lane_origin::NativeLaneOrigin::new(origin.clone()),
             )),
             origin: Some(origin),
-            recovery_shutdown: None,
             updater: None,
             local_runtime: None,
         },

@@ -19,10 +19,10 @@ enum ShutdownState {
 }
 
 #[derive(Clone)]
-pub(in crate::workbench_client) struct RecoveryShutdown(Arc<Mutex<ShutdownState>>);
+pub(super) struct RecoveryShutdown(Arc<Mutex<ShutdownState>>);
 
 impl RecoveryShutdown {
-    pub(in crate::workbench_client) fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self(Arc::new(Mutex::new(ShutdownState::Waiting)))
     }
     fn install(&self, handle: LocalClientShutdown) -> io::Result<()> {
@@ -38,7 +38,7 @@ impl RecoveryShutdown {
             ))
         }
     }
-    pub(in crate::workbench_client) fn close(&self) {
+    pub(super) fn close(&self) {
         let mut state = self.0.lock().unwrap_or_else(|poison| poison.into_inner());
         if let ShutdownState::Connected(handle) =
             std::mem::replace(&mut *state, ShutdownState::Closed)
@@ -48,7 +48,7 @@ impl RecoveryShutdown {
     }
 }
 
-pub(in crate::workbench_client) fn run_status_recovery(
+pub(super) fn run_status_recovery(
     origin: LocalClientOrigin,
     clock: LocalOperationClock,
     mailbox: Arc<CommandMailbox>,

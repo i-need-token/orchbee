@@ -1,13 +1,17 @@
-//! Owns the background Client executor's serialized command, attachment, projection, and
-//! cleanup exchanges with correlated UI handoffs and bounded deadlines. It reports exact
-//! evidence without mutating canonical UI state directly or replaying uncertain effects.
+//! The native Client connection: owns the background Client executor's serialized command,
+//! attachment, projection, and cleanup exchanges with correlated UI handoffs and bounded
+//! deadlines, on its own thread over the Client Connection. It reports exact evidence without
+//! mutating canonical UI state directly or replaying uncertain effects.
 
-use super::{ClientConnectionExit, attach_binding};
+use super::{ClientConnection, ClientConnectionExit};
+use crate::background_thread::BackgroundThread;
 use crate::local_client::workbench::{
     PublicationReadError, PublicationReadFailure, SnapshotReadError, SnapshotReadFailure,
     WorkbenchTabCreateNotSubmitted, WorkbenchTabCreateRequest, WorkbenchTabCreateSubmission,
 };
-use crate::local_client::{LocalClient, LocalOperationClock, SubmissionError};
+use crate::local_client::{
+    LocalClient, LocalClientOrigin, LocalClientShutdown, LocalOperationClock, SubmissionError,
+};
 use crate::startup_directory::ClientStartupTarget;
 use crate::terminal_projection::TerminalProjection;
 use crate::terminal_viewport::{
@@ -20,7 +24,9 @@ use crate::workbench_client::mailbox::{
     MutationResult, PollKey, QueuedCommand, ReconcileMarker, SetupPollKey, Tagged, UiReply,
     ViewportOutcome, WorkerEvent,
 };
-use crate::workbench_projection::{project_native_context_tabs, project_preferred_workspace};
+use crate::workbench_projection::{
+    ClientTerminalBinding, project_native_context_tabs, project_preferred_workspace,
+};
 use crate::workbench_state::{
     AttachTarget, BootstrapTarget, CarrierFailure, CleanupContinuation, ControllerMode,
     CreateOperation, CreateProjectionDecision, CreateTerminalProvenance, FrameIdentity,
@@ -29,17 +35,20 @@ use crate::workbench_state::{
 };
 use orchbee_client_server_protocol::{
     ControlRejectedReason, ControlUnavailableReason, Geometry, HistoryDemand, ProjectionDemand,
-    TerminalControlAction, TerminalControlOutcome, TerminalControlRequest, TerminalViewerAction,
+    SessionId as ObcsSessionId, TerminalControlAction, TerminalControlOutcome,
+    TerminalControlRequest, TerminalId as ObcsTerminalId, TerminalViewerAction,
     TerminalViewerOutcome, TerminalViewerRequest, ViewerRejectedReason, ViewerUnavailableReason,
+    WorkerId as ObcsWorkerId,
 };
 use orchbee_terminal_protocol::{AttachmentId, HostEpoch};
 use orchbee_workbench_protocol::{
-    DeltaRejectionReason, ProtocolVersion, PublicationReadIntent, Snapshot, SnapshotReadIntent,
-    WorkbenchPublicationOutcome, WorkbenchRequestId, WorkbenchSnapshotOutcome,
-    apply_workbench_publication,
+    DeltaRejectionReason, ProtocolVersion, PublicationReadIntent, SessionId as WorkbenchSessionId,
+    Snapshot, SnapshotReadIntent, WorkbenchPublicationOutcome, WorkbenchRequestId,
+    WorkbenchSnapshotOutcome, apply_workbench_publication,
 };
 use std::{
     collections::VecDeque,
+    io,
     num::NonZeroU64,
     sync::Arc,
     time::{Duration, Instant},
@@ -51,7 +60,7 @@ mod panel;
 mod status_recovery;
 mod switch_membership;
 mod tab_close;
-pub(in crate::workbench_client) use status_recovery::{RecoveryShutdown, run_status_recovery};
+use status_recovery::{RecoveryShutdown, run_status_recovery};
 mod control_takeover;
 mod current_directory;
 mod quick_workspace;
@@ -75,8 +84,101 @@ impl From<CarrierFailure> for ReadyFlowError {
     }
 }
 
+/// A native connection: the thread that runs it, and the handle that ends its transport.
+pub(in crate::workbench_client) struct Run {
+    task: BackgroundThread<ClientConnectionExit>,
+    transport: Transport,
+}
+
+enum Transport {
+    Client(LocalClientShutdown),
+    Recovery(RecoveryShutdown),
+}
+
+impl Run {
+    /// Starts the Client's connection over `client`.
+    pub(in crate::workbench_client) fn spawn(
+        client: LocalClient,
+        initial_geometry: Geometry,
+        mailbox: Arc<CommandMailbox>,
+        context: Option<ClientStartupTarget>,
+    ) -> io::Result<Self> {
+        let shutdown = client.connection_shutdown_handle()?;
+        let task = BackgroundThread::spawn("orchbee-workbench-client", move || {
+            run_at(client, initial_geometry, mailbox, context)
+        })?;
+        Ok(Self {
+            task,
+            transport: Transport::Client(shutdown),
+        })
+    }
+
+    /// Starts a connection over a new lane from `origin` that observes the retained close status,
+    /// or recovers a retired membership when `membership`, until `deadline`.
+    pub(in crate::workbench_client) fn recover(
+        origin: LocalClientOrigin,
+        clock: LocalOperationClock,
+        mailbox: Arc<CommandMailbox>,
+        deadline: Instant,
+        membership: bool,
+    ) -> io::Result<Self> {
+        let shutdown = RecoveryShutdown::new();
+        let worker_shutdown = shutdown.clone();
+        match BackgroundThread::spawn("orchbee-close-status-recovery", move || {
+            run_status_recovery(
+                origin,
+                clock,
+                mailbox,
+                worker_shutdown,
+                deadline,
+                membership,
+            )
+        }) {
+            Ok(task) => Ok(Self {
+                task,
+                transport: Transport::Recovery(shutdown),
+            }),
+            Err(error) => {
+                shutdown.close();
+                Err(error)
+            }
+        }
+    }
+
+    /// Adopts a connection thread that a test fixture started over the transport `shutdown` ends.
+    #[cfg(test)]
+    pub(in crate::workbench_client) const fn adopt(
+        task: std::thread::JoinHandle<ClientConnectionExit>,
+        shutdown: LocalClientShutdown,
+    ) -> Self {
+        Self {
+            task: BackgroundThread::adopt(task),
+            transport: Transport::Client(shutdown),
+        }
+    }
+}
+
+impl ClientConnection for Run {
+    fn request_stop(&mut self) {
+        match &self.transport {
+            Transport::Client(shutdown) => {
+                let _closed = shutdown.close();
+            }
+            Transport::Recovery(shutdown) => shutdown.close(),
+        }
+    }
+
+    fn join(&mut self) -> Option<ClientConnectionExit> {
+        self.task.join().and_then(std::thread::Result::ok)
+    }
+
+    fn join_before(&mut self, deadline: Instant) -> io::Result<()> {
+        self.task.join_before(deadline)
+    }
+}
+
 #[cfg(test)]
-fn run(
+pub(in crate::workbench_client) fn run(
     client: LocalClient,
     initial_geometry: Geometry,
     mailbox: Arc<CommandMailbox>,
@@ -84,7 +186,7 @@ fn run(
     run_at(client, initial_geometry, mailbox, None)
 }
 
-pub(super) fn run_at(
+fn run_at(
     client: LocalClient,
     initial_geometry: Geometry,
     mailbox: Arc<CommandMailbox>,
@@ -216,8 +318,7 @@ impl SetupTarget {
             attach: attach_binding(
                 target.session_id(),
                 target.binding().ok_or(CarrierFailure::Protocol)?,
-            )
-            .map_err(|_status| CarrierFailure::Protocol)?,
+            )?,
             deadlines: None,
             geometry: None,
             fault_on_failure: false,
@@ -233,8 +334,7 @@ impl SetupTarget {
             attach: attach_binding(
                 target.session_id(),
                 target.binding().ok_or(CarrierFailure::Protocol)?,
-            )
-            .map_err(|_status| CarrierFailure::Protocol)?,
+            )?,
             deadlines: Some(target.deadlines()),
             geometry: None,
             fault_on_failure: false,
@@ -249,8 +349,7 @@ impl SetupTarget {
             key: target.pane_ref().clone(),
             index: target.index(),
             provenance: target.provenance().clone(),
-            attach: attach_binding(target.session_id(), target.binding())
-                .map_err(|_status| CarrierFailure::Protocol)?,
+            attach: attach_binding(target.session_id(), target.binding())?,
             deadlines: Some(deadlines),
             geometry: Some(target.geometry()),
             fault_on_failure: true,
@@ -3805,6 +3904,20 @@ fn closed(error: MailboxClosed) -> CarrierFailure {
 
 fn event(error: EventError) -> CarrierFailure {
     error.closed_failure().unwrap_or(CarrierFailure::Deadline)
+}
+
+fn attach_binding(
+    session_id: &WorkbenchSessionId,
+    binding: &ClientTerminalBinding,
+) -> Result<TerminalViewerAction> {
+    Ok(TerminalViewerAction::AttachBinding {
+        session_id: ObcsSessionId::parse(session_id.as_str())
+            .map_err(|_error| CarrierFailure::Protocol)?,
+        worker_id: ObcsWorkerId::parse(binding.worker_id().as_str())
+            .map_err(|_error| CarrierFailure::Protocol)?,
+        terminal_id: ObcsTerminalId::parse(binding.terminal_id().as_str())
+            .map_err(|_error| CarrierFailure::Protocol)?,
+    })
 }
 
 fn submission(error: SubmissionError) -> CarrierFailure {

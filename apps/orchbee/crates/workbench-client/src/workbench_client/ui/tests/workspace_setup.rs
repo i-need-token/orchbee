@@ -423,7 +423,6 @@ fn shell_control_tick_lands_all_launch_entries_unless_newer_focus_revokes_them()
                 let (ui, mailbox, clock, snapshot) = ready(true);
                 let source = ui.state.as_ref().unwrap().cache().location().clone();
                 let old = ui.state.as_ref().unwrap().desired().unwrap().clone();
-                let (shutdown, _peer) = orchbee_local_ipc::LocalStream::pair().unwrap();
                 let mut workbench_client = WorkbenchClient {
                     position_writer: None,
                     position_startup: None,
@@ -435,12 +434,10 @@ fn shell_control_tick_lands_all_launch_entries_unless_newer_focus_revokes_them()
                     agent_confirmations_check: None,
                     client_control: None,
                     backend: ClientBackend::Native(Box::new(ui)),
-                    task: None,
-                    shutdown: crate::local_client::test_support::server::shutdown_handle(shutdown),
+                    connection: None,
                     retirement_redraw_pending: false,
                     origin: None,
-                    workbench_port: None,
-                    recovery_shutdown: None,
+                    lanes: None,
                     updater: None,
                     local_runtime: None,
                 };

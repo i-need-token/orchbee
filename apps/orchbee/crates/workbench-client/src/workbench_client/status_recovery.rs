@@ -1,19 +1,18 @@
-//! Starts a dedicated retained-close observation task only after the prior Client connection
-//! task is absent, preserving its origin and recovery mailbox seed. It does not replay close
-//! mutations or replace the Server's retained status authority.
+//! Starts a dedicated retained-close observation connection through the lane origin only after
+//! the prior Client connection is absent, preserving its recovery mailbox seed. It does not replay
+//! close mutations or replace the Server's retained status authority.
 
 // module-layer: composition
 
-use super::{ClientTask, WorkbenchClient, connection};
-use crate::background_thread::BackgroundThread;
+use super::WorkbenchClient;
 use crate::workbench_state;
 
 impl WorkbenchClient {
     pub(super) fn start_status_recovery(&mut self) -> bool {
-        if self.task.is_some() {
+        if self.connection.is_some() {
             return false;
         }
-        let Some(origin) = self.origin.clone() else {
+        let Some(lanes) = self.lanes.clone() else {
             return false;
         };
         let Some(native) = self.backend.native_mut() else {
@@ -39,24 +38,9 @@ impl WorkbenchClient {
         } else {
             return false;
         };
-        let shutdown = connection::RecoveryShutdown::new();
-        let worker_shutdown = shutdown.clone();
-        match BackgroundThread::spawn("orchbee-close-status-recovery", move || {
-            connection::run_status_recovery(
-                origin,
-                clock,
-                mailbox,
-                worker_shutdown,
-                deadline,
-                membership,
-            )
-        }) {
-            Ok(task) => {
-                self.recovery_shutdown = Some(shutdown);
-                self.task = Some(ClientTask::Native(task));
-            }
+        match lanes.status_recovery(mailbox, clock, deadline, membership) {
+            Ok(connection) => self.connection = Some(connection),
             Err(_) => {
-                shutdown.close();
                 native.finish_retired_peer_join(None, true);
                 native.close(workbench_state::CarrierFailure::WorkerExited);
                 native.finalize_retirement(

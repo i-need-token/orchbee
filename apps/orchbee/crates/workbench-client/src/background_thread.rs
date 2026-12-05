@@ -52,7 +52,7 @@ impl<T> BackgroundThread<T> {
     }
 
     /// Adopts a thread that a test fixture started.
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub(crate) const fn adopt(handle: JoinHandle<T>) -> Self {
         Self {
             handle: Some(handle),

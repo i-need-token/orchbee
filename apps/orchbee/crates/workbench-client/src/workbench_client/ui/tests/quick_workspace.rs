@@ -311,7 +311,6 @@ fn empty_create_tab_shell_tick_installs_and_enters_its_exact_workspace_unless_ne
                 };
                 let source = ui.state.as_ref().unwrap().cache().location().clone();
                 assert_eq!(source, ClientContextLocation::NoWorkspace);
-                let (shutdown, _peer) = orchbee_local_ipc::LocalStream::pair().unwrap();
                 let mut workbench_client = WorkbenchClient {
                     position_writer: None,
                     position_startup: None,
@@ -323,12 +322,10 @@ fn empty_create_tab_shell_tick_installs_and_enters_its_exact_workspace_unless_ne
                     agent_confirmations_check: None,
                     client_control: None,
                     backend: ClientBackend::Native(Box::new(ui)),
-                    task: None,
-                    shutdown: crate::local_client::test_support::server::shutdown_handle(shutdown),
+                    connection: None,
                     retirement_redraw_pending: false,
                     origin: None,
-                    workbench_port: None,
-                    recovery_shutdown: None,
+                    lanes: None,
                     updater: None,
                     local_runtime: None,
                 };

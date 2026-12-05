@@ -1,33 +1,27 @@
-//! Runs the Client connection task against a pinned terminal binding and returns retained
-//! operation evidence when that task exits. It owns no canonical UI state and does not discard
-//! known commits or pending closes merely because the connection ended.
+//! The Client connection port: the command mailbox's worker side, which carries the UI's commands
+//! to the Session's Server and deposits what comes back, and the operation evidence it returns
+//! when it ends. It owns no canonical UI state and does not discard known commits or pending
+//! closes merely because the connection ended.
 
 // module-layer: workflow
 
-use super::TerminalStatus;
-use crate::local_client::LocalClient;
-use crate::workbench_projection::ClientTerminalBinding;
 use crate::workbench_state::{PendingCloseResult, PendingCreateCommit, PendingPanelCommit};
-use orchbee_client_server_protocol::{
-    Geometry, SessionId as ObcsSessionId, TerminalId as ObcsTerminalId,
-    TerminalViewerAction as Viewer, WorkerId as ObcsWorkerId,
-};
-use orchbee_workbench_protocol::SessionId as WorkbenchSessionId;
-use std::sync::Arc;
-mod native;
-pub(super) use native::{RecoveryShutdown, run_status_recovery};
+use std::{io, time::Instant};
+pub(super) mod native;
 
-use super::mailbox::CommandMailbox;
-
-type Result<T> = std::result::Result<T, TerminalStatus>;
-
-pub(super) fn run_native(
-    client: LocalClient,
-    initial_geometry: Geometry,
-    mailbox: Arc<CommandMailbox>,
-    context: Option<crate::startup_directory::ClientStartupTarget>,
-) -> ClientConnectionExit {
-    native::run_at(client, initial_geometry, mailbox, context)
+/// The mailbox's worker side. The composition starts it beside the UI, which reaches it only
+/// through the mailbox.
+pub(super) trait ClientConnection {
+    /// Asks the connection to end; never waits.
+    fn request_stop(&mut self);
+    /// Waits until the connection ends and takes the evidence it kept; none when its worker was
+    /// lost before returning any.
+    fn join(&mut self) -> Option<ClientConnectionExit>;
+    /// Waits until the connection ends or `deadline` passes.
+    ///
+    /// # Errors
+    /// TimedOut when the connection is still running at the deadline.
+    fn join_before(&mut self, deadline: Instant) -> io::Result<()>;
 }
 
 pub(super) struct ClientConnectionExit {
@@ -135,18 +129,4 @@ pub(super) struct PendingWorkerResults {
     pub(super) panel: Option<PendingPanelCommit>,
     pub(super) close: Option<PendingCloseResult>,
     pub(super) renamed: Option<crate::workbench_state::tab_rename::RenameWorkerEvidence>,
-}
-
-fn attach_binding(
-    session_id: &WorkbenchSessionId,
-    binding: &ClientTerminalBinding,
-) -> Result<Viewer> {
-    Ok(Viewer::AttachBinding {
-        session_id: ObcsSessionId::parse(session_id.as_str())
-            .map_err(|_error| TerminalStatus::Unavailable)?,
-        worker_id: ObcsWorkerId::parse(binding.worker_id().as_str())
-            .map_err(|_error| TerminalStatus::Unavailable)?,
-        terminal_id: ObcsTerminalId::parse(binding.terminal_id().as_str())
-            .map_err(|_error| TerminalStatus::Unavailable)?,
-    })
 }

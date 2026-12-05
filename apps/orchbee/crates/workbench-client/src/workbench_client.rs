@@ -27,9 +27,8 @@ mod worktree_port;
 use crate::terminal_projection::TerminalProjection;
 use crate::tui_hit_map::ListScrollTarget;
 use crate::{
-    background_thread::BackgroundThread,
     client_view::{ClientAction, ClientActionDisposition},
-    local_client::{LocalClient, LocalClientShutdown},
+    local_client::LocalClient,
     workbench_client::input::{
         LayoutAction, PaneAdmission, PaneInput, RenameAction, SetupAction, SurfaceAction,
         SurfaceInput, TerminalInputPort, TerminalInputUnavailable, TerminalObservation,
@@ -126,10 +125,6 @@ impl ClientBackend {
     }
 }
 
-enum ClientTask {
-    Native(BackgroundThread<connection::ClientConnectionExit>),
-}
-
 pub struct WorkbenchClient {
     position_writer: Option<crate::startup_preference::store::Writer>,
     position_startup: Option<crate::startup_preference::Startup>,
@@ -145,13 +140,12 @@ pub struct WorkbenchClient {
     agent_confirmations_check: Option<std::time::Instant>,
     client_control: Option<ui::control_steps::ClientControl>,
     backend: ClientBackend,
-    task: Option<ClientTask>,
-    shutdown: LocalClientShutdown,
+    /// The mailbox's worker side, until retirement takes its evidence.
+    connection: Option<Box<dyn connection::ClientConnection>>,
     retirement_redraw_pending: bool,
     origin: Option<crate::local_client::LocalClientOrigin>,
-    /// The Workbench port through which this Client's own streams reach the Session over `origin`.
-    workbench_port: Option<Rc<dyn crate::workbench_port::WorkbenchPort>>,
-    recovery_shutdown: Option<connection::RecoveryShutdown>,
+    /// The port through which this Client's own streams and lanes reach the Session's Server.
+    lanes: Option<Rc<dyn lane_origin::LaneOrigin>>,
     /// The Update control; only a local TUI that the application gave a manifest reader has one.
     updater: Option<crate::release_update::Updater>,
     /// The local Session's runtime folder, for a Client started on this computer's Session.
@@ -260,10 +254,10 @@ impl WorkbenchClient {
         if let Some(native) = self.backend.native_mut() {
             native.inherit_host_focus(focus);
             if self.client_control.is_none()
-                && let Some(origin) = &self.origin
+                && let Some(lanes) = &self.lanes
             {
                 self.client_control = Some(ui::control_steps::ClientControl::new(
-                    Rc::new(native_lane_origin::NativeLaneOrigin::new(origin.clone())),
+                    lanes.clone(),
                     native.configuration_clock(),
                 ));
             }
@@ -374,18 +368,15 @@ impl WorkbenchClient {
         context: Option<crate::startup_directory::ClientStartupTarget>,
     ) -> io::Result<Self> {
         let client = client.into_multiplexed()?;
-        let shutdown = client.connection_shutdown_handle()?;
         let clock = client.operation_clock();
         let identity_seed = random_identity_seed()?;
         let origin = client.origin();
         let mailbox = Arc::new(mailbox::CommandMailbox::new(identity_seed, geometry));
-        let worker_mailbox = Arc::clone(&mailbox);
-        let task = BackgroundThread::spawn("orchbee-workbench-client", move || {
-            connection::run_native(client, geometry, worker_mailbox, context)
-        })?;
-        let workbench_port = Rc::new(native_lane_origin::NativeLaneOrigin::new(origin.clone()));
+        let connection =
+            connection::native::Run::spawn(client, geometry, Arc::clone(&mailbox), context)?;
+        let lanes = Rc::new(native_lane_origin::NativeLaneOrigin::new(origin.clone()));
         let client_control = Some(ui::control_steps::ClientControl::new(
-            workbench_port.clone(),
+            lanes.clone(),
             clock.clone(),
         ));
         let mut native = ui::WorkbenchClientUi::with_capabilities(
@@ -396,7 +387,7 @@ impl WorkbenchClient {
         native.set_clipboard(Box::new(terminal_clipboard::Writer::new()));
         // Every feature uses a logical scope on this carrier. An ambiguous Agent read
         // retires that scope; only the shared connection actor owns physical reconnect.
-        native.set_agent_board_origin(workbench_port.clone());
+        native.set_agent_board_origin(lanes.clone());
         Ok(Self {
             position_writer: None,
             position_startup: None,
@@ -408,12 +399,10 @@ impl WorkbenchClient {
             agent_confirmations_check: None,
             client_control,
             backend: ClientBackend::Native(Box::new(native)),
-            task: Some(ClientTask::Native(task)),
-            shutdown,
+            connection: Some(Box::new(connection)),
             retirement_redraw_pending: false,
             origin: Some(origin),
-            workbench_port: Some(workbench_port),
-            recovery_shutdown: None,
+            lanes: Some(lanes),
             updater: None,
             local_runtime: None,
         })
@@ -806,11 +795,11 @@ impl WorkbenchClient {
                 view.settle_copy_mode(native.copy_mode_active());
                 view.settle_find_bar(native.find_bar_active());
                 if self.configuration.is_none()
-                    && let Some(port) = &self.workbench_port
+                    && let Some(port) = &self.lanes
                     && let Some((session, _)) = native.control_observation(false)
                 {
                     self.configuration = configuration::Watcher::spawn(
-                        Rc::clone(port),
+                        port.clone(),
                         native.configuration_clock(),
                         session,
                     )
@@ -841,22 +830,22 @@ impl WorkbenchClient {
                 view.machines.settle_search_open(native.search_open());
                 native.observe_search_places(view.machines.search_places(view.home_folder()));
                 if self.notifications.is_none()
-                    && let Some(port) = &self.workbench_port
+                    && let Some(port) = &self.lanes
                     && let Some((session, _)) = native.control_observation(false)
                 {
                     self.notifications = crate::notifications::subscription::Subscription::spawn(
-                        Rc::clone(port),
+                        port.clone(),
                         native.configuration_clock(),
                         session,
                     )
                     .ok();
                 }
                 if self.window_title.is_none()
-                    && let Some(port) = &self.workbench_port
+                    && let Some(port) = &self.lanes
                     && let Some((session, _)) = native.control_observation(false)
                 {
                     self.window_title = window_title::Subscription::spawn(
-                        Rc::clone(port),
+                        port.clone(),
                         native.configuration_clock(),
                         session,
                     )
@@ -870,7 +859,7 @@ impl WorkbenchClient {
                 {
                     view.window_title = Some(snapshot);
                 }
-                if let Some(port) = &self.workbench_port
+                if let Some(port) = &self.lanes
                     && let Some((session, _)) = native.control_observation(false)
                     && self
                         .terminal_titles
@@ -879,7 +868,7 @@ impl WorkbenchClient {
                 {
                     self.terminal_titles = Some(presentation_rows::Subscription::spawn(
                         presentation_rows::TITLES,
-                        Rc::clone(port),
+                        port.clone(),
                         native.configuration_clock(),
                         session,
                     ));
@@ -892,7 +881,7 @@ impl WorkbenchClient {
                     let rows = titles.poll(native.title_presentations());
                     configuration_changed |= native.receive_presentation_titles(rows);
                 }
-                if let Some(port) = &self.workbench_port
+                if let Some(port) = &self.lanes
                     && let Some((session, _)) = native.control_observation(false)
                 {
                     let now = native.configuration_clock().now();
@@ -919,7 +908,7 @@ impl WorkbenchClient {
                             self.agent_confirmations =
                                 Some(presentation_rows::Subscription::spawn(
                                     presentation_rows::CONFIRMATIONS,
-                                    Rc::clone(port),
+                                    port.clone(),
                                     native.configuration_clock(),
                                     session,
                                 ));
@@ -1043,25 +1032,18 @@ impl WorkbenchClient {
         if !requested {
             return;
         }
-        let _closed = self.shutdown.close();
-        if let Some(shutdown) = self.recovery_shutdown.take() {
-            shutdown.close();
+        if let Some(connection) = &mut self.connection {
+            connection.request_stop();
         }
         let mut retired_poll = None;
         let workspace_close_return;
         let takeover_return;
-        let (pending_create, pending_panel, close_return, rename_return, setup_return) = match self
-            .task
-            .take()
-        {
-            // Retirement and reconnection still wait for the connection task's pending results.
-            Some(ClientTask::Native(mut task)) => {
-                match task.join().map_or(Err(()), |joined| joined.map_err(drop)) {
-                    Ok(returned) => {
-                        let mut returned = returned;
-                        {
-                            retired_poll = returned.take_unavailable_poll();
-                        }
+        let (pending_create, pending_panel, close_return, rename_return, setup_return) =
+            match self.connection.take() {
+                // Retirement and reconnection still wait for the connection's pending results.
+                Some(mut connection) => match connection.join() {
+                    Some(mut returned) => {
+                        retired_poll = returned.take_unavailable_poll();
                         let setup = returned.take_setup_result();
                         workspace_close_return = returned.take_workspace_close_result();
                         takeover_return = returned.take_takeover_result();
@@ -1074,7 +1056,8 @@ impl WorkbenchClient {
                             setup,
                         )
                     }
-                    Err(_) => {
+                    // The worker was lost before it returned its evidence.
+                    None => {
                         takeover_return = match &self.backend {
                             ClientBackend::Native(native) => native.takeover_worker_loss(),
                         };
@@ -1092,10 +1075,9 @@ impl WorkbenchClient {
                         };
                         (None, None, evidence, renamed, setup)
                     }
-                }
-            }
-            None => return,
-        };
+                },
+                None => return,
+            };
         let Some(native) = self.backend.native_mut() else {
             return;
         };
@@ -1566,7 +1548,7 @@ impl TerminalInputPort for WorkbenchClient {
             control.interrupt();
         }
         if action == ClientAction::OpenWorkbenchNavigator
-            && self.task.is_none()
+            && self.connection.is_none()
             && self.start_status_recovery()
         {
             return Some(ClientActionDisposition::KeepNavigator);
@@ -1604,9 +1586,8 @@ impl WorkbenchClient {
         if let Some(native) = self.backend.native_mut() {
             native.request_stop();
         }
-        let _closed = self.shutdown.close();
-        if let Some(shutdown) = &self.recovery_shutdown {
-            shutdown.close();
+        if let Some(connection) = &mut self.connection {
+            connection.request_stop();
         }
         if let Some(writer) = &mut self.position_writer {
             writer.request_stop();
@@ -1628,10 +1609,10 @@ impl WorkbenchClient {
             .backend
             .native_mut()
             .map_or(Ok(()), |native| native.stop_before(deadline));
-        let task = match &mut self.task {
-            Some(ClientTask::Native(task)) => task.join_before(deadline),
-            None => Ok(()),
-        };
+        let task = self
+            .connection
+            .as_mut()
+            .map_or(Ok(()), |connection| connection.join_before(deadline));
         let writer = self
             .position_writer
             .as_mut()
