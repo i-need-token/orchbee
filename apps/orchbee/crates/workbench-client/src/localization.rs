@@ -14,7 +14,6 @@ pub(crate) use parameters::{BackendAction, LaunchProfileName, PanelDirection};
 mod control_takeover;
 mod data_versions;
 pub(crate) use control_takeover::TakeoverStatus;
-pub(crate) use data_versions::{named_problem, named_record};
 mod directory_startup;
 mod environment;
 mod machine_change;

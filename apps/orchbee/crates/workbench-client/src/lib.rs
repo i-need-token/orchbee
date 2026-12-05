@@ -55,6 +55,8 @@ mod notifications;
 mod pane_canvas;
 mod release_update;
 mod remembered_answers;
+mod runtime_records;
+mod runtime_text;
 mod search_match;
 mod session_capabilities;
 mod startup_directory;
@@ -261,6 +263,7 @@ pub mod application {
 
     pub mod localization {
         pub use crate::localization::{Locale, MachineQuestion, locale_source, select_locale};
+        pub use crate::runtime_text::RuntimeText;
     }
 
     pub mod machine_add {

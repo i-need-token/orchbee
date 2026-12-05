@@ -188,6 +188,7 @@ fn panel_shortcuts_dispatch_their_actions() {
 /// the Session stated its own, and leaves out a Session version it was not told.
 #[test]
 fn handshake_refusals_name_the_older_side_in_both_locales() {
+    use crate::runtime_text::RuntimeText;
     use crate::startup_status::{RefusedVersions, StartupFailure};
     let versions = |session: Option<&str>| {
         Box::new(RefusedVersions {

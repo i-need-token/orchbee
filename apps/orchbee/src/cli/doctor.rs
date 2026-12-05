@@ -12,7 +12,7 @@ use super::{Failure, FailureKind, Output, failure_output, output};
 use crate::cli_text::CliText;
 use crate::cli_text::escape::{display_width, escape};
 use crate::invocation::OutputFormat;
-use crate::localization::Locale;
+use crate::localization::{Locale, RuntimeText};
 
 /// The budget of each collector that has no bound of its own.
 const COLLECTOR_BUDGET: Duration = Duration::from_secs(5);

@@ -1,5 +1,6 @@
 //! Retains CLI bilingual diagnostics, receipt formatting and escaping evidence through the real text owner.
 use super::{CliText, Locale};
+use crate::localization::RuntimeText;
 
 #[test]
 fn agent_start_preserves_the_caller_context_usage_hint() {

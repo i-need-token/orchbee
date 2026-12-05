@@ -155,7 +155,7 @@ use crate::invocation::{
     CompletionShell, HelpTopic, MutationCommand, OutputFormat, ParseFailure, ParseFailureKind,
     QueryCommand,
 };
-use crate::localization::Locale;
+use crate::localization::{Locale, RuntimeText};
 use crate::presentation::ProcessResult;
 use orchbee_workbench_protocol::{WorkbenchClientId, WorkbenchPlacement};
 

@@ -332,8 +332,8 @@ impl WorkbenchClient {
             .next()
             .map(|notice| {
                 (
-                    crate::localization::named_record(notice.record),
-                    crate::localization::named_problem(notice.problem),
+                    crate::runtime_records::named_record(notice.record),
+                    crate::runtime_records::named_problem(notice.problem),
                 )
             });
         let mut workbench_client = Self::start_with_context(client, geometry, context)?;

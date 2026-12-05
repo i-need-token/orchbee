@@ -1,93 +1,10 @@
-//! Localized copy for persisted data versions (ORC-397): the refusal of a data folder whose layout
-//! this version cannot read, and the two record messages with each record's name and consequence.
+//! Localized copy for persisted data versions (ORC-397): the two record messages with each record's
+//! name and consequence. `runtime_text` words a data folder whose layout this version cannot read
+//! and the notices of Local Runtime's stores.
 use super::Locale;
 use crate::versioned_records::{RecordProblem, VersionedRecord};
-use orchbee_local_runtime::{LayoutRefusal, RecordNotice};
-use std::path::Path;
-
-/// How the messages name a record of Local Runtime's stores.
-pub(crate) const fn named_record(
-    record: orchbee_local_runtime::VersionedRecord,
-) -> VersionedRecord {
-    match record {
-        orchbee_local_runtime::VersionedRecord::Machines => VersionedRecord::Machines,
-        orchbee_local_runtime::VersionedRecord::GitParentRepositories => {
-            VersionedRecord::GitParentRepositories
-        }
-        orchbee_local_runtime::VersionedRecord::PluginRegistry => VersionedRecord::PluginRegistry,
-        orchbee_local_runtime::VersionedRecord::SessionLifecycle => {
-            VersionedRecord::SessionLifecycle
-        }
-        orchbee_local_runtime::VersionedRecord::TuiPosition => VersionedRecord::TuiPosition,
-        orchbee_local_runtime::VersionedRecord::SessionDetails => VersionedRecord::SessionDetails,
-        orchbee_local_runtime::VersionedRecord::SessionPlugins => VersionedRecord::SessionPlugins,
-    }
-}
-
-/// How the messages name why a record of Local Runtime's stores cannot be used.
-pub(crate) const fn named_problem(problem: orchbee_local_runtime::RecordProblem) -> RecordProblem {
-    match problem {
-        orchbee_local_runtime::RecordProblem::NotUpdated => RecordProblem::NotUpdated,
-        orchbee_local_runtime::RecordProblem::Newer => RecordProblem::Newer,
-    }
-}
 
 impl Locale {
-    /// Why this version will not open the data folder at `root`, before it reads anything else. A
-    /// record the admission rules refuse reads as every other refused item does.
-    pub fn data_root_layout_refusal(self, root: &Path, refusal: &LayoutRefusal) -> String {
-        let record = root.join("internal").join("version.json");
-        let (root, record) = (root.display(), record.display());
-        match (self, refusal) {
-            (locale, LayoutRefusal::Refused(refusal)) => locale.admission_refusal(refusal),
-            (
-                Self::EnUs,
-                LayoutRefusal::Newer {
-                    newest_version: Some(version),
-                    ..
-                },
-            ) => format!(
-                "{root} was last used by Orchbee {version}, which changed how the folder is laid out. This version can't open it; use Orchbee {version} or later.\n"
-            ),
-            (
-                Self::ZhCn,
-                LayoutRefusal::Newer {
-                    newest_version: Some(version),
-                    ..
-                },
-            ) => format!(
-                "{root} 上次由 Orchbee {version} 使用，该版本更改了文件夹的布局。此版本无法打开它；请使用 Orchbee {version} 或更高版本。\n"
-            ),
-            (Self::EnUs, LayoutRefusal::Newer { .. }) => format!(
-                "{root} was last used by a newer version of Orchbee, which changed how the folder is laid out. This version can't open it; use that version or later.\n"
-            ),
-            (Self::ZhCn, LayoutRefusal::Newer { .. }) => format!(
-                "{root} 上次由更新版本的 Orchbee 使用，该版本更改了文件夹的布局。此版本无法打开它；请使用该版本或更高版本。\n"
-            ),
-            (Self::EnUs, LayoutRefusal::Unreadable) => format!(
-                "Orchbee can't read {record}, so it won't open {root}. Restore the file, or move the folder away to start again.\n"
-            ),
-            (Self::ZhCn, LayoutRefusal::Unreadable) => format!(
-                "Orchbee 无法读取 {record}，因此不会打开 {root}。请恢复该文件，或将文件夹移走后重新开始。\n"
-            ),
-        }
-    }
-
-    /// The message for a record this process cannot use, naming the Session whose folder holds
-    /// it, without a trailing newline.
-    pub fn record_notice(self, notice: &RecordNotice) -> String {
-        let session = notice
-            .path
-            .parent()
-            .and_then(Path::file_name)
-            .and_then(|name| name.to_str());
-        self.record_message(
-            named_record(notice.record),
-            named_problem(notice.problem),
-            session,
-        )
-    }
-
     /// The message for `record`; a Session record without `session` is the current Session's.
     pub(crate) fn record_message(
         self,

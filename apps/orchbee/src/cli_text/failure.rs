@@ -2,6 +2,7 @@
 
 use super::{Locale, failure_list_command, failure_target};
 use crate::cli_outcome::{Awaited, Failure};
+use crate::localization::RuntimeText;
 
 impl super::CliText {
     /// Localized human diagnostic for one CLI failure. User-controlled data is

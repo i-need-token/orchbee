@@ -72,7 +72,7 @@ use std::{
 };
 
 use invocation::{Invocation, parse_selected_request};
-use localization::{Locale, select_locale};
+use localization::{Locale, RuntimeText, select_locale};
 use presentation::present;
 
 // Keep the additive shell integration seam type-checked without making it an invocation route.

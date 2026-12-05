@@ -2,6 +2,7 @@
 
 use super::Locale;
 use crate::cli_outcome::Failure;
+use crate::localization::RuntimeText;
 
 pub(super) const HELP_SERVER_START_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(

@@ -24,7 +24,7 @@ use crate::cli_text::escape::{
     display_width, escape, quoted, table_label, table_label_width, unquoted,
 };
 use crate::invocation::QueryCommand;
-use crate::localization::Locale;
+use crate::localization::{Locale, RuntimeText};
 
 /// Render one table under the bound: header plus aligned rows. Column widths
 /// are measured on per-row cells — the only intermediate allocation is one

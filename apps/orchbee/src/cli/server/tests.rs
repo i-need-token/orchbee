@@ -1,4 +1,5 @@
 use super::*;
+use crate::localization::RuntimeText;
 
 #[test]
 fn missing_runtime_location_is_a_check_failure_before_activation() {
