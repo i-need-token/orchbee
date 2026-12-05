@@ -800,7 +800,7 @@ export function buildDemoStory(session: DemoSession, homeDirectory: string): Dem
 				await cues.note(websiteDemoMessages.noteCli, { kind: 'window' }, 4_800);
 				await cues.type(
 					cli.presentationId,
-					`orchbee agent read --panel ${session.panelHandle(claudePanel)} --lines 6`,
+					`orchbee agent read --panel ${session.panelHandle(claudePanel)} --lines 10`,
 				);
 				await cues.wait(3_600);
 				await cues.click(
