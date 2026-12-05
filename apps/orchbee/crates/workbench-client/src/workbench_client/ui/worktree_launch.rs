@@ -201,7 +201,7 @@ impl WorkbenchClientUi {
             index,
             operation,
             &origin,
-            workspace_name_locale(),
+            self.host.locale,
         ) else {
             return;
         };
@@ -471,11 +471,11 @@ impl WorkbenchClientUi {
         };
         self.worktrees
             .launcher
-            .set_client_directory(windows_client_directory());
+            .set_client_directory(self.host.client_directory.clone());
         let Some(plan) =
             self.worktrees
                 .launcher
-                .confirm(token, operation, &origin, workspace_name_locale())
+                .confirm(token, operation, &origin, self.host.locale)
         else {
             return;
         };
@@ -695,22 +695,4 @@ impl WorkbenchClientUi {
         }
         changed | self.drive_worktree_entry()
     }
-}
-
-/// The language of a generated Workspace name (Worktree 1, 工作树 1), from this process's locale.
-fn workspace_name_locale() -> crate::localization::Locale {
-    crate::localization::select_locale(|name| std::env::var_os(name))
-}
-
-/// Where this Client process stands while Windows keeps that folder in use; a POSIX directory can
-/// be removed under a process standing in it.
-fn windows_client_directory() -> Option<String> {
-    if !cfg!(windows) {
-        return None;
-    }
-    std::env::current_dir()
-        .ok()?
-        .into_os_string()
-        .into_string()
-        .ok()
 }

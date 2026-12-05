@@ -11,6 +11,7 @@ mod command_notice;
 mod completion_reminders;
 mod copy_episode;
 mod diagnostic_events;
+mod host_facts;
 pub(crate) mod input;
 pub use input::InputAction;
 mod configuration;
@@ -393,6 +394,7 @@ impl WorkbenchClient {
             crate::tui_capabilities::Capabilities::for_host(),
         );
         native.set_clipboard(Box::new(terminal_clipboard::Writer::new()));
+        native.set_host_facts(host_facts());
         // Every feature uses a logical scope on this carrier. An ambiguous Agent read
         // retires that scope; only the shared connection actor owns physical reconnect.
         native.set_agent_board_origin(lanes.clone());
@@ -1631,6 +1633,27 @@ fn random_identity_seed() -> io::Result<u128> {
     let mut seed = [0_u8; 16];
     getrandom::fill(&mut seed).map_err(|error| io::Error::other(error.to_string()))?;
     Ok(u128::from_be_bytes(seed))
+}
+
+/// What the UI reads about this computer and process, sampled once: none of it changes while the
+/// process runs.
+fn host_facts() -> host_facts::HostFacts {
+    host_facts::HostFacts {
+        locale: crate::localization::select_locale(|name| std::env::var_os(name)),
+        home_environment: ["USERPROFILE", "HOMEDRIVE", "HOMEPATH", "HOME"]
+            .into_iter()
+            .filter_map(|name| std::env::var_os(name).map(|value| (name.to_owned(), value)))
+            .collect(),
+        // Windows keeps the folder a process stands in from being removed; a POSIX directory can
+        // be removed under a process standing in it.
+        client_directory: if cfg!(windows) {
+            std::env::current_dir()
+                .ok()
+                .and_then(|directory| directory.into_os_string().into_string().ok())
+        } else {
+            None
+        },
+    }
 }
 
 #[cfg(any(test, feature = "test-support"))]

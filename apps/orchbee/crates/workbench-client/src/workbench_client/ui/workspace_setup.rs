@@ -265,8 +265,12 @@ impl WorkbenchClientUi {
             state.finish_quick_preparation(
                 &preparation,
                 cwd,
-                crate::localization::select_locale(|name| std::env::var_os(name)),
-                home_environment(preparation.machine.is_some(), home),
+                self.host.locale,
+                home_environment(
+                    &self.host.home_environment,
+                    preparation.machine.is_some(),
+                    home,
+                ),
             );
         }
         if let Some((token, _)) = self
@@ -535,18 +539,16 @@ impl WorkbenchClientUi {
     }
 }
 
-/// What `~` names in the directory box: this computer's home for a Workspace here, else the home
-/// the other machine reports, in its own system's variable; nothing where that machine did not say,
-/// so `~` names no folder of this computer there.
+/// What `~` names in the directory box: this computer's home variables, `local`, for a Workspace
+/// here, else the home the other machine reports, in its own system's variable; nothing where that
+/// machine did not say, so `~` names no folder of this computer there.
 fn home_environment(
+    local: &[(String, std::ffi::OsString)],
     elsewhere: bool,
     home: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
 ) -> Vec<(String, std::ffi::OsString)> {
     if !elsewhere {
-        return ["USERPROFILE", "HOMEDRIVE", "HOMEPATH", "HOME"]
-            .into_iter()
-            .filter_map(|name| std::env::var_os(name).map(|value| (name.to_owned(), value)))
-            .collect();
+        return local.to_vec();
     }
     home.map(|home| {
         let name = if home.as_str().starts_with('/') {

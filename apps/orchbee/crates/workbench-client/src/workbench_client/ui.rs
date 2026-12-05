@@ -1837,6 +1837,7 @@ pub(super) struct WorkbenchClientUi {
     effects: super::terminal_effects::Queue,
     terminal_effect: Option<super::terminal_effects::Job>,
     clipboard: Option<Box<dyn super::terminal_clipboard::ClipboardWriter>>,
+    host: super::host_facts::HostFacts,
     pending_draws: Vec<PendingDraw>,
     poll_cursor: usize,
     ordinary_poll_serial: Option<u64>,
@@ -1934,6 +1935,10 @@ impl WorkbenchClientUi {
     ) {
         self.clipboard = Some(writer);
     }
+    /// Installs what the UI reads about its host; until then it reads a host that reports none.
+    pub(super) fn set_host_facts(&mut self, facts: super::host_facts::HostFacts) {
+        self.host = facts;
+    }
     pub(super) fn configuration_clock(&self) -> Clock {
         self.clock.clone()
     }
@@ -2026,6 +2031,7 @@ impl WorkbenchClientUi {
             effects: super::terminal_effects::Queue::default(),
             terminal_effect: None,
             clipboard: None,
+            host: super::host_facts::HostFacts::default(),
 
             pending_draws: Vec::new(),
             poll_cursor: 0,
@@ -2058,9 +2064,7 @@ impl WorkbenchClientUi {
         match self.preferences.locale {
             SettingsLocale::EnUs => crate::localization::Locale::EnUs,
             SettingsLocale::ZhCn => crate::localization::Locale::ZhCn,
-            SettingsLocale::System => {
-                crate::localization::select_locale(|name| std::env::var_os(name))
-            }
+            SettingsLocale::System => self.host.locale,
         }
     }
 
