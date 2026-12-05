@@ -3,7 +3,8 @@
 `orchbee-user-settings` is the user settings model: the registry that declares every `config.toml`
 key and the reference file derived from it, the common values that both Clients present, the key,
 notification, sidebar, and terminal color settings with their profiles, the bounded diagnostics of
-their admission, and the user path grammars that path settings and operands follow. The
+their admission, the user path grammars that path settings and operands follow, and the Session name
+grammar that a Session's folder and a saved machine's Session follow. The
 [local runtime](../local-runtime/README.md) reads and edits the files and re-exports these items
 unchanged; its [user settings](../local-runtime/README.md#user-settings) section describes the
 files, the keys, and their compatibility.
@@ -17,7 +18,8 @@ environment and current directory that path resolution needs.
 
 Each module is public by path. Items that only the local runtime's reader, editor, and snapshot
 use, such as `DiagnosticsCollector` and the lenient parsers, are public for that reader and are not
-an application API.
+an application API; so is `session_name::valid`, which the local runtime's Session records check
+their folder names with.
 
 ## User path operands
 

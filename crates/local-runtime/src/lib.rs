@@ -64,7 +64,7 @@ pub use automatic_updates::{
     AUTOMATIC_UPDATE_HELPER, CLIENT_FAILURE_HELPER, RELAUNCH_PROTOCOL_VARIABLE,
     WINDOW_INSTALLER_HELPER, automatic_updates_live, window_updates_live,
 };
-use orchbee_user_settings::user_path;
+use orchbee_user_settings::{session_name, user_path};
 pub use user_path::{
     USER_PATH_LIMIT, UserPathError, UserPathGrammar, UserPathOperand, normalize_posix_user_path,
     normalize_user_path,
@@ -211,7 +211,6 @@ mod rendezvous;
 mod rendezvous_types;
 mod retained_child;
 mod session_catalog;
-mod session_name;
 mod session_store;
 mod terminal_output;
 mod time_name;

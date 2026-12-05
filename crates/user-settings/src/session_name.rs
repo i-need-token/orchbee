@@ -68,10 +68,12 @@ impl PartialOrd for SessionName {
     }
 }
 
-/// Whether `name` is a Session name, which is also a valid Session folder name.
+/// Whether `name` is a Session name, which is also a valid Session folder name. Local Runtime's
+/// Session records check their folder names with it.
 /// Cross-language contract: search for `session-name-grammar` before changing this rule, then
 /// update every occurrence together.
-pub(crate) fn valid(name: &str) -> bool {
+#[must_use]
+pub fn valid(name: &str) -> bool {
     let stem = name.split('.').next().unwrap_or(name);
     !name.is_empty()
         && name.len() <= MAXIMUM_BYTES
