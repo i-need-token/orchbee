@@ -368,9 +368,11 @@ export class DemoTour {
 		clock.play();
 		const check = (): void => {
 			if (!this.#takenOver || this.#episode !== episode) return;
-			const quiet = clock.now() - this.#lastActivity;
-			if (quiet >= QUIET_MILLISECONDS) this.#reopen();
-			else session.timeline.after(QUIET_MILLISECONDS - quiet, check);
+			const remaining = QUIET_MILLISECONDS - (clock.now() - this.#lastActivity);
+			if (remaining <= 0) this.#reopen();
+			// At least a millisecond on: a remainder too small for the clock to tell apart from now
+			// would run this check again at the same moment, without end.
+			else session.timeline.after(Math.max(1, remaining), check);
 		};
 		session.timeline.after(QUIET_MILLISECONDS, check);
 		this.#emit();
