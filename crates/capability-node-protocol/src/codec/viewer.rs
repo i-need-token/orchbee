@@ -6,10 +6,11 @@ use std::io::Read;
 
 use super::PayloadReader;
 use crate::{
-    CapabilityNodeMessage, MAXIMUM_VIEWER_RECORD_BYTES, OperationId, ProtocolError,
-    ReadMessageError, TerminalViewerAction, TerminalViewerOutcome, TerminalViewerRequest,
-    TerminalViewerResult, ViewerHistoryDemand, ViewerProjectionDemand, ViewerRejection,
-    ViewerRowDetail, ViewerSelectionCommand, ViewerSelectionExportCancelReason,
+    CapabilityNodeMessage, MAXIMUM_VIEWER_RECORD_BYTES, MAXIMUM_VIEWER_SAMPLE_BYTES,
+    MAXIMUM_VIEWER_SAMPLE_STEPS, OperationId, ProtocolError, ReadMessageError,
+    TerminalViewerAction, TerminalViewerOutcome, TerminalViewerRequest, TerminalViewerResult,
+    ViewerHistoryDemand, ViewerProjectionDemand, ViewerRejection, ViewerRowDetail,
+    ViewerSampleRows, ViewerSampleStep, ViewerSelectionCommand, ViewerSelectionExportCancelReason,
     ViewerSelectionExportFormat, ViewerSelectionGestureAction, ViewerSelectionGestureGeometry,
     ViewerSelectionGesturePosition, ViewerSelectionPoint, ViewerSelectionViewportPoint,
     ViewerSnapshotReason, ViewportRowOrigin, WorkerGeneration, WorkerId,
@@ -41,7 +42,12 @@ pub(super) fn encode_request(value: TerminalViewerRequest) -> Vec<u8> {
     bytes.extend_from_slice(&value.worker_id.as_bytes());
     bytes.extend_from_slice(&value.worker_generation.get().to_be_bytes());
     bytes.extend_from_slice(&value.attachment_id.as_bytes());
-    match value.action {
+    encode_action(&mut bytes, value.action);
+    bytes
+}
+
+fn encode_action(bytes: &mut Vec<u8>, action: TerminalViewerAction) {
+    match action {
         TerminalViewerAction::Attach {
             host_epoch,
             terminal_id,
@@ -54,7 +60,7 @@ pub(super) fn encode_request(value: TerminalViewerRequest) -> Vec<u8> {
         TerminalViewerAction::ReadProcessInfo => bytes.push(12),
         TerminalViewerAction::ReadLifecycle { target } => {
             bytes.push(15);
-            super::encode_host_identity(&mut bytes, target);
+            super::encode_host_identity(bytes, target);
         }
         TerminalViewerAction::FrameApplied {
             sequence,
@@ -176,8 +182,8 @@ pub(super) fn encode_request(value: TerminalViewerRequest) -> Vec<u8> {
                 } => {
                     bytes.push(1);
                     bytes.push(click_count);
-                    encode_selection_point(&mut bytes, point);
-                    encode_selection_position(&mut bytes, position);
+                    encode_selection_point(bytes, point);
+                    encode_selection_position(bytes, position);
                     bytes.push(u8::from(select_output));
                 }
                 ViewerSelectionGestureAction::Update {
@@ -191,13 +197,13 @@ pub(super) fn encode_request(value: TerminalViewerRequest) -> Vec<u8> {
                     bytes.extend_from_slice(&geometry.columns.to_be_bytes());
                     bytes.extend_from_slice(&geometry.padding_left.to_be_bytes());
                     bytes.extend_from_slice(&geometry.screen_height.to_be_bytes());
-                    encode_selection_point(&mut bytes, point);
-                    encode_selection_position(&mut bytes, position);
+                    encode_selection_point(bytes, point);
+                    encode_selection_position(bytes, position);
                     bytes.push(u8::from(rectangle));
                 }
                 ViewerSelectionGestureAction::End { point } => {
                     bytes.push(3);
-                    encode_selection_point(&mut bytes, point);
+                    encode_selection_point(bytes, point);
                 }
                 ViewerSelectionGestureAction::Cancel => bytes.push(4),
             }
@@ -219,13 +225,13 @@ pub(super) fn encode_request(value: TerminalViewerRequest) -> Vec<u8> {
                     start,
                 } => {
                     bytes.push(3);
-                    encode_selection_absolute_point(&mut bytes, start);
-                    encode_selection_absolute_point(&mut bytes, end);
+                    encode_selection_absolute_point(bytes, start);
+                    encode_selection_absolute_point(bytes, end);
                     bytes.push(u8::from(rectangle));
                 }
                 ViewerSelectionCommand::SelectOutput { point } => {
                     bytes.push(4);
-                    encode_selection_absolute_point(&mut bytes, point);
+                    encode_selection_absolute_point(bytes, point);
                 }
             }
         }
@@ -260,8 +266,16 @@ pub(super) fn encode_request(value: TerminalViewerRequest) -> Vec<u8> {
                 ViewerSelectionExportCancelReason::User => 4,
             });
         }
+        TerminalViewerAction::Sample { target, rows } => {
+            bytes.push(21);
+            super::encode_host_identity(bytes, target);
+            bytes.push(match rows {
+                ViewerSampleRows::Skip => 1,
+                ViewerSampleRows::Text => 2,
+                ViewerSampleRows::Styled => 3,
+            });
+        }
     }
-    bytes
 }
 
 pub(super) fn decode_request(bytes: &[u8]) -> Result<TerminalViewerRequest, ProtocolError> {
@@ -270,7 +284,19 @@ pub(super) fn decode_request(bytes: &[u8]) -> Result<TerminalViewerRequest, Prot
     let worker_id = WorkerId::from_bytes(reader.read_array()?)?;
     let worker_generation = WorkerGeneration::new(positive(reader.read_u64()?)?);
     let attachment_id = OperationId::from_bytes(reader.read_array()?)?;
-    let action = match reader.read_u8()? {
+    let action = decode_action(&mut reader)?;
+    reader.finish()?;
+    Ok(TerminalViewerRequest {
+        request_id,
+        worker_id,
+        worker_generation,
+        attachment_id,
+        action,
+    })
+}
+
+fn decode_action(reader: &mut PayloadReader<'_>) -> Result<TerminalViewerAction, ProtocolError> {
+    Ok(match reader.read_u8()? {
         1 => TerminalViewerAction::Attach {
             host_epoch: crate::HostEpoch::from_bytes(reader.read_array()?)?,
             terminal_id: crate::HostTerminalId::from_bytes(reader.read_array()?)?,
@@ -278,7 +304,7 @@ pub(super) fn decode_request(bytes: &[u8]) -> Result<TerminalViewerRequest, Prot
         2 => TerminalViewerAction::Poll,
         12 => TerminalViewerAction::ReadProcessInfo,
         15 => TerminalViewerAction::ReadLifecycle {
-            target: super::decode_host_identity(&mut reader)?,
+            target: super::decode_host_identity(reader)?,
         },
         3 => TerminalViewerAction::FrameApplied {
             sequence: positive(reader.read_u64()?)?,
@@ -392,19 +418,19 @@ pub(super) fn decode_request(bytes: &[u8]) -> Result<TerminalViewerRequest, Prot
                     }
                     ViewerSelectionGestureAction::Start {
                         click_count,
-                        point: decode_selection_point(&mut reader)?,
-                        position: decode_selection_position(&mut reader)?,
+                        point: decode_selection_point(reader)?,
+                        position: decode_selection_position(reader)?,
                         select_output: decode_bool(reader.read_u8()?)?,
                     }
                 }
                 2 => ViewerSelectionGestureAction::Update {
-                    geometry: decode_selection_geometry(&mut reader)?,
-                    point: decode_selection_point(&mut reader)?,
-                    position: decode_selection_position(&mut reader)?,
+                    geometry: decode_selection_geometry(reader)?,
+                    point: decode_selection_point(reader)?,
+                    position: decode_selection_position(reader)?,
                     rectangle: decode_bool(reader.read_u8()?)?,
                 },
                 3 => ViewerSelectionGestureAction::End {
-                    point: decode_selection_point(&mut reader)?,
+                    point: decode_selection_point(reader)?,
                 },
                 4 => ViewerSelectionGestureAction::Cancel,
                 _ => return Err(ProtocolError::InvalidPayload),
@@ -442,8 +468,8 @@ pub(super) fn decode_request(bytes: &[u8]) -> Result<TerminalViewerRequest, Prot
                 1 => ViewerSelectionCommand::Clear,
                 2 => ViewerSelectionCommand::SelectAll,
                 3 => {
-                    let start = decode_selection_absolute_point(&mut reader)?;
-                    let end = decode_selection_absolute_point(&mut reader)?;
+                    let start = decode_selection_absolute_point(reader)?;
+                    let end = decode_selection_absolute_point(reader)?;
                     ViewerSelectionCommand::SetRange {
                         end,
                         rectangle: decode_bool(reader.read_u8()?)?,
@@ -451,7 +477,7 @@ pub(super) fn decode_request(bytes: &[u8]) -> Result<TerminalViewerRequest, Prot
                     }
                 }
                 4 => ViewerSelectionCommand::SelectOutput {
-                    point: decode_selection_absolute_point(&mut reader)?,
+                    point: decode_selection_absolute_point(reader)?,
                 },
                 _ => return Err(ProtocolError::InvalidPayload),
             };
@@ -461,15 +487,16 @@ pub(super) fn decode_request(bytes: &[u8]) -> Result<TerminalViewerRequest, Prot
                 command,
             }
         }
+        21 => TerminalViewerAction::Sample {
+            target: super::decode_host_identity(reader)?,
+            rows: match reader.read_u8()? {
+                1 => ViewerSampleRows::Skip,
+                2 => ViewerSampleRows::Text,
+                3 => ViewerSampleRows::Styled,
+                _ => return Err(ProtocolError::InvalidPayload),
+            },
+        },
         _ => return Err(ProtocolError::InvalidPayload),
-    };
-    reader.finish()?;
-    Ok(TerminalViewerRequest {
-        request_id,
-        worker_id,
-        worker_generation,
-        attachment_id,
-        action,
     })
 }
 
@@ -561,7 +588,12 @@ pub(super) fn encode_result(value: &TerminalViewerResult) -> Vec<u8> {
     let mut bytes = vec![6];
     bytes.extend_from_slice(&value.request_id.as_bytes());
     bytes.extend_from_slice(&value.attachment_id.as_bytes());
-    match value.outcome {
+    encode_outcome(&mut bytes, &value.outcome);
+    bytes
+}
+
+fn encode_outcome(bytes: &mut Vec<u8>, outcome: &TerminalViewerOutcome) {
+    match *outcome {
         TerminalViewerOutcome::Attached => bytes.push(1),
         TerminalViewerOutcome::Empty => bytes.push(2),
         TerminalViewerOutcome::FeedbackAccepted => bytes.push(3),
@@ -571,7 +603,7 @@ pub(super) fn encode_result(value: &TerminalViewerResult) -> Vec<u8> {
             settled,
         } => {
             bytes.push(7);
-            super::encode_host_identity(&mut bytes, target);
+            super::encode_host_identity(bytes, target);
             bytes.extend_from_slice(&revision.to_be_bytes());
             bytes.push(u8::from(settled));
         }
@@ -595,8 +627,8 @@ pub(super) fn encode_result(value: &TerminalViewerResult) -> Vec<u8> {
             bytes.push(rows_rejected_code(reason));
         }
         TerminalViewerOutcome::Record(_) => unreachable!("record uses OBNR framing"),
+        TerminalViewerOutcome::Sampled(_) => unreachable!("sample uses OBNV framing"),
     }
-    bytes
 }
 
 fn rows_rejected_code(reason: crate::ViewerRowsRejectedReason) -> u8 {
@@ -632,13 +664,27 @@ pub(super) fn decode_result(bytes: &[u8]) -> Result<TerminalViewerResult, Protoc
     let mut reader = PayloadReader::after_kind(bytes, 6)?;
     let request_id = OperationId::from_bytes(reader.read_array()?)?;
     let attachment_id = OperationId::from_bytes(reader.read_array()?)?;
-    let outcome = match reader.read_u8()? {
+    let tag = reader.read_u8()?;
+    let outcome = decode_outcome(tag, &mut reader)?;
+    reader.finish()?;
+    Ok(TerminalViewerResult {
+        request_id,
+        attachment_id,
+        outcome,
+    })
+}
+
+fn decode_outcome(
+    tag: u8,
+    reader: &mut PayloadReader<'_>,
+) -> Result<TerminalViewerOutcome, ProtocolError> {
+    Ok(match tag {
         1 => TerminalViewerOutcome::Attached,
         2 => TerminalViewerOutcome::Empty,
         3 => TerminalViewerOutcome::FeedbackAccepted,
         4 => TerminalViewerOutcome::Detached,
         7 => TerminalViewerOutcome::LifecycleObserved {
-            target: super::decode_host_identity(&mut reader)?,
+            target: super::decode_host_identity(reader)?,
             revision: reader.read_u64()?,
             settled: match reader.read_u8()? {
                 0 => false,
@@ -660,13 +706,152 @@ pub(super) fn decode_result(bytes: &[u8]) -> Result<TerminalViewerResult, Protoc
         }),
         6 => TerminalViewerOutcome::RowsRejected(rows_rejected_reason(reader.read_u8()?)?),
         _ => return Err(ProtocolError::InvalidPayload),
-    };
-    reader.finish()?;
-    Ok(TerminalViewerResult {
-        request_id,
-        attachment_id,
-        outcome,
     })
+}
+
+const SAMPLE_HEADER: [u8; 8] = *b"OBNV\0\x01\0\0";
+/// A step's outcome tag for a record, which a step carries inline after its length.
+const SAMPLE_RECORD: u8 = 8;
+/// The two IDs and the step count.
+const MINIMUM_SAMPLE_BYTES: usize = 33;
+
+pub(super) fn encode_sample(message: &CapabilityNodeMessage) -> Result<Vec<u8>, ProtocolError> {
+    let CapabilityNodeMessage::TerminalViewerResult(value) = message else {
+        return Err(ProtocolError::InvalidPayload);
+    };
+    let TerminalViewerOutcome::Sampled(steps) = &value.outcome else {
+        return Err(ProtocolError::InvalidPayload);
+    };
+    let count = u8::try_from(steps.len())
+        .ok()
+        .filter(|count| (1..=MAXIMUM_VIEWER_SAMPLE_STEPS).contains(&usize::from(*count)))
+        .ok_or(ProtocolError::InvalidPayload)?;
+    let mut bytes = Vec::with_capacity(12 + MINIMUM_SAMPLE_BYTES);
+    bytes.extend_from_slice(&SAMPLE_HEADER);
+    bytes.extend_from_slice(&[0; 4]);
+    bytes.extend_from_slice(&value.request_id.as_bytes());
+    bytes.extend_from_slice(&value.attachment_id.as_bytes());
+    bytes.push(count);
+    for step in steps {
+        if matches!(step.action, TerminalViewerAction::Sample { .. }) {
+            return Err(ProtocolError::InvalidPayload);
+        }
+        bytes.extend_from_slice(&step.request_id.as_bytes());
+        encode_action(&mut bytes, step.action);
+        match &step.outcome {
+            TerminalViewerOutcome::Record(record) => {
+                if !(64..=MAXIMUM_VIEWER_RECORD_BYTES).contains(&record.len()) {
+                    return Err(ProtocolError::InvalidPayload);
+                }
+                bytes.push(SAMPLE_RECORD);
+                bytes.extend_from_slice(&(record.len() as u32).to_be_bytes());
+                bytes.extend_from_slice(record);
+            }
+            TerminalViewerOutcome::Sampled(_) => return Err(ProtocolError::InvalidPayload),
+            outcome => encode_outcome(&mut bytes, outcome),
+        }
+    }
+    let length = bytes.len() - 12;
+    if length > MAXIMUM_VIEWER_SAMPLE_BYTES {
+        return Err(ProtocolError::PayloadTooLarge {
+            actual: length,
+            maximum: MAXIMUM_VIEWER_SAMPLE_BYTES,
+        });
+    }
+    bytes[8..12].copy_from_slice(&(length as u32).to_be_bytes());
+    Ok(bytes)
+}
+
+pub(super) fn decode_sample(frame: &[u8]) -> Result<CapabilityNodeMessage, ProtocolError> {
+    let header = frame.get(..12).ok_or(ProtocolError::InvalidPayload)?;
+    let length = sample_length(header)?;
+    if frame.len() != 12 + length {
+        return Err(ProtocolError::InvalidPayload);
+    }
+    sample_payload(&frame[12..])
+}
+
+pub(super) fn read_sample(
+    reader: &mut impl Read,
+    header: [u8; 8],
+) -> Result<Result<CapabilityNodeMessage, ProtocolError>, ReadMessageError> {
+    let mut full_header = [0; 12];
+    full_header[..8].copy_from_slice(&header);
+    reader.read_exact(&mut full_header[8..])?;
+    let length = sample_length(&full_header)?;
+    let mut bytes = vec![0; length];
+    reader.read_exact(&mut bytes)?;
+    Ok(sample_payload(&bytes))
+}
+
+fn sample_length(header: &[u8]) -> Result<usize, ProtocolError> {
+    if header[..4] != SAMPLE_HEADER[..4] {
+        return Err(ProtocolError::InvalidMagic);
+    }
+    let version = u16::from_be_bytes([header[4], header[5]]);
+    if version != 1 {
+        return Err(ProtocolError::IncompatibleVersion { received: version });
+    }
+    if header[6..8] != [0, 0] {
+        return Err(ProtocolError::InvalidPayload);
+    }
+    let length = usize::try_from(u32::from_be_bytes(
+        header[8..12]
+            .try_into()
+            .map_err(|_| ProtocolError::InvalidPayload)?,
+    ))
+    .map_err(|_| ProtocolError::InvalidPayload)?;
+    if length < MINIMUM_SAMPLE_BYTES {
+        return Err(ProtocolError::InvalidPayload);
+    }
+    if length > MAXIMUM_VIEWER_SAMPLE_BYTES {
+        return Err(ProtocolError::PayloadTooLarge {
+            actual: length,
+            maximum: MAXIMUM_VIEWER_SAMPLE_BYTES,
+        });
+    }
+    Ok(length)
+}
+
+fn sample_payload(body: &[u8]) -> Result<CapabilityNodeMessage, ProtocolError> {
+    let mut reader = PayloadReader::whole(body);
+    let request_id = OperationId::from_bytes(reader.read_array()?)?;
+    let attachment_id = OperationId::from_bytes(reader.read_array()?)?;
+    let count = usize::from(reader.read_u8()?);
+    if !(1..=MAXIMUM_VIEWER_SAMPLE_STEPS).contains(&count) {
+        return Err(ProtocolError::InvalidPayload);
+    }
+    let mut steps = Vec::with_capacity(count);
+    for _ in 0..count {
+        let request_id = OperationId::from_bytes(reader.read_array()?)?;
+        let action = decode_action(&mut reader)?;
+        if matches!(action, TerminalViewerAction::Sample { .. }) {
+            return Err(ProtocolError::InvalidPayload);
+        }
+        let outcome = match reader.read_u8()? {
+            SAMPLE_RECORD => {
+                let length = usize::try_from(reader.read_u32()?)
+                    .ok()
+                    .filter(|length| (64..=MAXIMUM_VIEWER_RECORD_BYTES).contains(length))
+                    .ok_or(ProtocolError::InvalidPayload)?;
+                TerminalViewerOutcome::Record(reader.read_slice(length)?.to_vec())
+            }
+            tag => decode_outcome(tag, &mut reader)?,
+        };
+        steps.push(ViewerSampleStep {
+            request_id,
+            action,
+            outcome,
+        });
+    }
+    reader.finish()?;
+    Ok(CapabilityNodeMessage::TerminalViewerResult(
+        TerminalViewerResult {
+            request_id,
+            attachment_id,
+            outcome: TerminalViewerOutcome::Sampled(steps),
+        },
+    ))
 }
 
 pub(super) fn encode_record(message: &CapabilityNodeMessage) -> Result<Vec<u8>, ProtocolError> {

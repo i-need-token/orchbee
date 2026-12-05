@@ -15,6 +15,36 @@ pub const MAXIMUM_READ_ROWS: u16 = 4096;
 pub const MINIMUM_READ_ROWS_BYTES: u32 = 112;
 pub const MAXIMUM_READ_ROWS_BYTES: u32 = 8 * 1024 * 1024;
 
+/// A `Sample` answers with at most this many steps, and their encoding with at most this many
+/// bytes: room for two whole records and every smaller step beside them.
+pub const MAXIMUM_VIEWER_SAMPLE_STEPS: usize = 32;
+pub const MAXIMUM_VIEWER_SAMPLE_BYTES: usize = 2 * MAXIMUM_VIEWER_RECORD_BYTES + 1024 * 1024;
+
+/// The waits after each empty Poll while a sampler reads a frame, which also bound its Polls. A
+/// snapshot asked for a moment ago usually lands within a few milliseconds, so the first Polls
+/// follow closely. A `Sample`'s Worker and a Server sampling step by step poll alike.
+pub const VIEWER_FRAME_POLL_WAITS_MILLISECONDS: [u64; 8] = [1, 2, 4, 8, 16, 16, 16, 17];
+
+/// What a `Sample` reads of the visible rows of its fresh frame.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ViewerSampleRows {
+    /// No rows: the sample ends with the frame.
+    Skip,
+    /// The rows as text, then the processes again.
+    Text,
+    /// The rows as text, then with their styles, then the processes again.
+    Styled,
+}
+
+/// One step a Worker took for a `Sample`: the request ID it ran under, which a Host answer to it
+/// carries as its correlation, the action, and the action's own outcome.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ViewerSampleStep {
+    pub request_id: OperationId,
+    pub action: TerminalViewerAction,
+    pub outcome: TerminalViewerOutcome,
+}
+
 /// Text preserves original read action tags; render uses distinct action tags.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ViewerRowDetail {
@@ -266,6 +296,12 @@ pub enum TerminalViewerAction {
         reason: ViewerSelectionExportCancelReason,
     },
     Detach,
+    /// One observation of `target` in a single request: the Worker attaches the request's
+    /// attachment, takes the steps a sampler would request one by one, and detaches it.
+    Sample {
+        target: crate::HostTerminalIdentity,
+        rows: ViewerSampleRows,
+    },
 }
 
 /// The closed reason vocabulary a `rows-rejected` result may carry; each
@@ -321,6 +357,8 @@ pub enum TerminalViewerOutcome {
     Detached,
     Rejected(ViewerRejection),
     RowsRejected(ViewerRowsRejectedReason),
+    /// The steps a `Sample` took, in order.
+    Sampled(Vec<ViewerSampleStep>),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -397,6 +435,14 @@ impl TerminalViewerAction {
                 ) || failed
             }
             Self::Detach => matches!(outcome, TerminalViewerOutcome::Detached) || failed,
+            Self::Sample { .. } => {
+                let TerminalViewerOutcome::Sampled(steps) = outcome else {
+                    return failed;
+                };
+                steps.iter().all(|step| {
+                    !matches!(step.action, Self::Sample { .. }) && step.action.admits(&step.outcome)
+                })
+            }
         }
     }
 }

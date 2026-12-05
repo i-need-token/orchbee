@@ -34,6 +34,7 @@ pub(super) fn viewer(
     let worker_id = CapabilityWorkerId::from_bytes(WORKER_ID.as_bytes()).unwrap();
     ViewerAttachment {
         ready_route: None,
+        sample: None,
         attachment_id: ViewerId::parse(&format!(
             "{:032x}",
             u128::from_be_bytes(attachment_id.as_bytes())

@@ -998,6 +998,37 @@ matched private cohort deploys or rolls back together with no persistent migrati
 
 Private viewer action tag 15 `ReadLifecycle` pins Host creation ID, epoch and terminal ID (three 16-byte identities). Result tag 7 `LifecycleObserved` echoes that identity, a big-endian u64 revision and a closed 0/1 settled byte. Worker validates its admitted viewer target and issues one exact lookup when the Host negotiated `terminal-lifecycle-read`. Older Hosts serve the bounded inventory walk. Only exact Exited/Failed observations mean settled. Absence, paging/identity conflict and transport failure do not mean exit. The read never enters the exclusive lifecycle kernel or claims Close ownership. Server checks Worker generation, exact target and temporary-viewer cleanup before publishing settlement. Older tags keep their bytes; old cohorts reject these additive tags. Upgrade and roll back the matched cohort together.
 
+## Sampled observation
+
+Private viewer action tag 21 `Sample` asks a Worker for one whole observation of a terminal in a
+single request, which spares a remote node's link a round trip for each step. It adds the target's
+Host creation ID, epoch and terminal ID (three 16-byte identities) and a rows byte: 1 `Skip`, 2
+`Text`, 3 `Styled`. The Worker attaches the request's attachment to that terminal, then takes the
+steps a Server sampling step by step requests, each under a fresh request ID that its Host
+exchanges carry as their correlation: `ReadProcessInfo`; `ReadLifecycle` of the target; a frame
+read; `NeedSnapshot` with `StoreReset` at that frame's sequence; a second frame read; then, unless
+the rows are `Skip`, the second frame's visible rows as text at its own sequence with
+`maximumBytes` 8,388,608, after a text record and with `Styled` the same rows rendered at the next
+sequence, and `ReadProcessInfo` again. A frame read polls at most eight times, waiting
+`VIEWER_FRAME_POLL_WAITS_MILLISECONDS` after each `Empty`; it reads past a history change (kind 53)
+and ends at the first text frame (kind 41) or any other answer. A sample that attached ends with
+`Detach`. A failed step is recorded as its own request answers it and the sample goes on; a step
+that would not fit ends the sample before its `Detach`.
+
+The result uses the `OBNV` envelope: four-byte magic, big-endian version 1 (`u16`), zero reserved
+field (`u16`) and big-endian body length (`u32`, 33 through `MAXIMUM_VIEWER_SAMPLE_BYTES`, two
+whole records and 1 MiB), then request ID (16), attachment ID (16), a step count (1 through 32) and
+the steps. A step is its request ID (16), its action as kind 5 encodes it, where a nested `Sample`
+is refused, and its outcome: one of kind 6's tags 1 through 7, or tag 8 with a big-endian `u32`
+length and one OBTP record of 64 through `64 + 36 MiB` bytes. `admits` accepts `Sampled` whose
+every step its own action admits, or `Rejected`; the carrier also requires each lifecycle read and
+observation in it to name the target. The Server reads the steps as the answers to its own
+requests in order: a request takes the next step with the same action, and a step it never asks
+for is passed over. It sends `Sample` only to a remote node's Worker, whose release the node
+channel requires to be its own ([link helper](../../apps/orchbee/docs/machines.md#link-helper)), so
+a node of an earlier release never receives it. An older decoder rejects tag 21 and the magic;
+upgrade and roll back the matched cohort together.
+
 ## Viewer-scoped PNG requests
 
 `TerminalGraphicsDecodeRequest` is a read-only operation on an already admitted attachment. OBNG v1 uses a 12-byte header and 64-byte identity/dimension prefix, followed by at most 16 MiB of PNG. The length bound is checked before reading or allocating the body. A result reuses the exact request/attachment-correlated viewer carrier (OBNR), containing either the bounded Host reply or a typed viewer rejection. The operation does not authorize a Host start, PTY input, lifecycle change or another connection’s attachment.

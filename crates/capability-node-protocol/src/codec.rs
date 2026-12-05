@@ -141,6 +141,13 @@ pub fn encode_message(message: &CapabilityNodeMessage) -> Result<Vec<u8>, Protoc
     {
         return viewer::encode_record(message);
     }
+    if let CapabilityNodeMessage::TerminalViewerResult(crate::TerminalViewerResult {
+        outcome: crate::TerminalViewerOutcome::Sampled(_),
+        ..
+    }) = message
+    {
+        return viewer::encode_sample(message);
+    }
     if let CapabilityNodeMessage::TerminalControlRequest(request) = message
         && let crate::TerminalControlAction::Paste { .. } = request.action
     {
@@ -203,6 +210,9 @@ pub fn decode_message(frame: &[u8]) -> Result<CapabilityNodeMessage, ProtocolErr
     if frame.starts_with(b"OBNR") {
         return viewer::decode_record(frame);
     }
+    if frame.starts_with(b"OBNV") {
+        return viewer::decode_sample(frame);
+    }
     if frame.starts_with(b"OBNQ") {
         return control::decode_paste_record(frame);
     }
@@ -257,6 +267,9 @@ pub fn read_framed_message(
     }
     if header.starts_with(b"OBNR") {
         return viewer::read_record(reader, header);
+    }
+    if header.starts_with(b"OBNV") {
+        return viewer::read_sample(reader, header);
     }
     if header.starts_with(b"OBNQ") {
         return control::read_paste_record(reader, header);

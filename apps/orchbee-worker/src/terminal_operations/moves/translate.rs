@@ -52,7 +52,8 @@ impl Moves {
                     }
                     None
                 }
-                TerminalViewerAction::ReadLifecycle { target } => {
+                TerminalViewerAction::ReadLifecycle { target }
+                | TerminalViewerAction::Sample { target, .. } => {
                     let named = *target;
                     *target = self.translate(named);
                     (*target != named).then_some(Named::Observed {
@@ -98,17 +99,43 @@ pub(in crate::terminal_operations) fn lifecycle_answer(
     Ok(TerminalLifecycleResult::new(*request, result.outcome())?)
 }
 
-/// `outcome` in the words of the request that named `named`.
+/// `outcome` in the words of the request that named `named`, a sample's steps included.
 pub(in crate::terminal_operations) fn viewer_answer(
     outcome: &mut TerminalViewerOutcome,
     named: Option<&Named>,
 ) {
-    if let (
-        Some(Named::Observed { named, ran }),
-        TerminalViewerOutcome::LifecycleObserved { target, .. },
-    ) = (named, outcome)
-        && target == ran
-    {
-        *target = *named;
+    if let Some(Named::Observed { named, ran }) = named {
+        rename(outcome, *named, *ran);
+    }
+}
+
+fn rename(
+    outcome: &mut TerminalViewerOutcome,
+    named: HostTerminalIdentity,
+    ran: HostTerminalIdentity,
+) {
+    match outcome {
+        TerminalViewerOutcome::LifecycleObserved { target, .. } if *target == ran => {
+            *target = named
+        }
+        TerminalViewerOutcome::Sampled(steps) => {
+            for step in steps {
+                match &mut step.action {
+                    TerminalViewerAction::Attach {
+                        host_epoch,
+                        terminal_id,
+                    } if *host_epoch == ran.host_epoch() && *terminal_id == ran.terminal_id() => {
+                        *host_epoch = named.host_epoch();
+                        *terminal_id = named.terminal_id();
+                    }
+                    TerminalViewerAction::ReadLifecycle { target } if *target == ran => {
+                        *target = named;
+                    }
+                    _ => {}
+                }
+                rename(&mut step.outcome, named, ran);
+            }
+        }
+        _ => {}
     }
 }

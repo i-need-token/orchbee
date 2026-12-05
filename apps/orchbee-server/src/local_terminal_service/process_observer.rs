@@ -1,6 +1,8 @@
 //! Session-owned periodic process observations with one retained viewer cleanup responsibility.
 use super::{
-    LocalTerminalService, agent_quota_resume::QuotaResumes, viewer_connection::PendingCleanup,
+    LocalTerminalService,
+    agent_quota_resume::QuotaResumes,
+    viewer_connection::{PendingCleanup, ScreenNeeds},
 };
 use crate::agent_screen::{ScreenDetector, updating};
 use crate::session_coordinator::ProcessObservationTarget;
@@ -23,6 +25,8 @@ pub(super) struct Schedule {
     agents: Option<Cursor>,
     discovery: Option<Cursor>,
     quota_resumes: QuotaResumes,
+    /// The Agents whose last captured screen held a dialog told apart by style.
+    styled: std::collections::BTreeSet<Cursor>,
 }
 mod agent_resume;
 mod close;
@@ -315,6 +319,9 @@ fn turn(
             .into_iter()
             .partition(|target| coordinator.process_observation_has_agent(target))
     };
+    schedule
+        .styled
+        .retain(|key| agents.iter().any(|target| target.key() == *key));
     if agents.is_empty() {
         schedule.agents = None;
     }
@@ -353,12 +360,24 @@ fn turn(
         } else {
             schedule.discovery = Some(target.key());
         }
-        if let Some(pending) = service.sample_process_target(
+        let key = target.key();
+        let mut needs = ScreenNeeds {
+            agent: is_agent,
+            styles: schedule.styled.contains(&key),
+        };
+        let pending = service.sample_process_target(
             target,
             &wake.stop,
             detector,
             Some(&mut schedule.quota_resumes),
-        ) {
+            &mut needs,
+        );
+        if needs.styles {
+            schedule.styled.insert(key);
+        } else {
+            schedule.styled.remove(&key);
+        }
+        if let Some(pending) = pending {
             *wake
                 .pending
                 .lock()

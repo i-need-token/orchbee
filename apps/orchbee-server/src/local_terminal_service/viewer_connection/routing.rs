@@ -413,9 +413,8 @@ impl LocalTerminalConnection<'_> {
                 }
                 WorkerOutcome::Rejected(_)
                 | WorkerOutcome::Attached
-                | WorkerOutcome::LifecycleObserved { .. } => {
-                    self.release_viewer(index, request.action())
-                }
+                | WorkerOutcome::LifecycleObserved { .. }
+                | WorkerOutcome::Sampled(..) => self.release_viewer(index, request.action()),
             },
             Err(WorkerRequestError::Backpressure) => unavailable(Unavailable::ServerBusy),
             _ => self.release_viewer(index, request.action()),

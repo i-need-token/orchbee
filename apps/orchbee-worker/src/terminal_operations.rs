@@ -572,7 +572,8 @@ fn serve(
         if let CapabilityNodeMessage::TerminalViewerRequest(request) = request {
             let index = match &request.action {
                 TerminalViewerAction::Attach { host_epoch, .. } => hosts.by_epoch(*host_epoch),
-                TerminalViewerAction::ReadLifecycle { target } => {
+                TerminalViewerAction::ReadLifecycle { target }
+                | TerminalViewerAction::Sample { target, .. } => {
                     hosts.by_epoch(target.host_epoch())
                 }
                 _ => hosts.by_attachment(request.attachment_id),

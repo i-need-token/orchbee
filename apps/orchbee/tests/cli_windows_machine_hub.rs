@@ -1962,6 +1962,35 @@ fn a_node_whose_host_ended_starts_its_terminal_there_again_in_a_fresh_presentati
     end_with_nothing_on_the_node(&carried, &reopened, &worker);
 }
 
+/// A node's terminals are sampled as this computer's are, each sample one request to the node's
+/// Worker: the folder a node terminal moved to becomes its Workspace's terminal folder.
+#[test]
+fn the_folder_a_node_terminal_moved_to_becomes_its_workspaces() {
+    let carried = Carried::new("rn11-sample-", false);
+    fs::create_dir_all(Path::new(&carried.fixture.path("work")).join("moved")).unwrap();
+    let node = NodeWorkspace::create(&carried, "cd moved& ping -n 300 127.0.0.1 >nul");
+    let deadline = Instant::now() + WAIT;
+    loop {
+        let snapshot = carried.run(&["api", "snapshot"]);
+        assert_eq!(snapshot.code, Some(0), "{snapshot}");
+        if snapshot.document["result"]["snapshot"]["navigation"]["workspaces"]
+            .as_array()
+            .is_some_and(|workspaces| {
+                workspaces.iter().any(|workspace| {
+                    workspace["terminalDirectory"]
+                        .as_str()
+                        .is_some_and(|folder| folder.ends_with(r"\work\moved"))
+                })
+            })
+        {
+            break;
+        }
+        assert!(Instant::now() < deadline, "{snapshot}");
+        thread::sleep(Duration::from_millis(200));
+    }
+    end_with_nothing_on_the_node(&carried, &node, &node.worker);
+}
+
 /// A node's Host that ends on its own while the node's Keeper holds its terminal leaves the program
 /// running there: the node's next Worker takes it back from that Keeper into a recovery Host, as a
 /// local Session's replacement does, so the Panel goes on showing the same terminal, still

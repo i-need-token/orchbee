@@ -232,6 +232,7 @@ fn static_codex_refreshes_the_retained_frame_after_process_before() {
                 &stop,
                 &crate::agent_screen::ScreenDetector::bundled().unwrap(),
                 None,
+                &mut Default::default(),
             )
             .is_none(),
         "the exact Detach must settle before the sampler returns",
@@ -597,6 +598,7 @@ fn discovered_target_cannot_attach_a_new_worker_generation_or_run_after_cancel()
                 &stop,
                 &crate::agent_screen::ScreenDetector::bundled().unwrap(),
                 None,
+                &mut Default::default(),
             )
             .is_none()
     );
@@ -611,6 +613,7 @@ fn discovered_target_cannot_attach_a_new_worker_generation_or_run_after_cancel()
                 &stop,
                 &crate::agent_screen::ScreenDetector::bundled().unwrap(),
                 None,
+                &mut Default::default(),
             )
             .is_none()
     );

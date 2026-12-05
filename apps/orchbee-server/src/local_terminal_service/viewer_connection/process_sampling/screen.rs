@@ -11,7 +11,10 @@ use crate::{
     local_terminal_service::tab_close::evidence::{CloseFacts, CloseSample, ShellReport},
     session_coordinator::{host_time_as_creation, identify_host_agent},
 };
-use orchbee_capability_node_protocol::{OperationId, ViewerRowDetail, ViewerSnapshotReason};
+use orchbee_capability_node_protocol::{
+    MAXIMUM_READ_ROWS_BYTES, OperationId, VIEWER_FRAME_POLL_WAITS_MILLISECONDS, ViewerRowDetail,
+    ViewerSnapshotReason,
+};
 use orchbee_terminal_protocol::{
     TerminalProcessInfo, TerminalProgramStatus, TerminalProgress, TerminalTextFrame,
     TerminalTextStyle, decode_terminal_render_row_window, decode_terminal_text_frame,
@@ -38,6 +41,9 @@ fn request(
         || viewer.service.target_lifecycle(viewer.target) != Some(super::TargetLifecycle::Unfenced)
     {
         return None;
+    }
+    if let Some(sample) = &viewer.sample {
+        return sample.answer(&action);
     }
     let request_id = viewer.service.next_viewer_operation()?;
     let result = viewer
@@ -73,10 +79,6 @@ fn process(
     };
     routing::process_record(viewer, id, &record).ok().flatten()
 }
-/// The wait after each empty poll. A snapshot asked for a moment ago usually lands within a few
-/// milliseconds, so the first polls follow closely; the whole schedule still waits as long as
-/// eight polls ten milliseconds apart did.
-const EMPTY_POLL_BACKOFF_MILLISECONDS: [u64; 8] = [1, 2, 4, 8, 16, 16, 16, 17];
 /// Which frames a read admits: only a running terminal's, or also the screen an ended terminal
 /// ended with, which it answers after its validated lifecycle record.
 #[derive(Clone, Copy)]
@@ -90,9 +92,11 @@ fn read_frame(
     stop: &AtomicBool,
     reading: Reading,
 ) -> Option<TerminalTextFrame> {
-    for backoff in EMPTY_POLL_BACKOFF_MILLISECONDS {
+    for backoff in VIEWER_FRAME_POLL_WAITS_MILLISECONDS {
         let (_, outcome) = request(viewer, template, stop, WorkerAction::Poll)?;
         match outcome {
+            // A sample's Worker waited already.
+            WorkerOutcome::Empty if viewer.sample.is_some() => {}
             WorkerOutcome::Empty => std::thread::sleep(Duration::from_millis(backoff)),
             WorkerOutcome::Record(record) => {
                 if !routing::valid_poll_record(viewer, &record) {
@@ -114,7 +118,8 @@ fn read_frame(
             | WorkerOutcome::LifecycleObserved { .. }
             | WorkerOutcome::Detached
             | WorkerOutcome::Rejected(..)
-            | WorkerOutcome::RowsRejected(..) => return None,
+            | WorkerOutcome::RowsRejected(..)
+            | WorkerOutcome::Sampled(..) => return None,
         }
     }
     None
@@ -440,7 +445,7 @@ fn visible_rows(
         revision: frame.route.revision,
         generation: frame.route.generation,
         request_sequence,
-        maximum_bytes: 8 * 1024 * 1024,
+        maximum_bytes: MAXIMUM_READ_ROWS_BYTES,
     };
     let (operation, WorkerOutcome::Record(record)) = request(
         viewer,
@@ -453,7 +458,7 @@ fn visible_rows(
             revision: frame.route.revision,
             generation: frame.route.generation,
             request_sequence,
-            maximum_bytes: 8 * 1024 * 1024,
+            maximum_bytes: MAXIMUM_READ_ROWS_BYTES,
         },
     )?
     else {
@@ -613,12 +618,14 @@ fn bounded_text<'a>(rows: impl Iterator<Item = &'a str>) -> Option<String> {
     text.truncate(text.trim_end().len());
     Some(text)
 }
+/// `styles` says whether the last screen this sample captured held a dialog told apart by style.
 pub(super) fn observe(
     viewer: &mut ViewerAttachment<'_>,
     template: WorkerRequest,
     stop: &AtomicBool,
     detector: &ScreenDetector,
     quota_resumes: Option<&mut QuotaResumes>,
+    styles: &mut bool,
 ) {
     let started = Instant::now();
     // Bracket the same fresh projection used for lifecycle/directory observation. Sampling
@@ -645,7 +652,8 @@ pub(super) fn observe(
         | WorkerOutcome::LifecycleObserved { .. }
         | WorkerOutcome::Detached
         | WorkerOutcome::Rejected(..)
-        | WorkerOutcome::RowsRejected(..) => None,
+        | WorkerOutcome::RowsRejected(..)
+        | WorkerOutcome::Sampled(..) => None,
     });
     let projection = fresh_frame(viewer, template, stop);
     let version = projection
@@ -694,10 +702,10 @@ pub(super) fn observe(
             projection.as_ref().and_then(|frame| {
                 let mut captured = capture_frame(viewer, template, stop, frame)?;
                 // Only a screen that holds a dialog told apart by style costs the styled read.
-                if viewer
+                *styles = viewer
                     .service
-                    .confirmation_needs_styles(selected.provider, &captured.text)
-                {
+                    .confirmation_needs_styles(selected.provider, &captured.text);
+                if *styles {
                     captured.styles = capture_styles(viewer, template, stop, frame);
                     captured.styles_refused = captured.styles.is_none();
                 }

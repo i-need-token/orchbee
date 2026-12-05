@@ -1,0 +1,212 @@
+//! Runs a `Sample`: one observation of a terminal in a single request. The steps are those a
+//! Server sampling step by step requests, in its order and under its rules, each run as its own
+//! request would run and recorded with the request ID it ran under, so the Server reads them as
+//! its own answers.
+
+use std::{error::Error, num::NonZeroU64, time::Duration};
+
+use orchbee_capability_node_protocol::{
+    HostTerminalIdentity, MAXIMUM_READ_ROWS_BYTES, MAXIMUM_VIEWER_SAMPLE_BYTES,
+    MAXIMUM_VIEWER_SAMPLE_STEPS, OperationId, TerminalViewerAction, TerminalViewerOutcome,
+    TerminalViewerRequest, VIEWER_FRAME_POLL_WAITS_MILLISECONDS, ViewerRowDetail, ViewerSampleRows,
+    ViewerSampleStep, ViewerSnapshotReason,
+};
+use orchbee_local_ipc::LocalStream as UnixStream;
+use orchbee_terminal_protocol::{
+    TerminalTextFrame, decode_terminal_text_frame, decode_transport_envelope,
+};
+
+use crate::host_connection::{HostBrokerConnection, HostExchange};
+use crate::worker_identity::fresh_identity;
+
+/// Host event kinds a frame read meets: a text frame, and a history change it reads past.
+const TEXT_FRAME_KIND: u16 = 41;
+const HISTORY_CHANGED_KIND: u16 = 53;
+/// More than any step takes beside its record: its request ID, action and outcome.
+const STEP_BYTES: usize = 256;
+/// The events read after each wait for a frame, as a wake of the Worker reads them.
+const EVENTS_PER_WAIT: usize = 64;
+
+pub(super) fn run(
+    request: TerminalViewerRequest,
+    target: HostTerminalIdentity,
+    rows: ViewerSampleRows,
+    host: &HostBrokerConnection,
+    server: &UnixStream,
+) -> Result<TerminalViewerOutcome, Box<dyn Error>> {
+    let mut sample = Sample {
+        request,
+        host,
+        server,
+        steps: Vec::new(),
+        // The IDs and count, and the Detach that always ends a sample that attached.
+        room: MAXIMUM_VIEWER_SAMPLE_BYTES - 33 - STEP_BYTES,
+        full: false,
+    };
+    let attach = TerminalViewerAction::Attach {
+        host_epoch: target.host_epoch(),
+        terminal_id: target.terminal_id(),
+    };
+    if matches!(sample.run(attach)?, Some(TerminalViewerOutcome::Attached)) {
+        sample.observe(target, rows)?;
+        sample.run(TerminalViewerAction::Detach)?;
+    }
+    Ok(TerminalViewerOutcome::Sampled(sample.steps))
+}
+
+struct Sample<'a> {
+    request: TerminalViewerRequest,
+    host: &'a HostBrokerConnection,
+    server: &'a UnixStream,
+    steps: Vec<ViewerSampleStep>,
+    room: usize,
+    /// A step did not fit, so the sample takes no other before its Detach.
+    full: bool,
+}
+
+impl Sample<'_> {
+    /// The process sample, the terminal's lifecycle, and a fresh frame; with rows, the frame's
+    /// visible rows and a second process sample, which bracket them.
+    fn observe(
+        &mut self,
+        target: HostTerminalIdentity,
+        rows: ViewerSampleRows,
+    ) -> Result<(), Box<dyn Error>> {
+        self.run(TerminalViewerAction::ReadProcessInfo)?;
+        self.run(TerminalViewerAction::ReadLifecycle { target })?;
+        let frame = self.fresh_frame()?;
+        if rows == ViewerSampleRows::Skip {
+            return Ok(());
+        }
+        if let Some(frame) = frame {
+            // The text is read at the frame's own sequence; the Host takes a later read of the
+            // same attachment only at a higher one.
+            if self.rows(&frame, ViewerRowDetail::Text, frame.route.sequence)?
+                && rows == ViewerSampleRows::Styled
+                && let Some(next) = frame.route.sequence.checked_add(1)
+            {
+                self.rows(&frame, ViewerRowDetail::Render, next)?;
+            }
+        }
+        self.run(TerminalViewerAction::ReadProcessInfo)?;
+        Ok(())
+    }
+
+    /// The frame that follows a snapshot asked for after the first one read, which can predate
+    /// the process sample.
+    fn fresh_frame(&mut self) -> Result<Option<TerminalTextFrame>, Box<dyn Error>> {
+        let Some(initial) = self.read_frame()? else {
+            return Ok(None);
+        };
+        let snapshot = TerminalViewerAction::NeedSnapshot {
+            sequence: initial.route.sequence,
+            reason: ViewerSnapshotReason::StoreReset,
+        };
+        if !matches!(
+            self.run(snapshot)?,
+            Some(TerminalViewerOutcome::FeedbackAccepted)
+        ) {
+            return Ok(None);
+        }
+        self.read_frame()
+    }
+
+    fn read_frame(&mut self) -> Result<Option<TerminalTextFrame>, Box<dyn Error>> {
+        for wait in VIEWER_FRAME_POLL_WAITS_MILLISECONDS {
+            match self.run(TerminalViewerAction::Poll)? {
+                Some(TerminalViewerOutcome::Empty) => self.wait(wait)?,
+                Some(TerminalViewerOutcome::Record(record)) => {
+                    let Ok(envelope) = decode_transport_envelope(record) else {
+                        return Ok(None);
+                    };
+                    match envelope.kind {
+                        HISTORY_CHANGED_KIND => {}
+                        TEXT_FRAME_KIND => {
+                            return Ok(decode_terminal_text_frame(envelope.payload).ok());
+                        }
+                        _ => return Ok(None),
+                    }
+                }
+                _ => return Ok(None),
+            }
+        }
+        Ok(None)
+    }
+
+    /// Waits as a Server sampling step by step waits after an empty Poll, then takes the Host
+    /// events that arrived meanwhile.
+    fn wait(&self, milliseconds: u64) -> Result<(), Box<dyn Error>> {
+        std::thread::sleep(Duration::from_millis(milliseconds));
+        let observation = HostExchange::observer(self.host, self.server);
+        observation
+            .observe_pending(EVENTS_PER_WAIT)
+            .map_err(|class| observation.error(class))?;
+        Ok(())
+    }
+
+    /// Whether the visible rows of `frame` came back as a record.
+    fn rows(
+        &mut self,
+        frame: &TerminalTextFrame,
+        detail: ViewerRowDetail,
+        request_sequence: NonZeroU64,
+    ) -> Result<bool, Box<dyn Error>> {
+        let read = TerminalViewerAction::ReadRows {
+            detail,
+            start_row: frame.scrollback_rows,
+            row_count: frame.geometry.rows,
+            revision: frame.route.revision,
+            generation: frame.route.generation,
+            request_sequence,
+            maximum_bytes: MAXIMUM_READ_ROWS_BYTES,
+        };
+        Ok(matches!(
+            self.run(read)?,
+            Some(TerminalViewerOutcome::Record(_))
+        ))
+    }
+
+    /// Takes `action` under a request ID of its own and records it; none once the sample is full,
+    /// and none of a step that does not fit, which fills it. The Detach that ends a sample takes
+    /// the step and the room kept for it.
+    fn run(
+        &mut self,
+        action: TerminalViewerAction,
+    ) -> Result<Option<&TerminalViewerOutcome>, Box<dyn Error>> {
+        let detach = action == TerminalViewerAction::Detach;
+        if !detach && (self.full || self.steps.len() + 1 >= MAXIMUM_VIEWER_SAMPLE_STEPS) {
+            return Ok(None);
+        }
+        let request_id = OperationId::from_bytes(fresh_identity()?)?;
+        let outcome = super::step(
+            TerminalViewerRequest {
+                request_id,
+                action,
+                ..self.request
+            },
+            self.host,
+            self.server,
+        )?;
+        let bytes = STEP_BYTES
+            + match &outcome {
+                TerminalViewerOutcome::Record(record) => record.len(),
+                _ => 0,
+            };
+        let room = if detach {
+            self.room + STEP_BYTES
+        } else {
+            self.room
+        };
+        let Some(room) = room.checked_sub(bytes) else {
+            self.full = true;
+            return Ok(None);
+        };
+        self.room = room;
+        self.steps.push(ViewerSampleStep {
+            request_id,
+            action,
+            outcome,
+        });
+        Ok(self.steps.last().map(|step| &step.outcome))
+    }
+}

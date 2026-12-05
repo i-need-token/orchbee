@@ -152,6 +152,14 @@ fn viewer_controls_round_trip_every_closed_action_and_outcome() -> TestResult {
             reason: ViewerSelectionExportCancelReason::User,
         },
         TerminalViewerAction::Detach,
+        TerminalViewerAction::Sample {
+            target: HostTerminalIdentity::new(
+                HostCreationId::from_bytes([2; 16])?,
+                HostEpoch::from_bytes([3; 16])?,
+                HostTerminalId::from_bytes([4; 16])?,
+            ),
+            rows: ViewerSampleRows::Styled,
+        },
     ]
     .into_iter()
     .chain(
@@ -706,6 +714,115 @@ fn binary_record_survives_streaming_beyond_control_limit_and_keeps_next_frame_al
     let mut stream = Cursor::new(bytes);
     assert_eq!(read_message(&mut stream)?, message);
     assert_eq!(read_message(&mut stream)?, next);
+    Ok(())
+}
+
+/// A sample's steps keep each action, the request ID it ran under, and its outcome, a record
+/// included; a stream reads exactly one sample, and a nested sample, an empty or oversized step
+/// list, or a short record fails closed.
+#[test]
+fn sample_steps_round_trip_in_their_own_envelope_and_fail_closed_at_their_bounds() -> TestResult {
+    let id = OperationId::from_bytes([1; 16])?;
+    let target = HostTerminalIdentity::new(
+        HostCreationId::from_bytes([2; 16])?,
+        HostEpoch::from_bytes([3; 16])?,
+        HostTerminalId::from_bytes([4; 16])?,
+    );
+    let step = |byte, action, outcome| -> Result<ViewerSampleStep, ProtocolError> {
+        Ok(ViewerSampleStep {
+            request_id: OperationId::from_bytes([byte; 16])?,
+            action,
+            outcome,
+        })
+    };
+    let sampled = |steps| {
+        CapabilityNodeMessage::TerminalViewerResult(TerminalViewerResult {
+            request_id: id,
+            attachment_id: id,
+            outcome: TerminalViewerOutcome::Sampled(steps),
+        })
+    };
+    let attach = TerminalViewerAction::Attach {
+        host_epoch: target.host_epoch(),
+        terminal_id: target.terminal_id(),
+    };
+    let message = sampled(vec![
+        step(7, attach, TerminalViewerOutcome::Attached)?,
+        step(
+            8,
+            TerminalViewerAction::Poll,
+            TerminalViewerOutcome::Record((0..100_000).map(|index| (index % 251) as u8).collect()),
+        )?,
+        step(
+            9,
+            TerminalViewerAction::ReadLifecycle { target },
+            TerminalViewerOutcome::LifecycleObserved {
+                target,
+                revision: 3,
+                settled: false,
+            },
+        )?,
+        step(
+            10,
+            TerminalViewerAction::ReadRows {
+                detail: ViewerRowDetail::Text,
+                start_row: 0,
+                row_count: 1,
+                revision: 0,
+                generation: NonZeroU64::MIN,
+                request_sequence: NonZeroU64::MIN,
+                maximum_bytes: MINIMUM_READ_ROWS_BYTES,
+            },
+            TerminalViewerOutcome::RowsRejected(ViewerRowsRejectedReason::StaleRevision),
+        )?,
+        step(
+            11,
+            TerminalViewerAction::Detach,
+            TerminalViewerOutcome::Detached,
+        )?,
+    ]);
+    let encoded = encode_message(&message)?;
+    assert!(encoded.starts_with(b"OBNV   "));
+    assert_eq!(decode_message(&encoded)?, message);
+    let next = CapabilityNodeMessage::TerminalViewerResult(TerminalViewerResult {
+        request_id: id,
+        attachment_id: id,
+        outcome: TerminalViewerOutcome::Empty,
+    });
+    let mut stream = encoded.clone();
+    stream.extend_from_slice(&encode_message(&next)?);
+    let mut stream = Cursor::new(stream);
+    assert_eq!(read_message(&mut stream)?, message);
+    assert_eq!(read_message(&mut stream)?, next);
+
+    let nested = TerminalViewerAction::Sample {
+        target,
+        rows: ViewerSampleRows::Text,
+    };
+    for steps in [
+        vec![],
+        vec![step(7, nested, TerminalViewerOutcome::Detached)?],
+        vec![step(7, attach, TerminalViewerOutcome::Record(vec![0; 63]))?],
+        vec![step(7, attach, TerminalViewerOutcome::Attached)?; MAXIMUM_VIEWER_SAMPLE_STEPS + 1],
+    ] {
+        assert!(encode_message(&sampled(steps)).is_err());
+    }
+    let mut empty = encode_message(&sampled(vec![step(
+        7,
+        attach,
+        TerminalViewerOutcome::Attached,
+    )?]))?;
+    empty[44] = 0;
+    assert!(decode_message(&empty).is_err());
+    let mut header = encoded[..12].to_vec();
+    header[8..12].copy_from_slice(&u32::MAX.to_be_bytes());
+    assert!(matches!(
+        read_message(&mut Cursor::new(header)),
+        Err(ReadMessageError::Protocol(_))
+    ));
+    let mut trailing = encoded;
+    trailing.push(0);
+    assert!(decode_message(&trailing).is_err());
     Ok(())
 }
 

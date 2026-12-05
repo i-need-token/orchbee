@@ -241,7 +241,9 @@ steps against the Terminal Host's gate.
   when a program status report already decides the Agent's state. When a capture holds a dialog
   region of an Agent whose layouts read styles, the sampler also reads the visible rows with their
   styles at the revision and generation of the text, under the next row request sequence; a
-  refused styled read leaves the decision without a capture for that turn. A turn without a
+  refused styled read leaves the decision without a capture for that turn. A remote node's sample
+  reads styles only when the previous capture needed them, so the turn a styled dialog first shows
+  goes without a capture. A turn without a
   capture changes nothing; it can only send a hold that is owed.
 - **Scope.** The Workspace's directory is the path of the primary Directory of the Workspace whose
   terminals include this one. The Agent's working directory is the current directory of its

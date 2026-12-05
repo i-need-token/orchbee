@@ -26,7 +26,7 @@ use std::sync::Arc;
 
 pub(in crate::local_terminal_service) mod process_sampling;
 mod routing;
-pub(super) use process_sampling::{CapturedAgentExplanation, PendingCleanup};
+pub(super) use process_sampling::{CapturedAgentExplanation, PendingCleanup, ScreenNeeds};
 
 const MAXIMUM_CONNECTION_VIEWERS: usize = 8;
 
@@ -45,6 +45,8 @@ pub(super) struct ViewerAttachment<'service> {
     pub(super) cleanup: Option<WorkerRequest>,
     projection: ViewerProjection,
     ready_route: Option<ViewerReadyRoute>,
+    /// The steps a remote node's Worker took for this sampler's viewer, which answer its requests.
+    sample: Option<process_sampling::Replay>,
 }
 
 struct IssuedViewer<'service> {
@@ -204,7 +206,8 @@ impl<'service> LocalTerminalConnection<'service> {
                 | WorkerOutcome::FeedbackAccepted
                 | WorkerOutcome::LifecycleObserved { .. }
                 | WorkerOutcome::Detached
-                | WorkerOutcome::RowsRejected(..) => {
+                | WorkerOutcome::RowsRejected(..)
+                | WorkerOutcome::Sampled(..) => {
                     unavailable(Unavailable::TerminalRuntimeUnavailable)
                 }
             },
@@ -421,6 +424,7 @@ impl LocalTerminalService {
                 handle,
                 projection,
                 ready_route: None,
+                sample: None,
                 cleanup: Some(WorkerRequest {
                     request_id: identities.cleanup,
                     worker_id: target.worker.worker_id,

@@ -2418,6 +2418,21 @@ fn validate_response(
             {
                 return Err(WorkerResponseFailure::MismatchedTarget);
             }
+            // A sample reads only its own target's lifecycle, which each answer echoes.
+            if let (Action::Sample { target, .. }, Outcome::Sampled(steps)) =
+                (&expected.action, &actual.outcome)
+                && steps.iter().any(|step| {
+                    matches!(
+                        (&step.action, &step.outcome),
+                        (Action::ReadLifecycle { target: read }, _) if read != target
+                    ) || matches!(
+                        &step.outcome,
+                        Outcome::LifecycleObserved { target: observed, .. } if observed != target
+                    )
+                })
+            {
+                return Err(WorkerResponseFailure::MismatchedTarget);
+            }
             if actual.attachment_id != expected.attachment_id {
                 return Err(WorkerResponseFailure::MismatchedTarget);
             }

@@ -48,6 +48,7 @@ mod graphics_decode;
 mod lifecycle;
 pub(crate) use graphics_decode::execute as decode_graphics;
 mod process_info;
+mod sample;
 
 fn invalid(error: impl std::fmt::Display) -> std::io::Error {
     std::io::Error::new(std::io::ErrorKind::InvalidData, error.to_string())
@@ -66,18 +67,29 @@ pub(crate) fn execute(
         TerminalViewerOutcome::Rejected(ViewerRejection::WrongWorker)
     } else if request.worker_generation.get() != generation.get() {
         TerminalViewerOutcome::Rejected(ViewerRejection::StaleWorkerGeneration)
+    } else if let TerminalViewerAction::Sample { target, rows } = request.action {
+        sample::run(request, target, rows, host, server)?
     } else {
-        match apply(request, host, server) {
-            Ok(outcome) => outcome,
-            Err(error) if NotStarted::is(error.as_ref()) => not_started(request.action),
-            Err(error) => contain(error, host, request.attachment_id)?,
-        }
+        step(request, host, server)?
     };
     Ok(TerminalViewerResult {
         request_id: request.request_id,
         attachment_id: request.attachment_id,
         outcome,
     })
+}
+
+/// The outcome of one action, as its own request answers it.
+fn step(
+    request: TerminalViewerRequest,
+    host: &HostBrokerConnection,
+    server: &UnixStream,
+) -> Result<TerminalViewerOutcome, Box<dyn Error>> {
+    match apply(request, host, server) {
+        Ok(outcome) => Ok(outcome),
+        Err(error) if NotStarted::is(error.as_ref()) => Ok(not_started(request.action)),
+        Err(error) => contain(error, host, request.attachment_id),
+    }
 }
 
 /// The answer to a viewer request whose first Host exchange had no room in the request. A
@@ -388,6 +400,10 @@ fn apply(
             Ok(TerminalViewerOutcome::Attached)
         }
         TerminalViewerAction::Poll => Ok(host.viewers.borrow_mut().poll(request.attachment_id)),
+        // A sample takes its steps here one by one; it is never one of them.
+        TerminalViewerAction::Sample { .. } => Ok(TerminalViewerOutcome::Rejected(
+            ViewerRejection::HostRejected,
+        )),
         TerminalViewerAction::ReadLifecycle { target } => {
             lifecycle::read(host, server, request.attachment_id, target)
         }

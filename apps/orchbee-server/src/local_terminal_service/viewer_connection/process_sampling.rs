@@ -7,8 +7,80 @@ use super::{
 use crate::agent_screen::ScreenDetector;
 use crate::local_terminal_service::agent_quota_resume::QuotaResumes;
 use crate::session_coordinator::ProcessObservationTarget;
+use orchbee_capability_node_protocol::{OperationId, ViewerSampleRows, ViewerSampleStep};
 use std::sync::atomic::{AtomicBool, Ordering};
 pub(in crate::local_terminal_service) mod screen;
+
+/// What an observer sample reads of a terminal's screen, from what earlier samples of it found. A
+/// remote node's Worker takes the whole sample in one request, so it needs to know in advance; a
+/// sampler that asks step by step reads what each step shows it needs.
+#[derive(Clone, Copy, Default)]
+pub(in crate::local_terminal_service) struct ScreenNeeds {
+    /// An Agent runs there, whose screen a sample reads between two process samples.
+    pub(in crate::local_terminal_service) agent: bool,
+    /// The last screen captured held a dialog told apart by style, read with its text.
+    pub(in crate::local_terminal_service) styles: bool,
+}
+
+impl ScreenNeeds {
+    const fn rows(self) -> ViewerSampleRows {
+        match (self.agent, self.styles) {
+            (false, _) => ViewerSampleRows::Skip,
+            (true, false) => ViewerSampleRows::Text,
+            (true, true) => ViewerSampleRows::Styled,
+        }
+    }
+}
+
+/// The steps a remote node's Worker took for one sample after its Attach. Each request of the
+/// sampler takes the next step that took that very action, past steps it did not ask for, and
+/// none once they run out: a step the Worker did not take answers as a failed request would.
+pub(in crate::local_terminal_service) struct Replay(
+    std::cell::RefCell<std::vec::IntoIter<ViewerSampleStep>>,
+);
+
+impl Replay {
+    pub(in crate::local_terminal_service) fn answer(
+        &self,
+        action: &super::WorkerAction,
+    ) -> Option<(OperationId, WorkerOutcome)> {
+        self.0
+            .borrow_mut()
+            .find(|step| step.action == *action)
+            .map(|step| (step.request_id, step.outcome))
+    }
+}
+
+/// A sample's result as the result of its first step, the Attach, which names `attach`; then
+/// the steps after it, and whether its last step detached the viewer.
+fn split_sample(
+    result: Result<WorkerOperationResult, WorkerRequestError>,
+    attach: super::WorkerAction,
+) -> (
+    Result<WorkerOperationResult, WorkerRequestError>,
+    Option<(Replay, bool)>,
+) {
+    let Ok(WorkerOperationResult::Viewer(mut result)) = result else {
+        return (result, None);
+    };
+    let WorkerOutcome::Sampled(steps) = &mut result.outcome else {
+        return (Ok(WorkerOperationResult::Viewer(result)), None);
+    };
+    let steps = std::mem::take(steps);
+    let detached = steps.last().is_some_and(|step| {
+        step.action == super::WorkerAction::Detach && step.outcome == WorkerOutcome::Detached
+    });
+    let mut steps = steps.into_iter();
+    result.outcome = match steps.next() {
+        Some(step) if step.action == attach => step.outcome,
+        // Not this viewer's Attach: nothing the sampler knows of attached.
+        _ => WorkerOutcome::Empty,
+    };
+    (
+        Ok(WorkerOperationResult::Viewer(result)),
+        Some((Replay(std::cell::RefCell::new(steps)), detached)),
+    )
+}
 
 pub(in crate::local_terminal_service) struct CapturedAgentExplanation {
     pub(in crate::local_terminal_service) explanation:
@@ -96,15 +168,25 @@ impl LocalTerminalService {
             screen::close_facts(viewer, template, stop, publish);
         })
     }
+    /// One observer sample of `target`, which reads its screen as `needs` says and leaves there
+    /// what this sample found.
     pub(in crate::local_terminal_service) fn sample_process_target(
         &self,
         target: &ProcessObservationTarget,
         stop: &AtomicBool,
         detector: &ScreenDetector,
         quota_resumes: Option<&mut QuotaResumes>,
+        needs: &mut ScreenNeeds,
     ) -> Option<PendingCleanup> {
-        self.with_observation_viewer(target, stop, |viewer, template| {
-            screen::observe(viewer, template, stop, detector, quota_resumes);
+        self.observation_viewer(target, stop, Some(needs.rows()), |viewer, template| {
+            screen::observe(
+                viewer,
+                template,
+                stop,
+                detector,
+                quota_resumes,
+                &mut needs.styles,
+            );
         })
     }
 
@@ -156,6 +238,18 @@ impl LocalTerminalService {
         stop: &AtomicBool,
         observe: impl FnOnce(&mut super::ViewerAttachment<'_>, WorkerRequest),
     ) -> Option<PendingCleanup> {
+        self.observation_viewer(target, stop, None, observe)
+    }
+
+    /// With `rows`, a remote node's Worker takes the whole sample in one request, reading those
+    /// rows, which spares the link a round trip for each step.
+    fn observation_viewer(
+        &self,
+        target: &ProcessObservationTarget,
+        stop: &AtomicBool,
+        rows: Option<ViewerSampleRows>,
+        observe: impl FnOnce(&mut super::ViewerAttachment<'_>, WorkerRequest),
+    ) -> Option<PendingCleanup> {
         if stop.load(Ordering::Acquire) {
             return None;
         }
@@ -169,7 +263,7 @@ impl LocalTerminalService {
         let Ok(issued) = self.issue_binding_viewer(&session, &worker, &terminal) else {
             return None;
         };
-        self.with_issued_observation_viewer(target, stop, issued, observe)
+        self.with_issued_observation_viewer(target, stop, issued, rows, observe)
     }
 
     pub(in crate::local_terminal_service) fn with_reference_observation_viewer(
@@ -185,7 +279,7 @@ impl LocalTerminalService {
         let Ok(issued) = self.issue_viewer(reference) else {
             return None;
         };
-        self.with_issued_observation_viewer(target, stop, issued, observe)
+        self.with_issued_observation_viewer(target, stop, issued, None, observe)
     }
 
     fn with_issued_observation_viewer(
@@ -193,6 +287,7 @@ impl LocalTerminalService {
         target: &ProcessObservationTarget,
         stop: &AtomicBool,
         mut issued: IssuedViewer<'_>,
+        rows: Option<ViewerSampleRows>,
         observe: impl FnOnce(&mut super::ViewerAttachment<'_>, WorkerRequest),
     ) -> Option<PendingCleanup> {
         if issued.viewer.target != target.target || stop.load(Ordering::Acquire) {
@@ -201,14 +296,28 @@ impl LocalTerminalService {
             return None;
         }
         let template = issued.viewer.cleanup.expect("issued viewer cleanup");
+        let rows = rows.filter(|_| self.viewer_worker_addresses_node(&issued.viewer.handle));
+        let action = match rows {
+            Some(rows) => super::WorkerAction::Sample {
+                target: issued.viewer.target.identity,
+                rows,
+            },
+            None => issued.action,
+        };
         let result = issued
             .viewer
             .handle
             .request(WorkerOperationRequest::Viewer(WorkerRequest {
                 request_id: issued.request_id,
-                action: issued.action,
+                action,
                 ..template
             }));
+        let (result, sample) = match rows {
+            Some(_) => split_sample(result, issued.action),
+            None => (result, None),
+        };
+        let detached = sample.as_ref().is_some_and(|(_, detached)| *detached);
+        issued.viewer.sample = sample.map(|(replay, _)| replay);
         let attached = match result {
             Ok(WorkerOperationResult::Viewer(result))
                 if result.outcome == WorkerOutcome::Attached =>
@@ -242,6 +351,11 @@ impl LocalTerminalService {
             && self.target_lifecycle(issued.viewer.target) == Some(TargetLifecycle::Unfenced)
         {
             observe(&mut issued.viewer, template);
+        }
+        if detached {
+            // The sample's own last step detached the viewer.
+            issued.viewer.cleanup = None;
+            return None;
         }
         let pending = PendingCleanup {
             handle: issued.viewer.handle.clone(),

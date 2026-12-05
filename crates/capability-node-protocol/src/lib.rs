@@ -81,12 +81,14 @@ pub use terminal_titles::{
 
 pub use terminal_viewer::{
     MAXIMUM_READ_ROWS, MAXIMUM_READ_ROWS_BYTES, MAXIMUM_VIEWER_RECORD_BYTES,
-    MINIMUM_READ_ROWS_BYTES, TerminalViewerAction, TerminalViewerOutcome,
-    TerminalViewerRecordReady, TerminalViewerRequest, TerminalViewerResult, ViewerHistoryDemand,
+    MAXIMUM_VIEWER_SAMPLE_BYTES, MAXIMUM_VIEWER_SAMPLE_STEPS, MINIMUM_READ_ROWS_BYTES,
+    TerminalViewerAction, TerminalViewerOutcome, TerminalViewerRecordReady, TerminalViewerRequest,
+    TerminalViewerResult, VIEWER_FRAME_POLL_WAITS_MILLISECONDS, ViewerHistoryDemand,
     ViewerProjectionDemand, ViewerRejection, ViewerRowDetail, ViewerRowsRejectedReason,
-    ViewerSelectionCommand, ViewerSelectionExportCancelReason, ViewerSelectionExportFormat,
-    ViewerSelectionGestureAction, ViewerSelectionGestureGeometry, ViewerSelectionGesturePosition,
-    ViewerSelectionPoint, ViewerSelectionViewportPoint, ViewerSnapshotReason, ViewportRowOrigin,
+    ViewerSampleRows, ViewerSampleStep, ViewerSelectionCommand, ViewerSelectionExportCancelReason,
+    ViewerSelectionExportFormat, ViewerSelectionGestureAction, ViewerSelectionGestureGeometry,
+    ViewerSelectionGesturePosition, ViewerSelectionPoint, ViewerSelectionViewportPoint,
+    ViewerSnapshotReason, ViewportRowOrigin,
 };
 
 pub use agent_drain::{

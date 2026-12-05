@@ -185,7 +185,8 @@ pub(super) fn run(
                         | WorkerAction::SelectionCommand { .. }
                         | WorkerAction::SelectionExport { .. }
                         | WorkerAction::SelectionExportChunkApplied { .. }
-                        | WorkerAction::SelectionExportCancel { .. } => {
+                        | WorkerAction::SelectionExportCancel { .. }
+                        | WorkerAction::Sample { .. } => {
                             WorkerOutcome::Rejected(ViewerRejection::HostRejected)
                         }
                         WorkerAction::Detach => {
