@@ -3,34 +3,11 @@
 //! shell `/etc/shells` names and each Homebrew shell. It only reads the file system and launches
 //! nothing. Desktop's Main lists the same shells from the same places.
 
+use orchbee_user_settings::installed_shells::{InstalledShell, InstalledShellKind};
 use std::{
     ffi::OsString,
     path::{Path, PathBuf},
 };
-
-/// A shell this build names in each language; any other is named by its file.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum InstalledShellKind {
-    /// PowerShell 7 or later, `pwsh.exe`.
-    PowerShell,
-    /// Windows PowerShell 5.1, `powershell.exe`.
-    WindowsPowerShell,
-    CommandPrompt,
-    GitBash,
-    /// A shell named by its file, such as `zsh`.
-    Named,
-}
-
-/// One shell a new profile can start: its literal executable and the arguments it starts with.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct InstalledShell {
-    pub kind: InstalledShellKind,
-    /// The name a [`InstalledShellKind::Named`] shell shows; the file name, with its folder when
-    /// two shells share it.
-    pub name: String,
-    pub executable: String,
-    pub arguments: Vec<String>,
-}
 
 /// The shells installed here, in the order Add profile lists them; empty where none is found.
 #[must_use]

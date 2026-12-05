@@ -15,7 +15,7 @@ pub(crate) enum SettingsChoice {
     AgentReminders(AgentReminderMode),
     CompletionReminders(CompletionReminderMode),
     /// An installed shell Add profile lists, or its Custom… entry.
-    NewProfile(Option<&'static orchbee_local_runtime::InstalledShell>),
+    NewProfile(Option<&'static orchbee_user_settings::installed_shells::InstalledShell>),
     /// A saved machine's color.
     MachineColor(crate::machine_color::MachineColor),
     /// The color list's Custom… entry.

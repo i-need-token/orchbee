@@ -1,12 +1,12 @@
 //! Finite choices: a list's provisional candidate previews; accepting it applies the value.
 use super::{AppearancePreview, Row};
 use orchbee_color_themes::Polarity;
-use orchbee_local_runtime::InstalledShell;
+use orchbee_user_settings::installed_shells::InstalledShell;
 use orchbee_workbench_protocol::{
     AgentReminderMode, ApplicationAppearance, CompletionReminderMode, SettingsLocale,
     TerminalDisplayAppearance, UserSettingsValues,
 };
-use std::sync::LazyLock;
+use std::sync::{LazyLock, OnceLock};
 
 /// One canonical preference value; a choice cannot carry an unrelated setting's payload.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -34,9 +34,19 @@ pub enum NewProfile {
     Custom,
 }
 
+/// How the host finds the shells installed here; a host that installs none has none.
+static DETECT_SHELLS: OnceLock<fn() -> Vec<InstalledShell>> = OnceLock::new();
+
+/// Installs how the host finds the shells installed here. Settings runs it once, when it first
+/// lists them, so the host installs it before the first frame.
+pub(crate) fn detect_installed_shells(detect: fn() -> Vec<InstalledShell>) {
+    // Every composition installs the same detector, so a second install changes nothing.
+    let _ = DETECT_SHELLS.set(detect);
+}
+
 /// The shells installed here, detected once; a profile catalog holds at most 64 profiles.
 static NEW_PROFILE_SHELLS: LazyLock<Vec<InstalledShell>> = LazyLock::new(|| {
-    let mut shells = orchbee_local_runtime::installed_shells();
+    let mut shells = DETECT_SHELLS.get().map_or_else(Vec::new, |detect| detect());
     shells.truncate(64);
     shells
 });

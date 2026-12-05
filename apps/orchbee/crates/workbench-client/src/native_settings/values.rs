@@ -2,7 +2,7 @@
 //! literal data.
 use super::{AdjustmentStep, Choice, ChoicePicker, Edit, PageState as Draft, Row, SettingControl};
 use crate::localization::SettingsTextRequirement;
-use orchbee_local_runtime::InstalledShell;
+use orchbee_user_settings::installed_shells::InstalledShell;
 use orchbee_workbench_protocol::{UserLaunchCommand, UserLaunchProfile};
 
 /// Decimal MB preserves every persisted byte without floating-point rounding.

@@ -401,6 +401,7 @@ impl WorkbenchClient {
         );
         native.set_clipboard(Box::new(terminal_clipboard::Writer::new()));
         native.set_host_facts(host_facts());
+        crate::native_settings::detect_installed_shells(orchbee_local_runtime::installed_shells);
         // Every feature uses a logical scope on this carrier. An ambiguous Agent read
         // retires that scope; only the shared connection actor owns physical reconnect.
         native.set_agent_board_origin(lanes.clone());

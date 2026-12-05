@@ -31,7 +31,7 @@ pub(crate) enum SettingsNotice {
 
 use crate::terminal_text::{sanitize_terminal_text, truncate_display};
 mod parameters;
-use orchbee_local_runtime::{InstalledShell, InstalledShellKind};
+use orchbee_user_settings::installed_shells::{InstalledShell, InstalledShellKind};
 use orchbee_workbench_protocol::{
     AgentReminderMode, ApplicationAppearance, CompletionReminderMode, SettingsLocale,
     TerminalDisplayAppearance,

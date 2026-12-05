@@ -16,7 +16,7 @@ mod catalog;
 pub(crate) use catalog::{Category, Entry, Group, shown_name};
 mod changes;
 mod choices;
-pub(crate) use choices::{Choice, ChoicePicker};
+pub(crate) use choices::{Choice, ChoicePicker, detect_installed_shells};
 mod editing;
 mod input;
 use page::machines::{self, Machines};

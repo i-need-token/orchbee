@@ -30,7 +30,8 @@ pub use host_system::WindowsVersion;
 #[cfg(windows)]
 pub use host_system::read_windows_version;
 mod installed_shells;
-pub use installed_shells::{InstalledShell, InstalledShellKind, installed_shells};
+pub use installed_shells::installed_shells;
+pub use orchbee_user_settings::installed_shells::{InstalledShell, InstalledShellKind};
 mod host_name;
 pub use host_name::computer_name;
 #[cfg(unix)]
