@@ -143,9 +143,11 @@ const commands = new Map([
 // Development dependencies re-enable test-support features under --all-targets, so only library
 // and binary targets with default features compile the product shape a release build sees.
 const productLint = ['clippy', '--workspace', '--locked', '--', '-D', 'warnings'];
-// Members that a browser application builds as well; see docs/RUST.md#platform-specific-code.
-// Clippy compiles their libraries for the browser target, so a native-only API fails here first.
-const browserPackages = Object.freeze(['orchbee-tui', 'orchbee-user-settings']);
+// Members that a browser application builds, its wasm seam crate included; see
+// docs/RUST.md#platform-specific-code. Clippy compiles their libraries for the browser target, so a
+// native-only API fails here first; a seam crate is empty on every other target, so only this pass
+// checks it.
+const browserPackages = Object.freeze(['orchbee-tui', 'orchbee-user-settings', 'web-tui']);
 const browserTarget = 'wasm32-unknown-unknown';
 const command = commands.get(task);
 
@@ -424,7 +426,17 @@ function enforceApplicationCratePolicy(workspacePackages, cargoMetadata) {
 				`${root}/Cargo.toml: ${reason}; see docs/RUST.md#placement-and-workspace-ownership`,
 			);
 		};
-		if (!byRoot.has(application)) fail(`missing owning application ${application}`);
+		if (!byRoot.has(application)) {
+			// A browser application is no Cargo member. It may own one wasm seam crate, which its
+			// bundle loads and no Cargo package consumes; the checks below still hold for it.
+			if (!isBrowserApplication(application)) fail(`missing owning application ${application}`);
+			if ([...byRoot.keys()].some((other) => other !== root && isSibling(other)))
+				fail(`browser application ${application} owns one wasm seam crate`);
+			if (entry.targets.length !== 1 || entry.targets[0].crate_types.join() !== 'cdylib')
+				fail('a wasm seam crate has one cdylib library target and no other target');
+			if (!browserPackages.includes(entry.name))
+				fail('a wasm seam crate is a browser member of scripts/run-rust-workspace.mjs');
+		}
 		if (entry.name !== `${name}-${seam}`) fail(`internal crate name must be ${name}-${seam}`);
 		if (!Array.isArray(entry.publish) || entry.publish.length !== 0)
 			fail('internal crates require publish = false');
@@ -465,6 +477,17 @@ function enforceApplicationCratePolicy(workspacePackages, cargoMetadata) {
 		complete.add(id);
 	}
 	for (const id of internalIds) visit(id, new Set());
+}
+
+// A pnpm application that bundles for the browser with Rsbuild, and no Cargo package.
+function isBrowserApplication(application) {
+	const manifest = resolve(repositoryRoot, application, 'package.json');
+	if (!existsSync(manifest) || existsSync(resolve(repositoryRoot, application, 'Cargo.toml')))
+		return false;
+	const { dependencies = {}, devDependencies = {} } = JSON.parse(readFileSync(manifest, 'utf8'));
+	return (
+		Object.hasOwn(dependencies, '@rsbuild/core') || Object.hasOwn(devDependencies, '@rsbuild/core')
+	);
 }
 
 function enforceDependencyPolicy(workspacePackages) {

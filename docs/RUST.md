@@ -25,6 +25,7 @@ Keep explicitly owned per-package optimization overrides.
 | Reusable Rust library            | `crates/<name>` with a direct `Cargo.toml`; admit it only for at least two real consumers or one deliberately independent stable contract.                    |
 | Application-private code         | Keep it in the owning application; an internal crate at `apps/<app>/crates/<seam>` requires a cohesive boundary and measured incremental compilation benefit. |
 | JavaScript or TypeScript library | Keep it under `packages/*` and follow [Packages](PACKAGES.md); do not place a Cargo crate there merely to reuse the npm namespace.                            |
+| Browser application module       | A browser application may own one wasm seam crate at `apps/<app>/crates/<seam>`, as described below.                                                          |
 
 Cargo package names use kebab-case. An executable name matches its installed process name. An
 internal library under `crates/<name>` uses `orchbee-<name>` unless the directory is already named
@@ -39,6 +40,16 @@ consume them, through explicit Cargo dependencies and narrow re-exports. Interna
 depend on shared libraries and sibling internal crates, never on the application target; the
 dependency graph stays acyclic across normal, development, build, optional, and target-specific
 dependencies. Keep invocation parsing and process composition in the application.
+
+A browser application, a pnpm application that bundles for the browser with Rsbuild and has no
+Cargo package of its own, may own one wasm seam crate at `apps/<app>/crates/<seam>`: the Rust code
+its bundle loads as a WebAssembly module. The crate uses `<app>-<seam>` and `publish = false`, has
+one `cdylib` library target and no other target, and has no Cargo consumer, since the application's
+build consumes the module it produces. Its root compiles only for a JavaScript host,
+`cfg(all(target_family = "wasm", target_os = "unknown"))`, so every other target builds an empty
+library, and it is a [browser member](#platform-specific-code). It may depend on shared crates,
+never on an application target. The measurement below does not apply: a browser application's Rust
+code has no other place.
 
 Before retaining an extraction, compare real source-edit incremental checks and test compilation
 on the same machine with the same commands, profile, and warmed dependency graph. Record the
@@ -174,11 +185,11 @@ the record rule.
 - Tests carry the same predicate as the behavior they exercise. Platform behavior is proven on a
   native runner for that platform according to [Testing](TESTING.md#native-application-tests);
   compiling the gated code elsewhere is not evidence.
-- A member that a browser application also builds compiles for `wasm32-unknown-unknown`, where
+- A member that a browser application builds compiles for `wasm32-unknown-unknown`, where
   there are no files, processes, sockets, or threads, and `Instant::now` panics. It performs no I/O
   and reads no clock or environment; its caller passes every time and host fact in. The Rust runner
-  lists these members, and its lint task runs Clippy on them for that target, which the root
-  `rust-toolchain.toml` installs.
+  lists these members, a wasm seam crate among them, and its lint task runs Clippy on them for that
+  target, which the root `rust-toolchain.toml` installs.
 
 ## Documentation comments
 

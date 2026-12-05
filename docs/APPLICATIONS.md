@@ -64,7 +64,9 @@ Rust-specific placement, dependency, safety, and command rules are authoritative
 ## Dependency direction
 
 - Applications consume JavaScript and TypeScript packages only through declared exports and Rust
-  crates only through declared Cargo dependencies.
+  crates only through declared Cargo dependencies. A browser application consumes its
+  [wasm seam crate](RUST.md#placement-and-workspace-ownership) only through the module its build
+  produces.
 - Packages, crates, and applications never import another application's source tree.
 - An application may consume its own internal Rust crates through their declared Cargo boundaries;
   only that application and sibling internal crates may depend on them. Shared crates and other

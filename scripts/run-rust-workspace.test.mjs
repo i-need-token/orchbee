@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import {
 	copyFileSync,
 	cpSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -307,6 +308,73 @@ test('application-internal Cargo boundaries allow their owner and siblings but r
 				.find((entry) => entry.root === 'fixture')
 				.dependencies.includes('apps/demo/crates/io'),
 		);
+	});
+});
+
+test('a browser application owns one wasm seam crate: a cdylib browser member', () => {
+	withFixture((root) => {
+		const rootManifest = join(root, 'Cargo.toml');
+		writeFileSync(
+			rootManifest,
+			readFileSync(rootManifest, 'utf8').replace(
+				'members = ["fixture"]',
+				'members = ["fixture", "apps/*/crates/*"]',
+			),
+		);
+		const seam = (application, name, crate) => {
+			const directory = join(root, application, 'crates', crate);
+			mkdirSync(join(directory, 'src'), { recursive: true });
+			writeFileSync(
+				join(directory, 'Cargo.toml'),
+				`[package]
+name = "${name}"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+[lib]
+crate-type = ["cdylib"]
+[lints]
+workspace = true
+`,
+			);
+			writeFileSync(join(directory, 'src/lib.rs'), 'pub fn value() -> u8 { 1 }\n');
+			return directory;
+		};
+		const application = (directory, dependencies) =>
+			writeFileSync(
+				join(root, directory, 'package.json'),
+				JSON.stringify({ name: `@fixture/${directory}`, private: true, ...dependencies }),
+			);
+		const tui = seam('apps/web', 'web-tui', 'tui');
+		application('apps/web', { devDependencies: { '@rsbuild/core': '1.0.0' } });
+		const admitted = lintDependencyFixture(root);
+		assert.equal(admitted.status, 0, admitted.output);
+		// Empty on every other target, the seam crate is checked by the browser-target pass.
+		assert.ok(existsSync(join(root, 'target', 'wasm32-unknown-unknown', 'debug')));
+
+		const manifest = readFileSync(join(tui, 'Cargo.toml'), 'utf8');
+		writeFileSync(join(tui, 'Cargo.toml'), manifest.replace('["cdylib"]', '["cdylib", "rlib"]'));
+		const linkable = lintDependencyFixture(root);
+		assert.notEqual(linkable.status, 0);
+		assert.match(linkable.output, /a wasm seam crate has one cdylib library target/u);
+		writeFileSync(join(tui, 'Cargo.toml'), manifest);
+
+		const view = seam('apps/web', 'web-view', 'view');
+		const second = lintDependencyFixture(root);
+		assert.notEqual(second.status, 0);
+		assert.match(second.output, /browser application apps\/web owns one wasm seam crate/u);
+		rmSync(view, { recursive: true });
+
+		seam('apps/site', 'site-view', 'view');
+		application('apps/site', { dependencies: { '@rsbuild/core': '1.0.0' } });
+		const unlisted = lintDependencyFixture(root);
+		assert.notEqual(unlisted.status, 0);
+		assert.match(unlisted.output, /a wasm seam crate is a browser member/u);
+		application('apps/site', {});
+		const unowned = lintDependencyFixture(root);
+		assert.notEqual(unowned.status, 0);
+		assert.match(unowned.output, /missing owning application apps\/site/u);
 	});
 });
 

@@ -2948,6 +2948,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "web-tui"
+version = "0.1.0"
+dependencies = [
+ "orchbee-tui",
+ "ratatui",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "widestring"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
