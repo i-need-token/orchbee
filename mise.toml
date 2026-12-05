@@ -1,3 +1,5 @@
 [tools]
 node = "22"
 "npm:pnpm" = "11.11.0"
+# The bindings of the browser TUI module: the wasm-bindgen version that Cargo.lock resolves.
+"github:wasm-bindgen/wasm-bindgen" = "0.2.127"

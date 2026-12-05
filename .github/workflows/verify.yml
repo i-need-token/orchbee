@@ -30,6 +30,7 @@ jobs:
     outputs:
       rust: ${{ steps.plan.outputs.rust }}
       terminal-host: ${{ steps.plan.outputs.terminal-host }}
+      wasm: ${{ steps.plan.outputs.wasm }}
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -74,8 +75,9 @@ jobs:
           echo "base=$base" >> "$GITHUB_OUTPUT"
 
       # The Rust parts run for a selected Cargo member, which the Terminal Host's own changes select
-      # through the process cohort; the Windows Terminal Host job for the Host. A root tooling input
-      # runs both, and a plan that falls back to the complete gate runs everything.
+      # through the process cohort; the Windows Terminal Host job for the Host. `web-tui` alone
+      # selects only the browser module job: it is empty on every native target. A root tooling input
+      # runs every job, and so does a plan that falls back to the complete gate.
       - name: Plan the native jobs
         id: plan
         env:
@@ -84,17 +86,20 @@ jobs:
           if [ -z "$BASE" ]; then
             rust=true
             host=true
+            wasm=true
           else
             plan="$(node scripts/run-checks.mjs verify --changed-since "$BASE" --plan | sed -n 's/^VERIFY_PLAN //p')"
             if [ -z "$plan" ]; then echo "The plan printed no VERIFY_PLAN line" >&2; exit 1; fi
             echo "$plan" | jq '{base, changedPathCount, mode, cargo, pnpm, rootTooling, reasons}'
-            rust="$(echo "$plan" | jq '.all or .rootTooling or (.cargo | length > 0)')"
+            rust="$(echo "$plan" | jq '.all or .rootTooling or (.cargo | any(. != "web-tui"))')"
             host="$(echo "$plan" | jq '.all or .rootTooling or (.pnpm | any(. == "@orchbee/terminal-host"))')"
+            wasm="$(echo "$plan" | jq '.all or .rootTooling or (.cargo | any(. == "web-tui"))')"
           fi
-          echo "Rust parts: $rust; Windows Terminal Host: $host"
+          echo "Rust parts: $rust; Windows Terminal Host: $host; browser TUI module: $wasm"
           {
             echo "rust=$rust"
             echo "terminal-host=$host"
+            echo "wasm=$wasm"
           } >> "$GITHUB_OUTPUT"
           {
             echo "### Native jobs"
@@ -102,6 +107,7 @@ jobs:
             echo "- Compared with: ${BASE:-nothing, so every job runs}"
             echo "- Rust parts on Linux, Windows and macOS: $rust"
             echo "- Terminal Host on Windows: $host"
+            echo "- Browser TUI module: $wasm"
           } >> "$GITHUB_STEP_SUMMARY"
 
   verify:
@@ -459,6 +465,51 @@ jobs:
         if: ${{ matrix.host && !cancelled() }}
         run: pnpm --filter @orchbee/terminal-host test
 
+  # The browser module of the TUI: its build and its download budget.
+  wasm:
+    name: Browser TUI module
+    needs: scope
+    if: ${{ needs.scope.outputs.wasm == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Rust
+        run: |
+          rustup toolchain install --profile minimal
+          rustc --version
+          cargo --version
+
+      # Third-party crates only; see docs/VERIFICATION.md#ci-contract.
+      - name: Restore the Rust dependency cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: wasm
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # The version that Cargo.lock resolves and mise.toml pins. The official archive must match its
+      # pinned SHA-256 before it is unpacked.
+      - name: Set up wasm-bindgen
+        run: |
+          name=wasm-bindgen-0.2.127-x86_64-unknown-linux-musl
+          archive="$RUNNER_TEMP/$name.tar.gz"
+          curl --fail --location --silent --show-error --retry 5 --retry-all-errors --output "$archive" \
+            "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.127/$name.tar.gz"
+          echo "61d4a7dc85acfa0d2354ccc0b8361928c7e52a746d17f28ebaa795ed3dc1614a  $archive" | sha256sum --check --strict
+          tar --extract --gzip --file "$archive" --directory "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Build the browser TUI module
+        run: node apps/web/crates/tui/scripts/build-module.mjs
+
   terminal-host-native:
     name: Terminal Host native (windows-latest)
     # macOS runs these steps in the `rust-macos` client-commands job.
@@ -514,7 +565,7 @@ jobs:
   # the run would end one still running before its result is known.
   macos-runner-shortage:
     name: Report a missing macOS runner
-    needs: [verify, rust-windows, rust-macos, rust-linux, terminal-host-native]
+    needs: [verify, rust-windows, rust-macos, rust-linux, terminal-host-native, wasm]
     if: ${{ !cancelled() && needs.rust-macos.result != 'success' && needs.rust-macos.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

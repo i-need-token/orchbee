@@ -88,3 +88,10 @@ debug = "line-tables-only"
 
 [profile.dev.package.sha2]
 opt-level = 3
+
+# The browser module of `apps/web/crates/tui`, which a page downloads: size before speed.
+[profile.wasm]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1

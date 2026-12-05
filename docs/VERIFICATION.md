@@ -311,13 +311,14 @@ complete clean search that took every required action, followed by its mutation 
   [Affected verification](#affected-verification) against the last verified commit: for a pull
   request the base its merge commit was made on, and for a push to `main` the newest earlier commit
   whose Verify run passed, so a commit whose run failed or never finished stays in the comparison.
-  The Rust parts on Linux, Windows and macOS run when the plan selects a Cargo member, which a Terminal
-  Host change does through the process cohort; `terminal-host-native` runs when it selects the
-  Terminal Host; a root tooling input runs both. A plan that falls back to the complete gate, a
-  manual run, a re-run of a passed run, or no passed run among the last 50 runs every job. The
-  Linux `verify` job always runs, so a change that touches no native input, such as documentation
-  or the web client alone, finishes without the 26 to 33 minutes of the native jobs. A skipped job
-  reports skipped, not passed: its inputs are those of a commit whose run passed.
+  The Rust parts on Linux, Windows and macOS run when the plan selects a Cargo member other than
+  `web-tui`, which a Terminal Host change does through the process cohort; `terminal-host-native`
+  runs when it selects the Terminal Host; `wasm` runs when it selects `web-tui`, as a change to any
+  crate the module builds from does; a root tooling input runs all three. A plan that falls back to
+  the complete gate, a manual run, a re-run of a passed run, or no passed run among the last 50 runs
+  every job. The Linux `verify` job always runs, so a change that touches no native input, such as
+  documentation or the web client alone, finishes without the 26 to 33 minutes of the native jobs.
+  A skipped job reports skipped, not passed: its inputs are those of a commit whose run passed.
 - Read the newest completed run on `main` before landing an integration batch and before pushing a
   release tag: `gh run list --workflow verify.yml --branch main --status completed --limit 1`. A
   red job is fixed, reverted or reported to the owner in that batch, never left for the next run to
@@ -351,16 +352,22 @@ complete clean search that took every required action, followed by its mutation 
 - The `rust-linux` job runs the same parts of `pnpm verify:rust-native` on `ubuntu-latest` in
   the three jobs `rust-macos` has, its `client-commands` job with `client-long-commands` and the
   native Terminal Host tests.
+- The `wasm` job builds the browser module of the TUI on `ubuntu-latest` with the
+  [build script of `web-tui`](../apps/web/crates/tui/README.md#commands), which fails when the
+  module exceeds its download budget. `web-tui` is empty on every native target, so it selects no
+  native job; its Clippy pass for `wasm32-unknown-unknown` runs in the `verify` job's lint. The job
+  downloads the wasm-bindgen release that `Cargo.lock` resolves from the project's official
+  archive, which must match its pinned digest before it is unpacked.
 - Every job that needs Zig, here and in the release workflow, installs it with the local action
   `.github/actions/zig`, which holds the pinned version and each runner's archive digest. The
   archive comes from the Actions cache when an earlier run kept it, otherwise from ziglang.org,
   whose downloads took 4 to 15 minutes per job on GitHub's runners (measured 2026-11-25); either
   way it must match its digest before it is unpacked, and only a checked archive is cached.
 - The Verify jobs that compile Rust restore third-party crates with `Swatinem/rust-cache`: one entry
-  for the Linux lint, and per OS one for the workspace part and one that the two client parts
-  share. Workspace crates are never cached, since a checkout's new timestamps would rebuild them
-  anyway, so a cached entry changes how long a build takes, never what it compiles. Only runs on
-  `main` save entries, so a pull request reads them and never displaces them.
+  for the Linux lint, one for the browser module, and per OS one for the workspace part and one that
+  the two client parts share. Workspace crates are never cached, since a checkout's new timestamps
+  would rebuild them anyway, so a cached entry changes how long a build takes, never what it
+  compiles. Only runs on `main` save entries, so a pull request reads them and never displaces them.
 - The release workflow's release builds and Test window builds restore entries of the same two
   kinds: third-party crates, one entry per platform row and runner (`release-<platform>`), and the
   Terminal Host's Zig build caches (entry `release`, per macOS row). Runs on `main`, candidates and

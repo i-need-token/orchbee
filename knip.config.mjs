@@ -78,6 +78,7 @@ export default function createKnipConfiguration({ production, strict }) {
 					'system-tests/*.spec.ts',
 					'scripts/*.mjs',
 				],
+				ignoreBinaries: ['wasm-bindgen'],
 				project: [
 					'src/**/*.{ts,tsx}!',
 					'stories/**/*.tsx',
