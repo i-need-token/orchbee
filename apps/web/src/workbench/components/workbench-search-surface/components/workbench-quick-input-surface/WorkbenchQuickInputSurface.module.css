@@ -29,6 +29,11 @@
 	color: var(--ob-sys-color-icon-muted);
 }
 
+/* A field standing alone, over a hidden list, keeps no divider under it. */
+.scope:has(> [role='listbox'][hidden]) > .inputRegion {
+	border-block-end-color: transparent;
+}
+
 /* VS Code's quick navigate shows no field; the field still takes the keys for the list. */
 .inputRegion[data-hidden] {
 	position: absolute;

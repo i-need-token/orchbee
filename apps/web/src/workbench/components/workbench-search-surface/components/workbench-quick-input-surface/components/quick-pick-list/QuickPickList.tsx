@@ -32,17 +32,23 @@ export function QuickPickList({
 	const { activeId, checked, frame, rows } = session;
 	const listReference = React.useRef<HTMLDivElement>(null);
 	const { drawn, height, itemCount } = useQuickPickView(listReference, viewport, rows, activeId);
+	const settledEmpty = itemCount === 0 && frame.busy !== true;
 	return (
 		<div
 			aria-label={label}
 			aria-multiselectable={checked === null ? undefined : true}
 			className={styles['root']}
+			// With no item and nothing to say, as Quick Open before any file was opened, the field
+			// stands alone, as VS Code's does, rather than above a blank block.
+			hidden={settledEmpty && empty === ''}
 			id={id}
 			ref={listReference}
 			role='listbox'
 		>
-			{itemCount === 0 && frame.busy !== true ? (
-				<div className={styles['empty']}>{empty}</div>
+			{settledEmpty ? (
+				empty === '' ? null : (
+					<div className={styles['empty']}>{empty}</div>
+				)
 			) : (
 				<div
 					className={styles['content']}
