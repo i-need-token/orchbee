@@ -282,7 +282,7 @@ fn single_terminal_chrome_keeps_settings_in_the_sidebar_and_matches_the_live_geo
                 };
                 shell
                     .machines
-                    .observe_local(vec![crate::machine_discovery::Context {
+                    .observe_local(vec![crate::machine_overview::Context {
                         target: target.clone(),
                         project_id: None,
                         project: None,

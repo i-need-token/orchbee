@@ -11,7 +11,7 @@ use crate::{
     machine_add::Stage,
     machine_capacity::{parts, summary},
     machine_change::Band,
-    machine_discovery::display_label,
+    machine_overview::display_label,
     machine_picker::ManageProblem,
     machine_settings::{Action, Facts, Machine, State},
     machine_status,

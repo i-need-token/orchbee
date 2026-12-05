@@ -1,5 +1,5 @@
 use super::*;
-use crate::machine_discovery::Context as NavigationContext;
+use crate::machine_overview::Context as NavigationContext;
 use crate::machine_picker::Choice;
 use crate::tui_hit_map::HitTarget;
 use crate::tui_render::{project_shell_areas, render_terminal_shell};

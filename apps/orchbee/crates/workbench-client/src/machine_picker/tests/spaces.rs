@@ -1,5 +1,5 @@
 use super::*;
-use crate::machine_discovery::Context;
+use crate::machine_overview::Context;
 use crate::workbench_projection::ClientContextLocation;
 use orchbee_workbench_protocol::*;
 mod anchoring;

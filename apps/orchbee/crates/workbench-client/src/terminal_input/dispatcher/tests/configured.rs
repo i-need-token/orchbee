@@ -182,7 +182,7 @@ fn sidebar_pointer_navigation_defers_current_check_without_picker_and_captures_p
         view.machines.available = true;
         view.machines.observe_agent_sidebar(true);
         view.machines
-            .observe_local(vec![crate::machine_discovery::Context {
+            .observe_local(vec![crate::machine_overview::Context {
                 target: agent.target.context.clone(),
                 project_id: None,
                 project: None,

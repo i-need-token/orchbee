@@ -655,7 +655,7 @@ impl Picker {
                 };
                 frame.render_widget(
                     Paragraph::new(truncate_display(
-                        &crate::machine_discovery::display_label(host),
+                        &crate::machine_overview::display_label(host),
                         usize::from(primary.width),
                         theme.glyphs.ellipsis,
                     ))
@@ -928,7 +928,7 @@ impl Picker {
             .manage()
             .record(machine)
             .map_or(machine.as_str(), |record| record.label.as_str());
-        let label = crate::machine_discovery::display_label(label);
+        let label = crate::machine_overview::display_label(label);
         let widest = items
             .iter()
             .map(|item| display_width(locale.machine_menu_item(*item)))

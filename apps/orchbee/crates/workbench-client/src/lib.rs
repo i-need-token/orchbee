@@ -308,9 +308,8 @@ pub mod application {
     }
 
     pub mod machine_discovery {
-        pub use crate::machine_discovery::{
-            Connection, Context, Discovery, display_label, same_endpoint,
-        };
+        pub use crate::machine_discovery::{Connection, Discovery, same_endpoint};
+        pub use crate::machine_overview::{Context, display_label};
     }
 
     pub mod machine_observation {
@@ -576,7 +575,8 @@ pub mod test_support {
     }
 
     pub mod machine_discovery {
-        pub use crate::machine_discovery::{DiscoveryTestAccess, Observation};
+        pub use crate::machine_discovery::DiscoveryTestAccess;
+        pub use crate::machine_overview::Observation;
     }
 
     pub mod machine_picker {

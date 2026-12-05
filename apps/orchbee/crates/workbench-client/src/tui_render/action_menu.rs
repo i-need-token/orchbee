@@ -720,9 +720,7 @@ fn title(measured: &Measured<'_>, area: Rect, locale: Locale, theme: &Theme) -> 
             MenuTarget::Machines(level) => level.as_ref(),
             source => source,
         } {
-            crate::machine_discovery::display_label(&crate::machine_picker::main_label(
-                main, locale,
-            ))
+            crate::machine_overview::display_label(&crate::machine_picker::main_label(main, locale))
         } else if menu.search.is_some() {
             locale.search_title().to_owned()
         } else if menu.context_menu && !menu.title.is_empty() {

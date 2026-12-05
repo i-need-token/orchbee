@@ -5,8 +5,9 @@
 
 // module-layer: workflow
 
-use crate::machine_discovery::{Discovery, Observation};
+use crate::machine_discovery::Discovery;
 use crate::machine_lent::Watch;
+use crate::machine_overview::Observation;
 use crate::machine_settings::{
     Action, Facts, Machine, Outcome, Release, Request, State, natural_order,
 };

@@ -690,7 +690,7 @@ fn project_row_and_disclosure_focus_retires_submitted_entering_and_queued_ready_
             project_id: project_id.clone(),
         };
         view.machines
-            .observe_local(vec![crate::machine_discovery::Context {
+            .observe_local(vec![crate::machine_overview::Context {
                 target: crate::workbench_projection::ClientContextTarget {
                     session_id: state.cache().session_id().clone(),
                     location: state.cache().location().clone(),

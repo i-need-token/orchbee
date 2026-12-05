@@ -5,9 +5,6 @@
 
 mod credentials;
 mod hub;
-pub use crate::machine_overview::{
-    Blocked, Context, HubStatus, LoginState, Observation, display_label,
-};
 #[cfg(test)]
 mod tests;
 use crate::local_client::cancellation::Cancellation;
@@ -17,6 +14,7 @@ use crate::local_client::{
 use crate::machine_add::{Adding, Proposal, Stage};
 use crate::machine_login::Notice as LoginNotice;
 use crate::machine_login::{Act, Effect, Logins, Offered, Presented, Token};
+use crate::machine_overview::{HubStatus, Observation};
 use crate::machine_status::{Explanation, Facts, Line};
 use crate::machines::{Connection as MachineConnection, Profile, ProfileId};
 use crate::remembered_answers::Forgotten;

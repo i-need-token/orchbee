@@ -59,7 +59,7 @@ fn sidebar_fixture(count: u64) -> (ClientView, FrameHitMap) {
         .map(crate::machine_agents::test_support::row)
         .collect::<Vec<_>>();
     view.machines
-        .observe_local(vec![crate::machine_discovery::Context {
+        .observe_local(vec![crate::machine_overview::Context {
             target: agents[0].target.context.clone(),
             project_id: None,
             project: None,
@@ -2808,7 +2808,7 @@ fn workspace_fixture(count: u64) -> (ClientView, FrameHitMap) {
 }
 
 fn workspace_fixture_with_legacy(count: u64, legacy: bool) -> (ClientView, FrameHitMap) {
-    use crate::machine_discovery::Context;
+    use crate::machine_overview::Context;
     use crate::workbench_projection::{ClientContextLocation, ClientContextTarget};
     use orchbee_workbench_protocol::*;
     let (mut view, _) = sidebar_fixture(10);

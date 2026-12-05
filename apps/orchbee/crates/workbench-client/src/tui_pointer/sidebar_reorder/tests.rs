@@ -1,5 +1,5 @@
 use super::*;
-use crate::machine_discovery::Context;
+use crate::machine_overview::Context;
 use crate::machine_picker::{SidebarRow, SidebarWindow};
 use crate::terminal_input::{PointerProbe, TerminalInputUnavailable};
 use crate::tui_hit_map::{HitLayer, HitMapBuilder, InteractionSpec};

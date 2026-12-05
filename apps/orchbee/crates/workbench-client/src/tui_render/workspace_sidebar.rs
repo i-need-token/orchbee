@@ -13,7 +13,7 @@ use crate::terminal_text::{line_display_width, sanitize_terminal_text};
 use crate::{
     client_view::ClientAction,
     localization::TooltipLabel,
-    machine_discovery::display_label,
+    machine_overview::display_label,
     machine_picker::{
         Row, SidebarPart, SidebarRow, SidebarSource, SidebarTarget, folder_name, location_line,
         repeats_name,

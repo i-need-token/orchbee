@@ -45,7 +45,7 @@ fn sidebar_view() -> ClientView {
     view.machines.available = true;
     view.machines.observe_agent_sidebar(true);
     view.machines
-        .observe_local(vec![crate::machine_discovery::Context {
+        .observe_local(vec![crate::machine_overview::Context {
             target: sidebar_context(),
             project_id: Some(
                 orchbee_workbench_protocol::WorkbenchProjectId::parse(&format!("{:032x}", 2))

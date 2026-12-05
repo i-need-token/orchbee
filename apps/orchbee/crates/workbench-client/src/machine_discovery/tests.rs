@@ -1,6 +1,6 @@
 use super::*;
 use crate::localization::Locale;
-use crate::machine_overview::Tone;
+use crate::machine_overview::{Blocked, Tone, display_label};
 
 #[test]
 fn every_hub_state_reads_as_one_distinct_localized_word_and_only_online_reads_as_success() {

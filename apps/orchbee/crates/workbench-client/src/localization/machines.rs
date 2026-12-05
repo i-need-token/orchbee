@@ -1,7 +1,7 @@
 //! Localized machine and sidebar descriptions; navigation/filter/drop owners select the facts.
 
 use super::Locale;
-use crate::machine_discovery::{Blocked, HubStatus};
+use crate::machine_overview::{Blocked, HubStatus};
 /// Description of one sidebar command selected by its navigation owner.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum SidebarActionLabel {

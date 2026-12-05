@@ -3,8 +3,8 @@
 //! own prompt is shown beside them, escaped and bounded by `machine_question`.
 
 use super::Locale;
-use crate::machine_discovery::LoginState;
 use crate::machine_login::Ending;
+use crate::machine_overview::LoginState;
 use crate::terminal_text::escape;
 use orchbee_machine_protocol::{
     HostKey,

@@ -208,7 +208,7 @@ fn view(width: u16, height: u16, count: u64) -> ClientView {
     let agents = (23..23 + count).map(row).collect::<Vec<_>>();
     let owner = row(23).target.context;
     view.machines
-        .observe_local(vec![crate::machine_discovery::Context {
+        .observe_local(vec![crate::machine_overview::Context {
             target: owner,
             project_id: None,
             project: None,

@@ -77,7 +77,7 @@ pub(crate) fn action_name(
         return text;
     };
     let label = if matches!(action, MenuAction::JoinWorkspaceProject(_)) {
-        crate::machine_discovery::display_label(label)
+        crate::machine_overview::display_label(label)
     } else if label.is_empty() && matches!(action, MenuAction::JoinGroup(_)) {
         locale.shell().unnamed_tab_group.to_owned()
     } else {

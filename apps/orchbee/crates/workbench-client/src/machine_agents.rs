@@ -4,7 +4,7 @@
 
 use crate::local_client::LocalClient;
 use crate::local_client::cancellation::Cancellation;
-use crate::machine_discovery::display_label;
+use crate::machine_overview::display_label;
 use crate::workbench_projection::{ClientContextLocation, ClientContextTarget};
 use orchbee_workbench_protocol::{
     AgentViewAction, AgentViewOutcome, AgentViewRequest, AgentViewSnapshot,

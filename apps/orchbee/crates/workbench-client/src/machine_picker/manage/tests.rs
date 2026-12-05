@@ -5,7 +5,8 @@
 use super::*;
 use crate::client_view::{ClientActionDisposition, ClientView};
 use crate::localization::ManageText;
-use crate::machine_discovery::{Discovery, Observation};
+use crate::machine_discovery::Discovery;
+use crate::machine_overview::Observation;
 use crate::machines::{Draft, Profile, default_label};
 use crate::terminal_input::{
     InputDispatcher, PaneAdmission, PaneInput, SurfaceAction, SurfaceInput, TerminalInputPort,
