@@ -328,6 +328,29 @@ impl Fixture {
         self.root.join(relative).to_str().unwrap().to_owned()
     }
 
+    /// The fixture's diagnostic log files and their text. The data root, and with it `logs/`, sits
+    /// in the fixture's home folder.
+    pub fn diagnostic_logs(&self) -> Vec<(PathBuf, String)> {
+        let mut found = Vec::new();
+        let mut folders = vec![self.root.join("home")];
+        while let Some(folder) = folders.pop() {
+            for entry in fs::read_dir(&folder).into_iter().flatten().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    folders.push(path);
+                } else if path
+                    .extension()
+                    .is_some_and(|extension| extension == "jsonl")
+                    && path.parent().and_then(Path::file_name) == Some("logs".as_ref())
+                    && let Ok(text) = fs::read_to_string(&path)
+                {
+                    found.push((path, text));
+                }
+            }
+        }
+        found
+    }
+
     /// Whether `reported`, a directory the runtime observed, is this fixture's `relative`
     /// directory. Windows spells one directory several ways: a shell reports its own in the long
     /// form even when it got there through the 8.3 form that a `TEMP` such as a CI runner's
@@ -773,6 +796,11 @@ impl Drop for Fixture {
                             ])
                         );
                     }
+                }
+                // Each process's records name where a start or a request failed and when, as
+                // closed tokens and counts, so a public test log can carry them whole.
+                for (path, text) in self.diagnostic_logs() {
+                    eprintln!("Diagnostic log {}:\n{text}", path.display());
                 }
             }
             for session in ["host", "default"] {

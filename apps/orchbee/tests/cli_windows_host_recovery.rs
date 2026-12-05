@@ -78,7 +78,6 @@ const WORKER_ENDED: Duration = Duration::from_secs(15);
 fn a_killed_host_is_recovered_until_the_cap_and_a_confirmed_stop_ends_the_program() {
     require_product_conpty();
     let fixture = Fixture::new("orchbee-host-recovery-", &[]);
-    let _logs = Logs(&fixture);
     let (terminal, mut shown) = ticker(&fixture);
     let host = host_of(worker(&fixture).expect("a Worker serves"));
     let program = program_of(&host);
@@ -146,7 +145,6 @@ fn a_killed_host_is_recovered_until_the_cap_and_a_confirmed_stop_ends_the_progra
 fn a_host_whose_dispatch_stops_is_ended_and_recovered() {
     require_product_conpty();
     let fixture = Fixture::new("orchbee-host-hang-", &[]);
-    let _logs = Logs(&fixture);
     let (terminal, shown) = ticker(&fixture);
     let lost = worker(&fixture).expect("a Worker serves");
     let host = host_of(lost);
@@ -177,7 +175,6 @@ fn a_host_whose_dispatch_stops_is_ended_and_recovered() {
 fn a_configured_shell_command_runs_through_a_restart_and_its_hosts_end_and_completes() {
     require_product_conpty();
     let fixture = Fixture::new("orchbee-program-recovery-", &[]);
-    let _logs = Logs(&fixture);
     // The terminal starts the Host and its Keeper; a command before any Host runs in the Worker.
     let (terminal, shown) = ticker(&fixture);
     let first = worker(&fixture).expect("a Worker serves");
@@ -239,7 +236,6 @@ fn a_configured_shell_command_runs_through_a_restart_and_its_hosts_end_and_compl
 fn a_restart_into_another_installation_runs_new_work_on_its_host_and_drains_the_old_one() {
     // Without a Keeper the old terminal stays in its Host, as in a release before moves.
     let fixture = Fixture::with_system_console("orchbee-host-rollover-", &[]);
-    let _logs = Logs(&fixture);
     let (terminal, panel, shown) = labeled_ticker(&fixture, LABEL);
     let first = worker(&fixture).expect("a Worker serves");
     let old = host_of(first);
@@ -328,7 +324,6 @@ fn a_restart_into_another_installation_runs_new_work_on_its_host_and_drains_the_
 fn restarts_into_other_installations_move_the_terminal_and_a_server_ended_after_a_move_adopts_it() {
     require_product_conpty();
     let fixture = Fixture::new("orchbee-host-move-", &[]);
-    let _logs = Logs(&fixture);
     let terminal = echoing_ticker(&fixture);
     let first = worker(&fixture).expect("a Worker serves");
     let old = host_of(first);
@@ -578,7 +573,8 @@ fn serving_host(fixture: &Fixture, worker: u32) -> CloseHandleGuard<HPROCESS> {
 
 /// Every `terminal-moved` record the fixture's Workers wrote.
 fn moves(fixture: &Fixture) -> Vec<serde_json::Value> {
-    logs(fixture)
+    fixture
+        .diagnostic_logs()
         .into_iter()
         .flat_map(|(_, text)| {
             text.lines()
@@ -691,46 +687,9 @@ fn shell_command_id(value: &serde_json::Value) -> Option<String> {
     }
 }
 
-/// Prints the fixture's diagnostic logs when its test fails, before the fixture removes them.
-struct Logs<'a>(&'a Fixture);
-
-impl Drop for Logs<'_> {
-    fn drop(&mut self) {
-        if !thread::panicking() {
-            return;
-        }
-        for (path, text) in logs(self.0) {
-            eprintln!("log {}:\n{text}", path.display());
-        }
-    }
-}
-
-/// The fixture's diagnostic log files and their text. The data root, and with it `logs/`, sits in
-/// the fixture's home folder.
-fn logs(fixture: &Fixture) -> Vec<(std::path::PathBuf, String)> {
-    let mut found = Vec::new();
-    let mut folders = vec![std::path::PathBuf::from(fixture.path("home"))];
-    while let Some(folder) = folders.pop() {
-        for entry in fs::read_dir(&folder).into_iter().flatten().flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                folders.push(path);
-            } else if path
-                .extension()
-                .is_some_and(|extension| extension == "jsonl")
-                && path.parent().and_then(|parent| parent.file_name()) == Some("logs".as_ref())
-                && let Ok(text) = fs::read_to_string(&path)
-            {
-                found.push((path, text));
-            }
-        }
-    }
-    found
-}
-
 /// The first diagnostic record of `event` any process of the fixture wrote.
 fn logged(fixture: &Fixture, event: &str) -> Option<serde_json::Value> {
-    logs(fixture).into_iter().find_map(|(_, text)| {
+    fixture.diagnostic_logs().into_iter().find_map(|(_, text)| {
         text.lines()
             .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
             .find(|record| record["event"] == event)
