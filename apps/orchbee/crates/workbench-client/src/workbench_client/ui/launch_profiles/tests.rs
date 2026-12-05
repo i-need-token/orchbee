@@ -70,7 +70,9 @@ fn system_one_shot_requires_local_origin_while_ordinary_defaults_stay_unpinned()
                 .into_iter()
                 .flatten()
             {
-                ui.set_agent_board_origin(origin.clone());
+                ui.set_agent_board_origin(crate::workbench_client::test_support::lane_origin(
+                    origin.clone(),
+                ));
             }
             let profile = ui.preferences.launch_profiles.profiles[0].clone();
             assert_eq!(profile.command, UserLaunchCommand::BUILT_IN);
@@ -107,7 +109,9 @@ fn remote_custom_selection_is_literal_and_local_system_selection_still_checks_pr
     };
 
     let (mut ui, mailbox, _, _) = ready_ui();
-    ui.set_agent_board_origin(disconnected_remote_origin());
+    ui.set_agent_board_origin(crate::workbench_client::test_support::lane_origin(
+        disconnected_remote_origin(),
+    ));
     let profile = custom();
     ui.preferences
         .launch_profiles
@@ -132,7 +136,9 @@ fn remote_custom_selection_is_literal_and_local_system_selection_still_checks_pr
     assert!(mailbox.try_recv().unwrap().is_some());
 
     let (mut ui, mailbox, _, _) = ready_ui();
-    ui.set_agent_board_origin(disconnected_origin());
+    ui.set_agent_board_origin(crate::workbench_client::test_support::lane_origin(
+        disconnected_origin(),
+    ));
     let profile = ui.preferences.launch_profiles.profiles[0].clone();
     ui.preferences.launch_profiles.profiles[0].name = Some("Changed system profile".into());
     let saved = ui.preferences.clone();

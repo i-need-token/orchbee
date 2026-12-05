@@ -29,7 +29,9 @@ fn install_origin(ui: &mut WorkbenchClientUi) {
     )
     .unwrap();
     let client = crate::local_client::LocalClient::connect(server.endpoint()).unwrap();
-    ui.set_agent_board_origin(client.origin());
+    ui.set_agent_board_origin(crate::workbench_client::test_support::lane_origin(
+        client.origin(),
+    ));
     drop(client);
     server.finish().unwrap();
 }

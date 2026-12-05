@@ -135,6 +135,24 @@ references the UI composition. `WorkbenchClientView::pane_geometries` is the onl
 entry into the arranged projection; the arranged active-pane area and geometry exist only for
 tests.
 
+## Host ports
+
+The UI reaches the Session's Server and the host's clipboard only through ports that
+`composition` supplies, so another host can supply its own or none:
+
+- `workbench_port::WorkbenchPort` carries requests, record streams, and change watches. A feature
+  whose work is a polled exchange keeps its protocol logic and uses only this port.
+- `workbench_client::lane_origin::LaneOrigin` adds a factory for each lane whose work blocks on
+  its own thread, and hands out the native-only plugin overlays. A feature module outside
+  `workbench_client` owns its factory trait beside its lane handle, and `LaneOrigin` takes that
+  factory as a supertrait; `set_agent_board_origin` gives each feature the port it needs.
+- `workbench_client::terminal_clipboard::ClipboardWriter` writes copied text.
+
+`workbench_client::native_lane_origin` implements every factory over the Client Connection, and the
+native lanes, runs, and writers it starts stay in their own modules, so the code that holds a port
+never names them. A factory that a host cannot serve answers with an error or with none, which the
+feature already treats as unavailable.
+
 ## Maintenance
 
 A new top-level module names its layer in the change that adds it. The check reports top-level

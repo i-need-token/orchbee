@@ -396,7 +396,7 @@ impl WorkbenchClient {
         native.set_clipboard(Box::new(terminal_clipboard::Writer::new()));
         // Every feature uses a logical scope on this carrier. An ambiguous Agent read
         // retires that scope; only the shared connection actor owns physical reconnect.
-        native.set_agent_board_origin(origin.clone());
+        native.set_agent_board_origin(workbench_port.clone());
         Ok(Self {
             position_writer: None,
             position_startup: None,

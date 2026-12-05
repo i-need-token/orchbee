@@ -6,14 +6,26 @@
 // module-layer: workflow
 
 use super::{
-    agent_read_port::AgentReadLane, plugin_overlay_port::PluginOverlays,
-    worktree_port::WorktreeLane,
+    agent_read_port::AgentReadLane, client_control::ClientControlOrigin,
+    plugin_overlay_port::PluginOverlays, worktree_port::WorktreeLane,
 };
-use crate::{local_client::LocalOperationClock, workbench_port::WorkbenchPort};
+use crate::{
+    agent_board::start::jobs::StartOrigin, independent_popup::PopupOrigin,
+    local_client::LocalOperationClock, terminal_copy_query::driver::CopyQueryLaneOrigin,
+    terminal_link_activation::driver::LinkLaneOrigin, workbench_port::WorkbenchPort,
+};
 use std::io;
 
-/// The Server that the UI's lanes reach.
-pub(super) trait LaneOrigin: WorkbenchPort {
+/// The Server that the UI's lanes reach. A feature outside the Workbench Client owns its lane
+/// factory beside its lane, and this port takes each such factory as a supertrait.
+pub(super) trait LaneOrigin:
+    WorkbenchPort
+    + StartOrigin
+    + CopyQueryLaneOrigin
+    + LinkLaneOrigin
+    + PopupOrigin
+    + ClientControlOrigin
+{
     /// The owner of this Session's plugin overlays, whose deadlines `clock` measures; none under a
     /// host without plugins.
     fn plugin_overlays(&self, clock: &LocalOperationClock) -> Option<Box<dyn PluginOverlays>>;

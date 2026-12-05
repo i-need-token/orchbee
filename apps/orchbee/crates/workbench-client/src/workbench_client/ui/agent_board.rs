@@ -17,17 +17,15 @@ use crate::agent_board::{
 };
 use crate::client_view::{KeyCode, KeyEvent, Modifiers, PanelDirection};
 use crate::workbench_client::lane_origin::LaneOrigin;
-use crate::workbench_client::native_lane_origin::NativeLaneOrigin;
-use crate::workbench_port::WorkbenchPort;
 use crate::workbench_projection::{ClientContextLocation, ClientContextTarget};
 use std::rc::Rc;
 
 impl WorkbenchClientUi {
+    /// Gives each feature the port it needs to the Session's Server.
     pub(in crate::workbench_client) fn set_agent_board_origin(
         &mut self,
-        origin: crate::local_client::LocalClientOrigin,
+        lanes: Rc<dyn LaneOrigin>,
     ) {
-        let lanes = Rc::new(NativeLaneOrigin::new(origin));
         // Snapshot publications only: output-only commits must not keep a refresh in flight.
         self.publications = lanes.watch_publications().ok();
         // A change made outside this Client shows at once, not when the shell's wait next ends.

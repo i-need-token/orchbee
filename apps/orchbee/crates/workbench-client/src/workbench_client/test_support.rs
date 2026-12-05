@@ -58,6 +58,14 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// The native lane origin over `origin`, for a unit test that gives the UI its Session.
+#[cfg(test)]
+pub(in crate::workbench_client) fn lane_origin(
+    origin: crate::local_client::LocalClientOrigin,
+) -> std::rc::Rc<dyn super::lane_origin::LaneOrigin> {
+    std::rc::Rc::new(super::native_lane_origin::NativeLaneOrigin::new(origin))
+}
+
 /// The native Workbench port over `origin`, for a unit test outside the Workbench Client that drives
 /// a feature over a fake Server's connection.
 #[cfg(test)]
