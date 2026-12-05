@@ -5,7 +5,7 @@ use super::metadata::{
 };
 use crate::localization::{Locale, Words, words};
 use orchbee_color_themes::Polarity;
-use orchbee_local_runtime::UserSettingsField;
+use orchbee_user_settings::values::UserSettingsField;
 use orchbee_workbench_protocol::{
     AgentStartSelector, MAXIMUM_AGENT_ARGUMENT_INPUT_BYTES, MAXIMUM_QUOTA_RESUME_PROMPT_BYTES,
     UserSettingsValues,

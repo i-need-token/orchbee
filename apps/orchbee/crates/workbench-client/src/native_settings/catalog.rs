@@ -406,7 +406,7 @@ impl Filter<'_> {
 /// stays hidden until the key's feature ships.
 fn on_page(path: &str) -> bool {
     let segments: Vec<&str> = path.split('.').collect();
-    orchbee_local_runtime::find_setting(&segments).is_some_and(|setting| setting.page)
+    orchbee_user_settings::registry::find_setting(&segments).is_some_and(|setting| setting.page)
 }
 
 /// The entries of a page: a category's framed groups, every matching row across categories

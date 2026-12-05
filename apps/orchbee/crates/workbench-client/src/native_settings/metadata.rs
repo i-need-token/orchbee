@@ -1,10 +1,10 @@
 //! The facts a row declares about the common setting it edits.
 //!
-//! The settings registry in Local Runtime remains the key, default, validation, and persistence
-//! owner. A row's declaration in `rows` carries only the TUI composition facts that every native
-//! Settings consumer must share.
+//! The settings registry in User Settings remains the key, default, and validation owner, and Local
+//! Runtime persists the file. A row's declaration in `rows` carries only the TUI composition facts
+//! that every native Settings consumer must share.
 
-use orchbee_local_runtime::UserSettingsField;
+use orchbee_user_settings::values::UserSettingsField;
 
 pub(crate) use crate::localization::SettingUnit;
 

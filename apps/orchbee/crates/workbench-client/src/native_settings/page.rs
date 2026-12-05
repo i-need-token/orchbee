@@ -416,7 +416,7 @@ impl PageState {
         let Some(field) = row.setting().map(|metadata| metadata.key) else {
             return Vec::new();
         };
-        orchbee_local_runtime::value_changes(&self.values, &self.values, &[field])
+        orchbee_user_settings::values::value_changes(&self.values, &self.values, &[field])
     }
 
     /// The file sets one of this row's keys, so the row shows as changed and can be restored.
@@ -479,7 +479,7 @@ impl PageState {
             else {
                 continue;
             };
-            let moved = orchbee_local_runtime::value_changes(&self.values, &candidate, &[]);
+            let moved = orchbee_user_settings::values::value_changes(&self.values, &candidate, &[]);
             if restored.iter().any(|change| {
                 let key = match change {
                     SettingChange::Set { key, .. } | SettingChange::Restore { key } => key,

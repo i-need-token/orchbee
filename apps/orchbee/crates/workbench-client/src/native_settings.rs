@@ -151,7 +151,7 @@ impl Confirmed {
         };
         Self {
             revision: snapshot.revision.value(),
-            values: orchbee_local_runtime::snapshot_values(snapshot),
+            values: orchbee_user_settings::values::snapshot_values(snapshot),
             file_path: snapshot.file_path.clone(),
             set: snapshot
                 .set
