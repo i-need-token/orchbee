@@ -171,7 +171,7 @@ trait RuntimeTextParts {
         self,
         refusal: &orchbee_local_runtime::AdmissionRefusal,
     ) -> Option<String>;
-    /// The fixed words of a failure; empty for one that `startup_failure` words with its details.
+    /// The fixed words of a failure; empty for one that `startup_failure` words itself.
     fn startup_failure_text(self, failure: &crate::startup_status::StartupFailure) -> &'static str;
 }
 
