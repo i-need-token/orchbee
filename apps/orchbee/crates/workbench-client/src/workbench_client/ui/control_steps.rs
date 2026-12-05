@@ -1,15 +1,15 @@
 //! UI-owned remote navigation. The lane transports observations; only this owner advances UI steps.
 use super::WorkbenchClientUi;
-use crate::local_client::{LocalClientOrigin, LocalOperationClock};
+use crate::local_client::LocalOperationClock;
 use orchbee_workbench_protocol::{
     ClientLayoutAdjustment, ClientViewCompletion, ClientViewCompletionOutcome, ClientViewControl,
     ClientViewControlReason as Reason, ClientViewIntent, ClientViewObservation, ClientViewSequence,
 };
-use std::time::Instant;
+use std::{rc::Rc, time::Instant};
 
 mod adjustment;
 mod local_resize;
-use crate::workbench_client::client_control::{ClientControlLane, Sample};
+use crate::workbench_client::client_control::{ClientControlLane, ClientControlOrigin, Sample};
 use adjustment::SharedAdjustment;
 pub(in crate::workbench_client) use local_resize::LocalResizeFeedback;
 use local_resize::{LocalResizePending, ReleasedDivider, UnlandedDrafts};
@@ -216,7 +216,7 @@ struct Pending {
     awaiting_draw: bool,
 }
 pub(in crate::workbench_client) struct ClientControl {
-    origin: LocalClientOrigin,
+    origin: Rc<dyn ClientControlOrigin>,
     clock: LocalOperationClock,
     lane: Option<ClientControlLane>,
     stopped: bool,
@@ -255,7 +255,7 @@ impl ClientControl {
             .invoke_configured(id, source, sample)
     }
     pub(in crate::workbench_client) const fn new(
-        origin: LocalClientOrigin,
+        origin: Rc<dyn ClientControlOrigin>,
         clock: LocalOperationClock,
     ) -> Self {
         Self {
@@ -347,11 +347,7 @@ impl ClientControl {
             return false;
         };
         if self.lane.is_none() {
-            match ClientControlLane::spawn(
-                self.origin.clone(),
-                self.clock.clone(),
-                session_id.clone(),
-            ) {
+            match ClientControlLane::open(&*self.origin, &self.clock, session_id.clone()) {
                 Ok(lane) => self.lane = Some(lane),
                 Err(_) => {
                     self.close();

@@ -5,6 +5,7 @@
 
 use super::agent_read_port::AgentReadLane;
 use super::agent_start_lane;
+use super::client_control::{self, ClientControlOrigin, ClientControlRun, ControlHandoff};
 use super::lane_origin::LaneOrigin;
 use super::plugin_overlay_port::PluginOverlays;
 use super::plugin_overlays;
@@ -27,7 +28,7 @@ use crate::terminal_link_activation::{
 };
 use crate::workbench_port::{ChangeWatch, PendingReply, RecordStream, StreamEvent, WorkbenchPort};
 use orchbee_connection_handshake::CapabilitySet;
-use orchbee_workbench_protocol::{StreamMode, WorkbenchRequest, WorkbenchResponse};
+use orchbee_workbench_protocol::{SessionId, StreamMode, WorkbenchRequest, WorkbenchResponse};
 use std::{io, time::Instant};
 
 pub(super) struct NativeLaneOrigin(LocalClientOrigin);
@@ -102,6 +103,22 @@ impl StartOrigin for NativeLaneOrigin {
 impl PopupOrigin for NativeLaneOrigin {
     fn popup_run(&self, launch: PopupLaunch) -> io::Result<Box<dyn PopupRun>> {
         Ok(Box::new(popup_lane::Run::spawn(self.0.clone(), launch)?))
+    }
+}
+
+impl ClientControlOrigin for NativeLaneOrigin {
+    fn client_control_run(
+        &self,
+        handoff: ControlHandoff,
+        clock: &LocalOperationClock,
+        session_id: SessionId,
+    ) -> io::Result<Box<dyn ClientControlRun>> {
+        Ok(Box::new(client_control::lane::Run::spawn(
+            self.0.clone(),
+            handoff,
+            clock.clone(),
+            session_id,
+        )?))
     }
 }
 

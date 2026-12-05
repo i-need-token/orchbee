@@ -263,7 +263,7 @@ impl WorkbenchClient {
                 && let Some(origin) = &self.origin
             {
                 self.client_control = Some(ui::control_steps::ClientControl::new(
-                    origin.clone(),
+                    Rc::new(native_lane_origin::NativeLaneOrigin::new(origin.clone())),
                     native.configuration_clock(),
                 ));
             }
@@ -383,8 +383,9 @@ impl WorkbenchClient {
         let task = BackgroundThread::spawn("orchbee-workbench-client", move || {
             connection::run_native(client, geometry, worker_mailbox, context)
         })?;
+        let workbench_port = Rc::new(native_lane_origin::NativeLaneOrigin::new(origin.clone()));
         let client_control = Some(ui::control_steps::ClientControl::new(
-            origin.clone(),
+            workbench_port.clone(),
             clock.clone(),
         ));
         let mut native = ui::WorkbenchClientUi::with_capabilities(
@@ -395,7 +396,6 @@ impl WorkbenchClient {
         // Every feature uses a logical scope on this carrier. An ambiguous Agent read
         // retires that scope; only the shared connection actor owns physical reconnect.
         native.set_agent_board_origin(origin.clone());
-        let workbench_port = Rc::new(native_lane_origin::NativeLaneOrigin::new(origin.clone()));
         Ok(Self {
             position_writer: None,
             position_startup: None,

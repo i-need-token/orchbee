@@ -1,325 +1,82 @@
-//! A shared-connection control subscription with bounded observations and owned cancellation.
+//! The native client control run behind the client control port: one thread with bounded
+//! observations and owned cancellation over its own logical lane on the Client Connection.
+use super::{
+    ClientControlRun, CommandCompletion, CommandFailure, ControlHandoff, Delivery,
+    LayoutCompletion, Sample, Shared,
+};
 use crate::background_thread::BackgroundThread;
 use crate::local_client::{LocalClientOrigin, LocalOperationClock};
 use orchbee_local_ipc::{AsLocalIo, LocalStream};
 use orchbee_workbench_protocol::{
-    ClientViewAction, ClientViewCompletion, ClientViewControl, ClientViewControlReason as Reason,
-    ClientViewIntent, ClientViewObservation, ClientViewOutcome, ClientViewSequence,
-    ProtocolVersion, SessionId, Snapshot, SnapshotReadIntent, WorkbenchClientViewRequest,
-    WorkbenchRequestId, WorkbenchSnapshotOutcome,
+    ClientViewAction, ClientViewControl, ClientViewIntent, ClientViewOutcome, ProtocolVersion,
+    SessionId, SnapshotReadIntent, WorkbenchClientViewRequest, WorkbenchRequestId,
+    WorkbenchSnapshotOutcome,
 };
 use std::thread::{self, JoinHandle};
 use std::{
     io,
-    sync::{Arc, Condvar, Mutex},
-    time::Duration,
+    sync::Arc,
+    time::{Duration, Instant},
 };
 mod configured_command;
 mod split_ratio;
-pub(in crate::workbench_client) use split_ratio::LayoutCompletion;
 
 const STARTUP_ADMISSION_TOTAL_TIMEOUT: Duration = Duration::from_secs(2);
 
-#[derive(Clone)]
-pub(in crate::workbench_client) struct Sample {
-    pub(in crate::workbench_client) heartbeat: ClientViewSequence,
-    pub(in crate::workbench_client) revision: ClientViewSequence,
-    pub(in crate::workbench_client) view: ClientViewObservation,
-    pub(in crate::workbench_client) graphics:
-        Option<orchbee_workbench_protocol::PaneGraphicsClientObservation>,
-}
-pub(in crate::workbench_client) struct Delivery {
-    pub(in crate::workbench_client) command: ClientViewControl,
-    pub(in crate::workbench_client) workbench_snapshot: Option<Snapshot>,
-}
-/// Delivery certainty and definite local refusal are separate command failure outcomes.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(in crate::workbench_client) enum CommandFailure {
-    Refused(orchbee_workbench_protocol::ConfiguredCommandFailure),
-    NotSubmitted,
-    OutcomeUnknown,
-}
-
-pub(in crate::workbench_client) struct CommandCompletion {
-    /// Exact installed identity, retained even when the command was refused before transport.
-    pub(crate) command_id: String,
-    pub(crate) reply: Result<orchbee_workbench_protocol::ConfiguredCommandResult, CommandFailure>,
-    pub(crate) focus: Option<Result<orchbee_workbench_protocol::WorkbenchClientViewResult, bool>>,
-}
-impl CommandCompletion {
-    /// Reports a definite local refusal without inventing a Server result.
-    pub(in crate::workbench_client) fn refused(
-        command_id: String,
-        reason: orchbee_workbench_protocol::ConfiguredCommandFailure,
-    ) -> Self {
-        Self {
-            command_id,
-            reply: Err(CommandFailure::Refused(reason)),
-            focus: None,
-        }
-    }
-}
-
-struct QueuedInvocation {
-    command_id: String,
-    source: Option<orchbee_workbench_protocol::ClientPopupSource>,
-    revision: ClientViewSequence,
-    view: ClientViewObservation,
-}
-
-impl QueuedInvocation {
-    fn bind(
-        self,
-        record: &orchbee_workbench_protocol::ClientViewRecord,
-    ) -> Result<
-        orchbee_workbench_protocol::ConfiguredCommandInvocation,
-        orchbee_workbench_protocol::ConfiguredCommandFailure,
-    > {
-        if record.view != self.view
-            || record.view_revision != self.revision
-            || record.availability != orchbee_workbench_protocol::ClientViewAvailability::Current
-        {
-            return Err(orchbee_workbench_protocol::ConfiguredCommandFailure::StaleSource);
-        }
-        Ok(orchbee_workbench_protocol::ConfiguredCommandInvocation {
-            command_id: self.command_id,
-            selection: None,
-            expected_revision: self.view.workbench_revision,
-            context: Box::new(orchbee_workbench_protocol::PluginInvocationContext {
-                tab_id: self
-                    .source
-                    .as_ref()
-                    .map(|source| source.tab_id.as_str().into()),
-                focused_panel_id: self
-                    .source
-                    .as_ref()
-                    .map(|source| source.panel_id.as_str().into()),
-                invocation_source: Some("tui".into()),
-                ..Default::default()
-            }),
-            source: self.source.map(|presentation| {
-                orchbee_workbench_protocol::ConfiguredCommandSource {
-                    client_id: record.client_id.clone(),
-                    view_revision: record.view_revision,
-                    presentation,
-                }
-            }),
-        })
-    }
-}
-#[derive(Default)]
-struct Handoff {
-    #[cfg(test)]
-    registered: Option<orchbee_workbench_protocol::ClientViewRecord>,
-    invocation: Option<QueuedInvocation>,
-    invocation_pending: bool,
-    invocation_result: Option<CommandCompletion>,
-    layout: Option<orchbee_workbench_protocol::WorkbenchCommand>,
-    layout_pending: bool,
-    layout_result: Option<LayoutCompletion>,
-    sample: Option<Sample>,
-    completion: Option<(Sample, ClientViewCompletion)>,
-    control: Option<Delivery>,
-    stopped: bool,
-    failed: bool,
-}
-type Shared = Arc<(Mutex<Handoff>, Condvar)>;
-
-impl Handoff {
-    fn take_ready_invocation(
-        &mut self,
-        record: &orchbee_workbench_protocol::ClientViewRecord,
-    ) -> Option<QueuedInvocation> {
-        // A synchronization already in flight may still describe the armed prefix. Wait for
-        // the requested Ready observation; never bind to that earlier Busy registration.
-        if self.invocation.as_ref()?.revision > record.view_revision {
-            return None;
-        }
-        self.invocation.take()
-    }
-    fn layout_admission(&self) -> Result<(), Reason> {
-        if self.stopped || self.failed {
-            Err(Reason::ProjectionUnavailable)
-        } else if self.layout_pending || self.layout_result.is_some() {
-            Err(Reason::Busy)
-        } else {
-            Ok(())
-        }
-    }
-}
-
-pub(in crate::workbench_client) struct ClientControlLane {
-    shared: Shared,
+/// One lane's run on its own thread.
+pub(in crate::workbench_client) struct Run {
     wake: LocalStream,
     changed: LocalStream,
     task: BackgroundThread,
 }
-impl ClientControlLane {
-    pub(in crate::workbench_client) fn layout_admission(&self) -> Result<(), Reason> {
-        self.shared
-            .0
-            .lock()
-            .map_err(|_| Reason::ProjectionUnavailable)?
-            .layout_admission()
-    }
-    pub(in crate::workbench_client) fn submit_layout(
-        &self,
-        command: orchbee_workbench_protocol::WorkbenchCommand,
-    ) -> Result<(), Reason> {
-        let (lock, signal) = &*self.shared;
-        let mut handoff = lock.lock().map_err(|_| Reason::ProjectionUnavailable)?;
-        handoff.layout_admission()?;
-        handoff.layout_pending = true;
-        handoff.layout = Some(command);
-        signal.notify_one();
-        drop(handoff);
-        let _notified = crate::local_client::subscription::notify(&self.changed);
-        Ok(())
-    }
-    pub(in crate::workbench_client) fn take_layout_result(&self) -> Option<LayoutCompletion> {
-        self.shared.0.lock().ok()?.layout_result.take()
-    }
-    pub(in crate::workbench_client) fn invoke_configured(
-        &self,
-        id: String,
-        source: Option<orchbee_workbench_protocol::ClientPopupSource>,
-        sample: Sample,
-    ) -> Result<(), orchbee_workbench_protocol::ConfiguredCommandFailure> {
-        use orchbee_workbench_protocol::ConfiguredCommandFailure as F;
-        let (lock, signal) = &*self.shared;
-        let Ok(mut handoff) = lock.lock() else {
-            return Err(F::Unavailable);
-        };
-        if handoff.stopped || handoff.failed {
-            return Err(F::Unavailable);
-        }
-        if handoff.invocation_pending || handoff.invocation_result.is_some() {
-            return Err(F::Busy);
-        }
-        let invocation = QueuedInvocation {
-            command_id: id,
-            source,
-            revision: sample.revision,
-            view: sample.view.clone(),
-        };
-        handoff.sample = Some(sample);
-        handoff.invocation_pending = true;
-        handoff.invocation = Some(invocation);
-        signal.notify_one();
-        drop(handoff);
-        let _notified = crate::local_client::subscription::notify(&self.changed);
-        Ok(())
-    }
-    pub(in crate::workbench_client) fn take_invocation_result(&self) -> Option<CommandCompletion> {
-        self.shared.0.lock().ok()?.invocation_result.take()
-    }
+impl Run {
+    /// Starts the run for `session_id` over `handoff`, on a lane that `origin` opens.
     pub(in crate::workbench_client) fn spawn(
         origin: LocalClientOrigin,
+        handoff: ControlHandoff,
         clock: LocalOperationClock,
         session_id: SessionId,
     ) -> io::Result<Self> {
-        let shared = Arc::new((Mutex::new(Handoff::default()), Condvar::new()));
+        let ControlHandoff(shared) = handoff;
         let (wake_read, wake) = LocalStream::pair()?;
         let (changes, changed) = LocalStream::pair()?;
         changes.set_nonblocking(true)?;
         changed.set_nonblocking(true)?;
-        let worker_shared = Arc::clone(&shared);
         let task = BackgroundThread::spawn("orchbee-client-control", move || {
-            run(
-                &worker_shared,
-                origin,
-                clock,
-                session_id,
-                &wake_read,
-                &changes,
-            );
-            let (lock, signal) = &*worker_shared;
+            run(&shared, origin, clock, session_id, &wake_read, &changes);
+            let (lock, signal) = &*shared;
             if let Ok(mut handoff) = lock.lock() {
                 handoff.failed = true;
             }
             signal.notify_all();
         })?;
         Ok(Self {
-            shared,
             wake,
             changed,
             task,
         })
     }
-    pub(in crate::workbench_client) fn publish(&self, sample: Sample) -> bool {
-        let (lock, signal) = &*self.shared;
-        let Ok(mut handoff) = lock.lock() else {
-            return false;
-        };
-        if handoff.failed || handoff.stopped {
-            return false;
-        }
-        if handoff.sample.as_ref().is_some_and(|previous| {
-            previous.revision == sample.revision
-                && previous.view == sample.view
-                && previous.graphics == sample.graphics
-        }) {
-            return true;
-        }
-        handoff.sample = Some(sample);
-        signal.notify_one();
-        drop(handoff);
+}
+impl ClientControlRun for Run {
+    fn notify(&self) -> bool {
         crate::local_client::subscription::notify(&self.changed).is_ok()
     }
-    pub(in crate::workbench_client) fn complete(
-        &self,
-        sample: Sample,
-        completion: ClientViewCompletion,
-    ) -> bool {
-        let (lock, signal) = &*self.shared;
-        let Ok(mut handoff) = lock.lock() else {
-            return false;
-        };
-        if handoff.failed || handoff.stopped || handoff.completion.is_some() {
-            return false;
-        }
-        // Completion pins the successful draw's observation. Later UI samples cannot replace it.
-        handoff.sample = Some(sample.clone());
-        handoff.completion = Some((sample, completion));
-        signal.notify_one();
-        drop(handoff);
-        crate::local_client::subscription::notify(&self.changed).is_ok()
-    }
-    pub(in crate::workbench_client) fn take_control(&self) -> Option<Delivery> {
-        self.shared.0.lock().ok()?.control.take()
-    }
-    pub(in crate::workbench_client) fn failed(&self) -> bool {
-        self.shared.0.lock().map_or(true, |handoff| handoff.failed)
-    }
-    pub(in crate::workbench_client) fn close(&mut self) {
-        self.request_stop();
-        let _ = self.task.join();
-    }
-    /// Stops the lane without waiting. The lane thread joins its own command and split-ratio
-    /// helpers before it ends.
-    pub(in crate::workbench_client) fn request_stop(&mut self) {
-        let (lock, signal) = &*self.shared;
-        if let Ok(mut handoff) = lock.lock() {
-            handoff.stopped = true;
-        }
-        signal.notify_all();
+    fn interrupt(&mut self) {
         // Closing our wake endpoint interrupts admission and exchange without waiting for a peer.
         let _ = self.wake.shutdown(std::net::Shutdown::Both);
         let _ = self.changed.shutdown(std::net::Shutdown::Both);
     }
-    /// Process exit: observes the lane thread against the shared deadline.
-    pub(in crate::workbench_client) fn stop_before(
-        &mut self,
-        deadline: std::time::Instant,
-    ) -> std::io::Result<()> {
-        self.request_stop();
+    fn join(&mut self) {
+        let _ = self.task.join();
+    }
+    fn join_before(&mut self, deadline: Instant) -> io::Result<()> {
         self.task.join_before(deadline)
     }
 }
-impl Drop for ClientControlLane {
+impl Drop for Run {
     fn drop(&mut self) {
-        // Only close and stop_before wait; an unfinished thread is detached here.
-        self.request_stop();
+        // Only join and the exit deadline wait; an unfinished thread is detached here.
+        self.interrupt();
     }
 }
 
@@ -632,49 +389,6 @@ fn random_request_id() -> Option<WorkbenchRequestId> {
     let mut bytes = [0; 16];
     getrandom::fill(&mut bytes).ok()?;
     WorkbenchRequestId::parse(&format!("{:032x}", u128::from_be_bytes(bytes))).ok()
-}
-
-#[cfg(test)]
-impl ClientControlLane {
-    pub(in crate::workbench_client) fn for_test() -> Self {
-        // Without a task, change notifications drain into the retained wake endpoint, so a write
-        // never observes a closed peer.
-        let (wake, changed) = LocalStream::pair().unwrap();
-        changed.set_nonblocking(true).unwrap();
-        Self {
-            shared: Arc::new((Mutex::new(Handoff::default()), Condvar::new())),
-            changed,
-            wake,
-            task: BackgroundThread::ended(),
-        }
-    }
-    pub(in crate::workbench_client) fn inject_delivery_for_test(&self, delivery: Delivery) {
-        assert!(
-            self.shared
-                .0
-                .lock()
-                .unwrap()
-                .control
-                .replace(delivery)
-                .is_none()
-        );
-    }
-    pub(in crate::workbench_client) fn completion_for_test(
-        &self,
-    ) -> Option<(Sample, ClientViewCompletion)> {
-        self.shared.0.lock().unwrap().completion.clone()
-    }
-    pub(in crate::workbench_client) fn take_layout_for_test(
-        &self,
-    ) -> Option<orchbee_workbench_protocol::WorkbenchCommand> {
-        self.shared.0.lock().unwrap().layout.take()
-    }
-    pub(in crate::workbench_client) fn finish_layout_for_test(&self, result: LayoutCompletion) {
-        let mut handoff = self.shared.0.lock().unwrap();
-        assert!(handoff.layout_pending);
-        handoff.layout_pending = false;
-        assert!(handoff.layout_result.replace(result).is_none());
-    }
 }
 
 #[cfg(test)]

@@ -1,3 +1,4 @@
+use super::super::*;
 use super::*;
 use crate::local_client::{LocalClient, test_support::server::FakeServer};
 use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};
@@ -13,6 +14,19 @@ use std::{
 mod configured_invocation;
 mod delivery_race;
 mod split_ratios;
+
+/// Opens a lane whose native run reaches the Session over `origin`.
+fn open_native(
+    origin: LocalClientOrigin,
+    clock: LocalOperationClock,
+    session_id: SessionId,
+) -> io::Result<ClientControlLane> {
+    ClientControlLane::open(
+        &crate::workbench_client::native_lane_origin::NativeLaneOrigin::new(origin),
+        &clock,
+        session_id,
+    )
+}
 
 #[test]
 fn graphics_draw_publication_uses_the_registered_connection_and_shutdown_interrupts_it() {
@@ -154,7 +168,7 @@ fn graphics_draw_publication_uses_the_registered_connection_and_shutdown_interru
             complete: true,
             panes: vec![],
         };
-        let mut lane = ClientControlLane::spawn(origin, clock, request.session_id).unwrap();
+        let mut lane = open_native(origin, clock, request.session_id).unwrap();
         assert!(lane.publish(Sample {
             heartbeat,
             revision: view_revision,
@@ -163,7 +177,7 @@ fn graphics_draw_publication_uses_the_registered_connection_and_shutdown_interru
         }));
         reached_rx.recv_timeout(Duration::from_secs(3)).unwrap();
         lane.close();
-        assert!(lane.task.is_finished());
+        assert!(lane.failed());
         server.finish().unwrap();
     }
 }
@@ -273,7 +287,7 @@ fn closing_during_the_one_workbench_snapshot_read_wakes_and_joins_without_delive
         else {
             panic!("sample");
         };
-        let mut lane = ClientControlLane::spawn(origin, clock, request.session_id).unwrap();
+        let mut lane = open_native(origin, clock, request.session_id).unwrap();
         assert!(lane.publish(Sample {
             graphics: None,
             heartbeat,
@@ -283,7 +297,7 @@ fn closing_during_the_one_workbench_snapshot_read_wakes_and_joins_without_delive
         reached_rx.recv_timeout(Duration::from_secs(3)).unwrap();
         assert!(lane.take_control().is_none());
         lane.close();
-        assert!(lane.task.is_finished());
+        assert!(lane.failed());
         assert!(lane.take_control().is_none());
         server.finish().unwrap();
     }

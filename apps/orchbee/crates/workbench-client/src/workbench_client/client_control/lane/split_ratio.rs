@@ -1,10 +1,10 @@
 //! A bounded mutation job uses its own logical lane and owns cancellation/join.
 use super::{
-    AsLocalIo, Duration, JoinHandle, LocalClientOrigin, LocalOperationClock, LocalStream, Shared,
-    WorkbenchRequestId, io, thread,
+    AsLocalIo, Duration, JoinHandle, LayoutCompletion, LocalClientOrigin, LocalOperationClock,
+    LocalStream, Shared, io, thread,
 };
 use crate::local_client::workbench::split_ratio::SplitRatioFailure;
-use orchbee_workbench_protocol::{WorkbenchCommand, WorkbenchRevision};
+use orchbee_workbench_protocol::WorkbenchCommand;
 
 pub(super) struct Mutation {
     wake: LocalStream,
@@ -65,8 +65,4 @@ impl Drop for Mutation {
             let _ = task.join();
         }
     }
-}
-pub(in crate::workbench_client) struct LayoutCompletion {
-    pub(in crate::workbench_client) operation_id: WorkbenchRequestId,
-    pub(in crate::workbench_client) reply: Result<WorkbenchRevision, SplitRatioFailure>,
 }

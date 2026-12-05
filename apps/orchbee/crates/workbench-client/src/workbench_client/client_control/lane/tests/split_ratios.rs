@@ -118,7 +118,7 @@ fn pending_mutation_does_not_block_a_view_update_on_the_same_carrier() {
         .unwrap()
         .into_multiplexed()
         .unwrap();
-    let mut lane = ClientControlLane::spawn(
+    let mut lane = open_native(
         client.origin(),
         client.operation_clock(),
         SessionId::parse(&format!("{:032x}", 2)).unwrap(),

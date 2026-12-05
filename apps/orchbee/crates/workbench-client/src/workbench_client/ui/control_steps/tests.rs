@@ -1,7 +1,6 @@
 use super::*;
 use crate::{
     client_view::ClientAction,
-    local_client::test_support::server::disconnected_origin,
     workbench_client::ui::{tests::publication_hint::ready_split_ui, tests::ready::ready_ui},
 };
 use orchbee_workbench_protocol::{
@@ -9,8 +8,20 @@ use orchbee_workbench_protocol::{
     WorkbenchRequestId,
 };
 
+/// An origin that starts no run: each controller here holds a lane that never started instead.
+struct NoRuns;
+impl crate::workbench_client::client_control::ClientControlOrigin for NoRuns {
+    fn client_control_run(
+        &self,
+        _handoff: crate::workbench_client::client_control::ControlHandoff,
+        _clock: &LocalOperationClock,
+        _session_id: orchbee_workbench_protocol::SessionId,
+    ) -> std::io::Result<Box<dyn crate::workbench_client::client_control::ClientControlRun>> {
+        Err(std::io::ErrorKind::Unsupported.into())
+    }
+}
 fn controller(clock: LocalOperationClock) -> ClientControl {
-    let mut control = ClientControl::new(disconnected_origin(), clock);
+    let mut control = ClientControl::new(Rc::new(NoRuns), clock);
     control.lane = Some(ClientControlLane::for_test());
     control
 }

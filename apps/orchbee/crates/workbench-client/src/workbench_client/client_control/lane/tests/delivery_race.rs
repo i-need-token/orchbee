@@ -175,7 +175,7 @@ fn sample_change_during_control_transfer_preserves_completion_and_next_command()
         view: *view,
         graphics: None,
     };
-    let mut lane = ClientControlLane::spawn(
+    let mut lane = open_native(
         client.origin(),
         client.operation_clock(),
         request.session_id,
