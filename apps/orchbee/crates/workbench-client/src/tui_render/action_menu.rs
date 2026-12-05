@@ -36,7 +36,7 @@ use super::controls::{
     ActionKind, ActionSpec, Availability, CheckedState, ControlSurface, CurrentState, FocusState,
     IconActionGlyph, IconActionSpec, InteractionState, KeyHint, NavigationState, OperationState,
     PointerPresentation, QueryField, RowContentBand, RowFocusCue, RowTracks, measure_overlay_hints,
-    paint_row_interaction, render_overlay_hints, render_query_field,
+    paint_row_interaction, render_divider, render_overlay_hints, render_query_field,
 };
 
 /// Keeps the right-aligned effective chord visually independent from the action label.
@@ -64,6 +64,7 @@ struct Measured<'v> {
     width: u16,
     height: u16,
     footer_rows: usize,
+    /// The query row and the divider under it, or none.
     search_rows: usize,
     reason_rows: usize,
     /// The words the frame paints for its candidate, if any.
@@ -79,6 +80,8 @@ struct Placed {
     first: usize,
     visible_rows: usize,
     rows_y: u16,
+    /// Whether the divider under the query row fits; it is the first row a short frame gives up.
+    divider: bool,
 }
 
 /// How a frame's rows take input: the open menu, or a cascade parent kept painted beside it.
@@ -396,20 +399,31 @@ fn measure<'v>(
     let width = u16::try_from(desired.max(26))
         .unwrap_or(u16::MAX)
         .min(content.width);
+    // Typing never moves the query or the footer: while a query filters the rows, the frame keeps
+    // the size of the unsearched menu it opened as, rather than resizing and moving to stay
+    // centred; a longer result scrolls.
+    let unsearched = menu
+        .query
+        .is_some_and(|query| !query.is_empty())
+        .then(|| unsearched_actions(&menu));
     // The global menu's reason row exists only while one of the rows has a reason to show. A context
     // menu keeps its height whatever its rows' availability: the reason takes the frame's bottom edge.
     let reason_rows = usize::from(
         !menu.context_menu
-            && result_actions.iter().any(|index| {
-                menu.unavailable[*index]
-                    .is_some_and(|reason| locale.menu_unavailable(reason).is_some())
-            }),
+            && result_actions
+                .iter()
+                .chain(unsearched.iter().flatten())
+                .any(|index| {
+                    menu.unavailable[*index]
+                        .is_some_and(|reason| locale.menu_unavailable(reason).is_some())
+                }),
     );
-    let search_rows = usize::from(menu.query.is_some());
-    let result_row_count = if result_actions.is_empty() {
+    let search_rows = if menu.query.is_some() { 2 } else { 0 };
+    let sized_by = unsearched.as_deref().unwrap_or(&result_actions);
+    let result_row_count = if sized_by.is_empty() {
         1
     } else {
-        menu.result_row_height(&result_actions, 0, result_actions.len())
+        menu.result_row_height(sized_by, 0, sized_by.len())
     };
     // A list of every installed Agent scrolls instead of filling the terminal, as in the window.
     let result_row_count = if matches!(
@@ -545,8 +559,13 @@ fn place_child(
 fn layout(measured: &Measured<'_>, area: Rect, theme: &Theme) -> Option<Placed> {
     let menu = &measured.menu;
     let inner = super::overlay_surface(theme, Padding::horizontal(1)).inner(area);
-    let rows = usize::from(inner.height)
-        .saturating_sub(measured.footer_rows + measured.reason_rows + measured.search_rows);
+    let chrome = measured.footer_rows + measured.reason_rows;
+    let search_rows = if usize::from(inner.height) > chrome + measured.search_rows {
+        measured.search_rows
+    } else {
+        measured.search_rows.min(1)
+    };
+    let rows = usize::from(inner.height).saturating_sub(chrome + search_rows);
     if rows == 0 {
         return None;
     }
@@ -561,7 +580,8 @@ fn layout(measured: &Measured<'_>, area: Rect, theme: &Theme) -> Option<Placed> 
         rows,
         first,
         visible_rows,
-        rows_y: inner.y + u16::try_from(measured.search_rows).unwrap_or(0),
+        rows_y: inner.y + u16::try_from(search_rows).unwrap_or(0),
+        divider: search_rows > 1,
     })
 }
 
@@ -906,6 +926,13 @@ fn paint_frame(
             },
             theme,
         );
+        if layout.divider {
+            render_divider(
+                frame,
+                Rect::new(inner.x, inner.y + 1, inner.width, 1),
+                theme,
+            );
+        }
     }
 
     let rule = match theme.glyphs.mode() {
@@ -1079,10 +1106,7 @@ fn search_result_actions(
     binding_labels: &[Option<String>],
 ) -> Vec<usize> {
     let Some(query) = menu.query.filter(|query| !query.is_empty()) else {
-        // Key rows answer a search only; the unsearched menu lists what it can run.
-        return (0..menu.actions.len())
-            .filter(|index| !matches!(menu.actions[*index], MenuAction::Key(_)))
-            .collect();
+        return unsearched_actions(menu);
     };
     if let Some(rows) = menu.machines {
         return machines::results(menu, rows, query, locale);
@@ -1141,6 +1165,13 @@ fn search_result_actions(
                 });
             (own_match || child_match).then_some(index)
         })
+        .collect()
+}
+
+/// Key rows answer a search only; the unsearched menu lists what it can run.
+fn unsearched_actions(menu: &MenuView<'_>) -> Vec<usize> {
+    (0..menu.actions.len())
+        .filter(|index| !matches!(menu.actions[*index], MenuAction::Key(_)))
         .collect()
 }
 
