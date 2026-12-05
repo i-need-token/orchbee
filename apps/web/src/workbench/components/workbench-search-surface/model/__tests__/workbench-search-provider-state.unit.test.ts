@@ -18,7 +18,7 @@ const request: WorkbenchSearchProviderRequest = {
 };
 
 function section(id: string): WorkbenchSearchSection {
-	return { id, label: id, order: 10, results: [] };
+	return { id, label: id, limited: false, order: 10, results: [] };
 }
 
 function start(

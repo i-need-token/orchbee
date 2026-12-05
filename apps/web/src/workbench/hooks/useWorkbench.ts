@@ -193,6 +193,9 @@ import {
 
 /** A window that withholds Search keeps the Actions filter, the TUI's action menu counterpart. */
 const ACTION_SEARCH_FILTERS: readonly WorkbenchSearchFilter[] = ['actions'];
+/** Search in a window that opens no files. */
+const SEARCH_FILTERS_WITHOUT_FILES: readonly WorkbenchSearchFilter[] =
+	WORKBENCH_SEARCH_FILTERS.filter((filter) => filter !== 'files');
 
 /** How many results chosen in Search the Workbench remembers in a run, for Search to offer again. */
 const SEARCH_RECENT_LIMIT = 20;
@@ -507,6 +510,8 @@ interface UseWorkbenchOptions {
 	 * and keeps only the Actions filter, the TUI's action menu counterpart.
 	 */
 	readonly searchOffered: boolean;
+	/** Whether the window opens files, which Search then finds in the shown Workspace. */
+	readonly searchFilesOffered: boolean;
 	/** The File Bar family's keys, where the File Bar is offered. */
 	readonly scopedShortcutBindings?: readonly WorkbenchScopedShortcutBinding[] | undefined;
 	readonly shortcutBindings: WorkbenchShortcutBindings;
@@ -534,6 +539,7 @@ export function useWorkbench({
 	otherMachines,
 	projectFolderAcquisition,
 	projectWorkspaceRuntime,
+	searchFilesOffered,
 	searchOffered,
 	scopedShortcutBindings = NO_SCOPED_SHORTCUT_BINDINGS,
 	shortcutBindings,
@@ -652,7 +658,10 @@ export function useWorkbench({
 		| null
 	>(null);
 	const automaticNamePlaceholder = nameEditor?.unnamed === true ? nameEditor.title : undefined;
-	const searchFilters = searchOffered ? WORKBENCH_SEARCH_FILTERS : ACTION_SEARCH_FILTERS;
+	let searchFilters = ACTION_SEARCH_FILTERS;
+	if (searchOffered) {
+		searchFilters = searchFilesOffered ? WORKBENCH_SEARCH_FILTERS : SEARCH_FILTERS_WITHOUT_FILES;
+	}
 	// A Workspace shown, however it came to show, is noted as a result chosen is, so Search lists the
 	// Workspaces most recently shown first.
 	const shownWorkspaceId =

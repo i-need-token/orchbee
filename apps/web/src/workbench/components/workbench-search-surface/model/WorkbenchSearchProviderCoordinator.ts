@@ -285,7 +285,7 @@ function normalizeProviderSections(
 	let acceptedResultCount = 0;
 
 	for (const section of sections) {
-		if (section.id.length === 0 || acceptedResultCount >= provider.resultLimit) {
+		if (section.id.length === 0) {
 			continue;
 		}
 		let sectionIndex = sectionIndexes.get(section.id);
@@ -295,6 +295,7 @@ function normalizeProviderSections(
 			normalizedSections.push({
 				id: `${provider.id}:${section.id}`,
 				label: section.label,
+				limited: false,
 				order: section.order,
 				results: [],
 			});
@@ -304,9 +305,13 @@ function normalizeProviderSections(
 			continue;
 		}
 		const results = [...normalizedSection.results];
+		let limited = normalizedSection.limited || section.limited === true;
 		for (const result of section.results) {
+			if (acceptedResultCount >= provider.resultLimit) {
+				limited = true;
+				break;
+			}
 			if (
-				acceptedResultCount >= provider.resultLimit ||
 				result.id.length === 0 ||
 				result.availability.kind === 'hidden' ||
 				resultIds.has(result.id)
@@ -317,7 +322,7 @@ function normalizeProviderSections(
 			results.push(normalizeProviderResult(provider, section, result, acceptedResultCount));
 			acceptedResultCount += 1;
 		}
-		normalizedSections[sectionIndex] = { ...normalizedSection, results };
+		normalizedSections[sectionIndex] = { ...normalizedSection, limited, results };
 	}
 
 	return normalizedSections.filter((section) => section.results.length > 0);
@@ -347,6 +352,7 @@ function normalizeProviderResult(
 		kind: provider.kind,
 		label: result.label,
 		order,
+		...(result.path === undefined ? {} : { path: result.path }),
 		providerId: provider.id,
 		...(result.shortcut === undefined ? {} : { shortcut: result.shortcut }),
 	};

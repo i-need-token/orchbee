@@ -7,7 +7,7 @@ import type {
 	WorkbenchSearchProviderRun,
 	WorkbenchSearchProviderState,
 } from '../model/workbench-search-provider-state';
-import type { WorkbenchSearchState } from '../model/workbench-search-state';
+import { workbenchSearchQuery, type WorkbenchSearchState } from '../model/workbench-search-state';
 
 interface UseWorkbenchSearchProvidersOptions {
 	readonly locale: string;
@@ -38,16 +38,21 @@ export function useWorkbenchSearchProviders({
 		coordinator.getSnapshot,
 	);
 
+	// The providers stay connected while Search shows, as what they hold for it lasts that long; each
+	// text is a request of its own.
 	React.useEffect(() => {
 		const connection = coordinator.connect();
+		return () => connection.dispose();
+	}, [coordinator]);
+	const query = workbenchSearchQuery(request.filter, request.query);
+	React.useEffect(() => {
 		coordinator.request({
 			filter: request.filter,
-			query: request.query,
+			query,
 			queryRevision: request.queryRevision,
 			sessionId: state.sessionId,
 		});
-		return () => connection.dispose();
-	}, [coordinator, request.filter, request.query, request.queryRevision, state.sessionId]);
+	}, [coordinator, query, request.filter, request.queryRevision, state.sessionId]);
 
 	return React.useMemo(
 		() => ({

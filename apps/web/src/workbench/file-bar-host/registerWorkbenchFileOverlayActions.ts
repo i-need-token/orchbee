@@ -441,6 +441,8 @@ export function registerWorkbenchFileOverlayActions({
 				execution: rowExecution,
 				getAvailability: (_context, input) =>
 					input.workspaceId === workspaceId ? ENABLED : HIDDEN,
+				// Offered without its file, so a surface binds each file it lists, as Search's Files do.
+				getDiscoveryAvailability: () => ENABLED,
 				handler: {
 					execute: (context, input) => {
 						if (input.workspaceId !== workspaceId) return SCOPE_CHANGED;

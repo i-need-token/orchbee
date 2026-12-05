@@ -1,11 +1,15 @@
 import type { PreparedActionInvocation } from '@orchbee/actions';
 import { describe, expect, it } from 'vitest';
 
-import { WORKBENCH_SEARCH_FILTERS } from '../../../../types/workbench-search';
+import {
+	WORKBENCH_SEARCH_FILTERS,
+	type WorkbenchSearchKind,
+} from '../../../../types/workbench-search';
 import {
 	listWorkbenchSearch,
 	matchWorkbenchSearchOptions,
 	type WorkbenchSearchEntry,
+	type WorkbenchSearchKindStatus,
 } from '../workbench-search-ranking';
 import type { WorkbenchSearchResult } from '../workbench-search-result';
 
@@ -56,8 +60,21 @@ function shown(entries: readonly WorkbenchSearchEntry[]): readonly string[] {
 				return `search all ${String(entry.count)}`;
 			case 'no-match':
 				return `no match in ${entry.in}`;
+			case 'status':
+				return entry.status.kind === 'offline'
+					? `offline ${entry.status.machine}`
+					: `${entry.status.kind} ${entry.status.provider}`;
+			case 'limited':
+				return `first ${String(entry.count)}`;
 		}
 	});
+}
+
+/** A kind whose provider still searches. */
+function searching(
+	kind: WorkbenchSearchKind,
+): ReadonlyMap<WorkbenchSearchKind, WorkbenchSearchKindStatus> {
+	return new Map([[kind, { kind: 'loading', provider: kind, providerId: kind }]]);
 }
 
 function list(
@@ -65,12 +82,13 @@ function list(
 	options: Partial<Parameters<typeof listWorkbenchSearch>[0]> = {},
 ) {
 	return listWorkbenchSearch({
+		filesLimited: false,
 		filter: 'all',
 		offered: WORKBENCH_SEARCH_FILTERS,
-		pending: false,
 		query: '',
 		recent: [],
 		results,
+		statuses: new Map(),
 		...options,
 	});
 }
@@ -174,7 +192,7 @@ describe('Workbench search ranking', () => {
 		expect(listing.preferredId).toBe('second');
 	});
 
-	it('says a filter found nothing and offers every kind, unless results are still coming', () => {
+	it('says a filter found nothing and offers every kind, or that its results are still coming', () => {
 		const results = [
 			result('action', 'Close Tab'),
 			result('setting', 'Font', { kind: 'settings' }),
@@ -187,10 +205,19 @@ describe('Workbench search ranking', () => {
 		expect(
 			shown(list(results, { filter: 'settings', offered: ['settings'], query: 'close' }).entries),
 		).toEqual(['no match in settings']);
-		expect(list(results, { filter: 'settings', pending: true, query: 'close' }).entries).toEqual(
-			[],
-		);
+		expect(
+			shown(
+				list(results, { filter: 'settings', query: 'close', statuses: searching('settings') })
+					.entries,
+			),
+		).toEqual(['loading settings']);
 		expect(shown(list(results, { query: 'zzz' }).entries)).toEqual(['no match in all']);
+		expect(shown(list(results, { query: 'close', statuses: searching('files') }).entries)).toEqual([
+			'# top',
+			'action',
+			'# files',
+			'loading files',
+		]);
 	});
 
 	it('matches an Action’s options by their names and words, best first', () => {

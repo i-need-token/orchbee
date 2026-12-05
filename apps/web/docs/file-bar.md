@@ -156,7 +156,7 @@ is 4 ms.
   Workbench holds the Workspace's session while the Workspace is active, for the editors and Source
   Control's questions and notices, also while both hide, and lets it go as another Workspace becomes
   active.
-- Views, tabs, terminal file links and Quick Open share that session through one
+- Views, tabs, terminal file links, Quick Open and Search's Files share that session through one
   `FileSessionRegistry`; a Workspace's session opens on its first hold and closes on its last release.
 - A Workspace's session follows the machine that holds the Workspace's files. A Workspace that
   changes machine lets go of what it loaded and was granted on the old one and lists its root on the

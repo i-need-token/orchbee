@@ -123,15 +123,37 @@ export const QuickPickRow = React.memo(function QuickPickRow({
 					<SearchMatchText ranges={row.highlights.label} text={row.label} />
 				</span>
 				{row.description === undefined ? null : (
-					<span className={styles['rowDescription']}>
-						<SearchMatchText ranges={row.highlights.description} text={row.description} />
-					</span>
+					<RowDescription
+						folder={row.folderDescription === true}
+						ranges={row.highlights.description}
+						text={row.description}
+					/>
 				)}
 			</span>
 			<RowEnd buttons={buttons} item={row} />
 		</div>
 	);
 });
+
+/** What follows the label; a folder gives way from its start, while it reads left to right. */
+function RowDescription({
+	folder,
+	ranges,
+	text,
+}: {
+	readonly folder: boolean;
+	readonly ranges: QuickPickItem['highlights']['description'];
+	readonly text: string;
+}): React.ReactNode {
+	const matched = <SearchMatchText ranges={ranges} text={text} />;
+	return folder ? (
+		<span className={styles['rowDescription']} data-folder=''>
+			<bdi dir='ltr'>{matched}</bdi>
+		</span>
+	) : (
+		<span className={styles['rowDescription']}>{matched}</span>
+	);
+}
 
 function RowIcon({ icon }: { readonly icon: QuickPickItem['icon'] }): React.ReactNode {
 	switch (icon?.kind) {

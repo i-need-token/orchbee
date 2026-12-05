@@ -407,7 +407,7 @@ export function useWorkbenchFileBarHost({
 	React.useEffect(() => {
 		fileOperations.retain(workspaceIds);
 	}, [fileOperations, workspaceIds]);
-	const { recentFiles } = useWorkbenchQuickOpen({
+	const { recentFiles, searchFiles } = useWorkbenchQuickOpen({
 		actionRuntime,
 		actionScope: view.actionScope,
 		fileOverlay,
@@ -605,6 +605,7 @@ export function useWorkbenchFileBarHost({
 		replacePreviews,
 		saveQuestion: saveQuestion.question,
 		searchEditors,
+		searchFiles,
 		searchViews,
 		sourceControlNotifications,
 		terminalPathDrops,

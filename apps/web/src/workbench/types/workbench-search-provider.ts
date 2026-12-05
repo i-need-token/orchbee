@@ -77,12 +77,19 @@ export interface WorkbenchSearchProviderResult {
 	/** Reviewed words that find the result, in both application languages; they never show. */
 	readonly keywords: readonly string[];
 	readonly label: string;
+	/**
+	 * A file's folder and name from its root. A file also matches a term whose letters come in order
+	 * in its name, or along this path for a term with `/`.
+	 */
+	readonly path?: string | undefined;
 	readonly shortcut?: string | undefined;
 }
 
 export interface WorkbenchSearchProviderSection {
 	readonly id: string;
 	readonly label: string;
+	/** Whether more match than the results, which Search then says it lists only the first of. */
+	readonly limited?: boolean | undefined;
 	readonly order: number;
 	readonly results: readonly WorkbenchSearchProviderResult[];
 }

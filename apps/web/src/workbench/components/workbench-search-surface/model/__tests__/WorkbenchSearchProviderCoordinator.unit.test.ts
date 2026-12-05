@@ -498,6 +498,7 @@ describe('WorkbenchSearchProviderCoordinator', () => {
 			{
 				id: 'agents:people',
 				label: 'people',
+				limited: true,
 				order: 10,
 				results: [
 					expect.objectContaining({

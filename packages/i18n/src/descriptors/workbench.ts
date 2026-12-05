@@ -1139,6 +1139,12 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.search.empty.files'],
 		description: 'What the Files filter of unified search says before a file name is typed.',
 	},
+	searchEmptyFilesIn: {
+		id: 'workbench.search.empty.filesIn',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.empty.filesIn'],
+		description:
+			'What the Files filter of unified search says before a file name is typed, when no file was opened in this run; {workspace} is the shown Workspace whose files it finds.',
+	},
 	searchEmptySettings: {
 		id: 'workbench.search.empty.settings',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.empty.settings'],
@@ -1208,6 +1214,11 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.search.footer.goToAgent',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.goToAgent'],
 		description: "Footer hint: Enter goes to the selected Agent's terminal.",
+	},
+	searchFooterOpenFile: {
+		id: 'workbench.search.footer.openFile',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.openFile'],
+		description: 'Footer hint: Enter opens the selected file in the editor over the terminal area.',
 	},
 	searchFooterOpenSetting: {
 		id: 'workbench.search.footer.openSetting',
@@ -1346,10 +1357,28 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Line in unified search when the typed text matches no Workspace; {query} is the text.',
 	},
+	searchFilesLimited: {
+		id: 'workbench.search.files.limited',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.files.limited'],
+		description:
+			'Last line of the Files filter of unified search when more files match than it lists; {count} is how many it lists.',
+	},
+	searchFilesOffline: {
+		id: 'workbench.search.files.offline',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.files.offline'],
+		description:
+			"Line in unified search's Files group when the shown Workspace's machine is not connected; {machine} is that machine's name.",
+	},
 	searchProviderFailed: {
 		id: 'workbench.search.providers.failed',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.providers.failed'],
 		description: 'Status shown when one unified-search provider fails.',
+	},
+	searchProviderFiles: {
+		id: 'workbench.search.providers.files',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.providers.files'],
+		description:
+			'What unified search calls the files it searches, as its lines about searching them say {provider}.',
 	},
 	searchProviderLoading: {
 		id: 'workbench.search.providers.loading',

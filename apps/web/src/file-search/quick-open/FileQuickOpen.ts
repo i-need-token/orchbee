@@ -5,6 +5,7 @@ import {
 	EMPTY_QUICK_OPEN_HISTORY,
 	forgetQuickOpenHistory,
 	FuzzyItemComparer,
+	QUICK_OPEN_HISTORY_LIMIT,
 	readQuickOpenHistory,
 	recordQuickOpenHistory,
 	writeQuickOpenHistory,
@@ -14,6 +15,7 @@ import type { FileSearchOpenTexts } from '../text-search';
 import type { QuickOpenEntry, QuickOpenUpdate, QuickOpenValue } from './quick-open-rows';
 import { QuickOpenAccess, type QuickOpenOutcome, type QuickOpenTexts } from './QuickOpenAccess';
 import { QuickOpenFileLists } from './QuickOpenFileLists';
+import { QuickOpenFinder } from './QuickOpenFinder';
 import type { QuickOpenPrefix } from './quick-open-help';
 
 /** What Quick Open is asked for in a Workspace: a file, a link, or the text found in the Search view. */
@@ -79,6 +81,8 @@ export class FileQuickOpen {
 	#listed: ReadonlySet<string> = new Set();
 	readonly #options: FileQuickOpenOptions;
 	readonly #records = new Map<string, QuickOpenRecord>();
+	/** The files each Workspace's overlay showed in this run, the most recent first. */
+	readonly #shown = new Map<string, readonly FileResource[]>();
 
 	constructor(options: FileQuickOpenOptions) {
 		this.#options = options;
@@ -168,13 +172,37 @@ export class FileQuickOpen {
 		}
 	}
 
+	/**
+	 * Quick Open's file search for another surface, as Search's Files, over the lists Quick Open keeps
+	 * for the Workspace; it holds the Workspace's file session until it is disposed, and `moved` hears
+	 * of each move of the root.
+	 */
+	finder(workspaceId: string, locale: string, moved: () => void): QuickOpenFinder {
+		return new QuickOpenFinder({
+			comparer: new FuzzyItemComparer(locale),
+			hold: this.#options.sessions.hold(workspaceId),
+			lists: this.#record(workspaceId).lists,
+			moved,
+		});
+	}
+
 	/** The files of a Workspace's history, the most recently opened first. */
 	recent(workspaceId: string): readonly FileResource[] {
 		return this.#record(workspaceId).history.entries;
 	}
 
+	/** The files the Workspace's overlay showed in this run, the most recent first. */
+	shown(workspaceId: string): readonly FileResource[] {
+		return this.#shown.get(workspaceId) ?? [];
+	}
+
 	/** A file the Workspace's overlay showed, which becomes its history's most recent. */
 	record(workspaceId: string, resource: FileResource): void {
+		const shown = this.#shown.get(workspaceId) ?? [];
+		if (shown[0]?.key !== resource.key) {
+			const others = shown.filter(({ key }) => key !== resource.key);
+			this.#shown.set(workspaceId, [resource, ...others].slice(0, QUICK_OPEN_HISTORY_LIMIT));
+		}
 		const record = this.#record(workspaceId);
 		const history = recordQuickOpenHistory(record.history, resource);
 		if (history === record.history) return;
@@ -189,6 +217,9 @@ export class FileQuickOpen {
 	retain(workspaceIds: ReadonlySet<string>): void {
 		const gone = new Set([...this.#listed].filter((workspaceId) => !workspaceIds.has(workspaceId)));
 		this.#listed = new Set(workspaceIds);
+		for (const workspaceId of this.#shown.keys()) {
+			if (!workspaceIds.has(workspaceId)) this.#shown.delete(workspaceId);
+		}
 		for (const [workspaceId, record] of this.#records) {
 			if (workspaceIds.has(workspaceId)) continue;
 			record.lists.close();

@@ -60,6 +60,11 @@ export type WorkbenchQuickPickRow =
 			 */
 			readonly dimmed?: boolean | undefined;
 			readonly end?: WorkbenchQuickPickEndText | undefined;
+			/**
+			 * The description is a folder, which gives way from its start, so the folders nearest the
+			 * item stay, as `…/components/quick-pick-list`.
+			 */
+			readonly folderDescription?: boolean | undefined;
 			readonly highlights: WorkbenchQuickPickHighlights;
 			readonly icon?: WorkbenchQuickPickIcon | undefined;
 			readonly id: string;

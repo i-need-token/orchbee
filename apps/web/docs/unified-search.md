@@ -9,12 +9,13 @@ providers and their semantic data remain with their feature owners; the applicat
 selects providers and platform adapters.
 
 The current implementation includes bounded synchronous and asynchronous provider coordination,
-local Actions, Settings, Agent, and Workspace projections, deterministic ranking, nested Action
-input, retry, failure isolation, accessibility behavior, and stale-completion rejection. No file or
-active Terminal-instance provider is composed yet, so `Files` shows only its empty words.
+local Actions, Settings, Agent, and Workspace projections, a Files provider where the window opens
+files, deterministic ranking, nested Action input, retry, failure isolation, accessibility behavior,
+and stale-completion rejection. No active Terminal-instance provider is composed, and a window that
+opens no files offers no `Files` filter.
 
 Go to File's Quick Open in `src/file-search/` remains a [quick input session](#quick-input-sessions)
-of its own. Persistent query or action history, user-defined keybindings, action chaining, opaque
+of its own, whose file search Search's Files share. Persistent query or action history, user-defined keybindings, action chaining, opaque
 ranking, telemetry containing query or result data, and Workbench-owned Agent or Terminal runtime
 state are excluded.
 
@@ -91,7 +92,8 @@ Under the field the filters `All`, `Agents`, `Workspaces`, `Actions`, `Settings`
 on one line in that order; once there is text, each after `All` shows how many results that can run
 it found. Tab and Shift+Tab step through them and a click chooses one, while the keys stay in the
 field, so the filters never take focus. A narrow box scrolls the line to keep the chosen filter in
-view, and the key hint at its end gives way first. A window that offers one filter shows no line.
+view, and the key hint at its end gives way first, whole rather than cut. A window that offers one
+filter shows no line.
 
 Before anything is typed, `All` lists Waiting for you, the Agents stopped on a prompt, then those
 that failed and those done that the person has not seen; then Recent, up to five results used in
@@ -100,18 +102,24 @@ Suggested, a short reviewed list for someone new to the window. `Agents` lists t
 first, then the rest in the sidebar's order. `Workspaces` lists the current one first, then those
 shown most recently, then the rest in the sidebar's order, and highlights the one after the
 current, so Enter goes back to the Workspace shown before. `Actions` lists up to three Recent, then
-every Action under its category, and `Settings` lists by category; `Files` says what it would hold.
+every Action under its category, and `Settings` lists by category. `Files` lists, under Recent, the
+files the overlay showed in this run, the latest first, or else says in which Workspace a typed name
+is looked for.
 
 Typed text splits into words, each of which must match a result's name, its name in the other
-application language, a reviewed alias, or its detail, with the matcher Settings and pickers share.
+application language, a reviewed alias, or its detail, with the matcher Settings and pickers share;
+a file also matches a word whose letters come in order in its name, or along its path from its root
+for a word with `/`.
 `All` then shows the best match that can run, other than a file, as the Top hit, then each kind in
 the filters' order with its four best and, while more of the kind can run, a Show all row that turns
 to that kind's filter. A filter lists every match. A result that cannot run is listed only where the
 text matches it, after those that can, in grey with its reason in place of keys; choosing it runs
 nothing, and no count includes it. Where nothing matches, one line says so; a filter also offers to
 search everything for the text, with how many results `All` holds, which turns to `All` and keeps
-the text. A provider still searching, or one that failed, adds a line at the list's end, and a
-failed one a Retry row.
+the text. A kind whose provider still searches says so in its place, under its label in `All` and
+in place of the line that nothing matched in its filter, and the progress line runs under the field;
+one that failed says so there, with a Retry row. Until its results come, a filter's count shows `…`,
+and one that failed shows none.
 
 The list keeps one height while browsing, so the box does not jump as results come and go; an
 Action's choice sizes to its options, and a short window shrinks the list first. Up and Down move
@@ -156,6 +164,19 @@ end for the one shown. What runs on a machine that is saved but not connected sh
 `Not connected` in place of its state, waits for nobody, and still goes there. Choosing an Agent or
 a Workspace runs its prepared invocation through the activation the sidebar's rows use, which hands
 the destination terminal the keys once it shows.
+
+Where the window opens files, the File Bar host composes a Files provider for the shown Workspace
+from Quick Open's file search. Its files come last in `All` and are never the Top hit, as they are
+often late. It answers each text once, whichever filter asks, so every filter's count includes them,
+and searches again only once the root moves or a failed search is retried. It lists the first 200
+files Quick Open's scorer ranks best, and past them the `Files` filter ends with a line that says it
+lists only the first. Each file is bound through `prepareInvocation(...)` to `file-overlay.file.open`,
+which declares discovery availability for this; choosing one opens it pinned in the overlay with the
+keys there. A file's row shows its icon, its name, and its folder below the root, which gives way
+from its start. The provider holds the Workspace's file session from the first text, or from the
+first file it lists before any, until Search closes, so a Search that lists no file costs nothing.
+While the shown Workspace's machine is not connected, `Files` says so in its place instead of
+searching, and searches as soon as the machine connects.
 
 The dialog keeps DOM focus in its combobox, which names the highlighted row through
 `aria-activedescendant`. Closing occurs before a selected Action begins; it does not cancel or

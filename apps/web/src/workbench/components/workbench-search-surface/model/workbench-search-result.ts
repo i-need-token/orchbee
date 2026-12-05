@@ -46,6 +46,8 @@ export interface WorkbenchSearchResult {
 	readonly description?: string | undefined;
 	/** Shown grey while it still runs, as what stands on a machine that is not connected. */
 	readonly dimmed?: boolean | undefined;
+	/** The machine a Workspace stands on while that machine is not connected; none otherwise. */
+	readonly disconnectedMachine?: string | undefined;
 	/** Words at the row's end where keys would be, as an Agent's state or a Workspace's `Current`. */
 	readonly end?: WorkbenchQuickPickEndText | undefined;
 	/** The part of its kind the result belongs to, as an Action's category, for listing it unsearched. */
@@ -59,6 +61,8 @@ export interface WorkbenchSearchResult {
 	readonly label: string;
 	/** Its place among the results of its kind as they come, which settles ties last. */
 	readonly order: number;
+	/** A file's folder and name from its root, along which a term with `/` finds it. */
+	readonly path?: string | undefined;
 	/** Where the result goes, which then takes the keys; none for a result that goes nowhere. */
 	readonly place?: WorkbenchSearchPlace | undefined;
 	readonly providerId: string;
@@ -75,6 +79,8 @@ export interface WorkbenchSearchResult {
 export interface WorkbenchSearchSection {
 	readonly id: string;
 	readonly label: string;
+	/** Whether more match than the results, of which Search then lists the first. */
+	readonly limited: boolean;
 	readonly order: number;
 	readonly results: readonly WorkbenchSearchResult[];
 }

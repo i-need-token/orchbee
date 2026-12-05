@@ -9,7 +9,13 @@ export {
 } from './model';
 export type { TextSearchSeed } from './model';
 export { FileQuickOpen } from './quick-open';
-export type { FileQuickOpenChoice, FileQuickOpenPrefix } from './quick-open';
+export type {
+	FileQuickOpenChoice,
+	FileQuickOpenPrefix,
+	QuickOpenFinder,
+	QuickOpenFound,
+	QuickOpenFoundFile,
+} from './quick-open';
 export {
 	DEFAULT_CONTEXT_LINES,
 	DEFAULT_SEARCH_EDITOR_CONFIG,

@@ -270,6 +270,7 @@ export function Workbench({
 		otherMachines,
 		projectFolderAcquisition,
 		projectWorkspaceRuntime,
+		searchFilesOffered: mountedFileBarHost !== undefined && fileSessionPort !== undefined,
 		searchOffered,
 		scopedShortcutBindings: effectiveScopedShortcutBindings,
 		shortcutBindings: effectiveShortcutBindings,
@@ -333,6 +334,14 @@ export function Workbench({
 	});
 	const fileBar = fileBarView?.fileBar;
 	const fileOverlay = fileBarView?.fileOverlay;
+	// Search finds the shown Workspace's files where it offers its Files filter.
+	const searchFiles = view.searchFilters.includes('files')
+		? (fileBarView?.searchFiles ?? null)
+		: null;
+	const shownSearchProviders = React.useMemo(
+		() => (searchFiles === null ? searchProviders : [...searchProviders, searchFiles]),
+		[searchFiles, searchProviders],
+	);
 	const fileBarColumn = fileBar?.column ?? null;
 	const fileBarOverlay = fileBar?.overlay ?? null;
 	const fileBarContent = fileBarColumn ?? fileBarOverlay;
@@ -1168,7 +1177,7 @@ export function Workbench({
 						unreadPresentationIds: agentPresentation.unreadPresentationIds,
 					}}
 					platform={shortcutPlatform}
-					providers={searchProviders}
+					providers={shownSearchProviders}
 					reachPlace={view.reachSearchPlace}
 					recent={view.searchRecent}
 					reportActionOutcome={view.reportActionOutcome}

@@ -149,6 +149,7 @@ export function projectWorkbenchSearchPlaces({
 				current: isCurrent,
 				...(description === '' ? {} : { description }),
 				dimmed: machine.offline,
+				...(machine.offline && machine.name !== null ? { disconnectedMachine: machine.name } : {}),
 				end,
 				icon: { kind: 'product', name: 'folder' },
 				label: name,

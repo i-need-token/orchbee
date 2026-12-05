@@ -141,6 +141,12 @@
 	white-space: nowrap;
 }
 
+/* A folder gives way from its start, so the folders nearest the item stay. */
+.rowDescription[data-folder] {
+	direction: rtl;
+	text-align: left;
+}
+
 .rowEnd {
 	display: flex;
 	flex: none;

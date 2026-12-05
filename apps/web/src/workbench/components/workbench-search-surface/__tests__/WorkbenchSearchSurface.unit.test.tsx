@@ -391,19 +391,15 @@ describe('WorkbenchSearchSurface', () => {
 
 	it('keeps a failed provider local and retries only after explicit user input', async () => {
 		let attempt = 0;
-		const provider = createProvider(() => {
-			attempt += 1;
-			return attempt === 1
-				? Promise.reject(new Error('offline'))
-				: [
-						{
-							id: 'remote',
-							label: 'Remote',
-							order: 80,
-							results: [],
-						},
-					];
-		});
+		const provider = {
+			...createProvider(() => []),
+			search: () => {
+				attempt += 1;
+				return attempt === 1
+					? Promise.reject(new Error('offline'))
+					: [{ id: 'remote', label: 'Remote', order: 80, results: [] }];
+			},
+		};
 		const runtime = new ActionRuntime();
 		const scope = runtime.createScope('workbench');
 
@@ -412,6 +408,8 @@ describe('WorkbenchSearchSurface', () => {
 				<SearchHarness filter='all' providers={[provider]} runtime={runtime} scope={scope} />
 			</OrchbeeI18nProvider>,
 		);
+		const input = await screen.findByRole('combobox', { name: 'Search Orchbee' });
+		fireEvent.change(input, { target: { value: 'remote' } });
 
 		expect(await screen.findByText("Couldn't search Remote commands.")).toBeDefined();
 		expect(attempt).toBe(1);

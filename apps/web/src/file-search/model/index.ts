@@ -10,6 +10,7 @@ export {
 export type { FuzzyItem, FuzzyItemScore, FuzzyQuery, FuzzyRange } from './file-fuzzy-scorer';
 export {
 	EMPTY_QUICK_OPEN_HISTORY,
+	QUICK_OPEN_HISTORY_LIMIT,
 	recordQuickOpenHistory,
 	removeQuickOpenHistory,
 	scopeQuickOpenHistory,

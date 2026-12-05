@@ -37,12 +37,15 @@ import {
 	type WorkbenchShortcutBindings,
 } from '../utils/workbench-shortcuts';
 import { openFileLink } from './openFileLink';
+import { WorkbenchSearchFiles } from './WorkbenchSearchFiles';
 import type { WorkbenchFileOverlayView } from './useWorkbenchFileOverlay';
 import { workbenchQuickNavigateKeys } from './workbenchQuickNavigateKeys';
 
 interface WorkbenchQuickOpen {
 	/** The files a Workspace's overlay showed, the most recent first. */
 	readonly recentFiles: (workspaceId: string) => readonly FileResource[];
+	/** Search's Files for the shown Workspace; null without one, or without file sessions. */
+	readonly searchFiles: WorkbenchSearchFiles | null;
 }
 
 interface UseWorkbenchQuickOpenOptions {
@@ -386,5 +389,19 @@ export function useWorkbenchQuickOpen({
 		workspaceId,
 	]);
 	const recentFiles = useMemoizedFn((id: string) => quickOpen?.recent(id) ?? NO_FILES);
-	return { recentFiles };
+	const searchFiles = React.useMemo(
+		() =>
+			quickOpen === null || workspaceId === null
+				? null
+				: new WorkbenchSearchFiles({
+						label: intl.formatMessage(workbenchMessages.searchProviderFiles),
+						locale: intl.locale,
+						quickOpen,
+						runtime: actionRuntime,
+						scope: actionScope,
+						workspaceId,
+					}),
+		[actionRuntime, actionScope, intl, quickOpen, workspaceId],
+	);
+	return { recentFiles, searchFiles };
 }

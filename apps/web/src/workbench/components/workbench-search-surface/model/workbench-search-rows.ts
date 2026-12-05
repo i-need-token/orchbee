@@ -7,6 +7,7 @@ import {
 	matchWorkbenchSearchOptions,
 	type WorkbenchSearchEntry,
 	type WorkbenchSearchHeading,
+	type WorkbenchSearchKindStatus,
 } from './workbench-search-ranking';
 import type {
 	WorkbenchSearchArgumentOption,
@@ -27,17 +28,9 @@ export interface WorkbenchSearchRows {
 	readonly rows: readonly WorkbenchQuickPickRow[];
 }
 
-/** A provider whose results are still coming, or that could not search. */
-export interface WorkbenchSearchProviderStatus {
-	readonly id: string;
-	readonly label: string;
-	readonly phase: 'failed' | 'loading';
-}
-
 interface WorkbenchSearchRowsOptions {
 	readonly entries: readonly WorkbenchSearchEntry[];
 	readonly intl: IntlShape;
-	readonly providers: readonly WorkbenchSearchProviderStatus[];
 	/** The text as typed, which the lines that found nothing quote. */
 	readonly query: string;
 }
@@ -76,80 +69,122 @@ const NO_MATCH: Readonly<Record<WorkbenchSearchFilter, MessageDescriptor>> = {
 	workspaces: workbenchMessages.searchNoMatchWorkspaces,
 };
 
-/** Search's rows for what it lists, then a line for each provider still searching or that failed. */
+/**
+ * Search's rows for what it lists. A kind still searching says so in its place, as one that cannot
+ * says why.
+ */
 export function workbenchSearchRows({
 	entries,
 	intl,
-	providers,
 	query,
 }: WorkbenchSearchRowsOptions): WorkbenchSearchRows {
 	const choices = new Map<string, WorkbenchSearchChoice>();
 	const quoted = query.trim();
-	const rows = entries.map((entry, index): WorkbenchQuickPickRow => {
+	const rows = entries.flatMap((entry, index): readonly WorkbenchQuickPickRow[] => {
 		switch (entry.kind) {
 			case 'heading':
-				return {
-					buttons: [],
-					id: null,
-					kind: 'separator',
-					label:
-						entry.heading.kind === 'category'
-							? entry.heading.label
-							: intl.formatMessage(SECTION_LABELS[entry.heading.section]),
-				};
+				return [
+					{
+						buttons: [],
+						id: null,
+						kind: 'separator',
+						label:
+							entry.heading.kind === 'category'
+								? entry.heading.label
+								: intl.formatMessage(SECTION_LABELS[entry.heading.section]),
+					},
+				];
 			case 'no-match':
-				return {
-					id: `no-match-${String(index)}`,
-					kind: 'message',
-					text: intl.formatMessage(NO_MATCH[entry.in], { query: quoted }),
-				};
+				return [
+					line(
+						`no-match-${String(index)}`,
+						intl.formatMessage(NO_MATCH[entry.in], { query: quoted }),
+					),
+				];
 			case 'show-all':
 				choices.set(`show-all:${entry.of}`, { filter: entry.of, kind: 'filter' });
-				return leadingRow(
-					`show-all:${entry.of}`,
-					'chevron-right',
-					intl.formatMessage(SHOW_ALL[entry.of], { count: entry.count }),
-				);
+				return [
+					leadingRow(
+						`show-all:${entry.of}`,
+						'chevron-right',
+						intl.formatMessage(SHOW_ALL[entry.of], { count: entry.count }),
+					),
+				];
 			case 'search-all':
 				choices.set('search-all', { filter: 'all', kind: 'filter' });
-				return leadingRow(
-					'search-all',
-					'search',
-					intl.formatMessage(workbenchMessages.searchSearchAll, {
-						count: entry.count,
-						query: quoted,
-					}),
-				);
+				return [
+					leadingRow(
+						'search-all',
+						'search',
+						intl.formatMessage(workbenchMessages.searchSearchAll, {
+							count: entry.count,
+							query: quoted,
+						}),
+					),
+				];
+			case 'limited':
+				return [
+					line(
+						'limited',
+						intl.formatMessage(workbenchMessages.searchFilesLimited, { count: entry.count }),
+					),
+				];
+			case 'status':
+				return statusRows(entry.status, intl, choices);
 			case 'result':
 				choices.set(entry.result.id, { kind: 'result', result: entry.result });
-				return resultRow(entry, intl);
+				return [resultRow(entry, intl)];
 		}
 	});
-	for (const provider of providers) {
-		const values = { provider: provider.label };
-		if (provider.phase === 'loading') {
-			rows.push({
-				id: `provider:${provider.id}`,
-				kind: 'message',
-				text: intl.formatMessage(workbenchMessages.searchProviderLoading, values),
-			});
-			continue;
-		}
-		rows.push({
-			id: `provider:${provider.id}`,
-			kind: 'message',
-			text: intl.formatMessage(workbenchMessages.searchProviderFailed, values),
-		});
-		choices.set(`retry:${provider.id}`, { kind: 'retry', providerId: provider.id });
-		rows.push(
-			leadingRow(
-				`retry:${provider.id}`,
-				'refresh',
-				intl.formatMessage(workbenchMessages.searchProviderRetry),
-			),
-		);
-	}
 	return { choices, rows };
+}
+
+/**
+ * A kind's status: the line that says it still searches, or that its machine is not connected, or
+ * that it failed, with a row that tries again.
+ */
+function statusRows(
+	status: WorkbenchSearchKindStatus,
+	intl: IntlShape,
+	choices: Map<string, WorkbenchSearchChoice>,
+): readonly WorkbenchQuickPickRow[] {
+	switch (status.kind) {
+		case 'loading':
+			return [
+				line(
+					`status:${status.providerId}`,
+					intl.formatMessage(workbenchMessages.searchProviderLoading, {
+						provider: status.provider,
+					}),
+				),
+			];
+		case 'offline':
+			return [
+				line(
+					'status:offline',
+					intl.formatMessage(workbenchMessages.searchFilesOffline, { machine: status.machine }),
+				),
+			];
+		case 'failed':
+			choices.set(`retry:${status.providerId}`, { kind: 'retry', providerId: status.providerId });
+			return [
+				line(
+					`status:${status.providerId}`,
+					intl.formatMessage(workbenchMessages.searchProviderFailed, {
+						provider: status.provider,
+					}),
+				),
+				leadingRow(
+					`retry:${status.providerId}`,
+					'refresh',
+					intl.formatMessage(workbenchMessages.searchProviderRetry),
+				),
+			];
+	}
+}
+
+function line(id: string, text: string): WorkbenchQuickPickRow {
+	return { id, kind: 'message', text };
 }
 
 interface WorkbenchSearchOptionRowsOptions {
@@ -240,6 +275,7 @@ function resultRow(
 		description,
 		...(result.dimmed === true ? { dimmed: true } : {}),
 		disabled: availability.kind !== 'enabled',
+		...(result.kind === 'files' && description !== undefined ? { folderDescription: true } : {}),
 		end: reason === undefined ? result.end : { text: reason, tone: 'disabled' },
 		highlights: { description: described, label: match.name },
 		icon: result.icon,

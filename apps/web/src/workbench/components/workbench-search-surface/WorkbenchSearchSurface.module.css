@@ -51,16 +51,30 @@
 	font: var(--ob-sys-typography-label-sm);
 }
 
-/* The keys that change the filter, at the line's end; they give way first where room runs out. */
+/*
+ * The keys that change the filter, at the line's end. They give way first where room runs out, and
+ * whole: a spacer as tall as the strip holds the first line, so keys that do not fit beside it wrap
+ * below, out of sight, instead of showing cut.
+ */
 .filterKeys {
+	display: flex;
 	min-width: var(--ob-ref-space-0);
-	flex: 0 1 auto;
-	margin-inline-start: auto;
+	flex: 1 1 0;
+	flex-wrap: wrap;
+	align-items: center;
+	align-self: stretch;
+	justify-content: flex-end;
 	padding-inline-start: var(--ob-ref-space-2);
 	overflow: hidden;
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-xs);
 	white-space: nowrap;
+}
+
+.filterKeys::before {
+	flex: 1 0 0;
+	height: 100%;
+	content: '';
 }
 
 /* An Action's choice says what it asks for, with a way back to the results. */

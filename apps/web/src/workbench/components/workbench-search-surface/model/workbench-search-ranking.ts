@@ -51,7 +51,22 @@ export type WorkbenchSearchEntry =
 	/** Searches every kind for the text, which matched none in this filter: how many can run. */
 	| { readonly count: number; readonly kind: 'search-all' }
 	/** Says that the text matched nothing in a filter. */
-	| { readonly in: WorkbenchSearchFilter; readonly kind: 'no-match' };
+	| { readonly in: WorkbenchSearchFilter; readonly kind: 'no-match' }
+	/** Says what a kind's results still wait for, or why they did not come. */
+	| { readonly kind: 'status'; readonly status: WorkbenchSearchKindStatus }
+	/** Says that the Files filter lists only the first of the files that match: how many it lists. */
+	| { readonly count: number; readonly kind: 'limited' };
+
+/** Why a kind's results are not all there while text is typed, which shows in the kind's place. */
+export type WorkbenchSearchKindStatus =
+	/** Its provider still searches: the provider's name. */
+	| { readonly kind: 'loading'; readonly provider: string; readonly providerId: string }
+	| { readonly kind: 'failed'; readonly provider: string; readonly providerId: string }
+	/**
+	 * The machine the files stand on is not connected: its name. The files are searched as soon as
+	 * it connects.
+	 */
+	| { readonly kind: 'offline'; readonly machine: string };
 
 export interface WorkbenchSearchListing {
 	/** How many results each kind matched that can run, while text is typed; null while none is. */
@@ -67,16 +82,21 @@ export interface WorkbenchSearchListing {
 }
 
 interface ListWorkbenchSearchOptions {
+	/** Whether more files match than their provider listed, which the Files filter then says. */
+	readonly filesLimited: boolean;
 	readonly filter: WorkbenchSearchFilter;
 	/** The filters the window offers; a filter's fallback offers only those. */
 	readonly offered: readonly WorkbenchSearchFilter[];
-	/** Whether results are still coming, which keeps the list from saying that none matched. */
-	readonly pending: boolean;
 	/** The text to match, without a leading `>` that chose the Actions filter. */
 	readonly query: string;
 	/** The results chosen in this run, the latest first. */
 	readonly recent: readonly string[];
 	readonly results: readonly WorkbenchSearchResult[];
+	/**
+	 * Why a kind's results are not all there: still coming, or failed. Its place in the list says so,
+	 * rather than that nothing matched.
+	 */
+	readonly statuses: ReadonlyMap<WorkbenchSearchKind, WorkbenchSearchKindStatus>;
 }
 
 interface Ranked {
@@ -95,15 +115,16 @@ function isWorkbenchSearchResultEnabled(result: WorkbenchSearchResult): boolean 
  * person, then by having been used in this run, then by their kind, then by the shorter name, then
  * by their own order. All shows the best result that is no file first, then each kind in its fixed
  * place, a few of each; a result that cannot run shows only where the text matched it, after those
- * that can.
+ * that can. A kind whose results are still coming or failed says so in its place.
  */
 export function listWorkbenchSearch({
+	filesLimited,
 	filter,
 	offered,
-	pending,
 	query,
 	recent,
 	results,
+	statuses,
 }: ListWorkbenchSearchOptions): WorkbenchSearchListing {
 	const terms = searchTerms(query);
 	if (terms.length === 0) {
@@ -133,17 +154,23 @@ export function listWorkbenchSearch({
 	);
 	const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
 	if (filter === 'all') {
-		const entries = allEntries(ranked, compare);
+		const entries = allEntries(ranked, compare, statuses);
 		return {
 			counts,
-			entries: entries.length > 0 || pending ? entries : [{ in: 'all', kind: 'no-match' }],
+			entries: entries.length > 0 ? entries : [{ in: 'all', kind: 'no-match' }],
 			preferredId: null,
 			total,
 		};
 	}
 	const matched = ranked.get(filter) ?? [];
 	const entries: WorkbenchSearchEntry[] = matched.map((each) => resultEntry(each, true));
-	if (matched.length === 0 && !pending) {
+	const status = statuses.get(filter);
+	if (filter === 'files' && filesLimited && matched.length > 0) {
+		entries.push({ count: matched.length, kind: 'limited' });
+	}
+	if (status !== undefined) {
+		entries.push({ kind: 'status', status });
+	} else if (matched.length === 0) {
 		entries.push({ in: filter, kind: 'no-match' });
 		if (offered.includes('all')) entries.push({ count: total, kind: 'search-all' });
 	}
@@ -174,6 +201,7 @@ function searchItem(result: WorkbenchSearchResult) {
 		alternateName: result.alternateLabel,
 		detail: result.description,
 		name: result.label,
+		path: result.path,
 	};
 }
 
@@ -209,11 +237,13 @@ function runnableFirst(ranked: readonly Ranked[]): readonly Ranked[] {
 
 /**
  * All's searched rows: the top hit, then each kind's first few, and a row that shows them all while
- * more of the kind can run; what cannot run waits in the kind's own filter.
+ * more of the kind can run; what cannot run waits in the kind's own filter. A kind still coming or
+ * failed says so under its label.
  */
 function allEntries(
 	ranked: ReadonlyMap<WorkbenchSearchKind, readonly Ranked[]>,
 	compare: (left: Ranked, right: Ranked) => number,
+	statuses: ReadonlyMap<WorkbenchSearchKind, WorkbenchSearchKindStatus>,
 ): readonly WorkbenchSearchEntry[] {
 	// A file comes last, often late, so it never takes the first row from what is already there.
 	const top =
@@ -228,7 +258,8 @@ function allEntries(
 	for (const kind of KIND_ORDER) {
 		const all = ranked.get(kind) ?? [];
 		const rest = all.filter((each) => each !== top);
-		if (rest.length === 0) continue;
+		const status = statuses.get(kind);
+		if (rest.length === 0 && status === undefined) continue;
 		const shown = rest.slice(0, KIND_CAP);
 		entries.push(section(kind), ...shown.map((each) => resultEntry(each, true)));
 		const runnable = all.filter((each) => isWorkbenchSearchResultEnabled(each.result)).length;
@@ -236,6 +267,7 @@ function allEntries(
 			shown.filter((each) => isWorkbenchSearchResultEnabled(each.result)).length +
 			(top !== null && top.result.kind === kind ? 1 : 0);
 		if (runnable > shownRunnable) entries.push({ count: runnable, kind: 'show-all', of: kind });
+		if (status !== undefined) entries.push({ kind: 'status', status });
 	}
 	return entries;
 }
@@ -293,9 +325,11 @@ function unsearchedEntries(
 				.map((result) => plainEntry(result, true));
 		}
 		case 'files':
-			return runnable
-				.filter((result) => result.kind === filter)
-				.map((result) => plainEntry(result, true));
+			// The files the overlay showed in this run, the latest first, as their provider lists them.
+			return titled(
+				'recent',
+				runnable.filter((result) => result.kind === filter),
+			);
 	}
 }
 

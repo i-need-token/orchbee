@@ -6,7 +6,7 @@ import * as React from 'react';
 
 import { workbenchActionNotAppliedDescriptor } from '../../../actions/workbenchActionNotAppliedDescriptor';
 import type { WorkbenchAuthorityNoticeView } from '../../../hooks/useWorkbenchAuthorityNotice';
-import type { WorkbenchSearchFilter } from '../../../types/workbench-search';
+import type { WorkbenchSearchFilter, WorkbenchSearchKind } from '../../../types/workbench-search';
 import type { WorkbenchSearchProvider } from '../../../types/workbench-search-provider';
 import type { WorkbenchSearchSetting } from '../../../types/workbench-search-settings';
 import type { SearchBoxField } from '../components/search-box/SearchBox';
@@ -16,7 +16,10 @@ import { projectWorkbenchSearchSettings } from '../model/projectWorkbenchSearchS
 import type { WorkbenchQuickPickListPort } from '../model/workbench-quick-pick-list-port';
 import type { WorkbenchQuickPickRow } from '../model/workbench-quick-pick-row';
 import { WorkbenchQuickPickViewport } from '../model/WorkbenchQuickPickViewport';
-import { listWorkbenchSearch } from '../model/workbench-search-ranking';
+import {
+	listWorkbenchSearch,
+	type WorkbenchSearchKindStatus,
+} from '../model/workbench-search-ranking';
 import type {
 	WorkbenchSearchArgumentPicker,
 	WorkbenchSearchPlace,
@@ -26,7 +29,6 @@ import {
 	workbenchSearchOptionRows,
 	workbenchSearchRows,
 	type WorkbenchSearchChoice,
-	type WorkbenchSearchProviderStatus,
 } from '../model/workbench-search-rows';
 import {
 	workbenchSearchQuery,
@@ -74,8 +76,11 @@ interface UseWorkbenchSearchSurfaceOptions {
 }
 
 interface WorkbenchSearchFilterView {
-	/** How many results of the filter's kind match the text; null without text, and on All. */
-	readonly count: number | null;
+	/**
+	 * How many results of the filter's kind match the text, or `…` while they are still coming; null
+	 * without text, on All, and for a kind that could not search.
+	 */
+	readonly count: string | null;
 	readonly filter: WorkbenchSearchFilter;
 	readonly label: string;
 	readonly selected: boolean;
@@ -176,6 +181,11 @@ export function useWorkbenchSearchSurface({
 		// A window that offers neither Agents nor Workspaces reads no places.
 		source: offered.includes('agents') || offered.includes('workspaces') ? places : undefined,
 	});
+	// The Workspace shown, whose files Search finds unless its machine is not connected.
+	const currentWorkspace = placeResults.find(
+		(result) => result.kind === 'workspaces' && result.current === true,
+	);
+	const filesOffline = currentWorkspace?.disconnectedMachine;
 	const settingsOffered = offered.includes('settings');
 	const settingResults = React.useMemo(
 		() =>
@@ -188,10 +198,23 @@ export function useWorkbenchSearchSurface({
 			}),
 		[catalog.openSetting, intl, runtime, settings, settingsOffered],
 	);
-	const providerView = useWorkbenchSearchProviders({ locale: intl.locale, providers, state });
+	// Files on a machine that is not connected are not searched; their place says why.
+	const searchedProviders = React.useMemo(
+		() =>
+			filesOffline === undefined
+				? providers
+				: providers.filter((provider) => provider.kind !== 'files'),
+		[filesOffline, providers],
+	);
+	const providerView = useWorkbenchSearchProviders({
+		locale: intl.locale,
+		providers: searchedProviders,
+		state,
+	});
 	const browsing = state.kind === 'browsing' ? state : state.parent;
 	const { filter } = browsing;
 	const query = workbenchSearchQuery(filter, browsing.query);
+	const searched = query.trim().length > 0;
 	const results = React.useMemo(
 		() => [
 			...placeResults,
@@ -203,20 +226,37 @@ export function useWorkbenchSearchSurface({
 		],
 		[catalog.actionResults, placeResults, providerView.runs, settingResults],
 	);
-	const pending = providerView.runs.some((run) => run.phase === 'loading');
-	const listing = React.useMemo(
-		() => listWorkbenchSearch({ filter, offered, pending, query, recent, results }),
-		[filter, offered, pending, query, recent, results],
+	const statuses = React.useMemo(() => {
+		const byKind = new Map<WorkbenchSearchKind, WorkbenchSearchKindStatus>();
+		// Before anything is typed, what providers offer comes quietly, and nothing waits for it.
+		if (!searched) return byKind;
+		for (const run of providerView.runs) {
+			const provider = providerView.providersById.get(run.providerId);
+			if (provider === undefined || run.phase === 'ready' || byKind.has(provider.kind)) continue;
+			byKind.set(provider.kind, {
+				kind: run.phase === 'loading' ? 'loading' : 'failed',
+				provider: provider.label,
+				providerId: provider.id,
+			});
+		}
+		if (filesOffline !== undefined && providers.some((provider) => provider.kind === 'files')) {
+			byKind.set('files', { kind: 'offline', machine: filesOffline });
+		}
+		return byKind;
+	}, [filesOffline, providerView, providers, searched]);
+	const filesLimited = providerView.runs.some(
+		(run) =>
+			run.phase === 'ready' &&
+			providerView.providersById.get(run.providerId)?.kind === 'files' &&
+			run.sections.some((section) => section.limited),
 	);
-	const providerStatuses = React.useMemo(
-		() =>
-			providerView.runs.flatMap((run): WorkbenchSearchProviderStatus[] => {
-				const provider = providerView.providersById.get(run.providerId);
-				return run.phase === 'ready' || provider === undefined
-					? []
-					: [{ id: run.providerId, label: provider.label, phase: run.phase }];
-			}),
-		[providerView],
+	// Results still coming for what the filter shows keep the count from saying how many there are.
+	const pending = [...statuses].some(
+		([kind, status]) => status.kind === 'loading' && (filter === 'all' || kind === filter),
+	);
+	const listing = React.useMemo(
+		() => listWorkbenchSearch({ filesLimited, filter, offered, query, recent, results, statuses }),
+		[filesLimited, filter, offered, query, recent, results, statuses],
 	);
 	const pickerAction =
 		state.kind === 'picking-argument'
@@ -236,19 +276,14 @@ export function useWorkbenchSearchSurface({
 	const { choices, rows } = React.useMemo(
 		() =>
 			pickerQuery === null
-				? workbenchSearchRows({
-						entries: listing.entries,
-						intl,
-						providers: providerStatuses,
-						query,
-					})
+				? workbenchSearchRows({ entries: listing.entries, intl, query })
 				: workbenchSearchOptionRows({
 						intl,
 						options: pickerOptions,
 						query: pickerQuery,
 						status: pickerStatus,
 					}),
-		[intl, listing, pickerOptions, pickerQuery, pickerStatus, providerStatuses, query],
+		[intl, listing, pickerOptions, pickerQuery, pickerStatus, query],
 	);
 	// Before the keys move it, the highlight starts where the list prefers, else on its first row.
 	const highlighted =
@@ -382,13 +417,10 @@ export function useWorkbenchSearchSurface({
 		busyLabel: intl.formatMessage(workbenchMessages.searchSearching),
 		count: resultCount(intl, state, listing.total, searching, rows),
 		description: intl.formatMessage(workbenchMessages.searchDialogDescription),
-		empty:
-			state.kind === 'browsing'
-				? intl.formatMessage(EMPTY_MESSAGES[filter])
-				: intl.formatMessage(workbenchMessages.quickInputNoMatches),
+		empty: emptyMessage(intl, state.kind, filter, currentWorkspace?.label),
 		filters: stripShown
 			? offered.map((each) => ({
-					count: each === 'all' ? null : (listing.counts?.get(each) ?? null),
+					count: each === 'all' ? null : filterCount(each, listing.counts, statuses),
 					filter: each,
 					label: intl.formatMessage(FILTER_LABELS[each]),
 					selected: each === filter,
@@ -436,6 +468,33 @@ export function useWorkbenchSearchSurface({
 		rows,
 		viewport,
 	};
+}
+
+/** What a list with no rows says: in the Files filter, which Workspace a name is looked for in. */
+function emptyMessage(
+	intl: IntlShape,
+	kind: Exclude<WorkbenchSearchState, { readonly kind: 'closed' }>['kind'],
+	filter: WorkbenchSearchFilter,
+	workspace: string | undefined,
+): string {
+	if (kind !== 'browsing') return intl.formatMessage(workbenchMessages.quickInputNoMatches);
+	if (filter === 'files' && workspace !== undefined) {
+		return intl.formatMessage(workbenchMessages.searchEmptyFilesIn, { workspace });
+	}
+	return intl.formatMessage(EMPTY_MESSAGES[filter]);
+}
+
+/** A filter's count: `…` while its results come, none once they could not, else how many matched. */
+function filterCount(
+	kind: WorkbenchSearchKind,
+	counts: ReadonlyMap<WorkbenchSearchKind, number> | null,
+	statuses: ReadonlyMap<WorkbenchSearchKind, WorkbenchSearchKindStatus>,
+): string | null {
+	const status = statuses.get(kind);
+	if (status?.kind === 'loading') return '…';
+	if (status !== undefined) return null;
+	const count = counts?.get(kind);
+	return count === undefined ? null : String(count);
 }
 
 /** The item the highlight names while it can take it, or else the first that can. */
@@ -508,6 +567,8 @@ function enterVerb(choice: WorkbenchSearchChoice): MessageOf {
 			switch (choice.result.kind) {
 				case 'agents':
 					return workbenchMessages.searchFooterGoToAgent;
+				case 'files':
+					return workbenchMessages.searchFooterOpenFile;
 				case 'settings':
 					return workbenchMessages.searchFooterOpenSetting;
 				case 'workspaces':
