@@ -331,10 +331,11 @@ fn adopt_slot(
     Ok(Some(found))
 }
 
-/// Adopts the Host in `slot`: the process `named`, or on Windows the one this Worker's runtime record
-/// registers there when the target names none; elsewhere than on Windows the Host lock proves the
-/// Host, and no process ID is trusted. `None` names a Host that refused this Worker as `stopping`
-/// and then ended on its own.
+/// Adopts the Host in `slot`: the process `named`, or the one this Worker's runtime record registers
+/// there when the target names none. Elsewhere than on Windows the Host lock proves the Host, and
+/// the process only says which program it runs, which process a hang check ends, and which Host
+/// the Keeper admits. `None` names a Host that refused this Worker as `stopping` and then ended on
+/// its own.
 fn adopt_host(
     runtime: &Path,
     slot: HostSlot,
@@ -342,7 +343,6 @@ fn adopt_host(
     epoch: Option<orchbee_capability_node_protocol::HostEpoch>,
     channel: host::Channel<'_>,
 ) -> Result<Option<host::Found>, host::Failed> {
-    #[cfg(windows)]
     let named = match named {
         Some(process) => Some(process),
         None => recorded_host(runtime, slot)?,
@@ -363,7 +363,6 @@ fn adopt_host(
 /// none, as a remote node's Server, which cannot read the node's record, sends it. A slot whose
 /// Host is gone, or never ran, fails the adoption as `host-gone`; a record that cannot be read
 /// leaves verification to refuse as it would without one.
-#[cfg(windows)]
 fn recorded_host(
     runtime: &Path,
     slot: HostSlot,

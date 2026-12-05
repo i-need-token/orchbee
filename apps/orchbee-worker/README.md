@@ -267,16 +267,17 @@ The last page is answered within 18 seconds of its arrival, inside the Server's 
   loop above. On Windows the Worker adopts every slot the target names, each as below, and the first
   that fails fails the adoption; on macOS and Linux a target naming a slot other than the first is
   `host-refused`.
-- For a Host, the Worker dials the endpoint of its slot. On Windows a slot that names no process
-  takes the one the Worker's own runtime record registers there, as a remote node's Server, which
-  cannot read the node's record, sends it. A slot that names no process and whose Host is gone, by
-  that record on Windows and by the Host lock elsewhere, is recovered as a `Recovery` slot below,
-  from the running Keeper the record names; it is `recovery-failed` when that Keeper cannot be
-  adopted, and `host-gone` when the record names none. Windows opens the recorded process by ID,
-  requires it alive with the recorded creation time, keeps its handle, and after the dial requires
-  the pipe's server process to be that process.
+- For a Host, the Worker dials the endpoint of its slot. A slot that names no process takes the one
+  the Worker's own runtime record registers there, as a remote node's Server, which cannot read the
+  node's record, sends it. A slot that names no process and whose Host is gone, by that record or,
+  on macOS and Linux, by the Host lock, is recovered as a `Recovery` slot below, from the running
+  Keeper the record names; it is `recovery-failed` when that Keeper cannot be adopted, and
+  `host-gone` when the record names none. Windows opens the recorded process by ID, requires it
+  alive with the recorded creation time, keeps its handle, and after the dial requires the pipe's
+  server process to be that process.
   macOS and Linux require the Host lock held, the endpoint to be a socket of this user with mode
-  0600, and the peer's effective user to be this user; a recorded process ID is never trusted there.
+  0600, and the peer's effective user to be this user; a recorded process ID never proves the Host
+  there.
 - The dial offers `worker-host` and dials again for up to five seconds while the Host still serves
   the lost Worker's session, then performs the `Hello`. A recorded epoch must be the Host's.
 - `ListTerminals` is read page by page; a changed inventory or a stale cursor restarts the read, at
