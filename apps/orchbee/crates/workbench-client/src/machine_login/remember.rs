@@ -5,7 +5,7 @@
 //! owns the rules.
 
 use super::{Answer, Effect};
-use crate::machine_credentials::{Remembering, SecretKind};
+use crate::remembered_answers::{Remembering, SecretKind};
 use orchbee_machine_protocol::hub::QuestionKind;
 
 /// What the overlay shows beside the field.

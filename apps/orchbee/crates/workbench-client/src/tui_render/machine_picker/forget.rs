@@ -2,8 +2,8 @@
 //! action itself is an item of the Machine's action menu, and Ctrl+G.
 
 use crate::localization::{Locale, RememberText};
-use crate::machine_discovery::Forgotten;
 use crate::machine_picker::Picker;
+use crate::remembered_answers::Forgotten;
 use crate::tui_theme::Role;
 
 impl Picker {

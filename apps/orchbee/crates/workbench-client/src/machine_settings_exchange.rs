@@ -5,8 +5,7 @@
 
 // module-layer: workflow
 
-use crate::machine_credentials::Remembering;
-use crate::machine_discovery::{Discovery, Forgotten, Observation};
+use crate::machine_discovery::{Discovery, Observation};
 use crate::machine_lent::Watch;
 use crate::machine_settings::{
     Action, Facts, Machine, Outcome, Release, Request, State, natural_order,
@@ -14,6 +13,8 @@ use crate::machine_settings::{
 use crate::machine_status::Explanation;
 use crate::machine_store::Store;
 use crate::machines::{Catalog, Edit, Error, Profile, ProfileId, names_this_computer, valid_label};
+use crate::remembered_answers::Forgotten;
+use crate::remembered_answers::Remembering;
 use orchbee_machine_protocol::hub::MachineStateName;
 use std::time::{Duration, Instant};
 

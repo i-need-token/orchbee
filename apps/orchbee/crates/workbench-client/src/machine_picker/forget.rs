@@ -6,9 +6,10 @@
 
 use super::{Choice, Picker};
 use crate::client_view::{KeyCode, KeyEvent, Modifiers};
-use crate::machine_credentials::Remembering;
-use crate::machine_discovery::{Discovery, Forgotten};
+use crate::machine_discovery::Discovery;
 use crate::machines::ProfileId;
+use crate::remembered_answers::Forgotten;
+use crate::remembered_answers::Remembering;
 use crate::terminal_events::keys::Binding;
 
 /// The key that forgets the selected remote Machine's saved password; the handler and the painted

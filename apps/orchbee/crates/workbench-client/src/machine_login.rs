@@ -15,7 +15,7 @@ pub(crate) use offers::{Offered, Withdrawn};
 pub(crate) use remember::RememberBox;
 pub(crate) use secret::{Answer, SecretField};
 
-use crate::machine_credentials::{Remembering, SecretKind};
+use crate::remembered_answers::{Remembering, SecretKind};
 use offers::Offers;
 use remember::Remember;
 

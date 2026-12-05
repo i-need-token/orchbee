@@ -53,6 +53,7 @@ mod native_settings;
 mod notifications;
 mod pane_canvas;
 mod release_update;
+mod remembered_answers;
 mod search_match;
 mod session_capabilities;
 mod startup_directory;
@@ -301,8 +302,9 @@ pub mod application {
 
     pub mod machine_credentials {
         pub use crate::machine_credentials::{
-            Deleted, Failure, Item, Remembering, Secret, SecretKind, Store, readable_label,
+            Deleted, Failure, Item, Secret, Store, readable_label,
         };
+        pub use crate::remembered_answers::{Remembering, SecretKind};
     }
 
     pub mod machine_discovery {

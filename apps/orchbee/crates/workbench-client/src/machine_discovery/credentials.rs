@@ -4,25 +4,16 @@
 //! wiped when that thread drops it, written or not; a write that fails is reported, without the
 //! answer. `apps/orchbee/docs/machines.md#remembered-answers` owns the rules.
 
-use crate::machine_credentials::{
-    Deleted, Failure, Item, Remembering, SecretKind, Store, readable_label,
-};
+use crate::machine_credentials::{Deleted, Failure, Item, Store, readable_label};
 use crate::machine_login::Answer;
 use crate::machine_ssh;
+use crate::remembered_answers::{Forgotten, Remembering, SecretKind};
 use crate::ui_wakeup::UiWakeup;
 use orchbee_machine_protocol::MachineId;
 use std::{
     sync::mpsc::{self, Receiver, Sender, TryRecvError},
     thread,
 };
-
-/// How a forget ended, as the picker reports it.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Forgotten {
-    Removed,
-    NothingSaved,
-    Failed,
-}
 
 /// This TUI's store, what it answered about remembering, its forget in flight, and the writes
 /// that failed.

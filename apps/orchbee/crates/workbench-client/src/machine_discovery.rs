@@ -19,9 +19,9 @@ use crate::machine_login::Notice as LoginNotice;
 use crate::machine_login::{Act, Effect, Logins, Offered, Presented, Token};
 use crate::machine_status::{Explanation, Facts, Line};
 use crate::machines::{Connection as MachineConnection, Profile, ProfileId};
+use crate::remembered_answers::Forgotten;
 use crate::ui_wakeup::UiWakeup;
 use credentials::Credentials;
-pub(crate) use credentials::Forgotten;
 use hub::{Holder, Reach, Settled, View};
 use orchbee_machine_protocol::{
     Id,
@@ -158,7 +158,7 @@ impl Discovery {
             // The store and `ssh` are asked once, off this thread, when the first question that
             // may be remembered arrives; the box shows once they answered.
             if let LoginNotice::Question(question) = &notice
-                && crate::machine_credentials::SecretKind::of(&question.kind).is_some()
+                && crate::remembered_answers::SecretKind::of(&question.kind).is_some()
             {
                 self.remembering();
             }
@@ -474,7 +474,7 @@ impl Discovery {
     }
     /// Whether answers can be remembered here, and for how long, once known; the first call asks
     /// the store and `ssh` on another thread, which wakes the interface when they answered.
-    pub(crate) fn remembering(&mut self) -> Option<crate::machine_credentials::Remembering> {
+    pub(crate) fn remembering(&mut self) -> Option<crate::remembered_answers::Remembering> {
         if let Some(remembering) = self.logins.remembering() {
             return Some(remembering);
         }

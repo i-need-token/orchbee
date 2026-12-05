@@ -6,7 +6,8 @@
 
 // module-layer: workflow
 
-use crate::machine_credentials::{Remembering, Store};
+use crate::machine_credentials::Store;
+use crate::remembered_answers::Remembering;
 use base64::Engine as _;
 use std::{
     path::{Path, PathBuf},

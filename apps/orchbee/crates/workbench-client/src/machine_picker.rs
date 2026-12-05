@@ -255,7 +255,7 @@ pub struct Picker {
     /// The remote Machine whose saved password the person asked to forget.
     forget_request: Option<ProfileId>,
     /// How the last forget ended, until the next key.
-    pub(crate) forget_notice: Option<crate::machine_discovery::Forgotten>,
+    pub(crate) forget_notice: Option<crate::remembered_answers::Forgotten>,
     /// The credential store can be used, so a remote row offers "Forget password".
     forgettable: bool,
     selection_generation: u64,
