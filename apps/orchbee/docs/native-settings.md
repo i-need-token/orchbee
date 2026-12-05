@@ -47,8 +47,11 @@ page refused names what it accepts there instead, in the Desktop's words, until 
 Width drops trailing hints first; a narrow page, which shows no search field beside its rows, ranks
 search and restore ahead of the arrow keys. Up/Down, PageUp/PageDown and Home/End move within the
 focused column; Left or Shift+Tab moves to the categories and Right, Tab or Enter to the rows. `/` or the painted search field starts global search. The bounded query matches every term
-against English and Simplified Chinese category names, labels and descriptions in stable category
-order; values and user-authored profile text are excluded. Search shows its result count and an
+as [Search](native-action-menus.md#search) matches a setting: by its label in either language, its
+description, or its group's or category's name, in English or Simplified Chinese, listing matches in
+stable category order; values and user-authored profile text are excluded. A listed row shows the
+characters the query matched in its label and its description bold and underlined, and its label in
+the other language after its title when that is what matched. Search shows its result count and an
 explicit empty result; Enter or Tab focuses the matching row without changing it, and Esc clears the
 query before stepping back. Text fields use the
 [shared bounded line editor](native-line-editor.md), including Ctrl+w word deletion and literal

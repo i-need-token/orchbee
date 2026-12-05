@@ -6,9 +6,10 @@ use crate::{
     localization::Locale,
     native_settings::{
         Category, Choice, Control, Entry, Group, Measure, Page, PageView, Pane, Row, SettingsDraw,
-        View, footer_bindings,
+        View, footer_bindings, shown_name,
     },
     release_update::UpdateCheck,
+    search_match::{MatchRange, SearchMatch},
     terminal_text::{
         display_width, project_terminal_text, sanitize_terminal_text, truncate_display,
         truncate_display_start, wrap_str,
@@ -24,10 +25,12 @@ use ratatui::{
     Frame,
     layout::Rect,
     style::{Color, Style},
+    text::Line,
     widgets::{Padding, Paragraph},
 };
 
 use super::controls::{KeyHint, QueryField, render_overlay_hints, render_query_field};
+use super::matched_text::{Piece, highlighted_pieces};
 
 pub(super) mod machines;
 #[cfg(test)]
@@ -607,9 +610,14 @@ fn render_entries(
     let entries = page.entries();
     let child = page.page().one_line_rows();
     let mut line = 0;
+    // The group whose rows follow, under which a query matched them.
+    let mut group = None;
     for (index, entry) in entries.iter().copied().enumerate() {
         let height = page.height(entry, index == 0, measure);
         let gap = usize::from(index != 0);
+        if let Entry::Heading(heading) = entry {
+            group = Some(heading);
+        }
         match entry {
             Entry::Heading(group) if child => {
                 if let Some(y) = column.y(line + gap)
@@ -642,7 +650,19 @@ fn render_entries(
             Entry::Setting(row) => {
                 if let Some(rect) = column.rect(line, height) {
                     let first_drawn = column.y(line).is_some();
-                    render_row(frame, rect, first_drawn, row, page, locale, theme, hits);
+                    let matched = group.and_then(|group| page.query_match(row, group, locale));
+                    let matched = matched.as_ref();
+                    render_row(
+                        frame,
+                        rect,
+                        first_drawn,
+                        row,
+                        page,
+                        matched,
+                        locale,
+                        theme,
+                        hits,
+                    );
                 }
             }
             Entry::Option(choice) => {
@@ -871,6 +891,7 @@ fn render_row(
     first_drawn: bool,
     row: Row,
     page: PageView<'_>,
+    matched: Option<&SearchMatch>,
     locale: Locale,
     theme: &Theme,
     hits: &mut HitMapBuilder,
@@ -940,18 +961,22 @@ fn render_row(
                 style(Role::AccentAction),
             );
         }
-        put(
-            frame,
-            name_x,
-            rect.y,
-            end.saturating_sub(name_x),
-            locale.settings_choice(Choice::ColorTheme(theme_option)),
-            style(if pending {
-                Role::StatusPending
-            } else {
-                content_role
-            }),
-        );
+        let name_style = style(if pending {
+            Role::StatusPending
+        } else {
+            content_role
+        });
+        let alternate = alternate_name(row, matched, locale);
+        let mut pieces: Vec<Piece<'_>> = vec![(
+            shown_name(row, locale),
+            matched.map_or(&[], |matched| matched.name.as_slice()),
+            name_style,
+        )];
+        if let Some((text, ranges)) = &alternate {
+            pieces.push((text, ranges, style(Role::TextMuted)));
+        }
+        let width = usize::from(end.saturating_sub(name_x));
+        put_matched(frame, (name_x, rect.y), width, &pieces, ELLIPSIS);
         // Painted after the row's fill so hover and focus never tint the theme's own colors.
         if let Some(swatch) = theme.swatch(theme_option.theme())
             && end >= name_x + SWATCH_WIDTH + 12
@@ -1000,29 +1025,40 @@ fn render_row(
             _ if enabled => Role::TextSecondary,
             _ => Role::TextDisabled,
         };
-        let mut name = row.name(locale).to_owned();
-        if let Some(effect) = row.applies(locale) {
-            name = format!("{name} {} {effect}", theme.glyphs.middle_dot);
+        // The title: the name, its effect, and its name in the other language where that is
+        // what the query matched.
+        let effect = row
+            .applies(locale)
+            .map(|effect| format!(" {} {effect}", theme.glyphs.middle_dot));
+        let alternate = alternate_name(row, matched, locale);
+        let mut pieces: Vec<Piece<'_>> = vec![(
+            row.name(locale),
+            matched.map_or(&[], |matched| matched.name.as_slice()),
+            style(content_role),
+        )];
+        if let Some(effect) = &effect {
+            pieces.push((effect, &[], style(content_role)));
         }
-        // A changed row's marker follows its title, effect included, one cell apart; the title
-        // gives up cells before the marker does.
+        if let Some((text, ranges)) = &alternate {
+            pieces.push((text, ranges, style(Role::TextMuted)));
+        }
+        // A changed row's marker follows its title one cell apart; the title gives up cells
+        // before the marker does.
         let marker = page.changed(row);
         let name_budget = available
             .saturating_sub(control_width + 1)
             .saturating_sub(if marker { MARKER_WIDTH } else { 0 });
-        let name = truncate_display(&name, name_budget, theme.glyphs.ellipsis);
-        put(
+        let title = put_matched(
             frame,
-            name_x,
-            y,
-            u16::try_from(name_budget).unwrap_or(0),
-            &name,
-            style(content_role),
+            (name_x, y),
+            name_budget,
+            &pieces,
+            theme.glyphs.ellipsis,
         );
         if marker && name_budget > 0 {
             put(
                 frame,
-                name_x + u16::try_from(display_width(&name) + 1).unwrap_or(u16::MAX),
+                name_x + u16::try_from(title + 1).unwrap_or(u16::MAX),
                 y,
                 1,
                 theme.glyphs.status_bullet,
@@ -1036,7 +1072,7 @@ fn render_row(
         } else {
             RESTORE_GAP
         };
-        let lead = display_width(&name) + gap;
+        let lead = title + gap;
         let control_span = if control_width == 0 {
             0
         } else {
@@ -1173,13 +1209,20 @@ fn render_row(
                 (Row::Updates, None, UpdateCheck::Failed(_)) => Role::StatusError,
                 _ => Role::TextMuted,
             };
-            put(
+            // What the query matched shows where the line is the description it matched.
+            let ranges = match matched {
+                Some(matched) if description == row.description(locale) => {
+                    matched.detail.as_slice()
+                }
+                _ => &[],
+            };
+            let pieces = [(description.as_str(), ranges, style(description_role))];
+            put_matched(
                 frame,
-                name_x,
-                second,
-                available,
-                &description,
-                style(description_role),
+                (name_x, second),
+                usize::from(available),
+                &pieces,
+                ELLIPSIS,
             );
             if display_width(&description) + RESTORE_GAP + restore_width <= usize::from(available)
                 && let Some(label) = restore.take()
@@ -1766,6 +1809,46 @@ fn put(frame: &mut Frame<'_>, x: u16, y: u16, width: u16, text: &str, style: Sty
     let width = usize::from(width.min(area.right() - x));
     let text = truncate_display(text, width, ELLIPSIS);
     frame.buffer_mut().set_stringn(x, y, &text, width, style);
+}
+
+/// Writes the pieces of a line from `at` in `width` cells, each with the characters the query
+/// matched bold and underlined, cut as `put` cuts a text; returns the cells written.
+fn put_matched(
+    frame: &mut Frame<'_>,
+    (x, y): (u16, u16),
+    width: usize,
+    pieces: &[Piece<'_>],
+    ellipsis: &str,
+) -> usize {
+    let area = frame.area();
+    if width == 0 || y >= area.bottom() || x >= area.right() {
+        return 0;
+    }
+    let width = width.min(usize::from(area.right() - x));
+    let (spans, used) = highlighted_pieces(pieces, width, ellipsis);
+    let cells = u16::try_from(width).unwrap_or(u16::MAX);
+    frame.buffer_mut().set_line(x, y, &Line::from(spans), cells);
+    used
+}
+
+/// The name of `row` in the other language, two cells after what precedes it, with what the query
+/// matched of it; none unless the query matched that name.
+fn alternate_name(
+    row: Row,
+    matched: Option<&SearchMatch>,
+    locale: Locale,
+) -> Option<(String, Vec<MatchRange>)> {
+    const LEAD: &str = "  ";
+    let ranges = matched?.alternate.as_ref()?;
+    let offset = LEAD.chars().count();
+    let shifted = ranges
+        .iter()
+        .map(|range| range.start + offset..range.end + offset)
+        .collect();
+    Some((
+        format!("{LEAD}{}", shown_name(row, locale.other())),
+        shifted,
+    ))
 }
 
 /// The standard ellipsis the presented page's glyph set draws.

@@ -108,6 +108,7 @@ impl PageState {
             self.category,
             Filter::of(
                 self.filter.text(),
+                self.locale,
                 &self.values,
                 self.unlisted,
                 &self.confirmed.published,
@@ -649,6 +650,24 @@ impl<'a> PageView<'a> {
     }
     pub(crate) fn query(self) -> &'a str {
         self.state.filter.text()
+    }
+    /// What the query matched of `row`, listed under `group`, in `locale`; none while no query
+    /// lists rows.
+    pub(crate) fn query_match(
+        self,
+        row: Row,
+        group: Group,
+        locale: crate::localization::Locale,
+    ) -> Option<crate::search_match::SearchMatch> {
+        let terms = crate::search_match::search_terms(self.query());
+        if self.state.page != Page::General || terms.is_empty() {
+            return None;
+        }
+        let category = Category::all()
+            .iter()
+            .copied()
+            .find(|category| category.groups().contains(&group))?;
+        catalog::query_match(row, category, group, &terms, locale)
     }
     pub(crate) const fn searching(self) -> bool {
         self.state.searching

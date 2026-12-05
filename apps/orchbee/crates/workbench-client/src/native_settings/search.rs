@@ -2,7 +2,7 @@
 //! window's order, each with what it is set to. A theme list is the one setting that names the
 //! theme in use. Search goes to a setting and changes nothing.
 
-use super::catalog::{Category, Filter, Group};
+use super::catalog::{Category, Filter, Group, found_by};
 use super::text::setting_value;
 use super::{Confirmed, Row};
 use crate::client_actions::{SearchEntry, SearchRow};
@@ -50,7 +50,13 @@ const fn named_after_agent(row: Row) -> bool {
 
 /// The settings `confirmed` shows now, as Search lists them in `locale`.
 pub(super) fn entries(confirmed: &Confirmed, unlisted: bool, locale: Locale) -> Vec<SearchEntry> {
-    let filter = Filter::of("", &confirmed.values, unlisted, &confirmed.published);
+    let filter = Filter::of(
+        "",
+        locale,
+        &confirmed.values,
+        unlisted,
+        &confirmed.published,
+    );
     let categories = Category::all();
     catalog()
         .enumerate()
@@ -63,26 +69,12 @@ pub(super) fn entries(confirmed: &Confirmed, unlisted: bool, locale: Locale) -> 
                 Some(heading) if named_after_agent(row) => heading,
                 _ => category.name(locale),
             };
-            // The window's own search finds a row by its description, group and category too, in
-            // either language; what shows as the detail matches as the detail.
-            let mut aliases: Vec<String> = Vec::new();
-            for each in [locale, locale.other()] {
-                for alias in [
-                    Some(row.description(each)),
-                    group.heading(each),
-                    Some(category.name(each)),
-                ]
+            // What finds a row in the window finds it here; what shows as the detail matches as
+            // the detail.
+            let aliases = found_by(row, category, group, detail)
                 .into_iter()
-                .flatten()
-                {
-                    if !alias.is_empty()
-                        && alias != detail
-                        && !aliases.iter().any(|kept| kept == alias)
-                    {
-                        aliases.push(alias.to_owned());
-                    }
-                }
-            }
+                .map(str::to_owned)
+                .collect();
             // The prompt is the person's own words, which Search never shows.
             let end = (row != Row::QuotaResumePrompt)
                 .then(|| {

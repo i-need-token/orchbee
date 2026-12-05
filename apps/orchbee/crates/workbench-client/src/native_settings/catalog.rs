@@ -2,6 +2,7 @@
 //! search, or a child page lists. Values only decide which dependent rows show.
 use super::{Choice, Page, Row};
 use crate::localization::{Locale, Words, words};
+use crate::search_match::{SearchItem, SearchMatch, match_search_item, search_terms};
 use orchbee_workbench_protocol::{
     AgentStartSelector, CompletionReminderMode, TerminalDisplayAppearance,
 };
@@ -349,6 +350,8 @@ pub(crate) enum Entry {
 #[derive(Clone, Copy)]
 pub(super) struct Filter<'a> {
     pub(super) query: &'a str,
+    /// The language the page shows, in which a query matches.
+    pub(super) locale: Locale,
     pub(super) custom_colors: bool,
     pub(super) completion_reminders: bool,
     /// The keys of rows the Server must publish to show that it does publish.
@@ -360,12 +363,14 @@ pub(super) struct Filter<'a> {
 impl Filter<'_> {
     pub(super) fn of<'a>(
         query: &'a str,
+        locale: Locale,
         values: &orchbee_workbench_protocol::UserSettingsValues,
         unlisted: bool,
         published: &'a [&'static str],
     ) -> Filter<'a> {
         Filter {
             query,
+            locale,
             custom_colors: values.terminal_display_theme == TerminalDisplayAppearance::Custom,
             completion_reminders: values.completion_reminder_mode != CompletionReminderMode::Never,
             published,
@@ -435,11 +440,7 @@ pub(super) fn entries(
         Page::Machine => return entries,
         Page::General => {}
     }
-    let terms: Vec<String> = filter
-        .query
-        .split_whitespace()
-        .map(str::to_lowercase)
-        .collect();
+    let terms = search_terms(filter.query);
     let categories: &[Category] = if terms.is_empty() {
         std::slice::from_ref(&category)
     } else {
@@ -454,7 +455,10 @@ pub(super) fn entries(
                 .rows()
                 .into_iter()
                 .filter(|row| filter.shows(*row))
-                .filter(|row| terms.is_empty() || matches(*row, *category, *group, &terms))
+                .filter(|row| {
+                    terms.is_empty()
+                        || query_match(*row, *category, *group, &terms, filter.locale).is_some()
+                })
                 .collect();
             if rows.is_empty() {
                 continue;
@@ -484,23 +488,60 @@ pub(super) fn entries(
     entries
 }
 
-/// Every term appears in the row's name, description, group or category, in either locale; a
-/// theme line also matches its theme's name.
-fn matches(row: Row, category: Category, group: Group, terms: &[String]) -> bool {
-    let document = [Locale::EnUs, Locale::ZhCn]
-        .map(|locale| {
-            let name = match row {
-                Row::ThemeOption(theme) => locale.settings_choice(Choice::ColorTheme(theme)),
-                _ => row.name(locale),
-            };
-            format!(
-                "{name} {} {} {}",
-                row.description(locale),
-                group.heading(locale).unwrap_or_default(),
-                category.name(locale),
-            )
-        })
-        .join(" ")
-        .to_lowercase();
-    terms.iter().all(|term| document.contains(term.as_str()))
+/// The name a row shows in `locale`: a theme line's theme, else the row's own.
+pub(crate) fn shown_name(row: Row, locale: Locale) -> &'static str {
+    match row {
+        Row::ThemeOption(theme) => locale.settings_choice(Choice::ColorTheme(theme)),
+        _ => row.name(locale),
+    }
+}
+
+/// The texts besides its name that find `row` of `group` in `category`, in both languages and
+/// each once: its description, its group's heading and its category's name. `shown` is the one
+/// its line shows, which matches as that line instead.
+pub(super) fn found_by(
+    row: Row,
+    category: Category,
+    group: Group,
+    shown: &str,
+) -> Vec<&'static str> {
+    let mut texts: Vec<&'static str> = Vec::new();
+    for locale in [Locale::EnUs, Locale::ZhCn] {
+        let each = [
+            Some(row.description(locale)),
+            group.heading(locale),
+            Some(category.name(locale)),
+        ];
+        for text in each.into_iter().flatten() {
+            if !text.is_empty() && text != shown && !texts.contains(&text) {
+                texts.push(text);
+            }
+        }
+    }
+    texts
+}
+
+/// How `row` of `group` in `category` matches a query's `terms` in `locale`, by the rule Search
+/// matches by: its name in either language, then the texts that find it, with its description in
+/// `locale` as the line under its name. None where a term finds nothing.
+pub(super) fn query_match(
+    row: Row,
+    category: Category,
+    group: Group,
+    terms: &[Vec<char>],
+    locale: Locale,
+) -> Option<SearchMatch> {
+    let name = shown_name(row, locale);
+    let alternate = shown_name(row, locale.other());
+    let description = row.description(locale);
+    let aliases = found_by(row, category, group, description);
+    match_search_item(
+        &SearchItem {
+            name,
+            alternate: (alternate != name).then_some(alternate),
+            aliases: &aliases,
+            detail: Some(description).filter(|text| !text.is_empty()),
+        },
+        terms,
+    )
 }

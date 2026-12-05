@@ -10,6 +10,7 @@ use super::super::controls::{
     NavigationState, OperationState, PointerPresentation, QueryField, RowContentBand, RowFocusCue,
     RowTracks, paint_row_interaction, render_frame_divider, render_query_field,
 };
+use super::super::matched_text::highlighted;
 use super::{
     Keys, Level, Measured, Placed, Row, RowState, effective_binding, exit_label, interaction_spec,
     interaction_state, pointer_presentation, trailing, trailing_width,
@@ -21,7 +22,6 @@ use crate::action_menu::{
 use crate::client_actions::SearchGlyph;
 use crate::client_view::Bindings;
 use crate::localization::{Locale, SearchFilter, SearchKind};
-use crate::search_match::MatchRange;
 use crate::terminal_text::{display_width, sanitize_terminal_text, truncate_display};
 use crate::tui_hit_map::{HitLayer, HitMapBuilder, InteractionTarget};
 use crate::tui_theme::{Role, Theme};
@@ -826,49 +826,4 @@ fn render_row(
     if live {
         hits.record_interaction(HitLayer::Overlay, row, painted, target, spec);
     }
-}
-
-/// A text in `style` within `width` cells with its matched characters bold and underlined, cut
-/// with the ellipsis where it does not fit; and the cells it takes.
-fn highlighted(
-    text: &str,
-    ranges: &[MatchRange],
-    width: usize,
-    style: Style,
-    ellipsis: &str,
-) -> (Vec<Span<'static>>, usize) {
-    let whole = display_width(text);
-    let cut = whole > width;
-    let limit = if cut {
-        width.saturating_sub(display_width(ellipsis))
-    } else {
-        width
-    };
-    let marked = style.add_modifier(Modifier::BOLD | Modifier::UNDERLINED);
-    let mut spans = Vec::new();
-    let mut run = String::new();
-    let mut run_marked = false;
-    let mut used = 0;
-    for (index, character) in text.chars().enumerate() {
-        let cells = display_width(character.encode_utf8(&mut [0; 4]));
-        if used + cells > limit {
-            break;
-        }
-        let on = ranges.iter().any(|range| range.contains(&index));
-        if on != run_marked && !run.is_empty() {
-            let style = if run_marked { marked } else { style };
-            spans.push(Span::styled(std::mem::take(&mut run), style));
-        }
-        run_marked = on;
-        run.push(character);
-        used += cells;
-    }
-    if !run.is_empty() {
-        spans.push(Span::styled(run, if run_marked { marked } else { style }));
-    }
-    if cut && width >= display_width(ellipsis) {
-        spans.push(Span::styled(ellipsis.to_owned(), style));
-        used += display_width(ellipsis);
-    }
-    (spans, used)
 }

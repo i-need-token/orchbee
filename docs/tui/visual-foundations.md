@@ -189,10 +189,11 @@ Hierarchy describes information priority, not interaction state.
 - The 4.5:1 floor does not apply to the label of a disabled control, because WCAG 1.4.3 exempts
   inactive components.
 - `BOLD` marks a heading, a current item whose owner documents bold identity, such as the active
-  Tab, the label of a focused filled button, or the label or glyph of a pressed enabled action; it
-  never marks pointer hover or a warning. `UNDERLINED` marks only `accent-link`, `terminal-native`
-  current context, current context where no current fill can show, Monochrome `accent-focus`, and the
-  label of a focused filled button in every color mode.
+  Tab, the label of a focused filled button, the label or glyph of a pressed enabled action, or the
+  characters a query matched in a result; it never marks pointer hover or a warning. `UNDERLINED`
+  marks only `accent-link`, `terminal-native` current context, current context where no current fill
+  can show, Monochrome `accent-focus`, the characters a query matched in a result, which keep their
+  text's role, and the label of a focused filled button in every color mode.
   `REVERSED` is available only to the theme resolver as a terminal-native or reduced-color fallback
   for an interactive band; component renderers never request it directly. `BLINK` is forbidden
   everywhere.

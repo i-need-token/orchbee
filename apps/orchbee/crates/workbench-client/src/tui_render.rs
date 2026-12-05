@@ -92,6 +92,7 @@ mod machine_move;
 mod machine_picker;
 mod machine_refusal;
 mod machine_waiting;
+mod matched_text;
 mod modal;
 pub(crate) use modal::{OverlayFrame, overlay_surface, titled_overlay};
 use modal::{overlay_block, overlay_heading, overlay_title};

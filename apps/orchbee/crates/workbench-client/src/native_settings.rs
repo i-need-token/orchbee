@@ -13,7 +13,7 @@ use about::About;
 mod appearance;
 pub(crate) use appearance::AppearancePreview;
 mod catalog;
-pub(crate) use catalog::{Category, Entry, Group};
+pub(crate) use catalog::{Category, Entry, Group, shown_name};
 mod changes;
 mod choices;
 pub(crate) use choices::{Choice, ChoicePicker};
