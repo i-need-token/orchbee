@@ -203,7 +203,7 @@ impl WorkbenchClientUi {
         orchbee_user_settings::notification_policy::NotificationDelivery,
         orchbee_workbench_protocol::Notification,
         Option<crate::machine_agents::Target>,
-        orchbee_local_runtime::NotificationEvent,
+        crate::agent_notifications::NotificationEvent,
     )> {
         use crate::agent_notifications::AgentNotificationKind;
         use orchbee_workbench_protocol::NotificationSound;

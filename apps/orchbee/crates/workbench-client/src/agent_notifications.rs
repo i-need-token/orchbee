@@ -125,17 +125,29 @@ pub(crate) struct AgentNotificationCommand {
     pub(crate) sound: bool,
 }
 
+/// One state of one Agent, as every Client of this computer names it when it claims the
+/// notification about that state: the terminal's own Presentation, the incarnation that hosts it,
+/// and the Server's sequence, which advances whenever the Agent's label or state changes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct NotificationEvent {
+    pub(crate) presentation: String,
+    pub(crate) generation: String,
+    pub(crate) host_epoch: String,
+    pub(crate) host_terminal_id: String,
+    pub(crate) sequence: u64,
+}
+
 impl AgentNotificationCommand {
-    /// The Agent state this command raises, as every Client of this computer names it;
-    /// `presentation` is the terminal's own Presentation, without a qualifier the identity carries.
-    pub(crate) fn event(&self, presentation: &str) -> orchbee_local_runtime::NotificationEvent {
-        orchbee_local_runtime::NotificationEvent::new(
-            presentation,
-            &self.identity.generation,
-            &self.identity.host_epoch,
-            &self.identity.host_terminal_id,
-            self.sequence,
-        )
+    /// The Agent state this command raises; `presentation` is the terminal's own Presentation,
+    /// without a qualifier the identity carries.
+    pub(crate) fn event(&self, presentation: &str) -> NotificationEvent {
+        NotificationEvent {
+            presentation: presentation.to_owned(),
+            generation: self.identity.generation.clone(),
+            host_epoch: self.identity.host_epoch.clone(),
+            host_terminal_id: self.identity.host_terminal_id.clone(),
+            sequence: self.sequence,
+        }
     }
 }
 
