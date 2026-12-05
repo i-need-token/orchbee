@@ -1,0 +1,12 @@
+/* A message as a conversation shows it: the preview's type, without space before or after it. */
+.root {
+	composes: typography from '../../MarkdownTypography.module.css';
+}
+
+.root > :first-child {
+	margin-block-start: 0;
+}
+
+.root > :last-child {
+	margin-block-end: 0;
+}

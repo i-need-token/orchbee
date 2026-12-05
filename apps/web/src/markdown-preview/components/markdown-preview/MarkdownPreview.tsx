@@ -18,6 +18,10 @@ import {
 } from 'react';
 
 import { createMarkdownEngine } from '../../createMarkdownEngine';
+import {
+	MarkdownElementPortsContext,
+	type MarkdownElementPorts,
+} from '../../markdown-element-ports';
 import { lineAt, markdownLines } from '../../markdown-lines';
 import type {
 	MarkdownPreviewHandle,
@@ -28,10 +32,7 @@ import type {
 } from '../../markdown-preview-ports';
 import { MarkdownContent } from './components/markdown-content/MarkdownContent';
 import { MarkdownFind } from './components/markdown-find/MarkdownFind';
-import {
-	MarkdownPreviewPortsContext,
-	type MarkdownPreviewElementPorts,
-} from './contexts/markdown-preview-ports-context';
+import { MarkdownPreviewPortsContext } from './contexts/markdown-preview-ports-context';
 import { useMarkdownDocument } from './hooks/useMarkdownDocument';
 import { useMarkdownFind } from './hooks/useMarkdownFind';
 import { useMarkdownPreviewMenu } from './hooks/useMarkdownPreviewMenu';
@@ -90,8 +91,9 @@ export function MarkdownPreview({
 	const find = useMarkdownFind({ complete, content, scroller });
 	const { show: showFind } = find;
 	const elementPorts = useMemo(
-		(): MarkdownPreviewElementPorts => ({
-			...ports,
+		(): MarkdownElementPorts => ({
+			highlight: ports.highlight,
+			openLink: ports.openLink,
 			scrollToFragment: (fragment) => scrollTo({ fragment, kind: 'fragment' }),
 		}),
 		[ports, scrollTo],
@@ -147,9 +149,11 @@ export function MarkdownPreview({
 					onDoubleClick={onDoubleClick}
 					onKeyDown={onKeyDown}
 				>
-					<MarkdownPreviewPortsContext value={elementPorts}>
-						<MarkdownContent ref={content} shown={shown} />
-					</MarkdownPreviewPortsContext>
+					<MarkdownElementPortsContext value={elementPorts}>
+						<MarkdownPreviewPortsContext value={ports}>
+							<MarkdownContent ref={content} shown={shown} />
+						</MarkdownPreviewPortsContext>
+					</MarkdownElementPortsContext>
 				</ContextMenuTrigger>
 				<ContextMenuContent className={styles['menu']} finalFocus={finalFocus}>
 					{menu.overImage ? (

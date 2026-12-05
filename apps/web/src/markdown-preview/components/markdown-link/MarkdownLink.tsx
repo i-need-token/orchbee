@@ -1,8 +1,17 @@
-import { createElement, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import {
+	createElement,
+	useContext,
+	type KeyboardEvent,
+	type MouseEvent,
+	type ReactNode,
+} from 'react';
 
-import { markdownLinkTarget } from '../../../../markdown-links';
-import { useMarkdownPreviewPorts } from '../../contexts/markdown-preview-ports-context';
-import type { MarkdownElementProperties } from '../../utils/markdownElementProperties';
+import {
+	MarkdownElementPortsContext,
+	requiredMarkdownElementPorts,
+} from '../../markdown-element-ports';
+import type { MarkdownElementProperties } from '../../markdownElementProperties';
+import { markdownLinkTarget } from '../../markdown-links';
 import styles from './MarkdownLink.module.css';
 
 interface MarkdownLinkProps {
@@ -13,11 +22,11 @@ interface MarkdownLinkProps {
 }
 
 /**
- * A link of the document. It carries no address for the page to follow, whatever it names: choosing
- * it scrolls to its place in the document, or asks the application to open it.
+ * A link of the document or message. It carries no address for the page to follow, whatever it
+ * names: choosing it scrolls to its place in the document, or asks the application to open it.
  */
 export function MarkdownLink({ children, href, properties }: MarkdownLinkProps): ReactNode {
-	const ports = useMarkdownPreviewPorts();
+	const ports = requiredMarkdownElementPorts(useContext(MarkdownElementPortsContext));
 	if (href === null) return createElement('a', properties, children);
 	const follow = (event: KeyboardEvent | MouseEvent): void => {
 		event.preventDefault();

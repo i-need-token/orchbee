@@ -1,11 +1,14 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { markdownPreviewMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Button, ProductIcon } from '@orchbee/ui/components';
-import { createElement, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createElement, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
-import type { CodeEditorCodeLines } from '../../../../../code-editor';
-import { useMarkdownPreviewPorts } from '../../contexts/markdown-preview-ports-context';
-import type { MarkdownElementProperties } from '../../utils/markdownElementProperties';
+import type { CodeEditorCodeLines } from '../../../code-editor';
+import {
+	MarkdownElementPortsContext,
+	requiredMarkdownElementPorts,
+} from '../../markdown-element-ports';
+import type { MarkdownElementProperties } from '../../markdownElementProperties';
 import styles from './MarkdownCodeBlock.module.css';
 
 interface MarkdownCodeBlockProps {
@@ -32,7 +35,7 @@ export function MarkdownCodeBlock({
 	properties,
 }: MarkdownCodeBlockProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { highlight } = useMarkdownPreviewPorts();
+	const { highlight } = requiredMarkdownElementPorts(useContext(MarkdownElementPortsContext));
 	const codeReference = useRef<HTMLElement>(null);
 	const [highlighted, setHighlighted] = useState<{
 		readonly code: string;

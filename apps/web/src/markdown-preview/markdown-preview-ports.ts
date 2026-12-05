@@ -32,6 +32,9 @@ export interface MarkdownPreviewPorts {
 	readonly openSource: (line: number) => void;
 }
 
+/** What a message asks of the application around it. */
+export type MarkdownMessagePorts = Pick<MarkdownPreviewPorts, 'highlight' | 'openLink'>;
+
 /** Where a preview is scrolled. */
 export interface MarkdownPreviewPosition {
 	/** The line of the source at its top, from 0, and how far that line is scrolled past. */

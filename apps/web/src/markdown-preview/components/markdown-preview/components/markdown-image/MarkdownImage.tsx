@@ -10,7 +10,7 @@ import {
 import type { MarkdownPreviewImage } from '../../../../markdown-preview-ports';
 import { markdownImageSource } from '../../../../markdownImageSource';
 import { useMarkdownPreviewPorts } from '../../contexts/markdown-preview-ports-context';
-import type { MarkdownElementProperties } from '../../utils/markdownElementProperties';
+import type { MarkdownElementProperties } from '../../../../markdownElementProperties';
 import styles from './MarkdownImage.module.css';
 
 interface MarkdownImageProps {

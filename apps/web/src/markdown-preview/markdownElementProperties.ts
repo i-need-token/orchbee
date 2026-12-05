@@ -1,4 +1,4 @@
-import { MARKDOWN_ATTRIBUTES, MARKDOWN_FLAGS } from '../../../markdown-markup';
+import { MARKDOWN_ATTRIBUTES, MARKDOWN_FLAGS } from './markdown-markup';
 
 /** React properties of an element of a document. */
 export type MarkdownElementProperties = Readonly<Record<string, boolean | string>>;

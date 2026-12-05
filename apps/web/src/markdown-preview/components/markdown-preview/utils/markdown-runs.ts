@@ -3,7 +3,7 @@ import { sanitizeMarkdown } from '../../../sanitizeMarkdown';
 import {
 	markdownElementProperties,
 	type MarkdownElementProperties,
-} from './markdownElementProperties';
+} from '../../../markdownElementProperties';
 
 /** An element too large to show at once, which shows by runs of its children. */
 interface MarkdownContainer {
