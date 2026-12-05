@@ -54,7 +54,7 @@ impl WorkbenchClientUi {
         self.completion_acknowledgements.set_origin(origin.clone());
         self.machine_release.set_origin(origin.clone());
         self.start_jobs.set_origin(origin.clone());
-        self.terminal_runtime.set_origin(origin.clone());
+        self.terminal_runtime.set_origin(lanes.clone());
         self.agent_catalog.set_origin(lanes);
     }
 

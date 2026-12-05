@@ -6,10 +6,8 @@
 //! While no stream answers, the state is serving and no machine or stop is named, so each terminal
 //! keeps its own recovery as it would without the read; an ended or refused stream opens again
 //! after a delay.
-use crate::local_client::{
-    LocalClientOrigin, LocalOperationClock,
-    multiplex::{StreamEvent, Subscription as Stream},
-};
+use crate::local_client::LocalOperationClock;
+use crate::workbench_port::{RecordStream, StreamEvent, WorkbenchPort};
 use orchbee_connection_handshake::TERMINAL_RUNTIME;
 use orchbee_workbench_protocol::{
     ProtocolVersion, SessionId, StreamMode, TerminalRuntimeMachine, TerminalRuntimeOutcome,
@@ -18,6 +16,7 @@ use orchbee_workbench_protocol::{
 };
 use std::{
     io::Cursor,
+    rc::Rc,
     time::{Duration, Instant},
 };
 
@@ -28,12 +27,12 @@ const REOPEN_DELAY: Duration = Duration::from_secs(2);
 /// The open stream, the request it answers, and the revision it last adopted.
 struct Open {
     request: TerminalRuntimeRequest,
-    stream: Stream,
+    stream: Box<dyn RecordStream>,
     revision: Option<WorkbenchRevision>,
 }
 
 pub(super) struct Lane {
-    origin: Option<LocalClientOrigin>,
+    origin: Option<Rc<dyn WorkbenchPort>>,
     /// The Session the stream follows, once one is known.
     session: Option<SessionId>,
     open: Option<Open>,
@@ -73,7 +72,7 @@ impl Default for Lane {
 
 impl Lane {
     /// Follows the state on `origin` from the next poll; nothing the old origin sent stays.
-    pub(super) fn set_origin(&mut self, origin: LocalClientOrigin) {
+    pub(super) fn set_origin(&mut self, origin: Rc<dyn WorkbenchPort>) {
         self.close();
         self.origin = Some(origin);
     }
@@ -101,7 +100,7 @@ impl Lane {
             self.open = origin
                 .session_capabilities()
                 .is_some_and(|capabilities| capabilities.contains(TERMINAL_RUNTIME))
-                .then(|| open(origin, session))
+                .then(|| open(origin.as_ref(), session))
                 .flatten();
             self.reopen_at = self.open.is_none().then(|| now + REOPEN_DELAY);
         }
@@ -219,7 +218,7 @@ impl Drop for Lane {
     }
 }
 
-fn open(origin: &LocalClientOrigin, session: &SessionId) -> Option<Open> {
+fn open(origin: &dyn WorkbenchPort, session: &SessionId) -> Option<Open> {
     let request = TerminalRuntimeRequest {
         protocol_version: ProtocolVersion,
         request_id: crate::machine_observation::request_id().ok()?,

@@ -12,6 +12,7 @@ use crate::local_client::{
     subscription::{ChangeSubscription, Request},
 };
 use crate::workbench_port::{ChangeWatch, PendingReply, RecordStream, StreamEvent, WorkbenchPort};
+use orchbee_connection_handshake::CapabilitySet;
 use orchbee_workbench_protocol::{StreamMode, WorkbenchRequest, WorkbenchResponse};
 use std::{io, time::Instant};
 
@@ -24,6 +25,10 @@ impl NativeLaneOrigin {
 }
 
 impl WorkbenchPort for NativeLaneOrigin {
+    fn session_capabilities(&self) -> Option<CapabilitySet> {
+        self.0.session_capabilities()
+    }
+
     fn request(
         &self,
         request: &WorkbenchRequest,

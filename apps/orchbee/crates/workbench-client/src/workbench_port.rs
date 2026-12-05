@@ -5,11 +5,15 @@
 // module-layer: workflow
 
 use crate::local_client::LocalOperationClock;
+use orchbee_connection_handshake::CapabilitySet;
 use orchbee_workbench_protocol::{StreamMode, WorkbenchRequest, WorkbenchResponse};
 use std::{io, time::Instant};
 
 /// The Session's Server, as the Client's features reach it.
 pub(crate) trait WorkbenchPort {
+    /// The capabilities the Session's handshake answer listed on the current connection; a
+    /// reconnect replaces them. `None` while no connection has answered.
+    fn session_capabilities(&self) -> Option<CapabilitySet>;
     /// Sends `request` once and awaits its one reply until `deadline`, which `clock` measures.
     fn request(
         &self,
