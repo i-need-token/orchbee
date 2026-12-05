@@ -6,11 +6,10 @@
 
 use super::{Choice, Picker};
 use crate::client_view::{KeyCode, KeyEvent, Modifiers};
-use crate::machine_discovery::Discovery;
 use crate::machines::ProfileId;
-use crate::remembered_answers::Forgotten;
-use crate::remembered_answers::Remembering;
 use crate::terminal_events::keys::Binding;
+
+mod exchange;
 
 /// The key that forgets the selected remote Machine's saved password; the handler and the painted
 /// action both read it.
@@ -42,33 +41,5 @@ impl Picker {
         };
         self.forget_request = Some(target);
         true
-    }
-
-    /// Asks discovery to forget the requested Machine's saved password and reports how the last
-    /// forget ended. True when the picker changed.
-    pub fn exchange_forget(&mut self, discovery: &mut Discovery) -> bool {
-        let mut changed = false;
-        // The store is asked whether it can be used only once a remote row is selected, off the
-        // interface thread; the action appears once it answered.
-        if self.open && !self.forgettable {
-            let selected = self.visible_rows().get(self.selected);
-            if selected.is_some_and(|row| matches!(row.choice, Choice::Remote(_))) {
-                self.forgettable = discovery
-                    .remembering()
-                    .is_some_and(|remembering| remembering != Remembering::Unavailable);
-                changed |= self.forgettable;
-            }
-        }
-        if let Some(machine) = self.forget_request.take()
-            && !discovery.forget_password(&machine)
-        {
-            self.forget_notice = Some(Forgotten::Failed);
-            changed = true;
-        }
-        if let Some(outcome) = discovery.forgotten() {
-            self.forget_notice = Some(outcome);
-            changed = true;
-        }
-        changed
     }
 }

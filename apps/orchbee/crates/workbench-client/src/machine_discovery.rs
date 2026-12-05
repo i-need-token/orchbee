@@ -621,3 +621,66 @@ impl DiscoveryTestAccess for Discovery {
         self.hub.states.insert(machine.as_str().to_owned(), state);
     }
 }
+
+impl crate::machine_port::MachineLayer for Discovery {
+    fn explanations(&self, now: Instant) -> Vec<(ProfileId, Explanation)> {
+        Self::explanations(self, now)
+    }
+    fn add(&mut self, proposal: Proposal, install: bool) {
+        Self::add(self, proposal, install);
+    }
+    fn adding(&self) -> Option<Adding> {
+        Self::adding(self)
+    }
+    fn proposal(&self) -> Option<&Proposal> {
+        Self::proposal(self)
+    }
+    fn discard_add(&mut self) {
+        Self::discard_add(self);
+    }
+    fn add_saved(&mut self, revision: u64) {
+        Self::add_saved(self, revision);
+    }
+    fn disconnect(&mut self, machine: &ProfileId) {
+        Self::disconnect(self, machine);
+    }
+    fn forget_removed(&self, machine: &ProfileId) {
+        Self::forget_removed(self, machine);
+    }
+    fn remembering(&mut self) -> Option<crate::remembered_answers::Remembering> {
+        Self::remembering(self)
+    }
+    fn forget_password(&mut self, machine: &ProfileId) -> bool {
+        Self::forget_password(self, machine)
+    }
+    fn forgotten(&mut self) -> Option<Forgotten> {
+        Self::forgotten(self)
+    }
+    fn login_remember(&mut self, token: Token, ticked: bool) {
+        Self::login_remember(self, token, ticked);
+    }
+    fn login_act(&mut self, token: Token, act: Act) {
+        Self::login_act(self, token, act);
+    }
+    fn login_presented(&self) -> Option<Presented> {
+        Self::login_presented(self)
+    }
+    fn login_offer_act(&mut self, login: Id, accept: bool) {
+        Self::login_offer_act(self, login, accept);
+    }
+    fn login_offered(&self) -> Option<Offered> {
+        Self::login_offered(self)
+    }
+    fn here(&self) -> Here {
+        here()
+    }
+    /// The bounded read of aliases only, which wakes this discovery's interface as it ends. A unit
+    /// test never reads the person's configuration; no application test opens the form.
+    fn read_hosts(&self, now: Instant) -> crate::machine_host_read::HostRead {
+        #[cfg(not(test))]
+        let home = crate::machine_ssh_config::ssh_home();
+        #[cfg(test)]
+        let home = None;
+        crate::machine_ssh_config::read_hosts(home, now, self.wakeup().cloned())
+    }
+}

@@ -148,7 +148,7 @@ pub(crate) struct AddForm {
     /// The suggestions were read, once, for this form, or their read failed or ran out.
     pub(crate) suggestions_read: bool,
     /// The read of the suggestions in progress, off the input thread.
-    pub(crate) reading: Option<crate::machine_ssh_config::HostRead>,
+    pub(crate) reading: Option<crate::machine_host_read::HostRead>,
     pub(crate) check: Option<Check>,
     pub(crate) problem: Option<Problem>,
     /// The id the add in progress is checked under and the name it will be saved with, so its

@@ -9,8 +9,8 @@ use crate::{
     machine_add::{Adding, Proposal, Stage},
     machine_color::MachineColor,
     machine_discovery::Discovery,
+    machine_host_read::HostRead,
     machine_picker::ManageProblem,
-    machine_ssh_config::HostRead,
     machine_status::{self, Explanation},
     machine_store::{Store, new_profile_id},
     machines::{Catalog, Draft, ProfileId, added_label, valid_target},
@@ -71,7 +71,11 @@ impl Add {
         let home = None;
         Self {
             hosts: Arc::from([]),
-            reading: Some(HostRead::start(home, now, wakeup.cloned())),
+            reading: Some(crate::machine_ssh_config::read_hosts(
+                home,
+                now,
+                wakeup.cloned(),
+            )),
             check: None,
             problem: None,
             label: String::new(),

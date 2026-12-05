@@ -6,10 +6,10 @@
 
 use super::{Choice, Picker};
 use crate::client_view::{KeyCode, KeyEvent, KeyKind, Modifiers};
-use crate::machine_discovery::Discovery;
 use crate::machine_login::{Act, Presented, Token, YES};
 use orchbee_machine_protocol::{hub::QuestionKind, wipe};
 
+mod exchange;
 mod remember;
 #[cfg(test)]
 mod tests;
@@ -279,37 +279,5 @@ impl Picker {
             // selection, since a picker without its selection draws nothing yet holds the keys.
             self.close_picker();
         }
-    }
-
-    /// Carries the person's act to discovery and shows what discovery presents now. True when the
-    /// overlay changed.
-    pub fn exchange_login(&mut self, discovery: &mut Discovery) -> bool {
-        if let Some(login) = self.login.as_mut()
-            && let Some((token, act)) = login.act.take()
-        {
-            // The episode learns the box before the answer leaves.
-            if let Some(ticked) = login.ticked() {
-                discovery.login_remember(token, ticked);
-            }
-            discovery.login_act(token, act);
-        }
-        let presented = discovery.login_presented();
-        let before = self.login.clone();
-        self.login = match (self.login.take(), presented) {
-            // The same question, or the overlay of its login that ended, keeps the overlay: an
-            // overlay with a field closes only by the person's act.
-            (Some(mut login), Some(presented)) if login.presented.token == presented.token => {
-                if login.presented.notice != presented.notice
-                    || login.presented.sending != presented.sending
-                    || login.presented.outcome != presented.outcome
-                {
-                    login.type_yes = false;
-                }
-                login.presented = presented;
-                Some(login)
-            }
-            (_, presented) => presented.map(LoginOverlay::new),
-        };
-        before != self.login
     }
 }

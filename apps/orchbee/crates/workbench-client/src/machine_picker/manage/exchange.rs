@@ -7,12 +7,9 @@
 
 use super::{Check, Notice, Page, Problem, Work};
 use crate::machine_add::{Adding, Proposal, Stage};
-use crate::machine_discovery::Discovery;
 use crate::machine_picker::Picker;
-use crate::machine_ssh_config::HostRead;
-use crate::machine_store::{Store, new_profile_id};
+use crate::machine_port::{MachineLayer, MachineStore};
 use crate::machines::{Catalog, Draft, Edit, ProfileId};
-use crate::ui_wakeup::UiWakeup;
 use std::time::Instant;
 
 /// What one exchange changed.
@@ -33,13 +30,13 @@ impl Picker {
     /// Carries the person's requests to `discovery` and `store`, and shows how they went.
     pub fn exchange_manage(
         &mut self,
-        discovery: &mut Discovery,
-        store: Option<&Store>,
+        discovery: &mut dyn MachineLayer,
+        store: Option<&dyn MachineStore>,
         now: Instant,
     ) -> Managed {
         let mut managed = Managed::default();
         let explanations = discovery.explanations(now);
-        self.manage.here = crate::machine_discovery::here();
+        self.manage.here = discovery.here();
         if explanations != self.manage.explanations {
             self.manage.explanations = explanations;
             managed.redraw = true;
@@ -50,7 +47,7 @@ impl Picker {
         {
             let read = form
                 .reading
-                .get_or_insert_with(|| read_suggestions(now, discovery.wakeup()));
+                .get_or_insert_with(|| discovery.read_hosts(now));
             if let Some(hosts) = read.poll(now) {
                 form.suggestions = hosts;
                 form.suggestions_read = true;
@@ -106,7 +103,7 @@ impl Picker {
         managed
     }
 
-    fn commit(&mut self, store: Option<&Store>, edit: &Edit) -> Option<Catalog> {
+    fn commit(&mut self, store: Option<&dyn MachineStore>, edit: &Edit) -> Option<Catalog> {
         match store.map(|store| store.commit(edit)) {
             Some(Ok((catalog, _))) => Some(catalog),
             _ => {
@@ -119,8 +116,8 @@ impl Picker {
     /// Removes `machine`'s record and forgets its remembered answers with it.
     fn remove(
         &mut self,
-        discovery: &Discovery,
-        store: Option<&Store>,
+        discovery: &dyn MachineLayer,
+        store: Option<&dyn MachineStore>,
         machine: &ProfileId,
     ) -> Option<Catalog> {
         let catalog = self.commit(store, &Edit::Remove(machine.clone()))?;
@@ -130,8 +127,8 @@ impl Picker {
 
     fn start_add(
         &mut self,
-        discovery: &mut Discovery,
-        store: Option<&Store>,
+        discovery: &mut dyn MachineLayer,
+        store: Option<&dyn MachineStore>,
         label: &str,
         target: &str,
         color: crate::machine_color::MachineColor,
@@ -140,11 +137,10 @@ impl Picker {
         let proposal = Draft::parse(label, target, super::SESSION)
             .ok_or(None)
             .and_then(|draft| {
-                let catalog = store
-                    .ok_or(Some(Problem::Save))?
-                    .read()
-                    .map_err(|_| Some(Problem::Save))?;
-                new_profile_id()
+                let store = store.ok_or(Some(Problem::Save))?;
+                let catalog = store.read().map_err(|_| Some(Problem::Save))?;
+                store
+                    .new_id()
                     .and_then(|id| Proposal::new(id, draft, &catalog))
                     .map_err(|_| Some(Problem::Save))
             })
@@ -173,7 +169,11 @@ impl Picker {
 
     /// Follows the add the form started; once every check passed, saves its record and returns
     /// the catalog, with the new Machine selected in the list.
-    fn follow_add(&mut self, discovery: &mut Discovery, store: Option<&Store>) -> Option<Catalog> {
+    fn follow_add(
+        &mut self,
+        discovery: &mut dyn MachineLayer,
+        store: Option<&dyn MachineStore>,
+    ) -> Option<Catalog> {
         let Page::Add(form) = &mut self.manage.page else {
             return None;
         };
@@ -242,17 +242,6 @@ fn failed(stage: Option<Stage>, explanation: crate::machine_status::Explanation)
         explanation,
         retry,
     }
-}
-
-/// Starts reading the SSH config hosts the address can be chosen from, once as the form opens and
-/// off this thread: the bounded read of aliases only, which wakes `wakeup` as it ends. A unit test
-/// never reads the person's configuration; no application test opens the form.
-fn read_suggestions(now: Instant, wakeup: Option<&UiWakeup>) -> HostRead {
-    #[cfg(not(test))]
-    let home = crate::machine_ssh_config::ssh_home();
-    #[cfg(test)]
-    let home = None;
-    HostRead::start(home, now, wakeup.cloned())
 }
 
 impl super::AddForm {

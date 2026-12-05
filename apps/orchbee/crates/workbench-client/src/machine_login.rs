@@ -88,7 +88,7 @@ pub(crate) enum Delivery {
 
 /// The person's act on an open question, or on the overlay of a login that ended.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Act {
+pub enum Act {
     /// Send what the field holds.
     Submit,
     /// Trust a new host: Orchbee answers `yes` itself.
@@ -150,7 +150,7 @@ pub(crate) enum AskNotice {
 /// without the person. No member holds an answer: the field is a handle on the fixed buffer, which
 /// every copy shares.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct Presented {
+pub struct Presented {
     pub(crate) token: Token,
     pub(crate) machine: String,
     pub(crate) target: String,

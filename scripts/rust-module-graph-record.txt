@@ -249,9 +249,6 @@ upward apps/orchbee/crates/workbench-client lib client_actions -> machine_picker
 upward apps/orchbee/crates/workbench-client lib client_view -> tui_hit_map in client_view::tab_list 4
 upward apps/orchbee/crates/workbench-client lib localization -> client_view in localization::startup 1
 upward apps/orchbee/crates/workbench-client lib localization -> machine_picker in localization::machine_manage 20
-upward apps/orchbee/crates/workbench-client lib machine_picker -> machine_discovery in machine_picker::forget 1
-upward apps/orchbee/crates/workbench-client lib machine_picker -> machine_discovery in machine_picker::login 1
-upward apps/orchbee/crates/workbench-client lib machine_picker -> machine_discovery in machine_picker::waiting 1
 upward apps/orchbee/crates/workbench-client lib machine_picker -> workbench_client::input in machine_picker::waiting 1
 upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render 10
 upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::agent_sidebar 1

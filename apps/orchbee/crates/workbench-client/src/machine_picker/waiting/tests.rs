@@ -6,6 +6,7 @@
 use super::*;
 use crate::client_view::{ClientActionDisposition, ClientView};
 use crate::localization::Locale;
+use crate::machine_discovery::Discovery;
 use crate::machine_login::{Notice, Withdrawn};
 use crate::terminal_input::{
     CopyAction, InputDispatcher, MenuAction, PaneAdmission, PaneInput, SurfaceAction, SurfaceInput,

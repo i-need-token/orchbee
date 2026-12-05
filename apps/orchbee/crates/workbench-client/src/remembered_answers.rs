@@ -53,7 +53,7 @@ pub enum Remembering {
 
 /// How a forget ended, as the picker reports it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Forgotten {
+pub enum Forgotten {
     Removed,
     NothingSaved,
     Failed,

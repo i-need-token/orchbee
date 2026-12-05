@@ -371,9 +371,11 @@ impl Manager {
             .manage_wants_store()
             .then(|| Store::configured().ok())
             .flatten();
-        let managed = view
-            .machines
-            .exchange_manage(&mut self.discovery, store.as_ref(), now);
+        let managed = view.machines.exchange_manage(
+            &mut self.discovery,
+            store.as_ref().map(|store| store as _),
+            now,
+        );
         change.redraw |= managed.redraw;
         if let Some(catalog) = managed.catalog {
             change.redraw |= self.refresh_catalog(Ok(catalog), view);

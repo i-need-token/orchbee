@@ -258,5 +258,20 @@ impl Store {
     }
 }
 
+impl crate::machine_port::MachineStore for Store {
+    fn read(&self) -> Result<Catalog, Error> {
+        Self::read(self)
+    }
+    fn commit(&self, edit: &Edit) -> Result<(Catalog, bool), Error> {
+        Self::commit(self, edit)
+    }
+    fn save(&self, proposal: &Proposal) -> Result<(Catalog, bool), Error> {
+        Self::save(self, proposal)
+    }
+    fn new_id(&self) -> Result<ProfileId, Error> {
+        new_profile_id()
+    }
+}
+
 #[cfg(all(test, windows))]
 mod tests;

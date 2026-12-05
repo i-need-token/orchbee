@@ -19,7 +19,7 @@ pub(crate) enum Withdrawn {
 
 /// What a notice shows of one offered login.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct Offered {
+pub struct Offered {
     pub(crate) login: Id,
     pub(crate) machine: String,
     /// The Machine's `ssh` target.

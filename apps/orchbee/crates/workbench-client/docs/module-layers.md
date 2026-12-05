@@ -139,8 +139,8 @@ tests.
 ## Host ports
 
 The UI reaches the Session's Server and the host's clipboard, diagnostic log, graphics surface,
-and installed shells only through ports that `composition` supplies, so another host can supply its
-own or none:
+installed shells, and machine layer only through ports that `composition` supplies, so another host
+can supply its own or none:
 
 - `workbench_client::connection::ClientConnection` is the command mailbox's worker side. The
   composition starts it beside the UI, which reaches it only through the mailbox, and joins it for
@@ -169,7 +169,12 @@ own or none:
   changes while the process runs.
 - `machine_status::Here` is what a Machine's words read from this computer: whether this build is
   a release, and its local clock. The native machine layer samples it and hands it to the picker
-  with the explanations and to Settings › Machines with its facts; without it, no time shows.
+  through its machine port and to Settings › Machines with its facts; without it, no time shows.
+- `machine_port::MachineLayer` is what the machine picker's exchanges ask of the machine layer:
+  discovery's add, links, logins and remembered answers, `Here`, and the SSH config hosts an add
+  form suggests, whose read the form holds as `machine_host_read::HostRead`.
+  `machine_port::MachineStore` is the saved-machine store that the shell hands an exchange that may
+  write it. The native discovery and store implement both.
 
 `workbench_client::native_lane_origin` implements every factory over the Client Connection, and the
 native lanes, runs, and writers it starts stay in their own modules, so the code that holds a port

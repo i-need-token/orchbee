@@ -6,10 +6,10 @@
 //! not answer. It never decides how `ssh` connects, since OpenSSH reads its own configuration for
 //! that. `apps/orchbee/docs/machines.md#ssh-host-suggestions` owns the rules.
 
+use crate::machine_host_read::{HostRead, Hosts};
 use crate::machines::valid_target;
 use crate::ui_wakeup::UiWakeup;
 use std::{
-    fmt,
     fs::{self, File},
     io::Read,
     path::{Path, PathBuf},
@@ -34,80 +34,40 @@ const DIRECTORY_ENTRIES: usize = 4096;
 /// suggestions appearing while the person types.
 const READ_BOUND: Duration = Duration::from_secs(5);
 
-/// The hosts one read finds, set once as it ends.
-type Hosts = Arc<OnceLock<Arc<[String]>>>;
-
 /// The one read in flight in this process, which a form opened while it runs joins instead of
 /// starting another beside a path that does not answer.
 static RUNNING: Mutex<Option<Hosts>> = Mutex::new(None);
 
-/// The suggestions one form reads, on a thread of its own: it never holds the input thread, and a
-/// read that fails, cannot start or outlasts its bound offers none, silently.
-#[derive(Clone)]
-pub(crate) struct HostRead {
-    hosts: Hosts,
-    deadline: Instant,
-}
-
-impl HostRead {
-    /// Starts reading below `home`, or joins the read still running for an earlier form; `wakeup`
-    /// is woken when a read this call starts ends. Without a home there is nothing to read.
-    pub(crate) fn start(home: Option<PathBuf>, now: Instant, wakeup: Option<UiWakeup>) -> Self {
-        let deadline = now + READ_BOUND;
-        let Some(home) = home else {
-            return Self {
-                hosts: Arc::new(OnceLock::from(Arc::from([]))),
-                deadline,
-            };
-        };
-        let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(hosts) = running.as_ref().filter(|hosts| hosts.get().is_none()) {
-            return Self {
-                hosts: hosts.clone(),
-                deadline,
-            };
-        }
-        let hosts = Arc::new(OnceLock::new());
-        let filled = hosts.clone();
-        let started = thread::Builder::new()
-            .name("orchbee-ssh-config".into())
-            .spawn(move || {
-                let _set = filled.set(host_suggestions(&home).into());
-                if let Some(wakeup) = wakeup {
-                    wakeup.signal();
-                }
-            });
-        if started.is_err() {
-            let _set = hosts.set(Arc::from([]));
-        }
-        *running = Some(hosts.clone());
-        Self { hosts, deadline }
+/// Starts reading below `home`, or joins the read still running for an earlier form; `wakeup` is
+/// woken when a read this call starts ends. Without a home there is nothing to read.
+pub(crate) fn read_hosts(
+    home: Option<PathBuf>,
+    now: Instant,
+    wakeup: Option<UiWakeup>,
+) -> HostRead {
+    let deadline = now + READ_BOUND;
+    let Some(home) = home else {
+        return HostRead::new(Arc::new(OnceLock::from(Arc::from([]))), deadline);
+    };
+    let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(hosts) = running.as_ref().filter(|hosts| hosts.get().is_none()) {
+        return HostRead::new(hosts.clone(), deadline);
     }
-
-    /// The suggestions once the read ended, or none once its bound passed; `None` while it runs.
-    pub(crate) fn poll(&self, now: Instant) -> Option<Arc<[String]>> {
-        if now >= self.deadline {
-            return Some(Arc::from([]));
-        }
-        self.hosts.get().cloned()
+    let hosts = Arc::new(OnceLock::new());
+    let filled = hosts.clone();
+    let started = thread::Builder::new()
+        .name("orchbee-ssh-config".into())
+        .spawn(move || {
+            let _set = filled.set(host_suggestions(&home).into());
+            if let Some(wakeup) = wakeup {
+                wakeup.signal();
+            }
+        });
+    if started.is_err() {
+        let _set = hosts.set(Arc::from([]));
     }
-}
-
-impl PartialEq for HostRead {
-    fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.hosts, &other.hosts) && self.deadline == other.deadline
-    }
-}
-
-impl Eq for HostRead {}
-
-impl fmt::Debug for HostRead {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("HostRead")
-            .field("ended", &self.hosts.get().is_some())
-            .finish_non_exhaustive()
-    }
+    *running = Some(hosts.clone());
+    HostRead::new(hosts, deadline)
 }
 
 /// The plain Host aliases of `<home>/.ssh/config` and the files it includes, in first-seen order,
