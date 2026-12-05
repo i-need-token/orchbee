@@ -30,19 +30,31 @@ pub(crate) enum Finish {
         finalization: SourceFinalization,
     },
 }
-pub(crate) struct ArmedSignals(ControlInterrupt);
+pub(crate) struct ArmedSignals {
+    interrupt: ControlInterrupt,
+    /// In-process tests arm one at a time; see [`serial`]. Declared after the interrupt, so the
+    /// interrupt is released before the next test's turn begins.
+    #[cfg(test)]
+    _serial: serial::Serial,
+}
 impl ArmedSignals {
     pub(in crate::cli) fn requested(&self) -> bool {
-        self.0.requested()
+        self.interrupt.requested()
     }
     pub(crate) fn arm() -> io::Result<Self> {
-        ControlInterrupt::arm().map(Self)
+        #[cfg(test)]
+        let serial = serial::hold();
+        ControlInterrupt::arm().map(|interrupt| Self {
+            interrupt,
+            #[cfg(test)]
+            _serial: serial,
+        })
     }
     pub(crate) fn arm_interrupts() -> io::Result<Self> {
         Self::arm()
     }
     pub(crate) fn finish(self) -> io::Result<Finish> {
-        if self.0.finish_clear() {
+        if self.interrupt.finish_clear() {
             Ok(Finish::Clear)
         } else {
             Ok(Finish::Cancelled {
@@ -52,15 +64,15 @@ impl ArmedSignals {
         }
     }
     pub(crate) fn into_finalization(self) -> SourceFinalization {
-        SourceFinalization::new(self.0)
+        SourceFinalization::new(self.interrupt)
     }
 }
 impl SignalWatch for ArmedSignals {
     fn poll_fd(&self) -> Option<orchbee_local_ipc::LocalIo<'_>> {
-        Some(self.0.wake())
+        Some(self.interrupt.wake())
     }
     fn take(&mut self) -> io::Result<Option<i32>> {
-        Ok(self.0.requested().then_some(2))
+        Ok(self.interrupt.requested().then_some(2))
     }
 }
 
@@ -209,5 +221,41 @@ impl super::ArmedSignals {
 
     pub(in crate::cli) fn requested(&self) -> bool {
         self.0.requested()
+    }
+}
+
+/// The console interrupt has one owner per process, so in-process tests that arm it at once would
+/// find it owned. In a test build every arm holds this lock until its owner ends, and the next arm
+/// waits its turn; a thread that already holds it passes through, so a nested arm still fails.
+#[cfg(test)]
+mod serial {
+    use std::{
+        cell::Cell,
+        sync::{Mutex, MutexGuard, PoisonError},
+    };
+
+    static OWNER: Mutex<()> = Mutex::new(());
+
+    thread_local! {
+        static HELD: Cell<bool> = const { Cell::new(false) };
+    }
+
+    pub(super) struct Serial(Option<MutexGuard<'static, ()>>);
+
+    pub(super) fn hold() -> Serial {
+        if HELD.get() {
+            return Serial(None);
+        }
+        let guard = OWNER.lock().unwrap_or_else(PoisonError::into_inner);
+        HELD.set(true);
+        Serial(Some(guard))
+    }
+
+    impl Drop for Serial {
+        fn drop(&mut self) {
+            if self.0.take().is_some() {
+                HELD.set(false);
+            }
+        }
     }
 }

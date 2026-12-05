@@ -197,26 +197,19 @@ impl Drop for Fixture {
     }
 }
 
-/// A context with a minute's deadline. The console interrupt has one owner per process, so this
-/// waits while another test holds it.
+/// A context with a minute's deadline. The console interrupt has one owner per process, and a test
+/// build's arm waits its turn while another test holds it.
 pub(super) fn context() -> Context {
-    let give_up = Instant::now() + Duration::from_secs(30);
-    loop {
-        match ArmedSignals::arm_interrupts_latched() {
-            Ok(signals) => {
-                return Context {
-                    signals: Some(signals),
-                    cancel: None,
-                    deadline: Instant::now() + Duration::from_secs(60),
-                    curl_checked: false,
-                    progress: Progress::default(),
-                    completion_diagnostic: None,
-                    storage_cause: None,
-                };
-            }
-            Err(_) if Instant::now() < give_up => std::thread::sleep(Duration::from_millis(20)),
-            Err(error) => panic!("console interrupt: {error}"),
-        }
+    let signals = ArmedSignals::arm_interrupts_latched()
+        .unwrap_or_else(|error| panic!("console interrupt: {error}"));
+    Context {
+        signals: Some(signals),
+        cancel: None,
+        deadline: Instant::now() + Duration::from_secs(60),
+        curl_checked: false,
+        progress: Progress::default(),
+        completion_diagnostic: None,
+        storage_cause: None,
     }
 }
 
