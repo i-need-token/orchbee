@@ -1185,8 +1185,11 @@ fn render_row(
                 {
                     arguments.extend(extra);
                 }
-                orchbee_local_runtime::posix_command_line(agent.executable(), &arguments)
-                    .unwrap_or_default()
+                orchbee_user_settings::posix_command_line::posix_command_line(
+                    agent.executable(),
+                    &arguments,
+                )
+                .unwrap_or_default()
             } else if let Row::AgentYolo(provider) = row
                 && crate::native_settings::agent_yolo_overridden(page.values(), provider)
             {

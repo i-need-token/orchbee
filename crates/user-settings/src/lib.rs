@@ -3,9 +3,10 @@
 //! terminal color settings with their profiles, the diagnostics of their admission, the shells a
 //! new launch profile can start, the user path grammars that path settings and operands follow, the
 //! Session name grammar that a Session's folder and a saved machine's Session follow, the name of
-//! a remote node, and the local date and minute a computer's time zone gives an instant. It also
-//! builds for `wasm32-unknown-unknown`, so it performs no I/O and reads no clock or environment;
-//! the local runtime reads and edits the files and converts the instants.
+//! a remote node, the local date and minute a computer's time zone gives an instant, and the
+//! literal POSIX command line that Settings shows an Agent's command in. It also builds for
+//! `wasm32-unknown-unknown`, so it performs no I/O and reads no clock or environment; the local
+//! runtime reads and edits the files and converts the instants.
 
 pub mod diagnostics;
 pub mod installed_shells;
@@ -14,6 +15,7 @@ pub mod local_clock;
 pub mod node_name;
 pub mod notification_policy;
 pub mod notifications;
+pub mod posix_command_line;
 pub mod reference;
 pub mod registry;
 pub mod session_name;
