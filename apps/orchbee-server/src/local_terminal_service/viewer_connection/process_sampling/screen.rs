@@ -765,9 +765,7 @@ pub(super) fn observe(
                 revision: captured.revision,
                 styles: captured.styles.as_deref(),
             }),
-        detection.is_some_and(|detection| {
-            detection.state == orchbee_workbench_protocol::PanelAgentState::Blocked
-        }),
+        detection.map(|detection| detection.state),
     );
     if !stop.load(Ordering::Acquire)
         && let Some((resumes, agent)) = quota_resumes.zip(agent)

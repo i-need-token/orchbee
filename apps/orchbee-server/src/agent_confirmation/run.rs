@@ -47,6 +47,8 @@ pub(crate) struct Seen<'a> {
     pub(crate) frame: Frame,
     /// The Agent waits on something, by its detected state.
     pub(crate) blocked: bool,
+    /// The Agent works, by its detected state, so a prompt may follow.
+    pub(crate) working: bool,
     /// The dialog read from the frame and what it asks for, judged.
     pub(crate) dialog: Option<(&'a Dialog, Result<(), Wait>)>,
 }
@@ -158,6 +160,7 @@ pub(crate) struct Run {
     hold_pending: bool,
     unsupported: bool,
     blocked: bool,
+    working: bool,
     offers: u8,
     offer: bool,
     current: Option<Current>,
@@ -198,6 +201,7 @@ impl Run {
             hold_pending: false,
             unsupported: false,
             blocked: false,
+            working: false,
             offers: 0,
             offer: false,
             current: None,
@@ -222,6 +226,7 @@ impl Run {
 
     fn track(&mut self, now: Instant, seen: Seen<'_>) {
         self.blocked = seen.blocked;
+        self.working = seen.working;
         let Some((dialog, verdict)) = seen.dialog else {
             self.leave(now);
             self.offer = false;
@@ -296,15 +301,17 @@ impl Run {
                 .is_some_and(|current| current.sent == Sent::Unknown)
     }
 
-    /// Whether the run waits to press the prompt it last saw: the choice is on and the prompt is
-    /// one it presses once it has settled, or once a refused key may be decided again.
-    pub(crate) fn awaits_press(&self, settings: Settings) -> bool {
+    /// Whether the run wants every sampler turn: the choice is on, and its Agent works, so a prompt
+    /// may follow, or shows a prompt the run presses once it has settled, or once a refused key
+    /// may be decided again.
+    pub(crate) fn watches(&self, settings: Settings) -> bool {
         self.on(settings)
             && !self.hold_pending
             && !self.unsupported
-            && self.current.as_ref().is_some_and(|current| {
-                current.verdict.is_ok() && !current.person && current.sent == Sent::No
-            })
+            && (self.working
+                || self.current.as_ref().is_some_and(|current| {
+                    current.verdict.is_ok() && !current.person && current.sent == Sent::No
+                }))
     }
 
     /// Takes one observation of the run's screen and says what to send, if anything. A hold is

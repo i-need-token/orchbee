@@ -63,6 +63,7 @@ impl Bench {
             Seen {
                 frame: frame(self.revision),
                 blocked: true,
+                working: false,
                 dialog,
             },
         )
@@ -397,6 +398,7 @@ fn a_dialog_the_run_leaves_says_why() {
             Seen {
                 frame: frame(10),
                 blocked: false,
+                working: false,
                 dialog: shown,
             },
         )

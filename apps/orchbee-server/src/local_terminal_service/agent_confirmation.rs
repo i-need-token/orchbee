@@ -19,9 +19,9 @@ use orchbee_terminal_protocol::TerminalProcessInfo;
 use orchbee_workbench_protocol::{
     AgentConfirmationChoice, AgentConfirmationKind, AgentConfirmationPress, AgentConfirmationView,
     AgentConfirmationWait, PanelAgentAction, PanelAgentFailure, PanelAgentOutcome,
-    PanelAgentRequest, PanelAgentResult, PresentationBinding, PresentationConfirmationRow,
-    ProtocolVersion, SessionId, SettingChange, SettingPath, SettingValue, SettingsOperation,
-    SettingsOutcome, TerminalPresentationId,
+    PanelAgentRequest, PanelAgentResult, PanelAgentState, PresentationBinding,
+    PresentationConfirmationRow, ProtocolVersion, SessionId, SettingChange, SettingPath,
+    SettingValue, SettingsOperation, SettingsOutcome, TerminalPresentationId,
 };
 
 use super::{LocalTerminalService, placement};
@@ -352,8 +352,9 @@ impl LocalTerminalService {
     }
 
     /// One sampler turn's observation of `target`: `agent` is the run both process samples around
-    /// the capture name, `sample` the later of them, and `screen` the capture, absent when it
-    /// failed. Decides, and sends what the decision asks for before it returns.
+    /// the capture name, `sample` the later of them, `screen` the capture, absent when it failed,
+    /// and `state` the Agent's detected state. Decides, and sends what the decision asks for
+    /// before it returns.
     pub(in crate::local_terminal_service) fn observe_agent_confirmation(
         &self,
         handle: &WorkerRequestHandle,
@@ -361,7 +362,7 @@ impl LocalTerminalService {
         agent: Option<HostAgentRun>,
         sample: &TerminalProcessInfo,
         screen: Option<ConfirmationScreen<'_>>,
-        blocked: bool,
+        state: Option<PanelAgentState>,
     ) {
         let confirmations = &self.agent_confirmations;
         let Some((agent, layouts)) = agent.zip(confirmations.layouts.as_ref()) else {
@@ -442,7 +443,8 @@ impl LocalTerminalService {
                             settings,
                             Seen {
                                 frame,
-                                blocked,
+                                blocked: state == Some(PanelAgentState::Blocked),
+                                working: state == Some(PanelAgentState::Working),
                                 dialog: dialog
                                     .as_ref()
                                     .map(|dialog| (dialog, judge(dialog, scope))),
@@ -496,14 +498,14 @@ impl LocalTerminalService {
         }
     }
 
-    /// The terminals whose Agent run waits to press the prompt on their screen.
-    pub(super) fn awaiting_agent_confirmations(&self) -> Vec<BindingViewerTarget> {
+    /// The terminals whose Agent run wants every sampler turn.
+    pub(super) fn watched_agent_confirmations(&self) -> Vec<BindingViewerTarget> {
         let saved = self.confirmation_saved();
         let Ok(runs) = self.agent_confirmations.runs.lock() else {
             return Vec::new();
         };
         runs.values()
-            .filter(|entry| entry.run.awaits_press(saved.settings(entry.agent.provider)))
+            .filter(|entry| entry.run.watches(saved.settings(entry.agent.provider)))
             .map(|entry| entry.target)
             .collect()
     }
