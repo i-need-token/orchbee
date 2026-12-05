@@ -12,9 +12,9 @@ use orchbee_client_server_protocol::{LaunchProfileProvenance, TerminalLaunchFact
 #[cfg(test)]
 use orchbee_terminal_protocol::MAXIMUM_FRAME_ROWS;
 use orchbee_workbench_protocol::{
-    LaunchProfileCatalogRevision, LaunchProfileEntry, PanelNode, PanelSlot, Presentation, Project,
-    Snapshot, Tab, TerminalContext, WorkbenchPanelId, WorkbenchProtocolDocument, Workspace,
-    WorktreeEntry, WorktreeEntryText,
+    LaunchProfileCatalogRevision, LaunchProfileEntry, PanelNode, PanelSlot, Presentation,
+    PresentationHold, PresentationTerminalEnd, Project, Snapshot, Tab, TerminalContext,
+    WorkbenchPanelId, WorkbenchProtocolDocument, Workspace, WorktreeEntry, WorktreeEntryText,
 };
 use serde_json::{Map, Value, json};
 
@@ -254,6 +254,9 @@ pub(crate) struct PresentationRow {
     pub(crate) worker_id: Option<String>,
     /// The saved directory a restore held this unbound Presentation for.
     pub(crate) unavailable_directory: Option<String>,
+    /// How the terminal of this unbound Presentation had ended before the restart, for one a
+    /// restore kept ended.
+    pub(crate) ended_before_restart: Option<PresentationTerminalEnd>,
 }
 
 #[derive(Clone, Debug)]
@@ -2039,7 +2042,23 @@ pub(super) fn presentation_json(row: &PresentationRow) -> Value {
             _ => Value::Null,
         },
         "unavailableDirectory": row.unavailable_directory,
+        "endedBeforeRestart": row.ended_before_restart.map(ended_before_restart_json),
     })
+}
+
+/// How a held terminal had ended before the restart, with a Windows status as the signed code it
+/// stands for, as `terminal run` reports an exit code and the text shows it.
+fn ended_before_restart_json(end: PresentationTerminalEnd) -> Value {
+    match end {
+        PresentationTerminalEnd::Exited { code } => {
+            json!({"kind": "exited", "code": code.cast_signed()})
+        }
+        PresentationTerminalEnd::Signaled { signal } => {
+            json!({"kind": "signaled", "signal": signal})
+        }
+        PresentationTerminalEnd::Unknown => json!({"kind": "unknown"}),
+        PresentationTerminalEnd::Failed => json!({"kind": "failed"}),
+    }
 }
 
 /// The retained launch fact as its machine-document value — the exact
@@ -2790,6 +2809,14 @@ fn presentation_row(presentation: &Presentation) -> PresentationRow {
             .as_ref()
             .map(|binding| binding.worker_id.as_str().to_owned()),
         unavailable_directory: unavailable_directory(presentation),
+        ended_before_restart: match presentation
+            .launch_failure
+            .as_ref()
+            .and_then(|failure| failure.hold())
+        {
+            Some(PresentationHold::EndedBeforeRestart { end, .. }) => Some(end),
+            Some(PresentationHold::DirectoryUnavailable { .. }) | None => None,
+        },
     }
 }
 

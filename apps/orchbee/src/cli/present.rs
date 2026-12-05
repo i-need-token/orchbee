@@ -17,8 +17,8 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use super::output::{Bounded, TooLarge};
 use super::results::{
-    AgentWaitDoc, ContextRef, LaunchProfileCatalogSelection, PanelDoc, Projection, StatusDoc,
-    TerminalRow, local_report::CheckReport,
+    AgentWaitDoc, ContextRef, LaunchProfileCatalogSelection, PanelDoc, PresentationRow, Projection,
+    StatusDoc, TerminalRow, local_report::CheckReport,
 };
 use crate::cli_text::escape::{
     display_width, escape, quoted, table_label, table_label_width, unquoted,
@@ -218,6 +218,21 @@ fn terminal_cell(terminal: Option<&String>, held: Option<&String>, text: &CliLab
         (Some(terminal), _) => terminal.clone(),
         (None, Some(_)) => text.directory_unavailable.to_owned(),
         (None, None) => "-".to_owned(),
+    }
+}
+
+/// A Presentation's terminal as `panel get` shows it: its terminal, or why a restore held it
+/// without one.
+fn presentation_cell(row: &PresentationRow, locale: Locale) -> String {
+    match row.ended_before_restart {
+        Some(end) if row.terminal_id.is_none() => {
+            CliText::new(locale).cli_ended_before_restart(end)
+        }
+        _ => terminal_cell(
+            row.terminal_id.as_ref(),
+            row.unavailable_directory.as_ref(),
+            CliText::new(locale).cli_labels(),
+        ),
     }
 }
 
@@ -560,7 +575,7 @@ pub(crate) fn render(
                 ),
             ]
         }),
-        Projection::PanelGet(doc) => panel_doc(out, doc, text),
+        Projection::PanelGet(doc) => panel_doc(out, doc, locale),
         Projection::PanelProcessInfo(doc) => {
             panel_process(out, doc, Some(doc.server.identity), locale)
         }
@@ -1047,24 +1062,46 @@ fn status(
     )
 }
 
-/// `panel get`: the Panel's name, where it sits and its terminal. The split
-/// position and the terminal members stay in JSON; `terminal list --panel`
-/// lists every terminal of the Panel.
-fn panel_doc(out: &mut Bounded, doc: &PanelDoc, text: &CliLabels) -> Result<(), TooLarge> {
+/// `panel get`: the Panel's name, where it sits and its terminal, then each
+/// child terminal a restore held, which has no terminal for `terminal list` to
+/// list, with why. The split position and the other members stay in JSON;
+/// `terminal list --panel` lists every terminal of the Panel.
+fn panel_doc(out: &mut Bounded, doc: &PanelDoc, locale: Locale) -> Result<(), TooLarge> {
+    let cli = CliText::new(locale);
+    let text = cli.cli_labels();
     let primary = &doc.primary_presentation;
-    field(out, text.id, &doc.row.panel_id)?;
-    field(out, text.name, &quoted(&primary.display_label))?;
-    field(out, text.workspace, &workspace_text(&doc.context))?;
-    field(out, text.tab, &doc.row.tab_id)?;
-    field(
-        out,
-        text.terminal,
-        &terminal_cell(
-            primary.terminal_id.as_ref(),
-            primary.unavailable_directory.as_ref(),
-            text,
-        ),
-    )
+    let mut fields = vec![
+        (text.id, doc.row.panel_id.clone()),
+        (text.name, quoted(&primary.display_label)),
+        (text.workspace, workspace_text(&doc.context)),
+        (text.tab, doc.row.tab_id.clone()),
+        (text.terminal, presentation_cell(primary, locale)),
+    ];
+    fields.extend(
+        doc.child_presentations
+            .iter()
+            .filter(|child| {
+                child.terminal_id.is_none()
+                    && (child.unavailable_directory.is_some()
+                        || child.ended_before_restart.is_some())
+            })
+            .map(|child| {
+                let cell = presentation_cell(child, locale);
+                (
+                    text.child_terminal,
+                    cli.cli_child_terminal(&quoted(&child.display_label), &cell),
+                )
+            }),
+    );
+    // The values start where `field` starts them, or past a longer label such as Child terminal.
+    let label_width = fields
+        .iter()
+        .map(|(label, _)| display_width(label))
+        .fold(12, usize::max);
+    for (label, value) in &fields {
+        status_field(out, 0, label, value, label_width)?;
+    }
+    Ok(())
 }
 
 /// Aligned columns with a heading row and no width degradation, for text

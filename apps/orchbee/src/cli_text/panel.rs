@@ -27,13 +27,13 @@ pub(super) const HELP_PANEL_LIST_ZH: crate::cli_text::HelpDetails =
 pub(super) const HELP_PANEL_GET_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel get <panel> [--client <id>] [--format text|json]",
-        "Show one Panel by complete typed ID or @panel:0x<hex>: owning tab,\ncontext, slot path, and its primary and child Presentations.\n\n--client <id> adds that exact Client's selection and focused flags; Workspace results include remembered active Tab. No Client is guessed, and the query never navigates. Total read timeout: 5000 ms.\nEach result's agentStatus is the most urgent state among the Agents in its terminals, as orchbee agent list reports them; results also include matched live Agent sessions.\nUse --client to distinguish seen idle from unseen done; unavailable read state is null.\nPrimary terminal title, directory and process facts are observed too.\nUnavailable observations are explicit; the query never controls or resizes terminals.",
+        "Show one Panel by complete typed ID or @panel:0x<hex>: owning tab,\ncontext, slot path, and its primary and child Presentations. A Presentation a restore held without a terminal says why: its directory was unavailable, or its terminal had ended before the restart, and how.\n\n--client <id> adds that exact Client's selection and focused flags; Workspace results include remembered active Tab. No Client is guessed, and the query never navigates. Total read timeout: 5000 ms.\nEach result's agentStatus is the most urgent state among the Agents in its terminals, as orchbee agent list reports them; results also include matched live Agent sessions.\nUse --client to distinguish seen idle from unseen done; unavailable read state is null.\nPrimary terminal title, directory and process facts are observed too.\nUnavailable observations are explicit; the query never controls or resizes terminals.",
     );
 
 pub(super) const HELP_PANEL_GET_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel get <panel> [--client <id>] [--format text|json]",
-        "按完整类型化 ID 或 @panel:0x<hex> 显示一个面板：所属标签页、上下文、slot 路径及其主与子 Presentation。\n\n--client <id> 附加指定客户端的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各智能体最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活智能体会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。\n还观察主终端标题、目录和进程事实。不可用观察会明确标记；查询不控制或调整终端大小。",
+        "按完整类型化 ID 或 @panel:0x<hex> 显示一个面板：所属标签页、上下文、slot 路径及其主与子 Presentation。恢复时未启动终端的 Presentation 会说明原因：目录不可用，或终端在重启前已结束及其结束方式。\n\n--client <id> 附加指定客户端的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各智能体最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活智能体会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。\n还观察主终端标题、目录和进程事实。不可用观察会明确标记；查询不控制或调整终端大小。",
     );
 
 pub(super) const HELP_PANEL_SPLIT_EN: crate::cli_text::HelpDetails =

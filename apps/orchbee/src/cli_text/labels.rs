@@ -61,6 +61,8 @@ pub(crate) struct CliLabels {
     pub(crate) panel_headers: [&'static str; 5],
     /// The terminal cell of a Panel a restore holds for an unavailable directory.
     pub(crate) directory_unavailable: &'static str,
+    /// The `panel get` line of a child terminal a restore held.
+    pub(crate) child_terminal: &'static str,
     pub(crate) terminal_list_headers: [&'static str; 9],
     // Agent read field labels and column headers.
     pub(crate) agent_session: &'static str,
@@ -124,6 +126,7 @@ const EN_US_LABELS: CliLabels = CliLabels {
     tab_headers: ["HANDLE", "NAME", "PANELS", "WORKSPACE"],
     panel_headers: ["ID", "NAME", "WORKSPACE", "TAB", "TERMINAL"],
     directory_unavailable: "Directory unavailable",
+    child_terminal: "Child terminal",
     terminal_list_headers: [
         "HANDLE",
         "TITLE",
@@ -196,6 +199,7 @@ const ZH_CN_LABELS: CliLabels = CliLabels {
     tab_headers: ["句柄", "名称", "面板", "工作区"],
     panel_headers: ["ID", "名称", "工作区", "标签页", "终端"],
     directory_unavailable: "目录不可用",
+    child_terminal: "子终端",
     terminal_list_headers: [
         "句柄",
         "标题",
@@ -236,6 +240,46 @@ impl super::CliText {
         match self.locale {
             Locale::EnUs => "Current presentation",
             Locale::ZhCn => "当前终端成员",
+        }
+    }
+
+    /// The terminal cell of a member a restore kept unbound because its terminal had ended before
+    /// the restart, in the words of the clients' placeholder.
+    pub(crate) fn cli_ended_before_restart(
+        self,
+        end: orchbee_workbench_protocol::PresentationTerminalEnd,
+    ) -> String {
+        use orchbee_terminal_protocol::format_exit_code;
+        use orchbee_workbench_protocol::PresentationTerminalEnd as End;
+        match (self.locale, end) {
+            (Locale::EnUs, End::Exited { code }) => {
+                let code = format_exit_code(code);
+                format!("Exited before the restart · code {code}")
+            }
+            (Locale::ZhCn, End::Exited { code }) => {
+                let code = format_exit_code(code);
+                format!("在重启前已退出 · 退出码 {code}")
+            }
+            (Locale::EnUs, End::Signaled { signal }) => {
+                format!("Ended before the restart · signal {signal}")
+            }
+            (Locale::ZhCn, End::Signaled { signal }) => format!("在重启前已结束 · 信号 {signal}"),
+            (Locale::EnUs, End::Unknown) => {
+                "Ended before the restart · exit code unavailable".into()
+            }
+            (Locale::ZhCn, End::Unknown) => "在重启前已结束 · 退出码未知".into(),
+            (Locale::EnUs, End::Failed) => {
+                "Stopped before the restart after a runtime failure".into()
+            }
+            (Locale::ZhCn, End::Failed) => "在重启前因运行故障停止".into(),
+        }
+    }
+
+    /// A held child terminal's `panel get` value: its name, then its terminal cell.
+    pub(crate) fn cli_child_terminal(self, label: &str, cell: &str) -> String {
+        match self.locale {
+            Locale::EnUs => format!("{label}: {cell}"),
+            Locale::ZhCn => format!("{label}：{cell}"),
         }
     }
 

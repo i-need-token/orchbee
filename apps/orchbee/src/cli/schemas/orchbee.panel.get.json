@@ -23,6 +23,51 @@
 				}
 			}
 		},
+		"endedBeforeRestart": {
+			"$comment": "How a terminal had ended before the Server restarted; a Windows status reads as the signed code it stands for.",
+			"oneOf": [
+				{
+					"type": "object",
+					"required": ["kind", "code"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "exited"
+						},
+						"code": {
+							"type": "integer",
+							"minimum": -2147483648,
+							"maximum": 2147483647
+						}
+					}
+				},
+				{
+					"type": "object",
+					"required": ["kind", "signal"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "signaled"
+						},
+						"signal": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 4294967295
+						}
+					}
+				},
+				{
+					"type": "object",
+					"required": ["kind"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"enum": ["unknown", "failed"]
+						}
+					}
+				}
+			]
+		},
 		"presentation": {
 			"type": "object",
 			"required": [
@@ -31,10 +76,22 @@
 				"binding",
 				"customLabel",
 				"displayLabel",
-				"unavailableDirectory"
+				"unavailableDirectory",
+				"endedBeforeRestart"
 			],
 			"additionalProperties": false,
 			"properties": {
+				"endedBeforeRestart": {
+					"$comment": "How the terminal of this unbound Presentation had ended before the restart, for one a restore kept ended; null otherwise.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/endedBeforeRestart"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
 				"unavailableDirectory": {
 					"$comment": "The saved directory a restore held this unbound Presentation for; null otherwise.",
 					"anyOf": [
