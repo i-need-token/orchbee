@@ -26,6 +26,9 @@ pub(crate) enum BindingViewerPreparationError {
     TerminalRuntimeUnavailable,
     TerminalUnavailable,
     WorkbenchUnavailable,
+    /// The exposed terminal is still starting. An attach waits for its start; nothing else names
+    /// this case.
+    Starting,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -121,6 +124,7 @@ impl SessionCoordinator {
                 BindingViewerTargetError::TerminalRuntimeUnavailable => {
                     BindingViewerPreparationError::TerminalRuntimeUnavailable
                 }
+                BindingViewerTargetError::Starting => BindingViewerPreparationError::Starting,
             })?;
         if self.binding_has_close(&workbench_binding) {
             return Err(BindingViewerPreparationError::TerminalUnavailable);
@@ -173,7 +177,9 @@ impl SessionCoordinator {
             .terminals
             .binding_send_target(terminal_id, worker_id, current_worker)
             .map_err(|error| match error {
-                BindingViewerTargetError::TerminalUnavailable => {
+                // A send needs a started terminal and never waits for one.
+                BindingViewerTargetError::TerminalUnavailable
+                | BindingViewerTargetError::Starting => {
                     BindingViewerPreparationError::TerminalUnavailable
                 }
                 BindingViewerTargetError::TerminalRuntimeUnavailable => {

@@ -47,6 +47,8 @@ const HIGH_LANE_CAPACITY: usize = 8;
 const LOW_LANE_CAPACITY: usize = 8;
 const HIGH_LANE_BURST_LIMIT: usize = 4;
 const OPERATION_IO_TIMEOUT: Duration = Duration::from_secs(2);
+/// How long a Worker has to answer a written request, a terminal's launch or start among them.
+pub(crate) const WORKER_RESPONSE_BUDGET: Duration = Duration::from_secs(20);
 // Queue changes and Worker bytes both end an idle wait, so this bounds only a missed wake.
 const OWNER_POLL_INTERVAL: Duration = Duration::from_millis(250);
 // Without a wake channel, an idle wait must still notice a queued request promptly.
@@ -1408,7 +1410,7 @@ pub(crate) fn create_worker_carrier(worker_id: WorkerId, generation: NonZeroU64)
         generation,
         WorkerCarrierLimits {
             io_timeout: OPERATION_IO_TIMEOUT,
-            response_timeout: Duration::from_secs(20),
+            response_timeout: WORKER_RESPONSE_BUDGET,
             poll_interval: OWNER_POLL_INTERVAL,
         },
     )

@@ -9,7 +9,8 @@ use crate::session_coordinator::{
 use crate::terminal_coordinator::{BindingViewerTarget, ViewerOperationIdentities};
 use crate::viewer_ready::{ConnectionViewerReady, ViewerReadyRoute};
 use crate::worker_obcn_carrier::{
-    WorkerOperationRequest, WorkerOperationResult, WorkerRequestError, WorkerRequestHandle,
+    WORKER_RESPONSE_BUDGET, WorkerOperationRequest, WorkerOperationResult, WorkerRequestError,
+    WorkerRequestHandle,
 };
 use orchbee_capability_node_protocol::{
     OperationId, TerminalViewerAction as WorkerAction, TerminalViewerOutcome as WorkerOutcome,
@@ -23,12 +24,16 @@ use orchbee_client_server_protocol::{
     WorkerId as ClientWorkerId,
 };
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 pub(in crate::local_terminal_service) mod process_sampling;
 mod routing;
 pub(super) use process_sampling::{CapturedAgentExplanation, PendingCleanup, ScreenNeeds};
 
 const MAXIMUM_CONNECTION_VIEWERS: usize = 8;
+/// How often an attach waiting for a terminal's start looks again; a start answers in hundreds of
+/// milliseconds.
+const START_RECHECK_INTERVAL: Duration = Duration::from_millis(10);
 
 pub(crate) struct LocalTerminalConnection<'service> {
     service: &'service LocalTerminalService,
@@ -364,37 +369,57 @@ impl LocalTerminalService {
         )
     }
 
+    /// Attaches the exact binding. Another Client's change can expose a terminal before its start
+    /// answers, so a terminal still starting is waited for, at most as long as its Worker has to
+    /// answer that start, and every check runs again each time.
     fn issue_binding_viewer(
         &self,
         session_id: &ObcsSessionId,
         worker_id: &ClientWorkerId,
         terminal_id: &ClientTerminalId,
     ) -> Result<IssuedViewer<'_>, Outcome> {
+        let cap = Instant::now().checked_add(WORKER_RESPONSE_BUDGET);
+        let (handle, prepared) = loop {
+            match self.resolve_binding_viewer(session_id, worker_id, terminal_id) {
+                Err(BindingViewerPreparationError::Starting)
+                    if cap.is_some_and(|cap| Instant::now() < cap) =>
+                {
+                    std::thread::sleep(START_RECHECK_INTERVAL);
+                }
+                resolved => break resolved.map_err(binding_preparation_outcome)?,
+            }
+        };
+        let PreparedBindingViewer { target, identities } = prepared;
+        self.build_issued_viewer(handle, target, identities)
+    }
+
+    /// One resolution of the exact binding under both admission locks, released on return.
+    fn resolve_binding_viewer(
+        &self,
+        session_id: &ObcsSessionId,
+        worker_id: &ClientWorkerId,
+        terminal_id: &ClientTerminalId,
+    ) -> Result<(WorkerRequestHandle, PreparedBindingViewer), BindingViewerPreparationError> {
         let workers = self
             .workers
             .lock()
-            .map_err(|_| unavailable(Unavailable::ServerBusy))?;
+            .map_err(|_| BindingViewerPreparationError::ServerBusy)?;
         let mut coordinator = self
             .coordinator
             .lock()
-            .map_err(|_| unavailable(Unavailable::ServerBusy))?;
+            .map_err(|_| BindingViewerPreparationError::ServerBusy)?;
         // Resolve samples the carrier of the named Worker only after both admission locks are
         // held.
         let handle = super::worker_named(worker_id.as_str())
             .and_then(|worker| workers.handle_for_worker(worker));
-        let prepared = coordinator
-            .prepare_binding_viewer(
-                session_id,
-                worker_id,
-                terminal_id,
-                placement(handle.as_ref()),
-            )
-            .map_err(binding_preparation_outcome)?;
-        let handle = handle.ok_or_else(|| unavailable(Unavailable::TerminalRuntimeUnavailable))?;
-        drop(coordinator);
-        drop(workers);
-        let PreparedBindingViewer { target, identities } = prepared;
-        self.build_issued_viewer(handle, target, identities)
+        let prepared = coordinator.prepare_binding_viewer(
+            session_id,
+            worker_id,
+            terminal_id,
+            placement(handle.as_ref()),
+        )?;
+        let handle = handle.ok_or(BindingViewerPreparationError::TerminalRuntimeUnavailable)?;
+        Ok((handle, prepared))
     }
 
     fn build_issued_viewer(
@@ -448,9 +473,9 @@ fn binding_preparation_outcome(error: BindingViewerPreparationError) -> Outcome 
         BindingViewerPreparationError::TerminalRuntimeUnavailable => {
             unavailable(Unavailable::TerminalRuntimeUnavailable)
         }
-        BindingViewerPreparationError::TerminalUnavailable => {
-            rejected(Rejected::TerminalUnavailable)
-        }
+        // A start that has not answered within the wait cannot attach.
+        BindingViewerPreparationError::TerminalUnavailable
+        | BindingViewerPreparationError::Starting => rejected(Rejected::TerminalUnavailable),
         BindingViewerPreparationError::WorkbenchUnavailable => {
             unavailable(Unavailable::WorkbenchUnavailable)
         }

@@ -289,6 +289,7 @@ fn admission_outcome(error: BindingViewerPreparationError) -> Outcome {
             unavailable(Unavailable::TerminalRuntimeUnavailable, Cleanup::NotNeeded)
         }
         BindingViewerPreparationError::TerminalUnavailable
+        | BindingViewerPreparationError::Starting
         | BindingViewerPreparationError::WorkbenchUnavailable => {
             rejected(Rejected::TerminalUnavailable, Cleanup::NotNeeded)
         }

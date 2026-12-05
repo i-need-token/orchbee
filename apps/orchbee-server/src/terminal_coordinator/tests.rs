@@ -1304,11 +1304,21 @@ fn binding_lookup_precedence_distinguishes_current_worker_record_generation_and_
         Err(BindingViewerTargetError::TerminalUnavailable)
     );
 
-    for phase in [
-        TerminalPhase::Creating,
-        TerminalPhase::Starting(identity()),
-        TerminalPhase::Unknown(Some(identity())),
-        TerminalPhase::Unavailable(Some(identity())),
+    // A start still in flight is told apart, so an attach can wait for it.
+    for (phase, refusal) in [
+        (TerminalPhase::Creating, BindingViewerTargetError::Starting),
+        (
+            TerminalPhase::Starting(identity()),
+            BindingViewerTargetError::Starting,
+        ),
+        (
+            TerminalPhase::Unknown(Some(identity())),
+            BindingViewerTargetError::TerminalUnavailable,
+        ),
+        (
+            TerminalPhase::Unavailable(Some(identity())),
+            BindingViewerTargetError::TerminalUnavailable,
+        ),
     ] {
         coordinator.bindings.get_mut(&id(1)).unwrap().phase = phase;
         assert_eq!(
@@ -1318,7 +1328,8 @@ fn binding_lookup_precedence_distinguishes_current_worker_record_generation_and_
         );
         assert_eq!(
             coordinator.binding_viewer_target(selected_terminal, selected_worker, Some(worker(1)),),
-            Err(BindingViewerTargetError::TerminalUnavailable)
+            Err(refusal),
+            "{phase:?}"
         );
     }
     assert_eq!(coordinator.next_identity, cursor);

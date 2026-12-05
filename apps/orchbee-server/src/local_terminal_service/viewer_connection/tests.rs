@@ -779,6 +779,7 @@ mod effects;
 mod fixture;
 mod process_info;
 mod selection;
+mod starting;
 mod stateful;
 
 #[test]

@@ -155,7 +155,9 @@ validation has this precedence after the Server-owned Session capacity guard:
 4. missing current Worker or a different logical Worker returns `terminal-runtime-unavailable`;
 5. a missing exact retained record returns `terminal-unavailable`;
 6. a different retained Worker generation returns `terminal-runtime-unavailable`;
-7. a retained phase that cannot attach returns `terminal-unavailable`; and
+7. a retained terminal whose launch or start has not answered yet is waited for, at most for the
+   Server's twenty-second Worker response budget, and every check above runs again each time; a
+   phase that still cannot attach returns `terminal-unavailable`; and
 8. attachment identity exhaustion or known unchanged capacity returns `server-busy`.
 
 Workbench exposure and retained-target resolution linearize together. Later Workbench retirement

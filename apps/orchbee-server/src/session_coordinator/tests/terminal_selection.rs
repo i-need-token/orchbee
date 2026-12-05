@@ -454,7 +454,7 @@ fn exposed_binding_requires_an_exact_retained_record_and_generation_before_phase
             &selected.terminal_id,
             Some(worker(1)),
         ),
-        Err(BindingViewerPreparationError::TerminalUnavailable)
+        Err(BindingViewerPreparationError::Starting)
     );
     assert_eq!(creating.allocate_identity(), Some(2_u128.to_be_bytes()));
 

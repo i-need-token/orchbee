@@ -86,6 +86,9 @@ pub(crate) enum RetainedRuntimeTargetError {
 pub(crate) enum BindingViewerTargetError {
     TerminalUnavailable,
     TerminalRuntimeUnavailable,
+    /// The terminal's launch or start has not answered yet; it settles within the Worker
+    /// response budget.
+    Starting,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -620,10 +623,10 @@ impl TerminalCoordinator {
             TerminalPhase::AwaitingStart(identity) | TerminalPhase::Started { identity, .. } => {
                 identity
             }
-            TerminalPhase::Creating
-            | TerminalPhase::Starting(_)
-            | TerminalPhase::Unknown(_)
-            | TerminalPhase::Unavailable(_) => {
+            TerminalPhase::Creating | TerminalPhase::Starting(_) => {
+                return Err(BindingViewerTargetError::Starting);
+            }
+            TerminalPhase::Unknown(_) | TerminalPhase::Unavailable(_) => {
                 return Err(BindingViewerTargetError::TerminalUnavailable);
             }
         };

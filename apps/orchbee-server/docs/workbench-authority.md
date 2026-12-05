@@ -390,11 +390,15 @@ different targets can coexist. Within target resolution, poisoned registry or Se
 tuple absent from its currently exposed Presentation bindings returns `terminal-unavailable`.
 A missing current Worker or mismatched Worker identity is `terminal-runtime-unavailable`.
 Next, a missing exact retained record is `terminal-unavailable`; a mismatched retained generation
-is `terminal-runtime-unavailable`; finally, a phase that cannot attach is `terminal-unavailable`. These target refusals precede attachment identity allocation and Worker
+is `terminal-runtime-unavailable`. Another Client's change can expose a terminal before its launch or
+start answers, so an attach waits for that answer: resolution runs again until it arrives, at most
+for the twenty-second Worker response budget, and a phase that still cannot attach is
+`terminal-unavailable`. These target refusals precede attachment identity allocation and Worker
 IPC. Identity capacity and known unchanged queue/attachment capacity retain the existing
 `server-busy` meaning. The existing known-unchanged `server-busy` viewer retry may submit the identical binding tuple with
-a fresh OBCS request identity under the same logical deadline. There is no snapshot-read retry,
-fallback, terminal creation, retargeting or unknown-effect replay.
+a fresh OBCS request identity under the same logical deadline. Apart from that wait and
+that retry, there is no snapshot-read retry, fallback, terminal creation, retargeting or
+unknown-effect replay.
 
 Membership validation and target resolution linearize together under the Session gate while the
 Worker registry is held. Selection does not require the snapshot's revision to remain current:

@@ -178,6 +178,27 @@ impl Fixture {
             terminal_id: ClientTerminalId::parse(&terminal_id).unwrap(),
         }
     }
+    /// One more Tab whose terminal is still starting, and the attach that names its binding.
+    pub(super) fn starting(&self) -> (Starting, Action) {
+        let index = u8::try_from(self.targets.len()).unwrap();
+        let starting = start_terminal(&self.service, index, false);
+        let snapshot = read_snapshot(&self.service);
+        let tab = snapshot.terminal_contexts[0].tabs.last().unwrap();
+        let orchbee_workbench_protocol::PanelNode::Panel {
+            primary_presentation,
+            ..
+        } = &tab.root
+        else {
+            panic!("one Panel")
+        };
+        let binding = primary_presentation.binding.as_ref().unwrap();
+        let action = Action::AttachBinding {
+            session_id: ObcsSessionId::parse(snapshot.session_id.as_str()).unwrap(),
+            worker_id: ClientWorkerId::parse(binding.worker_id.as_str()).unwrap(),
+            terminal_id: ClientTerminalId::parse(binding.terminal_id.as_str()).unwrap(),
+        };
+        (starting, action)
+    }
     pub(super) fn dispose(&self, target: usize) {
         let mut command = self.targets[target].clone();
         command.expected_revision = read_snapshot(&self.service).revision;
@@ -315,7 +336,49 @@ impl Drop for Fixture {
         }
     }
 }
+/// A created Tab whose terminal the Workbench exposes while its launch has not answered.
+pub(super) struct Starting {
+    pending: crate::session_coordinator::PendingTerminalTabCreate,
+    result: TerminalLaunchResult,
+}
+impl Starting {
+    /// The launch answers: the terminal has started.
+    pub(super) fn answer(self, service: &LocalTerminalService) {
+        service
+            .coordinator
+            .lock()
+            .unwrap()
+            .complete_terminal_tab_create(
+                self.pending,
+                Completion::Launch(self.result),
+                Some(placement_value()),
+            )
+            .unwrap();
+    }
+}
 fn add_terminal(service: &LocalTerminalService, index: u8, plugin: bool) -> WorkbenchCommand {
+    start_terminal(service, index, plugin).answer(service);
+    let snapshot = read_snapshot(service);
+    let tab_id = snapshot.terminal_contexts[0]
+        .tabs
+        .last()
+        .unwrap()
+        .tab_id
+        .clone();
+    WorkbenchCommand {
+        protocol_version: ProtocolVersion,
+        request_id: workbench_id(20 + u128::from(index) * 100),
+        session_id: snapshot.session_id,
+        expected_revision: snapshot.revision,
+        action: WorkbenchAction::TabClose {
+            terminal_context_id: snapshot.navigation.workspaces[0]
+                .terminal_context_id
+                .clone(),
+            tab_id,
+        },
+    }
+}
+fn start_terminal(service: &LocalTerminalService, index: u8, plugin: bool) -> Starting {
     let snapshot = read_snapshot(service);
     let create = WorkbenchCommand {
         protocol_version: ProtocolVersion,
@@ -376,27 +439,5 @@ fn add_terminal(service: &LocalTerminalService, index: u8, plugin: bool) -> Work
         )),
     )
     .unwrap();
-    session
-        .complete_terminal_tab_create(pending, Completion::Launch(result), Some(placement_value()))
-        .unwrap();
-    drop(session);
-    let snapshot = read_snapshot(service);
-    let tab_id = snapshot.terminal_contexts[0]
-        .tabs
-        .last()
-        .unwrap()
-        .tab_id
-        .clone();
-    WorkbenchCommand {
-        protocol_version: ProtocolVersion,
-        request_id: workbench_id(20 + u128::from(index) * 100),
-        session_id: snapshot.session_id,
-        expected_revision: snapshot.revision,
-        action: WorkbenchAction::TabClose {
-            terminal_context_id: snapshot.navigation.workspaces[0]
-                .terminal_context_id
-                .clone(),
-            tab_id,
-        },
-    }
+    Starting { pending, result }
 }
