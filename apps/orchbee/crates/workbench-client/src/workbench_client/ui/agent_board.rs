@@ -27,7 +27,7 @@ impl WorkbenchClientUi {
         &mut self,
         origin: crate::local_client::LocalClientOrigin,
     ) {
-        let lanes = Rc::new(NativeLaneOrigin::new(origin.clone()));
+        let lanes = Rc::new(NativeLaneOrigin::new(origin));
         // Snapshot publications only: output-only commits must not keep a refresh in flight.
         self.publications = lanes.watch_publications().ok();
         // A change made outside this Client shows at once, not when the shell's wait next ends.
@@ -49,7 +49,7 @@ impl WorkbenchClientUi {
         self.overlays = lanes.plugin_overlays(&self.clock);
         self.links.set_origin(lanes.clone());
         self.copy_query.set_origin(lanes.clone());
-        self.popup.set_origin(origin.clone());
+        self.popup.set_origin(lanes.clone());
         self.worktrees.set_origin(lanes.clone());
         self.settings.set_origin(lanes.clone());
         self.duplication.set_origin(lanes.clone());

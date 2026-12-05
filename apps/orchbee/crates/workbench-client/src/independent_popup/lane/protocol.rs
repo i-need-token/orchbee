@@ -1,13 +1,21 @@
 //! Typed popup lifecycle adapters share the actor without impersonating a plugin.
 use super::{
-    AsLocalIo, Duration, LocalClient, PluginAction, PluginOutcome, PopupRunner, ProtocolVersion,
-    Reason, request_id,
+    AsLocalIo, Duration, LocalClient, PluginAction, PluginOutcome, PopupRunner, PopupSpec,
+    ProtocolVersion, Reason, request_id,
 };
 
 #[derive(Clone, Copy)]
 pub(super) enum PopupKind {
     Configured,
     Plugin,
+}
+impl PopupKind {
+    pub(super) fn of(spec: &PopupSpec) -> Self {
+        match spec {
+            PopupSpec::Configured(_) => Self::Configured,
+            PopupSpec::Plugin(_) => Self::Plugin,
+        }
+    }
 }
 pub(super) enum PopupOutcome {
     Opened(String),

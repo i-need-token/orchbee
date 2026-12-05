@@ -11,6 +11,7 @@ use super::plugin_overlays;
 use super::worktree_port::WorktreeLane;
 use super::{agent_read_lane, worktree_lane};
 use crate::agent_board::start::jobs::{RunRequest, StartOrigin, StartRun};
+use crate::independent_popup::{PopupLaunch, PopupOrigin, PopupRun, lane as popup_lane};
 use crate::local_client::{
     LocalClientOrigin, LocalOperationClock,
     multiplex::{self, Subscription},
@@ -95,6 +96,12 @@ impl LinkLaneOrigin for NativeLaneOrigin {
 impl StartOrigin for NativeLaneOrigin {
     fn start_run(&self, run: RunRequest) -> io::Result<Box<dyn StartRun>> {
         Ok(Box::new(agent_start_lane::Run::spawn(self.0.clone(), run)?))
+    }
+}
+
+impl PopupOrigin for NativeLaneOrigin {
+    fn popup_run(&self, launch: PopupLaunch) -> io::Result<Box<dyn PopupRun>> {
+        Ok(Box::new(popup_lane::Run::spawn(self.0.clone(), launch)?))
     }
 }
 
