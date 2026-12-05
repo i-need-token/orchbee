@@ -1030,6 +1030,13 @@
 	/* A drag's label follows the pointer, placed from the viewport's corner. */
 	--ob-comp-pointer-drag-label-inline-start: 0px;
 	--ob-comp-pointer-drag-label-block-start: 0px;
+	/* The website demo's tour: where its drawn pointer and its note stand on the stage, which the
+	   tour sets as they move, and how wide a note's lines run. */
+	--ob-comp-demo-note-block-start: 0px;
+	--ob-comp-demo-note-inline-start: 0px;
+	--ob-comp-demo-note-max-inline-size: 18.75rem;
+	--ob-comp-demo-pointer-block-start: 0px;
+	--ob-comp-demo-pointer-inline-start: 0px;
 	/* Where the message of the Explorer's inline name input shows, below the input. */
 	--ob-comp-explorer-name-message-block-start: 0px;
 	--ob-comp-explorer-name-message-inline-size: 0px;

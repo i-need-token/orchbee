@@ -28,7 +28,7 @@ import {
 	type ServerTerminalColorsSource,
 } from '../../server-workbench';
 import { DemoClock } from '../DemoClock';
-import { buildChapterOne, viewDemoScene } from '../scenes';
+import { buildDemoStory, instantDemoCues, viewDemoScene, type DemoStory } from '../scenes';
 import {
 	createDemoAuthority,
 	createDemoFileSessions,
@@ -38,6 +38,8 @@ import {
 
 export interface DemoWorkbenchRuntimeOptions {
 	readonly applicationLocaleSource: ApplicationLocaleSource;
+	/** The chapter the Session stands at the start of; the chapters before it play ahead unseen. */
+	readonly chapter: number;
 	readonly ctrlCCopiesSelection: boolean;
 	readonly documentElement: Pick<HTMLElement, 'dir' | 'lang'>;
 	/** The home folder of the simulated machine, which paths show as `~`. */
@@ -47,6 +49,8 @@ export interface DemoWorkbenchRuntimeOptions {
 	readonly keepUnshownScreens: boolean;
 	readonly platformEffects: ProjectedTerminalPlatformEffects;
 	readonly preferredLocales: readonly string[];
+	/** Whether `chapter` itself plays ahead too, leaving the Session as it ends. */
+	readonly settled: boolean;
 	readonly shortcutBindingSource: ProjectedTerminalShortcutBindingSource;
 	readonly shortcutPlatform: WorkbenchShortcutPlatform;
 	readonly terminalColorsSource: ServerTerminalColorsSource;
@@ -61,23 +65,27 @@ export interface DemoWorkbenchRuntime {
 	readonly agentNameSource: WorkbenchAgentNameSource;
 	readonly agentObservationSource: WorkbenchAgentSource;
 	readonly authority: WorkbenchAuthority;
+	/** The Session's time, which the tour plays and pauses. */
+	readonly clock: DemoClock;
 	readonly fileSessionPort: FileSessionPort;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
+	readonly session: DemoSession;
+	readonly story: DemoStory;
 	readonly subscribeAgentNavigation: WorkbenchAgentNavigationSubscription;
 	readonly terminalSurfaceCapability: ProjectedTerminalSurfaceCapability;
 	readonly workspaceLocationSource: WorkbenchWorkspaceLocationSource;
 	dispose(): void;
-	/** Sets the scene's Agents to work; the page calls it once the Workbench shows the Session. */
-	start(): void;
 }
 
 /**
- * Builds the chosen scene's Session in memory and gives the Workbench the same ports a Server's
- * Session gives it, so the real Workbench and terminal surfaces run with no Server behind them.
+ * Builds the story's Session in memory, plays the chapters before `chapter` ahead with no time to
+ * see them, and gives the Workbench the same ports a Server's Session gives it, so the real
+ * Workbench and terminal surfaces run with no Server behind them. Its clock stands still until the
+ * tour plays it.
  */
-export function createDemoWorkbenchRuntime(
+export async function createDemoWorkbenchRuntime(
 	options: DemoWorkbenchRuntimeOptions,
-): DemoWorkbenchRuntime {
+): Promise<DemoWorkbenchRuntime> {
 	const clock = new DemoClock(options.view);
 	const session = new DemoSession({
 		clock,
@@ -86,10 +94,23 @@ export function createDemoWorkbenchRuntime(
 		locale: options.applicationLocaleSource,
 		view: options.view,
 	});
-	const scene = buildChapterOne(session, options.homeDirectory);
-	const projectWorkspaceRuntime = session.start((publication) =>
-		viewDemoScene(publication, scene.view),
-	);
+	let story: DemoStory;
+	try {
+		story = buildDemoStory(session, options.homeDirectory);
+		const played = story.chapters.slice(0, options.chapter + (options.settled ? 1 : 0));
+		const cues = instantDemoCues(session, session.timeline, story.view);
+		await clock.skip(
+			(async () => {
+				for (const chapter of played) await chapter.play(cues);
+			})(),
+		);
+	} catch (error) {
+		session.dispose();
+		clock.dispose();
+		throw error;
+	}
+	const { view } = story;
+	const projectWorkspaceRuntime = session.start((publication) => viewDemoScene(publication, view));
 	const authority = createDemoAuthority(session);
 	const fileSessions = createDemoFileSessions(session);
 	const actionRuntime = new ActionRuntime();
@@ -114,13 +135,13 @@ export function createDemoWorkbenchRuntime(
 		shortcutBindingSource: options.shortcutBindingSource,
 		shortcutPlatform: options.shortcutPlatform,
 	};
-	let started = false;
 	let disposed = false;
 	return {
 		actionRuntime,
 		agentNameSource: session.agentReports.names,
 		agentObservationSource: session.agentReports.observations,
 		authority,
+		clock,
 		dispose: () => {
 			if (disposed) return;
 			disposed = true;
@@ -137,12 +158,8 @@ export function createDemoWorkbenchRuntime(
 		},
 		fileSessionPort: fileSessions.port,
 		projectWorkspaceRuntime,
-		start: () => {
-			if (started || disposed) return;
-			started = true;
-			scene.start();
-			clock.play();
-		},
+		session,
+		story,
 		subscribeAgentNavigation: session.subscribeAgentNavigation,
 		terminalSurfaceCapability,
 		workspaceLocationSource: session.locations,

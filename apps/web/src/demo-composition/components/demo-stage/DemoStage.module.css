@@ -1,0 +1,35 @@
+.page {
+	display: grid;
+	height: 100%;
+	box-sizing: border-box;
+	grid-template-rows: minmax(0, 1fr) auto;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-3) var(--ob-ref-space-3) var(--ob-ref-space-2);
+	background: var(--ob-sys-color-surface-canvas);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.stage {
+	position: relative;
+	min-height: 0;
+	min-width: 0;
+}
+
+/* The window lays out the Workbench as its own: popups the Workbench opens on the page still lie
+   over it, and the tour's pointer and notes lie over both. */
+.window {
+	position: relative;
+	height: 100%;
+	box-sizing: border-box;
+	overflow: hidden;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-xl);
+	background: var(--ob-sys-color-surface-canvas);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	isolation: isolate;
+	transition: opacity var(--ob-sys-motion-duration-slow) var(--ob-sys-motion-easing-standard);
+}
+
+.window[data-fading] {
+	opacity: 0;
+}

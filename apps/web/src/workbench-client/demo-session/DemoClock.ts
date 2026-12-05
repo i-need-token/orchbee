@@ -13,6 +13,8 @@ const MAXIMUM_FRAME_STEP_MILLISECONDS = 100;
 const STALLED_TURNS = 8;
 /** The frame interval used where the page offers no animation frames. */
 const FALLBACK_FRAME_MILLISECONDS = 16;
+/** A skip that plays more simulated time than this waits on something that never comes. */
+const SKIP_LIMIT_MILLISECONDS = 60 * 60 * 1000;
 
 function earlier(left: ScheduledAction, right: ScheduledAction): boolean {
 	return left.at < right.at || (left.at === right.at && left.order < right.order);
@@ -110,6 +112,7 @@ export class DemoClock {
 		this.#cancelFrame();
 		try {
 			let stalled = 0;
+			const limit = this.#now + SKIP_LIMIT_MILLISECONDS;
 			while (!settled && !this.#disposed) {
 				await nextTask(this.#channel, this.#waiting);
 				if (settled) break;
@@ -122,6 +125,8 @@ export class DemoClock {
 					continue;
 				}
 				stalled = 0;
+				if (next.at > limit)
+					throw new Error('The demo story ran past its limit while skipping ahead.');
 				this.#advance(next.at);
 			}
 			await done;

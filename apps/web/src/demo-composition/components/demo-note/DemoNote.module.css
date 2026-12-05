@@ -1,0 +1,56 @@
+.region {
+	position: absolute;
+	z-index: var(--ob-ref-layer-toast);
+	inset: 0;
+	pointer-events: none;
+}
+
+.bubble {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	box-sizing: border-box;
+	max-width: var(--ob-comp-demo-note-max-inline-size);
+	padding: var(--ob-ref-space-3) var(--ob-ref-space-4);
+	border-radius: var(--ob-ref-radius-xl);
+	background: var(--ob-sys-color-surface-inverse);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	color: var(--ob-sys-color-text-inverse);
+	font: var(--ob-sys-typography-label-md);
+	transform: translate(var(--ob-comp-demo-note-inline-start), var(--ob-comp-demo-note-block-start));
+	animation: demo-note-enter var(--ob-sys-motion-duration-slow) var(--ob-sys-motion-easing-enter);
+}
+
+/* Until its target shows, a note waits unseen rather than standing in the wrong place. */
+.bubble:not([data-placed]) {
+	visibility: hidden;
+}
+
+.bubble[data-kind='key'] {
+	padding: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-lg);
+}
+
+.key {
+	display: grid;
+	min-width: var(--ob-ref-size-control-md);
+	height: var(--ob-ref-size-control-md);
+	box-sizing: border-box;
+	place-items: center;
+	padding-inline: var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-icon-inverse);
+	border-radius: var(--ob-ref-radius-md);
+	font: var(--ob-sys-typography-heading-sm);
+}
+
+@keyframes demo-note-enter {
+	from {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.bubble {
+		animation: none;
+	}
+}

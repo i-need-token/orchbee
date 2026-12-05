@@ -19,13 +19,6 @@ export interface DemoSceneView {
 	readonly workspaceId: string;
 }
 
-/** A Session the demo builds, with the Agents it then sets to work. */
-export interface DemoScene {
-	readonly view: DemoSceneView;
-	/** Starts the scripted Agents, once the Workbench holds the Session. */
-	start(): void;
-}
-
 /** This Client's first view of `publication`: the Workbench's default, as the scene chose it. */
 export function viewDemoScene(
 	publication: WorkbenchPublication,

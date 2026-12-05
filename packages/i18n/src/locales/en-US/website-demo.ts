@@ -16,6 +16,8 @@ export const enUSWebsiteDemoMessages = {
 	'website.demo.cli.command.agentStart':
 		'Start an Agent in a new Tab, beside this Panel with --split right or --split down, or in a child terminal with --child',
 	'website.demo.cli.command.agentPrompt': 'Send a prompt to the Agent in a Panel',
+	'website.demo.cli.command.agentRead': 'Print the last lines the Agent in a Panel shows',
+	'website.demo.cli.command.agentWait': 'Wait until the Agent in a Panel is idle',
 	'website.demo.cli.tui':
 		'You are looking at Orchbee already. In your own terminal, orchbee opens the terminal interface.',
 	'website.demo.cli.header.handle': 'HANDLE',
@@ -28,15 +30,22 @@ export const enUSWebsiteDemoMessages = {
 	'website.demo.cli.state.blocked': 'Blocked',
 	'website.demo.cli.state.done': 'Done',
 	'website.demo.cli.noAgents': 'No Agent runs in this Session.',
-	'website.demo.cli.started.newTab':
-		'The Agent is ready in a new Tab (Panel {panel}), session {session}.',
+	'website.demo.cli.moreAgents': 'More sessions exist; continue with --cursor {cursor}',
+	'website.demo.cli.started.newTab': 'Started {product} in a new Tab (Panel {panel}).',
 	'website.demo.cli.started.splitRight':
-		'The Agent is ready in a new Panel on the right (Panel {panel}), session {session}.',
-	'website.demo.cli.started.splitDown':
-		'The Agent is ready in a new Panel below (Panel {panel}), session {session}.',
+		'Started {product} in a new Panel on the right (Panel {panel}).',
+	'website.demo.cli.started.splitDown': 'Started {product} in a new Panel below (Panel {panel}).',
+	'website.demo.cli.started.here': 'Started {product} in Panel {panel}.',
 	'website.demo.cli.started.child':
-		'The Agent is ready in a new child terminal of Panel {panel} (terminal {terminal}), session {session}.',
-	'website.demo.cli.next': 'Next: orchbee agent prompt {target} <text>',
+		'Started {product} in a new child terminal of Panel {panel} (terminal {terminal}).',
+	'website.demo.cli.next': 'Next: orchbee agent wait {target} --until idle',
+	'website.demo.cli.noPanel':
+		'Nothing was started: this terminal is not in a Panel. Name one with --panel.',
+	'website.demo.cli.ownPanel':
+		'Nothing was started: --here cannot start an Agent in the Panel this command runs in.',
+	'website.demo.cli.busy': 'Nothing was started: Panel {panel} is running another program.',
+	'website.demo.cli.waitMatched':
+		'{handle} matched {conditions} at state sequence {sequence} after {elapsed}ms',
 	'website.demo.cli.sent': 'Sent the prompt to the Agent in Panel {panel}.',
 	'website.demo.cli.noRoom': 'The Agent did not start: this Tab already has four Panels.',
 	'website.demo.cli.noAgentThere':
@@ -45,6 +54,10 @@ export const enUSWebsiteDemoMessages = {
 		'Unknown Agent "{agent}". Choose claude, codex, gemini, or opencode.',
 	'website.demo.cli.unknownCommand':
 		'This demo does not run "{command}". Run orchbee --help to see what it runs.',
+	'website.demo.tui.newWorkspace': 'New workspace',
+	'website.demo.tui.search': 'Search',
+	'website.demo.tui.workspaces': 'Workspaces',
+	'website.demo.tui.settings': 'Settings',
 	'website.demo.agent.reply':
 		'This is a demo, so no model runs here. In Orchbee, this Panel is a real {product} session on your own machine, and it would start on that now.',
 	'website.demo.story.validate.task': 'Validate order quantity',
@@ -71,6 +84,80 @@ export const enUSWebsiteDemoMessages = {
 		'Two steps assume you already have Node. I will add the version it needs and say where to get it.',
 	'website.demo.story.guide.done':
 		'Fixed three typos, added the Node version to the requirements, and split the long first step in two.',
+	'website.demo.cli.createdWorkspace':
+		'Created workspace "{label}".\nWorkspace  {workspace}\nPanel      {panel}\nDirectory  {directory}',
+	'website.demo.cli.splitRatio': 'Applied split ratio {ratio} at {path}.',
+	'website.demo.story.coordinator.prompt':
+		'Add tests for the 48 modules that have none, and open one PR once they all pass.',
+	'website.demo.story.coordinator.task': 'Add tests for 48 modules',
+	'website.demo.story.coordinator.plan':
+		"48 modules have no tests, and line coverage is 41%. I'll split them three ways in a separate worktree and give each part to a lead Agent.",
+	'website.demo.story.coordinator.waiting':
+		"Three leads are writing tests in shop-api-tests. I'll wait until all of them are done.",
+	'website.demo.story.coordinator.suite':
+		"Every part passes. I'll run the whole suite in the worktree once more.",
+	'website.demo.story.coordinator.commit':
+		"All 48 modules have tests now, and line coverage went from 41% to 87%. I'll commit the tests and open one PR.",
+	'website.demo.story.coordinator.done':
+		'Opened PR #214. It adds tests for the 48 modules; the whole suite passes, and line coverage is 87%.',
+	'website.demo.story.lead.prompt':
+		'Write tests for the {count} modules in {file}: start one sub-Agent per module in a child terminal, and tell me when every test passes.',
+	'website.demo.story.lead.task': 'Tests, part {part}',
+	'website.demo.story.lead.plan':
+		"{count} modules. I'll start one sub-Agent for each, in a child terminal.",
+	'website.demo.story.lead.waiting': "The sub-Agents are working. I'll wait for each of them.",
+	'website.demo.story.lead.done':
+		'Part {part} is done: {count} new test files, and all {tests} tests pass.',
+	'website.demo.story.sub.prompt': 'Write tests for {module}',
+	'website.demo.story.sub.task': 'Tests for {module}',
+	'website.demo.story.sub.helper':
+		"These tests need rows in the database. I'll add a helper to test/helpers/db.ts, which every test shares.",
+	'website.demo.story.sub.done': 'Added {tests} tests for {module}. They pass.',
+	'website.demo.note.sideBySide':
+		'Claude Code and Gemini CLI work side by side, each in its own Panel.',
+	'website.demo.note.sidebar': 'The Sidebar keeps every Workspace and what its Agents are doing.',
+	'website.demo.note.needsYou':
+		'opencode needs you in shop-web. Its row in the Sidebar shows it waiting.',
+	'website.demo.note.title': "This page's tab title says so too, even while you read another tab.",
+	'website.demo.note.approve': 'Open it and approve the change right there.',
+	'website.demo.note.ask':
+		'Now a bigger job: ask Claude Code to add tests for the 48 modules that have none.',
+	'website.demo.note.worktree': 'Claude makes a Git worktree and opens it as a new Workspace.',
+	'website.demo.note.leads':
+		'It starts Codex and Gemini CLI beside a second Claude Code: three leads, one part each.',
+	'website.demo.note.children':
+		'Each lead opens 16 child terminals, one sub-Agent for each module.',
+	'website.demo.note.subAgents':
+		'The Sidebar follows all 48 sub-Agents under their leads, from working to done.',
+	'website.demo.note.helper': 'A sub-Agent asks before it changes a helper every test shares.',
+	'website.demo.note.leadsReport': 'Each lead reports once its part passes.',
+	'website.demo.note.coverage': 'Claude runs the whole suite: line coverage goes from 41% to 87%.',
+	'website.demo.note.review': 'Before the commit, review what changed.',
+	'website.demo.note.sourceControl': 'Source Control lists every new test file.',
+	'website.demo.note.diff': 'Open any file to read its diff, like the helper every test shares.',
+	'website.demo.note.approveCommit':
+		'Then approve the commit: Claude pushes the branch and opens one PR.',
+	'website.demo.note.pr': 'One PR with all 48 test files.',
+	'website.demo.note.tui':
+		'The same Session in the terminal interface: run orchbee in any terminal.',
+	'website.demo.note.cli':
+		'Every Agent answers to the orchbee command too, for scripts and for other Agents.',
+	'website.demo.chapter.sideBySide': 'Side by side',
+	'website.demo.chapter.needsYou': 'Needs you',
+	'website.demo.chapter.fanOut': 'Test fan-out',
+	'website.demo.chapter.review': 'Review',
+	'website.demo.chapter.interfaces': 'TUI & CLI',
+	'website.demo.rail.label': 'Demo tour',
+	'website.demo.rail.play': 'Play',
+	'website.demo.rail.pause': 'Pause',
+	'website.demo.rail.chapters': 'Chapters',
+	'website.demo.rail.window': 'Window',
+	'website.demo.rail.desktop': 'Desktop',
+	'website.demo.rail.terminal': 'Terminal UI',
+	'website.demo.rail.cli': 'CLI',
+	'website.demo.rail.dark': 'Dark window',
+	'website.demo.resume': 'Resume the tour',
+	'website.demo.title.waiting': '● {product} needs you · Orchbee',
 } as const;
 
 export type WebsiteDemoMessageId = keyof typeof enUSWebsiteDemoMessages;

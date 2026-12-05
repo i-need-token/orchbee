@@ -1,0 +1,76 @@
+import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
+
+import type { ApplicationLocaleSource } from '../../../application-locale';
+import { ApplicationLocaleProvider } from '../../../application-locale-provider';
+import { WorkbenchClientApplication } from '../../../workbench-client';
+import type { DemoTour } from '../../DemoTour';
+import { DemoFailure } from '../demo-failure/DemoFailure';
+import { DemoNote } from '../demo-note/DemoNote';
+import { DemoPointer } from '../demo-pointer/DemoPointer';
+import { DemoRail } from '../demo-rail/DemoRail';
+import { DemoTerminalWindow } from '../demo-terminal-window/DemoTerminalWindow';
+
+import styles from './DemoStage.module.css';
+
+export interface DemoStageProps {
+	readonly applicationLocaleSource: ApplicationLocaleSource;
+	readonly onReload: () => void;
+	readonly tour: DemoTour;
+}
+
+/**
+ * The demo's page: a window that shows the real Workbench, or a terminal over the same Session,
+ * the tour's pointer and notes over it, and the tour's rail below. The page keeps its light look;
+ * the window takes the theme the Workbench's settings choose.
+ */
+export function DemoStage({ applicationLocaleSource, onReload, tour }: DemoStageProps): ReactNode {
+	const stage = useSyncExternalStore(tour.subscribe, tour.stage);
+	const { episode } = stage;
+
+	useEffect(() => {
+		if (episode !== null) tour.shown(episode.id);
+	}, [episode, tour]);
+
+	let cover: ReactNode = undefined;
+	if (episode !== null && stage.window !== 'desktop') {
+		const { runtime } = episode;
+		cover = (
+			<DemoTerminalWindow
+				actionRuntime={runtime.actionRuntime}
+				key={stage.window}
+				presentationId={stage.window === 'tui' ? runtime.story.tui : runtime.story.cli}
+			/>
+		);
+	}
+
+	return (
+		<ApplicationLocaleProvider source={applicationLocaleSource}>
+			<div className={styles['page']} data-slot='demo-page' data-theme='light'>
+				<div className={styles['stage']} ref={tour.attachStage}>
+					<div
+						className={styles['window']}
+						data-color-theme={stage.colorTheme ?? undefined}
+						data-fading={stage.fading || undefined}
+						data-theme={stage.theme ?? 'light'}
+						data-window={stage.window}
+						ref={tour.attachWindow}
+					>
+						{episode === null ? null : (
+							<WorkbenchClientApplication
+								applicationLocaleSource={applicationLocaleSource}
+								cover={cover}
+								failure={<DemoFailure onReload={onReload} />}
+								key={episode.id}
+								router={episode.routing.router}
+								terminalSurfaceCapability={episode.runtime.terminalSurfaceCapability}
+							/>
+						)}
+					</div>
+					<DemoNote tour={tour} />
+					<DemoPointer tour={tour} />
+				</div>
+				<DemoRail tour={tour} />
+			</div>
+		</ApplicationLocaleProvider>
+	);
+}

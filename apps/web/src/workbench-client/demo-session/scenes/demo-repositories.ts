@@ -1,4 +1,5 @@
 import type { DemoWorldRepository } from '../session';
+import { DEMO_UNTESTED_FILES } from './shop-api-tests';
 
 /** One repository of the simulated machine as its last commit has it. */
 export interface DemoRepositorySeed {
@@ -32,6 +33,7 @@ export function demoCheckout(
 		branch,
 		changed: new Map(),
 		commits: seed.commits,
+		commonDirectory: null,
 		files: seed.files,
 	};
 }
@@ -72,6 +74,7 @@ export const SHOP_API: DemoRepositorySeed = {
 		{ hash: '19ab3f4', subject: 'Start the shop API' },
 	],
 	files: files({
+		...DEMO_UNTESTED_FILES,
 		'.gitignore': 'node_modules\ndist\nshop.db\n',
 		'README.md': `# shop-api
 
@@ -532,202 +535,4 @@ The shop opnes at http://localhost:5173.
 
 The shop opens at http://localhost:5173.
 `,
-};
-
-export const PAYMENTS: DemoRepositorySeed = {
-	commits: [
-		{ hash: '3e8f0a4', subject: 'Retry declined charges once' },
-		{ hash: 'a90d5c1', subject: 'Sign webhook payloads' },
-		{ hash: '27b6e8f', subject: 'Start the payments service' },
-	],
-	files: files({
-		'.github/workflows/test.yml': `name: test
-
-on: [push, pull_request]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.23'
-      - run: go test ./...
-`,
-		'README.md': `# payments
-
-Charges cards and tells the shop when a payment settles.
-
-    go run .
-`,
-		'go.mod': `module example.com/payments
-
-go 1.23
-
-require github.com/stripe/stripe-go/v79 v79.12.0
-`,
-		'internal/charge/charge.go': `package charge
-
-import (
-	"context"
-	"errors"
-)
-
-var ErrDeclined = errors.New("charge: declined")
-
-type Request struct {
-	Amount   int64
-	Currency string
-	Token    string
-}
-
-func Create(ctx context.Context, request Request) (string, error) {
-	if request.Amount <= 0 {
-		return "", errors.New("charge: amount must be positive")
-	}
-	return provider.Charge(ctx, request)
-}
-`,
-		'internal/charge/charge_test.go': `package charge
-
-import (
-	"context"
-	"testing"
-)
-
-func TestCreateRejectsZeroAmount(t *testing.T) {
-	if _, err := Create(context.Background(), Request{Amount: 0, Currency: "usd"}); err == nil {
-		t.Fatal("expected an error for a zero amount")
-	}
-}
-`,
-		'internal/webhook/sender.go': `package webhook
-
-import (
-	"bytes"
-	"net/http"
-)
-
-func Send(url string, payload []byte) error {
-	response, err := http.Post(url, "application/json", bytes.NewReader(payload))
-	if err != nil {
-		return err
-	}
-	return response.Body.Close()
-}
-`,
-		'main.go': `package main
-
-import (
-	"log"
-	"net/http"
-)
-
-func main() {
-	http.HandleFunc("/charges", handleCharge)
-	log.Println("payments listening on :8081")
-	log.Fatal(http.ListenAndServe(":8081", nil))
-}
-`,
-	}),
-	test: {
-		command: 'go test ./...',
-		result: 'ok      example.com/payments/internal/charge    0.412s',
-	},
-};
-
-export const MOBILE_APP: DemoRepositorySeed = {
-	commits: [
-		{ hash: 'f05c3b8', subject: 'Remember the last signed-in account' },
-		{ hash: '91d2e6a', subject: 'Add the settings screen' },
-		{ hash: '4a7f2c9', subject: 'Start the shop app' },
-	],
-	files: files({
-		'App.tsx': `import { NavigationContainer } from '@react-navigation/native';
-
-import { Screens } from './src/Screens';
-
-export default function App() {
-	return (
-		<NavigationContainer>
-			<Screens />
-		</NavigationContainer>
-	);
-}
-`,
-		'README.md': `# mobile-app
-
-The shop on iOS and Android, built with Expo.
-
-    npm install
-    npx expo start
-`,
-		'app.json': `{
-	"expo": {
-		"name": "Shop",
-		"slug": "shop",
-		"version": "1.8.0"
-	}
-}
-`,
-		'package.json': `{
-	"name": "mobile-app",
-	"version": "1.8.0",
-	"private": true,
-	"scripts": {
-		"start": "expo start",
-		"test": "jest"
-	},
-	"dependencies": {
-		"@react-navigation/native": "^7.0.14",
-		"expo": "~52.0.25",
-		"react-native": "0.76.6"
-	}
-}
-`,
-		'src/Screens.tsx': `import { createNativeStackNavigator } from '@react-navigation/native-stack';
-
-import { Onboarding } from './screens/Onboarding';
-import { Settings } from './screens/Settings';
-
-const Stack = createNativeStackNavigator();
-
-export function Screens() {
-	return (
-		<Stack.Navigator>
-			<Stack.Screen component={Onboarding} name="Onboarding" />
-			<Stack.Screen component={Settings} name="Settings" />
-		</Stack.Navigator>
-	);
-}
-`,
-		'src/screens/Onboarding.tsx': `import { Button, Text, View } from 'react-native';
-
-const STEPS = ['Welcome', 'Choose your size', 'Turn on notifications', 'Add a card', 'Done'];
-
-export function Onboarding({ navigation }) {
-	return (
-		<View>
-			{STEPS.map((step) => (
-				<Text key={step}>{step}</Text>
-			))}
-			<Button onPress={() => navigation.navigate('Settings')} title="Continue" />
-		</View>
-	);
-}
-`,
-		'src/screens/Settings.tsx': `import { Switch, Text, View } from 'react-native';
-
-export function Settings() {
-	return (
-		<View>
-			<Text>Notifications</Text>
-			<Switch value />
-		</View>
-	);
-}
-`,
-	}),
-	test: { command: 'npm test', result: 'Tests: 14 passed, 14 total' },
 };

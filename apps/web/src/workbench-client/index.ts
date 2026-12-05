@@ -1,6 +1,18 @@
 export { createServerWorkbenchRuntime } from './composition';
 export { ContainedClientFault } from './contained-client-fault';
-export { createDemoWorkbenchRuntime } from './demo-session';
+export {
+	createDemoWorkbenchRuntime,
+	DEMO_CUE_MILLISECONDS,
+	demoTypingMilliseconds,
+} from './demo-session';
+export type {
+	DemoCues,
+	DemoSession,
+	DemoTarget,
+	DemoViewEffect,
+	DemoWindowMode,
+	DemoWorkbenchRuntime,
+} from './demo-session';
 export type { ServerWorkbenchRuntime } from './composition';
 export { createBrowserTerminalPlatformEffects } from './projected-terminal-platform-effects';
 export type { ProjectedTerminalPlatformEffects } from './projected-terminal-platform-effects';

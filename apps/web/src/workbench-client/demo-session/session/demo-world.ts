@@ -51,7 +51,8 @@ export interface DemoWorldWorkspace {
 	label: string;
 	readonly path: string;
 	projectId: string | null;
-	readonly repository: DemoWorldRepository;
+	/** The checkout as it is now; a commit or push replaces it. */
+	repository: DemoWorldRepository;
 	readonly tabs: DemoWorldTab[];
 	readonly terminalContextId: string;
 	readonly workspaceId: string;
@@ -69,6 +70,8 @@ export interface DemoWorldRepository {
 	readonly branch: string;
 	/** Files that differ from their last commit, with the committed text; null for a new file. */
 	readonly changed: Map<string, string | null>;
+	/** The Git directory a linked worktree shares with its main checkout; null for a main checkout. */
+	readonly commonDirectory: string | null;
 	readonly commits: readonly {
 		readonly hash: string;
 		readonly subject: string;

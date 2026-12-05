@@ -5,7 +5,7 @@ import {
 	type GitSummary,
 } from '../../../file-session';
 import type { DemoSession } from './DemoSession';
-import type { DemoWorld, DemoWorldWorkspace } from './demo-world';
+import type { DemoWorldWorkspace } from './demo-world';
 
 const AUTHOR = { email: 'demo@example.com', name: 'Demo' };
 /** One commit an hour back from the page's start, newest first. */
@@ -22,15 +22,7 @@ function fullCommit(short: string): string {
 	return text.slice(0, 40);
 }
 
-/** Linked worktrees share the Git directory of the first checkout of their repository. */
-function commonDirectoryOf(world: DemoWorld, workspace: DemoWorldWorkspace): string | null {
-	const main = world.workspaces.find(
-		(candidate) => candidate.repository.files === workspace.repository.files,
-	);
-	return main === undefined || main === workspace ? null : `${main.path}/.git`;
-}
-
-function summaryOf(world: DemoWorld, workspace: DemoWorldWorkspace, revision: number): GitSummary {
+function summaryOf(workspace: DemoWorldWorkspace, revision: number): GitSummary {
 	const { ahead, behind, branch, changed, commits } = workspace.repository;
 	const added = [...changed.values()].filter((before) => before === null).length;
 	const head = commits[0];
@@ -40,7 +32,7 @@ function summaryOf(world: DemoWorld, workspace: DemoWorldWorkspace, revision: nu
 		repositories: [
 			{
 				busy: null,
-				commonDirectory: commonDirectoryOf(world, workspace),
+				commonDirectory: workspace.repository.commonDirectory,
 				counts: { index: 0, merge: 0, untracked: added, workingTree: changed.size - added },
 				head: {
 					branch,
@@ -101,7 +93,6 @@ export function createDemoFileSessions(session: DemoSession): {
 	readonly port: MemoryFileSessionPort;
 	readonly stop: () => void;
 } {
-	const { world } = session;
 	const port = new MemoryFileSessionPort({
 		capabilities: ['files', 'files-edit', 'files-history', 'files-search'],
 	});
@@ -122,22 +113,38 @@ export function createDemoFileSessions(session: DemoSession): {
 		port.git.setStatus(workspace.path, revision, entries);
 		for (const [path, before] of workspace.repository.changed) {
 			if (before === null) continue;
-			port.git.setShow(workspace.path, 'HEAD', `${workspace.path}/${path}`, before);
+			// Nothing is staged, so the index holds what `HEAD` does: a change compares it with the file.
+			for (const ref of ['HEAD', 'index']) {
+				port.git.setShow(workspace.path, ref, `${workspace.path}/${path}`, before);
+			}
 		}
-		port.git.setSummary(workspace.workspaceId, summaryOf(world, workspace, revision));
+		port.git.setSummary(workspace.workspaceId, summaryOf(workspace, revision));
 	};
-	for (const workspace of world.workspaces) {
+	const register = (workspace: DemoWorldWorkspace): void => {
 		for (const [path, content] of session.files.filesUnder(workspace.path)) {
 			port.writeFile(`${workspace.path}/${path}`, content);
 		}
 		port.setRoot(workspace.workspaceId, workspace.path);
 		port.git.setLog(workspace.path, logOf(workspace, startedAt));
 		publishGit(workspace);
-	}
-	const stop = session.subscribeFiles((workspace, path) => {
-		const absolute = `${workspace.path}/${path}`;
-		port.writeFile(absolute, session.files.read(absolute) ?? '');
-		publishGit(workspace);
-	});
-	return { port, stop };
+	};
+	for (const workspace of session.world.workspaces) register(workspace);
+	const stops = [
+		session.subscribeWorkspaces(register),
+		session.subscribeFiles((workspace, path) => {
+			const absolute = `${workspace.path}/${path}`;
+			port.writeFile(absolute, session.files.read(absolute) ?? '');
+			publishGit(workspace);
+		}),
+		session.subscribeRepositories((workspace) => {
+			port.git.setLog(workspace.path, logOf(workspace, startedAt));
+			publishGit(workspace);
+		}),
+	];
+	return {
+		port,
+		stop: () => {
+			for (const stop of stops) stop();
+		},
+	};
 }

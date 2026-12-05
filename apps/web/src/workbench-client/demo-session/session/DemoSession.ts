@@ -1,7 +1,6 @@
 import { createOrchbeeIntl, websiteDemoMessages, type IntlShape } from '@orchbee/i18n';
 import {
 	TerminalPresentationIdSchema,
-	type TerminalPresentationId,
 	type WorkbenchSnapshot,
 } from '@orchbee/workbench-client-protocol';
 
@@ -26,14 +25,20 @@ import { DemoTicker, DemoTimeline } from '../demo-timeline';
 import {
 	DemoAgent,
 	DemoShell,
+	DemoTuiProgram,
 	demoAgentLook,
 	type DemoAgentListing,
+	type DemoAgentListingState,
 	type DemoAgentPromptOutcome,
 	type DemoAgentStartOutcome,
 	type DemoAgentStartRequest,
 	type DemoRepository,
 	type DemoShellEnvironment,
 	type DemoShellPlace,
+	type DemoTuiLayout,
+	type DemoTuiMainRow,
+	type DemoTuiSource,
+	type DemoTuiView,
 } from '../programs';
 import { DemoStyleTable, type DemoLine } from '../screen';
 import {
@@ -42,8 +47,10 @@ import {
 	DemoTerminalProjectionClient,
 	type DemoAgentLabel,
 	type DemoProgram,
+	type DemoProgramFactory,
 	type DemoProgramHost,
 	type DemoRenderContext,
+	type DemoTerminalInput,
 } from '../terminal';
 import { buildDemoSnapshot } from './buildDemoSnapshot';
 import { DemoAgentReports } from './DemoAgentReports';
@@ -68,6 +75,13 @@ import { diffDemoText } from './demo-diff';
 
 /** A Tab the demo CLI fills to this many Panels takes no more, so each stays readable. */
 const MAXIMUM_CLI_PANELS = 4;
+/** The order the Sidebar ranks sub-Agents in, the one that needs the person first. */
+const STATE_URGENCY: Readonly<Record<DemoAgentListingState, number>> = {
+	blocked: 0,
+	working: 1,
+	done: 2,
+	idle: 3,
+};
 
 type FrameView = Pick<Window, 'cancelAnimationFrame' | 'requestAnimationFrame'>;
 
@@ -93,7 +107,7 @@ export type DemoPromptHandler = (
 	prompt: string,
 ) => boolean;
 
-export interface DemoWorkspaceSeed {
+interface DemoWorkspaceSeed {
 	readonly label: string;
 	readonly path: string;
 	readonly project: DemoWorldProject | null;
@@ -115,9 +129,18 @@ interface DemoTerminalRecord {
 	readonly presentation: DemoWorldPresentation;
 	readonly shell: DemoShell;
 	readonly timeline: DemoTimeline;
-	readonly workspace: DemoWorldWorkspace;
+	/** Null for a terminal outside every Workspace, such as a window of the person's own terminal. */
+	readonly workspace: DemoWorldWorkspace | null;
 }
 
+/** What the terminal interface shows as current: a Workspace, its Tab and its focused Panel. */
+interface DemoInterfaceFocus {
+	readonly panelId: string | null;
+	readonly tabId: string | null;
+	readonly workspaceId: string;
+}
+
+/** Where a terminal stands in the Workbench. */
 interface DemoLocated {
 	readonly panel: DemoWorldPanel;
 	readonly tab: DemoWorldTab;
@@ -151,8 +174,13 @@ export class DemoSession {
 	readonly #publicationListeners = new Set<() => void>();
 	readonly #records = new Map<string, DemoTerminalRecord>();
 	readonly #repositories = new WeakMap<DemoWorldWorkspace, DemoRepository>();
+	readonly #repositoryListeners = new Set<(workspace: DemoWorldWorkspace) => void>();
+	/** Terminals no Workspace holds, which run on through every publication until the Session ends. */
+	readonly #standalone = new Set<string>();
+	readonly #workspaceListeners = new Set<(workspace: DemoWorldWorkspace) => void>();
 	readonly #styles = new DemoStyleTable();
 	#index = new Map<string, DemoLocated>();
+	#interfaceFocus: DemoInterfaceFocus | null = null;
 	#intl: IntlShape;
 	#locations: ReadonlyMap<string, WorkbenchWorkspaceLocation> = new Map();
 	#promptHandler: DemoPromptHandler | null = null;
@@ -237,7 +265,72 @@ export class DemoSession {
 			this.files.write(`${seed.path}/${path}`, content);
 		}
 		this.world.workspaces.push(workspace);
+		for (const listener of this.#workspaceListeners) listener(workspace);
 		return workspace;
+	}
+
+	/** Hears every Workspace added after the File Bar first read the Session. */
+	public subscribeWorkspaces(listener: (workspace: DemoWorldWorkspace) => void): () => void {
+		this.#workspaceListeners.add(listener);
+		return () => {
+			this.#workspaceListeners.delete(listener);
+		};
+	}
+
+	/** Hears every commit and push, which change a checkout's history rather than its files. */
+	public subscribeRepositories(listener: (workspace: DemoWorldWorkspace) => void): () => void {
+		this.#repositoryListeners.add(listener);
+		return () => {
+			this.#repositoryListeners.delete(listener);
+		};
+	}
+
+	/**
+	 * Commits `paths` of a Workspace's checkout as `subject`, as `git commit` does: they are no longer
+	 * changed, and the branch is one commit ahead of its upstream.
+	 */
+	public commit(
+		workspace: DemoWorldWorkspace,
+		paths: readonly string[],
+		commit: { readonly hash: string; readonly subject: string },
+	): void {
+		const { repository } = workspace;
+		const files = new Map(repository.files);
+		const changed = new Map(repository.changed);
+		for (const path of paths) {
+			const content = this.files.read(`${workspace.path}/${path}`);
+			if (content === null) files.delete(path);
+			else files.set(path, content);
+			changed.delete(path);
+		}
+		this.#replaceRepository(workspace, {
+			...repository,
+			ahead: repository.ahead + 1,
+			changed,
+			commits: [commit, ...repository.commits],
+			files,
+		});
+	}
+
+	/** Sends a Workspace's branch to its upstream, as `git push` does. */
+	public push(workspace: DemoWorldWorkspace): void {
+		this.#replaceRepository(workspace, { ...workspace.repository, ahead: 0 });
+	}
+
+	/**
+	 * A Workspace for a folder that holds `repository`, with one Tab whose shell stands there, as
+	 * `orchbee workspace create` makes one.
+	 */
+	public createWorkspace(seed: DemoWorkspaceSeed): {
+		readonly panel: DemoWorldPanel;
+		readonly tab: DemoWorldTab;
+		readonly workspace: DemoWorldWorkspace;
+	} {
+		const workspace = this.addWorkspace(seed);
+		const panel = this.panel(this.shellTerminal(workspace));
+		const tab = this.addTab(workspace, panel);
+		this.publish();
+		return { panel, tab, workspace };
 	}
 
 	/** A terminal running the login shell in `workspace`. */
@@ -321,6 +414,21 @@ export class DemoSession {
 		return this.#index.get(presentationId) ?? null;
 	}
 
+	/** Sends a keystroke or typed text to a terminal's foreground program, as the person would. */
+	public input(presentationId: string, input: DemoTerminalInput): void {
+		this.#records.get(presentationId)?.presentation.terminal.input(input);
+	}
+
+	/** The handle `orchbee` commands name a Panel by, such as `@panel:0x9`. */
+	public panelHandle(panel: DemoWorldPanel): string {
+		return `@panel:0x${trimmedHex(panel.panelId)}`;
+	}
+
+	/** The handle `orchbee` commands name a child terminal by, such as `@terminal:0x1f`. */
+	public terminalHandle(presentationId: string): string {
+		return `@terminal:0x${trimmedHex(presentationId)}`;
+	}
+
 	/** Whether the program in a terminal's foreground is busy, so a close would end something. */
 	public busy(presentationId: string): boolean {
 		const record = this.#records.get(presentationId);
@@ -355,7 +463,7 @@ export class DemoSession {
 		this.#afterPublication();
 	}
 
-	/** Gives the prompts a person sends with `orchbee agent` to `handler` first. */
+	/** Gives every prompt an Agent is sent, typed or sent with `orchbee agent`, to `handler` first. */
 	public handlePrompts(handler: DemoPromptHandler): void {
 		this.#promptHandler = handler;
 	}
@@ -369,15 +477,29 @@ export class DemoSession {
 	}
 
 	/** Opens a terminal's Workspace, Tab and Panel, as a notification click opens an Agent. */
-	public reveal(presentationId: TerminalPresentationId): void {
+	public reveal(presentationId: string): void {
 		const located = this.#index.get(presentationId);
 		if (located === undefined) return;
+		const { panel, workspace } = located;
+		const presentation = [panel.primary, ...panel.children].find(
+			(each) => each.presentationId === presentationId,
+		);
+		if (presentation === undefined) return;
 		const input: WorkbenchAgentNavigationInput = {
-			presentationId,
+			presentationId: presentation.presentationId,
 			terminal: true,
-			workspaceId: located.workspace.workspaceId,
+			workspaceId: workspace.workspaceId,
 		};
 		for (const navigate of this.#navigators) navigate(input);
+	}
+
+	/** Opens a Workspace at the main terminal of its first Tab's first Panel. */
+	public revealWorkspace(workspaceId: string): void {
+		const workspace = this.world.workspaces.find((each) => each.workspaceId === workspaceId);
+		const tab = workspace?.tabs[0];
+		if (tab === undefined) return;
+		const [panel] = demoPanelsOf(tab.root);
+		if (panel !== undefined) this.reveal(panel.primary.presentationId);
 	}
 
 	/** Ends a terminal and its programs; the Workbench learns of it with the next publication. */
@@ -388,6 +510,78 @@ export class DemoSession {
 		this.#agents.delete(presentationId);
 		record.timeline.dispose();
 		record.presentation.terminal.dispose();
+	}
+
+	/**
+	 * A terminal outside every Workspace, as a window of the person's own terminal app is: its shell
+	 * reaches the Session with `orchbee`, and a bare `orchbee` there opens the terminal interface.
+	 */
+	public standaloneShell(directory: string, seed: DemoShellSeed = {}): DemoWorldPresentation {
+		const presentation = this.#createTerminal(null, directory, seed);
+		this.#standalone.add(presentation.presentationId);
+		return presentation;
+	}
+
+	/** Chooses the Workspace, Tab and Panel the terminal interface shows as current. */
+	public focusInterface(focus: DemoInterfaceFocus): void {
+		this.#interfaceFocus = focus;
+	}
+
+	/** The terminal interface over this Session, as a bare `orchbee` opens it. */
+	public terminalInterface(): DemoProgramFactory {
+		const source: DemoTuiSource = {
+			focused: () => this.#interfacePlace()?.panel?.primary.presentationId ?? null,
+			input: (presentationId, input) => {
+				this.#records.get(presentationId)?.presentation.terminal.input(input);
+			},
+			screen: (presentationId, size, context) =>
+				this.#records.get(presentationId)?.presentation.terminal.foreground.render(size, context) ??
+				null,
+			subscribe: (listener) => this.ticker.subscribe(() => listener()),
+			view: () => this.#interfaceView(),
+		};
+		return (host) => new DemoTuiProgram(host, source);
+	}
+
+	/** The product name of an Agent that waits for the person, in Sidebar order; null when none does. */
+	public waitingProduct(): string | null {
+		for (const presentationId of this.#index.keys()) {
+			const agent = this.agentIn(presentationId);
+			if (agent?.state === 'blocked') return agent.look.productName;
+		}
+		return null;
+	}
+
+	/** The Agents of the Session in Sidebar order, as `orchbee agent list` lists them. */
+	public listAgents(): DemoAgentListing[] {
+		return this.#listAgents();
+	}
+
+	/** The state of the Agent in the Panel or terminal a handle names; null where none runs. */
+	public agentState(
+		handle: string,
+	): { readonly sequence: number; readonly state: DemoAgentListingState } | null {
+		const found = this.#presentationByHandle(handle);
+		const agent = found === null ? null : this.agentIn(found.presentationId);
+		return agent === null ? null : { sequence: agent.stateSequence, state: agent.state };
+	}
+
+	/** The last `count` rows the Agent in `handle` shows now, as plain text. */
+	public readAgent(handle: string, count: number): string[] | null {
+		const found = this.#presentationByHandle(handle);
+		const record = found === null ? undefined : this.#records.get(found.presentationId);
+		if (found === null || record === undefined || this.agentIn(found.presentationId) === null) {
+			return null;
+		}
+		const { terminal } = record.presentation;
+		const lines = terminal.foreground.render(terminal.size, this.context()).lines.map((line) =>
+			line
+				.map((part) => part.text)
+				.join('')
+				.trimEnd(),
+		);
+		while (lines.length > 0 && lines.at(-1) === '') lines.pop();
+		return lines.slice(-count);
 	}
 
 	/** A new terminal running the shell, as a new Tab, split or child terminal gets. */
@@ -418,6 +612,8 @@ export class DemoSession {
 		this.agentReports.dispose();
 		this.#publicationListeners.clear();
 		this.#fileListeners.clear();
+		this.#repositoryListeners.clear();
+		this.#workspaceListeners.clear();
 		this.#locationListeners.clear();
 		this.#navigators.clear();
 	}
@@ -477,7 +673,7 @@ export class DemoSession {
 	}
 
 	#createTerminal(
-		workspace: DemoWorldWorkspace,
+		workspace: DemoWorldWorkspace | null,
 		directory: string,
 		seed: DemoShellSeed,
 	): DemoWorldPresentation {
@@ -521,7 +717,7 @@ export class DemoSession {
 
 	#environment(
 		presentationId: string,
-		workspace: DemoWorldWorkspace,
+		workspace: DemoWorldWorkspace | null,
 		timeline: DemoTimeline,
 	): DemoShellEnvironment {
 		return {
@@ -529,12 +725,15 @@ export class DemoSession {
 				(label, preamble, place) =>
 				(host): DemoProgram =>
 					this.#createAgent(presentationId, label, preamble, place, host, timeline),
+			agentState: (handle) => this.agentState(handle),
 			listAgents: () => this.#listAgents(),
 			listDirectory: (path) => this.files.list(path),
 			promptAgent: (handle, text) => this.#promptAgent(handle, text),
+			readAgent: (handle, lines) => this.readAgent(handle, lines),
 			readFile: (path) => this.files.read(path),
 			resolveDirectory: (from, target) => this.#resolveDirectory(from, target),
-			startAgent: (request) => this.#startAgent(presentationId, workspace, request),
+			startAgent: (request) => this.startAgent(request, presentationId),
+			terminalInterface: () => (workspace === null ? this.terminalInterface() : null),
 		};
 	}
 
@@ -552,6 +751,10 @@ export class DemoSession {
 			directory: place.display,
 			host,
 			look,
+			onPrompt: (prompting, prompt) => {
+				const workspace = this.#records.get(presentationId)?.workspace ?? null;
+				return workspace !== null && this.#promptHandler?.(prompting, workspace, prompt) === true;
+			},
 			path: place.path,
 			preamble,
 			reply: () => ({
@@ -621,7 +824,9 @@ export class DemoSession {
 		this.#index = index;
 		// A terminal the Workbench no longer holds ends, as closing its Panel ends it.
 		for (const presentationId of this.#records.keys()) {
-			if (!index.has(presentationId)) this.endTerminal(presentationId);
+			if (!index.has(presentationId) && !this.#standalone.has(presentationId)) {
+				this.endTerminal(presentationId);
+			}
 		}
 		this.agentReports.retain(new Set(index.keys()));
 		for (const record of this.#records.values()) {
@@ -762,37 +967,67 @@ export class DemoSession {
 		return listings;
 	}
 
-	#promptAgent(handle: string, text: string): DemoAgentPromptOutcome {
+	/** The terminal a `@panel:0x…` or `@terminal:0x…` handle names, with where it stands. */
+	#presentationByHandle(
+		handle: string,
+	): { readonly located: DemoLocated; readonly presentationId: string } | null {
 		for (const [presentationId, located] of this.#index) {
 			const { panel } = located;
-			const panelHandle = `@panel:0x${trimmedHex(panel.panelId)}`;
 			const matches =
 				presentationId === panel.primary.presentationId
-					? handle === panelHandle
+					? handle === `@panel:0x${trimmedHex(panel.panelId)}`
 					: handle === `@terminal:0x${trimmedHex(presentationId)}`;
-			if (!matches) continue;
-			const agent = this.agentIn(presentationId);
-			if (agent === null) return { kind: 'missing' };
-			this.#prompt(agent, located.workspace, text);
-			return { kind: 'sent', panel: panelHandle };
+			if (matches) return { located, presentationId };
 		}
-		return { kind: 'missing' };
+		return null;
 	}
 
-	#prompt(agent: DemoAgent, workspace: DemoWorldWorkspace, prompt: string): void {
-		if (this.#promptHandler?.(agent, workspace, prompt) !== true) agent.submit(prompt);
+	#promptAgent(handle: string, text: string): DemoAgentPromptOutcome {
+		const found = this.#presentationByHandle(handle);
+		if (found === null) return { kind: 'missing' };
+		const agent = this.agentIn(found.presentationId);
+		if (agent === null) return { kind: 'missing' };
+		agent.submit(text);
+		return { kind: 'sent', panel: `@panel:0x${trimmedHex(found.located.panel.panelId)}` };
 	}
 
-	#startAgent(
-		presentationId: string,
-		workspace: DemoWorldWorkspace,
-		request: DemoAgentStartRequest,
-	): DemoAgentStartOutcome {
-		const located = this.#index.get(presentationId);
-		const record = this.#records.get(presentationId);
-		if (located === undefined || record === undefined) return { kind: 'no-room' };
-		const directory = record.shell.place.path;
-		const { panel, tab } = located;
+	/**
+	 * Starts an Agent beside a reference Panel, as `orchbee agent start` does: the Panel a handle
+	 * names, or else the one whose terminal `caller` is.
+	 */
+	public startAgent(request: DemoAgentStartRequest, caller: string | null): DemoAgentStartOutcome {
+		const callerPanel = caller === null ? undefined : this.#index.get(caller);
+		let located: DemoLocated | undefined;
+		if (request.panel === null) {
+			located = callerPanel;
+		} else {
+			const found = this.#presentationByHandle(request.panel);
+			located =
+				found === null || found.presentationId !== found.located.panel.primary.presentationId
+					? undefined
+					: found.located;
+		}
+		if (located === undefined) return { kind: 'no-panel' };
+		const { panel, tab, workspace } = located;
+		const panelHandle = `@panel:0x${trimmedHex(panel.panelId)}`;
+		const directory = this.directoryOf(panel.primary);
+		if (request.place === 'here') {
+			if (callerPanel?.panel === panel) return { kind: 'own-panel' };
+			const shell = this.shellIn(panel.primary.presentationId);
+			if (shell === null || this.busy(panel.primary.presentationId)) {
+				return { kind: 'busy', panel: panelHandle };
+			}
+			shell.run(demoAgentLook(request.label).command);
+			const agent = this.agentIn(panel.primary.presentationId);
+			if (request.prompt !== null) agent?.submit(request.prompt);
+			if (request.focus) this.reveal(panel.primary.presentationId);
+			return {
+				kind: 'started',
+				panel: panelHandle,
+				presentationId: panel.primary.presentationId,
+				terminal: null,
+			};
+		}
 		if (
 			(request.place === 'split-right' || request.place === 'split-down') &&
 			demoPanelsOf(tab.root).length >= MAXIMUM_CLI_PANELS
@@ -805,7 +1040,8 @@ export class DemoSession {
 			this.addChild(panel, started);
 			outcome = {
 				kind: 'started',
-				panel: `@panel:0x${trimmedHex(panel.panelId)}`,
+				panel: panelHandle,
+				presentationId: started.presentationId,
 				terminal: `@terminal:0x${trimmedHex(started.presentationId)}`,
 			};
 		} else if (request.place === 'new-tab') {
@@ -813,6 +1049,7 @@ export class DemoSession {
 			outcome = {
 				kind: 'started',
 				panel: `@panel:0x${trimmedHex(demoPanelsOf(added.root)[0]?.panelId ?? '')}`,
+				presentationId: started.presentationId,
 				terminal: null,
 			};
 		} else {
@@ -825,14 +1062,103 @@ export class DemoSession {
 			outcome = {
 				kind: 'started',
 				panel: `@panel:0x${trimmedHex(created.panelId)}`,
+				presentationId: started.presentationId,
 				terminal: null,
 			};
 		}
 		this.publish();
 		const agent = this.agentIn(started.presentationId);
-		if (request.prompt !== null && agent !== null) this.#prompt(agent, workspace, request.prompt);
-		this.reveal(started.presentationId);
+		if (request.prompt !== null) agent?.submit(request.prompt);
+		if (request.focus) this.reveal(started.presentationId);
 		return outcome;
+	}
+
+	#replaceRepository(workspace: DemoWorldWorkspace, repository: DemoWorldRepository): void {
+		workspace.repository = repository;
+		this.#repositories.delete(workspace);
+		for (const listener of this.#repositoryListeners) listener(workspace);
+		this.#refreshLocations();
+	}
+
+	/** The Workspace, Tab and Panel the terminal interface shows; the first of each by default. */
+	#interfacePlace(): {
+		readonly panel: DemoWorldPanel | null;
+		readonly tab: DemoWorldTab | null;
+		readonly workspace: DemoWorldWorkspace;
+	} | null {
+		const focus = this.#interfaceFocus;
+		const workspace =
+			this.world.workspaces.find((each) => each.workspaceId === focus?.workspaceId) ??
+			this.world.workspaces[0];
+		if (workspace === undefined) return null;
+		const tab =
+			workspace.tabs.find((each) => each.tabId === focus?.tabId) ?? workspace.tabs[0] ?? null;
+		const panels = tab === null ? [] : demoPanelsOf(tab.root);
+		const panel = panels.find((each) => each.panelId === focus?.panelId) ?? panels[0] ?? null;
+		return { panel, tab, workspace };
+	}
+
+	/** What a Panel's main terminal is called in the Sidebar and on its frame. */
+	#panelTitle(panel: DemoWorldPanel): string {
+		const presentation = panel.primary;
+		const agent = this.agentIn(presentation.presentationId);
+		const status = presentation.terminal.status();
+		if (agent === null) return status.title;
+		const task = agent.look.titleNamesTask ? readServerTerminalTask(status.title) : null;
+		return task === null ? agent.look.productName : `${agent.look.productName} · ${task}`;
+	}
+
+	#interfaceView(): DemoTuiView {
+		const place = this.#interfacePlace();
+		const stateOf = (presentation: DemoWorldPresentation): DemoAgentListingState | null =>
+			presentation.terminal.status().agent?.state ?? null;
+		const layoutOf = (node: DemoWorldNode): DemoTuiLayout =>
+			node.kind === 'panel'
+				? {
+						focused: node === place?.panel,
+						kind: 'pane',
+						presentationId: node.primary.presentationId,
+						state: stateOf(node.primary),
+						title: this.#panelTitle(node),
+					}
+				: {
+						first: layoutOf(node.first.node),
+						kind: 'split',
+						orientation: node.orientation,
+						ratio: node.ratio,
+						second: layoutOf(node.second.node),
+					};
+		return {
+			layout: place?.tab === null || place === null ? null : layoutOf(place.tab.root),
+			tabs:
+				place?.workspace.tabs.map((tab, index) => {
+					const first = demoPanelsOf(tab.root)[0];
+					return {
+						current: tab === place.tab,
+						title: tab.label ?? (first === undefined ? String(index + 1) : this.#panelTitle(first)),
+					};
+				}) ?? [],
+			workspaces: this.world.workspaces.map((workspace) => ({
+				ahead: workspace.repository.ahead,
+				behind: workspace.repository.behind,
+				current: workspace === place?.workspace,
+				label: workspace.label,
+				location: workspace.repository.branch,
+				mains: workspace.tabs.flatMap((tab) =>
+					demoPanelsOf(tab.root).map(
+						(panel): DemoTuiMainRow => ({
+							current: panel === place?.panel,
+							state: stateOf(panel.primary),
+							subAgents: panel.children
+								.map(stateOf)
+								.filter((state) => state !== null)
+								.sort((left, right) => STATE_URGENCY[left] - STATE_URGENCY[right]),
+							title: this.#panelTitle(panel),
+						}),
+					),
+				),
+			})),
+		};
 	}
 
 	/** Splits `panel`, putting a new Panel with `presentation` on the `direction` side of it. */

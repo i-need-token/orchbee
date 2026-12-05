@@ -240,6 +240,9 @@ export class DemoShell implements DemoProgram {
 			},
 			columns: this.#columns,
 			environment: this.#options.environment,
+			launch: (program) => {
+				this.#options.host.launch(program);
+			},
 			launchAgent: (label: DemoAgentLabel) => {
 				const preamble = this.#output.at(-1);
 				const lines = preamble === undefined || typeof preamble === 'function' ? [] : [preamble];

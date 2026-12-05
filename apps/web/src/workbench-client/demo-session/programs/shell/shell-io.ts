@@ -1,4 +1,4 @@
-import type { DemoAgentLabel } from '../../terminal';
+import type { DemoAgentLabel, DemoProgramFactory } from '../../terminal';
 import type { DemoShellEnvironment, DemoShellOutput, DemoShellPlace } from './shell-environment';
 
 /** What one command of the demo shell reaches while it runs. */
@@ -10,6 +10,8 @@ export interface DemoShellIo {
 	readonly place: DemoShellPlace;
 	changeDirectory(place: DemoShellPlace): void;
 	clear(): void;
+	/** Runs a full-screen program in this terminal, in the foreground, until it exits. */
+	launch(program: DemoProgramFactory): void;
 	/** Runs an Agent CLI in this terminal, in the foreground, as typing its name does. */
 	launchAgent(label: DemoAgentLabel): void;
 	/** Milliseconds of the Session's time, which a command measures its own run by. */

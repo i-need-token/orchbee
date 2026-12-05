@@ -26,6 +26,8 @@ interface DemoToolView {
 }
 
 interface DemoQuestionView {
+	/** An edit to the file `target`, or the shell command `target`. */
+	readonly kind: 'command' | 'edit';
 	readonly options: readonly string[];
 	readonly preview: readonly DemoDiffLine[];
 	readonly selected: number;
@@ -78,7 +80,9 @@ export interface DemoAgentLook {
 	prompt(text: string, width: number): DemoLine[];
 	question(view: DemoQuestionView, width: number): DemoLine[];
 	/** The question and its choices when the Agent asks to edit `target`. */
-	editApproval(target: string): { readonly options: readonly string[]; readonly question: string };
+	editApproval(target: string): DemoApproval;
+	/** The question and its choices when the Agent asks to run the shell command `command`. */
+	commandApproval(command: string): DemoApproval;
 	/** The terminal title, as the CLI sets it. */
 	title(view: DemoTitleView): string;
 	/** Whether the title names the task; Gemini CLI's names only its state and folder. */
@@ -89,6 +93,12 @@ export interface DemoAgentLook {
 }
 
 type DemoToolKind = 'edit' | 'read' | 'run' | 'search' | 'write';
+
+/** A question an Agent asks before it acts, with its choices; the first approves, the last declines. */
+interface DemoApproval {
+	readonly options: readonly string[];
+	readonly question: string;
+}
 
 const DIM: DemoStyle = { dim: true };
 const BOLD: DemoStyle = { bold: true };
@@ -155,6 +165,34 @@ function diffLines(detail: readonly DemoDiffLine[], width: number, indent: numbe
 	});
 }
 
+/** Each line of a tool's result under `lead`, the later ones indented as far as the first's text. */
+function resultLines(
+	lead: DemoLine,
+	result: string | null,
+	width: number,
+	style: DemoStyle,
+): DemoLine[] {
+	if (result === null) return [];
+	const indent = demoLineWidth(lead);
+	return result
+		.split('\n')
+		.flatMap((line, index) =>
+			hanging(index === 0 ? lead : [span(' '.repeat(indent))], [span(line, style)], width),
+		);
+}
+
+/** What a question shows of its subject: the changed lines of an edit, or the command to run. */
+function questionSubject(
+	view: DemoQuestionView,
+	width: number,
+	indent: number,
+	commandStyle: DemoStyle,
+): DemoLine[] {
+	return view.kind === 'edit'
+		? diffLines(view.preview, width, indent)
+		: wrapDemoLine([span(' '.repeat(indent)), span(view.target, commandStyle)], width, indent);
+}
+
 /** Places `left` and `right` on one row, `right` flush with the edge while both fit. */
 function spread(left: DemoLine, right: DemoLine, width: number): DemoLine {
 	const gap = width - demoLineWidth(left) - demoLineWidth(right);
@@ -213,6 +251,14 @@ const claudeLook: DemoAgentLook = {
 			Math.min(width, 58),
 			{ foreground: CLAUDE_ORANGE },
 		),
+	commandApproval: (command) => ({
+		options: [
+			'Yes',
+			`Yes, and don't ask again for ${command.split(' ')[0] ?? command} commands`,
+			'No, and tell Claude what to do differently (esc)',
+		],
+		question: 'Do you want to proceed?',
+	}),
 	editApproval: (target) => ({
 		options: [
 			'Yes',
@@ -228,14 +274,22 @@ const claudeLook: DemoAgentLook = {
 	message: (text, width) => hanging([span('● ')], [span(text)], width),
 	note: (text, width) => hanging([span('  ⎿  ', DIM)], [span(text, DIM)], width),
 	prompt: (text, width) => hanging([span('> ', DIM)], [span(text, DIM)], width),
-	question: ({ options, preview, selected, target }, width) =>
-		box(
+	question: (view, width) => {
+		const { kind, options, selected, target } = view;
+		const approval =
+			kind === 'edit' ? claudeLook.editApproval(target) : claudeLook.commandApproval(target);
+		return box(
 			[
-				[span('Edit file', { bold: true, foreground: CLAUDE_ORANGE })],
-				[span(target, DIM)],
-				...diffLines(preview, Math.max(1, width - 4), 0),
+				[
+					span(kind === 'edit' ? 'Edit file' : 'Bash command', {
+						bold: true,
+						foreground: CLAUDE_ORANGE,
+					}),
+				],
+				...(kind === 'edit' ? [[span(target, DIM)]] : []),
+				...questionSubject(view, Math.max(1, width - 4), kind === 'edit' ? 0 : 2, BOLD),
 				[],
-				[span(claudeLook.editApproval(target).question)],
+				[span(approval.question)],
 				...options.map(
 					(option, index): DemoLine => [
 						span(index === selected ? '❯ ' : '  ', { foreground: CLAUDE_ORANGE }),
@@ -248,7 +302,8 @@ const claudeLook: DemoAgentLook = {
 			],
 			width,
 			{ foreground: CLAUDE_ORANGE },
-		),
+		);
+	},
 	title: ({ state, task }) => `${state === 'working' ? '✶' : '✳'} ${task ?? 'Claude Code'}`,
 	titleNamesTask: true,
 	tool: ({ argument, detail, name, result, running }, width) => [
@@ -257,7 +312,7 @@ const claudeLook: DemoAgentLook = {
 			[span(name, BOLD), span(`(${argument})`)],
 			width,
 		),
-		...(result === null ? [] : hanging([span('  ⎿  ', DIM)], [span(result, DIM)], width)),
+		...resultLines([span('  ⎿  ', DIM)], result, width, DIM),
 		...diffLines(detail, width, 6),
 	],
 };
@@ -294,6 +349,14 @@ const codexLook: DemoAgentLook = {
 			Math.min(width, 56),
 			BORDER,
 		),
+	commandApproval: () => ({
+		options: [
+			'Yes, proceed',
+			"Yes, and don't ask again for this command",
+			'No, and tell Codex what to do differently',
+		],
+		question: 'Would you like to run the following command?',
+	}),
 	editApproval: () => ({
 		options: [
 			'Yes, proceed',
@@ -330,15 +393,23 @@ const codexLook: DemoAgentLook = {
 	note: (text, width) => hanging([span('  └ ', DIM)], [span(text, DIM)], width),
 	prompt: (text, width) =>
 		hanging([span('› ', { bold: true, foreground: CODEX_BLUE })], [span(text)], width),
-	question: ({ options, preview, selected, target }, width) => [
-		[span(codexLook.editApproval(target).question, BOLD)],
-		[span(`  ${target}`, DIM)],
-		...diffLines(preview, width, 2),
+	question: (view, width) => [
+		[
+			span(
+				(view.kind === 'edit'
+					? codexLook.editApproval(view.target)
+					: codexLook.commandApproval(view.target)
+				).question,
+				BOLD,
+			),
+		],
+		...(view.kind === 'edit' ? [[span(`  ${view.target}`, DIM)]] : []),
+		...questionSubject(view, width, 2, { foreground: CODEX_BLUE }),
 		[],
-		...options.map(
+		...view.options.map(
 			(option, index): DemoLine => [
-				span(index === selected ? '› ' : '  ', { foreground: CODEX_BLUE }),
-				span(`${index + 1}. ${option}`, index === selected ? { foreground: CODEX_BLUE } : DIM),
+				span(index === view.selected ? '› ' : '  ', { foreground: CODEX_BLUE }),
+				span(`${index + 1}. ${option}`, index === view.selected ? { foreground: CODEX_BLUE } : DIM),
 			],
 		),
 	],
@@ -350,7 +421,7 @@ const codexLook: DemoAgentLook = {
 			[span(name, BOLD), span(` ${argument}`)],
 			width,
 		),
-		...(result === null ? [] : hanging([span('  └ ', DIM)], [span(result, DIM)], width)),
+		...resultLines([span('  └ ', DIM)], result, width, DIM),
 		...diffLines(detail, width, 4),
 	],
 };
@@ -387,6 +458,10 @@ const geminiLook: DemoAgentLook = {
 			3,
 		),
 	],
+	commandApproval: (command) => ({
+		options: ['Yes, allow once', 'Yes, allow always', 'No, suggest changes (esc)'],
+		question: `Allow execution of: '${command.split(' ')[0] ?? command}'?`,
+	}),
 	editApproval: () => ({
 		options: ['Yes, allow once', 'Yes, allow always', 'No, suggest changes (esc)'],
 		question: 'Apply this change?',
@@ -406,19 +481,29 @@ const geminiLook: DemoAgentLook = {
 		hanging([span('✦ ', { foreground: GEMINI_PURPLE })], [span(text)], width),
 	note: (text, width) => hanging([span('ℹ ', { foreground: 'yellow' })], [span(text, DIM)], width),
 	prompt: (text, width) => hanging([span('> ', DIM)], [span(text, DIM)], width),
-	question: ({ options, preview, selected, target }, width) =>
+	question: (view, width) =>
 		box(
 			[
-				[span('? ', { foreground: 'yellow' }), span(`Edit ${target}`, BOLD)],
-				...diffLines(preview, Math.max(1, width - 4), 0),
+				[
+					span('? ', { foreground: 'yellow' }),
+					span(view.kind === 'edit' ? `Edit ${view.target}` : 'Shell', BOLD),
+				],
+				...questionSubject(view, Math.max(1, width - 4), 0, BOLD),
 				[],
-				[span(geminiLook.editApproval(target).question)],
-				...options.map(
+				[
+					span(
+						(view.kind === 'edit'
+							? geminiLook.editApproval(view.target)
+							: geminiLook.commandApproval(view.target)
+						).question,
+					),
+				],
+				...view.options.map(
 					(option, index): DemoLine => [
-						span(index === selected ? '● ' : '  ', { foreground: 'green' }),
+						span(index === view.selected ? '● ' : '  ', { foreground: 'green' }),
 						span(
 							`${index + 1}. ${option}`,
-							index === selected ? { foreground: 'green' } : undefined,
+							index === view.selected ? { foreground: 'green' } : undefined,
 						),
 					],
 				),
@@ -436,7 +521,7 @@ const geminiLook: DemoAgentLook = {
 					span(name, BOLD),
 					span(` ${argument}`, DIM),
 				],
-				...(result === null ? [] : [[span(result, DIM)]]),
+				...(result === null ? [] : result.split('\n').map((line): DemoLine => [span(line, DIM)])),
 				...diffLines(detail, Math.max(1, width - 4), 0),
 			],
 			width,
@@ -476,6 +561,10 @@ const opencodeLook: DemoAgentLook = {
 			width,
 		),
 	],
+	commandApproval: () => ({
+		options: ['Allow once', 'Allow always', 'Reject'],
+		question: 'Permission required: bash',
+	}),
 	editApproval: (target) => ({
 		options: ['Allow once', 'Allow always', 'Reject'],
 		question: `Permission required: edit ${target}`,
@@ -495,20 +584,26 @@ const opencodeLook: DemoAgentLook = {
 	note: (text, width) => hanging([span('  ', DIM)], [span(text, DIM)], width),
 	prompt: (text, width) =>
 		hanging([span('┃ ', { foreground: OPENCODE_SLATE })], [span(text)], width),
-	question: ({ options, preview, selected, target }, width) =>
+	question: (view, width) =>
 		box(
 			[
 				[
 					span('△ ', { foreground: 'yellow' }),
-					span(opencodeLook.editApproval(target).question, BOLD),
+					span(
+						(view.kind === 'edit'
+							? opencodeLook.editApproval(view.target)
+							: opencodeLook.commandApproval(view.target)
+						).question,
+						BOLD,
+					),
 				],
-				...diffLines(preview, Math.max(1, width - 4), 0),
+				...questionSubject(view, Math.max(1, width - 4), 0, BOLD),
 				[],
-				options.flatMap(
+				view.options.flatMap(
 					(option, index): DemoLine => [
 						span(
 							` ${option} `,
-							index === selected ? { inverse: true, foreground: OPENCODE_SLATE } : DIM,
+							index === view.selected ? { inverse: true, foreground: OPENCODE_SLATE } : DIM,
 						),
 						span('  '),
 					],
@@ -525,7 +620,7 @@ const opencodeLook: DemoAgentLook = {
 			[span(name, running ? DIM : BOLD), span(` ${argument}`, DIM)],
 			width,
 		),
-		...(result === null ? [] : hanging([span('  ')], [span(result, DIM)], width)),
+		...resultLines([span('  ')], result, width, DIM),
 		...diffLines(detail, width, 2),
 	],
 };

@@ -249,12 +249,17 @@ function clockTime(): string {
 		.join(':');
 }
 
-async function runTests(io: DemoShellIo, runner: string): Promise<number> {
+async function runTests(io: DemoShellIo, runner: string, watch: boolean): Promise<number> {
 	const manifest = readPackage(io);
 	if (manifest === null) return missingManifest(io, runner);
 	const found: string[] = [];
 	findTests(io, io.place.path, 0, found);
-	io.print([], [span(`> ${manifest.name}@${manifest.version} test`)], [span('> vitest run')], []);
+	io.print(
+		[],
+		[span(`> ${manifest.name}@${manifest.version} test`)],
+		[span(watch ? '> vitest run --watch' : '> vitest run')],
+		[],
+	);
 	await io.wait(500);
 	io.print(
 		[span(' RUN ', { bold: true, foreground: 'cyan' }), span(` v3.2.4 ${io.place.path}`, DIM)],
@@ -292,7 +297,15 @@ async function runTests(io: DemoShellIo, runner: string): Promise<number> {
 		[span('   Duration ', DIM), span(` ${seconds}s`)],
 		[],
 	);
-	return 0;
+	if (!watch) return 0;
+	io.print(
+		[
+			span(' PASS ', { bold: true, foreground: 'green' }),
+			span(' Waiting for file changes...', GREEN),
+		],
+		[span('       press h to show help, press q to quit', DIM)],
+	);
+	return await new Promise<number>(() => undefined);
 }
 
 async function runDevServer(io: DemoShellIo): Promise<number> {
@@ -341,7 +354,8 @@ function packageScript(runner: string): DemoShellCommand {
 	return (io) => {
 		const words = io.args.filter((arg) => arg !== 'run');
 		const script = words[0];
-		if (script === 'test' || script === 't') return runTests(io, runner);
+		if (script === 'test' || script === 't')
+			return runTests(io, runner, io.args.includes('--watch'));
 		if (script === 'dev' || script === 'start') return runDevServer(io);
 		if (script === 'install' || script === 'i') {
 			io.print([], [span('up to date, audited 214 packages in 812ms')], []);

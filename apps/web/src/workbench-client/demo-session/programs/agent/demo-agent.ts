@@ -31,9 +31,10 @@ type DemoAgentEntry =
 			readonly running: boolean;
 	  };
 
-export type DemoAgentState = 'blocked' | 'done' | 'idle' | 'working';
+type DemoAgentState = 'blocked' | 'done' | 'idle' | 'working';
 
 interface PendingQuestion {
+	readonly kind: 'command' | 'edit';
 	readonly options: readonly string[];
 	readonly preview: readonly DemoDiffLine[];
 	readonly resolve: (choice: number) => void;
@@ -52,6 +53,11 @@ export interface DemoAgentOptions {
 	readonly path: string;
 	/** Rows the shell showed before the Agent started, which stay above its first screen. */
 	readonly preamble: readonly DemoLine[];
+	/**
+	 * Hears a prompt sent to the Agent before it answers; true when a script of the demo takes the
+	 * prompt up, so the Agent works through that script instead of its own reply.
+	 */
+	readonly onPrompt?: ((agent: DemoAgent, prompt: string) => boolean) | undefined;
 	/** What the Agent answers a prompt the person typed, since the demo runs no model. */
 	readonly reply: (prompt: string) => DemoAgentReply;
 	readonly ticker: DemoTicker;
@@ -86,6 +92,7 @@ export class DemoAgent implements DemoProgram {
 	#personTookOver = false;
 	#question: PendingQuestion | null = null;
 	#state: DemoAgentState = 'idle';
+	#stateSequence = 0;
 	#stopTicking: (() => void) | null = null;
 	#streams = new Set<() => void>();
 	#task: DemoText | null = null;
@@ -106,6 +113,11 @@ export class DemoAgent implements DemoProgram {
 
 	public get state(): DemoAgentState {
 		return this.#state;
+	}
+
+	/** How many times the state changed, as `orchbee agent wait` numbers what it saw. */
+	public get stateSequence(): number {
+		return this.#stateSequence;
 	}
 
 	/** Whether the person typed a prompt here, after which no script drives this Agent. */
@@ -217,6 +229,7 @@ export class DemoAgent implements DemoProgram {
 			lines.push(
 				...look.question(
 					{
+						kind: question.kind,
 						options: question.options,
 						preview: question.preview,
 						selected: question.selected,
@@ -326,11 +339,17 @@ export class DemoAgent implements DemoProgram {
 		});
 	}
 
-	/** @internal For {@link DemoAgentTurn}: asks the person to approve an edit. */
-	public ask(target: string, preview: readonly DemoDiffLine[]): Promise<number> {
-		const approval = this.#options.look.editApproval(target);
+	/** @internal For {@link DemoAgentTurn}: asks the person to approve an edit or a command. */
+	public ask(
+		kind: 'command' | 'edit',
+		target: string,
+		preview: readonly DemoDiffLine[],
+	): Promise<number> {
+		const look = this.#options.look;
+		const approval = kind === 'edit' ? look.editApproval(target) : look.commandApproval(target);
 		return new Promise((resolve) => {
 			this.#question = {
+				kind,
 				options: approval.options,
 				preview,
 				resolve: (choice) => {
@@ -396,6 +415,7 @@ export class DemoAgent implements DemoProgram {
 	 */
 	public submit(prompt: string): void {
 		if (this.#disposed) return;
+		if (this.#options.onPrompt?.(this, prompt) === true) return;
 		this.#personTookOver = true;
 		this.#turn?.end();
 		this.#turn = null;
@@ -492,6 +512,7 @@ export class DemoAgent implements DemoProgram {
 		}
 		if (state !== 'working' && state !== 'blocked') this.#activity = null;
 		const changed = this.#state !== state;
+		if (changed) this.#stateSequence += 1;
 		this.#state = state;
 		this.#tickIfNeeded();
 		if (changed) this.#options.host.statusChanged();
@@ -534,7 +555,20 @@ export class DemoAgentTurn {
 	/** Asks the person to approve an edit and settles with the choice, the first being approval. */
 	public async askEdit(target: string, preview: readonly DemoDiffLine[]): Promise<number> {
 		if (!this.live) return await never();
-		return await this.#agent.ask(target, preview);
+		return await this.#agent.ask('edit', target, preview);
+	}
+
+	/** Asks the person to approve a shell command and settles with the choice, the first approving. */
+	public async askCommand(command: string): Promise<number> {
+		if (!this.live) return await never();
+		return await this.#agent.ask('command', command, []);
+	}
+
+	/** Keeps the Agent working, its spinner turning, until `release` settles. */
+	public async hold(release: Promise<void>): Promise<void> {
+		if (!this.live) return await never();
+		await release;
+		if (!this.live) await never();
 	}
 
 	/** Answers an open question as the person would, when nobody answered it in time. */
@@ -572,7 +606,8 @@ export class DemoAgentTurn {
 		options: {
 			readonly detail?: readonly DemoDiffLine[] | undefined;
 			readonly duration: number;
-			readonly result?: DemoText | undefined;
+			/** What the tool reports, or how to make its effect and then say what it reports. */
+			readonly result?: DemoText | (() => DemoText | Promise<DemoText>) | undefined;
 		},
 	): Promise<void> {
 		if (!this.live) return await never();
@@ -585,12 +620,15 @@ export class DemoAgentTurn {
 			running: true,
 		});
 		await this.#timeline.wait(options.duration);
+		const { result } = options;
+		const reported = typeof result === 'function' ? await result() : result;
+		if (!this.live) await never();
 		this.#agent.replaceEntry(running, {
 			argument,
 			detail: options.detail ?? [],
 			kind: 'tool',
 			name,
-			result: options.result ?? null,
+			result: reported ?? null,
 			running: false,
 		});
 	}

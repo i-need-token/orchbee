@@ -1,2 +1,5 @@
-export { buildChapterOne } from './buildChapterOne';
+export { buildDemoStory } from './buildDemoStory';
+export type { DemoStory } from './buildDemoStory';
+export { DEMO_CUE_MILLISECONDS, demoTypingMilliseconds, instantDemoCues } from './demo-cues';
+export type { DemoCues, DemoTarget, DemoViewEffect, DemoWindowMode } from './demo-cues';
 export { viewDemoScene } from './viewDemoScene';

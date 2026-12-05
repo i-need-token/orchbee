@@ -13,6 +13,7 @@ import {
 import { runApplicationCleanup } from '../runApplicationCleanup';
 import { TerminalInteractionSettingsController } from '../terminal-interaction-settings';
 import { TerminalSettingsController } from '../terminal-settings';
+import { settingChange } from '../user-settings';
 import { loadWorkbenchFileBarHost, type WorkbenchShortcutPlatform } from '../workbench';
 import {
 	createBrowserTerminalPlatformEffects,
@@ -20,10 +21,10 @@ import {
 	createServerTerminalColorsSource,
 	ProjectedTerminalSurface,
 	registerTerminalProductFonts,
-	WorkbenchClientApplication,
 } from '../workbench-client';
-import { DemoFailure } from './components/demo-failure/DemoFailure';
+import { DemoStage } from './components/demo-stage/DemoStage';
 import { createDemoUserSettings } from './createDemoUserSettings';
+import { DemoTour, type DemoEpisodeParts } from './DemoTour';
 import { readDemoOptions } from './readDemoOptions';
 
 /** The simulated machine's home folder, which paths show as `~`. */
@@ -97,50 +98,72 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 		const url = normalizePermittedExternalTerminalUrl(target);
 		if (url !== null) targetWindow.open(url, '_blank', 'noopener,noreferrer');
 	};
-	const runtime = createDemoWorkbenchRuntime({
-		applicationLocaleSource: applicationLocaleController,
-		ctrlCCopiesSelection: platform.ctrlCCopiesSelection,
-		documentElement,
-		homeDirectory: HOME_DIRECTORY,
-		interactionConfigurationSource: terminalInteractionSettingsController,
-		keepUnshownScreens: options.keepUnshownScreens,
-		platformEffects: createBrowserTerminalPlatformEffects({
-			getClipboardTextWriter: () => (text) => navigator.clipboard.writeText(text),
-			hasTransientUserActivation: () => navigator.userActivation.isActive,
-			isSecureContext: () => targetWindow.isSecureContext,
-			openExternal,
-		}),
-		preferredLocales: navigator.languages,
-		shortcutBindingSource: keyboardShortcutSettingsController,
-		shortcutPlatform: platform.shortcuts,
-		terminalColorsSource: createServerTerminalColorsSource(terminalSettingsController, systemTheme),
-		terminalPresentationConfigurationSource: terminalSettingsController,
+	const platformEffects = createBrowserTerminalPlatformEffects({
+		getClipboardTextWriter: () => (text) => navigator.clipboard.writeText(text),
+		hasTransientUserActivation: () => navigator.userActivation.isActive,
+		isSecureContext: () => targetWindow.isSecureContext,
+		openExternal,
+	});
+	const terminalColorsSource = createServerTerminalColorsSource(
+		terminalSettingsController,
+		systemTheme,
+	);
+	// Each run of the story is a fresh Session in memory, with the Workbench's routes over it.
+	const openEpisode = async (chapter: number, settled: boolean): Promise<DemoEpisodeParts> => {
+		const runtime = await createDemoWorkbenchRuntime({
+			applicationLocaleSource: applicationLocaleController,
+			chapter,
+			ctrlCCopiesSelection: platform.ctrlCCopiesSelection,
+			documentElement,
+			homeDirectory: HOME_DIRECTORY,
+			interactionConfigurationSource: terminalInteractionSettingsController,
+			keepUnshownScreens: options.keepUnshownScreens,
+			platformEffects,
+			preferredLocales: navigator.languages,
+			settled,
+			shortcutBindingSource: keyboardShortcutSettingsController,
+			shortcutPlatform: platform.shortcuts,
+			terminalColorsSource,
+			terminalPresentationConfigurationSource: terminalSettingsController,
+			view: targetWindow,
+		});
+		// The page's own address stays as the website set it; the Workbench moves in memory.
+		const routing = createWebApplicationRouting(
+			{
+				actionRuntime: runtime.actionRuntime,
+				agentNameSource: runtime.agentNameSource,
+				agentObservationSource: runtime.agentObservationSource,
+				applicationLocaleController,
+				authority: runtime.authority,
+				fileBarHost,
+				fileSessionPort: runtime.fileSessionPort,
+				keyboardShortcutSettingsController,
+				layoutStorage: visitStorage(),
+				openExternal,
+				projectWorkspaceRuntime: runtime.projectWorkspaceRuntime,
+				searchOffered: false,
+				shortcutPlatform: platform.shortcuts,
+				subscribeAgentNavigation: runtime.subscribeAgentNavigation,
+				terminalInteractionSettingsController,
+				terminalSettingsController,
+				terminalSurface: ProjectedTerminalSurface,
+				workspaceLocationSource: runtime.workspaceLocationSource,
+			},
+			createMemoryHistory({ initialEntries: ['/'] }),
+		);
+		return { routing, runtime };
+	};
+	const tour = new DemoTour({
+		chapter: options.chapter,
+		embedded: targetWindow.parent !== targetWindow,
+		openEpisode,
+		paused: options.paused,
+		reducedMotion: targetWindow.matchMedia('(prefers-reduced-motion: reduce)').matches,
+		setDark: (dark) => {
+			void userSettings.edit([settingChange('appearance.mode', dark ? 'dark' : 'light')]);
+		},
 		view: targetWindow,
 	});
-	// The page's own address stays as the website set it; the Workbench moves in memory.
-	const routing = createWebApplicationRouting(
-		{
-			actionRuntime: runtime.actionRuntime,
-			agentNameSource: runtime.agentNameSource,
-			agentObservationSource: runtime.agentObservationSource,
-			applicationLocaleController,
-			authority: runtime.authority,
-			fileBarHost,
-			fileSessionPort: runtime.fileSessionPort,
-			keyboardShortcutSettingsController,
-			layoutStorage: visitStorage(),
-			openExternal,
-			projectWorkspaceRuntime: runtime.projectWorkspaceRuntime,
-			searchOffered: false,
-			shortcutPlatform: platform.shortcuts,
-			subscribeAgentNavigation: runtime.subscribeAgentNavigation,
-			terminalInteractionSettingsController,
-			terminalSettingsController,
-			terminalSurface: ProjectedTerminalSurface,
-			workspaceLocationSource: runtime.workspaceLocationSource,
-		},
-		createMemoryHistory({ initialEntries: ['/'] }),
-	);
 	const reactRoot = createRoot(rootElement);
 	targetWindow.addEventListener(
 		'pagehide',
@@ -148,8 +171,7 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 			runApplicationCleanup(
 				[
 					() => reactRoot.unmount(),
-					() => routing.dispose(),
-					() => runtime.dispose(),
+					() => tour.dispose(),
 					() => keyboardShortcutSettingsController.dispose(),
 					() => terminalSettingsController.dispose(),
 					() => terminalInteractionSettingsController.dispose(),
@@ -161,19 +183,18 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 		{ once: true },
 	);
 	reactRoot.render(
-		createElement(WorkbenchClientApplication, {
+		createElement(DemoStage, {
 			applicationLocaleSource: applicationLocaleController,
-			failure: createElement(DemoFailure, { onReload: () => location.reload() }),
-			router: routing.router,
-			terminalSurfaceCapability: runtime.terminalSurfaceCapability,
+			onReload: () => location.reload(),
+			tour,
 		}),
 	);
-	runtime.start();
+	tour.start();
 }
 
 /**
  * Starts the website demo: the real Workbench over a Session simulated in this page, which no
- * Server backs and which ends with the page.
+ * Server backs and which ends with the page, with the tour that plays its story.
  */
 export function startDemoRenderer(targetWindow: Window): void {
 	const rootElement = targetWindow.document.querySelector('#root');
