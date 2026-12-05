@@ -7,8 +7,7 @@ use orchbee_workbench_protocol::{
     SessionId, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
     WorkbenchCommandUnavailableReason, WorkbenchRejectionReason, WorkbenchRequest,
     WorkbenchRequestId, WorkbenchResponse, WorkbenchRevision, WorkbenchTabCloseAttemptGeneration,
-    WorkbenchTerminalContextId, WorkbenchWireError, WorkbenchWorkspaceId, read_workbench_response,
-    write_workbench_request,
+    WorkbenchWireError, WorkbenchWorkspaceId, read_workbench_response, write_workbench_request,
 };
 use std::{fmt, io, time::Instant};
 
@@ -16,6 +15,7 @@ use std::{fmt, io, time::Instant};
 mod idle_tests;
 mod read;
 mod resume;
+pub use orchbee_workbench_protocol::exchange::WorkbenchWorkspaceCloseAccepted;
 pub use read::WorkbenchWorkspaceCloseReadError;
 pub use resume::WorkbenchWorkspaceCloseResumeSubmission;
 
@@ -33,14 +33,6 @@ impl TryFrom<WorkbenchCommand> for WorkbenchWorkspaceCloseRequest {
             Err(command)
         }
     }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct WorkbenchWorkspaceCloseAccepted {
-    pub close_request_id: WorkbenchRequestId,
-    pub workspace_id: WorkbenchWorkspaceId,
-    pub terminal_context_id: WorkbenchTerminalContextId,
-    pub accepted_revision: WorkbenchRevision,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

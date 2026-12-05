@@ -815,10 +815,10 @@ fn serve_background_commands(
 #[test]
 fn drawn_tab_close_opens_while_a_panel_of_that_tab_is_slowly_closing() {
     use super::publication_hint::ready_split_ui_with_mode;
-    use crate::exchange_values::workbench::panel_close::WorkbenchPanelCloseAccepted;
     use crate::workbench_client::mailbox::MutationResult;
     use crate::workbench_state::{ControllerMode, PanelResult};
     use orchbee_client_server_protocol::ControllerId;
+    use orchbee_workbench_protocol::exchange::WorkbenchPanelCloseAccepted;
 
     let (mut ui, mailbox, clock, _) = ready_split_ui_with_mode(ControllerMode::Controlling(
         ControllerId::parse(&format!("{:032x}", 1)).unwrap(),

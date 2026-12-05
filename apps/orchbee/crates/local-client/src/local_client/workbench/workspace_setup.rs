@@ -5,16 +5,17 @@
 use std::{fmt, io, time::Instant};
 
 use orchbee_workbench_protocol::{
-    WorkbenchAction, WorkbenchCommand, WorkbenchCommandUnavailableReason, WorkbenchDirectoryId,
-    WorkbenchProjectId, WorkbenchRejectionReason, WorkbenchRequest, WorkbenchRequestId,
-    WorkbenchResponse, WorkbenchRevision, WorkbenchTerminalContextId, WorkbenchWireError,
-    WorkbenchWorkspaceId, WorkerId, read_workbench_response, write_workbench_request,
+    WorkbenchAction, WorkbenchCommand, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
+    WorkbenchRevision, WorkbenchWireError, read_workbench_response, write_workbench_request,
 };
 
 use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
 
 mod launch;
 mod outcome;
+pub use orchbee_workbench_protocol::exchange::{
+    WorkbenchSetupCommit, WorkbenchSetupPrecommit, WorkbenchSetupRequest,
+};
 use outcome::classify_outcome;
 
 impl LocalClient {
@@ -31,15 +32,18 @@ impl LocalClient {
         deadline: Instant,
         wake: Option<orchbee_local_ipc::LocalIo<'_>>,
     ) -> WorkbenchSetupSubmission {
-        if matches!(request.0.action, WorkbenchAction::WorkspaceLaunch { .. }) {
-            return self.submit_setup_launch(request.0, deadline, wake);
+        if matches!(
+            request.command().action,
+            WorkbenchAction::WorkspaceLaunch { .. }
+        ) {
+            return self.submit_setup_launch(request.into_command(), deadline, wake);
         }
         if self.connection.is_none() {
             return WorkbenchSetupSubmission::DefinitelyNotSubmitted(
                 WorkbenchSetupNotSubmitted::ConnectionUnavailable,
             );
         }
-        let command = request.0;
+        let command = request.into_command();
         let request_id = command.request_id.clone();
         let expected_revision = command.expected_revision;
         let action = command.action.clone();
@@ -131,58 +135,6 @@ impl LocalClient {
         self.forget_connection_after_unknown(write_error);
         WorkbenchSetupSubmission::OutcomeUnknown { request_id, reason }
     }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct WorkbenchSetupRequest(WorkbenchCommand);
-
-impl WorkbenchSetupRequest {
-    pub const fn request_id(&self) -> &WorkbenchRequestId {
-        &self.0.request_id
-    }
-}
-
-impl TryFrom<WorkbenchCommand> for WorkbenchSetupRequest {
-    type Error = WorkbenchCommand;
-    fn try_from(command: WorkbenchCommand) -> Result<Self, Self::Error> {
-        if matches!(
-            command.action,
-            WorkbenchAction::ProjectCreate { .. }
-                | WorkbenchAction::ProjectDissolve { .. }
-                | WorkbenchAction::ProjectDissolveIfIdle { .. }
-                | WorkbenchAction::WorkspaceSetProject { .. }
-                | WorkbenchAction::WorkspaceCreateProject { .. }
-                | WorkbenchAction::NavigationConfigure { .. }
-                | WorkbenchAction::TabsConfigure { .. }
-                | WorkbenchAction::ProjectRename { .. }
-                | WorkbenchAction::WorkspaceRename { .. }
-                | WorkbenchAction::WorkspaceMove { .. }
-                | WorkbenchAction::WorkspaceMoveBlock { .. }
-                | WorkbenchAction::WorkspaceCreate { .. }
-                | WorkbenchAction::WorkspaceLaunch { .. }
-                | WorkbenchAction::WorkspacePrimaryDirectoryAccept { .. }
-        ) {
-            Ok(Self(command))
-        } else {
-            Err(command)
-        }
-    }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum WorkbenchSetupPrecommit {
-    ProfileUnavailable,
-    ProfileAmbiguous {
-        candidate_ids: Vec<orchbee_workbench_protocol::LaunchProfileId>,
-    },
-    Rejected {
-        revision: WorkbenchRevision,
-        reason: WorkbenchRejectionReason,
-    },
-    Denied,
-    Unavailable {
-        reason: WorkbenchCommandUnavailableReason,
-    },
 }
 
 #[derive(Debug)]
@@ -289,81 +241,6 @@ impl std::error::Error for WorkbenchSetupOutcomeUnknownReason {
             | Self::ActionIncompatible
             | Self::ExpectedRevisionOverflow { .. }
             | Self::RevisionMismatch { .. } => None,
-        }
-    }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum WorkbenchSetupCommit {
-    NavigationConfigured {
-        revision: WorkbenchRevision,
-        unchanged: bool,
-    },
-    WorkspaceProjectChanged {
-        revision: WorkbenchRevision,
-        workspace_id: WorkbenchWorkspaceId,
-        project_id: Option<WorkbenchProjectId>,
-        created: bool,
-        unchanged: bool,
-    },
-    ProjectDissolved {
-        revision: WorkbenchRevision,
-        project_id: WorkbenchProjectId,
-    },
-    TabsConfigured {
-        revision: WorkbenchRevision,
-        group_id: Option<orchbee_workbench_protocol::WorkbenchTabGroupId>,
-        unchanged: bool,
-    },
-    WorkspaceLaunched(Box<super::workspace_launch::WorkspaceLaunchCommit>),
-    WorkspaceOrder {
-        revision: WorkbenchRevision,
-        workspace_order: Option<orchbee_workbench_protocol::WorkbenchWorkspaceList>,
-    },
-    // Labels are validated against the original canonical label by the frozen operation owner.
-    // These IDs preserve which request target the wire's shared Renamed/Unchanged result names.
-    ProjectRenamed {
-        revision: WorkbenchRevision,
-        project_id: WorkbenchProjectId,
-        unchanged: bool,
-    },
-    WorkspaceRenamed {
-        revision: WorkbenchRevision,
-        workspace_id: WorkbenchWorkspaceId,
-        unchanged: bool,
-    },
-    // `unchanged`: the Session already had the Project the command named.
-    ProjectCreated {
-        revision: WorkbenchRevision,
-        project_id: WorkbenchProjectId,
-        unchanged: bool,
-    },
-    WorkspaceCreated {
-        revision: WorkbenchRevision,
-        workspace_id: WorkbenchWorkspaceId,
-        terminal_context_id: WorkbenchTerminalContextId,
-    },
-    WorkspacePrimaryDirectoryAccepted {
-        revision: WorkbenchRevision,
-        directory_id: WorkbenchDirectoryId,
-        worker_id: WorkerId,
-    },
-}
-
-impl WorkbenchSetupCommit {
-    pub const fn revision(&self) -> WorkbenchRevision {
-        match self {
-            Self::WorkspaceLaunched(commit) => commit.revision,
-            Self::WorkspaceOrder { revision, .. }
-            | Self::WorkspaceProjectChanged { revision, .. }
-            | Self::ProjectDissolved { revision, .. }
-            | Self::NavigationConfigured { revision, .. }
-            | Self::TabsConfigured { revision, .. }
-            | Self::ProjectCreated { revision, .. }
-            | Self::ProjectRenamed { revision, .. }
-            | Self::WorkspaceRenamed { revision, .. }
-            | Self::WorkspaceCreated { revision, .. }
-            | Self::WorkspacePrimaryDirectoryAccepted { revision, .. } => *revision,
         }
     }
 }

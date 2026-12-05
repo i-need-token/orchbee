@@ -5,12 +5,15 @@
 use std::{fmt, io, time::Instant};
 
 use orchbee_workbench_protocol::{
-    WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason,
+    WorkbenchAction, WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason,
     WorkbenchRejectionReason, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
     WorkbenchRevision, WorkbenchWireError, read_workbench_response, write_workbench_request,
 };
 
 use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
+pub use orchbee_workbench_protocol::exchange::{
+    WorkbenchLabelRenamePrecommit, WorkbenchLabelRenameRequest,
+};
 
 impl LocalClient {
     pub fn submit_workbench_label_rename(
@@ -23,7 +26,7 @@ impl LocalClient {
                 WorkbenchLabelRenameNotSubmitted::ConnectionUnavailable,
             );
         }
-        let command = request.0;
+        let command = request.into_command();
         let request_id = command.request_id.clone();
         let expected_revision = command.expected_revision;
         let panel_target = matches!(command.action, WorkbenchAction::PanelRename { .. });
@@ -115,41 +118,6 @@ impl LocalClient {
         self.forget_connection_after_unknown(write_error);
         WorkbenchLabelRenameSubmission::OutcomeUnknown { request_id, reason }
     }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct WorkbenchLabelRenameRequest(WorkbenchCommand);
-
-impl WorkbenchLabelRenameRequest {
-    pub const fn request_id(&self) -> &WorkbenchRequestId {
-        &self.0.request_id
-    }
-}
-
-impl TryFrom<WorkbenchCommand> for WorkbenchLabelRenameRequest {
-    type Error = WorkbenchCommand;
-    fn try_from(command: WorkbenchCommand) -> Result<Self, Self::Error> {
-        if matches!(
-            command.action,
-            WorkbenchAction::TabRename { .. } | WorkbenchAction::PanelRename { .. }
-        ) {
-            Ok(Self(command))
-        } else {
-            Err(command)
-        }
-    }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum WorkbenchLabelRenamePrecommit {
-    Rejected {
-        revision: WorkbenchRevision,
-        reason: WorkbenchRejectionReason,
-    },
-    Denied,
-    Unavailable {
-        reason: WorkbenchCommandUnavailableReason,
-    },
 }
 
 #[derive(Debug)]

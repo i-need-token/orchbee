@@ -31,11 +31,10 @@ use orchbee_local_ipc::LocalIo as BorrowedFd;
 use std::{fmt, io, time::Instant};
 
 use orchbee_workbench_protocol::{
-    LaunchProfileId, PublicationReadIntent, SnapshotReadIntent, TerminalPresentationId,
-    WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason,
-    WorkbenchPanelId, WorkbenchPublicationResult, WorkbenchRejectionReason, WorkbenchRequest,
-    WorkbenchRequestId, WorkbenchResponse, WorkbenchRevision, WorkbenchSnapshotResult,
-    WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchTerminalGeometry,
+    PublicationReadIntent, SnapshotReadIntent, WorkbenchAction, WorkbenchCommandOutcome,
+    WorkbenchCommandUnavailableReason, WorkbenchPublicationResult, WorkbenchRejectionReason,
+    WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse, WorkbenchRevision,
+    WorkbenchSnapshotResult, WorkbenchTerminalContextId, WorkbenchTerminalGeometry,
     WorkbenchTerminalOutcome, WorkbenchWireError, WorkbenchWorktreeListRead,
     WorkbenchWorktreeListResult, read_workbench_response, write_workbench_request,
 };
@@ -61,6 +60,9 @@ pub(crate) mod worktree_query;
 pub use current_directory::CurrentDirectoryError;
 pub use launch_profile::{LaunchProfileCatalogReadError, LaunchProfileCatalogReadFailure};
 pub use machine_release::MachineReleaseError;
+pub use orchbee_workbench_protocol::exchange::{
+    WorkbenchTabCreateCommit, WorkbenchTabCreatePrecommit, WorkbenchTabCreateRequest,
+};
 pub use tab_close::{
     WorkbenchTabCloseAccepted, WorkbenchTabCloseFailure, WorkbenchTabCloseNotSubmitted,
     WorkbenchTabClosePrecommit, WorkbenchTabCloseReadError, WorkbenchTabCloseRequest,
@@ -373,7 +375,7 @@ impl LocalClient {
             );
         }
 
-        let command = request.0;
+        let command = request.into_command();
         let request_id = command.request_id.clone();
         let expected_revision = command.expected_revision;
         let WorkbenchAction::TabCreate {
@@ -524,56 +526,6 @@ impl LocalClient {
         self.forget_connection_after_unknown(write_error);
         WorkbenchTabCreateSubmission::OutcomeUnknown { request_id, reason }
     }
-}
-
-#[derive(Debug)]
-pub struct WorkbenchTabCreateRequest(WorkbenchCommand);
-
-impl TryFrom<WorkbenchCommand> for WorkbenchTabCreateRequest {
-    type Error = WorkbenchCommand;
-
-    fn try_from(command: WorkbenchCommand) -> Result<Self, Self::Error> {
-        if matches!(command.action, WorkbenchAction::TabCreate { .. }) {
-            Ok(Self(command))
-        } else {
-            Err(command)
-        }
-    }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum WorkbenchTabCreatePrecommit {
-    Rejected {
-        revision: WorkbenchRevision,
-        reason: WorkbenchRejectionReason,
-    },
-    Denied,
-    Unavailable {
-        reason: WorkbenchCommandUnavailableReason,
-    },
-    ProfileUnavailable,
-    ProfileAmbiguous {
-        candidate_ids: Vec<LaunchProfileId>,
-    },
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum WorkbenchTabCreateCommit {
-    Pending {
-        revision: WorkbenchRevision,
-        terminal_context_id: WorkbenchTerminalContextId,
-        tab_id: WorkbenchTabId,
-        panel_id: WorkbenchPanelId,
-        presentation_id: TerminalPresentationId,
-    },
-    Created {
-        revision: WorkbenchRevision,
-        terminal_context_id: WorkbenchTerminalContextId,
-        tab_id: WorkbenchTabId,
-        panel_id: WorkbenchPanelId,
-        presentation_id: TerminalPresentationId,
-        terminal_outcome: WorkbenchTerminalOutcome,
-    },
 }
 
 #[derive(Debug)]

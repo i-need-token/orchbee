@@ -2,12 +2,11 @@
 
 // module-layer: state
 
+use crate::localization::Locale;
 use crate::workbench_projection::{ClientContextLocation, ClientContextTarget, ClientMemberTarget};
 use crate::workbench_projection::{ClientContextTabs, project_native_context_tabs};
 use crate::workbench_state::CarrierFailure;
-use crate::{
-    exchange_values::workbench::workspace_launch::WorkspaceLaunchCommit, localization::Locale,
-};
+use orchbee_workbench_protocol::exchange::WorkspaceLaunchCommit;
 use orchbee_workbench_protocol::{
     SessionId, Snapshot, WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchRequestId,
     WorkbenchTerminalOutcome,

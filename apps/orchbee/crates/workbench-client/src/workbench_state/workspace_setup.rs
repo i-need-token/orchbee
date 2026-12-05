@@ -19,11 +19,9 @@ use super::{
     ClientContextTabs, ClientPhase, NavigatorRefreshStatus, OperationDeadlines, PreparedRefresh,
     SelectedTab, WorkbenchClientState, validate_canonical_refresh,
 };
-use crate::exchange_values::workbench::workspace_setup::{
-    WorkbenchSetupCommit, WorkbenchSetupRequest,
-};
 use crate::tui_presentation::PresentationPhase;
 use crate::workbench_projection::{ClientContextLocation, project_native_context_tabs};
+use orchbee_workbench_protocol::exchange::{WorkbenchSetupCommit, WorkbenchSetupRequest};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SetupToken(u64);

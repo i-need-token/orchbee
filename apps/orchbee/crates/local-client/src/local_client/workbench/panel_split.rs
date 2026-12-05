@@ -5,15 +5,17 @@
 use std::{fmt, io, time::Instant};
 
 use orchbee_workbench_protocol::{
-    LaunchProfileId, TerminalPresentationId, WorkbenchAction, WorkbenchCommand,
-    WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason, WorkbenchPanelId,
-    WorkbenchPanelSlotId, WorkbenchRejectionReason, WorkbenchRequest, WorkbenchRequestId,
-    WorkbenchResponse, WorkbenchRevision, WorkbenchSplitId, WorkbenchTabId,
-    WorkbenchTerminalContextId, WorkbenchTerminalGeometry, WorkbenchTerminalOutcome,
-    WorkbenchWireError, read_workbench_response, write_workbench_request,
+    WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason,
+    WorkbenchPanelId, WorkbenchRejectionReason, WorkbenchRequest, WorkbenchRequestId,
+    WorkbenchResponse, WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId,
+    WorkbenchTerminalGeometry, WorkbenchTerminalOutcome, WorkbenchWireError,
+    read_workbench_response, write_workbench_request,
 };
 
 use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
+pub use orchbee_workbench_protocol::exchange::{
+    WorkbenchPanelSplitCommit, WorkbenchPanelSplitPrecommit,
+};
 
 impl LocalClient {
     pub fn submit_workbench_panel_split(
@@ -162,49 +164,6 @@ impl TryFrom<WorkbenchCommand> for WorkbenchPanelSplitRequest {
             Err(command)
         }
     }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum WorkbenchPanelSplitPrecommit {
-    Rejected {
-        revision: WorkbenchRevision,
-        reason: WorkbenchRejectionReason,
-    },
-    Denied,
-    Unavailable {
-        reason: WorkbenchCommandUnavailableReason,
-    },
-    ProfileUnavailable,
-    ProfileAmbiguous {
-        candidate_ids: Vec<LaunchProfileId>,
-    },
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum WorkbenchPanelSplitCommit {
-    Pending {
-        revision: WorkbenchRevision,
-        terminal_context_id: WorkbenchTerminalContextId,
-        tab_id: WorkbenchTabId,
-        panel_id: WorkbenchPanelId,
-        new_panel_id: WorkbenchPanelId,
-        split_id: WorkbenchSplitId,
-        first_slot_id: WorkbenchPanelSlotId,
-        second_slot_id: WorkbenchPanelSlotId,
-        presentation_id: TerminalPresentationId,
-    },
-    Created {
-        revision: WorkbenchRevision,
-        terminal_context_id: WorkbenchTerminalContextId,
-        tab_id: WorkbenchTabId,
-        panel_id: WorkbenchPanelId,
-        new_panel_id: WorkbenchPanelId,
-        split_id: WorkbenchSplitId,
-        first_slot_id: WorkbenchPanelSlotId,
-        second_slot_id: WorkbenchPanelSlotId,
-        presentation_id: TerminalPresentationId,
-        terminal_outcome: WorkbenchTerminalOutcome,
-    },
 }
 
 #[derive(Debug)]

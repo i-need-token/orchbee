@@ -1,4 +1,5 @@
 use super::*;
+use orchbee_workbench_protocol::{TerminalPresentationId, WorkbenchPanelSlotId, WorkbenchSplitId};
 
 fn id(value: u128) -> String {
     format!("{value:032x}")

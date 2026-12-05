@@ -15,6 +15,9 @@ use std::{fmt, io, time::Instant};
 
 mod read;
 mod resume;
+pub use orchbee_workbench_protocol::exchange::{
+    WorkbenchTabCloseAccepted, WorkbenchTabClosePrecommit,
+};
 pub use read::WorkbenchTabCloseReadError;
 pub use resume::WorkbenchTabCloseResumeSubmission;
 
@@ -32,26 +35,6 @@ impl TryFrom<WorkbenchCommand> for WorkbenchTabCloseRequest {
             Err(command)
         }
     }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct WorkbenchTabCloseAccepted {
-    pub close_request_id: WorkbenchRequestId,
-    pub terminal_context_id: WorkbenchTerminalContextId,
-    pub tab_id: WorkbenchTabId,
-    pub accepted_revision: WorkbenchRevision,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum WorkbenchTabClosePrecommit {
-    Denied,
-    Rejected {
-        revision: WorkbenchRevision,
-        reason: WorkbenchRejectionReason,
-    },
-    Unavailable {
-        reason: WorkbenchCommandUnavailableReason,
-    },
 }
 
 #[derive(Debug)]

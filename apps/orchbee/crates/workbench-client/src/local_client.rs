@@ -1,8 +1,8 @@
 //! Production transport boundary for the native application.
 
 // module-layer: workflow
-// The only doorway to the sibling transport's handles. State owners read exchange values through
-// `exchange_values`.
+// The only doorway to the sibling transport's handles. State owners name its exchange values from
+// `orchbee_workbench_protocol::exchange`.
 
 pub use orchbee_local_client::{
     LocalClient, LocalClientConnectError, LocalClientOrigin, LocalOperationClock,

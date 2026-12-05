@@ -265,7 +265,7 @@ impl SetupKnownCommit {
     fn validate_launch(
         &self,
         snapshot: &Snapshot,
-        commit: &crate::exchange_values::workbench::workspace_launch::WorkspaceLaunchCommit,
+        commit: &orchbee_workbench_protocol::exchange::WorkspaceLaunchCommit,
     ) -> Option<ClientContextTabs> {
         use orchbee_workbench_protocol::{WorkbenchTerminalOutcome, WorkspacePlacement};
         let WorkbenchAction::WorkspaceLaunch {

@@ -4,7 +4,7 @@
 
 // module-layer: workflow
 
-use crate::local_client::workbench::split_ratio::SplitRatioFailure;
+use orchbee_workbench_protocol::exchange::SplitRatioFailure;
 use orchbee_workbench_protocol::{
     ClientViewCompletion, ClientViewControl, ClientViewControlReason as Reason,
     ClientViewObservation, ClientViewSequence, SessionId, Snapshot, WorkbenchRequestId,

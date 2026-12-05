@@ -989,9 +989,9 @@ fn open_rename_draft_consumes_editor_keys_and_atomic_paste_without_corruption() 
 /// reason.
 #[test]
 fn a_panel_close_confirmed_while_another_close_reads_is_never_dropped_silently() {
-    use crate::exchange_values::workbench::panel_close::WorkbenchPanelCloseAccepted;
     use crate::workbench_client::mailbox::{CommandLease, MutationResult};
     use crate::workbench_state::{CloseOperationKind, CloseResult, PanelResult};
+    use orchbee_workbench_protocol::exchange::WorkbenchPanelCloseAccepted;
     use orchbee_workbench_protocol::{
         PanelNode, WorkbenchTabCloseAttemptGeneration, WorkbenchTabClosePhase,
         WorkbenchTabCloseReadOutcome, WorkbenchTabCloseStatus,
@@ -1154,10 +1154,10 @@ fn a_panel_close_confirmed_while_another_close_reads_is_never_dropped_silently()
 /// reaches.
 #[test]
 fn a_panel_a_stopped_close_shows_again_takes_typing_and_keeps_the_client() {
-    use crate::exchange_values::workbench::panel_close::WorkbenchPanelCloseAccepted;
     use crate::workbench_client::mailbox::{CommandLease, MutationResult};
     use crate::workbench_state::{CloseOperationKind, CloseResult, PanelResult};
     use orchbee_client_server_protocol::ControllerId;
+    use orchbee_workbench_protocol::exchange::WorkbenchPanelCloseAccepted;
     use orchbee_workbench_protocol::{
         PanelNode, WorkbenchTabCloseAttemptGeneration, WorkbenchTabCloseBlockedReason,
         WorkbenchTabClosePhase, WorkbenchTabCloseReadOutcome, WorkbenchTabCloseStatus,

@@ -1,4 +1,8 @@
 use super::*;
+use orchbee_workbench_protocol::{
+    TerminalPresentationId, WorkbenchDirectoryId, WorkbenchPanelId, WorkbenchProjectId,
+    WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
+};
 fn action() -> WorkbenchAction {
     WorkbenchAction::WorkspaceLaunch {
         automatic_label: false,

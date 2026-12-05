@@ -12,6 +12,9 @@ use orchbee_workbench_protocol::{
 };
 
 use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
+pub use orchbee_workbench_protocol::exchange::{
+    WorkbenchPanelPlacementCommit, WorkbenchPanelPlacementPrecommit,
+};
 
 impl LocalClient {
     pub fn submit_workbench_panel_placement(
@@ -174,27 +177,6 @@ impl TryFrom<WorkbenchCommand> for WorkbenchPanelPlacementRequest {
             Err(command)
         }
     }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum WorkbenchPanelPlacementPrecommit {
-    Rejected {
-        revision: WorkbenchRevision,
-        reason: WorkbenchRejectionReason,
-    },
-    Denied,
-    Unavailable {
-        reason: WorkbenchCommandUnavailableReason,
-    },
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct WorkbenchPanelPlacementCommit {
-    pub revision: WorkbenchRevision,
-    pub terminal_context_id: WorkbenchTerminalContextId,
-    pub tab_id: WorkbenchTabId,
-    pub panel_id: WorkbenchPanelId,
-    pub target_panel_id: WorkbenchPanelId,
 }
 
 #[derive(Debug)]

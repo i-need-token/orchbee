@@ -1,6 +1,7 @@
 //! One cancellable canonical mutation; lost or mismatched replies never trigger replay.
 use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
 use orchbee_local_ipc::LocalIo;
+pub use orchbee_workbench_protocol::exchange::SplitRatioFailure;
 use orchbee_workbench_protocol::{
     ClientViewControlReason as Reason, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
     WorkbenchRejectionReason, WorkbenchRequest, WorkbenchResponse, WorkbenchRevision,
@@ -8,11 +9,6 @@ use orchbee_workbench_protocol::{
 };
 use std::time::Instant;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct SplitRatioFailure {
-    pub may_have_committed: bool,
-    pub reason: Reason,
-}
 impl LocalClient {
     pub fn set_split_ratio(
         &mut self,

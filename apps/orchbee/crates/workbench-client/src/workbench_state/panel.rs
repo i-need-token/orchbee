@@ -6,18 +6,15 @@ use super::{
     AttachTarget, AttachmentKey, CarrierFailure, ClientPhase, MembershipCleanup, PaneKey,
     PreparedMembershipCandidate, WorkbenchClientNotice, WorkbenchClientState,
 };
+use crate::client_view::PanelDirection;
 use crate::workbench_projection::{
     ClientContextTabs, ClientMemberTarget, ClientProjectionDivergence, ClientTab,
     MovedPanelExpectation, SplitPanelExpectation, validate_canonical_refresh, validate_moved_panel,
     validate_split_panel,
 };
-use crate::{
-    client_view::PanelDirection,
-    exchange_values::workbench::{
-        panel_close::{WorkbenchPanelCloseAccepted, WorkbenchPanelClosePrecommit},
-        panel_placement::{WorkbenchPanelPlacementCommit, WorkbenchPanelPlacementPrecommit},
-        panel_split::{WorkbenchPanelSplitCommit, WorkbenchPanelSplitPrecommit},
-    },
+use orchbee_workbench_protocol::exchange::{
+    WorkbenchPanelCloseAccepted, WorkbenchPanelClosePrecommit, WorkbenchPanelPlacementCommit,
+    WorkbenchPanelPlacementPrecommit, WorkbenchPanelSplitCommit, WorkbenchPanelSplitPrecommit,
 };
 use orchbee_workbench_protocol::{
     LaunchSelection, TerminalPresentationId, WorkbenchCommandUnavailableReason, WorkbenchLabel,

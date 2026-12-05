@@ -395,9 +395,9 @@ impl CommandMailbox {
     pub(in crate::workbench_client) fn retain_setup_confirmation_required(
         &self,
         operation: &SetupOperation,
-        reason: &crate::exchange_values::workbench::workspace_setup::WorkbenchSetupPrecommit,
+        reason: &orchbee_workbench_protocol::exchange::WorkbenchSetupPrecommit,
     ) -> bool {
-        use crate::exchange_values::workbench::workspace_setup::WorkbenchSetupPrecommit;
+        use orchbee_workbench_protocol::exchange::WorkbenchSetupPrecommit;
         if !matches!(
             operation.command.action,
             orchbee_workbench_protocol::WorkbenchAction::ProjectDissolveIfIdle { .. }

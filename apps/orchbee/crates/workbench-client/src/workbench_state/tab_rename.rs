@@ -5,11 +5,11 @@
 use super::recovery_fence::RecoveryFence;
 use super::rename_draft::{DraftToken, RenameDraftIntent, RenameUpdate};
 use super::{AttachmentKey, CarrierFailure, ClientContextTabs};
-use crate::exchange_values::workbench::label_rename::{
-    WorkbenchLabelRenamePrecommit, WorkbenchLabelRenameRequest,
-};
 use crate::workbench_projection::renamed::{
     RenamedTabExpectation, ValidatedRenamedProjection, validate_renamed_panel, validate_renamed_tab,
+};
+use orchbee_workbench_protocol::exchange::{
+    WorkbenchLabelRenamePrecommit, WorkbenchLabelRenameRequest,
 };
 use orchbee_workbench_protocol::{
     ProtocolVersion, WorkbenchAction, WorkbenchCommand, WorkbenchRequestId, WorkbenchRevision,

@@ -4,6 +4,7 @@
 
 mod agent_start;
 pub mod agent_view;
+pub mod exchange;
 mod user_settings;
 pub use agent_start::{
     AgentStartSelector, MAXIMUM_AGENT_ARGUMENT_INPUT_BYTES, UserAgentLaunch,

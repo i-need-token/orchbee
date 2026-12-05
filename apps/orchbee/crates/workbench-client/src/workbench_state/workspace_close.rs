@@ -4,9 +4,9 @@ use super::{
     ClientContextTabs, ClientPhase, OperationDeadlines, PaneKey, PendingRefreshFlight,
     WorkbenchClientNotice, WorkbenchClientState, context_removal::ContextRemovalPermit,
 };
-use crate::exchange_values::workbench::WorkbenchWorkspaceCloseAccepted;
 use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
 use crate::workbench_projection::{ClientContext, ClientContextLocation};
+use orchbee_workbench_protocol::exchange::WorkbenchWorkspaceCloseAccepted;
 use orchbee_workbench_protocol::{
     ProtocolVersion, SessionId, Snapshot, WorkbenchAction, WorkbenchCommand, WorkbenchProjectId,
     WorkbenchRequestId, WorkbenchTabClosePublicationReason, WorkbenchTabCloseStatus,

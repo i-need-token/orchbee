@@ -3,12 +3,12 @@
 //! deciding physical disposal or implicitly replaying an unknown close.
 
 use super::{AttachmentKey, PaneKey, WorkbenchClientNotice};
-use crate::exchange_values::workbench::{
-    WorkbenchTabCloseAccepted, panel_close::WorkbenchPanelCloseAccepted,
-};
 use crate::localization::CloseImpact;
 use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
 use crate::workbench_projection::ClientTerminalBinding;
+use orchbee_workbench_protocol::exchange::{
+    WorkbenchPanelCloseAccepted, WorkbenchTabCloseAccepted,
+};
 use orchbee_workbench_protocol::{
     SessionId, WorkbenchLabel, WorkbenchPanelId, WorkbenchRequestId, WorkbenchRevision,
     WorkbenchTabCloseAttemptGeneration, WorkbenchTabClosePublicationReason,

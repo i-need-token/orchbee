@@ -5,12 +5,11 @@ use super::{
     WorkbenchTabCreateOutcomeUnknownReason as Unknown, WorkbenchTabCreatePrecommit as Precommit,
 };
 use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
+pub use orchbee_workbench_protocol::exchange::WorkspaceLaunchCommit;
 use orchbee_workbench_protocol::{
-    TerminalPresentationId, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
-    WorkbenchCommandUnavailableReason, WorkbenchDirectoryId, WorkbenchPanelId, WorkbenchProjectId,
+    WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason,
     WorkbenchRejectionReason, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
-    WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchTerminalOutcome,
-    WorkbenchWorkspaceId, read_workbench_response, write_workbench_request,
+    WorkbenchRevision, WorkbenchTerminalOutcome, read_workbench_response, write_workbench_request,
 };
 use std::time::Instant;
 
@@ -35,20 +34,6 @@ pub enum WorkspaceLaunchSubmission {
         request_id: WorkbenchRequestId,
         reason: Unknown,
     },
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct WorkspaceLaunchCommit {
-    pub revision: WorkbenchRevision,
-    pub project_id: Option<WorkbenchProjectId>,
-    pub workspace_id: WorkbenchWorkspaceId,
-    pub directory_id: WorkbenchDirectoryId,
-    pub terminal_context_id: WorkbenchTerminalContextId,
-    pub tab_id: WorkbenchTabId,
-    pub panel_id: WorkbenchPanelId,
-    pub presentation_id: TerminalPresentationId,
-    /// None is a known committed creation awaiting terminal settlement.
-    pub terminal_outcome: Option<WorkbenchTerminalOutcome>,
 }
 
 impl LocalClient {

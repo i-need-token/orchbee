@@ -3,7 +3,7 @@ use super::{
     ClientLayoutAdjustment, ClientViewCompletionOutcome, ClientViewObservation, ControlStep,
     Reason, WorkbenchClientUi,
 };
-use crate::local_client::workbench::split_ratio::SplitRatioFailure;
+use orchbee_workbench_protocol::exchange::SplitRatioFailure;
 use orchbee_workbench_protocol::{
     ClientLayoutChange, ClientSplitIdentity, SessionId, WorkbenchAction, WorkbenchCommand,
     WorkbenchRevision,

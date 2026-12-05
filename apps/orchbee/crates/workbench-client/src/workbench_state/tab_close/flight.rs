@@ -6,10 +6,10 @@ use super::{
     CloseConfirmationToken, CloseFlightKey, CloseIntent, CloseSelection, CloseState,
     CloseStateError, CloseTarget,
 };
-use crate::exchange_values::workbench::{WorkbenchTabCloseAccepted, WorkbenchTabClosePrecommit};
 use crate::workbench_state::{
     AttachmentKey, ClientPhase, WorkbenchClientNotice, WorkbenchClientState,
 };
+use orchbee_workbench_protocol::exchange::{WorkbenchTabCloseAccepted, WorkbenchTabClosePrecommit};
 use orchbee_workbench_protocol::{
     TabSetCloseAction, TabSetCloseCondition, TabSetCloseOutcome, WorkbenchRejectionReason,
     WorkbenchRequestId, WorkbenchTabCloseReadOutcome, WorkbenchTabId,

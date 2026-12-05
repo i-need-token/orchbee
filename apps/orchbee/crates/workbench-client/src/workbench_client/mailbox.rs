@@ -14,14 +14,14 @@ use crate::workbench_state::{
     ReconcileTarget, RefreshDecision, SetupEventDisposition,
 };
 use crate::{
-    exchange_values::workbench::{
-        WorkbenchTabCreateCommit, WorkbenchTabCreatePrecommit, WorkbenchTabCreateRequest,
-    },
     terminal_projection::TerminalProjection,
     terminal_viewport::{ViewportReadRejection, ViewportStep},
 };
 use orchbee_client_server_protocol::{
     ControlInput, Geometry, MAXIMUM_CONTROL_INPUT_BYTES, RequestId, TerminalViewerAction,
+};
+use orchbee_workbench_protocol::exchange::{
+    WorkbenchTabCreateCommit, WorkbenchTabCreatePrecommit, WorkbenchTabCreateRequest,
 };
 use orchbee_workbench_protocol::{WorkbenchRequestId, WorkbenchSnapshotOutcome};
 use std::{

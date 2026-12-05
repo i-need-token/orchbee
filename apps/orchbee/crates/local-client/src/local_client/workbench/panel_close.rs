@@ -4,6 +4,9 @@
 //! acceptance or decide confirmation policy.
 
 use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
+pub use orchbee_workbench_protocol::exchange::{
+    WorkbenchPanelCloseAccepted, WorkbenchPanelClosePrecommit,
+};
 use orchbee_workbench_protocol::{
     WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason,
     WorkbenchPanelId, WorkbenchRejectionReason, WorkbenchRequest, WorkbenchRequestId,
@@ -26,27 +29,6 @@ impl TryFrom<WorkbenchCommand> for WorkbenchPanelCloseRequest {
             Err(command)
         }
     }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct WorkbenchPanelCloseAccepted {
-    pub close_request_id: WorkbenchRequestId,
-    pub terminal_context_id: WorkbenchTerminalContextId,
-    pub tab_id: WorkbenchTabId,
-    pub panel_id: WorkbenchPanelId,
-    pub accepted_revision: WorkbenchRevision,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum WorkbenchPanelClosePrecommit {
-    Denied,
-    Rejected {
-        revision: WorkbenchRevision,
-        reason: WorkbenchRejectionReason,
-    },
-    Unavailable {
-        reason: WorkbenchCommandUnavailableReason,
-    },
 }
 
 #[derive(Debug)]

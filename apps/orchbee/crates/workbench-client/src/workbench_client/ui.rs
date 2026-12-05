@@ -47,7 +47,6 @@ use crate::workbench_state::{
 };
 use crate::{
     client_view::{ClientAction, ClientActionDisposition, PanelDirection},
-    local_client::workbench::{WorkbenchTabCreatePrecommit, WorkbenchTabCreateRequest},
     terminal_projection::TerminalProjection,
     terminal_title::{ChromeName, Program},
     terminal_viewport::{
@@ -60,6 +59,9 @@ use crate::{
 #[cfg(test)]
 use crate::local_client::LocalOperationClock;
 use orchbee_client_server_protocol::{ControlInput, Geometry, TerminalViewerAction};
+use orchbee_workbench_protocol::exchange::{
+    WorkbenchTabCreatePrecommit, WorkbenchTabCreateRequest,
+};
 use orchbee_workbench_protocol::{
     ProtocolVersion, TerminalRuntimeMachine, TerminalRuntimeMachineState, TerminalRuntimeState,
     TerminalRuntimeStop, WorkbenchAction, WorkbenchCommand, WorkbenchLabel, WorkbenchMachineId,

@@ -7,12 +7,12 @@ use super::{
     AttachmentKey, ClientPhase, PaneKey, PanelIntent, PanelOperation, PanelRequestKind,
     WorkbenchClientState,
 };
-use crate::exchange_values::workbench::{
-    WorkbenchTabCloseAccepted, panel_close::WorkbenchPanelCloseAccepted,
-};
 use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
 use crate::workbench_projection::{
     ClientContextTabs, ClientPanelTree, ClientTab, ClientTerminalBinding,
+};
+use orchbee_workbench_protocol::exchange::{
+    WorkbenchPanelCloseAccepted, WorkbenchTabCloseAccepted,
 };
 use orchbee_workbench_protocol::{
     SessionId, TerminalPresentationId, WorkbenchLabel, WorkbenchPanelId, WorkbenchRequestId,

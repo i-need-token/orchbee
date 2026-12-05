@@ -6,12 +6,12 @@
 // module-layer: state
 
 use crate::client_view::ClientAction;
-use crate::exchange_values::workbench::WorkbenchTabCreateCommit;
 use crate::workbench_projection::{
     ClientContextTabs, ClientTab, ClientTerminalBinding, CreatedTabExpectation,
     validate_canonical_refresh, validate_created_tab,
 };
 use orchbee_client_server_protocol::{ControllerId, Geometry};
+use orchbee_workbench_protocol::exchange::WorkbenchTabCreateCommit;
 use orchbee_workbench_protocol::{
     SessionId, WorkbenchLabel, WorkbenchPanelId, WorkbenchRequestId, WorkbenchRevision,
     WorkbenchSnapshotOutcome, WorkbenchTabId, WorkbenchTerminalContextId,
