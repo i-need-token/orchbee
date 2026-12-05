@@ -4,7 +4,8 @@
 //! first needs it, and a machine that is not online is connected first, as a command that answers
 //! no sign-in question connects it. A node whose channel ends keeps its terminals running on the
 //! machine: the Server reaches it again until one of its Workers serves, and that Worker adopts the
-//! node's Host with the Session's bindings, or leaves them unavailable when the Host is gone. A
+//! node's Host with the Session's bindings, recovers them from the node's Keeper when the Host is
+//! gone and the Keeper kept their programs, or leaves them unavailable when nothing kept them. A
 //! machine a person disconnected is never connected for a node: its node returns once someone
 //! connects the machine. While a node serves none of its terminals, the Session's terminal runtime
 //! names its machine: reconnecting, disconnected while a person disconnected it, or given up once

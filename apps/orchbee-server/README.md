@@ -430,7 +430,12 @@ the hub answers that connect `disabled-machine`, so a terminal there is
 attempt waits until the machine reads `online`, which someone's Connect or `orchbee machine connect`
 brings, or 5 minutes in case the hub's notices ended. The node's next Worker, which connects with
 the same Worker ID, adopts the Host in the first slot, the only one a node's Worker starts, with the
-bindings its predecessor settled and the epoch they share, and moved ones are rebound. Before that
+bindings its predecessor settled and the epoch they share, and moved ones are rebound. A Host gone
+while the node's record names a running Keeper, which kept that Host's programs, is recovered
+there as a local Host is: the Worker adopts that Keeper and
+[recovers those programs](../orchbee-worker/README.md#replacement-adoption) into a recovery Host in
+that slot, and a Keeper that runs but cannot be adopted fails the attempt as `recovery-failed`, which
+the Server retries. Before that
 Worker serves the Session, the Server carries out the recorded stop of each terminal it adopted as a
 Close ends one: asked to end, forced once 5 seconds pass, then disposed and forgotten by the Worker,
 all within 15 seconds. Each Worker tries a stop once; one it does not finish stays recorded for the
@@ -438,7 +443,8 @@ node's next Worker while this one serves, since no Tab names that terminal any m
 bindings it imports move into its generation, and those its inventory lacks read unavailable, or
 retire when they hold a recorded stop. A stop recorded while that Worker adopted is carried out
 once it serves, before its machine reads served, and one recorded later by Close maintenance.
-`host-gone` leaves every binding of the lost Worker unavailable, as after the machine's restart,
+`host-gone`, a Host gone with no Keeper left running, leaves every binding of the lost Worker
+unavailable, as after the machine's restart,
 and retires those with a recorded stop; when that leaves terminals to start there again, a Worker
 with nothing to adopt starts at once, after the one that found the Host gone retired, since a node
 admits one Worker at a time. `host-unverified`, `host-mismatch` and `host-refused` end

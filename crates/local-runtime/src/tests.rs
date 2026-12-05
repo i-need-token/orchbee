@@ -24,7 +24,6 @@ mod plugin_choices;
 #[cfg(unix)]
 mod posix_recovery;
 pub(crate) mod record_migration;
-#[cfg(unix)]
 mod remote_node;
 #[cfg(windows)]
 mod rendezvous;

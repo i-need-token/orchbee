@@ -1412,7 +1412,7 @@ fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() 
     await_terminal_text(&carried, &reopened, "reopened-work");
     let worker = Hub::observe(node.worker_pid());
     assert_ne!(worker.pid, node.worker.pid, "the node runs a new Worker");
-    let _host = node_host(&worker);
+    let _host = node_host(&worker, &node.node);
 
     // Closing the Panel ends that terminal, so the Session's next start keeps nothing to start
     // on the node; the Session's stop ends the Server's hold on the hub, which would otherwise
@@ -1956,10 +1956,87 @@ fn a_node_whose_host_ended_starts_its_terminal_there_again_in_a_fresh_presentati
     assert_ne!(worker.pid, node.worker.pid, "the node runs a new Worker");
     let reopened = NodeWorkspace {
         terminal: reopened,
-        host: node_host(&worker),
+        host: node_host(&worker, &node.node),
         ..node
     };
     end_with_nothing_on_the_node(&carried, &reopened, &worker);
+}
+
+/// A node's Host that ends on its own while the node's Keeper holds its terminal leaves the program
+/// running there: the node's next Worker takes it back from that Keeper into a recovery Host, as a
+/// local Session's replacement does, so the Panel goes on showing the same terminal, still
+/// counting, held by the same Keeper. A Host offers `recovery`, and so gets a Keeper, only on the
+/// product's ConPTY.
+#[test]
+#[ignore = "needs the product's ConPTY in ORCHBEE_TEST_CONPTY_DIR; run explicitly"]
+fn a_node_host_that_ended_gives_its_program_back_from_the_nodes_keeper() {
+    assert!(
+        std::env::var_os("ORCHBEE_TEST_CONPTY_DIR").is_some(),
+        "ORCHBEE_TEST_CONPTY_DIR must name a verified ConPTY bundle"
+    );
+    let carried = Carried::new("rn10-kept-", false);
+    let node = NodeWorkspace::create(
+        &carried,
+        "for /l %i in (1,1,100000) do @(echo tick %i& ping -n 2 127.0.0.1 >nul)",
+    );
+    // The Keeper starts once the terminal's start is answered; a few counts later it holds the
+    // terminal.
+    let shown = await_count(&carried, &node.terminal, 3);
+    let keeper = Hub::observe(
+        recorded_process(&node.node, "keeper").expect("the node's record names its Keeper"),
+    );
+
+    // The Host ends as a crashed one does, and its Worker with it.
+    node.host.terminate_checked();
+    node.host.wait_exit(WAIT);
+    node.worker.wait_exit(WAIT);
+
+    // The node's next Worker recovers the terminal into a recovery Host, and it counts on.
+    await_count(&carried, &node.terminal, shown + 1);
+    assert_eq!(bound_terminal(&carried, &node.panel), node.terminal);
+    assert_eq!(
+        keeper.exited(Duration::ZERO),
+        None,
+        "the node's Keeper still runs"
+    );
+    let worker = Hub::observe(node.worker_pid());
+    let recovered = NodeWorkspace {
+        host: node_host(&worker, &node.node),
+        ..node
+    };
+    end_with_nothing_on_the_node(&carried, &recovered, &worker);
+    keeper.wait_exit(WAIT);
+}
+
+/// Reads `terminal`'s visible screen until the highest count a `tick` line shows is at least
+/// `least`; answers that count.
+fn await_count(carried: &Carried, terminal: &str, least: u64) -> u64 {
+    let handle = session::terminal_handle(terminal);
+    let deadline = Instant::now() + WAIT * 4;
+    loop {
+        let read = carried.run(&["terminal", "read", &handle, "--source", "visible"]);
+        let count = read.document["result"]["content"]["text"]
+            .as_str()
+            .and_then(|screen| {
+                screen
+                    .lines()
+                    .filter_map(|line| {
+                        let rest = &line[line.find("tick ")? + "tick ".len()..];
+                        let digits: String =
+                            rest.chars().take_while(char::is_ascii_digit).collect();
+                        digits.parse::<u64>().ok()
+                    })
+                    .max()
+            });
+        if let Some(count) = count.filter(|count| *count >= least) {
+            return count;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the terminal did not count to {least}: {read}"
+        );
+        thread::sleep(Duration::from_millis(250));
+    }
 }
 
 #[test]
@@ -2076,7 +2153,7 @@ impl NodeWorkspace {
         let [node] = <[PathBuf; 1]>::try_from(named)
             .unwrap_or_else(|named| panic!("one node per Session: {named:?}"));
         let worker = Hub::observe(record_worker(&node));
-        let host = node_host(&worker);
+        let host = node_host(&worker, &node);
 
         let terminal = bound_terminal(carried, &panel);
         let created = Self {
@@ -2271,10 +2348,15 @@ fn record_worker(node: &Path) -> u32 {
 /// The Worker process a node's record names, or `None` while the generation it records has not
 /// started its Worker yet.
 fn recorded_worker(node: &Path) -> Option<u32> {
+    recorded_process(node, "worker")
+}
+
+/// The process a node's record names in `role`: `worker`, `host` for the first Host slot, or
+/// `keeper` for the first Keeper slot; `None` while it names none there.
+fn recorded_process(node: &Path, role: &str) -> Option<u32> {
     let record: Value =
         serde_json::from_slice(&fs::read(node.join("session.json")).unwrap()).unwrap();
-    let identity = &record["processes"]["worker"]["identity"];
-    identity["pid"]
+    record["processes"][role]["identity"]["pid"]
         .as_u64()
         .map(|pid| u32::try_from(pid).unwrap())
 }
@@ -2971,15 +3053,18 @@ impl Hub {
     }
 }
 
-/// The Terminal Host the live node Worker `worker` started: the one Host process whose parent is
-/// that Worker and which started after it.
-fn node_host(worker: &Hub) -> Hub {
+/// The Terminal Host the live node Worker `worker` started, which the node's record at `node` names
+/// in its first slot: a Host process whose parent is that Worker and which started after it, and
+/// not the Keeper the Worker starts beside it on the product's ConPTY.
+fn node_host(worker: &Hub, node: &Path) -> Hub {
+    let recorded = recorded_process(node, "host").expect("the node's record names its Host");
     let mut list = HPROCESSLIST::CreateToolhelp32Snapshot(co::TH32CS::SNAPPROCESS, None).unwrap();
     let hosts: Vec<Hub> = list
         .iter_processes()
         .filter_map(Result::ok)
         .filter(|entry| {
-            entry.th32ParentProcessID == worker.pid
+            entry.th32ProcessID == recorded
+                && entry.th32ParentProcessID == worker.pid
                 && entry
                     .szExeFile()
                     .to_ascii_lowercase()
@@ -2988,8 +3073,12 @@ fn node_host(worker: &Hub) -> Hub {
         .map(|entry| Hub::observe(entry.th32ProcessID))
         .filter(|host| host.created >= worker.created)
         .collect();
-    let [host] = <[Hub; 1]>::try_from(hosts)
-        .unwrap_or_else(|hosts| panic!("the node Worker started {} Hosts", hosts.len()));
+    let [host] = <[Hub; 1]>::try_from(hosts).unwrap_or_else(|_| {
+        panic!(
+            "the node's Worker {} did not start its recorded Host {recorded}",
+            worker.pid
+        )
+    });
     host
 }
 

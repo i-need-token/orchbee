@@ -37,6 +37,16 @@ pub enum HostPresence {
 pub(crate) fn running_hosts(
     processes: &crate::process_registration::SessionProcesses,
 ) -> std::io::Result<Vec<crate::process_registration::KeptHost>> {
+    kept_hosts(processes, false)
+}
+
+/// The Hosts `processes` registers that a next generation keeps: those [`running_hosts`] keeps
+/// and, with `gone_too`, each one that is gone as well, whose programs a Keeper that still runs may
+/// hold for the next Worker to recover into a Host that serves the gone one's epoch.
+pub(crate) fn kept_hosts(
+    processes: &crate::process_registration::SessionProcesses,
+    gone_too: bool,
+) -> std::io::Result<Vec<crate::process_registration::KeptHost>> {
     let mut kept = Vec::new();
     for host in processes.identified_hosts() {
         match presence(
@@ -44,6 +54,7 @@ pub(crate) fn running_hosts(
             crate::process_registration::ProcessRole::Host(host.slot),
         ) {
             HostPresence::Running(_) => kept.push(host),
+            HostPresence::Gone if gone_too => kept.push(host),
             HostPresence::NotStarted | HostPresence::Spawning | HostPresence::Gone => {}
             HostPresence::Unknown => return Err(std::io::ErrorKind::InvalidData.into()),
         }

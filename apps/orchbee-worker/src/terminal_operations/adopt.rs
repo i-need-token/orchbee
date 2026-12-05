@@ -218,6 +218,7 @@ fn serve_until_adopted(
                     named: target.keeper(),
                     keeper: None,
                     tried: false,
+                    failed: false,
                 };
                 let mut found = Vec::with_capacity(target.slots().len());
                 for slot in target.slots() {
@@ -245,9 +246,11 @@ fn serve_until_adopted(
 }
 
 /// Adopts the Host in one slot of the target, or recovers the terminals of one
-/// that ended into a recovery Host this Worker starts in that slot. `None` on Windows names a Host that
-/// refused this Worker as `stopping` and then ended: it drained or stopped on its own, and its slot
-/// is freed.
+/// that ended into a recovery Host this Worker starts in that slot: for a recovery target, or for a
+/// target that names no Host process, as a remote node's Server, which cannot read the node's record,
+/// sends one, when this Worker's record shows the Host gone while the Session's Keeper runs. `None`
+/// on Windows names a Host that refused this Worker as `stopping` and then ended: it drained or
+/// stopped on its own, and its slot is freed.
 fn adopt_slot(
     slot: &orchbee_capability_node_protocol::AdoptHostSlot,
     cohort: &Cohort,
@@ -267,20 +270,36 @@ fn adopt_slot(
     let keeper_channel = (channel.server, channel.correlation, channel.deadline);
     let found = match slot.kind {
         AdoptHostKind::Host { process } => {
-            // Elsewhere than on Windows the Host lock proves the Host, and no process ID is trusted.
-            #[cfg(windows)]
-            let process = match process {
-                Some(process) => Some(process),
-                None => recorded_host(runtime, host_slot)?,
+            let recovery = host::Channel {
+                server: channel.server,
+                correlation: channel.correlation,
+                drain: Rc::clone(&channel.drain),
+                deadline: channel.deadline,
             };
-            match host::adopt(runtime, host_slot, process, slot.epoch, channel) {
-                Err(failed)
-                    if failed.error.is::<crate::host_connection::HostStopping>()
-                        && ended_on_its_own(runtime, host_slot, process, keeper_channel.2) =>
-                {
-                    return Ok(None);
+            match adopt_host(runtime, host_slot, process, slot.epoch, channel) {
+                Err(gone) if process.is_none() && gone.failure == AdoptHostFailure::HostGone => {
+                    // The Keeper kept the lost Host's programs; one that runs but cannot be adopted
+                    // fails the adoption so that the Server tries again, and never starts the
+                    // terminals afresh beside it.
+                    if let Some(held) = keeper.adopted() {
+                        return super::recovery::recover(
+                            cohort, runtime, host_slot, held, slot.epoch, bindings, recovery,
+                        )
+                        .map(|recovered| Some(Found::recovered(host_slot, recovered)));
+                    }
+                    return Err(if keeper.failed {
+                        host::Failed {
+                            failure: AdoptHostFailure::RecoveryFailed,
+                            restarts: 0,
+                            error: "the Session's Keeper could not be adopted".into(),
+                        }
+                    } else {
+                        gone
+                    });
                 }
-                adopted => adopted.map(|found| Found::adopted(host_slot, found)),
+                Ok(Some(found)) => Ok(Found::adopted(host_slot, found)),
+                Ok(None) => return Ok(None),
+                Err(failed) => Err(failed),
             }
         }
         AdoptHostKind::Recovery => {
@@ -310,6 +329,34 @@ fn adopt_slot(
         return with_keeper(found, keeper, keeper_channel, bindings).map(Some);
     }
     Ok(Some(found))
+}
+
+/// Adopts the Host in `slot`: the process `named`, or on Windows the one this Worker's runtime record
+/// registers there when the target names none; elsewhere than on Windows the Host lock proves the
+/// Host, and no process ID is trusted. `None` names a Host that refused this Worker as `stopping`
+/// and then ended on its own.
+fn adopt_host(
+    runtime: &Path,
+    slot: HostSlot,
+    named: Option<orchbee_capability_node_protocol::AdoptHostProcess>,
+    epoch: Option<orchbee_capability_node_protocol::HostEpoch>,
+    channel: host::Channel<'_>,
+) -> Result<Option<host::Found>, host::Failed> {
+    #[cfg(windows)]
+    let named = match named {
+        Some(process) => Some(process),
+        None => recorded_host(runtime, slot)?,
+    };
+    let deadline = channel.deadline;
+    match host::adopt(runtime, slot, named, epoch, channel) {
+        Err(failed)
+            if failed.error.is::<crate::host_connection::HostStopping>()
+                && ended_on_its_own(runtime, slot, named, deadline) =>
+        {
+            Ok(None)
+        }
+        adopted => adopted.map(Some),
+    }
 }
 
 /// The Host process this Worker's runtime record registers in `slot`, for a target that names
@@ -418,6 +465,8 @@ struct KeeperAdoption<'a> {
     named: Option<orchbee_capability_node_protocol::AdoptHostProcess>,
     keeper: Option<crate::session_keeper::SessionKeeper>,
     tried: bool,
+    /// Whether the adoption failed, which leaves a Keeper the record may name running.
+    failed: bool,
 }
 
 impl KeeperAdoption<'_> {
@@ -429,7 +478,10 @@ impl KeeperAdoption<'_> {
                 .map(|keeper| (keeper.process_id.get(), keeper.creation_time.get()));
             match crate::session_keeper::SessionKeeper::adopt(self.runtime, expected) {
                 Ok(keeper) => self.keeper = keeper,
-                Err(error) => crate::diagnostic_events::keeper_failed("adopt", error.as_ref()),
+                Err(error) => {
+                    self.failed = true;
+                    crate::diagnostic_events::keeper_failed("adopt", error.as_ref());
+                }
             }
         }
         self.keeper.as_mut()

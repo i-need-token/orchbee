@@ -16,7 +16,7 @@ use crate::{
     BlockerRole, DataRoot, ExactProcess, KeeperSlot,
     ModeCheckedLocalSessionRendezvous as Rendezvous, RetainedChild, SessionName, SessionScope,
     durable_sessions::{Directory, Lifecycle, Record, is_nodes_folder},
-    process_observation::{current_identity, running_hosts, running_keepers},
+    process_observation::{current_identity, kept_hosts, running_keepers},
     process_registration::{Creator, KeptKeepers, ProcessRole},
     registered_child::{Generation, spawn_in_generation},
 };
@@ -147,7 +147,9 @@ impl NodeGeneration {
     /// which starts the generation's Worker, is recorded as its parent. The Worker an earlier generation
     /// recorded is ended first, by its process ID and creation time: a node serves one channel,
     /// and the earlier Worker's is gone or going. Every Host and Keeper still running stays
-    /// registered for the new Worker to adopt, and none is ended.
+    /// registered for the new Worker to adopt, and none is ended; while a Keeper runs, a Host that
+    /// is gone stays registered as well, for the new Worker to recover the programs that Keeper
+    /// holds.
     ///
     /// A node this machine's person [reclaimed](reclaim_node) begins nothing, `None`, until an open
     /// says the Session recorded the reclaim, `reclaim_recorded`; every process of the node still
@@ -203,15 +205,20 @@ impl NodeGeneration {
             }
         }
         let previous = previous.filter(|record| !record.reclaimed());
-        let kept = previous
-            .as_ref()
-            .map_or_else(|| Ok(Vec::new()), |record| running_hosts(&record.processes))?;
+        // A Keeper stays registered beside no running Host as well: one whose Host ended keeps that
+        // Host's programs, and a Keeper left unregistered would still hold its endpoint against
+        // every new one. The Host that ended then stays registered beside it, so that the next
+        // Worker recovers those programs into a Host serving its epoch, as a Session's own Worker
+        // does.
         let keepers = previous
             .as_ref()
-            .filter(|_| !kept.is_empty())
             .map_or_else(KeptKeepers::default, |record| {
                 running_keepers(&record.processes)
             });
+        let kept = previous.as_ref().map_or_else(
+            || Ok(Vec::new()),
+            |record| kept_hosts(&record.processes, keepers.slots.iter().any(Option::is_some)),
+        )?;
         // A socket outlives the Host that bound it, and with no Server here to remove it, a Host
         // that ended unstopped would refuse every later start in its slot. The earlier Worker has
         // ended, so no Host starts beside the probe, and a kept Host holds its slot's lock.
