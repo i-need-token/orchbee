@@ -136,8 +136,16 @@ listed once: the copy under the terminal the Workbench has in focus, so it acts 
 or else the first found. A selected ready result runs through `executePrepared(...)`. An Action that needs
 input opens an in-surface picker supplied by `argumentPickerForAction`, binds the selected value
 through `prepareInvocation(...)`, and then executes that same scope-bound token; one that needs input
-no picker offers is not listed, since it could never run from here. The Settings projection offers
-the stable root Settings destination through `workbench.settings.open`.
+no picker offers is not listed, since it could never run from here.
+
+The application composition hands the Workbench, from Settings, each fixed row the Settings window
+shows now, in its order, with its category, its aliases, and what it is set to. The Workbench names
+each in both application languages with its aliases in both, follows its name with its category,
+shows its value at its end, and binds it through `prepareInvocation(...)` to
+`workbench.settings.open-setting`, which declares discovery availability for this. Choosing one
+opens Settings at that row; Search only navigates, never changes a value. A row that holds the
+person's own words shows no value, no value is matched, and rows the window builds from a list, as
+each Agent's, are not listed.
 
 The Workbench projects its own Agents and Workspaces from the read models its sidebar shows, in the
 sidebar's order, each bound through `prepareInvocation(...)` to `workbench.agent.navigate` or

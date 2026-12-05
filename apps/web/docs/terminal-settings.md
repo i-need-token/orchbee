@@ -348,7 +348,9 @@ Settings is an application-owned modal dialog, not a route. It centers over the 
 below the `36px` top chrome where a Desktop window's own controls sit, and grows to at most
 `container-5xl` by `container-3xl` (1024 by 768 px). The Workbench subtree stays mounted and inert, preserving terminal surface and attachment identity and preventing Workbench shortcuts from
 consuming Settings input. On first open, the application captures a still-connected active element
-and focuses Settings search. Repeated open does not replace that return target.
+and focuses Settings search, or, for an opening that names a setting, as Search's does, shows that
+setting's category and focuses its row, or the heading of a list that is one setting, never its
+control. Repeated open does not replace that return target.
 
 The navigation column holds search and the categories; the close button sits in the dialog's
 top-end corner. The close button, a press on the scrim, and Escape when no control consumes it return

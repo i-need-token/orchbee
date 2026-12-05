@@ -11,6 +11,7 @@ import { useSetting } from '../../hooks/useSetting';
 import { SettingFailure } from '../setting-failure/SettingFailure';
 import { SettingsRow } from '../settings-row/SettingsRow';
 import { SettingsSelect } from '../settings-select/SettingsSelect';
+import { terminalSettingChoiceOptions } from '../../utils/terminalSettingChoiceOptions';
 
 interface ApplicationLanguageSettingsProps {
 	readonly controller: ApplicationLocaleController;
@@ -40,14 +41,7 @@ export function ApplicationLanguageSettings({
 			<SettingsSelect
 				disabled={locale.readOnly}
 				label={label}
-				options={[
-					{ label: intl.formatMessage(terminalSettingsMessages.sharedSystem), value: 'system' },
-					{ label: intl.formatMessage(terminalSettingsMessages.languageEnglish), value: 'en-US' },
-					{
-						label: intl.formatMessage(terminalSettingsMessages.languageSimplifiedChinese),
-						value: 'zh-CN',
-					},
-				]}
+				options={terminalSettingChoiceOptions(intl, 'general.language')}
 				value={snapshot.preference ?? 'system'}
 				onValueChange={(value): void => {
 					controller.select(value);

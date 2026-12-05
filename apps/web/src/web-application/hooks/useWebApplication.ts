@@ -1,6 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import type {
 	WorkbenchHostActionCallback,
+	WorkbenchSettingOpenCallback,
 	WorkbenchTerminalFontSizeChangeCallback,
 } from '../../workbench';
 import { useLayoutEffect, useRef, type RefObject } from 'react';
@@ -20,6 +21,7 @@ interface UseWebApplicationOptions {
 interface WebApplicationView {
 	readonly applicationReference: RefObject<HTMLDivElement | null>;
 	readonly closeSettings: () => void;
+	readonly onSettingOpen: WorkbenchSettingOpenCallback;
 	readonly onSettings: WorkbenchHostActionCallback;
 	readonly onShortcuts: WorkbenchHostActionCallback;
 	readonly onTerminalFontSizeChange: WorkbenchTerminalFontSizeChangeCallback;
@@ -116,6 +118,10 @@ export function useWebApplication({
 	const onSettings: WorkbenchHostActionCallback = useMemoizedFn((context) =>
 		openSettings(context, null),
 	);
+	// A setting chosen in Search opens Settings at its row.
+	const onSettingOpen: WorkbenchSettingOpenCallback = useMemoizedFn((context, settingId) =>
+		openSettings(context, { setting: settingId }),
+	);
 	// The shortcut reference is the Settings section that lists every key.
 	const onShortcuts: WorkbenchHostActionCallback = useMemoizedFn((context) =>
 		openSettings(context, 'keyboard-shortcuts'),
@@ -145,6 +151,7 @@ export function useWebApplication({
 	return {
 		applicationReference,
 		closeSettings,
+		onSettingOpen,
 		onSettings,
 		onShortcuts,
 		onTerminalFontSizeChange,

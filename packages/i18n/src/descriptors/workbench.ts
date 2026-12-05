@@ -1251,11 +1251,6 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Section of unified search that lists what was chosen in it earlier in this run, before anything is typed.',
 	},
-	searchGroupSettings: {
-		id: 'workbench.search.groups.settings',
-		defaultMessage: enUSWorkbenchMessages['workbench.search.groups.settings'],
-		description: 'Unified-search group containing settings destinations.',
-	},
 	searchGroupSuggested: {
 		id: 'workbench.search.groups.suggested',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.groups.suggested'],
@@ -1468,6 +1463,12 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.sidebar.items.settings',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.items.settings'],
 		description: 'Label for the settings entry in the Workbench sidebar footer.',
+	},
+	settingOpen: {
+		id: 'workbench.settings.actions.openSetting',
+		defaultMessage: enUSWorkbenchMessages['workbench.settings.actions.openSetting'],
+		description:
+			'Semantic action that opens Settings at one setting’s row, as choosing a setting in Search does.',
 	},
 	shortcuts: {
 		id: 'workbench.sidebar.items.shortcuts',

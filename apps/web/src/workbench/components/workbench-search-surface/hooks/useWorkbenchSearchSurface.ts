@@ -8,9 +8,11 @@ import { workbenchActionNotAppliedDescriptor } from '../../../actions/workbenchA
 import type { WorkbenchAuthorityNoticeView } from '../../../hooks/useWorkbenchAuthorityNotice';
 import type { WorkbenchSearchFilter } from '../../../types/workbench-search';
 import type { WorkbenchSearchProvider } from '../../../types/workbench-search-provider';
+import type { WorkbenchSearchSetting } from '../../../types/workbench-search-settings';
 import type { SearchBoxField } from '../components/search-box/SearchBox';
 import type { SearchFooterHint } from '../components/search-footer/SearchFooter';
 import { movedQuickPickItem, type WorkbenchQuickPickMove } from '../model/movedQuickPickItem';
+import { projectWorkbenchSearchSettings } from '../model/projectWorkbenchSearchSettings';
 import type { WorkbenchQuickPickListPort } from '../model/workbench-quick-pick-list-port';
 import type { WorkbenchQuickPickRow } from '../model/workbench-quick-pick-row';
 import { WorkbenchQuickPickViewport } from '../model/WorkbenchQuickPickViewport';
@@ -64,6 +66,8 @@ interface UseWorkbenchSearchSurfaceOptions {
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
+	/** The settings the Settings window shows, in its order. */
+	readonly settings: readonly WorkbenchSearchSetting[];
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 	readonly state: Exclude<WorkbenchSearchState, { readonly kind: 'closed' }>;
 	readonly update: React.Dispatch<WorkbenchSearchEvent>;
@@ -149,6 +153,7 @@ export function useWorkbenchSearchSurface({
 	reportActionOutcome,
 	runtime,
 	scope,
+	settings,
 	shortcutLabelForAction,
 	state,
 	update,
@@ -171,6 +176,18 @@ export function useWorkbenchSearchSurface({
 		// A window that offers neither Agents nor Workspaces reads no places.
 		source: offered.includes('agents') || offered.includes('workspaces') ? places : undefined,
 	});
+	const settingsOffered = offered.includes('settings');
+	const settingResults = React.useMemo(
+		() =>
+			projectWorkbenchSearchSettings({
+				intl,
+				openSetting: catalog.openSetting,
+				runtime,
+				// A window that does not offer settings lists none.
+				settings: settingsOffered ? settings : [],
+			}),
+		[catalog.openSetting, intl, runtime, settings, settingsOffered],
+	);
 	const providerView = useWorkbenchSearchProviders({ locale: intl.locale, providers, state });
 	const browsing = state.kind === 'browsing' ? state : state.parent;
 	const { filter } = browsing;
@@ -179,12 +196,12 @@ export function useWorkbenchSearchSurface({
 		() => [
 			...placeResults,
 			...catalog.actionResults,
-			...catalog.settingsResults,
+			...settingResults,
 			...providerView.runs.flatMap((run) =>
 				run.phase === 'ready' ? run.sections.flatMap((section) => section.results) : [],
 			),
 		],
-		[catalog, placeResults, providerView.runs],
+		[catalog.actionResults, placeResults, providerView.runs, settingResults],
 	);
 	const pending = providerView.runs.some((run) => run.phase === 'loading');
 	const listing = React.useMemo(

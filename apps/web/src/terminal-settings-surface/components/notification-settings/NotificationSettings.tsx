@@ -2,17 +2,14 @@ import { terminalSettingsMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Switch } from '@orchbee/ui/components';
 import type * as React from 'react';
 
-import {
-	AgentNotificationMode,
-	TerminalCompletionReminderMode,
-	type TerminalFeedbackSettingsController,
-} from '../../../terminal-feedback-settings';
+import type { TerminalFeedbackSettingsController } from '../../../terminal-feedback-settings';
 import { TERMINAL_SETTING_ENTRIES } from '../../constants/terminal-setting-entries';
 import { useSetting } from '../../hooks/useSetting';
 import { SettingFailure } from '../setting-failure/SettingFailure';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
 import { SettingsRow } from '../settings-row/SettingsRow';
 import { SettingsSelect } from '../settings-select/SettingsSelect';
+import { terminalSettingChoiceOptions } from '../../utils/terminalSettingChoiceOptions';
 
 interface NotificationSettingsProps {
 	readonly controller: TerminalFeedbackSettingsController;
@@ -47,16 +44,7 @@ export function NotificationSettings({
 					<SettingsSelect
 						disabled={agentMode.readOnly}
 						label={agentLabel}
-						options={[
-							{
-								label: intl.formatMessage(terminalSettingsMessages.pageAgentNotificationsNever),
-								value: AgentNotificationMode.never,
-							},
-							{
-								label: intl.formatMessage(terminalSettingsMessages.pageAgentNotificationsHidden),
-								value: AgentNotificationMode.hidden,
-							},
-						]}
+						options={terminalSettingChoiceOptions(intl, 'notifications.agent_reminder')}
 						value={agentMode.value}
 						onValueChange={(value): void => {
 							agentMode.set(value);
@@ -76,22 +64,7 @@ export function NotificationSettings({
 					<SettingsSelect
 						disabled={reminderMode.readOnly}
 						label={reminderLabel}
-						options={[
-							{
-								label: intl.formatMessage(terminalSettingsMessages.pageCompletionRemindersNever),
-								value: TerminalCompletionReminderMode.never,
-							},
-							{
-								label: intl.formatMessage(
-									terminalSettingsMessages.pageCompletionRemindersUnfocused,
-								),
-								value: TerminalCompletionReminderMode.unfocused,
-							},
-							{
-								label: intl.formatMessage(terminalSettingsMessages.pageCompletionRemindersAlways),
-								value: TerminalCompletionReminderMode.always,
-							},
-						]}
+						options={terminalSettingChoiceOptions(intl, 'notifications.completion_reminder')}
 						value={reminderMode.value}
 						onValueChange={(value): void => {
 							reminderMode.set(value);

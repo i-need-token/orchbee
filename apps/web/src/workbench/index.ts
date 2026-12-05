@@ -128,6 +128,7 @@ export type {
 	WorkbenchHostActionCallback,
 	WorkbenchNavigationPort,
 	WorkbenchNavigationTarget,
+	WorkbenchSettingOpenCallback,
 	WorkbenchTerminalFontSizeChangeCallback,
 } from './types/workbench-host-actions';
 export type { WorkbenchShortcutClaim } from './types/workbench-shortcut-claims';

@@ -46,6 +46,7 @@ import type {
 import type {
 	WorkbenchHostActionCallback,
 	WorkbenchNavigationPort,
+	WorkbenchSettingOpenCallback,
 	WorkbenchTerminalCreateCallback,
 	WorkbenchTerminalFontSizeChangeCallback,
 } from '../types/workbench-host-actions';
@@ -493,6 +494,7 @@ interface UseWorkbenchOptions {
 	/** Asks about what closing Workspaces would lose; keep it stable across renders. */
 	readonly leaveWorkspaces?: WorkbenchLeaveWorkspaces | undefined;
 	readonly navigation?: WorkbenchNavigationPort | undefined;
+	readonly onSettingOpen?: WorkbenchSettingOpenCallback | undefined;
 	readonly onSettings: WorkbenchHostActionCallback | undefined;
 	readonly onShortcuts?: WorkbenchHostActionCallback | undefined;
 	readonly onTerminalFontSizeChange?: WorkbenchTerminalFontSizeChangeCallback | undefined;
@@ -525,6 +527,7 @@ export function useWorkbench({
 	isShortcutScopeActive,
 	leaveWorkspaces,
 	navigation,
+	onSettingOpen,
 	onSettings,
 	onShortcuts,
 	onTerminalFontSizeChange,
@@ -926,6 +929,7 @@ export function useWorkbench({
 		leaveWorkspaces,
 		navigation,
 		onNewTerminal: createTerminal,
+		onSettingOpen,
 		onSettings,
 		onShortcuts,
 		onTerminalFontSizeChange,

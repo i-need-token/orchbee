@@ -70,6 +70,7 @@ export const WORKBENCH_ACTION_IDS = {
 	startAgent: 'workbench.agent.start-provider',
 	openSearch: 'workbench.search.open',
 	openSettings: 'workbench.settings.open',
+	openSetting: 'workbench.settings.open-setting',
 	openShortcuts: 'workbench.shortcuts.open',
 	updateClient: 'workbench.client.update',
 	removeProject: 'workbench.project.dissolve',
@@ -195,6 +196,11 @@ export interface WorkbenchAgentNavigateInput {
 	/** Opens a main terminal that runs no Agent, without asking that it runs one. */
 	readonly terminal?: true | undefined;
 	readonly workspaceId: string;
+}
+
+/** The setting whose row Settings opens at, by the row's id. */
+export interface WorkbenchSettingOpenInput {
+	readonly settingId: string;
 }
 
 export interface WorkbenchProjectInput {
@@ -520,6 +526,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.startAgent]: ActionSignature<WorkbenchAgentStartInput>;
 	readonly [WORKBENCH_ACTION_IDS.openSearch]: ActionSignature<WorkbenchSearchOpenInput>;
 	readonly [WORKBENCH_ACTION_IDS.openSettings]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.openSetting]: ActionSignature<WorkbenchSettingOpenInput>;
 	readonly [WORKBENCH_ACTION_IDS.openShortcuts]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.updateClient]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.removeProject]: ActionSignature<WorkbenchProjectInput>;
@@ -691,6 +698,14 @@ export const workbenchAgentNavigateInput: ActionInputValidation<WorkbenchAgentNa
 				}
 			: { code: 'expected-workbench-agent-navigate-input', success: false };
 	},
+};
+
+export const workbenchSettingOpenInput: ActionInputValidation<WorkbenchSettingOpenInput> = {
+	name: 'WorkbenchSettingOpenInput',
+	parse: (input) =>
+		isRecord(input) && isId(input['settingId'])
+			? { data: { settingId: input['settingId'] }, success: true }
+			: { code: 'expected-workbench-setting-open-input', success: false },
 };
 
 function isRecord(input: unknown): input is Readonly<Record<string, unknown>> {

@@ -65,10 +65,12 @@ import type { WorkbenchTerminalActionShortcutLabels } from './types/workbench-te
 import type {
 	WorkbenchHostActionCallback,
 	WorkbenchNavigationPort,
+	WorkbenchSettingOpenCallback,
 	WorkbenchTerminalFontSizeChangeCallback,
 } from './types/workbench-host-actions';
 import type { WorkbenchShortcutPlatform } from './types/workbench-shortcut-platform';
 import type { WorkbenchSearchProvider } from './types/workbench-search-provider';
+import type { WorkbenchSearchSetting } from './types/workbench-search-settings';
 import type { WorkbenchSessions } from './types/workbench-sessions';
 import type { WorkbenchTerminalSurface } from './types/workbench-terminal-surface';
 import type { WorkbenchAgentNotificationObserver } from './types/workbench-agent-notification';
@@ -142,6 +144,8 @@ interface WorkbenchProps {
 	readonly isShortcutScopeActive?: boolean | undefined;
 	readonly layoutStorage?: WorkbenchLayoutStorage | undefined;
 	readonly navigation?: WorkbenchNavigationPort | undefined;
+	/** Opens Settings at one setting's row, as choosing a setting in Search does. */
+	readonly onSettingOpen?: WorkbenchSettingOpenCallback | undefined;
 	readonly onSettings?: WorkbenchHostActionCallback | undefined;
 	readonly onShortcuts?: WorkbenchHostActionCallback | undefined;
 	readonly onTerminalFontSizeChange?: WorkbenchTerminalFontSizeChangeCallback | undefined;
@@ -151,6 +155,8 @@ interface WorkbenchProps {
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly projectFolderAcquisition?: WorkbenchProjectFolderAcquisition | undefined;
 	readonly searchProviders?: readonly WorkbenchSearchProvider[] | undefined;
+	/** The settings the Settings window shows, in its order, which Search lists. */
+	readonly searchSettings?: readonly WorkbenchSearchSetting[] | undefined;
 	/** Whether the window offers Search in the Workbench. Search defaults to withheld. */
 	readonly searchOffered?: boolean | undefined;
 	/**
@@ -198,6 +204,7 @@ export function Workbench({
 	isShortcutScopeActive = true,
 	layoutStorage,
 	navigation,
+	onSettingOpen,
 	onSettings,
 	onShortcuts,
 	onTerminalFontSizeChange,
@@ -206,6 +213,7 @@ export function Workbench({
 	projectWorkspaceRuntime,
 	projectFolderAcquisition,
 	searchProviders = EMPTY_WORKBENCH_SEARCH_PROVIDERS,
+	searchSettings,
 	searchOffered = false,
 	sessions,
 	scopedShortcutBindings,
@@ -255,6 +263,7 @@ export function Workbench({
 		isShortcutScopeActive,
 		leaveWorkspaces,
 		navigation,
+		onSettingOpen,
 		onSettings,
 		onShortcuts,
 		onTerminalFontSizeChange,
@@ -1163,6 +1172,7 @@ export function Workbench({
 					reachPlace={view.reachSearchPlace}
 					recent={view.searchRecent}
 					reportActionOutcome={view.reportActionOutcome}
+					settings={searchSettings}
 					shortcutLabelForAction={shortcutLabelForAction}
 					state={view.searchState}
 					update={view.updateSearch}

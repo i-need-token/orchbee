@@ -18,6 +18,7 @@ import { SettingsGroup } from '../settings-group/SettingsGroup';
 import { SettingsRow } from '../settings-row/SettingsRow';
 import { SettingsSelect } from '../settings-select/SettingsSelect';
 import { TerminalPreview } from '../terminal-preview/TerminalPreview';
+import { terminalSettingChoiceOptions } from '../../utils/terminalSettingChoiceOptions';
 import { useAppearanceSettings } from './hooks/useAppearanceSettings';
 import styles from './AppearanceSettings.module.css';
 
@@ -78,17 +79,7 @@ export function AppearanceSettings({
 					<SettingsSelect
 						disabled={applicationTheme.readOnly}
 						label={applicationThemeLabel}
-						options={[
-							{ label: intl.formatMessage(terminalSettingsMessages.sharedSystem), value: 'system' },
-							{
-								label: intl.formatMessage(terminalSettingsMessages.applicationThemeLight),
-								value: 'light',
-							},
-							{
-								label: intl.formatMessage(terminalSettingsMessages.applicationThemeDark),
-								value: 'dark',
-							},
-						]}
+						options={terminalSettingChoiceOptions(intl, 'appearance.mode')}
 						value={preferences.applicationTheme}
 						onValueChange={(value): void => {
 							controller.update({ applicationTheme: value });
@@ -108,20 +99,7 @@ export function AppearanceSettings({
 					<SettingsSelect
 						disabled={displayTheme.readOnly}
 						label={terminalColorsLabel}
-						options={[
-							{
-								label: intl.formatMessage(terminalSettingsMessages.pageTerminalColorsTheme),
-								value: 'theme',
-							},
-							{
-								label: intl.formatMessage(terminalSettingsMessages.pageTerminalColorsHost),
-								value: 'host',
-							},
-							{
-								label: intl.formatMessage(terminalSettingsMessages.pageTerminalColorsCustom),
-								value: 'custom',
-							},
-						]}
+						options={terminalSettingChoiceOptions(intl, 'appearance.terminal_colors')}
 						value={preferences.terminalDisplayTheme}
 						onValueChange={(value): void => {
 							controller.update({ terminalDisplayTheme: value });

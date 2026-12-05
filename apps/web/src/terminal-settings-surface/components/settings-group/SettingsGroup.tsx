@@ -19,6 +19,8 @@ interface SettingsGroupProps {
 	/** A closing line under the card. */
 	readonly note?: React.ReactNode;
 	readonly onRestore?: (() => void) | undefined;
+	/** A list that is one setting: that setting's id, whose landing focuses the heading. */
+	readonly settingId?: string | undefined;
 	readonly tag?: string | null | undefined;
 }
 
@@ -36,6 +38,7 @@ export function SettingsGroup({
 	modified = false,
 	note,
 	onRestore,
+	settingId,
 	tag,
 }: SettingsGroupProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
@@ -49,7 +52,11 @@ export function SettingsGroup({
 			data-slot='settings-group'
 		>
 			{label === undefined ? null : (
-				<div className={styles['heading']}>
+				<div
+					className={styles['heading']}
+					data-setting-id={settingId}
+					tabIndex={settingId === undefined ? undefined : -1}
+				>
 					<h2 className={styles['label']} id={headingId}>
 						{label}
 						{effect === undefined

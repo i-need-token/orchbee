@@ -44,6 +44,7 @@ import type { TerminalFeedbackSettingsController } from '../terminal-feedback-se
 import type { MacosTerminalInputSettingsController } from '../macos-terminal-input-settings';
 import {
 	ColorThemeQuickPick,
+	listTerminalSettingsForSearch,
 	MachineLoginDialog,
 	MachineLoginOfferDialog,
 	TerminalSettingsSurface,
@@ -215,6 +216,33 @@ export const WebApplication = React.memo(function WebApplication({
 		terminalSettingsController.userSettings.getSnapshot,
 		terminalSettingsController.userSettings.getSnapshot,
 	);
+	const fileBarOffered = fileBarHost !== undefined;
+	// The settings Settings shows, which Search lists with what each is set to.
+	const searchSettings = React.useMemo(
+		() =>
+			listTerminalSettingsForSearch({
+				about,
+				colorThemes: terminalSettingsController.colorThemes,
+				fileBarOffered,
+				macosTerminalInputSettingsController,
+				settings: settingsFile.snapshot,
+				terminalDefaultSettingsControl,
+				terminalFeedbackSettingsController,
+				terminalInteractionSettingsController,
+				terminalLaunchProfileClient,
+			}),
+		[
+			about,
+			fileBarOffered,
+			macosTerminalInputSettingsController,
+			settingsFile.snapshot,
+			terminalDefaultSettingsControl,
+			terminalFeedbackSettingsController,
+			terminalInteractionSettingsController,
+			terminalLaunchProfileClient,
+			terminalSettingsController.colorThemes,
+		],
+	);
 	const keyboardShortcuts = useKeyboardShortcutSettings(keyboardShortcutSettingsController);
 	const shortcutClaims: readonly WorkbenchShortcutClaim[] = React.useMemo(
 		() => keyboardShortcutClaims(keyboardShortcuts, intl),
@@ -260,6 +288,7 @@ export const WebApplication = React.memo(function WebApplication({
 					isShortcutScopeActive={!view.settingsOpen}
 					layoutStorage={layoutStorage}
 					navigation={navigation}
+					onSettingOpen={view.onSettingOpen}
 					onSettings={view.onSettings}
 					onShortcuts={view.onShortcuts}
 					onTerminalFontSizeChange={view.onTerminalFontSizeChange}
@@ -271,6 +300,7 @@ export const WebApplication = React.memo(function WebApplication({
 					projectFolderAcquisition={projectFolderAcquisition}
 					scopedShortcutBindings={keyboardShortcuts.scopedBindings}
 					searchOffered={searchOffered}
+					searchSettings={searchSettings}
 					sessions={sessions}
 					shortcutBindings={keyboardShortcuts.bindings}
 					shortcutPlatform={shortcutPlatform}
@@ -289,7 +319,7 @@ export const WebApplication = React.memo(function WebApplication({
 				requestAgent={requestAgent}
 				applicationLocaleController={applicationLocaleController}
 				controller={terminalSettingsController}
-				fileBarOffered={fileBarHost !== undefined}
+				fileBarOffered={fileBarOffered}
 				fontCatalog={BROWSER_LOCAL_FONT_CATALOG}
 				terminalInteractionSettingsController={terminalInteractionSettingsController}
 				keyboardShortcutController={keyboardShortcutSettingsController}

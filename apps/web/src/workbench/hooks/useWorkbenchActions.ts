@@ -47,6 +47,7 @@ import {
 	type WorkbenchActionCatalog,
 	type WorkbenchSearchOpenInput,
 	workbenchSearchOpenInput,
+	workbenchSettingOpenInput,
 	type WorkbenchTerminalCreateInput,
 	workbenchTerminalCreateInput,
 } from '../actions/workbench-action-ids';
@@ -66,6 +67,7 @@ import type {
 import type {
 	WorkbenchHostActionCallback,
 	WorkbenchNavigationPort,
+	WorkbenchSettingOpenCallback,
 	WorkbenchTerminalFontSizeChange,
 	WorkbenchTerminalFontSizeChangeCallback,
 	WorkbenchTerminalCreateCallback,
@@ -111,6 +113,8 @@ interface UseWorkbenchActionsOptions {
 	readonly openTabTitleEditor: (request: WorkbenchTabTitleEditorRequest) => void;
 	readonly openPanelNameEditor: (request: WorkbenchPanelNameEditorRequest) => void;
 	readonly otherMachines?: WorkbenchOtherMachines | undefined;
+	/** Opens Settings at a setting's row, which Search binds to each setting it lists. */
+	readonly onSettingOpen?: WorkbenchSettingOpenCallback | undefined;
 	readonly onSettings: WorkbenchHostActionCallback | undefined;
 	readonly onShortcuts?: WorkbenchHostActionCallback | undefined;
 	readonly onTerminalFontSizeChange?: WorkbenchTerminalFontSizeChangeCallback | undefined;
@@ -165,6 +169,7 @@ export function useWorkbenchActions({
 	openTabTitleEditor,
 	openPanelNameEditor,
 	otherMachines,
+	onSettingOpen,
 	onSettings,
 	onShortcuts,
 	onTerminalFontSizeChange,
@@ -518,6 +523,27 @@ export function useWorkbenchActions({
 				defineAction({
 					category: categoryNavigation,
 					execution,
+					getAvailability: availabilityFor(onSettingOpen),
+					// Search binds it to each setting it lists.
+					getDiscoveryAvailability: availabilityFor(onSettingOpen),
+					handler: {
+						execute: (context, input) => {
+							if (onSettingOpen === undefined) {
+								return { kind: 'blocked' as const, code: 'host-capability-unavailable' };
+							}
+							return onSettingOpen(context, input.settingId);
+						},
+					},
+					id: WORKBENCH_ACTION_IDS.openSetting,
+					input: workbenchSettingOpenInput,
+					title: workbenchMessages.settingOpen,
+				}),
+			),
+			typedRuntime.register(
+				scope,
+				defineAction({
+					category: categoryNavigation,
+					execution,
 					getAvailability: availabilityFor(onShortcuts),
 					handler: handlerFor(onShortcuts),
 					id: WORKBENCH_ACTION_IDS.openShortcuts,
@@ -563,6 +589,7 @@ export function useWorkbenchActions({
 		navigation,
 		getNewTerminalAvailability,
 		onNewTerminal,
+		onSettingOpen,
 		onSettings,
 		onShortcuts,
 		onTerminalFontSizeChange,

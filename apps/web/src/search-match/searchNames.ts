@@ -14,22 +14,20 @@ interface SearchNames {
 
 /**
  * A thing's names for a search: its message in the person's language and in the other one, and the
- * words of its aliases message in both, a list parted by commas.
+ * words of each aliases message in both, each a list parted by commas.
  */
 export function searchNames(
 	intl: IntlShape,
 	label: MessageDescriptor,
-	aliases?: MessageDescriptor,
+	...aliases: readonly (MessageDescriptor | undefined)[]
 ): SearchNames {
 	const alternate = alternateIntl(intl);
 	return {
-		aliases:
-			aliases === undefined
+		aliases: aliases.flatMap((words) =>
+			words === undefined
 				? []
-				: [
-						...aliasWords(intl.formatMessage(aliases)),
-						...aliasWords(alternate.formatMessage(aliases)),
-					],
+				: [...aliasWords(intl.formatMessage(words)), ...aliasWords(alternate.formatMessage(words))],
+		),
 		alternateName: alternate.formatMessage(label),
 		name: intl.formatMessage(label),
 	};

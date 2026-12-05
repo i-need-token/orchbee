@@ -33,11 +33,15 @@ import type {
 	TerminalThemePresentationSource,
 } from './isTerminalThemePresentationSource';
 
-/** A Settings section that an opening asks to show first; a theme landing returns to that theme's control. */
+/**
+ * A Settings section that an opening asks to show first; a theme landing returns to that theme's
+ * control, and a setting landing goes to that setting's row, as Search's does.
+ */
 export type TerminalSettingsLanding =
 	| 'keyboard-shortcuts'
 	| 'machines'
-	| { readonly colorTheme: TerminalColorTheme['polarity'] };
+	| { readonly colorTheme: TerminalColorTheme['polarity'] }
+	| { readonly setting: string };
 
 export interface TerminalSettingsSnapshot {
 	/** The section the latest opening asked for; null shows the surface's own choice. */

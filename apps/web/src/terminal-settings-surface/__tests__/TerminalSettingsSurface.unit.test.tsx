@@ -18,6 +18,7 @@ import { ApplicationLocaleController } from '../../application-locale';
 import { ApplicationLocaleProvider } from '../../application-locale-provider';
 import { KeyboardShortcutSettingsController } from '../../keyboard-shortcuts';
 import { MacosTerminalInputSettingsController } from '../../macos-terminal-input-settings';
+import { TerminalFeedbackSettingsController } from '../../terminal-feedback-settings';
 import { TerminalInteractionSettingsController } from '../../terminal-interaction-settings';
 import { TerminalSettingsController } from '../../terminal-settings';
 import type {
@@ -27,6 +28,8 @@ import type {
 import { colorThemesWithFixtures } from '../../__tests__/color-theme-fixtures';
 import { memoryUserSettings, type MemoryUserSettings } from '../../__tests__/memoryUserSettings';
 import { chooseSelectOption, selectedText, selectTrigger } from '../../__tests__/select-choice';
+import { TERMINAL_SETTING_ENTRIES } from '../constants/terminal-setting-entries';
+import { listTerminalSettingsForSearch } from '../utils/listTerminalSettingsForSearch';
 
 interface PreferenceStorage {
 	getItem(key: string): string | null;
@@ -162,6 +165,77 @@ describe('TerminalSettingsSurface', { timeout: 30_000 }, () => {
 		await openCategory('agents');
 		expect(container.querySelector('[data-setting-id="agents.quota-resume.enabled"]')).toBeNull();
 		expect(container.querySelector('[data-setting-id="agents.quota-resume.prompt"]')).toBeNull();
+	});
+
+	it('lists for Search the rows each category shows, in order, and lands on a chosen row', async () => {
+		const settings = memoryUserSettings({ values: { 'appearance.terminal_colors': 'custom' } });
+		const props = {
+			about: {
+				build: null,
+				check: undefined,
+				offer: undefined,
+				update: vi.fn<() => void>(),
+				version: null,
+			},
+			fileBarOffered: true,
+			macosTerminalInputSettingsController: trackDisposable(
+				new MacosTerminalInputSettingsController(settings),
+			),
+			terminalDefaultSettingsControl: createTerminalDefaultSettingsControl(),
+			terminalFeedbackSettingsController: trackDisposable(
+				new TerminalFeedbackSettingsController({
+					notificationCapability: {
+						permission: () => 'granted',
+						requestPermission: () => Promise.resolve('granted'),
+						show: () => true,
+					},
+					userSettings: settings,
+				}),
+			),
+			terminalInteractionSettingsController: trackDisposable(
+				new TerminalInteractionSettingsController(settings),
+			),
+		} satisfies Partial<TerminalSettingsSurfaceProps>;
+		const { container, controller, openCategory } = await renderSurface({ props, settings });
+		const listed = listTerminalSettingsForSearch({
+			...props,
+			colorThemes: controller.colorThemes,
+			settings: settings.getSnapshot().snapshot,
+		});
+		// Rows the window builds from a list, as each Agent's, are not settings Search names.
+		const fixed = new Map<string, string>(
+			Object.values(TERMINAL_SETTING_ENTRIES).map((entry) => [entry.id, entry.category]),
+		);
+		const categories = [
+			...container.querySelectorAll<HTMLElement>('button[data-settings-category]'),
+		].map((button) => button.dataset['settingsCategory']);
+		expect(categories).toEqual(
+			expect.arrayContaining([...new Set(listed.map((entry) => entry.category.id))]),
+		);
+		for (const category of categories) {
+			if (category === undefined) continue;
+			await openCategory(category);
+			const shown = [...container.querySelectorAll<HTMLElement>('[data-setting-id]')]
+				.map((row) => row.dataset['settingId'])
+				.filter((id) => id !== undefined && fixed.get(id) === category);
+			const ids = listed.filter((entry) => entry.category.id === category).map((entry) => entry.id);
+			expect({ category, ids }).toEqual({ category, ids: shown });
+		}
+
+		// A row takes focus, never its control, and a theme list its heading.
+		for (const entry of [
+			TERMINAL_SETTING_ENTRIES.terminalHistory,
+			TERMINAL_SETTING_ENTRIES.darkTheme,
+		]) {
+			await act(async () => controller.close());
+			await act(async () => controller.open({ setting: entry.id }));
+			expect(
+				container
+					.querySelector(`button[data-settings-category='${entry.category}']`)
+					?.getAttribute('aria-current'),
+			).toBe('page');
+			expect(document.activeElement?.getAttribute('data-setting-id')).toBe(entry.id);
+		}
 	});
 
 	it('restores the quota prompt without writing an uncommitted draft', async () => {

@@ -334,6 +334,7 @@ describe('useWorkbenchActions', () => {
 						actionId !== WORKBENCH_ACTION_IDS.setTerminalMachineConfirmed &&
 						// A host that wires no callback lacks these Actions, so no surface lists them.
 						actionId !== WORKBENCH_ACTION_IDS.openSettings &&
+						actionId !== WORKBENCH_ACTION_IDS.openSetting &&
 						actionId !== WORKBENCH_ACTION_IDS.openShortcuts &&
 						actionId !== WORKBENCH_ACTION_IDS.increaseTerminalFontSize &&
 						actionId !== WORKBENCH_ACTION_IDS.decreaseTerminalFontSize &&

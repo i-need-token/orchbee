@@ -6,6 +6,7 @@ import * as React from 'react';
 import { EMPTY_WORKBENCH_SEARCH_PROVIDERS } from '../../constants/search-providers';
 import type { WorkbenchAuthorityNoticeView } from '../../hooks/useWorkbenchAuthorityNotice';
 import type { WorkbenchSearchFilter } from '../../types/workbench-search';
+import type { WorkbenchSearchSetting } from '../../types/workbench-search-settings';
 import type {
 	WorkbenchSearchProvider,
 	WorkbenchSearchProviderArgumentPicker,
@@ -47,10 +48,14 @@ interface WorkbenchSearchSurfaceProps {
 	/** The results chosen in this run, the latest first. */
 	readonly recent: readonly string[];
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
+	/** The settings the Settings window shows, in its order, which Search lists; none lists none. */
+	readonly settings?: readonly WorkbenchSearchSetting[] | undefined;
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 	readonly state: Exclude<WorkbenchSearchState, { readonly kind: 'closed' }>;
 	readonly update: React.Dispatch<WorkbenchSearchEvent>;
 }
+
+const NO_SETTINGS: readonly WorkbenchSearchSetting[] = [];
 
 function noArgumentPicker(): undefined {
 	return undefined;
@@ -79,6 +84,7 @@ export function WorkbenchSearchSurface({
 	reachPlace = runPlace,
 	recent,
 	reportActionOutcome,
+	settings = NO_SETTINGS,
 	shortcutLabelForAction,
 	state,
 	update,
@@ -97,6 +103,7 @@ export function WorkbenchSearchSurface({
 		reportActionOutcome,
 		runtime: actionRuntime,
 		scope: actionScope,
+		settings,
 		shortcutLabelForAction,
 		state,
 		update,

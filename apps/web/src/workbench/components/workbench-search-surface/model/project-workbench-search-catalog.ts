@@ -5,7 +5,7 @@ import type {
 	ActionScope,
 	UnboundActionInvocation,
 } from '@orchbee/actions';
-import { workbenchMessages, type IntlShape, type MessageDescriptor } from '@orchbee/i18n';
+import type { IntlShape, MessageDescriptor } from '@orchbee/i18n';
 
 import { alternateIntl } from '../../../../search-match';
 import { WORKBENCH_ACTION_IDS } from '../../../actions/workbench-action-ids';
@@ -69,32 +69,18 @@ export function projectWorkbenchSearchCatalog({
 			argumentPickerForAction,
 		),
 	);
-	const settingsResults = actionResults
-		.filter((result) => result.actionId === WORKBENCH_ACTION_IDS.openSettings)
-		.map((result) => ({
-			...result,
-			description: undefined,
-			groupId: 'settings',
-			groupLabel: intl.formatMessage(workbenchMessages.searchGroupSettings),
-			groupOrder: 0,
-			icon: { kind: 'product', name: 'settings' } as const,
-			id: `settings:${result.id}`,
-			kind: 'settings' as const,
-			providerId: 'settings',
-			suggestion: undefined,
-		}));
 
 	return {
 		actionResults,
+		openSetting: unboundAction(discovery, WORKBENCH_ACTION_IDS.openSetting),
 		placeActions: {
 			activateWorkspace: unboundAction(discovery, WORKBENCH_ACTION_IDS.activateWorkspace),
 			navigateAgent: unboundAction(discovery, WORKBENCH_ACTION_IDS.navigateAgent),
 		},
-		settingsResults,
 	};
 }
 
-/** An Action that needs its target before it runs, which Search binds to each place it lists. */
+/** An Action that needs its target before it runs, which Search binds to each result it lists. */
 function unboundAction(
 	discovery: readonly ActionDiscoveryResult[],
 	actionId: string,

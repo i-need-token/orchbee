@@ -2,11 +2,10 @@ import { ActionRuntime, defineAction, noActionInput } from '@orchbee/actions';
 import { createOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import { describe, expect, it } from 'vitest';
 
-import { WORKBENCH_ACTION_IDS } from '../../../../actions/workbench-action-ids';
 import { projectWorkbenchSearchCatalog } from '../project-workbench-search-catalog';
 
 describe('Workbench search catalog projection', () => {
-	it('projects Settings and each Action once, from the terminal in focus', () => {
+	it('projects each Action once, from the terminal in focus', () => {
 		const runtime = new ActionRuntime();
 		const scope = runtime.createScope('workbench');
 		const terminalScopes = [
@@ -18,18 +17,6 @@ describe('Workbench search catalog projection', () => {
 			concurrencyKey: () => 'test',
 			mode: 'foreground' as const,
 		};
-		runtime.register(
-			scope,
-			defineAction({
-				category: { id: 'navigation', title: workbenchMessages.actionCategoryNavigation },
-				execution,
-				getAvailability: () => ({ kind: 'enabled' }),
-				handler: { execute: () => ({ kind: 'completed' }) },
-				id: WORKBENCH_ACTION_IDS.openSettings,
-				input: noActionInput,
-				title: workbenchMessages.settings,
-			}),
-		);
 		for (const terminalScope of terminalScopes) {
 			runtime.register(
 				terminalScope,
@@ -51,22 +38,10 @@ describe('Workbench search catalog projection', () => {
 			intl: createOrchbeeIntl('en-US'),
 			runtime,
 			scope,
-			shortcutLabelForAction: (actionId) => {
-				if (actionId === WORKBENCH_ACTION_IDS.openSettings) return '⌘,';
-				return actionId === 'terminal.clipboard.paste' ? '⌘V' : undefined;
-			},
+			shortcutLabelForAction: (actionId) =>
+				actionId === 'terminal.clipboard.paste' ? '⌘V' : undefined,
 		});
 
-		expect(catalog.settingsResults).toMatchObject([
-			{
-				actionId: WORKBENCH_ACTION_IDS.openSettings,
-				groupLabel: 'Settings',
-				icon: { kind: 'product', name: 'settings' },
-				label: 'Settings',
-				providerId: 'settings',
-				shortcut: '⌘,',
-			},
-		]);
 		const pastes = catalog.actionResults.filter(
 			(result) => result.actionId === 'terminal.clipboard.paste',
 		);

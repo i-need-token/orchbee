@@ -63,6 +63,7 @@ export function ThemeSettings({ controller, query }: ThemeSettingsProps): React.
 				key={list.settingId}
 				label={list.label}
 				modified={slot.modified}
+				settingId={list.settingId}
 				tag={list.inUse ? intl.formatMessage(terminalSettingsMessages.pageThemesInUse) : null}
 				onRestore={readOnly ? undefined : slot.restore}
 			>

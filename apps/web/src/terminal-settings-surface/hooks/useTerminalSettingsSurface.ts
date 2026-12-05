@@ -2,7 +2,8 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
 import { useTerminalSettings } from '../../terminal-settings';
-import { TERMINAL_SETTINGS_CATEGORIES } from '../constants/terminal-settings-categories';
+import { TERMINAL_SETTING_ENTRIES } from '../constants/terminal-setting-entries';
+import type { TERMINAL_SETTINGS_CATEGORIES } from '../constants/terminal-settings-categories';
 import { useTerminalSettingsMachines } from './useTerminalSettingsMachines';
 import type {
 	SettingsChildPageEntry,
@@ -12,6 +13,7 @@ import type {
 	TerminalSettingsCategory,
 	TerminalSettingsSurfaceProps,
 } from '../types/terminal-settings-surface';
+import { shownTerminalSettingsCategories } from '../utils/shownTerminalSettingsCategories';
 
 interface TerminalSettingsSurfaceState {
 	readonly categories: typeof TERMINAL_SETTINGS_CATEGORIES;
@@ -32,6 +34,11 @@ interface TerminalSettingsSurfaceState {
 	readonly searching: boolean;
 	readonly slots: SettingsSurfaceSlots;
 }
+
+/** The category of each fixed row, by the row's id, which a landing to a setting opens. */
+const SETTING_CATEGORIES: ReadonlyMap<string, TerminalSettingsCategory> = new Map(
+	Object.values(TERMINAL_SETTING_ENTRIES).map((entry) => [entry.id, entry.category]),
+);
 
 /** An open child page, and where leaving it returns: the scroll offset and the control it came from. */
 interface OpenChildPage {
@@ -70,6 +77,8 @@ export function useTerminalSettingsSurface({
 	const [noticeHost, setNoticeHost] = React.useState<HTMLElement | null>(null);
 	const [childPage, setChildPage] = React.useState<OpenChildPage | null>(null);
 	const returning = React.useRef<OpenChildPage | null>(null);
+	// The row the latest landing named, a new value each time, which takes focus once it shows.
+	const [landingRow, setLandingRow] = React.useState<{ readonly id: string } | null>(null);
 
 	const enterChildPage = useMemoizedFn((entry: SettingsChildPageEntry): (() => void) => {
 		const content = contentReference.current;
@@ -104,26 +113,25 @@ export function useTerminalSettingsSurface({
 		left.opener.focus({ preventScroll: true });
 	}, [childPage]);
 
-	const terminalAvailable =
-		terminalInteractionSettingsController !== undefined ||
-		terminalDefaultSettingsControl !== undefined ||
-		terminalLaunchProfileClient !== undefined ||
-		macosTerminalInputSettingsController !== undefined;
 	const machinesReported = useTerminalSettingsMachines(machines) !== null;
-	const categories = TERMINAL_SETTINGS_CATEGORIES.filter(
-		(definition) =>
-			(definition.id !== 'terminal' || terminalAvailable) &&
-			(definition.id !== 'file-bar' || fileBarOffered) &&
-			(definition.id !== 'notifications' || terminalFeedbackSettingsController !== undefined) &&
-			(definition.id !== 'machines' || machinesReported) &&
-			(definition.id !== 'about' || about !== undefined),
+	const categories = shownTerminalSettingsCategories(
+		{
+			about,
+			fileBarOffered,
+			macosTerminalInputSettingsController,
+			terminalDefaultSettingsControl,
+			terminalFeedbackSettingsController,
+			terminalInteractionSettingsController,
+			terminalLaunchProfileClient,
+		},
+		machinesReported,
 	);
 
 	React.useEffect(() => {
 		if (!snapshot.open) return;
 		// A theme list returns to the Themes button that opened it, keeping the category and search.
 		const landing = snapshot.landing;
-		if (landing !== null && typeof landing === 'object') {
+		if (landing !== null && typeof landing === 'object' && 'colorTheme' in landing) {
 			const control = contentReference.current?.querySelector<HTMLElement>(
 				`[data-color-theme-trigger='${landing.colorTheme}']`,
 			);
@@ -134,11 +142,31 @@ export function useTerminalSettingsSurface({
 				return () => clearTimeout(timer);
 			}
 		}
-		if (snapshot.landing === 'keyboard-shortcuts') setCategory('keyboard');
-		if (snapshot.landing === 'machines') setCategory('machines');
 		setQuery('');
+		if (landing !== null && typeof landing === 'object' && 'setting' in landing) {
+			const settingCategory = SETTING_CATEGORIES.get(landing.setting);
+			if (settingCategory !== undefined) {
+				// A setting's row takes focus, as a deep link's destination does, never its control.
+				setCategory(settingCategory);
+				setLandingRow({ id: landing.setting });
+				return;
+			}
+		}
+		if (landing === 'keyboard-shortcuts') setCategory('keyboard');
+		if (landing === 'machines') setCategory('machines');
 		searchReference.current?.focus();
 	}, [snapshot.landing, snapshot.open]);
+
+	// Once the landing's category shows, its row takes focus and comes into view; a row the window
+	// does not show leaves focus in search.
+	React.useLayoutEffect(() => {
+		if (landingRow === null) return;
+		const row = [
+			...(contentReference.current?.querySelectorAll<HTMLElement>('[data-setting-id]') ?? []),
+		].find((element) => element.dataset['settingId'] === landingRow.id);
+		if (row === undefined) searchReference.current?.focus();
+		else row.focus();
+	}, [landingRow]);
 
 	const onCategorySelect = (nextCategory: TerminalSettingsCategory): void => {
 		setCategory(nextCategory);

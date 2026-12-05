@@ -87,6 +87,7 @@ export interface WorkbenchSearchPlaceActions {
 
 export interface WorkbenchSearchCatalog {
 	readonly actionResults: readonly WorkbenchSearchResult[];
+	/** Open Setting, unbound until Search binds it to each setting it lists. */
+	readonly openSetting: UnboundActionInvocation | null;
 	readonly placeActions: WorkbenchSearchPlaceActions;
-	readonly settingsResults: readonly WorkbenchSearchResult[];
 }

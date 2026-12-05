@@ -11,6 +11,7 @@ import { useSetting } from '../../hooks/useSetting';
 import { SettingFailure } from '../setting-failure/SettingFailure';
 import { SettingsRow } from '../settings-row/SettingsRow';
 import { SettingsSelect } from '../settings-select/SettingsSelect';
+import { terminalSettingChoiceOptions } from '../../utils/terminalSettingChoiceOptions';
 
 interface MacosTerminalInputSettingsProps {
 	readonly controller: MacosTerminalInputSettingsController;
@@ -40,21 +41,7 @@ export function MacosTerminalInputSettings({
 			<SettingsSelect
 				disabled={setting.readOnly}
 				label={label}
-				options={[
-					{ label: intl.formatMessage(terminalSettingsMessages.pageOptionAsAltOff), value: 'off' },
-					{
-						label: intl.formatMessage(terminalSettingsMessages.pageOptionAsAltLeft),
-						value: 'left',
-					},
-					{
-						label: intl.formatMessage(terminalSettingsMessages.pageOptionAsAltRight),
-						value: 'right',
-					},
-					{
-						label: intl.formatMessage(terminalSettingsMessages.pageOptionAsAltBoth),
-						value: 'both',
-					},
-				]}
+				options={terminalSettingChoiceOptions(intl, 'terminal.macos_option_as_alt')}
 				value={snapshot.preferences.optionAsAlt}
 				onValueChange={(value): void => {
 					controller.update({ optionAsAlt: value });

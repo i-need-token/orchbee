@@ -45,6 +45,18 @@ export const terminalSettingsMessages = defineMessages({
 	),
 	foregroundInvalid: message('terminal.settings.colors.foreground.invalid'),
 	noResults: message('terminal.settings.search.noResults'),
+	valueOn: message(
+		'terminal.settings.value.on',
+		'A switch setting that is on, as Search shows it after the setting’s name.',
+	),
+	valueOff: message(
+		'terminal.settings.value.off',
+		'A switch setting that is off, as Search shows it after the setting’s name.',
+	),
+	valueMegabytes: message(
+		'terminal.settings.value.megabytes',
+		'Terminal history’s size as Search shows it after the setting’s name. megabytes is a number.',
+	),
 
 	profilesAdd: message('terminal.settings.profiles.actions.add'),
 	profilesAddNameLabel: message('terminal.settings.profiles.addName.label'),
