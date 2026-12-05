@@ -248,13 +248,13 @@ export const websiteDemoMessages = defineMessages({
 		'website.demo.story.guide.done',
 		'What a scripted demo Agent says when it finishes.',
 	),
-	cliCreatedWorkspace: message(
-		'website.demo.cli.createdWorkspace',
-		'Demo output of orchbee workspace create inside an Agent; {label} is the Workspace name, {workspace} and {panel} handles, {directory} its folder. Keep the line breaks.',
+	cliWorktreeOpened: message(
+		'website.demo.cli.worktreeOpened',
+		'Demo output of orchbee worktree create, as the real command prints it in this language, field names in its own words; {operation} is an operation ID, {workspace} a handle, {path} a folder and {branch} a Git branch. The command prints "started" untranslated. Keep the line breaks.',
 	),
-	cliSplitRatio: message(
-		'website.demo.cli.splitRatio',
-		'Demo output of orchbee layout set-split-ratio; {ratio} is a number and {path} the split it changed.',
+	cliSharedLayout: message(
+		'website.demo.cli.sharedLayout',
+		'Heading the real orchbee layout set-split-ratio prints above its JSON result, as the product words it.',
 	),
 	storyCoordinatorPrompt: message(
 		'website.demo.story.coordinator.prompt',

@@ -244,6 +244,11 @@ export class DemoSession {
 		return { intl: this.#intl };
 	}
 
+	/** The last publication's revision, which a command that changes the Workbench names as its base. */
+	public get revision(): number {
+		return this.#revision;
+	}
+
 	public addProject(label: string): DemoWorldProject {
 		const project = { label, projectId: this.identifiers.next() };
 		this.world.projects.push(project);
@@ -319,7 +324,7 @@ export class DemoSession {
 
 	/**
 	 * A Workspace for a folder that holds `repository`, with one Tab whose shell stands there, as
-	 * `orchbee workspace create` makes one.
+	 * `orchbee workspace create` or `orchbee worktree create` makes one.
 	 */
 	public createWorkspace(seed: DemoWorkspaceSeed): {
 		readonly panel: DemoWorldPanel;
@@ -930,16 +935,20 @@ export class DemoSession {
 		return this.files.isFolder(path) ? this.place(path) : null;
 	}
 
-	/** The Agents in Sidebar order: Projects' Workspaces first, then those outside any Project. */
-	#listAgents(): DemoAgentListing[] {
-		const ordered = [
+	/** The Workspaces in Sidebar order: the Projects' first, then those outside any Project. */
+	#sidebarOrder(): DemoWorldWorkspace[] {
+		return [
 			...this.world.projects.flatMap((project) =>
 				this.world.workspaces.filter((workspace) => workspace.projectId === project.projectId),
 			),
 			...this.world.workspaces.filter((workspace) => workspace.projectId === null),
 		];
+	}
+
+	/** The Agents in Sidebar order. */
+	#listAgents(): DemoAgentListing[] {
 		const listings: DemoAgentListing[] = [];
-		for (const workspace of ordered) {
+		for (const workspace of this.#sidebarOrder()) {
 			for (const tab of workspace.tabs) {
 				for (const panel of demoPanelsOf(tab.root)) {
 					for (const presentation of [panel.primary, ...panel.children]) {
@@ -1138,7 +1147,7 @@ export class DemoSession {
 						title: tab.label ?? (first === undefined ? String(index + 1) : this.#panelTitle(first)),
 					};
 				}) ?? [],
-			workspaces: this.world.workspaces.map((workspace) => ({
+			workspaces: this.#sidebarOrder().map((workspace) => ({
 				ahead: workspace.repository.ahead,
 				behind: workspace.repository.behind,
 				current: workspace === place?.workspace,

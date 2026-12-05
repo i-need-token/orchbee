@@ -84,16 +84,16 @@ export const enUSWebsiteDemoMessages = {
 		'Two steps assume you already have Node. I will add the version it needs and say where to get it.',
 	'website.demo.story.guide.done':
 		'Fixed three typos, added the Node version to the requirements, and split the long first step in two.',
-	'website.demo.cli.createdWorkspace':
-		'Created workspace "{label}".\nWorkspace  {workspace}\nPanel      {panel}\nDirectory  {directory}',
-	'website.demo.cli.splitRatio': 'Applied split ratio {ratio} at {path}.',
+	'website.demo.cli.worktreeOpened':
+		'Workspace associated\nOperation: {operation}\nWorkspace: {workspace}\nPath: {path}\nBranch: {branch}\nTerminal: started',
+	'website.demo.cli.sharedLayout': 'Shared layout (session scope)',
 	'website.demo.story.coordinator.prompt':
 		'Add tests for the 48 modules that have none, and open one PR once they all pass.',
 	'website.demo.story.coordinator.task': 'Add tests for 48 modules',
 	'website.demo.story.coordinator.plan':
 		"48 modules have no tests, and line coverage is 41%. I'll split them three ways in a separate worktree and give each part to a lead Agent.",
 	'website.demo.story.coordinator.waiting':
-		"Three leads are writing tests in shop-api-tests. I'll wait until all of them are done.",
+		"Three leads are writing tests in the worktree. I'll wait until all of them are done.",
 	'website.demo.story.coordinator.suite':
 		"Every part passes. I'll run the whole suite in the worktree once more.",
 	'website.demo.story.coordinator.commit':
@@ -122,7 +122,8 @@ export const enUSWebsiteDemoMessages = {
 	'website.demo.note.approve': 'Open it and approve the change right there.',
 	'website.demo.note.ask':
 		'Now a bigger job: ask Claude Code to add tests for the 48 modules that have none.',
-	'website.demo.note.worktree': 'Claude makes a Git worktree and opens it as a new Workspace.',
+	'website.demo.note.worktree':
+		'Claude makes a Git worktree, which opens as a new Workspace grouped with shop-api.',
 	'website.demo.note.leads':
 		'It starts Codex and Gemini CLI beside a second Claude Code: three leads, one part each.',
 	'website.demo.note.children':

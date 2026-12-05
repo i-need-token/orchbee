@@ -88,6 +88,16 @@ const COVERAGE_AFTER = ` Test Files  50 passed (50)
  % Coverage report from v8
  All files |   87.4 |   81.9 |   90.2 |   87.4`;
 const COMMIT = { hash: '5d1e8a2', subject: 'Add tests for 48 untested modules' } as const;
+/** The branch Claude Code makes its worktree on. */
+const TEST_BRANCH = 'test/coverage';
+/** Where `orchbee worktree create` puts it with no `--path`: beside the repository, in a folder named after it. */
+const TEST_WORKTREE = '../shop-api-worktrees/test-coverage';
+/** The identity `orchbee worktree create` gives its operation: 16 random bytes in hexadecimal. */
+const WORKTREE_OPERATION = '6f1c9e2a4b7d4c08a3e5f17b92d0c4e6';
+/** The identity `orchbee layout set-split-ratio` gives its request, made the same way. */
+const RATIO_REQUEST = 'b84e0d3f9a2c47e1865f3c0a7d19e2b5';
+/** The outer split's share in the worktree's Tab: three columns of a third each. */
+const LEAD_RATIO = 0.333;
 
 const VALIDATE: DemoWork = {
 	prompt: { message: websiteDemoMessages.storyValidatePrompt },
@@ -435,27 +445,27 @@ export function buildDemoStory(session: DemoSession, homeDirectory: string): Dem
 			prompt,
 			task: { message: websiteDemoMessages.storyCoordinatorTask },
 		});
-		const worktreePath = `${code}/shop-api-tests`;
+		const worktreePath = `${code}/shop-api-worktrees/test-coverage`;
 		await worker.think(2);
 		await worker.run('npx vitest run --coverage --silent', COVERAGE_BEFORE, { beats: 8 });
 		await worker.run('node scripts/untested.mjs | wc -l', '48', { beats: 3 });
 		await worker.say({ message: websiteDemoMessages.storyCoordinatorPlan });
 		await worker.run(
-			'git worktree add ../shop-api-tests -b test/coverage',
-			`Preparing worktree (new branch 'test/coverage')\nHEAD is now at ${SHOP_API.commits[0]?.hash ?? 'a3f9c21'} ${SHOP_API.commits[0]?.subject ?? ''}`,
-			{ beats: 3 },
-		);
-		await worker.run(
-			'orchbee workspace create --cwd ../shop-api-tests',
+			`orchbee worktree create --branch ${TEST_BRANCH}`,
 			() => {
+				// The command's own Workspace is the source, which the Server groups with the new one: in
+				// a new Project named after the repository, since shop-api belongs to none yet.
+				const project = session.addProject('shop-api');
+				api.projectId = project.projectId;
+				view.expandedProjectIds.push(project.projectId);
 				const created = session.createWorkspace({
-					label: 'shop-api-tests',
+					label: TEST_BRANCH,
 					path: worktreePath,
-					project: null,
+					project,
 					repository: {
 						ahead: 0,
 						behind: 0,
-						branch: 'test/coverage',
+						branch: TEST_BRANCH,
 						changed: new Map(),
 						commits: api.repository.commits,
 						commonDirectory: `${api.path}/.git`,
@@ -463,25 +473,25 @@ export function buildDemoStory(session: DemoSession, homeDirectory: string): Dem
 					},
 				});
 				tests = { leadPanel: created.panel, tab: created.tab, workspace: created.workspace };
-				return intl().formatMessage(websiteDemoMessages.cliCreatedWorkspace, {
-					directory: '~/code/shop-api-tests',
-					label: 'shop-api-tests',
-					panel: session.panelHandle(created.panel),
+				return intl().formatMessage(websiteDemoMessages.cliWorktreeOpened, {
+					branch: TEST_BRANCH,
+					operation: WORKTREE_OPERATION,
+					path: worktreePath,
 					workspace: `@workspace:0x${created.workspace.workspaceId.replace(/^0+/u, '')}`,
 				});
 			},
-			{ beats: 3 },
+			{ beats: 5 },
 		);
 		const worktree = tests;
 		if (worktree === null) return;
 		await worker.run(
-			'node scripts/untested.mjs --split 3 --out ../shop-api-tests/test-plan',
+			`node scripts/untested.mjs --split 3 --out ${TEST_WORKTREE}/test-plan`,
 			() => {
 				for (const part of ['a', 'b', 'c'] as const) {
 					session.editFile(worktree.workspace, `test-plan/${part}.txt`, () => demoTestPlan(part));
 				}
 				return ['a', 'b', 'c']
-					.map((part) => `../shop-api-tests/test-plan/${part}.txt  16 modules`)
+					.map((part) => `${TEST_WORKTREE}/test-plan/${part}.txt  16 modules`)
 					.join('\n');
 			},
 			{ beats: 3 },
@@ -503,18 +513,40 @@ export function buildDemoStory(session: DemoSession, homeDirectory: string): Dem
 			() => startLead('c', 'split-right', second),
 			{ beats: 3 },
 		);
-		// Three columns of a third each: the outer split gives the first lead a third.
 		await worker.run(
-			`orchbee layout set-split-ratio --panel ${session.panelHandle(first)} --path root --ratio 0.333`,
+			`orchbee layout set-split-ratio --panel ${session.panelHandle(first)} --path root --ratio ${LEAD_RATIO}`,
 			() => {
-				const { root } = worktree.tab;
-				if (root.kind === 'split') root.ratio = 1 / 3;
-				session.publish();
 				ratioSet = true;
-				return intl().formatMessage(websiteDemoMessages.cliSplitRatio, {
-					path: 'root',
-					ratio: '0.333',
-				});
+				const { root } = worktree.tab;
+				if (root.kind !== 'split') return '';
+				const baseRevision = String(session.revision);
+				const previousRatio = root.ratio;
+				root.ratio = LEAD_RATIO;
+				session.publish();
+				// The command's text is a heading over its JSON result, each object's keys in order, which
+				// Claude Code folds after its first lines.
+				const result = {
+					effect: {
+						action: 'layout.set-split-ratio',
+						baseRevision,
+						previousRatio,
+						ratio: LEAD_RATIO,
+						requestId: RATIO_REQUEST,
+						result: { kind: 'configured', revision: String(session.revision) },
+						sessionId: session.world.sessionId,
+						split: {
+							firstSlotId: root.first.slotId,
+							secondSlotId: root.second.slotId,
+							splitId: root.splitId,
+						},
+						tabId: worktree.tab.tabId,
+						terminalContextId: worktree.workspace.terminalContextId,
+					},
+					observerFailure: null,
+					scope: 'shared',
+				};
+				const heading = intl().formatMessage(websiteDemoMessages.cliSharedLayout);
+				return folded([heading, ...JSON.stringify(result, null, 2).split('\n')], 4);
 			},
 			{ beats: 2 },
 		);
@@ -543,12 +575,12 @@ export function buildDemoStory(session: DemoSession, homeDirectory: string): Dem
 			{ beats: 2 },
 		);
 		await worker.say({ message: websiteDemoMessages.storyCoordinatorSuite });
-		await worker.run('cd ../shop-api-tests && npx vitest run --coverage --silent', COVERAGE_AFTER, {
+		await worker.run(`cd ${TEST_WORKTREE} && npx vitest run --coverage --silent`, COVERAGE_AFTER, {
 			beats: 10,
 		});
 		await worker.say({ message: websiteDemoMessages.storyCoordinatorCommit });
 		const committed = await worker.run(
-			`git -C ../shop-api-tests add test && git -C ../shop-api-tests commit -m "${COMMIT.subject}"`,
+			`git -C ${TEST_WORKTREE} add test && git -C ${TEST_WORKTREE} commit -m "${COMMIT.subject}"`,
 			() => {
 				const paths = [...worktree.workspace.repository.changed.keys()].filter((path) =>
 					path.startsWith('test/'),
@@ -560,13 +592,13 @@ export function buildDemoStory(session: DemoSession, homeDirectory: string): Dem
 					0,
 				);
 				session.commit(worktree.workspace, paths, COMMIT);
-				return `[test/coverage ${COMMIT.hash}] ${COMMIT.subject}\n ${paths.length} files changed, ${added} insertions(+)`;
+				return `[${TEST_BRANCH} ${COMMIT.hash}] ${COMMIT.subject}\n ${paths.length} files changed, ${added} insertions(+)`;
 			},
 			{ ask: { answerAfter: null }, beats: 3 },
 		);
 		if (!committed) return;
 		await worker.run(
-			'git -C ../shop-api-tests push -u origin test/coverage',
+			`git -C ${TEST_WORKTREE} push -u origin ${TEST_BRANCH}`,
 			() => {
 				session.push(worktree.workspace);
 				return "To github.com:acme/shop-api.git\n * [new branch]      test/coverage -> test/coverage\nbranch 'test/coverage' set up to track 'origin/test/coverage'.";
@@ -687,7 +719,7 @@ export function buildDemoStory(session: DemoSession, homeDirectory: string): Dem
 				await cues.note(
 					websiteDemoMessages.noteWorktree,
 					{ kind: 'sidebar-workspace', workspaceId },
-					3_600,
+					4_400,
 				);
 				await cues.click(
 					{ kind: 'sidebar-workspace', workspaceId },

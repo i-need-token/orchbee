@@ -81,15 +81,15 @@ export const zhCNWebsiteDemoMessages = {
 		'有两个步骤默认你已经装好了 Node。我会写明需要的版本，并说明去哪里下载。',
 	'website.demo.story.guide.done':
 		'改了三处错别字，在环境要求里加上了 Node 版本，并把过长的第一步拆成了两步。',
-	'website.demo.cli.createdWorkspace':
-		'已创建工作区 "{label}"。\n工作区  {workspace}\n面板    {panel}\n目录    {directory}',
-	'website.demo.cli.splitRatio': '已在 {path} 应用分割比例 {ratio}。',
+	'website.demo.cli.worktreeOpened':
+		'已关联工作区\n操作: {operation}\nWorkspace: {workspace}\n路径: {path}\n分支: {branch}\n终端: started',
+	'website.demo.cli.sharedLayout': '共享布局（会话范围）',
 	'website.demo.story.coordinator.prompt': '给没有测试的 48 个模块补上测试，全部通过后开一个 PR。',
 	'website.demo.story.coordinator.task': '为 48 个模块补测试',
 	'website.demo.story.coordinator.plan':
 		'有 48 个模块没有测试，行覆盖率是 41%。我会在单独的工作树里把它们分成三份，每份交给一个智能体负责。',
 	'website.demo.story.coordinator.waiting':
-		'三个负责的智能体正在 shop-api-tests 里写测试。我会等它们全部完成。',
+		'三个负责的智能体正在工作树里写测试。我会等它们全部完成。',
 	'website.demo.story.coordinator.suite': '每一部分都通过了。我再在工作树里把整套测试跑一遍。',
 	'website.demo.story.coordinator.commit':
 		'48 个模块现在都有测试了，行覆盖率从 41% 提高到 87%。我来提交这些测试并开一个 PR。',
@@ -113,7 +113,8 @@ export const zhCNWebsiteDemoMessages = {
 	'website.demo.note.title': '这个网页的标签页标题也会提示，即使你正在看别的标签页。',
 	'website.demo.note.approve': '打开它，直接在这里批准修改。',
 	'website.demo.note.ask': '现在来个大任务：让 Claude Code 为没有测试的 48 个模块补上测试。',
-	'website.demo.note.worktree': 'Claude 新建了一个 Git 工作树，并把它作为新工作区打开。',
+	'website.demo.note.worktree':
+		'Claude 新建了一个 Git 工作树，它作为新工作区打开，并和 shop-api 归入同一个项目。',
 	'website.demo.note.leads':
 		'它在另一个 Claude Code 旁边启动了 Codex 和 Gemini CLI：三个智能体各负责一部分。',
 	'website.demo.note.children': '每个负责的智能体打开 16 个子终端，每个模块一个子 Agent。',
