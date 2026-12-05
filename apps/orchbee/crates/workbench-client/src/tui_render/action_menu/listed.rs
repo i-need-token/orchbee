@@ -51,7 +51,22 @@ fn filter(menu: &MenuView<'_>) -> SearchFilter {
         })
 }
 
-/// The box at its fixed size: `min(96, width − 4)` by `min(26, height − 2)`, whatever it lists.
+/// The box's fixed size in `content`: `min(96, width − 4)` by `min(26, height − 2)`, whatever it
+/// lists. A menu opened from it goes on in a box of the same size.
+pub(super) fn frame_size(content: Rect) -> (u16, u16) {
+    (
+        content.width.saturating_sub(4).min(BOX_WIDTH),
+        content.height.saturating_sub(2).min(BOX_HEIGHT),
+    )
+}
+
+/// The rows above the box's list for its query: a blank row where the box is tall enough, the
+/// query and the divider.
+pub(super) fn query_rows(height: u16) -> usize {
+    2 + usize::from(height >= BLANK_ROW_HEIGHT)
+}
+
+/// The box at its fixed size, whatever it lists.
 pub(super) fn measure<'v>(
     menu: MenuView<'v>,
     listing: &Listing,
@@ -67,17 +82,17 @@ pub(super) fn measure<'v>(
         .collect();
     let result_actions: Vec<usize> = listing.rows.iter().map(|row| row.action).collect();
     let selected = menu.selected.min(result_actions.len().saturating_sub(1));
-    let height = content.height.saturating_sub(2).min(BOX_HEIGHT);
+    let (width, height) = frame_size(content);
     let exit_label = exit_label(&menu, locale);
     Measured {
         menu,
         binding_labels,
         result_actions,
         selected,
-        width: content.width.saturating_sub(4).min(BOX_WIDTH),
+        width,
         height,
         footer_rows: 1,
-        search_rows: 2 + usize::from(height >= BLANK_ROW_HEIGHT),
+        search_rows: query_rows(height),
         strip: menu.search.is_some(),
         reason_rows: 0,
         reason: None,

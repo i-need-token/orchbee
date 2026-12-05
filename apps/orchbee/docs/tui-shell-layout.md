@@ -510,11 +510,12 @@ contrast, and reduced-color hosts use bright/dim intensity. Truecolor System the
 interpolation while their canvas stays host-relative: observed outer-host colors or neutral endpoints
 for the theme polarity drive the fade, independently of child-terminal color preferences.
 
-The fixed Search row opens [Search](native-action-menus.md#search) on All with its query taking
-the keys; Esc returns to the terminal.
+The fixed Search row opens [Search](native-action-menus.md#search) on All over the sidebar, with
+its query taking the keys. Closing Search gives the keys back to what had them, while a row it
+takes leaves the sidebar first, as a chosen sidebar row does.
 Within explicit sidebar keyboard ownership, `Shift+N` invokes the same
-New workspace action and `/` opens the same Search, which gives the keys back to the sidebar when it
-closes; the action menu's search lists these bindings as sidebar key rows. The fixed
+New workspace action and `/` opens the same Search, which gives the keys back to the sidebar
+unless it takes a row; the action menu's search lists these bindings as sidebar key rows. The fixed
 actions show those local key labels only while that owner is active, and derive them from
 `SIDEBAR_BINDINGS` rather than embedded copy. If the complete key label does not fit, it is omitted.
 An exclusive input capture may preserve the Picker's remembered row focus for recovery, but it

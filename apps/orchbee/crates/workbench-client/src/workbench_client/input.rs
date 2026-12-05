@@ -419,6 +419,12 @@ pub trait TerminalInputPort {
         None
     }
 
+    /// Whether no action menu is open and the last one closed by taking a row; none while one is
+    /// open. The default has never opened one.
+    fn action_menu_closed_by_choice(&self) -> Option<bool> {
+        Some(false)
+    }
+
     fn activate_navigator(
         &mut self,
         _row: &crate::client_view::navigator::Row,

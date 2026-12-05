@@ -498,6 +498,9 @@ pub(crate) struct MenuView<'a> {
     pub(crate) source: &'a MenuTarget,
     pub(crate) context_menu: bool,
     pub(crate) has_parent: bool,
+    /// A menu opened from the global menu or Search, which goes on in its box: as wide and as
+    /// tall, in the same place, without the strip.
+    pub(crate) in_box: bool,
     pub(crate) title: &'a str,
     pub(crate) labels: &'a [Option<String>],
     pub(crate) terminal_cues: &'a [TerminalCue],
@@ -964,6 +967,7 @@ impl RetainedMenu {
             source: &self.source,
             context_menu: true,
             has_parent,
+            in_box: false,
             title: &self.title,
             labels: &self.labels,
             terminal_cues: &[],
@@ -1011,6 +1015,8 @@ pub(crate) struct ActionMenu {
     presentation: PresentationPhase,
     /// What the global menu ran in this run, the latest first, which its listing puts first.
     recent: Vec<MenuAction>,
+    /// Whether the menu last closed by taking a row; a submenu the row opens starts over.
+    chosen: bool,
 }
 
 impl ActionMenu {
@@ -1226,6 +1232,7 @@ impl ActionMenu {
         let Some(token) = self.allocate() else {
             return false;
         };
+        self.chosen = false;
         let searchable = match &source {
             MenuTarget::Global
             | MenuTarget::TabCreate(_)
@@ -1360,8 +1367,13 @@ impl ActionMenu {
     }
 
     /// Makes the open global menu Search, under `filter`: its Actions, then the rows Search adds,
-    /// whose entries its owner supplies.
-    pub(crate) fn set_search(&mut self, filter: crate::localization::SearchFilter) {
+    /// with the entries its owner supplies, so its first list already holds them and starts on
+    /// its first row.
+    pub(crate) fn set_search(
+        &mut self,
+        filter: crate::localization::SearchFilter,
+        mut entries: Vec<SearchEntry>,
+    ) {
         if self.confirmed.is_some()
             || self
                 .menu
@@ -1379,7 +1391,9 @@ impl ActionMenu {
             return;
         };
         let base = menu.actions.len();
-        let search = search::SearchState::new(filter, base);
+        let mut search = search::SearchState::new(filter, base);
+        entries.truncate(search::MAXIMUM_ENTRIES);
+        search.entries = entries;
         menu.actions.extend(search.rows());
         menu.fit_rows(base);
         if let Some(state) = &mut menu.listing {
@@ -1756,6 +1770,7 @@ impl ActionMenu {
             source: &menu.source,
             context_menu: menu.source.context_menu(),
             has_parent: false,
+            in_box: false,
             title: &menu.title,
             labels: &menu.labels,
             terminal_cues: &[],
@@ -2310,10 +2325,17 @@ impl ActionMenu {
         self.confirmed_by_pointer = false;
         self.confirmed_opening = false;
         self.presentation = PresentationPhase::Pending;
+        self.chosen = true;
         Some(action)
     }
 
+    /// Whether no menu is open and the last one closed by taking a row; none while one is open.
+    pub(crate) fn closed_by_choice(&self) -> Option<bool> {
+        self.menu.is_none().then_some(self.chosen)
+    }
+
     pub(crate) fn cancel(&mut self) {
+        self.chosen = false;
         self.menu = None;
         self.confirmed = None;
         self.confirmed_by_pointer = false;

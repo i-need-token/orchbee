@@ -100,6 +100,9 @@ pub struct InputDispatcher {
     menu_packet: bool,
     /// A cancelled menu was still the painted input surface. Capture reads until a fresh frame.
     menu_cancel_capture: bool,
+    /// Search opened over the sidebar, which has the keys again when Search closes without
+    /// taking a row.
+    search_over_sidebar: bool,
     menu_release: Option<super::MouseButton>,
     /// Prefix chords a decision packet fenced; they resolve once the keyboard is free again.
     fenced_chords: fenced_chord::FencedChords,
@@ -289,7 +292,18 @@ impl InputDispatcher {
         after_layout: &mut impl FnMut(&mut ClientView, &mut Port) -> Result<bool, Error>,
         mode: &mut impl FnMut(ModeRequest) -> Result<(), Error>,
     ) -> Result<Option<DispatchOutcome>, Error> {
-        let Some(action) = port.take_action_menu_action(view.pointer_released()) else {
+        let action = port.take_action_menu_action(view.pointer_released());
+        // Search over the sidebar leaves it once it takes a row, as a chosen sidebar row does.
+        if self.search_over_sidebar
+            && let Some(chosen) = port.action_menu_closed_by_choice()
+        {
+            self.search_over_sidebar = false;
+            if chosen {
+                view.dismiss_focus_modes();
+                after_layout(view, port)?;
+            }
+        }
+        let Some(action) = action else {
             return Ok(None);
         };
         self.settle_action_menu_closed(port);
@@ -1986,16 +2000,16 @@ impl InputDispatcher {
                             mode,
                         );
                     }
-                    // Search opens over the sidebar, which has the focus again once it closes.
+                    // Search opens over the sidebar, which has the keys again once it closes.
                     crate::machine_picker::SidebarIntent::Search
                         if view.capabilities().offers_search() =>
                     {
-                        view.dismiss_overlay();
                         mode(ModeRequest::BracketedPaste(true))?;
                         if port.open_search(
                             crate::localization::SearchFilter::All,
                             view.pointer_released(),
                         ) {
+                            self.search_over_sidebar = true;
                             self.menu_packet = true;
                             self.keys.capture_pending();
                             self.pointer.invalidate_map_with_port(port);
@@ -2354,16 +2368,17 @@ impl InputDispatcher {
                                                 mode,
                                             );
                                         }
+                                        // Search opens over the sidebar and gives the keys back
+                                        // to what had them once it closes.
                                         Some(SidebarFixedActivation::Search)
                                             if view.capabilities().offers_search() =>
                                         {
-                                            view.machines.leave_sidebar_navigation();
-                                            view.dismiss_overlay();
                                             mode(ModeRequest::BracketedPaste(true))?;
                                             if port.open_search(
                                                 crate::localization::SearchFilter::All,
                                                 view.pointer_released(),
                                             ) {
+                                                self.search_over_sidebar = true;
                                                 self.menu_packet = true;
                                                 self.keys.capture_pending();
                                                 self.pointer.invalidate_map_with_port(port);

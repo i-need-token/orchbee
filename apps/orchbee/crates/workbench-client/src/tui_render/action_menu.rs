@@ -37,7 +37,8 @@ use super::controls::{
     ActionKind, ActionSpec, Availability, CheckedState, ControlSurface, CurrentState, FocusState,
     IconActionGlyph, IconActionSpec, InteractionState, KeyHint, NavigationState, OperationState,
     PointerPresentation, QueryField, RowContentBand, RowFocusCue, RowTracks, measure_overlay_hints,
-    paint_row_interaction, render_divider, render_overlay_hints, render_query_field,
+    paint_row_interaction, render_divider, render_frame_divider, render_overlay_hints,
+    render_query_field,
 };
 
 /// Keeps the right-aligned effective chord visually independent from the action label.
@@ -422,7 +423,6 @@ fn measure<'v>(
                         .is_some_and(|reason| locale.menu_unavailable(reason).is_some())
                 }),
     );
-    let search_rows = if menu.query.is_some() { 2 } else { 0 };
     let sized_by = unsearched.as_deref().unwrap_or(&result_actions);
     let result_row_count = if sized_by.is_empty() {
         1
@@ -438,8 +438,22 @@ fn measure<'v>(
     } else {
         result_row_count
     };
-    let height = u16::try_from(result_row_count + search_rows + 2 + footer_rows + reason_rows)
-        .unwrap_or(u16::MAX);
+    // A menu opened from the global menu goes on in its box, as Search's box keeps its size
+    // whatever it lists.
+    let (width, height, search_rows) = if menu.in_box {
+        let (width, height) = listed::frame_size(content);
+        let search_rows = if menu.query.is_some() {
+            listed::query_rows(height)
+        } else {
+            0
+        };
+        (width, height, search_rows)
+    } else {
+        let search_rows = if menu.query.is_some() { 2 } else { 0 };
+        let height = u16::try_from(result_row_count + search_rows + 2 + footer_rows + reason_rows)
+            .unwrap_or(u16::MAX);
+        (width, height, search_rows)
+    };
     Some(Measured {
         menu,
         binding_labels,
@@ -505,11 +519,11 @@ fn trigger(hits: &HitMapBuilder, content: Rect, column: u16, row: u16) -> Rect {
 fn place_root(measured: &Measured<'_>, content: Rect, hits: &HitMapBuilder) -> Option<Rect> {
     let width = measured.width.min(content.width);
     let height = measured.height.min(content.height);
-    // Search's box centers however it opened.
+    // Search's box, and a menu that goes on in it, centers however it opened.
     let anchor = measured
         .menu
         .anchor
-        .filter(|_| measured.menu.listing.is_none());
+        .filter(|_| measured.menu.listing.is_none() && !measured.menu.in_box);
     match anchor {
         None => Some(Rect::new(
             content.x + (content.width - width) / 2,
@@ -963,9 +977,11 @@ fn paint_frame(
     }
 
     if let Some(query) = menu.query {
+        // The query sits above the divider, below the blank row a menu in Search's box keeps.
+        let query_y = layout.rows_y - 1 - u16::from(layout.divider);
         render_search_row(
             frame,
-            Rect::new(inner.x, inner.y, inner.width, 1),
+            Rect::new(inner.x, query_y, inner.width, 1),
             query,
             menu.query_cursor,
             &locale.menu_search_count(measured.result_actions.len()),
@@ -976,10 +992,12 @@ fn paint_frame(
             },
             theme,
         );
-        if layout.divider {
+        if layout.divider && menu.in_box {
+            render_frame_divider(frame, area.x, query_y + 1, area.width, theme);
+        } else if layout.divider {
             render_divider(
                 frame,
-                Rect::new(inner.x, inner.y + 1, inner.width, 1),
+                Rect::new(inner.x, query_y + 1, inner.width, 1),
                 theme,
             );
         }

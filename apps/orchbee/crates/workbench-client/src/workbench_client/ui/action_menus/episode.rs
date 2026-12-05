@@ -434,6 +434,7 @@ impl MenuEpisode {
             menu.has_parent = !self.parents.is_empty();
             if let Some(parent) = self.parents.first() {
                 menu.context_menu = parent.target.context_menu();
+                menu.in_box = matches!(parent.target, MenuTarget::Global);
             }
             menu
         })

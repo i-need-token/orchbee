@@ -731,6 +731,11 @@ impl WorkbenchClientUi {
         self.action_menu_capture_claim()
     }
 
+    /// Whether no action menu is open and the last one closed by taking a row; none while one is.
+    pub(in crate::workbench_client) fn action_menu_closed_by_choice(&self) -> Option<bool> {
+        self.menus.menu.closed_by_choice()
+    }
+
     pub(super) fn observe_action_menu_geometry(&mut self, geometry: Geometry) {
         self.menus.observe_geometry(geometry);
     }
@@ -1368,9 +1373,8 @@ impl WorkbenchClientUi {
         if matches!(intent.entry(), MenuTarget::Global) {
             self.menus.menu.set_listing(self.authored_locale());
             if let Some(filter) = search {
-                self.menus.menu.set_search(filter);
                 let entries = self.search_entries();
-                self.menus.menu.set_search_entries(entries);
+                self.menus.menu.set_search(filter, entries);
             }
         }
         // The product the "always" answer names, and the answer in force.

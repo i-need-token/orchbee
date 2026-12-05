@@ -144,7 +144,8 @@ as for the row's own menu.
 
 The global menu lists Actions as the GUI's Search does. It is a fixed box, `min(96, width − 4)` by
 `min(26, height − 2)` cells, centered in the window however it opened, with a blank row above its
-query from 18 rows and a placeholder in the query until something is typed. Before any text it
+query from 18 rows and a placeholder in the query until something is typed. A submenu it opens goes
+on in the same box, with its blank row, divider and footer and no filter strip. Before any text it
 lists up to three Actions chosen from it since the Client started, a submenu included, under
 Recent, then every other Action that can run under the category it declares: Navigation, Panels,
 Tabs, Workspaces, Projects, Agents, Input, Application and Window. Each word of a query must match

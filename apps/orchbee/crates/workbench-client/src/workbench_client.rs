@@ -1345,6 +1345,12 @@ impl TerminalInputPort for WorkbenchClient {
             .take_action_menu_action(pointer_released)
     }
 
+    fn action_menu_closed_by_choice(&self) -> Option<bool> {
+        match &self.backend {
+            ClientBackend::Native(native) => native.action_menu_closed_by_choice(),
+        }
+    }
+
     fn forward(&mut self, input: &[u8]) -> Result<(), TerminalInputUnavailable> {
         let accepted = match &mut self.backend {
             ClientBackend::Native(native) => native.forward(input),
