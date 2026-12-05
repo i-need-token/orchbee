@@ -173,7 +173,7 @@ fn open(
 ) -> Option<(PanelAgentRequest, Box<dyn RecordStream>)> {
     let request = PanelAgentRequest {
         protocol_version: ProtocolVersion,
-        request_id: crate::machine_observation::request_id().ok()?,
+        request_id: origin.request_id().ok()?,
         session_id: session.clone(),
         action,
     };

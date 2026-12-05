@@ -302,12 +302,14 @@ impl WorkbenchClientUi {
         {
             return false;
         }
-        let (Some(state), Some(origin), Some(entry), Ok(request_id)) = (
+        let (Some(state), Some(origin), Some(entry)) = (
             self.state.as_ref(),
             self.agent_confirmations.origin.as_ref(),
             self.agent_confirmations.rows.get(presentation),
-            crate::machine_observation::request_id(),
         ) else {
+            return false;
+        };
+        let Ok(request_id) = origin.request_id() else {
             return false;
         };
         // The terminal the person saw the choice for; the Server refuses any other.

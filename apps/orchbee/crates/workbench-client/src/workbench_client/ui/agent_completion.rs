@@ -50,11 +50,13 @@ impl WorkbenchClientUi {
         presentation: &TerminalPresentationId,
         terminal: &PresentationBinding,
     ) -> bool {
-        let (Some(state), Some(origin), Ok(request_id)) = (
+        let (Some(state), Some(origin)) = (
             self.state.as_ref(),
             self.completion_acknowledgements.origin.as_ref(),
-            crate::machine_observation::request_id(),
         ) else {
+            return false;
+        };
+        let Ok(request_id) = origin.request_id() else {
             return false;
         };
         if !serves(

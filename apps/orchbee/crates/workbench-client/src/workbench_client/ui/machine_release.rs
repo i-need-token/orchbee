@@ -66,7 +66,7 @@ impl MachineRelease {
         }
         let sent = WorkbenchMachineReleaseRequest {
             protocol_version: ProtocolVersion,
-            request_id: crate::machine_observation::request_id().map_err(|()| Unsent::Failed)?,
+            request_id: origin.request_id().map_err(|()| Unsent::Failed)?,
             machine: WorkbenchMachineId::parse(machine).map_err(|_| Unsent::Failed)?,
         };
         let deadline = clock.now() + REPLY;

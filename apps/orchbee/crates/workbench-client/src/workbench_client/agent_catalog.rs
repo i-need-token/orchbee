@@ -110,7 +110,7 @@ impl Lane {
         if self.refresh.is_some() {
             return;
         }
-        let Ok(request_id) = crate::machine_observation::request_id() else {
+        let Ok(request_id) = origin.request_id() else {
             return;
         };
         let request = WorkbenchRequest::AgentCatalog(AgentCatalogRequest {
@@ -176,7 +176,7 @@ impl Drop for Lane {
 fn open(origin: &dyn WorkbenchPort, session: &SessionId) -> Option<Open> {
     let request = AgentCatalogRequest {
         protocol_version: ProtocolVersion,
-        request_id: crate::machine_observation::request_id().ok()?,
+        request_id: origin.request_id().ok()?,
         session_id: session.clone(),
         action: AgentCatalogAction::Current {},
     };

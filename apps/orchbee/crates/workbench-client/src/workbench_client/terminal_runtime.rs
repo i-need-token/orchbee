@@ -221,7 +221,7 @@ impl Drop for Lane {
 fn open(origin: &dyn WorkbenchPort, session: &SessionId) -> Option<Open> {
     let request = TerminalRuntimeRequest {
         protocol_version: ProtocolVersion,
-        request_id: crate::machine_observation::request_id().ok()?,
+        request_id: origin.request_id().ok()?,
         session_id: session.clone(),
     };
     let stream = origin

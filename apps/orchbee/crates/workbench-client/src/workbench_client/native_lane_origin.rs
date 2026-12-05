@@ -30,7 +30,9 @@ use crate::terminal_link_activation::{
 };
 use crate::workbench_port::{ChangeWatch, PendingReply, RecordStream, StreamEvent, WorkbenchPort};
 use orchbee_connection_handshake::CapabilitySet;
-use orchbee_workbench_protocol::{SessionId, StreamMode, WorkbenchRequest, WorkbenchResponse};
+use orchbee_workbench_protocol::{
+    SessionId, StreamMode, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
+};
 use std::{io, sync::Arc, time::Instant};
 
 /// The Session's Server over the Client Connection that `origin` reaches, with `clock`, that
@@ -53,6 +55,10 @@ impl WorkbenchPort for NativeLaneOrigin {
 
     fn session_capabilities(&self) -> Option<CapabilitySet> {
         self.origin.session_capabilities()
+    }
+
+    fn request_id(&self) -> Result<WorkbenchRequestId, ()> {
+        crate::machine_observation::request_id()
     }
 
     fn request(

@@ -5,7 +5,9 @@
 // module-layer: workflow
 
 use orchbee_connection_handshake::CapabilitySet;
-use orchbee_workbench_protocol::{StreamMode, WorkbenchRequest, WorkbenchResponse};
+use orchbee_workbench_protocol::{
+    StreamMode, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
+};
 use std::{io, time::Instant};
 
 /// The Session's Server, as the Client's features reach it. It measures every deadline it is
@@ -17,6 +19,8 @@ pub(crate) trait WorkbenchPort {
     /// The capabilities the Session's handshake answer listed on the current connection; a
     /// reconnect replaces them. `None` while no connection has answered.
     fn session_capabilities(&self) -> Option<CapabilitySet>;
+    /// A fresh id for a request sent here; `Err` when the host cannot draw one.
+    fn request_id(&self) -> Result<WorkbenchRequestId, ()>;
     /// Sends `request` once and awaits its one reply until `deadline`.
     fn request(
         &self,
