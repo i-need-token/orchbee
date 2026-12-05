@@ -4,9 +4,11 @@
 // module-layer: composition
 
 use super::agent_read_port::AgentReadLane;
+use super::agent_start_lane;
 use super::lane_origin::LaneOrigin;
 use super::worktree_port::WorktreeLane;
 use super::{agent_read_lane, worktree_lane};
+use crate::agent_board::start::jobs::{RunRequest, StartOrigin, StartRun};
 use crate::local_client::{
     LocalClientOrigin, LocalOperationClock,
     multiplex::{self, Subscription},
@@ -85,6 +87,12 @@ impl LinkLaneOrigin for NativeLaneOrigin {
             self.0.clone(),
             clock.clone(),
         )?))
+    }
+}
+
+impl StartOrigin for NativeLaneOrigin {
+    fn start_run(&self, run: RunRequest) -> io::Result<Box<dyn StartRun>> {
+        Ok(Box::new(agent_start_lane::Run::spawn(self.0.clone(), run)?))
     }
 }
 

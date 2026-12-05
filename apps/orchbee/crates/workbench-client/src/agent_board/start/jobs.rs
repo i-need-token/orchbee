@@ -1,5 +1,5 @@
 //! The Agent start's private background jobs: one Agent startup workflow per
-//! started Panel.
+//! started Panel, which the Session's origin runs through the start port.
 //!
 //! The composition owns these jobs beside the picker and drives them against
 //! the start state. Each job settles its own outcome into that state, and the
@@ -10,23 +10,24 @@
 // module-layer: workflow
 
 use std::{
+    io,
+    rc::Rc,
     sync::{
         Arc, Mutex,
-        mpsc::{self, Receiver, TryRecvError},
+        mpsc::{self, Receiver, SyncSender, TryRecvError},
     },
     time::{Duration, Instant},
 };
 
 use orchbee_agent_observation_protocol::AgentProviderId;
-use orchbee_local_ipc::{AsLocalIo, LocalStream};
 use orchbee_workbench_protocol::WorkbenchPanelId;
 
 use super::{Drain, Phase, State};
 use crate::{
-    agent_start::{Failure, Progress, Report, Request, ReservationState, StartFailure, Verdict},
-    background_thread::BackgroundThread,
-    local_client::{LocalClientOrigin, LocalOperationClock},
+    agent_start::{Failure, Progress, Report, ReservationState, StartFailure, Verdict},
+    local_client::LocalOperationClock,
     localization::AgentStartRefusal,
+    workbench_port::WorkbenchPort,
 };
 use orchbee_client_server_protocol::SendPromptState;
 
@@ -37,15 +38,45 @@ const START_DEADLINE: Duration = Duration::from_secs(20);
 #[cfg(test)]
 mod tests;
 
+/// Starts Agents in one Session's Panels.
+pub(crate) trait StartOrigin: WorkbenchPort {
+    /// Starts the workflow `run` describes, which runs on its own until it reports.
+    fn start_run(&self, run: RunRequest) -> io::Result<Box<dyn StartRun>>;
+}
+
+/// One start workflow to run: where, what, and by when, and where it reports.
+pub(crate) struct RunRequest {
+    pub(crate) panel: WorkbenchPanelId,
+    pub(crate) provider: AgentProviderId,
+    /// The workflow ends by this deadline, which `clock` measures.
+    pub(crate) deadline: Instant,
+    pub(crate) clock: LocalOperationClock,
+    /// The latest progress, which the next drain takes.
+    pub(crate) progress: Arc<Mutex<Option<Progress>>>,
+    /// Takes the workflow's one report; dropped without one, the workflow counts as lost.
+    pub(crate) reports: SyncSender<Report>,
+}
+
+/// A start workflow running on its own.
+pub(crate) trait StartRun {
+    /// Wakes the workflow so it cancels, without waiting. An in-flight start still cancels and
+    /// releases its reservation on its own.
+    fn cancel(&mut self);
+    /// Waits for the workflow to end.
+    fn join(&mut self);
+    /// Process exit: observes the workflow's end against the shared deadline.
+    fn join_before(&mut self, deadline: Instant) -> io::Result<()>;
+}
+
 #[derive(Default)]
 pub(crate) struct Jobs {
-    origin: Option<LocalClientOrigin>,
+    origin: Option<Rc<dyn StartOrigin>>,
     /// At most one workflow per Panel.
     start: Vec<StartTask>,
 }
 
 impl Jobs {
-    pub(crate) fn set_origin(&mut self, origin: LocalClientOrigin) {
+    pub(crate) fn set_origin(&mut self, origin: Rc<dyn StartOrigin>) {
         self.origin = Some(origin);
     }
 
@@ -55,7 +86,7 @@ impl Jobs {
     ) -> Option<orchbee_connection_handshake::CapabilitySet> {
         self.origin
             .as_ref()
-            .and_then(LocalClientOrigin::session_capabilities)
+            .and_then(|origin| origin.session_capabilities())
     }
 
     /// One drain: settle each workflow's progress and its completion.
@@ -77,10 +108,9 @@ impl Jobs {
                 );
             }
             match task.take() {
-                Ok(completion) => {
-                    let phase = report_phase(&completion.report);
-                    let applied =
-                        state.apply_completion(completion.generation, &completion.panel, phase);
+                Ok(report) => {
+                    let phase = report_phase(&report);
+                    let applied = state.apply_completion(task.generation, &task.panel, phase);
                     drained.changed |= applied;
                     false
                 }
@@ -125,7 +155,7 @@ impl Jobs {
         match StartTask::spawn(
             operation.generation,
             operation.panel,
-            origin,
+            &*origin,
             clock,
             operation.provider,
             deadline,
@@ -142,7 +172,7 @@ impl Jobs {
             task.cancel();
         }
         for mut task in self.start.drain(..) {
-            let _ = task.task.join();
+            task.run.join();
         }
     }
 
@@ -159,7 +189,7 @@ impl Jobs {
         self.request_stop();
         self.start
             .iter_mut()
-            .map(|task| task.task.join_before(deadline))
+            .map(|task| task.run.join_before(deadline))
             .fold(Ok(()), std::io::Result::and)
     }
 }
@@ -229,79 +259,48 @@ fn refusal(failure: &Failure) -> Option<AgentStartRefusal> {
     })
 }
 
-struct Completion {
-    generation: u64,
-    panel: WorkbenchPanelId,
-    report: Report,
-}
-
 struct StartTask {
     generation: u64,
     panel: WorkbenchPanelId,
     progress: Arc<Mutex<Option<Progress>>>,
-    outcomes: Receiver<Completion>,
-    wake: LocalStream,
-    task: BackgroundThread,
-    cancelled: bool,
+    outcomes: Receiver<Report>,
+    run: Box<dyn StartRun>,
 }
 
 impl StartTask {
     fn spawn(
         generation: u64,
         panel: WorkbenchPanelId,
-        origin: LocalClientOrigin,
+        origin: &dyn StartOrigin,
         clock: LocalOperationClock,
         provider: AgentProviderId,
         deadline: Instant,
     ) -> std::io::Result<Self> {
-        let (sender, outcomes) = mpsc::sync_channel(1);
-        let (reader, wake) = LocalStream::pair()?;
-        let completion_panel = panel.clone();
+        let (reports, outcomes) = mpsc::sync_channel(1);
         let progress = Arc::new(Mutex::new(None));
-        let task_progress = Arc::clone(&progress);
-        let task_panel = panel.clone();
-        let task = BackgroundThread::spawn("orchbee-agent-start", move || {
-            let report = crate::agent_start::run_on_origin(
-                Request::new(None, provider, Vec::new()),
-                Instant::now(),
-                deadline,
-                Some(reader.as_local_io()),
-                &origin,
-                clock,
-                task_panel,
-                &|value| {
-                    if let Ok(mut progress) = task_progress.lock() {
-                        *progress = Some(value);
-                    }
-                },
-            );
-            let _ = sender.send(Completion {
-                generation,
-                panel: completion_panel,
-                report,
-            });
+        let run = origin.start_run(RunRequest {
+            panel: panel.clone(),
+            provider,
+            deadline,
+            clock,
+            progress: Arc::clone(&progress),
+            reports,
         })?;
         Ok(Self {
             generation,
             panel,
             progress,
             outcomes,
-            wake,
-            task,
-            cancelled: false,
+            run,
         })
     }
 
-    fn take(&self) -> Result<Completion, TryRecvError> {
+    fn take(&self) -> Result<Report, TryRecvError> {
         self.outcomes.try_recv()
     }
 
     fn cancel(&mut self) {
-        if self.cancelled {
-            return;
-        }
-        self.cancelled = true;
-        let _ = self.wake.shutdown(std::net::Shutdown::Both);
+        self.run.cancel();
     }
 }
 

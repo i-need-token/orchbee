@@ -52,6 +52,7 @@ pub(crate) use panel_reports::PanelReport;
 pub(crate) use panel_reports::PanelReportView;
 mod agent_read_lane;
 mod agent_read_port;
+mod agent_start_lane;
 mod connection;
 mod mailbox;
 mod normal_exit_hold;

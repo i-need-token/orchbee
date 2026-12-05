@@ -231,6 +231,19 @@ fn only_proven_zero_delivery_with_a_settled_reservation_is_retryable() {
     assert_eq!(report_phase(&success), Phase::Started);
 }
 
+/// A workflow whose thread already ended; only its report channel says how it ended.
+struct EndedRun;
+
+impl StartRun for EndedRun {
+    fn cancel(&mut self) {}
+
+    fn join(&mut self) {}
+
+    fn join_before(&mut self, _: Instant) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 #[test]
 fn completion_waits_for_channel_authority_and_reports_started_once() {
     let mut state = State::new(true);
@@ -238,15 +251,12 @@ fn completion_waits_for_channel_authority_and_reports_started_once() {
     let target = panel(1);
     state.operations = vec![operation(7, target.clone(), Phase::Starting)];
     let (sender, outcomes) = mpsc::sync_channel(1);
-    let (_reader, wake) = LocalStream::pair().unwrap();
     jobs.start.push(StartTask {
         generation: 7,
         panel: target.clone(),
         progress: Arc::new(Mutex::new(None)),
         outcomes,
-        wake,
-        task: crate::background_thread::BackgroundThread::ended(),
-        cancelled: false,
+        run: Box::new(EndedRun),
     });
 
     // Empty is not worker loss. The sender may publish immediately after this
@@ -261,13 +271,7 @@ fn completion_waits_for_channel_authority_and_reports_started_once() {
     completed.verdict = Verdict::Started {
         session: AgentSessionId::parse("session-1").unwrap(),
     };
-    sender
-        .send(Completion {
-            generation: 7,
-            panel: target,
-            report: completed,
-        })
-        .unwrap();
+    sender.send(completed).unwrap();
     drop(sender);
     assert_eq!(jobs.drain(&mut state), Drain { changed: true });
     assert_eq!(jobs.drain(&mut state), Drain::default());
@@ -279,17 +283,14 @@ fn disconnected_start_worker_preserves_recovery() {
         let mut state = State::new(true);
         let mut jobs = Jobs::default();
         state.operations = vec![operation(7, panel(1), phase)];
-        let (sender, outcomes) = mpsc::sync_channel(1);
+        let (sender, outcomes) = mpsc::sync_channel::<Report>(1);
         drop(sender);
-        let (_reader, wake) = LocalStream::pair().unwrap();
         jobs.start.push(StartTask {
             generation: 7,
             panel: panel(1),
             progress: Arc::new(Mutex::new(None)),
             outcomes,
-            wake,
-            task: crate::background_thread::BackgroundThread::ended(),
-            cancelled: false,
+            run: Box::new(EndedRun),
         });
         assert_eq!(jobs.drain(&mut state), Drain { changed: true });
         assert_eq!(state.phase(7), Some(Phase::Unknown));
