@@ -5,18 +5,14 @@ use super::{
     Arc, AtomicBool, Instant, LaneFailure, LocalClient, LocalClientOrigin, LocalOperationClock,
     Ordering, mint_request_id,
 };
-use crate::pane_canvas::{Canvas, Lane, Layer, Source};
-use crate::workbench_projection::{ClientPanel, ClientPresentation};
-use crate::workbench_state::WorkbenchClientState;
+use crate::pane_canvas::{Canvas, Layer, Source};
+use crate::workbench_client::agent_read_port::pane_graphics::{BATCH, Job, Round};
 use base64::Engine;
 use orchbee_workbench_protocol::{
     MAXIMUM_GRAPHICS_CHUNK_BYTES, MAXIMUM_GRAPHICS_LAYERS, MAXIMUM_GRAPHICS_RESIDENT_BYTES,
     PaneGraphicsAction as Action, PaneGraphicsLayer, PaneGraphicsOutcome as Outcome,
     PaneGraphicsRequest, ProtocolVersion, Snapshot, SnapshotReadIntent, WorkbenchRequestId,
     WorkbenchRevision, WorkbenchSnapshotOutcome, graphics_rgba_bytes,
-};
-use orchbee_workbench_protocol::{
-    PaneGraphicsTarget, PresentationBinding, SessionId, WorkbenchPanelId,
 };
 use std::collections::BTreeMap;
 pub(super) fn read_round(
@@ -222,63 +218,4 @@ impl Reader<'_> {
         self.snapshot()?;
         Ok(rows)
     }
-}
-
-pub(in crate::workbench_client) const BATCH: usize = 64;
-/// Capturing a source reads Client projection types, so it stays with the read lane.
-impl Source {
-    pub(in crate::workbench_client) fn capture(
-        panel: &ClientPanel,
-        presentation: &ClientPresentation,
-    ) -> Self {
-        Self {
-            target: PaneGraphicsTarget {
-                panel_id: panel.panel_id().clone(),
-                presentation_id: Some(presentation.presentation_id().clone()),
-            },
-            binding: presentation.binding().map(|b| PresentationBinding {
-                worker_id: b.worker_id().clone(),
-                terminal_id: b.terminal_id().clone(),
-            }),
-            lane: Lane::Session,
-        }
-    }
-}
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(in crate::workbench_client) struct Scope {
-    pub(in crate::workbench_client) session: SessionId,
-    pub(in crate::workbench_client) revision: WorkbenchRevision,
-    pub(in crate::workbench_client) sources: Vec<Source>,
-}
-impl Scope {
-    pub(in crate::workbench_client) fn matches(&self, state: &WorkbenchClientState) -> bool {
-        let cache = state.cache();
-        if &self.session != cache.session_id() {
-            return false;
-        }
-        let Some(active) = state.active() else {
-            return self.sources.is_empty();
-        };
-        let Some(tab) = cache
-            .tabs()
-            .iter()
-            .find(|tab| tab.tab_id() == active.key().anchor().tab_id())
-        else {
-            return false;
-        };
-        self.sources.iter().all(|source| {
-            (0..tab.panel_count())
-                .filter_map(|i| tab.panel(i))
-                .find(|p| p.panel_id() == &source.target.panel_id)
-                .is_some_and(|p| Source::capture(p, state.selected_presentation(p)) == *source)
-        })
-    }
-}
-pub(in crate::workbench_client) struct Job {
-    pub(in crate::workbench_client) scope: Scope,
-    pub(in crate::workbench_client) previous: BTreeMap<WorkbenchPanelId, Canvas>,
-}
-pub(in crate::workbench_client) struct Round {
-    pub(in crate::workbench_client) scope: Scope,
-    pub(in crate::workbench_client) rows: BTreeMap<WorkbenchPanelId, Canvas>,
 }

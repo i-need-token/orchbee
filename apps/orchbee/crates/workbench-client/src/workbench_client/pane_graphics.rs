@@ -2,20 +2,23 @@
 
 // module-layer: workflow
 
-use super::agent_read_lane::{AgentReadLane, LaneCommand, LaneOutcome};
+use super::agent_read_port::{AgentReadLane, LaneCommand, LaneOutcome};
+use super::lane_origin::LaneOrigin;
 use super::{ClientPanel, ClientPresentation};
-use crate::local_client::{LocalClientOrigin, LocalOperationClock};
+use crate::local_client::LocalOperationClock;
+use crate::workbench_port::ChangeWatch;
 use crate::workbench_state::WorkbenchClientState;
 use orchbee_workbench_protocol::{
     MAXIMUM_GRAPHICS_LAYERS, MAXIMUM_GRAPHICS_RESIDENT_BYTES, WorkbenchPanelId,
 };
 use std::{
     collections::BTreeMap,
+    rc::Rc,
     time::{Duration, Instant},
 };
 const RETRY_DELAY: Duration = Duration::from_millis(100);
 const DEADLINE: Duration = Duration::from_secs(5);
-pub(super) use super::agent_read_lane::pane_graphics::{BATCH, Job, Scope};
+pub(super) use super::agent_read_port::pane_graphics::{BATCH, Job, Scope};
 #[cfg(any(test, feature = "test-support"))]
 pub(super) use crate::pane_canvas::Layer;
 pub(super) use crate::pane_canvas::Source;
@@ -23,10 +26,10 @@ pub use crate::pane_canvas::{Canvas, Draw};
 pub(super) struct Driver {
     host: crate::terminal_graphics::Facts,
     clock: LocalOperationClock,
-    origin: Option<LocalClientOrigin>,
-    changes: Option<crate::local_client::subscription::ChangeSubscription>,
+    origin: Option<Rc<dyn LaneOrigin>>,
+    changes: Option<Box<dyn ChangeWatch>>,
     pending_sources: usize,
-    lane: Option<AgentReadLane>,
+    lane: Option<Box<dyn AgentReadLane>>,
     scope: Option<Scope>,
     rows: BTreeMap<WorkbenchPanelId, Canvas>,
     draws: Vec<Draw>,
@@ -108,7 +111,7 @@ impl Driver {
             stopping: false,
         }
     }
-    pub(super) fn set_origin(&mut self, origin: LocalClientOrigin) {
+    pub(super) fn set_origin(&mut self, origin: Rc<dyn LaneOrigin>) {
         self.close();
         self.changes = origin.watch_changes().ok();
         self.pending_sources = usize::MAX;
@@ -210,7 +213,7 @@ impl Driver {
             self.next = None;
             changed = true;
         }
-        while let Some(outcome) = self.lane.as_mut().and_then(AgentReadLane::take_outcome) {
+        while let Some(outcome) = self.lane.as_mut().and_then(|lane| lane.take_outcome()) {
             let LaneOutcome::Graphics { epoch, result } = outcome else {
                 self.interrupt();
                 continue;
@@ -265,7 +268,7 @@ impl Driver {
                 self.next = now.checked_add(RETRY_DELAY);
             }
         }
-        if self.lane.as_ref().is_some_and(AgentReadLane::finished) {
+        if self.lane.as_ref().is_some_and(|lane| lane.finished()) {
             self.lane.take();
             self.stopping = false;
             if self.inflight.take().is_some() {
@@ -318,7 +321,7 @@ impl Driver {
             previous,
         };
         if self.lane.is_none() {
-            match AgentReadLane::spawn(origin, self.clock.clone()) {
+            match origin.agent_read_lane(&self.clock) {
                 Ok(lane) => self.lane = Some(lane),
                 Err(_) => {
                     self.pending_sources = usize::MAX;

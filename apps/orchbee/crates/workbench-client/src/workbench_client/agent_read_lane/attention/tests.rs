@@ -1,6 +1,7 @@
 use super::*;
 use crate::local_client::test_support::server::FakeServer;
-use crate::workbench_client::agent_read_lane::{AgentReadLane, LaneCommand, LaneOutcome};
+use crate::workbench_client::agent_read_lane::Lane;
+use crate::workbench_client::agent_read_port::{AgentReadLane, LaneCommand, LaneOutcome};
 use orchbee_agent_observation_protocol::AgentReadRequest;
 use orchbee_agent_observation_protocol::{
     AgentRequest, AgentResult, read_agent_request, write_agent_result,
@@ -66,7 +67,7 @@ fn attention_lane_aligns_a_moving_list_and_recovers_foreign_boot_cursor() {
         let client = LocalClient::connect(server.endpoint()).unwrap();
         let (origin, clock) = (client.origin(), client.operation_clock());
         drop(client);
-        let lane = AgentReadLane::spawn(origin, clock.clone()).unwrap();
+        let lane = Box::new(Lane::spawn(origin, clock.clone()).unwrap());
         assert!(lane.send(LaneCommand::Attention {
             epoch: 7,
             cursor: reset.then(|| AgentChangesCursor::parse(&token()).unwrap()),
@@ -108,7 +109,7 @@ fn attention_lane_drop_interrupts_and_joins_blocked_exchange() {
     let client = LocalClient::connect(server.endpoint()).unwrap();
     let (origin, clock) = (client.origin(), client.operation_clock());
     drop(client);
-    let lane = AgentReadLane::spawn(origin, clock.clone()).unwrap();
+    let lane = Box::new(Lane::spawn(origin, clock.clone()).unwrap());
     assert!(lane.send(LaneCommand::Attention {
         epoch: 1,
         cursor: None,

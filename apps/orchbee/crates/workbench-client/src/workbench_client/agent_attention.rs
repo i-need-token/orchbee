@@ -4,11 +4,14 @@
 
 use std::{
     collections::BTreeSet,
+    rc::Rc,
     time::{Duration, Instant},
 };
 
-use super::agent_read_lane::{AgentReadLane, LaneCommand, LaneOutcome, ROUND_FRESH_FOR};
-use crate::local_client::{LocalClientOrigin, LocalOperationClock};
+use super::agent_read_port::{AgentReadLane, LaneCommand, LaneOutcome, ROUND_FRESH_FOR};
+use super::lane_origin::LaneOrigin;
+use crate::local_client::LocalOperationClock;
+use crate::workbench_port::ChangeWatch;
 use crate::workbench_state::PaneRef;
 use orchbee_agent_observation_protocol::AgentChangesCursor;
 
@@ -52,10 +55,10 @@ pub(super) struct AgentAttention {
     state: AttentionState,
     physical: PhysicalObserver,
     clock: LocalOperationClock,
-    origin: Option<LocalClientOrigin>,
-    changes: Option<crate::local_client::subscription::ChangeSubscription>,
+    origin: Option<Rc<dyn LaneOrigin>>,
+    changes: Option<Box<dyn ChangeWatch>>,
     dirty: bool,
-    lane: Option<AgentReadLane>,
+    lane: Option<Box<dyn AgentReadLane>>,
     cursor: Option<AgentChangesCursor>,
     revision: Option<u64>,
     epoch: u64,
@@ -174,7 +177,7 @@ impl AgentAttention {
     #[cfg(test)]
     pub(in crate::workbench_client) fn publish_for_test(
         &mut self,
-        round: &super::agent_read_lane::AttentionRound,
+        round: &super::agent_read_port::AttentionRound,
     ) {
         self.state.publish(round).unwrap();
         self.cursor = Some(round.cursor.clone());
@@ -200,9 +203,9 @@ impl AgentAttention {
         }
     }
 
-    pub(super) fn set_origin(&mut self, origin: LocalClientOrigin) {
+    pub(super) fn set_origin(&mut self, origin: Rc<dyn LaneOrigin>) {
         self.close();
-        self.physical.set_origin(origin.clone());
+        self.physical.set_origin(Rc::clone(&origin));
         self.changes = origin.watch_changes().ok();
         self.dirty = true;
         self.origin = Some(origin);
@@ -263,7 +266,7 @@ impl AgentAttention {
             self.dirty = true;
         }
         let mut changed = std::mem::take(&mut self.redraw) | self.physical.tick();
-        while let Some(outcome) = self.lane.as_mut().and_then(AgentReadLane::take_outcome) {
+        while let Some(outcome) = self.lane.as_mut().and_then(|lane| lane.take_outcome()) {
             let LaneOutcome::Attention { epoch, result } = outcome else {
                 self.stopping = true;
                 if let Some(lane) = &mut self.lane {
@@ -301,7 +304,7 @@ impl AgentAttention {
                 }
             }
         }
-        if self.lane.as_ref().is_some_and(AgentReadLane::finished) {
+        if self.lane.as_ref().is_some_and(|lane| lane.finished()) {
             self.lane.take();
             self.inflight = None;
             self.stopping = false;
@@ -327,7 +330,7 @@ impl AgentAttention {
             return changed;
         };
         if self.lane.is_none() {
-            match AgentReadLane::spawn(origin, self.clock.clone()) {
+            match origin.agent_read_lane(&self.clock) {
                 Ok(lane) => self.lane = Some(lane),
                 Err(_) => {
                     self.next_read = now.checked_add(READ_INTERVAL);

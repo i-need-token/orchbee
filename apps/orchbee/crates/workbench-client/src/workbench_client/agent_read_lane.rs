@@ -1,4 +1,5 @@
-//! Bounded Agent/Panel domain jobs share one multiplexed Client carrier.
+//! The native lane behind the Agent read port: bounded Agent/Panel domain jobs share one
+//! multiplexed Client carrier.
 //! The worker owns only its logical lane, sequential read state and cancellation wake.
 //! Physical admission and reconnect belong to the connection actor.
 
@@ -17,7 +18,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
         mpsc::{self, Receiver, SyncSender},
     },
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 use orchbee_agent_observation_protocol::{
@@ -34,53 +35,11 @@ use crate::local_client::{
 /// silently truncated listing presented as whole.
 const MAXIMUM_LIST_PAGES: usize = 6;
 mod attention;
-pub(super) use attention::AttentionRound;
+mod pane_graphics;
+mod panel_reports;
+mod physical_attention;
 
-pub(super) mod pane_graphics;
-pub(super) mod panel_reports;
-pub(super) mod physical_attention;
-
-pub(super) enum LaneCommand {
-    Graphics {
-        epoch: u64,
-        job: pane_graphics::Job,
-        deadline: Instant,
-    },
-    PhysicalAttention {
-        epoch: u64,
-        deadline: Instant,
-    },
-    PanelReports {
-        epoch: u64,
-        scope: panel_reports::Scope,
-        deadline: Instant,
-    },
-    Attention {
-        epoch: u64,
-        cursor: Option<orchbee_agent_observation_protocol::AgentChangesCursor>,
-        revision: Option<u64>,
-        deadline: Instant,
-    },
-}
-
-pub(super) enum LaneOutcome {
-    Graphics {
-        epoch: u64,
-        result: Result<pane_graphics::Round, LaneFailure>,
-    },
-    PhysicalAttention {
-        epoch: u64,
-        result: Result<physical_attention::PhysicalRound, LaneFailure>,
-    },
-    PanelReports {
-        epoch: u64,
-        result: Result<panel_reports::Round, LaneFailure>,
-    },
-    Attention {
-        epoch: u64,
-        result: Result<AttentionRound, LaneFailure>,
-    },
-}
+use super::agent_read_port::{AgentReadLane, LaneCommand, LaneFailure, LaneOutcome};
 
 /// One completed list walk — `complete` is false when the page bound or
 /// the restart budget was hit; the accumulated pages are still canonical
@@ -91,26 +50,11 @@ pub(super) struct ListRound {
     pub(super) revision: Option<u64>,
 }
 
-/// A round is an optimistic multi-request read, so a commit landing inside it fails it and says
-/// nothing about the facts. Its owner keeps presenting the last complete round this long; only
-/// sustained loss is an observation gap.
-pub(super) const ROUND_FRESH_FOR: Duration = Duration::from_secs(10);
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum LaneFailure {
-    /// The runtime answered `unavailable` for the operation.
-    Unavailable,
-    Denied,
-    /// Connect, transport, or post-submission ambiguity — the session
-    /// logical lane is already dropped; the connection actor owns any reconnect.
-    Transport,
-}
-
 /// One lane handle: command channel, outcome drain, the wake
 /// pipe's write end, and the thread join for bounded shutdown. The
 /// sender is optional so `close` can drop it (waking `recv`) before
 /// joining — a `Drop` type cannot move fields out otherwise.
-pub(super) struct AgentReadLane {
+pub(super) struct Lane {
     commands: Option<SyncSender<LaneCommand>>,
     outcomes: Receiver<LaneOutcome>,
     wake: OwnedFd,
@@ -118,7 +62,7 @@ pub(super) struct AgentReadLane {
     thread: BackgroundThread,
 }
 
-impl AgentReadLane {
+impl Lane {
     pub(super) fn spawn(
         origin: LocalClientOrigin,
         clock: LocalOperationClock,
@@ -138,15 +82,6 @@ impl AgentReadLane {
             shutdown,
             thread,
         })
-    }
-
-    /// Queue the next lane operation; `false` means the lane thread is
-    /// gone and the caller should drop this handle (the next intent
-    /// respawns the lane from the origin).
-    pub(super) fn send(&self, command: LaneCommand) -> bool {
-        self.commands
-            .as_ref()
-            .is_some_and(|commands| commands.try_send(command).is_ok())
     }
 
     /// A lane whose thread already exited, carrying a pre-queued outcome
@@ -172,15 +107,26 @@ impl AgentReadLane {
             thread: BackgroundThread::ended(),
         }
     }
+}
+
+impl AgentReadLane for Lane {
+    /// Queue the next lane operation; `false` means the lane thread is
+    /// gone and the caller should drop this handle (the next intent
+    /// respawns the lane from the origin).
+    fn send(&self, command: LaneCommand) -> bool {
+        self.commands
+            .as_ref()
+            .is_some_and(|commands| commands.try_send(command).is_ok())
+    }
 
     /// Non-blocking liveness probe: the spawn path defers while a
     /// predecessor thread is still exiting so at most one lane thread is
     /// alive at a time — the UI never blocks on a join outside `close`.
-    pub(super) fn finished(&self) -> bool {
+    fn finished(&self) -> bool {
         self.thread.is_finished()
     }
 
-    pub(super) fn take_outcome(&mut self) -> Option<LaneOutcome> {
+    fn take_outcome(&mut self) -> Option<LaneOutcome> {
         self.outcomes.try_recv().ok()
     }
 
@@ -189,14 +135,14 @@ impl AgentReadLane {
     /// and the dropped sender ends `recv` even when the thread is idle.
     /// An owner that retires a lane without joining keeps the handle until
     /// the thread has actually exited.
-    pub(super) fn interrupt(&mut self) {
+    fn interrupt(&mut self) {
         self.shutdown.store(true, Ordering::SeqCst);
         let _ = signal_wake(&self.wake);
         drop(self.commands.take());
     }
 
     /// Process exit: observes the thread's end against the shared deadline.
-    pub(super) fn stop_before(&mut self, deadline: Instant) -> std::io::Result<()> {
+    fn stop_before(&mut self, deadline: Instant) -> std::io::Result<()> {
         self.interrupt();
         self.thread.join_before(deadline)
     }
@@ -204,13 +150,13 @@ impl AgentReadLane {
     /// Bounded close: the wake byte interrupts any in-flight exchange and
     /// the dropped command channel ends the loop after the current
     /// operation — `join` returns without waiting out a full deadline.
-    pub(super) fn close(mut self) {
+    fn close(mut self: Box<Self>) {
         self.interrupt();
         let _ = self.thread.join();
     }
 }
 
-impl Drop for AgentReadLane {
+impl Drop for Lane {
     fn drop(&mut self) {
         // Only close and stop_before wait; an unfinished thread is detached here.
         self.interrupt();

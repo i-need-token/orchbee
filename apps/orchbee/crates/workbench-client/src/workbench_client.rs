@@ -51,6 +51,7 @@ pub(crate) use crate::independent_popup::resolve_geometry as popup_geometry;
 pub(crate) use panel_reports::PanelReport;
 pub(crate) use panel_reports::PanelReportView;
 mod agent_read_lane;
+mod agent_read_port;
 mod connection;
 mod mailbox;
 mod normal_exit_hold;

@@ -1,6 +1,7 @@
 use super::*;
 use crate::local_client::test_support::server::FakeServer;
-use crate::workbench_client::agent_read_lane::{AgentReadLane, LaneCommand, LaneOutcome};
+use crate::workbench_client::agent_read_lane::Lane;
+use crate::workbench_client::agent_read_port::{AgentReadLane, LaneCommand, LaneOutcome};
 use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};
 use orchbee_workbench_protocol::*;
 use std::{
@@ -249,7 +250,7 @@ fn actual_read_connection_stages_every_chunk_and_rejects_catalog_source_and_offs
                 Canvas::new(source.clone(), WorkbenchRevision::new(1), vec![old.clone()]).unwrap(),
             );
         }
-        let mut lane = AgentReadLane::spawn(origin, clock.clone()).unwrap();
+        let mut lane = Box::new(Lane::spawn(origin, clock.clone()).unwrap());
         assert!(lane.send(LaneCommand::Graphics {
             epoch: 7,
             deadline: clock.now() + Duration::from_secs(5),

@@ -3,9 +3,10 @@
 
 // module-layer: composition
 
+use super::agent_read_port::AgentReadLane;
 use super::lane_origin::LaneOrigin;
-use super::worktree_lane;
 use super::worktree_port::WorktreeLane;
+use super::{agent_read_lane, worktree_lane};
 use crate::local_client::{
     LocalClientOrigin, LocalOperationClock,
     multiplex::{self, Subscription},
@@ -54,6 +55,13 @@ impl WorkbenchPort for NativeLaneOrigin {
 }
 
 impl LaneOrigin for NativeLaneOrigin {
+    fn agent_read_lane(&self, clock: &LocalOperationClock) -> io::Result<Box<dyn AgentReadLane>> {
+        Ok(Box::new(agent_read_lane::Lane::spawn(
+            self.0.clone(),
+            clock.clone(),
+        )?))
+    }
+
     fn worktree_lane(&self, clock: &LocalOperationClock) -> io::Result<Box<dyn WorktreeLane>> {
         Ok(Box::new(worktree_lane::Lane::spawn(
             self.0.clone(),

@@ -6,7 +6,7 @@ use orchbee_agent_observation_protocol::{
     AgentSessionId, AgentSessionSummary,
 };
 
-use super::super::agent_read_lane::AttentionRound;
+use super::super::agent_read_port::AttentionRound;
 
 const MAXIMUM_SESSIONS: usize = 512;
 

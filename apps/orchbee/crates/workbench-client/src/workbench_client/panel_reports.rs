@@ -2,18 +2,20 @@
 
 // module-layer: workflow
 
-use super::agent_read_lane::{AgentReadLane, LaneCommand, LaneOutcome, ROUND_FRESH_FOR};
+use super::agent_read_port::{AgentReadLane, LaneCommand, LaneOutcome, ROUND_FRESH_FOR};
+use super::lane_origin::LaneOrigin;
 use super::{ClientPanel, ClientPresentation};
-use crate::local_client::{LocalClientOrigin, LocalOperationClock};
+use crate::local_client::LocalOperationClock;
 use crate::workbench_state::WorkbenchClientState;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 // Selected presentations include Host process/output detection with no event source. Keep this
 // bounded physical sample; canonical metadata is also refreshed on normal view changes.
 const INTERVAL: Duration = Duration::from_secs(1);
 const DEADLINE: Duration = Duration::from_secs(5);
-pub(crate) use super::agent_read_lane::panel_reports::PanelReport;
-pub(super) use super::agent_read_lane::panel_reports::{Round, Scope, SelectedPanel};
+pub(crate) use super::agent_read_port::panel_reports::PanelReport;
+pub(super) use super::agent_read_port::panel_reports::{Round, Scope, SelectedPanel};
 #[derive(Clone, Copy)]
 pub(crate) enum PanelReportView<'a> {
     Pending,
@@ -23,8 +25,8 @@ pub(crate) enum PanelReportView<'a> {
 
 pub(super) struct PanelReports {
     clock: LocalOperationClock,
-    origin: Option<LocalClientOrigin>,
-    lane: Option<AgentReadLane>,
+    origin: Option<Rc<dyn LaneOrigin>>,
+    lane: Option<Box<dyn AgentReadLane>>,
     scope: Option<Scope>,
     round: Option<Round>,
     round_at: Option<Instant>,
@@ -60,7 +62,7 @@ impl PanelReports {
             stopping: false,
         }
     }
-    pub(super) fn set_origin(&mut self, origin: LocalClientOrigin) {
+    pub(super) fn set_origin(&mut self, origin: Rc<dyn LaneOrigin>) {
         self.close();
         self.origin = Some(origin);
         self.next_read = None;
@@ -184,7 +186,7 @@ impl PanelReports {
             self.next_read = None;
             changed = true;
         }
-        while let Some(outcome) = self.lane.as_mut().and_then(AgentReadLane::take_outcome) {
+        while let Some(outcome) = self.lane.as_mut().and_then(|lane| lane.take_outcome()) {
             let LaneOutcome::PanelReports { epoch, result } = outcome else {
                 self.interrupt();
                 changed |= self.fail(now);
@@ -212,7 +214,7 @@ impl PanelReports {
                 _ => changed |= self.fail(now),
             }
         }
-        if self.lane.as_ref().is_some_and(AgentReadLane::finished) {
+        if self.lane.as_ref().is_some_and(|lane| lane.finished()) {
             self.lane.take();
             self.stopping = false;
             if self.inflight.take().is_some() {
@@ -235,7 +237,7 @@ impl PanelReports {
             return changed;
         }
         if self.lane.is_none() {
-            match AgentReadLane::spawn(origin, self.clock.clone()) {
+            match origin.agent_read_lane(&self.clock) {
                 Ok(lane) => self.lane = Some(lane),
                 Err(_) => {
                     self.next_read = now.checked_add(INTERVAL);

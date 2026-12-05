@@ -1,5 +1,6 @@
 use super::*;
 use crate::local_client::test_support::server::adjustable_operation_clock;
+use crate::workbench_client::agent_read_lane::Lane;
 use orchbee_workbench_protocol::{
     SessionId, TerminalPresentationId, WorkbenchPanelId, WorkbenchRevision,
 };
@@ -21,13 +22,13 @@ fn fixture(epoch: u64, outcome_epoch: u64) -> (PanelReports, Arc<AtomicU64>) {
     let mut state = PanelReports::new(clock.clone());
     state.scope = Some(scope());
     state.inflight = Some((epoch, clock.now() + DEADLINE));
-    state.lane = Some(AgentReadLane::for_test(vec![LaneOutcome::PanelReports {
+    state.lane = Some(Box::new(Lane::for_test(vec![LaneOutcome::PanelReports {
         epoch: outcome_epoch,
         result: Ok(Round {
             scope: scope(),
             rows: BTreeMap::new(),
         }),
-    }]));
+    }])));
     (state, elapsed)
 }
 #[test]
@@ -164,13 +165,13 @@ fn changed_presentation_rejects_inflight_round_without_canonical_revision_change
         .unwrap(),
     });
     reports.scope = Some(primary.clone());
-    reports.lane = Some(AgentReadLane::for_test(vec![LaneOutcome::PanelReports {
+    reports.lane = Some(Box::new(Lane::for_test(vec![LaneOutcome::PanelReports {
         epoch: 1,
         result: Ok(Round {
             scope: primary.clone(),
             rows: BTreeMap::new(),
         }),
-    }]));
+    }])));
     let mut child = primary;
     child.panels[0].presentation_id = TerminalPresentationId::parse(&"5".repeat(32)).unwrap();
     child.panels[0].binding.terminal_id =

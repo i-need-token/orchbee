@@ -5,12 +5,14 @@
 
 // module-layer: workflow
 
-use super::worktree_port::WorktreeLane;
+use super::{agent_read_port::AgentReadLane, worktree_port::WorktreeLane};
 use crate::{local_client::LocalOperationClock, workbench_port::WorkbenchPort};
 use std::io;
 
 /// The Server that the UI's lanes reach.
 pub(super) trait LaneOrigin: WorkbenchPort {
+    /// Opens a lane for Agent and Panel reads, whose deadlines `clock` measures.
+    fn agent_read_lane(&self, clock: &LocalOperationClock) -> io::Result<Box<dyn AgentReadLane>>;
     /// Opens a lane for Worktree queries and operations, whose deadlines `clock` measures.
     fn worktree_lane(&self, clock: &LocalOperationClock) -> io::Result<Box<dyn WorktreeLane>>;
 }

@@ -1,6 +1,7 @@
 use super::*;
 use crate::local_client::test_support::server::FakeServer;
-use crate::workbench_client::agent_read_lane::{AgentReadLane, LaneCommand, LaneOutcome};
+use crate::workbench_client::agent_read_lane::Lane;
+use crate::workbench_client::agent_read_port::{AgentReadLane, LaneCommand, LaneOutcome};
 use crate::workbench_client::panel_reports::SelectedPanel;
 use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};
 use orchbee_workbench_protocol::{
@@ -84,7 +85,7 @@ fn panel_read_lane_joins_guards_and_refuses_either_revision_fence_or_wrong_bindi
         let client = LocalClient::connect(server.endpoint()).unwrap();
         let (origin, clock) = (client.origin(), client.operation_clock());
         drop(client);
-        let lane = AgentReadLane::spawn(origin, clock.clone()).unwrap();
+        let lane = Box::new(Lane::spawn(origin, clock.clone()).unwrap());
         assert!(lane.send(LaneCommand::PanelReports {
             epoch: 7,
             scope: scope(),
@@ -138,7 +139,7 @@ fn report_lane_drop_interrupts_required_read_and_joins() {
     let client = LocalClient::connect(server.endpoint()).unwrap();
     let (origin, clock) = (client.origin(), client.operation_clock());
     drop(client);
-    let lane = AgentReadLane::spawn(origin, clock.clone()).unwrap();
+    let lane = Box::new(Lane::spawn(origin, clock.clone()).unwrap());
     assert!(lane.send(LaneCommand::PanelReports {
         epoch: 1,
         scope: scope(),

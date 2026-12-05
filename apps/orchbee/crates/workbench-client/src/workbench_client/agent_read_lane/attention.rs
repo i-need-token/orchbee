@@ -1,25 +1,16 @@
 //! A bounded alignment of canonical history and current attachment metadata.
 use super::{
-    AgentSafeInteger, AgentSessionSummary, Arc, AtomicBool, Instant, LaneFailure, LocalClient,
-    LocalClientOrigin, LocalOperationClock, MAXIMUM_LIST_LIMIT, Ordering, list_round,
-    mint_request_id,
+    AgentSafeInteger, Arc, AtomicBool, Instant, LaneFailure, LocalClient, LocalClientOrigin,
+    LocalOperationClock, MAXIMUM_LIST_LIMIT, Ordering, list_round, mint_request_id,
 };
+use crate::workbench_client::agent_read_port::AttentionRound;
 use orchbee_agent_observation_protocol::{
-    AgentChange, AgentChangesCursor, AgentChangesOutcome, AgentChangesRejectionReason,
-    AgentChangesRequest, AgentChangesResult,
+    AgentChangesCursor, AgentChangesOutcome, AgentChangesRejectionReason, AgentChangesRequest,
+    AgentChangesResult,
 };
 
 const MAXIMUM_ROUND_STEPS: usize = 12;
 const MAXIMUM_CHANGES: usize = 512;
-
-pub(in crate::workbench_client) struct AttentionRound {
-    pub(in crate::workbench_client) items: Vec<AgentSessionSummary>,
-    pub(in crate::workbench_client) changes: Vec<AgentChange>,
-    pub(in crate::workbench_client) prior_revision: Option<u64>,
-    pub(in crate::workbench_client) revision: u64,
-    pub(in crate::workbench_client) cursor: AgentChangesCursor,
-    pub(in crate::workbench_client) reset: bool,
-}
 
 #[expect(clippy::too_many_arguments)]
 pub(super) fn read_round(

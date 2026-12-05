@@ -38,9 +38,9 @@ impl WorkbenchClientUi {
         }
         let lanes = Rc::new(NativeLaneOrigin::new(origin.clone()));
         self.launch_profiles.set_origin(&origin);
-        self.attention.set_origin(origin.clone());
-        self.reports.set_origin(origin.clone());
-        self.graphics.set_origin(origin.clone());
+        self.attention.set_origin(lanes.clone());
+        self.reports.set_origin(lanes.clone());
+        self.graphics.set_origin(lanes.clone());
         self.overlays.set_origin(origin.clone());
         self.links.set_origin(origin.clone());
         self.copy_query.set_origin(origin.clone());

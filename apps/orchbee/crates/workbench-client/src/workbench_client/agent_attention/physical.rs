@@ -7,7 +7,7 @@ use orchbee_workbench_protocol::{
     ClientTerminalAgentAttentionVersion, TerminalAgentStateSnapshot, WorkbenchRevision,
 };
 
-pub(in crate::workbench_client) use crate::workbench_client::agent_read_lane::physical_attention::{
+pub(in crate::workbench_client) use crate::workbench_client::agent_read_port::physical_attention::{
     MAXIMUM_PHYSICAL_BYTES as MAXIMUM_BYTES, MAXIMUM_PHYSICAL_ENTRIES as MAXIMUM_ENTRIES,
     PhysicalRound,
 };

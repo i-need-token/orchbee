@@ -1,16 +1,17 @@
 //! Lifecycle of the isolated physical observation reader; the state owner stays pure.
 use super::physical::PhysicalAttentionState;
 use super::{
-    AgentReadLane, Instant, LaneCommand, LaneOutcome, LocalClientOrigin, LocalOperationClock,
+    AgentReadLane, ChangeWatch, Instant, LaneCommand, LaneOrigin, LaneOutcome, LocalOperationClock,
     PhysicalRound, READ_BUDGET, READ_INTERVAL, ROUND_FRESH_FOR,
 };
 use crate::agent_notifications::{
     AgentNotificationCommand, AgentNotificationIdentity, AgentNotificationPolicy,
     AgentNotificationScheduler,
 };
-use crate::workbench_client::agent_read_lane::LaneFailure;
+use crate::workbench_client::agent_read_port::LaneFailure;
 use orchbee_agent_observation_protocol::AgentLaunchBinding;
 use orchbee_local_runtime::{NotificationDelivery, NotificationSettings};
+use std::rc::Rc;
 
 pub(super) struct PhysicalObserver {
     pub(super) state: PhysicalAttentionState,
@@ -18,10 +19,10 @@ pub(super) struct PhysicalObserver {
     notification_delivery: NotificationDelivery,
     clock: LocalOperationClock,
     time_origin: Instant,
-    origin: Option<LocalClientOrigin>,
-    changes: Option<crate::local_client::subscription::ChangeSubscription>,
+    origin: Option<Rc<dyn LaneOrigin>>,
+    changes: Option<Box<dyn ChangeWatch>>,
     dirty: bool,
-    lane: Option<AgentReadLane>,
+    lane: Option<Box<dyn AgentReadLane>>,
     epoch: u64,
     inflight: Option<(u64, Instant)>,
     next_read: Option<Instant>,
@@ -58,7 +59,7 @@ impl PhysicalObserver {
         }
     }
 
-    pub(super) fn set_origin(&mut self, origin: LocalClientOrigin) {
+    pub(super) fn set_origin(&mut self, origin: Rc<dyn LaneOrigin>) {
         self.close();
         self.changes = origin.watch_changes().ok();
         self.dirty = true;
@@ -211,7 +212,7 @@ impl PhysicalObserver {
             self.dirty = true;
         }
         let mut changed = false;
-        while let Some(outcome) = self.lane.as_mut().and_then(AgentReadLane::take_outcome) {
+        while let Some(outcome) = self.lane.as_mut().and_then(|lane| lane.take_outcome()) {
             let LaneOutcome::PhysicalAttention { epoch, result } = outcome else {
                 self.stopping = true;
                 if let Some(lane) = &mut self.lane {
@@ -232,7 +233,7 @@ impl PhysicalObserver {
             }
             changed |= self.settle(now, result);
         }
-        if self.lane.as_ref().is_some_and(AgentReadLane::finished) {
+        if self.lane.as_ref().is_some_and(|lane| lane.finished()) {
             self.lane.take();
             self.inflight = None;
             self.stopping = false;
@@ -258,7 +259,7 @@ impl PhysicalObserver {
             return changed;
         };
         if self.lane.is_none() {
-            match AgentReadLane::spawn(origin, self.clock.clone()) {
+            match origin.agent_read_lane(&self.clock) {
                 Ok(lane) => self.lane = Some(lane),
                 Err(_) => {
                     self.next_read = now.checked_add(READ_INTERVAL);
