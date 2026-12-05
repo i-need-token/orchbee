@@ -190,8 +190,6 @@ cycle crates/local-runtime lib data_root::state -> data_root::unix
 cycle crates/local-runtime lib data_root::unix -> data_root::state
 cycle crates/local-runtime lib private_filesystem -> data_root
 cycle crates/local-runtime lib rendezvous -> private_filesystem
-cycle crates/local-runtime lib user_settings::keys -> user_settings::registry
-cycle crates/local-runtime lib user_settings::registry -> user_settings::keys
 cycle crates/windows-console-host lib input -> sys
 cycle crates/windows-console-host lib sys -> input
 cycle crates/workbench-protocol lib agent_view -> validation

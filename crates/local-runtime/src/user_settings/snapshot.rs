@@ -108,15 +108,6 @@ fn wire_scalar(scalar: &Scalar) -> SettingScalar {
     }
 }
 
-/// The scalar a wire value carries, for typed views built from a snapshot.
-pub(super) fn scalar(value: &SettingScalar) -> Scalar {
-    match value {
-        SettingScalar::Boolean(value) => Scalar::Boolean(*value),
-        SettingScalar::Integer(value) => Scalar::Integer(*value),
-        SettingScalar::Text(value) => Scalar::Text(value.clone()),
-    }
-}
-
 fn default_value(default: &SettingDefault) -> Option<SettingScalar> {
     match default {
         SettingDefault::Boolean(value) => Some(SettingScalar::Boolean(*value)),

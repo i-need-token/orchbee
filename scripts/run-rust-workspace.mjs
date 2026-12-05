@@ -145,7 +145,7 @@ const commands = new Map([
 const productLint = ['clippy', '--workspace', '--locked', '--', '-D', 'warnings'];
 // Members that a browser application builds as well; see docs/RUST.md#platform-specific-code.
 // Clippy compiles their libraries for the browser target, so a native-only API fails here first.
-const browserPackages = Object.freeze(['orchbee-tui']);
+const browserPackages = Object.freeze(['orchbee-tui', 'orchbee-user-settings']);
 const browserTarget = 'wasm32-unknown-unknown';
 const command = commands.get(task);
 

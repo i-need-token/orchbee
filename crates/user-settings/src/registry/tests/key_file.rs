@@ -4,7 +4,7 @@
 // output is laid out the way the repository formatter lays out JSON, so the check and the
 // formatter agree.
 use super::*;
-use crate::{MAXIMUM_STRUCTURED_ENTRIES, MAXIMUM_STRUCTURED_VALUE_BYTES};
+use crate::registry::{MAXIMUM_STRUCTURED_ENTRIES, MAXIMUM_STRUCTURED_VALUE_BYTES};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 

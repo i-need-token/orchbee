@@ -17,6 +17,8 @@ orchbee-connection-handshake = { path = "../connection-handshake" }
 orchbee-local-ipc = { path = "../local-ipc" }
 # The release store pointer's one parser, for the store reader Session start shares with install.
 orchbee-release-records = { path = "../release-records" }
+# The settings model and user path grammars that this crate reads files into.
+orchbee-user-settings = { path = "../user-settings" }
 orchbee-workbench-protocol = { path = "../workbench-protocol" }
 serde.workspace = true
 serde_json.workspace = true

@@ -1,7 +1,7 @@
 // The registry and the typed values are separate authorities for the same defaults; these checks
 // keep them from drifting apart and keep each file key declared once.
 use super::*;
-use crate::user_settings::UserSettingsField;
+use crate::values::UserSettingsField;
 use orchbee_workbench_protocol::UserSettingsValues;
 
 mod key_file;

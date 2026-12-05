@@ -81,7 +81,7 @@ impl Default for SpaceSidebarSettings {
     }
 }
 impl SpaceSidebarSettings {
-    pub(super) fn parse(raw: &toml::Value) -> Result<Self, SettingsError> {
+    pub fn parse(raw: &toml::Value) -> Result<Self, SettingsError> {
         let raw: RawSettings = raw
             .clone()
             .try_into()

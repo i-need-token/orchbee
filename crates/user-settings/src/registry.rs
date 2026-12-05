@@ -2,14 +2,66 @@
 //!
 //! The reader, the offline reference, unknown-key detection, diagnostic bundles and the editor all
 //! derive their key knowledge from [`SETTING_KEYS`]; no second list of keys exists.
-use super::{keys::ACTIONS, notifications::MAXIMUM_NOTIFICATION_DELAY_SECONDS};
+use super::notifications::MAXIMUM_NOTIFICATION_DELAY_SECONDS;
 use orchbee_workbench_protocol::{
     AgentStartSelector, DEFAULT_QUOTA_RESUME_PROMPT, MAXIMUM_AGENT_ARGUMENT_INPUT_BYTES,
     MAXIMUM_QUOTA_RESUME_PROMPT_BYTES, parse_agent_arguments, valid_quota_resume_prompt,
 };
 
-pub(super) const AGENT_ARGUMENTS_PATH: &str = "agents.launch.<agent>.arguments";
-pub(super) const AGENT_YOLO_PATH: &str = "agents.launch.<yolo-agent>.yolo";
+/// Every action that a `keys.<action>` key can rebind.
+pub(super) const ACTIONS: &[&str] = &[
+    "menu",
+    "copy_mode",
+    "find",
+    "resize_panel_left",
+    "resize_panel_right",
+    "resize_panel_up",
+    "resize_panel_down",
+    "settings",
+    "new_workspace",
+    "new_worktree",
+    "open_worktree",
+    "rename_workspace",
+    "close_workspace",
+    "workspace_picker",
+    "detach",
+    "previous_workspace",
+    "next_workspace",
+    "previous_agent",
+    "next_agent",
+    "focus_agent",
+    "open_notification_target",
+    "new_tab",
+    "rename_tab",
+    "previous_tab",
+    "next_tab",
+    "move_tab_previous",
+    "move_tab_next",
+    "switch_tab",
+    "close_tab",
+    "focus_panel_left",
+    "focus_panel_down",
+    "focus_panel_up",
+    "focus_panel_right",
+    "split_vertical",
+    "split_horizontal",
+    "close_panel",
+    "rename_panel",
+    "last_panel",
+    "previous_child_terminal",
+    "next_child_terminal",
+    "clear_terminal",
+    "zoom",
+    "toggle_sidebar",
+];
+
+/// Most entries in the array or table a structured key is set to.
+pub const MAXIMUM_STRUCTURED_ENTRIES: usize = 64;
+/// Largest JSON encoding of the value a structured key is set to.
+pub const MAXIMUM_STRUCTURED_VALUE_BYTES: usize = 64 * 1024;
+
+pub const AGENT_ARGUMENTS_PATH: &str = "agents.launch.<agent>.arguments";
+pub const AGENT_YOLO_PATH: &str = "agents.launch.<yolo-agent>.yolo";
 const QUOTA_RESUME_PROMPT_PATH: &str = "agents.quota_resume.prompt";
 
 /// Longest color-theme id, the bound the typed values admit.
@@ -1118,7 +1170,7 @@ pub fn find_setting(segments: &[&str]) -> Option<&'static SettingKey> {
 
 /// Whether `key` is a registered key under `table_path`, or a table that holds registered keys.
 /// The root table is the empty path.
-pub(super) fn user_config_has_child(table_path: &str, key: &str) -> bool {
+pub fn user_config_has_child(table_path: &str, key: &str) -> bool {
     let candidate: Vec<&str> = table_path
         .split('.')
         .filter(|segment| !segment.is_empty())
@@ -1135,7 +1187,7 @@ pub(super) fn user_config_has_child(table_path: &str, key: &str) -> bool {
 }
 
 /// Whether a dotted path, with `[]` marking array elements, is a registered key or lies under one.
-pub(crate) fn recognized_path(path: &str) -> bool {
+pub fn recognized_path(path: &str) -> bool {
     let segments: Vec<&str> = path.split('.').collect();
     SETTING_KEYS.iter().any(|setting| {
         let pattern: Vec<&str> = setting.path.split('.').collect();

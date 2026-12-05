@@ -1,55 +1,10 @@
 //! Bounded key configuration. Semantic dispatch stays with the Client.
 use super::{
-    DiagnosticsCollector, SettingsDiagnosticDisposition, SettingsError, user_config_has_child,
+    DiagnosticsCollector, SettingsDiagnosticDisposition, SettingsError, registry::ACTIONS,
+    user_config_has_child,
 };
 mod commands;
 pub use commands::{CommandSize, CustomCommand, CustomCommandAction, CustomCommandEntry};
-
-pub(super) const ACTIONS: &[&str] = &[
-    "menu",
-    "copy_mode",
-    "find",
-    "resize_panel_left",
-    "resize_panel_right",
-    "resize_panel_up",
-    "resize_panel_down",
-    "settings",
-    "new_workspace",
-    "new_worktree",
-    "open_worktree",
-    "rename_workspace",
-    "close_workspace",
-    "workspace_picker",
-    "detach",
-    "previous_workspace",
-    "next_workspace",
-    "previous_agent",
-    "next_agent",
-    "focus_agent",
-    "open_notification_target",
-    "new_tab",
-    "rename_tab",
-    "previous_tab",
-    "next_tab",
-    "move_tab_previous",
-    "move_tab_next",
-    "switch_tab",
-    "close_tab",
-    "focus_panel_left",
-    "focus_panel_down",
-    "focus_panel_up",
-    "focus_panel_right",
-    "split_vertical",
-    "split_horizontal",
-    "close_panel",
-    "rename_panel",
-    "last_panel",
-    "previous_child_terminal",
-    "next_child_terminal",
-    "clear_terminal",
-    "zoom",
-    "toggle_sidebar",
-];
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct KeyChord {
@@ -105,10 +60,7 @@ impl KeySettings {
         ACTIONS
     }
 
-    pub(super) fn parse_lenient(
-        value: &toml::Value,
-        diagnostics: &mut DiagnosticsCollector,
-    ) -> Self {
+    pub fn parse_lenient(value: &toml::Value, diagnostics: &mut DiagnosticsCollector) -> Self {
         let Some(table) = value.as_table() else {
             diagnostics.push(
                 "keys",

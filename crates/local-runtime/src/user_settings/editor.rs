@@ -12,7 +12,8 @@
 use super::{
     LIMIT, SettingsError, SettingsLocation, SettingsSyntaxError, parse_bytes_from,
     registry::{
-        SETTING_KEYS, SettingDefault, SettingOwner, SettingValue, find_setting, recognized_path,
+        MAXIMUM_STRUCTURED_ENTRIES, MAXIMUM_STRUCTURED_VALUE_BYTES, SETTING_KEYS, SettingDefault,
+        SettingOwner, SettingValue, find_setting, recognized_path,
     },
     settings_location, unknown_field,
 };
@@ -45,10 +46,6 @@ const PENDING_NAME: &str = "config.pending";
 
 /// Most changes one edit carries.
 pub const MAXIMUM_SETTING_CHANGES: usize = 64;
-/// Most entries in the array or table a structured key is set to.
-pub const MAXIMUM_STRUCTURED_ENTRIES: usize = 64;
-/// Largest JSON encoding of the value a structured key is set to.
-pub const MAXIMUM_STRUCTURED_VALUE_BYTES: usize = 64 * 1024;
 
 /// One change to `config.toml`. A key names one segment per table level.
 #[derive(Clone, Debug, PartialEq)]

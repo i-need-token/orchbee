@@ -28,6 +28,7 @@ members = [
 	"crates/release-records",
 	"crates/terminal-protocol",
 	"crates/tui",
+	"crates/user-settings",
 	"crates/windows-console-host",
 	"crates/workbench-protocol",
 ]

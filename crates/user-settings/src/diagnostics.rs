@@ -66,13 +66,13 @@ impl SettingsDiagnostics {
 }
 
 #[derive(Default)]
-pub(super) struct DiagnosticsCollector {
+pub struct DiagnosticsCollector {
     // Deduplicate before display truncation so two long source fields never collapse.
     entries: BTreeMap<(String, &'static str), SettingsDiagnosticDisposition>,
 }
 
 impl DiagnosticsCollector {
-    pub(super) fn push(
+    pub fn push(
         &mut self,
         field: impl Into<String>,
         reason: &'static str,
@@ -85,7 +85,7 @@ impl DiagnosticsCollector {
             .or_insert(disposition);
     }
 
-    pub(super) fn push_error(
+    pub fn push_error(
         &mut self,
         error: &SettingsError,
         disposition: SettingsDiagnosticDisposition,
@@ -94,11 +94,11 @@ impl DiagnosticsCollector {
     }
 
     /// Whether any diagnostic names `field` itself.
-    pub(super) fn reported(&self, field: &str) -> bool {
+    pub fn reported(&self, field: &str) -> bool {
         self.entries.keys().any(|(reported, _)| reported == field)
     }
 
-    pub(super) fn finish(self) -> SettingsDiagnostics {
+    pub fn finish(self) -> SettingsDiagnostics {
         let omitted_count = self
             .entries
             .len()
@@ -135,7 +135,7 @@ impl DiagnosticsCollector {
     }
 }
 
-pub(super) fn unknown_field(parent: &str, segment: &str) -> String {
+pub fn unknown_field(parent: &str, segment: &str) -> String {
     let mut escaped = segment
         .chars()
         .fold(String::new(), |mut output, character| {

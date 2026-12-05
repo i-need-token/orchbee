@@ -112,10 +112,7 @@ impl NotificationSettings {
 
     /// Admit the `[notifications]` keys this policy owns. Unknown keys are reported by the
     /// reader's registry walk; the common keys in the same table feed the typed values instead.
-    pub(super) fn parse_lenient(
-        table: &toml::Table,
-        diagnostics: &mut DiagnosticsCollector,
-    ) -> Self {
+    pub fn parse_lenient(table: &toml::Table, diagnostics: &mut DiagnosticsCollector) -> Self {
         let mut settings = Self::default();
         if let Some(delivery) = table.get("cli_delivery") {
             match parse_delivery(delivery, profile_error) {

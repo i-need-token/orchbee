@@ -1,16 +1,13 @@
 //! User settings in `config.toml` and each Session's own file: fatal source boundaries,
 //! field-local admission, and edits that change only the keys they name.
-mod diagnostics;
-use diagnostics::{DiagnosticsCollector, unknown_field};
-mod sidebar_tokens;
-mod space_sidebar;
-pub use sidebar_tokens::SidebarTokenStyle;
-pub use space_sidebar::{
-    MAXIMUM_SPACE_SIDEBAR_PROFILE_BYTES, SpaceSidebarSettings, SpaceSidebarToken,
-    SpaceSidebarTokenKind,
+// The settings model lives in `orchbee-user-settings`; these imports keep its module paths.
+pub use orchbee_user_settings::SettingsError;
+use orchbee_user_settings::{
+    diagnostics, keys, notifications, reference, registry, sidebar_tokens, space_sidebar,
+    terminal_colors, values,
 };
-mod keys;
-mod notifications;
+
+use diagnostics::{DiagnosticsCollector, unknown_field};
 pub use diagnostics::{
     MAXIMUM_SETTINGS_DIAGNOSTICS, SettingsDiagnostic, SettingsDiagnosticDisposition,
     SettingsDiagnostics,
@@ -19,15 +16,16 @@ pub use notifications::{
     MAXIMUM_AGENT_SOUND_OVERRIDES, MAXIMUM_NOTIFICATION_DELAY_SECONDS,
     MAXIMUM_NOTIFICATION_PROFILE_BYTES, NotificationSettings,
 };
+pub use sidebar_tokens::SidebarTokenStyle;
+pub use space_sidebar::{
+    MAXIMUM_SPACE_SIDEBAR_PROFILE_BYTES, SpaceSidebarSettings, SpaceSidebarToken,
+    SpaceSidebarTokenKind,
+};
 mod desktop;
 mod editor;
 mod launch_profiles;
-mod reference;
-mod registry;
 mod snapshot;
-mod terminal_colors;
 mod terminal_defaults;
-mod values;
 mod window_title;
 mod wire;
 #[cfg(windows)]
@@ -35,9 +33,8 @@ use crate::user_path::normalize_user_path;
 use crate::{DataRoot, SessionName, user_path::USER_PATH_LIMIT};
 pub use desktop::{DesktopTerminalSettings, MacosOptionAsAlt};
 pub use editor::{
-    MAXIMUM_SETTING_CHANGES, MAXIMUM_STRUCTURED_ENTRIES, MAXIMUM_STRUCTURED_VALUE_BYTES,
-    SettingChange, SettingChanges, SettingsEditError, copy_session_settings, edit_settings,
-    edit_settings_at, restore_setting_default, set_setting,
+    MAXIMUM_SETTING_CHANGES, SettingChange, SettingChanges, SettingsEditError,
+    copy_session_settings, edit_settings, edit_settings_at, restore_setting_default, set_setting,
 };
 pub use keys::{
     CommandSize, CustomCommand, CustomCommandAction, CustomCommandEntry, KeyChord, KeyOverride,
@@ -50,9 +47,9 @@ pub use reference::{
 pub(crate) use registry::recognized_path;
 use registry::user_config_has_child;
 pub use registry::{
-    SETTING_KEYS, SETTING_PLATFORMS, Scalar, SettingCategory, SettingClients, SettingDefault,
-    SettingEffect, SettingGroup, SettingKey, SettingOwner, SettingScope, SettingValue,
-    find_setting,
+    MAXIMUM_STRUCTURED_ENTRIES, MAXIMUM_STRUCTURED_VALUE_BYTES, SETTING_KEYS, SETTING_PLATFORMS,
+    Scalar, SettingCategory, SettingClients, SettingDefault, SettingEffect, SettingGroup,
+    SettingKey, SettingOwner, SettingScope, SettingValue, find_setting,
 };
 pub use snapshot::{configuration_diagnostics, settings_snapshot};
 use std::{
@@ -332,24 +329,6 @@ pub fn read_startup_settings_at(
         read => read.map_err(|unread| unread.error),
     }
 }
-
-#[derive(Debug, Eq, PartialEq)]
-pub struct SettingsError {
-    pub field: &'static str,
-    pub reason: &'static str,
-}
-impl SettingsError {
-    pub const fn new(field: &'static str, reason: &'static str) -> Self {
-        Self { field, reason }
-    }
-}
-
-impl std::fmt::Display for SettingsError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "invalid configuration: {} ({})", self.field, self.reason)
-    }
-}
-impl std::error::Error for SettingsError {}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DirectoryPolicy {

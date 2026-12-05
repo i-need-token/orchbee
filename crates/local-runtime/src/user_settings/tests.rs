@@ -543,14 +543,17 @@ fn explicit_key_conflicts_use_registry_order_instead_of_toml_order() {
 fn every_registered_action_can_be_explicitly_disabled() {
     let text = format!(
         "[keys]\n{}",
-        keys::ACTIONS
+        KeySettings::registered_actions()
             .iter()
             .map(|action| format!("{action}=[]"))
             .collect::<Vec<_>>()
             .join("\n")
     );
     let admitted = parse(&text, Path::new(r"C:\config.toml"), &|_| None);
-    assert_eq!(admitted.keys.overrides.len(), keys::ACTIONS.len());
+    assert_eq!(
+        admitted.keys.overrides.len(),
+        KeySettings::registered_actions().len()
+    );
     assert!(
         admitted
             .keys

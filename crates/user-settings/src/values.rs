@@ -5,9 +5,9 @@ use super::{
     registry::{SETTING_KEYS, current_platform, find_setting},
 };
 use orchbee_workbench_protocol::{
-    AgentStartSelector, SettingChange, SettingEntry, SettingEntryValue, SettingPath, SettingValue,
-    SettingsSnapshot, UserAgentLaunch, UserLaunchCommand, UserLaunchProfile, UserLaunchProfiles,
-    UserSettingsValues,
+    AgentStartSelector, SettingChange, SettingEntry, SettingEntryValue, SettingPath, SettingScalar,
+    SettingValue, SettingsSnapshot, UserAgentLaunch, UserLaunchCommand, UserLaunchProfile,
+    UserLaunchProfiles, UserSettingsValues,
 };
 use serde_json::Value;
 
@@ -135,11 +135,7 @@ pub fn snapshot_values(snapshot: &SettingsSnapshot) -> UserSettingsValues {
     settings_values(
         |path| {
             let key = SettingPath::parse(path).ok()?;
-            snapshot
-                .values
-                .get(&key)?
-                .as_ref()
-                .map(super::snapshot::scalar)
+            snapshot.values.get(&key)?.as_ref().map(scalar)
         },
         snapshot.launch_profiles.clone(),
     )
@@ -346,5 +342,14 @@ fn wire_value(field: UserSettingsField, scalar: Scalar) -> Value {
             }
             .to_owned(),
         ),
+    }
+}
+
+/// The scalar a wire value carries, for typed views built from a snapshot.
+fn scalar(value: &SettingScalar) -> Scalar {
+    match value {
+        SettingScalar::Boolean(value) => Scalar::Boolean(*value),
+        SettingScalar::Integer(value) => Scalar::Integer(*value),
+        SettingScalar::Text(value) => Scalar::Text(value.clone()),
     }
 }

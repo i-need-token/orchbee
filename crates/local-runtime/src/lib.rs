@@ -8,8 +8,9 @@ mod admission_refusal;
 pub use admission_refusal::{AdmissionRefusal, RefusalReason};
 mod notification_claims;
 pub use notification_claims::{NotificationEvent, claim_notification};
-mod notification_policy;
-pub use notification_policy::{AgentSoundSetting, NotificationDelivery, NotificationSettings};
+pub use orchbee_user_settings::notification_policy::{
+    AgentSoundSetting, NotificationDelivery, NotificationSettings,
+};
 mod plugins;
 pub use plugins::{
     PluginActionDefinition, PluginGithubSource, PluginManagedSource, PluginManifest,
@@ -63,7 +64,7 @@ pub use automatic_updates::{
     AUTOMATIC_UPDATE_HELPER, CLIENT_FAILURE_HELPER, RELAUNCH_PROTOCOL_VARIABLE,
     WINDOW_INSTALLER_HELPER, automatic_updates_live, window_updates_live,
 };
-mod user_path;
+use orchbee_user_settings::user_path;
 pub use user_path::{
     USER_PATH_LIMIT, UserPathError, UserPathGrammar, UserPathOperand, normalize_posix_user_path,
     normalize_user_path,
