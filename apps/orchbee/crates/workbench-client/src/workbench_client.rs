@@ -206,7 +206,7 @@ impl WorkbenchClient {
     /// Bind or release the shell's waiter without transferring mailbox ownership.
     pub fn set_ui_wakeup(&mut self, wakeup: Option<UiWakeup>) {
         if let Some(native) = self.backend.native_mut() {
-            native.set_ui_wakeup(wakeup);
+            native.set_ui_wakeup(wakeup.map(|wakeup| Box::new(wakeup) as Box<dyn mailbox::UiWake>));
         }
     }
 
@@ -1633,6 +1633,12 @@ fn random_identity_seed() -> io::Result<u128> {
     let mut seed = [0_u8; 16];
     getrandom::fill(&mut seed).map_err(|error| io::Error::other(error.to_string()))?;
     Ok(u128::from_be_bytes(seed))
+}
+
+impl mailbox::UiWake for UiWakeup {
+    fn wake(&self) {
+        self.signal();
+    }
 }
 
 /// What the UI reads about this computer and process, sampled once: none of it changes while the

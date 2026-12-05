@@ -61,7 +61,7 @@ fn worker_completion_interrupts_the_ui_wait() {
         Some(CausalSettlement::NoFeedback)
     ));
     let wakeup = super::super::UiWakeup::current();
-    ui.set_ui_wakeup(Some(wakeup.clone()));
+    ui.set_ui_wakeup(Some(Box::new(wakeup.clone())));
     assert!(wakeup.take());
     std::thread::park_timeout(Duration::ZERO); // Consume registration's park token.
     let start = Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -90,7 +90,7 @@ fn one_second_of_empty_replies_is_bounded_even_with_repeated_same_instant_ticks(
     let (mut ui, mailbox, clock, elapsed) = super::tests::ready::ready_ui();
     super::tests::viewport::install_projection(&mut ui, Some((0, false, 24)), 0);
     let wakeup = super::super::UiWakeup::current();
-    ui.set_ui_wakeup(Some(wakeup.clone()));
+    ui.set_ui_wakeup(Some(Box::new(wakeup.clone())));
     let mut polls = 0;
     for milliseconds in 0..=1000 {
         elapsed.store(milliseconds, Ordering::SeqCst);
@@ -138,7 +138,7 @@ fn worker_publication_and_lease_completion_wake_ui_while_empty_polls_are_paced()
     let (mut ui, mailbox, clock, elapsed) = super::tests::viewport::controlling_ui();
     super::tests::viewport::install_projection(&mut ui, Some((0, false, 24)), 0);
     let wakeup = super::super::UiWakeup::current();
-    ui.set_ui_wakeup(Some(wakeup.clone()));
+    ui.set_ui_wakeup(Some(Box::new(wakeup.clone())));
     assert!(
         wakeup.take(),
         "registration observes already published work"
@@ -238,7 +238,7 @@ fn worker_publication_and_lease_completion_wake_ui_while_empty_polls_are_paced()
 fn mailbox_retirement_interrupts_the_bound_ui_waiter() {
     let (ui, mailbox, _clock, _elapsed) = super::tests::ready::ready_ui();
     let wakeup = super::super::UiWakeup::current();
-    ui.set_ui_wakeup(Some(wakeup.clone()));
+    ui.set_ui_wakeup(Some(Box::new(wakeup.clone())));
     assert!(wakeup.take());
     mailbox.close(CarrierFailure::OutcomeUnknown);
     assert!(wakeup.take());

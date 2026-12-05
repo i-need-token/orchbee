@@ -1879,7 +1879,7 @@ mod terminal_tail;
 mod viewer_recovery;
 
 impl WorkbenchClientUi {
-    pub(super) fn set_ui_wakeup(&self, wakeup: Option<super::UiWakeup>) {
+    pub(super) fn set_ui_wakeup(&self, wakeup: Option<Box<dyn super::mailbox::UiWake>>) {
         if let Some(mailbox) = &self.mailbox {
             mailbox.set_ui_wakeup(wakeup);
         }

@@ -1377,10 +1377,16 @@ struct ViewerHints {
     ready: Vec<u128>,
 }
 
+/// Wakes the UI loop that owns a mailbox, from whichever thread published its work. The host
+/// signals its own loop; repeated wakes may coalesce.
+pub(super) trait UiWake: Send + Sync {
+    fn wake(&self);
+}
+
 pub(super) struct CommandMailbox {
     state: Mutex<MailboxState>,
     changed: Condvar,
-    ui_wakeup: Mutex<Option<super::UiWakeup>>,
+    ui_wakeup: Mutex<Option<Box<dyn UiWake>>>,
     viewer_hints: Mutex<ViewerHints>,
     #[cfg(test)]
     waiting_threads: AtomicUsize,
@@ -1435,7 +1441,7 @@ impl Drop for WorkerResumeCheckpoint<'_> {
 }
 
 impl CommandMailbox {
-    pub(super) fn set_ui_wakeup(&self, wakeup: Option<super::UiWakeup>) {
+    pub(super) fn set_ui_wakeup(&self, wakeup: Option<Box<dyn UiWake>>) {
         *self
             .ui_wakeup
             .lock()
@@ -1484,7 +1490,7 @@ impl CommandMailbox {
             .lock()
             .unwrap_or_else(|error| error.into_inner())
         {
-            wakeup.signal();
+            wakeup.wake();
         }
     }
 
