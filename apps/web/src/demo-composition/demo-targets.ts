@@ -121,8 +121,6 @@ export function demoTargetElement(scope: DemoTargetScope, target: DemoTarget): H
 			return first(scope, '[data-slot="file-overlay-close"]');
 		case 'window':
 			return scope.window;
-		case 'window-mode':
-			return first(scope, attribute('data-demo-window-mode', target.mode));
 	}
 }
 

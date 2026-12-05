@@ -8,28 +8,22 @@
 	font: var(--ob-sys-typography-label-md);
 }
 
-.start,
-.end {
+.start {
 	display: flex;
 	min-width: 0;
 	align-items: center;
 	gap: var(--ob-ref-space-2);
 }
 
-.end {
-	flex: none;
-}
-
 .play,
 .dark {
 	display: inline-flex;
-	min-width: var(--ob-ref-size-control-md);
+	width: var(--ob-ref-size-control-md);
 	height: var(--ob-ref-size-control-md);
 	box-sizing: border-box;
 	flex: none;
 	align-items: center;
 	justify-content: center;
-	gap: var(--ob-ref-space-2);
 	padding: 0;
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
 	border-radius: var(--ob-ref-radius-full);
@@ -45,15 +39,10 @@
 	background: var(--ob-sys-color-surface-hovered);
 }
 
-.play[data-resume],
 .dark[aria-pressed='true'] {
 	border-color: var(--ob-sys-color-surface-inverse);
 	background: var(--ob-sys-color-surface-inverse);
 	color: var(--ob-sys-color-text-inverse);
-}
-
-.play[data-resume] {
-	padding-inline: var(--ob-ref-space-3) var(--ob-ref-space-4);
 }
 
 .glyph {
@@ -103,39 +92,9 @@
 	font: var(--ob-sys-typography-code-sm);
 }
 
-.windows {
-	display: flex;
-	padding: var(--ob-ref-space-1);
-	border-radius: var(--ob-ref-radius-full);
-	background: var(--ob-sys-color-surface-subtle);
-}
-
-.window {
-	height: var(--ob-ref-size-control-xs);
-	padding-inline: var(--ob-ref-space-3);
-	border: none;
-	border-radius: var(--ob-ref-radius-full);
-	background: transparent;
-	color: var(--ob-sys-color-text-secondary);
-	cursor: pointer;
-	font: var(--ob-sys-typography-label-md);
-	white-space: nowrap;
-}
-
-.window:hover {
-	color: var(--ob-sys-color-text-primary);
-}
-
-.window[aria-checked='true'] {
-	background: var(--ob-sys-color-surface-canvas);
-	box-shadow: var(--ob-sys-shadow-raised);
-	color: var(--ob-sys-color-text-primary);
-}
-
 .play:focus-visible,
 .dark:focus-visible,
-.chapter:focus-visible,
-.window:focus-visible {
+.chapter:focus-visible {
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 	outline-offset: var(--ob-ref-border-width-strong);
 }

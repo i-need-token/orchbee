@@ -20,8 +20,9 @@ export interface DemoStageProps {
 
 /**
  * The demo's page: a window that shows the real Workbench, or a terminal over the same Session,
- * the tour's pointer and notes over it, and the tour's rail below. The page keeps its light look;
- * the window takes the theme the Workbench's settings choose.
+ * the tour's pointer and notes over it, and the tour's rail below. The window only plays: it is
+ * inert, so no pointer, key or focus reaches it. The page keeps its light look; the window takes
+ * the theme the Workbench's settings choose.
  */
 export function DemoStage({ applicationLocaleSource, onReload, tour }: DemoStageProps): ReactNode {
 	const stage = useSyncExternalStore(tour.subscribe, tour.stage);
@@ -53,6 +54,7 @@ export function DemoStage({ applicationLocaleSource, onReload, tour }: DemoStage
 						data-fading={stage.fading || undefined}
 						data-theme={stage.theme ?? 'light'}
 						data-window={stage.window}
+						inert
 						ref={tour.attachWindow}
 					>
 						{episode === null ? null : (

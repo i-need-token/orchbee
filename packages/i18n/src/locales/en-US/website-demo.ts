@@ -60,104 +60,68 @@ export const enUSWebsiteDemoMessages = {
 	'website.demo.tui.settings': 'Settings',
 	'website.demo.agent.reply':
 		'This is a demo, so no model runs here. In Orchbee, this Panel is a real {product} session on your own machine, and it would start on that now.',
-	'website.demo.story.validate.task': 'Validate order quantity',
-	'website.demo.story.validate.prompt': 'Validate order quantity before the insert',
-	'website.demo.story.validate.plan':
-		'The route inserts whatever quantity it receives. I will check it first and answer 400 when it is not a positive whole number.',
-	'website.demo.story.validate.done':
-		'Done. An order now needs a positive whole-number quantity; anything else gets a 400 with a clear message. I added two tests for it, and they pass.',
-	'website.demo.story.docs.task': 'Write API docs for the orders routes',
-	'website.demo.story.docs.prompt': 'Write API docs for the orders routes',
-	'website.demo.story.docs.plan':
-		'There are three routes: list, create and fetch one order. I will document each one with an example request and response.',
-	'website.demo.story.docs.done':
-		'I wrote docs/api/orders.md with all three routes, their status codes and examples.',
-	'website.demo.story.cart.task': 'Update cart layout',
-	'website.demo.story.cart.prompt': 'Update the cart to a two-column grid on wide screens',
-	'website.demo.story.cart.plan':
-		'The cart is one column at every width. I will switch it to a grid with two columns from 960 pixels up and keep one column on phones.',
-	'website.demo.story.cart.done':
-		'The cart now shows two columns on wide screens and one on narrow ones. The summary stays visible while the items scroll.',
-	'website.demo.story.guide.task': 'Proofread the install guide',
-	'website.demo.story.guide.prompt': 'Proofread guide/install.md and fix anything unclear',
-	'website.demo.story.guide.plan':
-		'Two steps assume you already have Node. I will add the version it needs and say where to get it.',
-	'website.demo.story.guide.done':
-		'Fixed three typos, added the Node version to the requirements, and split the long first step in two.',
 	'website.demo.cli.worktreeOpened':
 		'Workspace associated\nOperation: {operation}\nWorkspace: {workspace}\nPath: {path}\nBranch: {branch}\nTerminal: started',
 	'website.demo.cli.sharedLayout': 'Shared layout (session scope)',
 	'website.demo.story.coordinator.prompt':
-		'Add tests for the 48 modules that have none, and open one PR once they all pass.',
-	'website.demo.story.coordinator.task': 'Add tests for 48 modules',
+		'Port the runtime from Zig to Rust: split it by module, one sub-Agent per module, done only when the existing tests pass',
+	'website.demo.story.coordinator.task': 'Port the runtime to Rust',
 	'website.demo.story.coordinator.plan':
-		"48 modules have no tests, and line coverage is 41%. I'll split them three ways in a separate worktree and give each part to a lead Agent.",
+		"{modules} modules, {lines, number} lines of Zig. I'll split them three ways and give each part to a lead Agent, which starts one sub-Agent per module.",
 	'website.demo.story.coordinator.waiting':
-		"Three leads are writing tests in the worktree. I'll wait until all of them are done.",
+		"Three leads are porting in the worktree. I'll wait until all of them are done.",
 	'website.demo.story.coordinator.suite':
-		"Every part passes. I'll run the whole suite in the worktree once more.",
+		"Every part is done. I'll build the whole runtime in Rust and run the full test suite.",
 	'website.demo.story.coordinator.commit':
-		"All 48 modules have tests now, and line coverage went from 41% to 87%. I'll commit the tests and open one PR.",
+		"All {tests, number} existing tests pass on the Rust build. I'll commit the port and open one PR.",
 	'website.demo.story.coordinator.done':
-		'Opened PR #214. It adds tests for the 48 modules; the whole suite passes, and line coverage is 87%.',
+		'Opened PR #{pr}: the runtime in Rust, and all {tests, number} existing tests pass.',
 	'website.demo.story.lead.prompt':
-		'Write tests for the {count} modules in {file}: start one sub-Agent per module in a child terminal, and tell me when every test passes.',
-	'website.demo.story.lead.task': 'Tests, part {part}',
+		'Port the {count} modules in {file} to Rust: start one sub-Agent per module in a child terminal, and tell me when every module passes its existing tests.',
+	'website.demo.story.lead.task': 'Port, part {part}',
 	'website.demo.story.lead.plan':
 		"{count} modules. I'll start one sub-Agent for each, in a child terminal.",
-	'website.demo.story.lead.waiting': "The sub-Agents are working. I'll wait for each of them.",
+	'website.demo.story.lead.waiting': "The sub-Agents are porting. I'll wait for each of them.",
 	'website.demo.story.lead.done':
-		'Part {part} is done: {count} new test files, and all {tests} tests pass.',
-	'website.demo.story.sub.prompt': 'Write tests for {module}',
-	'website.demo.story.sub.task': 'Tests for {module}',
-	'website.demo.story.sub.helper':
-		"These tests need rows in the database. I'll add a helper to test/helpers/db.ts, which every test shares.",
-	'website.demo.story.sub.done': 'Added {tests} tests for {module}. They pass.',
-	'website.demo.note.sideBySide':
-		'Claude Code and Gemini CLI work side by side, each in its own Panel.',
-	'website.demo.note.sidebar': 'The Sidebar keeps every Workspace and what its Agents are doing.',
-	'website.demo.note.needsYou':
-		'opencode needs you in shop-web. Its row in the Sidebar shows it waiting.',
-	'website.demo.note.title': "This page's tab title says so too, even while you read another tab.",
-	'website.demo.note.approve': 'Open it and approve the change right there.',
-	'website.demo.note.ask':
-		'Now a bigger job: ask Claude Code to add tests for the 48 modules that have none.',
-	'website.demo.note.worktree':
-		'Claude makes a Git worktree, which opens as a new Workspace grouped with shop-api.',
+		'Part {part} is done: {count} modules in Rust, and all {tests, number} of their existing tests pass.',
+	'website.demo.story.sub.prompt': 'Port src/{module} to Rust; done when its existing tests pass',
+	'website.demo.story.sub.task': 'Port {module}',
+	'website.demo.story.sub.shared':
+		"FFI calls need aligned memory, which the allocator every module shares can't give yet. I'll ask before I change crates/bridge/src/alloc.rs.",
+	'website.demo.story.sub.done':
+		'Ported src/{module}: all {tests, number} of its existing tests pass.',
+	'website.demo.note.onePrompt':
+		'One prompt to Claude Code: port a JavaScript runtime of about 68,000 lines from Zig to Rust.',
 	'website.demo.note.leads':
-		'It starts Codex and Gemini CLI beside a second Claude Code: three leads, one part each.',
+		'Claude makes a worktree and starts Codex and Gemini CLI beside a Claude Code lead: three columns, one part each.',
 	'website.demo.note.children':
-		'Each lead opens 16 child terminals, one sub-Agent for each module.',
+		'Each lead opens 16 child terminals: 48 sub-Agents, one per module.',
 	'website.demo.note.subAgents':
-		'The Sidebar follows all 48 sub-Agents under their leads, from working to done.',
-	'website.demo.note.helper': 'A sub-Agent asks before it changes a helper every test shares.',
-	'website.demo.note.leadsReport': 'Each lead reports once its part passes.',
-	'website.demo.note.coverage': 'Claude runs the whole suite: line coverage goes from 41% to 87%.',
-	'website.demo.note.review': 'Before the commit, review what changed.',
-	'website.demo.note.sourceControl': 'Source Control lists every new test file.',
-	'website.demo.note.diff': 'Open any file to read its diff, like the helper every test shares.',
+		'The Sidebar follows all 48 under their leads, from working to done.',
+	'website.demo.note.work':
+		"Each one reads the Zig, writes the Rust, and runs cargo build and the module's existing tests until they pass. Hours of work, sped up.",
+	'website.demo.note.needsYou':
+		'A sub-Agent needs you: it wants to change the allocator every module shares.',
+	'website.demo.note.approve': 'Open it and approve the change right there.',
+	'website.demo.note.review': 'Before the port lands, review what changed.',
+	'website.demo.note.sourceControl': 'Source Control lists every ported module.',
+	'website.demo.note.diff': 'Open any file to read its diff, like Buffer, now in Rust.',
 	'website.demo.note.approveCommit':
-		'Then approve the commit: Claude pushes the branch and opens one PR.',
-	'website.demo.note.pr': 'One PR with all 48 test files.',
+		'The full suite passes. Approve the commit: Claude pushes the branch and opens one PR.',
+	'website.demo.note.pr': 'One PR for the whole port.',
 	'website.demo.note.tui':
 		'The same Session in the terminal interface: run orchbee in any terminal.',
 	'website.demo.note.cli':
 		'Every Agent answers to the orchbee command too, for scripts and for other Agents.',
-	'website.demo.chapter.sideBySide': 'Side by side',
+	'website.demo.chapter.onePrompt': 'One prompt, 48 sub-Agents',
 	'website.demo.chapter.needsYou': 'Needs you',
-	'website.demo.chapter.fanOut': 'Test fan-out',
-	'website.demo.chapter.review': 'Review',
+	'website.demo.chapter.review': 'Review & PR',
 	'website.demo.chapter.interfaces': 'TUI & CLI',
 	'website.demo.rail.label': 'Demo tour',
 	'website.demo.rail.play': 'Play',
 	'website.demo.rail.pause': 'Pause',
 	'website.demo.rail.chapters': 'Chapters',
-	'website.demo.rail.window': 'Window',
-	'website.demo.rail.desktop': 'Desktop',
-	'website.demo.rail.terminal': 'Terminal UI',
-	'website.demo.rail.cli': 'CLI',
 	'website.demo.rail.dark': 'Dark window',
-	'website.demo.resume': 'Resume the tour',
 	'website.demo.title.waiting': '● {product} needs you · Orchbee',
 } as const;
 

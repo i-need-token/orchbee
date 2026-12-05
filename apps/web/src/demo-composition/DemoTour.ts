@@ -37,9 +37,6 @@ export interface DemoRailState {
 	readonly chapters: readonly MessageDescriptor[];
 	readonly dark: boolean;
 	readonly playing: boolean;
-	/** The person took over: the tour waits for Resume, or for a while of quiet. */
-	readonly takenOver: boolean;
-	readonly window: DemoWindowMode;
 }
 
 export interface DemoNoteState {
@@ -61,8 +58,6 @@ export interface DemoTourOptions {
 	readonly view: Window;
 }
 
-/** How long a person who took over stays undisturbed before the tour takes up its chapter again. */
-const QUIET_MILLISECONDS = 30_000;
 /** The window's fade between the last chapter and the first. */
 const FADE_MILLISECONDS = 450;
 /** How often the page's title looks for an Agent that waits for the person. */
@@ -87,9 +82,9 @@ function disposeEpisode(episode: DemoEpisodeParts): void {
 /**
  * The website demo's tour over the real Workbench. Each run of the story is an episode: a fresh
  * Session that plays the chapters before the one asked for ahead with no time to see them, then
- * plays on with the tour's pointer and notes. The first real click or key in the window hands the
- * window to the person; Resume, or a while of quiet, takes the chapter up again from its start.
- * After the last chapter the story starts over.
+ * plays on with the tour's pointer and notes. The visitor only watches: the window takes no pointer
+ * or keys, and the rail under it pauses, plays and opens a chapter. After the last chapter the
+ * story starts over.
  */
 export class DemoTour {
 	readonly #listeners = new Set<() => void>();
@@ -103,7 +98,6 @@ export class DemoTour {
 	#disposed = false;
 	#episode: DemoEpisode | null = null;
 	#fading = false;
-	#lastActivity = 0;
 	#mode: 'live' | 'settled' = 'live';
 	#note: DemoNoteState | null = null;
 	#noteIds = 0;
@@ -115,7 +109,6 @@ export class DemoTour {
 	#railState: DemoRailState;
 	#stage: HTMLElement | null = null;
 	#stageState: DemoStageState;
-	#takenOver = false;
 	#title = PRODUCT_TITLE;
 	#titleTimer: number | null = null;
 	/** Whether the tour should be playing, as the person or the framing page last asked. */
@@ -152,7 +145,6 @@ export class DemoTour {
 			attributes: true,
 		});
 		this.#titleTimer = view.setInterval(() => this.#syncTitle(), TITLE_POLL_MILLISECONDS);
-		view.addEventListener('keydown', this.#onKey, { capture: true });
 		if (embedded) view.addEventListener('message', this.#onMessage);
 		void this.#open(this.#chapter, reducedMotion ? 'settled' : 'live');
 	}
@@ -164,7 +156,6 @@ export class DemoTour {
 		this.#abort?.abort();
 		this.#observer?.disconnect();
 		if (this.#titleTimer !== null) view.clearInterval(this.#titleTimer);
-		view.removeEventListener('keydown', this.#onKey, { capture: true });
 		view.removeEventListener('message', this.#onMessage);
 		this.attachStage(null);
 		for (const episode of this.#retired.splice(0)) disposeEpisode(episode);
@@ -183,13 +174,7 @@ export class DemoTour {
 	};
 
 	public readonly attachStage = (element: HTMLElement | null): void => {
-		this.#stage?.removeEventListener('pointerdown', this.#onPointer, { capture: true });
-		this.#stage?.removeEventListener('pointermove', this.#onMove);
-		this.#stage?.removeEventListener('wheel', this.#onMove);
 		this.#stage = element;
-		element?.addEventListener('pointerdown', this.#onPointer, { capture: true });
-		element?.addEventListener('pointermove', this.#onMove, { passive: true });
-		element?.addEventListener('wheel', this.#onMove, { passive: true });
 	};
 
 	public readonly attachWindow = (element: HTMLElement | null): void => {
@@ -221,10 +206,6 @@ export class DemoTour {
 	};
 
 	public readonly togglePlay = (): void => {
-		if (this.#takenOver) {
-			this.resume();
-			return;
-		}
 		const episode = this.#episode;
 		if (episode === null) return;
 		if (this.#mode === 'settled') {
@@ -239,20 +220,9 @@ export class DemoTour {
 		this.#emit();
 	};
 
-	public readonly resume = (): void => {
-		this.#wanted = !this.#options.reducedMotion;
-		this.#reopen();
-	};
-
 	public readonly chooseChapter = (chapter: number): void => {
 		this.#wanted = !this.#options.reducedMotion;
 		void this.#open(chapter, this.#options.reducedMotion ? 'settled' : 'live');
-	};
-
-	/** Shows the Desktop Workbench, the terminal interface or a shell; a person's choice takes over. */
-	public readonly chooseWindow = (mode: DemoWindowMode, byPerson: boolean): void => {
-		if (byPerson) this.#activity();
-		this.#setWindow(mode);
 	};
 
 	public readonly toggleDark = (): void => {
@@ -263,7 +233,6 @@ export class DemoTour {
 		this.#openings += 1;
 		const id = this.#openings;
 		this.#stopTour();
-		this.#takenOver = false;
 		let parts: DemoEpisodeParts;
 		try {
 			parts = await this.#options.openEpisode(chapter, mode === 'settled');
@@ -303,10 +272,6 @@ export class DemoTour {
 		this.#emit();
 	}
 
-	#reopen(): void {
-		void this.#open(this.#chapter, this.#options.reducedMotion ? 'settled' : 'live');
-	}
-
 	async #play(episode: DemoEpisode, from: number, signal: AbortSignal): Promise<void> {
 		const { chapters } = episode.runtime.story;
 		const cues = createLiveDemoCues(episode.runtime, this.#handOf(episode), signal);
@@ -331,6 +296,7 @@ export class DemoTour {
 
 	#handOf(episode: DemoEpisode): DemoTourHand {
 		return {
+			fade: (fading) => this.#setFading(fading),
 			hideNote: () => this.#setNote(null),
 			movePointer: (point) => this.#movePointer(point),
 			pointer: () => this.#pointerAt,
@@ -371,45 +337,6 @@ export class DemoTour {
 		this.#hidePointer();
 	}
 
-	/** A person's click or key in the window: the first one takes the window over. */
-	#activity(): void {
-		const episode = this.#episode;
-		if (episode === null) return;
-		const { clock, session } = episode.runtime;
-		this.#lastActivity = clock.now();
-		if (this.#takenOver) return;
-		this.#takenOver = true;
-		this.#stopTour();
-		clock.play();
-		const check = (): void => {
-			if (!this.#takenOver || this.#episode !== episode) return;
-			const remaining = QUIET_MILLISECONDS - (clock.now() - this.#lastActivity);
-			if (remaining <= 0) this.#reopen();
-			// At least a millisecond on: a remainder too small for the clock to tell apart from now
-			// would run this check again at the same moment, without end.
-			else session.timeline.after(Math.max(1, remaining), check);
-		};
-		session.timeline.after(QUIET_MILLISECONDS, check);
-		this.#emit();
-	}
-
-	readonly #onPointer = (event: PointerEvent): void => {
-		if (event.isTrusted) this.#activity();
-	};
-
-	readonly #onMove = (event: Event): void => {
-		if (!event.isTrusted || !this.#takenOver) return;
-		this.#lastActivity = this.#episode?.runtime.clock.now() ?? this.#lastActivity;
-	};
-
-	readonly #onKey = (event: KeyboardEvent): void => {
-		if (!event.isTrusted) return;
-		// The rail's own controls answer keys without taking the window over.
-		if (event.target instanceof Element && event.target.closest('[data-demo-rail]') !== null)
-			return;
-		this.#activity();
-	};
-
 	readonly #onMessage = (event: MessageEvent): void => {
 		const { reducedMotion, view } = this.#options;
 		if (event.source !== view.parent) return;
@@ -419,10 +346,10 @@ export class DemoTour {
 		if (parsed.data.command === 'play') {
 			if (reducedMotion) return;
 			this.#wanted = true;
-			if (!this.#takenOver && this.#mode === 'live') clock?.play();
+			if (this.#mode === 'live') clock?.play();
 		} else {
 			this.#wanted = false;
-			if (!this.#takenOver) clock?.pause();
+			clock?.pause();
 		}
 		this.#emit();
 	};
@@ -430,6 +357,12 @@ export class DemoTour {
 	#setWindow(mode: DemoWindowMode): void {
 		if (this.#window === mode) return;
 		this.#window = mode;
+		this.#emit();
+	}
+
+	#setFading(fading: boolean): void {
+		if (this.#fading === fading) return;
+		this.#fading = fading;
 		this.#emit();
 	}
 
@@ -470,9 +403,7 @@ export class DemoTour {
 	}
 
 	#playing(): boolean {
-		return (
-			!this.#takenOver && this.#mode === 'live' && this.#episode?.runtime.clock.playing === true
-		);
+		return this.#mode === 'live' && this.#episode?.runtime.clock.playing === true;
 	}
 
 	#syncTitle(): void {
@@ -514,17 +445,13 @@ export class DemoTour {
 			chapters,
 			dark: this.#dark(),
 			playing: this.#playing(),
-			takenOver: this.#takenOver,
-			window: this.#window,
 		};
 		return current !== null &&
 			current.chapter === next.chapter &&
 			current.chapters.length === next.chapters.length &&
 			current.chapters.every((name, index) => name === next.chapters[index]) &&
 			current.dark === next.dark &&
-			current.playing === next.playing &&
-			current.takenOver === next.takenOver &&
-			current.window === next.window
+			current.playing === next.playing
 			? current
 			: next;
 	}
@@ -541,12 +468,9 @@ export class DemoTour {
 	#post(): void {
 		const { embedded, view } = this.#options;
 		if (!embedded) return;
-		let state = 'paused';
-		if (this.#takenOver) state = 'taken-over';
-		else if (this.#playing()) state = 'playing';
 		const message = {
 			chapter: this.#chapter + 1,
-			state,
+			state: this.#playing() ? 'playing' : 'paused',
 			title: this.#title,
 			type: MESSAGE_TYPE,
 		};

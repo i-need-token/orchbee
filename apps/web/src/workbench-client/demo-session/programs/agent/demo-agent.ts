@@ -25,6 +25,7 @@ type DemoAgentEntry =
 	| {
 			readonly argument: string;
 			readonly detail: readonly DemoDiffLine[];
+			readonly hidden: number;
 			readonly kind: 'tool';
 			readonly name: string;
 			readonly result: DemoText | null;
@@ -62,6 +63,8 @@ export interface DemoAgentOptions {
 	readonly reply: (prompt: string) => DemoAgentReply;
 	readonly ticker: DemoTicker;
 	readonly timeline: DemoTimeline;
+	/** How many seconds of the story one second of the timeline stands for, as the turn's clock counts. */
+	readonly timeScale: () => number;
 }
 
 /** What an Agent does with a prompt the person typed. */
@@ -203,7 +206,9 @@ export class DemoAgent implements DemoProgram {
 					{
 						elapsedSeconds: Math.max(
 							0,
-							Math.floor((this.#timeline.now() - activity.since) / 1_000),
+							Math.floor(
+								((this.#timeline.now() - activity.since) * this.#options.timeScale()) / 1_000,
+							),
 						),
 						frame: this.#frame,
 						verb: activity.verb,
@@ -473,6 +478,7 @@ export class DemoAgent implements DemoProgram {
 					{
 						argument: entry.argument,
 						detail: entry.detail,
+						hidden: entry.hidden,
 						name: entry.name,
 						result: entry.result === null ? null : text(entry.result),
 						running: entry.running,
@@ -564,13 +570,6 @@ export class DemoAgentTurn {
 		return await this.#agent.ask('command', command, []);
 	}
 
-	/** Keeps the Agent working, its spinner turning, until `release` settles. */
-	public async hold(release: Promise<void>): Promise<void> {
-		if (!this.live) return await never();
-		await release;
-		if (!this.live) await never();
-	}
-
 	/** Answers an open question as the person would, when nobody answered it in time. */
 	public answer(choice: number): void {
 		if (this.live) this.#agent.answer(choice);
@@ -606,6 +605,8 @@ export class DemoAgentTurn {
 		options: {
 			readonly detail?: readonly DemoDiffLine[] | undefined;
 			readonly duration: number;
+			/** Lines of the detail folded away after those it shows. */
+			readonly hidden?: number | undefined;
 			/** What the tool reports, or how to make its effect and then say what it reports. */
 			readonly result?: DemoText | (() => DemoText | Promise<DemoText>) | undefined;
 		},
@@ -614,6 +615,7 @@ export class DemoAgentTurn {
 		const running = this.#agent.addEntry({
 			argument,
 			detail: [],
+			hidden: 0,
 			kind: 'tool',
 			name,
 			result: null,
@@ -626,6 +628,7 @@ export class DemoAgentTurn {
 		this.#agent.replaceEntry(running, {
 			argument,
 			detail: options.detail ?? [],
+			hidden: options.hidden ?? 0,
 			kind: 'tool',
 			name,
 			result: reported ?? null,

@@ -3,6 +3,7 @@ export { ContainedClientFault } from './contained-client-fault';
 export {
 	createDemoWorkbenchRuntime,
 	DEMO_CUE_MILLISECONDS,
+	demoShowMilliseconds,
 	demoTypingMilliseconds,
 } from './demo-session';
 export type {

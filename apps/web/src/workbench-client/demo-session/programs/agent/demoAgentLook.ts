@@ -20,6 +20,8 @@ export interface DemoDiffLine {
 interface DemoToolView {
 	readonly argument: string;
 	readonly detail: readonly DemoDiffLine[];
+	/** Lines folded away after `detail`, as a CLI shows only the start of a long file it wrote. */
+	readonly hidden: number;
 	readonly name: string;
 	readonly result: string | null;
 	readonly running: boolean;
@@ -35,6 +37,7 @@ interface DemoQuestionView {
 }
 
 interface DemoActivityView {
+	/** How long the turn has run, in the story's time. */
 	readonly elapsedSeconds: number;
 	readonly frame: number;
 	readonly verb: string;
@@ -88,11 +91,11 @@ export interface DemoAgentLook {
 	/** Whether the title names the task; Gemini CLI's names only its state and folder. */
 	readonly titleNamesTask: boolean;
 	tool(view: DemoToolView, width: number): DemoLine[];
-	/** The names the CLI shows for reading, editing, searching and running a command. */
+	/** The names the CLI shows for reading, editing, writing and running a command. */
 	readonly tools: Readonly<Record<DemoToolKind, string>>;
 }
 
-type DemoToolKind = 'edit' | 'read' | 'run' | 'search' | 'write';
+type DemoToolKind = 'edit' | 'read' | 'run' | 'write';
 
 /** A question an Agent asks before it acts, with its choices; the first approves, the last declines. */
 interface DemoApproval {
@@ -130,6 +133,14 @@ function frameOf(frames: readonly string[], frame: number): string {
 	return frames[frame % frames.length] ?? frames[0] ?? ' ';
 }
 
+/** A turn's running time as the CLIs count it: seconds, then minutes, then hours. */
+function elapsed(seconds: number): string {
+	if (seconds < 60) return `${seconds}s`;
+	const minutes = Math.floor(seconds / 60);
+	if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
+	return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
 /** Wraps `body` after `lead`, with every later row indented under the body's first character. */
 function hanging(lead: DemoLine, body: DemoLine, width: number): DemoLine[] {
 	const indent = demoLineWidth(lead);
@@ -151,8 +162,13 @@ function box(content: readonly DemoLine[], width: number, border: DemoStyle): De
 	return rows;
 }
 
-function diffLines(detail: readonly DemoDiffLine[], width: number, indent: number): DemoLine[] {
-	return detail.map((line) => {
+function diffLines(
+	detail: readonly DemoDiffLine[],
+	width: number,
+	indent: number,
+	hidden = 0,
+): DemoLine[] {
+	const lines = detail.map((line) => {
 		const style = DIFF_STYLES[line.sign];
 		return truncateDemoLine(
 			[
@@ -163,6 +179,12 @@ function diffLines(detail: readonly DemoDiffLine[], width: number, indent: numbe
 			width,
 		);
 	});
+	if (hidden > 0) {
+		lines.push(
+			truncateDemoLine([span(' '.repeat(indent)), span(`… +${hidden} lines`, DIM)], width),
+		);
+	}
+	return lines;
 }
 
 /** Each line of a tool's result under `lead`, the later ones indented as far as the first's text. */
@@ -222,14 +244,14 @@ const claudeLook: DemoAgentLook = {
 	composerHint: 'Try "write a test for <filepath>"',
 	label: 'claude',
 	productName: 'Claude Code',
-	tools: { edit: 'Update', read: 'Read', run: 'Bash', search: 'Search', write: 'Write' },
+	tools: { edit: 'Update', read: 'Read', run: 'Bash', write: 'Write' },
 	verbs: ['Cogitating', 'Pondering', 'Brewing', 'Noodling', 'Churning', 'Synthesizing'],
 	activity: ({ elapsedSeconds, frame, verb }, width) => [
 		truncateDemoLine(
 			[
 				span(`${frameOf(CLAUDE_STARS, frame)} `, { foreground: CLAUDE_ORANGE }),
 				span(`${verb}… `, { foreground: CLAUDE_ORANGE }),
-				span(`(${elapsedSeconds}s · esc to interrupt)`, DIM),
+				span(`(${elapsed(elapsedSeconds)} · esc to interrupt)`, DIM),
 			],
 			width,
 		),
@@ -306,14 +328,14 @@ const claudeLook: DemoAgentLook = {
 	},
 	title: ({ state, task }) => `${state === 'working' ? '✶' : '✳'} ${task ?? 'Claude Code'}`,
 	titleNamesTask: true,
-	tool: ({ argument, detail, name, result, running }, width) => [
+	tool: ({ argument, detail, hidden, name, result, running }, width) => [
 		...hanging(
 			[span('● ', running ? DIM : { foreground: 'green' })],
 			[span(name, BOLD), span(`(${argument})`)],
 			width,
 		),
 		...resultLines([span('  ⎿  ', DIM)], result, width, DIM),
-		...diffLines(detail, width, 6),
+		...diffLines(detail, width, 6, hidden),
 	],
 };
 
@@ -322,14 +344,14 @@ const codexLook: DemoAgentLook = {
 	composerHint: 'Ask Codex to do anything',
 	label: 'codex',
 	productName: 'Codex',
-	tools: { edit: 'Edited', read: 'Read', run: 'Ran', search: 'Search', write: 'Added' },
+	tools: { edit: 'Edited', read: 'Read', run: 'Ran', write: 'Added' },
 	verbs: ['Working'],
 	activity: ({ elapsedSeconds, frame }, width) => [
 		truncateDemoLine(
 			[
 				span('• ', { foreground: frame % 2 === 0 ? CODEX_BLUE : 'brightBlack' }),
 				span('Working', BOLD),
-				span(` (${elapsedSeconds}s • esc to interrupt)`, DIM),
+				span(` (${elapsed(elapsedSeconds)} • esc to interrupt)`, DIM),
 			],
 			width,
 		),
@@ -415,14 +437,14 @@ const codexLook: DemoAgentLook = {
 	],
 	title: ({ state, task }) => `${state === 'working' ? '◐' : '·'} ${task ?? 'Codex'}`,
 	titleNamesTask: true,
-	tool: ({ argument, detail, name, result, running }, width) => [
+	tool: ({ argument, detail, hidden, name, result, running }, width) => [
 		...hanging(
 			[span('• ', running ? DIM : { foreground: 'green' })],
 			[span(name, BOLD), span(` ${argument}`)],
 			width,
 		),
 		...resultLines([span('  └ ', DIM)], result, width, DIM),
-		...diffLines(detail, width, 4),
+		...diffLines(detail, width, 4, hidden),
 	],
 };
 
@@ -431,14 +453,14 @@ const geminiLook: DemoAgentLook = {
 	composerHint: '  Type your message or @path/to/file',
 	label: 'gemini',
 	productName: 'Gemini CLI',
-	tools: { edit: 'Edit', read: 'ReadFile', run: 'Shell', search: 'SearchText', write: 'WriteFile' },
+	tools: { edit: 'Edit', read: 'ReadFile', run: 'Shell', write: 'WriteFile' },
 	verbs: ['Thinking', 'Reticulating splines', 'Consulting the docs'],
 	activity: ({ elapsedSeconds, frame, verb }, width) => [
 		truncateDemoLine(
 			[
 				span(`${frameOf(BRAILLE, frame)} `, { foreground: GEMINI_PURPLE }),
 				span(`${verb}… `, { foreground: GEMINI_PURPLE }),
-				span(`(esc to cancel, ${elapsedSeconds}s)`, DIM),
+				span(`(esc to cancel, ${elapsed(elapsedSeconds)})`, DIM),
 			],
 			width,
 		),
@@ -513,7 +535,7 @@ const geminiLook: DemoAgentLook = {
 		),
 	title: ({ folder, state }) => `${GEMINI_TITLE_STATES[state]} (${folder})`,
 	titleNamesTask: false,
-	tool: ({ argument, detail, name, result, running }, width) =>
+	tool: ({ argument, detail, hidden, name, result, running }, width) =>
 		box(
 			[
 				[
@@ -522,7 +544,7 @@ const geminiLook: DemoAgentLook = {
 					span(` ${argument}`, DIM),
 				],
 				...(result === null ? [] : result.split('\n').map((line): DemoLine => [span(line, DIM)])),
-				...diffLines(detail, Math.max(1, width - 4), 0),
+				...diffLines(detail, Math.max(1, width - 4), 0, hidden),
 			],
 			width,
 			BORDER,
@@ -534,7 +556,7 @@ const opencodeLook: DemoAgentLook = {
 	composerHint: 'Ask anything…',
 	label: 'opencode',
 	productName: 'opencode',
-	tools: { edit: 'Edit', read: 'Read', run: 'Bash', search: 'Grep', write: 'Write' },
+	tools: { edit: 'Edit', read: 'Read', run: 'Bash', write: 'Write' },
 	verbs: ['Working'],
 	activity: ({ frame }, width) => {
 		const position = frame % 4;
@@ -614,14 +636,14 @@ const opencodeLook: DemoAgentLook = {
 		),
 	title: ({ state, task }) => `${state === 'working' ? '◑' : '·'} ${task ?? 'opencode'}`,
 	titleNamesTask: true,
-	tool: ({ argument, detail, name, result, running }, width) => [
+	tool: ({ argument, detail, hidden, name, result, running }, width) => [
 		...hanging(
 			[span('→ ', running ? DIM : { foreground: OPENCODE_SLATE })],
 			[span(name, running ? DIM : BOLD), span(` ${argument}`, DIM)],
 			width,
 		),
 		...resultLines([span('  ')], result, width, DIM),
-		...diffLines(detail, width, 2),
+		...diffLines(detail, width, 2, hidden),
 	],
 };
 

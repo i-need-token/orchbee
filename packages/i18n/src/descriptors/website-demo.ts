@@ -184,70 +184,6 @@ export const websiteDemoMessages = defineMessages({
 		'website.demo.agent.reply',
 		'What a demo Agent answers a prompt the visitor typed; {product} is the Agent program name.',
 	),
-	storyValidateTask: message(
-		'website.demo.story.validate.task',
-		'Task title of a scripted demo Agent, shown as its terminal title.',
-	),
-	storyValidatePrompt: message(
-		'website.demo.story.validate.prompt',
-		'The prompt a scripted demo Agent works on.',
-	),
-	storyValidatePlan: message(
-		'website.demo.story.validate.plan',
-		'What a scripted demo Agent says before it changes the code.',
-	),
-	storyValidateDone: message(
-		'website.demo.story.validate.done',
-		'What a scripted demo Agent says when it finishes.',
-	),
-	storyDocsTask: message(
-		'website.demo.story.docs.task',
-		'Task title of a scripted demo Agent, shown as its terminal title.',
-	),
-	storyDocsPrompt: message(
-		'website.demo.story.docs.prompt',
-		'The prompt a scripted demo Agent works on.',
-	),
-	storyDocsPlan: message(
-		'website.demo.story.docs.plan',
-		'What a scripted demo Agent says before it changes the code.',
-	),
-	storyDocsDone: message(
-		'website.demo.story.docs.done',
-		'What a scripted demo Agent says when it finishes.',
-	),
-	storyCartTask: message(
-		'website.demo.story.cart.task',
-		'Task title of a scripted demo Agent, shown as its terminal title.',
-	),
-	storyCartPrompt: message(
-		'website.demo.story.cart.prompt',
-		'The prompt a scripted demo Agent works on.',
-	),
-	storyCartPlan: message(
-		'website.demo.story.cart.plan',
-		'What a scripted demo Agent says before it changes the code.',
-	),
-	storyCartDone: message(
-		'website.demo.story.cart.done',
-		'What a scripted demo Agent says when it finishes.',
-	),
-	storyGuideTask: message(
-		'website.demo.story.guide.task',
-		'Task title of a scripted demo Agent, shown as its terminal title.',
-	),
-	storyGuidePrompt: message(
-		'website.demo.story.guide.prompt',
-		'The prompt a scripted demo Agent works on.',
-	),
-	storyGuidePlan: message(
-		'website.demo.story.guide.plan',
-		'What a scripted demo Agent says before it changes the code.',
-	),
-	storyGuideDone: message(
-		'website.demo.story.guide.done',
-		'What a scripted demo Agent says when it finishes.',
-	),
 	cliWorktreeOpened: message(
 		'website.demo.cli.worktreeOpened',
 		'Demo output of orchbee worktree create, as the real command prints it in this language, field names in its own words; {operation} is an operation ID, {workspace} a handle, {path} a folder and {branch} a Git branch. The command prints "started" untranslated. Keep the line breaks.',
@@ -258,15 +194,15 @@ export const websiteDemoMessages = defineMessages({
 	),
 	storyCoordinatorPrompt: message(
 		'website.demo.story.coordinator.prompt',
-		'The prompt the demo tour types to Claude Code; the demo recognizes it in either language.',
+		'The prompt the demo tour sends Claude Code; the demo recognizes it in either language.',
 	),
 	storyCoordinatorTask: message(
 		'website.demo.story.coordinator.task',
-		'Task title of the demo Agent that splits the test work, shown as its terminal title.',
+		'Task title of the demo Agent that leads the port, shown as its terminal title.',
 	),
 	storyCoordinatorPlan: message(
 		'website.demo.story.coordinator.plan',
-		'What the demo Agent says after it counted the modules without tests.',
+		'What the demo Agent says once it made its worktree; {modules} and {lines} are numbers.',
 	),
 	storyCoordinatorWaiting: message(
 		'website.demo.story.coordinator.waiting',
@@ -274,15 +210,15 @@ export const websiteDemoMessages = defineMessages({
 	),
 	storyCoordinatorSuite: message(
 		'website.demo.story.coordinator.suite',
-		'What the demo Agent says before it runs the whole test suite.',
+		'What the demo Agent says before it builds the runtime and runs the whole test suite.',
 	),
 	storyCoordinatorCommit: message(
 		'website.demo.story.coordinator.commit',
-		'What the demo Agent says before it asks to commit the tests.',
+		'What the demo Agent says before it asks to commit the port; {tests} is a number.',
 	),
 	storyCoordinatorDone: message(
 		'website.demo.story.coordinator.done',
-		'What the demo Agent says once the pull request is open.',
+		'What the demo Agent says once the pull request is open; {pr} and {tests} are numbers.',
 	),
 	storyLeadPrompt: message(
 		'website.demo.story.lead.prompt',
@@ -306,44 +242,23 @@ export const websiteDemoMessages = defineMessages({
 	),
 	storySubPrompt: message(
 		'website.demo.story.sub.prompt',
-		'The prompt a demo sub-Agent is started with; {module} is a file path.',
+		'The prompt a demo sub-Agent is started with; {module} is a folder name.',
 	),
 	storySubTask: message(
 		'website.demo.story.sub.task',
-		'Task title of a demo sub-Agent; {module} is a file name.',
+		'Task title of a demo sub-Agent; {module} is a folder name.',
 	),
-	storySubHelper: message(
-		'website.demo.story.sub.helper',
-		'What a demo sub-Agent says before it asks to change the shared test helper.',
+	storySubShared: message(
+		'website.demo.story.sub.shared',
+		'What a demo sub-Agent says before it asks to change the allocator every module shares.',
 	),
 	storySubDone: message(
 		'website.demo.story.sub.done',
-		'What a demo sub-Agent says when it finishes; {tests} is a number and {module} a file name.',
+		'What a demo sub-Agent says when it finishes; {module} is a folder name and {tests} a number.',
 	),
-	noteSideBySide: message(
-		'website.demo.note.sideBySide',
-		'Tour note beside the Panels of the demo.',
-	),
-	noteSidebar: message('website.demo.note.sidebar', 'Tour note beside the Sidebar of the demo.'),
-	noteNeedsYou: message(
-		'website.demo.note.needsYou',
-		'Tour note beside the Sidebar row of a waiting Agent.',
-	),
-	noteTitle: message(
-		'website.demo.note.title',
-		'Tour note about the browser tab title showing the waiting Agent.',
-	),
-	noteApprove: message(
-		'website.demo.note.approve',
-		'Tour note beside an Agent that asks to make a change.',
-	),
-	noteAsk: message(
-		'website.demo.note.ask',
-		'Tour note before the tour types a prompt to Claude Code.',
-	),
-	noteWorktree: message(
-		'website.demo.note.worktree',
-		'Tour note beside a new Workspace in the Sidebar.',
+	noteOnePrompt: message(
+		'website.demo.note.onePrompt',
+		'Tour note beside Claude Code before the tour sends it the prompt.',
 	),
 	noteLeads: message('website.demo.note.leads', 'Tour note beside three Panels of lead Agents.'),
 	noteChildren: message(
@@ -354,17 +269,14 @@ export const websiteDemoMessages = defineMessages({
 		'website.demo.note.subAgents',
 		'Tour note beside the Sidebar rows of the lead Agents.',
 	),
-	noteHelper: message(
-		'website.demo.note.helper',
-		'Tour note beside a sub-Agent that waits for approval.',
+	noteWork: message('website.demo.note.work', 'Tour note beside a sub-Agent at work.'),
+	noteNeedsYou: message(
+		'website.demo.note.needsYou',
+		'Tour note beside the Sidebar row of a waiting sub-Agent.',
 	),
-	noteLeadsReport: message(
-		'website.demo.note.leadsReport',
-		'Tour note beside the lead Agents once they report.',
-	),
-	noteCoverage: message(
-		'website.demo.note.coverage',
-		'Tour note beside Claude Code after the whole test suite ran.',
+	noteApprove: message(
+		'website.demo.note.approve',
+		'Tour note beside an Agent that asks to make a change.',
 	),
 	noteReview: message('website.demo.note.review', 'Tour note before the review of the changes.'),
 	noteSourceControl: message(
@@ -379,25 +291,21 @@ export const websiteDemoMessages = defineMessages({
 	notePr: message('website.demo.note.pr', 'Tour note once the pull request is open.'),
 	noteTui: message('website.demo.note.tui', 'Tour note beside the terminal interface window.'),
 	noteCli: message('website.demo.note.cli', 'Tour note beside the command line window.'),
-	chapterSideBySide: message(
-		'website.demo.chapter.sideBySide',
+	chapterOnePrompt: message(
+		'website.demo.chapter.onePrompt',
 		'Name of the first chapter of the demo tour.',
 	),
 	chapterNeedsYou: message(
 		'website.demo.chapter.needsYou',
 		'Name of the second chapter of the demo tour.',
 	),
-	chapterFanOut: message(
-		'website.demo.chapter.fanOut',
-		'Name of the third chapter of the demo tour.',
-	),
 	chapterReview: message(
 		'website.demo.chapter.review',
-		'Name of the fourth chapter of the demo tour.',
+		'Name of the third chapter of the demo tour.',
 	),
 	chapterInterfaces: message(
 		'website.demo.chapter.interfaces',
-		'Name of the fifth chapter of the demo tour.',
+		'Name of the fourth chapter of the demo tour.',
 	),
 	railLabel: message(
 		'website.demo.rail.label',
@@ -409,24 +317,7 @@ export const websiteDemoMessages = defineMessages({
 		'website.demo.rail.chapters',
 		'Accessible name of the chapter buttons of the demo tour.',
 	),
-	railWindow: message(
-		'website.demo.rail.window',
-		'Accessible name of the buttons that choose what the demo window shows.',
-	),
-	railDesktop: message(
-		'website.demo.rail.desktop',
-		'Button that shows the Desktop app in the demo window.',
-	),
-	railTerminal: message(
-		'website.demo.rail.terminal',
-		'Button that shows the terminal interface in the demo window.',
-	),
-	railCli: message('website.demo.rail.cli', 'Button that shows a command line in the demo window.'),
 	railDark: message('website.demo.rail.dark', 'Toggle that makes the demo window dark.'),
-	resume: message(
-		'website.demo.resume',
-		'Button that resumes the demo tour after the visitor took over.',
-	),
 	titleWaiting: message(
 		'website.demo.title.waiting',
 		'Browser tab title while a demo Agent waits for the visitor; {product} is the Agent program name.',

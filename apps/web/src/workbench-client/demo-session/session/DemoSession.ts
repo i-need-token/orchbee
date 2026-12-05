@@ -164,6 +164,11 @@ export class DemoSession {
 	public readonly ticker: DemoTicker;
 	public readonly timeline: DemoTimeline;
 	public readonly world: DemoWorld;
+	/**
+	 * How many seconds of the story one second of the Session's clock stands for, as the Agents'
+	 * clocks count their turns: a story of hours plays in minutes.
+	 */
+	public timeScale = 1;
 
 	readonly #agents = new Map<string, DemoAgent>();
 	readonly #clock: DemoFrameClock;
@@ -771,6 +776,7 @@ export class DemoSession {
 			}),
 			ticker: this.ticker,
 			timeline,
+			timeScale: () => this.timeScale,
 		});
 		this.#agents.set(presentationId, agent);
 		return agent;

@@ -1,28 +1,11 @@
 import type { DemoAgent, DemoAgentTurn, DemoDiffLine } from '../programs';
 import { diffDemoLines, type DemoSession, type DemoWorldWorkspace } from '../session';
 import type { DemoAgentLabel, DemoText } from '../terminal';
-import type { DemoEdit } from './demo-repositories';
+import type { DemoEdit } from './demoCheckout';
 
 /** How long a question waits for the person before it is answered for them; never, without it. */
 export interface DemoAsk {
 	readonly answerAfter: number | null;
-}
-
-/** One thing an Agent does in a turn, in the order it does them. */
-type DemoStep =
-	| { readonly ask: DemoAsk | null; readonly edit: DemoEdit; readonly kind: 'edit' }
-	| { readonly kind: 'hold'; readonly release: Promise<void> }
-	| { readonly kind: 'read'; readonly path: string }
-	| { readonly command: string; readonly kind: 'run'; readonly result: string }
-	| { readonly kind: 'say'; readonly text: DemoText }
-	| { readonly kind: 'search'; readonly pattern: string }
-	| { readonly beats: number; readonly kind: 'think' };
-
-/** A task an Agent is given: what its title names, the prompt it gets, and what it does. */
-export interface DemoWork {
-	readonly prompt: DemoText;
-	readonly steps: readonly DemoStep[];
-	readonly task: DemoText;
 }
 
 /** How fast an Agent works. */
@@ -37,9 +20,10 @@ export interface DemoPace {
 export interface DemoWorkPlace {
 	apply(edit: DemoEdit): void;
 	read(path: string): string | null;
-	/** How many lines of the checkout hold `pattern`. */
-	search(pattern: string): number;
 }
+
+/** A long change a CLI made shows its first lines, then how many more there are. */
+const FOLDED_LINES_SHOWN = 8;
 
 /** What each CLI says once an edit is made, in its own words. */
 const EDIT_RESULTS: Readonly<
@@ -82,14 +66,6 @@ export function demoWorkPlace(session: DemoSession, workspace: DemoWorldWorkspac
 			});
 		},
 		read: (path) => session.files.read(`${workspace.path}/${path}`),
-		search: (pattern) =>
-			session.files
-				.filesUnder(workspace.path)
-				.reduce(
-					(total, [, content]) =>
-						total + content.split('\n').filter((line) => line.includes(pattern)).length,
-					0,
-				),
 	};
 }
 
@@ -117,10 +93,6 @@ export class DemoWorker {
 		agent.setTask(work.task);
 	}
 
-	public get live(): boolean {
-		return this.#turn.live;
-	}
-
 	public async think(beats: number): Promise<void> {
 		await this.#turn.wait(this.#pace.beat * beats);
 	}
@@ -129,18 +101,11 @@ export class DemoWorker {
 		await this.#turn.say(text);
 	}
 
-	public async read(path: string): Promise<void> {
+	/** Reads a file: `lines` long in full, where the checkout keeps only its start. */
+	public async read(path: string, lines?: number): Promise<void> {
 		await this.#turn.tool(this.#agent.look.tools.read, path, {
 			duration: this.#pace.beat * 2,
-			result: `Read ${lineCount(this.#place.read(path))} lines`,
-		});
-	}
-
-	public async search(pattern: string): Promise<void> {
-		const found = this.#place.search(pattern);
-		await this.#turn.tool(this.#agent.look.tools.search, pattern, {
-			duration: this.#pace.beat * 2,
-			result: `Found ${found} ${found === 1 ? 'match' : 'matches'}`,
+			result: `Read ${lines ?? lineCount(this.#place.read(path))} lines`,
 		});
 	}
 
@@ -160,12 +125,23 @@ export class DemoWorker {
 				return false;
 			}
 		}
-		const added = diff.filter((line) => line.sign === '+').length;
+		const created = edit.find === '';
 		const removed = diff.filter((line) => line.sign === '-').length;
-		await this.#turn.tool(edit.find === '' ? look.tools.write : look.tools.edit, edit.path, {
-			detail: diff,
+		let added = diff.filter((line) => line.sign === '+').length;
+		let detail = diff;
+		let hidden = 0;
+		// A long file the demo keeps only the start of: the CLI counts all of it, and folds the rest.
+		if (edit.lines !== undefined) {
+			const claimed = added + edit.lines - lineCount(edit.replace);
+			detail = diff.slice(0, FOLDED_LINES_SHOWN);
+			hidden = diff.length + claimed - added - detail.length;
+			added = claimed;
+		}
+		await this.#turn.tool(created ? look.tools.write : look.tools.edit, edit.path, {
+			detail,
 			duration: this.#pace.beat * 3,
-			result: EDIT_RESULTS[look.label](edit.path, added, removed, edit.find === ''),
+			hidden,
+			result: EDIT_RESULTS[look.label](edit.path, added, removed, created),
 		});
 		this.#place.apply(edit);
 		return true;
@@ -196,11 +172,6 @@ export class DemoWorker {
 		return true;
 	}
 
-	/** Keeps working, the spinner turning, until `release` settles. */
-	public async hold(release: Promise<void>): Promise<void> {
-		await this.#turn.hold(release);
-	}
-
 	public finish(): void {
 		this.#turn.finish();
 	}
@@ -219,44 +190,4 @@ export class DemoWorker {
 			answered = true;
 		}
 	}
-}
-
-/**
- * Runs one task through `agent` as its CLI would show it, and settles once the turn is done. When
- * the person takes over the Agent, or the Agent ends, it never settles.
- */
-export async function runDemoWork(
-	agent: DemoAgent,
-	work: DemoWork,
-	place: DemoWorkPlace,
-	pace: DemoPace,
-): Promise<void> {
-	const worker = new DemoWorker(agent, place, pace, work);
-	await worker.think(2);
-	for (const step of work.steps) {
-		switch (step.kind) {
-			case 'think':
-				await worker.think(step.beats);
-				break;
-			case 'hold':
-				await worker.hold(step.release);
-				break;
-			case 'say':
-				await worker.say(step.text);
-				break;
-			case 'read':
-				await worker.read(step.path);
-				break;
-			case 'search':
-				await worker.search(step.pattern);
-				break;
-			case 'edit':
-				if (!(await worker.edit(step.edit, step.ask))) return;
-				break;
-			case 'run':
-				await worker.run(step.command, step.result);
-				break;
-		}
-	}
-	worker.finish();
 }

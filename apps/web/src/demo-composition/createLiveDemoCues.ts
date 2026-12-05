@@ -1,5 +1,6 @@
 import {
 	DEMO_CUE_MILLISECONDS,
+	demoShowMilliseconds,
 	demoTypingMilliseconds,
 	type DemoCues,
 	type DemoTarget,
@@ -25,6 +26,8 @@ export type DemoNoteContent =
 
 /** The tour's hand on the page, which the stage lends the cues. */
 export interface DemoTourHand {
+	/** Fades the window out, or back in. */
+	fade(fading: boolean): void;
 	hideNote(): void;
 	/** Moves the drawn pointer to `point` and shows it. */
 	movePointer(point: DemoPoint): void;
@@ -49,6 +52,8 @@ const PRESS_MILLISECONDS = 300;
 /** After a click, how long the tour gives the window to show what the click opened. */
 const SETTLE_MILLISECONDS = 120;
 const UNTIL_POLL_MILLISECONDS = 120;
+/** Of a change to another app, the window's fade out before the other shows. */
+const WINDOW_FADE_MILLISECONDS = 450;
 /** Where the pointer enters from, as a share of the stage, the first time a chapter moves it. */
 const POINTER_ENTRY = { x: 0.62, y: 0.92 } as const;
 const KEY_LABELS: Partial<Readonly<Record<DemoKey, string>>> = {
@@ -72,7 +77,7 @@ function ease(share: number): number {
  * The cues of a chapter the tour plays on the page: the drawn pointer travels to the real element
  * and clicks it, notes appear beside what they name, and keys and text reach the terminals as a
  * person's would. Each cue takes the time an instant cue takes, so a chapter ends where a jump would
- * leave it. Every cue rejects once `signal` aborts, which is how a person takes over.
+ * leave it. Every cue rejects once `signal` aborts, which is how the tour stops.
  */
 export function createLiveDemoCues(
 	runtime: DemoWorkbenchRuntime,
@@ -144,6 +149,23 @@ export function createLiveDemoCues(
 		}
 	};
 
+	/** Turns the window to what `effect` names, as a notification or a shortcut would. */
+	const reveal = (effect: DemoViewEffect): void => {
+		switch (effect.kind) {
+			case 'none':
+				return;
+			case 'window':
+				hand.setWindow(effect.mode);
+				return;
+			case 'workspace':
+				session.revealWorkspace(effect.workspaceId);
+				return;
+			case 'terminal':
+				session.reveal(effect.presentationId);
+				return;
+		}
+	};
+
 	/** Leaves the window as the click would have, should the click not have reached it. */
 	const ensure = (effect: DemoViewEffect): void => {
 		switch (effect.kind) {
@@ -199,6 +221,21 @@ export function createLiveDemoCues(
 			await show(target, DEMO_CUE_MILLISECONDS.press);
 			session.input(presentationId, { key, kind: 'key' });
 			hand.hideNote();
+		},
+		show: async (effect) => {
+			const duration = demoShowMilliseconds(effect);
+			story.view.apply(session, effect);
+			if (effect.kind !== 'window') {
+				reveal(effect);
+				await wait(duration);
+				return;
+			}
+			hand.hideNote();
+			hand.fade(true);
+			await wait(WINDOW_FADE_MILLISECONDS);
+			reveal(effect);
+			hand.fade(false);
+			await wait(duration - WINDOW_FADE_MILLISECONDS);
 		},
 		type: async (presentationId, text) => {
 			hand.hideNote();

@@ -23,7 +23,6 @@ const SIDES: Readonly<Record<DemoTarget['kind'] | 'key', readonly DemoNoteSide[]
 	'sidebar-agent': ['right', 'below'],
 	'sidebar-workspace': ['right', 'below'],
 	window: ['inside-bottom'],
-	'window-mode': ['above'],
 };
 
 interface DemoNotePlacementInput {

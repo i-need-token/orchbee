@@ -13,7 +13,7 @@ export interface DemoOptions {
 }
 
 /** The tour's chapters, which `ch` counts from 1. */
-const CHAPTER_COUNT = 5;
+const CHAPTER_COUNT = 4;
 
 export function readDemoOptions(search: string): DemoOptions {
 	const parameters = new URLSearchParams(search);

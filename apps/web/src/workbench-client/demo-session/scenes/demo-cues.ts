@@ -32,10 +32,9 @@ export type DemoTarget =
 	| { readonly kind: 'diff' }
 	/** The button that closes the files open over the Panels. */
 	| { readonly kind: 'file-overlay-close' }
-	| { readonly kind: 'window' }
-	| { readonly kind: 'window-mode'; readonly mode: DemoWindowMode };
+	| { readonly kind: 'window' };
 
-/** What a click leaves the window showing, as a story played ahead records it. */
+/** What a click or a cue leaves the window showing, as a story played ahead records it. */
 export type DemoViewEffect =
 	| { readonly kind: 'none' }
 	| { readonly kind: 'terminal'; readonly presentationId: string }
@@ -48,9 +47,13 @@ export const DEMO_CUE_MILLISECONDS = {
 	click: 1_100,
 	/** A key the tour presses in a terminal. */
 	press: 650,
+	/** A terminal or Workspace the window turns to without the pointer. */
+	reveal: 350,
 	/** Each character the tour types, and the pause before it presses Enter. */
 	typeCharacter: 38,
 	typeSettle: 450,
+	/** The window's change to another app: it fades out, and in again on the other. */
+	window: 1_000,
 } as const;
 
 /** The tour's hand in a chapter: what it shows the visitor and what it does in the interface. */
@@ -61,11 +64,21 @@ export interface DemoCues {
 	note(note: MessageDescriptor, target: DemoTarget, duration: number): Promise<void>;
 	/** Presses a key in a terminal, as the person would at their keyboard. */
 	press(presentationId: string, key: DemoKey): Promise<void>;
+	/**
+	 * Leaves the window showing what `effect` names without the pointer, as a notification, a
+	 * shortcut or a change to another app would.
+	 */
+	show(effect: DemoViewEffect): Promise<void>;
 	/** Types `text` into a terminal and presses Enter. */
 	type(presentationId: string, text: string): Promise<void>;
 	/** Settles once `test` holds, looking again as time passes. */
 	until(test: () => boolean): Promise<void>;
 	wait(milliseconds: number): Promise<void>;
+}
+
+/** How long a `show` cue takes, which a played and a skipped chapter share. */
+export function demoShowMilliseconds(effect: DemoViewEffect): number {
+	return effect.kind === 'window' ? DEMO_CUE_MILLISECONDS.window : DEMO_CUE_MILLISECONDS.reveal;
 }
 
 /** Each cue's duration for `text`, which a played and a skipped chapter share. */
@@ -140,6 +153,10 @@ export function instantDemoCues(
 		press: async (presentationId, key) => {
 			await wait(DEMO_CUE_MILLISECONDS.press);
 			session.input(presentationId, { key, kind: 'key' });
+		},
+		show: async (effect) => {
+			await wait(demoShowMilliseconds(effect));
+			view.apply(session, effect);
 		},
 		type: async (presentationId, text) => {
 			await wait(demoTypingMilliseconds(text));
