@@ -510,10 +510,11 @@ jobs:
   # GitHub cancels a macOS job that no runner took within 15 minutes and reports the run as failed,
   # although no check ran. When that is the only thing not green, the run ends cancelled instead, so
   # a failed run always names a check that failed. A real failure or a job that ran out of time
-  # leaves the run as it is.
+  # leaves the run as it is. It needs every other job: it counts only finished jobs, and cancelling
+  # the run would end one still running before its result is known.
   macos-runner-shortage:
     name: Report a missing macOS runner
-    needs: [verify, rust-windows, rust-macos, terminal-host-native]
+    needs: [verify, rust-windows, rust-macos, rust-linux, terminal-host-native]
     if: ${{ !cancelled() && needs.rust-macos.result != 'success' && needs.rust-macos.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
