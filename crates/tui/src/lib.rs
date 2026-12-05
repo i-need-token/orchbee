@@ -2,7 +2,7 @@
 //! terminal text projection and the line editor, terminal viewports and live views, the geometry of
 //! the scrollbar, sidebar, and drawers, the presentation lifetime of TUI surfaces, the values the
 //! Client's views hold about Agents, machines, Workspaces, and the host terminal, the canonical
-//! xterm palette, the host's clock as the interface reads it, and the cell frames a browser host
+//! xterm palette, the host's clocks as the interface reads them, and the cell frames a browser host
 //! draws. It also builds for `wasm32-unknown-unknown`, so it performs no I/O and reads no clock or
 //! environment of its own; the Workbench Client composes it with the native host.
 

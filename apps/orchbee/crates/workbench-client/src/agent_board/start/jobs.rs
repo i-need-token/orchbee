@@ -124,13 +124,14 @@ impl Jobs {
 
     /// Accepts one start of `provider` in `panel` and runs its workflow on the current origin.
     /// Only a workflow still running in the same Panel refuses it. With `fallback`, a start moves
-    /// to a new Tab when its prompt refuses it.
+    /// to a new Tab when its prompt refuses it. Its deadline counts from `now`.
     pub(crate) fn start(
         &mut self,
         state: &mut State,
         provider: &'static str,
         place: Place,
         fallback: bool,
+        now: Instant,
     ) -> bool {
         let Place::Panel(panel) = place;
         if self.start.iter().any(|task| task.panel == panel) {
@@ -139,7 +140,7 @@ impl Jobs {
         let Some(origin) = self.origin.clone() else {
             return false;
         };
-        let Some(deadline) = Instant::now().checked_add(START_DEADLINE) else {
+        let Some(deadline) = now.checked_add(START_DEADLINE) else {
             return false;
         };
         let Some(operation) = state.begin_start(provider, panel, fallback, deadline) else {

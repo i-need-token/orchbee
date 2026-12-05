@@ -17,11 +17,19 @@ pub(crate) use orchbee_local_client::test_support;
 
 use orchbee_connection_handshake::{Build, CohortIdentity, ConnectionKind, Offer, ProductVersion};
 
-/// The interface's clock over the Client Connection's operation `clock`; both read the same
-/// instants.
+/// The interface's clocks: the Client Connection's operation `clock`, whose instants both read, and
+/// this computer's wall clock.
 pub(crate) fn tui_clock(clock: &LocalOperationClock) -> crate::time::Clock {
     let clock = clock.clone();
-    crate::time::Clock::new(move || clock.now())
+    crate::time::Clock::new(
+        move || clock.now(),
+        || {
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()
+                .and_then(|elapsed| u64::try_from(elapsed.as_millis()).ok())
+        },
+    )
 }
 
 /// This build's product version, which every Client offer and refusal names.

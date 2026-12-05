@@ -245,6 +245,7 @@ impl WorkbenchClientUi {
                     picked.provider,
                     Place::Panel(panel),
                     fallback,
+                    self.clock.now(),
                 ) {
                     if fallback {
                         self.start_in_new_tab(picked.provider);

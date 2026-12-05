@@ -996,7 +996,7 @@ impl ClientExecutor {
 
     fn run_ready_queue(&mut self) -> Result<()> {
         loop {
-            let mut lease = self.mailbox.recv().map_err(closed)?;
+            let mut lease = self.mailbox.recv(Instant::now).map_err(closed)?;
             if self.membership_recovery && !matches!(lease.record(), QueuedCommand::Refresh(_)) {
                 return Err(CarrierFailure::Protocol);
             }

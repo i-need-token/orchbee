@@ -10,6 +10,7 @@ use crate::tui_hit_map::modal::{
     ControlTarget, Fingerprint, Projection, accepts_confirmation, accepts_copy, accepts_find,
     accepts_login, accepts_modal, accepts_sessions,
 };
+use std::time::Instant;
 
 /// Live pointer position and hover for specialized modal controls. Press
 /// authority stays in `PaintedPress`; snapshots combine both without moving
@@ -511,11 +512,13 @@ impl PointerState {
         &mut self,
         port: &mut (impl TerminalInputPort + ?Sized),
         event: MouseEvent,
+        now: Instant,
     ) -> PointerOutcome {
         if super::plain_primary_press(event) {
             self.cancel_list_scroll();
         }
-        let interaction = self.modal_interaction_event(event, InteractionTarget::is_agent_board);
+        let interaction =
+            self.modal_interaction_event(event, now, InteractionTarget::is_agent_board);
         if interaction != PointerOutcome::Ignored {
             return interaction;
         }

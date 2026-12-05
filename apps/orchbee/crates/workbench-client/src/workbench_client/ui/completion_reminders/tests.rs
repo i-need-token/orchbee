@@ -1,4 +1,3 @@
-use super::*;
 use crate::workbench_client::ui::tests::{ready::ready_ui, viewport};
 use orchbee_terminal_protocol::TerminalCommandCompletion;
 use orchbee_workbench_protocol::{CompletionReminderMode, UserSettingsValues};
@@ -18,16 +17,7 @@ fn installed_physical_frame_drives_one_localized_reminder_and_one_sound_effect()
     frame.command_completion = Some(TerminalCommandCompletion {
         sequence: NonZeroU64::MIN,
         duration_milliseconds: 5500,
-        completed_at_milliseconds: NonZeroU64::new(
-            u64::try_from(
-                SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap()
-                    .as_millis(),
-            )
-            .unwrap(),
-        )
-        .unwrap(),
+        completed_at_milliseconds: NonZeroU64::new(ui.clock.unix_millis().unwrap()).unwrap(),
         exit_code: 7,
     });
     ui.projections[0].value.install_frame_for_test(frame);

@@ -881,7 +881,9 @@ fn accepted_current_close_lands_on_the_neighbour_before_settlement_and_is_never_
             .map_err(|closed| closed.failure())?;
         report.send(()).ok();
         for _ in 0..2 {
-            let lease = worker_mailbox.recv().map_err(|closed| closed.failure())?;
+            let lease = worker_mailbox
+                .recv(Instant::now)
+                .map_err(|closed| closed.failure())?;
             let QueuedCommand::WorkspaceCloseRead(read) = lease.record() else {
                 return Err(CarrierFailure::Protocol);
             };

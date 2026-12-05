@@ -7,10 +7,7 @@
 use orchbee_workbench_protocol::{
     PanelNode, Presentation, Snapshot, TerminalContext, TerminalPresentationId,
 };
-use std::{
-    collections::BTreeSet,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::collections::BTreeSet;
 
 /// How far a fact's time may lie from this Client's clock and still read as news.
 const FRESH_MILLISECONDS: u64 = 60_000;
@@ -58,14 +55,6 @@ impl FactNotices {
         self.seen = present;
         newest.map(|(fact, _)| fact)
     }
-}
-
-/// This Client's clock in Unix milliseconds, the scale a fact's time uses.
-pub(super) fn unix_now() -> Option<u64> {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .ok()
-        .and_then(|elapsed| u64::try_from(elapsed.as_millis()).ok())
 }
 
 /// Every Presentation in `snapshot`, primary and child.

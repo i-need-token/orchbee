@@ -106,6 +106,7 @@ impl InputDispatcher {
         view: &mut ClientView,
         port: &mut (impl TerminalInputPort + ?Sized),
         item: &DecodedItem,
+        now: std::time::Instant,
     ) -> Option<ClientTransition> {
         match item.kind {
             DecodedKind::Key(key) if key.kind != KeyKind::Release => {
@@ -150,7 +151,7 @@ impl InputDispatcher {
                     }
                 }
             }
-            DecodedKind::Mouse(event) => match self.pointer.navigator_event(event) {
+            DecodedKind::Mouse(event) => match self.pointer.navigator_event(event, now) {
                 PointerOutcome::Interaction {
                     target: InteractionTarget::NavigatorRow(row),
                     contract: PrimaryContract::ActivateOnRelease,

@@ -599,11 +599,11 @@ impl PointerState {
             && matches!(self.gesture, Gesture::Idle)
     }
 
-    pub(crate) fn settings_event(&mut self, event: MouseEvent) -> PointerOutcome {
+    pub(crate) fn settings_event(&mut self, event: MouseEvent, now: Instant) -> PointerOutcome {
         if plain_primary_press(event) {
             self.cancel_list_scroll();
         }
-        let interaction = self.modal_interaction_event(event, InteractionTarget::is_settings);
+        let interaction = self.modal_interaction_event(event, now, InteractionTarget::is_settings);
         if interaction != PointerOutcome::Ignored {
             return interaction;
         }
@@ -613,11 +613,11 @@ impl PointerState {
         PointerOutcome::Ignored
     }
 
-    pub(crate) fn navigator_event(&mut self, event: MouseEvent) -> PointerOutcome {
+    pub(crate) fn navigator_event(&mut self, event: MouseEvent, now: Instant) -> PointerOutcome {
         if plain_primary_press(event) {
             self.cancel_list_scroll();
         }
-        let interaction = self.modal_interaction_event(event, InteractionTarget::is_navigator);
+        let interaction = self.modal_interaction_event(event, now, InteractionTarget::is_navigator);
         if interaction != PointerOutcome::Ignored {
             return interaction;
         }
@@ -627,11 +627,16 @@ impl PointerState {
         PointerOutcome::Ignored
     }
 
-    pub(crate) fn machine_picker_event(&mut self, event: MouseEvent) -> PointerOutcome {
+    pub(crate) fn machine_picker_event(
+        &mut self,
+        event: MouseEvent,
+        now: Instant,
+    ) -> PointerOutcome {
         if plain_primary_press(event) {
             self.cancel_list_scroll();
         }
-        let interaction = self.modal_interaction_event(event, InteractionTarget::is_machine_picker);
+        let interaction =
+            self.modal_interaction_event(event, now, InteractionTarget::is_machine_picker);
         if interaction != PointerOutcome::Ignored {
             return interaction;
         }
@@ -657,6 +662,7 @@ impl PointerState {
     fn modal_interaction_event(
         &mut self,
         event: MouseEvent,
+        now: Instant,
         accepts: fn(&InteractionTarget) -> bool,
     ) -> PointerOutcome {
         if !self.capture || self.host_unfocused {
@@ -679,7 +685,7 @@ impl PointerState {
         let admit_new = self.can_admit_interaction();
         match self
             .interactions
-            .event(self.map.as_ref(), event, Instant::now(), admit_new, accepts)
+            .event(self.map.as_ref(), event, now, admit_new, accepts)
         {
             interaction::Event::Captured if idle_motion => PointerOutcome::IdleMotion {
                 changed: interaction_revision != self.interactions.revision(),
@@ -828,7 +834,8 @@ impl PointerState {
         if plain_primary_press(event) {
             self.cancel_list_scroll();
         }
-        let interaction = self.modal_interaction_event(event, InteractionTarget::is_action_menu);
+        let interaction =
+            self.modal_interaction_event(event, now, InteractionTarget::is_action_menu);
         if let PointerOutcome::IdleMotion { changed } = interaction {
             let admitted = event.mods == Modifiers::NONE
                 && self.motion_observability == MotionObservability::AnyMotion
@@ -1149,12 +1156,13 @@ impl PointerState {
         &mut self,
         port: &mut (impl TerminalInputPort + ?Sized),
         event: MouseEvent,
+        now: Instant,
     ) -> PointerOutcome {
         // An accepted program-body gesture keeps its exact RequestId/content
         // owner. Otherwise the typed Client close interaction gets first
         // refusal before a fresh body report can start a gesture.
         if self.popup_gesture.is_none() {
-            let interaction = self.modal_interaction_event(event, InteractionTarget::is_popup);
+            let interaction = self.modal_interaction_event(event, now, InteractionTarget::is_popup);
             if interaction != PointerOutcome::Ignored {
                 return interaction;
             }

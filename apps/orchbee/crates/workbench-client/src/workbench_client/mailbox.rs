@@ -2210,7 +2210,9 @@ impl CommandMailbox {
             .position(|record| record.retry_at.is_none_or(|retry_at| retry_at <= now))
     }
 
-    pub(super) fn recv(&self) -> Result<CommandLease, MailboxClosed> {
+    /// Leases the next ready record, waiting while none is ready. `clock` reads the time that the
+    /// records' deferrals count on.
+    pub(super) fn recv(&self, clock: impl Fn() -> Instant) -> Result<CommandLease, MailboxClosed> {
         let mut state = self.lock();
         loop {
             Self::ensure_open(&state)?;
@@ -2219,7 +2221,7 @@ impl CommandMailbox {
                 continue;
             }
             if state.active_lease.is_none() {
-                let now = Instant::now();
+                let now = clock();
                 if let Some(position) = Self::ready_position(&state, now)
                     && let Some(record) = state.queue.remove(position)
                 {

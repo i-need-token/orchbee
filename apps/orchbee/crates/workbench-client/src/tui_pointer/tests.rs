@@ -3781,29 +3781,33 @@ fn popup_mouse_keeps_drag_release_with_the_painted_owner_and_drops_stale_geometr
     for button in [MouseButton::Left, MouseButton::WheelUp] {
         let mut shifted = event(MouseAction::Press, button, 21, 11);
         shifted.mods = Modifiers::NONE.with_shift();
-        pointer.popup_event(&mut port, shifted);
+        pointer.popup_event(&mut port, shifted, Instant::now());
     }
     assert!(port.0.is_empty());
     pointer.popup_event(
         &mut port,
         event(MouseAction::Motion, MouseButton::Left, 21, 11),
+        Instant::now(),
     );
     assert!(port.0.is_empty());
     pointer.popup_event(
         &mut port,
         event(MouseAction::Press, MouseButton::Left, 21, 11),
+        Instant::now(),
     );
     let mut shifted = event(MouseAction::Motion, MouseButton::Left, 70, 40);
     shifted.mods = Modifiers::NONE.with_shift();
-    pointer.popup_event(&mut port, shifted);
+    pointer.popup_event(&mut port, shifted, Instant::now());
     assert_eq!(port.0.len(), 1);
     pointer.popup_event(
         &mut port,
         event(MouseAction::Motion, MouseButton::Left, 70, 40),
+        Instant::now(),
     );
     pointer.popup_event(
         &mut port,
         event(MouseAction::Release, MouseButton::None, 70, 40),
+        Instant::now(),
     );
     assert_eq!(port.0.len(), 3);
     assert!(
@@ -3814,12 +3818,14 @@ fn popup_mouse_keeps_drag_release_with_the_painted_owner_and_drops_stale_geometr
     pointer.popup_event(
         &mut port,
         event(MouseAction::Release, MouseButton::None, 21, 11),
+        Instant::now(),
     );
     assert_eq!(port.0.len(), 3);
     pointer.invalidate_map();
     pointer.popup_event(
         &mut port,
         event(MouseAction::Press, MouseButton::Left, 21, 11),
+        Instant::now(),
     );
     assert_eq!(port.0.len(), 3);
 }
@@ -3848,7 +3854,11 @@ fn popup_close_arms_then_activates_once_on_matching_release() {
     };
 
     assert_eq!(
-        pointer.popup_event(&mut port, report(MouseAction::Press, area.x + 1)),
+        pointer.popup_event(
+            &mut port,
+            report(MouseAction::Press, area.x + 1),
+            Instant::now()
+        ),
         PointerOutcome::Handled,
     );
     let mut repaint = HitMapBuilder::with_pointer(pointer.projection());
@@ -3863,14 +3873,22 @@ fn popup_close_arms_then_activates_once_on_matching_release() {
         InteractionAvailability::Enabled,
     ));
     assert_eq!(
-        pointer.popup_event(&mut port, report(MouseAction::Release, area.x + 1)),
+        pointer.popup_event(
+            &mut port,
+            report(MouseAction::Release, area.x + 1),
+            Instant::now()
+        ),
         PointerOutcome::Interaction {
             target: interaction,
             contract: PrimaryContract::ActivateOnRelease,
         },
     );
     assert_eq!(
-        pointer.popup_event(&mut port, report(MouseAction::Release, area.x + 1)),
+        pointer.popup_event(
+            &mut port,
+            report(MouseAction::Release, area.x + 1),
+            Instant::now()
+        ),
         PointerOutcome::Handled,
     );
     assert!(port.0.is_empty());
@@ -3900,18 +3918,30 @@ fn popup_close_changed_authority_cleans_up_without_rearming_or_retargeting() {
             mods: Modifiers::NONE,
         };
         assert_eq!(
-            pointer.popup_event(&mut port, report(MouseAction::Press, area.x + 1)),
+            pointer.popup_event(
+                &mut port,
+                report(MouseAction::Press, area.x + 1),
+                Instant::now()
+            ),
             PointerOutcome::Handled,
             "cancellation {cancellation}",
         );
         match cancellation {
             0 => {
                 assert_eq!(
-                    pointer.popup_event(&mut port, report(MouseAction::Motion, area.x - 1)),
+                    pointer.popup_event(
+                        &mut port,
+                        report(MouseAction::Motion, area.x - 1),
+                        Instant::now()
+                    ),
                     PointerOutcome::Handled,
                 );
                 assert_eq!(
-                    pointer.popup_event(&mut port, report(MouseAction::Motion, area.x + 1)),
+                    pointer.popup_event(
+                        &mut port,
+                        report(MouseAction::Motion, area.x + 1),
+                        Instant::now()
+                    ),
                     PointerOutcome::Handled,
                 );
             }
@@ -3931,13 +3961,13 @@ fn popup_close_changed_authority_cleans_up_without_rearming_or_retargeting() {
         }
         let release = report(MouseAction::Release, area.x + 1);
         assert_eq!(
-            pointer.popup_event(&mut port, release),
+            pointer.popup_event(&mut port, release, Instant::now()),
             PointerOutcome::InteractionEnded,
             "cancellation {cancellation}",
         );
         assert!(
             !matches!(
-                pointer.popup_event(&mut port, release),
+                pointer.popup_event(&mut port, release, Instant::now()),
                 PointerOutcome::Interaction { .. } | PointerOutcome::InteractionEnded
             ),
             "cancellation {cancellation} must settle once",
@@ -3979,10 +4009,10 @@ fn disabled_or_untyped_popup_close_is_swallow_only() {
             mods: Modifiers::NONE,
         };
         assert_eq!(
-            pointer.popup_event(&mut port, report(MouseAction::Press)),
+            pointer.popup_event(&mut port, report(MouseAction::Press), Instant::now()),
             PointerOutcome::Handled,
         );
-        let release = pointer.popup_event(&mut port, report(MouseAction::Release));
+        let release = pointer.popup_event(&mut port, report(MouseAction::Release), Instant::now());
         if explicit_disabled {
             assert_eq!(release, PointerOutcome::InteractionEnded);
         } else {

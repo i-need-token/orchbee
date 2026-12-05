@@ -96,7 +96,10 @@ fn settings_backdrop_uses_only_its_painted_close_and_revokes_on_owner_or_geometr
     for revoke in 0..5 {
         let mut pointer = pointer_with(map(true));
         assert_eq!(
-            pointer.settings_event(event(MouseAction::Press, MouseButton::Left, 2, 2)),
+            pointer.settings_event(
+                event(MouseAction::Press, MouseButton::Left, 2, 2),
+                Instant::now()
+            ),
             PointerOutcome::Handled
         );
         assert_eq!(pointer.modal_release_ownership(), ReleaseOwnership::Active);
@@ -116,11 +119,17 @@ fn settings_backdrop_uses_only_its_painted_close_and_revokes_on_owner_or_geometr
             2 => pointer.set_host_focus(false),
             3 => pointer.invalidate_map(),
             4 => {
-                pointer.settings_event(event(MouseAction::Motion, MouseButton::Left, 20, 8));
+                pointer.settings_event(
+                    event(MouseAction::Motion, MouseButton::Left, 20, 8),
+                    Instant::now(),
+                );
             }
             _ => unreachable!(),
         }
-        let result = pointer.settings_event(event(MouseAction::Release, MouseButton::Left, 2, 2));
+        let result = pointer.settings_event(
+            event(MouseAction::Release, MouseButton::Left, 2, 2),
+            Instant::now(),
+        );
         assert_eq!(
             result,
             if revoke == 0 {
@@ -170,11 +179,17 @@ fn settings_targets_activate_only_through_the_settings_owner() {
     );
 
     assert_eq!(
-        pointer.settings_event(event(MouseAction::Press, MouseButton::Left, 12, 5)),
+        pointer.settings_event(
+            event(MouseAction::Press, MouseButton::Left, 12, 5),
+            Instant::now()
+        ),
         PointerOutcome::Handled
     );
     assert_eq!(
-        pointer.settings_event(event(MouseAction::Release, MouseButton::Left, 12, 5)),
+        pointer.settings_event(
+            event(MouseAction::Release, MouseButton::Left, 12, 5),
+            Instant::now()
+        ),
         PointerOutcome::Interaction {
             target,
             contract: PrimaryContract::ActivateOnRelease,
@@ -1052,11 +1067,17 @@ fn modal_list_scroll_waits_for_generic_release_cleanup() {
     let mut pointer = pointer_with(hits.finish());
 
     assert_eq!(
-        pointer.settings_event(event(MouseAction::Press, MouseButton::Left, 12, 5)),
+        pointer.settings_event(
+            event(MouseAction::Press, MouseButton::Left, 12, 5),
+            Instant::now()
+        ),
         PointerOutcome::Handled,
     );
     assert_eq!(
-        pointer.settings_event(event(MouseAction::Press, MouseButton::WheelDown, 12, 5)),
+        pointer.settings_event(
+            event(MouseAction::Press, MouseButton::WheelDown, 12, 5),
+            Instant::now()
+        ),
         PointerOutcome::Handled,
     );
     assert!(
@@ -1064,12 +1085,18 @@ fn modal_list_scroll_waits_for_generic_release_cleanup() {
         "an accepted generic press owns intervening wheel reports",
     );
     assert_eq!(
-        pointer.settings_event(event(MouseAction::Release, MouseButton::Left, 12, 5)),
+        pointer.settings_event(
+            event(MouseAction::Release, MouseButton::Left, 12, 5),
+            Instant::now()
+        ),
         PointerOutcome::InteractionEnded,
     );
 
     assert_eq!(
-        pointer.settings_event(event(MouseAction::Press, MouseButton::WheelDown, 12, 5)),
+        pointer.settings_event(
+            event(MouseAction::Press, MouseButton::WheelDown, 12, 5),
+            Instant::now()
+        ),
         PointerOutcome::Handled,
     );
     assert!(

@@ -37,7 +37,7 @@ impl AgentNotResumedNotices {
 impl WorkbenchClientUi {
     /// Shows the newest fresh resume fact `snapshot` brings, unless the same notice is showing.
     pub(super) fn observe_agent_not_resumed(&mut self, snapshot: &Snapshot) {
-        let Some(now) = presentation_facts::unix_now() else {
+        let Some(now) = self.clock.unix_millis() else {
             return;
         };
         let Some((provider, reason)) = self.agent_not_resumed.observe(snapshot, now) else {

@@ -1585,7 +1585,11 @@ fn popup_draw_uses_an_exact_shared_close_and_keeps_program_mouse_in_the_body() {
             let mut port = Port(Vec::new());
             for action in [MouseAction::Press, MouseAction::Release] {
                 assert_eq!(
-                    pointer.popup_event(&mut port, event(11, 3, action, MouseButton::Left),),
+                    pointer.popup_event(
+                        &mut port,
+                        event(11, 3, action, MouseButton::Left),
+                        std::time::Instant::now()
+                    ),
                     PointerOutcome::Handled
                 );
             }
@@ -1602,6 +1606,7 @@ fn popup_draw_uses_an_exact_shared_close_and_keeps_program_mouse_in_the_body() {
                     pointer.popup_event(
                         &mut port,
                         event(25, 2, MouseAction::Press, MouseButton::Left),
+                        std::time::Instant::now()
                     ),
                     PointerOutcome::Handled
                 );
@@ -1612,6 +1617,7 @@ fn popup_draw_uses_an_exact_shared_close_and_keeps_program_mouse_in_the_body() {
                 pointer.popup_event(
                     &mut port,
                     event(25, 2, MouseAction::Motion, MouseButton::None),
+                    std::time::Instant::now()
                 ),
                 PointerOutcome::IdleMotion { changed: true }
             ));
@@ -1638,6 +1644,7 @@ fn popup_draw_uses_an_exact_shared_close_and_keeps_program_mouse_in_the_body() {
                 pointer.popup_event(
                     &mut port,
                     event(25, 2, MouseAction::Press, MouseButton::Left),
+                    std::time::Instant::now()
                 ),
                 PointerOutcome::Handled
             );
@@ -1650,8 +1657,7 @@ fn popup_draw_uses_an_exact_shared_close_and_keeps_program_mouse_in_the_body() {
             assert!(matches!(
                 pointer.popup_event(
                     &mut port,
-                    event(25, 2, MouseAction::Release, MouseButton::Left),
-                ),
+                    event(25, 2, MouseAction::Release, MouseButton::Left), std::time::Instant::now()),
                 PointerOutcome::Interaction {
                     target: InteractionTarget::PopupClose(target),
                     contract: PrimaryContract::ActivateOnRelease,

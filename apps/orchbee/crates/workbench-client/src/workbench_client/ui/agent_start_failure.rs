@@ -55,14 +55,14 @@ const fn notice(reason: AgentStartFailureReason, product: &'static str) -> Agent
 impl WorkbenchClientUi {
     /// Notes this Client's attachment: the start facts already present are old.
     pub(super) fn attach_agent_start_failures(&mut self) {
-        if let Some(now) = presentation_facts::unix_now() {
+        if let Some(now) = self.clock.unix_millis() {
             self.agent_start_failure.attached(now);
         }
     }
 
     /// Shows the newest new start fact `snapshot` brings as the start notice.
     pub(super) fn observe_agent_start_failure(&mut self, snapshot: &Snapshot) {
-        let Some(now) = presentation_facts::unix_now() else {
+        let Some(now) = self.clock.unix_millis() else {
             return;
         };
         let Some((provider, reason)) = self.agent_start_failure.observe(snapshot, now) else {

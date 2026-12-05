@@ -152,8 +152,10 @@ The UI reaches the Session's Server and the host's clipboard only through ports 
   factory as a supertrait; `set_agent_board_origin` gives each feature the port it needs. It also
   starts the connection that observes a retained close after the first connection ended.
 - `workbench_client::terminal_clipboard::ClipboardWriter` writes copied text.
-- `time::Clock`, from `orchbee-tui`, is the host's monotonic clock, which the UI and its features
-  read. The composition gives them one over the Client Connection's operation clock.
+- `time::Clock`, from `orchbee-tui`, is the host's monotonic and wall clocks, which the UI and its
+  features read; code that reads no clock of its own takes the current instant from its caller. The
+  composition gives them one over the Client Connection's operation clock and this computer's wall
+  clock.
 
 `workbench_client::native_lane_origin` implements every factory over the Client Connection, and the
 native lanes, runs, and writers it starts stay in their own modules, so the code that holds a port

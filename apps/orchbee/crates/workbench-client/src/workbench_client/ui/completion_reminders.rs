@@ -4,7 +4,7 @@ use crate::localization::WorkbenchClientNotice;
 use crate::terminal_text::{sanitize_terminal_text, truncate_display};
 use crate::workbench_client::completion_reminders::Reminder;
 use crate::workbench_client::terminal_effects::Payload;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 impl WorkbenchClientView<'_> {
     pub(crate) const fn completion_reminder(&self) -> Option<&Reminder> {
@@ -15,11 +15,7 @@ impl WorkbenchClientUi {
     pub(super) fn drive_completion_reminders(&mut self) -> bool {
         let now = self.clock.now();
         let mut changed = self.completion_reminders.tick(now);
-        let Some(wall) = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .ok()
-            .and_then(|duration| u64::try_from(duration.as_millis()).ok())
-        else {
+        let Some(wall) = self.clock.unix_millis() else {
             return changed;
         };
         let focus = self.state.as_ref().and_then(|state| state.focus_pane_ref());

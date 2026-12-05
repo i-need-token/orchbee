@@ -1092,7 +1092,7 @@ impl InputDispatcher {
                 }
                 DecodedKind::Mouse(event) if self.pointer.capture_enabled() => {
                     self.pointer.external_capture_event(event);
-                    match self.pointer.machine_picker_event(event) {
+                    match self.pointer.machine_picker_event(event, now) {
                         PointerOutcome::Interaction {
                             target: InteractionTarget::MachinePicker(target),
                             contract: PrimaryContract::ActivateOnRelease,
@@ -1236,7 +1236,7 @@ impl InputDispatcher {
                     }
                     DecodedKind::Mouse(event) => {
                         self.settings_clicks.observe(event, now);
-                        match self.pointer.settings_event(event) {
+                        match self.pointer.settings_event(event, now) {
                             PointerOutcome::IdleMotion { changed } => {
                                 self.item_idle_motion = Some(changed);
                             }
@@ -1397,7 +1397,7 @@ impl InputDispatcher {
             (WorkbenchCaptureOwner::Popup, Some(CaptureContext::Popup(expected))) => {
                 if let DecodedKind::Mouse(event) = &item.kind {
                     self.pointer.external_capture_event(*event);
-                    match self.pointer.popup_event(port, *event) {
+                    match self.pointer.popup_event(port, *event, now) {
                         PointerOutcome::Interaction { target, contract } => {
                             self.popup_packet = true;
                             self.keys.capture_pending();
@@ -1493,7 +1493,7 @@ impl InputDispatcher {
             }
             (WorkbenchCaptureOwner::AgentBoard, Some(CaptureContext::AgentBoard(expected))) => {
                 if let DecodedKind::Mouse(event) = item.kind {
-                    let outcome = self.pointer.board_event(port, event);
+                    let outcome = self.pointer.board_event(port, event, now);
                     self.capture_modal_release(event);
                     if event.action == super::MouseAction::Press
                         && matches!(
@@ -1889,7 +1889,7 @@ impl InputDispatcher {
             if self.navigator.packet {
                 self.fence_chord(view, &item);
             } else {
-                if let Some(transition) = self.navigator_item(view, port, &item) {
+                if let Some(transition) = self.navigator_item(view, port, &item, now) {
                     return self.apply_transition(
                         view,
                         port,

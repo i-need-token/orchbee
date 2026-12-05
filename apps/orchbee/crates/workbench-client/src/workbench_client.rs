@@ -724,7 +724,8 @@ impl WorkbenchClient {
     ) -> bool {
         use crate::client_view::notifications::CardTarget;
 
-        let mut changed = view.notifications.tick(std::time::Instant::now());
+        let now = self.operation_clock.now();
+        let mut changed = view.notifications.tick(now);
         if let Some(native) = self.backend.native_mut() {
             let automatic_accepting = view.notifications.empty()
                 && (!native.agent_notification_requires_card()
@@ -740,11 +741,7 @@ impl WorkbenchClient {
                 })
                 .or_else(|| {
                     view.sessions
-                        .take_background_notification(
-                            locale,
-                            automatic_accepting,
-                            std::time::Instant::now(),
-                        )
+                        .take_background_notification(locale, automatic_accepting, now)
                         .map(|(delivery, message, opening, event)| {
                             (delivery, message, opening.map(CardTarget::Session), event)
                         })
@@ -753,12 +750,9 @@ impl WorkbenchClient {
                 // it instead.
                 && crate::notifications::claim::claimed(&event)
             {
-                changed |= view.notifications.install_automatic(
-                    message,
-                    delivery,
-                    target,
-                    std::time::Instant::now(),
-                );
+                changed |= view
+                    .notifications
+                    .install_automatic(message, delivery, target, now);
             }
             native.observe_notification_target(view.notifications.agent_card().is_some());
         }
@@ -934,7 +928,7 @@ impl WorkbenchClient {
                 {
                     configuration_changed |= view
                         .notifications
-                        .install(message, std::time::Instant::now());
+                        .install(message, self.operation_clock.now());
                 }
             }
         }
