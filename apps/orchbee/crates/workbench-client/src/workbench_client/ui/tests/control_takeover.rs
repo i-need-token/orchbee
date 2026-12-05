@@ -335,6 +335,7 @@ fn a_viewer_with_stale_host_focus_claims_the_size_from_raw_focus_click_or_key() 
             connection: None,
             retirement_redraw_pending: false,
             origin: None,
+            operation_clock: clock.clone(),
             lanes: None,
             updater: None,
             local_runtime: None,

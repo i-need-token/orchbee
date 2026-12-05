@@ -91,6 +91,7 @@ fn panic_after_close_handoff_preserves_uncertainty_after_exact_join() -> TestRes
         ))),
         connection: Some(Box::new(connection::native::Run::adopt(task, shutdown))),
         retirement_redraw_pending: false,
+        operation_clock: clock.clone(),
         lanes: Some(std::rc::Rc::new(
             crate::workbench_client::native_lane_origin::NativeLaneOrigin::new(
                 origin.clone(),

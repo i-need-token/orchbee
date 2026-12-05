@@ -437,6 +437,7 @@ fn shell_control_tick_lands_all_launch_entries_unless_newer_focus_revokes_them()
                     connection: None,
                     retirement_redraw_pending: false,
                     origin: None,
+                    operation_clock: clock.clone(),
                     lanes: None,
                     updater: None,
                     local_runtime: None,

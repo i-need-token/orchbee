@@ -151,24 +151,15 @@ impl<'a> WorkbenchClientView<'a> {
     }
 }
 impl WorkbenchClientUi {
-    /// What About's check needs from the native Client: the Session it would ask, the operation
-    /// clock, and whether About shows.
+    /// What About's check needs from the UI: the Session it would ask, and whether About shows.
     pub(in crate::workbench_client) fn about_context(
         &self,
-    ) -> (
-        Option<orchbee_workbench_protocol::SessionId>,
-        crate::local_client::LocalOperationClock,
-        bool,
-    ) {
+    ) -> (Option<orchbee_workbench_protocol::SessionId>, bool) {
         let session = self
             .state
             .as_ref()
             .map(|state| state.cache().session_id().clone());
-        (
-            session,
-            self.clock.clone(),
-            self.settings.editor.about_visible(),
-        )
+        (session, self.settings.editor.about_visible())
     }
     /// Mirrors the update state into About; answers whether a visible page changed.
     pub(in crate::workbench_client) fn observe_about(

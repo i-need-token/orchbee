@@ -530,6 +530,7 @@ pub(super) fn workbench_client_with_identity(
             ))),
             connection: Some(Box::new(connection)),
             retirement_redraw_pending: false,
+            operation_clock: clock.clone(),
             lanes: Some(std::rc::Rc::new(
                 crate::workbench_client::native_lane_origin::NativeLaneOrigin::new(
                     origin.clone(),

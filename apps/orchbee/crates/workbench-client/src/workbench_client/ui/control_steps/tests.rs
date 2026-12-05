@@ -210,7 +210,7 @@ fn decoded_local_input_reaches_pending_focus_before_terminal_routing() {
         for &(packet, intent) in cases {
             let (mut native, agent, clock) =
                 crate::workbench_client::ui::focused_physical_agent_fixture();
-            let mut control = controller(clock);
+            let mut control = controller(clock.clone());
             control.tick(&mut native, false);
             let mut command = command(&control, None);
             if focus_kind == "zoom" {
@@ -259,6 +259,7 @@ fn decoded_local_input_reaches_pending_focus_before_terminal_routing() {
                 connection: None,
                 retirement_redraw_pending: false,
                 origin: None,
+                operation_clock: clock.clone(),
                 lanes: None,
                 updater: None,
                 local_runtime: None,

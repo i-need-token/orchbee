@@ -325,6 +325,7 @@ fn empty_create_tab_shell_tick_installs_and_enters_its_exact_workspace_unless_ne
                     connection: None,
                     retirement_redraw_pending: false,
                     origin: None,
+                    operation_clock: clock.clone(),
                     lanes: None,
                     updater: None,
                     local_runtime: None,

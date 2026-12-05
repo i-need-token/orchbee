@@ -144,6 +144,9 @@ pub struct WorkbenchClient {
     connection: Option<Box<dyn connection::ClientConnection>>,
     retirement_redraw_pending: bool,
     origin: Option<crate::local_client::LocalClientOrigin>,
+    /// The Client Connection's operation clock, which the UI reads too; the native-only machine
+    /// sources and release check measure with it.
+    operation_clock: crate::local_client::LocalOperationClock,
     /// The port through which this Client's own streams and lanes reach the Session's Server.
     lanes: Option<Rc<dyn lane_origin::LaneOrigin>>,
     /// The Update control; only a local TUI that the application gave a manifest reader has one.
@@ -355,11 +358,7 @@ impl WorkbenchClient {
         crate::local_client::LocalClientOrigin,
         crate::local_client::LocalOperationClock,
     )> {
-        match &self.backend {
-            ClientBackend::Native(native) => {
-                Some((self.origin.clone()?, native.configuration_clock()))
-            }
-        }
+        Some((self.origin.clone()?, self.operation_clock.clone()))
     }
 
     fn start_with_context(
@@ -384,7 +383,7 @@ impl WorkbenchClient {
         ));
         let mut native = ui::WorkbenchClientUi::with_capabilities(
             mailbox,
-            clock,
+            clock.clone(),
             crate::tui_capabilities::Capabilities::for_host(),
         );
         native.set_clipboard(Box::new(terminal_clipboard::Writer::new()));
@@ -405,6 +404,7 @@ impl WorkbenchClient {
             connection: Some(Box::new(connection)),
             retirement_redraw_pending: false,
             origin: Some(origin),
+            operation_clock: clock,
             lanes: Some(lanes),
             updater: None,
             local_runtime: None,
@@ -668,11 +668,11 @@ impl WorkbenchClient {
                 .and_then(std::path::Path::file_name)
                 .and_then(std::ffi::OsStr::to_str),
         );
-        let (session, clock, visible) = native.about_context();
+        let (session, visible) = native.about_context();
         updater.drive_check(&crate::release_update::CheckContext {
             origin: self.origin.as_ref(),
             session,
-            clock: &clock,
+            clock: &self.operation_clock,
             visible,
         });
         let version = updater.offered().map(str::to_owned);
@@ -1190,11 +1190,11 @@ impl TerminalInputPort for WorkbenchClient {
         else {
             return;
         };
-        let (session, clock, visible) = native.about_context();
+        let (session, visible) = native.about_context();
         updater.start_check(&crate::release_update::CheckContext {
             origin: self.origin.as_ref(),
             session,
-            clock: &clock,
+            clock: &self.operation_clock,
             visible,
         });
         native.observe_about(updater.offered(), updater.check());
