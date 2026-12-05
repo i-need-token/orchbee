@@ -1,0 +1,137 @@
+/* Markdown as VS Code's preview sets it, which a preview and a message both show. */
+.typography {
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-md);
+	overflow-wrap: break-word;
+}
+
+.typography :is(h1, h2, h3, h4, h5, h6) {
+	margin-block: var(--ob-ref-space-6) var(--ob-ref-space-4);
+	color: var(--ob-sys-color-text-heading);
+	font: var(--ob-sys-typography-label-lg);
+}
+
+.typography h1 {
+	margin-block-start: 0;
+	font: var(--ob-sys-typography-heading-lg);
+}
+
+.typography h2 {
+	font: var(--ob-sys-typography-heading-md);
+}
+
+.typography h3 {
+	font: var(--ob-sys-typography-heading-sm);
+}
+
+.typography h6 {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.typography :is(h1, h2) {
+	padding-block-end: var(--ob-ref-space-1-5);
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+}
+
+.typography :is(p, blockquote, dl, details, figure) {
+	margin-block-end: var(--ob-ref-space-4);
+}
+
+.typography :is(ul, ol, table) {
+	margin-block-end: var(--ob-ref-space-2-5);
+}
+
+.typography :is(ul, ol) {
+	padding-inline-start: var(--ob-ref-space-8);
+}
+
+.typography ul {
+	list-style: disc;
+}
+
+.typography ul ul {
+	list-style: circle;
+}
+
+.typography ul ul ul {
+	list-style: square;
+}
+
+.typography ol {
+	list-style: decimal;
+}
+
+.typography ol[type='a'] {
+	list-style: lower-alpha;
+}
+
+.typography ol[type='A'] {
+	list-style: upper-alpha;
+}
+
+.typography ol[type='i'] {
+	list-style: lower-roman;
+}
+
+.typography ol[type='I'] {
+	list-style: upper-roman;
+}
+
+.typography li p {
+	margin-block-end: var(--ob-ref-space-2-5);
+}
+
+.typography :is(ul, ol) :is(ul, ol):last-child,
+.typography td > :last-child,
+.typography blockquote > :last-child {
+	margin-block-end: 0;
+}
+
+.typography dd {
+	margin-inline-start: var(--ob-ref-space-8);
+}
+
+.typography hr {
+	margin-block: var(--ob-ref-space-4);
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+}
+
+.typography blockquote {
+	padding-inline: var(--ob-ref-space-2-5) var(--ob-ref-space-4);
+	border-inline-start: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-strong);
+	border-radius: var(--ob-ref-radius-none);
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.typography :is(th, td) {
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2-5);
+}
+
+.typography th {
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-strong);
+}
+
+.typography th:not([align]) {
+	text-align: start;
+}
+
+.typography tr + tr > :is(th, td) {
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+}
+
+.typography tbody th {
+	border-block-end: none;
+	vertical-align: top;
+}
+
+.typography :not(pre) > code {
+	padding-inline: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-subtle);
+	overflow-wrap: anywhere;
+}
+
+.typography pre {
+	overflow: auto;
+	white-space: pre;
+}

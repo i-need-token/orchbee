@@ -1,9 +1,10 @@
 # Markdown preview
 
-`src/markdown-preview/` shows a Markdown text as VS Code's Markdown preview does. It reads, opens and
-navigates to nothing by itself: the file overlay, its one owner, gives it the text, holds the image
-files the text names and opens what its links name. It loads as a chunk of its own, the first time a
-preview shows.
+`src/markdown-preview/` shows a Markdown text as VS Code's Markdown preview does, and a message an
+Agent wrote in the same type. It reads, opens and navigates to nothing by itself: the file overlay
+gives a preview its text, holds the image files the text names and opens what its links name, and
+the conversation view does as much for a message. It loads as a chunk of its own, the first time a
+preview or message shows.
 
 ## From text to elements
 
@@ -18,6 +19,13 @@ VS Code renders its preview with markdown-it, so a document reads here as it doe
 source line each block names, by which the preview and the editor scroll together. remark and rehype
 would have to be matched to it rule by rule. Monaco's DOMPurify is bundled in its own modules with
 no entry to it, so the preview brings a second copy.
+
+## Messages
+
+A message renders with the preview's elements and type, from a markdown-it of its own that shows raw
+HTML as the text it is: an Agent writes HTML as part of what it says, not as markup to show. A
+message's image loads nothing and shows as a link to what it names, so reading a conversation tells
+no server about it.
 
 ## Long documents
 

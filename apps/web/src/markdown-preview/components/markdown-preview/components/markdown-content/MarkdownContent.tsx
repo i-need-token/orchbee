@@ -1,13 +1,10 @@
 import { createElement, Fragment, type ReactNode, type Ref } from 'react';
 
-import { MARKDOWN_ELEMENTS } from '../../../../markdown-markup';
+import { renderMarkdownChildren, type MarkdownImageRenderer } from '../../../../markdown-elements';
 import { sanitizeMarkdown } from '../../../../sanitizeMarkdown';
 import type { MarkdownShown, MarkdownShownRun } from '../../hooks/useMarkdownDocument';
-import { markdownElementProperties } from '../../utils/markdownElementProperties';
-import { MarkdownCodeBlock } from '../markdown-code-block/MarkdownCodeBlock';
 import { MarkdownDisabledNotice } from '../markdown-disabled-notice/MarkdownDisabledNotice';
 import { MarkdownImage } from '../markdown-image/MarkdownImage';
-import { MarkdownLink } from '../markdown-link/MarkdownLink';
 import styles from './MarkdownContent.module.css';
 
 interface MarkdownContentProps {
@@ -15,76 +12,27 @@ interface MarkdownContentProps {
 	readonly shown: MarkdownShown;
 }
 
-/** The elements that hold no content. */
-const EMPTY: ReadonlySet<string> = new Set(['br', 'col', 'hr', 'img', 'wbr']);
-/** The elements that hold other elements alone, where the text between those is only layout. */
-const STRUCTURAL: ReadonlySet<string> = new Set([
-	'colgroup',
-	'table',
-	'tbody',
-	'tfoot',
-	'thead',
-	'tr',
-]);
-
 /**
  * What each run's nodes show as, by its nodes: a run that keeps its nodes as the text changes keeps
  * the same elements, which React leaves as they are.
  */
 const runElements = new WeakMap<DocumentFragment, ReactNode>();
 
-function renderChildren(parent: DocumentFragment | Element, structural: boolean): ReactNode {
-	return Array.from(parent.childNodes, (node, index) => {
-		if (node instanceof Element) return renderElement(node, index);
-		if (!(node instanceof Text)) return null;
-		return structural && node.data.trim() === '' ? null : node.data;
-	});
-}
-
-function renderElement(element: Element, key: number): ReactNode {
-	const name = element.localName;
-	if (!MARKDOWN_ELEMENTS.has(name)) return null;
-	const properties = markdownElementProperties(element);
-	const children = (): ReactNode => renderChildren(element, STRUCTURAL.has(name));
-	if (name === 'a') {
-		return (
-			<MarkdownLink key={key} href={element.getAttribute('href')} properties={properties}>
-				{children()}
-			</MarkdownLink>
-		);
-	}
-	if (name === 'img') {
-		return (
-			<MarkdownImage
-				key={key}
-				alt={element.getAttribute('alt') ?? ''}
-				height={element.getAttribute('height')}
-				properties={properties}
-				source={element.getAttribute('src') ?? ''}
-			/>
-		);
-	}
-	const code = name === 'pre' && element.childNodes.length === 1 ? element.firstElementChild : null;
-	if (code?.localName === 'code') {
-		return (
-			<MarkdownCodeBlock
-				key={key}
-				code={code.textContent}
-				language={code.getAttribute('data-language')}
-				properties={properties}
-			>
-				{renderChildren(code, false)}
-			</MarkdownCodeBlock>
-		);
-	}
-	return createElement(name, { ...properties, key }, EMPTY.has(name) ? undefined : children());
-}
+const renderImage: MarkdownImageRenderer = (image, key) => (
+	<MarkdownImage
+		key={key}
+		alt={image.alt}
+		height={image.height}
+		properties={image.properties}
+		source={image.source}
+	/>
+);
 
 /** What a run shows as, built from what the sanitizer keeps of its nodes. */
 function renderRun({ nodes, structural }: MarkdownShownRun): ReactNode {
 	let elements = runElements.get(nodes);
 	if (elements === undefined) {
-		elements = renderChildren(sanitizeMarkdown(nodes), structural);
+		elements = renderMarkdownChildren(sanitizeMarkdown(nodes), structural, renderImage);
 		runElements.set(nodes, elements);
 	}
 	return elements;
