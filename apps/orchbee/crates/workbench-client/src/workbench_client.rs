@@ -1659,6 +1659,15 @@ fn host_facts() -> host_facts::HostFacts {
         } else {
             None
         },
+        environment: match orchbee_local_runtime::environment_kind() {
+            orchbee_local_runtime::EnvironmentKind::Release => None,
+            orchbee_local_runtime::EnvironmentKind::Development => {
+                Some(crate::environment_marker::MarkedEnvironment::Development)
+            }
+            orchbee_local_runtime::EnvironmentKind::Test => {
+                Some(crate::environment_marker::MarkedEnvironment::Test)
+            }
+        },
     }
 }
 

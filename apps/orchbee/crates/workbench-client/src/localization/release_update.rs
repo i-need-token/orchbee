@@ -1,6 +1,6 @@
 use super::Locale;
+use crate::environment_marker::MarkedEnvironment;
 use crate::update_status::{CheckUnavailable, UpdateCheck, UpdatePhase, moves_session};
-use orchbee_local_runtime::EnvironmentKind;
 
 impl Locale {
     /// The Update control's label on the Settings row.
@@ -24,15 +24,16 @@ impl Locale {
         }
     }
 
-    /// What kind of build About's Version row names.
-    pub(crate) const fn about_build(self, kind: EnvironmentKind) -> &'static str {
-        match (self, kind) {
-            (Self::EnUs, EnvironmentKind::Release) => "Release build",
-            (Self::EnUs, EnvironmentKind::Test) => "Test build",
-            (Self::EnUs, EnvironmentKind::Development) => "Development build",
-            (Self::ZhCn, EnvironmentKind::Release) => "正式版",
-            (Self::ZhCn, EnvironmentKind::Test) => "测试版",
-            (Self::ZhCn, EnvironmentKind::Development) => "开发版",
+    /// What kind of build About's Version row names: a release build, or the environment of one
+    /// that is not.
+    pub(crate) const fn about_build(self, environment: Option<MarkedEnvironment>) -> &'static str {
+        match (self, environment) {
+            (Self::EnUs, None) => "Release build",
+            (Self::EnUs, Some(MarkedEnvironment::Test)) => "Test build",
+            (Self::EnUs, Some(MarkedEnvironment::Development)) => "Development build",
+            (Self::ZhCn, None) => "正式版",
+            (Self::ZhCn, Some(MarkedEnvironment::Test)) => "测试版",
+            (Self::ZhCn, Some(MarkedEnvironment::Development)) => "开发版",
         }
     }
 

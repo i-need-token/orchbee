@@ -1939,6 +1939,9 @@ impl WorkbenchClientUi {
     }
     /// Installs what the UI reads about its host; until then it reads a host that reports none.
     pub(super) fn set_host_facts(&mut self, facts: super::host_facts::HostFacts) {
+        self.settings
+            .editor
+            .configure_environment(facts.environment);
         self.host = facts;
     }
     pub(super) fn configuration_clock(&self) -> Clock {

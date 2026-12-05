@@ -1167,9 +1167,7 @@ fn render_row(
                 ) {
                 locale.settings_no_color().to_owned()
             } else if row == Row::Version {
-                locale
-                    .about_build(orchbee_local_runtime::environment_kind())
-                    .to_owned()
+                locale.about_build(page.about().environment()).to_owned()
             } else if row == Row::Updates {
                 // The offered version comes from the release store, so it is sanitized as the
                 // Update control's tooltip is.

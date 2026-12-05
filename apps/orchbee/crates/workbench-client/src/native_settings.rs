@@ -689,6 +689,14 @@ impl Editor {
         }
     }
 
+    /// Names this build's environment on About's Version row: none for a release build.
+    pub(crate) const fn configure_environment(
+        &mut self,
+        environment: Option<crate::environment_marker::MarkedEnvironment>,
+    ) {
+        self.about.configure_environment(environment);
+    }
+
     /// Follows the update state About shows; answers whether a visible page changed.
     pub(crate) fn observe_update(
         &mut self,

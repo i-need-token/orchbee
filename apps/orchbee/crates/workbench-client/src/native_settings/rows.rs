@@ -516,14 +516,9 @@ impl Row {
 
     /// The line under the row's name; empty for a row without one.
     pub(crate) fn description(self, locale: Locale) -> &'static str {
-        match self {
-            // About's version row describes the build, which the running process knows.
-            Self::Version => locale.about_build(orchbee_local_runtime::environment_kind()),
-            row => row
-                .declaration()
-                .description
-                .map_or("", |description| locale.words(description)),
-        }
+        self.declaration()
+            .description
+            .map_or("", |description| locale.words(description))
     }
 
     /// When a change takes effect, for a row that does not take effect at once.

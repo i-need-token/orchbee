@@ -2,6 +2,7 @@
 //! Server's settings; Automatic updates beside them is an ordinary setting row. What the Updates row
 //! shows mirrors the release update state the TUI owns (`crate::release_update`), and a press only
 //! records what it asks for, which the TUI takes.
+use crate::environment_marker::MarkedEnvironment;
 use crate::update_status::{UpdateCheck, UpdateRequest};
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -11,6 +12,8 @@ pub(crate) struct About {
     check: UpdateCheck,
     /// What the last press asked for, until the TUI takes it.
     request: Option<UpdateRequest>,
+    /// This build's environment, none for a release build, which the Version row names.
+    environment: Option<MarkedEnvironment>,
 }
 
 impl About {
@@ -20,6 +23,14 @@ impl About {
 
     pub(crate) const fn check(&self) -> &UpdateCheck {
         &self.check
+    }
+
+    pub(crate) const fn environment(&self) -> Option<MarkedEnvironment> {
+        self.environment
+    }
+
+    pub(super) const fn configure_environment(&mut self, environment: Option<MarkedEnvironment>) {
+        self.environment = environment;
     }
 
     /// Whether a press on the Updates row can do anything: switch to an offered version, or ask
