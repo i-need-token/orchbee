@@ -1,5 +1,5 @@
-import type { ActionAvailability } from '@orchbee/actions';
-import type { ProductIconName } from '@orchbee/ui/components';
+import type { ActionAvailability, UnboundActionInvocation } from '@orchbee/actions';
+import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import type { WorkbenchSearchKind } from '../../../types/workbench-search';
 import type {
@@ -8,6 +8,7 @@ import type {
 	WorkbenchSearchProviderArgumentRead,
 	WorkbenchSearchProviderResultInvocation,
 } from '../../../types/workbench-search-provider';
+import type { WorkbenchQuickPickEndText, WorkbenchQuickPickIcon } from './workbench-quick-pick-row';
 
 export type WorkbenchSearchArgumentOption = WorkbenchSearchProviderArgumentOption;
 
@@ -17,6 +18,21 @@ export type WorkbenchSearchArgumentRead = WorkbenchSearchProviderArgumentRead;
 
 type WorkbenchSearchResultInvocation = WorkbenchSearchProviderResultInvocation;
 
+/**
+ * Where a result goes: an Agent's terminal or a Workspace, which takes the keys once it shows, as a
+ * sidebar row hands them on.
+ */
+export type WorkbenchSearchPlace =
+	| {
+			readonly kind: 'agent';
+			readonly presentationId: TerminalPresentationId;
+			readonly workspaceId: string;
+	  }
+	| { readonly kind: 'workspace'; readonly workspaceId: string };
+
+/** How urgently an Agent waits for the person: on a prompt, failed unseen, then done unseen. */
+export type WorkbenchSearchWaiting = 0 | 1 | 2;
+
 export interface WorkbenchSearchResult {
 	readonly actionId: string;
 	/** Reviewed words that find the result, in both application languages; they never show. */
@@ -24,19 +40,27 @@ export interface WorkbenchSearchResult {
 	/** The result's name in the other application language, which matches as its own name does. */
 	readonly alternateLabel?: string | undefined;
 	readonly availability: ActionAvailability;
+	/** Whether it is what the person is in now, as the Workspace shown, which Recent leaves out. */
+	readonly current?: boolean | undefined;
 	/** What shows after the name, as an Action's category; it matches after the name and aliases. */
 	readonly description?: string | undefined;
+	/** Shown grey while it still runs, as what stands on a machine that is not connected. */
+	readonly dimmed?: boolean | undefined;
+	/** Words at the row's end where keys would be, as an Agent's state or a Workspace's `Current`. */
+	readonly end?: WorkbenchQuickPickEndText | undefined;
 	/** The part of its kind the result belongs to, as an Action's category, for listing it unsearched. */
 	readonly groupId: string;
 	readonly groupLabel: string;
 	readonly groupOrder: number;
-	readonly icon: ProductIconName;
+	readonly icon: WorkbenchQuickPickIcon;
 	readonly id: string;
 	readonly invocation: WorkbenchSearchResultInvocation;
 	readonly kind: WorkbenchSearchKind;
 	readonly label: string;
 	/** Its place among the results of its kind as they come, which settles ties last. */
 	readonly order: number;
+	/** Where the result goes, which then takes the keys; none for a result that goes nowhere. */
+	readonly place?: WorkbenchSearchPlace | undefined;
 	readonly providerId: string;
 	readonly shortcut?: string | undefined;
 	/**
@@ -44,6 +68,8 @@ export interface WorkbenchSearchResult {
 	 * window; none for the rest.
 	 */
 	readonly suggestion?: number | undefined;
+	/** How urgently an Agent waits for the person; none for anything else. */
+	readonly waiting?: WorkbenchSearchWaiting | undefined;
 }
 
 export interface WorkbenchSearchSection {
@@ -53,7 +79,14 @@ export interface WorkbenchSearchSection {
 	readonly results: readonly WorkbenchSearchResult[];
 }
 
+/** The Actions that go to a place, unbound until Search binds one to each Agent and Workspace. */
+export interface WorkbenchSearchPlaceActions {
+	readonly activateWorkspace: UnboundActionInvocation | null;
+	readonly navigateAgent: UnboundActionInvocation | null;
+}
+
 export interface WorkbenchSearchCatalog {
 	readonly actionResults: readonly WorkbenchSearchResult[];
+	readonly placeActions: WorkbenchSearchPlaceActions;
 	readonly settingsResults: readonly WorkbenchSearchResult[];
 }

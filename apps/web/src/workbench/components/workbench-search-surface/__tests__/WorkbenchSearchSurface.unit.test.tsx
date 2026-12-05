@@ -370,7 +370,7 @@ describe('WorkbenchSearchSurface', () => {
 				results: [
 					{
 						availability: { kind: 'enabled' },
-						icon: 'action',
+						icon: { kind: 'product', name: 'action' },
 						id: 'open',
 						invocation: { kind: 'ready', prepared: discovered.invocation },
 						keywords: ['remote'],

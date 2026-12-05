@@ -32,7 +32,7 @@ function providerResult(
 ): WorkbenchSearchProviderResult {
 	return {
 		availability: { kind: 'enabled' },
-		icon: 'action',
+		icon: { kind: 'product', name: 'action' },
 		id,
 		invocation: {
 			kind: 'requires-input',

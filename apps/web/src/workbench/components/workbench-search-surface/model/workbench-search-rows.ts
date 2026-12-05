@@ -55,6 +55,7 @@ const SECTION_LABELS: Readonly<
 	settings: workbenchMessages.searchFilterSettings,
 	suggested: workbenchMessages.searchGroupSuggested,
 	top: workbenchMessages.searchGroupTop,
+	waiting: workbenchMessages.searchGroupWaiting,
 	workspaces: workbenchMessages.searchFilterWorkspaces,
 };
 
@@ -214,7 +215,8 @@ function leadingRow(
 
 /**
  * A result's row. Matched by its name in the other language, the row shows that name first after its
- * own. One that cannot run says why at its end, where its keys would be.
+ * own. One that cannot run says why at its end, where its keys would be; otherwise its own words
+ * stand there, as an Agent's state, or else its keys.
  */
 function resultRow(
 	{ match, result, showsDescription }: Extract<WorkbenchSearchEntry, { readonly kind: 'result' }>,
@@ -236,13 +238,14 @@ function resultRow(
 	return {
 		buttons: [],
 		description,
+		...(result.dimmed === true ? { dimmed: true } : {}),
 		disabled: availability.kind !== 'enabled',
-		end: reason === undefined ? undefined : { text: reason, tone: 'disabled' },
+		end: reason === undefined ? result.end : { text: reason, tone: 'disabled' },
 		highlights: { description: described, label: match.name },
-		icon: { kind: 'product', name: result.icon },
+		icon: result.icon,
 		id: result.id,
 		italic: false,
-		keys: reason === undefined ? result.shortcut : undefined,
+		keys: reason === undefined && result.end === undefined ? result.shortcut : undefined,
 		kind: 'item',
 		label: result.label,
 	};

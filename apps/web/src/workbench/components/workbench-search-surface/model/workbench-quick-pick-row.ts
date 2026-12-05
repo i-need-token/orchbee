@@ -1,7 +1,13 @@
 import type { ProductIconName } from '@orchbee/ui/components';
 
-/** The icon a pick's item shows before its label: VS Code's icon for a file, or one of its own. */
+import type { WorkbenchAgentStatusView } from '../../../utils/formatWorkbenchAgentStatus';
+
+/**
+ * The icon a pick's item shows before its label: VS Code's icon for a file, one of its own, or an
+ * Agent's state glyph as the sidebar draws it.
+ */
 export type WorkbenchQuickPickIcon =
+	| { readonly kind: 'agent'; readonly status: Pick<WorkbenchAgentStatusView, 'shape' | 'tone'> }
 	| { readonly kind: 'file'; readonly name: string; readonly path: string }
 	| { readonly kind: 'product'; readonly name: ProductIconName };
 
@@ -27,10 +33,13 @@ export interface WorkbenchQuickPickButton {
 	readonly label: string;
 }
 
-/** Words at an item's end in place of keys, as why it cannot run now; they never give way. */
-interface WorkbenchQuickPickEndText {
+/**
+ * Words at an item's end in place of keys, as why it cannot run now or a Workspace's `Current`;
+ * they never give way.
+ */
+export interface WorkbenchQuickPickEndText {
 	readonly text: string;
-	readonly tone: 'disabled' | 'muted';
+	readonly tone: 'disabled' | 'muted' | 'secondary';
 }
 
 /**
@@ -45,6 +54,11 @@ export type WorkbenchQuickPickRow =
 			readonly description?: string | undefined;
 			/** Shown grey; the keys and the pointer pass over it, and it accepts nothing. */
 			readonly disabled?: boolean | undefined;
+			/**
+			 * Shown grey, as what stands on a machine that is not connected, yet the keys and the pointer
+			 * stop on it and it accepts as any other.
+			 */
+			readonly dimmed?: boolean | undefined;
 			readonly end?: WorkbenchQuickPickEndText | undefined;
 			readonly highlights: WorkbenchQuickPickHighlights;
 			readonly icon?: WorkbenchQuickPickIcon | undefined;

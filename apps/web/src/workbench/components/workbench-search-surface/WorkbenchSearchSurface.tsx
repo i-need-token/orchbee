@@ -1,4 +1,4 @@
-import type { ActionRuntime, ActionScope } from '@orchbee/actions';
+import type { ActionExecution, ActionRuntime, ActionScope } from '@orchbee/actions';
 import type { KeyboardShortcutEvent, KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import { ProductIcon } from '@orchbee/ui/components';
 import * as React from 'react';
@@ -13,7 +13,9 @@ import type {
 import { QuickPickList } from './components/quick-pick-list/QuickPickList';
 import { SearchBox } from './components/search-box/SearchBox';
 import { SearchFooter } from './components/search-footer/SearchFooter';
+import type { WorkbenchSearchPlacesSource } from './hooks/useWorkbenchSearchPlaces';
 import { useWorkbenchSearchSurface } from './hooks/useWorkbenchSearchSurface';
+import type { WorkbenchSearchPlace } from './model/workbench-search-result';
 import type { WorkbenchSearchEvent, WorkbenchSearchState } from './model/workbench-search-state';
 import { keepFocus } from './utils/keepFocus';
 import styles from './WorkbenchSearchSurface.module.css';
@@ -33,9 +35,15 @@ interface WorkbenchSearchSurfaceProps {
 	readonly focusScopeId: string | null;
 	/** Notes a result chosen, which Search offers again first in this run. */
 	readonly onChosen: (resultId: string) => void;
+	/** The window's Agents and Workspaces, which Search lists; none lists no places. */
+	readonly places?: WorkbenchSearchPlacesSource | undefined;
 	/** Which platform's keys the list answers to. */
 	readonly platform: KeyboardShortcutPlatform;
 	readonly providers?: readonly WorkbenchSearchProvider[] | undefined;
+	/** Goes to a place by its prepared Action, which `start` runs, and hands it the keys once it shows. */
+	readonly reachPlace?:
+		| ((place: WorkbenchSearchPlace, start: () => ActionExecution) => void)
+		| undefined;
 	/** The results chosen in this run, the latest first. */
 	readonly recent: readonly string[];
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
@@ -46,6 +54,11 @@ interface WorkbenchSearchSurfaceProps {
 
 function noArgumentPicker(): undefined {
 	return undefined;
+}
+
+/** Without a way to hand the keys on, a place's Action runs as any other. */
+function runPlace(_place: WorkbenchSearchPlace, start: () => ActionExecution): void {
+	start();
 }
 
 /**
@@ -60,8 +73,10 @@ export function WorkbenchSearchSurface({
 	filters,
 	focusScopeId,
 	onChosen,
+	places,
 	platform,
 	providers = EMPTY_WORKBENCH_SEARCH_PROVIDERS,
+	reachPlace = runPlace,
 	recent,
 	reportActionOutcome,
 	shortcutLabelForAction,
@@ -74,8 +89,10 @@ export function WorkbenchSearchSurface({
 		filters,
 		focusScopeId,
 		onChosen,
+		places,
 		platform,
 		providers,
+		reachPlace,
 		recent,
 		reportActionOutcome,
 		runtime: actionRuntime,

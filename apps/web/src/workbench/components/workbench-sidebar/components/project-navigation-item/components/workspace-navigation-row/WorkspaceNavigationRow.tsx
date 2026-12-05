@@ -18,6 +18,7 @@ import type { WorkbenchAgentNavigationInput } from '../../../../../../model/proj
 import type { WorkbenchTerminalLocationActivationOrigin } from '../../../../../../model/workbench-terminal-location-activation';
 import type { WorkbenchActionMenuEntry } from '../../../../../../types/workbench-action-menu';
 import type { WorkbenchWorkspaceAgentOverviewView } from '../../../../../../types/workbench-agent-overview';
+import { workbenchWorkspaceLineBesideName } from '../../../../../../utils/workbench-workspace-location-line';
 import { WorkbenchActionContextMenuContent } from '../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import type { WorkbenchSidebarWorkspaceLocation } from '../../../../hooks/useWorkbenchSidebarWorkspaceLocations';
 import type { WorkspaceAgentMenu } from '../../../../hooks/useWorkspaceAgentMenu';
@@ -186,10 +187,7 @@ export function WorkspaceNavigationRow({
 	const agentsUnavailable = agentMenu?.unavailable(workspace.id);
 	// A branch that repeats the name, as a worktree named after its branch does, gives way to the
 	// folder, as in the TUI.
-	const line =
-		location?.line?.kind === 'branch' && location.line.text.trim() === name.trim()
-			? location.folderName
-			: (location?.line?.text ?? null);
+	const line = workbenchWorkspaceLineBesideName(location, name);
 	const ahead = location?.ahead ?? 0;
 	const behind = location?.behind ?? 0;
 	// A Workspace Git lists as a linked worktree stays with its repository.

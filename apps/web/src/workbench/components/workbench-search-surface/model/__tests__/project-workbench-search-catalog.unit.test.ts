@@ -61,7 +61,7 @@ describe('Workbench search catalog projection', () => {
 			{
 				actionId: WORKBENCH_ACTION_IDS.openSettings,
 				groupLabel: 'Settings',
-				icon: 'settings',
+				icon: { kind: 'product', name: 'settings' },
 				label: 'Settings',
 				providerId: 'settings',
 				shortcut: '⌘,',

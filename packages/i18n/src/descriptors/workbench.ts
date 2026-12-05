@@ -1204,6 +1204,11 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.filter'],
 		description: 'Footer hint: Tab moves to the next unified-search filter.',
 	},
+	searchFooterGoToAgent: {
+		id: 'workbench.search.footer.goToAgent',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.goToAgent'],
+		description: "Footer hint: Enter goes to the selected Agent's terminal.",
+	},
 	searchFooterOpenSetting: {
 		id: 'workbench.search.footer.openSetting',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.openSetting'],
@@ -1228,6 +1233,11 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.search.footer.showAll',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.showAll'],
 		description: 'Footer hint: Enter shows every result of the selected kind.',
+	},
+	searchFooterSwitchWorkspace: {
+		id: 'workbench.search.footer.switchWorkspace',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.footer.switchWorkspace'],
+		description: 'Footer hint: Enter switches to the selected Workspace.',
 	},
 	searchFooterToggle: {
 		id: 'workbench.search.footer.toggle',
@@ -1258,6 +1268,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Section of unified search that holds the one result that matches best, above every kind.',
 	},
+	searchGroupWaiting: {
+		id: 'workbench.search.groups.waiting',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.groups.waiting'],
+		description:
+			'Section of unified search, before anything is typed, that lists the Agents stopped on a prompt, then those failed or done that the person has not seen.',
+	},
 	searchInputActions: {
 		id: 'workbench.search.input.actions',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.input.actions'],
@@ -1287,6 +1303,12 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.search.input.workspaces',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.input.workspaces'],
 		description: 'Placeholder for the Workspaces filter of unified search.',
+	},
+	searchMachineNotConnected: {
+		id: 'workbench.search.machine.notConnected',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.machine.notConnected'],
+		description:
+			'End of a unified search row for an Agent or Workspace whose machine is saved but not connected now.',
 	},
 	searchNoMatchActions: {
 		id: 'workbench.search.noMatch.actions',
@@ -1406,6 +1428,11 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.search.searching'],
 		description:
 			'Shown at the end of the unified-search field while results are still being found.',
+	},
+	searchWorkspaceCurrent: {
+		id: 'workbench.search.workspace.current',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.workspace.current'],
+		description: 'End of the unified search row for the Workspace the window shows now.',
 	},
 	searchShowAllActions: {
 		id: 'workbench.search.showAll.actions',

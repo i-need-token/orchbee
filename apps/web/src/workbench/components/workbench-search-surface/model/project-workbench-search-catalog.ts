@@ -3,6 +3,7 @@ import type {
 	ActionMessageDescriptor,
 	ActionRuntime,
 	ActionScope,
+	UnboundActionInvocation,
 } from '@orchbee/actions';
 import { workbenchMessages, type IntlShape, type MessageDescriptor } from '@orchbee/i18n';
 
@@ -76,14 +77,30 @@ export function projectWorkbenchSearchCatalog({
 			groupId: 'settings',
 			groupLabel: intl.formatMessage(workbenchMessages.searchGroupSettings),
 			groupOrder: 0,
-			icon: 'settings' as const,
+			icon: { kind: 'product', name: 'settings' } as const,
 			id: `settings:${result.id}`,
 			kind: 'settings' as const,
 			providerId: 'settings',
 			suggestion: undefined,
 		}));
 
-	return { actionResults, settingsResults };
+	return {
+		actionResults,
+		placeActions: {
+			activateWorkspace: unboundAction(discovery, WORKBENCH_ACTION_IDS.activateWorkspace),
+			navigateAgent: unboundAction(discovery, WORKBENCH_ACTION_IDS.navigateAgent),
+		},
+		settingsResults,
+	};
+}
+
+/** An Action that needs its target before it runs, which Search binds to each place it lists. */
+function unboundAction(
+	discovery: readonly ActionDiscoveryResult[],
+	actionId: string,
+): UnboundActionInvocation | null {
+	const found = discovery.find((result) => result.descriptor.id === actionId);
+	return found?.kind === 'requires-input' ? found.invocation : null;
 }
 
 /**
@@ -160,7 +177,7 @@ function projectActionResult(
 			groupId: categoryId,
 			groupLabel: category,
 			groupOrder: categoryPlace < 0 ? CATEGORY_ORDER.length : categoryPlace,
-			icon: 'action',
+			icon: { kind: 'product', name: 'action' },
 			id: `action:${descriptor.id}`,
 			invocation,
 			kind: 'actions',

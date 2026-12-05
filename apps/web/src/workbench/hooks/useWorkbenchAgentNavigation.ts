@@ -25,6 +25,10 @@ interface UseWorkbenchAgentNavigationOptions {
 	readonly source: WorkbenchAgentSource | undefined;
 }
 
+/**
+ * Goes to an Agent's terminal and hands it the keys once it shows. `start` runs the Action where a
+ * caller holds it prepared already, as Search does; otherwise the Workbench invokes it.
+ */
 export function useWorkbenchAgentNavigation({
 	activeLocation,
 	announceUnavailable,
@@ -32,7 +36,10 @@ export function useWorkbenchAgentNavigation({
 	projectWorkspaceRuntime,
 	requestTerminalFocus,
 	source,
-}: UseWorkbenchAgentNavigationOptions): (input: WorkbenchAgentNavigationInput) => void {
+}: UseWorkbenchAgentNavigationOptions): (
+	input: WorkbenchAgentNavigationInput,
+	start?: () => ActionExecution,
+) => void {
 	const snapshot = useAgentSnapshot(source);
 	const modelReference = React.useRef<WorkbenchAgentNavigationState>(
 		INITIAL_WORKBENCH_AGENT_NAVIGATION_STATE,
@@ -49,6 +56,8 @@ export function useWorkbenchAgentNavigation({
 		readWaitingTopologyRevision,
 	);
 	const requestSequenceReference = React.useRef(0);
+	// The caller's own start for the request being made, which its invoke command runs at once.
+	const startReference = React.useRef<(() => ActionExecution) | null>(null);
 	const applyEventReference = React.useRef<(event: WorkbenchAgentNavigationEvent) => void>(
 		() => undefined,
 	);
@@ -62,9 +71,11 @@ export function useWorkbenchAgentNavigation({
 			announceUnavailable();
 			return;
 		}
+		const start = startReference.current;
+		startReference.current = null;
 		let execution: ActionExecution;
 		try {
-			execution = invokeAgentNavigation(command.input);
+			execution = start === null ? invokeAgentNavigation(command.input) : start();
 		} catch {
 			applyEventReference.current({
 				kind: 'action-settled',
@@ -117,14 +128,18 @@ export function useWorkbenchAgentNavigation({
 		observeProjection();
 	}, [activeLocation, observeProjection, snapshot, terminalTopologyRevision]);
 
-	return useMemoizedFn((input: WorkbenchAgentNavigationInput): void => {
-		requestSequenceReference.current += 1;
-		applyEvent({
-			input,
-			kind: 'navigate',
-			originLocation: activeLocation,
-			requestId: requestSequenceReference.current,
-		});
-		observeProjection();
-	});
+	return useMemoizedFn(
+		(input: WorkbenchAgentNavigationInput, start?: () => ActionExecution): void => {
+			requestSequenceReference.current += 1;
+			startReference.current = start ?? null;
+			applyEvent({
+				input,
+				kind: 'navigate',
+				originLocation: activeLocation,
+				requestId: requestSequenceReference.current,
+			});
+			startReference.current = null;
+			observeProjection();
+		},
+	);
 }

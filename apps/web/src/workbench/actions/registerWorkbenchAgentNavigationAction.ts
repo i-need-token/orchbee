@@ -71,6 +71,9 @@ export function registerWorkbenchAgentNavigationAction({
 					? { kind: 'disabled' }
 					: { kind: 'enabled' };
 			},
+			// Search binds it to each Agent it lists.
+			getDiscoveryAvailability: () =>
+				source === undefined ? { kind: 'hidden' } : { kind: 'enabled' },
 			handler: {
 				execute: (context, input) =>
 					executeWorkbenchAgentNavigation(context, input, {

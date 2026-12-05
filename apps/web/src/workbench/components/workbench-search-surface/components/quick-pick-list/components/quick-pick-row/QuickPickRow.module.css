@@ -72,12 +72,17 @@
 	background: var(--ob-sys-color-surface-selected);
 }
 
-/* A row that cannot run is grey, its name, icon and keys alike; its description stays as it is. */
-.row[data-disabled] {
+/*
+ * A row that cannot run is grey, its name, icon and keys alike; its description stays as it is. So is
+ * one whose machine is not connected, which still takes the keys.
+ */
+.row[data-disabled],
+.row[data-dimmed] {
 	color: var(--ob-sys-color-text-disabled);
 }
 
-.row[data-disabled] .rowIcon {
+.row[data-disabled] .rowIcon,
+.row[data-dimmed] .rowIcon {
 	color: var(--ob-sys-color-icon-disabled);
 }
 
@@ -157,6 +162,10 @@
 
 .endText[data-tone='muted'] {
 	color: var(--ob-sys-color-text-muted);
+}
+
+.endText[data-tone='secondary'] {
+	color: var(--ob-sys-color-text-secondary);
 }
 
 /* VS Code shows a row's buttons while the row is active or under the pointer. */

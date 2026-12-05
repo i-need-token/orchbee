@@ -80,6 +80,8 @@ import {
 	type WorkbenchSearchEvent,
 	type WorkbenchSearchState,
 } from '../components/workbench-search-surface/model/workbench-search-state';
+import { workbenchSearchWorkspaceResultId } from '../components/workbench-search-surface/model/project-workbench-search-places';
+import type { WorkbenchSearchPlace } from '../components/workbench-search-surface/model/workbench-search-result';
 import {
 	formatWorkbenchShortcut,
 	WORKBENCH_SHORTCUTS,
@@ -193,6 +195,11 @@ const ACTION_SEARCH_FILTERS: readonly WorkbenchSearchFilter[] = ['actions'];
 
 /** How many results chosen in Search the Workbench remembers in a run, for Search to offer again. */
 const SEARCH_RECENT_LIMIT = 20;
+
+/** Search's notes of what was used in this run, with `id` the latest. */
+function notedFirst(recent: readonly string[], id: string): readonly string[] {
+	return [id, ...recent.filter((each) => each !== id)].slice(0, SEARCH_RECENT_LIMIT);
+}
 
 const ACTIVE_TAB_UNAVAILABLE = { code: 'active-tab-unavailable', kind: 'blocked' } as const;
 
@@ -380,10 +387,15 @@ export interface WorkbenchView {
 		actionId: string,
 	) => WorkbenchSearchProviderArgumentPicker | undefined;
 	readonly updateSearch: React.Dispatch<WorkbenchSearchEvent>;
-	/** The results chosen in Search in this run, the latest first. */
+	/** The results chosen in Search in this run, and the Workspaces shown, the latest first. */
 	readonly searchRecent: readonly string[];
 	/** Notes a result chosen in Search. */
 	readonly chooseSearchResult: (resultId: string) => void;
+	/**
+	 * Goes to an Agent or Workspace chosen in Search by its prepared Action, which `start` runs, and
+	 * hands its terminal the keys once it shows, as the sidebar's rows do.
+	 */
+	readonly reachSearchPlace: (place: WorkbenchSearchPlace, start: () => ActionExecution) => void;
 	/** The Search filter whose window key an event presses, which Search answers while open. */
 	readonly searchEntryFilter: (event: KeyboardShortcutEvent) => WorkbenchSearchFilter | null;
 	/** The scope of the terminal in focus while Search is open, whose copy of a terminal's Action it lists. */
@@ -638,11 +650,26 @@ export function useWorkbench({
 	>(null);
 	const automaticNamePlaceholder = nameEditor?.unnamed === true ? nameEditor.title : undefined;
 	const searchFilters = searchOffered ? WORKBENCH_SEARCH_FILTERS : ACTION_SEARCH_FILTERS;
-	const [searchRecent, setSearchRecent] = React.useState<readonly string[]>([]);
+	// A Workspace shown, however it came to show, is noted as a result chosen is, so Search lists the
+	// Workspaces most recently shown first.
+	const shownWorkspaceId =
+		projectWorkspaceState.activeLocation.kind === 'workspace'
+			? projectWorkspaceState.activeLocation.workspaceId
+			: null;
+	const [searchRecent, setSearchRecent] = React.useState<readonly string[]>(() =>
+		shownWorkspaceId === null ? [] : [workbenchSearchWorkspaceResultId(shownWorkspaceId)],
+	);
+	const [notedWorkspaceId, setNotedWorkspaceId] = React.useState(shownWorkspaceId);
+	if (notedWorkspaceId !== shownWorkspaceId) {
+		setNotedWorkspaceId(shownWorkspaceId);
+		if (shownWorkspaceId !== null) {
+			setSearchRecent((recent) =>
+				notedFirst(recent, workbenchSearchWorkspaceResultId(shownWorkspaceId)),
+			);
+		}
+	}
 	const chooseSearchResult = useMemoizedFn((resultId: string): void => {
-		setSearchRecent((recent) =>
-			[resultId, ...recent.filter((id) => id !== resultId)].slice(0, SEARCH_RECENT_LIMIT),
-		);
+		setSearchRecent((recent) => notedFirst(recent, resultId));
 	});
 	const searchEntryFilter = useMemoizedFn(
 		(event: KeyboardShortcutEvent): WorkbenchSearchFilter | null =>
@@ -1152,6 +1179,22 @@ export function useWorkbench({
 		requestTerminalFocus: focusRouting.requestTerminalFocus,
 		source: agentObservationSource,
 	});
+	// Search's place goes as a row of the sidebar goes, with Search's own prepared invocation; an
+	// Agent's navigation says by itself when it cannot go, as it does for the sidebar.
+	const reachSearchPlace = useMemoizedFn(
+		(place: WorkbenchSearchPlace, start: () => ActionExecution): void => {
+			if (place.kind === 'agent') {
+				navigateAgent(
+					{ presentationId: place.presentationId, workspaceId: place.workspaceId },
+					start,
+				);
+				return;
+			}
+			activateLocation({ kind: 'workspace', workspaceId: place.workspaceId }, 'keyboard', () =>
+				authorityNotice.reportActionOutcome('command-surface', start),
+			);
+		},
+	);
 	React.useEffect(() => {
 		const formatActionMessage = (message: ActionConfirmation['title']) => {
 			if (message.id === undefined) {
@@ -1661,6 +1704,7 @@ export function useWorkbench({
 		searchRecent,
 		searchState,
 		chooseSearchResult,
+		reachSearchPlace,
 		searchLabel: intl.formatMessage(workbenchMessages.search),
 		searchShortcutId: WORKBENCH_SHORTCUTS.search.id,
 		searchShortcutLabel: visibleShortcutLabel(

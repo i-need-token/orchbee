@@ -1,4 +1,4 @@
-import type { ActionRuntime, ActionScope } from '@orchbee/actions';
+import type { ActionExecution, ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useOrchbeeIntl, workbenchMessages, type IntlShape } from '@orchbee/i18n';
 import type { KeyboardShortcutEvent, KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
@@ -17,6 +17,7 @@ import { WorkbenchQuickPickViewport } from '../model/WorkbenchQuickPickViewport'
 import { listWorkbenchSearch } from '../model/workbench-search-ranking';
 import type {
 	WorkbenchSearchArgumentPicker,
+	WorkbenchSearchPlace,
 	WorkbenchSearchResult,
 } from '../model/workbench-search-result';
 import {
@@ -33,6 +34,10 @@ import {
 import { useQuickPickKeys } from './useQuickPickKeys';
 import { useWorkbenchSearchArgumentRead } from './useWorkbenchSearchArgumentRead';
 import { useWorkbenchSearchCatalog } from './useWorkbenchSearchCatalog';
+import {
+	useWorkbenchSearchPlaces,
+	type WorkbenchSearchPlacesSource,
+} from './useWorkbenchSearchPlaces';
 import { useWorkbenchSearchProviders } from './useWorkbenchSearchProviders';
 
 interface UseWorkbenchSearchSurfaceOptions {
@@ -45,8 +50,15 @@ interface UseWorkbenchSearchSurfaceOptions {
 	readonly focusScopeId: string | null;
 	/** Notes a result chosen, which Search offers again first in this run. */
 	readonly onChosen: (resultId: string) => void;
+	/** The window's Agents and Workspaces; none where Search lists no places. */
+	readonly places: WorkbenchSearchPlacesSource | undefined;
 	readonly platform: KeyboardShortcutPlatform;
 	readonly providers: readonly WorkbenchSearchProvider[];
+	/**
+	 * Goes to a place through its prepared Action, which `start` runs, and hands it the keys once it
+	 * shows, as the sidebar's rows do.
+	 */
+	readonly reachPlace: (place: WorkbenchSearchPlace, start: () => ActionExecution) => void;
 	/** The results chosen in this run, the latest first. */
 	readonly recent: readonly string[];
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
@@ -129,8 +141,10 @@ export function useWorkbenchSearchSurface({
 	filters: offered,
 	focusScopeId,
 	onChosen,
+	places,
 	platform,
 	providers,
+	reachPlace,
 	recent,
 	reportActionOutcome,
 	runtime,
@@ -150,19 +164,27 @@ export function useWorkbenchSearchSurface({
 		scope,
 		shortcutLabelForAction,
 	});
+	const placeResults = useWorkbenchSearchPlaces({
+		actions: catalog.placeActions,
+		intl,
+		runtime,
+		// A window that offers neither Agents nor Workspaces reads no places.
+		source: offered.includes('agents') || offered.includes('workspaces') ? places : undefined,
+	});
 	const providerView = useWorkbenchSearchProviders({ locale: intl.locale, providers, state });
 	const browsing = state.kind === 'browsing' ? state : state.parent;
 	const { filter } = browsing;
 	const query = workbenchSearchQuery(filter, browsing.query);
 	const results = React.useMemo(
 		() => [
+			...placeResults,
 			...catalog.actionResults,
 			...catalog.settingsResults,
 			...providerView.runs.flatMap((run) =>
 				run.phase === 'ready' ? run.sections.flatMap((section) => section.results) : [],
 			),
 		],
-		[catalog, providerView.runs],
+		[catalog, placeResults, providerView.runs],
 	);
 	const pending = providerView.runs.some((run) => run.phase === 'loading');
 	const listing = React.useMemo(
@@ -211,10 +233,10 @@ export function useWorkbenchSearchSurface({
 					}),
 		[intl, listing, pickerOptions, pickerQuery, pickerStatus, providerStatuses, query],
 	);
-	const activeId = React.useMemo(
-		() => activeRowId(rows, state.highlightedResultId),
-		[rows, state.highlightedResultId],
-	);
+	// Before the keys move it, the highlight starts where the list prefers, else on its first row.
+	const highlighted =
+		state.highlightedResultId ?? (pickerQuery === null ? listing.preferredId : null);
+	const activeId = React.useMemo(() => activeRowId(rows, highlighted), [rows, highlighted]);
 	const listId = `workbench-search-results-${String(state.sessionId)}`;
 
 	const runResult = useMemoizedFn((result: WorkbenchSearchResult): void => {
@@ -228,6 +250,10 @@ export function useWorkbenchSearchSurface({
 		const { prepared } = result.invocation;
 		onChosen(result.id);
 		update({ type: 'close' });
+		if (result.place !== undefined) {
+			reachPlace(result.place, () => runtime.executePrepared(prepared));
+			return;
+		}
 		reportActionOutcome(
 			'command-surface',
 			() => runtime.executePrepared(prepared),
@@ -462,9 +488,16 @@ function enterVerb(choice: WorkbenchSearchChoice): MessageOf {
 		case 'option':
 			return workbenchMessages.searchFooterConfirm;
 		case 'result':
-			return choice.result.kind === 'settings'
-				? workbenchMessages.searchFooterOpenSetting
-				: workbenchMessages.searchFooterRun;
+			switch (choice.result.kind) {
+				case 'agents':
+					return workbenchMessages.searchFooterGoToAgent;
+				case 'settings':
+					return workbenchMessages.searchFooterOpenSetting;
+				case 'workspaces':
+					return workbenchMessages.searchFooterSwitchWorkspace;
+				default:
+					return workbenchMessages.searchFooterRun;
+			}
 		case 'retry':
 			return workbenchMessages.searchProviderRetry;
 	}

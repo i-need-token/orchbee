@@ -1151,8 +1151,16 @@ export function Workbench({
 					entryFilterOf={view.searchEntryFilter}
 					filters={view.searchFilters}
 					focusScopeId={view.searchFocusScopeId}
+					places={{
+						agentOverviews: agentPresentation.workspaceAgentOverviews,
+						locationSource: workspaceLocationSource,
+						otherMachines,
+						state: view.projectWorkspaceState,
+						unreadPresentationIds: agentPresentation.unreadPresentationIds,
+					}}
 					platform={shortcutPlatform}
 					providers={searchProviders}
+					reachPlace={view.reachSearchPlace}
 					recent={view.searchRecent}
 					reportActionOutcome={view.reportActionOutcome}
 					shortcutLabelForAction={shortcutLabelForAction}

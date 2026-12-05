@@ -347,6 +347,8 @@ export function registerWorkbenchProjectWorkspaceActions({
 								kind: 'enabled',
 							};
 				},
+				// Search binds it to each Workspace it lists.
+				getDiscoveryAvailability: () => ({ kind: 'enabled' }),
 				handler: {
 					execute: (context, input) => {
 						if (

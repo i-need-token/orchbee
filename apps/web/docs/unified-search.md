@@ -9,9 +9,9 @@ providers and their semantic data remain with their feature owners; the applicat
 selects providers and platform adapters.
 
 The current implementation includes bounded synchronous and asynchronous provider coordination,
-local Actions and Settings projections, deterministic ranking, nested Action input, retry, failure
-isolation, accessibility behavior, and stale-completion rejection. No Agent, Workspace, file, or
-active Terminal-instance provider is composed yet, so those filters show only their empty words.
+local Actions, Settings, Agent, and Workspace projections, deterministic ranking, nested Action
+input, retry, failure isolation, accessibility behavior, and stale-completion rejection. No file or
+active Terminal-instance provider is composed yet, so `Files` shows only its empty words.
 
 Go to File's Quick Open in `src/file-search/` remains a [quick input session](#quick-input-sessions)
 of its own. Persistent query or action history, user-defined keybindings, action chaining, opaque
@@ -37,7 +37,7 @@ the others; see [release-withheld Search](workbench.md#release-withheld-search).
 | Mutable fact                                                        | Sole owner                                      |
 | ------------------------------------------------------------------- | ----------------------------------------------- |
 | Open session, filter, query revision, the filter a `>` left, picker | Workbench search interaction state              |
-| Results chosen in the current run                                   | Workbench view state, in memory                 |
+| Results chosen and Workspaces shown in the current run              | Workbench view state, in memory                 |
 | Provider request identity, phase, and result set                    | Workbench provider-coordination state           |
 | Provider data and navigation meaning                                | The contributing feature                        |
 | Action availability and execution                                   | Mounted `ActionRuntime` and the semantic owner  |
@@ -61,9 +61,9 @@ availability, and either a prepared or unbound Action invocation.
 
 The coordinator assigns repository-wide result identity from provider ID plus provider-local result
 ID, and keeps the order in which its provider listed each result. Provider completion order is not
-ranking input. How well the query matched, the results chosen in the current run, the kind's place
-among the filters, the shorter name, the provider's own order, and stable identity form the
-complete deterministic comparison.
+ranking input. How well the query matched, how urgently an Agent waits for the person, the results
+used in the current run, the kind's place among the filters, the shorter name, the provider's own
+order, and stable identity form the complete deterministic comparison.
 
 One provider run records:
 
@@ -93,10 +93,14 @@ it found. Tab and Shift+Tab step through them and a click chooses one, while the
 field, so the filters never take focus. A narrow box scrolls the line to keep the chosen filter in
 view, and the key hint at its end gives way first. A window that offers one filter shows no line.
 
-Before anything is typed, `All` lists Recent, up to five results chosen in this run that can still
-run, then Suggested, a short reviewed list for someone new to the window. `Actions` lists up to
-three Recent, then every Action under its category, and `Settings` lists by category; the other
-filters list plainly, or say what they would hold.
+Before anything is typed, `All` lists Waiting for you, the Agents stopped on a prompt, then those
+that failed and those done that the person has not seen; then Recent, up to five results used in
+this run that can still run, other than what the person is in now or what already waits; then
+Suggested, a short reviewed list for someone new to the window. `Agents` lists those that wait
+first, then the rest in the sidebar's order. `Workspaces` lists the current one first, then those
+shown most recently, then the rest in the sidebar's order, and highlights the one after the
+current, so Enter goes back to the Workspace shown before. `Actions` lists up to three Recent, then
+every Action under its category, and `Settings` lists by category; `Files` says what it would hold.
 
 Typed text splits into words, each of which must match a result's name, its name in the other
 application language, a reviewed alias, or its detail, with the matcher Settings and pickers share.
@@ -118,9 +122,10 @@ coming back from an Action's choice restores the row that opened it. Escape leav
 choice, or else closes Search. The footer names the keys that apply now: Up and Down, Enter with
 what it does to the highlighted row, Tab while the filters show, and Escape.
 
-Choosing a result notes it for the current run, the latest first and twenty at most; Recent and the
-order of equal matches read the notes, and nothing outlives the window. For an Action that asks for
-a choice, making the choice notes the Action.
+Choosing a result notes it for the current run, as showing a Workspace does however it came to
+show, the latest first and twenty at most; Recent, the order of `Workspaces`, and the order of equal
+matches read the notes, and nothing outlives the window. For an Action that asks for a choice,
+making the choice notes the Action.
 
 The local catalog projects Actions by requesting subtree discovery from the mounted application
 `ActionRuntime`. It keeps every runtime-owned prepared or unbound invocation intact, names each
@@ -133,6 +138,16 @@ input opens an in-surface picker supplied by `argumentPickerForAction`, binds th
 through `prepareInvocation(...)`, and then executes that same scope-bound token; one that needs input
 no picker offers is not listed, since it could never run from here. The Settings projection offers
 the stable root Settings destination through `workbench.settings.open`.
+
+The Workbench projects its own Agents and Workspaces from the read models its sidebar shows, in the
+sidebar's order, each bound through `prepareInvocation(...)` to `workbench.agent.navigate` or
+`workbench.workspace.activate`, which declare discovery availability for this. An Agent's row shows
+its state glyph, its title, its program and Workspace with any machine mark, and its state word at
+its end; a Workspace's row shows its branch or folder with any machine mark, and `Current` at its
+end for the one shown. What runs on a machine that is saved but not connected shows grey with
+`Not connected` in place of its state, waits for nobody, and still goes there. Choosing an Agent or
+a Workspace runs its prepared invocation through the activation the sidebar's rows use, which hands
+the destination terminal the keys once it shows.
 
 The dialog keeps DOM focus in its combobox, which names the highlighted row through
 `aria-activedescendant`. Closing occurs before a selected Action begins; it does not cancel or
@@ -226,4 +241,4 @@ severity, and surviving blur on request; it settles with the value).
 - Keep provider transitions, coordinator, React adapters and deterministic/generated regressions aligned when provider lifecycle semantics change.
 - Reduce discovered failures to deterministic regressions before changing implementation.
 - Compose providers through public provider and Action Runtime contracts, without a Workbench state writer or arbitrary execution callback.
-- Admit Agent or Terminal results only after their semantic owner exposes an accepted read-model and Action contract.
+- Admit Terminal results only after their semantic owner exposes an accepted read-model and Action contract; Agent and Workspace results stay bound to the read models the sidebar shows and to their navigation Actions.

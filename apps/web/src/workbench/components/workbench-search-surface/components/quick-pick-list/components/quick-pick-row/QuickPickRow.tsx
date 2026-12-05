@@ -3,6 +3,7 @@ import { FileIcon } from '@orchbee/ui/file-icon';
 import * as React from 'react';
 
 import { SearchMatchText } from '../../../../../../../search-match';
+import { WorkbenchAgentStateGlyph } from '../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
 import type { WorkbenchQuickPickListPort } from '../../../../model/workbench-quick-pick-list-port';
 import type { WorkbenchQuickPickRow } from '../../../../model/workbench-quick-pick-row';
 import { keepFocus } from '../../../../utils/keepFocus';
@@ -86,6 +87,7 @@ export const QuickPickRow = React.memo(function QuickPickRow({
 			aria-setsize={itemCount}
 			className={styles['row']}
 			data-checks={checked === null ? undefined : ''}
+			data-dimmed={row.dimmed === true ? '' : undefined}
 			data-disabled={disabled ? '' : undefined}
 			data-highlighted={active}
 			data-item-id={row.id}
@@ -132,12 +134,16 @@ export const QuickPickRow = React.memo(function QuickPickRow({
 });
 
 function RowIcon({ icon }: { readonly icon: QuickPickItem['icon'] }): React.ReactNode {
-	if (icon === undefined) return null;
-	return icon.kind === 'file' ? (
-		<FileIcon name={icon.name} path={icon.path} />
-	) : (
-		<ProductIcon name={icon.name} />
-	);
+	switch (icon?.kind) {
+		case undefined:
+			return null;
+		case 'agent':
+			return <WorkbenchAgentStateGlyph status={icon.status} />;
+		case 'file':
+			return <FileIcon name={icon.name} path={icon.path} />;
+		case 'product':
+			return <ProductIcon name={icon.name} />;
+	}
 }
 
 /** The keys that do what the item does, or words in their place, then the row's buttons. */

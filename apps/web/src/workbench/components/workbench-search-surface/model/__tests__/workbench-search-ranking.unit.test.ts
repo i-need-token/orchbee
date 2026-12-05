@@ -29,7 +29,7 @@ function result(
 		groupId: 'view',
 		groupLabel: 'View',
 		groupOrder: 0,
-		icon: 'action',
+		icon: { kind: 'product', name: 'action' },
 		id,
 		invocation: { kind: 'ready', prepared },
 		kind: 'actions',
@@ -140,6 +140,38 @@ describe('Workbench search ranking', () => {
 			'# suggested',
 			'first',
 		]);
+	});
+
+	it('offers the Agents that wait first, then what was used, leaving out what is in use', () => {
+		const results = [
+			result('done', 'Done Agent', { kind: 'agents', waiting: 2 }),
+			result('prompt', 'Prompt Agent', { kind: 'agents', waiting: 0 }),
+			result('here', 'Current Workspace', { current: true, kind: 'workspaces' }),
+			result('there', 'Other Workspace', { kind: 'workspaces' }),
+			result('settings', 'Settings', { suggestion: 0 }),
+		];
+
+		expect(
+			shown(list(results, { recent: ['here', 'prompt', 'there', 'settings'] }).entries),
+		).toEqual(['# waiting', 'prompt', 'done', '# recent', 'there', 'settings']);
+		// Searched, an Agent that waits goes before one used more recently.
+		expect(
+			shown(
+				list(results, { filter: 'agents', query: 'agent', recent: ['done', 'prompt'] }).entries,
+			),
+		).toEqual(['prompt', 'done']);
+	});
+
+	it('lists the current Workspace first, then those shown latest, highlighting the one before', () => {
+		const results = [
+			result('first', 'First', { kind: 'workspaces' }),
+			result('second', 'Second', { kind: 'workspaces' }),
+			result('here', 'Here', { current: true, kind: 'workspaces' }),
+		];
+		const listing = list(results, { filter: 'workspaces', recent: ['here', 'second'] });
+
+		expect(shown(listing.entries)).toEqual(['here', 'second', 'first']);
+		expect(listing.preferredId).toBe('second');
 	});
 
 	it('says a filter found nothing and offers every kind, unless results are still coming', () => {

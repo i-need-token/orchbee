@@ -14,6 +14,11 @@ interface WorkbenchSearchProviderContext {
 	readonly locale: OrchbeeLocale;
 }
 
+/** What a result shows before its name: one of the product's icons, or a file's own by its name. */
+type WorkbenchSearchProviderIcon =
+	| { readonly kind: 'file'; readonly name: string; readonly path: string }
+	| { readonly kind: 'product'; readonly name: ProductIconName };
+
 export interface WorkbenchSearchProviderArgumentOption {
 	readonly description?: string | undefined;
 	readonly id: string;
@@ -66,7 +71,7 @@ export interface WorkbenchSearchProviderResult {
 	readonly alternateLabel?: string | undefined;
 	readonly availability: ActionAvailability;
 	readonly description?: string | undefined;
-	readonly icon: ProductIconName;
+	readonly icon: WorkbenchSearchProviderIcon;
 	readonly id: string;
 	readonly invocation: WorkbenchSearchProviderResultInvocation;
 	/** Reviewed words that find the result, in both application languages; they never show. */

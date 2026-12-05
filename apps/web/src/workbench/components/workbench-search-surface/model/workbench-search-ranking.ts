@@ -23,13 +23,18 @@ const RECENT_IN_ALL = 5;
 /** How many Actions run in this run the Actions filter offers before anything is typed. */
 const RECENT_IN_ACTIONS = 3;
 
+/** Where a result that waits for nobody stands among the Agents that wait. */
+const NOT_WAITING = 3;
+
 /** A section's label: one Search names, or a category already in the window's language. */
 export type WorkbenchSearchHeading =
 	| { readonly kind: 'category'; readonly label: string }
 	| {
 			readonly kind: 'section';
-			readonly section: 'recent' | 'suggested' | 'top' | WorkbenchSearchKind;
+			readonly section: WorkbenchSearchSection;
 	  };
+
+type WorkbenchSearchSection = 'recent' | 'suggested' | 'top' | 'waiting' | WorkbenchSearchKind;
 
 /** One row of Search's list, before it is drawn. */
 export type WorkbenchSearchEntry =
@@ -52,6 +57,11 @@ export interface WorkbenchSearchListing {
 	/** How many results each kind matched that can run, while text is typed; null while none is. */
 	readonly counts: ReadonlyMap<WorkbenchSearchKind, number> | null;
 	readonly entries: readonly WorkbenchSearchEntry[];
+	/**
+	 * The result the list highlights before the keys move it, where that is not its first: the
+	 * Workspace shown before the current one; null for the first.
+	 */
+	readonly preferredId: string | null;
 	/** How many results that can run the list holds, while text is typed; null while none is. */
 	readonly total: number | null;
 }
@@ -81,10 +91,11 @@ function isWorkbenchSearchResultEnabled(result: WorkbenchSearchResult): boolean 
 
 /**
  * The rows Search lists for a filter and its text. Unsearched, a filter offers what is likely
- * wanted first; searched, results rank by how well they match, then by having been chosen in this
- * run, then by their kind, then by the shorter name, then by their own order. All shows the best
- * result that is no file first, then each kind in its fixed place, a few of each; a result that
- * cannot run shows only where the text matched it, after those that can.
+ * wanted first; searched, results rank by how well they match, then by an Agent waiting for the
+ * person, then by having been used in this run, then by their kind, then by the shorter name, then
+ * by their own order. All shows the best result that is no file first, then each kind in its fixed
+ * place, a few of each; a result that cannot run shows only where the text matched it, after those
+ * that can.
  */
 export function listWorkbenchSearch({
 	filter,
@@ -96,7 +107,13 @@ export function listWorkbenchSearch({
 }: ListWorkbenchSearchOptions): WorkbenchSearchListing {
 	const terms = searchTerms(query);
 	if (terms.length === 0) {
-		return { counts: null, entries: unsearchedEntries(filter, results, recent), total: null };
+		const entries = unsearchedEntries(filter, results, recent);
+		return {
+			counts: null,
+			entries,
+			preferredId: filter === 'workspaces' ? afterCurrent(entries) : null,
+			total: null,
+		};
 	}
 	const compare = comparing(recent);
 	const ranked = new Map<WorkbenchSearchKind, readonly Ranked[]>();
@@ -120,6 +137,7 @@ export function listWorkbenchSearch({
 		return {
 			counts,
 			entries: entries.length > 0 || pending ? entries : [{ in: 'all', kind: 'no-match' }],
+			preferredId: null,
 			total,
 		};
 	}
@@ -129,7 +147,7 @@ export function listWorkbenchSearch({
 		entries.push({ in: filter, kind: 'no-match' });
 		if (offered.includes('all')) entries.push({ count: total, kind: 'search-all' });
 	}
-	return { counts, entries, total: counts.get(filter) ?? 0 };
+	return { counts, entries, preferredId: null, total: counts.get(filter) ?? 0 };
 }
 
 /** The options of an Action's choice that match the text, best first; all of them unsearched. */
@@ -160,17 +178,27 @@ function searchItem(result: WorkbenchSearchResult) {
 }
 
 function comparing(recent: readonly string[]): (left: Ranked, right: Ranked) => number {
-	const recency = (result: WorkbenchSearchResult): number => {
-		const place = recent.indexOf(result.id);
-		return place < 0 ? recent.length : place;
-	};
+	const recency = recencyOf(recent);
 	return (left, right) =>
 		left.match.score - right.match.score ||
+		waitingOf(left.result) - waitingOf(right.result) ||
 		recency(left.result) - recency(right.result) ||
 		KIND_ORDER.indexOf(left.result.kind) - KIND_ORDER.indexOf(right.result.kind) ||
 		left.result.label.length - right.result.label.length ||
 		left.result.order - right.result.order ||
 		compareText(left.result.id, right.result.id);
+}
+
+/** A result's place among those used in this run, the latest first; after them all if unused. */
+function recencyOf(recent: readonly string[]): (result: WorkbenchSearchResult) => number {
+	return (result) => {
+		const place = recent.indexOf(result.id);
+		return place < 0 ? recent.length : place;
+	};
+}
+
+function waitingOf(result: WorkbenchSearchResult): number {
+	return result.waiting ?? NOT_WAITING;
 }
 
 /** Results that can run before those that cannot, each in their order. */
@@ -221,11 +249,20 @@ function unsearchedEntries(
 	const runnable = results.filter(isWorkbenchSearchResultEnabled);
 	switch (filter) {
 		case 'all': {
-			const recentResults = chosen(runnable, recent).slice(0, RECENT_IN_ALL);
+			const waiting = byWaiting(runnable.filter((result) => result.waiting !== undefined));
+			// What the person is in now, or what already waits above, is no place to go back to.
+			const recentResults = chosen(
+				runnable.filter((result) => result.current !== true && result.waiting === undefined),
+				recent,
+			).slice(0, RECENT_IN_ALL);
 			const suggested = runnable
 				.filter((result) => result.suggestion !== undefined && !recentResults.includes(result))
 				.sort((left, right) => (left.suggestion ?? 0) - (right.suggestion ?? 0));
-			return [...titled('recent', recentResults), ...titled('suggested', suggested)];
+			return [
+				...titled('waiting', waiting),
+				...titled('recent', recentResults),
+				...titled('suggested', suggested),
+			];
 		}
 		case 'actions':
 		case 'settings': {
@@ -238,12 +275,44 @@ function unsearchedEntries(
 			];
 		}
 		case 'agents':
+			return byWaiting(runnable.filter((result) => result.kind === filter)).map((result) =>
+				plainEntry(result, true),
+			);
+		case 'workspaces': {
+			// The current Workspace first, then those shown most recently, as Alt+Tab lists windows.
+			const recency = recencyOf(recent);
+			const current = (result: WorkbenchSearchResult): number => (result.current === true ? 0 : 1);
+			return runnable
+				.filter((result) => result.kind === filter)
+				.sort(
+					(left, right) =>
+						current(left) - current(right) ||
+						recency(left) - recency(right) ||
+						left.order - right.order,
+				)
+				.map((result) => plainEntry(result, true));
+		}
 		case 'files':
-		case 'workspaces':
 			return runnable
 				.filter((result) => result.kind === filter)
 				.map((result) => plainEntry(result, true));
 	}
+}
+
+/** Agents that wait for the person first, the most urgent first, then the rest; each in its order. */
+function byWaiting(results: readonly WorkbenchSearchResult[]): readonly WorkbenchSearchResult[] {
+	return [...results].sort(
+		(left, right) => waitingOf(left) - waitingOf(right) || left.order - right.order,
+	);
+}
+
+/**
+ * The result after the current one at the list's top, which the Workspaces filter highlights first,
+ * so Enter goes back to where the person was; null where the list starts elsewhere.
+ */
+function afterCurrent(entries: readonly WorkbenchSearchEntry[]): string | null {
+	const results = entries.flatMap((entry) => (entry.kind === 'result' ? [entry.result] : []));
+	return results[0]?.current === true ? (results[1]?.id ?? null) : null;
 }
 
 /** The results chosen in this run, the latest first. */
@@ -277,7 +346,7 @@ function byCategory(results: readonly WorkbenchSearchResult[]): readonly Workben
 }
 
 function titled(
-	name: 'recent' | 'suggested',
+	name: 'recent' | 'suggested' | 'waiting',
 	results: readonly WorkbenchSearchResult[],
 ): readonly WorkbenchSearchEntry[] {
 	return results.length === 0
@@ -285,7 +354,7 @@ function titled(
 		: [section(name), ...results.map((result) => plainEntry(result, true))];
 }
 
-function section(name: 'recent' | 'suggested' | 'top' | WorkbenchSearchKind): WorkbenchSearchEntry {
+function section(name: WorkbenchSearchSection): WorkbenchSearchEntry {
 	return { heading: { kind: 'section', section: name }, kind: 'heading' };
 }
 
