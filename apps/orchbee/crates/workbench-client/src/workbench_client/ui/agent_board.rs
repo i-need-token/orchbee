@@ -16,6 +16,7 @@ use crate::agent_board::{
     AgentBoardView,
 };
 use crate::client_view::{KeyCode, KeyEvent, Modifiers, PanelDirection};
+use crate::workbench_client::lane_origin::LaneOrigin;
 use crate::workbench_client::native_lane_origin::NativeLaneOrigin;
 use crate::workbench_port::WorkbenchPort;
 use crate::workbench_projection::{ClientContextLocation, ClientContextTarget};
@@ -42,7 +43,10 @@ impl WorkbenchClientUi {
         self.attention.set_origin(lanes.clone());
         self.reports.set_origin(lanes.clone());
         self.graphics.set_origin(lanes.clone());
-        self.overlays.set_origin(origin.clone());
+        if let Some(mut overlays) = self.overlays.take() {
+            overlays.close();
+        }
+        self.overlays = lanes.plugin_overlays(&self.clock);
         self.links.set_origin(lanes.clone());
         self.copy_query.set_origin(lanes.clone());
         self.popup.set_origin(origin.clone());

@@ -1807,7 +1807,7 @@ pub(super) struct WorkbenchClientUi {
     attention: super::agent_attention::AgentAttention,
     reports: super::panel_reports::PanelReports,
     graphics: super::pane_graphics::Driver,
-    overlays: super::plugin_overlays::Driver,
+    overlays: Option<Box<dyn super::plugin_overlay_port::PluginOverlays>>,
     links: crate::terminal_link_activation::Driver,
     copy_mode: super::copy_episode::CopyModeEpisodes,
     /// The copy motion and search driver whose answers settle into `copy_mode`.
@@ -1980,7 +1980,7 @@ impl WorkbenchClientUi {
             attention: super::agent_attention::AgentAttention::new(clock.clone()),
             reports: super::panel_reports::PanelReports::new(clock.clone()),
             graphics: super::pane_graphics::Driver::new(clock.clone()),
-            overlays: super::plugin_overlays::Driver::new(clock.clone()),
+            overlays: None,
             links: crate::terminal_link_activation::Driver::new(clock.clone()),
             copy_mode: super::copy_episode::CopyModeEpisodes::default(),
             copy_query: crate::terminal_copy_query::driver::Driver::new(clock.clone()),
@@ -2322,7 +2322,9 @@ impl WorkbenchClientUi {
         self.attention.request_stop();
         self.reports.request_stop();
         self.graphics.request_stop();
-        self.overlays.request_stop();
+        if let Some(overlays) = &mut self.overlays {
+            overlays.request_stop();
+        }
         self.links.request_stop();
         self.copy_query.request_stop();
         self.popup.request_stop();
@@ -2339,7 +2341,9 @@ impl WorkbenchClientUi {
             self.attention.stop_before(deadline),
             self.reports.stop_before(deadline),
             self.graphics.stop_before(deadline),
-            self.overlays.stop_before(deadline),
+            self.overlays
+                .as_mut()
+                .map_or(Ok(()), |overlays| overlays.stop_before(deadline)),
             self.links.stop_before(deadline),
             self.copy_query.stop_before(deadline),
             self.popup.stop_before(deadline),
@@ -2516,7 +2520,10 @@ impl WorkbenchClientUi {
             changed |= self.drive_agent_board();
             {
                 if let Some(state) = self.state.as_mut()
-                    && self.overlays.tick(state)
+                    && self
+                        .overlays
+                        .as_mut()
+                        .is_some_and(|overlays| overlays.tick(state))
                 {
                     state.note_publication_hint();
                     changed = true;
@@ -5566,7 +5573,9 @@ impl WorkbenchClientUi {
         self.board.close();
         self.reports.close();
         self.graphics.close();
-        self.overlays.close();
+        if let Some(mut overlays) = self.overlays.take() {
+            overlays.close();
+        }
         self.links.close();
         self.copy_query.close();
         self.copy_mode.close();

@@ -1,7 +1,9 @@
-//! One cancellable read/close job, with submission identity owned before the thread receives it.
+//! The native plugin overlays behind their port: one cancellable read/close job, with submission
+//! identity owned before the thread receives it.
 
 // module-layer: workflow
 
+use super::plugin_overlay_port::PluginOverlays;
 use crate::local_client::{
     LocalClientOrigin, LocalOperationClock,
     workbench::panel_close::{WorkbenchPanelCloseRequest, WorkbenchPanelCloseSubmission},
@@ -105,7 +107,9 @@ impl Driver {
         self.close();
         self.origin = Some(origin);
     }
-    pub(super) fn close(&mut self) {
+}
+impl PluginOverlays for Driver {
+    fn close(&mut self) {
         if let Some(lane) = self.lane.take() {
             lane.close();
         }
@@ -113,7 +117,7 @@ impl Driver {
         self.inflight = None;
         self.next = None;
     }
-    pub(super) fn tick(&mut self, state: &mut WorkbenchClientState) -> bool {
+    fn tick(&mut self, state: &mut WorkbenchClientState) -> bool {
         let now = self.clock.now();
         let mut changed = false;
         if let Some((job, result)) = self
@@ -193,17 +197,16 @@ impl Driver {
         }
         changed
     }
-}
-impl Driver {
+
     /// Process exit: asks the lane thread to stop without waiting.
-    pub(super) fn request_stop(&mut self) {
+    fn request_stop(&mut self) {
         if let Some(lane) = &mut self.lane {
             lane.interrupt();
         }
     }
 
     /// Process exit: observes the lane thread's end against the shared deadline.
-    pub(super) fn stop_before(&mut self, deadline: Instant) -> std::io::Result<()> {
+    fn stop_before(&mut self, deadline: Instant) -> std::io::Result<()> {
         self.lane
             .as_mut()
             .map_or(Ok(()), |lane| lane.stop_before(deadline))

@@ -6,6 +6,8 @@
 use super::agent_read_port::AgentReadLane;
 use super::agent_start_lane;
 use super::lane_origin::LaneOrigin;
+use super::plugin_overlay_port::PluginOverlays;
+use super::plugin_overlays;
 use super::worktree_port::WorktreeLane;
 use super::{agent_read_lane, worktree_lane};
 use crate::agent_board::start::jobs::{RunRequest, StartOrigin, StartRun};
@@ -97,6 +99,12 @@ impl StartOrigin for NativeLaneOrigin {
 }
 
 impl LaneOrigin for NativeLaneOrigin {
+    fn plugin_overlays(&self, clock: &LocalOperationClock) -> Option<Box<dyn PluginOverlays>> {
+        let mut overlays = plugin_overlays::Driver::new(clock.clone());
+        overlays.set_origin(self.0.clone());
+        Some(Box::new(overlays))
+    }
+
     fn agent_read_lane(&self, clock: &LocalOperationClock) -> io::Result<Box<dyn AgentReadLane>> {
         Ok(Box::new(agent_read_lane::Lane::spawn(
             self.0.clone(),

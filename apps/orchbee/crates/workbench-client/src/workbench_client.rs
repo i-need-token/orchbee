@@ -43,6 +43,7 @@ mod pane_graphics;
 mod panel_reports;
 pub use pane_graphics::Canvas as PaneGraphicsCanvas;
 pub(crate) use pane_graphics::Draw as PaneGraphicsDraw;
+mod plugin_overlay_port;
 mod plugin_overlays;
 #[cfg(test)]
 pub(crate) use crate::independent_popup::PopupInputContext;
