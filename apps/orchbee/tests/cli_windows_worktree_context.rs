@@ -331,6 +331,8 @@ fn path_context_failure_precedes_configuration_and_runtime_in_both_formats() {
     let fixture = Fixture::new();
     let config = fixture.0.join("invalid-config.toml");
     std::fs::write(&config, "[").unwrap();
+    // The data root sits outside the profile, so only home expansion reads the invalid profile.
+    let data_root = fixture.separate_data_root();
     for (verb, option) in [
         ("list", "--cwd"),
         ("create", "--cwd"),
@@ -349,6 +351,7 @@ fn path_context_failure_precedes_configuration_and_runtime_in_both_formats() {
                 None,
                 &[
                     ("USERPROFILE", std::ffi::OsStr::new("private-invalid-home")),
+                    ("ORCHBEE_HOME", data_root.as_os_str()),
                     ("ORCHBEE_CONFIG_FILE", config.as_os_str()),
                 ],
             );
@@ -367,6 +370,7 @@ fn path_context_failure_precedes_configuration_and_runtime_in_both_formats() {
             assert!(diagnostic.contains("USERPROFILE"), "{diagnostic}");
             assert!(!diagnostic.contains("private-invalid-home"));
             assert!(!diagnostic.contains("invalid-config.toml"));
+            assert!(!data_root.exists());
             assert!(!fixture.0.join("appdata").exists());
             assert!(!fixture.0.join("runtime").exists());
         }

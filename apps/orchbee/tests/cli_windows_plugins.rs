@@ -86,12 +86,18 @@ fn plugin_link_resolves_home_and_relative_paths_in_the_executing_process() {
 #[test]
 fn plugin_link_context_failure_precedes_catalog_access_in_both_output_formats() {
     let fixture = Fixture::new();
+    // The catalog follows the data root named outside the profile, so only the operand reads the
+    // invalid profile.
+    let data_root = fixture.separate_data_root();
     for format in ["json", "text"] {
         let output = fixture.run_with_env(
             &["plugin", "link", "~", "--format", format],
             None,
             None,
-            &[("USERPROFILE", std::ffi::OsStr::new("private-invalid-home"))],
+            &[
+                ("USERPROFILE", std::ffi::OsStr::new("private-invalid-home")),
+                ("ORCHBEE_HOME", data_root.as_os_str()),
+            ],
         );
         assert_eq!(output.status.code(), Some(2));
         if format == "json" {
@@ -107,6 +113,7 @@ fn plugin_link_context_failure_precedes_catalog_access_in_both_output_formats() 
         let diagnostic = String::from_utf8(output.stderr).unwrap();
         assert!(diagnostic.contains("<path>"), "{diagnostic}");
         assert!(!diagnostic.contains("private-invalid-home"));
+        assert!(!data_root.exists());
         assert!(!fixture.0.join("appdata").exists());
         assert!(!fixture.0.join("runtime").exists());
     }
