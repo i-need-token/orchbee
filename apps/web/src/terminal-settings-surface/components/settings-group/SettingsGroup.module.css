@@ -7,12 +7,12 @@
 	display: none;
 }
 
-.root + .root {
+/* Space only after a group that shows: one a search hides leaves no gap above the next. */
+.root:has([data-settings-row]) ~ .root {
 	margin-block-start: var(--ob-ref-space-6);
 }
 
-.root[data-named] + .root[data-named],
-.root + .root[data-named] {
+.root:has([data-settings-row]) ~ .root[data-named] {
 	margin-block-start: var(--ob-ref-space-8);
 }
 
