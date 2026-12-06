@@ -1,4 +1,8 @@
-//! Pure host selection and bounded OSC payload construction; lifecycle owns writes.
+//! The inherited terminal's notification: pure host selection and bounded OSC payload
+//! construction; lifecycle owns writes.
+
+// module-layer: values
+
 use orchbee_workbench_protocol::Notification;
 
 /// Outer-terminal facts that select the notification sequence.

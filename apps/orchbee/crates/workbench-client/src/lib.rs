@@ -76,6 +76,7 @@ mod terminal_host_appearance;
 mod terminal_input;
 mod terminal_lifecycle;
 mod terminal_link_activation;
+mod terminal_notification;
 mod terminal_pointer_admission;
 mod terminal_projection;
 mod terminal_title;

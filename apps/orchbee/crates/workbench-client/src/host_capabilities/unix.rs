@@ -137,9 +137,8 @@ impl Facts {
         } else {
             locate("notify-send").map(Notifier::NotifySend)
         };
-        let terminal_notifications = crate::notifications::terminal::admits(
-            &crate::notifications::terminal::Host::detect(&env),
-        );
+        let terminal_notifications =
+            crate::terminal_notification::admits(&crate::terminal_notification::Host::detect(&env));
         // The Linux virtual console prints an OSC title as text, and a dumb terminal has none.
         let window_title = term
             .as_deref()
