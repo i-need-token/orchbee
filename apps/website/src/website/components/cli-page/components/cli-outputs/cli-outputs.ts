@@ -107,7 +107,7 @@ function help(): OutputLine[] {
 	];
 	const text = [
 		'Orchbee',
-		'A terminal for running and coordinating AI Agents.',
+		'Orchestrate all your AI Agents in one space.',
 		'',
 		'Usage:',
 		'  orchbee [<command>] [<options>]',
