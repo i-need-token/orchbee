@@ -1,6 +1,9 @@
 //! Pure scalar and catalog edits on the page's values; executable paths and arguments remain
 //! literal data.
-use super::{AdjustmentStep, Choice, ChoicePicker, Edit, PageState as Draft, Row, SettingControl};
+use super::{
+    AdjustmentStep, Choice, ChoicePicker, Edit, Page, PageState as Draft, PageView, Row,
+    SettingControl,
+};
 use crate::localization::SettingsTextRequirement;
 use orchbee_user_settings::installed_shells::InstalledShell;
 use orchbee_workbench_protocol::{UserLaunchCommand, UserLaunchProfile};
@@ -300,8 +303,25 @@ pub(super) fn edit_text(draft: &mut Draft, edit: Edit) {
         _ => {}
     }
 }
+impl PageView<'_> {
+    /// What the open row editor accepts, while it holds a text the page refused before sending.
+    pub(crate) fn text_requirement(self) -> Option<crate::localization::SettingsTextRequirement> {
+        let state = self.state;
+        if !state.invalid || state.text.is_none() {
+            return None;
+        }
+        match (state.page, state.row) {
+            (Page::General, row) => requirement(row),
+            (Page::Machine, Row::MachineColor) => {
+                Some(crate::localization::SettingsTextRequirement::Color)
+            }
+            _ => None,
+        }
+    }
+}
+
 /// What a common row's editor accepts, for the reason a refused text names.
-pub(super) fn requirement(row: Row) -> Option<SettingsTextRequirement> {
+fn requirement(row: Row) -> Option<SettingsTextRequirement> {
     Some(match row {
         Row::Foreground | Row::Background => SettingsTextRequirement::Color,
         Row::QuotaResumePrompt => SettingsTextRequirement::QuotaResumePrompt,

@@ -1,4 +1,5 @@
 //! Finite choices: a list's provisional candidate previews; accepting it applies the value.
+use super::rows::ColorTheme;
 use super::{AppearancePreview, Row};
 use orchbee_color_themes::Polarity;
 use orchbee_user_settings::installed_shells::InstalledShell;
@@ -70,42 +71,6 @@ impl NewProfile {
             Self::Shell(index) => NEW_PROFILE_SHELLS.get(usize::from(index)),
             Self::Custom => None,
         }
-    }
-}
-
-/// One shipped theme by its position in the build's fixed catalog, so a picker episode stays a
-/// few bytes.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ColorTheme(u8);
-
-impl ColorTheme {
-    /// Whether this theme is the one its slot's stored id resolves to.
-    pub(crate) fn current(self, values: &UserSettingsValues) -> bool {
-        let polarity = self.theme().polarity();
-        Self::effective(
-            polarity,
-            match polarity {
-                Polarity::Light => &values.light_theme,
-                Polarity::Dark => &values.dark_theme,
-            },
-        ) == self
-    }
-}
-
-impl ColorTheme {
-    /// The slot's effective theme: an id this build does not ship, or one of the other
-    /// polarity, resolves to the slot's Orchbee theme.
-    fn effective(polarity: Polarity, id: &str) -> Self {
-        let theme = orchbee_color_themes::select(polarity, id);
-        let position = orchbee_color_themes::shipped()
-            .iter()
-            .position(|shipped| std::ptr::eq(shipped, theme))
-            .expect("select returns a shipped theme");
-        Self(u8::try_from(position).expect("the shipped catalog stays small"))
-    }
-
-    pub(crate) fn theme(self) -> &'static orchbee_color_themes::Theme {
-        &orchbee_color_themes::shipped()[usize::from(self.0)]
     }
 }
 

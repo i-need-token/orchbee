@@ -2,7 +2,7 @@
 
 use super::Locale;
 use super::PrefixDesc;
-use super::agent_board::AgentBoardText;
+use super::agent_board::{AgentBoardText, START_AGENT_KEY_SLOT};
 use super::prefix::{en_us_prefix_desc, zh_cn_prefix_desc};
 use super::{BackendAction, Notice};
 use crate::update_status::SessionWait;
@@ -138,10 +138,6 @@ impl ShellBindings {
     }
 }
 
-/// The slot a notice built without the binding owner leaves for the Start Agent picker's key;
-/// [`ShellBindings::fill_notice`] fills it when the status line is drawn. Private-use characters
-/// keep it apart from any text a person typed.
-pub(crate) const START_AGENT_KEY_SLOT: &str = "\u{e000}start-agent\u{e001}";
 /// The slot for the key that leaves the view, which [`ShellBindings::fill_notice`] fills.
 pub(crate) const EXIT_KEY_SLOT: &str = "\u{e000}exit\u{e001}";
 /// The slot for the key that opens the answers about an Agent's confirmations.

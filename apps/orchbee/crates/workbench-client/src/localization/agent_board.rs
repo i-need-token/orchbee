@@ -2,6 +2,11 @@
 
 use super::Locale;
 
+/// The slot a notice built without the binding owner leaves for the Start Agent picker's key;
+/// the shell's `ShellBindings::fill_notice` fills it when the status line is drawn. Private-use
+/// characters keep it apart from any text a person typed.
+pub(crate) const START_AGENT_KEY_SLOT: &str = "\u{e000}start-agent\u{e001}";
+
 /// What the status line says about an Agent start. A start that succeeds says nothing; the
 /// Agent's own row shows it opening.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -253,7 +258,7 @@ impl Locale {
                 return text
                     .start_not_found
                     .replace("{product}", product)
-                    .replace("{key}", super::shell::START_AGENT_KEY_SLOT);
+                    .replace("{key}", START_AGENT_KEY_SLOT);
             }
             Status::Exited(product) => return text.start_exited.replace("{product}", product),
             Status::UnsupportedShell(product) => {
