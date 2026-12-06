@@ -2002,7 +2002,7 @@ cancellation owner; stale completion cannot switch the active machine.
 
 ## Cross-machine workspace navigation
 
-The machine picker lists Machines alone; the sidebar and [Search](native-action-menus.md#search) list the Workspaces and the Agents. Every build withholds the sidebar Search entry and its key until search is finished, while the Machines action opens Settings › Machines; see [withheld search](tui-shell-layout.md#withheld-search). The Workspaces follow this Session's last accepted canonical navigation; their rows carry the Session ID and a stable Workspace/context ID pair. Nullable Project membership is metadata, not part of selection identity, and labels and row positions never route a selection. Duplicate names are allowed, so same-named Workspaces show their names alone. Renaming, regrouping or reordering preserves selection identity; removal invalidates painted hits and cannot retarget a pending selection.
+The machine picker lists Machines alone; the sidebar and [Search](native-action-menus.md#search) list the Workspaces and the Agents. Every build withholds the sidebar Search entry, its key and `Ctrl+b /` until search is finished, while the Machines action opens Settings › Machines; see [withheld search](tui-shell-layout.md#withheld-search). The Workspaces follow this Session's last accepted canonical navigation; their rows carry the Session ID and a stable Workspace/context ID pair. Nullable Project membership is metadata, not part of selection identity, and labels and row positions never route a selection. Duplicate names are allowed, so same-named Workspaces show their names alone. Renaming, regrouping or reordering preserves selection identity; removal invalidates painted hits and cannot retarget a pending selection.
 
 Context selection inside an explicitly opened picker uses a separately admitted native lane. The
 candidate reads a
@@ -2177,7 +2177,8 @@ The first nine eligible entries retain their global filtered-list ordinals for
 ordinal focus even when other parents are collapsed; the sidebar does not paint them.
 The focused physical member is marked.
 [Sidebar navigation](tui-shell-layout.md#sidebar-navigation-model) owns disclosure
-and the shared tree window. The sidebar's Search opens [Search](native-action-menus.md#search),
+and the shared tree window. The sidebar's Search and `Ctrl+b /` open
+[Search](native-action-menus.md#search),
 which lists the same Agents and Workspaces. Loading, unavailable, empty and no-match placeholders
 never become nested Agent rows or navigation targets.
 Sidebar rows are navigation entries: a left press

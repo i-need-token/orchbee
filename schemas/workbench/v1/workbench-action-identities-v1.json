@@ -30,6 +30,7 @@
 			"workbench.project.close-all",
 			"workbench.project.dissolve",
 			"workbench.project.rename",
+			"workbench.search.open",
 			"workbench.settings.open",
 			"workbench.settings.open-setting",
 			"workbench.sidebar.toggle",

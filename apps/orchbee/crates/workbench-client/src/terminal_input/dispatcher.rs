@@ -1149,6 +1149,26 @@ impl InputDispatcher {
             self.flush_pending(view, port);
             return self.decide(view, port, now, item, after_layout, mode);
         }
+        // Search admits the prefix for its own key alone; see `ClientView::decide_search_prefix`.
+        if owner == CaptureOwner::Native(WorkbenchCaptureOwner::ActionMenu)
+            && !self.menu_packet
+            && port.search_takes_keys()
+            && let DecodedKind::Key(event) = item.kind
+            && event.kind != KeyKind::Release
+            && (view.prefix_active() || view.bindings().prefix.matches(event))
+        {
+            self.flush_pending(view, port);
+            let transition = view.decide_search_prefix(PrefixInput::Key(event));
+            return self.apply_transition(
+                view,
+                port,
+                now,
+                transition,
+                Some(&item),
+                after_layout,
+                mode,
+            );
+        }
         if owner == CaptureOwner::Copy {
             if !self.copy_packet {
                 match &item.kind {
@@ -2549,7 +2569,31 @@ impl InputDispatcher {
             captured,
         } = decision.into();
         let action = transition.action();
-        if action != Some(ClientAction::OpenActionMenu) && !transition.prefix_active() {
+        // Search's own key, while Search takes keys, shows All or closes Search on All.
+        if action == Some(ClientAction::OpenSearch) && port.search_takes_keys() {
+            let _answered = port.open_search(
+                crate::localization::SearchFilter::All,
+                view.pointer_released(),
+            );
+            view.commit(transition, ClientActionDisposition::KeepNavigator);
+            self.menu_packet = true;
+            self.keys.capture_pending();
+            self.pointer.invalidate_map_with_port(port);
+            if Self::projected_capture(view, port)
+                != Some(CaptureOwner::Native(WorkbenchCaptureOwner::ActionMenu))
+            {
+                self.settle_action_menu_closed(port);
+                if Self::projected_capture(view, port).is_none() && !view.surface_owns_input() {
+                    mode(ModeRequest::BracketedPaste(false))?;
+                }
+            }
+            return Ok(DispatchOutcome::Continue);
+        }
+        if !matches!(
+            action,
+            Some(ClientAction::OpenActionMenu | ClientAction::OpenSearch)
+        ) && !transition.prefix_active()
+        {
             // A prefix has not chosen an action yet. Preserve the active drag
             // until the decision, so menu admission can observe its owner.
             self.pointer.cancel_divider();
@@ -2565,7 +2609,11 @@ impl InputDispatcher {
 
         let board_action_handoff = matches!(
             action.as_ref(),
-            Some(ClientAction::OpenActionMenu | ClientAction::FocusBusinessSidebar)
+            Some(
+                ClientAction::OpenActionMenu
+                    | ClientAction::OpenSearch
+                    | ClientAction::FocusBusinessSidebar
+            )
         ) && Self::projected_capture(view, port)
             == Some(CaptureOwner::Native(WorkbenchCaptureOwner::AgentBoard));
         if requests_copy {
@@ -2604,6 +2652,7 @@ impl InputDispatcher {
                     ClientAction::RequestWorktreeCreate
                         | ClientAction::RequestWorktreeOpen
                         | ClientAction::OpenActionMenu
+                        | ClientAction::OpenSearch
                         | ClientAction::AgentConfirmations
                         | ClientAction::FocusBusinessSidebar
                 )
@@ -2633,21 +2682,31 @@ impl InputDispatcher {
                     Some(ClientActionDisposition::KeepNavigator)
                 };
             }
-            if action == ClientAction::OpenActionMenu {
+            if matches!(
+                action,
+                ClientAction::OpenActionMenu | ClientAction::OpenSearch
+            ) {
                 let disposition = if board_action_handoff {
                     port.apply_client_action(action.clone().into())?
                 } else {
                     ClientActionDisposition::KeepNavigator
                 };
-                if self.pointer.can_open_action_menu()
+                let admitted = self.pointer.can_open_action_menu()
                     && !port.copy_mode_active()
-                    && Self::projected_capture(view, port).is_none()
-                    && port.open_action_menu(
-                        crate::action_menu::MenuTarget::Global,
-                        None,
-                        view.pointer_released(),
-                    )
-                {
+                    && Self::projected_capture(view, port).is_none();
+                let opened = admitted
+                    && match action {
+                        ClientAction::OpenSearch => port.open_search(
+                            crate::localization::SearchFilter::All,
+                            view.pointer_released(),
+                        ),
+                        _ => port.open_action_menu(
+                            crate::action_menu::MenuTarget::Global,
+                            None,
+                            view.pointer_released(),
+                        ),
+                    };
+                if opened {
                     self.menu_packet = true;
                     self.keys.capture_pending();
                     self.pointer.invalidate_map_with_port(port);

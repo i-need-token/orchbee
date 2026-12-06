@@ -587,6 +587,10 @@ impl MenuAction {
                 words("Update", "更新"),
                 built_in("workbench.client.update", C::Client, NONE),
             ),
+            Self::OpenSearch => declared(
+                words("Search", "搜索"),
+                built_in("workbench.search.open", C::Navigation, NONE),
+            ),
             Self::Machines => declared(
                 words("Machines…", "机器…"),
                 built_in("orchbee.native.machines.open", C::Navigation, NONE),

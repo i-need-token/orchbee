@@ -87,6 +87,12 @@ pub(crate) static PREFIX_GROUPS: &[PrefixGroup] = &[
         ],
         desc: PrefixDesc::ActionMenu,
     },
+    // The Desktop opens Search with `Mod+Shift+K`, but `Shift+K` after the prefix already moves
+    // the Panel up, so Search takes `/`, the key that opens it from the sidebar.
+    PrefixGroup {
+        members: &[member(key(KeyCode::Char('/')), ClientAction::OpenSearch)],
+        desc: PrefixDesc::Search,
+    },
     PrefixGroup {
         members: &[member(shift_key('w'), ClientAction::RequestWorktreeCreate)],
         desc: PrefixDesc::WorktreeCreate,

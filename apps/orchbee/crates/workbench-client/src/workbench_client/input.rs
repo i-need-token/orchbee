@@ -406,7 +406,8 @@ pub trait TerminalInputPort {
         false
     }
 
-    /// Opens Search on `filter`; the default opens nothing.
+    /// Opens Search on `filter`. While Search is open, it shows `filter` and keeps the text, or
+    /// closes Search if it already shows `filter`. The default opens nothing.
     fn open_search(
         &mut self,
         _filter: crate::localization::SearchFilter,
@@ -417,6 +418,11 @@ pub trait TerminalInputPort {
 
     fn take_action_menu_action(&mut self, _pointer_released: bool) -> Option<InputAction> {
         None
+    }
+
+    /// Whether Search is open and takes keys; the default never opens it.
+    fn search_takes_keys(&self) -> bool {
+        false
     }
 
     /// Whether no action menu is open and the last one closed by taking a row; none while one is

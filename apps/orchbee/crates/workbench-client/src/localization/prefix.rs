@@ -5,6 +5,7 @@
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PrefixDesc {
     ActionMenu,
+    Search,
     Settings,
     ConfiguredCommand(u8),
     ResizeLeft,

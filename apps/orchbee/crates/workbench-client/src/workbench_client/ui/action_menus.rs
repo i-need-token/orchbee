@@ -235,6 +235,10 @@ fn action_availability(
     {
         return ActionAvailability::Hidden;
     }
+    // Search's row follows Search, which a build may withhold.
+    if action == MenuAction::OpenSearch && !capabilities.offers_search() {
+        return ActionAvailability::Hidden;
+    }
     // Every level changes its machine within its Session, once the Session serves that and
     // another machine is saved.
     if action == MenuAction::ChangeMachine && !facts.machine_placement {
@@ -1589,6 +1593,16 @@ impl WorkbenchClientUi {
             self.menus.end();
         }
         true
+    }
+
+    /// Whether Search is open and takes keys, as it does until a chosen row or a recovery holds
+    /// the menu.
+    pub(in crate::workbench_client) fn search_takes_keys(&self) -> bool {
+        self.search_open()
+            && self
+                .action_menu_input_context()
+                .is_some_and(|current| current.readiness() != MenuInputReadiness::Recovery)
+            && matches!(self.menus.intent().map(Intent::stage), Some(Stage::Open))
     }
 
     /// Leaves an open submenu for its parent. The row that opened the submenu becomes the

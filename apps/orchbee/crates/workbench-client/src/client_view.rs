@@ -939,6 +939,27 @@ impl ClientView {
         }
     }
 
+    /// Search admits the prefix for its own key alone: that key shows All or closes Search, and
+    /// any other key after the prefix only dismisses the prefix, so no other action runs under
+    /// Search.
+    pub(crate) fn decide_search_prefix(&self, input: PrefixInput) -> ClientTransition {
+        let transition = self.decide(input);
+        match transition.action() {
+            Some(ClientAction::OpenSearch) => transition,
+            None if transition.prefix_active() => transition,
+            _ => {
+                let mut next = self.clone();
+                next.prefix_active = false;
+                ClientTransition {
+                    next,
+                    action: None,
+                    shell: ShellCommand::None,
+                    layout_changed: false,
+                }
+            }
+        }
+    }
+
     /// Semantic entry shared by menu activation and the binding decision layer.
     pub(crate) fn decide_action(&self, action: ClientAction) -> ClientTransition {
         let mut next = self.clone();

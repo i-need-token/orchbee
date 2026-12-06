@@ -3683,7 +3683,9 @@ impl WorkbenchClientUi {
             | ClientAction::RequestSidebarWorkspaceDelete
             | ClientAction::RequestTargetedProjectRename
             | ClientAction::RequestWorkspaceOrganization => ClientActionDisposition::KeepNavigator,
-            ClientAction::OpenActionMenu => ClientActionDisposition::KeepNavigator,
+            ClientAction::OpenActionMenu | ClientAction::OpenSearch => {
+                ClientActionDisposition::KeepNavigator
+            }
             ClientAction::OpenSettings => self.request_settings(),
             ClientAction::OpenMachines => self.request_machine_settings(),
             ClientAction::ConfiguredCommand(_)

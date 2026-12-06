@@ -18,6 +18,9 @@ pub enum ClientAction {
     },
     ToggleTabGroup(orchbee_workbench_protocol::WorkbenchTabGroupId),
     OpenActionMenu,
+    /// Opens Search on All. While Search is open, its key shows All, keeping the text, or closes
+    /// Search if it already shows All.
+    OpenSearch,
     OpenSettings,
     /// Switches this TUI to the newer version the release store names active, keeping every
     /// terminal; only offered while the Update control is Ready.
@@ -108,7 +111,7 @@ pub enum ClientAction {
 impl ClientAction {
     pub(crate) fn backend_action(&self) -> Option<BackendAction> {
         match self {
-            Self::OpenActionMenu | Self::FocusBusinessSidebar => None,
+            Self::OpenActionMenu | Self::OpenSearch | Self::FocusBusinessSidebar => None,
             Self::OpenSettings | Self::Update => None,
             Self::EnterCopyMode
             | Self::FindInTerminal
@@ -280,6 +283,8 @@ pub enum MenuAction {
     Settings,
     /// Shown only while the Update control is Ready; its row carries the control's tooltip.
     Update,
+    /// Opens Search on All.
+    OpenSearch,
     Machines,
     Sidebar,
     Navigator,
@@ -521,6 +526,7 @@ impl MenuAction {
             Self::OpenWorktree => ClientAction::RequestWorktreeOpen,
             Self::Settings => ClientAction::OpenSettings,
             Self::Update => ClientAction::Update,
+            Self::OpenSearch => ClientAction::OpenSearch,
             Self::Machines => ClientAction::OpenMachines,
             Self::Sidebar => ClientAction::ToggleBusinessSidebar,
             Self::Navigator => ClientAction::OpenWorkbenchNavigator,

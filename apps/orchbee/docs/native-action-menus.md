@@ -508,14 +508,15 @@ carrier. An observed geometry is required even before the first session state ar
 ## Search
 
 Search is the global menu with a filter strip below its query, as the GUI's Search is its window
-with one: All, Agents, Workspaces, Actions and Settings. The sidebar's Search row and its `/` key
-open it on All; `Ctrl+b Space` and `Ctrl+b ?` still open the global menu without a strip. Search
-keeps the global menu's box, keys, pointer rules and footer, under the title Search. Tab and
-Shift+Tab show the next and the previous filter, going round at either end, and a click on a label
-shows its filter; changing the filter keeps the text. A leading `>` shows Actions, and deleting it
-shows the filter it left again. While text is typed, each label but All follows its name with how
-many of its results can run. Below 60 columns, or where the labels do not fit, the strip shows the
-current filter alone between `‹` and `›`, which show the filter before and after it when clicked.
+with one: All, Agents, Workspaces, Actions and Settings. `Ctrl+b /`, the sidebar's Search row and
+its `/` key open it on All; `Ctrl+b Space` and `Ctrl+b ?` still open the global menu without a
+strip. Search keeps the global menu's box, keys, pointer rules and footer, under the title Search.
+Tab and Shift+Tab show the next and the previous filter, going round at either end, and a click on a
+label shows its filter; changing the filter keeps the text. A leading `>` shows Actions, and
+deleting it shows the filter it left again. While text is typed, each label but All follows its name
+with how many of its results can run. Below 60 columns, or where the labels do not fit, the strip
+shows the current filter alone between `‹` and `›`, which show the filter before and after it when
+clicked.
 
 Before any text, All lists the Agents that wait for the person, the most urgent first, then up to
 five results chosen since the Client started under Recent, leaving out the Workspace the person is
