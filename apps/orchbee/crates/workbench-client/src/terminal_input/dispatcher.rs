@@ -2633,6 +2633,7 @@ impl InputDispatcher {
                     | ClientAction::RequestRenamePanel
                     | ClientAction::OpenSettings
                     | ClientAction::OpenMachines
+                    | ClientAction::BrowseMachines
                     | ClientAction::OpenSessions
                     | ClientAction::StartAgent
                     | ClientAction::RequestWorkspaceCreate
@@ -2772,6 +2773,18 @@ impl InputDispatcher {
         }
         if view.machines.available {
             match action {
+                // The picker opens on the saved machines and takes the rest of the packet.
+                Some(ClientAction::BrowseMachines)
+                    if view
+                        .capabilities()
+                        .supports(crate::tui_capabilities::Capability::SavedMachines) =>
+                {
+                    view.machines.show();
+                    if view.machines.open {
+                        self.machine_packet = true;
+                        self.pointer.invalidate_map_with_port(port);
+                    }
+                }
                 Some(ClientAction::PreviousAgent | ClientAction::NextAgent) => view
                     .machines
                     .navigate_agent(action == Some(ClientAction::PreviousAgent), now),

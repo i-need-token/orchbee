@@ -1865,7 +1865,8 @@ the Session's Server, as the level's `set-machine` command does.
 ## Persistent TUI connections
 
 The Windows, macOS and Linux TUI reads the saved catalog while open and holds the hub for it;
-`Ctrl+b Shift+M` and the action menu's `Machines…` open Settings › Machines. There is no permanent
+`Ctrl+b Shift+M` and the action menu's `Machines…` open Settings › Machines, and its
+`Browse machines` opens the [machine picker](#selection) on the saved machines. There is no permanent
 footer indicator. A saved machine runs terminals of the TUI's own Session and has no Session of its
 own to show, so the sidebar lists only this Session's Workspaces and no other machine's surface
 opens; releases up to 0.1.0-beta.26 joined each saved machine's own Session and listed its
@@ -1897,6 +1898,11 @@ remote nodes and every `orchbee --machine` command share.
 [Settings › Machines](#machines-in-settings) manages the saved machines; `Ctrl+b Shift+M` and the
 action menu's `Machines…` open it. Its Add machine opens the [add form](#adding-a-machine) over the
 page, which closes once the add is saved or given up and leaves the page on the machine it saved.
+
+The action menu's `Browse machines` opens the machine picker on the same machines, each with its
+state, and its own Add machine…. A machine's actions there rename, disable or enable and disconnect
+it and forget its password, as the page does; removing one is left to the page, which ends this
+Session's terminals on that machine first.
 The page carries what the person asks to [discovery](#the-tui-as-a-hub-client) and the machines
 store once per frame tick and never waits for the hub; a commit's catalog refreshes the list at once.
 
@@ -2002,7 +2008,7 @@ cancellation owner; stale completion cannot switch the active machine.
 
 ## Cross-machine workspace navigation
 
-The machine picker lists Machines alone; the sidebar and [Search](native-action-menus.md#search) list the Workspaces and the Agents, and the Machines action opens Settings › Machines. The Workspaces follow this Session's last accepted canonical navigation; their rows carry the Session ID and a stable Workspace/context ID pair. Nullable Project membership is metadata, not part of selection identity, and labels and row positions never route a selection. Duplicate names are allowed, so same-named Workspaces show their names alone. Renaming, regrouping or reordering preserves selection identity; removal invalidates painted hits and cannot retarget a pending selection.
+The machine picker lists Machines alone, and the action menu's `Browse machines` opens it; the sidebar and [Search](native-action-menus.md#search) list the Workspaces and the Agents, and the Machines action opens Settings › Machines. The Workspaces follow this Session's last accepted canonical navigation; their rows carry the Session ID and a stable Workspace/context ID pair. Nullable Project membership is metadata, not part of selection identity, and labels and row positions never route a selection. Duplicate names are allowed, so same-named Workspaces show their names alone. Renaming, regrouping or reordering preserves selection identity; removal invalidates painted hits and cannot retarget a pending selection.
 
 Context selection inside an explicitly opened picker uses a separately admitted native lane. The
 candidate reads a

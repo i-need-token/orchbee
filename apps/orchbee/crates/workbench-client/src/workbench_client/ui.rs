@@ -3691,7 +3691,9 @@ impl WorkbenchClientUi {
             }
             ClientAction::OpenSettings => self.request_settings(),
             ClientAction::OpenMachines => self.request_machine_settings(),
-            ClientAction::ConfiguredCommand(_)
+            // The input dispatcher opens the machine picker, which it owns.
+            ClientAction::BrowseMachines
+            | ClientAction::ConfiguredCommand(_)
             | ClientAction::PreviousAgent
             | ClientAction::NextAgent
             | ClientAction::FocusAgent(_)

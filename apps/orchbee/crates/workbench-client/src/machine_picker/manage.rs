@@ -196,7 +196,6 @@ enum Work {
         enabled: bool,
     },
     Disconnect(ProfileId),
-    Remove(ProfileId),
 }
 
 /// The values a painted management target is closed over.
@@ -336,7 +335,7 @@ impl Picker {
         if self.forgettable {
             items.push(MenuItem::ForgetPassword);
         }
-        items.push(MenuItem::Remove);
+        // Settings › Machines removes a Machine, ending this Session's terminals there first.
         items
     }
 
@@ -513,10 +512,6 @@ impl Picker {
             }
             MenuItem::ForgetPassword => {
                 self.forget_request = Some(machine);
-                Page::List
-            }
-            MenuItem::Remove => {
-                self.manage.work.push(Work::Remove(machine));
                 Page::List
             }
         };

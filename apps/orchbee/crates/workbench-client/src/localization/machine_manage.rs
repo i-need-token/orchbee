@@ -1,9 +1,8 @@
 //! The words of managing saved Machines in the picker: the Add row and form, the checks of an
-//! add, the action menu, the remove-and-stop confirmation and the outcomes the picker names.
+//! add, the action menu and the outcomes the picker names.
 
 use super::{Locale, RememberText};
 use crate::machine_add::Stage;
-use crate::terminal_text::sanitize_terminal_text;
 
 /// One entry of a Machine's action menu, in the design's order.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -13,7 +12,6 @@ pub enum MenuItem {
     Enable,
     Disconnect,
     ForgetPassword,
-    Remove,
 }
 
 /// Why the form or an action did not go ahead.
@@ -28,8 +26,6 @@ pub(crate) enum ManageProblem {
 /// The outcome the picker's status row names until the next key.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum ManageNotice {
-    /// The record went.
-    Removed(String),
     Failed(ManageProblem),
 }
 
@@ -143,8 +139,6 @@ impl Locale {
             (Self::EnUs, MenuItem::Disconnect) => "Disconnect",
             (Self::ZhCn, MenuItem::Disconnect) => "断开",
             (_, MenuItem::ForgetPassword) => self.machine_remember_text(RememberText::Forget),
-            (Self::EnUs, MenuItem::Remove) => "Remove",
-            (Self::ZhCn, MenuItem::Remove) => "移除",
         }
     }
 
@@ -220,14 +214,8 @@ impl Locale {
 
     /// The outcome the picker's status row names until the next key.
     pub(crate) fn machine_manage_notice(self, notice: &ManageNotice) -> String {
-        match (self, notice) {
-            (Self::EnUs, ManageNotice::Removed(label)) => {
-                format!("Removed {}", sanitize_terminal_text(label))
-            }
-            (Self::ZhCn, ManageNotice::Removed(label)) => {
-                format!("已移除 {}", sanitize_terminal_text(label))
-            }
-            (_, ManageNotice::Failed(problem)) => self.machine_manage_problem(*problem).to_owned(),
+        match notice {
+            ManageNotice::Failed(problem) => self.machine_manage_problem(*problem).to_owned(),
         }
     }
 }

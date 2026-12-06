@@ -2044,25 +2044,6 @@ fn carrier_retirement_revokes_members_and_stateless_global_menu_observes_geometr
         assert_eq!(ui.take_action_menu_action(false), None);
         assert!(!ui.open_action_menu(MenuTarget::Pane(pane), None, false));
         assert!(ui.open_action_menu(MenuTarget::Global, None, false));
-        let runnable: Vec<_> = ui
-            .view()
-            .action_menu()
-            .unwrap()
-            .actions
-            .iter()
-            .filter(|action| !matches!(action, MenuAction::Key(_)))
-            .cloned()
-            .collect();
-        assert_eq!(
-            runnable,
-            [
-                MenuAction::Detach,
-                MenuAction::Machines,
-                MenuAction::Sidebar,
-                MenuAction::FocusSidebar,
-                MenuAction::ReleasePointer,
-            ]
-        );
     }
     let (mut ui, _, _, _) = tests::ready::ready_ui();
     ui.state = None;

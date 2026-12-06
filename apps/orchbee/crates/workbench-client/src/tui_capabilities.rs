@@ -9,7 +9,9 @@ pub use crate::host_capabilities::{Capabilities, Capability};
 /// Select the host effect required by this view intent; availability is a separate input.
 pub(crate) fn for_action(action: &ClientAction) -> Option<Capability> {
     match action {
-        ClientAction::OpenMachines => Some(Capability::SavedMachines),
+        ClientAction::OpenMachines | ClientAction::BrowseMachines => {
+            Some(Capability::SavedMachines)
+        }
         ClientAction::StartAgent => Some(Capability::AgentLaunch),
         ClientAction::RequestQuickWorkspace
         | ClientAction::RequestWorkspaceCreate

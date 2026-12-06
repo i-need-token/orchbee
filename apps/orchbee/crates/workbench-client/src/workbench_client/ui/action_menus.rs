@@ -1173,6 +1173,7 @@ impl WorkbenchClientUi {
                 matches!(
                     a,
                     MenuAction::Machines
+                        | MenuAction::BrowseMachines
                         | MenuAction::Sidebar
                         | MenuAction::FocusSidebar
                         | MenuAction::ReleasePointer

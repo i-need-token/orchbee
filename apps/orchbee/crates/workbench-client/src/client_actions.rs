@@ -65,6 +65,8 @@ pub enum ClientAction {
     FocusBusinessSidebar,
     OpenWorkbenchNavigator,
     OpenMachines,
+    /// Opens the machine picker on its list of the saved machines.
+    BrowseMachines,
     /// Opens the Session switcher, in builds that offer it.
     OpenSessions,
     PreviousAgent,
@@ -119,6 +121,7 @@ impl ClientAction {
             | Self::ResizePane { .. } => None,
             Self::ConfiguredCommand(_) => None,
             Self::OpenMachines
+            | Self::BrowseMachines
             | Self::OpenSessions
             | Self::PreviousAgent
             | Self::NextAgent
@@ -286,6 +289,8 @@ pub enum MenuAction {
     /// Opens Search on All.
     OpenSearch,
     Machines,
+    /// Opens the machine picker's list of the saved machines.
+    BrowseMachines,
     Sidebar,
     Navigator,
     StartAgent,
@@ -528,6 +533,7 @@ impl MenuAction {
             Self::Update => ClientAction::Update,
             Self::OpenSearch => ClientAction::OpenSearch,
             Self::Machines => ClientAction::OpenMachines,
+            Self::BrowseMachines => ClientAction::BrowseMachines,
             Self::Sidebar => ClientAction::ToggleBusinessSidebar,
             Self::Navigator => ClientAction::OpenWorkbenchNavigator,
             Self::StartAgent => ClientAction::StartAgent,

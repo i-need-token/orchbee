@@ -1,5 +1,5 @@
 //! Carries what the person asked of a saved Machine to discovery and the machines store, once per
-//! shell tick: the add and its checks, rename, enable and disable, disconnect, and remove. A
+//! shell tick: the add and its checks, rename, enable and disable, and disconnect. A
 //! record changes only through `Store::commit`; the catalog a commit returns goes back to the
 //! shell, which refreshes the picker from it at once.
 
@@ -9,7 +9,7 @@ use super::{Check, Notice, Page, Problem, Work};
 use crate::machine_add::{Adding, Proposal, Stage};
 use crate::machine_picker::Picker;
 use crate::machine_port::{MachineLayer, MachineStore};
-use crate::machines::{Catalog, Draft, Edit, ProfileId};
+use crate::machines::{Catalog, Draft, Edit};
 use std::time::Instant;
 
 /// What one exchange changed.
@@ -85,13 +85,6 @@ impl Picker {
                     }
                 }
                 Work::Disconnect(machine) => discovery.disconnect(&machine),
-                Work::Remove(machine) => {
-                    let label = self.manage.label(&machine);
-                    if let Some(catalog) = self.remove(discovery, store, &machine) {
-                        managed.catalog = Some(catalog);
-                        self.manage.notice = Some(Notice::Removed(label));
-                    }
-                }
             }
         }
         if let Some(catalog) = self.follow_add(discovery, store) {
@@ -111,18 +104,6 @@ impl Picker {
                 None
             }
         }
-    }
-
-    /// Removes `machine`'s record and forgets its remembered answers with it.
-    fn remove(
-        &mut self,
-        discovery: &dyn MachineLayer,
-        store: Option<&dyn MachineStore>,
-        machine: &ProfileId,
-    ) -> Option<Catalog> {
-        let catalog = self.commit(store, &Edit::Remove(machine.clone()))?;
-        discovery.forget_removed(machine);
-        Some(catalog)
     }
 
     fn start_add(

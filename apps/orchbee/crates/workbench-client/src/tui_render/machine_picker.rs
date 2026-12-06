@@ -4,9 +4,7 @@
 
 mod forget;
 mod manage;
-use crate::machine_picker::{
-    Choice, DrawnPickerTarget, ManageNotice, Page, Picker, PickerAction, PickerSource,
-};
+use crate::machine_picker::{Choice, DrawnPickerTarget, Page, Picker, PickerAction, PickerSource};
 use crate::{
     client_view::{
         Binding, KeyCode, LabelStyle, Modifiers, format_binding_with_glyphs, join_key_labels,
@@ -647,13 +645,9 @@ impl Picker {
                 )
             })
             .or_else(|| {
-                self.manage().notice().map(|notice| {
-                    let role = match notice {
-                        ManageNotice::Removed(_) => Role::StatusSuccess,
-                        _ => Role::StatusWarning,
-                    };
-                    (locale.machine_manage_notice(notice), role)
-                })
+                self.manage()
+                    .notice()
+                    .map(|notice| (locale.machine_manage_notice(notice), Role::StatusWarning))
             })
             .or_else(|| {
                 self.forget_status(locale)

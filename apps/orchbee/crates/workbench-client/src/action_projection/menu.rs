@@ -595,6 +595,10 @@ impl MenuAction {
                 words("Machines…", "机器…"),
                 built_in("orchbee.native.machines.open", C::Navigation, NONE),
             ),
+            Self::BrowseMachines => declared(
+                words("Browse machines", "浏览机器"),
+                built_in("orchbee.native.machines.browse", C::Navigation, NONE),
+            ),
             Self::Sidebar => declared(
                 words("Toggle sidebar", "切换边栏"),
                 built_in("workbench.sidebar.toggle", C::Navigation, SIDEBAR),
