@@ -799,9 +799,11 @@ fn run_surface_loop<B: Backend + ResizableBackend>(
         }
         // Cold viewport synchronization and the first paint must not consume
         // the host's bounded reply window before the reader can run.
-        dispatcher.begin_host_appearance(inputs.sample_time(), &mut |request| {
-            mode(request).map_err(LoopFailure::Input)
-        })?;
+        dispatcher.begin_host_appearance(
+            inputs.sample_time(),
+            crate::system_appearance::system_fallback,
+            &mut |request| mode(request).map_err(LoopFailure::Input),
+        )?;
         dispatcher.begin_pointer_admission(inputs.sample_time(), &mut |request| {
             mode(request).map_err(LoopFailure::Input)
         })?;

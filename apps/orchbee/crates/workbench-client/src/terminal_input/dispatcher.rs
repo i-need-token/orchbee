@@ -60,6 +60,8 @@ pub struct InputDispatcher {
     /// The outer terminal prints queries it cannot parse, so it receives no capability probe.
     host_queries_withheld: bool,
     host_appearance: crate::terminal_host_appearance::Probe,
+    /// Reads the host's own appearance once the probe's deadline passes unanswered.
+    system_appearance: Option<fn() -> crate::host_appearance::HostAppearance>,
     host_background: Option<u32>,
     pointer_capture: PointerCaptureRequest,
     /// A real button-free report is independent of optional DECRQM support on
@@ -353,13 +355,16 @@ impl InputDispatcher {
         }
     }
 
-    /// Starts the endpoint's only host-color query before its first frame is drawn.
+    /// Starts the endpoint's only host-color query before its first frame is drawn. Should the
+    /// terminal not answer by the deadline, `system` reads the host's own appearance.
     pub fn begin_host_appearance<Error>(
         &mut self,
         now: Instant,
+        system: fn() -> crate::host_appearance::HostAppearance,
         mode: &mut impl FnMut(ModeRequest) -> Result<(), Error>,
     ) -> Result<(), Error> {
         if let Some(query) = self.host_appearance.begin(now) {
+            self.system_appearance = Some(system);
             mode(ModeRequest::AppearanceQuery(query))?;
         }
         Ok(())
@@ -817,7 +822,11 @@ impl InputDispatcher {
         self.synchronize_pointer_admission(view, port, mode)?;
         let grapheme_enabled = self.synchronize_grapheme_clustering(mode)?;
         let appearance_changed = if self.host_appearance.timeout(now).is_some() {
-            let fallback = crate::terminal_host_appearance::system_fallback();
+            let fallback = self
+                .system_appearance
+                .map_or(crate::host_appearance::HostAppearance::Unknown, |system| {
+                    system()
+                });
 
             let appearance = self
                 .host_appearance

@@ -65,6 +65,7 @@ mod shell_step;
 mod startup_directory;
 mod startup_preference;
 mod startup_status;
+mod system_appearance;
 mod terminal_content;
 mod terminal_copy;
 mod terminal_copy_mode;
@@ -381,6 +382,10 @@ pub mod application {
             client_capture_claims, draw_measured_surface, observe_surface_geometry,
             synchronize_viewport, to_area, update_graphics_surface,
         };
+    }
+
+    pub mod system_appearance {
+        pub use crate::system_appearance::system_fallback;
     }
 
     pub mod terminal_content {

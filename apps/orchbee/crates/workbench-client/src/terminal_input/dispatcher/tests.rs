@@ -3,22 +3,30 @@ use crate::terminal_input::TerminalInputUnavailable;
 use std::time::Duration;
 use std::{cell::RefCell, io, rc::Rc};
 
+const fn unknown_appearance() -> crate::host_appearance::HostAppearance {
+    crate::host_appearance::HostAppearance::Unknown
+}
+
 #[test]
 fn appearance_query_is_issued_once_without_waiting_for_a_reply() {
     let now = Instant::now();
     let mut dispatcher = InputDispatcher::default();
     let mut requests = Vec::new();
     dispatcher
-        .begin_host_appearance(now, &mut |request| {
+        .begin_host_appearance(now, unknown_appearance, &mut |request| {
             requests.push(request);
             Ok::<(), ()>(())
         })
         .unwrap();
     dispatcher
-        .begin_host_appearance(now + Duration::from_secs(1), &mut |request| {
-            requests.push(request);
-            Ok::<(), ()>(())
-        })
+        .begin_host_appearance(
+            now + Duration::from_secs(1),
+            unknown_appearance,
+            &mut |request| {
+                requests.push(request);
+                Ok::<(), ()>(())
+            },
+        )
         .unwrap();
 
     assert_eq!(
