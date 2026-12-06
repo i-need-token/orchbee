@@ -1,6 +1,6 @@
 use super::*;
 use crate::workbench_state::worktree_launch::addressed::SidebarWorktreeTarget;
-use crate::workbench_state::worktree_launch::addressed::tests::fixture;
+use crate::workbench_state::worktree_launch::addressed::tests::{captured, fixture};
 
 fn snapshot_reply(stream: &mut LocalStream, snapshot: Snapshot) -> io::Result<()> {
     let WorkbenchRequest::SnapshotRead(request) =
@@ -47,23 +47,16 @@ fn directory_reply(
 
 #[test]
 fn changed_first_root_at_start_is_no_effect_and_never_queries_the_replacement_repository() {
-    use crate::workbench_state::worktree_launch::Launcher;
-    use crate::workbench_state::worktree_launch::tests::sidebar_fixture;
     let canonical = fixture();
-    let (origin, sidebar) = sidebar_fixture();
-    let first = sidebar.addressed.first_workspace().unwrap().clone();
-    let mut launcher = Launcher::default();
-    assert!(launcher.open_sidebar(
-        origin.clone(),
-        sidebar,
-        WorktreeMode::Open,
-        Some(&WorkbenchDirectoryPath::parse("C:/trees/猫").unwrap())
-    ));
-    let token = launcher.token().unwrap();
-    launcher.draw(Some(token));
-    let plan = launcher
-        .confirm(token, id(90), &origin, crate::localization::Locale::EnUs)
-        .unwrap();
+    let plan = crate::workbench_state::worktree_launch::tests::sidebar_open_plan();
+    let first = plan
+        .sidebar
+        .as_ref()
+        .unwrap()
+        .addressed
+        .first_workspace()
+        .unwrap()
+        .clone();
     let server = FakeServer::start_connections(2, move |index, mut stream| {
         handshake(&mut stream, index as u64 + 1)?;
         if index == 0 {
@@ -116,7 +109,7 @@ fn sidebar_rows_read_git_where_the_server_answers_without_attaching_to_a_termina
         } else {
             SidebarWorktreeTarget::Workspace(workspace.clone())
         };
-        let addressed = AddressedWorktreeSource::capture(&canonical, &target).unwrap();
+        let addressed = captured(&canonical, &target);
         assert_eq!(addressed.first_workspace(), Some(&workspace));
         let directory = addressed.cache.directory().unwrap().clone();
         let (outcome, source) = match case {
@@ -250,11 +243,10 @@ fn non_git_first_project_member_never_queries_a_later_repository_or_starts_an_op
         let mut canonical = fixture();
         canonical.terminal_contexts[1].tabs.clear();
         let expected = canonical.clone();
-        let addressed = AddressedWorktreeSource::capture(
+        let addressed = captured(
             &canonical,
             &SidebarWorktreeTarget::Project(canonical.navigation.projects[0].project_id.clone()),
-        )
-        .unwrap();
+        );
         let expected_workspace = canonical.navigation.workspaces[1].workspace_id.clone();
         let server = FakeServer::start_connections(2, move |index, mut stream| {
             handshake(&mut stream, index as u64 + 1)?;
@@ -337,11 +329,10 @@ fn non_git_first_project_member_never_queries_a_later_repository_or_starts_an_op
 #[test]
 fn source_membership_drift_refuses_before_any_directory_read_or_query() {
     let canonical = fixture();
-    let addressed = AddressedWorktreeSource::capture(
+    let addressed = captured(
         &canonical,
         &SidebarWorktreeTarget::Project(canonical.navigation.projects[0].project_id.clone()),
-    )
-    .unwrap();
+    );
     let mut changed = canonical;
     changed.revision = WorkbenchRevision::new(changed.revision.value() + 1);
     changed.navigation.workspace_order.reverse();

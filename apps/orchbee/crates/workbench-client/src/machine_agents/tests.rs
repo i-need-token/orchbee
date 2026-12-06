@@ -4,9 +4,9 @@ use crate::local_client::cancellation::OwnedCancellation;
 use crate::local_client::test_support::server::FakeServer;
 use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};
 use orchbee_workbench_protocol::{
-    AgentViewResult, MetadataSource, MetadataTokenKey, MetadataTokenValue, MetadataTokens,
-    PanelAgentResult, PanelAgentRow, PanelAgentState, PanelMetadataResult, Project, TerminalId,
-    TerminalTitleRow, WorkbenchProjectId, WorkbenchRequest, WorkbenchResponse,
+    AgentViewResult, MetadataSource, MetadataState, MetadataTokenKey, MetadataTokenValue,
+    MetadataTokens, PanelAgentResult, PanelAgentRow, PanelAgentState, PanelMetadataResult, Project,
+    TerminalId, TerminalTitleRow, WorkbenchProjectId, WorkbenchRequest, WorkbenchResponse,
     WorkbenchSnapshotOutcome, WorkbenchSnapshotResult, WorkbenchTerminalContextId,
     WorkbenchWorkspaceId, Workspace, read_workbench_request, write_workbench_response,
 };
@@ -494,14 +494,25 @@ fn agent_checkpoint_metadata_uses_authority_guards_without_losing_independent_to
         )
         .unwrap();
         assert_eq!(rows[1].sequence, WorkbenchRevision::new(8));
+        // The guard admits the hook's presentation whole or not at all.
+        let metadata = &rows[1].metadata;
+        fn text(value: Option<&MetadataTokenValue>) -> Option<&str> {
+            value.map(MetadataTokenValue::as_str)
+        }
         if bad == 0 {
-            assert_eq!(rows[1].title(), "Title 23");
-            assert_eq!(rows[1].provider(), "Friendly Agent");
-            assert_eq!(rows[1].state_label(), Some("Writing code"));
+            assert_eq!(text(metadata.title.as_ref()), Some("Title 23"));
+            assert_eq!(
+                text(metadata.display_agent.as_ref()),
+                Some("Friendly Agent")
+            );
+            assert_eq!(
+                text(metadata.state_labels.get(&MetadataState::Working)),
+                Some("Writing code")
+            );
         } else {
-            assert_eq!(rows[1].title(), rows[1].label);
-            assert_eq!(rows[1].provider(), "Codex");
-            assert!(rows[1].state_label().is_none());
+            assert!(metadata.title.is_none());
+            assert!(metadata.display_agent.is_none());
+            assert!(metadata.state_labels.is_empty());
         }
         assert_eq!(
             rows[1].tokens.as_map().values().next().unwrap().as_str(),

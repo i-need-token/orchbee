@@ -184,6 +184,19 @@ fn panel_shortcuts_dispatch_their_actions() {
     }
 }
 
+/// A lasting cause of no hub state is explained, and a hub another Orchbee holds names its version.
+#[test]
+fn a_lasting_hub_cause_is_explained_with_the_holding_version() {
+    use crate::machine_overview::{Blocked, HubStatus};
+    let held = HubStatus::Blocked(Blocked::Held {
+        version: "0.0.1".into(),
+    });
+    for locale in [Locale::EnUs, Locale::ZhCn] {
+        assert!(locale.machine_hub_detail(&HubStatus::Stopped).is_some());
+        assert!(locale.machine_hub_detail(&held).unwrap().contains("0.0.1"));
+    }
+}
+
 /// Each handshake refusal renders in both locales without internal terms, names both versions when
 /// the Session stated its own, and leaves out a Session version it was not told.
 #[test]

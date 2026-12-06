@@ -1,11 +1,6 @@
 use super::*;
-use crate::workbench_client::native_lane_origin::NativeLaneOrigin;
-use crate::{
-    client_view::{ClientActionDisposition, KeyCode, KeyEvent, Modifiers, PrefixInput},
-    local_client::{LocalClient, test_support::server::FakeServer},
-};
+use crate::client_view::{ClientActionDisposition, KeyCode, KeyEvent, Modifiers, PrefixInput};
 use orchbee_workbench_protocol::WorkbenchRevision;
-use std::sync::mpsc;
 
 fn snapshot(revision: u64, profile: &str) -> ConfigurationSnapshot {
     ConfigurationSnapshot {
@@ -281,48 +276,6 @@ fn a_newer_publication_hands_its_creation_defaults_and_policy_over_once() {
     assert!(!watcher.tick(&mut view));
     assert!(watcher.take_notification_update().is_none());
     assert!(watcher.take_creation_update().is_none());
-}
-
-#[test]
-fn closing_watcher_cancels_only_its_pending_stream() {
-    use crate::local_client::test_support::multiplex_peer::{admit, read_open};
-    use orchbee_workbench_protocol::{MultiplexMessage, read_multiplex_message};
-    let (opened, ready) = mpsc::sync_channel(1);
-    let server = FakeServer::start(move |mut stream| {
-        admit(&mut stream, 1)?;
-        let open = read_open(&mut stream)?;
-        opened.send(()).unwrap();
-        loop {
-            if let MultiplexMessage::StreamClose { stream_id, .. } =
-                read_multiplex_message(&mut stream)?
-            {
-                assert_eq!(stream_id, open.id);
-                break;
-            }
-        }
-        Ok(())
-    })
-    .unwrap();
-    let client = LocalClient::connect(server.endpoint())
-        .unwrap()
-        .into_multiplexed()
-        .unwrap();
-    let mut watcher = Watcher::spawn(
-        Rc::new(NativeLaneOrigin::new(
-            client.origin(),
-            client.operation_clock(),
-        )),
-        crate::local_client::tui_clock(&client.operation_clock()),
-        SessionId::parse(&format!("{:032x}", 2)).unwrap(),
-    )
-    .unwrap();
-    ready.recv_timeout(Duration::from_secs(3)).unwrap();
-    watcher.close();
-    assert!(watcher.connection.lock().unwrap().is_none());
-    watcher.close();
-    // Keep the carrier alive until the peer observes this stream's cancellation.
-    server.finish().unwrap();
-    drop(client);
 }
 
 #[test]

@@ -1,14 +1,5 @@
+use super::test_support::{TestResult, id, spec};
 use super::*;
-
-type TestResult = Result<(), Box<dyn std::error::Error>>;
-fn id(value: u64) -> String {
-    format!("{value:032x}")
-}
-fn spec() -> PluginPopupSpec {
-    serde_json::from_value(serde_json::json!({"selector":{"pluginId":"tools","entrypointId":"dashboard"},
-        "source":{"terminalContextId":id(4),"tabId":id(5),"panelId":id(6),"member":{"presentationId":id(7),"selectionGeneration":"1"}},
-        "context":{"tabId":id(5),"focusedPanelId":id(6)},"cwd":null,"environment":[],"width":null,"height":null})).unwrap()
-}
 /// An origin that starts no run: these tests end before the Driver asks for one.
 struct NoRuns;
 impl PopupOrigin for NoRuns {

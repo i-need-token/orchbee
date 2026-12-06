@@ -27,6 +27,15 @@ pub(crate) enum Lane {
     Terminal,
 }
 impl Source {
+    /// A Session layer source for `target`, with no terminal binding.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn fixture(target: PaneGraphicsTarget) -> Self {
+        Self {
+            target,
+            binding: None,
+            lane: Lane::Session,
+        }
+    }
     pub(crate) fn matches(&self, snapshot: &Snapshot) -> bool {
         fn find<'a>(
             node: &'a orchbee_workbench_protocol::PanelNode,
@@ -191,11 +200,7 @@ impl Canvas {
         layers: Vec<(PaneGraphicsLayer, Vec<u8>)>,
     ) -> Self {
         Self::new(
-            Source {
-                target,
-                binding: None,
-                lane: Lane::Session,
-            },
+            Source::fixture(target),
             revision,
             layers
                 .into_iter()

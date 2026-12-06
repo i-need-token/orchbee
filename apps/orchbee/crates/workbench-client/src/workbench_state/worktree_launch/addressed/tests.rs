@@ -81,6 +81,13 @@ pub(crate) fn fixture() -> Snapshot {
         .collect();
     value
 }
+/// The source the sidebar addresses as `target` in `snapshot`.
+pub(crate) fn captured(
+    snapshot: &Snapshot,
+    target: &SidebarWorktreeTarget,
+) -> AddressedWorktreeSource {
+    AddressedWorktreeSource::capture(snapshot, target).unwrap()
+}
 
 #[test]
 fn project_source_is_first_displayed_member_independent_of_current_context_and_labels() {

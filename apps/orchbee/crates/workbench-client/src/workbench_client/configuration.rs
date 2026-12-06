@@ -275,4 +275,6 @@ fn publish_outcome(shared: &Shared, outcome: ConfigurationOutcome) {
 }
 
 #[cfg(test)]
+pub(super) mod test_support;
+#[cfg(test)]
 mod tests;

@@ -212,10 +212,6 @@ fn run(
             let Ok(mut handoff) = lock.lock() else {
                 return;
             };
-            #[cfg(test)]
-            {
-                handoff.registered = Some((*registered).clone());
-            }
             handoff.take_ready_invocation(&registered)
         };
         if layout_task

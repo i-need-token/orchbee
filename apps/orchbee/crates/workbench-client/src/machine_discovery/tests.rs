@@ -22,17 +22,12 @@ fn every_hub_state_reads_as_one_distinct_localized_word_and_only_online_reads_as
             assert!(!word.is_empty(), "{locale:?} {row:?}");
             assert!(words.insert(word), "{locale:?} {row:?} repeats {word}");
         }
-        // A state the hub does not report now reads as not known; a lasting cause is explained.
+        // A state the hub does not report now reads as not known.
         assert!(
             !locale
                 .machine_picker_text(Observation::Hub(HubStatus::Unknown).key())
                 .is_empty()
         );
-        assert!(locale.machine_hub_detail(&HubStatus::Stopped).is_some());
-        let Observation::Hub(status) = &blocked else {
-            unreachable!()
-        };
-        assert!(locale.machine_hub_detail(status).unwrap().contains("0.0.1"));
     }
     for row in rows
         .iter()

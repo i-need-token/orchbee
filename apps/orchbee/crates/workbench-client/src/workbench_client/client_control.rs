@@ -112,8 +112,6 @@ impl QueuedInvocation {
 }
 #[derive(Default)]
 struct Handoff {
-    #[cfg(test)]
-    registered: Option<orchbee_workbench_protocol::ClientViewRecord>,
     invocation: Option<QueuedInvocation>,
     invocation_pending: bool,
     invocation_result: Option<CommandCompletion>,
@@ -375,3 +373,8 @@ impl ClientControlRun for Unstarted {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod test_support;
+#[cfg(test)]
+mod tests;

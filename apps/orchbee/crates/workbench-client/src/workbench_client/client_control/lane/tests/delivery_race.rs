@@ -7,7 +7,6 @@ use orchbee_workbench_protocol::{
     WorkbenchClientViewResult, WorkbenchResponse, WorkbenchSnapshotOutcome,
     WorkbenchSnapshotResult,
 };
-use std::{thread, time::Instant};
 
 fn reply(
     peer: &mut orchbee_local_ipc::LocalStream,
@@ -71,17 +70,6 @@ fn synchronization(
     };
     Ok((open, request))
 }
-fn take(lane: &ClientControlLane) -> Delivery {
-    let deadline = Instant::now() + Duration::from_secs(2);
-    loop {
-        if let Some(delivery) = lane.take_control() {
-            return delivery;
-        }
-        assert!(!lane.failed());
-        assert!(Instant::now() < deadline, "control delivery deadline");
-        thread::yield_now();
-    }
-}
 
 #[test]
 fn sample_change_during_control_transfer_preserves_completion_and_next_command() {
@@ -89,10 +77,7 @@ fn sample_change_during_control_transfer_preserves_completion_and_next_command()
     let (delivered, pending_reply) = mpsc::sync_channel(1);
     let (allow, reply_allowed) = mpsc::sync_channel(1);
     let (completed, settled) = mpsc::sync_channel(1);
-    let first_id = WorkbenchRequestId::parse(&format!("{:032x}", 100)).unwrap();
-    let second_id = WorkbenchRequestId::parse(&format!("{:032x}", 101)).unwrap();
-    let first_operation = first_id.clone();
-    let second_operation = second_id.clone();
+    let [first_operation, second_operation] = test_support::raced_controls();
     let server = FakeServer::start(move |mut peer| {
         admit(&mut peer, 1)?;
         let observer = read_open(&mut peer)?;
@@ -169,39 +154,21 @@ fn sample_change_during_control_transfer_preserves_completion_and_next_command()
     else {
         panic!()
     };
-    let mut sample = Sample {
+    let sample = Sample {
         heartbeat,
         revision: view_revision,
         view: *view,
         graphics: None,
     };
-    let mut lane = open_native(
-        client.origin(),
-        client.operation_clock(),
+    test_support::sample_change_during_control_transfer_preserves_completion_and_next_command(
+        &NativeLaneOrigin::new(client.origin(), client.operation_clock()),
         request.session_id,
-    )
-    .unwrap();
-    assert!(lane.publish(sample.clone()));
-    first_sample.recv_timeout(Duration::from_secs(2)).unwrap();
-    pending_reply.recv_timeout(Duration::from_secs(2)).unwrap();
-    sample.heartbeat = ClientViewSequence::new(sample.heartbeat.value() + 1).unwrap();
-    sample.revision = ClientViewSequence::new(sample.revision.value() + 1).unwrap();
-    assert!(lane.publish(sample.clone()));
-    allow.send(()).unwrap();
-    assert_eq!(take(&lane).command.operation_id, first_id);
-    assert!(lane.complete(
         sample,
-        ClientViewCompletion {
-            operation_id: first_id,
-            outcome: ClientViewCompletionOutcome::Rejected {
-                reason: ClientViewControlReason::StaleView
-            },
-        }
-    ));
-    settled.recv_timeout(Duration::from_secs(2)).unwrap();
-    assert_eq!(take(&lane).command.operation_id, second_id);
-    assert!(lane.take_control().is_none());
-    lane.close();
+        &first_sample,
+        &pending_reply,
+        &allow,
+        &settled,
+    );
     drop(client);
     server.finish().unwrap();
 }

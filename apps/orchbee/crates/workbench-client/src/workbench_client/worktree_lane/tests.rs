@@ -2,8 +2,7 @@ use super::*;
 use std::thread;
 mod sidebar;
 use crate::local_client::test_support::server::FakeServer;
-use crate::workbench_state::worktree_launch::tests::{canonical, confirm, discovery, fixture};
-use crate::workbench_state::worktree_launch::{Plan, WorktreeMode};
+use crate::workbench_state::worktree_launch::tests::{canonical, confirm, discovery, open_plan};
 use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};
 use orchbee_workbench_protocol::*;
 use std::{io::Read, num::NonZeroU64, sync::mpsc};
@@ -24,10 +23,6 @@ fn handshake(stream: &mut LocalStream, generation: u64) -> io::Result<()> {
         },
     )
     .map_err(io::Error::other)
-}
-fn plan() -> Plan {
-    let (mut l, o) = fixture(1, WorktreeMode::Open);
-    confirm(&mut l, &o).unwrap()
 }
 fn job(action: Action) -> Job {
     Job {
@@ -58,7 +53,7 @@ fn unknown() -> WorkbenchWorktreeOutcome {
 #[test]
 fn reads_use_retained_operation_and_reject_foreign_or_missing_replies_without_start() {
     for fault in 0..3 {
-        let expected = plan().operation_id;
+        let expected = open_plan().operation_id;
         let server = FakeServer::start_connections(2, move |index, mut stream| {
             handshake(&mut stream, index as u64 + 1)?;
             if index == 0 {
@@ -97,7 +92,7 @@ fn reads_use_retained_operation_and_reject_foreign_or_missing_replies_without_st
         })
         .unwrap();
         let mut lane = lane(&server);
-        assert!(lane.submit(job(Action::Read(Box::new(plan())))));
+        assert!(lane.submit(job(Action::Read(Box::new(open_plan())))));
         let Reply::Operation {
             exchange, result, ..
         } = take(&lane)
@@ -197,9 +192,9 @@ fn stalled_read_has_one_bounded_slot_and_joined_interruptible_shutdown() {
     })
     .unwrap();
     let mut lane = lane(&server);
-    assert!(lane.submit(job(Action::Read(Box::new(plan())))));
+    assert!(lane.submit(job(Action::Read(Box::new(open_plan())))));
     rx.recv_timeout(Duration::from_secs(1)).unwrap();
-    assert!(!lane.submit(job(Action::Read(Box::new(plan())))));
+    assert!(!lane.submit(job(Action::Read(Box::new(open_plan())))));
     let now = Instant::now();
     assert!(lane.close());
     assert!(now.elapsed() < Duration::from_secs(1));
@@ -208,7 +203,7 @@ fn stalled_read_has_one_bounded_slot_and_joined_interruptible_shutdown() {
 
 #[test]
 fn known_worktree_receipt_survives_a_lost_followup_snapshot() {
-    let plan = plan();
+    let plan = open_plan();
     let operation = plan.operation_id.clone();
     let outcome = WorkbenchWorktreeOutcome::Available {
         project_id: plan.project.clone(),
@@ -280,7 +275,7 @@ fn known_worktree_receipt_survives_a_lost_followup_snapshot() {
 
 #[test]
 fn uncertain_start_reconnects_for_read_without_replaying_start() {
-    let plan = plan();
+    let plan = open_plan();
     let expected = plan.clone();
     let server = FakeServer::start_connections(3, move |index, mut stream| {
         handshake(&mut stream, index as u64 + 1)?;

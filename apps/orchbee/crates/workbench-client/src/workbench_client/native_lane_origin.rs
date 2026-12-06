@@ -215,3 +215,6 @@ impl ChangeWatch for NativeChangeWatch {
         self.0.on_change(listener);
     }
 }
+
+#[cfg(test)]
+mod tests;

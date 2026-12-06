@@ -1,6 +1,8 @@
 use super::super::*;
 use super::*;
 use crate::local_client::{LocalClient, test_support::server::FakeServer};
+use crate::workbench_client::client_control::test_support;
+use crate::workbench_client::native_lane_origin::NativeLaneOrigin;
 use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};
 use orchbee_workbench_protocol::{
     WorkbenchRequest, parse_workbench_request, read_workbench_request,
@@ -11,21 +13,8 @@ use std::{
     sync::{Arc, mpsc},
 };
 
-mod configured_invocation;
 mod delivery_race;
 mod split_ratios;
-
-/// Opens a lane whose native run reaches the Session over `origin`.
-fn open_native(
-    origin: LocalClientOrigin,
-    clock: LocalOperationClock,
-    session_id: SessionId,
-) -> io::Result<ClientControlLane> {
-    ClientControlLane::open(
-        &crate::workbench_client::native_lane_origin::NativeLaneOrigin::new(origin, clock),
-        session_id,
-    )
-}
 
 #[test]
 fn graphics_draw_publication_uses_the_registered_connection_and_shutdown_interrupts_it() {
@@ -167,16 +156,17 @@ fn graphics_draw_publication_uses_the_registered_connection_and_shutdown_interru
             complete: true,
             panes: vec![],
         };
-        let mut lane = open_native(origin, clock, request.session_id).unwrap();
-        assert!(lane.publish(Sample {
-            heartbeat,
-            revision: view_revision,
-            view: *view,
-            graphics: Some(graphics)
-        }));
-        reached_rx.recv_timeout(Duration::from_secs(3)).unwrap();
-        lane.close();
-        assert!(lane.failed());
+        test_support::graphics_draw_publication_uses_the_registered_connection_and_shutdown_interrupts_it(
+            &NativeLaneOrigin::new(origin, clock),
+            request.session_id,
+            Sample {
+                heartbeat,
+                revision: view_revision,
+                view: *view,
+                graphics: Some(graphics),
+            },
+            &reached_rx,
+        );
         server.finish().unwrap();
     }
 }
@@ -286,18 +276,17 @@ fn closing_during_the_one_workbench_snapshot_read_wakes_and_joins_without_delive
         else {
             panic!("sample");
         };
-        let mut lane = open_native(origin, clock, request.session_id).unwrap();
-        assert!(lane.publish(Sample {
-            graphics: None,
-            heartbeat,
-            revision: view_revision,
-            view: *view
-        }));
-        reached_rx.recv_timeout(Duration::from_secs(3)).unwrap();
-        assert!(lane.take_control().is_none());
-        lane.close();
-        assert!(lane.failed());
-        assert!(lane.take_control().is_none());
+        test_support::closing_during_the_one_workbench_snapshot_read_wakes_and_joins_without_delivery(
+            &NativeLaneOrigin::new(origin, clock),
+            request.session_id,
+            Sample {
+                graphics: None,
+                heartbeat,
+                revision: view_revision,
+                view: *view,
+            },
+            &reached_rx,
+        );
         server.finish().unwrap();
     }
 }

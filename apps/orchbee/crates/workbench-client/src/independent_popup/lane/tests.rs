@@ -1,5 +1,6 @@
 use super::super::*;
 use super::*;
+use crate::independent_popup::test_support::{self, TestResult, id};
 use crate::local_client::test_support::server::{FakeServer, adjustable_operation_clock};
 use orchbee_client_server_protocol::{
     ClientMessage, ControllerId, HostTerminalId, ServerMessage, TerminalControlResult,
@@ -12,17 +13,8 @@ use orchbee_workbench_protocol::{
 };
 use std::io::{self, Read};
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
 const FRAME: &[u8] =
     include_bytes!("../../../../../../../schemas/terminal/v1/fixtures/ghostty-surface.bin");
-fn id(value: u64) -> String {
-    format!("{value:032x}")
-}
-fn spec() -> PluginPopupSpec {
-    serde_json::from_value(serde_json::json!({"selector":{"pluginId":"tools","entrypointId":"dashboard"},
-        "source":{"terminalContextId":id(4),"tabId":id(5),"panelId":id(6),"member":{"presentationId":id(7),"selectionGeneration":"1"}},
-        "context":{"tabId":id(5),"focusedPanelId":id(6)},"cwd":null,"environment":[],"width":null,"height":null})).unwrap()
-}
 fn clock() -> LocalOperationClock {
     adjustable_operation_clock(Arc::new(std::sync::atomic::AtomicU64::new(0)))
 }
@@ -62,20 +54,6 @@ fn plugin_reply(
         }),
     )
     .map_err(io::Error::other)
-}
-fn wait_until(driver: &mut Driver, predicate: impl Fn(&Driver) -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(3);
-    loop {
-        driver.tick();
-        if predicate(driver) {
-            return;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "popup did not reach the expected state"
-        );
-        thread::sleep(Duration::from_millis(5));
-    }
 }
 #[test]
 fn popup_lane_projects_inputs_resizes_and_waits_for_known_disposal() -> TestResult {
@@ -271,105 +249,11 @@ fn popup_lane_projects_inputs_resizes_and_waits_for_known_disposal() -> TestResu
     let client = LocalClient::connect(server.endpoint())?;
     let origin = client.origin();
     drop(client);
-    let mut driver = Driver::default();
-    driver.set_origin(Rc::new(Native(origin)));
-    let area = Rect::new(0, 0, geometry.columns() + 20, geometry.rows() + 10);
-    driver.observe_surface(
-        area,
-        (geometry.cell_pixel_width(), geometry.cell_pixel_height()),
-    );
-    let mut spec = spec();
-    spec.width = Some(PluginPopupSize::Cells(geometry.columns() + 2));
-    spec.height = Some(PluginPopupSize::Cells(geometry.rows() + 2));
-    let operation = WorkbenchRequestId::parse(&id(10))?;
-    driver
-        .begin_open(SessionId::parse(&id(2))?, operation.clone(), spec.clone())
-        .map_err(|r| io::Error::other(format!("{r:?}")))?;
-    assert_eq!(
-        driver.begin_open(
-            SessionId::parse(&id(2))?,
-            WorkbenchRequestId::parse(&id(11))?,
-            spec
-        ),
-        Err(Reason::ModalOpen)
-    );
-    wait_until(&mut driver, Driver::input_ready);
-    assert_eq!(driver.view().unwrap().title, "Trusted dashboard");
-    assert!(matches!(
-        driver.completion(&operation, true),
-        Some(ClientViewCompletionOutcome::PopupOpened { .. })
-    ));
-    let escape = DecodedItem {
-        kind: DecodedKind::Key(crate::client_view::KeyEvent::press(
-            crate::client_view::KeyCode::Esc,
-            crate::client_view::Modifiers::NONE,
-        )),
-        raw: b"\x1b".to_vec().into_boxed_slice(),
-        owned: false,
-    };
-    let admitted = driver.input_context().expect("active popup context");
-    assert_eq!(admitted.id(), &operation);
-    assert!(admitted.interactive());
-    let close = driver.view().unwrap().close_target();
-    let stale_close = DrawnPopupClose(WorkbenchRequestId::parse(&id(11))?);
-
-    // The shell supplies an empty surface while its viewport is TooSmall.
-    // That revokes program input without changing the popup incarnation or
-    // replacing the lane's last nonzero desired geometry.
-    driver.observe_surface(
-        Rect::default(),
-        (geometry.cell_pixel_width(), geometry.cell_pixel_height()),
-    );
-    let suspended = driver.input_context().expect("retained popup context");
-    assert_eq!(suspended.id(), &operation);
-    assert!(!suspended.interactive());
-    assert_eq!(driver.identity(), Some(&operation));
-    assert_eq!(
-        *driver
-            .lane
-            .as_ref()
-            .expect("retained popup lane")
-            .resize
-            .lock()
-            .unwrap(),
+    test_support::popup_lane_projects_inputs_resizes_and_waits_for_known_disposal(
+        Rc::new(Native(origin)),
         geometry,
-        "an unpaintable surface must not request a zero-sized resize"
-    );
-    driver.input(&operation, &escape);
-
-    driver.observe_surface(
-        area,
-        (geometry.cell_pixel_width(), geometry.cell_pixel_height()),
-    );
-    let resumed = driver.input_context().expect("resumed popup context");
-    assert_eq!(resumed.id(), &operation);
-    assert!(resumed.interactive());
-    driver.input(&operation, &escape);
-    driver.enqueue(Input::Bytes(ControlInput::new(b"\x02q".to_vec())?));
-    driver.enqueue(Input::Paste(PasteContent::new(b"hello\nworld".to_vec())?));
-    driver.observe_surface(area, (2, 3));
-    assert!(!driver.input_ready());
-    assert_eq!(
-        received.recv_timeout(Duration::from_secs(3))?,
-        Geometry::new(geometry.columns(), geometry.rows(), 2, 3)?
-    );
-    wait_until(&mut driver, Driver::input_ready);
-    received.recv_timeout(Duration::from_secs(3))?;
-    assert!(!driver.activate_drawn_close(&stale_close));
-    assert!(driver.input_ready());
-    assert!(driver.activate_drawn_close(&close));
-    assert!(!driver.activate_drawn_close(&close));
-    assert!(driver.completion(&operation, false).is_none());
-    assert!(!driver.input_ready());
-    wait_until(&mut driver, |driver| {
-        matches!(driver.latest.as_ref().map(|l| l.phase), Some(Phase::Closed))
-    });
-    assert_eq!(
-        driver.completion(&operation, false),
-        Some(ClientViewCompletionOutcome::PopupClosed { had_popup: true })
-    );
-    assert!(!driver.captured());
-    driver.shutdown();
+        &received,
+    )?;
     server.finish()?;
     Ok(())
 }
@@ -405,30 +289,11 @@ fn popup_shutdown_interrupts_open_without_replay_and_known_refusal_allows_retry(
         let client = LocalClient::connect(server.endpoint())?;
         let origin = client.origin();
         drop(client);
-        let mut driver = Driver::default();
-        driver.set_origin(Rc::new(Native(origin)));
-        driver.observe_surface(Rect::new(0, 0, 80, 24), (0, 0));
-        driver
-            .begin_open(
-                SessionId::parse(&id(2))?,
-                WorkbenchRequestId::parse(&id(10))?,
-                spec(),
-            )
-            .map_err(|r| io::Error::other(format!("{r:?}")))?;
-        received.recv_timeout(Duration::from_secs(3))?;
-        if refuse {
-            wait_until(&mut driver, |driver| {
-                matches!(
-                    driver.latest.as_ref().map(|l| l.phase),
-                    Some(Phase::Refused(_))
-                )
-            });
-            assert!(!driver.busy());
-            assert!(!driver.failed());
-        }
-        let before = Instant::now();
-        driver.shutdown();
-        assert!(before.elapsed() < Duration::from_secs(2));
+        test_support::popup_shutdown_interrupts_open_without_replay_and_known_refusal_allows_retry(
+            Rc::new(Native(origin)),
+            &received,
+            refuse,
+        )?;
         server.finish()?;
     }
     Ok(())

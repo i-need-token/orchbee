@@ -81,15 +81,7 @@ fn fixture() -> (Snapshot, Source, PaneGraphicsLayer) {
         resource_revision: WorkbenchRevision::new(1),
         stream_id: None,
     };
-    (
-        snapshot,
-        Source {
-            target,
-            binding: None,
-            lane: crate::pane_canvas::Lane::Session,
-        },
-        metadata,
-    )
+    (snapshot, Source::fixture(target), metadata)
 }
 
 #[test]
@@ -255,7 +247,7 @@ fn actual_read_connection_stages_every_chunk_and_rejects_catalog_source_and_offs
             epoch: 7,
             deadline: clock.now() + Duration::from_secs(5),
             job: Job {
-                scope: crate::workbench_client::pane_graphics::Scope {
+                scope: crate::workbench_client::agent_read_port::pane_graphics::Scope {
                     session: snapshot.session_id,
                     revision: snapshot.revision,
                     sources: vec![source.clone()]

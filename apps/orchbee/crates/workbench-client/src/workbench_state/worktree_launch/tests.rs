@@ -109,6 +109,11 @@ pub(crate) fn confirm(l: &mut Launcher, origin: &Origin) -> Option<Plan> {
     l.draw(Some(token));
     l.confirm(token, request(90), origin, Locale::EnUs)
 }
+/// The confirmed plan that opens a checkout from a one-Project draft.
+pub(crate) fn open_plan() -> Plan {
+    let (mut l, o) = fixture(1, WorktreeMode::Open);
+    confirm(&mut l, &o).unwrap()
+}
 fn pending(project: Option<WorkbenchProjectId>) -> WorkbenchWorktreeOutcome {
     WorkbenchWorktreeOutcome::Available {
         project_id: project,
@@ -265,6 +270,18 @@ pub(crate) fn sidebar_fixture() -> (Origin, addressed::SidebarDiscovery) {
     };
     assert!(sidebar.valid(&snapshot));
     (origin, sidebar)
+}
+/// The confirmed plan that opens `C:/trees/猫` for the sidebar's first Project.
+pub(crate) fn sidebar_open_plan() -> Plan {
+    let (origin, sidebar) = sidebar_fixture();
+    let mut launcher = Launcher::default();
+    assert!(launcher.open_sidebar(
+        origin.clone(),
+        sidebar,
+        WorktreeMode::Open,
+        Some(&path("C:/trees/猫"))
+    ));
+    confirm(&mut launcher, &origin).unwrap()
 }
 
 fn start_request(plan: &Plan) -> orchbee_workbench_protocol::WorkbenchWorktreeRequest {
