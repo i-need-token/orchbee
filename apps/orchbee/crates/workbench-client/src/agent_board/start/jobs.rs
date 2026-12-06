@@ -23,12 +23,7 @@ use orchbee_agent_observation_protocol::AgentProviderId;
 use orchbee_workbench_protocol::WorkbenchPanelId;
 
 use super::{Drain, Phase, State};
-use crate::{
-    agent_start::{Failure, Progress, Report, ReservationState, StartFailure, Verdict},
-    localization::AgentStartRefusal,
-    workbench_port::WorkbenchPort,
-};
-use orchbee_client_server_protocol::SendPromptState;
+use crate::workbench_port::WorkbenchPort;
 
 /// Bounds a start in an existing Panel: admission, the one send and the early check. Nothing
 /// waits for the Agent to become ready.
@@ -49,10 +44,10 @@ pub(crate) struct RunRequest {
     pub(crate) provider: AgentProviderId,
     /// The workflow ends by this deadline.
     pub(crate) deadline: Instant,
-    /// The latest progress, which the next drain takes.
-    pub(crate) progress: Arc<Mutex<Option<Progress>>>,
-    /// Takes the workflow's one report; dropped without one, the workflow counts as lost.
-    pub(crate) reports: SyncSender<Report>,
+    /// The latest progress phase, which the next drain takes.
+    pub(crate) progress: Arc<Mutex<Option<Phase>>>,
+    /// Takes the phase the workflow ends in; dropped without one, the workflow counts as lost.
+    pub(crate) reports: SyncSender<Phase>,
 }
 
 /// A start workflow running on its own.
@@ -97,17 +92,10 @@ impl Jobs {
                 .ok()
                 .and_then(|mut progress| progress.take())
             {
-                drained.changed |= state.settle_start_progress(
-                    task.generation,
-                    match progress {
-                        Progress::Observing => Phase::Starting,
-                        Progress::WaitingInput => Phase::WaitingInput,
-                    },
-                );
+                drained.changed |= state.settle_start_progress(task.generation, progress);
             }
             match task.take() {
-                Ok(report) => {
-                    let phase = report_phase(&report);
+                Ok(phase) => {
                     let applied = state.apply_completion(task.generation, &task.panel, phase);
                     drained.changed |= applied;
                     false
@@ -198,69 +186,17 @@ impl Drop for Jobs {
     }
 }
 
-fn report_phase(report: &Report) -> Phase {
-    let product = || {
-        crate::agent_provider::choice(report.provider.as_str())
-            .map_or("Agent", |choice| choice.product)
-    };
-    match &report.verdict {
-        Verdict::Started { .. } | Verdict::Observed { .. } | Verdict::Sent { .. } => Phase::Started,
-        // Observation showed the Panel back at its shell prompt: no Agent holds it.
-        Verdict::Failed {
-            failure: Failure::Start(StartFailure::AgentExited),
-            ..
-        } => Phase::Exited(product()),
-        Verdict::Failed {
-            failure: Failure::Start(StartFailure::CommandNotFound),
-            ..
-        } => Phase::NotFound(product()),
-        Verdict::Failed {
-            failure: Failure::Start(StartFailure::LaunchFailed),
-            ..
-        } => Phase::Failed,
-        Verdict::Failed { failure, .. }
-            if failure.unknown()
-                || matches!(
-                    report.reservation_state,
-                    ReservationState::Pending | ReservationState::Unknown
-                )
-                || report.delivery.possibly_applied() =>
-        {
-            Phase::Unknown
-        }
-        Verdict::Failed { failure, .. } if failure.cancelled() => Phase::Cancelled,
-        Verdict::Failed { failure, .. } => refusal(failure).map_or(Phase::Failed, Phase::Refused),
-    }
-}
-
 /// Where one accepted start runs: an existing Panel, where the command is typed. A start in a new
 /// Panel runs no job here: the Server delivers and watches it.
 pub(crate) enum Place {
     Panel(WorkbenchPanelId),
 }
 
-/// The prompt refusals that typed nothing. The Host's `busy` and `not-shell` read like the
-/// workflow's own idle-shell refusal: the shell is not at an empty prompt.
-fn refusal(failure: &Failure) -> Option<AgentStartRefusal> {
-    let Failure::Start(failure) = failure else {
-        return None;
-    };
-    Some(match failure {
-        StartFailure::PromptUnconfirmed(SendPromptState::Unmarked) => AgentStartRefusal::Unmarked,
-        StartFailure::TerminalNotIdle | StartFailure::PromptUnconfirmed(_) => {
-            AgentStartRefusal::NotAtPrompt
-        }
-        StartFailure::SessionTooOld => AgentStartRefusal::SessionTooOld,
-        StartFailure::TerminalTooOld => AgentStartRefusal::TerminalTooOld,
-        _ => return None,
-    })
-}
-
 struct StartTask {
     generation: u64,
     panel: WorkbenchPanelId,
-    progress: Arc<Mutex<Option<Progress>>>,
-    outcomes: Receiver<Report>,
+    progress: Arc<Mutex<Option<Phase>>>,
+    outcomes: Receiver<Phase>,
     run: Box<dyn StartRun>,
 }
 
@@ -290,7 +226,7 @@ impl StartTask {
         })
     }
 
-    fn take(&self) -> Result<Report, TryRecvError> {
+    fn take(&self) -> Result<Phase, TryRecvError> {
         self.outcomes.try_recv()
     }
 
