@@ -6,10 +6,7 @@ use crate::{
         KeyRow, MenuAction, MenuAnchor, MenuControl, MenuDraw, MenuHeading, MenuRowNote,
         MenuTarget, MenuView, TabMenuScope, action_name, machine_name,
     },
-    client_view::{
-        Binding, Bindings, KeyCode, KeyLabelGlyphs, LabelStyle, Modifiers,
-        format_binding_with_glyphs, join_key_labels,
-    },
+    client_view::{Binding, Bindings, KeyCode, KeyLabels, Modifiers, join_key_labels},
     localization::Locale,
     terminal_text::{
         display_width, sanitize_terminal_text, truncate_display, truncate_display_middle,
@@ -46,8 +43,7 @@ const ROW_BINDING_GAP: u16 = 2;
 
 /// The key labels a frame's footer and widths are measured with.
 struct Keys {
-    glyphs: KeyLabelGlyphs,
-    style: LabelStyle,
+    glyphs: KeyLabels,
     exit: String,
     enter: String,
 }
@@ -114,20 +110,10 @@ pub(super) fn render(
         return ModalPresentation::NotPresented;
     }
     let glyphs = theme.glyphs.key_labels();
-    let style = LabelStyle::for_host();
     let keys = Keys {
         glyphs,
-        style,
-        exit: format_binding_with_glyphs(
-            &Binding::new(KeyCode::Esc, Modifiers::NONE),
-            style,
-            glyphs,
-        ),
-        enter: format_binding_with_glyphs(
-            &Binding::new(KeyCode::Enter, Modifiers::NONE),
-            style,
-            glyphs,
-        ),
+        exit: glyphs.label(&Binding::new(KeyCode::Esc, Modifiers::NONE)),
+        enter: glyphs.label(&Binding::new(KeyCode::Enter, Modifiers::NONE)),
     };
     let mut levels = Vec::with_capacity(parents.len() + 1);
     for (index, view) in parents
@@ -794,18 +780,12 @@ impl Chrome {
         let footer_area = Rect::new(inner.x, inner.bottom() - 1, hints_width, 1);
         let navigation_key = join_key_labels(
             &[
-                format_binding_with_glyphs(
-                    &Binding::new(KeyCode::Up, Modifiers::NONE),
-                    keys.style,
-                    keys.glyphs,
-                ),
-                format_binding_with_glyphs(
-                    &Binding::new(KeyCode::Down, Modifiers::NONE),
-                    keys.style,
-                    keys.glyphs,
-                ),
+                keys.glyphs
+                    .label(&Binding::new(KeyCode::Up, Modifiers::NONE)),
+                keys.glyphs
+                    .label(&Binding::new(KeyCode::Down, Modifiers::NONE)),
             ],
-            keys.style,
+            keys.glyphs.style,
             "/",
         );
         let selected_visible = !menu.candidate_hidden
@@ -829,11 +809,8 @@ impl Chrome {
         }
         if !menu.transferring && menu.search.is_some() {
             hints.push((
-                format_binding_with_glyphs(
-                    &Binding::new(KeyCode::Tab, Modifiers::NONE),
-                    keys.style,
-                    keys.glyphs,
-                ),
+                keys.glyphs
+                    .label(&Binding::new(KeyCode::Tab, Modifiers::NONE)),
                 locale.search_filter_hint(),
             ));
         }
@@ -1207,7 +1184,7 @@ fn search_result_actions(
     menu: &MenuView<'_>,
     bindings: &Bindings,
     locale: Locale,
-    glyphs: KeyLabelGlyphs,
+    glyphs: KeyLabels,
     binding_labels: &[Option<String>],
 ) -> Vec<usize> {
     let Some(query) = menu.query.filter(|query| !query.is_empty()) else {
@@ -1351,7 +1328,7 @@ fn effective_binding(
     bindings: &Bindings,
     menu: &MenuView<'_>,
     action: &MenuAction,
-    glyphs: KeyLabelGlyphs,
+    glyphs: KeyLabels,
 ) -> Option<String> {
     if matches!(menu.source, MenuTarget::TabProfiles(_))
         && matches!(action, MenuAction::NewTabWithProfile(_))
@@ -1366,7 +1343,7 @@ fn effective_binding_for_source(
     bindings: &Bindings,
     source: &crate::action_menu::MenuTarget,
     action: &MenuAction,
-    glyphs: KeyLabelGlyphs,
+    glyphs: KeyLabels,
 ) -> Option<String> {
     let label = match action {
         MenuAction::Key(KeyRow::Copy(desc)) => crate::client_view::copy_key_label(*desc, glyphs),

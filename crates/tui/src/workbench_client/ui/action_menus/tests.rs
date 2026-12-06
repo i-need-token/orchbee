@@ -1151,7 +1151,7 @@ fn notifications_follow_the_real_pending_admitted_and_released_menu_capture() {
 #[test]
 fn global_menu_renders_the_resolved_configured_binding_with_ascii_fallback() {
     use crate::{
-        client_view::{ClientView, KeyLabelGlyphs, PrefixAction},
+        client_view::{ClientView, KeyLabelGlyphs, KeyLabels, PrefixAction},
         tui_hit_map::HitTarget,
         tui_theme::GlyphSet,
     };
@@ -1185,7 +1185,7 @@ fn global_menu_renders_the_resolved_configured_binding_with_ascii_fallback() {
         .bindings()
         .action_labels_with_glyphs(
             PrefixAction::Client(ClientAction::OpenSettings),
-            KeyLabelGlyphs::Ascii,
+            KeyLabels::host(KeyLabelGlyphs::Ascii),
         )
         .into_iter()
         .next()

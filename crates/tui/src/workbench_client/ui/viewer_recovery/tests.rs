@@ -1121,7 +1121,10 @@ fn reconnecting_and_given_up_name_their_state_in_each_locale() {
                 }
                 _ => {
                     assert!(stated(&locale.terminal_cant_reconnect(None)), "{screen}");
-                    let exit = view.bindings().shell_bindings("").exit;
+                    let exit = view
+                        .bindings()
+                        .shell_bindings("", crate::client_view::LabelStyle::for_host())
+                        .exit;
                     assert!(!exit.is_empty() && stated(&exit), "{screen}");
                 }
             }

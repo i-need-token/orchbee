@@ -3,7 +3,7 @@ use ratatui::{Terminal, backend::TestBackend, layout::Rect};
 use crate::{
     client_view::{
         ClientAction, ClientActionDisposition, ClientView, KeyCode, KeyEvent, KeyLabelGlyphs,
-        LabelStyle, Modifiers, Notice, PrefixAction, PrefixInput,
+        KeyLabels, LabelStyle, Modifiers, Notice, PrefixAction, PrefixInput,
     },
     localization::{Locale, PersistentStatus, TerminalEnd},
     tui_layout::ViewportTier,
@@ -38,14 +38,14 @@ fn workspace_and_tab_creation_hints_retain_the_same_effective_action_binding_and
             &view,
             super::StatusAction::CreateWorkspace,
             locale,
-            KeyLabelGlyphs::Unicode,
+            KeyLabels::host(KeyLabelGlyphs::Unicode),
         )
         .unwrap();
         let tab = super::action_hint(
             &view,
             super::StatusAction::CreateTab,
             locale,
-            KeyLabelGlyphs::Unicode,
+            KeyLabels::host(KeyLabelGlyphs::Unicode),
         )
         .unwrap();
         assert_eq!(workspace.key, tab.key);
@@ -384,7 +384,7 @@ fn too_small_keeps_the_effective_exit_hint_ahead_of_status_actions() {
         .bindings()
         .action_labels_with_glyphs(
             PrefixAction::Client(ClientAction::Exit),
-            KeyLabelGlyphs::Unicode,
+            KeyLabels::host(KeyLabelGlyphs::Unicode),
         )
         .into_iter()
         .next()
@@ -412,7 +412,7 @@ fn too_small_keeps_the_whole_exit_hint_when_the_primary_fact_cannot_coexist() {
         .bindings()
         .action_labels_with_glyphs(
             PrefixAction::Client(ClientAction::Exit),
-            KeyLabelGlyphs::Unicode,
+            KeyLabels::host(KeyLabelGlyphs::Unicode),
         )
         .into_iter()
         .next()
@@ -574,7 +574,7 @@ fn stale_rename_fact_fits_compact_content_and_retry_is_a_separate_rename_hint() 
             &view,
             super::StatusAction::RetryRename(target),
             locale,
-            KeyLabelGlyphs::Unicode,
+            KeyLabels::host(KeyLabelGlyphs::Unicode),
         )
         .unwrap();
         assert_eq!(hint.label, locale.status().retry_rename);
@@ -584,7 +584,7 @@ fn stale_rename_fact_fits_compact_content_and_retry_is_a_separate_rename_hint() 
                 &view,
                 PrefixAction::Client(action),
                 "",
-                KeyLabelGlyphs::Unicode
+                KeyLabels::host(KeyLabelGlyphs::Unicode)
             )
             .unwrap()
             .key

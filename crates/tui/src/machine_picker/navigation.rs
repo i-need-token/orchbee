@@ -4,7 +4,7 @@ use super::{
     Selection,
 };
 use crate::client_actions::SidebarCommand;
-use crate::client_view::{Binding, KeyLabelGlyphs, LabelStyle, format_binding_with_glyphs};
+use crate::client_view::{Binding, KeyLabels};
 use crate::machine_agents::Row as Agent;
 use crate::workbench_projection::ClientContextLocation;
 use orchbee_workbench_protocol::{SessionId, WorkbenchProjectId};
@@ -561,14 +561,11 @@ pub(crate) const SIDEBAR_BINDINGS: &[(Binding, SidebarCommand)] = &[
     ),
 ];
 
-pub(crate) fn sidebar_binding_label(
-    command: SidebarCommand,
-    glyphs: KeyLabelGlyphs,
-) -> Option<String> {
+pub(crate) fn sidebar_binding_label(command: SidebarCommand, glyphs: KeyLabels) -> Option<String> {
     SIDEBAR_BINDINGS
         .iter()
         .find(|(_, candidate)| *candidate == command)
-        .map(|(binding, _)| format_binding_with_glyphs(binding, LabelStyle::for_host(), glyphs))
+        .map(|(binding, _)| glyphs.label(binding))
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

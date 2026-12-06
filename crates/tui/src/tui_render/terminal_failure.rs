@@ -15,7 +15,8 @@ pub(super) fn render(
     let mut lines = Vec::new();
     {
         use crate::client_view::PrefixDesc;
-        let binding = |desc| view.bindings().labels(desc).join(" / ");
+        let style = theme.glyphs.key_labels().style;
+        let binding = |desc| view.bindings().labels(desc, style).join(" / ");
         // A folder that kept the terminal from starting is no launch profile's to repair.
         let settings = failure
             .directory

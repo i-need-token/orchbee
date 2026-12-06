@@ -1,5 +1,5 @@
 use super::*;
-use crate::client_view::KeyLabelGlyphs;
+use crate::client_view::{KeyLabelGlyphs, KeyLabels};
 use orchbee_user_settings::keys::{KeyChord, KeyOverride, KeySettings, KeyTrigger};
 
 fn chord(key: &str, ctrl: bool) -> KeyChord {
@@ -35,11 +35,11 @@ fn effective_action_labels_apply_glyph_fallback_to_all_complete_overridden_chord
     let action = PrefixAction::Client(ClientAction::OpenActionMenu);
 
     assert_eq!(
-        bindings.action_labels_with_glyphs(action.clone(), KeyLabelGlyphs::Ascii),
+        bindings.action_labels_with_glyphs(action.clone(), KeyLabels::host(KeyLabelGlyphs::Ascii)),
         ["Ctrl+a Left", "Ctrl+Right"]
     );
     assert_eq!(
-        bindings.action_labels_with_glyphs(action, KeyLabelGlyphs::Unicode),
+        bindings.action_labels_with_glyphs(action, KeyLabels::host(KeyLabelGlyphs::Unicode)),
         [
             crate::terminal_events::keys::host_label("Ctrl+a ←"),
             crate::terminal_events::keys::host_label("Ctrl+→")

@@ -22,6 +22,8 @@ pub use super::pane_graphics::test_support::{
 };
 #[cfg(test)]
 pub use super::settings::test_support::open_settings_for_test;
+#[cfg(test)]
+pub(crate) use super::settings::test_support::settings_snapshot;
 pub use super::settings::test_support::{
     SettingsFrameSource, a_candidate_previews_on_the_whole_page_without_runtime_effects,
     a_change_made_elsewhere_shows_on_the_open_page_at_once,

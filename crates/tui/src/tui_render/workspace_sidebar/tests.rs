@@ -519,7 +519,7 @@ fn fixed_actions_keep_complete_labels_and_exact_button_hits_above_the_first_grou
             ));
             let local_hint = crate::machine_picker::sidebar_binding_label(
                 command,
-                crate::client_view::KeyLabelGlyphs::Unicode,
+                crate::client_view::KeyLabels::host(crate::client_view::KeyLabelGlyphs::Unicode),
             )
             .unwrap();
             assert!(!row.contains(&local_hint));
@@ -529,7 +529,7 @@ fn fixed_actions_keep_complete_labels_and_exact_button_hits_above_the_first_grou
         let search = usize::from(action_row(&HitTarget::SearchButton));
         let hint = crate::machine_picker::sidebar_binding_label(
             crate::machine_picker::SidebarCommand::Search,
-            crate::client_view::KeyLabelGlyphs::Unicode,
+            crate::client_view::KeyLabels::host(crate::client_view::KeyLabelGlyphs::Unicode),
         )
         .unwrap();
         assert!(

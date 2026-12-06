@@ -44,7 +44,14 @@ fn frame_appearance(
             view.effective_locale(chrome.locale),
         ),
     };
-    (theme.with_no_color(view.no_color()), locale)
+    // The view's own theme labels keys as the chrome's does, for the keyboard the host reads.
+    let key_labels = chrome.theme.glyphs.key_labels().style;
+    (
+        theme
+            .with_no_color(view.no_color())
+            .with_key_label_style(key_labels),
+        locale,
+    )
 }
 
 /// Makes the next draw write every cell in place. The previous frame becomes one no real frame

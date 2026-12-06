@@ -340,7 +340,7 @@ fn configured_entry_and_disabled_default_share_dispatch_and_discovery() {
             crate::client_view::PrefixAction::Client(
                 crate::client_view::ClientAction::EnterCopyMode,
             ),
-            crate::client_view::KeyLabelGlyphs::Unicode,
+            crate::client_view::KeyLabels::host(crate::client_view::KeyLabelGlyphs::Unicode),
         );
         if enters {
             assert_eq!(keys, ["F2"], "the menu's Copy row shows the configured key");

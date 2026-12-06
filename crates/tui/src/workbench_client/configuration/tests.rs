@@ -65,7 +65,7 @@ fn native_reload_keeps_shared_appearance_while_updating_hints_and_sidebars() {
     assert_eq!(
         view.bindings().action_labels_with_glyphs(
             crate::client_view::PrefixAction::Client(ClientAction::OpenSettings),
-            crate::client_view::KeyLabelGlyphs::Unicode,
+            crate::client_view::KeyLabels::host(crate::client_view::KeyLabelGlyphs::Unicode),
         ),
         [crate::terminal_events::keys::host_label("Ctrl+a F6")],
         "discovery uses the effective configured action"

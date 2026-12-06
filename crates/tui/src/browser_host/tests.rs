@@ -4,18 +4,21 @@ use crate::host_capabilities::Capabilities;
 use crate::host_graphics::WindowDimensions;
 use crate::time::Clock;
 use crate::workbench_client::host_facts::HostFacts;
-use crate::workbench_client::ui::test_support::{TestResult, snapshot, snapshot_terminal};
+use crate::workbench_client::ui::test_support::{
+    TestResult, settings_snapshot, snapshot, snapshot_terminal,
+};
 use orchbee_client_exchange::time::Instant;
 use orchbee_client_server_protocol::Geometry;
 use orchbee_connection_handshake::CapabilitySet;
 use orchbee_terminal_protocol::{
-    AttachmentId, COLOR_DEFAULT, COLOR_NONE, HostEpoch, InputMessage, KeyAction, KeyInput,
-    MouseFormat, MouseTracking, TerminalKeyCode, TerminalModifiers,
+    AttachmentId, COLOR_DEFAULT, COLOR_NONE, COLOR_RGB_MASK, HostEpoch, InputMessage, KeyAction,
+    KeyInput, MouseFormat, MouseTracking, TerminalKeyCode, TerminalModifiers,
 };
 use orchbee_workbench_protocol::{
-    ProtocolVersion, Snapshot, StreamMode, WorkbenchPublicationOutcome, WorkbenchPublicationResult,
-    WorkbenchRequest, WorkbenchResponse, WorkbenchSnapshotOutcome, WorkbenchSnapshotResult,
-    parse_workbench_request, serialize_workbench_response,
+    ApplicationAppearance, ProtocolVersion, SettingsOutcome, SettingsResult, Snapshot, StreamMode,
+    UserSettingsValues, WorkbenchPublicationOutcome, WorkbenchPublicationResult, WorkbenchRequest,
+    WorkbenchResponse, WorkbenchSnapshotOutcome, WorkbenchSnapshotResult, parse_workbench_request,
+    serialize_workbench_response,
 };
 use std::{cell::RefCell, error::Error, num::NonZeroU64, rc::Rc, time::Duration};
 
@@ -36,6 +39,9 @@ struct Seen {
 /// A page whose Session holds `snapshot`, whose terminals all show [`SCREEN`].
 struct FakePage {
     snapshot: Snapshot,
+    /// The values of the Session's settings file, which its settings stream sends; none sends
+    /// nothing.
+    settings: Option<UserSettingsValues>,
     seen: Rc<RefCell<Seen>>,
 }
 
@@ -71,8 +77,23 @@ impl Page for FakePage {
             .unwrap_or_default()
     }
 
-    fn subscribe(&self, _request: &str, _mode: StreamMode) -> Option<Box<dyn PageStream>> {
-        Some(Box::new(Quiet))
+    fn subscribe(&self, request: &str, _mode: StreamMode) -> Option<Box<dyn PageStream>> {
+        let settings = match (&self.settings, parse_workbench_request(request.as_bytes())) {
+            (Some(values), Ok(WorkbenchRequest::Settings(read))) => {
+                serialize_workbench_response(&WorkbenchResponse::Settings(SettingsResult {
+                    protocol_version: ProtocolVersion,
+                    request_id: read.request_id,
+                    session_id: read.session_id,
+                    outcome: SettingsOutcome::Current {
+                        snapshot: Box::new(settings_snapshot(1, values)),
+                    },
+                }))
+                .ok()
+                .and_then(|answer| String::from_utf8(answer).ok())
+            }
+            _ => None,
+        };
+        Some(Box::new(Once(settings)))
     }
 
     fn attach(&self, terminal: &str, identity: &ViewerIdentity) -> Option<Box<dyn PageViewer>> {
@@ -93,12 +114,12 @@ impl Page for FakePage {
     }
 }
 
-/// A stream on which nothing changes.
-struct Quiet;
+/// A stream that sends its record, if it has one, after which nothing changes.
+struct Once(Option<String>);
 
-impl PageStream for Quiet {
+impl PageStream for Once {
     fn next(&mut self) -> Option<String> {
-        None
+        self.0.take()
     }
 }
 
@@ -247,6 +268,38 @@ fn turn_until(tui: &mut Tui, done: impl Fn(&Tui) -> bool) -> Result<bool, String
     Ok(true)
 }
 
+/// The interface over a page whose Session holds one Workspace with one terminal and the
+/// `settings` file, in a window of 120 by 32 cells.
+fn page_tui(
+    seen: &Rc<RefCell<Seen>>,
+    mac_keyboard: bool,
+    settings: Option<UserSettingsValues>,
+) -> Result<Tui, Box<dyn Error>> {
+    let page = Rc::new(FakePage {
+        snapshot: snapshot(1, 1),
+        settings,
+        seen: Rc::clone(seen),
+    });
+    Ok(Tui::new(
+        page,
+        WindowDimensions {
+            columns: 120,
+            rows: 32,
+            pixel_width: 960,
+            pixel_height: 512,
+        },
+        Options {
+            clock: Clock::new(Instant::now, || None),
+            session: CapabilitySet::new([])?,
+            effects: Capabilities::none(),
+            facts: HostFacts::default(),
+            identity_seed: 0x100,
+            home_folder: None,
+            mac_keyboard,
+        },
+    )?)
+}
+
 /// The page's report of the key of the lowercase ASCII `letter`, pressed alone.
 fn typed(letter: char) -> Result<InputMessage, Box<dyn Error>> {
     Ok(InputMessage::KeyInput(KeyInput {
@@ -269,28 +322,7 @@ fn typed(letter: char) -> Result<InputMessage, Box<dyn Error>> {
 #[test]
 fn a_page_runs_the_interface_over_its_workspace_screen_and_keyboard() -> TestResult {
     let seen = Rc::new(RefCell::new(Seen::default()));
-    let page = Rc::new(FakePage {
-        snapshot: snapshot(1, 1),
-        seen: Rc::clone(&seen),
-    });
-    let mut tui = Tui::new(
-        page,
-        WindowDimensions {
-            columns: 120,
-            rows: 32,
-            pixel_width: 960,
-            pixel_height: 512,
-        },
-        Options {
-            clock: Clock::new(Instant::now, || None),
-            session: CapabilitySet::new([])?,
-            effects: Capabilities::none(),
-            facts: HostFacts::default(),
-            identity_seed: 0x100,
-            home_folder: None,
-            mac_keyboard: false,
-        },
-    )?;
+    let mut tui = page_tui(&seen, false, None)?;
     assert!(matches!(tui.turn(), Turn::Continued { drawn: true, .. }));
     // The interface shows the page's frame, and the page's terminal learns that it did; keys typed
     // from the turn after that reach the terminal.
@@ -333,5 +365,49 @@ fn a_page_runs_the_interface_over_its_workspace_screen_and_keyboard() -> TestRes
         Some((8, 16))
     );
     assert!(seen.unexpected.is_empty(), "{:?}", seen.unexpected);
+    Ok(())
+}
+
+/// Whether `frame` paints a color of its own, as a named theme does and the terminal's colors do
+/// not.
+fn painted(frame: &CellFrame) -> bool {
+    frame
+        .styles
+        .iter()
+        .any(|style| style.background & !COLOR_RGB_MASK == 0)
+}
+
+/// Key labels name the modifiers of the page's keyboard, whatever platform runs the interface and
+/// whichever theme shows: a Mac page's show the Mac's symbols, as the native interface does on a
+/// Mac, and another page's spell them.
+#[test]
+fn key_labels_name_the_modifiers_of_the_pages_keyboard() -> TestResult {
+    const MAC: [&str; 4] = ["⌃", "⌥", "⇧", "⌘"];
+    const SPELLED: [&str; 4] = ["Ctrl+", "Alt+", "Shift+", "Super+"];
+    let light = UserSettingsValues {
+        application_theme: ApplicationAppearance::Light,
+        ..UserSettingsValues::default()
+    };
+    for (mac_keyboard, shown, absent) in [(true, MAC, SPELLED), (false, SPELLED, MAC)] {
+        // The terminal's colors, then the theme the Session's settings choose.
+        for settings in [None, Some(light.clone())] {
+            let themed = settings.is_some();
+            let seen = Rc::new(RefCell::new(Seen::default()));
+            let mut tui = page_tui(&seen, mac_keyboard, settings)?;
+            let labeled = turn_until(&mut tui, |tui| {
+                let frame = tui.frame();
+                let screen = text(&frame);
+                screen.contains("Tab 0")
+                    && (!themed || painted(&frame))
+                    && shown.iter().any(|modifier| screen.contains(modifier))
+            })?;
+            let screen = text(&tui.frame());
+            assert!(labeled, "{screen}");
+            assert!(
+                !absent.iter().any(|modifier| screen.contains(modifier)),
+                "{screen}"
+            );
+        }
+    }
     Ok(())
 }

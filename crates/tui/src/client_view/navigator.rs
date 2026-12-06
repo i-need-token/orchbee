@@ -1,7 +1,7 @@
 //! Client-local navigator focus and exact painted-row identity. No I/O or selection effects.
 use orchbee_workbench_protocol::{SessionId, WorkbenchRevision, WorkbenchTabId};
 
-use super::{Binding, KeyCode, KeyEvent, KeyKind, KeyLabelGlyphs, Modifiers};
+use super::{Binding, KeyCode, KeyEvent, KeyKind, KeyLabels, Modifiers};
 use crate::client_context::ClientContextLocation;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -156,15 +156,13 @@ pub(crate) fn command(key: KeyEvent) -> Option<Command> {
         .flatten()
 }
 
-pub(crate) fn label_with_glyphs(command: Command, glyphs: KeyLabelGlyphs) -> String {
-    super::format_binding_with_glyphs(
+pub(crate) fn label_with_glyphs(command: Command, glyphs: KeyLabels) -> String {
+    glyphs.label(
         &BINDINGS
             .iter()
             .find(|(_, value)| *value == command)
             .expect("navigator command has a binding")
             .0,
-        super::LabelStyle::for_host(),
-        glyphs,
     )
 }
 

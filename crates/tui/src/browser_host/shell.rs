@@ -6,7 +6,7 @@
 use super::backend::CellBackend;
 use super::input::{Encoder, Interaction, Refused};
 use super::{Options, Page};
-use crate::client_view::ClientView;
+use crate::client_view::{ClientView, LabelStyle};
 use crate::frame::CellFrame;
 use crate::host_appearance::HostAppearance;
 use crate::host_capabilities::Capability;
@@ -113,6 +113,12 @@ impl Tui {
         let titles = options.effects.supports(Capability::WindowTitle);
         let clock = options.clock.clone();
         let encoder = Encoder::new(options.mac_keyboard);
+        // A Mac keyboard's keys are labeled with the Mac's modifier symbols, as on a native Mac.
+        let key_labels = if options.mac_keyboard {
+            LabelStyle::Apple
+        } else {
+            LabelStyle::Other
+        };
         let client = super::start(page, geometry, options);
         let Ok(screen) = Terminal::with_options(
             CellBackend::new(dimensions),
@@ -129,7 +135,7 @@ impl Tui {
                 dimensions,
                 effects: RefCell::default(),
             },
-            theme: Theme::terminal_native(),
+            theme: Theme::terminal_native().with_key_label_style(key_labels),
             locale,
             terminal: PageTerminal {
                 interaction: STARTING_INTERACTION,

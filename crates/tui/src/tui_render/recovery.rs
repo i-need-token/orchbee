@@ -3,10 +3,8 @@
 use ratatui::{Frame, layout::Rect};
 
 use crate::{
-    client_view::{
-        Binding, KeyCode, KeyLabelGlyphs, LabelStyle, Modifiers, format_binding_with_glyphs,
-    },
-    tui_theme::{GlyphMode, Role, Theme},
+    client_view::{Binding, KeyCode, Modifiers},
+    tui_theme::{Role, Theme},
 };
 
 /// The informational message yields space to the complete local return path.
@@ -22,16 +20,10 @@ pub(super) fn render(
     if area.is_empty() || frame.area().intersection(area) != area {
         return None;
     }
-    let key_glyphs = match theme.glyphs.mode() {
-        GlyphMode::Unicode => KeyLabelGlyphs::Unicode,
-        #[cfg(any(test, feature = "test-support"))]
-        GlyphMode::Simplified => KeyLabelGlyphs::Ascii,
-    };
-    let key = format_binding_with_glyphs(
-        &Binding::new(KeyCode::Esc, Modifiers::NONE),
-        LabelStyle::for_host(),
-        key_glyphs,
-    );
+    let key = theme
+        .glyphs
+        .key_labels()
+        .label(&Binding::new(KeyCode::Esc, Modifiers::NONE));
     super::status_line::render_notice_chip(
         frame,
         area,

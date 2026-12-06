@@ -6,9 +6,7 @@ use super::modal::{
     paint_field, paint_name_form, pointer_presentation,
 };
 use crate::client_actions::MenuAction;
-use crate::client_view::{
-    Binding, Bindings, ClientAction, KeyCode, KeyLabelGlyphs, Modifiers, PrefixAction,
-};
+use crate::client_view::{Binding, Bindings, ClientAction, KeyCode, Modifiers, PrefixAction};
 use crate::localization::{DisplayPhase, FieldError, Locale};
 use crate::terminal_text::{
     display_width, sanitize_terminal_text, truncate_display, truncate_display_middle,
@@ -17,7 +15,7 @@ use crate::tui_hit_map::{
     HitLayer, HitMapBuilder, HitTarget, InteractionAvailability, ModalControl,
 };
 use crate::tui_presentation::ModalPresentation;
-use crate::tui_theme::{GlyphMode, Role, Theme};
+use crate::tui_theme::{Role, Theme};
 use crate::workbench_state::workspace_setup::{
     LocationLabelStatus, SetupDraftView, SetupStage, SetupStatus, SetupToken,
 };
@@ -77,11 +75,7 @@ pub(super) fn render_directory_guidance(
     let (Some((action, label)), true) = (&guidance.hint, admitted) else {
         return;
     };
-    let glyphs = match theme.glyphs.mode() {
-        GlyphMode::Unicode => KeyLabelGlyphs::Unicode,
-        #[cfg(any(test, feature = "test-support"))]
-        GlyphMode::Simplified => KeyLabelGlyphs::Ascii,
-    };
+    let glyphs = theme.glyphs.key_labels();
     let Some(key) = bindings
         .action_labels_with_glyphs(action.clone(), glyphs)
         .into_iter()

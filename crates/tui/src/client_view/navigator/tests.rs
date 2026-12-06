@@ -1,4 +1,5 @@
 use super::*;
+use crate::client_view::KeyLabelGlyphs;
 
 fn initial_workspace() -> ClientContextLocation {
     {
@@ -34,19 +35,19 @@ fn catalog(revision: u64) -> Catalog {
 #[test]
 fn labels_project_the_canonical_binding_through_the_explicit_glyph_policy() {
     assert_eq!(
-        label_with_glyphs(Command::Previous, KeyLabelGlyphs::Unicode),
+        label_with_glyphs(Command::Previous, KeyLabels::host(KeyLabelGlyphs::Unicode)),
         "↑"
     );
     assert_eq!(
-        label_with_glyphs(Command::Previous, KeyLabelGlyphs::Ascii),
+        label_with_glyphs(Command::Previous, KeyLabels::host(KeyLabelGlyphs::Ascii)),
         "Up"
     );
     assert_eq!(
-        label_with_glyphs(Command::Locations, KeyLabelGlyphs::Ascii),
+        label_with_glyphs(Command::Locations, KeyLabels::host(KeyLabelGlyphs::Ascii)),
         "Left"
     );
     assert_eq!(
-        label_with_glyphs(Command::Column, KeyLabelGlyphs::Ascii),
+        label_with_glyphs(Command::Column, KeyLabels::host(KeyLabelGlyphs::Ascii)),
         "Tab"
     );
 }

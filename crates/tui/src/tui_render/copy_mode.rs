@@ -1,15 +1,14 @@
 //! Copy cursor and search/status projection; no content, selection or effect authority.
 use crate::{
     client_view::{
-        ClientView, KeyLabelGlyphs, LabelStyle, copy_footer_bindings, format_binding_with_glyphs,
-        join_key_labels,
+        ClientView, KeyLabels, copy_footer_bindings, format_binding_with_glyphs, join_key_labels,
     },
     localization::Locale,
     terminal_copy::CopySearchDirection,
     terminal_copy_mode::{CopyControl, CopyModeStatus, CopyModeView},
     terminal_text::{display_width, sanitize_terminal_text, truncate_display},
     tui_hit_map::{HitLayer, HitMapBuilder, HitTarget, InteractionAvailability, ProjectedPointer},
-    tui_theme::{GlyphMode, Role, Theme},
+    tui_theme::{Role, Theme},
 };
 use ratatui::{Frame, layout::Rect, style::Modifier, widgets::Clear};
 use unicode_segmentation::UnicodeSegmentation;
@@ -470,12 +469,10 @@ fn resolved_footer_hints(
     locale: Locale,
     theme: &Theme,
 ) -> Vec<ResolvedFooterHint> {
-    let key_glyphs = match theme.glyphs.mode() {
-        GlyphMode::Unicode => KeyLabelGlyphs::Unicode,
-        #[cfg(any(test, feature = "test-support"))]
-        GlyphMode::Simplified => KeyLabelGlyphs::Ascii,
-    };
-    let style = LabelStyle::for_host();
+    let KeyLabels {
+        style,
+        glyphs: key_glyphs,
+    } = theme.glyphs.key_labels();
     copy_footer_bindings(searching)
         .iter()
         .filter(|hint| {

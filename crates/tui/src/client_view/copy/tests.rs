@@ -24,12 +24,18 @@ fn every_discovered_binding_is_unique_exact_and_repeatable() {
         }
     }
     for group in GROUPS {
-        assert!(key_label(group.desc, super::super::KeyLabelGlyphs::Unicode).is_some());
+        assert!(
+            key_label(
+                group.desc,
+                super::super::KeyLabels::host(super::super::KeyLabelGlyphs::Unicode),
+            )
+            .is_some()
+        );
     }
     assert_eq!(
         key_label(
             PrefixDesc::CopyReverseSearch,
-            super::super::KeyLabelGlyphs::Unicode
+            super::super::KeyLabels::host(super::super::KeyLabelGlyphs::Unicode)
         )
         .as_deref(),
         Some(crate::terminal_events::keys::host_label("Ctrl+r").as_str())

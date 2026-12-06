@@ -1,8 +1,7 @@
 //! Typed projection and painting for the shell status: a floating chip, and the TooSmall row.
 
 use crate::client_view::{
-    ClientAction, ClientView, KeyLabelGlyphs, LabelStyle, Notice, PanelDirection, PrefixAction,
-    format_binding_with_glyphs, join_key_labels,
+    ClientAction, ClientView, KeyLabels, Notice, PanelDirection, PrefixAction, join_key_labels,
 };
 use crate::localization::PersistentStatus;
 use crate::localization::{
@@ -1253,17 +1252,13 @@ fn indicator_projection(
     indicator: InputIndicator,
     view: &ClientView,
     locale: Locale,
-    glyphs: KeyLabelGlyphs,
+    glyphs: KeyLabels,
 ) -> Indicator {
     let copy = locale.status();
     match indicator {
         InputIndicator::Prefix => Indicator {
             label: copy.prefix,
-            key: Some(format_binding_with_glyphs(
-                &view.bindings().prefix,
-                LabelStyle::for_host(),
-                glyphs,
-            )),
+            key: Some(glyphs.label(&view.bindings().prefix)),
             role: Role::AccentFocus,
         },
         InputIndicator::Navigator => Indicator {
@@ -1299,7 +1294,7 @@ fn status_hints(
     contexts: &[ContextIndicator],
     tier: ViewportTier,
     locale: Locale,
-    glyphs: KeyLabelGlyphs,
+    glyphs: KeyLabels,
 ) -> HintSet {
     let copy = locale.status();
     match indicator {
@@ -1326,11 +1321,10 @@ fn status_hints(
         Some(InputIndicator::Find) => {
             use crate::client_view::{KeyCode, Modifiers};
             let label = |code| {
-                format_binding_with_glyphs(
-                    &crate::terminal_events::keys::Binding::new(code, Modifiers::NONE),
-                    LabelStyle::for_host(),
-                    glyphs,
-                )
+                glyphs.label(&crate::terminal_events::keys::Binding::new(
+                    code,
+                    Modifiers::NONE,
+                ))
             };
             return vec![
                 OwnedHint {
@@ -1393,7 +1387,7 @@ fn status_hints(
 }
 
 /// Sidebar focus keeps its return route as width shrinks.
-fn sidebar_hints(locale: Locale, glyphs: KeyLabelGlyphs) -> HintSet {
+fn sidebar_hints(locale: Locale, glyphs: KeyLabels) -> HintSet {
     use crate::machine_picker::{SidebarCommand, sidebar_binding_label};
     let commands = [
         SidebarCommand::Exit,
@@ -1428,7 +1422,7 @@ fn sidebar_hints(locale: Locale, glyphs: KeyLabelGlyphs) -> HintSet {
     }
 }
 
-fn prefix_mode_hints(view: &ClientView, locale: Locale, glyphs: KeyLabelGlyphs) -> Vec<OwnedHint> {
+fn prefix_mode_hints(view: &ClientView, locale: Locale, glyphs: KeyLabels) -> Vec<OwnedHint> {
     let copy = locale.status();
     let mut hints = Vec::with_capacity(8);
     hints.extend(prefix_action_hint(
@@ -1477,7 +1471,7 @@ fn prefix_action_hint(
     view: &ClientView,
     action: PrefixAction,
     label: &'static str,
-    glyphs: KeyLabelGlyphs,
+    glyphs: KeyLabels,
 ) -> Option<OwnedHint> {
     prefix_action_keys(view, action, glyphs)
         .into_iter()
@@ -1489,27 +1483,20 @@ fn prefix_action_group_hint(
     view: &ClientView,
     actions: impl IntoIterator<Item = PrefixAction>,
     label: &'static str,
-    glyphs: KeyLabelGlyphs,
+    glyphs: KeyLabels,
 ) -> Option<OwnedHint> {
     let keys = actions
         .into_iter()
         .flat_map(|action| prefix_action_keys(view, action, glyphs))
         .collect::<Vec<_>>();
     (!keys.is_empty()).then(|| OwnedHint {
-        key: join_key_labels(&keys, LabelStyle::for_host(), " / "),
+        key: join_key_labels(&keys, glyphs.style, " / "),
         label,
     })
 }
 
-fn prefix_action_keys(
-    view: &ClientView,
-    action: PrefixAction,
-    glyphs: KeyLabelGlyphs,
-) -> Vec<String> {
-    let prefix = format!(
-        "{} ",
-        format_binding_with_glyphs(&view.bindings().prefix, LabelStyle::for_host(), glyphs,)
-    );
+fn prefix_action_keys(view: &ClientView, action: PrefixAction, glyphs: KeyLabels) -> Vec<String> {
+    let prefix = format!("{} ", glyphs.label(&view.bindings().prefix));
     view.bindings()
         .action_labels_with_glyphs(action, glyphs)
         .into_iter()
@@ -1521,11 +1508,11 @@ fn effective_hint(
     view: &ClientView,
     action: PrefixAction,
     label: &'static str,
-    glyphs: KeyLabelGlyphs,
+    glyphs: KeyLabels,
 ) -> Option<OwnedHint> {
     let labels = view.bindings().action_labels_with_glyphs(action, glyphs);
     (!labels.is_empty()).then(|| OwnedHint {
-        key: join_key_labels(&labels, LabelStyle::for_host(), " / "),
+        key: join_key_labels(&labels, glyphs.style, " / "),
         label,
     })
 }
@@ -1534,7 +1521,7 @@ fn first_effective_hint(
     view: &ClientView,
     action: PrefixAction,
     label: &'static str,
-    glyphs: KeyLabelGlyphs,
+    glyphs: KeyLabels,
 ) -> Option<OwnedHint> {
     view.bindings()
         .action_labels_with_glyphs(action, glyphs)
@@ -1547,7 +1534,7 @@ fn action_hint(
     view: &ClientView,
     action: StatusAction,
     locale: Locale,
-    glyphs: KeyLabelGlyphs,
+    glyphs: KeyLabels,
 ) -> Option<OwnedHint> {
     let copy = locale.status();
     let (action, label) = match action {

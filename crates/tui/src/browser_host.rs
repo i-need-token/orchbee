@@ -69,7 +69,7 @@ pub struct Options {
     /// The folder the page names as its home, which the interface shows as `~`.
     pub home_folder: Option<String>,
     /// The page's keyboard is a Mac's: a key's Option types characters unless the key reports
-    /// that it acts as Alt.
+    /// that it acts as Alt, and key labels show the Mac's modifier symbols.
     pub mac_keyboard: bool,
 }
 
@@ -82,7 +82,7 @@ fn start(page: Rc<dyn Page>, geometry: Geometry, options: Options) -> WorkbenchC
         effects,
         facts,
         identity_seed,
-        // The interface's view takes the home folder, and the shell's input the keyboard.
+        // The interface's view takes the home folder, and the shell the keyboard.
         home_folder: _,
         mac_keyboard: _,
     } = options;

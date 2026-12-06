@@ -7,7 +7,7 @@ mod manage;
 use crate::machine_picker::{Choice, DrawnPickerTarget, Page, Picker, PickerAction, PickerSource};
 use crate::{
     client_view::{
-        Binding, KeyCode, LabelStyle, Modifiers, format_binding_with_glyphs, join_key_labels,
+        Binding, KeyCode, KeyLabels, Modifiers, format_binding_with_glyphs, join_key_labels,
     },
     localization::{Locale, ManageText},
     machine_overview::Tone,
@@ -114,8 +114,7 @@ impl Picker {
         frame.render_widget(Clear, status);
         frame.render_widget(Block::new().style(theme.style(Role::SurfaceChrome)), status);
         let label = locale.machine_picker_text("machines-mode");
-        let glyphs = theme.glyphs.key_labels();
-        let style = LabelStyle::for_host();
+        let KeyLabels { style, glyphs } = theme.glyphs.key_labels();
         let close =
             format_binding_with_glyphs(&Binding::new(KeyCode::Esc, Modifiers::NONE), style, glyphs);
         let enter = format_binding_with_glyphs(

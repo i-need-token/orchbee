@@ -419,19 +419,21 @@ pub(crate) fn match_prefix(event: KeyEvent) -> Option<&'static PrefixMember> {
 }
 
 impl Bindings {
-    /// Select the same resolved labels as dispatch before localized chrome substitutes text.
-    pub(crate) fn shell_bindings(&self, unbound: &str) -> crate::localization::ShellBindings {
+    /// Select the same resolved labels as dispatch, with `style`'s modifiers, before localized
+    /// chrome substitutes text.
+    pub(crate) fn shell_bindings(
+        &self,
+        unbound: &str,
+        style: super::LabelStyle,
+    ) -> crate::localization::ShellBindings {
         let label = |description| {
-            self.labels(description)
+            self.labels(description, style)
                 .into_iter()
                 .next()
                 .unwrap_or_else(|| unbound.to_owned())
         };
         crate::localization::ShellBindings {
-            prefix: crate::terminal_events::keys::format_binding(
-                &self.prefix,
-                crate::terminal_events::keys::LabelStyle::for_host(),
-            ),
+            prefix: crate::terminal_events::keys::format_binding(&self.prefix, style),
             exit: label(PrefixDesc::Exit),
             sidebar: label(PrefixDesc::SidebarToggle),
             pointer: label(PrefixDesc::PointerCapture),
@@ -445,7 +447,7 @@ impl Bindings {
     /// the default exit binding, formatted as every other key label is.
     pub fn startup_wait_hint(locale: crate::localization::Locale) -> String {
         let exit = Self::default()
-            .labels(PrefixDesc::Exit)
+            .labels(PrefixDesc::Exit, super::LabelStyle::for_host())
             .into_iter()
             .next()
             .unwrap_or_default();

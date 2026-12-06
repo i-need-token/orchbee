@@ -4,7 +4,7 @@
 
 use super::{component_state, picker_interaction, pointer_presentation, render_picker_close};
 use crate::action_projection::ActionTone;
-use crate::client_view::{Binding, KeyCode, LabelStyle, Modifiers, format_binding_with_glyphs};
+use crate::client_view::{Binding, KeyCode, Modifiers};
 use crate::localization::{Locale, ManageText};
 use crate::machine_color::{MachineColor, Preset};
 use crate::machine_picker::{
@@ -43,7 +43,7 @@ pub(super) struct PageAction<'a> {
 }
 
 fn key_label(binding: &Binding, theme: &Theme) -> String {
-    format_binding_with_glyphs(binding, LabelStyle::for_host(), theme.glyphs.key_labels())
+    theme.glyphs.key_labels().label(binding)
 }
 
 /// Paints `actions` from the right end of `row` leftwards, each a picker target; returns the

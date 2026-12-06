@@ -265,7 +265,7 @@ fn first_geometry_refusal_and_admitted_suspension_have_distinct_local_recovery()
     );
     let app_exit = shell
         .bindings()
-        .labels(PrefixDesc::Exit)
+        .labels(PrefixDesc::Exit, LabelStyle::for_host())
         .into_iter()
         .next()
         .expect("effective application-exit binding");

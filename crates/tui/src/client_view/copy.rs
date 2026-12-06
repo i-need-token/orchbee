@@ -1,5 +1,5 @@
 //! Copy-mode bindings are the single source for dispatch and localized discovery.
-use super::{Binding, KeyCode, KeyEvent, KeyKind, LabelStyle, Modifiers, PrefixDesc};
+use super::{Binding, KeyCode, KeyEvent, KeyKind, Modifiers, PrefixDesc};
 use crate::terminal_copy::{CopyMotion, CopySearchDirection};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -370,10 +370,8 @@ pub(crate) fn search_command(event: KeyEvent) -> Option<CopySearchCommand> {
 
 /// The keys copy mode dispatches for one described group, as the action menu's key row shows
 /// them; `None` for a description copy mode does not own.
-pub(crate) fn key_label(desc: PrefixDesc, glyphs: super::KeyLabelGlyphs) -> Option<String> {
-    let label = |key: &LocalBinding| {
-        super::format_binding_with_glyphs(&key.spec().binding, LabelStyle::for_host(), glyphs)
-    };
+pub(crate) fn key_label(desc: PrefixDesc, glyphs: super::KeyLabels) -> Option<String> {
+    let label = |key: &LocalBinding| glyphs.label(&key.spec().binding);
     if desc == PrefixDesc::CopyReverseSearch {
         return Some(label(&LocalBinding::SearchReverse));
     }

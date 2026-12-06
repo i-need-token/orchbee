@@ -1,10 +1,10 @@
 //! Shared geometry, content hierarchy and painting for native modals; feature owners keep effects.
 
 use crate::{
-    client_view::{Binding, KeyLabelGlyphs, LabelStyle, format_binding_with_glyphs},
+    client_view::Binding,
     terminal_text::{line_display_width, truncate_display},
     tui_hit_map::{HitLayer, HitMapBuilder, HitTarget, InteractionAvailability, ProjectedPointer},
-    tui_theme::{GlyphMode, Role, Theme},
+    tui_theme::{Role, Theme},
 };
 use ratatui::{
     Frame,
@@ -207,12 +207,7 @@ pub(super) fn paint_modal_close(
 }
 
 pub(super) fn modal_key_label(theme: &Theme, binding: &Binding) -> String {
-    let glyphs = match theme.glyphs.mode() {
-        GlyphMode::Unicode => KeyLabelGlyphs::Unicode,
-        #[cfg(any(test, feature = "test-support"))]
-        GlyphMode::Simplified => KeyLabelGlyphs::Ascii,
-    };
-    format_binding_with_glyphs(binding, LabelStyle::for_host(), glyphs)
+    theme.glyphs.key_labels().label(binding)
 }
 
 pub(super) fn unwrapped_text_fits(text: &str, area: Rect) -> bool {

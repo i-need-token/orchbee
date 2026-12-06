@@ -8,7 +8,7 @@
 // module-layer: values
 
 use crate::{
-    terminal_events::keys::KeyLabelGlyphs,
+    terminal_events::keys::{KeyLabelGlyphs, KeyLabels, LabelStyle},
     xterm_palette::{ANSI16_SRGB, INDEXED_SRGB},
 };
 use ratatui::{
@@ -193,6 +193,8 @@ pub(crate) enum GlyphMode {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GlyphSet {
     mode: GlyphMode,
+    /// The modifier style of the keyboard whose keys the labels name.
+    key_label_style: LabelStyle,
     /// Truncation marker. `…` is East Asian ambiguous width; `..` is the
     /// ASCII form.
     pub(crate) ellipsis: &'static str,
@@ -252,6 +254,7 @@ pub struct GlyphSet {
 impl GlyphSet {
     pub(crate) const UTF8: Self = Self {
         mode: GlyphMode::Unicode,
+        key_label_style: LabelStyle::for_host(),
         ellipsis: "…",
         middle_dot: "·",
         status_bullet: "•",
@@ -284,6 +287,7 @@ impl GlyphSet {
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) const ASCII: Self = Self {
         mode: GlyphMode::Simplified,
+        key_label_style: LabelStyle::for_host(),
         ellipsis: "..",
         middle_dot: "-",
         status_bullet: "*",
@@ -318,11 +322,14 @@ impl GlyphSet {
     }
 
     /// The key-label vocabulary that matches this glyph set.
-    pub(crate) const fn key_labels(self) -> KeyLabelGlyphs {
-        match self.mode {
-            GlyphMode::Unicode => KeyLabelGlyphs::Unicode,
-            #[cfg(any(test, feature = "test-support"))]
-            GlyphMode::Simplified => KeyLabelGlyphs::Ascii,
+    pub(crate) const fn key_labels(self) -> KeyLabels {
+        KeyLabels {
+            style: self.key_label_style,
+            glyphs: match self.mode {
+                GlyphMode::Unicode => KeyLabelGlyphs::Unicode,
+                #[cfg(any(test, feature = "test-support"))]
+                GlyphMode::Simplified => KeyLabelGlyphs::Ascii,
+            },
         }
     }
 
@@ -1051,6 +1058,13 @@ impl Theme {
     /// The Shell supplies the observed reason; monochrome alone does not imply NO_COLOR.
     pub const fn with_no_color(mut self, no_color: bool) -> Self {
         self.no_color = no_color;
+        self
+    }
+
+    /// Labels keys in `style`, the modifier style of the keyboard the client reads.
+    #[must_use]
+    pub(crate) const fn with_key_label_style(mut self, style: LabelStyle) -> Self {
+        self.glyphs.key_label_style = style;
         self
     }
 

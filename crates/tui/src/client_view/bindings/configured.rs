@@ -134,18 +134,23 @@ impl Bindings {
         })
     }
 
-    pub(crate) fn labels(&self, desc: PrefixDesc) -> Vec<String> {
+    /// The labels of the keys bound to `desc`, in Unicode glyphs with `style`'s modifiers.
+    pub(crate) fn labels(&self, desc: PrefixDesc, style: super::super::LabelStyle) -> Vec<String> {
+        let glyphs = super::super::KeyLabels {
+            style,
+            glyphs: super::super::KeyLabelGlyphs::Unicode,
+        };
         self.entries
             .iter()
             .filter(|entry| entry.enabled && entry.desc == desc)
-            .map(|entry| self.entry_label(entry, super::super::KeyLabelGlyphs::Unicode))
+            .map(|entry| self.entry_label(entry, glyphs))
             .collect()
     }
 
     pub(crate) fn action_labels_with_glyphs(
         &self,
         action: PrefixAction,
-        glyphs: super::super::KeyLabelGlyphs,
+        glyphs: super::super::KeyLabels,
     ) -> Vec<String> {
         self.entries
             .iter()
@@ -154,19 +159,13 @@ impl Bindings {
             .collect()
     }
 
-    fn entry_label(&self, entry: &Entry, glyphs: super::super::KeyLabelGlyphs) -> String {
-        let style = super::super::LabelStyle::for_host();
+    fn entry_label(&self, entry: &Entry, glyphs: super::super::KeyLabels) -> String {
         let key = match entry.member.keys {
-            KeySet::One(binding) => {
-                super::super::format_binding_with_glyphs(&binding, style, glyphs)
-            }
+            KeySet::One(binding) => glyphs.label(&binding),
             KeySet::CharRange(first, last) => format!("{first}..{last}"),
         };
         if entry.prefix {
-            format!(
-                "{} {key}",
-                super::super::format_binding_with_glyphs(&self.prefix, style, glyphs)
-            )
+            format!("{} {key}", glyphs.label(&self.prefix))
         } else {
             key
         }

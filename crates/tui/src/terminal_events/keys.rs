@@ -173,8 +173,8 @@ const fn canonical(code: KeyCode, mods: Modifiers) -> (KeyCode, Modifiers) {
     }
 }
 
-/// Display style: Apple hosts label modifiers with ⌃⌥⇧⌘ and no separators;
-/// other hosts spell `Ctrl+Alt+Shift+Super+` before the key name.
+/// Display style: a Mac keyboard's labels show modifiers as ⌃⌥⇧⌘ with no
+/// separators; other keyboards' spell `Ctrl+Alt+Shift+Super+` before the key name.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LabelStyle {
     Apple,
@@ -182,6 +182,7 @@ pub enum LabelStyle {
 }
 
 impl LabelStyle {
+    /// The style of this platform's own keyboard, which a native client labels keys for.
     pub const fn for_host() -> Self {
         if cfg!(target_os = "macos") {
             Self::Apple
@@ -199,6 +200,31 @@ pub enum KeyLabelGlyphs {
     Unicode,
     #[cfg(any(test, feature = "test-support"))]
     Ascii,
+}
+
+/// How one client labels keys: the modifier style of the keyboard it reads and the glyphs its
+/// host shows. A native client reads its own platform's keyboard; a browser page reports whether
+/// its keyboard is a Mac's.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct KeyLabels {
+    pub(crate) style: LabelStyle,
+    pub(crate) glyphs: KeyLabelGlyphs,
+}
+
+impl KeyLabels {
+    /// The label of `binding`.
+    pub(crate) fn label(self, binding: &Binding) -> String {
+        format_binding_with_glyphs(binding, self.style, self.glyphs)
+    }
+
+    /// This platform's own labels in `glyphs`, as a native client shows them.
+    #[cfg(test)]
+    pub(crate) const fn host(glyphs: KeyLabelGlyphs) -> Self {
+        Self {
+            style: LabelStyle::for_host(),
+            glyphs,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -207,7 +207,10 @@ fn a_start_notice_names_the_picker_key_by_its_effective_label() {
     for locale in [Locale::EnUs, Locale::ZhCn] {
         let keys = crate::client_view::ClientView::new(80)
             .bindings()
-            .shell_bindings(locale.shell().binding_unbound);
+            .shell_bindings(
+                locale.shell().binding_unbound,
+                crate::client_view::LabelStyle::for_host(),
+            );
         let mut forms = locale.native_notice_forms(notice, None);
         for form in &mut forms {
             keys.fill_notice(form);

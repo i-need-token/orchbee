@@ -241,7 +241,9 @@ pub fn render_terminal_shell_with_resize<'a>(
     let capture_owner = project_capture(client_claims, native_claims);
     let native_top = |owner| capture_owner == Some(CaptureOwner::Native(owner));
     let shell_text = locale.shell();
-    let shell_bindings = view.bindings().shell_bindings(shell_text.binding_unbound);
+    let shell_bindings = view
+        .bindings()
+        .shell_bindings(shell_text.binding_unbound, theme.glyphs.key_labels().style);
     let bound_text = shell_text.bind(&shell_bindings);
     let text = bound_text.text();
     frame.render_widget(Block::new().style(theme.style(Role::SurfaceCanvas)), area);
@@ -1559,7 +1561,7 @@ fn render_native_workbench(
     let bound_text = shell_text.bind(
         &client_view
             .bindings()
-            .shell_bindings(shell_text.binding_unbound),
+            .shell_bindings(shell_text.binding_unbound, theme.glyphs.key_labels().style),
     );
     let text = bound_text.text();
     let pane_focused = !native.capture_claims().exclusive_any();

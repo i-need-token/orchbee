@@ -25,7 +25,7 @@ pub(crate) use copy::{
     search_command as copy_search_command,
 };
 pub(crate) use keys::{
-    Binding, KeyLabelGlyphs, LabelStyle, format_binding_with_glyphs, join_key_labels,
+    Binding, KeyLabelGlyphs, KeyLabels, LabelStyle, format_binding_with_glyphs, join_key_labels,
 };
 pub use keys::{KeyCode, KeyEvent, KeyKind, Modifiers, format_configuration_binding};
 

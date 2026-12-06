@@ -37,10 +37,7 @@ impl SettingsFrameSource for WorkbenchClientUi {
 }
 
 /// The snapshot the Server publishes at `revision` for a file that gives `values`.
-pub(in crate::workbench_client) fn settings_snapshot(
-    revision: u64,
-    values: &UserSettingsValues,
-) -> SettingsSnapshot {
+pub(crate) fn settings_snapshot(revision: u64, values: &UserSettingsValues) -> SettingsSnapshot {
     let changes =
         orchbee_user_settings::values::value_changes(&UserSettingsValues::default(), values, &[]);
     SettingsSnapshot {

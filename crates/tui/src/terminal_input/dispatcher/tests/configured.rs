@@ -24,7 +24,10 @@ fn binding(action: &'static str, key: &str, prefix: bool) -> KeyOverride {
 /// The keys the action menu shows for `action`, joined as one searchable label.
 fn key_labels(view: &ClientView, action: crate::client_view::PrefixAction) -> String {
     view.bindings()
-        .action_labels_with_glyphs(action, crate::client_view::KeyLabelGlyphs::Unicode)
+        .action_labels_with_glyphs(
+            action,
+            crate::client_view::KeyLabels::host(crate::client_view::KeyLabelGlyphs::Unicode),
+        )
         .join(" / ")
 }
 
@@ -504,7 +507,10 @@ fn configured_discovery_and_snapshot_follow_the_dispatch_registry() {
         crate::localization::Locale::ZhCn,
     ] {
         let shell_text = locale.shell();
-        let bound = shell_text.bind(&view.bindings().shell_bindings(shell_text.binding_unbound));
+        let bound = shell_text.bind(&view.bindings().shell_bindings(
+            shell_text.binding_unbound,
+            crate::client_view::LabelStyle::for_host(),
+        ));
         let text = bound.text();
         assert!(
             text.prefix_active

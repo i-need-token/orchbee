@@ -137,11 +137,7 @@ fn sidebar_status_keeps_return_as_a_whole_hint_yields_and_never_shows_the_fact()
                     }
                     _ => vec![SidebarCommand::Exit],
                 };
-                let key_glyphs = if glyphs == GlyphSet::ASCII {
-                    crate::client_view::KeyLabelGlyphs::Ascii
-                } else {
-                    crate::client_view::KeyLabelGlyphs::Unicode
-                };
+                let key_glyphs = glyphs.key_labels();
                 let hints = commands
                     .into_iter()
                     .map(|command| {
@@ -593,14 +589,7 @@ fn too_small_root_compositor_paints_only_the_notice_and_status() {
                 view.machines.available = true;
 
                 let theme = Theme::orchbee_dark();
-                let key_glyphs = match theme.glyphs.mode() {
-                    crate::tui_theme::GlyphMode::Unicode => {
-                        crate::client_view::KeyLabelGlyphs::Unicode
-                    }
-                    crate::tui_theme::GlyphMode::Simplified => {
-                        crate::client_view::KeyLabelGlyphs::Ascii
-                    }
-                };
+                let key_glyphs = theme.glyphs.key_labels();
                 let exit_key = view
                     .bindings()
                     .action_labels_with_glyphs(
@@ -839,7 +828,7 @@ fn ordinary_state_omits_status_chrome_except_the_too_small_exit_hint() {
             .bindings()
             .action_labels_with_glyphs(
                 crate::client_view::PrefixAction::Client(crate::client_view::ClientAction::Exit),
-                crate::client_view::KeyLabelGlyphs::Unicode,
+                crate::client_view::KeyLabels::host(crate::client_view::KeyLabelGlyphs::Unicode),
             )
             .into_iter()
             .next()
@@ -889,7 +878,7 @@ fn paints_only_the_localized_too_small_notice_and_the_status_line() {
         .bindings()
         .action_labels_with_glyphs(
             crate::client_view::PrefixAction::Client(crate::client_view::ClientAction::Exit),
-            crate::client_view::KeyLabelGlyphs::Unicode,
+            crate::client_view::KeyLabels::host(crate::client_view::KeyLabelGlyphs::Unicode),
         )
         .into_iter()
         .next()

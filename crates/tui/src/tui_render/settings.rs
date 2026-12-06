@@ -2,7 +2,7 @@
 //! framed groups of the chosen category, one column at a time in a narrow dialog. Only controls
 //! from the last successful frame authorize input.
 use crate::{
-    client_view::{Binding, KeyLabelGlyphs, LabelStyle, format_binding_with_glyphs},
+    client_view::Binding,
     localization::Locale,
     native_settings::{
         Category, Choice, Control, Entry, Group, Measure, Page, PageView, Pane, Row, SettingsDraw,
@@ -1722,13 +1722,9 @@ fn render_hints(frame: &mut Frame<'_>, area: Rect, view: View<'_>, locale: Local
 }
 
 fn format_settings_bindings(bindings: impl Iterator<Item = Binding>, theme: &Theme) -> String {
-    let key_glyphs = match theme.glyphs.mode() {
-        GlyphMode::Unicode => KeyLabelGlyphs::Unicode,
-        #[cfg(any(test, feature = "test-support"))]
-        GlyphMode::Simplified => KeyLabelGlyphs::Ascii,
-    };
+    let glyphs = theme.glyphs.key_labels();
     bindings
-        .map(|binding| format_binding_with_glyphs(&binding, LabelStyle::for_host(), key_glyphs))
+        .map(|binding| glyphs.label(&binding))
         .collect::<Vec<_>>()
         .join("/")
 }

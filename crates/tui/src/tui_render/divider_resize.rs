@@ -1,13 +1,10 @@
 //! Highlight the live divider exposed by the current successful-frame candidate.
 use crate::{
-    client_view::{
-        Binding, ClientView, KeyCode, KeyLabelGlyphs, LabelStyle, Modifiers,
-        format_binding_with_glyphs,
-    },
+    client_view::{Binding, ClientView, KeyCode, KeyLabels, Modifiers},
     localization::Locale,
     tui_hit_map::{HitMapBuilder, ProjectedPointer},
     tui_layout::{DividerDrag, project_shell_areas, status_chip_area},
-    tui_theme::{GlyphMode, Role, Theme},
+    tui_theme::{Role, Theme},
 };
 use ratatui::{Frame, layout::Rect};
 
@@ -29,11 +26,7 @@ pub fn render_divider_preview(
         return false;
     }
     let line = drag.preview;
-    let glyphs = match theme.glyphs.mode() {
-        GlyphMode::Unicode => KeyLabelGlyphs::Unicode,
-        #[cfg(any(test, feature = "test-support"))]
-        GlyphMode::Simplified => KeyLabelGlyphs::Ascii,
-    };
+    let glyphs = theme.glyphs.key_labels();
     let pointer = hits.projected_divider_pointer(&drag.projected_target());
     let interaction = match pointer {
         ProjectedPointer::Rest => None,
@@ -61,18 +54,14 @@ fn render_drag_hint(
     frame: &mut Frame<'_>,
     area: Rect,
     locale: Locale,
-    glyphs: KeyLabelGlyphs,
+    glyphs: KeyLabels,
     theme: &Theme,
 ) {
     if area.is_empty() {
         return;
     }
     let copy = locale.status();
-    let key = format_binding_with_glyphs(
-        &Binding::new(KeyCode::Esc, Modifiers::NONE),
-        LabelStyle::for_host(),
-        glyphs,
-    );
+    let key = glyphs.label(&Binding::new(KeyCode::Esc, Modifiers::NONE));
     let _ = super::status_line::render_context_chip(
         frame,
         area,
