@@ -10,6 +10,7 @@ const STEP_MIDDLE = 0.5;
 const STEERING_MILLISECONDS = 2_000;
 
 type DemoCommand =
+	| { readonly command: 'shown'; readonly width: number }
 	| { readonly command: 'step'; readonly step: number }
 	| { readonly command: 'theme'; readonly theme: 'dark' | 'light' };
 
@@ -70,12 +71,23 @@ export function activateStory({ document, reducedMotion }: ActivationContext): v
 	let sent = -1;
 	let shown = -1;
 	let darkWindow = false;
+	/** The width of the frame the stage shows, as last told to the demo. */
+	let toldWidth = 0;
 	/** While a dot's scroll runs, its step; the steps the scroll passes on the way do not count. */
 	let steering: number | null = null;
 	let steeringTimer = 0;
 
 	const send = (command: DemoCommand): void => {
 		frame?.contentWindow?.postMessage({ type: MESSAGE_TYPE, ...command }, view.location.origin);
+	};
+
+	// However narrow the stage, the frame lays out at least as wide as the desktop app's wide layout,
+	// and the stage shows its left side; the demo keeps its cursor within what shows.
+	const tellWidth = (): void => {
+		const width = stage.clientWidth;
+		if (!heard || width === toldWidth || width <= 0) return;
+		toldWidth = width;
+		send({ command: 'shown', width });
 	};
 
 	const show = (step: number): void => {
@@ -140,6 +152,7 @@ export function activateStory({ document, reducedMotion }: ActivationContext): v
 	};
 	view.addEventListener('scroll', follow, { passive: true });
 	view.addEventListener('resize', follow, { passive: true });
+	view.addEventListener('resize', tellWidth, { passive: true });
 	view.addEventListener('scrollend', stopSteering);
 	// The visitor's own scroll takes over from a dot's.
 	view.addEventListener('wheel', stopSteering, { passive: true });
@@ -172,6 +185,7 @@ export function activateStory({ document, reducedMotion }: ActivationContext): v
 		if (report === null) return;
 		if (!heard) {
 			heard = true;
+			tellWidth();
 			send({ command: 'theme', theme: darkWindow ? 'dark' : 'light' });
 			sent = wanted;
 			send({ command: 'step', step: wanted });

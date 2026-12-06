@@ -997,7 +997,8 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 		},
 		{
 			// Hours pass: every part is done, and the whole suite passes on the Rust build. Beside the
-			// terminal interface, the Desktop window closes meanwhile, and the Agents work on.
+			// terminal interface, the Desktop window closes meanwhile, the cursor goes over to the
+			// terminal interface, and the Agents work on.
 			chapter: 2,
 			play: async (cues) => {
 				const opened: DemoChecks | null = checks;
@@ -1008,8 +1009,10 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 					tabId: opened.tab.tabId,
 					workspaceId: worktree.workspace.workspaceId,
 				});
-				if (paired) await cues.show({ kind: 'desk', place: 'closed' });
-				else {
+				if (paired) {
+					await cues.show({ kind: 'desk', place: 'closed' });
+					await cues.point({ kind: 'interface' });
+				} else {
 					await cues.click(
 						{ kind: 'tab', tabId: opened.tab.tabId },
 						{ kind: 'tab', tabId: opened.tab.tabId },
@@ -1087,6 +1090,7 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 					});
 				}
 				await cues.show({ kind: 'window', mode: 'tui' });
+				await cues.point(shownWindow);
 				await cues.note(websiteDemoMessages.noteTui, shownWindow, 3_500);
 			},
 		},
@@ -1095,6 +1099,7 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 			chapter: 3,
 			play: async (cues) => {
 				await cues.show({ kind: 'window', mode: 'cli' });
+				await cues.point(shownWindow);
 				await cues.type(cli.presentationId, 'orchbee agent list --limit 6');
 				await cues.wait(800);
 				await cues.note(websiteDemoMessages.noteCli, shownWindow, 3_000);

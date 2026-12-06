@@ -7,7 +7,7 @@
 	pointer-events: none;
 }
 
-/* Placed by the corner it acts at, which the tour sets as it moves. */
+/* Placed by the point it acts at, which the tour sets as it moves. */
 .cursor {
 	position: absolute;
 	inset-block-start: 0;
@@ -23,25 +23,32 @@
 	opacity: 0;
 }
 
-/* A drop with one sharp corner, twice a system pointer's size, in the page's own ink. */
+/* The arrowhead's tip stands on the point, and a press scales it about its tip. */
 .body {
-	display: grid;
-	width: calc(var(--ob-ref-size-control-lg) * 1.125);
-	height: calc(var(--ob-ref-size-control-lg) * 1.125);
-	box-sizing: border-box;
-	place-items: center;
-	border: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-surface-canvas);
-	border-radius: 0 var(--ob-ref-radius-full) var(--ob-ref-radius-full) var(--ob-ref-radius-full);
-	background: var(--ob-sys-color-surface-inverse);
-	box-shadow: var(--ob-sys-shadow-raised);
+	position: relative;
 	transform-origin: 0 0;
 }
 
-.mark {
-	width: calc(var(--ob-ref-size-icon-xs) * 0.625);
-	height: calc(var(--ob-ref-size-icon-xs) * 0.625);
-	border-radius: var(--ob-ref-radius-full);
-	background: var(--ob-sys-color-brand-accent);
+/* About twice a system pointer's size; the drawing's box starts a sixth of its size up and left of
+   the tip. The shadow stays small and soft. */
+.arrow {
+	position: absolute;
+	inset-block-start: calc(var(--ob-ref-size-control-lg) * -0.25);
+	inset-inline-start: calc(var(--ob-ref-size-control-lg) * -0.25);
+	width: calc(var(--ob-ref-size-control-lg) * 1.5);
+	height: calc(var(--ob-ref-size-control-lg) * 1.5);
+	overflow: visible;
+	filter: drop-shadow(var(--ob-ref-drop-shadow-sm)) drop-shadow(var(--ob-ref-drop-shadow-md));
+}
+
+.outline {
+	fill: var(--ob-sys-color-surface-canvas);
+	stroke: var(--ob-sys-color-surface-canvas);
+}
+
+.ink {
+	fill: var(--ob-sys-color-surface-inverse);
+	stroke: var(--ob-sys-color-surface-inverse);
 }
 
 /* Where a press lands: a ring that widens and fades. */

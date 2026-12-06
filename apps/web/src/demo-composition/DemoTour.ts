@@ -82,6 +82,14 @@ export interface DemoTourOptions {
 
 type DemoPhase = 'loading' | 'playing' | 'settled';
 
+/** How far the cursor's drawing reaches from its point toward each edge, in pixels. */
+interface DemoCursorReach {
+	readonly bottom: number;
+	readonly left: number;
+	readonly right: number;
+	readonly top: number;
+}
+
 /** The window's fade before the story starts over. */
 const FADE_MILLISECONDS = 450;
 /** How long the tour, playing by itself, lets each step stand before the next, and the last. */
@@ -91,8 +99,15 @@ const HOLD_LAST_MILLISECONDS = 4_000;
 const TITLE_POLL_MILLISECONDS = 400;
 /** How often a resting cursor follows what it rests on, as the window lays itself out. */
 const CURSOR_FOLLOW_MILLISECONDS = 250;
-/** The cursor's point stays this far inside the window. */
+/** The cursor's point stays this far inside what the stage shows until its drawing is measured. */
 const CURSOR_EDGE = 4;
+/**
+ * Where the cursor goes to a terminal window as a whole, clear of its text, as shares across the
+ * window and down what shows of it: low in the terminal interface's Sidebar, or low on a shell's
+ * right.
+ */
+const REST_INTERFACE = { x: 0.1, y: 0.8 } as const;
+const REST_SHELL = { x: 0.78, y: 0.82 } as const;
 /** The cursor's press, and the ripple it leaves. */
 const PRESS_MILLISECONDS = 280;
 const RIPPLE_MILLISECONDS = 520;
@@ -115,6 +130,11 @@ const ParentCommandSchema = z.union([
 	}),
 	z.object({ command: z.enum(['pause', 'play']), type: z.literal(MESSAGE_TYPE) }),
 	z.object({
+		command: z.literal('shown'),
+		type: z.literal(MESSAGE_TYPE),
+		width: z.number().positive(),
+	}),
+	z.object({
 		command: z.literal('theme'),
 		theme: z.enum(['dark', 'light']),
 		type: z.literal(MESSAGE_TYPE),
@@ -132,6 +152,11 @@ function disposeEpisode(episode: DemoEpisodeParts): void {
 
 function sameTarget(left: DemoTarget, right: DemoTarget): boolean {
 	return JSON.stringify(left) === JSON.stringify(right);
+}
+
+/** Whether `target` names a terminal window as a whole, rather than a part of the Desktop window. */
+function isTerminalWindow(target: DemoTarget | null): boolean {
+	return target?.kind === 'interface' || target?.kind === 'window';
 }
 
 /** The Sidebar's rows and glyphs in what was just added to the window. */
@@ -168,6 +193,8 @@ export class DemoTour {
 	#building: { readonly controller: AbortController; readonly steps: number } | null = null;
 	#cursor: HTMLElement | null = null;
 	#cursorAt: DemoPoint | null = null;
+	/** How far the cursor's drawing reaches from its point each way, once measured. */
+	#cursorReach: DemoCursorReach | null = null;
 	#cursorTimer: number | null = null;
 	/** Stops the code editor's start, which waits for the tour to stand still. */
 	#codeEditorStart: AbortController | null = null;
@@ -186,6 +213,8 @@ export class DemoTour {
 	#goal: number;
 	#hold: number | null = null;
 	#interfaceElement: HTMLElement | null = null;
+	/** How much of the stage, from its left edge, the framing page shows, when it crops the frame. */
+	#shownWidth: number | null = null;
 	/** How the step playing now is abandoned. */
 	#live: AbortController | null = null;
 	#note: DemoNoteState | null = null;
@@ -676,6 +705,11 @@ export class DemoTour {
 			this.#options.setDark(message.theme === 'dark');
 			return;
 		}
+		if (message.command === 'shown') {
+			// A resting cursor keeps within the new width as it follows its target.
+			this.#shownWidth = message.width;
+			return;
+		}
 		if (message.command === 'play') this.#unfreeze();
 		else {
 			this.#frozen = true;
@@ -688,7 +722,7 @@ export class DemoTour {
 	#setWindow(mode: DemoWindowMode): void {
 		if (this.#window === mode) return;
 		this.#window = mode;
-		if (mode !== 'desktop') this.#hideCursor();
+		if (mode !== 'desktop' && !this.#cursorOnTerminal()) this.#hideCursor();
 		this.#emit();
 	}
 
@@ -700,7 +734,7 @@ export class DemoTour {
 		if (this.#desk === place) return;
 		this.#desk = place;
 		if (place === 'closed') {
-			this.#hideCursor();
+			if (!this.#cursorOnTerminal()) this.#hideCursor();
 			this.#spot = null;
 		}
 		this.#emit();
@@ -766,9 +800,30 @@ export class DemoTour {
 	}
 
 	/**
-	 * Where the cursor aims at `element`, from the stage's corner: the middle of what shows of it,
-	 * kept within the part of its window the stage shows, since a window runs on unseen past the
-	 * stage's edges and under the other.
+	 * How far the cursor's drawing reaches from its point, which its body marks without a size of its
+	 * own; measured once it lays out, and until then a small edge each way.
+	 */
+	#measureCursor(): DemoCursorReach {
+		if (this.#cursorReach !== null) return this.#cursorReach;
+		const body = this.#cursorPart('body');
+		const point = body?.getBoundingClientRect();
+		const drawing = body?.firstElementChild?.getBoundingClientRect();
+		if (point === undefined || drawing === undefined || drawing.width === 0) {
+			return { bottom: CURSOR_EDGE, left: CURSOR_EDGE, right: CURSOR_EDGE, top: CURSOR_EDGE };
+		}
+		this.#cursorReach = {
+			bottom: drawing.bottom - point.top,
+			left: point.left - drawing.left,
+			right: drawing.right - point.left,
+			top: point.top - drawing.top,
+		};
+		return this.#cursorReach;
+	}
+
+	/**
+	 * Where the cursor aims at `element`, from the stage's corner: the middle of what shows of it, or
+	 * for a terminal window as a whole a place clear of its text, kept within the part of its window
+	 * the stage shows, since a window runs on unseen past the stage's edges and under the other.
 	 */
 	#aim(element: Element): DemoPoint | null {
 		const stage = this.#stage?.getBoundingClientRect();
@@ -779,10 +834,17 @@ export class DemoTour {
 		const right = Math.min(rect.right, shown?.right ?? rect.right);
 		const top = Math.max(rect.top, shown?.top ?? rect.top);
 		const bottom = Math.min(rect.bottom, shown?.bottom ?? rect.bottom);
-		const point = {
-			x: left < right ? (left + right) / 2 : rect.left + rect.width / 2,
-			y: top < bottom ? (top + bottom) / 2 : rect.top + rect.height / 2,
-		};
+		const terminal = element === this.#interfaceElement || element === this.#windowElement;
+		const rest = this.#window === 'cli' ? REST_SHELL : REST_INTERFACE;
+		const point = terminal
+			? {
+					x: rect.left + rect.width * rest.x,
+					y: top < bottom ? top + (bottom - top) * rest.y : rect.top + rect.height * rest.y,
+				}
+			: {
+					x: left < right ? (left + right) / 2 : rect.left + rect.width / 2,
+					y: top < bottom ? (top + bottom) / 2 : rect.top + rect.height / 2,
+				};
 		if (shown !== null) {
 			point.x = Math.min(Math.max(point.x, shown.left), shown.right);
 			point.y = Math.min(Math.max(point.y, shown.top), shown.bottom);
@@ -799,14 +861,19 @@ export class DemoTour {
 		return null;
 	}
 
-	/** Puts the cursor's point at `point`, kept inside the window; resting, it drifts gently there. */
+	/**
+	 * Puts the cursor's point at `point`, keeping the whole cursor within what the stage shows, which
+	 * a framing page may crop; resting, it drifts gently there.
+	 */
 	#moveCursor(point: DemoPoint, resting: boolean): void {
 		const cursor = this.#cursor?.querySelector('[data-demo-cursor]');
 		const stage = this.#stage?.getBoundingClientRect();
 		if (!(cursor instanceof HTMLElement) || stage === undefined) return;
+		const reach = this.#measureCursor();
+		const width = Math.min(stage.width, this.#shownWidth ?? stage.width);
 		const at = {
-			x: Math.min(Math.max(point.x, CURSOR_EDGE), stage.width - CURSOR_EDGE),
-			y: Math.min(Math.max(point.y, CURSOR_EDGE), stage.height - CURSOR_EDGE),
+			x: Math.min(Math.max(point.x, reach.left), width - reach.right),
+			y: Math.min(Math.max(point.y, reach.top), stage.height - reach.bottom),
 		};
 		this.#cursorAt = at;
 		cursor.style.setProperty('--ob-comp-demo-cursor-inline-start', `${at.x.toFixed(1)}px`);
@@ -863,12 +930,24 @@ export class DemoTour {
 		this.#drift = null;
 	}
 
-	/** Rests the cursor, still, on what it last went to, following it as the window lays out. */
+	/**
+	 * Whether the cursor last went to a terminal window as a whole, which stays shown as the story
+	 * turns to the terminal or closes the Desktop window, so the cursor stays with it.
+	 */
+	#cursorOnTerminal(): boolean {
+		return isTerminalWindow(this.#episode?.runtime.story.view.cursor ?? null);
+	}
+
+	/**
+	 * Rests the cursor, still, on what it last went to, following it as the window lays out: on a
+	 * terminal window as a whole, or on the Desktop window's part while that window shows.
+	 */
 	#restCursor(episode: DemoEpisode): void {
 		this.#stopFollowing();
 		this.#stopDrift();
 		const target = episode.runtime.story.view.cursor;
-		if (target === null || this.#window !== 'desktop' || this.#desk === 'closed') {
+		const desktopShown = this.#window === 'desktop' && this.#desk !== 'closed';
+		if (target === null || (!isTerminalWindow(target) && !desktopShown)) {
 			this.#hideCursor();
 			return;
 		}
