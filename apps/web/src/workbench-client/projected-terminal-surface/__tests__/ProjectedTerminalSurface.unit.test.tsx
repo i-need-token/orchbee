@@ -42,6 +42,7 @@ function surfaceView(
 		launchFailureRoot: { current: null },
 		liveCropped: false,
 		pasteReview: null,
+		mobileInputBar: true,
 		mobileInputState: {
 			alt: false,
 			control: false,

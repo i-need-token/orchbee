@@ -47,12 +47,13 @@ function ProjectedTerminalSurfaceContent({
 	const stopped =
 		view.connectionStatus?.kind === 'removed' || view.connectionStatus?.kind === 'stopped';
 	const terminalShown = view.launchFailure === null && view.terminalOutcome === null && !stopped;
+	const mobileInputBar = terminalShown && view.mobileInputBar;
 	return (
 		<>
 			<div
 				className={styles['terminalSurface']}
 				data-projected-terminal-control={terminalShown ? view.controlPresentation : 'none'}
-				data-projected-terminal-mobile-controls={terminalShown ? 'visible' : 'hidden'}
+				data-projected-terminal-mobile-controls={mobileInputBar ? 'visible' : 'hidden'}
 				data-projected-terminal-stopped={stopped ? 'true' : undefined}
 				data-terminal-presentation-id={presentation.presentationId}
 				data-terminal-projection-state={view.projectionState}
@@ -93,7 +94,7 @@ function ProjectedTerminalSurfaceContent({
 						}}
 					/>
 				) : null}
-				{terminalShown ? (
+				{mobileInputBar ? (
 					<ProjectedTerminalMobileInputBar
 						onKey={view.sendMobileKey}
 						onKeyboardToggle={view.toggleMobileKeyboard}

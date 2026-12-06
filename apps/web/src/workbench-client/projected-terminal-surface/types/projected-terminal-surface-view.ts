@@ -40,6 +40,8 @@ export interface ProjectedTerminalSurfaceView {
 	readonly launchFailureRoot: RefObject<HTMLElement | null>;
 	/** The pane shows only the part of a larger terminal around its cursor. */
 	readonly liveCropped: boolean;
+	/** Whether the host offers the mobile input bar, which a coarse non-hover pointer shows. */
+	readonly mobileInputBar: boolean;
 	readonly mobileInputState: MobileTerminalInputState;
 	readonly pasteReview: ProjectedPasteReview | null;
 	readonly projectionState: 'failed' | 'inactive' | 'recovering' | 'requested';

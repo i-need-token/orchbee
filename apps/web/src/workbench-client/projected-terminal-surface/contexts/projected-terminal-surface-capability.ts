@@ -134,6 +134,11 @@ export interface ProjectedTerminalSurfaceCapability {
 	readonly presentationConfigurationSource: TerminalPresentationConfigurationSource;
 	readonly inputConfigurationSource?: TerminalInputConfigurationSource | undefined;
 	readonly interactionConfigurationSource?: TerminalInteractionConfigurationSource | undefined;
+	/**
+	 * Whether a coarse non-hover pointer shows the mobile input bar under each terminal. Absent or
+	 * true shows it; false leaves it out where no one types into the terminals.
+	 */
+	readonly mobileInputBar?: boolean | undefined;
 	/** Opens the Quit All confirmation; absent where this Client offers no Quit All. */
 	readonly quitAll?: (() => void) | undefined;
 	/**

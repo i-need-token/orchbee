@@ -499,6 +499,7 @@ export function useProjectedTerminalSurface(
 		restoreFolderGone,
 		restoreTerminal: restoreTerminal ?? null,
 		liveCropped: currentControl?.liveCropped === true,
+		mobileInputBar: capability?.mobileInputBar !== false,
 		mobileInputState,
 		pasteReview,
 		projectionState,
