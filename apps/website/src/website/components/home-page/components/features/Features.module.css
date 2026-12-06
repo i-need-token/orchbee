@@ -1,37 +1,33 @@
-/* Three cards to a row on a wide screen, the middle column wider for its terminal's columns, and the
-   first card across two columns; two cards to a row, then one, on narrower screens. */
+/* Three wide rows, then a row of four small cells. */
 .features {
 	composes: section from '../../../page-shell/PageShell.module.css';
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr);
 	gap: var(--ob-ref-length-website-16);
 }
 
-/* A light card with its words at the top and its piece of the product below, cropped at the
-   card's right and bottom edges. It leans toward the pointer as its script says. */
-.card {
-	display: flex;
-	flex-direction: column;
-	min-height: var(--ob-ref-length-website-460);
-	overflow: hidden;
+/* A wide row on a neutral card: its words beside a soft field of color, which holds windows at
+   their real size and cuts them off. Every other row has its words on the right. */
+.row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+	gap: var(--ob-ref-length-website-28);
+	padding: var(--ob-ref-length-website-28);
 	border-radius: var(--ob-ref-length-website-stage-radius);
 	background: var(--ob-sys-color-website-stage);
-	transform: perspective(var(--ob-ref-length-website-1280))
-		rotateX(var(--ob-comp-website-card-tilt-x)) rotateY(var(--ob-comp-website-card-tilt-y));
-	transition: transform var(--ob-sys-motion-duration-website-400)
-		var(--ob-sys-motion-easing-website-settle);
 }
 
-.card[data-wide] {
-	grid-column: span 2;
+.row:nth-child(even) {
+	grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
 }
 
-.card[data-dark] {
-	background: var(--ob-sys-color-website-card-dark);
+.row:nth-child(even) .words {
+	grid-row: 1;
+	grid-column: 2;
 }
 
+/* One bold sentence, then a short line in grey. */
 .words {
-	padding: var(--ob-ref-length-website-28) var(--ob-ref-length-website-28) 0;
+	padding-top: var(--ob-ref-length-website-8);
 	color: var(--ob-sys-color-website-fg3);
 	font: var(--ob-sys-typography-website-feature);
 	letter-spacing: var(--ob-sys-typography-website-feature-tracking);
@@ -42,141 +38,166 @@
 	color: var(--ob-sys-color-website-fg);
 }
 
-.card[data-dark] .words {
-	color: var(--ob-sys-color-website-card-dark-fg3);
-}
-
-.card[data-dark] .words strong {
-	color: var(--ob-sys-color-website-card-dark-fg);
-}
-
-/* The piece stands in from the card's left and top and runs past its other edges, fading out. */
-.piece {
+/* The field is lighter toward its top, as the story's stage is: the story's own cobalt, or one of
+   its equally pale neighbors. */
+.field {
 	position: relative;
-	flex: 1;
-	min-height: var(--ob-ref-length-website-250);
-	margin: var(--ob-ref-length-website-28) 0 0 var(--ob-ref-length-website-28);
+	height: var(--ob-ref-length-website-500);
 	overflow: hidden;
-	mask-image:
-		linear-gradient(to right, black 80%, transparent),
-		linear-gradient(to bottom, black 72%, transparent);
-	mask-composite: intersect;
+	border-radius: var(--ob-ref-radius-2xl);
+	background:
+		radial-gradient(
+			ellipse 75% 95% at 22% 0%,
+			var(--ob-sys-color-website-field-light),
+			transparent 72%
+		),
+		linear-gradient(
+			172deg,
+			var(--ob-sys-color-website-field-top),
+			var(--ob-sys-color-website-field-bottom)
+		);
 }
 
-.app,
-.desk,
-.fileBar,
-.machines,
-.names,
-.shell,
-.tui {
+.field[data-field='sand'] {
+	background:
+		radial-gradient(
+			ellipse 75% 95% at 22% 0%,
+			var(--ob-sys-color-website-field-sand-light),
+			transparent 72%
+		),
+		linear-gradient(
+			172deg,
+			var(--ob-sys-color-website-field-sand-top),
+			var(--ob-sys-color-website-field-sand-bottom)
+		);
+}
+
+.field[data-field='sage'] {
+	background:
+		radial-gradient(
+			ellipse 75% 95% at 22% 0%,
+			var(--ob-sys-color-website-field-sage-light),
+			transparent 72%
+		),
+		linear-gradient(
+			172deg,
+			var(--ob-sys-color-website-field-sage-top),
+			var(--ob-sys-color-website-field-sage-bottom)
+		);
+}
+
+/* The desktop app at its real size from the field's top and left: its holder is as wide as the
+   window, which keeps it at scale 1, and the field cuts off its right and bottom. */
+.orchestration {
 	position: absolute;
-	top: 0;
-	left: 0;
-	transition: translate var(--ob-sys-motion-duration-website-400)
-		var(--ob-sys-motion-easing-website-settle);
-}
-
-.card:hover .app,
-.card:hover .desk,
-.card:hover .fileBar,
-.card:hover .machines,
-.card:hover .names,
-.card:hover .shell,
-.card:hover .tui {
-	translate: calc(-1 * var(--ob-ref-length-website-10)) calc(-1 * var(--ob-ref-length-website-8));
-}
-
-/* The desktop app's Sidebar, light, on the window's own surface, from its Project down: the rows
-   above it run past the card's top. */
-.app {
-	top: calc(-1 * var(--ob-ref-length-website-64));
-	width: var(--ob-ref-length-website-300);
-	height: var(--ob-ref-length-website-560);
-	box-sizing: border-box;
-	overflow: hidden;
-	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line);
-	border-radius: var(--ob-ref-radius-xl) 0 0 0;
-	background: var(--ob-sys-color-surface-canvas);
-}
-
-.shell {
-	overflow: hidden;
-	border-radius: var(--ob-ref-radius-xl) 0 0 0;
-}
-
-/* A drawn window at its own size: each is as wide as its container, which keeps it at scale 1. The
-   terminal interface starts under its host's title bar, which runs past the card's top. */
-.desk,
-.tui {
-	width: var(--ob-ref-length-website-820);
+	top: var(--ob-ref-length-website-56);
+	left: var(--ob-ref-length-website-56);
+	width: var(--ob-ref-length-website-1180);
 	container-type: inline-size;
 }
 
-.tui {
-	top: calc(-1 * var(--ob-ref-length-website-32));
+/* The Session's windows from the field's top and left, running past its right and bottom. */
+.session {
+	position: absolute;
+	top: var(--ob-ref-length-website-56);
+	right: calc(-1 * var(--ob-ref-length-website-56));
+	bottom: calc(-1 * var(--ob-ref-length-website-56));
+	left: var(--ob-ref-length-website-56);
 }
 
-/* The File Bar, light, framed as a piece of the window with its rounded corner at the top left. */
-.fileBar {
-	width: var(--ob-ref-length-website-420);
+/* The review from the field's top and past its bottom, and from its left edge, which cuts the window
+   where its Sidebar would end: the window's right end, whose diff takes what room the File Bar
+   leaves, which the holder measures. */
+.review {
+	position: absolute;
+	top: var(--ob-ref-length-website-56);
+	right: var(--ob-ref-length-website-56);
+	left: 0;
 	height: var(--ob-ref-length-website-560);
-	box-sizing: border-box;
-	overflow: hidden;
-	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line);
-	border-radius: var(--ob-ref-radius-xl) 0 0 0;
+	container-type: inline-size;
 }
 
-/* The corner of the desktop fills the card under its words, the taskbar along the card's foot. */
-.corner {
+/* Four small cells in a row, each an icon over one sentence on a neutral card. */
+.cells {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: var(--ob-ref-length-website-16);
+}
+
+.cell {
 	display: flex;
-	flex: 1;
 	flex-direction: column;
-	justify-content: flex-end;
-}
-
-/* Every recognized Agent by name, the ones most visitors use in the page's ink. */
-.names {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--ob-ref-length-website-4) var(--ob-ref-length-website-16);
-	width: calc(100% + var(--ob-ref-length-website-120));
-	padding-right: var(--ob-ref-length-website-28);
+	gap: var(--ob-ref-length-website-16);
+	padding: var(--ob-ref-length-website-28);
+	border-radius: var(--ob-ref-length-website-stage-radius);
+	background: var(--ob-sys-color-website-stage);
 	color: var(--ob-sys-color-website-fg3);
-	font: var(--ob-sys-typography-website-feature-name);
-	list-style: none;
+	font: var(--ob-sys-typography-website-feature);
+	letter-spacing: var(--ob-sys-typography-website-feature-tracking);
+	text-wrap: pretty;
 }
 
-.name[data-featured] {
+.cell p {
 	color: var(--ob-sys-color-website-fg);
 }
 
+/* Narrower, a row's words stand over its field, and the cells go two to a row. */
 @media (max-width: 64rem) {
-	.features {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-
-	/* The first and the last card each take a row of their own, so the rows fill. */
-	.card[data-wide],
-	.card:last-child {
-		grid-column: 1 / -1;
-	}
-}
-
-@media (max-width: 48rem) {
-	.features {
+	.row,
+	.row:nth-child(even) {
 		grid-template-columns: minmax(0, 1fr);
 	}
 
-	.card {
-		min-height: var(--ob-ref-length-website-420);
+	.row:nth-child(even) .words {
+		grid-row: auto;
+		grid-column: auto;
+	}
+
+	.cells {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+/* On a phone the fields come in from tighter edges, and the cells make a list. */
+@media (max-width: 48rem) {
+	.row {
+		gap: var(--ob-ref-length-website-20);
+		padding: var(--ob-ref-length-website-22);
 	}
 
 	.words {
-		padding: var(--ob-ref-length-website-22) var(--ob-ref-length-website-22) 0;
+		padding-top: 0;
 	}
 
-	.piece {
-		margin: var(--ob-ref-length-website-22) 0 0 var(--ob-ref-length-website-22);
+	.orchestration,
+	.session,
+	.review {
+		top: var(--ob-ref-length-website-24);
+	}
+
+	.orchestration,
+	.session {
+		left: var(--ob-ref-length-website-24);
+	}
+
+	.session {
+		right: calc(-1 * var(--ob-ref-length-website-24));
+		bottom: calc(-1 * var(--ob-ref-length-website-24));
+	}
+
+	.review {
+		right: var(--ob-ref-length-website-24);
+	}
+
+	.cells {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--ob-ref-length-website-8);
+	}
+
+	.cell {
+		flex-direction: row;
+		align-items: center;
+		gap: var(--ob-ref-length-website-16);
+		padding: var(--ob-ref-length-website-18) var(--ob-ref-length-website-22);
 	}
 }

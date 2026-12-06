@@ -1072,10 +1072,6 @@
 	--ob-comp-demo-spotlight-inline-size: 0px;
 	--ob-comp-demo-spotlight-inline-start: 0px;
 	--ob-comp-demo-spotlight-shadow: 0 0 0.5rem 200vmax var(--ob-comp-demo-spotlight-dim);
-	/* How far a feature card on the website's home page leans toward the pointer over it, which its
-	   script sets as the pointer moves. */
-	--ob-comp-website-card-tilt-x: 0deg;
-	--ob-comp-website-card-tilt-y: 0deg;
 	/* Where the message of the Explorer's inline name input shows, below the input. */
 	--ob-comp-explorer-name-message-block-start: 0px;
 	--ob-comp-explorer-name-message-inline-size: 0px;
@@ -1596,10 +1592,17 @@
 	--ob-ref-color-website-tray-taskbar-glyph: #cfcfcf;
 	--ob-ref-color-website-tray-taskbar-text: #e4e4e4;
 	--ob-ref-color-website-white: #ffffff;
-	/* The soft fields of color the home page's story may stand on, each lighter toward its top. */
+	/* The soft fields of color the home page's story and features stand on, each lighter toward its
+	   top, and all as pale as one another. */
 	--ob-ref-color-website-field-cobalt-bottom: #b9c8f1;
 	--ob-ref-color-website-field-cobalt-light: #f5f7ff;
 	--ob-ref-color-website-field-cobalt-top: #dee6fb;
+	--ob-ref-color-website-field-sage-bottom: #b5d1be;
+	--ob-ref-color-website-field-sage-light: #f2faf4;
+	--ob-ref-color-website-field-sage-top: #dbebe0;
+	--ob-ref-color-website-field-sand-bottom: #ddc5a4;
+	--ob-ref-color-website-field-sand-light: #fcf6ef;
+	--ob-ref-color-website-field-sand-top: #f3e4cf;
 	--ob-sys-color-website-bg: var(--ob-ref-color-website-bg);
 	--ob-sys-color-website-button-hover: var(--ob-ref-color-website-white);
 	--ob-sys-color-website-console-background: var(--ob-ref-color-website-console-background);
@@ -1835,12 +1838,10 @@
 	--ob-sys-typography-website-stage-hint: 400 13.5px / 1.3 var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-story-caption: 450 clamp(16px, 1.3vw, 19px) / 1.42
 		var(--ob-ref-font-family-website-sans);
-	/* A feature card's words under the demo: a bold lead, then the rest in grey. */
+	/* A feature's words under the demo: a bold lead, then the rest in grey. */
 	--ob-sys-typography-website-feature: 450 clamp(17px, 1.35vw, 20px) / 1.4
 		var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-feature-tracking: -0.012em;
-	--ob-sys-typography-website-feature-name: 500 clamp(17px, 1.5vw, 22px) / 1.5
-		var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-story-caption-tracking: -0.008em;
 	--ob-sys-typography-website-tray-label: 400 11.5px / 1 var(--ob-ref-font-family-website-mono);
 	--ob-sys-typography-website-tray-menu: 400 12.5px / 1 var(--ob-ref-font-family-website-console);
@@ -2087,10 +2088,13 @@
 	--ob-sys-color-website-field-bottom: var(--ob-ref-color-website-field-cobalt-bottom);
 	--ob-sys-color-website-field-light: var(--ob-ref-color-website-field-cobalt-light);
 	--ob-sys-color-website-field-top: var(--ob-ref-color-website-field-cobalt-top);
-	/* The one dark card among the home page's feature cards. */
-	--ob-sys-color-website-card-dark: var(--ob-ref-color-website-terminal-chrome);
-	--ob-sys-color-website-card-dark-fg: var(--ob-ref-color-website-fg);
-	--ob-sys-color-website-card-dark-fg3: var(--ob-ref-color-website-console-dim);
+	/* The story's field's neighbors, which the home page's other features stand on. */
+	--ob-sys-color-website-field-sage-bottom: var(--ob-ref-color-website-field-sage-bottom);
+	--ob-sys-color-website-field-sage-light: var(--ob-ref-color-website-field-sage-light);
+	--ob-sys-color-website-field-sage-top: var(--ob-ref-color-website-field-sage-top);
+	--ob-sys-color-website-field-sand-bottom: var(--ob-ref-color-website-field-sand-bottom);
+	--ob-sys-color-website-field-sand-light: var(--ob-ref-color-website-field-sand-light);
+	--ob-sys-color-website-field-sand-top: var(--ob-ref-color-website-field-sand-top);
 	--ob-sys-shadow-website-logo-ring: none;
 	--ob-sys-shadow-website-window:
 		0 0 0 1px rgba(10, 10, 11, 0.08), 0 24px 60px -14px rgba(10, 10, 11, 0.28),

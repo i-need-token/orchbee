@@ -355,9 +355,6 @@ importers:
       '@orchbee/terminal':
         specifier: workspace:*
         version: link:../../packages/terminal
-      '@orchbee/workbench-client-protocol':
-        specifier: workspace:^
-        version: link:../../packages/workbench-client-protocol
       '@vscode/codicons':
         specifier: 'catalog:'
         version: 0.0.45

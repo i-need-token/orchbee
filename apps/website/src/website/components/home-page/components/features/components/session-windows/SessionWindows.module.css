@@ -1,0 +1,58 @@
+/* The three windows stand side by side in two columns, as the demo stands its two windows: the
+   desktop application down the left, the terminal interface over the shell on the right, each in a
+   part of its own, edged and rounded as a window, that cuts it off. The right column is a little
+   wider, so the shell shows the list's states. */
+.windows {
+	display: grid;
+	grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+	grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--ob-ref-length-website-16);
+	height: 100%;
+}
+
+.desk,
+.tui,
+.shell {
+	position: relative;
+	overflow: hidden;
+	border-radius: var(--ob-ref-length-website-10);
+	box-shadow: var(--ob-sys-shadow-website-window);
+}
+
+.desk {
+	grid-row: 1 / -1;
+}
+
+/* Each window at its own size: its holder is as wide as the window, which keeps it at scale 1, and
+   shows its left side. The terminal interface starts under its host's title bar, which runs past
+   the top of its part. */
+.fullSize,
+.playSize {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: var(--ob-ref-length-website-1180);
+	container-type: inline-size;
+}
+
+.playSize {
+	top: calc(-1 * var(--ob-ref-length-website-32));
+	width: var(--ob-ref-length-website-820);
+}
+
+/* On a phone the two applications show their sidebars side by side, each listing the Session's
+   Agents, over the shell across the whole width. */
+@media (max-width: 48rem) {
+	.windows {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr);
+	}
+
+	.desk {
+		grid-row: auto;
+	}
+
+	.shell {
+		grid-column: 1 / -1;
+	}
+}

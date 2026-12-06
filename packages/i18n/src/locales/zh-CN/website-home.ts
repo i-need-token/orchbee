@@ -33,29 +33,18 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.story.commandLine': '<b>命令行里也一样，</b>脚本和其他 Agent 都能操作每个 Agent。',
 	'website.home.features.label': 'Orchbee 能做什么',
 	'website.home.features.orchestration':
-		'<b>Agent 之间分派工作。</b>一个 Agent 启动其他 Agent，给每个分一部分工作，再等它们完成。',
+		'<b>Agent 之间互相调度。</b>一个 Agent 启动其他 Agent，给每个分一部分工作，再等它们完成。',
 	'website.home.features.orchestration.window': '桌面应用里的 Claude Code 和它启动的三个 Agent',
-	'website.home.features.states':
-		'<b>一眼看出哪个 Agent 需要你。</b>每个 Agent 的状态一变，边栏立刻显示：工作中、等你处理，或已完成。',
-	'website.home.features.states.window': '桌面应用的边栏',
-	'website.home.features.background':
-		'<b>关掉窗口，它们照常工作。</b>再次打开 Orchbee，每个 Agent 和终端都还在原处。',
-	'website.home.features.background.window': '关掉窗口后的通知和图标菜单',
-	'website.home.features.review':
-		'<b>看清改了什么。</b>在桌面应用里，文件栏列出工作区的文件，源代码管理显示每处改动及其差异。',
-	'website.home.features.review.window': '桌面应用文件栏中的源代码管理',
 	'website.home.features.session':
-		'<b>一个会话，三种入口。</b>桌面应用、终端界面和命令行连到的是同一个会话，随时都能切换。',
-	'website.home.features.session.window': '终端界面里的同一个会话',
-	'website.home.features.machines':
-		'<b>在其他电脑上开终端。</b>添加一台能通过 SSH 连接的电脑，它的终端就开在同一个会话里，并标上电脑的名字。',
-	'website.home.features.machines.window': '桌面应用里另外两台电脑上的终端',
-	'website.home.features.commandLine':
-		'<b>在命令行里操作每个 Agent。</b>脚本和其他 Agent 用一个命令就能启动、读取和等待 Agent。',
-	'website.home.features.commandLine.window': '终端里的 `orchbee agent list`',
-	'website.home.features.agents':
-		'<b>带上你在用的 Agent。</b>Claude Code、Codex、Antigravity CLI 等 30 多种 Agent CLI 照原样运行。',
-	'website.home.features.agents.list': 'Orchbee 能识别的 Agent CLI',
+		'<b>一个会话，三种入口。</b>桌面应用、终端界面和命令行连到的是同一批 Agent。',
+	'website.home.features.session.window': '桌面应用、终端界面和命令行里的同一个会话',
+	'website.home.features.review':
+		'<b>在桌面应用里审阅每处改动。</b>文件栏列出工作区的文件，源代码管理列出每处改动及其差异。',
+	'website.home.features.review.window': '桌面应用里的差异和文件栏中的源代码管理',
+	'website.home.features.states': '一眼看出哪个 Agent 需要你。',
+	'website.home.features.background': '关掉窗口，Agent 照常工作。',
+	'website.home.features.machines': '通过 SSH 在你的其他电脑上开终端。',
+	'website.home.features.agents': 'Claude Code、Codex 等 30 多种 Agent CLI 照原样运行。',
 	'website.home.install.kicker': '测试版',
 	'website.home.install.title': '安装',
 	'website.home.install.lead':

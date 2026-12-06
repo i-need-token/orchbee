@@ -57,7 +57,7 @@ export function OrchestrationWindow({
 	theme: TerminalThemeData;
 }): ReactElement {
 	return (
-		<DesktopWindow label={label} size='play' theme={theme}>
+		<DesktopWindow label={label} size='full' theme={theme}>
 			<DesktopTabStrip title='Port' state='working' />
 			<div className={styles['panels']}>
 				<DesktopPanel title='Port the runtime to Rust' state='working' focus rows={LEAD_ROWS} />
