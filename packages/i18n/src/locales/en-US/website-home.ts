@@ -1,11 +1,10 @@
 export const enUSWebsiteHomeMessages = {
-	'website.home.metaTitle':
-		'Orchbee — A modern, multiplexed terminal for running and orchestrating AI agents',
+	'website.home.metaTitle': 'Orchbee — Orchestrate all your agents. One space.',
 	'website.home.metaDescription':
-		'Run Claude Code, Codex, Antigravity CLI and more than 30 other agents side by side. See which one needs you, and close the window without stopping them. Free and open source.',
+		'Run Claude Code, Codex, Antigravity CLI and 30 more at once, and let them orchestrate each other. Free and open source.',
 	'website.home.title': '<lead>Orchestrate all your agents.</lead> <rest>One space.</rest>',
 	'website.home.lead':
-		'Run Claude Code, Codex, Antigravity CLI and more than 30 other agents side by side. See which one needs you, close the window without stopping them, and let agents hand work to each other.',
+		'Run Claude Code, Codex, Antigravity CLI and 30 more at once, and let them orchestrate each other.',
 	'website.home.facts': 'Free and <repo>open source</repo> · Windows · No\u00A0telemetry',
 	'website.home.factsMacos':
 		'Free and <repo>open source</repo> · Windows and macOS · No\u00A0telemetry',
