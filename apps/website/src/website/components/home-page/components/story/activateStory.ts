@@ -62,7 +62,7 @@ export function activateStory({ document, reducedMotion }: ActivationContext): v
 	const captions = stretches.map((stretch) => [...stretch.childNodes]);
 	caption.hidden = false;
 	controls.hidden = false;
-	// The quiet windows share out only the width the stage shows, as the demo's do.
+	// The quiet panels share out only the width the stage shows, as the demo's do.
 	const shareWidth = (): void => {
 		windows.style.setProperty('--ob-comp-demo-pair-shown-inline-size', `${stage.clientWidth}px`);
 	};

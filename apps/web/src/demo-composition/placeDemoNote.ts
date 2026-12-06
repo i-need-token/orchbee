@@ -23,6 +23,7 @@ const SIDES: Readonly<Record<DemoTarget['kind'] | 'key', readonly DemoNoteSide[]
 	panels: ['inside-top'],
 	'scm-file': ['left', 'below'],
 	'sidebar-agent': ['right', 'below'],
+	'sidebar-toggle': ['below', 'right'],
 	'sidebar-workspace': ['right', 'below'],
 	tab: ['below', 'right'],
 	window: ['inside-bottom'],

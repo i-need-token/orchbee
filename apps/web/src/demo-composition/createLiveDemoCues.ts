@@ -189,6 +189,7 @@ export function createLiveDemoCues(
 		switch (effect.kind) {
 			case 'none':
 			case 'files':
+			case 'sidebar':
 				return;
 			case 'desk':
 				hand.setDesk(effect.place);
@@ -215,6 +216,13 @@ export function createLiveDemoCues(
 			case 'none':
 			case 'files':
 				return;
+			case 'sidebar': {
+				const toggle = demoTargetElement(hand.scope(), { kind: 'sidebar-toggle' });
+				if (toggle !== null && (toggle.getAttribute('aria-pressed') === 'true') !== effect.shown) {
+					toggle.click();
+				}
+				return;
+			}
 			case 'desk':
 				if (hand.desk() !== effect.place) hand.setDesk(effect.place);
 				return;

@@ -21,10 +21,10 @@ const CAPTIONS = [
 // A caption's lead, in bold before the rest of it.
 const bold = (chunks: readonly ReactNode[]): ReactNode => <strong>{chunks}</strong>;
 
-// The demo, played by scrolling. The stage is a soft field of color holding the two windows the
-// site serves from /demo/, the Desktop app's and a terminal's beside it, which `activateStory`
-// frames once the section nears the screen; until then, and without script, two quiet windows
-// stand in for them. They settle into place as the page opens. Every caption is a stretch of the
+// The demo, played by scrolling. The stage holds the two windows the site serves from /demo/, the
+// Desktop app's and a terminal's beside it, each on a panel of its own color, which `activateStory`
+// frames once the section nears the screen; until then, and without script, two quiet panels and
+// windows stand in for them. They settle into place as the page opens. Every caption is a stretch of the
 // scroll: with script the stage stays put while the stretches pass, the step under the screen plays
 // in both windows, and its caption shows under them beside the dots that lead to each step. Without
 // script the captions are a list under the stage.
@@ -41,8 +41,12 @@ export function Story({ locale }: { locale: OrchbeeLocale }): ReactElement {
 				>
 					<div className={styles['windows']} data-story-windows=''>
 						<div className={styles['placeholder']} aria-hidden='true'>
-							<div className={styles['desk']} />
-							<div className={styles['terminal']} />
+							<div className={styles['desk']}>
+								<div className={styles['deskWindow']} />
+							</div>
+							<div className={styles['terminal']}>
+								<div className={styles['terminalWindow']} />
+							</div>
 						</div>
 					</div>
 				</div>

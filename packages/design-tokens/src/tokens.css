@@ -1044,16 +1044,20 @@
 	--ob-comp-demo-note-block-start: 0px;
 	--ob-comp-demo-note-inline-start: 0px;
 	--ob-comp-demo-note-max-inline-size: 18.75rem;
-	/* Inside another page's frame, the Desktop window and the terminal window share the frame's
-	   width in thirds, side by side between insets and half an inset apart, and stand its full
-	   height between the same insets. Each lays out at least this wide however little of it shows,
-	   so its third cuts it off on the right. A page that shows only the frame's left part sets the
-	   width it shows, which the thirds then share; until then it is the frame's whole width. The
-	   lengths follow the frame's width, so the page around it can draw the same windows. */
-	--ob-comp-demo-pair-gap: calc(var(--ob-comp-demo-pair-inset) / 2);
-	--ob-comp-demo-pair-inset: clamp(1rem, 3.6cqw, 3rem);
+	/* Inside another page's frame, the Desktop window and the terminal window each stand on a
+	   panel of its own flat color, and the panels share the frame's width in thirds, side by side
+	   this gap apart, and stand its full height. Each window stands this much room clear of its
+	   panel's top and left edges, and lays out as wide as the whole frame's panel holds, so a third
+	   cuts it off on the right; on a frame of 48rem or less, at least this wide. A page that shows
+	   only the frame's left part sets the width it shows, which the thirds then share; until then it
+	   is the frame's whole width. The lengths follow the frame's width, so the page around it can
+	   draw the same panels. */
+	--ob-comp-demo-pair-desk-field: var(--ob-ref-color-website-field-cobalt);
+	--ob-comp-demo-pair-gap: 1rem;
 	--ob-comp-demo-pair-min-inline-size: 62.5rem;
+	--ob-comp-demo-pair-room: clamp(1rem, 3cqw, 2.5rem);
 	--ob-comp-demo-pair-shown-inline-size: 100cqw;
+	--ob-comp-demo-pair-terminal-field: var(--ob-ref-color-website-field-sand);
 	/* Where the part of a window a step is about stands, which the tour sets as it moves; the faint
 	   dimness, tightly edged, that it casts over the rest; and the lighter dimness over a whole
 	   window while the step is about the other. */
@@ -1592,14 +1596,16 @@
 	--ob-ref-color-website-tray-taskbar-glyph: #cfcfcf;
 	--ob-ref-color-website-tray-taskbar-text: #e4e4e4;
 	--ob-ref-color-website-white: #ffffff;
-	/* The soft fields of color the home page's story and features stand on, each lighter toward its
-	   top, and all as pale as one another. */
+	/* The fields of color the home page's story and features stand on, all as pale as one another:
+	   the demo's flat panels, and the features' soft fields, each lighter toward its top. */
+	--ob-ref-color-website-field-cobalt: #dee6fb;
 	--ob-ref-color-website-field-cobalt-bottom: #b9c8f1;
 	--ob-ref-color-website-field-cobalt-light: #f5f7ff;
 	--ob-ref-color-website-field-cobalt-top: #dee6fb;
 	--ob-ref-color-website-field-sage-bottom: #b5d1be;
 	--ob-ref-color-website-field-sage-light: #f2faf4;
 	--ob-ref-color-website-field-sage-top: #dbebe0;
+	--ob-ref-color-website-field-sand: #f3e4cf;
 	--ob-ref-color-website-field-sand-bottom: #ddc5a4;
 	--ob-ref-color-website-field-sand-light: #fcf6ef;
 	--ob-ref-color-website-field-sand-top: #f3e4cf;

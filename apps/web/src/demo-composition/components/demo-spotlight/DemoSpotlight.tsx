@@ -40,9 +40,15 @@ export function DemoSpotlight({ tour }: DemoSpotlightProps): ReactNode {
 				layer.dataset['lit'] = 'whole';
 				return;
 			}
-			// The window's part of the stage cuts it off: the bright part lights only what shows of
-			// the target.
-			const bounds = frame.getBoundingClientRect();
+			// The window's panel cuts it off: the bright part lights only what shows of the target.
+			const own = frame.getBoundingClientRect();
+			const shown = frame.closest('[data-demo-shown]')?.getBoundingClientRect() ?? own;
+			const bounds = {
+				bottom: Math.min(own.bottom, shown.bottom),
+				left: Math.max(own.left, shown.left),
+				right: Math.min(own.right, shown.right),
+				top: Math.max(own.top, shown.top),
+			};
 			if (
 				Math.min(target.right, bounds.right) - Math.max(target.left, bounds.left) < SMALLEST_PART ||
 				Math.min(target.bottom, bounds.bottom) - Math.max(target.top, bounds.top) < SMALLEST_PART
@@ -57,12 +63,9 @@ export function DemoSpotlight({ tour }: DemoSpotlightProps): ReactNode {
 			const { style } = layer;
 			style.setProperty(
 				'--ob-comp-demo-spotlight-inline-start',
-				`${(left - bounds.left).toFixed(1)}px`,
+				`${(left - own.left).toFixed(1)}px`,
 			);
-			style.setProperty(
-				'--ob-comp-demo-spotlight-block-start',
-				`${(top - bounds.top).toFixed(1)}px`,
-			);
+			style.setProperty('--ob-comp-demo-spotlight-block-start', `${(top - own.top).toFixed(1)}px`);
 			style.setProperty('--ob-comp-demo-spotlight-inline-size', `${width.toFixed(1)}px`);
 			style.setProperty('--ob-comp-demo-spotlight-block-size', `${height.toFixed(1)}px`);
 			if (layer.dataset['lit'] === 'hole') return;

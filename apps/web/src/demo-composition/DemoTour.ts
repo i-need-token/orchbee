@@ -16,7 +16,7 @@ import {
 } from './createLiveDemoCues';
 import { demoTargetElement, demoTargetRect, type DemoTargetScope } from './demo-targets';
 import { placeDemoNote } from './placeDemoNote';
-import { restoreDemoFiles } from './restoreDemoFiles';
+import { restoreDemoColumns } from './restoreDemoColumns';
 
 /** What one run of the story needs: a fresh Session and the Workbench's routes over it. */
 export interface DemoEpisodeParts {
@@ -102,8 +102,8 @@ const CURSOR_FOLLOW_MILLISECONDS = 250;
 /** The cursor's point stays this far inside what the stage shows until its drawing is measured. */
 const CURSOR_EDGE = 4;
 /**
- * Where the cursor goes to a terminal window as a whole, clear of its text, as shares across the
- * window and down what shows of it: low in the terminal interface's Sidebar, or low on a shell's
+ * Where the cursor goes to a terminal window as a whole, clear of its text, as shares across and
+ * down what shows of the window: low in the terminal interface's Sidebar, or low on a shell's
  * right.
  */
 const REST_INTERFACE = { x: 0.1, y: 0.8 } as const;
@@ -226,8 +226,8 @@ export class DemoTour {
 	#position = 0;
 	#posted = '';
 	#railState: DemoRailState;
-	/** Whether the episode's File Bar has yet to be shown as the story's view records it. */
-	#restoreFiles = false;
+	/** Whether the episode's Sidebar and File Bar have yet to show as the story's view records. */
+	#restoreColumns = false;
 	#spot: DemoSpotState | null = null;
 	#spots = 0;
 	#stage: HTMLElement | null = null;
@@ -486,7 +486,7 @@ export class DemoTour {
 		this.#abandoned = false;
 		this.#fading = false;
 		this.#position = steps;
-		this.#restoreFiles = true;
+		this.#restoreColumns = true;
 		this.#window = parts.runtime.story.view.window;
 		this.#desk = parts.runtime.story.view.desk;
 		const mounted = new Promise<void>((resolve) => {
@@ -500,7 +500,7 @@ export class DemoTour {
 	async #playStep(episode: DemoEpisode, index: number): Promise<void> {
 		const step = episode.runtime.story.steps[index];
 		if (step === undefined) return;
-		if (this.#restoreFiles) await this.#restore(episode);
+		if (this.#restoreColumns) await this.#restore(episode);
 		if (this.#episode !== episode || this.#goal !== index + 1 || this.#disposed) return;
 		const { clock } = episode.runtime;
 		const controller = new AbortController();
@@ -557,7 +557,7 @@ export class DemoTour {
 		this.#window = story.view.window;
 		this.#desk = story.view.desk;
 		this.#emit();
-		if (this.#restoreFiles) await this.#restore(episode);
+		if (this.#restoreColumns) await this.#restore(episode);
 		if (this.#episode !== episode || this.#goal !== this.#position || this.#disposed) return;
 		this.#restCursor(episode);
 		const { note } = story.view;
@@ -597,9 +597,12 @@ export class DemoTour {
 		this.#codeEditorStart = null;
 	}
 
-	/** Shows a fresh Workbench's File Bar as the story's view records it, once it has laid out. */
+	/**
+	 * Shows a fresh Workbench's Sidebar and File Bar as the story's view records them, once it has
+	 * laid out.
+	 */
 	async #restore(episode: DemoEpisode): Promise<void> {
-		this.#restoreFiles = false;
+		this.#restoreColumns = false;
 		const { view } = this.#options;
 		const stale = (): boolean => this.#episode !== episode || this.#disposed;
 		for (let frame = 0; frame < 2; frame += 1) {
@@ -608,7 +611,7 @@ export class DemoTour {
 			});
 		}
 		if (stale()) return;
-		await restoreDemoFiles(this.#scope(episode), episode.runtime.story.view.files, view, stale);
+		await restoreDemoColumns(this.#scope(episode), episode.runtime.story.view, view, stale);
 	}
 
 	/** Lets the tour, playing by itself, move on after a while: to the next step, or over again. */
@@ -730,8 +733,9 @@ export class DemoTour {
 	}
 
 	/**
-	 * Moves the Desktop window to another place beside the terminal window: in focus or at its end
-	 * in two thirds of the stage, aside in one, or closed, which leaves the terminal window alone.
+	 * Moves the Desktop window to another place beside the terminal window: in focus in two thirds
+	 * of the stage, aside in one, across the whole stage while the terminal window steps away, or
+	 * closed, which leaves the terminal window alone.
 	 */
 	#setDesk(place: DemoDeskPlace): void {
 		if (this.#desk === place) return;
@@ -825,8 +829,8 @@ export class DemoTour {
 
 	/**
 	 * Where the cursor aims at `element`, from the stage's corner: the middle of what shows of it, or
-	 * for a terminal window as a whole a place clear of its text, kept within the part of the stage
-	 * that shows its window, since a window runs on unseen past that part's right edge.
+	 * for a terminal window as a whole a place clear of its text, kept within the panel that shows
+	 * its window, since a window runs on unseen past that panel's right and bottom edges.
 	 */
 	#aim(element: Element): DemoPoint | null {
 		const stage = this.#stage?.getBoundingClientRect();
@@ -841,7 +845,7 @@ export class DemoTour {
 		const rest = this.#window === 'cli' ? REST_SHELL : REST_INTERFACE;
 		const point = terminal
 			? {
-					x: rect.left + rect.width * rest.x,
+					x: left < right ? left + (right - left) * rest.x : rect.left + rect.width * rest.x,
 					y: top < bottom ? top + (bottom - top) * rest.y : rect.top + rect.height * rest.y,
 				}
 			: {
@@ -855,7 +859,7 @@ export class DemoTour {
 		return { x: point.x - stage.left, y: point.y - stage.top };
 	}
 
-	/** The part of the stage that shows the window holding `element`, whose edges cut off the rest. */
+	/** The panel that shows the window holding `element`, whose edges cut off the rest. */
 	#shownPart(element: Element): DOMRect | null {
 		return element.closest('[data-demo-shown]')?.getBoundingClientRect() ?? null;
 	}

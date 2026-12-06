@@ -11,11 +11,11 @@ export type DemoWindowMode = 'cli' | 'desktop' | 'tui';
 
 /**
  * Where the Desktop window stands beside the terminal window, the two sharing the stage in thirds:
- * in focus, in two thirds that show its left side; at its end, in the same two thirds showing its
- * right side, where the File Bar opens; aside, in one third while the terminal window takes two; or
+ * in focus, in two thirds; aside, in one third while the terminal window takes two; wide, across
+ * the whole stage while the terminal window steps away, so the File Bar at its right end shows; or
  * closed, while the terminal window takes the whole stage.
  */
-export type DemoDeskPlace = 'aside' | 'closed' | 'end' | 'focus';
+export type DemoDeskPlace = 'aside' | 'closed' | 'focus' | 'wide';
 
 /** One of the File Bar's views. */
 type DemoFileBarView = 'explorer' | 'search' | 'source-control';
@@ -39,6 +39,8 @@ export type DemoTarget =
 	/** A child terminal's item in the strip of its Panel. */
 	| { readonly kind: 'child-item'; readonly presentationId: string }
 	| { readonly kind: 'file-bar-toggle' }
+	/** The button that shows and hides the Sidebar. */
+	| { readonly kind: 'sidebar-toggle' }
 	/** The File Bar's button for one of its views. */
 	| { readonly kind: 'file-bar-view'; readonly view: DemoFileBarView }
 	| { readonly kind: 'file-bar-content' }
@@ -69,6 +71,8 @@ export type DemoViewEffect =
 	| { readonly kind: 'desk'; readonly place: DemoDeskPlace }
 	| { readonly files: Partial<DemoFilesView>; readonly kind: 'files' }
 	| { readonly kind: 'none' }
+	/** The Sidebar shows, or hides to leave its room to the Panels and the File Bar. */
+	| { readonly kind: 'sidebar'; readonly shown: boolean }
 	| { readonly kind: 'tab'; readonly tabId: string }
 	| { readonly kind: 'terminal'; readonly presentationId: string }
 	| { readonly kind: 'window'; readonly mode: DemoWindowMode }
@@ -153,6 +157,8 @@ export class DemoStoryView implements DemoSceneView {
 	/** The note showing, which a still state keeps showing. */
 	note: { readonly message: MessageDescriptor; readonly target: DemoTarget } | null = null;
 	readonly openChildren = new Map<string, TerminalPresentationId>();
+	/** Whether the Desktop window shows its Sidebar, as a fresh Workbench does. */
+	sidebarShown = true;
 	window: DemoWindowMode = 'desktop';
 	workspaceId: string;
 
@@ -170,6 +176,9 @@ export class DemoStoryView implements DemoSceneView {
 				return;
 			case 'files':
 				this.files = { ...this.files, ...effect.files };
+				return;
+			case 'sidebar':
+				this.sidebarShown = effect.shown;
 				return;
 			case 'window':
 				this.window = effect.mode;

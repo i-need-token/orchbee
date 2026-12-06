@@ -18,23 +18,13 @@
 	);
 }
 
-/* A soft field of color, lighter toward the top, which the windows stand on. */
+/* The stage crops the demo's frame, which may lay out wider than the stage, to its own rounded
+   corners; the panels in it carry the color. */
 .stage {
 	position: relative;
 	height: var(--ob-ref-length-website-story-stage);
 	overflow: hidden;
-	border-radius: var(--ob-ref-length-website-stage-radius);
-	background:
-		radial-gradient(
-			ellipse 75% 95% at 22% 0%,
-			var(--ob-sys-color-website-field-light),
-			transparent 72%
-		),
-		linear-gradient(
-			172deg,
-			var(--ob-sys-color-website-field-top),
-			var(--ob-sys-color-website-field-bottom)
-		);
+	border-radius: var(--ob-ref-radius-2xl);
 	container-type: size;
 }
 
@@ -63,10 +53,11 @@
 		var(--ob-sys-motion-easing-website-settle) var(--ob-sys-motion-duration-website-300) backwards;
 }
 
-/* Two quiet windows where the demo's stand, edged as the demo's are, sharing the stage's width in
-   thirds between its insets and standing its full height: the Desktop app's, light, with its
-   Sidebar, in two thirds, and a dark terminal in the last. A stage no wider than 48rem keeps the
-   first alone, as the demo does, across the width the stage shows. */
+/* Two quiet panels where the demo's stand, sharing the stage's width in thirds a small gap apart,
+   each holding a quiet window as the demo's do, clear of its top and left edges and cut off on the
+   right and at the bottom: the Desktop app's, light, with its Sidebar, on cobalt in two thirds, and
+   a dark terminal on sand in the last. A stage no wider than 48rem keeps the first alone, as the
+   demo does, across the width the stage shows. */
 .placeholder {
 	position: absolute;
 	inset: 0;
@@ -77,18 +68,43 @@
 .desk,
 .terminal {
 	position: absolute;
-	top: var(--ob-comp-demo-pair-inset);
-	bottom: var(--ob-comp-demo-pair-inset);
-	width: calc(
-		min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 * var(--ob-comp-demo-pair-inset)
+	top: 0;
+	bottom: 0;
+	width: min(100cqw, var(--ob-comp-demo-pair-shown-inline-size));
+	overflow: hidden;
+	border-radius: var(--ob-ref-radius-2xl);
+}
+
+.desk {
+	left: 0;
+	background: var(--ob-comp-demo-pair-desk-field);
+}
+
+.terminal {
+	right: calc(100cqw - min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)));
+	display: none;
+	background: var(--ob-comp-demo-pair-terminal-field);
+}
+
+.deskWindow,
+.terminalWindow {
+	position: absolute;
+	top: var(--ob-comp-demo-pair-room);
+	bottom: calc(-1 * var(--ob-comp-demo-pair-room) / 2);
+	left: var(--ob-comp-demo-pair-room);
+	width: max(
+		calc(
+			min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 * var(--ob-comp-demo-pair-room)
+		),
+		var(--ob-comp-demo-pair-min-inline-size)
 	);
 	box-sizing: border-box;
 	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line);
 	border-radius: var(--ob-ref-radius-xl);
+	box-shadow: var(--ob-sys-shadow-overlay);
 }
 
-.desk {
-	left: var(--ob-comp-demo-pair-inset);
+.deskWindow {
 	background: linear-gradient(
 		to right,
 		var(--ob-sys-color-website-stage) var(--ob-ref-length-website-250),
@@ -96,12 +112,7 @@
 	);
 }
 
-.terminal {
-	right: calc(
-		100cqw - min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) +
-			var(--ob-comp-demo-pair-inset)
-	);
-	display: none;
+.terminalWindow {
 	border-color: transparent;
 	background: var(--ob-comp-website-terminal-background);
 }
@@ -109,18 +120,22 @@
 @container (width > 48rem) {
 	.desk {
 		width: calc(
-			(min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 *
-					var(--ob-comp-demo-pair-inset) - var(--ob-comp-demo-pair-gap)) *
-				2 / 3
+			(min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - var(--ob-comp-demo-pair-gap)) * 2 /
+				3
 		);
 	}
 
 	.terminal {
 		display: block;
 		width: calc(
-			(min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 *
-					var(--ob-comp-demo-pair-inset) - var(--ob-comp-demo-pair-gap)) /
-				3
+			(min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - var(--ob-comp-demo-pair-gap)) / 3
+		);
+	}
+
+	.deskWindow,
+	.terminalWindow {
+		width: calc(
+			min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 * var(--ob-comp-demo-pair-room)
 		);
 	}
 }

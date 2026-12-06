@@ -1,7 +1,7 @@
-/* The frame's whole size is the stage. The two windows share its width in thirds, side by side
-   between the insets and half an inset apart: the window the step is about takes two thirds and the
-   other one. Each stands the stage's full height between the insets. A frame its page shows only in
-   part shares out only the width that page shows. */
+/* The frame's whole size is the stage. Each window stands on a panel of its own color, and the two
+   panels share the stage's width in thirds, side by side a small gap apart and the stage's full
+   height: the window the step is about takes two thirds and the other one. A frame its page shows
+   only in part shares out only the width that page shows. */
 .pair {
 	position: relative;
 	height: 100%;
@@ -9,20 +9,17 @@
 	container-type: size;
 }
 
-/* A window's part of the stage, edged and rounded as the window is, cuts off what runs past it. As
-   the story turns from one window to the other, the parts trade widths. */
+/* A window's panel: a flat field that cuts off what of the window runs past its right and bottom
+   edges. As the story turns from one window to the other, the panels trade widths. */
 .desk,
 .terminal {
 	position: absolute;
-	top: var(--ob-comp-demo-pair-inset);
-	bottom: var(--ob-comp-demo-pair-inset);
+	top: 0;
+	bottom: 0;
 	z-index: var(--ob-ref-layer-base);
-	width: calc(
-		min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 * var(--ob-comp-demo-pair-inset)
-	);
+	width: min(100cqw, var(--ob-comp-demo-pair-shown-inline-size));
 	overflow: hidden;
-	border-radius: var(--ob-ref-radius-xl);
-	background: var(--ob-sys-color-surface-canvas);
+	border-radius: var(--ob-ref-radius-2xl);
 	isolation: isolate;
 	transition:
 		width var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard),
@@ -32,9 +29,45 @@
 		translate var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard);
 }
 
+/* The Desktop window's panel stands from the stage's left edge, the terminal window's up to the
+   right edge of the width the page shows. */
+.desk {
+	left: 0;
+	background: var(--ob-comp-demo-pair-desk-field);
+	transform-origin: 50% 0;
+}
+
+.terminal {
+	right: calc(100cqw - min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)));
+	background: var(--ob-comp-demo-pair-terminal-field);
+	transform-origin: 50% 0;
+}
+
+/* A window, edged and rounded, stands clear of its panel's top and left edges, so its corner and
+   left side show, and runs on past the panel's bottom. It lays out at a width of its own, which its
+   panel never changes, so a panel that widens or narrows shows more or less of it, from its left
+   side: as wide as the whole stage's panel holds, and on a narrow stage at least as wide as the
+   desktop app's wide layout. */
+.frame {
+	position: absolute;
+	top: var(--ob-comp-demo-pair-room);
+	bottom: calc(-1 * var(--ob-comp-demo-pair-room) / 2);
+	left: var(--ob-comp-demo-pair-room);
+	width: max(
+		calc(
+			min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 * var(--ob-comp-demo-pair-room)
+		),
+		var(--ob-comp-demo-pair-min-inline-size)
+	);
+	overflow: hidden;
+	border-radius: var(--ob-ref-radius-xl);
+	background: var(--ob-sys-color-surface-canvas);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	isolation: isolate;
+}
+
 /* The edge lies over the window it frames, and over the dimness its spotlight casts. */
-.desk::after,
-.terminal::after {
+.frame::after {
 	content: '';
 	position: absolute;
 	inset: 0;
@@ -44,56 +77,15 @@
 	pointer-events: none;
 }
 
-/* The Desktop window stands from the left inset, the terminal window up to the right inset of the
-   width the page shows. */
-.desk {
-	left: var(--ob-comp-demo-pair-inset);
-	transform-origin: 50% 0;
-}
-
-.terminal {
-	right: calc(
-		100cqw - min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) +
-			var(--ob-comp-demo-pair-inset)
-	);
-}
-
-/* Each window lays out at a width of its own, which its part never changes, so a part that widens
-   or narrows shows more or less of it, from its left side. */
 .deskWindow,
 .terminalWindow {
 	position: absolute;
-	top: 0;
-	bottom: 0;
-	left: 0;
+	inset: 0;
 	overflow: hidden;
 	isolation: isolate;
 }
 
-/* The Desktop window is as wide as its two thirds, and at least as wide as the desktop app's wide
-   layout. */
-.deskWindow {
-	width: max(
-		calc(
-			(min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 *
-					var(--ob-comp-demo-pair-inset) - var(--ob-comp-demo-pair-gap)) *
-				2 / 3
-		),
-		var(--ob-comp-demo-pair-min-inline-size)
-	);
-	transition: translate var(--ob-sys-motion-duration-demo-window)
-		var(--ob-sys-motion-easing-standard);
-}
-
-/* The terminal window is as wide as the whole stage, which it takes while the Desktop window is
-   closed. */
 .terminalWindow {
-	width: max(
-		calc(
-			min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 * var(--ob-comp-demo-pair-inset)
-		),
-		var(--ob-comp-demo-pair-min-inline-size)
-	);
 	transition: opacity var(--ob-sys-motion-duration-slow) var(--ob-sys-motion-easing-standard);
 }
 
@@ -102,8 +94,11 @@
 	animation-play-state: paused;
 }
 
-/* Closed, the Desktop window shrinks away. */
-.pair[data-desk='closed'] .desk {
+/* Closed, the Desktop window's panel shrinks away; while the Desktop window takes the whole stage,
+   the terminal window's panel does. */
+.pair[data-desk='closed'] .desk,
+.pair[data-desk='wide'] .terminal {
+	visibility: hidden;
 	opacity: 0;
 	scale: 0.94;
 	translate: 0 var(--ob-ref-space-8);
@@ -114,18 +109,18 @@
 	opacity: 0;
 }
 
-/* Wide enough for thirds: the Desktop window takes two while the step is about it, and one once the
-   story turns to the terminal window, which then takes two. While the Desktop window is closed, the
-   terminal window takes the whole stage. At its end, the Desktop window shows its right side, where
-   the File Bar opens, up to its part's right edge. */
+/* Wide enough for thirds: the Desktop window's panel takes two while the step is about it, and one
+   once the story turns to the terminal window, whose panel then takes two. While one window is
+   away, the other's panel takes the whole stage, where its window shows whole across it: the
+   terminal window's while the Desktop window is closed, and the Desktop window's while its File Bar
+   is open. */
 @media (width > 48rem) {
 	.desk,
 	.pair[data-desk='aside'] .terminal,
 	.pair:not([data-window='desktop']) .terminal {
 		width: calc(
-			(min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 *
-					var(--ob-comp-demo-pair-inset) - var(--ob-comp-demo-pair-gap)) *
-				2 / 3
+			(min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - var(--ob-comp-demo-pair-gap)) * 2 /
+				3
 		);
 	}
 
@@ -133,60 +128,29 @@
 	.pair[data-desk='aside'] .desk,
 	.pair:not([data-window='desktop']) .desk {
 		width: calc(
-			(min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 *
-					var(--ob-comp-demo-pair-inset) - var(--ob-comp-demo-pair-gap)) /
-				3
+			(min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - var(--ob-comp-demo-pair-gap)) / 3
 		);
 	}
 
-	.pair[data-desk='closed'] .terminal {
+	.pair[data-desk='closed'] .terminal,
+	.pair[data-desk='wide'] .desk {
+		width: min(100cqw, var(--ob-comp-demo-pair-shown-inline-size));
+	}
+
+	.frame {
 		width: calc(
-			min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 * var(--ob-comp-demo-pair-inset)
+			min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 * var(--ob-comp-demo-pair-room)
 		);
-	}
-
-	.pair[data-desk='end'] .deskWindow {
-		translate: calc(
-				(min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 *
-						var(--ob-comp-demo-pair-inset) - var(--ob-comp-demo-pair-gap)) *
-					2 / 3 -
-					max(
-						calc(
-							(min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 *
-									var(--ob-comp-demo-pair-inset) - var(--ob-comp-demo-pair-gap)) *
-								2 / 3
-						),
-						var(--ob-comp-demo-pair-min-inline-size)
-					)
-			)
-			0;
 	}
 }
 
-/* A frame no wider than 48rem shows one window at a time, the one the step is about, across the
-   whole width its page shows; the other fades out where it stands. At its end, the Desktop window
-   shows its right side up to that width's edge. */
+/* A frame no wider than 48rem shows one panel at a time, the one the step is about, across the
+   whole width its page shows; the other fades out where it stands. */
 @media (width <= 48rem) {
 	.pair[data-window='desktop']:not([data-desk='aside']):not([data-desk='closed']) .terminal,
 	.pair[data-desk='aside'] .desk,
 	.pair:not([data-window='desktop']) .desk {
 		visibility: hidden;
 		opacity: 0;
-	}
-
-	.pair[data-desk='end'] .deskWindow {
-		translate: calc(
-				min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 *
-					var(--ob-comp-demo-pair-inset) -
-					max(
-						calc(
-							(min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 *
-									var(--ob-comp-demo-pair-inset) - var(--ob-comp-demo-pair-gap)) *
-								2 / 3
-						),
-						var(--ob-comp-demo-pair-min-inline-size)
-					)
-			)
-			0;
 	}
 }

@@ -140,6 +140,8 @@ export function demoTargetElement(scope: DemoTargetScope, target: DemoTarget): H
 			return childItem(scope, target.presentationId);
 		case 'file-bar-toggle':
 			return first(scope, '[data-slot="workbench-file-bar-toggle"]');
+		case 'sidebar-toggle':
+			return first(scope, '[data-slot="workbench-sidebar-toggle"]');
 		case 'file-bar-view':
 			return first(
 				scope,

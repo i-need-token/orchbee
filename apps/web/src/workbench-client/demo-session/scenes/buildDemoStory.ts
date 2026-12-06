@@ -1030,13 +1030,15 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 		{
 			// The review: Source Control lists every ported module, and a diff opens over the Panels.
 			// Beside the terminal interface, the closed Desktop window opens again first, on the work
-			// done, and turns to its end, where the File Bar opens.
+			// done, then takes the whole stage and hides its Sidebar, so however narrow the stage, the
+			// File Bar has the room to stand beside the Panels.
 			chapter: 2,
 			codeEditor: true,
 			play: async (cues) => {
 				if (paired) {
 					await cues.show({ kind: 'desk', place: 'focus' });
-					await cues.show({ kind: 'desk', place: 'end' });
+					await cues.show({ kind: 'desk', place: 'wide' });
+					await cues.click({ kind: 'sidebar-toggle' }, { kind: 'sidebar', shown: false });
 				}
 				await cues.click({ kind: 'file-bar-toggle' }, { files: { open: true }, kind: 'files' });
 				await cues.click(
@@ -1057,8 +1059,12 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 			play: async (cues) => {
 				await cues.click({ kind: 'file-overlay-close' }, { files: { diff: null }, kind: 'files' });
 				await cues.click({ kind: 'file-bar-toggle' }, { files: { open: false }, kind: 'files' });
-				// Back at its left side, the Desktop window shows its Sidebar again.
-				if (paired) await cues.show({ kind: 'desk', place: 'focus' });
+				// With its Sidebar back and in its two thirds again, the Desktop window stands beside the
+				// terminal window.
+				if (paired) {
+					await cues.click({ kind: 'sidebar-toggle' }, { kind: 'sidebar', shown: true });
+					await cues.show({ kind: 'desk', place: 'focus' });
+				}
 				session.focusInterface({
 					panelId: claudePanel.panelId,
 					tabId: mainTab.tabId,
