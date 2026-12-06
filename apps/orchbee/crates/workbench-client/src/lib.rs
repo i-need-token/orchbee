@@ -14,12 +14,12 @@ use orchbee_tui::{
     remembered_answers, session_capabilities, shell_step, startup_directory, terminal_buffer_text,
     terminal_copy, terminal_grapheme_admission, terminal_graphics, terminal_host_appearance,
     terminal_input, terminal_links, terminal_notification, terminal_pointer_admission,
-    terminal_projection, terminal_text, terminal_viewport, time, tui_capabilities, tui_composition,
-    tui_hit_map, tui_layout, tui_render, tui_theme, update_status, versioned_records,
-    workbench_port, workbench_projection, workbench_state, worktree_destination,
+    terminal_projection, terminal_text, terminal_viewport, time, tui_capabilities, tui_hit_map,
+    tui_layout, tui_render, tui_theme, update_status, versioned_records, workbench_port,
+    workbench_projection, workbench_state, worktree_destination,
 };
 #[cfg(any(test, feature = "test-support"))]
-use orchbee_tui::{terminal_events, tui_pointer};
+use orchbee_tui::{terminal_events, tui_composition, tui_pointer};
 
 mod agent_runtime;
 mod agent_start;
@@ -478,7 +478,7 @@ pub mod application {
             ClientContextLocation, ClientContextTarget, ClientMemberTarget, ClientStartupTarget,
             ContextNavigationAdmission, DisplayPhase, DrawReceipt, NavigationHold,
             RetainedFrameBank, ShellSurface, StartupDirectory, TerminalStatus, UiWakeup,
-            WorkbenchClient, WorkbenchClientView,
+            WorkbenchClient, WorkbenchClientView, rejoin_local, start, start_local, start_target,
         };
     }
 

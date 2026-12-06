@@ -4,10 +4,10 @@
 
 // module-layer: composition
 
-use super::WorkbenchClient;
+use super::{ClientHost, WorkbenchClient};
 use crate::workbench_state;
 
-impl WorkbenchClient {
+impl<H: ClientHost> WorkbenchClient<H> {
     pub(super) fn start_status_recovery(&mut self) -> bool {
         if self.connection.is_some() {
             return false;

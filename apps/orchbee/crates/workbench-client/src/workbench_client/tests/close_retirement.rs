@@ -76,33 +76,20 @@ fn panic_after_close_handoff_preserves_uncertainty_after_exact_join() -> TestRes
         let _lost_return = connection::native::run(client, geometry, worker_mailbox);
         panic!("injected worker panic after transport returned");
     });
-    let mut workbench_client = WorkbenchClient {
-        position_writer: None,
-        position_startup: None,
-        configuration: None,
-        notifications: None,
-        window_title: None,
-        terminal_titles: None,
-        agent_confirmations: None,
-        agent_confirmations_check: None,
-        client_control: None,
-        backend: ClientBackend::Native(Box::new(ui::WorkbenchClientUi::new(
-            mailbox,
-            crate::local_client::tui_clock(&clock),
-        ))),
-        connection: Some(Box::new(connection::native::Run::adopt(task, shutdown))),
-        retirement_redraw_pending: false,
-        operation_clock: clock.clone(),
-        lanes: Some(std::rc::Rc::new(
+    let tui_clock = crate::local_client::tui_clock(&clock);
+    let mut workbench_client = WorkbenchClient::new(
+        ui::WorkbenchClientUi::new(mailbox, tui_clock.clone()),
+        tui_clock,
+        Some(Box::new(connection::native::Run::adopt(task, shutdown))),
+        Some(std::rc::Rc::new(
             crate::workbench_client::native_lane_origin::NativeLaneOrigin::new(
                 origin.clone(),
-                clock,
+                clock.clone(),
             ),
         )),
-        origin: Some(origin),
-        updater: None,
-        local_runtime: None,
-    };
+        None,
+        NativeClientHost::new(Some(origin), clock),
+    );
     tab_close::panic_after_close_handoff_preserves_uncertainty_after_exact_join(
         &mut workbench_client,
         &saw_close,

@@ -8,7 +8,9 @@ mod retirement_redraw;
 use super::test_support::*;
 use super::ui::test_support::{tab_create, tab_move, workspace_startup};
 use super::*;
+use crate::client_view::ClientAction;
 use crate::local_client::test_support::multiplex_peer::Peer as UnixStream;
+use crate::terminal_input::TerminalInputPort;
 use crate::{local_client::test_support::server::FakeServer, localization::Locale};
 use orchbee_client_server_protocol::{
     ClientMessage, RequestId, ServerMessage, TerminalControlAction, TerminalControlOutcome,
@@ -914,7 +916,7 @@ fn workspace_startup_attaches_only_the_snapshot_binding() -> TestResult {
         assert!(rest.is_empty(), "startup must not create a terminal");
         Ok(())
     })?;
-    let mut workbench_client = WorkbenchClient::start(native_client(&server)?, geometry()?)?;
+    let mut workbench_client = super::start(native_client(&server)?, geometry()?)?;
     spin(&mut workbench_client, |workbench_client| {
         workbench_client.status() == TerminalStatus::Unavailable
     });
@@ -985,7 +987,7 @@ fn workspace_snapshot_failures_are_unavailable_without_an_attachment_fallback() 
             );
             Ok(())
         })?;
-        let mut workbench_client = WorkbenchClient::start(native_client(&server)?, geometry()?)?;
+        let mut workbench_client = super::start(native_client(&server)?, geometry()?)?;
         spin(&mut workbench_client, |workbench_client| {
             workbench_client.status() == TerminalStatus::Unavailable
         });
@@ -1139,8 +1141,7 @@ fn workspace_geometry_changes_require_a_separate_controller_grant() -> TestResul
                 }
             }
         })?;
-        let mut workbench_client =
-            WorkbenchClient::start(native_client(&server)?, initial_geometry)?;
+        let mut workbench_client = super::start(native_client(&server)?, initial_geometry)?;
         let settled =
             workspace_startup::workspace_geometry_changes_require_a_separate_controller_grant(
                 &mut workbench_client,
@@ -1210,7 +1211,7 @@ fn workspace_snapshot_does_not_complete_or_reset_the_startup_deadline() -> TestR
         client_expired,
     )?;
     client.set_submission_deadline(Some(Instant::now() + Duration::from_secs(10)));
-    let mut workbench_client = WorkbenchClient::start(client, geometry()?)?;
+    let mut workbench_client = super::start(client, geometry()?)?;
     workspace_startup::workspace_snapshot_does_not_complete_or_reset_the_startup_deadline(
         &mut workbench_client,
         &received,

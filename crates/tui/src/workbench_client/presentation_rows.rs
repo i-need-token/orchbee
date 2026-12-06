@@ -4,17 +4,14 @@
 //! keeps what it last read, and it opens again after a delay.
 use crate::time::Clock;
 use crate::workbench_port::{RecordStream, StreamEvent, WorkbenchPort};
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     MAXIMUM_AGENT_CONFIRMATION_ROWS, MAXIMUM_PRESENTATION_TITLE_ROWS, PanelAgentAction,
     PanelAgentOutcome, PanelAgentRequest, PresentationConfirmationRow, PresentationTitleRow,
     ProtocolVersion, SessionId, StreamMode, TerminalPresentationId, WorkbenchRequest,
     WorkbenchResponse, read_workbench_response,
 };
-use std::{
-    io::Cursor,
-    rc::Rc,
-    time::{Duration, Instant},
-};
+use std::{io::Cursor, rc::Rc, time::Duration};
 
 /// An ended stream opens again after this long, so a Server that refused it for capacity or
 /// restarted publishes again without waiting for its Presentations to change.

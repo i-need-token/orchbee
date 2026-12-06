@@ -1,13 +1,14 @@
 # Orchbee TUI
 
-`orchbee-tui` is the Client's terminal interface apart from its host: the Workbench Client's UI and
-the features it composes, the Workbench state it projects, the connection worker and command
-mailbox behind it, decoded host input and its dispatch, the shell step that each host's loop turns,
-terminal projection, copy mode and the line editor, layout, the frame hit map and rendering,
-localized copy and themes, the host's clocks as the interface reads them, and the cell frames that
-a browser host draws. The
+`orchbee-tui` is the Client's terminal interface apart from its host: the Workbench Client's
+composition that a host completes, its UI and the features it composes, the Workbench state it
+projects, the connection worker and command mailbox behind it, decoded host input and its dispatch,
+the shell step that each host's loop turns, terminal projection, copy mode and the line editor,
+layout, the frame hit map and rendering, localized copy and themes, the host's clocks as the
+interface reads them, and the cell frames that a browser host draws. The
 [Workbench Client](../../apps/orchbee/crates/workbench-client/README.md) is its native host: it
-supplies the terminal, transport, lanes, and machine layer behind the interface's
+completes the composition and supplies the terminal, transport, lanes, and machine layer behind the
+interface's
 [host ports](../../apps/orchbee/crates/workbench-client/docs/module-layers.md#host-ports).
 
 It is admitted as one deliberately independent contract: this code builds for the browser target

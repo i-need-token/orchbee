@@ -16,7 +16,7 @@ use crate::{
     terminal_lifecycle::{InheritedTerminalModes, TerminalModeGuard},
     termination_signal::TerminationSignal,
     tui_layout, tui_shell,
-    workbench_client::{TerminalStatus, WorkbenchClient},
+    workbench_client::TerminalStatus,
 };
 use std::{
     io::{self, Write},
@@ -108,7 +108,7 @@ fn run_tui(locale: Locale, mouse: bool) -> crate::relaunch::TuiOutcome {
     });
     let mut client = started.client;
     client.set_submission_deadline(Some(deadline));
-    let mut workbench_client = WorkbenchClient::start_local(
+    let mut workbench_client = crate::workbench_client::start_local(
         client,
         geometry,
         &started.runtime_directory,
@@ -141,12 +141,12 @@ fn run_tui(locale: Locale, mouse: bool) -> crate::relaunch::TuiOutcome {
             .map_err(|_| StartupFailure::Interface)?;
     }
     ready?;
-    workbench_client.finish_local_startup();
+    workbench_client.finish_startup();
     let updater = crate::release_update::Updater::start(Box::new(
         crate::cli::update::active_client_generations,
     ));
     let departure = updater.departure();
-    workbench_client.offer_updates(updater);
+    workbench_client.host_mut().offer_updates(updater);
     drop(progress);
     tui_shell::run_prepared(
         locale,

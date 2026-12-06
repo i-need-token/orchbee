@@ -365,7 +365,7 @@ impl Sessions {
             },
             Stage::Opening(mut opened) => {
                 if opened.client.startup_draw_ready() {
-                    opened.client.finish_local_startup();
+                    opened.client.finish_startup();
                     view.sessions.answer(&switch.request, Answer::Done);
                     let opening = match switch.request {
                         Request::Open(opening) => Some(opening),
@@ -409,7 +409,7 @@ impl Sessions {
         let focus = surface.active().suspend_machine();
         client.resume_machine(focus);
         if let Some(updater) = surface.active().take_updater() {
-            client.offer_updates(updater);
+            client.host_mut().offer_updates(updater);
         }
         crate::local_activation::reselect_session(name.clone());
         let mut next = view.for_switched_session(&self.template, name.as_str().to_owned());
@@ -563,7 +563,7 @@ fn open(
         .ok_or_else(|| io::Error::other("viewport too small to present a terminal panel"))?;
     let mut client = started.client;
     client.set_submission_deadline(Some(deadline));
-    let client = WorkbenchClient::start_local(
+    let client = crate::workbench_client::start_local(
         client,
         geometry,
         &started.runtime_directory,

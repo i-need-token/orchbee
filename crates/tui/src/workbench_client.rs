@@ -1,7 +1,7 @@
-//! The platform-neutral part of the interactive Workbench Client: UI state and draw settlement,
-//! input delivery, the command mailbox, the connection worker, and the ports through which its
-//! lanes run. The Workbench Client's `workbench_client` composes it with the native connection
-//! host and the native lanes.
+//! The interactive Workbench Client apart from its host: the composition that holds it together,
+//! UI state and draw settlement, input delivery, the command mailbox, the connection worker, the
+//! Client's own streams, and the ports through which its lanes run. The Workbench Client crate's
+//! `workbench_client` completes the composition with the native host, connection and lanes.
 
 // module-layer: composition
 
@@ -12,6 +12,7 @@ pub mod client_control;
 pub mod clipboard_port;
 pub mod command_notice;
 pub mod completion_reminders;
+pub mod composition;
 pub mod configuration;
 pub mod connection;
 pub mod copy_episode;
@@ -24,6 +25,7 @@ pub mod normal_exit_hold;
 pub mod pane_graphics;
 pub mod panel_reports;
 pub mod plugin_overlay_port;
+pub mod presentation_rows;
 pub mod settings_lane;
 pub mod settings_notice;
 pub mod shell_surface;
@@ -32,6 +34,7 @@ pub mod terminal_runtime;
 pub mod terminal_selection;
 pub mod terminal_tail;
 pub mod ui;
+pub mod window_title;
 pub mod worktree_port;
 
 #[cfg(test)]

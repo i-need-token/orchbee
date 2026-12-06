@@ -1,4 +1,5 @@
 use super::*;
+use crate::workbench_client::ui::test_support::ComposedClient;
 
 #[test]
 fn wrong_id_transport_loss_and_other_answers_cannot_open_peer_recovery() -> TestResult {
@@ -42,11 +43,11 @@ fn wrong_id_transport_loss_and_other_answers_cannot_open_peer_recovery() -> Test
         let (mut workbench_client, _) =
             workbench_client_with_identity(native_client(&server)?, geometry)?;
         assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-            workbench_client.connection.is_none()
+            !workbench_client.connected()
         }));
         workbench_client.apply_client_action((ClientAction::OpenWorkbenchNavigator).into());
         assert!(
-            workbench_client.connection.is_none(),
+            !workbench_client.connected(),
             "failure kind {kind} does not establish an origin"
         );
         drop(workbench_client);

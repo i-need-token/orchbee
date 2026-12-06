@@ -1,4 +1,6 @@
-use super::*;
+//! The window-title stream's scenarios over this origin, with a fake Server playing the Server's
+//! half.
+
 use crate::local_client::{
     LocalClient,
     test_support::{
@@ -7,8 +9,14 @@ use crate::local_client::{
     },
 };
 use crate::workbench_client::native_lane_origin::NativeLaneOrigin;
-use orchbee_workbench_protocol::{WindowTitleResult, WorkbenchRevision, read_workbench_request};
+use orchbee_tui::workbench_client::window_title::test_support;
+use orchbee_workbench_protocol::{
+    ProtocolVersion, WindowTitleOutcome, WindowTitleResult, WindowTitleSnapshot, WorkbenchRequest,
+    WorkbenchRequestId, WorkbenchResponse, WorkbenchRevision, read_workbench_request,
+};
 use std::{
+    io::Cursor,
+    rc::Rc,
     sync::mpsc,
     time::{Duration, Instant},
 };
@@ -23,7 +31,7 @@ fn title_uses_one_admission_and_cancellation_preserves_the_carrier() {
             read_workbench_request(&mut Cursor::new(&open.request)).unwrap(),
             WorkbenchRequest::WindowTitle(_)
         ));
-        opened.send(open.id).unwrap();
+        opened.send(()).unwrap();
         loop {
             if let orchbee_workbench_protocol::MultiplexMessage::StreamClose { stream_id, .. } =
                 orchbee_workbench_protocol::read_multiplex_message(&mut peer)?
@@ -54,16 +62,13 @@ fn title_uses_one_admission_and_cancellation_preserves_the_carrier() {
         .unwrap()
         .into_multiplexed()
         .unwrap();
-    let mut listener = Subscription::spawn(
+    test_support::title_listener_opens_one_stream_and_closes_it(
         Rc::new(NativeLaneOrigin::new(
             client.origin(),
             client.operation_clock(),
         )),
-        SessionId::parse(&format!("{:032x}", 2)).unwrap(),
-    )
-    .unwrap();
-    ready.recv_timeout(Duration::from_secs(2)).unwrap();
-    listener.close();
+        &ready,
+    );
     let reply = client
         .submit_workbench_snapshot_read_before_cancellable(
             orchbee_workbench_protocol::SnapshotReadIntent {
@@ -132,62 +137,13 @@ fn title_latest_value_is_consumed_once_without_a_lane_thread() {
         .unwrap()
         .into_multiplexed()
         .unwrap();
-    let mut listener = Subscription::spawn(
+    test_support::title_listener_yields_the_latest_title_once(
         Rc::new(NativeLaneOrigin::new(
             client.origin(),
             client.operation_clock(),
         )),
-        SessionId::parse(&format!("{:032x}", 2)).unwrap(),
-    )
-    .unwrap();
-    ready.recv_timeout(Duration::from_secs(2)).unwrap();
-    let deadline = Instant::now() + Duration::from_secs(2);
-    loop {
-        if listener
-            .poll(false, Default::default())
-            .is_some_and(|snapshot| snapshot.revision.value() == 3)
-        {
-            break;
-        }
-        assert!(Instant::now() < deadline);
-        std::thread::yield_now();
-    }
-    assert_eq!(listener.poll(false, Default::default()), None);
-    listener.close();
+        &ready,
+    );
     drop(client);
     server.finish().unwrap();
-}
-
-#[test]
-fn title_handoff_republishes_on_promotion_and_suppresses_unchanged_values() {
-    let listener = Subscription {
-        source: None,
-        state: Mutex::default(),
-    };
-    let snapshot = WindowTitleSnapshot {
-        revision: WorkbenchRevision::new(1),
-        title: None,
-    };
-    listener
-        .state
-        .lock()
-        .unwrap()
-        .receive(Some(snapshot.clone()));
-    assert_eq!(
-        listener.poll(false, Default::default()),
-        Some(snapshot.clone())
-    );
-    listener
-        .state
-        .lock()
-        .unwrap()
-        .receive(Some(snapshot.clone()));
-    assert_eq!(listener.poll(false, Default::default()), None);
-    assert_eq!(listener.poll(true, Default::default()), None);
-    listener
-        .state
-        .lock()
-        .unwrap()
-        .receive(Some(snapshot.clone()));
-    assert_eq!(listener.poll(true, Default::default()), Some(snapshot));
 }

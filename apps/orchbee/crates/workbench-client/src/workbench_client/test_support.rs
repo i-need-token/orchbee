@@ -18,7 +18,9 @@ pub use close::interactive_close_server;
 pub use rename::RenameServer;
 
 use super::ui::test_support::SETTLE_BOUND;
-use super::{ClientBackend, Geometry, LocalClient, WorkbenchClient, connection, io, mailbox, ui};
+use super::{
+    Geometry, LocalClient, NativeClientHost, WorkbenchClient, connection, io, mailbox, ui,
+};
 use crate::local_client::test_support::multiplex_peer::Peer as UnixStream;
 use crate::local_client::test_support::server::FakeServer;
 use orchbee_client_server_protocol::{
@@ -464,62 +466,23 @@ pub(super) fn workbench_client_with_identity(
         geometry,
     ));
     let connection = connection::native::Run::spawn(client, geometry, Arc::clone(&mailbox), None)?;
+    let tui_clock = crate::local_client::tui_clock(&clock);
     Ok((
-        WorkbenchClient {
-            position_writer: None,
-            position_startup: None,
-            configuration: None,
-            notifications: None,
-            window_title: None,
-            terminal_titles: None,
-            agent_confirmations: None,
-            agent_confirmations_check: None,
-            client_control: None,
-            backend: ClientBackend::Native(Box::new(ui::WorkbenchClientUi::new(
-                Arc::clone(&mailbox),
-                crate::local_client::tui_clock(&clock),
-            ))),
-            connection: Some(Box::new(connection)),
-            retirement_redraw_pending: false,
-            operation_clock: clock.clone(),
-            lanes: Some(std::rc::Rc::new(
+        WorkbenchClient::new(
+            ui::WorkbenchClientUi::new(Arc::clone(&mailbox), tui_clock.clone()),
+            tui_clock,
+            Some(Box::new(connection)),
+            Some(std::rc::Rc::new(
                 crate::workbench_client::native_lane_origin::NativeLaneOrigin::new(
                     origin.clone(),
-                    clock,
+                    clock.clone(),
                 ),
             )),
-            origin: Some(origin),
-            updater: None,
-            local_runtime: None,
-        },
+            None,
+            NativeClientHost::new(Some(origin), clock),
+        ),
         mailbox,
     ))
-}
-
-#[cfg(test)]
-impl ui::test_support::ComposedClient for WorkbenchClient {
-    fn ui(&self) -> &ui::WorkbenchClientUi {
-        match &self.backend {
-            ClientBackend::Native(native) => native,
-        }
-    }
-    fn ui_mut(&mut self) -> &mut ui::WorkbenchClientUi {
-        match &mut self.backend {
-            ClientBackend::Native(native) => native,
-        }
-    }
-    fn connected(&self) -> bool {
-        self.connection.is_some()
-    }
-    fn observe_geometry(&mut self, geometry: Geometry) {
-        WorkbenchClient::observe_geometry(self, geometry);
-    }
-    fn startup_draw_ready(&mut self) -> bool {
-        WorkbenchClient::startup_draw_ready(self)
-    }
-    fn client_control(&self) -> Option<&ui::control_steps::ClientControl> {
-        self.client_control.as_ref()
-    }
 }
 
 /// The native Client composed over `ui`, and over `client_control` when given, without a
@@ -529,27 +492,16 @@ pub(super) fn composed(
     ui: ui::WorkbenchClientUi,
     client_control: Option<ui::control_steps::ClientControl>,
 ) -> WorkbenchClient {
-    WorkbenchClient {
-        position_writer: None,
-        position_startup: None,
-        configuration: None,
-        notifications: None,
-        window_title: None,
-        terminal_titles: None,
-        agent_confirmations: None,
-        agent_confirmations_check: None,
+    let operation_clock =
+        crate::local_client::test_support::server::adjustable_operation_clock(Arc::default());
+    WorkbenchClient::new(
+        ui,
+        crate::local_client::tui_clock(&operation_clock),
+        None,
+        None,
         client_control,
-        backend: ClientBackend::Native(Box::new(ui)),
-        connection: None,
-        retirement_redraw_pending: false,
-        origin: None,
-        operation_clock: crate::local_client::test_support::server::adjustable_operation_clock(
-            Arc::default(),
-        ),
-        lanes: None,
-        updater: None,
-        local_runtime: None,
-    }
+        NativeClientHost::new(None, operation_clock),
+    )
 }
 
 pub(crate) fn native_identity(value: u128) -> String {

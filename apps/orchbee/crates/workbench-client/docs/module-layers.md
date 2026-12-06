@@ -147,6 +147,10 @@ The UI reaches the Session's Server and the host's clipboard, diagnostic log, gr
 installed shells, System shell, and machine layer only through ports that `composition` supplies,
 so another host can supply its own or none:
 
+- `workbench_client::composition::ClientHost` is what a host adds to the Workbench Client it
+  completes: its own work in each tick, the notices of its own start, the position a draw settles,
+  the claim on an automatic notification, the release update, and the stop of its own background
+  work. A host without them keeps the defaults.
 - `workbench_client::connection::ClientConnection` is the command mailbox's worker side. The
   composition starts it beside the UI, which reaches it only through the mailbox, and joins it for
   its retained evidence when the Client retires.

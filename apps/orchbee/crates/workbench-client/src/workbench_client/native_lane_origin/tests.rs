@@ -1,6 +1,6 @@
 use super::*;
 use crate::local_client::{LocalClient, test_support::server::FakeServer};
-use crate::workbench_client::configuration;
+use orchbee_tui::workbench_client::configuration;
 use std::{rc::Rc, sync::mpsc};
 
 #[test]
@@ -39,3 +39,5 @@ fn closing_watcher_cancels_only_its_pending_stream() {
     server.finish().unwrap();
     drop(client);
 }
+
+mod window_title;

@@ -1,7 +1,7 @@
 use super::*;
 use crate::client_view::TerminalQueryColors;
 use crate::terminal_input::TerminalInputPort;
-use crate::workbench_client::ui::test_support::unknown_outcomes;
+use crate::workbench_client::ui::test_support::{ComposedClient, unknown_outcomes};
 use orchbee_workbench_protocol::{
     Snapshot, TerminalContext, WorkbenchTerminalContextId, WorkbenchWorkspaceId, Workspace,
 };
@@ -407,7 +407,7 @@ fn init_control_unknown_degrades_to_readonly_over_multiplex_without_retiring() -
                     }
                 }
             }
-            let ClientBackend::Native(native) = &mut workbench_client.backend;
+            let native = workbench_client.ui_mut();
             native.observe_host_colors(Some(TerminalQueryColors::fixture(0xcccccc, 0x101010)));
             proceed_tx
                 .send(())
@@ -416,7 +416,7 @@ fn init_control_unknown_degrades_to_readonly_over_multiplex_without_retiring() -
         assert!(spin_with_draw(&mut workbench_client, |client| {
             client.status() == TerminalStatus::ReadOnly
         }));
-        assert!(workbench_client.connection.is_some());
+        assert!(workbench_client.connected());
         assert!(workbench_client.forward(b"read-only").is_err());
         drop(workbench_client);
         server

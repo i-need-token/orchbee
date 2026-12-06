@@ -753,7 +753,7 @@ fn machine_local_workspace_selection_retains_the_reused_carrier_after_install() 
     .map_err(io::Error::other)?;
     // Start the source exactly as the TUI does: bounded startup, then a drawable source.
     client.set_submission_deadline(Some(deadline));
-    let mut source = WorkbenchClient::start(client, geometry)?;
+    let mut source = crate::workbench_client::start(client, geometry)?;
     while !source.startup_draw_ready() {
         assert!(
             Instant::now() < deadline,

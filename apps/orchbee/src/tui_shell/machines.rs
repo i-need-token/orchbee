@@ -536,13 +536,13 @@ impl Manager {
                                 .ok_or_else(|| io::Error::other("viewport too small"))?;
                             client.set_submission_deadline(Some(startup_deadline));
                             match (rejoin, attempt.context.clone()) {
-                                (Some(runtime), context) => WorkbenchClient::rejoin_local(
+                                (Some(runtime), context) => crate::workbench_client::rejoin_local(
                                     client, geometry, runtime, context,
                                 ),
                                 (None, Some(context)) => {
-                                    WorkbenchClient::start_target(client, context, geometry)
+                                    crate::workbench_client::start_target(client, context, geometry)
                                 }
-                                (None, None) => WorkbenchClient::start(client, geometry),
+                                (None, None) => crate::workbench_client::start(client, geometry),
                             }
                         })();
                         match candidate {
@@ -714,7 +714,7 @@ impl Manager {
                 if self.reattach
                     && let Some(updater) = surface.active().take_updater()
                 {
-                    candidate.session.offer_updates(updater);
+                    candidate.session.host_mut().offer_updates(updater);
                 }
                 self.install(candidate.session, surface, view, dimensions, before_switch);
                 change.switched = true;

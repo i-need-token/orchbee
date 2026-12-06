@@ -360,10 +360,7 @@ fn run_with_client(
                     })
                 })
                 .map_err(TuiFailure::Runtime)?;
-            Box::new(
-                crate::workbench_client::WorkbenchClient::start(client, geometry)
-                    .map_err(TuiFailure::Runtime)?,
-            )
+            Box::new(crate::workbench_client::start(client, geometry).map_err(TuiFailure::Runtime)?)
         }
         None => Box::new(UnavailableTerminalInputPort),
     };
@@ -1066,25 +1063,25 @@ trait TerminalSurface: crate::workbench_client::ShellSurface {
 impl TerminalSurface for UnavailableTerminalInputPort {}
 impl TerminalSurface for crate::workbench_client::WorkbenchClient {
     fn leaves_for_update(&self) -> bool {
-        crate::workbench_client::WorkbenchClient::leaves_for_update(self)
+        self.host().leaves_for_update()
     }
     fn take_update_progress(&mut self) -> Option<crate::release_update::UpdateSwitch> {
-        crate::workbench_client::WorkbenchClient::take_update_progress(self)
+        self.host_mut().take_update_progress()
     }
     fn replace_host_for_update(&mut self, confirmed: bool) -> crate::release_update::UpdateSwitch {
-        crate::workbench_client::WorkbenchClient::replace_host_for_update(self, confirmed)
+        self.host_mut().replace_host_for_update(confirmed)
     }
     fn local_runtime(&self) -> Option<std::path::PathBuf> {
-        crate::workbench_client::WorkbenchClient::local_runtime(self).map(std::path::Path::to_owned)
+        self.host().local_runtime().map(std::path::Path::to_owned)
     }
     fn set_rejoining(&mut self, rejoining: bool) -> bool {
         crate::workbench_client::WorkbenchClient::set_rejoining(self, rejoining)
     }
     fn leave_for_moved_session(&mut self) -> bool {
-        crate::workbench_client::WorkbenchClient::leave_for_moved_session(self)
+        self.host_mut().leave_for_moved_session()
     }
     fn take_updater(&mut self) -> Option<crate::release_update::Updater> {
-        crate::workbench_client::WorkbenchClient::take_updater(self)
+        self.host_mut().take_updater()
     }
     fn navigate_agent(
         &mut self,
@@ -1131,7 +1128,7 @@ impl TerminalSurface for crate::workbench_client::WorkbenchClient {
         crate::local_client::LocalClientOrigin,
         crate::local_client::LocalOperationClock,
     )> {
-        self.machine_source()
+        self.host().machine_source()
     }
     fn suspend_machine(&mut self) -> Option<bool> {
         self.suspend_machine()

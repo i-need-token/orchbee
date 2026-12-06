@@ -22,10 +22,11 @@ the application does not name keep crate or narrower visibility.
 The terminal interface itself lives in [`orchbee-tui`](../../../../crates/tui/README.md); this crate
 is its native host:
 
-- Workbench Client composition: the native `WorkbenchClient` over the interface's UI, verified
-  local-Session activation, the connection's thread and transport, and the lanes, runs, and writers
-  behind the interface's ports, such as Worktree, Agent reads, client control, copy queries, links,
-  popups, Agent start, the clipboard, and the diagnostic log.
+- Workbench Client host: the native host that completes the interface's Workbench Client
+  composition and the starts that build it, verified local-Session activation, the connection's
+  thread and transport, and the lanes, runs, and writers behind the interface's ports, such as
+  Worktree, Agent reads, client control, copy queries, links, popups, Agent start, the clipboard,
+  and the diagnostic log.
 - Terminal host: inherited terminal admission and mode lifecycle, the terminal device, Windows
   console input and graphics, termination signals, and the system appearance.
 - Agent workflows: provider integration inspection and effects, runtime observation, and Agent
@@ -99,8 +100,9 @@ explicit name, what the application's tests use beyond the production facade. It
 carry the same gate. When a test needs a crate-internal member of a production type, the member
 stays `pub(crate)` and a gated `<Type>TestAccess` trait beside the type delegates to it; tests
 import the trait from the facade. Tests build values whose fields stay crate-internal from gated
-`<Type>Fixture` structs through `From`. A test whose assertions read `orchbee-tui`'s private state runs a scenario body from that crate's
-`test-support` modules over this crate's composition, which implements the body's driver.
+`<Type>Fixture` structs through `From`. A test whose assertions read `orchbee-tui`'s private state
+passes the Client or lane origin that this crate builds to a scenario body from that crate's
+`test-support` modules as the body's driver.
 
 Only the application's development dependency enables the feature, together with
 `orchbee-local-client/test-support` and `orchbee-tui/test-support`. Release builds and the production boundary never include it,

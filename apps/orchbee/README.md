@@ -444,7 +444,7 @@ and every possibly acquired terminal mode retains one bounded restoration owner.
 
 ## Shared TUI connection
 
-`WorkbenchClient::start` promotes the bootstrap OBLC admission into one shared OBWP v1 carrier.
+Each Workbench Client start promotes the bootstrap OBLC admission into one shared OBWP v1 carrier.
 All feature origins refer to its connection actor. Creating a logical lane allocates a resource
 scope and cancellation handle, never another Server socket or OBLC identity. The actor owns
 reconnect and restores subscriptions; one-shot mutations are never replayed after possible write.
