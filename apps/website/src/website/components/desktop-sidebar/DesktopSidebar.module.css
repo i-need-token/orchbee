@@ -16,11 +16,10 @@
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-sm);
 }
-/* The sidebar button, then the Session switcher 8 px after it, 44 px in as the product places it. */
+/* The sidebar button and the Session switcher, at the row's middle and 8 px in, as the product
+   places them. */
 .top {
-	display: flex;
 	flex: none;
-	gap: var(--ob-ref-space-2);
 	height: var(--ob-comp-workbench-horizontal-chrome-height);
 	padding: calc(
 			(var(--ob-comp-workbench-horizontal-chrome-height) - var(--ob-ref-size-control-sm)) / 2
@@ -35,23 +34,6 @@
 	height: var(--ob-ref-size-control-sm);
 	border-radius: var(--ob-ref-radius-ui-md);
 	color: var(--ob-sys-color-icon-secondary);
-}
-/* The switcher at rest, a ghost button with its transparent edge: the Session's label at the label
-   role, ahead of a muted ⌄. */
-.sessionSwitcher {
-	display: flex;
-	flex: none;
-	align-items: center;
-	gap: var(--ob-ref-space-1-5);
-	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-1-5);
-	border: var(--ob-ref-border-width-default) solid transparent;
-	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-label-md);
-	white-space: nowrap;
-}
-.sessionDisclosure {
-	display: flex;
-	color: var(--ob-sys-color-icon-muted);
 }
 .newWorkspace {
 	display: flex;

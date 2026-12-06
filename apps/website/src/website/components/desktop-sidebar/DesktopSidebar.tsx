@@ -1,8 +1,9 @@
-import { sessionSwitcherMessages, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
 import { joinClassNames } from '../../joinClassNames';
 import { Codicon } from '../codicon/Codicon';
+import { DesktopSidebarControls } from '../desktop-sidebar-controls/DesktopSidebarControls';
 import { StateGlyph } from '../state-glyph/StateGlyph';
 import type { TuiSidebarWorkspace } from '../tui-sidebar/TuiSidebar';
 import { AgentMark } from './components/agent-mark/AgentMark';
@@ -21,8 +22,8 @@ type DesktopSidebarAgent = TuiSidebarWorkspace['agents'][number];
  * second line gives the Agent's state glyph, title and product name. It opens once a second Agent
  * shows. An Agent row ends with its product's mark, or names the product where it has none; while
  * its title only names its product, it names the product once. Every state glyph takes the
- * product's 12 px. The switcher names the default Session; it and the New workspace label are
- * product chrome and follow the page language. It is a DesktopWindow's `sidebar`.
+ * product's 12 px. The New workspace label is product chrome and follows the page language. It is
+ * a DesktopWindow's `sidebar`.
  */
 export function DesktopSidebar({
 	project,
@@ -35,15 +36,7 @@ export function DesktopSidebar({
 	return (
 		<div className={styles['sidebar']}>
 			<div className={styles['top']}>
-				<span className={styles['iconButton']}>
-					<Codicon name='layout-sidebar-left' />
-				</span>
-				<span className={styles['sessionSwitcher']}>
-					{t(sessionSwitcherMessages.defaultLabel)}
-					<span className={styles['sessionDisclosure']}>
-						<Codicon name='chevron-down' size='disclosure' />
-					</span>
-				</span>
+				<DesktopSidebarControls />
 			</div>
 			<div className={styles['newWorkspace']}>
 				<span className={styles['itemIcon']}>

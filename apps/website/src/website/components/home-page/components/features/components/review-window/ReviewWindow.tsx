@@ -54,18 +54,18 @@ const CHANGES: readonly DesktopChange[] = [
 const SIGNS = { added: '+', removed: '-' } as const;
 
 /**
- * The right end of the desktop application in its light look, where a change is reviewed: under
- * the Tab strip, the diff of one file the port changed, and beside it the File Bar, whose Source
- * Control lists every changed file and whose top row ends with the window's caption glyphs, as
- * Windows draws them over the page's top end. It starts where the Sidebar would end, so its left
- * side has no corners: whatever holds it cuts the window there. The diff gives way to the File Bar
- * where little room is left. It is a picture labelled by `label`.
+ * The desktop application in its light look with its Sidebar hidden, where a change is reviewed:
+ * under the Tab strip, which starts with the sidebar button and the Session switcher, the diff of
+ * one file the port changed, and beside it the File Bar, whose Source Control lists every changed
+ * file and whose top row ends with the window's caption glyphs, as Windows draws them over the
+ * page's top end. It lays out at the size of whatever holds it, and the diff gives way to the File
+ * Bar where little room is left. It is a picture labelled by `label`.
  */
 export function ReviewWindow({ label }: { label: string }): ReactElement {
 	return (
 		<div className={styles['window']} data-theme='light' role='img' aria-label={label}>
 			<div className={styles['main']}>
-				<DesktopTabStrip title='Port' state='done' caption={false} />
+				<DesktopTabStrip title='Port' state='done' caption={false} sidebarHidden />
 				<div className={styles['diff']}>
 					<div className={styles['file']}>
 						<Codicon name='file' />

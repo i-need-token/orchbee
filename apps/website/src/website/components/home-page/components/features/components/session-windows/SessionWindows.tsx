@@ -64,11 +64,12 @@ const SHELL_ROWS = [
 ];
 
 /**
- * One Session in its three clients, side by side as the demo stands its windows: the desktop
- * application with its Sidebar and Codex's Panel, the terminal interface with the same sidebar and
- * Panel, and a terminal where `orchbee agent list` lists the same Agents. Each window lays out at
- * its own size and shows its left side; whatever holds the picture cuts off its right and bottom.
- * The drawn terminals take the terminal theme `theme` carries. It is a picture labelled by `label`.
+ * One Session in its three clients, side by side as the demo stands its windows, each on a sand
+ * panel of its own: the desktop application with its Sidebar and Codex's Panel, the terminal
+ * interface with the same sidebar and Panel, and a terminal where `orchbee agent list` lists the
+ * same Agents. Each window lays out at its own size, shows its frame from its top left corner, and
+ * runs on past its panel's right and bottom edges. The drawn terminals take the terminal theme
+ * `theme` carries. It is a picture labelled by `label`, as tall as whatever holds it.
  */
 export function SessionWindows({
 	label,

@@ -1,6 +1,7 @@
-/* The three windows stand side by side in two columns, as the demo stands its two windows: the
-   desktop application down the left, the terminal interface over the shell on the right, each in a
-   part of its own, edged and rounded as a window, that cuts it off. The right column is a little
+/* The three windows stand on panels of their own, side by side in two columns as the demo stands
+   its two windows: the desktop application down the left, the terminal interface over the shell on
+   the right. Each window stands clear of its panel's top and left edges, so its frame shows, and
+   runs on past the panel's right and bottom edges, which cut it off. The right column is a little
    wider, so the shell shows the list's states. */
 .windows {
 	display: grid;
@@ -15,28 +16,25 @@
 .shell {
 	position: relative;
 	overflow: hidden;
-	border-radius: var(--ob-ref-length-website-10);
-	box-shadow: var(--ob-sys-shadow-website-window);
+	border-radius: var(--ob-ref-radius-2xl);
+	background: var(--ob-sys-color-website-field-sand);
 }
 
 .desk {
 	grid-row: 1 / -1;
 }
 
-/* Each window at its own size: its holder is as wide as the window, which keeps it at scale 1, and
-   shows its left side. The terminal interface starts under its host's title bar, which runs past
-   the top of its part. */
+/* Each window at its own size: its holder is as wide as the window, which keeps it at scale 1. */
 .fullSize,
 .playSize {
 	position: absolute;
-	top: 0;
-	left: 0;
+	top: var(--ob-ref-length-website-28);
+	left: var(--ob-ref-length-website-28);
 	width: var(--ob-ref-length-website-1180);
 	container-type: inline-size;
 }
 
 .playSize {
-	top: calc(-1 * var(--ob-ref-length-website-32));
 	width: var(--ob-ref-length-website-820);
 }
 
@@ -45,7 +43,7 @@
 @media (max-width: 48rem) {
 	.windows {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-		grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1.6fr) minmax(0, 1fr);
 	}
 
 	.desk {
@@ -54,5 +52,11 @@
 
 	.shell {
 		grid-column: 1 / -1;
+	}
+
+	.fullSize,
+	.playSize {
+		top: var(--ob-ref-length-website-16);
+		left: var(--ob-ref-length-website-16);
 	}
 }

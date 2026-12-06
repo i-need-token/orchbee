@@ -28,12 +28,13 @@ const CELLS = [
 ] as const satisfies readonly { icon: CodiconName; words: MessageDescriptor }[];
 
 // Under the story, what Orchbee does, the most important first. Three wide rows, each a bold
-// sentence and a short line beside a soft field of color, its words on alternate sides: Agents
+// sentence and a short line beside flat fields of color, its words on alternate sides: Agents
 // orchestrating each other, on the story's own cobalt; one Session in the desktop app, the terminal
-// interface and the command line, on sand; and reviewing changes in the desktop app, on grey-green.
-// Each field holds windows drawn at their real size and cuts them off. Then four small cells, each
-// one icon and one sentence. The drawn terminals carry the light terminal theme, which the page's
-// script applies.
+// interface and the command line, each window on a sand panel of its own; and reviewing changes in
+// the desktop app, on grey-green. Each window is drawn at its real size and stands clear of its
+// field's top and left edges, so its frame shows; the field cuts it off on the right or at the
+// bottom. Then four small cells, each one icon and one sentence. The drawn terminals carry the light
+// terminal theme, which the page's script applies.
 export function Features(): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();
 	return (
@@ -48,10 +49,8 @@ export function Features(): ReactElement {
 			</article>
 			<article className={styles['row']} data-feature=''>
 				<p className={styles['words']}>{t(messages.featuresSession, { b: bold })}</p>
-				<div className={styles['field']} data-field='sand'>
-					<div className={styles['session']}>
-						<SessionWindows label={t(messages.featuresSessionWindow)} theme={LIGHT} />
-					</div>
+				<div className={styles['panels']}>
+					<SessionWindows label={t(messages.featuresSessionWindow)} theme={LIGHT} />
 				</div>
 			</article>
 			<article className={styles['row']} data-feature=''>

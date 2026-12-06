@@ -1,12 +1,11 @@
-/* The window's right end, cut where the Sidebar would end: the Tab strip and the diff under it,
-   then the File Bar its full height. Sizes and colors are the product's tokens, so the drawing
-   follows the product. */
+/* The window with its Sidebar hidden: the Tab strip and the diff under it, then the File Bar its
+   full height. Sizes and colors are the product's tokens, so the drawing follows the product. */
 .window {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) var(--ob-ref-length-website-300);
 	height: 100%;
 	overflow: hidden;
-	border-radius: 0 var(--ob-ref-length-website-10) var(--ob-ref-length-website-10) 0;
+	border-radius: var(--ob-ref-length-website-10);
 	background: var(--ob-sys-color-surface-raised);
 	box-shadow: var(--ob-sys-shadow-website-window);
 	color: var(--ob-sys-color-text-secondary);

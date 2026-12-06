@@ -1,0 +1,35 @@
+/* The sidebar button, then the Session switcher 8 px after it, both a small control's height. */
+.controls {
+	display: flex;
+	flex: none;
+	gap: var(--ob-ref-space-2);
+	height: var(--ob-ref-size-control-sm);
+}
+
+.button {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--ob-ref-size-control-sm);
+	border-radius: var(--ob-ref-radius-ui-md);
+	color: var(--ob-sys-color-icon-secondary);
+}
+
+/* The switcher at rest, a ghost button with its transparent edge: the Session's label at the label
+   role, ahead of a muted ⌄. */
+.switcher {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-1-5);
+	border: var(--ob-ref-border-width-default) solid transparent;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+	white-space: nowrap;
+}
+
+.disclosure {
+	display: flex;
+	color: var(--ob-sys-color-icon-muted);
+}

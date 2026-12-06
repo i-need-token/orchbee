@@ -5,8 +5,9 @@
 	gap: var(--ob-ref-length-website-16);
 }
 
-/* A wide row on a neutral card: its words beside a soft field of color, which holds windows at
-   their real size and cuts them off. Every other row has its words on the right. */
+/* A wide row on a neutral card: its words beside a flat field of color, which holds windows at
+   their real size, each clear of the field's top and left edges so its frame shows, and cuts them
+   off on the right or at the bottom. Every other row has its words on the right. */
 .row {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
@@ -38,56 +39,26 @@
 	color: var(--ob-sys-color-website-fg);
 }
 
-/* The field is lighter toward its top, as the story's stage is: the story's own cobalt, or one of
-   its equally pale neighbors. */
+/* The field: the story's own cobalt, or one of its equally pale neighbors. */
 .field {
 	position: relative;
 	height: var(--ob-ref-length-website-500);
 	overflow: hidden;
 	border-radius: var(--ob-ref-radius-2xl);
-	background:
-		radial-gradient(
-			ellipse 75% 95% at 22% 0%,
-			var(--ob-sys-color-website-field-light),
-			transparent 72%
-		),
-		linear-gradient(
-			172deg,
-			var(--ob-sys-color-website-field-top),
-			var(--ob-sys-color-website-field-bottom)
-		);
-}
-
-.field[data-field='sand'] {
-	background:
-		radial-gradient(
-			ellipse 75% 95% at 22% 0%,
-			var(--ob-sys-color-website-field-sand-light),
-			transparent 72%
-		),
-		linear-gradient(
-			172deg,
-			var(--ob-sys-color-website-field-sand-top),
-			var(--ob-sys-color-website-field-sand-bottom)
-		);
+	background: var(--ob-sys-color-website-field-cobalt);
 }
 
 .field[data-field='sage'] {
-	background:
-		radial-gradient(
-			ellipse 75% 95% at 22% 0%,
-			var(--ob-sys-color-website-field-sage-light),
-			transparent 72%
-		),
-		linear-gradient(
-			172deg,
-			var(--ob-sys-color-website-field-sage-top),
-			var(--ob-sys-color-website-field-sage-bottom)
-		);
+	background: var(--ob-sys-color-website-field-sage);
 }
 
-/* The desktop app at its real size from the field's top and left: its holder is as wide as the
-   window, which keeps it at scale 1, and the field cuts off its right and bottom. */
+/* Where each window stands on a panel of its own, the panels take the field's place. */
+.panels {
+	height: var(--ob-ref-length-website-500);
+}
+
+/* The desktop app at its real size: its holder is as wide as the window, which keeps it at scale
+   1, and the field cuts off its right and bottom. */
 .orchestration {
 	position: absolute;
 	top: var(--ob-ref-length-website-56);
@@ -96,24 +67,14 @@
 	container-type: inline-size;
 }
 
-/* The Session's windows from the field's top and left, running past its right and bottom. */
-.session {
-	position: absolute;
-	top: var(--ob-ref-length-website-56);
-	right: calc(-1 * var(--ob-ref-length-website-56));
-	bottom: calc(-1 * var(--ob-ref-length-website-56));
-	left: var(--ob-ref-length-website-56);
-}
-
-/* The review from the field's top and past its bottom, and from its left edge, which cuts the window
-   where its Sidebar would end: the window's right end, whose diff takes what room the File Bar
-   leaves, which the holder measures. */
+/* The review across the field, as wide as the field leaves it, and past the field's bottom: the
+   window's diff takes what room the File Bar leaves, which the holder measures. */
 .review {
 	position: absolute;
 	top: var(--ob-ref-length-website-56);
 	right: var(--ob-ref-length-website-56);
-	left: 0;
-	height: var(--ob-ref-length-website-560);
+	bottom: calc(-1 * var(--ob-ref-length-website-56));
+	left: var(--ob-ref-length-website-56);
 	container-type: inline-size;
 }
 
@@ -158,7 +119,7 @@
 	}
 }
 
-/* On a phone the fields come in from tighter edges, and the cells make a list. */
+/* On a phone the windows stand closer to their fields' edges, and the cells make a list. */
 @media (max-width: 48rem) {
 	.row {
 		gap: var(--ob-ref-length-website-20);
@@ -170,23 +131,14 @@
 	}
 
 	.orchestration,
-	.session,
 	.review {
 		top: var(--ob-ref-length-website-24);
-	}
-
-	.orchestration,
-	.session {
 		left: var(--ob-ref-length-website-24);
-	}
-
-	.session {
-		right: calc(-1 * var(--ob-ref-length-website-24));
-		bottom: calc(-1 * var(--ob-ref-length-website-24));
 	}
 
 	.review {
 		right: var(--ob-ref-length-website-24);
+		bottom: calc(-1 * var(--ob-ref-length-website-24));
 	}
 
 	.cells {

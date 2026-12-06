@@ -1596,19 +1596,11 @@
 	--ob-ref-color-website-tray-taskbar-glyph: #cfcfcf;
 	--ob-ref-color-website-tray-taskbar-text: #e4e4e4;
 	--ob-ref-color-website-white: #ffffff;
-	/* The fields of color the home page's story and features stand on, all as pale as one another:
-	   the demo's flat panels, and the features' soft fields, each lighter toward its top. */
+	/* The flat fields of color the home page's demo and features stand on, all as pale as one
+	   another. */
 	--ob-ref-color-website-field-cobalt: #dee6fb;
-	--ob-ref-color-website-field-cobalt-bottom: #b9c8f1;
-	--ob-ref-color-website-field-cobalt-light: #f5f7ff;
-	--ob-ref-color-website-field-cobalt-top: #dee6fb;
-	--ob-ref-color-website-field-sage-bottom: #b5d1be;
-	--ob-ref-color-website-field-sage-light: #f2faf4;
-	--ob-ref-color-website-field-sage-top: #dbebe0;
+	--ob-ref-color-website-field-sage: #dbebe0;
 	--ob-ref-color-website-field-sand: #f3e4cf;
-	--ob-ref-color-website-field-sand-bottom: #ddc5a4;
-	--ob-ref-color-website-field-sand-light: #fcf6ef;
-	--ob-ref-color-website-field-sand-top: #f3e4cf;
 	--ob-sys-color-website-bg: var(--ob-ref-color-website-bg);
 	--ob-sys-color-website-button-hover: var(--ob-ref-color-website-white);
 	--ob-sys-color-website-console-background: var(--ob-ref-color-website-console-background);
@@ -2091,16 +2083,10 @@
 	--ob-sys-color-website-stage: var(--ob-ref-color-website-bright-stage);
 	--ob-sys-color-website-stage-edge: var(--ob-ref-color-website-bright-stage-edge);
 	--ob-sys-color-website-surface: var(--ob-ref-color-website-bright-surface);
-	--ob-sys-color-website-field-bottom: var(--ob-ref-color-website-field-cobalt-bottom);
-	--ob-sys-color-website-field-light: var(--ob-ref-color-website-field-cobalt-light);
-	--ob-sys-color-website-field-top: var(--ob-ref-color-website-field-cobalt-top);
-	/* The story's field's neighbors, which the home page's other features stand on. */
-	--ob-sys-color-website-field-sage-bottom: var(--ob-ref-color-website-field-sage-bottom);
-	--ob-sys-color-website-field-sage-light: var(--ob-ref-color-website-field-sage-light);
-	--ob-sys-color-website-field-sage-top: var(--ob-ref-color-website-field-sage-top);
-	--ob-sys-color-website-field-sand-bottom: var(--ob-ref-color-website-field-sand-bottom);
-	--ob-sys-color-website-field-sand-light: var(--ob-ref-color-website-field-sand-light);
-	--ob-sys-color-website-field-sand-top: var(--ob-ref-color-website-field-sand-top);
+	/* The flat fields the home page's features stand on, the demo's own among them. */
+	--ob-sys-color-website-field-cobalt: var(--ob-ref-color-website-field-cobalt);
+	--ob-sys-color-website-field-sage: var(--ob-ref-color-website-field-sage);
+	--ob-sys-color-website-field-sand: var(--ob-ref-color-website-field-sand);
 	--ob-sys-shadow-website-logo-ring: none;
 	--ob-sys-shadow-website-window:
 		0 0 0 1px rgba(10, 10, 11, 0.08), 0 24px 60px -14px rgba(10, 10, 11, 0.28),

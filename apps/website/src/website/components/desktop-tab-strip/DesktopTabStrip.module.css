@@ -12,6 +12,14 @@
 	color: var(--ob-sys-color-text-secondary);
 	white-space: nowrap;
 }
+/* The sidebar button and the Session switcher at the strip's middle, its first Tab 8 px after
+   them. */
+.sidebarControls {
+	display: flex;
+	flex: none;
+	align-items: center;
+	margin-right: var(--ob-ref-space-2);
+}
 .tab {
 	display: flex;
 	flex: none;
