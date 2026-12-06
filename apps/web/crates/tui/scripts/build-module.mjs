@@ -1,8 +1,9 @@
 // Builds the browser module of the Orchbee TUI and holds it to its download budget. Cargo's `wasm`
 // profile compiles `web-tui` for `wasm32-unknown-unknown`; wasm-bindgen, which must be the version
 // `Cargo.lock` resolves for the crate and which `mise.toml` pins, writes the module and its
-// JavaScript and TypeScript bindings to `web-tui` in Cargo's target directory. The build fails when
-// the module, compressed as a page downloads it, exceeds the budget.
+// JavaScript and TypeScript bindings to `web-tui` in Cargo's target directory, without the name
+// section that only a debugger reads. The build fails when the module, compressed as a page
+// downloads it, exceeds the budget.
 //
 //   node apps/web/crates/tui/scripts/build-module.mjs
 import { execFileSync } from 'node:child_process';
@@ -10,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { brotliCompressSync, constants } from 'node:zlib';
 
-const budgetBytes = 1024 * 1024;
+const budgetBytes = 2 * 1024 * 1024;
 const crateDirectory = path.resolve(import.meta.dirname, '..');
 const target = 'wasm32-unknown-unknown';
 
@@ -47,6 +48,7 @@ execFileSync(
 	[
 		'--target',
 		'web',
+		'--remove-name-section',
 		'--out-dir',
 		output,
 		path.join(metadata.target_directory, target, 'wasm', 'web_tui.wasm'),

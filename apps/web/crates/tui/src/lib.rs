@@ -1,110 +1,136 @@
-//! The browser module of the Orchbee TUI, which the web application loads: the terminal interface
-//! a page sizes and the frames it draws, in the codes of the terminal frame protocol. The module
-//! runs only in a JavaScript host, so other targets build an empty library.
+//! The browser module of the Orchbee TUI, which the web application loads: the whole terminal
+//! interface over a page that hosts it and plays its Session's Server. The page answers the
+//! Session's requests and streams and serves its terminals through the interfaces that `TuiPage`
+//! declares; it turns the interface on its own clock, types into it with the terminal protocol's
+//! input requests, and draws the frames it returns, in the codes of the terminal frame protocol.
+//! The module runs only in a JavaScript host, so other targets build an empty library.
 
 #![cfg(all(target_family = "wasm", target_os = "unknown"))]
 
-use orchbee_tui::frame::{self, CellFrame};
-use ratatui::{buffer::Buffer, layout::Rect};
-use wasm_bindgen::prelude::wasm_bindgen;
+mod clock;
+mod frame;
+mod options;
+mod page;
+mod turn;
 
-/// The terminal interface a page drives. Its frames are blank until the Workbench Client's
-/// composition draws into them.
+pub use frame::TuiFrame;
+pub use options::TuiOptions;
+pub use page::{TuiPage, TuiStreamMode};
+pub use turn::{
+    TuiEffect, TuiEffectKind, TuiEnded, TuiInteraction, TuiMouseFormat, TuiMouseTracking,
+    TuiRefusal, TuiSound, TuiTurn,
+};
+
+use clock::PageClock;
+use options::Start;
+use orchbee_machine_protocol::wipe;
+use orchbee_terminal_protocol::{MessageRole, decode_input_message};
+use orchbee_tui::browser_host;
+use page::{Faults, ScriptPage};
+use std::rc::Rc;
+use wasm_bindgen::{JsError, JsValue, prelude::wasm_bindgen};
+
+/// The terminal interface over a page. Each turn dispatches the input that arrived since the turn
+/// before, settles the Session's answers and the interface's timers, and draws when anything
+/// changed.
 #[wasm_bindgen]
 pub struct Tui {
-    buffer: Buffer,
-    /// Whether the page holds the current frame.
-    drawn: bool,
+    tui: browser_host::Tui,
+    clock: Rc<PageClock>,
+    faults: Rc<Faults>,
 }
 
 #[wasm_bindgen]
 impl Tui {
+    /// Starts the interface over `page` in the window that `options` sizes. It draws from its
+    /// first turn.
+    ///
+    /// Throws when an option is malformed or the window is too small to show a terminal.
     #[wasm_bindgen(constructor)]
-    pub fn new(columns: u16, rows: u16) -> Self {
-        Self {
-            buffer: Buffer::empty(Rect::new(0, 0, columns, rows)),
-            drawn: false,
+    pub fn new(page: TuiPage, options: &TuiOptions) -> Result<Self, JsError> {
+        let Start {
+            dimensions,
+            options,
+            clock,
+        } = options::read(options)?;
+        let faults = Rc::new(Faults::default());
+        let page = Rc::new(ScriptPage::new(page, Rc::clone(&faults)));
+        let tui = browser_host::Tui::new(page, dimensions, options)
+            .map_err(|error| JsError::new(&error.to_string()))?;
+        Ok(Self { tui, clock, faults })
+    }
+
+    /// Takes one input request of the terminal protocol, which the next turn dispatches: `kind` is
+    /// its message kind, `payload` the bytes that `encodeInputRequest` wrote for it, and `now` the
+    /// page's clock. Returns why the interface did not take it, or `undefined` when it did.
+    ///
+    /// Throws when `payload` is no input request of `kind`, or `now` is malformed.
+    pub fn command(
+        &mut self,
+        kind: f64,
+        mut payload: Vec<u8>,
+        now: f64,
+    ) -> Result<Option<TuiRefusal>, JsError> {
+        let report = options::whole(kind, "kind").and_then(|kind| {
+            decode_input_message(kind, MessageRole::Request, &payload)
+                .map_err(|error| JsError::new(&error.to_string()))
+        });
+        // The payload may hold a login answer, so no copy stays behind.
+        wipe(&mut payload);
+        let report = report?;
+        self.clock.advance(now)?;
+        Ok(self.tui.command(&report).err().map(TuiRefusal::from))
+    }
+
+    /// The page's window is now `columns` by `rows` cells and `pixelWidth` by `pixelHeight` pixels;
+    /// the next turn follows it.
+    ///
+    /// Throws when a size is not a whole number from 0 to 65535.
+    pub fn resize(
+        &mut self,
+        columns: f64,
+        rows: f64,
+        #[wasm_bindgen(js_name = pixelWidth)] pixel_width: f64,
+        #[wasm_bindgen(js_name = pixelHeight)] pixel_height: f64,
+    ) -> Result<(), JsError> {
+        self.tui
+            .resize(options::window(columns, rows, pixel_width, pixel_height)?);
+        Ok(())
+    }
+
+    /// Turns the interface once at `now`, the page's clock.
+    ///
+    /// Throws when `now` is malformed and, once the turn has finished, the first error that a
+    /// page method threw during it; `frame` then reads the screen as the turn left it.
+    pub fn turn(&mut self, now: f64) -> Result<TuiTurn, JsValue> {
+        self.clock.advance(now)?;
+        let turn = self.tui.turn();
+        match self.faults.take() {
+            Some(fault) => Err(fault),
+            None => Ok(TuiTurn(turn)),
         }
     }
 
-    /// Takes the page's grid size; the next frame has that size.
-    pub fn resize(&mut self, columns: u16, rows: u16) {
-        self.buffer.resize(Rect::new(0, 0, columns, rows));
-        self.drawn = false;
+    /// The cells on the page's screen, with the cursor while it shows.
+    pub fn frame(&self) -> TuiFrame {
+        TuiFrame(self.tui.frame())
     }
 
-    /// The frame for the page to draw, or `undefined` while the page holds the current one.
-    pub fn draw(&mut self) -> Option<TuiFrame> {
-        if self.drawn {
-            return None;
-        }
-        self.drawn = true;
-        Some(TuiFrame(frame::cells(&self.buffer, None)))
-    }
-}
-
-/// One frame, row-major.
-#[wasm_bindgen]
-pub struct TuiFrame(CellFrame);
-
-#[wasm_bindgen]
-impl TuiFrame {
+    /// What the interface asks of the page's terminal now.
     #[wasm_bindgen(getter)]
-    pub fn columns(&self) -> u16 {
-        self.0.columns
+    pub fn interaction(&self) -> TuiInteraction {
+        TuiInteraction(self.tui.interaction())
     }
 
+    /// The window title the interface asks for; `undefined` leaves the page's own.
     #[wasm_bindgen(getter)]
-    pub fn rows(&self) -> u16 {
-        self.0.rows
+    pub fn title(&self) -> Option<String> {
+        self.tui.title().map(str::to_owned)
     }
 
-    /// Each cell's grapheme; a wide grapheme's spacer tail holds an empty string.
-    #[wasm_bindgen(getter)]
-    pub fn graphemes(&self) -> Vec<String> {
-        self.0.graphemes.clone()
-    }
-
-    /// Each cell's width code: narrow 0, wide 1, spacer tail 2.
-    #[wasm_bindgen(getter)]
-    pub fn widths(&self) -> Vec<u8> {
-        self.0.widths.clone()
-    }
-
-    /// Each cell's index into the styles.
-    #[wasm_bindgen(getter, js_name = styleIndices)]
-    pub fn style_indices(&self) -> Vec<u16> {
-        self.0.style_indices.clone()
-    }
-
-    /// Five numbers per style, the default style first: the foreground, background, and underline
-    /// color codes, the style flags, and the underline kind.
-    #[wasm_bindgen(getter)]
-    pub fn styles(&self) -> Vec<u32> {
-        self.0
-            .styles
-            .iter()
-            .flat_map(|style| {
-                [
-                    style.foreground,
-                    style.background,
-                    style.underline_color,
-                    u32::from(style.flags),
-                    u32::from(style.underline),
-                ]
-            })
-            .collect()
-    }
-
-    /// The cursor's column, or `undefined` when the frame shows no cursor.
-    #[wasm_bindgen(getter, js_name = cursorColumn)]
-    pub fn cursor_column(&self) -> Option<u16> {
-        self.0.cursor.map(|cursor| cursor.x)
-    }
-
-    /// The cursor's row, or `undefined` when the frame shows no cursor.
-    #[wasm_bindgen(getter, js_name = cursorRow)]
-    pub fn cursor_row(&self) -> Option<u16> {
-        self.0.cursor.map(|cursor| cursor.y)
+    /// The effects due since the last call, in the order the interface asked for them.
+    #[wasm_bindgen(js_name = takeEffects)]
+    pub fn take_effects(&mut self) -> Vec<TuiEffect> {
+        self.tui.take_effects().into_iter().map(TuiEffect).collect()
     }
 }

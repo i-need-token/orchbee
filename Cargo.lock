@@ -2970,8 +2970,12 @@ dependencies = [
 name = "web-tui"
 version = "0.1.0"
 dependencies = [
+ "orchbee-client-server-protocol",
+ "orchbee-connection-handshake",
+ "orchbee-machine-protocol",
+ "orchbee-terminal-protocol",
  "orchbee-tui",
- "ratatui",
+ "orchbee-workbench-protocol",
  "wasm-bindgen",
 ]
 

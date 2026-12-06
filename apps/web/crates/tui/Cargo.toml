@@ -10,8 +10,17 @@ crate-type = ["cdylib"]
 
 # The module runs in a JavaScript host; every other target builds an empty library.
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+# The cell size of a page's terminal, which its viewer's resize carries.
+orchbee-client-server-protocol = { path = "../../../../crates/client-server-protocol" }
+# The capability names that a page's Session serves.
+orchbee-connection-handshake = { path = "../../../../crates/connection-handshake" }
+# Wipes a page's input request once it is decoded.
+orchbee-machine-protocol = { path = "../../../../crates/machine-protocol" }
+# The input requests a page types with, and the modes its terminal reports in.
+orchbee-terminal-protocol = { path = "../../../../crates/terminal-protocol" }
 orchbee-tui = { path = "../../../../crates/tui" }
-ratatui.workspace = true
+# The modes of the Workbench streams a page serves, and the notifications it shows.
+orchbee-workbench-protocol = { path = "../../../../crates/workbench-protocol" }
 # Strings, typed arrays, and classes across the JavaScript boundary; the `std` feature is its
 # default behavior, which this std crate keeps.
 wasm-bindgen = { version = "0.2.127", default-features = false, features = ["std"] }
