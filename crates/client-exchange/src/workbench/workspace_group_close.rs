@@ -1,10 +1,10 @@
 //! One correlated group Close exchange. Only caller-driven reads follow an accepted operation.
+use crate::time::Instant;
 use crate::{Exchange, ExchangeAttempt, Exchanges};
 use orchbee_workbench_protocol::{
     WorkbenchRequest, WorkbenchResponse, WorkbenchWorkspaceGroupCloseRequest,
     WorkbenchWorkspaceGroupCloseResult, read_workbench_response, write_workbench_request,
 };
-use std::time::Instant;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GroupCloseExchangeError {
     /// False proves no transport handoff; true means the request may have been accepted.

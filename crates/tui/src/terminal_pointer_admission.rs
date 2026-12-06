@@ -6,7 +6,8 @@
 
 // module-layer: workflow
 
-use std::time::{Duration, Instant};
+use orchbee_client_exchange::time::Instant;
+use std::time::Duration;
 
 pub use crate::terminal_events::ModeReportState;
 pub use crate::terminal_events::pointer::HostReply;

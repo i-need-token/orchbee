@@ -9,8 +9,9 @@ use super::{
 use crate::workbench_client::mailbox::{DesiredInstall, MutationResult, UiWaitKey};
 use crate::workbench_state::retired_membership::{RetiredMembershipOrigin, UnavailablePoll};
 use crate::workbench_state::{CarrierFailure, MembershipInstallDecision};
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::WorkbenchSnapshotOutcome;
-use std::{sync::Arc, time::Instant};
+use std::sync::Arc;
 
 pub(super) struct RetiredMembershipAttempt {
     origin: RetiredMembershipOrigin,

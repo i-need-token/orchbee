@@ -1,11 +1,12 @@
 //! UI-owned remote navigation. The lane transports observations; only this owner advances UI steps.
 use super::WorkbenchClientUi;
 use crate::time::Clock;
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     ClientLayoutAdjustment, ClientViewCompletion, ClientViewCompletionOutcome, ClientViewControl,
     ClientViewControlReason as Reason, ClientViewIntent, ClientViewObservation, ClientViewSequence,
 };
-use std::{rc::Rc, time::Instant};
+use std::rc::Rc;
 
 mod adjustment;
 mod local_resize;
@@ -676,7 +677,10 @@ impl ClientControl {
         }
     }
     /// Process exit: observes the control lane against the shared deadline.
-    pub fn stop_before(&mut self, deadline: std::time::Instant) -> std::io::Result<()> {
+    pub fn stop_before(
+        &mut self,
+        deadline: orchbee_client_exchange::time::Instant,
+    ) -> std::io::Result<()> {
         self.request_stop();
         self.lane
             .as_mut()

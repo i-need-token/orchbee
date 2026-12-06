@@ -6,6 +6,7 @@ use super::{
 };
 use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
 use crate::workbench_projection::{ClientContext, ClientContextLocation};
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::exchange::WorkbenchWorkspaceCloseAccepted;
 use orchbee_workbench_protocol::{
     ProtocolVersion, SessionId, Snapshot, WorkbenchAction, WorkbenchCommand, WorkbenchProjectId,
@@ -14,7 +15,7 @@ use orchbee_workbench_protocol::{
     WorkbenchWorkspaceGroupCloseRequest, WorkbenchWorkspaceGroupCloseResult, WorkbenchWorkspaceId,
     WorkspaceGroupCloseAction, WorkspaceGroupCloseOutcome, WorkspaceGroupCloseStatus,
 };
-use std::time::{Duration, Instant};
+use std::time::Duration;
 mod sidebar;
 pub(crate) use sidebar::{SidebarDeleteReview, WorkspaceDeleteRequest};
 

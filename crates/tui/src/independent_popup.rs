@@ -10,6 +10,7 @@ use crate::{
     },
     terminal_projection::TerminalProjection,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_client_server_protocol::{ControlInput, Geometry, PasteContent};
 use orchbee_terminal_protocol::MouseTracking;
 use orchbee_workbench_protocol::{
@@ -25,7 +26,6 @@ use std::{
         atomic::{AtomicBool, Ordering},
         mpsc::{self, Receiver, SyncSender},
     },
-    time::Instant,
 };
 
 #[derive(Clone)]

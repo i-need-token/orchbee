@@ -10,7 +10,7 @@ use crate::machine_add::{Adding, Proposal, Stage};
 use crate::machine_picker::Picker;
 use crate::machine_port::{MachineLayer, MachineStore};
 use crate::machines::{Catalog, Draft, Edit};
-use std::time::Instant;
+use orchbee_client_exchange::time::Instant;
 
 /// What one exchange changed.
 #[derive(Debug, Default)]

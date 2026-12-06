@@ -19,6 +19,9 @@ exchanges' receipts and failures. A typed exchange bounds its caller's deadline 
 timeout and the connection's ceiling, never replays a request whose outcome is unknown, and retires
 the connection after one unless the Server closed only that request.
 
+The `time` module holds the instant that the browser members measure deadlines in: std's own on
+native targets, and on the browser target one that the host places on its own clock.
+
 The `test-support` feature exposes the exchanges that only the local client's transport fixtures
 send, the no-deadline entry points those fixtures drive, and a deadline constructor for transport
 tests. Only development dependencies enable it, so release builds never include it.

@@ -348,7 +348,7 @@ impl<S> Sidebar<S> {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(super) struct Motion {
     frame: usize,
-    advanced: Option<std::time::Instant>,
+    advanced: Option<orchbee_client_exchange::time::Instant>,
 }
 
 /// Interval between Working glyph frames.
@@ -360,7 +360,7 @@ impl Picker {
     }
 
     /// Advance only while an observed Agent needs status animation.
-    pub fn advance_working_motion(&mut self, now: std::time::Instant) -> bool {
+    pub fn advance_working_motion(&mut self, now: orchbee_client_exchange::time::Instant) -> bool {
         let working = self.agent_observations.iter().any(|(_, observation)| {
             matches!(observation, crate::machine_agents::checkpoint::Observation::Ready(checkpoint)
             if checkpoint.rows.iter().any(|row| {

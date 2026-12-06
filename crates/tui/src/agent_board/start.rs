@@ -8,7 +8,7 @@
 //! because its Panel stopped being an idle prompt asks the composition to start the same provider
 //! in a new Tab instead.
 
-use std::time::Instant;
+use orchbee_client_exchange::time::Instant;
 
 use orchbee_agent_observation_protocol::AgentProviderId;
 use orchbee_workbench_protocol::{WorkbenchAgentCatalog, WorkbenchPanelId};

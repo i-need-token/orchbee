@@ -15,17 +15,14 @@ use crate::{
     workbench_port::{PendingReply, WorkbenchPort},
     workbench_state::{ClientPhaseKind, WorkbenchClientState},
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     ProtocolVersion, TerminalPresentationId, WorkbenchAction, WorkbenchCommand,
     WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason, WorkbenchPanelId, WorkbenchRequest,
     WorkbenchRequestId, WorkbenchResponse, WorkbenchRestoreDirectory, WorkbenchTabId,
     WorkbenchTerminalContextId, WorkbenchTerminalOutcome,
 };
-use std::{
-    collections::HashSet,
-    rc::Rc,
-    time::{Duration, Instant},
-};
+use std::{collections::HashSet, rc::Rc, time::Duration};
 
 /// How long one restore waits for its reply; the launch itself runs inside it.
 const REPLY: Duration = Duration::from_secs(30);

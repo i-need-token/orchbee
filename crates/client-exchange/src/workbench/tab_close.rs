@@ -3,6 +3,7 @@
 //! acceptance or failure. It does not remove UI membership, decide physical disposal, or
 //! automatically resume an unknown close.
 
+use crate::time::Instant;
 use crate::{Exchange, ExchangeAttempt, Exchanges};
 use orchbee_workbench_protocol::{
     SessionId, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
@@ -11,7 +12,7 @@ use orchbee_workbench_protocol::{
     WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWireError, read_workbench_response,
     write_workbench_request,
 };
-use std::{fmt, io, time::Instant};
+use std::{fmt, io};
 
 mod read;
 mod resume;

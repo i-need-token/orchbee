@@ -9,12 +9,12 @@ use crate::workbench_state::workspace_close::{
     WorkspaceCloseEvidence, WorkspaceCloseObservation, WorkspaceCloseOperation,
     WorkspaceCloseResult, WorkspaceCloseSettlementRead, retains_close_result,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_client_exchange::workbench::{
     WorkbenchWorkspaceClosePrecommit, WorkbenchWorkspaceCloseRequest,
     WorkbenchWorkspaceCloseSubmission,
 };
 use orchbee_workbench_protocol::{WorkbenchSnapshotOutcome, WorkspaceGroupCloseOutcome};
-use std::time::Instant;
 
 impl<C: SessionCarrier> ClientExecutor<C> {
     pub(super) async fn run_workspace_close(

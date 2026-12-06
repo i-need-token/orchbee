@@ -1,11 +1,11 @@
 //! One correlated graphics exchange; submitted uncertainty closes the connection and is never replayed.
 use super::metadata_exchange::{MetadataExchangeError, MetadataExchangeReason};
+use crate::time::Instant;
 use crate::{Exchange, Exchanges};
 use orchbee_workbench_protocol::{
     PaneGraphicsRequest, PaneGraphicsResult, WorkbenchRequest, WorkbenchResponse,
     read_workbench_response, write_workbench_request,
 };
-use std::time::Instant;
 impl<X: Exchange> Exchanges<X> {
     pub fn pane_graphics(
         &mut self,

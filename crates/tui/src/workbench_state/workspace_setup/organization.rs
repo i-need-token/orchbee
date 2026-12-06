@@ -3,8 +3,8 @@ use super::super::{PaneKey, PaneRef};
 use super::{
     ClientContextTabs, SetupOperation, WorkbenchAction, WorkbenchClientState, WorkbenchSetupCommit,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{Project, WorkbenchWorkspaceId, Workspace};
-use std::time::Instant;
 
 #[cfg(test)]
 mod tests;

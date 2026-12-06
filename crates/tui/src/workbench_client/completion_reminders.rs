@@ -2,12 +2,10 @@
 
 // module-layer: state
 
+use orchbee_client_exchange::time::Instant;
 use orchbee_terminal_protocol::TerminalCommandCompletion;
 use orchbee_workbench_protocol::{CompletionReminderMode, UserSettingsValues};
-use std::{
-    collections::BTreeMap,
-    time::{Duration, Instant},
-};
+use std::{collections::BTreeMap, time::Duration};
 
 #[derive(Default)]
 struct Cursor {

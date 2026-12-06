@@ -15,9 +15,9 @@ use orchbee_agent_observation_protocol::{
     AgentAttachmentGeneration, AgentHostEpoch, AgentHostTerminalId, AgentLaunchBinding,
     AgentPresentationId,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_user_settings::notification_policy::{NotificationDelivery, NotificationSettings};
 use orchbee_workbench_protocol::{Notification, NotificationSound};
-use std::time::Instant;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(super) struct Notifications {

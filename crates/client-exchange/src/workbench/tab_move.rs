@@ -2,7 +2,8 @@
 //! outcome, and committed revision. It does not reorder local membership or silently retarget
 //! an uncertain operation.
 
-use std::{fmt, io, time::Instant};
+use crate::time::Instant;
+use std::{fmt, io};
 
 use orchbee_workbench_protocol::{
     WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason,

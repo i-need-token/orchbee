@@ -8,6 +8,7 @@ use super::{AttachmentKey, CarrierFailure, ClientContextTabs};
 use crate::workbench_projection::renamed::{
     RenamedTabExpectation, ValidatedRenamedProjection, validate_renamed_panel, validate_renamed_tab,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::exchange::{
     WorkbenchLabelRenamePrecommit, WorkbenchLabelRenameRequest,
 };
@@ -15,7 +16,6 @@ use orchbee_workbench_protocol::{
     ProtocolVersion, WorkbenchAction, WorkbenchCommand, WorkbenchRequestId, WorkbenchRevision,
     WorkbenchSnapshotOutcome,
 };
-use std::time::Instant;
 
 impl super::WorkbenchClientState {
     #[cfg(any(test, feature = "test-support"))]

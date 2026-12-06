@@ -2,7 +2,8 @@
 //! closing frame even after timeout or rejection. It returns admitted text or discard progress
 //! without editing a draft or releasing a partial paste tail.
 
-use std::time::{Duration, Instant};
+use orchbee_client_exchange::time::Instant;
+use std::time::Duration;
 
 use super::{ModalCapacity, utf8::Scalar};
 use crate::terminal_input::utf8::Continuation;

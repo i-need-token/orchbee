@@ -13,10 +13,11 @@ use crate::workbench_state::worktree_launch::{Launcher, Origin, Plan, Preparatio
 pub(crate) use crate::workbench_state::worktree_launch::{
     WorktreeEdit, WorktreeMode, WorktreeNotice, WorktreeStage, WorktreeToken, WorktreeView,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::WorkbenchRequestId;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 mod entry;
 use entry::Entry;

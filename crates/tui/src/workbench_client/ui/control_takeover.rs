@@ -26,7 +26,7 @@ pub(super) struct FocusControl {
 
 struct FocusInput {
     pane: crate::workbench_state::PaneRef,
-    deadline: std::time::Instant,
+    deadline: orchbee_client_exchange::time::Instant,
     bytes: Vec<u8>,
 }
 

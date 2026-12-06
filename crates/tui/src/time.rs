@@ -1,9 +1,11 @@
 //! The host's clocks, as the interface reads them. A host passes its clocks in, so the interface
-//! never reads a clock of its own.
+//! never reads a clock of its own; its instants are the exchanges' shared instant, which a browser
+//! host places on its own clock.
 
 // module-layer: workflow
 
-use std::{rc::Rc, time::Instant};
+pub use orchbee_client_exchange::time::Instant;
+use std::rc::Rc;
 
 /// The host's monotonic clock, for deadlines and elapsed time, and its wall clock, for the times
 /// that the Server's facts carry. Every clone reads the same clocks.

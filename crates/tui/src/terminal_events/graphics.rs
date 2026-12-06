@@ -1,5 +1,6 @@
 //! Pure bounded graphics reply parsing; host probes, measurements and effects retain their owners.
-use std::time::{Duration, Instant};
+use orchbee_client_exchange::time::Instant;
+use std::time::Duration;
 
 const REPLY_BOUND: usize = 256;
 

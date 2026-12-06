@@ -30,6 +30,7 @@ use crate::workbench_state::{
     ReadyDecision, ReconcileStep, ReconcileTarget, RefreshDecision, SetupEventDisposition,
 };
 use orchbee_client_exchange::terminal::SubmissionError;
+use orchbee_client_exchange::time::Instant;
 use orchbee_client_exchange::workbench::{
     PublicationReadError, PublicationReadFailure, SnapshotReadError, SnapshotReadFailure,
     WorkbenchTabCreateNotSubmitted, WorkbenchTabCreateRequest, WorkbenchTabCreateSubmission,
@@ -48,13 +49,7 @@ use orchbee_workbench_protocol::{
     WorkbenchDirectoryPath, WorkbenchPublicationOutcome, WorkbenchSnapshotOutcome,
     apply_workbench_publication,
 };
-use std::{
-    collections::VecDeque,
-    io,
-    num::NonZeroU64,
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::{collections::VecDeque, io, num::NonZeroU64, sync::Arc, time::Duration};
 
 mod close_reconciliation;
 mod control_takeover;

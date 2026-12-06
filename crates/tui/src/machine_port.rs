@@ -12,8 +12,8 @@ use crate::machine_login::{Act, Offered, Presented, Token};
 use crate::machine_status::{Explanation, Here};
 use crate::machines::{Catalog, Edit, Error, ProfileId};
 use crate::remembered_answers::{Forgotten, Remembering};
+use orchbee_client_exchange::time::Instant;
 use orchbee_machine_protocol::Id;
-use std::time::Instant;
 
 /// Discovery and the host facts that the picker's exchanges ask for, once per shell tick.
 pub trait MachineLayer {

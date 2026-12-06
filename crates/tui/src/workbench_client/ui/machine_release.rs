@@ -10,6 +10,7 @@ use crate::{
     time::Clock,
     workbench_port::{PendingReply, WorkbenchPort},
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_connection_handshake::MACHINE_RELEASE;
 use orchbee_workbench_protocol::{
     MachineReleaseOutcome, ProtocolVersion, Snapshot, TerminalRuntimeMachine, TerminalRuntimeStop,
@@ -17,7 +18,7 @@ use orchbee_workbench_protocol::{
     WorkbenchResponse,
 };
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The Server spends up to fifteen seconds ending the terminals; the rest admits and carries.
 const REPLY: Duration = Duration::from_secs(25);

@@ -2,7 +2,8 @@
 //! before returning typed settlement. It does not rewrite Client topology or redirect a
 //! response to a replacement Panel.
 
-use std::{fmt, io, time::Instant};
+use crate::time::Instant;
+use std::{fmt, io};
 
 use orchbee_workbench_protocol::{
     WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason,

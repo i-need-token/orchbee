@@ -8,7 +8,7 @@
 
 use crate::localization::{NoticeContext, WorkbenchClientNotice};
 use crate::workbench_state::PaneRef;
-use std::time::Instant;
+use orchbee_client_exchange::time::Instant;
 
 #[derive(Default)]
 pub(super) struct CommandNotice {

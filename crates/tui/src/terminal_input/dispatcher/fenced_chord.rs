@@ -8,7 +8,7 @@
 //! the binding owner; a capturing owner consumes them with the rest of the tail. A key decision
 //! consumes its tail whole, chords included, as type-ahead of the keyboard that made it.
 
-use std::time::Instant;
+use orchbee_client_exchange::time::Instant;
 
 use super::{
     ClientView, DecodedItem, DecodedKind, DispatchOutcome, InputDispatcher, KeyKind, ModeRequest,

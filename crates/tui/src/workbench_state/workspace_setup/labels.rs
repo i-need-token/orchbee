@@ -4,8 +4,8 @@ use super::{
     ClientContextLocation, ClientContextTabs, LocationLabelStatus, LocationLabelTarget,
     SetupOperation, SetupStatus, WorkbenchAction, WorkbenchSetupCommit,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{Project, WorkbenchProjectId, WorkbenchWorkspaceId};
-use std::time::Instant;
 
 /// The exact owner a rename addresses.
 #[derive(Clone, Debug, Eq, PartialEq)]

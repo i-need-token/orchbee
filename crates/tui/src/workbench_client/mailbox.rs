@@ -17,6 +17,7 @@ use crate::{
     terminal_projection::TerminalProjection,
     terminal_viewport::{ViewportReadRejection, ViewportStep},
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_client_server_protocol::{
     ControlInput, Geometry, MAXIMUM_CONTROL_INPUT_BYTES, RequestId, TerminalViewerAction,
 };
@@ -28,7 +29,7 @@ use std::{
     collections::VecDeque,
     panic::Location,
     sync::{Mutex, MutexGuard, TryLockError},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 #[cfg(any(test, feature = "test-support"))]

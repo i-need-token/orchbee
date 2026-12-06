@@ -2,7 +2,8 @@
 //! release-tail suppression across input packets. It emits edit or decision events without
 //! mutating a feature draft or forwarding captured bytes to a terminal.
 
-use std::time::{Duration, Instant};
+use orchbee_client_exchange::time::Instant;
+use std::time::Duration;
 
 mod paste;
 mod utf8;

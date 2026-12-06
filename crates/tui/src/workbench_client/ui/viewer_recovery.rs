@@ -17,9 +17,10 @@ use super::{
     ActionBuildError, AdmissionError, CarrierFailure, CommandMailbox, OperationDeadlines,
     SwitchMarker, WorkbenchClientState, WorkbenchClientUi, WorkbenchPanelId, WorkbenchTabId,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::TerminalRuntimeState;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The pause before each automatic attempt for one pane, measured from the loss it answers;
 /// their count bounds the attempts in one window.

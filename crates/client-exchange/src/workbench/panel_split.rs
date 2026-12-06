@@ -2,7 +2,8 @@
 //! geometry, and terminal outcome against the request. It does not install UI membership or
 //! equate logical commitment with successful physical launch.
 
-use std::{fmt, io, time::Instant};
+use crate::time::Instant;
+use std::{fmt, io};
 
 use orchbee_workbench_protocol::{
     WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason,

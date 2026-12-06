@@ -3,8 +3,9 @@ use super::{
     ClientPhase, ControllerMode, OperationDeadlines, PaneRef, PendingRefreshFlight,
     WorkbenchClientState,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_client_server_protocol::{ControllerId, Geometry, RequestId};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct TakeoverOperation {

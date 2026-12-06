@@ -277,7 +277,7 @@ impl ClientView {
         }
     }
 
-    pub fn expire_notice(&mut self, now: std::time::Instant) -> bool {
+    pub fn expire_notice(&mut self, now: orchbee_client_exchange::time::Instant) -> bool {
         if self.notice_timer.expired(self.notice, now) {
             self.notice = None;
             true

@@ -10,7 +10,8 @@
 use super::Picker;
 use crate::client_view::{Binding, KeyCode, KeyEvent, KeyKind, Modifiers};
 use crate::machine_change::Question;
-use std::time::{Duration, Instant};
+use orchbee_client_exchange::time::Instant;
+use std::time::Duration;
 
 /// How long frames show the question whole, with no key or paste dropped, before Enter or Restart
 /// acts.

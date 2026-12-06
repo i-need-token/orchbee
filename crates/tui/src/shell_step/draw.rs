@@ -61,7 +61,7 @@ fn invalidate_painted_frame<B: Backend>(terminal: &mut Terminal<B>) {
 pub(super) fn update_graphics_surface<B: Backend + ResizableBackend>(
     terminal: &Terminal<B>,
     dispatcher: &mut InputDispatcher,
-    now: std::time::Instant,
+    now: orchbee_client_exchange::time::Instant,
 ) -> bool {
     let (replies, overflow) = dispatcher.take_graphics_replies();
     terminal

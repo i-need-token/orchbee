@@ -3,7 +3,7 @@
 //! sequence are dropped rather than reaching the covered terminal; the configured prefix still
 //! opens the shell binding layer.
 
-use std::time::Instant;
+use orchbee_client_exchange::time::Instant;
 
 use super::{
     ClientView, DecodedItem, DecodedKind, DispatchOutcome, InputDispatcher, KeyKind, ModeRequest,

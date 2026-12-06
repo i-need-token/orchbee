@@ -11,11 +11,8 @@
 //! A partial character and a paste run may be a login answer, so the decoder
 //! wipes what it held of them once the item leaves or the frame is refused.
 
-use std::{
-    fmt,
-    ops::Deref,
-    time::{Duration, Instant},
-};
+use orchbee_client_exchange::time::Instant;
+use std::{fmt, ops::Deref, time::Duration};
 
 use orchbee_machine_protocol::wipe;
 

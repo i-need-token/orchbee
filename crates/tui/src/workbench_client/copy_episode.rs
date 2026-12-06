@@ -16,7 +16,8 @@ use crate::terminal_copy_mode::{
 use crate::terminal_copy_query::QueryIdentity;
 use crate::terminal_find::{FindBar, FindMemory};
 use crate::workbench_state::PaneRef;
-use std::{num::NonZeroU64, time::Instant};
+use orchbee_client_exchange::time::Instant;
+use std::num::NonZeroU64;
 
 /// A query the driver admitted, matched exactly once against its outcome.
 #[derive(Clone)]

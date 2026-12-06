@@ -4,11 +4,8 @@
 
 // module-layer: workflow
 
-use std::{
-    io,
-    rc::Rc,
-    time::{Duration, Instant},
-};
+use orchbee_client_exchange::time::Instant;
+use std::{io, rc::Rc, time::Duration};
 
 use super::{Action, Admission, Failure, Outcome, QueryIdentity, Request};
 use crate::{terminal_content::ContentSource, time::Clock};

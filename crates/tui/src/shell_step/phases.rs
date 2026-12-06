@@ -18,8 +18,9 @@ use crate::{
     },
     workbench_client::ShellSurface,
 };
+use orchbee_client_exchange::time::Instant;
 use ratatui::Terminal;
-use std::{io, ops::ControlFlow, time::Instant};
+use std::{io, ops::ControlFlow};
 
 /// The shell a host's loop runs: the shell's view, the input dispatcher, and the window both
 /// follow. The host starts it once, then turns it with each read: `advance`, its own work over

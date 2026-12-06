@@ -27,7 +27,8 @@ mod window_title;
 mod workspace_git;
 mod workspace_idle;
 mod workspace_metadata;
-use std::{fmt, io, time::Instant};
+use crate::time::Instant;
+use std::{fmt, io};
 
 use orchbee_workbench_protocol::{
     PublicationReadIntent, SnapshotReadIntent, WorkbenchAction, WorkbenchCommandOutcome,

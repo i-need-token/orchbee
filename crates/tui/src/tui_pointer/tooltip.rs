@@ -5,7 +5,8 @@
 //! movement reports and time whether one region's tooltip is open. A key never passes through here:
 //! it only closes the tooltip, and the dispatcher routes it to its owner unchanged.
 
-use std::time::{Duration, Instant};
+use orchbee_client_exchange::time::Instant;
+use std::time::Duration;
 
 use super::FrameHitMap;
 use crate::tui_hit_map::tooltip::{Key, Shown};

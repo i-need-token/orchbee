@@ -9,11 +9,12 @@ use crate::workbench_state::worktree_launch::addressed::{
 use crate::workbench_state::worktree_launch::{
     Discovery, Origin, Plan, WorktreeNotice, WorktreeToken,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     Snapshot, WorkbenchDirectoryPath, WorkbenchRequestId, WorkbenchWorktreeOutcome,
     WorkbenchWorktreeQueryOutcome, WorktreeListStage, WorktreeQueryFailure, WorktreeSource,
 };
-use std::{io, time::Instant};
+use std::io;
 
 /// The single exchange whose receipt is settling; Read never submits a mutation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

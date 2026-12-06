@@ -2,7 +2,8 @@
 
 // module-layer: state
 
-use std::time::{Duration, Instant};
+use orchbee_client_exchange::time::Instant;
+use std::time::Duration;
 
 const LIFETIME: Duration = Duration::from_secs(4);
 

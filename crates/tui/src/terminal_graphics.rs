@@ -3,7 +3,8 @@
 // module-layer: workflow
 
 pub use crate::terminal_events::graphics::Reply;
-use std::time::{Duration, Instant};
+use orchbee_client_exchange::time::Instant;
+use std::time::Duration;
 
 #[cfg(any(test, feature = "test-support"))]
 pub use crate::host_graphics::FactsTestAccess;

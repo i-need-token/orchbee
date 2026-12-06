@@ -13,11 +13,12 @@ use crate::workbench_client::input::{
     LayoutAction, SidebarReorderSource, SurfaceAction, TerminalInputPort,
 };
 use crate::workbench_projection::ClientContextLocation;
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     NavigationConfiguration, WorkbenchProjectId, WorkbenchWorkspaceId, configure_navigation,
 };
 use ratatui::layout::Rect;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 mod destination;
 use destination::{Drop, Item, Landing};
 #[cfg(test)]

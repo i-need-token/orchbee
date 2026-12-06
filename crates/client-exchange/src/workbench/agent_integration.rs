@@ -2,12 +2,12 @@
 //! Server-authorized Agent integration job on the selected Worker. Running a job to its report is
 //! the caller's; this exchange neither inspects provider configuration nor renders reports.
 use super::metadata_exchange::{MetadataExchangeError, MetadataExchangeReason};
+use crate::time::Instant;
 use crate::{Exchange, Exchanges};
 use orchbee_workbench_protocol::{
     AgentIntegrationRequest, AgentIntegrationResult, WorkbenchRequest, WorkbenchResponse,
     read_workbench_response, write_workbench_request,
 };
-use std::time::Instant;
 
 impl<X: Exchange> Exchanges<X> {
     /// One correlated `workbench.agent-integration` exchange.

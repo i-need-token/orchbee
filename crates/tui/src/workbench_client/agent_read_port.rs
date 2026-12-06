@@ -12,10 +12,8 @@ pub mod physical_attention;
 
 pub use attention::AttentionRound;
 
-use std::{
-    io,
-    time::{Duration, Instant},
-};
+use orchbee_client_exchange::time::Instant;
+use std::{io, time::Duration};
 
 pub enum LaneCommand {
     Graphics {

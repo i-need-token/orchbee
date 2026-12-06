@@ -10,8 +10,9 @@
 use super::{Choice, Picker};
 use crate::client_view::{Binding, KeyCode, KeyEvent, KeyKind, Modifiers};
 use crate::machine_login::Offered;
+use orchbee_client_exchange::time::Instant;
 use orchbee_machine_protocol::Id;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 mod exchange;
 #[cfg(test)]

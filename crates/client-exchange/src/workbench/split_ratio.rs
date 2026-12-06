@@ -1,4 +1,5 @@
 //! One canonical mutation; lost or mismatched replies never trigger replay.
+use crate::time::Instant;
 use crate::{Exchange, ExchangeAttempt, Exchanges};
 pub use orchbee_workbench_protocol::exchange::SplitRatioFailure;
 use orchbee_workbench_protocol::{
@@ -6,7 +7,6 @@ use orchbee_workbench_protocol::{
     WorkbenchRejectionReason, WorkbenchRequest, WorkbenchResponse, WorkbenchRevision,
     read_workbench_response, write_workbench_request,
 };
-use std::time::Instant;
 
 impl<X: Exchange> Exchanges<X> {
     pub fn set_split_ratio(

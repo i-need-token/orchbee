@@ -2,7 +2,8 @@
 use super::{Choice, ClientContextTarget, ClientMemberTarget, Picker, Row, SelectionOrigin};
 use crate::machine_agents::Observation as Agents;
 use crate::machine_agents::view::{Entry, project_source};
-use std::time::{Duration, Instant};
+use orchbee_client_exchange::time::Instant;
+use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct Navigation {

@@ -7,12 +7,13 @@ use crate::{
     session_capabilities::{SessionAction, serves},
     workbench_port::{PendingReply, WorkbenchPort},
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     PanelAgentAction, PanelAgentRequest, PresentationBinding, ProtocolVersion,
     TerminalPresentationId, WorkbenchRequest,
 };
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// How long one request waits for its reply. The Server answers at once, so a later answer means
 /// the request was lost.

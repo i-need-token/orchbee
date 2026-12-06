@@ -8,6 +8,7 @@ use crate::startup_directory::{Progress, validate_workspace};
 use crate::workbench_projection::ClientMemberTarget;
 use crate::workbench_projection::{ClientContextTabs, project_preferred_workspace};
 use crate::workbench_state::CarrierFailure;
+use orchbee_client_exchange::time::Instant;
 use orchbee_client_exchange::workbench::workspace_launch::{
     WorkspaceLaunchRequest, WorkspaceLaunchSubmission,
 };
@@ -17,7 +18,7 @@ use orchbee_workbench_protocol::{
     WorkbenchSnapshotOutcome, WorkbenchTerminalGeometry, WorkbenchTerminalOutcome,
     WorkspacePlacement,
 };
-use std::{sync::Arc, time::Instant};
+use std::sync::Arc;
 
 impl<C: SessionCarrier> ClientExecutor<C> {
     pub(super) fn directory_startup(

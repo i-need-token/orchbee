@@ -4,7 +4,8 @@
 
 use crate::host_appearance::{HostAppearance, HostColors};
 pub(crate) use crate::terminal_events::appearance::{ColorReply, ColorTarget};
-use std::time::{Duration, Instant};
+use orchbee_client_exchange::time::Instant;
+use std::time::Duration;
 
 const QUERY_DEADLINE: Duration = Duration::from_millis(350);
 

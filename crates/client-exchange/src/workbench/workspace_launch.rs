@@ -4,6 +4,7 @@ use super::{
     WorkbenchTabCreateNotSubmitted as NotSubmitted,
     WorkbenchTabCreateOutcomeUnknownReason as Unknown, WorkbenchTabCreatePrecommit as Precommit,
 };
+use crate::time::Instant;
 use crate::{Exchange, ExchangeAttempt, Exchanges};
 pub use orchbee_workbench_protocol::exchange::WorkspaceLaunchCommit;
 use orchbee_workbench_protocol::{
@@ -11,7 +12,6 @@ use orchbee_workbench_protocol::{
     WorkbenchRejectionReason, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
     WorkbenchRevision, WorkbenchTerminalOutcome, read_workbench_response, write_workbench_request,
 };
-use std::time::Instant;
 
 pub struct WorkspaceLaunchRequest(WorkbenchCommand);
 impl TryFrom<WorkbenchCommand> for WorkspaceLaunchRequest {

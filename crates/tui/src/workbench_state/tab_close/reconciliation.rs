@@ -9,8 +9,8 @@ use super::{
 };
 use crate::workbench_projection::ClosedTabExpectation;
 use crate::workbench_state::WorkbenchClientState;
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{WorkbenchTabCloseReadOutcome, WorkbenchTabCloseStatus};
-use std::time::Instant;
 
 pub(crate) enum CloseLeaseAcknowledgement {
     Exchange(CloseFlightKey),

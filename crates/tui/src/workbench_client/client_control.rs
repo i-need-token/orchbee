@@ -4,6 +4,7 @@
 
 // module-layer: workflow
 
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::exchange::SplitRatioFailure;
 use orchbee_workbench_protocol::{
     ClientViewCompletion, ClientViewControl, ClientViewControlReason as Reason,
@@ -13,7 +14,6 @@ use orchbee_workbench_protocol::{
 use std::{
     io,
     sync::{Arc, Condvar, Mutex},
-    time::Instant,
 };
 
 #[derive(Clone)]
@@ -306,7 +306,7 @@ impl ClientControlLane {
     /// Process exit: observes the run against the shared deadline.
     pub(in crate::workbench_client) fn stop_before(
         &mut self,
-        deadline: std::time::Instant,
+        deadline: orchbee_client_exchange::time::Instant,
     ) -> std::io::Result<()> {
         self.request_stop();
         self.run.join_before(deadline)

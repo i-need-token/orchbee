@@ -2,7 +2,8 @@
 //! operations with exact correlation and catalog-revision validation. It does not select or
 //! launch a program or retain a second authoritative catalog.
 
-use std::{fmt, io, time::Instant};
+use crate::time::Instant;
+use std::{fmt, io};
 
 use orchbee_workbench_protocol::{
     LaunchProfileCatalogRevision, LaunchProfileId, WorkbenchAction, WorkbenchCommand,

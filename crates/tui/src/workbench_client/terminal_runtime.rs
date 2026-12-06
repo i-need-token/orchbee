@@ -8,17 +8,14 @@
 //! after a delay.
 use crate::time::Clock;
 use crate::workbench_port::{RecordStream, StreamEvent, WorkbenchPort};
+use orchbee_client_exchange::time::Instant;
 use orchbee_connection_handshake::TERMINAL_RUNTIME;
 use orchbee_workbench_protocol::{
     ProtocolVersion, SessionId, StreamMode, TerminalRuntimeMachine, TerminalRuntimeOutcome,
     TerminalRuntimeRequest, TerminalRuntimeState, TerminalRuntimeStop, WorkbenchRequest,
     WorkbenchResponse, WorkbenchRevision, read_workbench_response,
 };
-use std::{
-    io::Cursor,
-    rc::Rc,
-    time::{Duration, Instant},
-};
+use std::{io::Cursor, rc::Rc, time::Duration};
 
 /// An ended stream opens again after this long; so does a check of a handshake that did not list
 /// the capability, which a reconnect to another Server may change.

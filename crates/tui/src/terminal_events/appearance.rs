@@ -1,5 +1,6 @@
 //! Pure dynamic-color reply framing and bounded tail recovery, without host admission or fallback.
-use std::time::{Duration, Instant};
+use orchbee_client_exchange::time::Instant;
+use std::time::Duration;
 
 const OSC_FRAME_LIMIT: usize = 96;
 const OSC_DRAIN_LIMIT: usize = OSC_FRAME_LIMIT + 2;

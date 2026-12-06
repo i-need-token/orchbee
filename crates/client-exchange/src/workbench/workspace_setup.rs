@@ -2,7 +2,8 @@
 //! pre-submission, known-commit, and uncertain-delivery outcomes. It does not edit setup
 //! drafts or install canonical membership into the Client.
 
-use std::{fmt, io, time::Instant};
+use crate::time::Instant;
+use std::{fmt, io};
 
 use orchbee_workbench_protocol::{
     WorkbenchAction, WorkbenchCommand, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,

@@ -30,11 +30,12 @@ use crate::workbench_state::{
     CloseConfirmationToken, MAXIMUM_CLOSE_RECORDS, PanelCloseConfirmationToken, PanelRequestKind,
     WorkbenchClientState,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     WorkbenchPanelId, WorkbenchTabId, WorkbenchTabMoveDirection, WorkbenchWorkspaceId,
 };
 use std::collections::VecDeque;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// A background read settles within one read round trip, and a switch within its terminal's
 /// attach, which takes a few seconds on a loaded host. A hold past this bound no longer reads as

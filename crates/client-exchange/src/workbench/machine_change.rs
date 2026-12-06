@@ -1,10 +1,10 @@
 //! Send-once transport for a change of the machine a Workspace, a Tab or a terminal uses, answered
 //! as a creation is: the outcome of an admitted receipt, a request that was never sent, or one
 //! whose delivery is unknown.
+use crate::time::Instant;
 use crate::workbench::creation::CreationSubmission;
 use crate::{Exchange, Exchanges};
 use orchbee_workbench_protocol::{TabConfiguration, WorkbenchAction, WorkbenchCommand};
-use std::time::Instant;
 
 pub struct MachineChangeRequest(WorkbenchCommand);
 impl TryFrom<WorkbenchCommand> for MachineChangeRequest {

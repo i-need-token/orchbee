@@ -506,7 +506,7 @@ impl AgentBoard {
     /// One start drain: `jobs` settles its outcomes into the start state.
     pub(crate) fn drain_start(
         &mut self,
-        now: std::time::Instant,
+        now: orchbee_client_exchange::time::Instant,
         jobs: impl FnOnce(&mut start::State) -> start::Drain,
     ) -> bool {
         let expired = self.start.expire(now);

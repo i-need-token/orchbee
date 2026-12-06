@@ -4,10 +4,11 @@
 //! unknown outcome retires unless the Server closed only that request. It owns no transport, clock
 //! or cancellation; an implementor of [`Exchange`] brings them.
 
+use crate::time::Instant;
 use std::{
     io::{self, Read},
     num::NonZeroU64,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 /// A connection that carries one request frame and its response at a time.

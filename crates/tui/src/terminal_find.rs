@@ -6,7 +6,8 @@
 
 // module-layer: state
 
-use std::{num::NonZeroU64, time::Duration, time::Instant};
+use orchbee_client_exchange::time::Instant;
+use std::{num::NonZeroU64, time::Duration};
 
 use crate::{
     terminal_copy::{CopySearchCase, CopySearchDirection, CopySearchResult, TerminalTextRange},

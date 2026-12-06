@@ -1,11 +1,11 @@
 //! One bounded `workbench.terminal-runtime` read outside a stream, for a command that reports the
 //! Session's state once; a malformed or uncorrelated answer retires the connection.
+use crate::time::Instant;
 use crate::{Exchange, ExchangeAttempt, Exchanges};
 use orchbee_workbench_protocol::{
     TerminalRuntimeRequest, TerminalRuntimeResult, WorkbenchRequest, WorkbenchResponse,
     WorkbenchWireError, read_workbench_response, write_workbench_request,
 };
-use std::time::Instant;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TerminalRuntimeReadError {

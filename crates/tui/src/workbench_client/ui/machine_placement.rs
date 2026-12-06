@@ -12,6 +12,7 @@ use crate::{
     session_capabilities::{SessionAction, serves},
     workbench_port::{PendingReply, WorkbenchPort},
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     ProtocolVersion, TabConfiguration, TerminalPresentationId, WorkbenchAction, WorkbenchCommand,
     WorkbenchCommandOutcome as Outcome, WorkbenchCommandUnavailableReason as Unavailable,
@@ -20,7 +21,7 @@ use orchbee_workbench_protocol::{
     WorkbenchTerminalGeometry, WorkbenchWorkspaceId,
 };
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// How long one change waits for its reply: a Workspace's finds its folder on that machine, and a
 /// terminal's starts the new terminal there.

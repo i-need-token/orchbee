@@ -78,7 +78,7 @@ pub use crate::localization::TerminalStatus;
 
 /// The UI samples the host's clock through the mailbox's clock port.
 impl mailbox::MailboxClock for crate::time::Clock {
-    fn now(&self) -> std::time::Instant {
+    fn now(&self) -> orchbee_client_exchange::time::Instant {
         crate::time::Clock::now(self)
     }
 }
@@ -86,7 +86,7 @@ impl mailbox::MailboxClock for crate::time::Clock {
 /// Tests sample their hand-advanced clock through the same port.
 #[cfg(any(test, feature = "test-support"))]
 impl mailbox::MailboxClock for crate::time::TestClock {
-    fn now(&self) -> std::time::Instant {
+    fn now(&self) -> orchbee_client_exchange::time::Instant {
         crate::time::TestClock::now(self)
     }
 }

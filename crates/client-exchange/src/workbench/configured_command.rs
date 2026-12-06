@@ -1,11 +1,11 @@
 //! One exact request, with transport handoff retained for report uncertainty.
 use super::metadata_exchange::{MetadataExchangeError, MetadataExchangeReason};
+use crate::time::Instant;
 use crate::{Exchange, Exchanges};
 use orchbee_workbench_protocol::{
     ConfiguredCommandRequest, ConfiguredCommandResult, WorkbenchRequest, WorkbenchResponse,
     read_workbench_response, write_workbench_request,
 };
-use std::time::Instant;
 impl<X: Exchange> Exchanges<X> {
     pub fn configured_command(
         &mut self,

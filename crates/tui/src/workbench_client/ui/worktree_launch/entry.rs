@@ -2,8 +2,9 @@
 use super::{WorkbenchClientUi, WorktreeNotice};
 use crate::workbench_client::ui::{ActionBuildError, ClientProjectionStatus, finish_action};
 use crate::workbench_state::{ClientPhaseKind, OperationDeadlines};
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{Snapshot, WorkbenchWorktreeOutcome, WorktreeOperationStatus};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 pub(super) struct Entry {
     member: crate::workbench_projection::ClientMemberTarget,
     binding: crate::workbench_projection::ClientTerminalBinding,

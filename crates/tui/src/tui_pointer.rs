@@ -24,8 +24,9 @@
 
 // module-layer: input
 
+use orchbee_client_exchange::time::Instant;
 use std::collections::VecDeque;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use ratatui::layout::Rect;
 

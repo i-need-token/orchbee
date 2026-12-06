@@ -241,7 +241,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         &mut self,
         lease: &CommandLease,
         marker: RefreshMarker,
-        cutoff: std::time::Instant,
+        cutoff: orchbee_client_exchange::time::Instant,
     ) -> Result<()> {
         let evidence = self
             .pending_takeover
@@ -266,7 +266,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         &mut self,
         lease: &CommandLease,
         key: &crate::workbench_state::PaneRef,
-        deadline: std::time::Instant,
+        deadline: orchbee_client_exchange::time::Instant,
     ) -> super::ReadyResult<()> {
         if self
             .attached_ref(key)?
@@ -321,7 +321,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         &mut self,
         lease: &CommandLease,
         key: &crate::workbench_state::PaneRef,
-        deadline: std::time::Instant,
+        deadline: orchbee_client_exchange::time::Instant,
     ) -> super::ReadyResult<()> {
         if self.attached_ref(key)?.control_frame != Some(super::ControlFrame::Request) {
             return Ok(());
@@ -364,7 +364,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         &mut self,
         lease: &CommandLease,
         key: &crate::workbench_state::PaneRef,
-        deadline: std::time::Instant,
+        deadline: orchbee_client_exchange::time::Instant,
     ) -> super::ReadyResult<()> {
         let attached = self.attached_mut(key)?;
         if attached.control_frame.take().is_none() {

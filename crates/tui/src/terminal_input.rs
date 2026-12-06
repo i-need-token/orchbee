@@ -45,7 +45,7 @@ pub(crate) fn dispatch_input<Port: TerminalInputPort + ?Sized, LayoutError>(
     view: &mut ClientView,
     input: &[u8],
     terminal_input: &mut Port,
-    now: std::time::Instant,
+    now: orchbee_client_exchange::time::Instant,
     mut after_layout_change: impl FnMut(&mut ClientView, &mut Port) -> Result<(), LayoutError>,
 ) -> Result<DispatchOutcome, LayoutError> {
     dispatcher.dispatch(

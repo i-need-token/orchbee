@@ -4,10 +4,10 @@
 
 // module-layer: state
 
+use orchbee_client_exchange::time::Instant;
 use std::{
     fmt,
     sync::{Arc, OnceLock},
-    time::Instant,
 };
 
 /// The hosts one read finds, set once as it ends.

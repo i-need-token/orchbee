@@ -6,11 +6,11 @@ use super::{
     CloseExchangeError, WorkbenchTabCloseFailure, WorkbenchTabCloseNotSubmitted,
     validate_correlation, validate_target,
 };
+use crate::time::Instant;
 use crate::{Exchange, Exchanges};
 use orchbee_workbench_protocol::{
     WorkbenchRequest, WorkbenchResponse, WorkbenchTabCloseResume, WorkbenchTabCloseResumeOutcome,
 };
-use std::time::Instant;
 
 #[derive(Debug)]
 pub enum WorkbenchTabCloseResumeSubmission {

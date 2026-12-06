@@ -11,12 +11,13 @@ use crate::{
     workbench_client::settings_lane::{Job, Lane},
     workbench_port::WorkbenchPort,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     ProtocolVersion, SessionId, SettingsOperation, SettingsOutcome, SettingsRefusal,
     SettingsRequest, SettingsSnapshot, WorkbenchRequestId,
 };
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 #[cfg(any(test, feature = "test-support"))]
 pub(super) mod test_support;
 

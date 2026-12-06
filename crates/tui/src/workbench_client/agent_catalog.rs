@@ -9,16 +9,13 @@
 use crate::agent_board::AgentCatalogEvent;
 use crate::time::Clock;
 use crate::workbench_port::{PendingReply, RecordStream, StreamEvent, WorkbenchPort};
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     AgentCatalogAction, AgentCatalogFailure, AgentCatalogOutcome, AgentCatalogRequest,
     ProtocolVersion, SessionId, StreamMode, WorkbenchRequest, WorkbenchResponse,
     read_workbench_response,
 };
-use std::{
-    io::Cursor,
-    rc::Rc,
-    time::{Duration, Instant},
-};
+use std::{io::Cursor, rc::Rc, time::Duration};
 
 /// An ended stream opens again after this long, so a Server that refused it for capacity or
 /// restarted publishes again without the Client asking.

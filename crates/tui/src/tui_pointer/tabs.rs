@@ -24,7 +24,7 @@ pub(super) struct TabClick {
     source: DrawnTabCreate,
     tab: WorkbenchTabId,
     position: (u16, u16),
-    at: std::time::Instant,
+    at: orchbee_client_exchange::time::Instant,
 }
 
 enum Phase {
@@ -507,7 +507,7 @@ impl PointerState {
         &mut self,
         view: &mut ClientView,
         port: &mut (impl TerminalInputPort + ?Sized),
-        now: std::time::Instant,
+        now: orchbee_client_exchange::time::Instant,
         event: MouseEvent,
     ) -> PointerOutcome {
         let Gesture::Tab(mut drag) = std::mem::replace(&mut self.gesture, Gesture::TabCancelled)

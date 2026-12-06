@@ -6,12 +6,13 @@ use super::{
     WorkbenchWorkspaceCloseFailure, WorkbenchWorkspaceCloseNotSubmitted,
     WorkspaceCloseExchangeError, validate_correlation, validate_scope,
 };
+use crate::time::Instant;
 use crate::{Exchange, Exchanges};
 use orchbee_workbench_protocol::{
     WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse, WorkbenchWorkspaceCloseRead,
     WorkbenchWorkspaceCloseReadOutcome,
 };
-use std::{fmt, time::Instant};
+use std::fmt;
 
 impl<X: Exchange> Exchanges<X> {
     pub fn submit_workbench_workspace_close_read(

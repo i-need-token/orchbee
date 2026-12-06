@@ -7,8 +7,9 @@ use super::lane_origin::LaneOrigin;
 use super::{ClientPanel, ClientPresentation};
 use crate::time::Clock;
 use crate::workbench_state::WorkbenchClientState;
+use orchbee_client_exchange::time::Instant;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 // Selected presentations include Host process/output detection with no event source. Keep this
 // bounded physical sample; canonical metadata is also refreshed on normal view changes.

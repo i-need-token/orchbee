@@ -2,7 +2,7 @@
 //! claims and the last drawn interaction map. It preserves release and unread-tail ownership
 //! without executing backend commands or bypassing feature admission.
 
-use std::time::Instant;
+use orchbee_client_exchange::time::Instant;
 
 use crate::client_view::{
     ClientAction, ClientActionDisposition, ClientKey, ClientView, KeyCode, KeyKind, Modifiers,

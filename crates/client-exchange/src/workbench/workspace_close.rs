@@ -2,6 +2,7 @@
 //! attempt generation, and correlated result. It does not close children locally or infer
 //! physical settlement from command acceptance.
 
+use crate::time::Instant;
 use crate::{Exchange, ExchangeAttempt, Exchanges};
 use orchbee_workbench_protocol::{
     SessionId, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
@@ -9,7 +10,7 @@ use orchbee_workbench_protocol::{
     WorkbenchRequestId, WorkbenchResponse, WorkbenchRevision, WorkbenchTabCloseAttemptGeneration,
     WorkbenchWireError, WorkbenchWorkspaceId, read_workbench_response, write_workbench_request,
 };
-use std::{fmt, io, time::Instant};
+use std::{fmt, io};
 
 #[cfg(test)]
 mod idle_tests;

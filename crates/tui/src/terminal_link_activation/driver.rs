@@ -3,12 +3,8 @@
 //! native lane reads the clicked cell afresh and runs the one effect; a host without one answers
 //! every click as unavailable.
 
-use std::{
-    io,
-    ops::Range,
-    rc::Rc,
-    time::{Duration, Instant},
-};
+use orchbee_client_exchange::time::Instant;
+use std::{io, ops::Range, rc::Rc, time::Duration};
 
 use crate::{terminal_link_activation::PaintedLinkSource, time::Clock};
 

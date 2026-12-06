@@ -2,8 +2,9 @@
 use super::{
     Choice, Picker, Row, Selection, SelectionOrigin, SidebarRow, SidebarTarget, SidebarWindow,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::MetadataState;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// How long a row may hold what it settled on while it waits for Git. An answer normally takes about
 /// 200 ms; a read that a commit interrupted is retried after 500 ms and takes as long again, so this

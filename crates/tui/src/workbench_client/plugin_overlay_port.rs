@@ -4,7 +4,8 @@
 // module-layer: workflow
 
 use crate::workbench_state::WorkbenchClientState;
-use std::{io, time::Instant};
+use orchbee_client_exchange::time::Instant;
+use std::io;
 
 /// The owner of one Session's plugin overlay jobs.
 pub trait PluginOverlays {

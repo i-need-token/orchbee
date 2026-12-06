@@ -10,6 +10,7 @@ use crate::workbench_projection::{
     ClientContextTabs, ClientTab, ClientTerminalBinding, CreatedTabExpectation,
     validate_canonical_refresh, validate_created_tab,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_client_server_protocol::{ControllerId, Geometry};
 use orchbee_workbench_protocol::exchange::WorkbenchTabCreateCommit;
 use orchbee_workbench_protocol::{
@@ -17,7 +18,7 @@ use orchbee_workbench_protocol::{
     WorkbenchSnapshotOutcome, WorkbenchTabId, WorkbenchTerminalContextId,
     WorkbenchTerminalFailureReason, WorkbenchTerminalOutcome, WorkbenchTerminalUnavailableReason,
 };
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 #[cfg(test)]
 use crate::workbench_projection::project_preferred_workspace;

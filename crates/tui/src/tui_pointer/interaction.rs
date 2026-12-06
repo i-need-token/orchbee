@@ -10,7 +10,7 @@ use crate::{
     client_view::Modifiers,
     terminal_events::{MouseAction, MouseButton, MouseEvent},
 };
-use std::time::Instant;
+use orchbee_client_exchange::time::Instant;
 
 /// Whether the settled outer transport can report button-free movement.
 ///

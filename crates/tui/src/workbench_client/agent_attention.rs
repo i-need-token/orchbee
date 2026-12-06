@@ -2,11 +2,8 @@
 
 // module-layer: workflow
 
-use std::{
-    collections::BTreeSet,
-    rc::Rc,
-    time::{Duration, Instant},
-};
+use orchbee_client_exchange::time::Instant;
+use std::{collections::BTreeSet, rc::Rc, time::Duration};
 
 use super::agent_read_port::{AgentReadLane, LaneCommand, LaneOutcome, ROUND_FRESH_FOR};
 use super::lane_origin::LaneOrigin;

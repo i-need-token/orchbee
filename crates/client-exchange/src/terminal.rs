@@ -3,7 +3,8 @@
 //! answer that breaks the contract, or a failure after the request may have reached the Server,
 //! leaves the outcome unknown and retires the connection; nothing is replayed.
 
-use std::{fmt, io, time::Instant};
+use crate::time::Instant;
+use std::{fmt, io};
 
 use orchbee_client_server_protocol::{
     ClientMessage, ProtocolError, ReadMessageError, RequestId, ServerMessage,

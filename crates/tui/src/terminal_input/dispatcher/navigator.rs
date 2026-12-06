@@ -106,7 +106,7 @@ impl InputDispatcher {
         view: &mut ClientView,
         port: &mut (impl TerminalInputPort + ?Sized),
         item: &DecodedItem,
-        now: std::time::Instant,
+        now: orchbee_client_exchange::time::Instant,
     ) -> Option<ClientTransition> {
         match item.kind {
             DecodedKind::Key(key) if key.kind != KeyKind::Release => {

@@ -3,12 +3,12 @@ use super::super::line_editor::{LengthLimit, LineEditor};
 use super::ClientContextTabs;
 use crate::client_actions::ProjectFolder;
 use crate::localization::Locale;
+use orchbee_client_exchange::time::Instant;
 use orchbee_user_settings::user_path::UserPathGrammar;
 use orchbee_workbench_protocol::{
     Project, WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchMachineId, WorkbenchPlacement,
     WorkbenchProjectId, same_directory_spelling,
 };
-use std::time::Instant;
 
 /// One accepted launch's local return; neither status nor a later visit can rearm it.
 pub(super) enum ProjectQuickEntry {

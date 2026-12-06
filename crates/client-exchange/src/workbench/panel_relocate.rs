@@ -2,7 +2,8 @@
 //! identities, and committed revision. It does not change physical terminal ownership or
 //! authorize replay after unknown delivery.
 
-use std::{fmt, io, time::Instant};
+use crate::time::Instant;
+use std::{fmt, io};
 
 use orchbee_workbench_protocol::{
     WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason,

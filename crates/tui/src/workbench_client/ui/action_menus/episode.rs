@@ -16,8 +16,9 @@ use crate::workbench_state::worktree_launch::addressed::{
     AddressedWorktreeSource, SidebarDiscovery,
 };
 use crate::workbench_state::{PaneKey, PaneRef, WorkbenchClientState};
+use orchbee_client_exchange::time::Instant;
 use orchbee_client_server_protocol::Geometry;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 mod tab_source;
 pub(super) use tab_source::TabResolverSource;
 

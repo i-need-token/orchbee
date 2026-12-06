@@ -14,7 +14,8 @@
 
 // module-layer: state
 
-use std::{collections::VecDeque, num::NonZeroU64, time::Duration, time::Instant};
+use orchbee_client_exchange::time::Instant;
+use std::{collections::VecDeque, num::NonZeroU64, time::Duration};
 
 use orchbee_client_server_protocol::{ViewerRowsRejectedReason, ViewportRowOrigin};
 use orchbee_terminal_protocol::{

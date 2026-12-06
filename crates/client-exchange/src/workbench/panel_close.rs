@@ -3,6 +3,7 @@
 //! non-submission and uncertain-delivery distinctions. It does not infer physical disposal from
 //! acceptance or decide confirmation policy.
 
+use crate::time::Instant;
 use crate::{Exchange, ExchangeAttempt, Exchanges};
 pub use orchbee_workbench_protocol::exchange::{
     WorkbenchPanelCloseAccepted, WorkbenchPanelClosePrecommit,
@@ -13,7 +14,7 @@ use orchbee_workbench_protocol::{
     WorkbenchResponse, WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId,
     WorkbenchWireError, read_workbench_response, write_workbench_request,
 };
-use std::{fmt, io, time::Instant};
+use std::{fmt, io};
 
 #[derive(Debug)]
 pub struct WorkbenchPanelCloseRequest(WorkbenchCommand);

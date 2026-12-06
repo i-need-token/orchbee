@@ -6,6 +6,7 @@ use super::{AttachmentKey, PaneKey, WorkbenchClientNotice};
 use crate::localization::CloseImpact;
 use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
 use crate::workbench_projection::ClientTerminalBinding;
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::exchange::{
     WorkbenchPanelCloseAccepted, WorkbenchTabCloseAccepted,
 };
@@ -14,7 +15,7 @@ use orchbee_workbench_protocol::{
     WorkbenchTabCloseAttemptGeneration, WorkbenchTabClosePublicationReason,
     WorkbenchTabCloseStatus, WorkbenchTabId, WorkbenchTerminalContextId,
 };
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 mod flight;
 mod reconciliation;
@@ -430,7 +431,7 @@ pub(crate) struct CloseState {
     next_display_token: u64,
     pending: Option<CloseOperation>,
     completed_handoff: Option<PendingCloseResult>,
-    last_read_admission: Option<std::time::Instant>,
+    last_read_admission: Option<orchbee_client_exchange::time::Instant>,
     /// A Workbench publication arrived while a close was retained. The Server publishes a closed
     /// Tab as it finishes, so the next status read goes out without waiting for `READ_INTERVAL`.
     publication_wake: bool,

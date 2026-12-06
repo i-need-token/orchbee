@@ -15,10 +15,10 @@ use crate::graphics_surface_port::FrameGraphics;
 use crate::host_appearance::HostAppearance;
 use crate::host_graphics::WindowDimensions;
 use crate::localization::Locale;
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::NotificationSound;
 use ratatui::{backend::Backend, layout::Rect};
 use std::io;
-use std::time::Instant;
 
 #[cfg(any(test, feature = "test-support"))]
 pub use divider::{

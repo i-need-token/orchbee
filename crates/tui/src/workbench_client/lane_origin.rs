@@ -15,7 +15,8 @@ use crate::{
     terminal_copy_query::driver::CopyQueryLaneOrigin,
     terminal_link_activation::driver::LinkLaneOrigin, workbench_port::WorkbenchPort,
 };
-use std::{io, sync::Arc, time::Instant};
+use orchbee_client_exchange::time::Instant;
+use std::{io, sync::Arc};
 
 /// The Server that the UI's lanes reach. A feature outside the Workbench Client owns its lane
 /// factory beside its lane, and this port takes each such factory as a supertrait. Its lanes

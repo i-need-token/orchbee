@@ -11,6 +11,7 @@ use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
 use crate::workbench_projection::{
     ClientContextTabs, ClientPanelTree, ClientTab, ClientTerminalBinding,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::exchange::{
     WorkbenchPanelCloseAccepted, WorkbenchTabCloseAccepted,
 };
@@ -18,7 +19,6 @@ use orchbee_workbench_protocol::{
     SessionId, TerminalPresentationId, WorkbenchLabel, WorkbenchPanelId, WorkbenchRequestId,
     WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId,
 };
-use std::time::Instant;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PanelCloseConfirmationToken(u64);

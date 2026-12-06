@@ -2,7 +2,8 @@
 //! single OBAP request/result pair under the caller's deadline, with exact
 //! requestId+operation correlation and no replay after ambiguous outcomes.
 
-use std::{fmt, io, time::Instant};
+use crate::time::Instant;
+use std::{fmt, io};
 
 use orchbee_agent_observation_protocol::{
     AgentNamesRequest, AgentNamesResult, AgentReadRequest, AgentReadResult, AgentRequest,

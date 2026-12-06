@@ -5,7 +5,7 @@
 //! replaces; an owner that names its target by an identity surviving that redraw recognizes the
 //! clicks of one multi-click here.
 
-use std::time::Instant;
+use orchbee_client_exchange::time::Instant;
 
 use crate::terminal_events::{MouseAction, MouseEvent};
 

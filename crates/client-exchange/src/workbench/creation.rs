@@ -1,10 +1,11 @@
 //! Send-once transport for unbound layout structure and terminal member creation.
+use crate::time::Instant;
 use crate::{Exchange, ExchangeAttempt, Exchanges};
 use orchbee_workbench_protocol::{
     WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome as Outcome, WorkbenchRequest,
     WorkbenchResponse, read_workbench_response, write_workbench_request,
 };
-use std::{io, time::Instant};
+use std::io;
 
 pub struct CreationRequest(WorkbenchCommand);
 impl TryFrom<WorkbenchCommand> for CreationRequest {

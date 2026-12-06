@@ -7,8 +7,9 @@
 // module-layer: state
 
 use crate::localization::TerminalEnd;
+use orchbee_client_exchange::time::Instant;
 use orchbee_terminal_protocol::ExitResult;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// Server's Close removes a closed Shell's pane well within this bound. It also limits how long
 /// an exit that Server keeps, such as a non-interactive program's, waits for its settlement cue.

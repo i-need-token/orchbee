@@ -6,7 +6,7 @@
 use super::{ARMING, WaitingNotice};
 use crate::machine_picker::Picker;
 use crate::machine_port::MachineLayer;
-use std::time::Instant;
+use orchbee_client_exchange::time::Instant;
 
 impl Picker {
     /// Carries the person's choice on the notice the last frame showed to discovery. The shell

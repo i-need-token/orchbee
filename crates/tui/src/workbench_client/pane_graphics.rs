@@ -8,14 +8,11 @@ use super::{ClientPanel, ClientPresentation};
 use crate::time::Clock;
 use crate::workbench_port::ChangeWatch;
 use crate::workbench_state::WorkbenchClientState;
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     MAXIMUM_GRAPHICS_LAYERS, MAXIMUM_GRAPHICS_RESIDENT_BYTES, WorkbenchPanelId,
 };
-use std::{
-    collections::BTreeMap,
-    rc::Rc,
-    time::{Duration, Instant},
-};
+use std::{collections::BTreeMap, rc::Rc, time::Duration};
 const RETRY_DELAY: Duration = Duration::from_millis(100);
 const DEADLINE: Duration = Duration::from_secs(5);
 pub(super) use super::agent_read_port::pane_graphics::{BATCH, Job, Scope};

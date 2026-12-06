@@ -4,11 +4,12 @@
 
 // module-layer: workflow
 
+use orchbee_client_exchange::time::Instant;
 use orchbee_connection_handshake::CapabilitySet;
 use orchbee_workbench_protocol::{
     StreamMode, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
 };
-use std::{io, time::Instant};
+use std::io;
 
 /// The Session's Server, as the Client's features reach it. It measures every deadline it is
 /// given with the host's clock, the one the UI reads.

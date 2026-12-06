@@ -187,9 +187,10 @@ the record rule.
   compiling the gated code elsewhere is not evidence.
 - A member that a browser application builds compiles for `wasm32-unknown-unknown`, where
   there are no files, processes, sockets, or threads, and `Instant::now` panics. It performs no I/O
-  and reads no clock or environment; its caller passes every time and host fact in. The Rust runner
-  lists these members, a wasm seam crate among them, and its lint task runs Clippy on them for that
-  target, which the root `rust-toolchain.toml` installs.
+  and reads no clock or environment; its caller passes every time and host fact in. Its production
+  code measures time in `orchbee_client_exchange::time::Instant`, since a browser host can make no
+  `std::time::Instant`. The Rust runner lists these members, a wasm seam crate among them, and its
+  lint task runs Clippy on them for that target, which the root `rust-toolchain.toml` installs.
 
 ## Documentation comments
 

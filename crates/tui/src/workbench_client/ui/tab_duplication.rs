@@ -8,6 +8,7 @@ use crate::{
     workbench_port::{PendingReply, WorkbenchPort},
     workbench_state::WorkbenchClientState,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     ProtocolVersion, TabCreationPlacement, TabDuplicateAction, TabDuplicateFailure,
     TabDuplicateMember, TabDuplicateOutcome, TabDuplicateRejection, TabDuplicateStatus,
@@ -16,7 +17,7 @@ use orchbee_workbench_protocol::{
     WorkbenchTerminalOutcome,
 };
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// How long this Client follows one operation: the Server's 120 seconds and room for a last read.
 const FOLLOW: Duration = Duration::from_secs(130);

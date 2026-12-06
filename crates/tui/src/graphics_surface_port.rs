@@ -6,9 +6,9 @@
 
 use crate::pane_canvas::{Canvas, Draw};
 use crate::terminal_graphics::{Facts, Reply};
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{SessionId, WorkbenchRevision};
 use ratatui::layout::Rect;
-use std::time::Instant;
 
 /// A canvas the surface placed in this frame.
 pub struct Choice {

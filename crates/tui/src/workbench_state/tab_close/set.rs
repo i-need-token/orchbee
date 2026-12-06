@@ -10,14 +10,12 @@ use super::{
     PaneKey, WorkbenchLabel, WorkbenchRequestId, WorkbenchRevision, WorkbenchTabId,
 };
 use crate::workbench_state::{ClientPhase, PaneRef, WorkbenchClientNotice, WorkbenchClientState};
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     Snapshot, Tab, TabSetCloseAction, TabSetCloseCondition, TabSetCloseFailure, TabSetCloseMember,
     TabSetCloseOutcome, TabSetCloseRejection, TabSetCloseStatus, TerminalPresentationId,
 };
-use std::{
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::{sync::Arc, time::Duration};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum CloseSetKind {

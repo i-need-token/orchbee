@@ -377,7 +377,7 @@ impl WorkbenchClientUi {
     }
 
     /// When the bar next needs a tick: its delayed search, or the outcome of a running read.
-    pub(super) fn find_wake(&self) -> Option<std::time::Instant> {
+    pub(super) fn find_wake(&self) -> Option<orchbee_client_exchange::time::Instant> {
         let bar = self.copy_mode.find()?;
         bar.wake().or_else(|| {
             bar.running()

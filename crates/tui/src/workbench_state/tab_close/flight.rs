@@ -9,13 +9,14 @@ use super::{
 use crate::workbench_state::{
     AttachmentKey, ClientPhase, WorkbenchClientNotice, WorkbenchClientState,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::exchange::{WorkbenchTabCloseAccepted, WorkbenchTabClosePrecommit};
 use orchbee_workbench_protocol::{
     TabSetCloseAction, TabSetCloseCondition, TabSetCloseOutcome, TabSetCloseRejection,
     WorkbenchRejectionReason, WorkbenchRequestId, WorkbenchTabCloseReadOutcome,
     WorkbenchTabCloseStatus, WorkbenchTabId,
 };
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum CloseReadMode {

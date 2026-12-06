@@ -7,6 +7,7 @@ use crate::workbench_client::mailbox::{CommandLease, MutationResult, UiReply};
 use crate::workbench_state::{
     CarrierFailure, CloseOperation, CloseOperationKind, CloseResult, PendingCloseResult,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_client_exchange::workbench::metadata_exchange::{
     MetadataExchangeError, MetadataExchangeReason,
 };
@@ -20,7 +21,6 @@ use orchbee_workbench_protocol::{
     WorkbenchTabCloseRead, WorkbenchTabCloseReadOutcome, WorkbenchTabCloseUnavailableReason,
     WorkbenchTabId, WorkbenchTabSetCloseRequest, WorkbenchTerminalContextId, WorkbenchWireError,
 };
-use std::time::Instant;
 
 impl<C: SessionCarrier> ClientExecutor<C> {
     pub(super) async fn run_close(

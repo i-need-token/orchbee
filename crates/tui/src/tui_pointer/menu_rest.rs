@@ -5,7 +5,8 @@
 //! This state only times rests over the published menu targets. The menu owner decides whether a
 //! rested row opens anything and revalidates the exact painted token before it acts.
 
-use std::time::{Duration, Instant};
+use orchbee_client_exchange::time::Instant;
+use std::time::Duration;
 
 use crate::action_menu::MenuControl;
 use crate::tui_hit_map::InteractionTarget;

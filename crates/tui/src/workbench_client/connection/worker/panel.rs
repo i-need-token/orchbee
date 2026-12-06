@@ -366,7 +366,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         &mut self,
         operation: &PanelOperation,
         command: WorkbenchCommand,
-        cutoff: std::time::Instant,
+        cutoff: orchbee_client_exchange::time::Instant,
     ) -> Result<PanelResult> {
         let request = CreationRequest::try_from(command).map_err(|_| CarrierFailure::Protocol)?;
         let outcome = match self
@@ -435,7 +435,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
 
     fn read_panel_snapshot(
         &mut self,
-        cutoff: std::time::Instant,
+        cutoff: orchbee_client_exchange::time::Instant,
     ) -> Result<WorkbenchSnapshotOutcome> {
         self.ensure_before(cutoff)?;
         let request_id = self

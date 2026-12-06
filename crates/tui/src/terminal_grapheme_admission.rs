@@ -6,7 +6,7 @@
 //! terminal as it is. The first report inside the window settles the probe, so a later
 //! report cannot reopen admission.
 
-use std::time::Instant;
+use orchbee_client_exchange::time::Instant;
 
 use crate::{terminal_events::ModeReportState, terminal_pointer_admission::QUERY_DEADLINE};
 

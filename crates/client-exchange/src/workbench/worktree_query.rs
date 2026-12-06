@@ -1,11 +1,11 @@
 //! A bounded, read-only exchange; malformed correlation retires the connection.
+use crate::time::Instant;
 use crate::{Exchange, ExchangeAttempt, Exchanges};
 use orchbee_workbench_protocol::{
     WorkbenchRequest, WorkbenchResponse, WorkbenchWireError, WorkbenchWorktreeQuery,
     WorkbenchWorktreeQueryOutcome, WorkbenchWorktreeQueryResult, WorktreeSource,
     read_workbench_response, write_workbench_request,
 };
-use std::time::Instant;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WorktreeQueryError {

@@ -9,6 +9,7 @@
 
 // module-layer: workflow
 
+use orchbee_client_exchange::time::Instant;
 use std::{
     io,
     rc::Rc,
@@ -16,7 +17,7 @@ use std::{
         Arc, Mutex,
         mpsc::{self, Receiver, SyncSender, TryRecvError},
     },
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use orchbee_agent_observation_protocol::AgentProviderId;

@@ -4,7 +4,8 @@
 // module-layer: workflow
 
 use super::terminal_effects::Job;
-use std::{io, time::Instant};
+use orchbee_client_exchange::time::Instant;
+use std::io;
 
 /// Writes copied text to the clipboard of the host the Client runs on.
 pub trait ClipboardWriter {

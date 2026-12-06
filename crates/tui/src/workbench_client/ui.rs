@@ -1857,8 +1857,8 @@ pub struct WorkbenchClientUi {
     /// The settlement read of a followed Workspace or Project close that is queued, executing,
     /// or whose observation the UI has not applied yet. At most one is outstanding.
     workspace_close_read: Option<u64>,
-    next_empty_poll: Option<std::time::Instant>,
-    next_fallback_poll: Option<std::time::Instant>,
+    next_empty_poll: Option<orchbee_client_exchange::time::Instant>,
+    next_fallback_poll: Option<orchbee_client_exchange::time::Instant>,
     publications: Option<Box<dyn crate::workbench_port::ChangeWatch>>,
     held_intents: held_intent::HeldIntents,
     /// The Panel focus history Last Panel steps back through.
@@ -2384,7 +2384,10 @@ impl WorkbenchClientUi {
 
     /// Process exit: after every owner was asked to stop, observes each against one deadline.
     /// Every owner is observed even after a failure; the first failure is reported.
-    pub fn stop_before(&mut self, deadline: std::time::Instant) -> std::io::Result<()> {
+    pub fn stop_before(
+        &mut self,
+        deadline: orchbee_client_exchange::time::Instant,
+    ) -> std::io::Result<()> {
         self.request_stop();
         [
             self.start_jobs.stop_before(deadline),
@@ -5435,7 +5438,7 @@ impl WorkbenchClientUi {
             })
     }
 
-    fn next_unhinted_poll(&self) -> Option<std::time::Instant> {
+    fn next_unhinted_poll(&self) -> Option<orchbee_client_exchange::time::Instant> {
         if self.polls_follow_hints() {
             self.next_fallback_poll
         } else {

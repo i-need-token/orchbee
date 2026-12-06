@@ -6,12 +6,13 @@ use super::{
     CloseExchangeError, WorkbenchTabCloseFailure, WorkbenchTabCloseNotSubmitted,
     validate_correlation, validate_target,
 };
+use crate::time::Instant;
 use crate::{Exchange, Exchanges};
 use orchbee_workbench_protocol::{
     WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse, WorkbenchTabCloseRead,
     WorkbenchTabCloseReadOutcome,
 };
-use std::{fmt, time::Instant};
+use std::fmt;
 
 impl<X: Exchange> Exchanges<X> {
     /// Read retained Close state with exact operation correlation.

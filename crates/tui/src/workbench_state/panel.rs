@@ -12,6 +12,7 @@ use crate::workbench_projection::{
     MovedPanelExpectation, SplitPanelExpectation, validate_canonical_refresh, validate_moved_panel,
     validate_split_panel,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::exchange::{
     WorkbenchPanelCloseAccepted, WorkbenchPanelClosePrecommit, WorkbenchPanelPlacementCommit,
     WorkbenchPanelPlacementPrecommit, WorkbenchPanelSplitCommit, WorkbenchPanelSplitPrecommit,
@@ -22,7 +23,6 @@ use orchbee_workbench_protocol::{
     WorkbenchRevision, WorkbenchSnapshotOutcome, WorkbenchTerminalContextId,
     WorkbenchTerminalGeometry,
 };
-use std::time::Instant;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum PanelRequestKind {

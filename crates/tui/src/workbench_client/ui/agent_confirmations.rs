@@ -12,17 +12,14 @@ use crate::{
     workbench_projection::ClientTerminalBinding,
     workbench_state::WorkbenchClientState,
 };
+use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     AgentConfirmationChoice, AgentConfirmationView, AgentConfirmationWait, PanelAgentAction,
     PanelAgentOutcome, PanelAgentRequest, PresentationBinding, PresentationConfirmationRow,
     ProtocolVersion, TerminalPresentationId, WorkbenchRequest, WorkbenchRequestId,
     WorkbenchResponse,
 };
-use std::{
-    collections::HashMap,
-    rc::Rc,
-    time::{Duration, Instant},
-};
+use std::{collections::HashMap, rc::Rc, time::Duration};
 
 /// How long one change waits for its reply. The Server applies it under one lock and answers at
 /// once, so a later answer means the request was lost.

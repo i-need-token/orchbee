@@ -1,11 +1,11 @@
 //! One bounded `workbench.workspace-idle` read, for a command that asks whether closing a Workspace
 //! would ask first; a malformed or uncorrelated answer retires the connection.
+use crate::time::Instant;
 use crate::{Exchange, ExchangeAttempt, Exchanges};
 use orchbee_workbench_protocol::{
     WorkbenchRequest, WorkbenchResponse, WorkbenchWireError, WorkspaceIdleRequest,
     WorkspaceIdleResult, read_workbench_response, write_workbench_request,
 };
-use std::time::Instant;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WorkspaceIdleReadError {

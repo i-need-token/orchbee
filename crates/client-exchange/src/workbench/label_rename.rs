@@ -2,7 +2,8 @@
 //! result, and revision before classifying settlement. It does not edit a local draft or
 //! authorize replay when delivery may have occurred.
 
-use std::{fmt, io, time::Instant};
+use crate::time::Instant;
+use std::{fmt, io};
 
 use orchbee_workbench_protocol::{
     WorkbenchAction, WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason,

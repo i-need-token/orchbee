@@ -1,11 +1,11 @@
 //! One exchange, exact correlation, and retirement on an unknown transport outcome.
+use crate::time::Instant;
 use crate::{Exchange, ExchangeAttempt, Exchanges};
 use orchbee_workbench_protocol::{
     ClientViewAction, ClientViewOutcome, WorkbenchClientViewRequest, WorkbenchClientViewResult,
     WorkbenchRequest, WorkbenchResponse, WorkbenchWireError, read_workbench_response,
     write_workbench_request,
 };
-use std::time::Instant;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ClientViewExchangeError {
