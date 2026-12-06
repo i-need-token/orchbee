@@ -1,11 +1,11 @@
 //! Quick Workspace directory defaults under the ordinary bounded refresh lease.
 use super::current_directory::BesideDirectory;
-use super::{CarrierFailure, ClientExecutor, Result, WorkbenchSnapshotOutcome};
+use super::{CarrierFailure, ClientExecutor, Result, SessionCarrier, WorkbenchSnapshotOutcome};
 use crate::client_context::ClientContextLocation;
 use crate::workbench_state::workspace_setup::quick::QuickPreparation;
 use orchbee_workbench_protocol::WorkbenchDirectoryPath;
 
-impl ClientExecutor {
+impl<C: SessionCarrier> ClientExecutor<C> {
     /// A folder chosen in the menu, else where the Server says the focused Workspace is working:
     /// the current directory of the terminal the focused Panel shows, or of its first terminal when
     /// a menu row chose the target, else its own directory. Without either, the directory this

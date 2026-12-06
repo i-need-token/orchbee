@@ -17,8 +17,8 @@ pub(crate) use orchbee_local_client::test_support;
 
 use orchbee_connection_handshake::{Build, CohortIdentity, ConnectionKind, Offer, ProductVersion};
 
-/// The interface's clocks: the Client Connection's operation `clock`, whose instants both read, and
-/// this computer's wall clock.
+/// The clocks of the interface and of its connection worker: the Client Connection's operation
+/// `clock`, whose instants both read, and this computer's wall clock.
 pub(crate) fn tui_clock(clock: &LocalOperationClock) -> crate::time::Clock {
     let clock = clock.clone();
     crate::time::Clock::new(

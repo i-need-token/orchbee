@@ -1,10 +1,6 @@
 //! Submit the confirmed scope once and retain admission; the submission lease ends at acceptance.
 //! Each settlement read then runs in its own short lease and never replays an effect.
-use super::{ClientExecutor, Result, closed, event};
-use crate::local_client::workbench::{
-    WorkbenchWorkspaceClosePrecommit, WorkbenchWorkspaceCloseRequest,
-    WorkbenchWorkspaceCloseSubmission,
-};
+use super::{ClientExecutor, Result, SessionCarrier, closed, event};
 use crate::workbench_client::mailbox::{
     CommandLease, EventDeadline, MutationResult, RefreshMarker, WorkerEvent,
 };
@@ -13,10 +9,14 @@ use crate::workbench_state::workspace_close::{
     WorkspaceCloseEvidence, WorkspaceCloseObservation, WorkspaceCloseOperation,
     WorkspaceCloseResult, WorkspaceCloseSettlementRead, retains_close_result,
 };
+use orchbee_client_exchange::workbench::{
+    WorkbenchWorkspaceClosePrecommit, WorkbenchWorkspaceCloseRequest,
+    WorkbenchWorkspaceCloseSubmission,
+};
 use orchbee_workbench_protocol::{WorkbenchSnapshotOutcome, WorkspaceGroupCloseOutcome};
 use std::time::Instant;
 
-impl ClientExecutor {
+impl<C: SessionCarrier> ClientExecutor<C> {
     pub(super) fn run_workspace_close(
         &mut self,
         lease: &CommandLease,
@@ -104,7 +104,8 @@ impl ClientExecutor {
         let request = WorkbenchWorkspaceCloseRequest::try_from(command)
             .map_err(|_| CarrierFailure::Protocol)?;
         let accepted = match self
-            .client
+            .carrier
+            .exchanges()
             .submit_workbench_workspace_close(request, cutoff)
         {
             WorkbenchWorkspaceCloseSubmission::DefinitelyNotSubmitted(_) => {
@@ -158,8 +159,9 @@ impl ClientExecutor {
             .project_request()
             .ok_or(CarrierFailure::Protocol)?;
         let first = match self
-            .client
-            .submit_workspace_group_close(request, cutoff, None)
+            .carrier
+            .exchanges()
+            .submit_workspace_group_close(request, cutoff)
         {
             Ok(reply) => reply,
             Err(error) => {
@@ -204,21 +206,22 @@ impl ClientExecutor {
         let observation = if let Some((request, close_request_id)) =
             read.workspace_request(request_id.clone())
         {
-            match self.client.submit_workbench_workspace_close_read(
-                request,
-                Some(close_request_id),
-                cutoff,
-            ) {
+            match self
+                .carrier
+                .exchanges()
+                .submit_workbench_workspace_close_read(request, Some(close_request_id), cutoff)
+            {
                 Ok(outcome) => read.workspace_observation(outcome).map_or(
                     WorkspaceCloseObservation::Unanswered,
                     WorkspaceCloseObservation::Answered,
                 ),
-                Err(crate::local_client::workbench::WorkbenchWorkspaceCloseReadError::Failed {
-                    reason: crate::local_client::workbench::WorkbenchWorkspaceCloseFailure::Write(_),
-                    ..
-                }) if self.client.generation().is_some() => {
-                    WorkspaceCloseObservation::RequestUnknown
-                }
+                Err(
+                    orchbee_client_exchange::workbench::WorkbenchWorkspaceCloseReadError::Failed {
+                        reason:
+                            orchbee_client_exchange::workbench::WorkbenchWorkspaceCloseFailure::Write(_),
+                        ..
+                    },
+                ) if self.carrier.is_connected() => WorkspaceCloseObservation::RequestUnknown,
                 Err(_) => return Err(CarrierFailure::Transport),
             }
         } else {
@@ -226,16 +229,15 @@ impl ClientExecutor {
                 .project_request(request_id)
                 .ok_or(CarrierFailure::Protocol)?;
             match self
-                .client
-                .submit_workspace_group_close(request, cutoff, None)
+                .carrier
+                .exchanges()
+                .submit_workspace_group_close(request, cutoff)
             {
                 Ok(reply) => WorkspaceCloseSettlementRead::project_observation(reply).map_or(
                     WorkspaceCloseObservation::Unanswered,
                     WorkspaceCloseObservation::Answered,
                 ),
-                Err(error)
-                    if error.reason == "request-write" && self.client.generation().is_some() =>
-                {
+                Err(error) if error.reason == "request-write" && self.carrier.is_connected() => {
                     WorkspaceCloseObservation::RequestUnknown
                 }
                 Err(_) => return Err(CarrierFailure::Transport),

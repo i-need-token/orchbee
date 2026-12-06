@@ -25,6 +25,19 @@ pub struct Placement {
     pub(super) tab_label: Option<String>,
     pub(super) mark: Option<WorkbenchPlacement>,
 }
+/// Whether `snapshot` places `target`'s terminal where the target names it: in the same Context,
+/// Tab, Panel and member, bound to the same terminal.
+pub(crate) fn places(snapshot: &Snapshot, target: &checkpoint::Target) -> bool {
+    placements(snapshot).is_ok_and(|placements| {
+        placements.iter().any(|p| {
+            p.context == target.context
+                && p.tab == target.tab
+                && p.panel == target.panel
+                && p.member == target.member
+                && p.terminal == target.terminal
+        })
+    })
+}
 pub(crate) fn placements(snapshot: &Snapshot) -> Result<Vec<Placement>, ()> {
     let mut locations = Vec::new();
     locations.extend(

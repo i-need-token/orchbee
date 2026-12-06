@@ -6,6 +6,7 @@
 // module-layer: workflow
 
 use crate::workbench_state::{PendingCloseResult, PendingCreateCommit, PendingPanelCommit};
+use orchbee_client_exchange::{Exchange, Exchanges};
 use std::{io, time::Instant};
 pub(super) mod native;
 
@@ -22,6 +23,33 @@ pub(super) trait ClientConnection {
     /// # Errors
     /// TimedOut when the connection is still running at the deadline.
     fn join_before(&mut self, deadline: Instant) -> io::Result<()>;
+}
+
+/// The Session connection that the worker runs its exchanges over: the send-once [`Exchange`], with
+/// the clock, request timeout and ceiling that bound each exchange, and beside it the ceiling's
+/// setting, the Session's handshake capabilities and its Workbench publication hints. The worker runs
+/// one exchange at a time and never replays one whose outcome is unknown.
+trait SessionCarrier: Exchange {
+    /// Bounds every later exchange by `ceiling`, or lifts the bound with `None`.
+    fn set_submission_ceiling(&mut self, ceiling: Option<Instant>);
+
+    /// Whether the Session's handshake answer on the current connection listed `capability`. A
+    /// request that needs a capability the Session did not list is refused, never sent in a weaker
+    /// form; without a connection the answer is no.
+    fn server_serves(&self, capability: &str) -> bool;
+
+    /// Whether the Session announced a committed Workbench publication since the last poll; never
+    /// waits. A gap, a disconnected stream and a carrier without a publication stream read as none,
+    /// since the ordinary refresh still reads the Workbench.
+    ///
+    /// # Errors
+    /// The carrier's failure, when the stream stopped with its carrier or the Server refused it.
+    fn poll_publication(&mut self) -> io::Result<bool>;
+
+    /// The typed exchanges over this carrier, for one exchange at a time.
+    fn exchanges(&mut self) -> Exchanges<&mut Self> {
+        Exchanges::new(self)
+    }
 }
 
 pub(super) struct ClientConnectionExit {

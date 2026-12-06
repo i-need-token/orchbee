@@ -29,9 +29,10 @@ pub(crate) mod view;
 
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use checkpoint::PlacementOrder;
+pub(crate) use checkpoint::settled_states;
 pub use checkpoint::{Checkpoint, Observation, Row, Target};
 pub use placement::Placement;
-pub(crate) use placement::placements;
+pub(crate) use placement::{placements, places};
 
 const MAXIMUM_BYTES: usize = 8 * 1024 * 1024;
 
@@ -72,7 +73,7 @@ fn states(
     cancel: Cancellation<'_>,
 ) -> Result<(WorkbenchRevision, Vec<TerminalAgentStateRow>), ()> {
     check(deadline, cancel)?;
-    match client
+    let result = client
         .panel_agent(
             PanelAgentRequest {
                 protocol_version: ProtocolVersion,
@@ -85,40 +86,8 @@ fn states(
             deadline,
             cancel.wake(),
         )
-        .map_err(|_| ())?
-        .outcome
-    {
-        PanelAgentOutcome::States {
-            workbench_revision,
-            report_revision,
-            presentations,
-        } if workbench_revision == snapshot.revision
-            && presentations.len() == ids.len()
-            && ids.iter().all(|id| {
-                presentations
-                    .iter()
-                    .filter(|r| &r.presentation_id == id)
-                    .count()
-                    == 1
-            }) =>
-        {
-            Ok((report_revision, presentations))
-        }
-        PanelAgentOutcome::Titles { .. }
-        | PanelAgentOutcome::PresentationTitles { .. }
-        | PanelAgentOutcome::Confirmations { .. }
-        | PanelAgentOutcome::ConfirmationChosen { .. }
-        | PanelAgentOutcome::CompletionAcknowledged { .. }
-        | PanelAgentOutcome::PresentationsRead { .. }
-        | PanelAgentOutcome::Explained { .. }
-        | PanelAgentOutcome::Identified { .. }
-        | PanelAgentOutcome::States { .. }
-        | PanelAgentOutcome::Observed { .. }
-        | PanelAgentOutcome::Read { .. }
-        | PanelAgentOutcome::PresentationReported { .. }
-        | PanelAgentOutcome::Reported { .. }
-        | PanelAgentOutcome::Failed { .. } => Err(()),
-    }
+        .map_err(|_| ())?;
+    settled_states(snapshot, ids, result.outcome)
 }
 #[expect(
     clippy::result_unit_err,
@@ -327,13 +296,7 @@ pub fn verify(
     deadline: Instant,
     cancel: Cancellation<'_>,
 ) -> Result<(), ()> {
-    if !placements(snapshot)?.iter().any(|p| {
-        p.context == target.context
-            && p.tab == target.tab
-            && p.panel == target.panel
-            && p.member == target.member
-            && p.terminal == target.terminal
-    }) {
+    if !places(snapshot, target) {
         return Err(());
     }
     let (_, rows) = states(
@@ -343,13 +306,7 @@ pub fn verify(
         deadline,
         cancel,
     )?;
-    if rows
-        .first()
-        .and_then(|r| r.snapshot.as_ref())
-        .is_none_or(|state| {
-            state.binding != target.physical || state.agent.as_ref() != Some(&target.agent)
-        })
-    {
+    if !target.runs_in(rows.first()) {
         return Err(());
     }
     check(deadline, cancel)

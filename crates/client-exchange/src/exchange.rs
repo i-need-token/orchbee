@@ -48,6 +48,47 @@ pub trait Exchange {
     fn retire(&mut self);
 }
 
+/// A borrowed connection is the connection it borrows, so an owner that keeps its connection lends
+/// it to the typed exchanges one exchange at a time.
+impl<X: Exchange + ?Sized> Exchange for &mut X {
+    fn now(&self) -> Instant {
+        (**self).now()
+    }
+
+    fn request_timeout(&self) -> Duration {
+        (**self).request_timeout()
+    }
+
+    fn submission_ceiling(&self) -> Option<Instant> {
+        (**self).submission_ceiling()
+    }
+
+    fn is_connected(&self) -> bool {
+        (**self).is_connected()
+    }
+
+    fn reply_generation(&self) -> Option<NonZeroU64> {
+        (**self).reply_generation()
+    }
+
+    fn exchange_once<ResultType, ReadError>(
+        &mut self,
+        deadline: SubmissionDeadline,
+        frame: &[u8],
+        read: impl FnOnce(&mut Response<'_>) -> Result<ResultType, ReadError>,
+    ) -> ExchangeAttempt<ResultType, ReadError> {
+        (**self).exchange_once(deadline, frame, read)
+    }
+
+    fn keeps_connection_after(&self, write_error: &io::Error) -> bool {
+        (**self).keeps_connection_after(write_error)
+    }
+
+    fn retire(&mut self) {
+        (**self).retire();
+    }
+}
+
 /// The typed exchanges over one [`Exchange`]: each encodes its request, runs it once and keeps
 /// non-submission, a known answer and an unknown outcome apart.
 pub struct Exchanges<X> {

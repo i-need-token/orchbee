@@ -349,12 +349,6 @@ impl LocalClient {
         self.clock.clone()
     }
 
-    pub fn next_operation_deadline(&self) -> Instant {
-        let deadline = self.clock.now() + self.request_timeout;
-        self.submission_deadline
-            .map_or(deadline, |ceiling| deadline.min(ceiling))
-    }
-
     pub fn set_submission_deadline(&mut self, deadline: Option<Instant>) {
         self.submission_deadline = deadline;
     }
@@ -442,34 +436,27 @@ impl LocalClient {
     }
 }
 
-/// The client as the shared exchanges' connection. Its waits also poll the signal owner's borrowed
-/// wake descriptor, when there is one, and report a provisional wake marker inside the returned
-/// `io::Error`; the owner performs the sole arbitration read.
-struct ClientExchange<'c, 'w> {
-    client: &'c mut LocalClient,
-    wake: Option<BorrowedFd<'w>>,
-}
-
-impl Exchange for ClientExchange<'_, '_> {
+/// The client is the shared exchanges' connection, with no caller's wake: its operation clock and
+/// request timeout bound each exchange, under the submission deadline while one is set.
+impl Exchange for LocalClient {
     fn now(&self) -> Instant {
-        self.client.clock.now()
+        self.clock.now()
     }
 
     fn request_timeout(&self) -> Duration {
-        self.client.request_timeout
+        self.request_timeout
     }
 
     fn submission_ceiling(&self) -> Option<Instant> {
-        self.client.submission_deadline
+        self.submission_deadline
     }
 
     fn is_connected(&self) -> bool {
-        self.client.connection.is_some()
+        self.connection.is_some()
     }
 
     fn reply_generation(&self) -> Option<std::num::NonZeroU64> {
-        self.client
-            .connection
+        self.connection
             .as_ref()
             .and_then(ClientTransport::reply_generation)
     }
@@ -480,18 +467,7 @@ impl Exchange for ClientExchange<'_, '_> {
         frame: &[u8],
         read: impl FnOnce(&mut Response<'_>) -> Result<ResultType, ReadError>,
     ) -> ExchangeAttempt<ResultType, ReadError> {
-        let Some(connection) = self.client.connection.as_mut() else {
-            return ExchangeAttempt::NotSubmitted(io::ErrorKind::NotConnected.into());
-        };
-        exchange_once(
-            connection,
-            &self.client.clock,
-            deadline,
-            self.client.io_chunk_limits,
-            self.wake,
-            frame,
-            read,
-        )
+        self.exchange_once_with(None, deadline, frame, read)
     }
 
     fn keeps_connection_after(&self, write_error: &io::Error) -> bool {
@@ -499,7 +475,79 @@ impl Exchange for ClientExchange<'_, '_> {
     }
 
     fn retire(&mut self) {
-        self.client.connection = None;
+        self.connection = None;
+    }
+}
+
+impl LocalClient {
+    /// Runs one exchange whose waits also poll `wake`, when there is one.
+    fn exchange_once_with<ResultType, ReadError>(
+        &mut self,
+        wake: Option<BorrowedFd<'_>>,
+        deadline: SubmissionDeadline,
+        frame: &[u8],
+        read: impl FnOnce(&mut Response<'_>) -> Result<ResultType, ReadError>,
+    ) -> ExchangeAttempt<ResultType, ReadError> {
+        let Some(connection) = self.connection.as_mut() else {
+            return ExchangeAttempt::NotSubmitted(io::ErrorKind::NotConnected.into());
+        };
+        exchange_once(
+            connection,
+            &self.clock,
+            deadline,
+            self.io_chunk_limits,
+            wake,
+            frame,
+            read,
+        )
+    }
+}
+
+/// The client as the shared exchanges' connection for one caller. Its waits also poll the signal
+/// owner's borrowed wake descriptor, when there is one, and report a provisional wake marker inside
+/// the returned `io::Error`; the owner performs the sole arbitration read.
+struct ClientExchange<'c, 'w> {
+    client: &'c mut LocalClient,
+    wake: Option<BorrowedFd<'w>>,
+}
+
+impl Exchange for ClientExchange<'_, '_> {
+    fn now(&self) -> Instant {
+        self.client.now()
+    }
+
+    fn request_timeout(&self) -> Duration {
+        self.client.request_timeout()
+    }
+
+    fn submission_ceiling(&self) -> Option<Instant> {
+        self.client.submission_ceiling()
+    }
+
+    fn is_connected(&self) -> bool {
+        self.client.is_connected()
+    }
+
+    fn reply_generation(&self) -> Option<std::num::NonZeroU64> {
+        self.client.reply_generation()
+    }
+
+    fn exchange_once<ResultType, ReadError>(
+        &mut self,
+        deadline: SubmissionDeadline,
+        frame: &[u8],
+        read: impl FnOnce(&mut Response<'_>) -> Result<ResultType, ReadError>,
+    ) -> ExchangeAttempt<ResultType, ReadError> {
+        self.client
+            .exchange_once_with(self.wake, deadline, frame, read)
+    }
+
+    fn keeps_connection_after(&self, write_error: &io::Error) -> bool {
+        self.client.keeps_connection_after(write_error)
+    }
+
+    fn retire(&mut self) {
+        self.client.retire();
     }
 }
 

@@ -1,22 +1,21 @@
 //! The native Client connection: owns the background Client executor's serialized command,
 //! attachment, projection, and cleanup exchanges with correlated UI handoffs and bounded
 //! deadlines, on its own thread over the Client Connection. It reports exact evidence without
-//! mutating canonical UI state directly or replaying uncertain effects.
+//! mutating canonical UI state directly or replaying uncertain effects. The executor runs its
+//! exchanges over the `SessionCarrier` port; the native carrier lends it the Client Connection,
+//! the Workbench publication stream subscribed on its origin, and the viewer-ready watch.
 
-use super::{ClientConnection, ClientConnectionExit};
+use super::{ClientConnection, ClientConnectionExit, SessionCarrier};
 use crate::background_thread::BackgroundThread;
-use crate::local_client::workbench::{
-    PublicationReadError, PublicationReadFailure, SnapshotReadError, SnapshotReadFailure,
-    WorkbenchTabCreateNotSubmitted, WorkbenchTabCreateRequest, WorkbenchTabCreateSubmission,
-};
 use crate::local_client::{
-    LocalClient, LocalClientOrigin, LocalClientShutdown, LocalOperationClock, SubmissionError,
+    LocalClient, LocalClientOrigin, LocalClientShutdown, LocalOperationClock,
 };
 use crate::startup_directory::ClientStartupTarget;
 use crate::terminal_projection::TerminalProjection;
 use crate::terminal_viewport::{
     ViewportReadRejection, ViewportStep, ViewportWindowFailure, decode_viewport_window,
 };
+use crate::time::Clock;
 use crate::workbench_client::diagnostic_events::{self, ContainedCommand};
 use crate::workbench_client::mailbox::{
     AdmissionError, BarrierKind, CausalSettlement, CommandLease, CommandMailbox, ControlAction,
@@ -33,6 +32,13 @@ use crate::workbench_state::{
     OperationDeadlines, PaneFault, PaneKey, PaneRef, PendingCloseResult, PendingCreateCommit,
     ReadyDecision, ReconcileStep, ReconcileTarget, RefreshDecision, SetupEventDisposition,
 };
+use orchbee_client_exchange::workbench::{
+    PublicationReadError, PublicationReadFailure, SnapshotReadError, SnapshotReadFailure,
+    WorkbenchTabCreateNotSubmitted, WorkbenchTabCreateRequest, WorkbenchTabCreateSubmission,
+};
+use orchbee_client_exchange::{
+    Exchange, ExchangeAttempt, Response, SubmissionDeadline, terminal::SubmissionError,
+};
 use orchbee_client_server_protocol::{
     ControlRejectedReason, ControlUnavailableReason, Geometry, HistoryDemand, ProjectionDemand,
     SessionId as ObcsSessionId, TerminalControlAction, TerminalControlOutcome,
@@ -42,9 +48,10 @@ use orchbee_client_server_protocol::{
 };
 use orchbee_terminal_protocol::{AttachmentId, HostEpoch};
 use orchbee_workbench_protocol::{
-    DeltaRejectionReason, ProtocolVersion, PublicationReadIntent, SessionId as WorkbenchSessionId,
-    Snapshot, SnapshotReadIntent, WorkbenchPublicationOutcome, WorkbenchRequestId,
-    WorkbenchSnapshotOutcome, apply_workbench_publication,
+    DeltaRejectionReason, PanelAgentAction, PanelAgentRequest, ProtocolVersion,
+    PublicationReadIntent, SessionId as WorkbenchSessionId, Snapshot, SnapshotReadIntent,
+    WorkbenchPublicationOutcome, WorkbenchRequestId, WorkbenchSnapshotOutcome,
+    apply_workbench_publication,
 };
 use std::{
     collections::VecDeque,
@@ -232,21 +239,115 @@ impl Drop for WorkerExit {
     }
 }
 
-struct ClientExecutor {
+/// The native carrier: the Client Connection, the Workbench publication stream subscribed on its
+/// origin, and the watch that hints the mailbox when a Viewer has a frame ready.
+struct NativeCarrier {
+    client: LocalClient,
+    publications: Option<crate::local_client::multiplex::Subscription>,
+    _viewer_ready: Option<crate::local_client::multiplex::ViewerReadyWatch>,
+}
+
+impl NativeCarrier {
+    /// The carrier over `client`. Its viewer-ready hints reach `mailbox` while the mailbox lives.
+    fn new(client: LocalClient, mailbox: &Arc<CommandMailbox>) -> Self {
+        let publications = client
+            .origin()
+            .subscribe(
+                &orchbee_workbench_protocol::WorkbenchRequest::SnapshotRead(SnapshotReadIntent {
+                    protocol_version: ProtocolVersion,
+                    request_id: WorkbenchRequestId::parse("fffffffffffffffffffffffffffffffe")
+                        .expect("nonzero subscription identity"),
+                }),
+                orchbee_workbench_protocol::StreamMode::State,
+            )
+            .ok();
+        let hinted = Arc::downgrade(mailbox);
+        let viewer_ready = client.origin().watch_viewer_ready(move |viewer| {
+            if let Some(mailbox) = hinted.upgrade() {
+                mailbox.note_viewer_ready(viewer.value());
+            }
+        });
+        Self {
+            client,
+            publications,
+            _viewer_ready: viewer_ready,
+        }
+    }
+}
+
+impl Exchange for NativeCarrier {
+    fn now(&self) -> Instant {
+        self.client.now()
+    }
+
+    fn request_timeout(&self) -> Duration {
+        self.client.request_timeout()
+    }
+
+    fn submission_ceiling(&self) -> Option<Instant> {
+        self.client.submission_ceiling()
+    }
+
+    fn is_connected(&self) -> bool {
+        self.client.is_connected()
+    }
+
+    fn reply_generation(&self) -> Option<NonZeroU64> {
+        self.client.reply_generation()
+    }
+
+    fn exchange_once<ResultType, ReadError>(
+        &mut self,
+        deadline: SubmissionDeadline,
+        frame: &[u8],
+        read: impl FnOnce(&mut Response<'_>) -> std::result::Result<ResultType, ReadError>,
+    ) -> ExchangeAttempt<ResultType, ReadError> {
+        self.client.exchange_once(deadline, frame, read)
+    }
+
+    fn keeps_connection_after(&self, write_error: &io::Error) -> bool {
+        self.client.keeps_connection_after(write_error)
+    }
+
+    fn retire(&mut self) {
+        self.client.retire();
+    }
+}
+
+impl SessionCarrier for NativeCarrier {
+    fn set_submission_ceiling(&mut self, ceiling: Option<Instant>) {
+        self.client.set_submission_deadline(ceiling);
+    }
+
+    fn server_serves(&self, capability: &str) -> bool {
+        self.client.server_serves(capability)
+    }
+
+    fn poll_publication(&mut self) -> io::Result<bool> {
+        let Some(subscription) = &self.publications else {
+            return Ok(false);
+        };
+        Ok(matches!(
+            subscription.poll()?,
+            Some(crate::local_client::multiplex::StreamEvent::Record(_))
+        ))
+    }
+}
+
+struct ClientExecutor<C> {
     initial_context: Option<ClientStartupTarget>,
     status_only: bool,
     membership_recovery: bool,
     unavailable_poll: Option<crate::workbench_state::retired_membership::UnavailablePoll>,
-    client: LocalClient,
-    clock: LocalOperationClock,
+    carrier: C,
+    /// The carrier's clock, which every deadline of the worker runs on.
+    clock: Clock,
     mailbox: Arc<CommandMailbox>,
     /// Live viewer attachments keyed by exact pane incarnation. The shared
     /// server-side HostViewers budget (8 slots) bounds this collection; the
     /// reconcile command is the only writer that installs new entries.
     attachments: Vec<AttachedTerminal>,
     workbench_baseline: Option<Snapshot>,
-    publications: Option<crate::local_client::multiplex::Subscription>,
-    _viewer_ready: Option<crate::local_client::multiplex::ViewerReadyWatch>,
     pending_create: Option<PendingCreateCommit>,
     pending_panel: Option<crate::workbench_state::PendingPanelCommit>,
     pending_close: Option<PendingCloseResult>,
@@ -445,29 +546,20 @@ enum DemandLeg {
     Refused,
 }
 
-impl ClientExecutor {
+impl ClientExecutor<NativeCarrier> {
+    /// The executor over `client`, timing with its operation clock.
     fn new(client: LocalClient, mailbox: Arc<CommandMailbox>) -> Self {
-        let clock = client.operation_clock();
-        let publications = client
-            .origin()
-            .subscribe(
-                &orchbee_workbench_protocol::WorkbenchRequest::SnapshotRead(SnapshotReadIntent {
-                    protocol_version: ProtocolVersion,
-                    request_id: WorkbenchRequestId::parse("fffffffffffffffffffffffffffffffe")
-                        .expect("nonzero subscription identity"),
-                }),
-                orchbee_workbench_protocol::StreamMode::State,
-            )
-            .ok();
-        let hinted = Arc::downgrade(&mailbox);
-        let viewer_ready = client.origin().watch_viewer_ready(move |viewer| {
-            if let Some(mailbox) = hinted.upgrade() {
-                mailbox.note_viewer_ready(viewer.value());
-            }
-        });
+        let clock = crate::local_client::tui_clock(&client.operation_clock());
+        let carrier = NativeCarrier::new(client, &mailbox);
+        Self::over(carrier, clock, mailbox)
+    }
+}
+
+impl<C: SessionCarrier> ClientExecutor<C> {
+    /// The executor over `carrier`, whose deadlines run on `clock`, the carrier's own clock.
+    fn over(carrier: C, clock: Clock, mailbox: Arc<CommandMailbox>) -> Self {
         Self {
-            client,
-            _viewer_ready: viewer_ready,
+            carrier,
             initial_context: None,
             status_only: false,
             membership_recovery: false,
@@ -476,7 +568,6 @@ impl ClientExecutor {
             mailbox,
             attachments: Vec::new(),
             workbench_baseline: None,
-            publications,
             pending_create: None,
             pending_panel: None,
             pending_close: None,
@@ -489,15 +580,15 @@ impl ClientExecutor {
 
     fn run(&mut self, initial_geometry: Geometry) -> Result<()> {
         let startup_deadline = self
-            .client
-            .submission_deadline()
+            .carrier
+            .submission_ceiling()
             .ok_or(CarrierFailure::Protocol)?;
         let Some(bootstrap) = self.bootstrap(initial_geometry, startup_deadline)? else {
-            self.client.set_submission_deadline(None);
+            self.carrier.set_submission_ceiling(None);
             return self.run_ready_queue();
         };
         if bootstrap.binding().is_none() {
-            self.client.set_submission_deadline(None);
+            self.carrier.set_submission_ceiling(None);
             return self.run_ready_queue();
         }
         let target = SetupTarget::bootstrap(bootstrap)?;
@@ -513,7 +604,7 @@ impl ClientExecutor {
         ) {
             return Err(CarrierFailure::Protocol);
         }
-        self.client.set_submission_deadline(None);
+        self.carrier.set_submission_ceiling(None);
         self.run_ready_queue()
     }
 
@@ -557,14 +648,15 @@ impl ClientExecutor {
         .map_err(|_error| CarrierFailure::AuthorityDivergence)?;
         if let Some(ClientStartupTarget::Agent(target)) = &self.initial_context {
             // This read shares the startup deadline and precedes any attachment.
-            crate::machine_agents::verify(
-                &mut self.client,
+            confirm_agent_target(
+                &mut self.carrier,
+                &self.clock,
+                &self.mailbox,
                 &snapshot,
                 target,
                 startup_deadline,
-                crate::local_client::cancellation::Cancellation::new(None),
             )
-            .map_err(|_| CarrierFailure::AuthorityDivergence)?;
+            .map_err(|()| CarrierFailure::AuthorityDivergence)?;
             selection = Some(crate::workbench_projection::ClientMemberTarget {
                 tab: target.tab.clone(),
                 panel: target.panel.clone(),
@@ -710,9 +802,7 @@ impl ClientExecutor {
         );
         match setup {
             Ok(completion) => Ok(completion),
-            Err(failure)
-                if self.client.generation().is_none() || self.mailbox.is_closed().is_some() =>
-            {
+            Err(failure) if !self.carrier.is_connected() || self.mailbox.is_closed().is_some() => {
                 Err(failure)
             }
             Err(failure)
@@ -1020,27 +1110,27 @@ impl ClientExecutor {
             } else {
                 let step = match lease.record() {
                     QueuedCommand::Input(tagged) => {
-                        let deadline = self.client.next_operation_deadline();
+                        let deadline = self.next_operation_deadline();
                         settle_ready_flow(self.run_input(&lease, tagged, deadline))
                     }
                     QueuedCommand::Resize(tagged) => {
-                        let deadline = self.client.next_operation_deadline();
+                        let deadline = self.next_operation_deadline();
                         settle_ready_flow(self.run_resize(&lease, tagged, deadline))
                     }
                     QueuedCommand::Poll(_) => {
-                        let deadline = self.client.next_operation_deadline();
+                        let deadline = self.next_operation_deadline();
                         settle_ready_flow(self.run_poll(&lease, deadline))
                     }
                     QueuedCommand::Viewport(tagged) => {
-                        let deadline = self.client.next_operation_deadline();
+                        let deadline = self.next_operation_deadline();
                         settle_ready_flow(self.run_viewport(&lease, tagged, deadline))
                     }
                     QueuedCommand::Selection(tagged) => {
-                        let deadline = self.client.next_operation_deadline();
+                        let deadline = self.next_operation_deadline();
                         settle_ready_flow(self.run_selection(&lease, tagged, deadline))
                     }
                     QueuedCommand::ClearTerminal(tagged) => {
-                        let deadline = self.client.next_operation_deadline();
+                        let deadline = self.next_operation_deadline();
                         settle_ready_flow(self.run_terminal_clear(&lease, tagged, deadline))
                     }
                     QueuedCommand::Switch(marker) => {
@@ -1887,13 +1977,16 @@ impl ClientExecutor {
     ) -> Result<()> {
         let cutoff = self.effective_lease_cutoff(lease, operation.deadlines().forward_cutoff())?;
         self.ensure_before(cutoff)?;
-        let submission = self.client.submit_workbench_tab_create(request, cutoff);
+        let submission = self
+            .carrier
+            .exchanges()
+            .submit_workbench_tab_create(request, cutoff);
         match submission {
             WorkbenchTabCreateSubmission::DefinitelyNotSubmitted(reason) => {
                 if matches!(
                     reason,
                     WorkbenchTabCreateNotSubmitted::ConnectionUnavailable
-                ) || self.client.generation().is_none()
+                ) || !self.carrier.is_connected()
                 {
                     return Err(CarrierFailure::Transport);
                 }
@@ -1934,7 +2027,7 @@ impl ClientExecutor {
     /// serving, which means the Server closed that request alone as run with an unknown outcome.
     /// Without a connection the doubt covers the whole Client, and it retires.
     fn ensure_unknown_is_request_scoped(&self) -> Result<()> {
-        if self.client.generation().is_some() {
+        if self.carrier.is_connected() {
             Ok(())
         } else {
             Err(CarrierFailure::OutcomeUnknown)
@@ -1988,7 +2081,7 @@ impl ClientExecutor {
         &mut self,
         lease: &CommandLease,
         operation: CreateOperation,
-        commit: crate::local_client::workbench::WorkbenchTabCreateCommit,
+        commit: orchbee_client_exchange::workbench::WorkbenchTabCreateCommit,
     ) -> Result<()> {
         let total = operation.deadlines().total();
         let reply = self.publish_and_wait(
@@ -2178,18 +2271,21 @@ impl ClientExecutor {
         deadline: Instant,
     ) -> Result<WorkbenchSnapshotOutcome> {
         let Some(baseline) = self.workbench_baseline.clone() else {
-            let result = match self.client.submit_workbench_snapshot_read_before(
-                SnapshotReadIntent {
-                    protocol_version: ProtocolVersion,
-                    request_id,
-                },
-                deadline,
-            ) {
+            let result = match self
+                .carrier
+                .exchanges()
+                .submit_workbench_snapshot_read_before(
+                    SnapshotReadIntent {
+                        protocol_version: ProtocolVersion,
+                        request_id,
+                    },
+                    deadline,
+                ) {
                 Ok(result) => result,
                 Err(SnapshotReadError::Failed {
                     reason: SnapshotReadFailure::Write(_),
                     ..
-                }) if self.client.generation().is_some() => {
+                }) if self.carrier.is_connected() => {
                     return Ok(WorkbenchSnapshotOutcome::Unavailable {
                         reason: orchbee_workbench_protocol::WorkbenchSnapshotUnavailableReason::ServiceUnavailable,
                     });
@@ -2201,19 +2297,22 @@ impl ClientExecutor {
             }
             return Ok(result.outcome);
         };
-        let result = match self.client.submit_workbench_publication_read_before(
-            PublicationReadIntent {
-                protocol_version: ProtocolVersion,
-                request_id,
-                known_revision: baseline.revision,
-            },
-            deadline,
-        ) {
+        let result = match self
+            .carrier
+            .exchanges()
+            .submit_workbench_publication_read_before(
+                PublicationReadIntent {
+                    protocol_version: ProtocolVersion,
+                    request_id,
+                    known_revision: baseline.revision,
+                },
+                deadline,
+            ) {
             Ok(result) => result,
             Err(PublicationReadError::Failed {
                 reason: PublicationReadFailure::Write(_),
                 ..
-            }) if self.client.generation().is_some() => {
+            }) if self.carrier.is_connected() => {
                 return Ok(WorkbenchSnapshotOutcome::Unavailable {
                     reason: orchbee_workbench_protocol::WorkbenchSnapshotUnavailableReason::ServiceUnavailable,
                 });
@@ -2244,16 +2343,9 @@ impl ClientExecutor {
         let Some(baseline) = self.workbench_baseline.clone() else {
             return Ok(false);
         };
-        let Some(subscription) = &self.publications else {
-            return Ok(false);
-        };
-        match subscription.poll() {
-            Ok(Some(crate::local_client::multiplex::StreamEvent::Record(_))) => {}
-            Ok(Some(
-                crate::local_client::multiplex::StreamEvent::Gap
-                | crate::local_client::multiplex::StreamEvent::Disconnected,
-            ))
-            | Ok(None) => return Ok(false),
+        match self.carrier.poll_publication() {
+            Ok(true) => {}
+            Ok(false) => return Ok(false),
             // The stream fails only when its carrier stops or closes, or when the Server still
             // refuses it for capacity after the carrier's pauses, so the failure keeps the
             // carrier's class, as a request on that carrier would.
@@ -2263,19 +2355,22 @@ impl ClientExecutor {
             .mailbox
             .allocate_workbench_request_id()
             .map_err(|error| ReadyFlowError::Carrier(closed(error)))?;
-        let result = match self.client.submit_workbench_publication_read_before(
-            PublicationReadIntent {
-                protocol_version: ProtocolVersion,
-                request_id,
-                known_revision: baseline.revision,
-            },
-            deadline,
-        ) {
+        let result = match self
+            .carrier
+            .exchanges()
+            .submit_workbench_publication_read_before(
+                PublicationReadIntent {
+                    protocol_version: ProtocolVersion,
+                    request_id,
+                    known_revision: baseline.revision,
+                },
+                deadline,
+            ) {
             Ok(result) => result,
             Err(PublicationReadError::Failed {
                 reason: PublicationReadFailure::Write(_),
                 ..
-            }) if self.client.generation().is_some() => {
+            }) if self.carrier.is_connected() => {
                 // Consume-then-stream-unknown on the live carrier still indicates a pending
                 // publication that the ordinary refresh path should read without retiring.
                 return Ok(true);
@@ -2558,7 +2653,7 @@ impl ClientExecutor {
                 };
             }
             let request_id = self.mailbox.allocate_obcs_request_id().map_err(closed)?;
-            let outcome = match self.client.submit_terminal_viewer_before(
+            let outcome = match self.carrier.exchanges().submit_terminal_viewer_before(
                 TerminalViewerRequest::new(request_id, action.clone()),
                 cutoff,
             ) {
@@ -2867,7 +2962,7 @@ impl ClientExecutor {
             return Err(CarrierFailure::Protocol.into());
         }
         let request_id = self.mailbox.allocate_obcs_request_id().map_err(closed)?;
-        match self.client.submit_terminal_viewer_before(
+        match self.carrier.exchanges().submit_terminal_viewer_before(
             TerminalViewerRequest::new(request_id.clone(), action),
             cutoff,
         ) {
@@ -2891,7 +2986,7 @@ impl ClientExecutor {
             return Err(CarrierFailure::Protocol.into());
         }
         let request_id = self.mailbox.allocate_obcs_request_id().map_err(closed)?;
-        let result = self.client.submit_terminal_control_before(
+        let result = self.carrier.exchanges().submit_terminal_control_before(
             TerminalControlRequest::new(request_id, action),
             cutoff,
         );
@@ -2992,7 +3087,8 @@ impl ClientExecutor {
             self.ensure_attachment_id(attachment_id)?;
         }
         let request_id = self.mailbox.allocate_obcs_request_id().map_err(closed)?;
-        self.client
+        self.carrier
+            .exchanges()
             .submit_terminal_viewer_before(TerminalViewerRequest::new(request_id, action), cutoff)
             .map(orchbee_client_server_protocol::TerminalViewerResult::into_outcome)
             .map_err(submission)
@@ -3005,7 +3101,7 @@ impl ClientExecutor {
     ) -> Result<TerminalControlOutcome> {
         self.ensure_attachment_id(action.attachment_id())?;
         let request_id = self.mailbox.allocate_obcs_request_id().map_err(closed)?;
-        let result = self.client.submit_terminal_control_before(
+        let result = self.carrier.exchanges().submit_terminal_control_before(
             TerminalControlRequest::new(request_id, action),
             cutoff,
         );
@@ -3024,7 +3120,7 @@ impl ClientExecutor {
     ) -> std::result::Result<TerminalControlOutcome, SubmissionError> {
         match result {
             Ok(result) => Ok(result.into_outcome()),
-            Err(SubmissionError::OutcomeUnknown { .. }) if self.client.generation().is_some() => {
+            Err(SubmissionError::OutcomeUnknown { .. }) if self.carrier.is_connected() => {
                 Ok(TerminalControlOutcome::OutcomeUnknown {})
             }
             Err(error) => Err(error),
@@ -3148,6 +3244,15 @@ impl ClientExecutor {
         } else {
             Err(CarrierFailure::Deadline)
         }
+    }
+
+    /// The deadline of one ready-queue operation: the carrier's request timeout from now, under its
+    /// ceiling while one is set.
+    fn next_operation_deadline(&self) -> Instant {
+        let deadline = self.carrier.now() + self.carrier.request_timeout();
+        self.carrier
+            .submission_ceiling()
+            .map_or(deadline, |ceiling| deadline.min(ceiling))
     }
 
     fn viewer_id_for(&self, key: &PaneRef) -> Result<orchbee_client_server_protocol::ViewerId> {
@@ -3896,6 +4001,42 @@ fn settle_ready_flow(result: ReadyResult<()>) -> Result<()> {
         Ok(()) | Err(ReadyFlowError::ForwardDrainExpired) => Ok(()),
         Err(ReadyFlowError::Carrier(failure)) => Err(failure),
     }
+}
+
+/// Confirms before `deadline` that `snapshot` still places the startup Agent `target` and that its
+/// terminal still runs that Agent, with one `states` read over `carrier`.
+fn confirm_agent_target<C: SessionCarrier>(
+    carrier: &mut C,
+    clock: &Clock,
+    mailbox: &CommandMailbox,
+    snapshot: &Snapshot,
+    target: &crate::machine_agents::Target,
+    deadline: Instant,
+) -> std::result::Result<(), ()> {
+    if !crate::machine_agents::places(snapshot, target) || clock.now() >= deadline {
+        return Err(());
+    }
+    let presentation_ids = vec![target.member.clone()];
+    let result = carrier
+        .exchanges()
+        .panel_agent(
+            PanelAgentRequest {
+                protocol_version: ProtocolVersion,
+                request_id: mailbox.allocate_workbench_request_id().map_err(|_| ())?,
+                session_id: snapshot.session_id.clone(),
+                action: PanelAgentAction::States {
+                    presentation_ids: presentation_ids.clone(),
+                },
+            },
+            deadline,
+        )
+        .map_err(|_| ())?;
+    let (_, rows) =
+        crate::machine_agents::settled_states(snapshot, &presentation_ids, result.outcome)?;
+    if !target.runs_in(rows.first()) || clock.now() >= deadline {
+        return Err(());
+    }
+    Ok(())
 }
 
 fn closed(error: MailboxClosed) -> CarrierFailure {

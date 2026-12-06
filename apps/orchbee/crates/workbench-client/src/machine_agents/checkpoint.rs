@@ -6,9 +6,10 @@
 use crate::client_context::ClientContextTarget;
 use orchbee_agent_observation_protocol::AgentLaunchBinding;
 use orchbee_workbench_protocol::{
-    AgentViewSnapshot, MetadataTokens, PanelAgentState, PanelMetadataEffective,
-    PresentationBinding, SessionId, TerminalPresentationId, TerminalTitleObservation,
-    WorkbenchPanelId, WorkbenchPlacement, WorkbenchRevision, WorkbenchTabId,
+    AgentViewSnapshot, MetadataTokens, PanelAgentOutcome, PanelAgentState, PanelMetadataEffective,
+    PresentationBinding, SessionId, Snapshot, TerminalAgentStateRow, TerminalPresentationId,
+    TerminalTitleObservation, WorkbenchPanelId, WorkbenchPlacement, WorkbenchRevision,
+    WorkbenchTabId,
 };
 use std::sync::Arc;
 
@@ -28,6 +29,59 @@ impl Target {
     /// The Context whose terminal runs this Agent, where a navigation to it lands.
     pub fn destination(&self) -> &ClientContextTarget {
         &self.context
+    }
+
+    /// Whether `row`, the Session's state row for this Agent's member, shows that its terminal
+    /// still runs this Agent under the same launch binding.
+    pub(crate) fn runs_in(&self, row: Option<&TerminalAgentStateRow>) -> bool {
+        row.and_then(|row| row.snapshot.as_ref())
+            .is_some_and(|state| {
+                state.binding == self.physical && state.agent.as_ref() == Some(&self.agent)
+            })
+    }
+}
+
+/// The rows of a `states` answer for `ids`, read against `snapshot`, with the report revision that
+/// fences them: one row for each of `ids`, under the snapshot's revision.
+///
+/// # Errors
+/// When `outcome` is not such an answer.
+pub(crate) fn settled_states(
+    snapshot: &Snapshot,
+    ids: &[TerminalPresentationId],
+    outcome: PanelAgentOutcome,
+) -> Result<(WorkbenchRevision, Vec<TerminalAgentStateRow>), ()> {
+    match outcome {
+        PanelAgentOutcome::States {
+            workbench_revision,
+            report_revision,
+            presentations,
+        } if workbench_revision == snapshot.revision
+            && presentations.len() == ids.len()
+            && ids.iter().all(|id| {
+                presentations
+                    .iter()
+                    .filter(|r| &r.presentation_id == id)
+                    .count()
+                    == 1
+            }) =>
+        {
+            Ok((report_revision, presentations))
+        }
+        PanelAgentOutcome::Titles { .. }
+        | PanelAgentOutcome::PresentationTitles { .. }
+        | PanelAgentOutcome::Confirmations { .. }
+        | PanelAgentOutcome::ConfirmationChosen { .. }
+        | PanelAgentOutcome::CompletionAcknowledged { .. }
+        | PanelAgentOutcome::PresentationsRead { .. }
+        | PanelAgentOutcome::Explained { .. }
+        | PanelAgentOutcome::Identified { .. }
+        | PanelAgentOutcome::States { .. }
+        | PanelAgentOutcome::Observed { .. }
+        | PanelAgentOutcome::Read { .. }
+        | PanelAgentOutcome::PresentationReported { .. }
+        | PanelAgentOutcome::Reported { .. }
+        | PanelAgentOutcome::Failed { .. } => Err(()),
     }
 }
 #[derive(Clone, Debug, Eq, PartialEq)]

@@ -2,17 +2,17 @@
 //! closes, and carries its exact read or receipt outcome back to the UI. It does not decide
 //! that a close succeeded from connection loss or repeat a possibly delivered close.
 
-use super::{ClientExecutor, Result, closed, event, io_failure};
-use crate::local_client::workbench::metadata_exchange::{
-    MetadataExchangeError, MetadataExchangeReason,
-};
-use crate::local_client::workbench::{
-    TabSetCloseExchangeError, WorkbenchTabCloseFailure, WorkbenchTabCloseNotSubmitted,
-    WorkbenchTabCloseReadError, WorkbenchTabCloseRequest, WorkbenchTabCloseSubmission,
-};
+use super::{ClientExecutor, Result, SessionCarrier, closed, event, io_failure};
 use crate::workbench_client::mailbox::{CommandLease, MutationResult, UiReply};
 use crate::workbench_state::{
     CarrierFailure, CloseOperation, CloseOperationKind, CloseResult, PendingCloseResult,
+};
+use orchbee_client_exchange::workbench::metadata_exchange::{
+    MetadataExchangeError, MetadataExchangeReason,
+};
+use orchbee_client_exchange::workbench::{
+    TabSetCloseExchangeError, WorkbenchTabCloseFailure, WorkbenchTabCloseNotSubmitted,
+    WorkbenchTabCloseReadError, WorkbenchTabCloseRequest, WorkbenchTabCloseSubmission,
 };
 use orchbee_workbench_protocol::{
     CloseOperationOutcome, CloseOperationRead, CloseOperationTarget, ProtocolVersion,
@@ -22,7 +22,7 @@ use orchbee_workbench_protocol::{
 };
 use std::time::Instant;
 
-impl ClientExecutor {
+impl<C: SessionCarrier> ClientExecutor<C> {
     pub(super) fn run_close(
         &mut self,
         lease: &CommandLease,
@@ -102,7 +102,11 @@ impl ClientExecutor {
                     action,
                 })
                 .map_err(|_command| CarrierFailure::Protocol)?;
-                match self.client.submit_workbench_tab_close(request, cutoff) {
+                match self
+                    .carrier
+                    .exchanges()
+                    .submit_workbench_tab_close(request, cutoff)
+                {
                     WorkbenchTabCloseSubmission::DefinitelyNotSubmitted(reason) => {
                         return Ok(self.close_not_submitted(reason));
                     }
@@ -131,7 +135,7 @@ impl ClientExecutor {
                     session_id: target.session_id().clone(),
                     operation_id: operation_id.clone(),
                 };
-                match self.client.close_operation(request, cutoff, None) {
+                match self.carrier.exchanges().close_operation(request, cutoff) {
                     Ok(result) => match tab_close_read_outcome(
                         result.outcome,
                         operation_id,
@@ -151,7 +155,7 @@ impl ClientExecutor {
                         reason,
                     }) => {
                         let unavailable = reason == MetadataExchangeReason::ConnectionUnavailable
-                            || self.client.generation().is_none();
+                            || !self.carrier.is_connected();
                         return Ok((
                             CloseResult::NotSubmitted,
                             unavailable.then_some(CarrierFailure::Transport),
@@ -180,7 +184,8 @@ impl ClientExecutor {
                     tab_id: target.tab_id().clone(),
                 };
                 match self
-                    .client
+                    .carrier
+                    .exchanges()
                     .submit_workbench_tab_close_read(request, None, cutoff)
                 {
                     Ok(outcome) => CloseResult::Read(outcome),
@@ -205,14 +210,18 @@ impl ClientExecutor {
                     session_id: target.session_id().clone(),
                     action: action.clone(),
                 };
-                match self.client.submit_tab_set_close(request, cutoff, None) {
+                match self
+                    .carrier
+                    .exchanges()
+                    .submit_tab_set_close(request, cutoff)
+                {
                     Ok(result) => CloseResult::TabSet(result.outcome),
                     Err(TabSetCloseExchangeError {
                         submitted: false,
                         reason,
                     }) => {
                         let unavailable =
-                            reason == "session-unavailable" || self.client.generation().is_none();
+                            reason == "session-unavailable" || !self.carrier.is_connected();
                         return Ok((
                             CloseResult::NotSubmitted,
                             unavailable.then_some(CarrierFailure::Transport),
@@ -249,7 +258,7 @@ impl ClientExecutor {
         reason: WorkbenchTabCloseNotSubmitted,
     ) -> (CloseResult, Option<CarrierFailure>) {
         let unavailable = matches!(reason, WorkbenchTabCloseNotSubmitted::ConnectionUnavailable)
-            || self.client.generation().is_none();
+            || !self.carrier.is_connected();
         (
             CloseResult::NotSubmitted,
             unavailable.then_some(CarrierFailure::Transport),

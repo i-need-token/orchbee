@@ -9,7 +9,9 @@ Only that application and its sibling internal crates consume this crate.
 submits typed protocol exchanges with the caller's absolute deadline and optional cancellation.
 The exchanges, with their receipts and failures, come from
 [`orchbee-client-exchange`](../../../../crates/client-exchange/README.md): this crate lends them its
-transport, clock, and the caller's wake, and re-exports their types on its own paths.
+transport, clock, and the caller's wake, and re-exports their types on its own paths. `LocalClient`
+is itself their `Exchange`, without a wake, for a caller that runs them over a connection it holds,
+such as the Workbench Client's connection worker.
 Origins retain connection identity and freshness, create lanes, and admit requests and subscriptions.
 Clients, origins, clocks, shutdown handles, subscriptions, and retained carriers keep their state
 private. Typed receipts and failures preserve submission and outcome uncertainty.

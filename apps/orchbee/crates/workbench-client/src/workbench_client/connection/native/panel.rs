@@ -3,22 +3,25 @@
 //! goes to the UI, which reads the layout again. It does not install UI membership or replay an
 //! uncertain structural effect.
 
-use super::{ClientExecutor, Result, SetupEntryExpiry, SetupOwner, SetupTarget, closed, event};
-use crate::local_client::workbench::creation::{CreationRequest, CreationSubmission};
-use crate::local_client::workbench::panel_close::{
-    WorkbenchPanelCloseNotSubmitted, WorkbenchPanelCloseRequest, WorkbenchPanelCloseSubmission,
-};
-use crate::local_client::workbench::panel_placement::{
-    WorkbenchPanelPlacementNotSubmitted, WorkbenchPanelPlacementPrecommit,
-    WorkbenchPanelPlacementRequest, WorkbenchPanelPlacementSubmission,
-};
-use crate::local_client::workbench::panel_split::{
-    WorkbenchPanelSplitNotSubmitted, WorkbenchPanelSplitRequest, WorkbenchPanelSplitSubmission,
+use super::{
+    ClientExecutor, Result, SessionCarrier, SetupEntryExpiry, SetupOwner, SetupTarget, closed,
+    event,
 };
 use crate::workbench_client::mailbox::{CommandLease, MutationResult, UiReply};
 use crate::workbench_state::{
     CarrierFailure, MembershipResultKey, PaneKey, PanelCommit, PanelDecision, PanelIntent,
     PanelOperation, PanelPrecommit, PanelResult, PendingPanelCommit,
+};
+use orchbee_client_exchange::workbench::creation::{CreationRequest, CreationSubmission};
+use orchbee_client_exchange::workbench::panel_close::{
+    WorkbenchPanelCloseNotSubmitted, WorkbenchPanelCloseRequest, WorkbenchPanelCloseSubmission,
+};
+use orchbee_client_exchange::workbench::panel_placement::{
+    WorkbenchPanelPlacementNotSubmitted, WorkbenchPanelPlacementPrecommit,
+    WorkbenchPanelPlacementRequest, WorkbenchPanelPlacementSubmission,
+};
+use orchbee_client_exchange::workbench::panel_split::{
+    WorkbenchPanelSplitNotSubmitted, WorkbenchPanelSplitRequest, WorkbenchPanelSplitSubmission,
 };
 use orchbee_workbench_protocol::{
     AgentStartSelector, CurrentDirectoryPanel, LaunchOptions, ProtocolVersion, WorkbenchAction,
@@ -26,7 +29,7 @@ use orchbee_workbench_protocol::{
     WorkbenchRejectionReason, WorkbenchSnapshotOutcome,
 };
 
-impl ClientExecutor {
+impl<C: SessionCarrier> ClientExecutor<C> {
     pub(super) fn run_panel(
         &mut self,
         lease: &CommandLease,
@@ -83,12 +86,16 @@ impl ClientExecutor {
                         }),
                     }))
                     .map_err(|_command| CarrierFailure::Protocol)?;
-                match self.client.submit_workbench_panel_split(request, cutoff) {
+                match self
+                    .carrier
+                    .exchanges()
+                    .submit_workbench_panel_split(request, cutoff)
+                {
                     WorkbenchPanelSplitSubmission::DefinitelyNotSubmitted(reason) => {
                         if matches!(
                             reason,
                             WorkbenchPanelSplitNotSubmitted::ConnectionUnavailable
-                        ) || self.client.generation().is_none()
+                        ) || !self.carrier.is_connected()
                         {
                             return Err(CarrierFailure::Transport);
                         }
@@ -201,12 +208,16 @@ impl ClientExecutor {
                 };
                 let request = WorkbenchPanelCloseRequest::try_from(command(action))
                     .map_err(|_command| CarrierFailure::Protocol)?;
-                match self.client.submit_workbench_panel_close(request, cutoff) {
+                match self
+                    .carrier
+                    .exchanges()
+                    .submit_workbench_panel_close(request, cutoff)
+                {
                     WorkbenchPanelCloseSubmission::DefinitelyNotSubmitted(reason) => {
                         if matches!(
                             reason,
                             WorkbenchPanelCloseNotSubmitted::ConnectionUnavailable
-                        ) || self.client.generation().is_none()
+                        ) || !self.carrier.is_connected()
                         {
                             return Err(CarrierFailure::Transport);
                         }
@@ -241,14 +252,15 @@ impl ClientExecutor {
                     }))
                     .map_err(|_command| CarrierFailure::Protocol)?;
                 match self
-                    .client
+                    .carrier
+                    .exchanges()
                     .submit_workbench_panel_placement(request, cutoff)
                 {
                     WorkbenchPanelPlacementSubmission::DefinitelyNotSubmitted(reason) => {
                         if matches!(
                             reason,
                             WorkbenchPanelPlacementNotSubmitted::ConnectionUnavailable
-                        ) || self.client.generation().is_none()
+                        ) || !self.carrier.is_connected()
                         {
                             return Err(CarrierFailure::Transport);
                         }
@@ -354,8 +366,12 @@ impl ClientExecutor {
         cutoff: std::time::Instant,
     ) -> Result<PanelResult> {
         let request = CreationRequest::try_from(command).map_err(|_| CarrierFailure::Protocol)?;
-        let outcome = match self.client.submit_workbench_creation(request, cutoff, None) {
-            CreationSubmission::NotSubmitted { .. } if self.client.generation().is_none() => {
+        let outcome = match self
+            .carrier
+            .exchanges()
+            .submit_workbench_creation(request, cutoff)
+        {
+            CreationSubmission::NotSubmitted { .. } if !self.carrier.is_connected() => {
                 return Err(CarrierFailure::Transport);
             }
             CreationSubmission::NotSubmitted { .. } => return Ok(PanelResult::NotSubmitted),

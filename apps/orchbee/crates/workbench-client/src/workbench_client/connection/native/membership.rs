@@ -4,12 +4,12 @@
 
 use super::{
     CarrierFailure, ClientExecutor, CommandLease, EventDeadline, Instant, PaneKey, RefreshDecision,
-    Result, SetupEntryExpiry, SetupOwner, SetupTarget, TerminalViewerAction, TerminalViewerOutcome,
-    UiReply, WorkerEvent,
+    Result, SessionCarrier, SetupEntryExpiry, SetupOwner, SetupTarget, TerminalViewerAction,
+    TerminalViewerOutcome, UiReply, WorkerEvent,
 };
 use crate::workbench_state::MembershipCleanup;
 
-impl ClientExecutor {
+impl<C: SessionCarrier> ClientExecutor<C> {
     pub(super) fn run_membership_cleanup(
         &mut self,
         lease: &CommandLease,

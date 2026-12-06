@@ -2,15 +2,15 @@
 //! returning correlated decisions before continuing attachment changes. It does not choose
 //! Client selection or bypass a stale switch handoff.
 
-use super::{ClientExecutor, Result, closed, event, submission};
-use crate::local_client::SubmissionError;
+use super::{ClientExecutor, Result, SessionCarrier, closed, event, submission};
 use crate::workbench_client::mailbox::{CommandLease, EventDeadline, UiReply, WorkerEvent};
 use crate::workbench_state::{AttachTarget, CarrierFailure, MembershipCleanup, RefreshDecision};
+use orchbee_client_exchange::terminal::SubmissionError;
 use orchbee_client_server_protocol::{
     TerminalViewerAction, TerminalViewerOutcome, TerminalViewerRequest, ViewerUnavailableReason,
 };
 
-impl ClientExecutor {
+impl<C: SessionCarrier> ClientExecutor<C> {
     pub(super) fn run_switch_membership(
         &mut self,
         lease: &CommandLease,
@@ -119,7 +119,7 @@ impl ClientExecutor {
             for pane in pending {
                 let attachment_id = self.viewer_id_for(&pane)?;
                 let request_id = self.mailbox.allocate_obcs_request_id().map_err(closed)?;
-                let response = self.client.submit_terminal_viewer_before(
+                let response = self.carrier.exchanges().submit_terminal_viewer_before(
                     TerminalViewerRequest::new(
                         request_id,
                         TerminalViewerAction::Detach { attachment_id },

@@ -1891,6 +1891,7 @@ dependencies = [
  "oo7",
  "orchbee-agent-integration",
  "orchbee-agent-observation-protocol",
+ "orchbee-client-exchange",
  "orchbee-client-server-protocol",
  "orchbee-color-themes",
  "orchbee-connection-handshake",

@@ -1,11 +1,11 @@
 //! Where the Server says the focused Panel's terminal stands, read under the ordinary refresh lease.
 use super::{
     CarrierFailure, ClientExecutor, CommandLease, EventDeadline, MutationResult, Result,
-    WorkbenchSnapshotOutcome, WorkerEvent, closed, event,
+    SessionCarrier, WorkbenchSnapshotOutcome, WorkerEvent, closed, event,
 };
 use crate::workbench_state::worktree_launch::Preparation;
 use orchbee_workbench_protocol::WorktreeSource;
-impl ClientExecutor {
+impl<C: SessionCarrier> ClientExecutor<C> {
     pub(super) fn run_worktree_preparation(
         &mut self,
         lease: &CommandLease,

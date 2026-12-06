@@ -2,15 +2,15 @@
 //! explicit launch only when the captured startup workflow requires it. It does not create an
 //! implicit fallback Workspace or install UI membership from an unvalidated result.
 
-use super::{ClientExecutor, Result};
-use crate::local_client::workbench::workspace_launch::{
-    WorkspaceLaunchRequest, WorkspaceLaunchSubmission,
-};
+use super::{ClientExecutor, Result, SessionCarrier};
 use crate::startup_directory::ClientStartupTarget;
 use crate::startup_directory::{Progress, validate_workspace};
 use crate::workbench_projection::ClientMemberTarget;
 use crate::workbench_projection::{ClientContextTabs, project_preferred_workspace};
 use crate::workbench_state::CarrierFailure;
+use orchbee_client_exchange::workbench::workspace_launch::{
+    WorkspaceLaunchRequest, WorkspaceLaunchSubmission,
+};
 use orchbee_client_server_protocol::Geometry;
 use orchbee_workbench_protocol::{
     LaunchOptions, ProtocolVersion, Snapshot, WorkbenchAction, WorkbenchCommand,
@@ -19,7 +19,7 @@ use orchbee_workbench_protocol::{
 };
 use std::{sync::Arc, time::Instant};
 
-impl ClientExecutor {
+impl<C: SessionCarrier> ClientExecutor<C> {
     pub(super) fn directory_startup(
         &mut self,
         snapshot: Snapshot,
@@ -71,10 +71,14 @@ impl ClientExecutor {
         let request =
             WorkspaceLaunchRequest::try_from(command).map_err(|_| CarrierFailure::Protocol)?;
         directory.retain(Progress::WorkspaceUnknown(workspace_request))?;
-        let commit = match self.client.submit_workspace_launch(request, deadline) {
+        let commit = match self
+            .carrier
+            .exchanges()
+            .submit_workspace_launch(request, deadline)
+        {
             WorkspaceLaunchSubmission::Committed(commit) => Arc::new(commit),
             WorkspaceLaunchSubmission::DefinitePrecommit(
-                crate::local_client::workbench::WorkbenchTabCreatePrecommit::Rejected {
+                orchbee_client_exchange::workbench::WorkbenchTabCreatePrecommit::Rejected {
                     reason:
                         orchbee_workbench_protocol::WorkbenchRejectionReason::LaunchRequestTooLarge,
                     ..

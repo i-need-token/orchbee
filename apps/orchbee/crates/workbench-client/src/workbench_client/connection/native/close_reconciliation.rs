@@ -4,11 +4,11 @@
 
 use super::{
     CarrierFailure, ClientExecutor, CommandLease, MutationResult, RefreshDecision, Result,
-    SetupEntryExpiry, SetupOwner, SetupTarget, UiReply, closed, event,
+    SessionCarrier, SetupEntryExpiry, SetupOwner, SetupTarget, UiReply, closed, event,
 };
 use crate::workbench_state::CloseReconciliationMarker;
 
-impl ClientExecutor {
+impl<C: SessionCarrier> ClientExecutor<C> {
     pub(super) fn run_close_reconciliation(
         &mut self,
         lease: &CommandLease,

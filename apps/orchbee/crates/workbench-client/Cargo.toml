@@ -27,6 +27,8 @@ orchbee-agent-integration = { path = "../../../../crates/agent-integration" }
 orchbee-agent-observation-protocol = { path = "../../../../crates/agent-observation-protocol" }
 # Shipped color themes and the palette-to-role resolver behind every named TUI theme.
 orchbee-color-themes = { path = "../../../../crates/color-themes" }
+# The typed Client exchanges that the connection worker runs over its carrier.
+orchbee-client-exchange = { path = "../../../../crates/client-exchange" }
 orchbee-client-server-protocol = { path = "../../../../crates/client-server-protocol" }
 orchbee-terminal-protocol = { path = "../../../../crates/terminal-protocol" }
 orchbee-local-client-protocol = { path = "../../../../crates/local-client-protocol" }

@@ -2,15 +2,18 @@
 //! evidence through the canonical snapshot handoff. It does not own the draft or install the
 //! resulting Client membership.
 
-use super::{ClientExecutor, Result, SetupEntryExpiry, SetupOwner, SetupTarget, closed, event};
-use crate::local_client::workbench::workspace_setup::{
-    WorkbenchSetupNotSubmitted, WorkbenchSetupPrecommit, WorkbenchSetupSubmission,
+use super::{
+    ClientExecutor, Result, SessionCarrier, SetupEntryExpiry, SetupOwner, SetupTarget, closed,
+    event,
 };
 use crate::workbench_client::mailbox::{CommandLease, MutationResult, UiReply};
 use crate::workbench_state::workspace_setup::{SetupOperation, SetupResult, SetupWorkerEvidence};
 use crate::workbench_state::{CarrierFailure, RefreshDecision};
+use orchbee_client_exchange::workbench::workspace_setup::{
+    WorkbenchSetupNotSubmitted, WorkbenchSetupPrecommit, WorkbenchSetupSubmission,
+};
 
-impl ClientExecutor {
+impl<C: SessionCarrier> ClientExecutor<C> {
     pub(super) fn run_workspace_setup(
         &mut self,
         lease: &CommandLease,
@@ -36,7 +39,8 @@ impl ClientExecutor {
             }
         };
         let outcome = match self
-            .client
+            .carrier
+            .exchanges()
             .submit_workbench_setup(operation.request.clone(), cutoff)
         {
             WorkbenchSetupSubmission::DefinitelyNotSubmitted(reason) => {
@@ -45,7 +49,7 @@ impl ClientExecutor {
                     return Err(CarrierFailure::Protocol);
                 }
                 if matches!(reason, WorkbenchSetupNotSubmitted::ConnectionUnavailable)
-                    || self.client.generation().is_none()
+                    || !self.carrier.is_connected()
                 {
                     return Err(CarrierFailure::Transport);
                 }
@@ -110,7 +114,7 @@ impl ClientExecutor {
                 if !self.mailbox.retain_setup_known(&known) {
                     return Err(CarrierFailure::Protocol);
                 }
-                if let crate::local_client::workbench::workspace_setup::WorkbenchSetupCommit::WorkspaceLaunched(commit) = &known.commit
+                if let orchbee_client_exchange::workbench::workspace_setup::WorkbenchSetupCommit::WorkspaceLaunched(commit) = &known.commit
                     && !matches!(
                         commit.terminal_outcome,
                         Some(orchbee_workbench_protocol::WorkbenchTerminalOutcome::Started { .. })

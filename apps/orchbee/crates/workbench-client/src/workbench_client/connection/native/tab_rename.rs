@@ -3,16 +3,16 @@
 //! uncertain delivery.
 
 use super::{
-    CarrierFailure, ClientExecutor, CommandLease, RefreshDecision, Result, SetupEntryExpiry,
-    SetupOwner, SetupTarget, UiReply, closed, event,
-};
-use crate::local_client::workbench::label_rename::{
-    WorkbenchLabelRenameNotSubmitted, WorkbenchLabelRenameSubmission,
+    CarrierFailure, ClientExecutor, CommandLease, RefreshDecision, Result, SessionCarrier,
+    SetupEntryExpiry, SetupOwner, SetupTarget, UiReply, closed, event,
 };
 use crate::workbench_client::mailbox::MutationResult;
 use crate::workbench_state::tab_rename::{RenameOperation, RenameResult, RenameWorkerEvidence};
+use orchbee_client_exchange::workbench::label_rename::{
+    WorkbenchLabelRenameNotSubmitted, WorkbenchLabelRenameSubmission,
+};
 
-impl ClientExecutor {
+impl<C: SessionCarrier> ClientExecutor<C> {
     pub(super) fn run_rename(
         &mut self,
         lease: &CommandLease,
@@ -32,7 +32,8 @@ impl ClientExecutor {
         }
         self.pending_rename = Some(RenameWorkerEvidence::Unknown(operation.clone()));
         let outcome = match self
-            .client
+            .carrier
+            .exchanges()
             .submit_workbench_label_rename(operation.request().clone(), cutoff)
         {
             WorkbenchLabelRenameSubmission::DefinitelyNotSubmitted(reason) => {
@@ -40,7 +41,7 @@ impl ClientExecutor {
                 if matches!(
                     reason,
                     WorkbenchLabelRenameNotSubmitted::ConnectionUnavailable
-                ) || self.client.generation().is_none()
+                ) || !self.carrier.is_connected()
                 {
                     return Err(CarrierFailure::Transport);
                 }

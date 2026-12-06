@@ -2,8 +2,7 @@
 //! through the UI handoff. It does not decide confirmation presentation or repeat a possibly
 //! delivered takeover.
 
-use super::{ClientExecutor, Result, closed, event, submission};
-use crate::local_client::SubmissionError;
+use super::{ClientExecutor, Result, SessionCarrier, closed, event, submission};
 use crate::workbench_client::diagnostic_events::{self, ContainedCommand};
 use crate::workbench_client::mailbox::{
     CommandLease, EventDeadline, MutationResult, RefreshMarker, WorkerEvent,
@@ -12,6 +11,7 @@ use crate::workbench_state::control_takeover::{
     TakeoverEvidence, TakeoverOperation, TakeoverResult,
 };
 use crate::workbench_state::{CarrierFailure, ControllerMode};
+use orchbee_client_exchange::terminal::SubmissionError;
 use orchbee_client_server_protocol::{
     ControlRejectedReason, ProjectionDemand, TerminalControlAction, TerminalControlOutcome,
     TerminalControlRequest, TerminalViewerAction, TerminalViewerOutcome, ViewerRejectedReason,
@@ -22,7 +22,7 @@ use orchbee_client_server_protocol::{
 pub(super) const CONTROL_OBSERVATION_INTERVAL: std::time::Duration =
     std::time::Duration::from_millis(250);
 
-impl ClientExecutor {
+impl<C: SessionCarrier> ClientExecutor<C> {
     pub(super) fn run_takeover(
         &mut self,
         lease: &CommandLease,
@@ -98,7 +98,7 @@ impl ClientExecutor {
         let outcome = if let Some(controller_id) = observed_grant {
             TerminalControlOutcome::Acquired { controller_id }
         } else {
-            match self.client.submit_terminal_control_before(
+            match self.carrier.exchanges().submit_terminal_control_before(
                 TerminalControlRequest::new(
                     operation.request_id.clone(),
                     TerminalControlAction::Takeover {

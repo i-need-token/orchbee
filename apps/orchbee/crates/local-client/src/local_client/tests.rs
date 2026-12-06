@@ -33,6 +33,7 @@ use super::{
     MonotonicClock, OutcomeUnknownReason, ResultKind, SubmissionDeadline, SubmissionError,
     exchange_wake_fault, exchange_wake_ready,
 };
+use orchbee_client_exchange::Exchange;
 use orchbee_client_exchange::agent::{AgentExchangeError, AgentExchangeFailure};
 
 const FIRST_REQUEST_ID: &str = "11111111111111111111111111111111";
@@ -1402,10 +1403,7 @@ fn operation_clock_clones_share_the_injected_monotonic_source() -> TestResult {
     let second = first.clone();
     assert_eq!(first.now(), origin);
     assert_eq!(second.now(), origin + Duration::from_millis(10));
-    assert_eq!(
-        client.next_operation_deadline(),
-        origin + Duration::from_millis(20) + TEST_REQUEST_TIMEOUT
-    );
+    assert_eq!(client.now(), origin + Duration::from_millis(20));
     assert_eq!(observations.load(Ordering::Relaxed), 3);
     assert_eq!(client.generation().map(NonZeroU64::get), Some(38));
     drop(client);
