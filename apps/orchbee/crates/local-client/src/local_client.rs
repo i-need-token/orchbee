@@ -579,14 +579,6 @@ impl std::error::Error for LocalClientConnectError {
 
 trait MonotonicClock: fmt::Debug + Send + Sync {
     fn now(&self) -> Instant;
-
-    #[cfg(any(test, feature = "test-support"))]
-    fn before_request_write(&self) {}
-
-    /// The request is written and its deadline still holds, so the exchange now reads its
-    /// response.
-    #[cfg(any(test, feature = "test-support"))]
-    fn after_request_write(&self) {}
 }
 
 #[derive(Clone, Debug)]
@@ -602,16 +594,6 @@ impl LocalOperationClock {
 impl MonotonicClock for LocalOperationClock {
     fn now(&self) -> Instant {
         self.0.now()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    fn before_request_write(&self) {
-        self.0.before_request_write();
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    fn after_request_write(&self) {
-        self.0.after_request_write();
     }
 }
 
@@ -685,8 +667,6 @@ fn exchange_once<ResultType, ReadError>(
         buffered,
     };
 
-    #[cfg(any(test, feature = "test-support"))]
-    clock.before_request_write();
     if io.buffered.is_none()
         && let Err(error) = io.write_all(frame)
     {
@@ -699,8 +679,6 @@ fn exchange_once<ResultType, ReadError>(
     if let Err(error) = deadline.remaining(clock.now()) {
         return ExchangeAttempt::WriteFailed(error);
     }
-    #[cfg(any(test, feature = "test-support"))]
-    clock.after_request_write();
 
     match read_result(&mut Response::new(&mut io)) {
         Ok(result) => match deadline.remaining(clock.now()) {

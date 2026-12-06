@@ -200,8 +200,23 @@ fn run_at(
     mailbox: Arc<CommandMailbox>,
     context: Option<ClientStartupTarget>,
 ) -> ClientConnectionExit {
+    let host = WorkerHost::native(&client);
+    let carrier = NativeCarrier::new(client, &mailbox);
+    run_over(carrier, host, initial_geometry, mailbox, context)
+}
+
+/// Runs the worker over `carrier` from its startup until the mailbox closes or the connection
+/// fails, and returns the evidence it retained. The mailbox closes when the worker ends, with the
+/// failure that ended it.
+fn run_over<C: SessionCarrier>(
+    carrier: C,
+    host: WorkerHost,
+    initial_geometry: Geometry,
+    mailbox: Arc<CommandMailbox>,
+    context: Option<ClientStartupTarget>,
+) -> ClientConnectionExit {
     let mut exit = WorkerExit::new(Arc::clone(&mailbox));
-    let mut executor = ClientExecutor::new(client, mailbox);
+    let mut executor = ClientExecutor::over(carrier, host, mailbox);
     executor.initial_context = context;
     let result = executor.run(initial_geometry);
     let failure = result.err();
@@ -595,16 +610,24 @@ enum DemandLeg {
     Refused,
 }
 
-impl ClientExecutor<NativeCarrier> {
-    /// The executor over `client`, timing with its operation clock and deferring on this
-    /// computer's monotonic clock, with this process's diagnostic log and launch directory.
-    fn new(client: LocalClient, mailbox: Arc<CommandMailbox>) -> Self {
-        let host = WorkerHost {
+impl WorkerHost {
+    /// This process's host for a worker over `client`: the client's operation clock, this
+    /// computer's monotonic clock for the deferrals, and this process's diagnostic log and launch
+    /// directory.
+    fn native(client: &LocalClient) -> Self {
+        Self {
             clock: crate::local_client::tui_clock(&client.operation_clock()),
             deferral_clock: Instant::now,
             diagnostics: Box::new(diagnostic_events::Log),
             launch_directory,
-        };
+        }
+    }
+}
+
+impl ClientExecutor<NativeCarrier> {
+    /// The executor over `client`, with this process's host.
+    fn new(client: LocalClient, mailbox: Arc<CommandMailbox>) -> Self {
+        let host = WorkerHost::native(&client);
         let carrier = NativeCarrier::new(client, &mailbox);
         Self::over(carrier, host, mailbox)
     }

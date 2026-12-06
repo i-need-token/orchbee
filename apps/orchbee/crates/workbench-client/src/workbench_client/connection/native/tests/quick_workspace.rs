@@ -1,10 +1,8 @@
 //! Quick Workspace defaults come from the Server's current-directory read, then the focused
 //! Workspace's directory, then the launch directory.
-use super::super::ClientExecutor;
-use super::setup::{TestResult, admit, fixture_geometry, snapshot};
+use super::memory::{LAUNCH_DIRECTORY, MemoryServer, TestClock};
+use super::setup::{TestResult, fixture_geometry, snapshot};
 use crate::client_context::ClientContextLocation;
-use crate::local_client::LocalClient;
-use crate::local_client::test_support::server::FakeServer;
 use crate::workbench_client::mailbox::CommandMailbox;
 use crate::workbench_projection::{
     ClientContextTabs, project_native_context_tabs, project_preferred_workspace,
@@ -57,8 +55,7 @@ fn prepare_from(
         return Err("a focused Workspace is expected".into());
     };
     let session_id = baseline.session_id().clone();
-    let server = FakeServer::start(move |mut stream| {
-        admit(&mut stream)?;
+    let server = MemoryServer::start(move |mut stream| {
         let WorkbenchRequest::CurrentDirectory(request) =
             read_workbench_request(&mut stream).map_err(io::Error::other)?
         else {
@@ -87,8 +84,8 @@ fn prepare_from(
         }
         Ok(())
     })?;
-    let client = LocalClient::connect(server.endpoint())?;
-    let mut executor = ClientExecutor::new(
+    let client = server.connect(TestClock::real())?;
+    let mut executor = super::memory::executor(
         client,
         Arc::new(CommandMailbox::new(10, fixture_geometry()?)),
     );
@@ -202,23 +199,15 @@ fn quick_workspace_falls_back_to_the_focused_workspace_directory_then_the_launch
         CurrentDirectoryFailure::NotFound,
         "C:/项目 space".to_owned(),
     );
-    // Neither a sample nor a directory of its own leaves the launch directory. Quick creation
-    // needs the directory-input adapter, which only Windows has (apps/orchbee/docs/
-    // tui-platforms.md, "Local directory entry"), so only Windows falls back to it.
-    let launch = cfg!(windows).then(|| {
-        (
-            project_preferred_workspace(&initial_workspace).unwrap(),
-            initial_workspace.clone(),
-            CurrentDirectoryFailure::Unavailable,
-            orchbee_local_runtime::normalize_user_path(
-                ".",
-                |name| std::env::var_os(name),
-                std::env::current_dir,
-            )
-            .unwrap(),
-        )
-    });
-    for (baseline, snapshot, reason, expected) in std::iter::once(recorded).chain(launch) {
+    // Neither a sample nor a directory of its own leaves the directory the host reports this
+    // Client was launched from.
+    let launch = (
+        project_preferred_workspace(&initial_workspace).unwrap(),
+        initial_workspace.clone(),
+        CurrentDirectoryFailure::Unavailable,
+        LAUNCH_DIRECTORY.to_owned(),
+    );
+    for (baseline, snapshot, reason, expected) in [recorded, launch] {
         assert_eq!(
             prepare(
                 baseline,

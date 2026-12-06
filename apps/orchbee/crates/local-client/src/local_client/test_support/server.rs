@@ -4,7 +4,7 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
     sync::{
-        Arc, Condvar, Mutex,
+        Arc,
         atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering},
     },
     thread,
@@ -328,26 +328,6 @@ pub fn connect_with_adjustable_clock(
         Box::new(AdjustableClock {
             origin: Instant::now(),
             elapsed_millis,
-            response_wait: None,
-        }),
-        super::super::IoChunkLimits::UNBOUNDED,
-    )
-}
-
-/// An adjustable clock that also reaches `response_wait` once an armed exchange reads its
-/// response.
-pub fn connect_with_response_wait_clock(
-    endpoint: &Path,
-    elapsed_millis: Arc<AtomicU64>,
-    response_wait: Arc<ResponseWaitLatch>,
-) -> Result<super::super::LocalClient, super::super::LocalClientConnectError> {
-    super::super::LocalClient::connect_with_submission_runtime(
-        endpoint,
-        super::super::REQUEST_TOTAL_TIMEOUT,
-        Box::new(AdjustableClock {
-            origin: Instant::now(),
-            elapsed_millis,
-            response_wait: Some(response_wait),
         }),
         super::super::IoChunkLimits::UNBOUNDED,
     )
@@ -359,7 +339,6 @@ pub fn adjustable_operation_clock(
     super::super::LocalOperationClock(Arc::new(AdjustableClock {
         origin: Instant::now(),
         elapsed_millis,
-        response_wait: None,
     }))
 }
 
@@ -380,64 +359,6 @@ pub fn disconnected_remote_origin() -> super::super::LocalClientOrigin {
     let mut origin = disconnected_origin();
     origin.local = false;
     origin
-}
-
-pub fn connect_with_gated_prewrite_clock(
-    endpoint: &Path,
-    elapsed_millis: Arc<AtomicU64>,
-    prewrite_gate: Arc<PrewriteGate>,
-) -> Result<super::super::LocalClient, super::super::LocalClientConnectError> {
-    super::super::LocalClient::connect_with_submission_runtime(
-        endpoint,
-        super::super::REQUEST_TOTAL_TIMEOUT,
-        Box::new(GatedPrewriteClock {
-            origin: Instant::now(),
-            elapsed_millis,
-            prewrite_gate,
-        }),
-        super::super::IoChunkLimits::UNBOUNDED,
-    )
-}
-
-pub fn connect_with_switchable_ceiling_clock(
-    endpoint: &Path,
-    elapsed_millis: Arc<AtomicU64>,
-    at_ceiling: Arc<AtomicBool>,
-) -> io::Result<super::super::LocalClient> {
-    let origin = Instant::now();
-    let near_ceiling =
-        near_ceiling_from(origin, super::super::REQUEST_TOTAL_TIMEOUT).ok_or_else(|| {
-            io::Error::other("platform Instant range cannot provide the required test ceiling")
-        })?;
-    super::super::LocalClient::connect_with_submission_runtime(
-        endpoint,
-        super::super::REQUEST_TOTAL_TIMEOUT,
-        Box::new(SwitchableCeilingClock {
-            origin,
-            near_ceiling,
-            elapsed_millis,
-            at_ceiling,
-        }),
-        super::super::IoChunkLimits::UNBOUNDED,
-    )
-    .map_err(io::Error::other)
-}
-
-fn near_ceiling_from(origin: Instant, required_overflow: Duration) -> Option<Instant> {
-    let mut lower = 0_u64;
-    let mut upper = u64::MAX;
-    while lower < upper {
-        let width = upper - lower;
-        let midpoint = lower + width / 2 + width % 2;
-        if origin.checked_add(Duration::from_secs(midpoint)).is_some() {
-            lower = midpoint;
-        } else {
-            upper = midpoint - 1;
-        }
-    }
-    let near_ceiling = origin.checked_add(Duration::from_secs(lower))?;
-    (near_ceiling > origin && near_ceiling.checked_add(required_overflow).is_none())
-        .then_some(near_ceiling)
 }
 
 pub fn connect_with_next_ui_sample_expiry_clock(
@@ -469,181 +390,6 @@ pub fn connect_with_ui_sample_expiry_clock(
 struct AdjustableClock {
     origin: Instant,
     elapsed_millis: Arc<AtomicU64>,
-    response_wait: Option<Arc<ResponseWaitLatch>>,
-}
-
-#[derive(Debug, Default)]
-struct ResponseWaitState {
-    armed: bool,
-    reached: bool,
-}
-
-/// Reached by the next exchange that has written its request inside its deadline and reads its
-/// response. A test that moves the clock before it delivers a response arms the latch before the
-/// request is written and awaits it after: an exchange still checking its write deadline would
-/// otherwise observe the moved clock as a write failure instead of a response deadline.
-#[derive(Debug, Default)]
-pub struct ResponseWaitLatch {
-    state: Mutex<ResponseWaitState>,
-    changed: Condvar,
-}
-
-impl ResponseWaitLatch {
-    pub fn arm(&self) -> io::Result<()> {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        if state.armed {
-            return Err(io::Error::other("response wait latch is already armed"));
-        }
-        state.armed = true;
-        state.reached = false;
-        Ok(())
-    }
-
-    pub fn await_reached_before(&self, wall_deadline: Instant) -> bool {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        while !state.reached {
-            let remaining = wall_deadline.saturating_duration_since(Instant::now());
-            if remaining.is_zero() {
-                return false;
-            }
-            state = match self.changed.wait_timeout(state, remaining) {
-                Ok((state, _timeout)) => state,
-                Err(poison) => poison.into_inner().0,
-            };
-        }
-        true
-    }
-
-    fn reach_if_armed(&self) {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        if state.armed {
-            state.armed = false;
-            state.reached = true;
-            self.changed.notify_all();
-        }
-    }
-}
-
-#[derive(Debug)]
-struct GatedPrewriteClock {
-    origin: Instant,
-    elapsed_millis: Arc<AtomicU64>,
-    prewrite_gate: Arc<PrewriteGate>,
-}
-
-#[derive(Debug, Default)]
-struct PrewriteGateState {
-    armed: bool,
-    blocked: bool,
-    released: bool,
-}
-
-#[derive(Debug, Default)]
-pub struct PrewriteGate {
-    state: Mutex<PrewriteGateState>,
-    changed: Condvar,
-}
-
-impl PrewriteGate {
-    pub fn arm(&self) -> io::Result<()> {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        if state.armed || state.blocked {
-            return Err(io::Error::other("prewrite gate is already armed"));
-        }
-        state.armed = true;
-        state.released = false;
-        Ok(())
-    }
-
-    pub fn await_blocked_before(&self, wall_deadline: Instant) -> bool {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        while !state.blocked {
-            let remaining = wall_deadline.saturating_duration_since(Instant::now());
-            if remaining.is_zero() {
-                return false;
-            }
-            let (next, timed_out) = match self.changed.wait_timeout(state, remaining) {
-                Ok((state, result)) => (state, result.timed_out()),
-                Err(poison) => {
-                    let (state, result) = poison.into_inner();
-                    (state, result.timed_out())
-                }
-            };
-            state = next;
-            if timed_out && !state.blocked {
-                return false;
-            }
-        }
-        true
-    }
-
-    pub fn release(&self) {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        state.released = true;
-        self.changed.notify_all();
-    }
-
-    fn block_if_armed(&self) {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        if !state.armed {
-            return;
-        }
-        state.blocked = true;
-        self.changed.notify_all();
-        while !state.released {
-            state = self
-                .changed
-                .wait(state)
-                .unwrap_or_else(|poison| poison.into_inner());
-        }
-        state.armed = false;
-        state.blocked = false;
-        state.released = false;
-        self.changed.notify_all();
-    }
-}
-
-#[derive(Debug)]
-struct SwitchableCeilingClock {
-    origin: Instant,
-    near_ceiling: Instant,
-    elapsed_millis: Arc<AtomicU64>,
-    at_ceiling: Arc<AtomicBool>,
-}
-
-impl super::super::MonotonicClock for SwitchableCeilingClock {
-    fn now(&self) -> Instant {
-        if self.at_ceiling.load(Ordering::SeqCst) {
-            self.near_ceiling
-        } else {
-            self.origin
-                .checked_add(Duration::from_millis(
-                    self.elapsed_millis.load(Ordering::SeqCst),
-                ))
-                .expect("switchable test clock must remain below its ceiling before the switch")
-        }
-    }
 }
 
 impl super::super::MonotonicClock for AdjustableClock {
@@ -653,26 +399,6 @@ impl super::super::MonotonicClock for AdjustableClock {
                 self.elapsed_millis.load(Ordering::SeqCst),
             ))
             .expect("adjustable test clock must remain inside the monotonic clock range")
-    }
-
-    fn after_request_write(&self) {
-        if let Some(response_wait) = &self.response_wait {
-            response_wait.reach_if_armed();
-        }
-    }
-}
-
-impl super::super::MonotonicClock for GatedPrewriteClock {
-    fn now(&self) -> Instant {
-        self.origin
-            .checked_add(Duration::from_millis(
-                self.elapsed_millis.load(Ordering::SeqCst),
-            ))
-            .expect("gated prewrite test clock must remain inside the monotonic clock range")
-    }
-
-    fn before_request_write(&self) {
-        self.prewrite_gate.block_if_armed();
     }
 }
 

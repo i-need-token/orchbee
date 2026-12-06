@@ -1,9 +1,8 @@
 //! Actual framed control and native UI; the Server stub never supplies a UI verdict.
-use super::super::{AttachedTerminal, ClientExecutor};
-use super::setup::{TestResult, admit};
+use super::super::AttachedTerminal;
+use super::memory::{MemoryServer, TestClock};
+use super::setup::TestResult;
 use crate::client_view::ClientAction;
-use crate::local_client::LocalClient;
-use crate::local_client::test_support::server::FakeServer;
 use crate::workbench_client::mailbox::QueuedCommand;
 use crate::workbench_client::ui::tests::ready::ready_ui;
 use crate::workbench_state::control_takeover::TakeoverResult;
@@ -52,8 +51,7 @@ fn exercise(cut: Cut) -> TestResult {
     let controller = ControllerId::parse(&"55".repeat(16))?;
     let new_controller = controller.clone();
     let expected_viewer = viewer.clone();
-    let server = FakeServer::start(move |mut stream| {
-        admit(&mut stream)?;
+    let server = MemoryServer::start(move |mut stream| {
         let ClientMessage::TerminalControl(request) =
             read_client_message(&mut stream).map_err(io::Error::other)?
         else {
@@ -188,11 +186,11 @@ fn exercise(cut: Cut) -> TestResult {
         );
         Ok(())
     })?;
-    let client = LocalClient::connect(server.endpoint())?;
+    let client = server.connect(TestClock::real())?;
     let worker_mailbox = Arc::clone(&mailbox);
     let pane = operation.key.clone();
     let worker = thread::spawn(move || {
-        let mut executor = ClientExecutor::new(client, Arc::clone(&worker_mailbox));
+        let mut executor = super::memory::executor(client, Arc::clone(&worker_mailbox));
         executor.attachments.push(AttachedTerminal {
             control_observation_due: None,
             control_frame: None,
@@ -329,16 +327,15 @@ fn control_takeover_without_a_viewer_settles_as_refused_beside_the_parked_focus(
         )
         .unwrap();
     ui.tick();
-    let server = FakeServer::start(move |mut stream| {
-        admit(&mut stream)?;
+    let server = MemoryServer::start(move |mut stream| {
         let mut trailing = [0];
         assert_eq!(stream.read(&mut trailing)?, 0, "no takeover request");
         Ok(())
     })?;
-    let client = LocalClient::connect(server.endpoint())?;
+    let client = server.connect(TestClock::real())?;
     let worker_mailbox = Arc::clone(&mailbox);
     let worker = thread::spawn(move || {
-        let mut executor = ClientExecutor::new(client, Arc::clone(&worker_mailbox));
+        let mut executor = super::memory::executor(client, Arc::clone(&worker_mailbox));
         let result = executor.run_refresh(&lease, marker);
         if result.is_ok() {
             worker_mailbox.finish_lease(lease).unwrap();

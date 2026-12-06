@@ -1,10 +1,8 @@
 //! Worktree shortcuts run Git where the Server says the focused Panel's terminal stands, resolved
 //! as the Web and Desktop Clients resolve it.
-use super::super::ClientExecutor;
-use super::setup::{TestResult, admit, fixture_geometry, snapshot};
+use super::memory::{MemoryServer, TestClock};
+use super::setup::{TestResult, fixture_geometry, snapshot};
 use crate::client_context::ClientContextLocation;
-use crate::local_client::LocalClient;
-use crate::local_client::test_support::server::FakeServer;
 use crate::workbench_client::mailbox::CommandMailbox;
 use crate::workbench_projection::{
     ClientContextTabs, ClientMemberTarget, project_native_context_tabs, project_preferred_workspace,
@@ -93,8 +91,7 @@ fn prepare_from(
 ) -> TestResult<Result<Option<WorktreeSource>, CarrierFailure>> {
     let workspace_id = focused(&cache)?;
     let session_id = cache.session_id().clone();
-    let server = FakeServer::start(move |mut stream| {
-        admit(&mut stream)?;
+    let server = MemoryServer::start(move |mut stream| {
         let WorkbenchRequest::CurrentDirectory(request) =
             read_workbench_request(&mut stream).map_err(io::Error::other)?
         else {
@@ -122,8 +119,8 @@ fn prepare_from(
         }
         Ok(())
     })?;
-    let client = LocalClient::connect(server.endpoint())?;
-    let mut executor = ClientExecutor::new(
+    let client = server.connect(TestClock::real())?;
+    let mut executor = super::memory::executor(
         client,
         Arc::new(CommandMailbox::new(10, fixture_geometry()?)),
     );

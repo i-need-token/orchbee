@@ -1,9 +1,7 @@
 //! Real framed exchanges prove the destructive scope, retained evidence, and WorkbenchClientUi settlement.
-use super::super::ClientExecutor;
-use super::setup::{TestResult, admit};
+use super::memory::{MemoryServer, TestClock};
+use super::setup::TestResult;
 use crate::client_view::{ClientAction, ClientActionDisposition, ClientKey, ClientView};
-use crate::local_client::test_support::server::FakeServer;
-use crate::local_client::{LocalClient, LocalOperationClock};
 use crate::localization::Locale;
 use crate::tui_hit_map::HitMapBuilder;
 use crate::tui_theme::Theme;
@@ -133,33 +131,25 @@ fn snapshot() -> Snapshot {
         terminal_contexts: contexts,
     }
 }
-fn ready(
-    scope: Scope,
-) -> (
-    WorkbenchClientUi,
-    Arc<CommandMailbox>,
-    LocalOperationClock,
-    Snapshot,
-) {
+fn ready(scope: Scope) -> (WorkbenchClientUi, Arc<CommandMailbox>, TestClock, Snapshot) {
     ready_at(scope, Arc::new(AtomicU64::new(0)))
 }
 /// The ready fixture on an injected clock whose elapsed milliseconds the caller advances.
 fn ready_at(
     scope: Scope,
     elapsed_millis: Arc<AtomicU64>,
-) -> (
-    WorkbenchClientUi,
-    Arc<CommandMailbox>,
-    LocalOperationClock,
-    Snapshot,
-) {
-    let clock =
-        crate::local_client::test_support::server::adjustable_operation_clock(elapsed_millis);
+) -> (WorkbenchClientUi, Arc<CommandMailbox>, TestClock, Snapshot) {
+    let clock = TestClock::adjustable(elapsed_millis);
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::with_capabilities(
+        Arc::clone(&mailbox),
+        clock.time(),
+        crate::tui_capabilities::Capabilities::all(),
+    )
+    .confirming_every_close();
     let snapshot = snapshot();
     let origin = if scope == Scope::BackgroundWorkspace {
         0
@@ -359,8 +349,7 @@ fn exercise(scope: Scope, cut: Cut) -> TestResult {
     let operation = marker.workspace_close().unwrap().clone();
     let expected = operation.clone();
     let surviving = closed_snapshot(snapshot.clone(), scope);
-    let server = FakeServer::start(move |mut stream| {
-        admit(&mut stream)?;
+    let server = MemoryServer::start(move |mut stream| {
         let WorkbenchRequest::SnapshotRead(read) =
             read_workbench_request(&mut stream).map_err(io::Error::other)?
         else {
@@ -508,10 +497,10 @@ fn exercise(scope: Scope, cut: Cut) -> TestResult {
         );
         Ok(())
     })?;
-    let client = LocalClient::connect(server.endpoint())?;
+    let client = server.connect(TestClock::real())?;
     let worker_mailbox = Arc::clone(&mailbox);
     let worker = thread::spawn(move || {
-        let mut executor = ClientExecutor::new(client, Arc::clone(&worker_mailbox));
+        let mut executor = super::memory::executor(client, Arc::clone(&worker_mailbox));
         let result = executor.run_refresh(&lease, marker);
         let evidence = executor.pending_workspace_close.take();
         if result.is_ok() {
@@ -775,8 +764,7 @@ fn accepted_current_close_lands_on_the_neighbour_before_settlement_and_is_never_
     };
     let marker = marker.clone();
     let expected = marker.workspace_close().unwrap().clone();
-    let server = FakeServer::start(move |mut stream| {
-        admit(&mut stream)?;
+    let server = MemoryServer::start(move |mut stream| {
         let WorkbenchRequest::SnapshotRead(read) =
             read_workbench_request(&mut stream).map_err(io::Error::other)?
         else {
@@ -870,11 +858,11 @@ fn accepted_current_close_lands_on_the_neighbour_before_settlement_and_is_never_
         );
         Ok(())
     })?;
-    let client = LocalClient::connect(server.endpoint())?;
+    let client = server.connect(TestClock::real())?;
     let worker_mailbox = Arc::clone(&mailbox);
     let (report, finished) = mpsc::channel();
     let worker = thread::spawn(move || -> Result<(), CarrierFailure> {
-        let mut executor = ClientExecutor::new(client, Arc::clone(&worker_mailbox));
+        let mut executor = super::memory::executor(client, Arc::clone(&worker_mailbox));
         executor.run_refresh(&lease, marker)?;
         worker_mailbox
             .finish_lease(lease)

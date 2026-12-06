@@ -1,13 +1,9 @@
 use super::super::*;
-use orchbee_local_ipc::LocalStream as UnixStream;
 mod tab_close;
 mod workspace_setup;
-use crate::local_client::test_support::server::{
-    FakeServer, PrewriteGate, ResponseWaitLatch, connect_with_gated_prewrite_clock,
-    connect_with_response_wait_clock, connect_with_switchable_ceiling_clock,
+use super::memory::{
+    CarrierShutdown, MemoryServer, PrewriteGate, ResponseWaitLatch, ServerStream, TestClock,
 };
-use crate::local_client::workbench::WorkbenchTabCreateRequest;
-use crate::local_client::{LocalClientShutdown, LocalOperationClock};
 use crate::terminal_projection::TerminalProjection;
 use crate::workbench_client::mailbox::{
     CausalSettlement, CommandMailbox, CreateMarker, EventError, MutationResult, PanelSettlement,
@@ -21,13 +17,13 @@ use crate::workbench_state::{
     PendingPanelCommit, ReadyDecision, RefreshDecision, SetupEventDisposition,
     WorkbenchClientState,
 };
+use orchbee_client_exchange::workbench::WorkbenchTabCreateRequest;
 use orchbee_client_server_protocol::{
     ClientMessage, ControlInput, ControllerId, Geometry, HostEpoch as ObcsHostEpoch, ServerMessage,
     SessionId as ObcsSessionId, TerminalId as ObcsTerminalId, TerminalViewerAction,
     TerminalViewerOutcome, ViewerId, WorkerId as ObcsWorkerId, read_client_message,
     write_server_message,
 };
-use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};
 use orchbee_terminal_protocol::{
     AttachmentId, CURRENT_PROTOCOL_VERSION, Envelope, HostEpoch, MessageRole, PayloadEncoding,
     ProjectionBlockReason, ProjectionBlocked, ProjectionDemandControl, TerminalTextFrame,
@@ -48,7 +44,6 @@ use std::{
     error::Error,
     io::{self, Read, Write},
     net::Shutdown,
-    num::NonZeroU64,
     sync::{
         Arc,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -142,7 +137,7 @@ enum ScriptResponse {
 }
 
 pub(super) struct ScriptedCarrier {
-    server: Option<FakeServer>,
+    server: Option<MemoryServer>,
     requests: Receiver<ObservedRequest>,
     responses: SyncSender<ScriptResponse>,
     response_written: Receiver<()>,
@@ -153,9 +148,8 @@ impl ScriptedCarrier {
         let (request_sender, requests) = mpsc::sync_channel(0);
         let (responses, response_receiver) = mpsc::sync_channel(0);
         let (response_written_sender, response_written) = mpsc::sync_channel(0);
-        let server = FakeServer::start(move |mut stream| {
-            let inner = |stream: &mut orchbee_local_ipc::LocalStream| -> io::Result<()> {
-                admit(&mut *stream)?;
+        let server = MemoryServer::start(move |mut stream| {
+            let inner = |stream: &mut ServerStream| -> io::Result<()> {
                 for step in steps {
                     let request = loop {
                         let mut magic = [0; 4];
@@ -375,7 +369,7 @@ pub(super) struct Harness {
     ceiling_clock: Option<Arc<AtomicBool>>,
     prewrite_gate: Option<Arc<PrewriteGate>>,
     response_wait: Option<Arc<ResponseWaitLatch>>,
-    shutdown: LocalClientShutdown,
+    shutdown: CarrierShutdown,
     worker_done: Receiver<()>,
     worker: Option<JoinHandle<ClientConnectionExit>>,
 }
@@ -438,36 +432,28 @@ impl Harness {
     ) -> TestResult<Self> {
         let carrier = ScriptedCarrier::start(steps)?;
         let elapsed_millis = Arc::new(AtomicU64::new(0));
-        let server = carrier.server.as_ref().ok_or("fake Server")?;
+        let server = carrier.server.as_ref().ok_or("memory Server")?;
         let mut response_wait = None;
-        let mut client = match (&ceiling_clock, &prewrite_gate) {
-            (Some(at_ceiling), None) => connect_with_switchable_ceiling_clock(
-                server.endpoint(),
-                Arc::clone(&elapsed_millis),
-                Arc::clone(at_ceiling),
-            )?,
-            (None, Some(prewrite_gate)) => connect_with_gated_prewrite_clock(
-                server.endpoint(),
-                Arc::clone(&elapsed_millis),
-                Arc::clone(prewrite_gate),
-            )?,
+        let clock = match (&ceiling_clock, &prewrite_gate) {
+            (Some(at_ceiling), None) => {
+                TestClock::switchable_ceiling(Arc::clone(&elapsed_millis), Arc::clone(at_ceiling))?
+            }
+            (None, Some(prewrite_gate)) => TestClock::adjustable(Arc::clone(&elapsed_millis))
+                .gated_before_write(Arc::clone(prewrite_gate)),
             (None, None) => {
                 let latch = Arc::new(ResponseWaitLatch::default());
                 response_wait = Some(Arc::clone(&latch));
-                connect_with_response_wait_clock(
-                    server.endpoint(),
-                    Arc::clone(&elapsed_millis),
-                    latch,
-                )?
+                TestClock::adjustable(Arc::clone(&elapsed_millis)).reaching_after_write(latch)
             }
             (Some(_), Some(_)) => return Err(test_error("Harness clock modes are exclusive")),
         };
-        let clock = client.operation_clock();
+        let mut client = server.connect(clock)?;
+        let clock = client.clock();
         let startup_deadline = clock
             .now()
             .checked_add(Duration::from_secs(50))
             .ok_or("startup deadline")?;
-        client.set_submission_deadline(Some(startup_deadline));
+        client.set_submission_ceiling(Some(startup_deadline));
         let shutdown = client.shutdown_handle()?;
         let mailbox = Arc::new(CommandMailbox::new(identity_seed, initial_geometry));
         let ui = UiDriver::new(Arc::clone(&mailbox), clock);
@@ -476,11 +462,7 @@ impl Harness {
         let worker = thread::Builder::new()
             .name("native-scripted-executor".into())
             .spawn(move || {
-                let exit = if target.is_some() {
-                    super::run_at(client, initial_geometry, worker_mailbox, target)
-                } else {
-                    super::run(client, initial_geometry, worker_mailbox)
-                };
+                let exit = super::memory::run(client, initial_geometry, worker_mailbox, target);
                 let _sent = worker_done_sender.send(());
                 exit
             })?;
@@ -819,7 +801,7 @@ pub(super) enum UiEvent {
 
 pub(super) struct UiDriver {
     mailbox: Arc<CommandMailbox>,
-    clock: LocalOperationClock,
+    clock: TestClock,
     state: Option<WorkbenchClientState>,
     projection: Option<TerminalProjection>,
     /// Which live incarnation `projection` belongs to. `WorkbenchClientUi` keeps one
@@ -833,7 +815,7 @@ pub(super) struct UiDriver {
 }
 
 impl UiDriver {
-    fn new(mailbox: Arc<CommandMailbox>, clock: LocalOperationClock) -> Self {
+    fn new(mailbox: Arc<CommandMailbox>, clock: TestClock) -> Self {
         Self {
             mailbox,
             clock,
@@ -2295,23 +2277,6 @@ impl UiDriver {
             }
         }
     }
-}
-
-pub(super) fn admit(stream: &mut UnixStream) -> io::Result<()> {
-    crate::local_client::test_support::handshake::answer_offer(stream)?;
-    if !matches!(
-        read_message(stream).map_err(io::Error::other)?,
-        LocalClientMessage::ClientHello
-    ) {
-        return Err(io::Error::other("expected ClientHello"));
-    }
-    write_message(
-        stream,
-        &LocalClientMessage::ClientAccepted {
-            generation: NonZeroU64::MIN,
-        },
-    )
-    .map_err(io::Error::other)
 }
 
 fn require_applied(result: std::result::Result<MutationResult, EventError>) -> TestResult {

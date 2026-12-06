@@ -3,6 +3,7 @@ mod commands;
 mod context_selection;
 mod control_takeover;
 mod location_labels;
+mod memory;
 mod panel;
 mod presentations;
 mod quick_workspace;
