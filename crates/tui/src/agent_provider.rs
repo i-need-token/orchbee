@@ -57,24 +57,26 @@ pub fn choices() -> impl Iterator<Item = ProviderChoice> {
     CANONICAL_IDS.iter().filter_map(|id| choice(id))
 }
 
-/// Agents most popular first: public npm weekly downloads, then GitHub stars and reach for those
-/// not on npm, as read on 2026-11-22. The wire catalog keeps its own fixed order. The Web Client
-/// keeps the same list, and the shared Agent start rows corpus holds the two together.
+/// Agents in the order the product offers them. Claude Code, Codex, Antigravity CLI, Grok, OMP, Pi
+/// and OpenCode lead, as the Agents most people use; the rest follow most popular first: public npm
+/// weekly downloads, then GitHub stars and reach for those not on npm, as read on 2026-11-22. The
+/// wire catalog keeps its own fixed order. The Web Client keeps the same list, and the shared Agent start
+/// rows corpus holds the two together.
 const POPULARITY: &[&str] = &[
-    "codex",
     "claude-code",
+    "codex",
+    "antigravity",
+    "grok",
+    "omp",
+    "pi",
     "opencode",
     "cursor",
     "openclaw",
     "github-copilot",
     "gemini",
     "hermes",
-    "pi",
-    "antigravity",
-    "omp",
     "qwen-code",
     "codebuddy",
-    "grok",
     "kimi",
     "cline",
     "command-code",

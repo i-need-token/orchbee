@@ -45,25 +45,27 @@ export const WorkbenchAgentStartProviderSchema = z.enum([
 export type WorkbenchAgentStartProvider = z.output<typeof WorkbenchAgentStartProviderSchema>;
 
 /**
- * Agents most popular first: public npm weekly downloads, then GitHub stars and reach for those not
- * on npm, as read on 2026-11-22. The wire catalog keeps its own fixed order. The TUI keeps the same
- * list, and the shared Agent start rows corpus holds the two together.
+ * Agents in the order the product offers them. Claude Code, Codex, Antigravity CLI, Grok, OMP, Pi
+ * and OpenCode lead, as the Agents most people use; the rest follow most popular first: public npm
+ * weekly downloads, then GitHub stars and reach for those not on npm, as read on 2026-11-22. The
+ * wire catalog keeps its own fixed order. The TUI keeps the same list, and the shared Agent start
+ * rows corpus holds the two together.
  */
 const AGENT_POPULARITY = [
-	'codex',
 	'claude-code',
+	'codex',
+	'antigravity',
+	'grok',
+	'omp',
+	'pi',
 	'opencode',
 	'cursor',
 	'openclaw',
 	'github-copilot',
 	'gemini',
 	'hermes',
-	'pi',
-	'antigravity',
-	'omp',
 	'qwen-code',
 	'codebuddy',
-	'grok',
 	'kimi',
 	'cline',
 	'command-code',

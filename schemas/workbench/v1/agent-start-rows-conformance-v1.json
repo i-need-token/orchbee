@@ -117,13 +117,13 @@
 				"status": "looking",
 				"rows": [
 					{ "kind": "heading", "group": "not-found", "holds": "both" },
+					{ "kind": "provider", "providerId": "pi", "group": "not-found", "detail": "not-found" },
 					{
 						"kind": "provider",
 						"providerId": "cursor",
 						"group": "not-found",
 						"detail": "cant-check"
 					},
-					{ "kind": "provider", "providerId": "pi", "group": "not-found", "detail": "not-found" },
 					{ "kind": "provider", "providerId": "snow", "group": "not-found", "detail": "cant-check" }
 				]
 			}
@@ -306,7 +306,7 @@
 			}
 		},
 		{
-			"name": "an opened fold lists not found and cannot check A to Z",
+			"name": "an opened fold lists not found and cannot check together by popularity",
 			"catalog": {
 				"revision": "5",
 				"startable": true,
@@ -370,6 +370,7 @@
 					{ "kind": "heading", "group": "installed" },
 					{ "kind": "provider", "providerId": "gemini", "group": "installed", "detail": "command" },
 					{ "kind": "heading", "group": "not-found", "holds": "both" },
+					{ "kind": "provider", "providerId": "pi", "group": "not-found", "detail": "not-found" },
 					{
 						"kind": "provider",
 						"providerId": "cursor",
@@ -382,7 +383,6 @@
 						"group": "not-found",
 						"detail": "cant-check"
 					},
-					{ "kind": "provider", "providerId": "pi", "group": "not-found", "detail": "not-found" },
 					{ "kind": "provider", "providerId": "snow", "group": "not-found", "detail": "cant-check" }
 				]
 			}
@@ -795,13 +795,13 @@
 				"status": null,
 				"rows": [
 					{ "kind": "heading", "group": "installed" },
-					{ "kind": "provider", "providerId": "codex", "group": "installed", "detail": "command" },
 					{
 						"kind": "provider",
 						"providerId": "claude-code",
 						"group": "installed",
 						"detail": "command"
 					},
+					{ "kind": "provider", "providerId": "codex", "group": "installed", "detail": "command" },
 					{
 						"kind": "provider",
 						"providerId": "openclaw",
@@ -1078,16 +1078,17 @@
 					{ "kind": "heading", "group": "not-checked" },
 					{
 						"kind": "provider",
-						"providerId": "codex",
+						"providerId": "claude-code",
 						"group": "not-checked",
 						"detail": "command"
 					},
 					{
 						"kind": "provider",
-						"providerId": "claude-code",
+						"providerId": "codex",
 						"group": "not-checked",
 						"detail": "command"
 					},
+					{ "kind": "provider", "providerId": "pi", "group": "not-checked", "detail": "command" },
 					{
 						"kind": "provider",
 						"providerId": "opencode",
@@ -1112,7 +1113,6 @@
 						"group": "not-checked",
 						"detail": "command"
 					},
-					{ "kind": "provider", "providerId": "pi", "group": "not-checked", "detail": "command" },
 					{ "kind": "provider", "providerId": "snow", "group": "not-checked", "detail": "command" }
 				]
 			}
@@ -1259,13 +1259,22 @@
 				"status": null,
 				"rows": [
 					{ "kind": "heading", "group": "installed" },
-					{ "kind": "provider", "providerId": "codex", "group": "installed", "detail": "command" },
 					{
 						"kind": "provider",
 						"providerId": "claude-code",
 						"group": "installed",
 						"detail": "command"
 					},
+					{ "kind": "provider", "providerId": "codex", "group": "installed", "detail": "command" },
+					{
+						"kind": "provider",
+						"providerId": "antigravity",
+						"group": "installed",
+						"detail": "command"
+					},
+					{ "kind": "provider", "providerId": "grok", "group": "installed", "detail": "command" },
+					{ "kind": "provider", "providerId": "omp", "group": "installed", "detail": "command" },
+					{ "kind": "provider", "providerId": "pi", "group": "installed", "detail": "command" },
 					{
 						"kind": "provider",
 						"providerId": "opencode",
@@ -1287,14 +1296,6 @@
 					},
 					{ "kind": "provider", "providerId": "gemini", "group": "installed", "detail": "command" },
 					{ "kind": "provider", "providerId": "hermes", "group": "installed", "detail": "command" },
-					{ "kind": "provider", "providerId": "pi", "group": "installed", "detail": "command" },
-					{
-						"kind": "provider",
-						"providerId": "antigravity",
-						"group": "installed",
-						"detail": "command"
-					},
-					{ "kind": "provider", "providerId": "omp", "group": "installed", "detail": "command" },
 					{
 						"kind": "provider",
 						"providerId": "qwen-code",
@@ -1307,7 +1308,6 @@
 						"group": "installed",
 						"detail": "command"
 					},
-					{ "kind": "provider", "providerId": "grok", "group": "installed", "detail": "command" },
 					{ "kind": "provider", "providerId": "kimi", "group": "installed", "detail": "command" },
 					{ "kind": "provider", "providerId": "cline", "group": "installed", "detail": "command" },
 					{
