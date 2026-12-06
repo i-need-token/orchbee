@@ -18,7 +18,7 @@ export const REPOSITORY_URL = 'https://github.com/i-need-token/orchbee';
 
 export const BUILD_GUIDE_URL = `${REPOSITORY_URL}#install`;
 
-export const NPM_INSTALL_COMMAND = 'npm install -g orchbee@next';
+const NPM_INSTALL_COMMAND = 'npm install -g orchbee@next';
 
 // The install scripts, served at the site root: public/install.sh for macOS and Linux, and
 // public/install.ps1 for Windows, which installs the terminal interface and CLI only.
@@ -261,7 +261,7 @@ export function releasePlatforms(offered: Release): readonly ReleasePlatform[] {
 }
 
 /** The platforms a release published, in catalog order, each with its published installers; empty before a release. */
-export function publishedPlatforms(offered: Release): readonly ReleasePlatform[] {
+function publishedPlatforms(offered: Release): readonly ReleasePlatform[] {
 	return releasePlatforms(offered).filter(({ variants }) => variants.length > 0);
 }
 
