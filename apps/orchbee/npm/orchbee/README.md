@@ -1,6 +1,6 @@
 # orchbee
 
-Orchbee is a terminal that runs and orchestrates AI agents. This package installs its command,
+Orchbee orchestrates all your AI agents in one space. This package installs its command,
 `orchbee`, which starts the terminal interface.
 
 ```sh

@@ -34,7 +34,7 @@ const maximumManifest = 1024 * 1024;
 const packagedStem = /^(?:orchbee|ob-test-[0-9a-f]{16})$/u;
 // The oldest Node the launcher supports; see apps/orchbee/docs/windows-cli-configuration.md.
 const nodeFloor = '>=18';
-const description = 'A terminal that runs and orchestrates AI agents';
+const description = 'Orchestrate all your AI agents in one space';
 
 // Release platform token → npm `os` and `cpu`, which also name the sub-package.
 const platforms = new Map([

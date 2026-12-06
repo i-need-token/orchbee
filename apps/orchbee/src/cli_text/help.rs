@@ -755,8 +755,8 @@ impl super::CliText {
             HelpText::Sessions => ("Sessions and connections", "会话与连接"),
             HelpText::Setup => ("Setup", "设置"),
             HelpText::Introduction => (
-                "A terminal for running and coordinating AI Agents.",
-                "运行和协作 AI 智能体的终端。",
+                "Orchestrate all your AI Agents in one space.",
+                "所有 AI 智能体，一处编排。",
             ),
             HelpText::OpenTerminal => ("Open the terminal interface.", "打开终端界面。"),
             HelpText::NewWorkspace => (

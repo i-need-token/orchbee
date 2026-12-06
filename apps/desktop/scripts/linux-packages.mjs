@@ -331,7 +331,7 @@ async function writeDebian({
 		'Section: devel',
 		'Priority: optional',
 		`Homepage: ${HOMEPAGE}`,
-		'Description: Modern, multiplexed terminal for running and orchestrating AI agents',
+		'Description: Orchestrate all your AI agents in one space',
 		'',
 	].join('\n');
 	await place(path.join(root, 'DEBIAN', 'control'), control);
