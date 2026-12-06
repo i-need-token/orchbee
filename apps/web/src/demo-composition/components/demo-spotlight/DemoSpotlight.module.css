@@ -1,21 +1,23 @@
-/* Over its window, under the tour's cursor. */
+/* Over its window, rounded as it is, under the tour's cursor. */
 .layer {
 	position: absolute;
 	z-index: var(--ob-ref-layer-raised);
 	inset: 0;
 	overflow: hidden;
+	border-radius: inherit;
 	pointer-events: none;
 }
 
+/* While the step is about the other window, this one dims only lightly. */
 .whole {
 	position: absolute;
 	inset: 0;
-	background: var(--ob-sys-color-surface-scrim-subtle);
+	background: var(--ob-comp-demo-spotlight-dim-elsewhere);
 	transition: opacity var(--ob-sys-motion-duration-demo-spotlight)
 		var(--ob-sys-motion-easing-standard);
 }
 
-/* The bright part: clear itself, it casts the dimness over everything around it, softly edged. */
+/* The bright part: clear itself, it casts a faint dimness over everything around it, tightly edged. */
 .hole {
 	position: absolute;
 	top: 0;

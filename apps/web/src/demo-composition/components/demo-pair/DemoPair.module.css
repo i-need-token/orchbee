@@ -1,5 +1,7 @@
-/* The frame's whole size is the stage. The two windows stand in from its top and sides, run past
-   its bottom, and each shows its left side, fading out on the right and at the bottom. */
+/* The frame's whole size is the stage, whose edges cut off what runs past them. The Desktop window
+   stands in from its top and left; the terminal window stands a little lower, from its middle, over
+   the Desktop window's right side, and runs past its right edge. Both run past its bottom, so each
+   shows its left side and part of its middle, like two windows on a desk. */
 .pair {
 	position: relative;
 	height: 100%;
@@ -7,32 +9,25 @@
 	container-type: size;
 }
 
+/* Each window lays out at the stage's size, however little of it shows, so a window that moves never
+   resizes what it shows. */
 .desk,
 .terminal {
 	position: absolute;
-	top: var(--ob-comp-demo-pair-inset);
-	bottom: 0;
-	width: calc((100% - 2 * var(--ob-comp-demo-pair-inset) - var(--ob-comp-demo-pair-gap)) / 2);
-	overflow: hidden;
-	border-radius: var(--ob-ref-radius-xl) var(--ob-ref-radius-xl) 0 0;
-	mask-image:
-		linear-gradient(to right, black calc(100% - var(--ob-comp-demo-pair-fade)), transparent),
-		linear-gradient(to bottom, black calc(100% - var(--ob-comp-demo-pair-fade)), transparent);
-	mask-composite: intersect;
-}
-
-/* What a window shows clearly, short of its fading edges: the cursor keeps inside it. */
-.shown {
-	position: absolute;
-	top: 0;
-	right: var(--ob-comp-demo-pair-fade);
-	bottom: var(--ob-comp-demo-pair-fade);
-	left: 0;
-	visibility: hidden;
-	pointer-events: none;
+	width: max(
+		calc(100cqw - 2 * var(--ob-comp-demo-pair-inset)),
+		var(--ob-comp-demo-pair-min-inline-size)
+	);
+	height: max(
+		calc(100cqh - var(--ob-comp-demo-pair-inset) + var(--ob-comp-demo-pair-stagger)),
+		var(--ob-comp-demo-pair-min-block-size)
+	);
+	border-radius: var(--ob-ref-radius-xl);
+	isolation: isolate;
 }
 
 .desk {
+	top: var(--ob-comp-demo-pair-inset);
 	left: var(--ob-comp-demo-pair-inset);
 	transform-origin: 50% 0;
 	transition:
@@ -42,38 +37,51 @@
 }
 
 .terminal {
-	left: calc(50% + var(--ob-comp-demo-pair-gap) / 2);
-	transition:
-		left var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard),
-		width var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard),
-		bottom var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard);
+	top: calc(var(--ob-comp-demo-pair-inset) + var(--ob-comp-demo-pair-stagger));
+	left: 50%;
+	transition: translate var(--ob-sys-motion-duration-demo-window)
+		var(--ob-sys-motion-easing-standard);
 }
 
-/* Each window lays out at the stage's size, however little of it shows, so a crop that moves never
-   resizes what it shows. */
 .deskWindow,
 .terminalWindow {
 	position: absolute;
-	top: 0;
-	left: 0;
-	width: max(
-		calc(100cqw - 2 * var(--ob-comp-demo-pair-inset)),
-		var(--ob-comp-demo-pair-min-inline-size)
-	);
-	height: max(
-		calc(100cqh - var(--ob-comp-demo-pair-inset)),
-		var(--ob-comp-demo-pair-min-block-size)
-	);
+	inset: 0;
 	box-sizing: border-box;
 	overflow: hidden;
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	border-radius: var(--ob-ref-radius-xl);
+	border-radius: inherit;
 	background: var(--ob-sys-color-surface-canvas);
 	isolation: isolate;
 }
 
+/* The terminal window lies over the Desktop window, raised a little on its own edge. */
 .terminalWindow {
+	box-shadow: var(--ob-sys-shadow-overlay);
 	transition: opacity var(--ob-sys-motion-duration-slow) var(--ob-sys-motion-easing-standard);
+}
+
+/* What a window shows, which the cursor keeps inside: the Desktop window up to the terminal window,
+   and the terminal window up to the stage's right edge, both down to its bottom. */
+.shown {
+	position: absolute;
+	top: 0;
+	left: 0;
+	visibility: hidden;
+	pointer-events: none;
+}
+
+.desk > .shown {
+	width: calc(50cqw - var(--ob-comp-demo-pair-inset));
+	height: calc(100cqh - var(--ob-comp-demo-pair-inset));
+}
+
+.terminal > .shown {
+	width: min(100%, 50cqw);
+	height: min(
+		100%,
+		calc(100cqh - var(--ob-comp-demo-pair-inset) - var(--ob-comp-demo-pair-stagger))
+	);
 }
 
 /* Standing still at a step's end, the window's own animations stop with the Session's time. */
@@ -81,44 +89,86 @@
 	animation-play-state: paused;
 }
 
-/* Closed, the Desktop window shrinks away; the terminal window stays where it stands. */
+/* Closed, the Desktop window shrinks away. */
 .pair[data-desk='closed'] .desk {
 	opacity: 0;
 	scale: 0.94;
 	translate: 0 var(--ob-ref-space-8);
 }
 
-/* Before the story turns to the terminal, the Desktop window fades; then the terminal window takes
-   its place across the stage, and folds to a shell's height for the command line. */
+/* Before the story turns to the terminal, the Desktop window fades. */
 .pair[data-fading][data-window='desktop'] .desk,
 .pair:not([data-window='desktop']) .desk {
 	opacity: 0;
 }
 
-.pair:not([data-window='desktop']) .terminal {
-	left: var(--ob-comp-demo-pair-inset);
-	width: calc(100% - 2 * var(--ob-comp-demo-pair-inset));
+/* While the Desktop window is closed, and once the story turns to the terminal, the terminal window
+   glides over to take the stage where the Desktop window stood. */
+.pair[data-desk='closed'] .terminal,
+.pair[data-window='tui'] .terminal {
+	translate: calc(var(--ob-comp-demo-pair-inset) - 50cqw)
+		calc(-1 * var(--ob-comp-demo-pair-stagger));
 }
 
+.pair[data-desk='closed'] .terminal > .shown,
+.pair[data-window='tui'] .terminal > .shown {
+	width: min(100%, calc(100cqw - var(--ob-comp-demo-pair-inset)));
+	height: min(100%, calc(100cqh - var(--ob-comp-demo-pair-inset)));
+}
+
+/* For the command line it stands whole in the stage's middle, a shell's size, which it takes while
+   faded out: as wide as the lines it reads from the Desktop window's Panels. */
 .pair[data-window='cli'] .terminal {
-	bottom: 40%;
+	inset: 0;
+	width: min(
+		calc(100cqw - 2 * var(--ob-comp-demo-pair-inset)),
+		calc(
+			max(
+					calc(100cqw - 2 * var(--ob-comp-demo-pair-inset)),
+					var(--ob-comp-demo-pair-min-inline-size)
+				) -
+				var(--ob-comp-demo-pair-shell-inline-trim)
+		)
+	);
+	height: min(
+		calc(100cqh - 2 * var(--ob-comp-demo-pair-inset)),
+		var(--ob-comp-demo-pair-shell-block-size)
+	);
+	margin: auto;
+	translate: none;
+	transition: none;
+}
+
+.pair[data-window='cli'] .terminal > .shown {
+	width: 100%;
+	height: 100%;
 }
 
 .pair[data-fading]:not([data-window='desktop']) .terminalWindow {
 	opacity: 0;
 }
 
-/* A frame as narrow as a phone's, which its page lays out wider than it shows and crops to the left
-   half, shows one window at a time where the Desktop window stands: the terminal window only in its
-   stead. */
+/* A frame as narrow as a phone's, which its page lays out wider than it shows and crops to its left
+   side, shows one window at a time: the terminal window only as it takes the stage, and while it
+   glides away again. For the command line it stands where the Desktop window stood, as wide as the
+   lines it reads, and the crop cuts it as it cuts the others. */
 @media (max-width: 48rem) {
-	.terminal,
-	.pair:not([data-window='desktop']) .terminal {
-		left: var(--ob-comp-demo-pair-inset);
-		width: calc((100% - 2 * var(--ob-comp-demo-pair-inset) - var(--ob-comp-demo-pair-gap)) / 2);
+	.terminal {
+		transition:
+			translate var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard),
+			visibility var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard);
 	}
 
 	.pair[data-window='desktop']:not([data-desk='closed']) .terminal {
 		visibility: hidden;
+	}
+
+	.pair[data-window='cli'] .terminal {
+		right: auto;
+		left: var(--ob-comp-demo-pair-inset);
+		width: calc(
+			var(--ob-comp-demo-pair-min-inline-size) - var(--ob-comp-demo-pair-shell-inline-trim)
+		);
+		margin-inline: 0;
 	}
 }

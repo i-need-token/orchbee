@@ -23,13 +23,14 @@ export interface DemoPairProps {
 
 /**
  * The demo inside another page's frame, which words and steers the story: the Desktop window and,
- * beside it, a terminal window over the same Session, on that page's backdrop. Each shows its left
- * side and fades out where its crop ends. The terminal window keeps a dark terminal of its own and
- * runs the terminal interface, a stand-in drawn by the demo until the real one runs here; when the
- * story turns to the terminal it takes the Desktop window's place, then folds to a shell. The
- * Desktop window can close while the Agents work on, and open again. What a step is about stays
- * bright while the rest dims a little, and the cursor keeps to what each window shows clearly.
- * Neither window takes pointer, key or focus.
+ * over its right side, a terminal window over the same Session, on that page's backdrop. The stage's
+ * edges cut both cleanly, and each shows its left side and part of its middle. The terminal window
+ * keeps a dark terminal of its own and runs the terminal interface, a stand-in drawn by the demo
+ * until the real one runs here. The Desktop window can close while the Agents work on, and open
+ * again; while it is closed, and once the story turns to the terminal, the terminal window takes the
+ * stage, and for the command line it stands whole in the middle as a shell. What a step is about
+ * stays bright while the rest dims faintly, and the cursor keeps to what each window shows. Neither
+ * window takes pointer, key or focus.
  */
 export function DemoPair({ applicationLocaleSource, onReload, tour }: DemoPairProps): ReactNode {
 	const stage = useSyncExternalStore(tour.subscribe, tour.stage);

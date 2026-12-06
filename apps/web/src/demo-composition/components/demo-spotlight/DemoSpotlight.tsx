@@ -38,14 +38,21 @@ export function DemoSpotlight({ tour }: DemoSpotlightProps): ReactNode {
 				return;
 			}
 			const bounds = frame.getBoundingClientRect();
+			// The stage's edges and the other window hide part of this one: the bright part lights
+			// only what shows of the target, and runs on unseen under what hides the rest.
+			const shown =
+				frame.querySelector(':scope > [data-demo-shown]')?.getBoundingClientRect() ?? bounds;
+			if (
+				Math.min(target.right, shown.right) - Math.max(target.left, shown.left) < SMALLEST_PART ||
+				Math.min(target.bottom, shown.bottom) - Math.max(target.top, shown.top) < SMALLEST_PART
+			) {
+				layer.dataset['lit'] = 'whole';
+				return;
+			}
 			const left = Math.max(target.left, bounds.left);
 			const top = Math.max(target.top, bounds.top);
 			const width = Math.min(target.right, bounds.right) - left;
 			const height = Math.min(target.bottom, bounds.bottom) - top;
-			if (width < SMALLEST_PART || height < SMALLEST_PART) {
-				layer.dataset['lit'] = 'whole';
-				return;
-			}
 			const { style } = layer;
 			style.setProperty(
 				'--ob-comp-demo-spotlight-inline-start',

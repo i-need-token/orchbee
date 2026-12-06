@@ -63,9 +63,9 @@
 		var(--ob-sys-motion-easing-website-settle) var(--ob-sys-motion-duration-website-300) backwards;
 }
 
-/* Two quiet windows where the demo's stand, in from the same edges, each fading out where its crop
-   ends: the Desktop app's, light, with its Sidebar, and a dark terminal beside it. A phone's stage
-   keeps the first alone, as the demo does. */
+/* Two quiet windows where the demo's stand, edged as the demo's are: the Desktop app's, light, with
+   its Sidebar, and a dark terminal a little lower over its right side, running past the stage's
+   right. Both run past the stage's bottom. A phone's stage keeps the first alone, as the demo does. */
 .placeholder {
 	position: absolute;
 	inset: 0;
@@ -76,19 +76,21 @@
 .desk,
 .terminal {
 	position: absolute;
-	top: var(--ob-comp-demo-pair-inset);
-	bottom: 0;
-	width: calc((100% - 2 * var(--ob-comp-demo-pair-inset) - var(--ob-comp-demo-pair-gap)) / 2);
+	width: max(
+		calc(100cqw - 2 * var(--ob-comp-demo-pair-inset)),
+		var(--ob-comp-demo-pair-min-inline-size)
+	);
+	height: max(
+		calc(100cqh - var(--ob-comp-demo-pair-inset) + var(--ob-comp-demo-pair-stagger)),
+		var(--ob-comp-demo-pair-min-block-size)
+	);
 	box-sizing: border-box;
 	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line);
-	border-radius: var(--ob-ref-radius-xl) var(--ob-ref-radius-xl) 0 0;
-	mask-image:
-		linear-gradient(to right, black calc(100% - var(--ob-comp-demo-pair-fade)), transparent),
-		linear-gradient(to bottom, black calc(100% - var(--ob-comp-demo-pair-fade)), transparent);
-	mask-composite: intersect;
+	border-radius: var(--ob-ref-radius-xl);
 }
 
 .desk {
+	top: var(--ob-comp-demo-pair-inset);
 	left: var(--ob-comp-demo-pair-inset);
 	background: linear-gradient(
 		to right,
@@ -98,9 +100,11 @@
 }
 
 .terminal {
-	left: calc(50% + var(--ob-comp-demo-pair-gap) / 2);
+	top: calc(var(--ob-comp-demo-pair-inset) + var(--ob-comp-demo-pair-stagger));
+	left: 50%;
 	border-color: transparent;
 	background: var(--ob-comp-website-terminal-background);
+	box-shadow: var(--ob-sys-shadow-overlay);
 }
 
 @container (max-width: 48rem) {

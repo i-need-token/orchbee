@@ -723,15 +723,23 @@ export class DemoTour {
 	}
 
 	/**
-	 * Where the cursor aims at `element`, from the stage's corner: its middle, kept within the part of
-	 * its window the stage shows clearly, since a cropped window runs on unseen under the other.
+	 * Where the cursor aims at `element`, from the stage's corner: the middle of what shows of it,
+	 * kept within the part of its window the stage shows, since a window runs on unseen past the
+	 * stage's edges and under the other.
 	 */
 	#aim(element: Element): DemoPoint | null {
 		const stage = this.#stage?.getBoundingClientRect();
 		if (stage === undefined) return null;
 		const rect = element.getBoundingClientRect();
-		const point = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 		const shown = this.#shownPart(element);
+		const left = Math.max(rect.left, shown?.left ?? rect.left);
+		const right = Math.min(rect.right, shown?.right ?? rect.right);
+		const top = Math.max(rect.top, shown?.top ?? rect.top);
+		const bottom = Math.min(rect.bottom, shown?.bottom ?? rect.bottom);
+		const point = {
+			x: left < right ? (left + right) / 2 : rect.left + rect.width / 2,
+			y: top < bottom ? (top + bottom) / 2 : rect.top + rect.height / 2,
+		};
 		if (shown !== null) {
 			point.x = Math.min(Math.max(point.x, shown.left), shown.right);
 			point.y = Math.min(Math.max(point.y, shown.top), shown.bottom);
@@ -739,7 +747,7 @@ export class DemoTour {
 		return { x: point.x - stage.left, y: point.y - stage.top };
 	}
 
-	/** The part of the window holding `element` that the stage shows clearly, where it crops one. */
+	/** The part of the window holding `element` that the stage shows, short of what hides it. */
 	#shownPart(element: Element): DOMRect | null {
 		for (const frame of [this.#windowElement?.parentElement, this.#interfaceElement]) {
 			if (frame?.contains(element) !== true) continue;
