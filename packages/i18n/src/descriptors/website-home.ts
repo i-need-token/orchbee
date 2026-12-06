@@ -91,15 +91,6 @@ export const websiteHomeMessages = defineMessages({
 		'website.home.story.commandLine',
 		'Caption of demo step 10, one line: <b> marks the bold lead, the rest reads in grey; the orchbee command line reaches every Agent, for scripts and other Agents.',
 	),
-	paletteLabel: message(
-		'website.home.palette.label',
-		'Accessible name of the preview-only row of swatches that picks the color behind the demo; it goes once a color is chosen.',
-	),
-	paletteCobalt: message('website.home.palette.cobalt', 'Swatch name: a soft cobalt blue.'),
-	paletteSky: message('website.home.palette.sky', 'Swatch name: a soft sky blue.'),
-	paletteViolet: message('website.home.palette.violet', 'Swatch name: a soft violet.'),
-	paletteSand: message('website.home.palette.sand', 'Swatch name: a warm sand.'),
-	paletteNeutral: message('website.home.palette.neutral', 'Swatch name: a neutral gray.'),
 	featuresLabel: message(
 		'website.home.features.label',
 		'Accessible name of the row of cards under the demo, each about one thing Orchbee does.',

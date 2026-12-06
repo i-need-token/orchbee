@@ -31,12 +31,6 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.story.terminalInterface':
 		'<b>终端里也是同一个会话。</b>在你喜欢的任何终端里运行 orchbee 即可。',
 	'website.home.story.commandLine': '<b>命令行里也一样，</b>脚本和其他 Agent 都能操作每个 Agent。',
-	'website.home.palette.label': '舞台底色（预览）',
-	'website.home.palette.cobalt': '钴蓝',
-	'website.home.palette.sky': '天蓝',
-	'website.home.palette.violet': '紫罗兰',
-	'website.home.palette.sand': '暖沙',
-	'website.home.palette.neutral': '中性',
 	'website.home.features.label': 'Orchbee 能做什么',
 	'website.home.features.states':
 		'<b>一眼看出哪个 Agent 需要你。</b>每个 Agent 的状态一变，边栏立刻显示：工作中、等你处理，或已完成。',

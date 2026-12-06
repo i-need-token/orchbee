@@ -37,12 +37,6 @@ export const enUSWebsiteHomeMessages = {
 		'<b>The same Session in the terminal.</b> Run orchbee in any terminal you like.',
 	'website.home.story.commandLine':
 		'<b>And on the command line,</b> where scripts and other Agents reach every Agent.',
-	'website.home.palette.label': 'Stage color (preview)',
-	'website.home.palette.cobalt': 'Cobalt',
-	'website.home.palette.sky': 'Sky',
-	'website.home.palette.violet': 'Violet',
-	'website.home.palette.sand': 'Sand',
-	'website.home.palette.neutral': 'Neutral',
 	'website.home.features.label': 'What Orchbee does',
 	'website.home.features.states':
 		'<b>See which Agent needs you.</b> Each Agent’s state shows in the Sidebar the moment it changes: working, waiting for you, or done.',

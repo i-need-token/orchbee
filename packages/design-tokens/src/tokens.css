@@ -1605,18 +1605,6 @@
 	--ob-ref-color-website-field-cobalt-bottom: #b9c8f1;
 	--ob-ref-color-website-field-cobalt-light: #f5f7ff;
 	--ob-ref-color-website-field-cobalt-top: #dee6fb;
-	--ob-ref-color-website-field-neutral-bottom: #d7d7dd;
-	--ob-ref-color-website-field-neutral-light: #fbfbfc;
-	--ob-ref-color-website-field-neutral-top: #eeeef1;
-	--ob-ref-color-website-field-sand-bottom: #e3d0b0;
-	--ob-ref-color-website-field-sand-light: #fffaf2;
-	--ob-ref-color-website-field-sand-top: #f4ece0;
-	--ob-ref-color-website-field-sky-bottom: #b4daef;
-	--ob-ref-color-website-field-sky-light: #f4fbff;
-	--ob-ref-color-website-field-sky-top: #ddeff9;
-	--ob-ref-color-website-field-violet-bottom: #cbbfef;
-	--ob-ref-color-website-field-violet-light: #f9f6ff;
-	--ob-ref-color-website-field-violet-top: #e9e3fa;
 	--ob-sys-color-website-bg: var(--ob-ref-color-website-bg);
 	--ob-sys-color-website-button-hover: var(--ob-ref-color-website-white);
 	--ob-sys-color-website-console-background: var(--ob-ref-color-website-console-background);
@@ -2108,42 +2096,10 @@
 	--ob-sys-color-website-card-dark: var(--ob-ref-color-website-terminal-chrome);
 	--ob-sys-color-website-card-dark-fg: var(--ob-ref-color-website-fg);
 	--ob-sys-color-website-card-dark-fg3: var(--ob-ref-color-website-console-dim);
-	/* Preview only: the swatch of each field the owner may pick. */
-	--ob-sys-color-website-swatch-cobalt: var(--ob-ref-color-website-field-cobalt-bottom);
-	--ob-sys-color-website-swatch-neutral: var(--ob-ref-color-website-field-neutral-bottom);
-	--ob-sys-color-website-swatch-sand: var(--ob-ref-color-website-field-sand-bottom);
-	--ob-sys-color-website-swatch-sky: var(--ob-ref-color-website-field-sky-bottom);
-	--ob-sys-color-website-swatch-violet: var(--ob-ref-color-website-field-violet-bottom);
 	--ob-sys-shadow-website-logo-ring: none;
 	--ob-sys-shadow-website-window:
 		0 0 0 1px rgba(10, 10, 11, 0.08), 0 24px 60px -14px rgba(10, 10, 11, 0.28),
 		0 2px 6px rgba(10, 10, 11, 0.05);
-}
-
-/* Preview only: the owner picks the story's field among these on the home page; the others go once
- * one is chosen. Cobalt is the default. */
-:root[data-palette='sky'] {
-	--ob-sys-color-website-field-bottom: var(--ob-ref-color-website-field-sky-bottom);
-	--ob-sys-color-website-field-light: var(--ob-ref-color-website-field-sky-light);
-	--ob-sys-color-website-field-top: var(--ob-ref-color-website-field-sky-top);
-}
-
-:root[data-palette='violet'] {
-	--ob-sys-color-website-field-bottom: var(--ob-ref-color-website-field-violet-bottom);
-	--ob-sys-color-website-field-light: var(--ob-ref-color-website-field-violet-light);
-	--ob-sys-color-website-field-top: var(--ob-ref-color-website-field-violet-top);
-}
-
-:root[data-palette='sand'] {
-	--ob-sys-color-website-field-bottom: var(--ob-ref-color-website-field-sand-bottom);
-	--ob-sys-color-website-field-light: var(--ob-ref-color-website-field-sand-light);
-	--ob-sys-color-website-field-top: var(--ob-ref-color-website-field-sand-top);
-}
-
-:root[data-palette='neutral'] {
-	--ob-sys-color-website-field-bottom: var(--ob-ref-color-website-field-neutral-bottom);
-	--ob-sys-color-website-field-light: var(--ob-ref-color-website-field-neutral-light);
-	--ob-sys-color-website-field-top: var(--ob-ref-color-website-field-neutral-top);
 }
 
 @media (prefers-reduced-motion: reduce) {
