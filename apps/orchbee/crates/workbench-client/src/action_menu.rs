@@ -530,6 +530,8 @@ pub(crate) struct MenuView<'a> {
     /// A menu opened from the global menu or Search, which goes on in its box: as wide and as
     /// tall, in the same place, without the strip.
     pub(crate) in_box: bool,
+    /// The parent's row that opened this submenu, whose name a submenu in the box goes by.
+    pub(crate) opened_by: Option<&'a MenuAction>,
     pub(crate) title: &'a str,
     pub(crate) labels: &'a [Option<String>],
     pub(crate) terminal_cues: &'a [TerminalCue],
@@ -997,6 +999,7 @@ impl RetainedMenu {
             context_menu: true,
             has_parent,
             in_box: false,
+            opened_by: None,
             title: &self.title,
             labels: &self.labels,
             terminal_cues: &[],
@@ -1587,6 +1590,19 @@ impl ActionMenu {
         self.menu.as_ref()?.query.as_ref().map(LineEditor::text)
     }
 
+    /// Gives the open menu a query where it has none, as a submenu in the global menu's box leads
+    /// with one whatever it lists.
+    pub(crate) fn add_query(&mut self) {
+        if let Some(menu) = &mut self.menu
+            && menu.query.is_none()
+        {
+            menu.query = Some(LineEditor::new(
+                String::new(),
+                LengthLimit::Bytes(MAXIMUM_ACTION_MENU_QUERY_BYTES),
+            ));
+        }
+    }
+
     pub(crate) fn set_query(&mut self, query: Option<&str>) {
         let Some(menu) = &mut self.menu else {
             return;
@@ -1800,6 +1816,7 @@ impl ActionMenu {
             context_menu: menu.source.context_menu(),
             has_parent: false,
             in_box: false,
+            opened_by: None,
             title: &menu.title,
             labels: &menu.labels,
             terminal_cues: &[],
@@ -2339,12 +2356,16 @@ impl ActionMenu {
 
     pub(crate) fn take(&mut self) -> Option<MenuAction> {
         let action = self.confirmed.take()?;
-        // A row that only offers another place to look is no place the person went.
+        // A row that only offers another place to look, Search's own included, is no place the
+        // person went.
         if self
             .menu
             .as_ref()
             .is_some_and(|menu| menu.listing.is_some())
-            && !matches!(action, MenuAction::Search(SearchRow::FindInTerminal))
+            && !matches!(
+                action,
+                MenuAction::Search(SearchRow::FindInTerminal) | MenuAction::OpenSearch
+            )
         {
             self.note_recent(action.clone());
         }

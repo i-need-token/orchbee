@@ -1306,6 +1306,19 @@ impl WorkbenchClientUi {
         if tab_profiles && actions.len() < 2 {
             return false;
         }
+        // Search lists no row that opens Search itself, nor the sidebar's key for it; the global
+        // menu keeps both.
+        if search.is_some() {
+            actions.retain(|action| {
+                !matches!(
+                    action,
+                    MenuAction::OpenSearch
+                        | MenuAction::Key(crate::action_menu::KeyRow::Sidebar(
+                            crate::machine_picker::SidebarCommand::Search
+                        ))
+                )
+            });
+        }
         let search_children = if matches!(&entry, MenuTarget::Global)
             && let Some(drawn) = self.view().tab_create_target()
         {
@@ -2824,6 +2837,7 @@ impl WorkbenchClientUi {
             return;
         };
         let cascade = intent.entry().context_menu();
+        let in_box = self.menus.opens_in_box();
         // A list of machines filters by machine; what found its parent row is no machine's name.
         let inherits_query = !cascade && !matches!(child, MenuTarget::Machines(_));
         // A child of Search filters by the text Search matched, without a `>` that chose Actions.
@@ -2847,6 +2861,10 @@ impl WorkbenchClientUi {
         }
         self.menus.release_intent();
         if self.open_action_menu_hidden(child, parent.anchor, pointer_released, hidden, None) {
+            // In the box a submenu leads with its query, as Search does.
+            if in_box {
+                self.menus.menu.add_query();
+            }
             if inherits_query {
                 self.menus.menu.set_query(matched.as_deref());
             }

@@ -684,6 +684,12 @@ fn title(measured: &Measured<'_>, area: Rect, locale: Locale, theme: &Theme) -> 
     if menu.context_menu && menu.has_parent {
         return None;
     }
+    // A submenu that goes on in the global menu's box goes by the name of the row that opened it.
+    if menu.in_box
+        && let Some(row) = menu.opened_by
+    {
+        return Some(row.title(locale).to_owned());
+    }
     let legacy = matches!(
         menu.source,
         MenuTarget::Workspace(crate::workbench_projection::ClientContextLocation::NoWorkspace)
@@ -977,19 +983,41 @@ fn paint_frame(
     if let Some(query) = menu.query {
         // The query sits above the divider, below the blank row a menu in Search's box keeps.
         let query_y = layout.rows_y - 1 - u16::from(layout.divider);
-        render_search_row(
-            frame,
-            Rect::new(inner.x, query_y, inner.width, 1),
-            query,
-            menu.query_cursor,
-            &locale.menu_search_count(measured.result_actions.len()),
-            if menu.machines.is_some() {
-                locale.machine_change_find()
-            } else {
-                locale.menu_search_label()
-            },
-            theme,
-        );
+        let query_area = Rect::new(inner.x, query_y, inner.width, 1);
+        if menu.in_box {
+            // In the box the query reads as Search's does: a placeholder until something is
+            // typed, then how many rows that can run it found.
+            let count = (!query.is_empty()).then(|| {
+                measured
+                    .result_actions
+                    .iter()
+                    .filter(|index| menu.unavailable[**index].is_none())
+                    .count()
+            });
+            listed::paint_query(
+                frame,
+                query_area,
+                menu,
+                locale.submenu_placeholder(),
+                count,
+                locale,
+                theme,
+            );
+        } else {
+            render_search_row(
+                frame,
+                query_area,
+                query,
+                menu.query_cursor,
+                &locale.menu_search_count(measured.result_actions.len()),
+                if menu.machines.is_some() {
+                    locale.machine_change_find()
+                } else {
+                    locale.menu_search_label()
+                },
+                theme,
+            );
+        }
         if layout.divider && menu.in_box {
             render_frame_divider(frame, area.x, query_y + 1, area.width, theme);
         } else if layout.divider {
@@ -1099,8 +1127,14 @@ fn paint_frame(
     debug_assert_eq!(painted_rows, layout.visible_rows);
 
     if measured.result_actions.is_empty() {
+        // In the box the line is as quiet as Search's own.
+        let role = if menu.in_box {
+            Role::TextMuted
+        } else {
+            Role::TextSecondary
+        };
         frame.render_widget(
-            Paragraph::new(no_results(menu, locale)).style(theme.style(Role::TextSecondary)),
+            Paragraph::new(no_results(menu, locale)).style(theme.style(role)),
             Rect::new(inner.x, layout.rows_y, inner.width, 1),
         );
     }

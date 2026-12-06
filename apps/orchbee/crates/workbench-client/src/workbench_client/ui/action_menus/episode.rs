@@ -436,6 +436,7 @@ impl MenuEpisode {
                 menu.context_menu = parent.target.context_menu();
                 menu.in_box = matches!(parent.target, MenuTarget::Global);
             }
+            menu.opened_by = self.parents.last().map(|parent| &parent.selected);
             menu
         })
     }
@@ -610,6 +611,19 @@ impl MenuEpisode {
             }
         }
         self.menu.set_title(title)
+    }
+
+    /// Whether a submenu opened from the open menu goes on in the global menu's box: the global
+    /// menu or Search is where the cascade started.
+    pub(super) fn opens_in_box(&self) -> bool {
+        self.parents.first().map_or_else(
+            || {
+                self.intent
+                    .as_ref()
+                    .is_some_and(|intent| matches!(intent.entry(), MenuTarget::Global))
+            },
+            |root| matches!(root.target, MenuTarget::Global),
+        )
     }
 
     pub(super) fn push_parent(&mut self, parent: ParentMenu) {

@@ -103,6 +103,14 @@ impl Locale {
         }
     }
 
+    /// What a submenu's query in the global menu's box shows until something is typed.
+    pub(crate) const fn submenu_placeholder(self) -> &'static str {
+        match self {
+            Self::EnUs => "Search this list…",
+            Self::ZhCn => "搜索此列表…",
+        }
+    }
+
     pub(crate) fn menu_search_count(self, count: usize) -> String {
         match self {
             Self::EnUs if count == 1 => "1 match".to_owned(),

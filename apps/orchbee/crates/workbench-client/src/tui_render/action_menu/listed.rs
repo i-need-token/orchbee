@@ -152,7 +152,8 @@ pub(super) fn paint(
         frame,
         Rect::new(inner.x, query_y, inner.width, 1),
         menu,
-        listing,
+        locale.search_placeholder(filter(menu)),
+        listing.count,
         locale,
         theme,
     );
@@ -253,17 +254,18 @@ pub(super) fn paint(
     }
 }
 
-/// The query after its label, the placeholder while it is empty, and once something is typed how
-/// many rows that can run it found.
-fn paint_query(
+/// The query after its label, `placeholder` while it is empty, and once something is typed the
+/// `count` of rows that can run it found. A submenu that goes on in the box reads the same.
+pub(super) fn paint_query(
     frame: &mut Frame<'_>,
     area: Rect,
     menu: &MenuView<'_>,
-    listing: &Listing,
+    placeholder: &str,
+    count: Option<usize>,
     locale: Locale,
     theme: &Theme,
 ) {
-    let count = listing.count.map(|count| {
+    let count = count.map(|count| {
         truncate_display(
             &locale.search_result_count(count),
             usize::from(area.width / 2),
@@ -286,7 +288,7 @@ fn paint_query(
             label: locale.menu_search_label(),
             query: menu.query.unwrap_or_default(),
             cursor: menu.query_cursor,
-            placeholder: Some(locale.search_placeholder(filter(menu))),
+            placeholder: Some(placeholder),
         },
         theme,
     );

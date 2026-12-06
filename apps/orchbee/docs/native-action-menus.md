@@ -145,9 +145,11 @@ as for the row's own menu.
 The global menu lists Actions as the GUI's Search does. It is a fixed box, `min(96, width − 4)` by
 `min(26, height − 2)` cells, centered in the window however it opened, with a blank row above its
 query from 18 rows and a placeholder in the query until something is typed. A submenu it opens goes
-on in the same box, with its blank row, divider and footer and no filter strip. Before any text it
-lists up to three Actions chosen from it since the Client started, a submenu included, under
-Recent, then every other Action that can run under the category it declares: Navigation, Panels,
+on in the same box under the name of the row that opened it, with its blank row, divider and footer
+and no filter strip, and leads with a query whatever it lists, which reads as the box's own: a
+placeholder until something is typed, then how many of its rows can run. Before any text it lists up
+to three Actions chosen from it since the Client started, a submenu included and Search itself not,
+under Recent, then every other Action that can run under the category it declares: Navigation, Panels,
 Tabs, Workspaces, Projects, Agents, Input, Application and Window. Each word of a query must match
 the name in either language, a reviewed alias, a submenu's own rows or the category; `search_match`
 ranks the matches, and a tie goes to the Action chosen more recently, then to the shorter name.
@@ -510,7 +512,8 @@ carrier. An observed geometry is required even before the first session state ar
 Search is the global menu with a filter strip below its query, as the GUI's Search is its window
 with one: All, Agents, Workspaces, Actions and Settings. `Ctrl+b /`, the sidebar's Search row and
 its `/` key open it on All; `Ctrl+b Space` and `Ctrl+b ?` still open the global menu without a
-strip. Search keeps the global menu's box, keys, pointer rules and footer, under the title Search.
+strip. Search keeps the global menu's box, keys, pointer rules and footer, under the title Search,
+and lists neither its own row nor the sidebar's key for it, which the global menu keeps.
 Tab and Shift+Tab show the next and the previous filter, going round at either end, and a click on a
 label shows its filter; changing the filter keeps the text. A leading `>` shows Actions, and
 deleting it shows the filter it left again. While text is typed, each label but All follows its name
