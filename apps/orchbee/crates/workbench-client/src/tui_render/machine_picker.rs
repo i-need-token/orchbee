@@ -440,16 +440,21 @@ impl Picker {
                 selected_rect = Some(rect);
             }
             let current = row.choice == self.current;
-            let Some((target, spec)) = picker_interaction(&source, PickerAction::Row(index)) else {
-                continue;
-            };
-            let pointer = pointer_presentation(hits.projected_pointer(
-                HitLayer::Overlay,
-                rect,
-                rect,
-                &target,
-                spec,
-            ));
+            // Under a machine's menu or its rename field the rows stay in view, though only that
+            // page takes input.
+            let interaction = picker_interaction(&source, PickerAction::Row(index));
+            let pointer =
+                interaction
+                    .as_ref()
+                    .map_or(PointerPresentation::Rest, |(target, spec)| {
+                        pointer_presentation(hits.projected_pointer(
+                            HitLayer::Overlay,
+                            rect,
+                            rect,
+                            target,
+                            *spec,
+                        ))
+                    });
             let primary_role = if enabled {
                 Role::TextPrimary
             } else {
@@ -572,6 +577,7 @@ impl Picker {
                 theme,
             )
             .is_some()
+                && let Some((target, spec)) = interaction
             {
                 hits.record_interaction(HitLayer::Overlay, rect, rect, target, spec);
             }
