@@ -3,8 +3,35 @@
 
 use super::{Locale, RememberText};
 use crate::machine_add::Stage;
-use crate::machine_picker::{ManageNotice, ManageProblem, MenuItem};
 use crate::terminal_text::sanitize_terminal_text;
+
+/// One entry of a Machine's action menu, in the design's order.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MenuItem {
+    Rename,
+    Disable,
+    Enable,
+    Disconnect,
+    ForgetPassword,
+    Remove,
+}
+
+/// Why the form or an action did not go ahead.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum ManageProblem {
+    Address,
+    /// The name is not a label, or it means this computer.
+    Name,
+    Save,
+}
+
+/// The outcome the picker's status row names until the next key.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum ManageNotice {
+    /// The record went.
+    Removed(String),
+    Failed(ManageProblem),
+}
 
 /// One fixed phrase of the management pages.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

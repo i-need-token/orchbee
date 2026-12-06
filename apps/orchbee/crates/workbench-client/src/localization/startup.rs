@@ -30,14 +30,8 @@ impl Locale {
         }
     }
 
-    /// The startup wait's exit line. The wait runs before any configuration loads, so the key is
-    /// the default exit binding, formatted as every other key label is.
-    pub fn startup_wait_hint(self) -> String {
-        let exit = crate::client_view::Bindings::default()
-            .labels(crate::client_view::PrefixDesc::Exit)
-            .into_iter()
-            .next()
-            .unwrap_or_default();
+    /// The startup wait's exit line, naming `exit`, the key that leaves the wait.
+    pub(crate) fn startup_wait_hint(self, exit: &str) -> String {
         match self {
             Self::EnUs => format!("Press {exit} to exit.\n"),
             Self::ZhCn => format!("按 {exit} 退出。\n"),

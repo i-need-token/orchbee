@@ -24,15 +24,14 @@ mod search;
 mod sidebar;
 mod spaces;
 mod waiting;
+pub use crate::localization::MenuItem;
+pub(crate) use crate::localization::{ManageNotice, ManageProblem};
 use agents::Navigation;
 pub(crate) use host_replacement::HostReplacementQuestion;
 pub(crate) use login::{LoginControl, LoginOverlay};
 pub(crate) use login_notice::LoginNotice;
-pub(crate) use manage::{
-    AddForm, Check, MENU_KEY, Notice as ManageNotice, Page, Problem as ManageProblem,
-    SWATCH_COLUMNS,
-};
-pub use manage::{Field, FormControl, MenuItem, Swatch};
+pub(crate) use manage::{AddForm, Check, MENU_KEY, Page, SWATCH_COLUMNS};
+pub use manage::{Field, FormControl, Swatch};
 pub(crate) use moving::MoveConfirmation;
 pub use navigation::SidebarTarget;
 pub(crate) use navigation::{

@@ -8,11 +8,10 @@ use super::modal::{
 };
 use crate::action_projection::ActionTone;
 use crate::client_view::{Binding, KeyCode, Modifiers};
-use crate::localization::Locale;
+use crate::localization::{Locale, display_name};
 use crate::machine_change::{Name, Stops};
 use crate::machine_picker::MoveConfirmation;
 use crate::terminal_text::sanitize_terminal_text;
-use crate::terminal_title::display_name;
 use crate::tui_hit_map::{HitMapBuilder, HitTarget};
 use crate::tui_theme::{Role, Theme};
 use ratatui::{Frame, widgets::Clear};

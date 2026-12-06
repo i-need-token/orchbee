@@ -22,7 +22,8 @@ mod machine_login;
 pub(crate) use machine_login::LoginLabel;
 mod machine_manage;
 mod machine_refusal;
-pub(crate) use machine_manage::ManageText;
+pub use machine_manage::MenuItem;
+pub(crate) use machine_manage::{ManageNotice, ManageProblem, ManageText};
 mod machine_remember;
 mod machine_settings;
 mod machine_status;
@@ -90,6 +91,7 @@ pub(crate) use tab_close::{CloseImpact, CloseSetStatus, CloseStatusKind, CloseSt
 mod tab_rename;
 mod terminal_history;
 mod terminal_title;
+pub use terminal_title::{display_name, program_name};
 mod tooltip;
 pub(crate) use tooltip::TooltipLabel;
 #[cfg(any(unix, windows))]

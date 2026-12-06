@@ -83,35 +83,27 @@ cycle apps/orchbee-worker bin host_connection::exchange -> host_connection::paci
 cycle apps/orchbee-worker bin host_connection::pacing -> host_connection::exchange
 cycle apps/orchbee-worker bin terminal_control_operation -> terminal_viewer_operation
 cycle apps/orchbee-worker bin terminal_viewer_operation -> terminal_control_operation
-cycle apps/orchbee/crates/workbench-client lib action_menu -> machine_agents
 cycle apps/orchbee/crates/workbench-client lib action_menu -> machine_picker
 cycle apps/orchbee/crates/workbench-client lib action_menu -> workbench_state
 cycle apps/orchbee/crates/workbench-client lib action_projection -> client_actions
 cycle apps/orchbee/crates/workbench-client lib action_projection -> localization
-cycle apps/orchbee/crates/workbench-client lib agent_board -> machine_agents
 cycle apps/orchbee/crates/workbench-client lib agent_board -> workbench_projection
 cycle apps/orchbee/crates/workbench-client lib agent_board -> workbench_state
 cycle apps/orchbee/crates/workbench-client lib client_actions -> localization
 cycle apps/orchbee/crates/workbench-client lib client_actions -> machine_picker
-cycle apps/orchbee/crates/workbench-client lib client_view -> machine_agents
 cycle apps/orchbee/crates/workbench-client lib client_view -> machine_picker
 cycle apps/orchbee/crates/workbench-client lib client_view -> native_settings
 cycle apps/orchbee/crates/workbench-client lib client_view -> tui_hit_map
 cycle apps/orchbee/crates/workbench-client lib host_capabilities -> notifications
-cycle apps/orchbee/crates/workbench-client lib localization -> client_view
 cycle apps/orchbee/crates/workbench-client lib localization -> host_capabilities
-cycle apps/orchbee/crates/workbench-client lib localization -> machine_picker
-cycle apps/orchbee/crates/workbench-client lib localization -> terminal_title
 cycle apps/orchbee/crates/workbench-client lib machine_picker -> action_menu
 cycle apps/orchbee/crates/workbench-client lib machine_picker -> client_view
-cycle apps/orchbee/crates/workbench-client lib machine_picker -> machine_agents
 cycle apps/orchbee/crates/workbench-client lib machine_picker -> startup_directory
 cycle apps/orchbee/crates/workbench-client lib machine_picker -> workbench_client
 cycle apps/orchbee/crates/workbench-client lib notifications -> client_view
 cycle apps/orchbee/crates/workbench-client lib notifications -> host_capabilities
 cycle apps/orchbee/crates/workbench-client lib notifications -> tui_hit_map
 cycle apps/orchbee/crates/workbench-client lib release_update -> localization
-cycle apps/orchbee/crates/workbench-client lib startup_directory -> machine_agents
 cycle apps/orchbee/crates/workbench-client lib startup_directory -> startup_preference
 cycle apps/orchbee/crates/workbench-client lib startup_directory -> workbench_projection
 cycle apps/orchbee/crates/workbench-client lib startup_directory -> workbench_state
@@ -123,7 +115,6 @@ cycle apps/orchbee/crates/workbench-client lib terminal_copy_query -> terminal_c
 cycle apps/orchbee/crates/workbench-client lib terminal_find -> terminal_copy_mode
 cycle apps/orchbee/crates/workbench-client lib terminal_input -> tui_pointer
 cycle apps/orchbee/crates/workbench-client lib terminal_link_activation -> terminal_content
-cycle apps/orchbee/crates/workbench-client lib terminal_title -> localization
 cycle apps/orchbee/crates/workbench-client lib tui_capabilities -> client_actions
 cycle apps/orchbee/crates/workbench-client lib tui_capabilities -> host_capabilities
 cycle apps/orchbee/crates/workbench-client lib tui_hit_map -> tui_layout
@@ -225,8 +216,6 @@ cycle crates/workbench-protocol lib workspace_order -> model
 cycle crates/workbench-protocol lib workspace_order -> validation
 upward apps/orchbee/crates/workbench-client lib client_actions -> machine_picker in client_actions 1
 upward apps/orchbee/crates/workbench-client lib client_view -> tui_hit_map in client_view::tab_list 4
-upward apps/orchbee/crates/workbench-client lib localization -> client_view in localization::startup 1
-upward apps/orchbee/crates/workbench-client lib localization -> machine_picker in localization::machine_manage 20
 upward apps/orchbee/crates/workbench-client lib machine_picker -> workbench_client::input in machine_picker::waiting 1
 upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render 10
 upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::agent_sidebar 1

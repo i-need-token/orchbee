@@ -6,6 +6,7 @@
 
 use super::{Choice, Picker};
 use crate::client_view::{KeyCode, KeyEvent, Modifiers};
+use crate::localization::{ManageNotice as Notice, ManageProblem as Problem, MenuItem};
 use crate::machine_add::Stage;
 use crate::machine_color::{MachineColor, Preset};
 use crate::machine_status::{Action, Explanation, Facts, Here};
@@ -43,17 +44,6 @@ const SESSION: &str = "default";
 /// The longest address the field takes, and the longest name the rename takes, in Unicode scalars.
 const FIELD_LIMIT: usize = 1024;
 const NAME_LIMIT: usize = 128;
-
-/// One entry of a Machine's action menu, in the design's order.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum MenuItem {
-    Rename,
-    Disable,
-    Enable,
-    Disconnect,
-    ForgetPassword,
-    Remove,
-}
 
 /// A field of the add form: the color before the address on one row. The name is the host's, and
 /// is changed once the machine is saved.
@@ -173,23 +163,6 @@ pub(crate) enum Check {
     },
     /// Every check passed and the record is being saved.
     Saving,
-}
-
-/// Why the form or an action did not go ahead.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Problem {
-    Address,
-    /// The name is not a label, or it means this computer.
-    Name,
-    Save,
-}
-
-/// The outcome the picker's status row names until the next key.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum Notice {
-    /// The record went.
-    Removed(String),
-    Failed(Problem),
 }
 
 /// A saved Machine as the store holds it.

@@ -434,6 +434,17 @@ impl Bindings {
             machines: label(PrefixDesc::Machines),
         }
     }
+
+    /// The startup wait's exit line. The wait runs before any configuration loads, so the key is
+    /// the default exit binding, formatted as every other key label is.
+    pub fn startup_wait_hint(locale: crate::localization::Locale) -> String {
+        let exit = Self::default()
+            .labels(PrefixDesc::Exit)
+            .into_iter()
+            .next()
+            .unwrap_or_default();
+        locale.startup_wait_hint(&exit)
+    }
 }
 
 #[cfg(test)]

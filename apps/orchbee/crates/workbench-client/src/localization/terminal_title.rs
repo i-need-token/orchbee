@@ -45,3 +45,22 @@ impl Locale {
         }
     }
 }
+
+/// The name a terminal title shows in human output, in the words native chrome uses. Pass the raw
+/// Host frame title: a launched program is named by its program, and any other title stays as its
+/// terminal set it.
+pub fn display_name(title: &str, locale: crate::localization::Locale) -> Option<String> {
+    ChromeName::of_title(title).map(|name| locale.chrome_name(name).into_owned())
+}
+
+/// The same launch-program fallback used by automatic Tab and Panel names.
+pub fn program_name(path: &str, locale: crate::localization::Locale) -> Option<String> {
+    Program::from_path(path).map(|program| {
+        locale
+            .chrome_name(ChromeName::Program {
+                program,
+                command: None,
+            })
+            .into_owned()
+    })
+}

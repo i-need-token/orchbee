@@ -5,7 +5,7 @@
 // module-layer: composition
 
 use crate::{
-    client_view::ClientView,
+    client_view::{Bindings, ClientView},
     local_activation,
     localization::Locale,
     startup_wait::{
@@ -183,7 +183,7 @@ fn await_geometry(inherited: &InheritedTerminal, locale: Locale, deadline: Insta
     let mut output = output;
     let mut viewport = InheritedWaitViewport::new(inherited);
     let mut presentable = startup_presentable_area;
-    let exit_hint = locale.startup_wait_hint();
+    let exit_hint = Bindings::startup_wait_hint(locale);
     startup_wait::await_presentable_geometry(
         || TerminalModeGuard::enter(InheritedTerminalModes::new(inherited.clone())),
         startup_wait::StartupWaitDeps {
