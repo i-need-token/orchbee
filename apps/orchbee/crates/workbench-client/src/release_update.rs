@@ -13,8 +13,7 @@
 
 use crate::background_thread::BackgroundThread;
 use crate::localization::Locale;
-use crate::update_status::{SessionWait, UpdateCheck};
-pub(crate) use crate::update_status::{UpdateRequest, UpdateSwitch};
+use crate::update_status::{SessionWait, UpdateCheck, UpdateSwitch};
 pub(crate) use check::{CheckContext, unavailable_without_updater};
 use orchbee_connection_handshake::{COMPATIBILITY_WINDOW, Generation, GenerationRange};
 use orchbee_local_runtime::{ActiveRelease, EnvironmentKind};

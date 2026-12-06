@@ -1299,10 +1299,10 @@ impl InputDispatcher {
                 }
                 // About's Updates row asks for a check, or for the Update control's switch.
                 match port.take_settings_update() {
-                    Some(crate::release_update::UpdateRequest::Check) => port.check_for_updates(),
-                    Some(crate::release_update::UpdateRequest::Switch) => {
+                    Some(crate::update_status::UpdateRequest::Check) => port.check_for_updates(),
+                    Some(crate::update_status::UpdateRequest::Switch) => {
                         let switch = port.switch_to_update();
-                        if switch == crate::release_update::UpdateSwitch::Leave {
+                        if switch == crate::update_status::UpdateSwitch::Leave {
                             self.cancel_pointer(port);
                             return Ok(DispatchOutcome::Exit);
                         }
@@ -2739,7 +2739,7 @@ impl InputDispatcher {
             && self.open_notification_target(view, port);
         if action == Some(ClientAction::Update) {
             let switch = port.switch_to_update();
-            if switch == crate::release_update::UpdateSwitch::Leave {
+            if switch == crate::update_status::UpdateSwitch::Leave {
                 // The port kept the version; the TUI restores the console and exits for it.
                 self.cancel_pointer(port);
                 return Ok(DispatchOutcome::Exit);
