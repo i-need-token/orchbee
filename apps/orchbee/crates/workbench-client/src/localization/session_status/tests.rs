@@ -18,8 +18,7 @@ fn native_prebootstrap_starting_remains_connecting_without_a_selected_tab() {
 
 #[test]
 fn native_prebootstrap_retirement_overrides_the_synthetic_starting_phase() {
-    use crate::localization::{DisplayPhase, TerminalStatus};
-    use crate::workbench_client::DisplayRetirement;
+    use crate::localization::{DisplayPhase, DisplayRetirement, TerminalStatus};
 
     for locale in [Locale::EnUs, Locale::ZhCn] {
         let unavailable = locale.terminal_status(TerminalStatus::Unavailable);

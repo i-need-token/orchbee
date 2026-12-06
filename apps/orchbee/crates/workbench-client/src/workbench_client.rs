@@ -27,8 +27,6 @@ mod terminal_runtime;
 mod window_title;
 mod worktree_lane;
 mod worktree_port;
-#[cfg(test)]
-use crate::terminal_projection::TerminalProjection;
 use crate::tui_hit_map::ListScrollTarget;
 use crate::{
     client_view::{ClientAction, ClientActionDisposition},
@@ -85,8 +83,8 @@ pub use ui::WorkbenchClientViewTestAccess;
 pub(crate) use ui::WorktreeCaptureContext;
 #[cfg(test)]
 pub(crate) use ui::{
-    AgentBoardInputContext, ConfirmationCaptureContext, DisplayRetirement, LaunchProfile,
-    SetupCaptureContext, WorkspaceCloseStatus,
+    AgentBoardInputContext, ConfirmationCaptureContext, LaunchProfile, SetupCaptureContext,
+    WorkspaceCloseStatus,
 };
 pub use ui::{
     CaptureContext, ContextNavigationAdmission, DisplayPhase, DrawReceipt, NavigationHold,
@@ -452,13 +450,6 @@ impl WorkbenchClient {
     pub fn status(&self) -> TerminalStatus {
         match &self.backend {
             ClientBackend::Native(native) => native.status(),
-        }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn projection(&self) -> Option<&TerminalProjection> {
-        match &self.backend {
-            ClientBackend::Native(native) => native.projection(),
         }
     }
 

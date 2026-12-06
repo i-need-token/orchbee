@@ -1,4 +1,5 @@
 use super::*;
+use crate::workbench_client::ui::test_support::shell_frame::render_workbench_client;
 
 #[test]
 fn poll_failure_retirement_during_geometry_requests_one_redraw() -> TestResult {

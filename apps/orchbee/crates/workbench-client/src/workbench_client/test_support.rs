@@ -513,6 +513,12 @@ impl ui::test_support::ComposedClient for WorkbenchClient {
     fn connected(&self) -> bool {
         self.connection.is_some()
     }
+    fn observe_geometry(&mut self, geometry: Geometry) {
+        WorkbenchClient::observe_geometry(self, geometry);
+    }
+    fn startup_draw_ready(&mut self) -> bool {
+        WorkbenchClient::startup_draw_ready(self)
+    }
 }
 
 /// The native Client composed over `ui`, and over `client_control` when given, without a

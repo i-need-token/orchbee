@@ -1,4 +1,3 @@
-use crate::workbench_state::CarrierFailure;
 mod close_interaction;
 mod close_recovery;
 mod close_retirement;
@@ -7,15 +6,14 @@ mod request_scoped_unknown;
 mod retired_membership;
 mod retirement_redraw;
 use super::test_support::*;
+use super::ui::test_support::{tab_create, tab_move, workspace_startup};
 use super::*;
 use crate::local_client::test_support::multiplex_peer::Peer as UnixStream;
-use crate::localization::{ClientProjectionStatus, WorkbenchClientNotice};
 use crate::{
-    client_view::{ClientActionDisposition, ClientView},
+    client_view::ClientView,
     local_client::test_support::server::FakeServer,
     localization::Locale,
-    terminal_input::{DispatchOutcome, InputDispatcher, dispatch_input},
-    tui_render::render_terminal_shell,
+    terminal_input::{InputDispatcher, dispatch_input},
 };
 use orchbee_client_server_protocol::{
     ClientMessage, RequestId, ServerMessage, TerminalControlAction, TerminalControlOutcome,
@@ -29,7 +27,6 @@ use orchbee_workbench_protocol::{
     WorkbenchSnapshotOutcome, WorkbenchSnapshotResult, WorkbenchTabId, WorkbenchTerminalContextId,
     read_workbench_request, write_workbench_response,
 };
-use ratatui::{Terminal, backend::TestBackend};
 use std::io::{Read, Write};
 use std::thread;
 use std::{
@@ -130,102 +127,6 @@ fn attach_binding(stream: &mut UnixStream) -> io::Result<()> {
     .map_err(io::Error::other)
 }
 
-fn render_prefix_client(
-    workbench_client: &WorkbenchClient,
-    view: &ClientView,
-) -> Result<String, Box<dyn std::error::Error>> {
-    let mut view = view.clone();
-    let transition = view.decide(crate::client_view::PrefixInput::Key(
-        crate::client_view::KeyEvent::press(
-            crate::client_view::KeyCode::Char('b'),
-            crate::client_view::Modifiers::CTRL,
-        ),
-    ));
-    view.commit(
-        transition,
-        crate::client_view::ClientActionDisposition::KeepNavigator,
-    );
-    render_workbench_client(workbench_client, &view)
-}
-
-fn render_workbench_client(
-    workbench_client: &WorkbenchClient,
-    view: &ClientView,
-) -> Result<String, Box<dyn std::error::Error>> {
-    let width = 120;
-    let height = 32;
-    let backend = TestBackend::new(width, height);
-    let mut terminal = Terminal::new(backend)?;
-    terminal.draw(|frame| {
-        render_terminal_shell(
-            frame,
-            view,
-            Locale::EnUs,
-            Some(workbench_client.view()),
-            &crate::tui_theme::Theme::terminal_native(),
-            &mut crate::tui_hit_map::HitMapBuilder::new(),
-        );
-    })?;
-    let buffer = terminal.backend().buffer();
-    let mut text = String::new();
-    for y in 0..height {
-        for x in 0..width {
-            text.push_str(buffer[(x, y)].symbol());
-        }
-        text.push('\n');
-    }
-    Ok(text)
-}
-
-fn assert_ready_prefix_client(
-    workbench_client: &WorkbenchClient,
-    rendered: &str,
-    expected_position: usize,
-    expected_status: TerminalStatus,
-) {
-    let native = workbench_client.view();
-    assert_eq!(
-        native.phase(),
-        DisplayPhase::Ready,
-        "native display phase changed\n{rendered}"
-    );
-    assert_eq!(
-        native.active_position(),
-        Some(expected_position),
-        "native active position changed\n{rendered}"
-    );
-    assert_eq!(
-        workbench_client.status(),
-        expected_status,
-        "terminal control status changed\n{rendered}"
-    );
-
-    // Beside the sidebar the chip keeps the leading hints; later ones drop whole.
-    for hint in [
-        crate::terminal_events::keys::host_label("PREFIX Ctrl+b").as_str(),
-        "Esc cancel",
-        "Tab sidebar",
-    ] {
-        assert!(
-            rendered.contains(hint),
-            "missing prefix hint {hint:?}\n{rendered}"
-        );
-    }
-    assert!(
-        rendered.contains("Space actions"),
-        "missing action hint\n{rendered}"
-    );
-}
-
-fn open_navigator(view: &mut ClientView) {
-    use crate::client_view::{KeyCode, KeyEvent, Modifiers, PrefixInput};
-    let key = |code, mods| PrefixInput::Key(KeyEvent::press(code, mods));
-    let prefix = view.decide(key(KeyCode::Char('b'), Modifiers::CTRL));
-    view.commit(prefix, ClientActionDisposition::KeepNavigator);
-    let open = view.decide(key(KeyCode::Char('w'), Modifiers::NONE));
-    view.commit(open, ClientActionDisposition::KeepNavigator);
-}
-
 #[test]
 fn native_create_action_renders_before_feedback_and_captures_wire_intent() -> TestResult {
     let geometry = fixture_geometry()?;
@@ -320,69 +221,11 @@ fn native_create_action_renders_before_feedback_and_captures_wire_intent() -> Te
     let mut client = LocalClient::connect(server.endpoint())?;
     client.set_submission_deadline(Some(Instant::now() + Duration::from_secs(5)));
     let (mut workbench_client, _mailbox) = workbench_client_with_identity(client, geometry)?;
-
-    let deadline = Instant::now() + Duration::from_secs(2);
-    while !workbench_client.startup_draw_ready() {
-        assert!(Instant::now() < deadline, "startup frame was not staged");
-        thread::sleep(Duration::from_millis(1));
-    }
-    assert_eq!(workbench_client.status(), TerminalStatus::Connecting);
-    let mut client_view = ClientView::new(120);
-    let before_feedback = render_workbench_client(&workbench_client, &client_view)?;
-    assert_eq!(
-        workbench_client.view().projection_status(),
-        ClientProjectionStatus::FrameAvailable
-    );
-    // A visible first frame suppresses the connection-only footer while its draw
-    // acknowledgement is pending; it does not authorize Ready or input yet.
-    assert!(
-        !before_feedback
-            .lines()
-            .last()
-            .unwrap_or_default()
-            .contains(&workbench_client.view().phase_status_text(Locale::EnUs)),
-        "{before_feedback}"
-    );
-    assert!(workbench_client.startup_draw_ready());
-    workbench_client.after_draw();
-    assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        workbench_client.status() == TerminalStatus::Controlling
-    }));
-    ordinary_poll_seen
-        .recv_timeout(Duration::from_secs(1))
-        .map_err(|error| format!("ordinary Poll was not observed: {error}"))?;
-    assert!(
-        !render_workbench_client(&workbench_client, &client_view)?.contains("Ready · controlling")
-    );
-    let ready = render_prefix_client(&workbench_client, &client_view)?;
-    assert_ready_prefix_client(&workbench_client, &ready, 1, TerminalStatus::Controlling);
-
-    // The Windows navigator captures prefix actions; dispatch from the terminal surface.
-
-    let mut input_dispatcher = InputDispatcher::default();
-    let outcome = dispatch_input(
-        &mut input_dispatcher,
-        &mut client_view,
-        b"\x02c",
+    tab_create::native_create_action_renders_before_feedback_and_captures_wire_intent(
         &mut workbench_client,
-        Instant::now(),
-        |_view, _client| Ok::<(), std::convert::Infallible>(()),
+        &ordinary_poll_seen,
+        &release_ordinary_poll,
     )?;
-    assert_eq!(outcome, DispatchOutcome::Continue);
-    assert_eq!(client_view.overlay(), None);
-    release_ordinary_poll.send(())?;
-
-    assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        {
-            let view = workbench_client.view();
-            view.notice() == Some(WorkbenchClientNotice::CreateNotCreated)
-        }
-    }));
-    let after_precommit = render_workbench_client(&workbench_client, &client_view)?;
-    assert!(
-        after_precommit
-            .contains(&Locale::EnUs.native_notice(WorkbenchClientNotice::CreateNotCreated))
-    );
     drop(workbench_client);
     server.finish()?;
     Ok(())
@@ -615,52 +458,14 @@ fn move_tab_keys_send_the_menu_configuration_and_land_its_result() -> TestResult
         })?;
         let (mut workbench_client, _) =
             workbench_client_with_identity(native_client(&server)?, geometry)?;
-        assert!(spin_with_draw(
+        tab_move::move_tab_keys_send_the_menu_configuration_and_land_its_result(
             &mut workbench_client,
-            |workbench_client| workbench_client.status() == TerminalStatus::Controlling
-        ));
-        poll_seen.recv_timeout(Duration::from_secs(1))?;
-        let mut view = ClientView::new(120);
-
-        let mut input_dispatcher = InputDispatcher::default();
-        dispatch_input(
-            &mut input_dispatcher,
-            &mut view,
             keys,
-            &mut workbench_client,
-            Instant::now(),
-            |_, _| Ok::<(), std::convert::Infallible>(()),
+            current_grouped,
+            &poll_seen,
+            &release_poll,
+            &input_seen,
         )?;
-        assert_eq!(view.overlay(), None);
-        release_poll.send(())?;
-        // The moved Tab stays current: in its neighbour's group in place, or ungrouped at the end.
-        // The active position counts from one.
-        let (position, grouped) = if current_grouped {
-            (2, false)
-        } else {
-            (1, true)
-        };
-        assert!(
-            spin_with_draw(&mut workbench_client, |workbench_client| {
-                let native = workbench_client.view();
-                native.active_position() == Some(position)
-                    && native
-                        .tab(position - 1)
-                        .is_some_and(|tab| tab.group().is_some() == grouped)
-            }),
-            "{keys:?} must land the configured Tabs"
-        );
-        let rendered = render_prefix_client(&workbench_client, &view)?;
-        assert_ready_prefix_client(
-            &workbench_client,
-            &rendered,
-            position,
-            TerminalStatus::Controlling,
-        );
-        assert!(TerminalInputPort::forward(&mut workbench_client, b"still attached").is_ok());
-        assert!(spin_with_draw(&mut workbench_client, |_| input_seen
-            .try_recv()
-            .is_ok()));
         teardown.store(true, Ordering::SeqCst);
         drop(workbench_client);
         server.finish()?;
@@ -668,41 +473,28 @@ fn move_tab_keys_send_the_menu_configuration_and_land_its_result() -> TestResult
     Ok(())
 }
 
-/// Both legal same-tick orders at the taken forward-expiry boundary, forced by the
-/// `CommandMailbox` test gates (`pause_next_ui_reply_await_sample_for_test` parks the
-/// worker at its reply sample; `pause_next_ui_reply_deposit_for_test` parks the UI at its
-/// deposit sample):
-///   * UI-first — the tick takes and deposits while the worker is parked, so the deposit
-///     marks the cell `ForwardExpired` and the tick returns `false`; releasing the worker
-///     lets it consume the mark and retire the mailbox with `Deadline`.
-///   * worker-first — the worker is parked at its reply-sample pause before the tick;
-///     the tick's deposit parks at its clock sample outside the mailbox mutex, a scoped
-///     controller then releases the worker, whose expiry retires the session and closes
-///     the mailbox with `Deadline`; the resumed deposit observes `Closed` and the same
-///     tick returns `true`.
-///
-/// An unsynchronized `assert!(!session.tick())` oracle is not a correctness boundary:
-/// `tick() == true` only reports that a UI state change happened — here the worker-first
-/// order retires inside the same tick — so both orders must be driven and judged
-/// separately. Advance the clock only after the deposit gate proves the event was
-/// taken; unrelated UI clock reads must not choose the expiry boundary.
+/// Both legal same-tick orders at the taken forward-expiry boundary leave the taken expiry for the
+/// worker's retirement. An unsynchronized `assert!(!session.tick())` oracle is not a correctness
+/// boundary: `tick() == true` only reports that a UI state change happened — the worker-first
+/// order retires inside the same tick — so both orders are driven and judged separately.
 #[test]
 fn native_ui_leaves_a_taken_forward_expiry_for_worker_retirement() -> TestResult {
-    run_taken_forward_expiry_ui_first()?;
-    run_taken_forward_expiry_worker_first()
+    run_taken_forward_expiry(tab_create::taken_forward_expiry_ui_first)?;
+    run_taken_forward_expiry(tab_create::taken_forward_expiry_worker_first)
 }
 
-/// A native session with a published `CreatePrecommit` worker event: the UI has not taken
-/// it and the worker is inside its reply wait — the point where the two legal same-tick
-/// expiry orders diverge.
-struct TakenForwardExpiryFixture {
-    server: FakeServer,
-    workbench_client: WorkbenchClient,
-    mailbox: Arc<mailbox::CommandMailbox>,
-    expired: Arc<AtomicBool>,
-}
-
-fn taken_forward_expiry_fixture() -> Result<TakenForwardExpiryFixture, Box<dyn std::error::Error>> {
+/// Serves a native session whose Server denies the one Create, and runs `order`'s client half over
+/// it.
+fn run_taken_forward_expiry(
+    order: impl FnOnce(
+        &mut WorkbenchClient,
+        &Arc<mailbox::CommandMailbox>,
+        &AtomicBool,
+        &mpsc::Receiver<()>,
+        &mpsc::SyncSender<()>,
+        &mpsc::Receiver<()>,
+    ) -> TestResult,
+) -> TestResult {
     let geometry = fixture_geometry()?;
     let (ordinary_poll_sent, ordinary_poll_seen) = mpsc::sync_channel(0);
     let (release_ordinary_poll, ordinary_poll_released) = mpsc::sync_channel(0);
@@ -763,151 +555,14 @@ fn taken_forward_expiry_fixture() -> Result<TakenForwardExpiryFixture, Box<dyn s
             .ok_or("startup deadline")?,
     ));
     let (mut workbench_client, mailbox) = workbench_client_with_identity(client, geometry)?;
-    assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        workbench_client.status() == TerminalStatus::Controlling
-    }));
-    ordinary_poll_seen
-        .recv_timeout(Duration::from_secs(1))
-        .map_err(|error| format!("ordinary Poll was not observed: {error}"))?;
-
-    let mut client_view = ClientView::new(120);
-    assert_eq!(
-        dispatch_input(
-            &mut InputDispatcher::default(),
-            &mut client_view,
-            b"\x02c",
-            &mut workbench_client,
-            Instant::now(),
-            |_view, _client| Ok::<(), std::convert::Infallible>(()),
-        )?,
-        DispatchOutcome::Continue
-    );
-    release_ordinary_poll.send(())?;
-    let poll_deadline = Instant::now() + Duration::from_secs(1);
-    while !mailbox.event_waiting_for_test() {
-        assert!(
-            Instant::now() < poll_deadline,
-            "ordinary Poll result was not published"
-        );
-        thread::yield_now();
-    }
-    assert!(!workbench_client.tick());
-    precommit_written
-        .recv_timeout(Duration::from_secs(1))
-        .map_err(|error| format!("precommit response was not written: {error}"))?;
-    let event_deadline = Instant::now() + Duration::from_secs(1);
-    while !mailbox.event_waiting_for_test() {
-        assert!(
-            Instant::now() < event_deadline,
-            "Create precommit event was not published"
-        );
-        thread::yield_now();
-    }
-    assert!(mailbox.await_condition_waiter_before(Instant::now() + Duration::from_secs(1)));
-    Ok(TakenForwardExpiryFixture {
-        server,
-        workbench_client,
-        mailbox,
-        expired,
-    })
-}
-
-fn run_taken_forward_expiry_ui_first() -> TestResult {
-    let TakenForwardExpiryFixture {
-        server,
-        mut workbench_client,
-        mailbox,
-        expired,
-    } = taken_forward_expiry_fixture()?;
-
-    let worker_pause = mailbox.pause_next_ui_reply_await_sample_for_test();
-    assert!(
-        worker_pause.await_reached_before(Instant::now() + Duration::from_secs(2)),
-        "worker did not reach the armed reply-sample pause"
-    );
-
-    let deposit_gate = mailbox.pause_next_ui_reply_deposit_for_test();
-    thread::scope(|scope| {
-        scope.spawn(move || {
-            assert!(
-                deposit_gate.await_reached_before(Instant::now() + Duration::from_secs(2)),
-                "the tick's deposit never reached the armed sample gate"
-            );
-            expired.store(true, Ordering::SeqCst);
-            // Releasing the deposit while the worker remains parked must resume the UI.
-            drop(deposit_gate);
-        });
-        assert!(!workbench_client.tick());
-    });
-    let view = workbench_client.view();
-    assert_eq!(view.phase(), DisplayPhase::Creating);
-    assert_eq!(view.retirement(), None);
-    assert_eq!(mailbox.is_closed(), None);
-    drop(worker_pause);
-
-    let worker_deadline = Instant::now() + Duration::from_secs(1);
-    while mailbox.is_closed().is_none() {
-        assert!(
-            Instant::now() < worker_deadline,
-            "worker did not consume the exact expired UI receipt"
-        );
-        thread::yield_now();
-    }
-    assert_eq!(mailbox.is_closed(), Some(CarrierFailure::Deadline));
-    assert!(workbench_client.tick());
-    assert_eq!(workbench_client.status(), TerminalStatus::Unavailable);
-    drop(workbench_client);
-    server.finish()?;
-    Ok(())
-}
-
-/// Worker-first ordering: the worker is physically parked at its reply-sample pause —
-/// outside the mailbox mutex — before the UI thread's `session.tick` begins. A controller
-/// owns both release guards, waits (atomics only, never the mailbox mutex) for the
-/// tick's deposit to reach its sample checkpoint — which also proves the initial take
-/// already completed — then advances the clock and releases the worker; its expiry retires the
-/// session and closes the mailbox with `Deadline`, which resumes the parked deposit and
-/// retires the session view inside this same tick. Every controller exit path drops both
-/// guards before the scope joins, so a failing or early tick still unblocks both waits
-/// within their wall bounds.
-fn run_taken_forward_expiry_worker_first() -> TestResult {
-    let TakenForwardExpiryFixture {
-        server,
-        mut workbench_client,
-        mailbox,
-        expired,
-    } = taken_forward_expiry_fixture()?;
-
-    let worker_pause = mailbox.pause_next_ui_reply_await_sample_for_test();
-    assert!(
-        worker_pause.await_reached_before(Instant::now() + Duration::from_secs(2)),
-        "worker did not reach the armed reply-sample pause"
-    );
-    let deposit_gate = mailbox.pause_next_ui_reply_deposit_for_test();
-    thread::scope(|scope| {
-        let controller_mailbox = Arc::clone(&mailbox);
-        scope.spawn(move || {
-            assert!(
-                deposit_gate.await_reached_before(Instant::now() + Duration::from_secs(2)),
-                "the tick's deposit never reached the armed sample gate"
-            );
-            expired.store(true, Ordering::SeqCst);
-            drop(worker_pause);
-            let close_deadline = Instant::now() + Duration::from_secs(2);
-            while controller_mailbox.is_closed().is_none() && Instant::now() < close_deadline {
-                thread::yield_now();
-            }
-            assert_eq!(
-                controller_mailbox.is_closed(),
-                Some(CarrierFailure::Deadline),
-                "the worker did not close the mailbox with Deadline while the deposit was parked"
-            );
-            drop(deposit_gate);
-        });
-        assert!(workbench_client.tick());
-    });
-    assert_eq!(mailbox.is_closed(), Some(CarrierFailure::Deadline));
-    assert_eq!(workbench_client.status(), TerminalStatus::Unavailable);
+    order(
+        &mut workbench_client,
+        &mailbox,
+        &expired,
+        &ordinary_poll_seen,
+        &release_ordinary_poll,
+        &precommit_written,
+    )?;
     drop(workbench_client);
     server.finish()?;
     Ok(())
@@ -984,62 +639,14 @@ fn native_worker_commit_survives_ui_deadline_retirement_and_join() -> TestResult
             .ok_or("startup deadline")?,
     ));
     let (mut workbench_client, mailbox) = workbench_client_with_identity(client, geometry)?;
-    assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        workbench_client.status() == TerminalStatus::Controlling
-    }));
-    ordinary_poll_seen
-        .recv_timeout(Duration::from_secs(1))
-        .map_err(|error| format!("ordinary Poll was not observed: {error}"))?;
-
-    let mut client_view = ClientView::new(120);
-    assert_eq!(
-        dispatch_input(
-            &mut InputDispatcher::default(),
-            &mut client_view,
-            b"\x02c",
-            &mut workbench_client,
-            Instant::now(),
-            |_view, _client| Ok::<(), std::convert::Infallible>(()),
-        )?,
-        DispatchOutcome::Continue
-    );
-    release_ordinary_poll.send(())?;
-    let poll_deadline = Instant::now() + Duration::from_secs(1);
-    while !mailbox.event_waiting_for_test() {
-        assert!(
-            Instant::now() < poll_deadline,
-            "ordinary Poll result was not published"
-        );
-        thread::yield_now();
-    }
-    assert!(!workbench_client.tick());
-    commit_written
-        .recv_timeout(Duration::from_secs(1))
-        .map_err(|error| format!("committed response was not written: {error}"))?;
-    let event_deadline = Instant::now() + Duration::from_secs(1);
-    while !mailbox.event_waiting_for_test() {
-        assert!(
-            Instant::now() < event_deadline,
-            "CreateCommittedKnown event was not published"
-        );
-        thread::yield_now();
-    }
-    assert!(mailbox.await_condition_waiter_before(Instant::now() + Duration::from_secs(1)));
-    assert!({
-        let view = workbench_client.view();
-        view.phase() == DisplayPhase::Creating
-    });
-
-    clock_phase.store(1, Ordering::SeqCst);
-    assert!(workbench_client.tick());
-    assert_eq!(clock_phase.load(Ordering::SeqCst), 3);
-    assert_eq!(mailbox.is_closed(), Some(CarrierFailure::Deadline));
-    let view = workbench_client.view();
-    assert_eq!(view.phase(), DisplayPhase::Retired);
-    assert_eq!(view.retirement(), Some(DisplayRetirement::Unavailable));
-    let ClientBackend::Native(native) = &workbench_client.backend;
-    assert!(native.committed_target_retained_for_test());
-
+    tab_create::native_worker_commit_survives_ui_deadline_retirement_and_join(
+        &mut workbench_client,
+        &mailbox,
+        &clock_phase,
+        &ordinary_poll_seen,
+        &release_ordinary_poll,
+        &commit_written,
+    )?;
     drop(workbench_client);
     server.finish()?;
     Ok(())
@@ -1105,77 +712,14 @@ fn semantic_create_retirement_finishes_before_the_tick_returns() -> TestResult {
     })?;
     let (mut workbench_client, mailbox) =
         workbench_client_with_identity(native_client(&server)?, geometry)?;
-    assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        workbench_client.status() == TerminalStatus::Controlling
-    }));
-    ordinary_poll_seen
-        .recv_timeout(Duration::from_secs(1))
-        .map_err(|error| format!("ordinary Poll was not observed: {error}"))?;
-    let mut client_view = ClientView::new(120);
-    assert_eq!(
-        dispatch_input(
-            &mut InputDispatcher::default(),
-            &mut client_view,
-            b"\x02c",
-            &mut workbench_client,
-            Instant::now(),
-            |_view, _client| Ok::<(), std::convert::Infallible>(()),
-        )?,
-        DispatchOutcome::Continue
-    );
-    release_ordinary_poll.send(())?;
-    spin(&mut workbench_client, |workbench_client| {
-        let view = workbench_client.view();
-        view.phase() == DisplayPhase::CreateCommittedNeedDetach
-    });
-    snapshot_written
-        .recv_timeout(Duration::from_secs(1))
-        .map_err(|error| format!("divergent snapshot was not written: {error}"))?;
-    let event_deadline = Instant::now() + Duration::from_secs(1);
-    while !mailbox.event_waiting_for_test() {
-        assert!(
-            Instant::now() < event_deadline,
-            "CreateSnapshotResult event was not published"
-        );
-        thread::yield_now();
-    }
-    assert!(workbench_client.connection.is_some());
-    assert!(
-        workbench_client.tick(),
-        "the exact semantic Retire event must redraw"
-    );
-    assert!({
-        let view = workbench_client.view();
-        view.phase() == DisplayPhase::Retired
-            && view.retirement() == Some(DisplayRetirement::Unavailable)
-    });
-
-    assert!(
-        workbench_client.connection.is_none(),
-        "worker must be joined before read access"
-    );
-    assert_eq!(
-        Arc::strong_count(&mailbox),
-        1,
-        "session must release its mailbox after finalization"
-    );
-    let ClientBackend::Native(native) = &workbench_client.backend;
-    assert!(native.committed_target_retained_for_test());
-    assert_eq!(native.latest_geometry_for_test(), Some(geometry));
-    let later_geometry = Geometry::new(
-        geometry.columns() + 1,
-        geometry.rows(),
-        geometry.cell_pixel_width(),
-        geometry.cell_pixel_height(),
+    tab_create::semantic_create_retirement_finishes_before_the_tick_returns(
+        &mut workbench_client,
+        &mailbox,
+        geometry,
+        &ordinary_poll_seen,
+        &release_ordinary_poll,
+        &snapshot_written,
     )?;
-    workbench_client.observe_geometry(later_geometry);
-    let ClientBackend::Native(native) = &workbench_client.backend;
-    assert_eq!(
-        native.latest_geometry_for_test(),
-        Some(geometry),
-        "a completed mutable entrypoint must freeze retired state"
-    );
-
     drop(workbench_client);
     server.finish()?;
     Ok(())
@@ -1242,60 +786,13 @@ fn closed_action_admission_preserves_a_worker_pending_commit() -> TestResult {
     })?;
     let (mut workbench_client, mailbox) =
         workbench_client_with_identity(native_client(&server)?, geometry)?;
-    assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        workbench_client.status() == TerminalStatus::Controlling
-    }));
-    ordinary_poll_seen
-        .recv_timeout(Duration::from_secs(1))
-        .map_err(|error| format!("ordinary Poll was not observed: {error}"))?;
-    let mut client_view = ClientView::new(120);
-    assert_eq!(
-        dispatch_input(
-            &mut InputDispatcher::default(),
-            &mut client_view,
-            b"\x02c",
-            &mut workbench_client,
-            Instant::now(),
-            |_view, _client| Ok::<(), std::convert::Infallible>(()),
-        )?,
-        DispatchOutcome::Continue
-    );
-    release_ordinary_poll.send(())?;
-    let poll_deadline = Instant::now() + Duration::from_secs(1);
-    while !mailbox.event_waiting_for_test() {
-        assert!(Instant::now() < poll_deadline);
-        thread::yield_now();
-    }
-    assert!(!workbench_client.tick());
-    commit_written
-        .recv_timeout(Duration::from_secs(1))
-        .map_err(|error| format!("committed response was not written: {error}"))?;
-    let event_deadline = Instant::now() + Duration::from_secs(1);
-    while !mailbox.event_waiting_for_test() {
-        assert!(
-            Instant::now() < event_deadline,
-            "CreateCommittedKnown event was not published"
-        );
-        thread::yield_now();
-    }
-    mailbox.close(CarrierFailure::Deadline);
-
-    assert_eq!(
-        TerminalInputPort::apply_client_action(
-            &mut workbench_client,
-            ClientAction::CreateTab.into()
-        ),
-        Some(ClientActionDisposition::KeepNavigator)
-    );
-    assert!(workbench_client.connection.is_none());
-    let ClientBackend::Native(native) = &workbench_client.backend;
-    assert!(native.committed_target_retained_for_test());
-    assert_eq!(native.view().phase(), DisplayPhase::Retired);
-    assert_eq!(
-        native.view().retirement(),
-        Some(DisplayRetirement::Unavailable)
-    );
-
+    tab_create::closed_action_admission_preserves_a_worker_pending_commit(
+        &mut workbench_client,
+        &mailbox,
+        &ordinary_poll_seen,
+        &release_ordinary_poll,
+        &commit_written,
+    )?;
     drop(workbench_client);
     server.finish()?;
     Ok(())
@@ -1649,56 +1146,17 @@ fn workspace_geometry_changes_require_a_separate_controller_grant() -> TestResul
         })?;
         let mut workbench_client =
             WorkbenchClient::start(native_client(&server)?, initial_geometry)?;
-        let expected = if controlling {
-            TerminalStatus::Controlling
-        } else {
-            TerminalStatus::ReadOnly
-        };
-        if !spin_with_draw(&mut workbench_client, |workbench_client| {
-            workbench_client.status() == expected
-        }) {
-            let status = workbench_client.status();
-            let phase = Some(workbench_client.view().phase());
-            drop(workbench_client);
-            return Err(format!(
-                "Workbench Client did not settle: controlling={controlling}, status={status:?}, phase={phase:?}, server={:?}",
-                server.finish()
-            )
-            .into());
-        }
-        let mut client_view = ClientView::new(120);
-        let rendered = render_workbench_client(&workbench_client, &client_view)?;
-        assert!(rendered.contains(" initial_workspace"), "{rendered}");
-        if !controlling {
-            assert!(workbench_client.forward(b"never submitted").is_err());
-            assert!(
-                rendered.contains(&format!("initial_workspace · {}", Locale::EnUs.view_only())),
-                "{rendered}"
+        let settled =
+            workspace_startup::workspace_geometry_changes_require_a_separate_controller_grant(
+                &mut workbench_client,
+                controlling,
+                changed_geometry,
+                &observed_resize,
             );
-        }
-        let prefixed = render_prefix_client(&workbench_client, &client_view)?;
-        assert_ready_prefix_client(&workbench_client, &prefixed, 1, expected);
-        open_navigator(&mut client_view);
-        let navigator = render_workbench_client(&workbench_client, &client_view)?;
-        assert!(navigator.contains("* 1 initial_workspace"), "{navigator}");
-        assert!(
-            navigator.contains("Navigator · Esc return · Enter open"),
-            "{navigator}"
-        );
-        assert!(
-            navigator.contains(&crate::terminal_events::keys::host_label(
-                "Esc / Ctrl+b w return  │  Enter open"
-            )),
-            "{navigator}"
-        );
-        workbench_client.observe_geometry(changed_geometry);
-        if controlling {
-            assert!(spin_with_draw(&mut workbench_client, |_client| {
-                observed_resize.try_recv().is_ok()
-            }));
-        }
         drop(workbench_client);
-        server.finish()?;
+        let finished = server.finish();
+        settled.map_err(|error| format!("{error}, server={finished:?}"))?;
+        finished?;
     }
     Ok(())
 }
@@ -1758,26 +1216,12 @@ fn workspace_snapshot_does_not_complete_or_reset_the_startup_deadline() -> TestR
     )?;
     client.set_submission_deadline(Some(Instant::now() + Duration::from_secs(10)));
     let mut workbench_client = WorkbenchClient::start(client, geometry()?)?;
-    spin(&mut workbench_client, |_client| received.try_recv().is_ok());
-    assert!(workbench_client.projection().is_some());
-    assert!(!workbench_client.startup_draw_ready());
-    expired.store(true, Ordering::SeqCst);
-    release.send(())?;
-    spin(&mut workbench_client, |workbench_client| {
-        workbench_client.status() == TerminalStatus::OutcomeUnknown
-    });
-    assert!(!workbench_client.startup_draw_ready());
-    let ClientBackend::Native(native) = &mut workbench_client.backend;
-    native.close(CarrierFailure::Protocol);
-    assert_eq!(
-        native.view().retirement(),
-        Some(DisplayRetirement::OutcomeUnknown)
-    );
-    native.close(CarrierFailure::Closed);
-    assert_eq!(
-        native.view().retirement(),
-        Some(DisplayRetirement::OutcomeUnknown)
-    );
+    workspace_startup::workspace_snapshot_does_not_complete_or_reset_the_startup_deadline(
+        &mut workbench_client,
+        &received,
+        &expired,
+        &release,
+    )?;
     drop(workbench_client);
     server.finish()?;
     Ok(())

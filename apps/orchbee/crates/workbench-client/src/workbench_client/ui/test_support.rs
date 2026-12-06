@@ -4,11 +4,19 @@
 #[cfg(test)]
 pub(in crate::workbench_client) mod close_prompt;
 #[cfg(test)]
+pub(in crate::workbench_client) mod shell_frame;
+#[cfg(test)]
 pub(in crate::workbench_client) mod tab_close;
+#[cfg(test)]
+pub(in crate::workbench_client) mod tab_create;
+#[cfg(test)]
+pub(in crate::workbench_client) mod tab_move;
 #[cfg(test)]
 pub(in crate::workbench_client) mod tab_rename;
 #[cfg(test)]
 pub(in crate::workbench_client) mod unknown_outcomes;
+#[cfg(test)]
+pub(in crate::workbench_client) mod workspace_startup;
 
 pub use super::pane_graphics::test_support::actual_native_shell_places_confirmed_pixels_inside_one_frame_and_clears_under_a_board;
 #[cfg(test)]
@@ -126,6 +134,12 @@ pub(in crate::workbench_client) trait ComposedClient:
     fn ui_mut(&mut self) -> &mut WorkbenchClientUi;
     /// Whether the composition still holds its connection task.
     fn connected(&self) -> bool;
+    /// Observes the shell's geometry and settles a retirement that finishes, as the shell does
+    /// before it ticks.
+    fn observe_geometry(&mut self, geometry: Geometry);
+    /// Ticks the composition and reports whether its first frame is staged for the shell's first
+    /// draw.
+    fn startup_draw_ready(&mut self) -> bool;
 }
 
 /// How a host's fake Server answers the one Tab rename of a rename scenario, and what it serves
