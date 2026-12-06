@@ -32,14 +32,19 @@ function nextTask(channel: MessageChannel, waiting: (() => void)[]): Promise<voi
  * The simulated Session's time. Every script waits on it rather than on the page's timers, so the
  * tour pauses everything at once, and a jump to a chapter plays the chapters before it with no time
  * passing. Playing, it moves with the page's display frames; it stands still while the page is
- * hidden.
+ * hidden. What a frame's time runs, and the Workbench's work that follows, runs in a task of its
+ * own after the frame, as a Server's message would arrive, and not in the frame that draws the
+ * terminals.
  */
 export class DemoClock {
 	readonly #channel = new MessageChannel();
 	readonly #queue: ScheduledAction[] = [];
+	readonly #ticks = new MessageChannel();
 	readonly #view: FrameView | null;
 	readonly #waiting: (() => void)[] = [];
 	#disposed = false;
+	/** Simulated time the frames have played that the next tick still has to run. */
+	#due = 0;
 	#frame:
 		| { readonly kind: 'frame'; readonly value: number }
 		| { readonly kind: 'timeout'; readonly value: ReturnType<typeof globalThis.setTimeout> }
@@ -50,11 +55,15 @@ export class DemoClock {
 	#playing = false;
 	#rate = 1;
 	#skipping = 0;
+	#ticking = false;
 
 	public constructor(view: FrameView | null) {
 		this.#view = view;
 		this.#channel.port1.onmessage = () => {
 			this.#waiting.shift()?.();
+		};
+		this.#ticks.port1.onmessage = () => {
+			this.#onTick();
 		};
 	}
 
@@ -101,6 +110,7 @@ export class DemoClock {
 
 	public pause(): void {
 		this.#playing = false;
+		this.#due = 0;
 		this.#cancelFrame();
 	}
 
@@ -158,6 +168,9 @@ export class DemoClock {
 		this.#channel.port1.onmessage = null;
 		this.#channel.port1.close();
 		this.#channel.port2.close();
+		this.#ticks.port1.onmessage = null;
+		this.#ticks.port1.close();
+		this.#ticks.port2.close();
 		for (const resolve of this.#waiting.splice(0)) resolve();
 	}
 
@@ -182,8 +195,20 @@ export class DemoClock {
 				? 0
 				: Math.min(MAXIMUM_FRAME_STEP_MILLISECONDS, time - this.#lastFrame);
 		this.#lastFrame = time;
-		this.#advance(this.#now + Math.max(0, step) * this.#rate);
+		this.#due += Math.max(0, step) * this.#rate;
+		if (!this.#ticking) {
+			this.#ticking = true;
+			this.#ticks.port2.postMessage(null);
+		}
 		this.#request();
+	}
+
+	#onTick(): void {
+		this.#ticking = false;
+		const due = this.#due;
+		this.#due = 0;
+		if (!this.#playing || this.#skipping > 0 || this.#disposed) return;
+		this.#advance(this.#now + due);
 	}
 
 	#request(): void {
