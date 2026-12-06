@@ -111,7 +111,6 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 	const keyboardShortcutSettingsController = new KeyboardShortcutSettingsController({
 		platform: platform.shortcuts,
 		scopedShortcuts: { entries: fileBarHost.scopedShortcuts, rules: scopedShortcutRules },
-		searchOffered: false,
 		storage: visitStorage(),
 	});
 	const systemTheme = targetWindow.matchMedia('(prefers-color-scheme: dark)');
@@ -181,7 +180,6 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 				layoutStorage: visitStorage(),
 				openExternal,
 				projectWorkspaceRuntime: runtime.projectWorkspaceRuntime,
-				searchOffered: false,
 				shortcutPlatform: platform.shortcuts,
 				subscribeAgentNavigation: runtime.subscribeAgentNavigation,
 				terminalInteractionSettingsController,
