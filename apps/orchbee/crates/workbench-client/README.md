@@ -19,30 +19,35 @@ the application does not name keep crate or narrower visibility.
 
 ## Contents
 
-- Workbench Client: verified Session activation, projected Workbench state, the mailbox and
-  connection lanes, views, notices, input dispatch, Settings, and pane presentation.
-- Terminal presentation: inherited terminal admission and mode lifecycle, projection, copy mode,
-  links, graphics, themes, layout, pointer interaction, and rendering.
+The terminal interface itself lives in [`orchbee-tui`](../../../../crates/tui/README.md); this crate
+is its native host:
+
+- Workbench Client composition: the native `WorkbenchClient` over the interface's UI, verified
+  local-Session activation, the connection's thread and transport, and the lanes, runs, and writers
+  behind the interface's ports, such as Worktree, Agent reads, client control, copy queries, links,
+  popups, Agent start, the clipboard, and the diagnostic log.
+- Terminal host: inherited terminal admission and mode lifecycle, the terminal device, Windows
+  console input and graphics, termination signals, and the system appearance.
 - Agent workflows: provider integration inspection and effects, runtime observation, and Agent
   start.
-- Machines: saved-machine discovery through the machine hub, pickers, hub Session carriers, and
-  observation.
-- Client-local configuration, localization of runtime copy, notifications, and termination
-  signals.
+- Machines: saved-machine discovery through the machine hub, the saved-machine store, credentials,
+  SSH, Settings › Machines' exchanges, hub Session carriers, and observation.
+- The release update, startup verdicts, Local Runtime's records and their localized text, system
+  notifications, and the remembered position's store.
 
 ## Dependency direction
 
 The application depends on this crate; this crate never depends on the application target. It
 depends on the sibling [local client](../local-client/README.md) for Client Connection transport,
-on [`orchbee-tui`](../../../../crates/tui/README.md) for the platform-neutral part of the terminal
-interface, and on shared protocol and runtime crates under [`crates/`](../../../../crates). When runtime
+on [`orchbee-tui`](../../../../crates/tui/README.md) for the terminal interface it hosts, and on
+shared protocol and runtime crates under [`crates/`](../../../../crates). When runtime
 behavior needs an entry-layer value, such as an exit mapping or a shell painter, the application
 passes it in.
 
-Modules inside the crate follow the [module layers](docs/module-layers.md): each module's layer,
-the allowed reference direction, state ownership, and component placement.
-The [TUI components](docs/tui-components.md) reference places the shared primitives and
-recurring compositions.
+Modules in this crate and in `orchbee-tui` follow the [module layers](docs/module-layers.md): each
+module's layer, the allowed reference direction, state ownership, and component placement.
+`orchbee-tui`'s [TUI components](../../../../crates/tui/docs/tui-components.md) reference places
+the shared primitives and recurring compositions.
 
 ## Background threads
 
@@ -94,7 +99,8 @@ explicit name, what the application's tests use beyond the production facade. It
 carry the same gate. When a test needs a crate-internal member of a production type, the member
 stays `pub(crate)` and a gated `<Type>TestAccess` trait beside the type delegates to it; tests
 import the trait from the facade. Tests build values whose fields stay crate-internal from gated
-`<Type>Fixture` structs through `From`.
+`<Type>Fixture` structs through `From`. A test whose assertions read `orchbee-tui`'s private state runs a scenario body from that crate's
+`test-support` modules over this crate's composition, which implements the body's driver.
 
 Only the application's development dependency enables the feature, together with
 `orchbee-local-client/test-support` and `orchbee-tui/test-support`. Release builds and the production boundary never include it,

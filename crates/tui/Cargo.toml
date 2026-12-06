@@ -1,6 +1,6 @@
 [package]
 name = "orchbee-tui"
-version = "0.1.0"
+version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish = false
@@ -12,16 +12,29 @@ test-support = []
 [dependencies]
 orchbee-agent-integration = { path = "../agent-integration" }
 orchbee-agent-observation-protocol = { path = "../agent-observation-protocol" }
+# The typed Client exchanges that the connection worker runs over its carrier.
+orchbee-client-exchange = { path = "../client-exchange" }
 # The machine color presets behind each saved machine's color.
 orchbee-color-themes = { path = "../color-themes" }
 orchbee-client-server-protocol = { path = "../client-server-protocol" }
+# The capability names a Server serves, which decide what the interface offers.
+orchbee-connection-handshake = { path = "../connection-handshake" }
 # The `machine-hub` records the TUI's machine views exchange with the hub.
 orchbee-machine-protocol = { path = "../machine-protocol" }
 orchbee-terminal-protocol = { path = "../terminal-protocol" }
 orchbee-workbench-protocol = { path = "../workbench-protocol" }
+# The settings model that the interface reads; the native host keeps the settings files.
+orchbee-user-settings = { path = "../user-settings" }
 ratatui.workspace = true
+# Copy-mode search uses the linear-time engine.
+regex.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 unicode-segmentation.workspace = true
+
+[dev-dependencies]
+# The key-binding round-trip test writes each binding as a TOML string value.
+toml_edit.workspace = true
 
 [lints]
 workspace = true

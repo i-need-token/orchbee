@@ -1,33 +1,94 @@
-//! The platform-neutral part of the native Client's terminal interface: decoded host input,
-//! terminal text projection and the line editor, terminal viewports and live views, the geometry of
-//! the scrollbar, sidebar, and drawers, the presentation lifetime of TUI surfaces, the values the
-//! Client's views hold about Agents, machines, Workspaces, and the host terminal, the canonical
-//! xterm palette, the host's clocks as the interface reads them, and the cell frames a browser host
-//! draws. It also builds for `wasm32-unknown-unknown`, so it performs no I/O and reads no clock or
-//! environment of its own; the Workbench Client composes it with the native host.
+//! The Client's terminal interface apart from its host: the Workbench Client's UI and the features
+//! it composes, the Workbench state it projects, the connection worker and command mailbox behind
+//! it, decoded host input and its dispatch, terminal projection, copy mode and the line editor,
+//! layout, the frame hit map and rendering, localized copy and themes, the host's clocks as the
+//! interface reads them, and the cell frames a browser host draws. It also builds for
+//! `wasm32-unknown-unknown`, so it performs no I/O and reads no clock or environment of its own;
+//! the Workbench Client composes it with the native host.
 
+pub mod action_menu;
+pub mod action_projection;
+pub mod agent_board;
+pub mod agent_notifications;
 pub mod agent_provider;
 pub mod agent_unread;
 pub mod child_drawer;
+pub mod client_actions;
 pub mod client_context;
+pub mod client_version;
+pub mod client_view;
+pub mod environment_marker;
 pub mod frame;
+pub mod graphics_surface_port;
 pub mod host_appearance;
+pub mod host_capabilities;
 pub mod host_graphics;
+pub mod independent_popup;
+pub mod localization;
+pub mod machine_add;
+pub mod machine_agents;
 pub mod machine_capacity;
+pub mod machine_change;
 pub mod machine_color;
+pub mod machine_host_read;
+pub mod machine_login;
+pub mod machine_marks;
+pub mod machine_observation;
 pub mod machine_overview;
+pub mod machine_picker;
+pub mod machine_port;
+pub mod machine_question;
 pub mod machine_refusal;
+pub mod machine_settings;
+pub mod machine_spaces;
+pub mod machine_status;
+pub mod machines;
+pub mod native_settings;
+pub mod notifications;
+pub mod pane_canvas;
+pub mod remembered_answers;
+pub mod search_match;
+pub mod session_capabilities;
+pub mod shell_step;
 pub mod sidebar_width;
+pub mod startup_directory;
+pub mod startup_preference;
 pub mod terminal_buffer_text;
+pub mod terminal_content;
+pub mod terminal_copy;
+pub mod terminal_copy_mode;
+pub mod terminal_copy_query;
 pub mod terminal_events;
+pub mod terminal_find;
+pub mod terminal_grapheme_admission;
 pub mod terminal_graphics;
+pub mod terminal_host_appearance;
+pub mod terminal_input;
+pub mod terminal_link_activation;
 pub mod terminal_links;
 pub mod terminal_live_view;
+pub mod terminal_notification;
+pub mod terminal_pointer_admission;
+pub mod terminal_projection;
 pub mod terminal_scrollbar;
 pub mod terminal_text;
+pub mod terminal_title;
 pub mod terminal_viewport;
 pub mod time;
+pub mod transient_notice;
+pub mod tui_capabilities;
 pub mod tui_composition;
+pub mod tui_hit_map;
+pub mod tui_layout;
+pub mod tui_pointer;
 pub mod tui_presentation;
+pub mod tui_render;
+pub mod tui_theme;
+pub mod update_status;
+pub mod versioned_records;
+pub mod workbench_client;
+pub mod workbench_port;
+pub mod workbench_projection;
+pub mod workbench_state;
 pub mod worktree_destination;
 pub mod xterm_palette;

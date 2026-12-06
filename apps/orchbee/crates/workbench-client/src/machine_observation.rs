@@ -2,7 +2,6 @@
 
 // module-layer: workflow
 
-pub(crate) mod outcome;
 use crate::background_thread::BackgroundThread;
 use crate::local_client::LocalClient;
 use crate::local_client::cancellation::{Cancellation, OwnedCancellation};
@@ -10,6 +9,7 @@ use crate::local_client::subscription::{ChangeEvent, ChangeSubscription};
 use crate::machine_discovery::Connection;
 use crate::machines::Choice;
 use crate::ui_wakeup::UiWakeup;
+pub(crate) use orchbee_tui::machine_observation::outcome;
 use orchbee_workbench_protocol::{
     ProtocolVersion, Snapshot, SnapshotReadIntent, WorkbenchRequestId, WorkbenchSnapshotOutcome,
 };

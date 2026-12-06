@@ -4,8 +4,8 @@
 
 use super::{ClientConnectionExit, NativeCarrier, WorkerExit, block_on, process_host, worker};
 use crate::local_client::{LocalClientOrigin, LocalClientShutdown, LocalOperationClock};
-use crate::workbench_client::mailbox::CommandMailbox;
 use crate::workbench_state::CarrierFailure;
+use orchbee_tui::workbench_client::mailbox::CommandMailbox;
 use std::{
     io,
     sync::{Arc, Mutex},

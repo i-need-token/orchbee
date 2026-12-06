@@ -470,3 +470,6 @@ impl RuntimeTextParts for Locale {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

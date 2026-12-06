@@ -3,13 +3,13 @@
 
 // module-layer: workflow
 
-use super::plugin_overlay_port::PluginOverlays;
 use crate::local_client::{
     LocalClientOrigin, LocalOperationClock,
     workbench::panel_close::{WorkbenchPanelCloseRequest, WorkbenchPanelCloseSubmission},
 };
 use crate::workbench_state::{OverlayJob, OverlayResult, WorkbenchClientState};
 use orchbee_local_ipc::{AsLocalIo, LocalStream};
+use orchbee_tui::workbench_client::plugin_overlay_port::PluginOverlays;
 
 use crate::background_thread::BackgroundThread;
 use orchbee_workbench_protocol::{

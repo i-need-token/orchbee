@@ -15,9 +15,9 @@ use crate::local_client::{
 };
 use crate::startup_directory::ClientStartupTarget;
 use crate::workbench_client::diagnostic_events;
-use crate::workbench_client::mailbox::{CommandMailbox, block_on_with};
 use orchbee_client_exchange::{Exchange, ExchangeAttempt, Response, SubmissionDeadline};
 use orchbee_client_server_protocol::Geometry;
+use orchbee_tui::workbench_client::mailbox::{CommandMailbox, block_on_with};
 use orchbee_workbench_protocol::{
     ProtocolVersion, SnapshotReadIntent, WorkbenchDirectoryPath, WorkbenchRequestId,
 };

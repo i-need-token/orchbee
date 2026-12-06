@@ -1,8 +1,8 @@
 //! Private-cache locking and persistence witness for the joined position writer.
 use super::{Preferences, Writer};
-use crate::startup_preference::tests::position;
 use crate::startup_preference::{MAXIMUM_BYTES, decode};
 use orchbee_local_runtime::{DataRoot, SessionName, VersionedFile, VersionedRecord};
+use orchbee_tui::startup_preference::test_support::position;
 use std::{fs, path::PathBuf};
 
 const FILE: &str = VersionedRecord::TuiPosition.file_name();

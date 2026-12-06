@@ -5,28 +5,20 @@
 
 // module-layer: composition
 
-mod agent_catalog;
 mod client_control;
-mod command_notice;
-mod completion_reminders;
-mod copy_episode;
 mod diagnostic_events;
-mod diagnostics_port;
-mod host_facts;
-pub(crate) mod input;
 pub use input::InputAction;
-mod shell_surface;
+use orchbee_tui::workbench_client::configuration;
+use orchbee_tui::workbench_client::diagnostics_port;
+use orchbee_tui::workbench_client::host_facts;
+pub(crate) use orchbee_tui::workbench_client::input;
+use orchbee_tui::workbench_client::lane_origin;
+use orchbee_tui::workbench_client::shell_surface;
 pub use shell_surface::ShellSurface;
-mod configuration;
-mod lane_origin;
 mod native_lane_origin;
 mod presentation_rows;
-mod settings_lane;
-mod settings_notice;
-mod terminal_runtime;
 mod window_title;
 mod worktree_lane;
-mod worktree_port;
 use crate::tui_hit_map::ListScrollTarget;
 use crate::{
     client_view::{ClientAction, ClientActionDisposition},
@@ -37,62 +29,32 @@ use crate::{
     },
 };
 use orchbee_client_server_protocol::Geometry;
+use orchbee_tui::workbench_client::worktree_port;
 use std::{io, rc::Rc, sync::Arc};
 
-mod agent_attention;
-mod pane_graphics;
-mod panel_reports;
-pub use pane_graphics::Canvas as PaneGraphicsCanvas;
-pub(crate) use pane_graphics::Draw as PaneGraphicsDraw;
-mod plugin_overlay_port;
-mod plugin_overlays;
-#[cfg(test)]
-pub(crate) use crate::independent_popup::PopupInputContext;
-pub(crate) use crate::independent_popup::resolve_geometry as popup_geometry;
-#[cfg(test)]
-pub(crate) use panel_reports::PanelReport;
-pub(crate) use panel_reports::PanelReportView;
+use orchbee_tui::workbench_client::plugin_overlay_port;
 mod agent_read_lane;
-mod agent_read_port;
+mod plugin_overlays;
+use orchbee_tui::workbench_client::agent_read_port;
 mod agent_start_lane;
 mod connection;
-mod mailbox;
-mod normal_exit_hold;
 pub use crate::startup_directory::{ClientStartupTarget, StartupDirectory};
-mod clipboard_port;
+use orchbee_tui::workbench_client::mailbox;
 mod status_recovery;
 mod system_shell;
 mod terminal_clipboard;
-mod terminal_effects;
-mod terminal_selection;
-mod terminal_tail;
-pub(crate) use terminal_tail::TailPresentation;
-mod ui;
 pub use crate::ui_wakeup::UiWakeup;
+use orchbee_tui::workbench_client::ui;
 
 pub use crate::workbench_projection::{
     ClientContextLocation, ClientContextTarget, ClientMemberTarget,
 };
-pub(crate) use crate::workbench_projection::{ClientPanel, ClientPanelTree, ClientPresentation};
 
-#[cfg(test)]
-pub(crate) use ui::KeyedProjection;
 #[cfg(any(test, feature = "test-support"))]
 pub use ui::WorkbenchClientViewTestAccess;
-#[cfg(test)]
-pub(crate) use ui::WorktreeCaptureContext;
-#[cfg(test)]
-pub(crate) use ui::{
-    AgentBoardInputContext, ConfirmationCaptureContext, LaunchProfile, SetupCaptureContext,
-    WorkspaceCloseStatus,
-};
 pub use ui::{
     CaptureContext, ContextNavigationAdmission, DisplayPhase, DrawReceipt, NavigationHold,
-    RetainedFrameBank, WorkbenchClientView, notification_available,
-};
-pub(crate) use ui::{
-    CaptureReadiness, ClientTabView, CloseConfirmationView, HeldRestoreView,
-    PanelCloseConfirmationView, RenameDraftView, RenameEdit, ViewportSurface,
+    RetainedFrameBank, WorkbenchClientView,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use ui::{CloseConfirmationToken, WorkspaceCloseToken};
@@ -101,21 +63,6 @@ pub use crate::localization::TerminalStatus;
 
 enum ClientBackend {
     Native(Box<ui::WorkbenchClientUi>),
-}
-
-/// The UI samples the host's clock through the same port.
-impl mailbox::MailboxClock for crate::time::Clock {
-    fn now(&self) -> std::time::Instant {
-        crate::time::Clock::now(self)
-    }
-}
-
-/// Tests sample their hand-advanced clock through the same port.
-#[cfg(any(test, feature = "test-support"))]
-impl mailbox::MailboxClock for crate::time::TestClock {
-    fn now(&self) -> std::time::Instant {
-        crate::time::TestClock::now(self)
-    }
 }
 
 impl ClientBackend {

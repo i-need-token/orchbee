@@ -32,7 +32,6 @@ use orchbee_workbench_client::test_support::tui_layout::ShellAreasTestAccess;
 use orchbee_workbench_client::test_support::tui_layout::SidebarAreaTestAccess;
 use orchbee_workbench_client::test_support::tui_theme::ThemeTestAccess;
 use orchbee_workbench_client::test_support::workbench_client::WorkbenchClientViewTestAccess;
-use orchbee_workbench_client::test_support::workbench_client::input::InputActionTestAccess;
 mod action_menu;
 mod close;
 mod divider;

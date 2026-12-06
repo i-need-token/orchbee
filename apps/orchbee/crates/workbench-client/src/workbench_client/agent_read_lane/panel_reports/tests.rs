@@ -1,8 +1,8 @@
 use super::*;
 use crate::local_client::test_support::server::FakeServer;
 use crate::workbench_client::agent_read_lane::Lane;
+use crate::workbench_client::agent_read_port::panel_reports::SelectedPanel;
 use crate::workbench_client::agent_read_port::{AgentReadLane, LaneCommand, LaneOutcome};
-use crate::workbench_client::panel_reports::SelectedPanel;
 use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};
 use orchbee_workbench_protocol::{
     PanelAgentResult, PanelMetadataResult, WorkbenchRequest, WorkbenchResponse,

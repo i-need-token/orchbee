@@ -1,106 +1,65 @@
-//! Workbench Client runtime for the native application: projected Workbench state, views,
-//! notices, input dispatch, terminal presentation, Agent and machine workflows, and Client
-//! communication lanes. The `orchbee` binary owns process entry, command-line grammar, and the
-//! terminal shell loop; this crate never depends on them.
+//! The native host of the Client's terminal interface, which lives in `orchbee-tui`: the Workbench
+//! Client's composition, Session activation, the Client Connection's transport and the lanes behind
+//! the interface's ports, the inherited terminal, and Agent and machine workflows. The `orchbee`
+//! binary owns process entry, command-line grammar, and the terminal shell loop; this crate never
+//! depends on them.
 
 // The platform-neutral modules live in `orchbee-tui`; these imports keep their `crate::` paths.
 use orchbee_tui::{
-    agent_provider, agent_unread, child_drawer, client_context, host_appearance, host_graphics,
-    machine_capacity, machine_color, machine_overview, machine_refusal, sidebar_width,
-    terminal_buffer_text, terminal_events, terminal_graphics, terminal_links, terminal_live_view,
-    terminal_scrollbar, terminal_text, terminal_viewport, time, tui_composition, tui_presentation,
-    worktree_destination, xterm_palette,
+    action_menu, agent_board, agent_notifications, agent_provider, client_actions, client_version,
+    client_view, environment_marker, graphics_surface_port, host_appearance, host_graphics,
+    localization, machine_add, machine_capacity, machine_change, machine_color, machine_host_read,
+    machine_login, machine_overview, machine_picker, machine_port, machine_question,
+    machine_refusal, machine_settings, machine_status, machines, native_settings, pane_canvas,
+    remembered_answers, session_capabilities, shell_step, startup_directory, terminal_buffer_text,
+    terminal_copy, terminal_grapheme_admission, terminal_graphics, terminal_host_appearance,
+    terminal_input, terminal_links, terminal_notification, terminal_pointer_admission,
+    terminal_projection, terminal_text, terminal_viewport, time, tui_capabilities, tui_composition,
+    tui_hit_map, tui_layout, tui_render, tui_theme, update_status, versioned_records,
+    workbench_port, workbench_projection, workbench_state, worktree_destination,
 };
+#[cfg(any(test, feature = "test-support"))]
+use orchbee_tui::{terminal_events, tui_pointer};
 
-mod action_menu;
-mod action_projection;
-mod agent_board;
-mod agent_notifications;
 mod agent_runtime;
 mod agent_start;
 mod background_thread;
-mod client_actions;
-mod client_version;
-mod client_view;
 mod desktop_machines;
-mod environment_marker;
-mod graphics_surface_port;
 mod host_capabilities;
 mod independent_popup;
 mod local_activation;
 mod local_client;
-mod localization;
-mod machine_add;
 mod machine_agents;
-mod machine_change;
 mod machine_credentials;
 mod machine_discovery;
-mod machine_host_read;
 mod machine_lent;
-mod machine_login;
-mod machine_marks;
 mod machine_observation;
-mod machine_picker;
-mod machine_port;
-mod machine_question;
 mod machine_retry;
-mod machine_settings;
 mod machine_settings_exchange;
 mod machine_spaces;
 mod machine_ssh;
 mod machine_ssh_config;
-mod machine_status;
 mod machine_store;
-mod machines;
-mod native_settings;
 mod notifications;
-mod pane_canvas;
 mod release_update;
-mod remembered_answers;
 mod runtime_records;
 mod runtime_text;
-mod search_match;
-mod session_capabilities;
-mod shell_step;
-mod startup_directory;
 mod startup_preference;
 mod startup_status;
 mod system_appearance;
 mod terminal_content;
-mod terminal_copy;
-mod terminal_copy_mode;
 mod terminal_copy_query;
 mod terminal_device;
-mod terminal_find;
-mod terminal_grapheme_admission;
-mod terminal_host_appearance;
-mod terminal_input;
 mod terminal_lifecycle;
 mod terminal_link_activation;
-mod terminal_notification;
-mod terminal_pointer_admission;
-mod terminal_projection;
-mod terminal_title;
 mod termination_signal;
-mod transient_notice;
-mod tui_capabilities;
 mod tui_graphics;
-mod tui_hit_map;
-mod tui_layout;
-mod tui_pointer;
-mod tui_render;
-mod tui_theme;
 mod ui_wakeup;
-mod update_status;
-mod versioned_records;
 #[cfg(windows)]
 mod windows_console_input;
 #[cfg(windows)]
 mod windows_signal;
 mod workbench_client;
-mod workbench_port;
-mod workbench_projection;
-mod workbench_state;
 
 /// The surface the `orchbee` application consumes, grouped by the top-level module that owns each
 /// item. A nested module appears only where an owner's children export the same names. Every
@@ -574,10 +533,11 @@ pub mod test_support {
     }
 
     pub mod machine_agents {
-        pub use crate::machine_agents::test_support::{
-            checkpoint, fixture, physical, row, state_checkpoint,
+        pub use crate::machine_agents::test_support::{checkpoint, fixture, physical, row};
+        pub use crate::machine_agents::{
+            Checkpoint, RowTestAccess, TargetTestAccess, state_checkpoint,
         };
-        pub use crate::machine_agents::{Checkpoint, Observation, RowTestAccess, TargetTestAccess};
+        pub use orchbee_tui::machine_agents::Observation;
     }
 
     pub mod machine_discovery {
@@ -592,8 +552,7 @@ pub mod test_support {
     }
 
     pub mod notifications {
-        pub use crate::client_view::notifications::StateTestAccess;
-        pub use crate::workbench_client::notification_available as available;
+        pub use orchbee_tui::workbench_client::notification_available as available;
     }
 
     pub mod shell_step {
@@ -726,13 +685,10 @@ pub mod test_support {
             native_workbench_client, spin, spin_with_draw,
         };
         pub use crate::workbench_client::{
-            CaptureContext, CloseConfirmationToken, InputAction, PaneGraphicsCanvas,
-            WorkbenchClientViewTestAccess, WorkspaceCloseToken,
+            CaptureContext, CloseConfirmationToken, InputAction, WorkbenchClientViewTestAccess,
+            WorkspaceCloseToken,
         };
-
-        pub mod input {
-            pub use crate::workbench_client::input::InputActionTestAccess;
-        }
+        pub use orchbee_tui::workbench_client::PaneGraphicsCanvas;
 
         pub mod state {
             pub use crate::workbench_state::{

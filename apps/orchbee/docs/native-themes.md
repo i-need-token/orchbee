@@ -6,7 +6,7 @@ The [appearance settings](../../../crates/local-runtime/README.md#tables-and-key
 slots and terminal defaults (Theme, Host, Custom). The TUI does not change the outer host's font or configured theme. While it owns the screen,
 its named canvas temporarily sets the default background on admitted hosts, as described below.
 
-The [source resolver](../crates/workbench-client/src/tui_theme/source.rs) decides what the TUI
+The [source resolver](../../../crates/tui/src/tui_theme/source.rs) decides what the TUI
 paints. The first matching row wins:
 
 | Host and settings                                    | The TUI paints                    |
@@ -26,7 +26,7 @@ Settings disables the theme rows and says why. Reaching truecolor, or the host a
 settling, repaints the confirmed settings without a restart.
 
 Named themes take every role from the [shipped catalog](../../../crates/color-themes/README.md)
-through its role resolver. The [named-theme adapter](../crates/workbench-client/src/tui_theme/shipped.rs)
+through its role resolver. The [named-theme adapter](../../../crates/tui/src/tui_theme/shipped.rs)
 puts primary text on each resolved surface, `text-selection` on `surface-selection`, bold primary
 key hints and secondary hint labels, and it uses plain borders and UTF-8 glyphs. Orchbee Light and
 Orchbee Dark then take the shared theme colors described below, as the GUI's Orchbee themes do.
@@ -173,8 +173,8 @@ This boundary has no GUI equivalent; Desktop owns its entire window surface.
 
 ## Sidebar row state
 
-The [Workspace row compositor](../crates/workbench-client/src/tui_render/workspace_sidebar.rs) owns one background per row,
-including padding, blank cells and continuation lines. The [text compositor](../crates/workbench-client/src/tui_render/sidebar_text.rs)
+The [Workspace row compositor](../../../crates/tui/src/tui_render/workspace_sidebar.rs) owns one background per row,
+including padding, blank cells and continuation lines. The [text compositor](../../../crates/tui/src/tui_render/sidebar_text.rs)
 clears inherited whole-row bold before applying identity emphasis, so supporting lines keep their
 hierarchy. Monochrome's provisional selection is the exception: it is a bold reverse band, so every
 cell that is not explicitly plain shares its bold and drops DIM, and Windows Terminal, which

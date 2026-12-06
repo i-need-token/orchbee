@@ -55,7 +55,7 @@ other edit or movement ends the chain, and the buffer never touches the system c
 per editor, so a draft rebuilt for a new stage starts empty. A yank inserts through the atomic
 insert path and is rejected by the length limit like a paste. The limit is `Scalars`
 for workbench labels (512 scalars) or `Bytes` for filesystem paths (4096 bytes). Settings uses
-[field-specific byte limits](../crates/workbench-client/src/native_settings/rows.rs), up to 32 KiB. Each limit is checked
+[field-specific byte limits](../../../crates/tui/src/native_settings/rows.rs), up to 32 KiB. Each limit is checked
 against the exact resulting text — never against grapheme clusters. An over-limit insertion or
 paste returns `LengthLimitReached` and leaves text and cursor unchanged; the owning draft turns
 that rejection into its visible input fault.
@@ -81,7 +81,7 @@ snaps the mapped cursor to the visible grapheme boundary at or before it: stripp
 merge neighboring clusters. No raw prefix or mid-sequence slice is parsed independently.
 
 For rename and workspace setup,
-[`field_window(editor, field_width)`](../crates/workbench-client/src/workbench_state/field_window.rs) chooses a window
+[`field_window(editor, field_width)`](../../../crates/tui/src/workbench_state/field_window.rs) chooses a window
 over the _visible_ text by whole grapheme clusters. The returned window is the
 drawable text plus the cursor column strictly inside the field width; a zero-width field yields
 `None` rather than a fake position, and a cluster wider than the remaining space is never split.

@@ -3,11 +3,11 @@ use super::{
     AgentSafeInteger, Arc, AtomicBool, Instant, LaneFailure, LocalClient, LocalClientOrigin,
     LocalOperationClock, MAXIMUM_LIST_LIMIT, Ordering, list_round, mint_request_id,
 };
-use crate::workbench_client::agent_read_port::AttentionRound;
 use orchbee_agent_observation_protocol::{
     AgentChangesCursor, AgentChangesOutcome, AgentChangesRejectionReason, AgentChangesRequest,
     AgentChangesResult,
 };
+use orchbee_tui::workbench_client::agent_read_port::AttentionRound;
 
 const MAXIMUM_ROUND_STEPS: usize = 12;
 const MAXIMUM_CHANGES: usize = 512;

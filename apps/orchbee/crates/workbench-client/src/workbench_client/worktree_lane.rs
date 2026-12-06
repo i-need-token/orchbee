@@ -3,12 +3,12 @@
 
 // module-layer: workflow
 
-use super::worktree_port::{
-    Action, ConfiguredRoot, Exchange, Job, Reply, WorktreeLane, listing_failure,
-};
 use crate::local_client::{LocalClient, LocalClientOrigin, LocalOperationClock};
 use crate::workbench_state::worktree_launch::{Discovery, WorktreeNotice};
 use orchbee_local_ipc::{AsLocalIo, LocalStream};
+use orchbee_tui::workbench_client::worktree_port::{
+    Action, ConfiguredRoot, Exchange, Job, Reply, WorktreeLane, listing_failure,
+};
 use orchbee_workbench_protocol::{
     ProtocolVersion, Snapshot, SnapshotReadIntent, WorkbenchRequestId, WorkbenchSnapshotOutcome,
     WorkbenchWorktreeAction, WorkbenchWorktreeOutcome, WorkbenchWorktreeQuery,

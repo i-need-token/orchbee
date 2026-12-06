@@ -4,7 +4,6 @@ use crate::{
     client_view::Modifiers,
     terminal_input::{MouseAction, MouseButton, MouseEvent},
 };
-use orchbee_workbench_client::test_support::localization::LocaleTestAccess;
 use orchbee_workbench_client::test_support::machine_picker::PickerSourceTestAccess;
 use orchbee_workbench_client::test_support::machine_picker::PickerTestAccess;
 use orchbee_workbench_client::test_support::shell_step::DividerPresentation;

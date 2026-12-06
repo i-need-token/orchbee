@@ -1,9 +1,9 @@
 //! One complete all-Session physical checkpoint, fenced by Workbench and report revisions.
 use super::{LaneFailure, LocalClient, LocalClientOrigin, LocalOperationClock, mint_request_id};
-use crate::workbench_client::agent_read_port::physical_attention::{
+use orchbee_local_ipc::LocalIo;
+use orchbee_tui::workbench_client::agent_read_port::physical_attention::{
     MAXIMUM_PHYSICAL_BYTES, MAXIMUM_PHYSICAL_ENTRIES, PhysicalRound,
 };
-use orchbee_local_ipc::LocalIo;
 use orchbee_workbench_protocol::{
     MAXIMUM_TERMINAL_AGENT_STATE_ROWS, PanelAgentAction, PanelAgentOutcome, PanelAgentRequest,
     PanelNode, ProtocolVersion, SnapshotReadIntent, TerminalAgentStateRow, TerminalPresentationId,

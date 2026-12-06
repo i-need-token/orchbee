@@ -264,10 +264,7 @@ fn actual_read_connection_stages_every_chunk_and_rejects_catalog_source_and_offs
         if fault == 0 || fault == 5 || fault == 6 {
             let round = result.unwrap();
             let layer = &round.rows[&source.target.panel_id].layers()[0];
-            assert_eq!(layer.pixels(), old.pixels());
-            if fault == 5 {
-                assert_eq!(layer.pixels().as_ptr(), old.pixels().as_ptr());
-            }
+            crate::pane_canvas::test_support::assert_same_pixels(layer, &old, fault == 5);
         } else {
             assert!(result.is_err());
         }

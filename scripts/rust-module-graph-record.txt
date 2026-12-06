@@ -176,23 +176,23 @@ cycle crates/workbench-protocol lib validation -> model
 cycle crates/workbench-protocol lib workspace_order -> command
 cycle crates/workbench-protocol lib workspace_order -> model
 cycle crates/workbench-protocol lib workspace_order -> validation
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render 10
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::agent_sidebar 1
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::agent_sidebar::touch 1
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::copy_mode::content 3
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::held_restore 1
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::navigator 1
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::pane_titles 2
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::panel_close 1
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::presentation_selector 1
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::scrollbar 1
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::status_line 1
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::tab_bar 1
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::tab_close 1
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::tab_rename 1
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::tabs 1
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::tabs::list 1
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::terminal_runtime 1
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::viewport 5
-upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::workspace_sidebar 1
 upward apps/orchbee/crates/workbench-client lib workbench_client::connection -> workbench_client in workbench_client::connection::native 2
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render 10
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render::agent_sidebar 1
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render::agent_sidebar::touch 1
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render::copy_mode::content 3
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render::held_restore 1
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render::navigator 1
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render::pane_titles 2
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render::panel_close 1
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render::presentation_selector 1
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render::scrollbar 1
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render::status_line 1
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render::tab_bar 1
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render::tab_close 1
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render::tab_rename 1
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render::tabs 1
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render::tabs::list 1
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render::terminal_runtime 1
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render::viewport 5
+upward crates/tui lib tui_render -> workbench_client::ui in tui_render::workspace_sidebar 1

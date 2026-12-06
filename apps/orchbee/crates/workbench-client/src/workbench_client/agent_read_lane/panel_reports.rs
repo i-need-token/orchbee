@@ -3,7 +3,7 @@ use super::{
     Arc, AtomicBool, Instant, LaneFailure, LocalClient, LocalClientOrigin, LocalOperationClock,
     Ordering, mint_request_id,
 };
-use crate::workbench_client::agent_read_port::panel_reports::{
+use orchbee_tui::workbench_client::agent_read_port::panel_reports::{
     MAXIMUM_BYTES, PanelReport, Round, Scope,
 };
 use orchbee_workbench_protocol::{

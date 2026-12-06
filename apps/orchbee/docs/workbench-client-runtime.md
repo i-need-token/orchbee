@@ -651,7 +651,7 @@ at its atomic admission; a later successful Acquire begins with a Resize carryin
 measured geometry and uses the setup catch-up rule below for subsequent observations. A precommit refusal resumes the old controller and, if measurements changed,
 admits one catch-up Resize before polling resumes. Read-only viewers never send Resize.
 
-Structural flows share one recovery fence table in `crates/workbench-client/src/workbench_state/recovery_fence.rs`.
+Structural flows share one recovery fence table in `orchbee-tui`'s `src/workbench_state/recovery_fence.rs`.
 A known Panel or Rename commit whose canonical projection has not installed yet keeps a
 recovery record, and an uncertain Rename keeps its operation. Another mutation waits for every
 projection recovery. Context removal and Workspace Close also wait for an uncertain Rename. Context

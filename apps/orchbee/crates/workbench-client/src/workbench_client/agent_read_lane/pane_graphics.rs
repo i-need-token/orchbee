@@ -6,8 +6,8 @@ use super::{
     Ordering, mint_request_id,
 };
 use crate::pane_canvas::{Canvas, Layer, Source};
-use crate::workbench_client::agent_read_port::pane_graphics::{BATCH, Job, Round};
 use base64::Engine;
+use orchbee_tui::workbench_client::agent_read_port::pane_graphics::{BATCH, Job, Round};
 use orchbee_workbench_protocol::{
     MAXIMUM_GRAPHICS_CHUNK_BYTES, MAXIMUM_GRAPHICS_LAYERS, MAXIMUM_GRAPHICS_RESIDENT_BYTES,
     PaneGraphicsAction as Action, PaneGraphicsLayer, PaneGraphicsOutcome as Outcome,

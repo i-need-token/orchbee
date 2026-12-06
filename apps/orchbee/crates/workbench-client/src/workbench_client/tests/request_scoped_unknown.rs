@@ -408,12 +408,7 @@ fn init_control_unknown_degrades_to_readonly_over_multiplex_without_retiring() -
                 }
             }
             let ClientBackend::Native(native) = &mut workbench_client.backend;
-            native.observe_host_colors(Some(TerminalQueryColors {
-                foreground: 0xcccccc,
-                background: 0x101010,
-                cursor: None,
-                palette: [None; 16],
-            }));
+            native.observe_host_colors(Some(TerminalQueryColors::fixture(0xcccccc, 0x101010)));
             proceed_tx
                 .send(())
                 .map_err(|error| format!("host colors proceed failed: {error:?}"))?;

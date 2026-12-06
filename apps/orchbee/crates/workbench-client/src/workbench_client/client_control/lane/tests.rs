@@ -1,16 +1,17 @@
 use super::super::*;
 use super::*;
 use crate::local_client::{LocalClient, test_support::server::FakeServer};
-use crate::workbench_client::client_control::test_support;
 use crate::workbench_client::native_lane_origin::NativeLaneOrigin;
 use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};
+use orchbee_tui::workbench_client::client_control::Handoff;
+use orchbee_tui::workbench_client::client_control::test_support;
 use orchbee_workbench_protocol::{
     WorkbenchRequest, parse_workbench_request, read_workbench_request,
 };
 use std::{
     io::Read,
     num::NonZeroU64,
-    sync::{Arc, mpsc},
+    sync::{Arc, Condvar, Mutex, mpsc},
 };
 
 mod delivery_race;

@@ -1,4 +1,6 @@
-use super::{Build, UpdateControl, control, joins};
+use super::{Build, Launcher, UpdateControl, Updater, control, depart, joins};
+use crate::localization::Locale;
+use crate::update_status::UpdateSwitch;
 use orchbee_connection_handshake::{Generation, GenerationRange};
 use orchbee_local_runtime::EnvironmentKind;
 
@@ -81,4 +83,36 @@ fn the_join_check_needs_the_marker_and_a_listed_generation() {
     // An unreadable manifest, or no promoted connection, never joins.
     assert!(!joins(true, Some(generation(2)), None));
     assert!(!joins(true, None, Some(range(1, 3))));
+}
+
+/// A Session the new version joins makes the switch leave for that version: status 75 under an
+/// announcing launcher, and without one a normal exit with one line naming the command. A Session
+/// before slice 1 keeps the TUI waiting, and nothing leaves.
+#[test]
+fn update_leaves_with_status_75_or_the_hint() {
+    let listing_generation_one = || -> super::ClientGenerations { Box::new(|_| Some(range(1, 1))) };
+    let mut before = Updater::ready("9.0.0", listing_generation_one());
+    assert_eq!(
+        before.switch(false, Some(generation(1)), None),
+        UpdateSwitch::Waiting
+    );
+    assert_eq!(before.departure().take(), None);
+
+    let mut joined = Updater::ready("9.0.0", listing_generation_one());
+    assert_eq!(
+        joined.switch(true, Some(generation(1)), None),
+        UpdateSwitch::Leave
+    );
+    let version = joined.departure().take().unwrap();
+    assert_eq!(version, "9.0.0");
+
+    let announced = depart(&version, Launcher::Announcing, Locale::EnUs);
+    assert_eq!((announced.status, announced.line), (75, None));
+
+    let alone = depart(&version, Launcher::Absent, Locale::EnUs);
+    assert_eq!(alone.status, 0);
+    assert_eq!(
+        alone.line.as_deref(),
+        Some("Run orchbee to open version 9.0.0.\n")
+    );
 }

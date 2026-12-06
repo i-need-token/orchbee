@@ -1,14 +1,12 @@
 use super::*;
 use crate::local_client::cancellation::OwnedCancellation;
-use orchbee_workbench_protocol::{GitDivergence, MetadataTokens, SessionId, WorkbenchProjectId};
-mod navigation_projection;
 use crate::{local_client::test_support::server::FakeServer, machine_agents::tests::accept};
+use orchbee_tui::machine_spaces::test_support::fixture;
+use orchbee_workbench_protocol::{GitDivergence, MetadataTokens, WorkbenchProjectId};
 use orchbee_workbench_protocol::{
-    Directory, MetadataTokenKey, MetadataTokenValue, Project, TerminalContext,
-    WorkbenchDirectoryId, WorkbenchDirectoryPath, WorkbenchRequest, WorkbenchResponse,
-    WorkbenchSnapshotOutcome, WorkbenchSnapshotResult, WorkbenchTerminalContextId, WorkerId,
-    Workspace, WorkspaceGitResult, WorkspaceMetadataResult, read_workbench_request,
-    write_workbench_response,
+    MetadataTokenKey, MetadataTokenValue, WorkbenchRequest, WorkbenchResponse,
+    WorkbenchSnapshotOutcome, WorkbenchSnapshotResult, WorkspaceGitResult, WorkspaceMetadataResult,
+    read_workbench_request, write_workbench_response,
 };
 use std::{
     io::{self, Read},
@@ -21,51 +19,6 @@ use std::{
 };
 fn id(n: u64) -> String {
     format!("{n:032x}")
-}
-fn fixture() -> Snapshot {
-    let mut snapshot = crate::machine_agents::test_support::fixture();
-    let directory_id = WorkbenchDirectoryId::parse(&id(80)).unwrap();
-    let workspaces: Vec<_> = [81, 91]
-        .into_iter()
-        .map(|n| Workspace {
-            terminal_directory: None,
-            automatic_label: false,
-            project_id: (n == 81).then(|| WorkbenchProjectId::parse(&id(70)).unwrap()),
-            label: "same 工作区".into(),
-            primary_directory_id: Some(directory_id.clone()),
-            workspace_id: WorkbenchWorkspaceId::parse(&id(n)).unwrap(),
-            terminal_context_id: WorkbenchTerminalContextId::parse(&id(n + 1)).unwrap(),
-        })
-        .collect();
-    snapshot
-        .terminal_contexts
-        .extend(workspaces.iter().map(|w| TerminalContext {
-            terminal_context_id: w.terminal_context_id.clone(),
-            tabs: Vec::new(),
-            groups: Vec::new(),
-        }));
-    snapshot.navigation.projects.push(Project {
-        project_id: WorkbenchProjectId::parse(&id(70)).unwrap(),
-        label: "Repo".into(),
-    });
-    snapshot.navigation.directories = vec![Directory {
-        directory_id,
-        worker_id: WorkerId::parse(&id(99)).unwrap(),
-        path: WorkbenchDirectoryPath::parse("C:/repo").unwrap(),
-        machine: None,
-    }];
-    snapshot.navigation.workspaces.extend(workspaces);
-    snapshot.navigation.workspace_order = snapshot
-        .navigation
-        .workspaces
-        .iter()
-        .map(|workspace| workspace.workspace_id.clone())
-        .collect();
-    snapshot.navigation.projects.push(Project {
-        project_id: WorkbenchProjectId::parse(&id(71)).unwrap(),
-        label: "Empty Repo".into(),
-    });
-    snapshot
 }
 fn peer(bad: u8, git_count: Arc<AtomicUsize>) -> io::Result<FakeServer> {
     FakeServer::start(move |mut stream| {

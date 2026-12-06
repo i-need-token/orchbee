@@ -1,12 +1,13 @@
 # Orchbee TUI
 
-`orchbee-tui` is the platform-neutral part of the native Client's terminal interface: decoded host
-input, terminal text projection and the line editor, terminal viewports and live views, the geometry
-of the scrollbar, sidebar, and drawers, the presentation lifetime of TUI surfaces, the values that
-the Client's views hold about Agents, machines, Workspaces, and the host terminal, the canonical
-xterm palette, the host's clocks as the interface reads them, and the cell frames that a browser
-host draws. The [Workbench Client](../../apps/orchbee/crates/workbench-client/README.md) composes
-it with the native host.
+`orchbee-tui` is the Client's terminal interface apart from its host: the Workbench Client's UI and
+the features it composes, the Workbench state it projects, the connection worker and command
+mailbox behind it, decoded host input and its dispatch, terminal projection, copy mode and the line
+editor, layout, the frame hit map and rendering, localized copy and themes, the host's clocks as the
+interface reads them, and the cell frames that a browser host draws. The
+[Workbench Client](../../apps/orchbee/crates/workbench-client/README.md) is its native host: it
+supplies the terminal, transport, lanes, and machine layer behind the interface's
+[host ports](../../apps/orchbee/crates/workbench-client/docs/module-layers.md#host-ports).
 
 It is admitted as one deliberately independent contract: this code builds for the browser target
 `wasm32-unknown-unknown` as well as for the native hosts. It therefore performs no I/O, starts no
@@ -16,9 +17,10 @@ time or the clock that reads it.
 ## Public boundary
 
 Each module is public by path, and its items keep the layer that the
-[module layers](docs/module-layers.md) give them. Fixtures that the Workbench Client's tests build
-on are gated by `cfg(test)` or the `test-support` feature, which only development dependencies
-enable.
+[module layers](docs/module-layers.md) give them. The [TUI components](docs/tui-components.md)
+reference places the shared primitives and recurring compositions. Fixtures, and the scenario
+bodies that the Workbench Client's tests run over its native composition, are gated by `cfg(test)`
+or the `test-support` feature, which only development dependencies enable.
 
 ## Commands
 

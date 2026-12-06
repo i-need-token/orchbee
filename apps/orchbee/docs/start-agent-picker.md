@@ -100,7 +100,7 @@ offered but unavailable: the automatic place is a new Tab, and while this Panel 
 is painted `text-disabled`, the status row says the Session is too old to start an Agent there,
 and `Enter` starts nothing. The workflow still checks the answer again before it types; the one
 table from a `client-server` capability to the TUI actions that need it is
-`crates/workbench-client/src/session_capabilities.rs`. Where remote nodes run, a place whose
+`orchbee-tui`'s `src/session_capabilities.rs`. Where remote nodes run, a place whose
 terminal runs on another machine than this computer is offered but unavailable the same way, since
 nothing reads which Agents that machine has installed: this Panel by the machine of its main
 terminal, which the start types into, a new Tab by its Workspace's and a split by its Tab's. While

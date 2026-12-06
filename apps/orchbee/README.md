@@ -543,8 +543,8 @@ Authored help and diagnostics ship in `en-US` and `zh-CN`. Locale selection chec
 falls back to canonical `en-US`. Locale data affects presentation only and is never persisted or
 used as authority.
 
-`crates/workbench-client/src/localization.rs` owns locale selection and shared text over plain presentation parameters;
-feature copy lives in `crates/workbench-client/src/localization/<feature>.rs`. Features select status, menu, shortcut and
+`orchbee-tui`'s `src/localization.rs` owns locale selection and shared text over plain presentation parameters;
+feature copy lives in its `src/localization/<feature>.rs`. Features select status, menu, shortcut and
 Settings descriptions before calling this lower layer; it does not inspect Workbench views,
 Settings drafts, CLI commands or input dispatch. CLI copy and command/result formatting live in
 `src/cli_text/<feature>.rs`, with `CliText` retaining the selected `Locale`. Add messages to their

@@ -6,8 +6,6 @@ mod rename;
 
 #[cfg(test)]
 pub use super::ui::test_support::RenameResponse;
-#[cfg(test)]
-pub(crate) use super::ui::test_support::open_settings_for_test;
 pub use super::ui::test_support::{
     SettingsFrameSource, TestResult,
     a_candidate_previews_on_the_whole_page_without_runtime_effects,
@@ -518,6 +516,9 @@ impl ui::test_support::ComposedClient for WorkbenchClient {
     }
     fn startup_draw_ready(&mut self) -> bool {
         WorkbenchClient::startup_draw_ready(self)
+    }
+    fn client_control(&self) -> Option<&ui::control_steps::ClientControl> {
+        self.client_control.as_ref()
     }
 }
 

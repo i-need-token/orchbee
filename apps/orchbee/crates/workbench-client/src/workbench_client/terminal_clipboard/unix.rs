@@ -1,12 +1,12 @@
 //! Linux and macOS clipboard writes through the session's frozen route: a desktop clipboard
 //! program run on one owned thread, or an OSC 52 sequence handed back for the lifecycle writer.
 //! A session without a route settles every admitted job as unsupported.
-use super::super::clipboard_port::ClipboardWriter;
-use super::super::terminal_effects::{Job, Outcome};
 use crate::{
     background_thread::BackgroundThread,
     host_capabilities::unix::{self as host, ClipboardRoute, Exit, Overrun, Program},
 };
+use orchbee_tui::workbench_client::clipboard_port::ClipboardWriter;
+use orchbee_tui::workbench_client::terminal_effects::{Job, Outcome};
 use std::{
     ffi::OsStr,
     sync::{

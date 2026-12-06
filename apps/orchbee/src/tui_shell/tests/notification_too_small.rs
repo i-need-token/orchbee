@@ -9,7 +9,6 @@ use crate::{
 use orchbee_local_runtime::{NotificationDelivery, NotificationSettings};
 use orchbee_workbench_client::test_support::localization::LocaleTestAccess;
 use orchbee_workbench_client::test_support::localization::ShellTextTestAccess;
-use orchbee_workbench_client::test_support::notifications::StateTestAccess;
 use orchbee_workbench_client::test_support::tui_theme::GlyphSetTestAccess;
 use orchbee_workbench_client::test_support::tui_theme::ThemeTestAccess;
 use orchbee_workbench_protocol::{Notification, NotificationPosition, NotificationSound};

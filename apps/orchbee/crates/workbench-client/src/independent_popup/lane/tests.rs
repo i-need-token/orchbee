@@ -1,17 +1,18 @@
 use super::super::*;
 use super::*;
-use crate::independent_popup::test_support::{self, TestResult, id};
 use crate::local_client::test_support::server::{FakeServer, adjustable_operation_clock};
 use orchbee_client_server_protocol::{
     ClientMessage, ControllerId, HostTerminalId, ServerMessage, TerminalControlResult,
     TerminalViewerResult, ViewerId, read_client_message, write_server_message,
 };
 use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};
+use orchbee_tui::independent_popup::test_support::{self, TestResult, id};
 use orchbee_workbench_protocol::{
     PluginResult, WorkbenchRequest, WorkbenchResponse, read_workbench_request,
     write_workbench_response,
 };
 use std::io::{self, Read};
+use std::{rc::Rc, sync::mpsc};
 
 const FRAME: &[u8] =
     include_bytes!("../../../../../../../schemas/terminal/v1/fixtures/ghostty-surface.bin");

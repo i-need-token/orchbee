@@ -5,6 +5,8 @@
 use crate::local_client::LocalClient;
 use crate::local_client::cancellation::Cancellation;
 use crate::workbench_projection::{ClientContextLocation, ClientContextTarget};
+#[cfg(any(test, feature = "test-support"))]
+use orchbee_workbench_protocol::WorkbenchTabId;
 use orchbee_workbench_protocol::{
     AgentViewAction, AgentViewOutcome, AgentViewRequest, AgentViewSnapshot,
     MAXIMUM_PANEL_AGENT_READ_ROWS, MAXIMUM_PANEL_METADATA_READ_ROWS,
@@ -15,22 +17,16 @@ use orchbee_workbench_protocol::{
     TerminalAgentStateSnapshot, TerminalPresentationId, TerminalTitleObservation, WorkbenchPanelId,
     WorkbenchRevision,
 };
-#[cfg(any(test, feature = "test-support"))]
-use orchbee_workbench_protocol::{PanelNode, WorkbenchTabId};
 use std::{sync::Arc, time::Instant};
 
-pub(crate) mod attention;
-pub(crate) mod checkpoint;
+pub(crate) use orchbee_tui::machine_agents::checkpoint;
 mod metadata;
 mod names;
-mod placement;
+use orchbee_tui::machine_agents::placement;
 mod titles;
-pub(crate) mod view;
 
-#[cfg(any(test, feature = "test-support"))]
-pub(crate) use checkpoint::PlacementOrder;
 pub(crate) use checkpoint::settled_states;
-pub use checkpoint::{Checkpoint, Observation, Row, Target};
+pub use checkpoint::{Checkpoint, Row, Target};
 pub use placement::Placement;
 pub(crate) use placement::{placements, places};
 
@@ -218,6 +214,28 @@ pub struct StateCheckpoint {
     pub revision: WorkbenchRevision,
     bytes: usize,
 }
+/// A state checkpoint over the fixture Workbench's placements at revision 7, holding `states`
+/// for their presentations and nothing observed for the rest.
+#[cfg(any(test, feature = "test-support"))]
+pub fn state_checkpoint(states: Vec<TerminalAgentStateSnapshot>) -> StateCheckpoint {
+    let placements = placements(&test_support::fixture()).unwrap();
+    let mut observed = placements
+        .iter()
+        .map(|p| (p.member.clone(), None))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    for state in states {
+        observed.insert(
+            TerminalPresentationId::parse(state.binding.presentation_id.as_str()).unwrap(),
+            Some(state),
+        );
+    }
+    StateCheckpoint {
+        placements,
+        observed,
+        revision: WorkbenchRevision::new(7),
+        bytes: 0,
+    }
+}
 #[expect(
     clippy::result_unit_err,
     reason = "application-private boundary whose callers only branch on failure"
@@ -313,7 +331,7 @@ pub fn verify(
 }
 
 #[cfg(any(test, feature = "test-support"))]
-pub(crate) mod test_support;
+pub(crate) use orchbee_tui::machine_agents::test_support;
 #[cfg(test)]
 pub(crate) mod tests;
 

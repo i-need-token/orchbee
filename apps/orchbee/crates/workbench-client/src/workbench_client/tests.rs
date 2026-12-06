@@ -9,12 +9,7 @@ use super::test_support::*;
 use super::ui::test_support::{tab_create, tab_move, workspace_startup};
 use super::*;
 use crate::local_client::test_support::multiplex_peer::Peer as UnixStream;
-use crate::{
-    client_view::ClientView,
-    local_client::test_support::server::FakeServer,
-    localization::Locale,
-    terminal_input::{InputDispatcher, dispatch_input},
-};
+use crate::{local_client::test_support::server::FakeServer, localization::Locale};
 use orchbee_client_server_protocol::{
     ClientMessage, RequestId, ServerMessage, TerminalControlAction, TerminalControlOutcome,
     TerminalControlResult, TerminalViewerAction, TerminalViewerOutcome, TerminalViewerResult,
@@ -1225,4 +1220,24 @@ fn workspace_snapshot_does_not_complete_or_reset_the_startup_deadline() -> TestR
     drop(workbench_client);
     server.finish()?;
     Ok(())
+}
+
+#[test]
+fn decoded_local_input_reaches_pending_focus_before_terminal_routing() {
+    super::ui::control_steps::test_support::decoded_local_input_reaches_pending_focus_before_terminal_routing(composed);
+}
+
+#[test]
+fn a_viewer_with_stale_host_focus_claims_the_size_from_raw_focus_click_or_key() {
+    super::ui::test_support::control_takeover::a_viewer_with_stale_host_focus_claims_the_size_from_raw_focus_click_or_key(composed);
+}
+
+#[test]
+fn empty_create_tab_shell_tick_installs_and_enters_its_exact_workspace_unless_newer_focus_wins() {
+    super::ui::test_support::quick_workspace::empty_create_tab_shell_tick_installs_and_enters_its_exact_workspace_unless_newer_focus_wins(composed);
+}
+
+#[test]
+fn shell_control_tick_lands_all_launch_entries_unless_newer_focus_revokes_them() {
+    super::ui::test_support::workspace_setup::shell_control_tick_lands_all_launch_entries_unless_newer_focus_revokes_them(composed);
 }

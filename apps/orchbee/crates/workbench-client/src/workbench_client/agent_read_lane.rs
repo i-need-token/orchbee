@@ -39,7 +39,9 @@ mod pane_graphics;
 mod panel_reports;
 mod physical_attention;
 
-use super::agent_read_port::{AgentReadLane, LaneCommand, LaneFailure, LaneOutcome};
+use orchbee_tui::workbench_client::agent_read_port::{
+    AgentReadLane, LaneCommand, LaneFailure, LaneOutcome,
+};
 
 /// One completed list walk — `complete` is false when the page bound or
 /// the restart budget was hit; the accumulated pages are still canonical
@@ -82,30 +84,6 @@ impl Lane {
             shutdown,
             thread,
         })
-    }
-
-    /// A lane whose thread already exited, carrying a pre-queued outcome
-    /// stream — tests drain real `LaneOutcome`s and exercise the
-    /// `finished()` witness without a socket or a live thread. The
-    /// command receiver is deliberately leaked so `send` still reports
-    /// success: that is exactly a dead lane holding an issued credit.
-    #[cfg(test)]
-    pub(super) fn for_test(outcomes: Vec<LaneOutcome>) -> Self {
-        let (commands, command_rx) = mpsc::sync_channel(1);
-        let (outcome_tx, outcome_rx) = mpsc::sync_channel(outcomes.len().max(1));
-        for outcome in outcomes {
-            let _ = outcome_tx.send(outcome);
-        }
-        drop(outcome_tx);
-        std::mem::forget(command_rx);
-        let (_wake_read, wake_write) = wake_pair().expect("test wake pipe");
-        Self {
-            commands: Some(commands),
-            outcomes: outcome_rx,
-            wake: wake_write,
-            shutdown: Arc::new(AtomicBool::new(true)),
-            thread: BackgroundThread::ended(),
-        }
     }
 }
 

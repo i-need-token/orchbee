@@ -1840,17 +1840,23 @@ dependencies = [
 
 [[package]]
 name = "orchbee-tui"
-version = "0.1.0"
+version = "0.1.0-beta.29"
 dependencies = [
  "orchbee-agent-integration",
  "orchbee-agent-observation-protocol",
+ "orchbee-client-exchange",
  "orchbee-client-server-protocol",
  "orchbee-color-themes",
+ "orchbee-connection-handshake",
  "orchbee-machine-protocol",
  "orchbee-terminal-protocol",
+ "orchbee-user-settings",
  "orchbee-workbench-protocol",
  "ratatui",
+ "regex",
  "serde",
+ "serde_json",
+ "toml_edit",
  "unicode-segmentation",
 ]
 

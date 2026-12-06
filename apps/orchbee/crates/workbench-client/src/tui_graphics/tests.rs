@@ -406,3 +406,18 @@ fn all_layers_upload_and_place_before_a_canvas_can_acknowledge_its_revision() {
         Some(WorkbenchRevision::new(1))
     );
 }
+
+#[test]
+fn host_kitty_frames_reach_the_shell_as_physical_images_or_cell_raster() {
+    orchbee_tui::workbench_client::ui::test_support::host_kitty_frames_reach_the_shell_as_physical_images_or_cell_raster(
+        || Surface::new(99, Arc::new(SynchronizedUpdateLease::new())),
+        |surface| {
+            let mut output = Vec::new();
+            let deleted = surface
+                .write_frame(&mut output, Position { x: 0, y: 0 })
+                .unwrap();
+            surface.flushed(&deleted);
+            String::from_utf8(output).unwrap()
+        },
+    );
+}

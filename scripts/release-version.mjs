@@ -78,6 +78,7 @@ const RUST_PROGRAMS = [
 	{ manifest: 'apps/orchbee-worker/Cargo.toml', name: 'orchbee-worker' },
 	{ manifest: 'crates/local-runtime/Cargo.toml', name: 'orchbee-local-runtime' },
 	{ manifest: 'apps/orchbee/crates/workbench-client/Cargo.toml', name: 'orchbee-workbench-client' },
+	{ manifest: 'crates/tui/Cargo.toml', name: 'orchbee-tui' },
 ];
 
 // Every place that records the version. `find` returns a span for the recorded value, or no span.

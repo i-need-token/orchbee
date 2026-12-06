@@ -528,11 +528,6 @@ impl Discovery {
         };
         self.carry(effects);
     }
-    /// The episodes, for a test that plays the hub's login notices without a hub.
-    #[cfg(test)]
-    pub(crate) const fn logins_mut(&mut self) -> &mut Logins {
-        &mut self.logins
-    }
     /// Whether a login of `machine` waits for the person: its selection's clock stops meanwhile.
     pub fn login_active(&self, machine: &ProfileId) -> bool {
         self.logins.active(machine.as_str())

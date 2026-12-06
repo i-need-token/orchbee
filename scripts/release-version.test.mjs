@@ -21,6 +21,7 @@ const SOURCE_FILES = [
 	'apps/orchbee-worker/Cargo.toml',
 	'crates/local-runtime/Cargo.toml',
 	'apps/orchbee/crates/workbench-client/Cargo.toml',
+	'crates/tui/Cargo.toml',
 	'apps/desktop/package.json',
 	'apps/terminal-host/build.zig',
 ];
@@ -77,7 +78,8 @@ function assertOneDifference(root, path) {
 // `set` changes one line in each recorded place: one per Rust program in Cargo.lock, and one in
 // each other file.
 function expectedChanges(file) {
-	if (file === 'Cargo.lock') return 8;
+	if (file === 'Cargo.lock')
+		return SOURCE_FILES.filter((path) => path.endsWith('/Cargo.toml')).length;
 	return WRITTEN_FILES.includes(file) ? 1 : 0;
 }
 

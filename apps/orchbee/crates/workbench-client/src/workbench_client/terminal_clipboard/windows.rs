@@ -1,6 +1,6 @@
 //! Dedicated hidden Win32 owner and pump; Unicode writes have no fallback or replay.
-use super::super::clipboard_port::ClipboardWriter;
-use super::super::terminal_effects::{Job, Outcome};
+use orchbee_tui::workbench_client::clipboard_port::ClipboardWriter;
+use orchbee_tui::workbench_client::terminal_effects::{Job, Outcome};
 use std::{
     sync::{
         Arc,

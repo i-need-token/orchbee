@@ -1,6 +1,6 @@
 use super::*;
 use crate::workbench_state::worktree_launch::addressed::SidebarWorktreeTarget;
-use crate::workbench_state::worktree_launch::addressed::tests::{captured, fixture};
+use crate::workbench_state::worktree_launch::addressed::test_support::{captured, fixture};
 
 fn snapshot_reply(stream: &mut LocalStream, snapshot: Snapshot) -> io::Result<()> {
     let WorkbenchRequest::SnapshotRead(request) =
@@ -48,7 +48,7 @@ fn directory_reply(
 #[test]
 fn changed_first_root_at_start_is_no_effect_and_never_queries_the_replacement_repository() {
     let canonical = fixture();
-    let plan = crate::workbench_state::worktree_launch::tests::sidebar_open_plan();
+    let plan = crate::workbench_state::worktree_launch::test_support::sidebar_open_plan();
     let first = plan
         .sidebar
         .as_ref()

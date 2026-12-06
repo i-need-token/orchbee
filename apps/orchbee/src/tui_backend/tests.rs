@@ -873,7 +873,7 @@ fn synchronized_output_sequences_have_a_single_lifecycle_owner() {
     }
     for source in [
         include_str!("../tui_backend.rs"),
-        include_str!("../../crates/workbench-client/src/tui_render.rs"),
+        include_str!("../../../../crates/tui/src/tui_render.rs"),
         include_str!("../tui_shell.rs"),
     ] {
         for forbidden in ["2026h", "2026l"] {
