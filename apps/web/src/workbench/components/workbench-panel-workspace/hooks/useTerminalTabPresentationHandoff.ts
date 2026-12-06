@@ -91,6 +91,35 @@ export function useTerminalTabPresentationHandoff({
 		});
 	}, [activeTab, expectedPresentationIds, presentationScopeId, tabs, targetRevision]);
 
+	// Rendering takes the newest snapshot of the displayed revision as it finds it, so the Panels show
+	// their terminals' latest names and states in the pass that brought them, not again one commit
+	// later. The snapshot is kept for when its revision leaves `tabs`, while the outgoing Tab stays
+	// on view until the target is ready. It is kept through an updater, which a readiness report
+	// this render left for later still reaches.
+	const latestDisplayedTab = resolveTerminalTabPresentationDisplayedTab({
+		activeTab,
+		currentDisplayedTab: presentation.displayedTab,
+		presentationScopeId,
+		state: presentation.state,
+		tabs,
+		targetRevision,
+	});
+	if (latestDisplayedTab !== presentation.displayedTab) {
+		setPresentation((current) => {
+			const displayedTab = resolveTerminalTabPresentationDisplayedTab({
+				activeTab,
+				currentDisplayedTab: current.displayedTab,
+				presentationScopeId,
+				state: current.state,
+				tabs,
+				targetRevision,
+			});
+			return displayedTab === current.displayedTab
+				? current
+				: { displayedTab, state: current.state };
+		});
+	}
+
 	const reportPresentationReady = useMemoizedFn(
 		(
 			epoch: number,
@@ -123,5 +152,5 @@ export function useTerminalTabPresentationHandoff({
 		},
 	);
 
-	return { ...presentation, reportPresentationReady };
+	return { displayedTab: latestDisplayedTab, reportPresentationReady, state: presentation.state };
 }
