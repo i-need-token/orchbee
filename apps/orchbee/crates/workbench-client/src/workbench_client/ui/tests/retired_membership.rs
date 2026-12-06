@@ -1,7 +1,7 @@
 use super::super::tests::membership::snapshot;
 use super::super::*;
-use crate::local_client::test_support::server::adjustable_operation_clock;
 use crate::localization::PersistentStatus;
+use crate::time::TestClock;
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{CommandLease, EventDeadline};
 use crate::workbench_projection::project_preferred_workspace;
@@ -36,12 +36,12 @@ fn ready_with_cache(
     CommandLease,
     UnavailablePoll,
 ) {
-    let clock = adjustable_operation_clock(elapsed);
+    let clock = TestClock::new(elapsed);
     let mailbox = Arc::new(CommandMailbox::new(
         800,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     let wait = mailbox
         .publish_event_before(
             WorkerEvent::Bootstrap {
@@ -495,12 +495,12 @@ fn ready_controlling(
     CommandLease,
     UnavailablePoll,
 ) {
-    let clock = adjustable_operation_clock(elapsed);
+    let clock = TestClock::new(elapsed);
     let mailbox = Arc::new(CommandMailbox::new(
         800,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     let wait = mailbox
         .publish_event_before(
             WorkerEvent::Bootstrap {

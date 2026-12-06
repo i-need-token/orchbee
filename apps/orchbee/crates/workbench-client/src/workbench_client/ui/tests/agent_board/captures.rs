@@ -2,39 +2,17 @@
 
 use super::*;
 use crate::agent_board::AgentBoardControl;
-use orchbee_local_client_protocol::{LocalClientMessage, write_message};
 use ratatui::{Terminal, backend::TestBackend};
-use std::io::{self, Read, Write};
-use std::num::NonZeroU64;
+use std::io;
 use std::time::{Duration, Instant};
 
 mod new_tab_menu;
 
-fn admit_fake_client<Stream: Read + Write>(stream: &mut Stream) -> io::Result<()> {
-    crate::local_client::test_support::handshake::expect_hello(stream)?;
-    write_message(
-        stream,
-        &LocalClientMessage::ClientAccepted {
-            generation: NonZeroU64::new(1).unwrap(),
-        },
-    )
-    .map_err(io::Error::other)
-}
-
-/// Gives the UI a local origin whose connection was admitted, as a started Session does.
-fn install_origin(ui: &mut WorkbenchClientUi, clock: &crate::local_client::LocalOperationClock) {
-    let server = crate::local_client::test_support::server::FakeServer::start_connections(
-        1,
-        |_, mut stream| admit_fake_client(&mut stream),
-    )
-    .unwrap();
-    let client = crate::local_client::LocalClient::connect(server.endpoint()).unwrap();
-    ui.set_agent_board_origin(crate::workbench_client::test_support::lane_origin(
-        client.origin(),
-        clock.clone(),
+/// Gives the UI a local origin, as a started Session does.
+fn install_origin(ui: &mut WorkbenchClientUi) {
+    ui.set_agent_board_origin(std::rc::Rc::new(
+        crate::workbench_client::ui::tests::no_server::NoServer::new(true),
     ));
-    drop(client);
-    server.finish().unwrap();
 }
 
 struct CapturedBoardFrame {
@@ -144,7 +122,7 @@ fn picker_fixture(found: &[&'static str]) -> WorkbenchClientUi {
     let (mut ui, mailbox, clock) = fixture();
     bootstrap(&mut ui, &mailbox, &clock);
     ready(&mut ui);
-    install_origin(&mut ui, &clock);
+    install_origin(&mut ui);
     ui.board.install_start_catalog_t(found);
     ui.board.accept_start_without_task_t();
     ui.open_agent_picker();
@@ -362,7 +340,7 @@ fn terminal_enter_starts_the_picked_provider_from_every_entry() {
         let (mut ui, mailbox, clock) = fixture();
         bootstrap(&mut ui, &mailbox, &clock);
         ready(&mut ui);
-        install_origin(&mut ui, &clock);
+        install_origin(&mut ui);
         ui.board.install_start_catalog_t(&["codex"]);
         ui.board.accept_start_without_task_t();
         ui.observe_geometry(Geometry::new(120, 36, 8, 16).unwrap());
@@ -428,7 +406,7 @@ impl TerminalRoute {
         let (mut ui, mailbox, clock) = fixture();
         bootstrap(&mut ui, &mailbox, &clock);
         ready(&mut ui);
-        install_origin(&mut ui, &clock);
+        install_origin(&mut ui);
         ui.board.install_start_catalog_t(found);
         ui.board.accept_start_without_task_t();
         ui.observe_geometry(Geometry::new(120, 36, 8, 16).unwrap());

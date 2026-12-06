@@ -1,6 +1,6 @@
 use super::super::tests::membership::{canonical_snapshot, place_refresh, snapshot};
 use super::super::*;
-use crate::local_client::test_support::server::adjustable_operation_clock;
+use crate::time::TestClock;
 use crate::workbench_client::mailbox::EventDeadline;
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_state::{ControllerMode, FrameIdentity};
@@ -337,24 +337,24 @@ fn actual_empty_create_installs_without_old_cleanup_and_preserves_prior_receipt_
     }
 }
 
-fn ready_create_ui() -> (WorkbenchClientUi, Arc<CommandMailbox>, LocalOperationClock) {
+fn ready_create_ui() -> (WorkbenchClientUi, Arc<CommandMailbox>, TestClock) {
     ready_create_ui_at(Arc::new(AtomicU64::new(0)))
 }
 
 fn ready_create_ui_at(
     elapsed: Arc<AtomicU64>,
-) -> (WorkbenchClientUi, Arc<CommandMailbox>, LocalOperationClock) {
+) -> (WorkbenchClientUi, Arc<CommandMailbox>, TestClock) {
     ready_create_ui_from(snapshot(1, 1), elapsed)
 }
 
 fn ready_create_ui_from(
     snapshot: Snapshot,
     elapsed: Arc<AtomicU64>,
-) -> (WorkbenchClientUi, Arc<CommandMailbox>, LocalOperationClock) {
-    let clock = adjustable_operation_clock(elapsed);
+) -> (WorkbenchClientUi, Arc<CommandMailbox>, TestClock) {
+    let clock = TestClock::new(elapsed);
     let geometry = Geometry::new(80, 24, 8, 16).unwrap();
     let mailbox = Arc::new(CommandMailbox::new(10, geometry));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     let wait = mailbox
         .publish_event_before(
             WorkerEvent::Bootstrap {
@@ -399,7 +399,7 @@ fn rename_created_fixture(candidate: &mut Snapshot, index: usize, label: &str) {
 fn retain_ui_create(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     committed: &Snapshot,
     index: usize,
 ) -> (

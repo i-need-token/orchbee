@@ -41,7 +41,7 @@ fn install_frame(ui: &mut WorkbenchClientUi, key: &PaneRef) {
 fn publish(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     event: WorkerEvent,
 ) {
     let wait = mailbox
@@ -61,7 +61,7 @@ fn publish(
 fn attach_projection(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     key: &PaneRef,
 ) {
     publish(

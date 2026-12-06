@@ -3,7 +3,7 @@
 //! picker's capture is exact to its open episode.
 
 use super::super::*;
-use crate::local_client::test_support::server::adjustable_operation_clock;
+use crate::time::TestClock;
 use crate::workbench_client::mailbox::EventDeadline;
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use orchbee_workbench_protocol::*;
@@ -23,18 +23,18 @@ fn presentation(id: u64) -> String {
 fn fixture() -> (
     WorkbenchClientUi,
     Arc<CommandMailbox>,
-    crate::local_client::LocalOperationClock,
+    crate::time::TestClock,
 ) {
-    let clock = adjustable_operation_clock(Arc::new(AtomicU64::new(0)));
+    let clock = TestClock::new(Arc::new(AtomicU64::new(0)));
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     (ui, mailbox, clock)
 }
 
-fn bootstrap(ui: &mut WorkbenchClientUi, mailbox: &CommandMailbox, clock: &LocalOperationClock) {
+fn bootstrap(ui: &mut WorkbenchClientUi, mailbox: &CommandMailbox, clock: &TestClock) {
     let wait = mailbox
         .publish_event_before(
             WorkerEvent::Bootstrap {

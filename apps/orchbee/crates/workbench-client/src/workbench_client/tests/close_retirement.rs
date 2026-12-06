@@ -87,7 +87,7 @@ fn panic_after_close_handoff_preserves_uncertainty_after_exact_join() -> TestRes
         client_control: None,
         backend: ClientBackend::Native(Box::new(ui::WorkbenchClientUi::new(
             mailbox,
-            clock.clone(),
+            crate::local_client::tui_clock(&clock),
         ))),
         connection: Some(Box::new(connection::native::Run::adopt(task, shutdown))),
         retirement_redraw_pending: false,

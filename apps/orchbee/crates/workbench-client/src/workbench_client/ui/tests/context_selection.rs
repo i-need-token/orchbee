@@ -1,5 +1,5 @@
 use super::super::*;
-use crate::local_client::test_support::server::adjustable_operation_clock;
+use crate::time::TestClock;
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{CommandLease, EventDeadline, UiWaitKey};
 use orchbee_workbench_protocol::*;
@@ -39,16 +39,16 @@ pub(in crate::workbench_client::ui) fn ready(
 ) -> (
     WorkbenchClientUi,
     Arc<CommandMailbox>,
-    LocalOperationClock,
+    TestClock,
     Arc<AtomicU64>,
 ) {
     let elapsed = Arc::new(AtomicU64::new(0));
-    let clock = adjustable_operation_clock(Arc::clone(&elapsed));
+    let clock = TestClock::new(Arc::clone(&elapsed));
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     let wait = mailbox
         .publish_event_before(
             WorkerEvent::Bootstrap {
@@ -76,7 +76,7 @@ pub(in crate::workbench_client::ui) fn ready(
 fn place_selection(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     next: bool,
     candidate: Snapshot,
 ) -> (CommandLease, UiWaitKey) {
@@ -90,7 +90,7 @@ fn place_selection(
 
 fn publish_accepted_selection(
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     candidate: Snapshot,
 ) -> (CommandLease, UiWaitKey) {
     let lease = mailbox.try_recv().unwrap().expect("one Snapshot intent");
@@ -119,7 +119,7 @@ fn publish_accepted_selection(
 pub(in crate::workbench_client::ui) fn settle_nonempty_context_selection(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     next: bool,
     candidate: Snapshot,
 ) {
@@ -130,7 +130,7 @@ pub(in crate::workbench_client::ui) fn settle_nonempty_context_selection(
 fn settle_accepted_selection(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     lease: CommandLease,
     wait: UiWaitKey,
 ) {

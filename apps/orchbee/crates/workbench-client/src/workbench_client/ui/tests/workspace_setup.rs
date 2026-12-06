@@ -82,7 +82,7 @@ pub(in crate::workbench_client::ui) fn finish_preparation_with_directory(
 fn submit_launch(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     snapshot: &Snapshot,
 ) -> CommandLease {
     ui.apply_client_action(ClientAction::RequestWorkspaceCreate);
@@ -199,7 +199,7 @@ pub(in crate::workbench_client::ui) fn launched(
 }
 pub(in crate::workbench_client::ui) fn place(
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     lease: &CommandLease,
     commit: WorkbenchSetupCommit,
     snapshot: Snapshot,
@@ -417,7 +417,6 @@ fn setup_capture_claim_tracks_presence_while_context_requires_a_live_frame() {
 fn shell_control_tick_lands_all_launch_entries_unless_newer_focus_revokes_them() {
     use crate::client_view::ClientView;
     use crate::localization::Locale;
-    use crate::workbench_client::{ClientBackend, WorkbenchClient};
     use crate::workbench_state::workspace_setup::quick::ProjectQuickWorkspaceRequest;
     use ratatui::layout::Rect;
 
@@ -427,25 +426,8 @@ fn shell_control_tick_lands_all_launch_entries_unless_newer_focus_revokes_them()
                 let (ui, mailbox, clock, snapshot) = ready(true);
                 let source = ui.state.as_ref().unwrap().cache().location().clone();
                 let old = ui.state.as_ref().unwrap().desired().unwrap().clone();
-                let mut workbench_client = WorkbenchClient {
-                    position_writer: None,
-                    position_startup: None,
-                    configuration: None,
-                    notifications: None,
-                    window_title: None,
-                    terminal_titles: None,
-                    agent_confirmations: None,
-                    agent_confirmations_check: None,
-                    client_control: None,
-                    backend: ClientBackend::Native(Box::new(ui)),
-                    connection: None,
-                    retirement_redraw_pending: false,
-                    origin: None,
-                    operation_clock: clock.clone(),
-                    lanes: None,
-                    updater: None,
-                    local_runtime: None,
-                };
+                let mut workbench_client =
+                    crate::workbench_client::test_support::composed(ui, None);
                 let mut view = ClientView::new(width);
                 let action = match entry {
                     "create" => ClientAction::RequestWorkspaceCreate.into(),

@@ -38,7 +38,7 @@ fn envelope(kind: u16, payload_encoding: PayloadEncoding, payload: &[u8]) -> Vec
 fn deliver(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     key: &PaneRef,
     record: Vec<u8>,
 ) -> Option<CausalSettlement> {

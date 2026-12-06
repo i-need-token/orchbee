@@ -3,10 +3,10 @@ use super::super::{
 };
 use super::*;
 use crate::{
-    local_client::test_support::server::adjustable_operation_clock,
     terminal_content::TerminalScreen,
     terminal_input::PaneAdmission,
     terminal_link_activation::{Notice, PaintedLinkSource, PaintedRows, SnapshotMember},
+    time::TestClock,
     workbench_client::input::PointerSelectionCell,
 };
 use std::{
@@ -19,12 +19,12 @@ use std::{
 
 #[test]
 fn synchronous_link_rejection_replaces_an_older_lane_notice() {
-    let clock = adjustable_operation_clock(Arc::new(AtomicU64::new(0)));
+    let clock = TestClock::new(Arc::new(AtomicU64::new(0)));
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(mailbox, clock);
+    let mut ui = WorkbenchClientUi::new(mailbox, clock.clock());
     ui.links.set_notice_for_test(Notice::Unknown);
     assert_eq!(
         ui.view().command_notice,
@@ -44,12 +44,12 @@ fn synchronous_link_rejection_replaces_an_older_lane_notice() {
 #[test]
 fn synchronous_link_notice_expiry_requests_one_idle_redraw() {
     let elapsed = Arc::new(AtomicU64::new(0));
-    let clock = adjustable_operation_clock(Arc::clone(&elapsed));
+    let clock = TestClock::new(Arc::clone(&elapsed));
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(mailbox, clock);
+    let mut ui = WorkbenchClientUi::new(mailbox, clock.clock());
     assert_eq!(
         ui.pointer_link(source(), PointerSelectionCell { column: 0, row: 0 }),
         PaneAdmission::Rejected
@@ -66,12 +66,12 @@ fn synchronous_link_notice_expiry_requests_one_idle_redraw() {
 
 #[test]
 fn accepted_link_retires_an_older_synchronous_link_notice() {
-    let clock = adjustable_operation_clock(Arc::new(AtomicU64::new(0)));
+    let clock = TestClock::new(Arc::new(AtomicU64::new(0)));
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(mailbox, clock);
+    let mut ui = WorkbenchClientUi::new(mailbox, clock.clock());
     ui.report_link_notice(WorkbenchClientNotice::LinkBusy);
     ui.links.set_notice_for_test(Notice::Unknown);
     assert_eq!(

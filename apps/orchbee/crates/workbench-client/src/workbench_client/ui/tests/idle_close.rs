@@ -522,7 +522,7 @@ fn drawn_tab_create(ui: &WorkbenchClientUi) -> crate::action_menu::DrawnTabCreat
 fn settle_accepted_tab_close(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     expected_tab: &orchbee_workbench_protocol::WorkbenchTabId,
 ) {
     use crate::local_client::workbench::WorkbenchTabCloseAccepted;
@@ -562,7 +562,7 @@ fn settle_accepted_tab_close(
 fn land_switch_with_snapshot(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     old_anchor: &crate::workbench_state::AttachmentKey,
     revision: u64,
     frame_id: u64,
@@ -745,7 +745,7 @@ fn third_close_click_and_held_tab_switch_preserve_all_pending_close_targets() {
 fn serve_background_commands(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     snapshot: &orchbee_workbench_protocol::Snapshot,
 ) -> Option<crate::workbench_client::mailbox::CommandLease> {
     use crate::workbench_client::mailbox::MutationResult;

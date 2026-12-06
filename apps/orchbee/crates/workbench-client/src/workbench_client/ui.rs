@@ -55,9 +55,9 @@ use crate::{
     },
     time::Clock,
 };
-// The UI's tests build it over the Client Connection's test clock.
+// The UI's tests build it over a clock they advance by hand.
 #[cfg(test)]
-use crate::local_client::LocalOperationClock;
+use crate::time::TestClock;
 use orchbee_client_server_protocol::{ControlInput, Geometry, TerminalViewerAction};
 use orchbee_workbench_protocol::exchange::{
     WorkbenchTabCreatePrecommit, WorkbenchTabCreateRequest,
@@ -1971,16 +1971,9 @@ impl WorkbenchClientUi {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub(super) fn new(
-        mailbox: Arc<CommandMailbox>,
-        clock: crate::local_client::LocalOperationClock,
-    ) -> Self {
-        Self::with_capabilities(
-            mailbox,
-            crate::local_client::tui_clock(&clock),
-            crate::tui_capabilities::Capabilities::all(),
-        )
-        .confirming_every_close()
+    pub(super) fn new(mailbox: Arc<CommandMailbox>, clock: Clock) -> Self {
+        Self::with_capabilities(mailbox, clock, crate::tui_capabilities::Capabilities::all())
+            .confirming_every_close()
     }
 
     /// Presents every Tab and Panel close confirmation without asking the Server first, for

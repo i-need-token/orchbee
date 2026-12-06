@@ -1,8 +1,8 @@
 use super::super::tests::membership::snapshot;
 use super::super::tests::ready::ready_ui;
 use super::super::*;
-use crate::local_client::test_support::server::adjustable_operation_clock;
 use crate::terminal_projection::TerminalProjection;
+use crate::time::TestClock;
 use crate::workbench_client::mailbox::EventDeadline;
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_projection::project_preferred_workspace;
@@ -28,7 +28,7 @@ fn pane_ref(mailbox: &CommandMailbox, anchor: &AttachmentKey) -> PaneRef {
 fn run_poll(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     key: &AttachmentKey,
     publication_hint: bool,
 ) {
@@ -749,7 +749,7 @@ pub(in crate::workbench_client) fn split_survivor_snapshot(
 pub(in crate::workbench_client::ui) fn starting_split_ui() -> (
     WorkbenchClientUi,
     Arc<CommandMailbox>,
-    LocalOperationClock,
+    TestClock,
     Arc<AtomicU64>,
 ) {
     starting_ui_over(&split_snapshot(1))
@@ -761,16 +761,16 @@ pub(in crate::workbench_client::ui) fn starting_ui_over(
 ) -> (
     WorkbenchClientUi,
     Arc<CommandMailbox>,
-    LocalOperationClock,
+    TestClock,
     Arc<AtomicU64>,
 ) {
     let elapsed = Arc::new(AtomicU64::new(0));
-    let clock = adjustable_operation_clock(Arc::clone(&elapsed));
+    let clock = TestClock::new(Arc::clone(&elapsed));
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     let wait = mailbox
         .publish_event_before(
             WorkerEvent::Bootstrap {
@@ -793,7 +793,7 @@ pub(in crate::workbench_client::ui) fn starting_ui_over(
 pub(in crate::workbench_client) fn ready_split_ui() -> (
     WorkbenchClientUi,
     Arc<CommandMailbox>,
-    LocalOperationClock,
+    TestClock,
     Arc<AtomicU64>,
 ) {
     ready_split_ui_with_mode(ControllerMode::ReadOnly)
@@ -804,7 +804,7 @@ pub(in crate::workbench_client) fn ready_split_ui_with_mode(
 ) -> (
     WorkbenchClientUi,
     Arc<CommandMailbox>,
-    LocalOperationClock,
+    TestClock,
     Arc<AtomicU64>,
 ) {
     ready_ui_over(&split_snapshot(1), mode)
@@ -818,7 +818,7 @@ pub(in crate::workbench_client::ui) fn ready_ui_over(
 ) -> (
     WorkbenchClientUi,
     Arc<CommandMailbox>,
-    LocalOperationClock,
+    TestClock,
     Arc<AtomicU64>,
 ) {
     let (mut ui, mailbox, clock, elapsed) = starting_ui_over(split);
@@ -1201,7 +1201,7 @@ fn departed_pane_pending_draw_settles_no_feedback_not_frame_applied() {
 pub(in crate::workbench_client) fn attach_split_peer(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
 ) {
     attach_split_peer_with_mode(ui, mailbox, clock, ControllerMode::ReadOnly);
 }
@@ -1210,7 +1210,7 @@ pub(in crate::workbench_client) fn attach_split_peer(
 pub(in crate::workbench_client) fn attach_split_peer_with_mode(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     mode: ControllerMode,
 ) {
     let state = ui.state.as_ref().unwrap();

@@ -415,7 +415,7 @@ fn choose(ui: &mut WorkbenchClientUi, action: &MenuAction) {
 fn closed_ungrouped_git_workspace() -> (
     WorkbenchClientUi,
     std::sync::Arc<crate::workbench_client::mailbox::CommandMailbox>,
-    crate::local_client::LocalOperationClock,
+    crate::time::TestClock,
     MenuTarget,
 ) {
     let mut snapshot = crate::workbench_state::worktree_launch::addressed::tests::fixture();

@@ -1022,17 +1022,60 @@ fn abandoning_a_retained_removal_needs_a_drawn_confirmation_and_frees_the_launch
 
 #[test]
 fn pending_removal_status_is_read_again_with_bounded_backoff_until_it_settles() {
-    use crate::local_client::{LocalClient, test_support::server::FakeServer};
+    use crate::workbench_client::ui::tests::no_server::NoServer;
+    use crate::workbench_client::worktree_port::{Action, Exchange, Job, Reply, WorktreeLane};
     use crate::workbench_state::worktree_launch::tests::removal;
-    use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};
     use orchbee_workbench_protocol::{
-        ProtocolVersion, WorkbenchRequest, WorkbenchResponse, WorkbenchWorktreeAction,
-        WorkbenchWorktreeOutcome, WorkbenchWorktreeResult, WorktreeOperationPhase,
-        WorktreeOperationStatus, read_workbench_request, write_workbench_response,
+        WorkbenchWorktreeOutcome, WorktreeOperationPhase, WorktreeOperationStatus,
     };
-    use std::io::{self, Read};
+    use std::cell::RefCell;
+    use std::collections::VecDeque;
     use std::sync::{atomic::Ordering, mpsc};
     use std::time::Duration;
+
+    /// A Worktree lane over a Server that answers each read of `operation` with its next status.
+    struct Scripted {
+        operation: WorkbenchRequestId,
+        statuses: RefCell<VecDeque<WorkbenchWorktreeOutcome>>,
+        reply: RefCell<Option<Reply>>,
+        reads: mpsc::Sender<()>,
+    }
+    impl WorktreeLane for Scripted {
+        fn idle(&self) -> bool {
+            self.reply.borrow().is_none()
+        }
+        fn submit(&self, job: Job) -> bool {
+            if self.reply.borrow().is_some() {
+                return false;
+            }
+            let Action::Read(plan) = job.action else {
+                panic!("observation sends only Worktree reads")
+            };
+            assert_eq!(plan.operation_id, self.operation);
+            let status = self.statuses.borrow_mut().pop_front();
+            let _observed = self.reads.send(());
+            *self.reply.borrow_mut() = Some(Reply::Operation {
+                operation: plan.operation_id,
+                exchange: Exchange::Read,
+                result: Ok(status.expect("each read has a scripted status")),
+                snapshot: None,
+            });
+            true
+        }
+        fn take(&self) -> Option<Reply> {
+            self.reply.borrow_mut().take()
+        }
+        fn failed(&self) -> bool {
+            false
+        }
+        fn close(&mut self) -> bool {
+            true
+        }
+        fn request_stop(&mut self) {}
+        fn stop_before(&mut self, _deadline: std::time::Instant) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
     let pending = |phase| {
         let WorkbenchWorktreeOutcome::Available {
             project_id,
@@ -1059,57 +1102,17 @@ fn pending_removal_status_is_read_again_with_bounded_backoff_until_it_settles() 
     let expected = replies.clone();
     let (launcher, origin, plan) =
         failed_removal(pending(WorktreeOperationPhase::InspectingRemove));
-    let operation = plan.operation_id.clone();
     let (reads, observed) = mpsc::channel();
-    let server = FakeServer::start_connections(2, move |index, mut stream| {
-        crate::local_client::test_support::handshake::answer_offer(&mut stream)?;
-        assert!(matches!(
-            read_message(&mut stream).map_err(io::Error::other)?,
-            LocalClientMessage::ClientHello
-        ));
-        write_message(
-            &mut stream,
-            &LocalClientMessage::ClientAccepted {
-                generation: std::num::NonZeroU64::new(index as u64 + 1).unwrap(),
-            },
-        )
-        .map_err(io::Error::other)?;
-        if index == 0 {
-            return Ok(());
-        }
-        for outcome in &replies {
-            let WorkbenchRequest::WorktreeOperation(request) =
-                read_workbench_request(&mut stream).map_err(io::Error::other)?
-            else {
-                panic!("observation sends only Worktree reads")
-            };
-            assert_eq!(
-                request.action,
-                WorkbenchWorktreeAction::Read {
-                    operation_id: operation.clone()
-                }
-            );
-            let _observed = reads.send(());
-            write_workbench_response(
-                &mut stream,
-                &WorkbenchResponse::WorktreeOperation(WorkbenchWorktreeResult {
-                    protocol_version: ProtocolVersion,
-                    request_id: request.request_id,
-                    operation_id: operation.clone(),
-                    outcome: outcome.clone(),
-                }),
-            )
-            .map_err(io::Error::other)?;
-        }
-        assert_eq!(stream.read(&mut [0])?, 0);
-        Ok(())
-    })
-    .unwrap();
-    let client = LocalClient::connect(server.endpoint()).unwrap();
-    let (mut ui, _mailbox, clock, elapsed) =
+    let (mut ui, _mailbox, _, elapsed) =
         super::ready::ready_ui_with_snapshot(origin.cache.canonical_snapshot().clone());
+    let lane = Scripted {
+        operation: plan.operation_id.clone(),
+        statuses: RefCell::new(VecDeque::from(replies)),
+        reply: RefCell::new(None),
+        reads,
+    };
     ui.worktrees.set_origin(std::rc::Rc::new(
-        crate::workbench_client::native_lane_origin::NativeLaneOrigin::new(client.origin(), clock),
+        NoServer::new(true).with_worktree_lane(Box::new(lane)),
     ));
     ui.worktrees.launcher = launcher;
     let applied = |ui: &mut WorkbenchClientUi, outcome: &WorkbenchWorktreeOutcome| {
@@ -1144,7 +1147,6 @@ fn pending_removal_status_is_read_again_with_bounded_backoff_until_it_settles() 
     ui.drive_worktree();
     assert!(observed.recv_timeout(Duration::from_millis(50)).is_err());
     assert!(ui.worktrees.close());
-    server.finish().unwrap();
 }
 
 #[test]
@@ -1153,14 +1155,12 @@ fn worktree_keys_in_a_workspace_without_a_ready_view_say_why_and_start_nothing()
     use crate::workbench_state::ClientPhaseKind;
     // Bootstrapped but never attached, like a Workspace whose terminals ended
     // while its close waits on a failed removal.
-    let clock = crate::local_client::test_support::server::adjustable_operation_clock(Arc::new(
-        std::sync::atomic::AtomicU64::new(0),
-    ));
+    let clock = crate::time::TestClock::new(Arc::new(std::sync::atomic::AtomicU64::new(0)));
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     let wait = mailbox
         .publish_event_before(
             WorkerEvent::Bootstrap {

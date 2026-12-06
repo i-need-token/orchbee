@@ -127,7 +127,7 @@ fn physical_fixture() -> (
     WorkbenchClientUi,
     PaneRef,
     orchbee_workbench_protocol::TerminalAgentStateSnapshot,
-    crate::local_client::LocalOperationClock,
+    crate::time::TestClock,
 ) {
     let (mut ui, _, clock, _) = ready_ui();
     let pane = install_projection(&mut ui, Some((9, false, 24)), 0);
@@ -163,7 +163,7 @@ fn physical_fixture() -> (
 pub(in crate::workbench_client) fn focused_physical_agent_fixture() -> (
     WorkbenchClientUi,
     orchbee_workbench_protocol::TerminalAgentStateSnapshot,
-    crate::local_client::LocalOperationClock,
+    crate::time::TestClock,
 ) {
     let (ui, _, state, clock) = physical_fixture();
     (ui, state, clock)

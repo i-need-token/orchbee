@@ -1,6 +1,6 @@
 use super::*;
 use crate::agent_notifications::AgentNotificationKind;
-use crate::local_client::test_support::server::adjustable_operation_clock;
+use crate::time::TestClock;
 use orchbee_workbench_protocol::{TerminalAgentStateSnapshot, WorkbenchRevision};
 use std::{
     sync::{
@@ -25,8 +25,8 @@ fn round(sequence: u64, state: &str) -> PhysicalRound {
 
 #[test]
 fn an_unfocused_visible_paint_cancels_the_notification_and_the_version_stays_readable_unseen() {
-    let clock = adjustable_operation_clock(Arc::new(AtomicU64::new(0)));
-    let mut observer = PhysicalObserver::new(crate::local_client::tui_clock(&clock));
+    let clock = TestClock::new(Arc::new(AtomicU64::new(0)));
+    let mut observer = PhysicalObserver::new(clock.clock());
     observer.scheduler.configure(
         1,
         AgentNotificationPolicy {
@@ -61,8 +61,8 @@ fn an_unfocused_visible_paint_cancels_the_notification_and_the_version_stays_rea
 #[test]
 fn a_failed_round_keeps_the_notification_baseline_until_it_ages_out() {
     let elapsed = Arc::new(AtomicU64::new(0));
-    let clock = adjustable_operation_clock(Arc::clone(&elapsed));
-    let mut observer = PhysicalObserver::new(crate::local_client::tui_clock(&clock));
+    let clock = TestClock::new(Arc::clone(&elapsed));
+    let mut observer = PhysicalObserver::new(clock.clock());
     observer.scheduler.configure(
         1,
         AgentNotificationPolicy {

@@ -361,19 +361,19 @@ fn ready_for_retained_handoff(
     cache: crate::workbench_projection::ClientContextTabs,
 ) -> WorkbenchClientUi {
     use crate::{
-        local_client::test_support::server::adjustable_operation_clock,
+        time::TestClock,
         workbench_client::mailbox::{CommandMailbox, EventDeadline, WorkerEvent},
     };
     use orchbee_client_server_protocol::Geometry;
     use std::sync::atomic::AtomicU64;
 
     let elapsed = Arc::new(AtomicU64::new(0));
-    let clock = adjustable_operation_clock(elapsed);
+    let clock = TestClock::new(elapsed);
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     let wait = mailbox
         .publish_event_before(
             WorkerEvent::Bootstrap {

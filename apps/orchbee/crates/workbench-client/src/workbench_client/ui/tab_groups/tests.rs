@@ -104,7 +104,7 @@ fn choose(ui: &mut WorkbenchClientUi, action: MenuAction) {
 fn accept_configuration(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     snapshot: &mut Snapshot,
     created: Option<WorkbenchTabGroupId>,
 ) -> TabConfiguration {

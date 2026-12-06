@@ -10,8 +10,8 @@ use crate::workbench_state::{AttachmentKey, PaneKey, PaneRef};
 #[test]
 fn busy_driver_refuses_without_spawning_or_queueing_another_lane_job() {
     let elapsed = Arc::new(AtomicU64::new(0));
-    let clock = crate::local_client::test_support::server::adjustable_operation_clock(elapsed);
-    let mut driver = Driver::new(crate::local_client::tui_clock(&clock));
+    let clock = crate::time::TestClock::new(elapsed);
+    let mut driver = Driver::new(clock.clock());
     driver.inflight = true;
     assert_eq!(driver.admit(source(), 0, 0), Admission::Busy);
     assert!(driver.lane.is_none());

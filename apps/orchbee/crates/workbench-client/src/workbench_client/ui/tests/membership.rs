@@ -1,8 +1,8 @@
 pub(in crate::workbench_client) use super::super::test_support::snapshot;
 use super::super::test_support::snapshot_terminal;
 use super::super::*;
-use crate::local_client::test_support::server::adjustable_operation_clock;
 use crate::localization::WorkbenchClientNotice;
+use crate::time::TestClock;
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{EventDeadline, SwitchMarker};
 use crate::workbench_projection::ClientContextLocation;
@@ -17,18 +17,18 @@ fn close_snapshot_waiting_ui(
 ) -> (
     WorkbenchClientUi,
     Arc<CommandMailbox>,
-    LocalOperationClock,
+    TestClock,
     super::super::super::mailbox::CommandLease,
     super::super::super::mailbox::UiWaitKey,
 ) {
     use crate::local_client::workbench::WorkbenchTabCloseAccepted;
     use crate::workbench_state::CloseResult;
-    let clock = adjustable_operation_clock(elapsed);
+    let clock = TestClock::new(elapsed);
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     let deadline = clock.now() + crate::workbench_state::OPERATION_TOTAL;
     let wait = mailbox
         .publish_event_before(
@@ -227,10 +227,10 @@ fn actual_attached_refresh_freezes_until_exact_cleanup_and_never_installs_after_
         (0, true),
     ] {
         let elapsed = Arc::new(AtomicU64::new(0));
-        let clock = adjustable_operation_clock(Arc::clone(&elapsed));
+        let clock = TestClock::new(Arc::clone(&elapsed));
         let geometry = Geometry::new(80, 24, 8, 16).unwrap();
         let mailbox = Arc::new(CommandMailbox::new(10, geometry));
-        let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+        let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
         let wait = mailbox
             .publish_event_before(
                 WorkerEvent::Bootstrap {
@@ -309,10 +309,10 @@ fn actual_attached_refresh_freezes_until_exact_cleanup_and_never_installs_after_
 #[test]
 fn actual_refresh_reply_installs_empty_and_later_peer_membership_with_one_shared_generation() {
     let elapsed = Arc::new(AtomicU64::new(0));
-    let clock = adjustable_operation_clock(Arc::clone(&elapsed));
+    let clock = TestClock::new(Arc::clone(&elapsed));
     let geometry = Geometry::new(80, 24, 8, 16).unwrap();
     let mailbox = Arc::new(CommandMailbox::new(10, geometry));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     let bootstrap = mailbox
         .publish_event_before(
             WorkerEvent::Bootstrap {
@@ -538,12 +538,12 @@ fn actual_refresh_reply_installs_empty_and_later_peer_membership_with_one_shared
 /// retained context, and a bound landing member recovers as an attach.
 #[test]
 fn removed_context_refresh_cleans_every_pending_viewer_then_lands_on_initial_workspace() {
-    let clock = adjustable_operation_clock(Arc::new(AtomicU64::new(0)));
+    let clock = TestClock::new(Arc::new(AtomicU64::new(0)));
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     let wait = mailbox
         .publish_event_before(
             WorkerEvent::Bootstrap {
@@ -794,7 +794,7 @@ fn split_snapshot() -> Snapshot {
 pub(in crate::workbench_client::ui) fn place_refresh(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     snapshot: Snapshot,
 ) -> (
     super::super::super::mailbox::CommandLease,
@@ -811,7 +811,7 @@ pub(in crate::workbench_client::ui) fn place_refresh(
 fn place_refresh_outcome(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     outcome: WorkbenchSnapshotOutcome,
 ) -> (
     super::super::super::mailbox::CommandLease,

@@ -56,18 +56,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// The native lane origin over `origin`, measuring with the UI's `clock`, for a unit test that
-/// gives the UI its Session.
-#[cfg(test)]
-pub(in crate::workbench_client) fn lane_origin(
-    origin: crate::local_client::LocalClientOrigin,
-    clock: crate::local_client::LocalOperationClock,
-) -> std::rc::Rc<dyn super::lane_origin::LaneOrigin> {
-    std::rc::Rc::new(super::native_lane_origin::NativeLaneOrigin::new(
-        origin, clock,
-    ))
-}
-
 /// The native Workbench port over `origin`, measuring with `clock`, for a unit test outside the
 /// Workbench Client that drives a feature over a fake Server's connection.
 #[cfg(test)]
@@ -526,7 +514,7 @@ pub(super) fn workbench_client_with_identity(
             client_control: None,
             backend: ClientBackend::Native(Box::new(ui::WorkbenchClientUi::new(
                 Arc::clone(&mailbox),
-                clock.clone(),
+                crate::local_client::tui_clock(&clock),
             ))),
             connection: Some(Box::new(connection)),
             retirement_redraw_pending: false,
@@ -543,6 +531,36 @@ pub(super) fn workbench_client_with_identity(
         },
         mailbox,
     ))
+}
+
+/// The native Client composed over `ui`, and over `client_control` when given, without a
+/// connection: the composition a test drives through its input port.
+#[cfg(test)]
+pub(super) fn composed(
+    ui: ui::WorkbenchClientUi,
+    client_control: Option<ui::control_steps::ClientControl>,
+) -> WorkbenchClient {
+    WorkbenchClient {
+        position_writer: None,
+        position_startup: None,
+        configuration: None,
+        notifications: None,
+        window_title: None,
+        terminal_titles: None,
+        agent_confirmations: None,
+        agent_confirmations_check: None,
+        client_control,
+        backend: ClientBackend::Native(Box::new(ui)),
+        connection: None,
+        retirement_redraw_pending: false,
+        origin: None,
+        operation_clock: crate::local_client::test_support::server::adjustable_operation_clock(
+            Arc::default(),
+        ),
+        lanes: None,
+        updater: None,
+        local_runtime: None,
+    }
 }
 
 pub(crate) fn native_identity(value: u128) -> String {

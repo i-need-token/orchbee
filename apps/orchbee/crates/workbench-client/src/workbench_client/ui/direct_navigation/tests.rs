@@ -41,7 +41,7 @@ fn install_matching_projection(ui: &mut WorkbenchClientUi, target: &crate::machi
 fn settle_switch(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &crate::local_client::LocalOperationClock,
+    clock: &crate::time::TestClock,
 ) {
     let (target, installed) = land_switch(
         ui,
@@ -61,7 +61,7 @@ fn settle_switch(
 fn land_switch(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &crate::local_client::LocalOperationClock,
+    clock: &crate::time::TestClock,
     snapshot: orchbee_workbench_protocol::Snapshot,
 ) -> (
     crate::workbench_state::AttachTarget,

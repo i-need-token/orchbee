@@ -58,7 +58,7 @@ fn published_controller_changes_reach_the_client_without_disconnect_or_discardin
 fn poll_snapshot(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     sequence: u64,
 ) {
     let key = ui.state.as_ref().unwrap().focus_pane_ref().unwrap();
@@ -307,7 +307,7 @@ fn an_unknown_focus_transfer_does_not_loop_and_a_later_activation_can_reconcile_
 #[test]
 fn a_viewer_with_stale_host_focus_claims_the_size_from_raw_focus_click_or_key() {
     use crate::terminal_input::InputDispatcher;
-    use crate::workbench_client::{ClientBackend, WorkbenchClient};
+    use crate::workbench_client::WorkbenchClient;
     fn dispatch(
         dispatcher: &mut InputDispatcher,
         view: &mut ClientView,
@@ -331,25 +331,7 @@ fn a_viewer_with_stale_host_focus_claims_the_size_from_raw_focus_click_or_key() 
         b"x".as_slice(),
     ] {
         let (ui, mailbox, clock, _) = ready_ui();
-        let mut client = WorkbenchClient {
-            position_writer: None,
-            position_startup: None,
-            configuration: None,
-            notifications: None,
-            window_title: None,
-            terminal_titles: None,
-            agent_confirmations: None,
-            agent_confirmations_check: None,
-            client_control: None,
-            backend: ClientBackend::Native(Box::new(ui)),
-            connection: None,
-            retirement_redraw_pending: false,
-            origin: None,
-            operation_clock: clock.clone(),
-            lanes: None,
-            updater: None,
-            local_runtime: None,
-        };
+        let mut client = crate::workbench_client::test_support::composed(ui, None);
         let mut dispatcher = InputDispatcher::default();
         let mut view = ClientView::new(120);
 

@@ -342,25 +342,6 @@ pub fn adjustable_operation_clock(
     }))
 }
 
-/// A lane-admission origin whose endpoint never answers — enough to
-/// spawn a real agent-board lane (real pipe + thread) in tests without
-/// standing up a live OBAP socket.
-pub fn disconnected_origin() -> super::super::LocalClientOrigin {
-    super::super::LocalClientOrigin {
-        multiplex: None,
-        endpoint: PathBuf::from("/nonexistent-orchbee-agent.sock"),
-        offer: std::sync::Arc::new(super::handshake::offer()),
-        local: true,
-    }
-}
-
-/// A typed remote origin without an SSH process, pipe or running writer.
-pub fn disconnected_remote_origin() -> super::super::LocalClientOrigin {
-    let mut origin = disconnected_origin();
-    origin.local = false;
-    origin
-}
-
 pub fn connect_with_next_ui_sample_expiry_clock(
     endpoint: &Path,
     phase: Arc<AtomicU8>,

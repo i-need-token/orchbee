@@ -19,8 +19,8 @@ impl crate::workbench_client::client_control::ClientControlOrigin for NoRuns {
         Err(std::io::ErrorKind::Unsupported.into())
     }
 }
-fn controller(clock: crate::local_client::LocalOperationClock) -> ClientControl {
-    let mut control = ClientControl::new(Rc::new(NoRuns), crate::local_client::tui_clock(&clock));
+fn controller(clock: crate::time::TestClock) -> ClientControl {
+    let mut control = ClientControl::new(Rc::new(NoRuns), clock.clock());
     control.lane = Some(ClientControlLane::for_test());
     control
 }
@@ -191,7 +191,6 @@ fn completion(control: &ClientControl) -> Option<(Sample, ClientViewCompletion)>
 #[test]
 fn decoded_local_input_reaches_pending_focus_before_terminal_routing() {
     use crate::terminal_input::InputDispatcher;
-    use crate::workbench_client::{ClientBackend, WorkbenchClient};
     let cases: &[(&[u8], bool)] = &[
         (b"x", true),
         (b"\x1b[200~text\x1b[201~", true),
@@ -245,25 +244,8 @@ fn decoded_local_input_reaches_pending_focus_before_terminal_routing() {
             inject(&control, command);
             control.tick(&mut native, false);
             assert!(control.pending.as_ref().unwrap().awaiting_draw);
-            let mut workbench_client = WorkbenchClient {
-                position_writer: None,
-                position_startup: None,
-                configuration: None,
-                notifications: None,
-                window_title: None,
-                terminal_titles: None,
-                agent_confirmations: None,
-                agent_confirmations_check: None,
-                client_control: Some(control),
-                backend: ClientBackend::Native(Box::new(native)),
-                connection: None,
-                retirement_redraw_pending: false,
-                origin: None,
-                operation_clock: clock.clone(),
-                lanes: None,
-                updater: None,
-                local_runtime: None,
-            };
+            let mut workbench_client =
+                crate::workbench_client::test_support::composed(native, Some(control));
             let mut view = crate::client_view::ClientView::new(120);
             InputDispatcher::default()
                 .dispatch(

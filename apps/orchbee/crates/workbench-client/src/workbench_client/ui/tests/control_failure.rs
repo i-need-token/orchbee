@@ -9,7 +9,7 @@ use crate::workbench_state::OPERATION_TOTAL;
 fn refuse_resize(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     key: &PaneRef,
 ) {
     mailbox
@@ -31,7 +31,7 @@ fn refuse_resize(
 fn answer_poll(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     record: Vec<u8>,
 ) {
     let lease = mailbox.try_recv().unwrap().expect("ordinary poll queued");

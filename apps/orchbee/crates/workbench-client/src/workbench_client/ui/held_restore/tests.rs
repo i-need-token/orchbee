@@ -1,7 +1,7 @@
 use super::*;
 use crate::client_context::ClientMemberTarget;
 use crate::client_view::{ClientAction, PanelDirection};
-use crate::local_client::test_support::server::adjustable_operation_clock;
+use crate::time::TestClock;
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{CommandMailbox, EventDeadline, QueuedCommand, WorkerEvent};
 use crate::workbench_client::ui::tests::publication_hint::{ready_ui_over, split_snapshot};
@@ -71,12 +71,12 @@ fn held_child_ui() -> (
         panel: panel_id.clone(),
         presentation: child.clone(),
     };
-    let clock = adjustable_operation_clock(Arc::new(AtomicU64::new(0)));
+    let clock = TestClock::new(Arc::new(AtomicU64::new(0)));
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     let wait = mailbox
         .publish_event_before(
             WorkerEvent::Bootstrap {

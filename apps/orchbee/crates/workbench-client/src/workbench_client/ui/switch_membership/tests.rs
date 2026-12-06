@@ -1,9 +1,9 @@
 use super::super::{
-    AttachmentKey, ClientAction, ClientActionDisposition, Geometry, LocalOperationClock,
-    OperationDeadlines, QueuedCommand, WorkerEvent,
+    AttachmentKey, ClientAction, ClientActionDisposition, Geometry, OperationDeadlines,
+    QueuedCommand, WorkerEvent,
 };
 use super::*;
-use crate::local_client::test_support::server::adjustable_operation_clock;
+use crate::time::TestClock;
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{CommandLease, EventDeadline, UiWaitKey};
 use crate::workbench_state::{ControllerMode, FrameIdentity, PaneFault};
@@ -18,16 +18,16 @@ fn controlling(id: u32) -> ControllerMode {
 fn ready() -> (
     WorkbenchClientUi,
     Arc<CommandMailbox>,
-    LocalOperationClock,
+    TestClock,
     Arc<AtomicU64>,
 ) {
     let elapsed = Arc::new(AtomicU64::new(0));
-    let clock = adjustable_operation_clock(Arc::clone(&elapsed));
+    let clock = TestClock::new(Arc::clone(&elapsed));
     let mailbox = Arc::new(CommandMailbox::new(
         100,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     let wait = mailbox
         .publish_event_before(
             WorkerEvent::Bootstrap {
@@ -57,7 +57,7 @@ fn ready() -> (
 fn stage(
     ui: &mut WorkbenchClientUi,
     mailbox: &Arc<CommandMailbox>,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
 ) -> (CommandLease, MembershipCleanup) {
     assert!(matches!(
         ui.select_tab(ClientAction::SelectTab(2)),
@@ -98,7 +98,7 @@ fn stage(
 
 fn detached(
     mailbox: &Arc<CommandMailbox>,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     cleanup: &MembershipCleanup,
 ) -> UiWaitKey {
     mailbox
@@ -307,7 +307,7 @@ fn leased_switch(mailbox: &CommandMailbox) -> CommandLease {
 fn land_switch(
     ui: &mut WorkbenchClientUi,
     mailbox: &Arc<CommandMailbox>,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     lease: CommandLease,
     snapshot: orchbee_workbench_protocol::Snapshot,
 ) -> PaneKey {
@@ -763,7 +763,7 @@ fn next_resize(mailbox: &CommandMailbox) -> CommandLease {
 fn refuse_unrestorable_switch(
     ui: &mut WorkbenchClientUi,
     mailbox: &Arc<CommandMailbox>,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     lease: CommandLease,
     origin: &PaneKey,
     viewers_left: bool,
@@ -961,7 +961,7 @@ fn a_second_switch_refused_after_the_first_cleaned_up_parks_and_reattaches_the_o
 fn launch_failed_focus_beside_a_live_sibling() -> (
     WorkbenchClientUi,
     Arc<CommandMailbox>,
-    LocalOperationClock,
+    TestClock,
     orchbee_workbench_protocol::Snapshot,
     PaneKey,
 ) {

@@ -10,7 +10,7 @@ use std::sync::atomic::Ordering;
 fn publish(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     event: WorkerEvent,
 ) -> UiReply {
     let wait = mailbox

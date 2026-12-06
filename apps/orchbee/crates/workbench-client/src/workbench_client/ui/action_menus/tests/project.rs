@@ -1,6 +1,6 @@
 use super::*;
 use crate::client_view::{KeyCode, Modifiers};
-use crate::local_client::test_support::server::adjustable_operation_clock;
+use crate::time::TestClock;
 use crate::workbench_client::mailbox::EventDeadline;
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::ui::CommandMailbox;
@@ -164,12 +164,12 @@ fn ready(
     snapshot: &Snapshot,
     location: &ClientContextLocation,
 ) -> (WorkbenchClientUi, Arc<CommandMailbox>) {
-    let clock = adjustable_operation_clock(Arc::new(AtomicU64::new(0)));
+    let clock = TestClock::new(Arc::new(AtomicU64::new(0)));
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     // Draft admission requires the mailbox and UI to own the same context.
     // Bootstrap both owners instead of replacing only the ready UI's state.
     let wait = mailbox
@@ -530,8 +530,7 @@ fn project_quick_handoff_expiry_refuses_and_accepted_launch_keeps_its_budget() {
         let location = workspace(&snapshot, &snapshot.navigation.projects[0]);
         let (mut ui, mailbox) = ready(&snapshot, &location);
         let elapsed = Arc::new(AtomicU64::new(0));
-        ui.clock =
-            crate::local_client::tui_clock(&adjustable_operation_clock(Arc::clone(&elapsed)));
+        ui.clock = TestClock::new(Arc::clone(&elapsed)).clock();
         let clock = ui.clock.clone();
         let action = confirm_quick(&mut ui, &snapshot.navigation.projects[1], true);
         if expired_before_acceptance {
@@ -967,8 +966,7 @@ fn project_rename_handoff_expires_or_rejects_replacement_but_editor_does_not_exp
         let location = workspace(&snapshot, &snapshot.navigation.projects[0]);
         let (mut ui, mailbox) = ready(&snapshot, &location);
         let elapsed = Arc::new(AtomicU64::new(0));
-        ui.clock =
-            crate::local_client::tui_clock(&adjustable_operation_clock(Arc::clone(&elapsed)));
+        ui.clock = TestClock::new(Arc::clone(&elapsed)).clock();
         let action = confirm_project_action(
             &mut ui,
             &snapshot.navigation.projects[1],
@@ -1092,8 +1090,7 @@ fn project_rename_dispatcher_captures_fragmented_handoff_and_paste_tail_even_whe
         let location = workspace(&snapshot, &snapshot.navigation.projects[0]);
         let (mut ui, mailbox) = ready(&snapshot, &location);
         let elapsed = Arc::new(AtomicU64::new(0));
-        ui.clock =
-            crate::local_client::tui_clock(&adjustable_operation_clock(Arc::clone(&elapsed)));
+        ui.clock = TestClock::new(Arc::clone(&elapsed)).clock();
         assert!(open(&mut ui, &snapshot.navigation.projects[1]));
         let row = ui
             .view()

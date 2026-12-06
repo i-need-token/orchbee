@@ -1,7 +1,7 @@
 //! The Ready Client that UI, connection and menu tests start from: one bootstrapped projection
 //! drawn and published under an adjustable clock.
 use super::super::*;
-use crate::local_client::test_support::server::adjustable_operation_clock;
+use crate::time::TestClock;
 use crate::workbench_client::mailbox::EventDeadline;
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use orchbee_workbench_protocol::Snapshot;
@@ -10,7 +10,7 @@ use std::sync::atomic::AtomicU64;
 pub(in crate::workbench_client) fn ready_ui() -> (
     WorkbenchClientUi,
     Arc<CommandMailbox>,
-    LocalOperationClock,
+    TestClock,
     Arc<AtomicU64>,
 ) {
     ready_ui_with_snapshot(super::super::tests::membership::snapshot(2, 1))
@@ -21,7 +21,7 @@ pub(in crate::workbench_client) fn ready_ui_with_snapshot(
 ) -> (
     WorkbenchClientUi,
     Arc<CommandMailbox>,
-    LocalOperationClock,
+    TestClock,
     Arc<AtomicU64>,
 ) {
     ready_ui_with_mode(source, ControllerMode::ReadOnly)
@@ -33,16 +33,16 @@ pub(in crate::workbench_client) fn ready_ui_with_mode(
 ) -> (
     WorkbenchClientUi,
     Arc<CommandMailbox>,
-    LocalOperationClock,
+    TestClock,
     Arc<AtomicU64>,
 ) {
     let elapsed = Arc::new(AtomicU64::new(0));
-    let clock = adjustable_operation_clock(Arc::clone(&elapsed));
+    let clock = TestClock::new(Arc::clone(&elapsed));
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     let wait = mailbox
         .publish_event_before(
             WorkerEvent::Bootstrap {

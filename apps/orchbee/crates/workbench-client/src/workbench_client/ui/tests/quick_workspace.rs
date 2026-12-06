@@ -4,12 +4,7 @@ use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_state::workspace_setup::{SetupEdit, SetupStage};
 use orchbee_workbench_protocol::Snapshot;
 
-fn no_workspace() -> (
-    WorkbenchClientUi,
-    Arc<CommandMailbox>,
-    LocalOperationClock,
-    Snapshot,
-) {
+fn no_workspace() -> (WorkbenchClientUi, Arc<CommandMailbox>, TestClock, Snapshot) {
     let mut snapshot = super::super::tests::membership::snapshot(0, 1);
     snapshot.navigation.workspaces.clear();
     snapshot.navigation.workspace_order.clear();
@@ -23,20 +18,13 @@ fn no_workspace() -> (
 
 pub(in crate::workbench_client::ui) fn empty_ui(
     snapshot: Snapshot,
-) -> (
-    WorkbenchClientUi,
-    Arc<CommandMailbox>,
-    LocalOperationClock,
-    Snapshot,
-) {
-    let clock = crate::local_client::test_support::server::adjustable_operation_clock(Arc::new(
-        std::sync::atomic::AtomicU64::new(0),
-    ));
+) -> (WorkbenchClientUi, Arc<CommandMailbox>, TestClock, Snapshot) {
+    let clock = crate::time::TestClock::new(Arc::new(std::sync::atomic::AtomicU64::new(0)));
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     let wait = mailbox
         .publish_event_before(
             WorkerEvent::Bootstrap {
@@ -226,7 +214,7 @@ fn rendered_area(buffer: &ratatui::buffer::Buffer, area: ratatui::layout::Rect) 
 fn after_last_workspace_close() -> (
     WorkbenchClientUi,
     Arc<CommandMailbox>,
-    LocalOperationClock,
+    TestClock,
     Snapshot,
     u64,
 ) {
@@ -299,7 +287,6 @@ fn empty_create_tab_shell_tick_installs_and_enters_its_exact_workspace_unless_ne
     use crate::localization::Locale;
     use crate::tui_hit_map::HitMapBuilder;
     use crate::tui_theme::Theme;
-    use crate::workbench_client::{ClientBackend, WorkbenchClient};
     use crate::workbench_projection::ClientContextLocation;
     use crate::workbench_state::workspace_setup::SetupWorkerEvidence;
     use ratatui::{Terminal, backend::TestBackend, layout::Rect};
@@ -315,25 +302,8 @@ fn empty_create_tab_shell_tick_installs_and_enters_its_exact_workspace_unless_ne
                 };
                 let source = ui.state.as_ref().unwrap().cache().location().clone();
                 assert_eq!(source, ClientContextLocation::NoWorkspace);
-                let mut workbench_client = WorkbenchClient {
-                    position_writer: None,
-                    position_startup: None,
-                    configuration: None,
-                    notifications: None,
-                    window_title: None,
-                    terminal_titles: None,
-                    agent_confirmations: None,
-                    agent_confirmations_check: None,
-                    client_control: None,
-                    backend: ClientBackend::Native(Box::new(ui)),
-                    connection: None,
-                    retirement_redraw_pending: false,
-                    origin: None,
-                    operation_clock: clock.clone(),
-                    lanes: None,
-                    updater: None,
-                    local_runtime: None,
-                };
+                let mut workbench_client =
+                    crate::workbench_client::test_support::composed(ui, None);
                 let mut view = ClientView::new(width);
                 let transition = view.decide_action(ClientAction::CreateTab);
                 let disposition = workbench_client
@@ -757,7 +727,7 @@ fn effective_create_binding_invokes_workspace_or_canonical_tab_with_guidance_onl
 fn prepare(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     snapshot: &Snapshot,
     cancelled: bool,
 ) {

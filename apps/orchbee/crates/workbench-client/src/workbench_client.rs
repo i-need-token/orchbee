@@ -105,17 +105,18 @@ enum ClientBackend {
     Native(Box<ui::WorkbenchClientUi>),
 }
 
-/// The mailbox samples the Client Connection's operation clock through its own clock port.
-impl mailbox::MailboxClock for crate::local_client::LocalOperationClock {
-    fn now(&self) -> std::time::Instant {
-        crate::local_client::LocalOperationClock::now(self)
-    }
-}
-
 /// The UI samples the host's clock through the same port.
 impl mailbox::MailboxClock for crate::time::Clock {
     fn now(&self) -> std::time::Instant {
         crate::time::Clock::now(self)
+    }
+}
+
+/// Tests sample their hand-advanced clock through the same port.
+#[cfg(any(test, feature = "test-support"))]
+impl mailbox::MailboxClock for crate::time::TestClock {
+    fn now(&self) -> std::time::Instant {
+        crate::time::TestClock::now(self)
     }
 }
 

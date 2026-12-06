@@ -2,7 +2,7 @@
 //! never disable, drop, or misroute what the user asked for.
 use super::super::*;
 use super::context_selection::snapshot;
-use crate::local_client::test_support::server::adjustable_operation_clock;
+use crate::time::TestClock;
 use crate::workbench_client::ContextNavigationAdmission as Admission;
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{CommandLease, EventDeadline};
@@ -11,13 +11,13 @@ use orchbee_client_server_protocol::ControllerId;
 use orchbee_workbench_protocol::*;
 use std::sync::atomic::AtomicU64;
 
-fn controlling() -> (WorkbenchClientUi, Arc<CommandMailbox>, LocalOperationClock) {
-    let clock = adjustable_operation_clock(Arc::new(AtomicU64::new(0)));
+fn controlling() -> (WorkbenchClientUi, Arc<CommandMailbox>, TestClock) {
+    let clock = TestClock::new(Arc::new(AtomicU64::new(0)));
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     let wait = mailbox
         .publish_event_before(
             WorkerEvent::Bootstrap {
@@ -71,7 +71,7 @@ pub(in crate::workbench_client::ui) fn background_read(
 pub(in crate::workbench_client::ui) fn settle_background_read(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     lease: CommandLease,
     snapshot: Snapshot,
     output_continues: bool,

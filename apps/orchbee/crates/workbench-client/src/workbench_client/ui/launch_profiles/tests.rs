@@ -49,34 +49,23 @@ fn one_shot_selection_keeps_literal_arguments_and_shared_default() {
 
 #[test]
 fn system_one_shot_requires_local_origin_while_ordinary_defaults_stay_unpinned() {
-    use crate::local_client::test_support::server::{
-        disconnected_origin, disconnected_remote_origin,
-    };
     use crate::workbench_client::mailbox::QueuedCommand;
+    use crate::workbench_client::ui::tests::no_server::NoServer;
 
-    let local = disconnected_origin();
-    let remote = disconnected_remote_origin();
-    assert!(local.is_local());
-    assert!(!remote.is_local());
+    // Each origin is on this computer when true, else on another.
     for (initial, replacement, local_execution) in [
         (None, None, false),
-        (Some(local.clone()), None, true),
-        (Some(remote.clone()), None, false),
-        (Some(local.clone()), Some(remote.clone()), false),
-        (Some(remote), Some(local), true),
+        (Some(true), None, true),
+        (Some(false), None, false),
+        (Some(true), Some(false), false),
+        (Some(false), Some(true), true),
     ] {
         for one_shot in [false, true] {
-            let (mut ui, mailbox, clock, _) = ready_ui();
+            let (mut ui, mailbox, _, _) = ready_ui();
             // A host with a System shell, as the composition installs it.
             ui.set_system_shell(|_| Ok(("/bin/sh".to_owned(), Vec::new())));
-            for origin in [initial.as_ref(), replacement.as_ref()]
-                .into_iter()
-                .flatten()
-            {
-                ui.set_agent_board_origin(crate::workbench_client::test_support::lane_origin(
-                    origin.clone(),
-                    clock.clone(),
-                ));
+            for local in [initial, replacement].into_iter().flatten() {
+                ui.set_agent_board_origin(std::rc::Rc::new(NoServer::new(local)));
             }
             let profile = ui.preferences.launch_profiles.profiles[0].clone();
             assert_eq!(profile.command, UserLaunchCommand::BUILT_IN);
@@ -108,15 +97,10 @@ fn system_one_shot_requires_local_origin_while_ordinary_defaults_stay_unpinned()
 
 #[test]
 fn remote_custom_selection_is_literal_and_local_system_selection_still_checks_profile_equality() {
-    use crate::local_client::test_support::server::{
-        disconnected_origin, disconnected_remote_origin,
-    };
+    use crate::workbench_client::ui::tests::no_server::NoServer;
 
-    let (mut ui, mailbox, clock, _) = ready_ui();
-    ui.set_agent_board_origin(crate::workbench_client::test_support::lane_origin(
-        disconnected_remote_origin(),
-        clock,
-    ));
+    let (mut ui, mailbox, _, _) = ready_ui();
+    ui.set_agent_board_origin(std::rc::Rc::new(NoServer::new(false)));
     let profile = custom();
     ui.preferences
         .launch_profiles
@@ -140,12 +124,9 @@ fn remote_custom_selection_is_literal_and_local_system_selection_still_checks_pr
     assert_eq!(ui.preferences, saved);
     assert!(mailbox.try_recv().unwrap().is_some());
 
-    let (mut ui, mailbox, clock, _) = ready_ui();
+    let (mut ui, mailbox, _, _) = ready_ui();
     ui.set_system_shell(|_| Ok(("/bin/sh".to_owned(), Vec::new())));
-    ui.set_agent_board_origin(crate::workbench_client::test_support::lane_origin(
-        disconnected_origin(),
-        clock,
-    ));
+    ui.set_agent_board_origin(std::rc::Rc::new(NoServer::new(true)));
     let profile = ui.preferences.launch_profiles.profiles[0].clone();
     ui.preferences.launch_profiles.profiles[0].name = Some("Changed system profile".into());
     let saved = ui.preferences.clone();

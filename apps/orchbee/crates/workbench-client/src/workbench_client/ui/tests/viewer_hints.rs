@@ -9,7 +9,7 @@ use std::time::Duration;
 struct Split {
     ui: WorkbenchClientUi,
     mailbox: Arc<CommandMailbox>,
-    clock: LocalOperationClock,
+    clock: TestClock,
     elapsed: Arc<AtomicU64>,
     focus: PaneRef,
     sibling: PaneRef,

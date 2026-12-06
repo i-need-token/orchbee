@@ -14,7 +14,7 @@ use super::{
     KeyedProjection, PaneRef, ProtocolVersion, TerminalProjection, WorkbenchClientUi,
     WorkbenchPanelId, WorkbenchTabId, WorkerEvent,
 };
-use crate::local_client::{LocalOperationClock, test_support::server::adjustable_operation_clock};
+use crate::time::TestClock;
 use crate::workbench_client::mailbox::EventDeadline;
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use orchbee_client_server_protocol::ControllerId;
@@ -147,7 +147,7 @@ pub(in crate::workbench_client) fn install_projection(
 pub(in crate::workbench_client) fn controlling_ui() -> (
     WorkbenchClientUi,
     Arc<CommandMailbox>,
-    LocalOperationClock,
+    TestClock,
     Arc<AtomicU64>,
 ) {
     controlling_ui_with(2)
@@ -159,16 +159,16 @@ pub(in crate::workbench_client) fn controlling_ui_with(
 ) -> (
     WorkbenchClientUi,
     Arc<CommandMailbox>,
-    LocalOperationClock,
+    TestClock,
     Arc<AtomicU64>,
 ) {
     let elapsed = Arc::new(AtomicU64::new(0));
-    let clock = adjustable_operation_clock(Arc::clone(&elapsed));
+    let clock = TestClock::new(Arc::clone(&elapsed));
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     let wait = mailbox
         .publish_event_before(
             WorkerEvent::Bootstrap {
@@ -234,12 +234,7 @@ pub(in crate::workbench_client) fn project() -> Project {
 
 pub(in crate::workbench_client) fn ready(
     with_project: bool,
-) -> (
-    WorkbenchClientUi,
-    Arc<CommandMailbox>,
-    LocalOperationClock,
-    Snapshot,
-) {
+) -> (WorkbenchClientUi, Arc<CommandMailbox>, TestClock, Snapshot) {
     let mut snapshot = snapshot(1, 1);
     if with_project {
         snapshot.navigation.projects.push(project());
@@ -249,18 +244,13 @@ pub(in crate::workbench_client) fn ready(
 
 pub(in crate::workbench_client) fn ready_snapshot(
     snapshot: Snapshot,
-) -> (
-    WorkbenchClientUi,
-    Arc<CommandMailbox>,
-    LocalOperationClock,
-    Snapshot,
-) {
-    let clock = adjustable_operation_clock(Arc::new(AtomicU64::new(0)));
+) -> (WorkbenchClientUi, Arc<CommandMailbox>, TestClock, Snapshot) {
+    let clock = TestClock::new(Arc::new(AtomicU64::new(0)));
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     let wait = mailbox
         .publish_event_before(
             WorkerEvent::Bootstrap {

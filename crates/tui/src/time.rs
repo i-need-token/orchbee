@@ -37,3 +37,54 @@ impl Clock {
         (self.unix_millis)()
     }
 }
+
+/// A monotonic clock that a test advances by hand: it reads the instant it was made at plus the
+/// milliseconds its shared counter holds. Every clone reads the same counter.
+#[cfg(any(test, feature = "test-support"))]
+#[derive(Clone)]
+pub struct TestClock {
+    origin: Instant,
+    elapsed_millis: std::sync::Arc<std::sync::atomic::AtomicU64>,
+}
+
+#[cfg(any(test, feature = "test-support"))]
+impl TestClock {
+    /// A clock that starts now and runs `elapsed_millis` milliseconds ahead of that.
+    #[must_use]
+    pub fn new(elapsed_millis: std::sync::Arc<std::sync::atomic::AtomicU64>) -> Self {
+        Self {
+            origin: Instant::now(),
+            elapsed_millis,
+        }
+    }
+
+    /// The clock's current instant.
+    ///
+    /// # Panics
+    ///
+    /// When the counter runs the clock past the monotonic clock's range.
+    #[must_use]
+    pub fn now(&self) -> Instant {
+        self.origin
+            .checked_add(std::time::Duration::from_millis(
+                self.elapsed_millis
+                    .load(std::sync::atomic::Ordering::SeqCst),
+            ))
+            .expect("a test clock stays inside the monotonic clock's range")
+    }
+
+    /// The interface's clocks over this monotonic clock and this computer's wall clock.
+    #[must_use]
+    pub fn clock(&self) -> Clock {
+        let clock = self.clone();
+        Clock::new(
+            move || clock.now(),
+            || {
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .ok()
+                    .and_then(|elapsed| u64::try_from(elapsed.as_millis()).ok())
+            },
+        )
+    }
+}

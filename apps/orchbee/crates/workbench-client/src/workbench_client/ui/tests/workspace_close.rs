@@ -14,23 +14,15 @@ use orchbee_workbench_protocol::*;
 use ratatui::{Terminal, backend::TestBackend};
 use std::{io, time::Instant};
 
-pub(in crate::workbench_client) fn ready() -> (
-    WorkbenchClientUi,
-    Arc<CommandMailbox>,
-    LocalOperationClock,
-    Snapshot,
-) {
+pub(in crate::workbench_client) fn ready()
+-> (WorkbenchClientUi, Arc<CommandMailbox>, TestClock, Snapshot) {
     ready_with_background_target(false)
 }
 
 /// Settles the guarded IfIdle route as a resumable host refusal so tests can
 /// exercise the explicit destructive confirmation that follows that outcome.
-pub(in crate::workbench_client) fn ready_after_guard_refusal() -> (
-    WorkbenchClientUi,
-    Arc<CommandMailbox>,
-    LocalOperationClock,
-    Snapshot,
-) {
+pub(in crate::workbench_client) fn ready_after_guard_refusal()
+-> (WorkbenchClientUi, Arc<CommandMailbox>, TestClock, Snapshot) {
     let (mut ui, mailbox, clock, snapshot) = ready();
     let workspace = snapshot.navigation.workspaces[1].workspace_id.clone();
     assert_eq!(
@@ -103,12 +95,7 @@ pub(in crate::workbench_client) fn ready_after_guard_refusal() -> (
 
 fn ready_with_background_target(
     background: bool,
-) -> (
-    WorkbenchClientUi,
-    Arc<CommandMailbox>,
-    LocalOperationClock,
-    Snapshot,
-) {
+) -> (WorkbenchClientUi, Arc<CommandMailbox>, TestClock, Snapshot) {
     ready_at(background, Arc::new(std::sync::atomic::AtomicU64::new(0)))
 }
 
@@ -116,19 +103,13 @@ fn ready_with_background_target(
 fn ready_at(
     background: bool,
     elapsed_millis: Arc<std::sync::atomic::AtomicU64>,
-) -> (
-    WorkbenchClientUi,
-    Arc<CommandMailbox>,
-    LocalOperationClock,
-    Snapshot,
-) {
-    let clock =
-        crate::local_client::test_support::server::adjustable_operation_clock(elapsed_millis);
+) -> (WorkbenchClientUi, Arc<CommandMailbox>, TestClock, Snapshot) {
+    let clock = crate::time::TestClock::new(elapsed_millis);
     let mailbox = Arc::new(CommandMailbox::new(
         10,
         Geometry::new(80, 24, 8, 16).unwrap(),
     ));
-    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clone());
+    let mut ui = WorkbenchClientUi::new(Arc::clone(&mailbox), clock.clock());
     let mut snapshot = super::super::tests::membership::snapshot(usize::from(background), 1);
     let project_id = WorkbenchProjectId::parse(&format!("{:032x}", 270)).unwrap();
     let workspace_id = WorkbenchWorkspaceId::parse(&format!("{:032x}", 271)).unwrap();
@@ -1103,7 +1084,7 @@ fn confirmed_workspace_close_shows_pending_through_the_ui_tick_after_200_ms() {
 fn reply_confirmation_required(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     snapshot: Snapshot,
 ) {
     reply_conditional(
@@ -1118,7 +1099,7 @@ fn reply_confirmation_required(
 fn reply_conditional(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     snapshot: Snapshot,
     result: WorkspaceCloseResult,
 ) {

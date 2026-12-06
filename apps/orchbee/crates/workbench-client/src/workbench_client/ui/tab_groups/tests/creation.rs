@@ -50,7 +50,7 @@ fn created(baseline: &Snapshot, placement: Option<&TabCreationPlacement>) -> (Sn
 fn commit(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
-    clock: &LocalOperationClock,
+    clock: &TestClock,
     candidate: &Snapshot,
     index: usize,
 ) -> (CommandLease, CreateOperationKey) {

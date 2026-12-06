@@ -1855,9 +1855,8 @@ impl Trace {
         let cleanup = cleanup.clone();
         // The cleanup authorization samples a real monotonic clock; the frozen trace clock
         // only feeds the mailbox's `MailboxClock` seam.
-        let operation_clock = crate::local_client::test_support::server::adjustable_operation_clock(
-            std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
-        );
+        let operation_clock =
+            crate::time::TestClock::new(std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)));
         let permit = observed(
             self.mailbox
                 .authorize_switch_cleanup(lease, &cleanup, cleanup.old(), &operation_clock),
@@ -3820,9 +3819,7 @@ impl Trace {
             let mut sandbox = PanelSandbox::new()?;
             let (operation, _lease, _wait) = sandbox.admit_split_awaiting()?;
             let elapsed = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
-            let adjustable = crate::local_client::test_support::server::adjustable_operation_clock(
-                elapsed.clone(),
-            );
+            let adjustable = crate::time::TestClock::new(elapsed.clone());
             let mailbox = &sandbox.mailbox;
             let publisher_operation = operation.clone();
             let deadline = EventDeadline::PlacementOnly(publisher_operation.deadline());
