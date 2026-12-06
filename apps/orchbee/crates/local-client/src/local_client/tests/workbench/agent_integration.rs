@@ -1,5 +1,5 @@
 use super::*;
-use crate::local_client::workbench::agent_integration::AgentIntegrationJobEnd as End;
+use crate::local_client::agent_integration_job::AgentIntegrationJobEnd as End;
 use orchbee_agent_integration::{IntegrationOperation, IntegrationReport, IntegrationRequest};
 use orchbee_workbench_protocol::{
     AgentIntegrationAction as Action, AgentIntegrationJob, AgentIntegrationOutcome as Outcome,

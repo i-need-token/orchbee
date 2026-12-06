@@ -1,6 +1,5 @@
 //! One correlated Worktree exchange. Only caller-driven reads follow an accepted operation.
-use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
-use orchbee_local_ipc::LocalIo;
+use crate::local_client::{Exchange, ExchangeAttempt, Exchanges};
 use orchbee_workbench_protocol::{
     WorkbenchRequest, WorkbenchResponse, WorkbenchWorktreeRequest, WorkbenchWorktreeResult,
     read_workbench_response, write_workbench_request,
@@ -12,18 +11,17 @@ pub struct WorktreeExchangeError {
     pub submitted: bool,
     pub reason: &'static str,
 }
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     pub fn submit_worktree_operation(
         &mut self,
         request: WorkbenchWorktreeRequest,
         deadline: Instant,
-        wake: Option<LocalIo<'_>>,
     ) -> Result<WorkbenchWorktreeResult, WorktreeExchangeError> {
         let not_submitted = |reason| WorktreeExchangeError {
             submitted: false,
             reason,
         };
-        if self.connection.is_none() {
+        if !self.connection.is_connected() {
             return Err(not_submitted("session-unavailable"));
         }
         let request_id = request.request_id.clone();
@@ -37,19 +35,12 @@ impl LocalClient {
         let deadline = self
             .submission_deadline_before(deadline)
             .map_err(|_| not_submitted("request-deadline"))?;
-        let connection = self
+        if !self.connection.is_connected() {
+            return Err(not_submitted("session-unavailable"));
+        }
+        let attempt = self
             .connection
-            .as_mut()
-            .ok_or_else(|| not_submitted("session-unavailable"))?;
-        let attempt = exchange_once(
-            connection,
-            &self.clock,
-            deadline,
-            self.io_chunk_limits,
-            wake,
-            &frame,
-            |io| read_workbench_response(io),
-        );
+            .exchange_once(deadline, &frame, |io| read_workbench_response(io));
         let reason = match attempt {
             ExchangeAttempt::Result(WorkbenchResponse::WorktreeOperation(result))
                 if result.request_id == request_id
@@ -70,7 +61,7 @@ impl LocalClient {
             ExchangeAttempt::ReadFailed(_) => "response-read",
             ExchangeAttempt::ReadDeadline(_) => "response-deadline",
         };
-        self.connection = None;
+        self.connection.retire();
         Err(WorktreeExchangeError {
             submitted: true,
             reason,

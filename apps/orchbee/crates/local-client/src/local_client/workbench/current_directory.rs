@@ -1,6 +1,5 @@
 //! A bounded, read-only exchange; malformed correlation retires the connection.
-use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
-use orchbee_local_ipc::LocalIo;
+use crate::local_client::{Exchange, ExchangeAttempt, Exchanges};
 use orchbee_workbench_protocol::{
     CurrentDirectoryRequest, CurrentDirectoryResult, WorkbenchRequest, WorkbenchResponse,
     WorkbenchWireError, read_workbench_response, write_workbench_request,
@@ -16,12 +15,11 @@ pub enum CurrentDirectoryError {
     Timeout,
 }
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     pub fn current_directory(
         &mut self,
         request: CurrentDirectoryRequest,
         deadline: Instant,
-        wake: Option<LocalIo<'_>>,
     ) -> Result<CurrentDirectoryResult, CurrentDirectoryError> {
         let mut frame = Vec::new();
         write_workbench_request(
@@ -32,19 +30,12 @@ impl LocalClient {
         let deadline = self
             .submission_deadline_before(deadline)
             .map_err(|_| CurrentDirectoryError::Timeout)?;
-        let connection = self
+        if !self.connection.is_connected() {
+            return Err(CurrentDirectoryError::Unavailable);
+        }
+        let attempt = self
             .connection
-            .as_mut()
-            .ok_or(CurrentDirectoryError::Unavailable)?;
-        let attempt = exchange_once(
-            connection,
-            &self.clock,
-            deadline,
-            self.io_chunk_limits,
-            wake,
-            &frame,
-            |io| read_workbench_response(io),
-        );
+            .exchange_once(deadline, &frame, |io| read_workbench_response(io));
         let error = match attempt {
             ExchangeAttempt::Result(WorkbenchResponse::CurrentDirectory(result))
                 if result.answers(&request) =>
@@ -65,7 +56,7 @@ impl LocalClient {
                 return Err(CurrentDirectoryError::Transport);
             }
         };
-        self.connection = None;
+        self.connection.retire();
         Err(error)
     }
 }

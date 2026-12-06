@@ -1,4 +1,6 @@
 //! Shared metadata transport failures; individual request owners retain payload and retry policy.
+use crate::local_client::{Exchange, Exchanges};
+
 /// Exact failed exchange stage; it does not independently establish whether an effect occurred.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MetadataExchangeReason {
@@ -35,7 +37,7 @@ pub struct MetadataExchangeError {
     pub reason: MetadataExchangeReason,
 }
 
-impl crate::local_client::LocalClient {
+impl<X: Exchange> Exchanges<X> {
     pub(super) fn finish_metadata_exchange<Value>(
         &mut self,
         attempt: crate::local_client::ExchangeAttempt<
@@ -44,7 +46,7 @@ impl crate::local_client::LocalClient {
         >,
         accept: impl FnOnce(orchbee_workbench_protocol::WorkbenchResponse) -> Option<Value>,
     ) -> Result<Value, MetadataExchangeError> {
-        let keep_connection = Self::keep_connection_after_attempt(&attempt);
+        let keep_connection = self.keep_connection_after_attempt(&attempt);
         let reason = match attempt {
             crate::local_client::ExchangeAttempt::Result(response) => match accept(response) {
                 Some(value) => return Ok(value),
@@ -72,7 +74,7 @@ impl crate::local_client::LocalClient {
             }
         };
         if !keep_connection {
-            self.connection = None;
+            self.connection.retire();
         }
         Err(MetadataExchangeError {
             submitted: true,

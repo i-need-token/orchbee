@@ -3,7 +3,7 @@
 //! non-submission and uncertain-delivery distinctions. It does not infer physical disposal from
 //! acceptance or decide confirmation policy.
 
-use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
+use crate::local_client::{Exchange, ExchangeAttempt, Exchanges};
 pub use orchbee_workbench_protocol::exchange::{
     WorkbenchPanelCloseAccepted, WorkbenchPanelClosePrecommit,
 };
@@ -42,42 +42,30 @@ pub enum WorkbenchPanelCloseSubmission {
     },
 }
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     pub fn submit_workbench_panel_close(
         &mut self,
         request: WorkbenchPanelCloseRequest,
         deadline: Instant,
     ) -> WorkbenchPanelCloseSubmission {
-        self.submit_workbench_panel_close_cancellable(request, deadline, None)
-    }
-
-    pub fn submit_workbench_panel_close_cancellable(
-        &mut self,
-        request: WorkbenchPanelCloseRequest,
-        deadline: Instant,
-        wake: Option<orchbee_local_ipc::LocalIo<'_>>,
-    ) -> WorkbenchPanelCloseSubmission {
         let command = request.0;
-        let response = match self.exchange_panel_close(
-            WorkbenchRequest::Command(command.clone()),
-            deadline,
-            wake,
-        ) {
-            Ok(response) => response,
-            Err(PanelCloseExchangeError::NotSubmitted(reason)) => {
-                return WorkbenchPanelCloseSubmission::DefinitelyNotSubmitted(reason);
-            }
-            Err(PanelCloseExchangeError::Failed(reason)) => {
-                return WorkbenchPanelCloseSubmission::OutcomeUnknown {
-                    request_id: command.request_id,
-                    reason,
-                };
-            }
-        };
+        let response =
+            match self.exchange_panel_close(WorkbenchRequest::Command(command.clone()), deadline) {
+                Ok(response) => response,
+                Err(PanelCloseExchangeError::NotSubmitted(reason)) => {
+                    return WorkbenchPanelCloseSubmission::DefinitelyNotSubmitted(reason);
+                }
+                Err(PanelCloseExchangeError::Failed(reason)) => {
+                    return WorkbenchPanelCloseSubmission::OutcomeUnknown {
+                        request_id: command.request_id,
+                        reason,
+                    };
+                }
+            };
         match classify_command_result(&command, response) {
             Ok(result) => result,
             Err(reason) => {
-                self.connection.take();
+                self.connection.retire();
                 WorkbenchPanelCloseSubmission::OutcomeUnknown {
                     request_id: command.request_id,
                     reason,
@@ -90,9 +78,8 @@ impl LocalClient {
         &mut self,
         request: WorkbenchRequest,
         deadline: Instant,
-        wake: Option<orchbee_local_ipc::LocalIo<'_>>,
     ) -> Result<WorkbenchResponse, PanelCloseExchangeError> {
-        if self.connection.is_none() {
+        if !self.connection.is_connected() {
             return Err(PanelCloseExchangeError::NotSubmitted(
                 WorkbenchPanelCloseNotSubmitted::ConnectionUnavailable,
             ));
@@ -108,20 +95,15 @@ impl LocalClient {
                 WorkbenchPanelCloseNotSubmitted::RequestNotSubmitted(error),
             )
         })?;
-        let Some(connection) = self.connection.as_mut() else {
+        if !self.connection.is_connected() {
             return Err(PanelCloseExchangeError::NotSubmitted(
                 WorkbenchPanelCloseNotSubmitted::ConnectionUnavailable,
             ));
-        };
-        let failure = match exchange_once(
-            connection,
-            &self.clock,
-            deadline,
-            self.io_chunk_limits,
-            wake,
-            &frame,
-            |io| read_workbench_response(io),
-        ) {
+        }
+        let failure = match self
+            .connection
+            .exchange_once(deadline, &frame, |io| read_workbench_response(io))
+        {
             ExchangeAttempt::Result(response) => return Ok(response),
             ExchangeAttempt::NotSubmitted(error) => {
                 return Err(PanelCloseExchangeError::NotSubmitted(

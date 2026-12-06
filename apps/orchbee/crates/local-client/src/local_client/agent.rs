@@ -2,7 +2,6 @@
 //! single OBAP request/result pair under the caller's deadline, with exact
 //! requestId+operation correlation and no replay after ambiguous outcomes.
 
-use orchbee_local_ipc::LocalIo as BorrowedFd;
 use std::{fmt, io, time::Instant};
 
 use orchbee_agent_observation_protocol::{
@@ -12,24 +11,19 @@ use orchbee_agent_observation_protocol::{
 
 use orchbee_agent_observation_protocol::{AgentLaunchRequest, AgentLaunchResult};
 
-use super::{ExchangeAttempt, LocalClient, exchange_once};
+use super::{Exchange, ExchangeAttempt, Exchanges};
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     /// Submit one Agent read request and return the correlated typed result.
     /// Any post-submission ambiguity retires the session — the caller must
-    /// not replay a request whose outcome is unknown. `wake` is the signal
-    /// owner's borrowed descriptor joined into every exchange wait set: the
-    /// transport only polls it and surfaces provisional wake markers inside
-    /// the returned `io::Error`s; the caller performs the sole arbitration
-    /// read.
-    pub fn submit_agent_read_before_cancellable(
+    /// not replay a request whose outcome is unknown.
+    pub fn submit_agent_read_before(
         &mut self,
         request: AgentReadRequest,
         deadline: Instant,
-        wake: Option<BorrowedFd<'_>>,
     ) -> Result<AgentReadResult, AgentExchangeError> {
         let request_id = request.request_id().clone();
-        match self.submit_agent_before_cancellable(AgentRequest::Read(request), deadline, wake)? {
+        match self.submit_agent_before(AgentRequest::Read(request), deadline)? {
             AgentResult::Read(result) => Ok(result),
             AgentResult::Names(_) | AgentResult::Launch(_) | AgentResult::Changes(_) => {
                 self.retire_with_agent_failure(request_id, AgentExchangeFailure::UnexpectedResponse)
@@ -39,14 +33,13 @@ impl LocalClient {
 
     /// Names mutations share the same one-shot exchange. A lost reply is
     /// ambiguous and retires the session; this method never replays it.
-    pub fn submit_agent_names_before_cancellable(
+    pub fn submit_agent_names_before(
         &mut self,
         request: AgentNamesRequest,
         deadline: Instant,
-        wake: Option<BorrowedFd<'_>>,
     ) -> Result<AgentNamesResult, AgentExchangeError> {
         let request_id = request.request_id().clone();
-        match self.submit_agent_before_cancellable(AgentRequest::Names(request), deadline, wake)? {
+        match self.submit_agent_before(AgentRequest::Names(request), deadline)? {
             AgentResult::Names(result) => Ok(result),
             AgentResult::Read(_) | AgentResult::Launch(_) | AgentResult::Changes(_) => {
                 self.retire_with_agent_failure(request_id, AgentExchangeFailure::UnexpectedResponse)
@@ -56,14 +49,13 @@ impl LocalClient {
 
     /// One correlated launch exchange; mutations are never replayed after
     /// an ambiguous transport outcome.
-    pub fn submit_agent_launch_before_cancellable(
+    pub fn submit_agent_launch_before(
         &mut self,
         request: AgentLaunchRequest,
         deadline: Instant,
-        wake: Option<BorrowedFd<'_>>,
     ) -> Result<AgentLaunchResult, AgentExchangeError> {
         let request_id = request.request_id().clone();
-        match self.submit_agent_before_cancellable(AgentRequest::Launch(request), deadline, wake)? {
+        match self.submit_agent_before(AgentRequest::Launch(request), deadline)? {
             AgentResult::Launch(result) => Ok(result),
             AgentResult::Read(_) | AgentResult::Names(_) | AgentResult::Changes(_) => {
                 self.retire_with_agent_failure(request_id, AgentExchangeFailure::UnexpectedResponse)
@@ -71,11 +63,10 @@ impl LocalClient {
         }
     }
 
-    pub fn submit_agent_changes_before_cancellable(
+    pub fn submit_agent_changes_before(
         &mut self,
         request: orchbee_agent_observation_protocol::AgentChangesRequest,
         deadline: Instant,
-        wake: Option<BorrowedFd<'_>>,
     ) -> Result<orchbee_agent_observation_protocol::AgentChangesResult, AgentExchangeError> {
         use orchbee_agent_observation_protocol::{
             AgentChangesOutcome, AgentChangesRequest, AgentChangesResult,
@@ -86,11 +77,7 @@ impl LocalClient {
             cursor,
         } = &request;
         let (request_id, limit, checkpoint) = (request_id.clone(), limit.value(), cursor.is_none());
-        match self.submit_agent_before_cancellable(
-            AgentRequest::Changes(request),
-            deadline,
-            wake,
-        )? {
+        match self.submit_agent_before(AgentRequest::Changes(request), deadline)? {
             AgentResult::Changes(result) => {
                 let AgentChangesResult::Read {
                     result: envelope, ..
@@ -119,13 +106,12 @@ impl LocalClient {
         }
     }
 
-    fn submit_agent_before_cancellable(
+    fn submit_agent_before(
         &mut self,
         request: AgentRequest,
         deadline: Instant,
-        wake: Option<BorrowedFd<'_>>,
     ) -> Result<AgentResult, AgentExchangeError> {
-        if self.connection.is_none() {
+        if !self.connection.is_connected() {
             return Err(AgentExchangeError::ConnectionUnavailable);
         }
 
@@ -137,18 +123,12 @@ impl LocalClient {
             .submission_deadline_before(deadline)
             .map_err(AgentExchangeError::RequestNotSubmitted)?;
         let attempt = {
-            let Some(connection) = self.connection.as_mut() else {
+            if !self.connection.is_connected() {
                 return Err(AgentExchangeError::ConnectionUnavailable);
-            };
-            exchange_once(
-                connection,
-                &self.clock,
-                deadline,
-                self.io_chunk_limits,
-                wake,
-                &frame,
-                |io| orchbee_agent_observation_protocol::read_agent_result(io),
-            )
+            }
+            self.connection.exchange_once(deadline, &frame, |io| {
+                orchbee_agent_observation_protocol::read_agent_result(io)
+            })
         };
         let result = match attempt {
             ExchangeAttempt::Result(result) => result,

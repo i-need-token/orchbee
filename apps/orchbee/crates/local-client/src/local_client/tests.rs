@@ -1476,7 +1476,7 @@ fn wake_readiness_interrupts_the_exchange_wait() -> TestResult {
     let (wake_read, mut wake_write) = UnixStream::pair()?;
     wake_write.write_all(b"x")?;
     let clock = client.operation_clock();
-    let deadline = SubmissionDeadline::start(&clock, Duration::from_secs(5))?;
+    let deadline = SubmissionDeadline::after(clock.now(), Duration::from_secs(5))?;
     let io = deadline_io(
         client.connection.as_mut().expect("admitted connection"),
         &clock,
@@ -1518,7 +1518,7 @@ fn wake_readiness_wins_over_simultaneous_socket_data() -> TestResult {
     wake_write.write_all(b"x")?;
     written_receiver.recv()?;
     let clock = client.operation_clock();
-    let deadline = SubmissionDeadline::start(&clock, Duration::from_secs(5))?;
+    let deadline = SubmissionDeadline::after(clock.now(), Duration::from_secs(5))?;
     let io = deadline_io(
         client.connection.as_mut().expect("admitted connection"),
         &clock,
@@ -1547,7 +1547,7 @@ fn wake_fault_is_distinct_from_readiness() -> TestResult {
     let (wake_read, wake_write) = UnixStream::pair()?;
     drop(wake_write);
     let clock = client.operation_clock();
-    let deadline = SubmissionDeadline::start(&clock, Duration::from_secs(5))?;
+    let deadline = SubmissionDeadline::after(clock.now(), Duration::from_secs(5))?;
     let io = deadline_io(
         client.connection.as_mut().expect("admitted connection"),
         &clock,
@@ -1572,7 +1572,7 @@ fn wake_readiness_wins_over_simultaneous_hangup() -> TestResult {
     wake_write.write_all(b"x")?;
     drop(wake_write);
     let clock = client.operation_clock();
-    let deadline = SubmissionDeadline::start(&clock, Duration::from_secs(5))?;
+    let deadline = SubmissionDeadline::after(clock.now(), Duration::from_secs(5))?;
     let io = deadline_io(
         client.connection.as_mut().expect("admitted connection"),
         &clock,
@@ -1602,7 +1602,7 @@ fn absent_wake_descriptor_preserves_the_plain_wait() -> TestResult {
     })?;
     let mut client = LocalClient::connect(server.endpoint())?;
     let clock = client.operation_clock();
-    let deadline = SubmissionDeadline::start(&clock, Duration::from_secs(5))?;
+    let deadline = SubmissionDeadline::after(clock.now(), Duration::from_secs(5))?;
     let io = deadline_io(
         client.connection.as_mut().expect("admitted connection"),
         &clock,
@@ -1758,81 +1758,27 @@ impl LocalClient {
         &mut self,
         request: TerminalCreateRequest,
     ) -> Result<TerminalCreateResult, SubmissionError> {
-        let request_id = request.request_id().clone();
-        let result = self.exchange_with_wake(
-            ClientMessage::TerminalCreate(request),
-            &request_id,
-            None,
-            None,
-        )?;
-        let ServerMessage::TerminalCreateResult(result) = result else {
-            return self.retire_with_unknown(
-                request_id,
-                OutcomeUnknownReason::UnexpectedResult {
-                    expected: ResultKind::Create,
-                    received: result_kind(&result),
-                },
-            );
-        };
-        if result.request_id() != &request_id {
-            let received = result.request_id().clone();
-            return self.retire_with_unknown(
-                request_id.clone(),
-                OutcomeUnknownReason::CorrelationMismatch {
-                    expected: request_id,
-                    received,
-                },
-            );
-        }
-        Ok(result)
+        self.exchanges(None).submit_terminal_create(request)
     }
 
     pub(crate) fn submit_terminal_start(
         &mut self,
         request: TerminalStartRequest,
     ) -> Result<TerminalStartResult, SubmissionError> {
-        let request_id = request.request_id().clone();
-        let result = self.exchange_with_wake(
-            ClientMessage::TerminalStart(request),
-            &request_id,
-            None,
-            None,
-        )?;
-        let ServerMessage::TerminalStartResult(result) = result else {
-            return self.retire_with_unknown(
-                request_id,
-                OutcomeUnknownReason::UnexpectedResult {
-                    expected: ResultKind::Start,
-                    received: result_kind(&result),
-                },
-            );
-        };
-        if result.request_id() != &request_id {
-            let received = result.request_id().clone();
-            return self.retire_with_unknown(
-                request_id.clone(),
-                OutcomeUnknownReason::CorrelationMismatch {
-                    expected: request_id,
-                    received,
-                },
-            );
-        }
-        Ok(result)
+        self.exchanges(None).submit_terminal_start(request)
     }
 
     pub(crate) fn submit_terminal_viewer(
         &mut self,
         request: TerminalViewerRequest,
     ) -> Result<TerminalViewerResult, SubmissionError> {
-        self.submit_terminal_viewer_with_deadline(request, None)
+        self.exchanges(None).submit_terminal_viewer(request, None)
     }
 
     pub(crate) fn submit_terminal_control(
         &mut self,
         request: TerminalControlRequest,
     ) -> Result<TerminalControlResult, SubmissionError> {
-        self.submit_terminal_control_with_deadline(request, None)
+        self.exchanges(None).submit_terminal_control(request, None)
     }
 }
-
-use super::result_kind;

@@ -1,6 +1,5 @@
 //! A bounded, read-only exchange; malformed correlation retires the connection.
-use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
-use orchbee_local_ipc::LocalIo;
+use crate::local_client::{Exchange, ExchangeAttempt, Exchanges};
 use orchbee_workbench_protocol::{
     WorkbenchRequest, WorkbenchResponse, WorkbenchWireError, WorkspaceGitRequest,
     WorkspaceGitResult, read_workbench_response, write_workbench_request,
@@ -16,12 +15,11 @@ pub enum WorkspaceGitError {
     Timeout,
 }
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     pub fn workspace_git(
         &mut self,
         request: WorkspaceGitRequest,
         deadline: Instant,
-        wake: Option<LocalIo<'_>>,
     ) -> Result<WorkspaceGitResult, WorkspaceGitError> {
         let mut frame = Vec::new();
         write_workbench_request(&mut frame, &WorkbenchRequest::WorkspaceGit(request.clone()))
@@ -29,19 +27,12 @@ impl LocalClient {
         let deadline = self
             .submission_deadline_before(deadline)
             .map_err(|_| WorkspaceGitError::Timeout)?;
-        let connection = self
+        if !self.connection.is_connected() {
+            return Err(WorkspaceGitError::Unavailable);
+        }
+        let attempt = self
             .connection
-            .as_mut()
-            .ok_or(WorkspaceGitError::Unavailable)?;
-        let attempt = exchange_once(
-            connection,
-            &self.clock,
-            deadline,
-            self.io_chunk_limits,
-            wake,
-            &frame,
-            |io| read_workbench_response(io),
-        );
+            .exchange_once(deadline, &frame, |io| read_workbench_response(io));
         let error = match attempt {
             ExchangeAttempt::Result(WorkbenchResponse::WorkspaceGit(result))
                 if result.answers(&request) =>
@@ -62,7 +53,7 @@ impl LocalClient {
                 return Err(WorkspaceGitError::Transport);
             }
         };
-        self.connection = None;
+        self.connection.retire();
         Err(error)
     }
 }

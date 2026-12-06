@@ -6,44 +6,27 @@ use super::{
     CloseExchangeError, WorkbenchTabCloseFailure, WorkbenchTabCloseNotSubmitted,
     validate_correlation, validate_target,
 };
-use crate::local_client::LocalClient;
+use crate::local_client::{Exchange, Exchanges};
 use orchbee_workbench_protocol::{
     WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse, WorkbenchTabCloseRead,
     WorkbenchTabCloseReadOutcome,
 };
 use std::{fmt, time::Instant};
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
+    /// Read retained Close state with exact operation correlation.
+    ///
+    /// # Errors
+    /// Distinguishes a request not submitted from a failed observation; neither erases known Close facts.
     pub fn submit_workbench_tab_close_read(
         &mut self,
         request: WorkbenchTabCloseRead,
         expected_close_request_id: Option<&WorkbenchRequestId>,
         deadline: Instant,
     ) -> Result<WorkbenchTabCloseReadOutcome, WorkbenchTabCloseReadError> {
-        self.submit_workbench_tab_close_read_with_wake(
-            request,
-            expected_close_request_id,
-            deadline,
-            None,
-        )
-    }
-
-    /// Read retained Close state with an optional cancellation wake and exact operation correlation.
-    ///
-    /// # Errors
-    /// Distinguishes a request not submitted from a failed observation; neither erases known Close facts.
-    pub fn submit_workbench_tab_close_read_with_wake(
-        &mut self,
-        request: WorkbenchTabCloseRead,
-        expected_close_request_id: Option<&WorkbenchRequestId>,
-        deadline: Instant,
-        wake: Option<orchbee_local_ipc::LocalIo<'_>>,
-    ) -> Result<WorkbenchTabCloseReadOutcome, WorkbenchTabCloseReadError> {
-        let response = match self.exchange_tab_close_with_wake(
-            WorkbenchRequest::TabCloseRead(request.clone()),
-            deadline,
-            wake,
-        ) {
+        let response = match self
+            .exchange_tab_close(WorkbenchRequest::TabCloseRead(request.clone()), deadline)
+        {
             Ok(response) => response,
             Err(CloseExchangeError::NotSubmitted(reason)) => {
                 return Err(WorkbenchTabCloseReadError::NotSubmitted(reason));
@@ -58,7 +41,7 @@ impl LocalClient {
         match validate_read_result(&request, expected_close_request_id, response) {
             Ok(outcome) => Ok(outcome),
             Err(reason) => {
-                self.connection.take();
+                self.connection.retire();
                 Err(WorkbenchTabCloseReadError::Failed {
                     request_id: request.request_id,
                     reason,

@@ -2,7 +2,7 @@
 //! attempt generation, and correlated result. It does not close children locally or infer
 //! physical settlement from command acceptance.
 
-use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
+use crate::local_client::{Exchange, ExchangeAttempt, Exchanges};
 use orchbee_workbench_protocol::{
     SessionId, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
     WorkbenchCommandUnavailableReason, WorkbenchRejectionReason, WorkbenchRequest,
@@ -58,7 +58,7 @@ pub enum WorkbenchWorkspaceCloseSubmission {
     },
 }
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     pub fn submit_workbench_workspace_close(
         &mut self,
         request: WorkbenchWorkspaceCloseRequest,
@@ -82,7 +82,7 @@ impl LocalClient {
         match classify_command_result(&command, response) {
             Ok(result) => result,
             Err(reason) => {
-                self.connection.take();
+                self.connection.retire();
                 WorkbenchWorkspaceCloseSubmission::OutcomeUnknown {
                     request_id: command.request_id,
                     reason,
@@ -97,7 +97,7 @@ impl LocalClient {
         request: WorkbenchRequest,
         deadline: Instant,
     ) -> Result<WorkbenchResponse, WorkspaceCloseExchangeError> {
-        if self.connection.is_none() {
+        if !self.connection.is_connected() {
             return Err(WorkspaceCloseExchangeError::NotSubmitted(
                 WorkbenchWorkspaceCloseNotSubmitted::ConnectionUnavailable,
             ));
@@ -113,20 +113,15 @@ impl LocalClient {
                 WorkbenchWorkspaceCloseNotSubmitted::RequestNotSubmitted(error),
             )
         })?;
-        let Some(connection) = self.connection.as_mut() else {
+        if !self.connection.is_connected() {
             return Err(WorkspaceCloseExchangeError::NotSubmitted(
                 WorkbenchWorkspaceCloseNotSubmitted::ConnectionUnavailable,
             ));
-        };
-        let failure = match exchange_once(
-            connection,
-            &self.clock,
-            deadline,
-            self.io_chunk_limits,
-            None,
-            &frame,
-            |io| read_workbench_response(io),
-        ) {
+        }
+        let failure = match self
+            .connection
+            .exchange_once(deadline, &frame, |io| read_workbench_response(io))
+        {
             ExchangeAttempt::Result(response) => return Ok(response),
             ExchangeAttempt::NotSubmitted(error) => {
                 return Err(WorkspaceCloseExchangeError::NotSubmitted(

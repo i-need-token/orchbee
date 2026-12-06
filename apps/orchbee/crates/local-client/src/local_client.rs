@@ -19,14 +19,11 @@ use orchbee_local_ipc::{AsLocalIo, LocalIo as BorrowedFd, PollFd, PollFlags, Pol
 #[cfg(unix)]
 use std::os::fd::AsFd;
 
-use orchbee_client_server_protocol::{
-    ClientMessage, ProtocolError, ReadMessageError, RequestId, ServerMessage,
-    TerminalControlRequest, TerminalControlResult, TerminalLaunchReadRequest,
-    TerminalLaunchReadResult, TerminalSendRequest, TerminalSendResult, TerminalViewerRequest,
-    TerminalViewerResult, encode_client_frame, read_server_message,
-};
 use orchbee_connection_handshake::Offer;
 use orchbee_local_client_protocol::{ClientConnection, ConnectClientError};
+
+pub(crate) use exchange::{Exchange, ExchangeAttempt, Exchanges, Response, SubmissionDeadline};
+pub use terminal::{OutcomeUnknownReason, ResultKind, SubmissionError};
 
 const REQUEST_TOTAL_TIMEOUT: Duration = Duration::from_secs(50);
 
@@ -438,296 +435,71 @@ impl LocalClient {
             .map(ClientTransport::server_version)
     }
 
-    pub fn submit_terminal_viewer_before(
-        &mut self,
-        request: TerminalViewerRequest,
-        deadline: Instant,
-    ) -> Result<TerminalViewerResult, SubmissionError> {
-        self.submit_terminal_viewer_with_deadline(request, Some(deadline))
+    /// The typed exchanges over this client, with `wake`, when the caller passes one, joined to
+    /// every wait.
+    fn exchanges<'w>(&mut self, wake: Option<BorrowedFd<'w>>) -> Exchanges<ClientExchange<'_, 'w>> {
+        Exchanges::new(ClientExchange { client: self, wake })
+    }
+}
+
+/// The client as the shared exchanges' connection. Its waits also poll the signal owner's borrowed
+/// wake descriptor, when there is one, and report a provisional wake marker inside the returned
+/// `io::Error`; the owner performs the sole arbitration read.
+struct ClientExchange<'c, 'w> {
+    client: &'c mut LocalClient,
+    wake: Option<BorrowedFd<'w>>,
+}
+
+impl Exchange for ClientExchange<'_, '_> {
+    fn now(&self) -> Instant {
+        self.client.clock.now()
     }
 
-    fn submit_terminal_viewer_with_deadline(
-        &mut self,
-        request: TerminalViewerRequest,
-        deadline: Option<Instant>,
-    ) -> Result<TerminalViewerResult, SubmissionError> {
-        self.submit_terminal_viewer_cancellable(request, deadline, None)
+    fn request_timeout(&self) -> Duration {
+        self.client.request_timeout
     }
 
-    pub fn submit_terminal_viewer_cancellable(
+    fn submission_ceiling(&self) -> Option<Instant> {
+        self.client.submission_deadline
+    }
+
+    fn is_connected(&self) -> bool {
+        self.client.connection.is_some()
+    }
+
+    fn reply_generation(&self) -> Option<std::num::NonZeroU64> {
+        self.client
+            .connection
+            .as_ref()
+            .and_then(ClientTransport::reply_generation)
+    }
+
+    fn exchange_once<ResultType, ReadError>(
         &mut self,
-        request: TerminalViewerRequest,
-        deadline: Option<Instant>,
-        wake: Option<BorrowedFd<'_>>,
-    ) -> Result<TerminalViewerResult, SubmissionError> {
-        let request_id = request.request_id().clone();
-        let action = request.action().clone();
-        let message = ClientMessage::TerminalViewer(request);
-        let result = self.exchange_with_wake(message, &request_id, deadline, wake)?;
-        let ServerMessage::TerminalViewerResult(result) = result else {
-            return self.retire_with_unknown(
-                request_id,
-                OutcomeUnknownReason::UnexpectedResult {
-                    expected: ResultKind::Viewer,
-                    received: result_kind(&result),
-                },
-            );
+        deadline: SubmissionDeadline,
+        frame: &[u8],
+        read: impl FnOnce(&mut Response<'_>) -> Result<ResultType, ReadError>,
+    ) -> ExchangeAttempt<ResultType, ReadError> {
+        let Some(connection) = self.client.connection.as_mut() else {
+            return ExchangeAttempt::NotSubmitted(io::ErrorKind::NotConnected.into());
         };
-        if result.request_id() != &request_id {
-            let received = result.request_id().clone();
-            return self.retire_with_unknown(
-                request_id.clone(),
-                OutcomeUnknownReason::CorrelationMismatch {
-                    expected: request_id,
-                    received,
-                },
-            );
-        }
-
-        if !action.admits(result.outcome()) {
-            return self.retire_with_unknown(
-                request_id,
-                OutcomeUnknownReason::InvalidResult(ProtocolError::InvalidPayload),
-            );
-        }
-        Ok(result)
+        exchange_once(
+            connection,
+            &self.client.clock,
+            deadline,
+            self.client.io_chunk_limits,
+            self.wake,
+            frame,
+            read,
+        )
     }
 
-    pub fn submit_terminal_control_before(
-        &mut self,
-        request: TerminalControlRequest,
-        deadline: Instant,
-    ) -> Result<TerminalControlResult, SubmissionError> {
-        self.submit_terminal_control_with_deadline(request, Some(deadline))
+    fn keeps_connection_after(&self, write_error: &io::Error) -> bool {
+        multiplex::outcome_unknown(write_error)
     }
 
-    fn submit_terminal_control_with_deadline(
-        &mut self,
-        request: TerminalControlRequest,
-        deadline: Option<Instant>,
-    ) -> Result<TerminalControlResult, SubmissionError> {
-        self.submit_terminal_control_cancellable(request, deadline, None)
-    }
-
-    pub fn submit_terminal_control_cancellable(
-        &mut self,
-        request: TerminalControlRequest,
-        deadline: Option<Instant>,
-        wake: Option<BorrowedFd<'_>>,
-    ) -> Result<TerminalControlResult, SubmissionError> {
-        let request_id = request.request_id().clone();
-        let action = request.action().clone();
-        let message = ClientMessage::TerminalControl(request);
-        let result = self.exchange_with_wake(message, &request_id, deadline, wake)?;
-        let ServerMessage::TerminalControlResult(result) = result else {
-            return self.retire_with_unknown(
-                request_id,
-                OutcomeUnknownReason::UnexpectedResult {
-                    expected: ResultKind::Control,
-                    received: result_kind(&result),
-                },
-            );
-        };
-        if result.request_id() != &request_id {
-            let received = result.request_id().clone();
-            return self.retire_with_unknown(
-                request_id.clone(),
-                OutcomeUnknownReason::CorrelationMismatch {
-                    expected: request_id,
-                    received,
-                },
-            );
-        }
-        if !action.admits(result.outcome()) {
-            return self.retire_with_unknown(
-                request_id,
-                OutcomeUnknownReason::InvalidResult(ProtocolError::InvalidPayload),
-            );
-        }
-        Ok(result)
-    }
-
-    pub fn submit_terminal_send_before(
-        &mut self,
-        request: TerminalSendRequest,
-        deadline: Instant,
-    ) -> Result<TerminalSendResult, SubmissionError> {
-        self.submit_terminal_send_cancellable(request, deadline, None)
-    }
-
-    pub fn submit_terminal_send_cancellable(
-        &mut self,
-        request: TerminalSendRequest,
-        deadline: Instant,
-        wake: Option<BorrowedFd<'_>>,
-    ) -> Result<TerminalSendResult, SubmissionError> {
-        let request_id = request.request_id().clone();
-        let message = ClientMessage::TerminalSend(request);
-        let result = self.exchange_with_wake(message, &request_id, Some(deadline), wake)?;
-        let ServerMessage::TerminalSendResult(result) = result else {
-            return self.retire_with_unknown(
-                request_id,
-                OutcomeUnknownReason::UnexpectedResult {
-                    expected: ResultKind::Send,
-                    received: result_kind(&result),
-                },
-            );
-        };
-        if result.request_id() != &request_id {
-            let received = result.request_id().clone();
-            return self.retire_with_unknown(
-                request_id.clone(),
-                OutcomeUnknownReason::CorrelationMismatch {
-                    expected: request_id,
-                    received,
-                },
-            );
-        }
-        // Every typed outcome variant is a legitimate send answer; impossible
-        // input/cleanup pairs were already refused at the wire boundary.
-        Ok(result)
-    }
-
-    pub fn submit_terminal_launch_read_before(
-        &mut self,
-        request: TerminalLaunchReadRequest,
-        deadline: Instant,
-    ) -> Result<TerminalLaunchReadResult, SubmissionError> {
-        self.submit_terminal_launch_read_cancellable(request, deadline, None)
-    }
-
-    pub fn submit_terminal_launch_read_cancellable(
-        &mut self,
-        request: TerminalLaunchReadRequest,
-        deadline: Instant,
-        wake: Option<BorrowedFd<'_>>,
-    ) -> Result<TerminalLaunchReadResult, SubmissionError> {
-        let request_id = request.request_id().clone();
-        let message = ClientMessage::TerminalLaunchRead(request);
-        let result = self.exchange_with_wake(message, &request_id, Some(deadline), wake)?;
-        let ServerMessage::TerminalLaunchReadResult(result) = result else {
-            return self.retire_with_unknown(
-                request_id,
-                OutcomeUnknownReason::UnexpectedResult {
-                    expected: ResultKind::LaunchRead,
-                    received: result_kind(&result),
-                },
-            );
-        };
-        if result.request_id() != &request_id {
-            let received = result.request_id().clone();
-            return self.retire_with_unknown(
-                request_id.clone(),
-                OutcomeUnknownReason::CorrelationMismatch {
-                    expected: request_id,
-                    received,
-                },
-            );
-        }
-        // Every typed outcome variant is a legitimate launch-read answer; the
-        // conditional-null invariants were already enforced at the wire boundary.
-        Ok(result)
-    }
-
-    fn exchange_with_wake(
-        &mut self,
-        request: ClientMessage,
-        request_id: &RequestId,
-        caller_deadline: Option<Instant>,
-        wake: Option<BorrowedFd<'_>>,
-    ) -> Result<ServerMessage, SubmissionError> {
-        if self.connection.is_none() {
-            return Err(SubmissionError::ConnectionUnavailable);
-        }
-
-        let frame = encode_client_frame(&request).map_err(SubmissionError::RequestEncoding)?;
-        let deadline = match caller_deadline {
-            Some(deadline) => self
-                .submission_deadline_before(deadline)
-                .map_err(SubmissionError::RequestNotSubmitted)?,
-            None => {
-                let mut deadline = SubmissionDeadline::start(&self.clock, self.request_timeout)
-                    .map_err(SubmissionError::RequestNotSubmitted)?;
-                if let Some(startup) = self.submission_deadline {
-                    deadline.expires_at = deadline.expires_at.min(startup);
-                }
-                deadline
-            }
-        };
-        let attempt = {
-            let Some(connection) = self.connection.as_mut() else {
-                return Err(SubmissionError::ConnectionUnavailable);
-            };
-            exchange_once(
-                connection,
-                &self.clock,
-                deadline,
-                self.io_chunk_limits,
-                wake,
-                &frame,
-                |io| read_server_message(io),
-            )
-        };
-
-        match attempt {
-            ExchangeAttempt::Result(result) => Ok(result),
-            ExchangeAttempt::NotSubmitted(error) => {
-                Err(SubmissionError::RequestNotSubmitted(error))
-            }
-            ExchangeAttempt::WriteFailed(error) => {
-                self.retire_with_unknown(request_id.clone(), OutcomeUnknownReason::Write(error))
-            }
-            ExchangeAttempt::ReadFailed(error) => match error {
-                ReadMessageError::Io(error) => {
-                    self.retire_with_unknown(request_id.clone(), OutcomeUnknownReason::Read(error))
-                }
-                ReadMessageError::Protocol(error) => self.retire_with_unknown(
-                    request_id.clone(),
-                    OutcomeUnknownReason::InvalidResult(error),
-                ),
-            },
-            ExchangeAttempt::ReadDeadline(error) => {
-                self.retire_with_unknown(request_id.clone(), OutcomeUnknownReason::Read(error))
-            }
-        }
-    }
-
-    fn submission_deadline_before(&self, deadline: Instant) -> io::Result<SubmissionDeadline> {
-        let mut bounded = SubmissionDeadline::start(&self.clock, self.request_timeout)?;
-        bounded.expires_at = bounded.expires_at.min(deadline);
-        if let Some(startup) = self.submission_deadline {
-            bounded.expires_at = bounded.expires_at.min(startup);
-        }
-        Ok(bounded)
-    }
-
-    fn retire_with_unknown<Value>(
-        &mut self,
-        request_id: RequestId,
-        reason: OutcomeUnknownReason,
-    ) -> Result<Value, SubmissionError> {
-        let write_error = match &reason {
-            OutcomeUnknownReason::Write(error) => Some(error),
-            _ => None,
-        };
-        self.forget_connection_after_unknown(write_error);
-        Err(SubmissionError::OutcomeUnknown { request_id, reason })
-    }
-
-    /// Forgets the connection after a request whose outcome is unknown, unless the Server closed
-    /// only that request as run with an unknown outcome: then the lane keeps serving and the doubt
-    /// stays with the request. Every other failure after handoff, and every answer that breaks the
-    /// contract, forgets the connection.
-    pub(crate) fn forget_connection_after_unknown(&mut self, write_error: Option<&io::Error>) {
-        if !write_error.is_some_and(multiplex::outcome_unknown) {
-            self.connection.take();
-        }
-    }
-
-    pub(in crate::local_client) fn keep_connection_after_attempt<ResultType, ReadError>(
-        attempt: &ExchangeAttempt<ResultType, ReadError>,
-    ) -> bool {
-        matches!(attempt, ExchangeAttempt::WriteFailed(error) if multiplex::outcome_unknown(error))
+    fn retire(&mut self) {
+        self.client.connection = None;
     }
 }
 
@@ -755,161 +527,6 @@ impl std::error::Error for LocalClientConnectError {
             Self::RequestIoConfiguration(error) => Some(error),
         }
     }
-}
-
-#[derive(Debug)]
-pub enum SubmissionError {
-    ConnectionUnavailable,
-    RequestEncoding(ProtocolError),
-    RequestNotSubmitted(io::Error),
-    OutcomeUnknown {
-        request_id: RequestId,
-        reason: OutcomeUnknownReason,
-    },
-}
-
-impl fmt::Display for SubmissionError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ConnectionUnavailable => {
-                formatter.write_str("local Client Connection is unavailable")
-            }
-            Self::RequestEncoding(error) => {
-                write!(
-                    formatter,
-                    "OBCS request encoding failed before submission: {error}"
-                )
-            }
-            Self::RequestNotSubmitted(error) => write!(
-                formatter,
-                "OBCS request failed before any transport handoff: {error}"
-            ),
-            Self::OutcomeUnknown { request_id, reason } => {
-                write!(
-                    formatter,
-                    "OBCS request {request_id} outcome is unknown: {reason}"
-                )
-            }
-        }
-    }
-}
-
-impl std::error::Error for SubmissionError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::RequestEncoding(error) => Some(error),
-            Self::RequestNotSubmitted(error) => Some(error),
-            Self::OutcomeUnknown { reason, .. } => reason.source(),
-            Self::ConnectionUnavailable => None,
-        }
-    }
-}
-
-#[derive(Debug)]
-pub enum OutcomeUnknownReason {
-    Write(io::Error),
-    Read(io::Error),
-    InvalidResult(ProtocolError),
-    UnexpectedResult {
-        expected: ResultKind,
-        received: ResultKind,
-    },
-    CorrelationMismatch {
-        expected: RequestId,
-        received: RequestId,
-    },
-}
-
-impl fmt::Display for OutcomeUnknownReason {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Write(error) => write!(formatter, "request write failed: {error}"),
-            Self::Read(error) => write!(formatter, "result read failed: {error}"),
-            Self::InvalidResult(error) => write!(formatter, "invalid Server result: {error}"),
-            Self::UnexpectedResult { expected, received } => {
-                write!(formatter, "expected {expected} but received {received}")
-            }
-            Self::CorrelationMismatch { expected, received } => write!(
-                formatter,
-                "expected request identity {expected} but received {received}"
-            ),
-        }
-    }
-}
-
-impl std::error::Error for OutcomeUnknownReason {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Write(error) | Self::Read(error) => Some(error),
-            Self::InvalidResult(error) => Some(error),
-            Self::UnexpectedResult { .. } | Self::CorrelationMismatch { .. } => None,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ResultKind {
-    Create,
-    Start,
-    Viewer,
-    Control,
-    Send,
-    LaunchRead,
-}
-
-impl fmt::Display for ResultKind {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Self::Create => "terminal.create.result",
-            Self::Start => "terminal.start.result",
-            Self::Viewer => "terminal.viewer.result",
-            Self::Control => "terminal.control.result",
-            Self::Send => "terminal.send.result",
-            Self::LaunchRead => "terminal.launch.read.result",
-        })
-    }
-}
-
-fn result_kind(result: &ServerMessage) -> ResultKind {
-    match result {
-        ServerMessage::TerminalCreateResult(_) => ResultKind::Create,
-        ServerMessage::TerminalStartResult(_) => ResultKind::Start,
-        ServerMessage::TerminalViewerResult(_) => ResultKind::Viewer,
-        ServerMessage::TerminalControlResult(_) => ResultKind::Control,
-        ServerMessage::TerminalSendResult(_) => ResultKind::Send,
-        ServerMessage::TerminalLaunchReadResult(_) => ResultKind::LaunchRead,
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-struct SubmissionDeadline {
-    expires_at: Instant,
-}
-
-impl SubmissionDeadline {
-    fn start(clock: &dyn MonotonicClock, timeout: Duration) -> io::Result<Self> {
-        let expires_at = clock.now().checked_add(timeout).ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "OBCS request deadline exceeds the monotonic clock range",
-            )
-        })?;
-        Ok(Self { expires_at })
-    }
-
-    fn remaining(self, clock: &dyn MonotonicClock) -> io::Result<Duration> {
-        match self.expires_at.checked_duration_since(clock.now()) {
-            Some(remaining) if !remaining.is_zero() => Ok(remaining),
-            Some(_) | None => Err(deadline_elapsed()),
-        }
-    }
-}
-
-fn deadline_elapsed() -> io::Error {
-    io::Error::new(
-        io::ErrorKind::TimedOut,
-        "local Client request total deadline elapsed",
-    )
 }
 
 trait MonotonicClock: fmt::Debug + Send + Sync {
@@ -980,15 +597,6 @@ impl IoChunkLimits {
     }
 }
 
-#[derive(Debug)]
-enum ExchangeAttempt<ResultType, ReadError> {
-    Result(ResultType),
-    NotSubmitted(io::Error),
-    WriteFailed(io::Error),
-    ReadFailed(ReadError),
-    ReadDeadline(io::Error),
-}
-
 fn exchange_once<ResultType, ReadError>(
     connection: &mut ClientTransport,
     clock: &dyn MonotonicClock,
@@ -996,7 +604,7 @@ fn exchange_once<ResultType, ReadError>(
     io_chunk_limits: IoChunkLimits,
     wake: Option<BorrowedFd<'_>>,
     frame: &[u8],
-    read_result: impl FnOnce(&mut DeadlineIo<'_>) -> Result<ResultType, ReadError>,
+    read_result: impl FnOnce(&mut Response<'_>) -> Result<ResultType, ReadError>,
 ) -> ExchangeAttempt<ResultType, ReadError> {
     let buffered = if let ClientTransport::Lane(lane) = connection {
         // The queued-to-handoff CAS owns definite refusal versus possible delivery. Cancellation
@@ -1004,7 +612,7 @@ fn exchange_once<ResultType, ReadError>(
         match lane.connection.exchange(
             lane.owner.id(),
             frame,
-            deadline.expires_at,
+            deadline.expires_at(),
             clock,
             wake,
             Some(lane.cancel.as_local_io()),
@@ -1040,14 +648,14 @@ fn exchange_once<ResultType, ReadError>(
             ExchangeAttempt::NotSubmitted(error)
         };
     }
-    if let Err(error) = deadline.remaining(clock) {
+    if let Err(error) = deadline.remaining(clock.now()) {
         return ExchangeAttempt::WriteFailed(error);
     }
     #[cfg(any(test, feature = "test-support"))]
     clock.after_request_write();
 
-    match read_result(&mut io) {
-        Ok(result) => match deadline.remaining(clock) {
+    match read_result(&mut Response::new(&mut io)) {
+        Ok(result) => match deadline.remaining(clock.now()) {
             Ok(_remaining) => ExchangeAttempt::Result(result),
             Err(error) => ExchangeAttempt::ReadDeadline(error),
         },
@@ -1130,7 +738,7 @@ pub fn wake_fault_io() -> io::Error {
 impl DeadlineIo<'_> {
     fn wait_until_ready(&self, interest: PollFlags) -> io::Result<()> {
         loop {
-            let remaining = self.deadline.remaining(self.clock)?;
+            let remaining = self.deadline.remaining(self.clock.now())?;
             let timeout = poll_timeout(remaining);
             let Some(wake) = self.wake else {
                 let mut descriptors = [PollFd::new(self.connection.as_local_io(), interest)];
@@ -1138,7 +746,7 @@ impl DeadlineIo<'_> {
                     Ok(0) => {}
                     Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                     Ok(_ready) => {
-                        self.deadline.remaining(self.clock)?;
+                        self.deadline.remaining(self.clock.now())?;
                         return Ok(());
                     }
                     Err(error) => return Err(error),
@@ -1174,7 +782,7 @@ impl DeadlineIo<'_> {
                     {
                         continue;
                     }
-                    self.deadline.remaining(self.clock)?;
+                    self.deadline.remaining(self.clock.now())?;
                     return Ok(());
                 }
                 Err(error) => return Err(error),
@@ -1222,6 +830,10 @@ impl Write for DeadlineIo<'_> {
 }
 
 pub(crate) mod agent;
+pub(crate) mod agent_integration_job;
+mod exchange;
+mod terminal;
+mod typed_exchanges;
 pub(crate) mod workbench;
 
 #[cfg(any(test, feature = "test-support"))]

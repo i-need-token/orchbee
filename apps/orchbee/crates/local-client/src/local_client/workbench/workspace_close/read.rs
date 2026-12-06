@@ -6,14 +6,14 @@ use super::{
     WorkbenchWorkspaceCloseFailure, WorkbenchWorkspaceCloseNotSubmitted,
     WorkspaceCloseExchangeError, validate_correlation, validate_scope,
 };
-use crate::local_client::LocalClient;
+use crate::local_client::{Exchange, Exchanges};
 use orchbee_workbench_protocol::{
     WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse, WorkbenchWorkspaceCloseRead,
     WorkbenchWorkspaceCloseReadOutcome,
 };
 use std::{fmt, time::Instant};
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     pub fn submit_workbench_workspace_close_read(
         &mut self,
         request: WorkbenchWorkspaceCloseRead,
@@ -38,7 +38,7 @@ impl LocalClient {
         match validate_read_result(&request, expected_close_request_id, response) {
             Ok(outcome) => Ok(outcome),
             Err(reason) => {
-                self.connection.take();
+                self.connection.retire();
                 Err(WorkbenchWorkspaceCloseReadError::Failed {
                     request_id: request.request_id,
                     reason,

@@ -1,6 +1,5 @@
-//! One cancellable canonical mutation; lost or mismatched replies never trigger replay.
-use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
-use orchbee_local_ipc::LocalIo;
+//! One canonical mutation; lost or mismatched replies never trigger replay.
+use crate::local_client::{Exchange, ExchangeAttempt, Exchanges};
 pub use orchbee_workbench_protocol::exchange::SplitRatioFailure;
 use orchbee_workbench_protocol::{
     ClientViewControlReason as Reason, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
@@ -9,12 +8,11 @@ use orchbee_workbench_protocol::{
 };
 use std::time::Instant;
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     pub fn set_split_ratio(
         &mut self,
         command: WorkbenchCommand,
         deadline: Instant,
-        wake: Option<LocalIo<'_>>,
     ) -> Result<WorkbenchRevision, SplitRatioFailure> {
         let before = |reason| SplitRatioFailure {
             may_have_committed: false,
@@ -40,20 +38,13 @@ impl LocalClient {
         let deadline = self
             .submission_deadline_before(deadline)
             .map_err(|_| before(Reason::Expired))?;
-        let connection = self
+        if !self.connection.is_connected() {
+            return Err(before(Reason::ClientDisconnected));
+        }
+        let attempt = self
             .connection
-            .as_mut()
-            .ok_or_else(|| before(Reason::ClientDisconnected))?;
-        let attempt = exchange_once(
-            connection,
-            &self.clock,
-            deadline,
-            self.io_chunk_limits,
-            wake,
-            &frame,
-            |io| read_workbench_response(io),
-        );
-        let keep_connection = LocalClient::keep_connection_after_attempt(&attempt);
+            .exchange_once(deadline, &frame, |io| read_workbench_response(io));
+        let keep_connection = self.keep_connection_after_attempt(&attempt);
         match attempt {
             ExchangeAttempt::Result(WorkbenchResponse::Command(result))
                 if result.request_id == command.request_id =>
@@ -111,7 +102,7 @@ impl LocalClient {
             _ => {}
         }
         if !keep_connection {
-            self.connection = None;
+            self.connection.retire();
         }
         Err(SplitRatioFailure {
             may_have_committed: true,

@@ -1,23 +1,23 @@
 //! Route the setup launch through the existing one-shot WorkspaceLaunch validator.
 use super::{
-    Instant, LocalClient, WorkbenchCommand, WorkbenchSetupCommit, WorkbenchSetupNotSubmitted,
-    WorkbenchSetupOutcomeUnknownReason, WorkbenchSetupPrecommit, WorkbenchSetupSubmission,
+    Exchange, Exchanges, Instant, WorkbenchCommand, WorkbenchSetupCommit,
+    WorkbenchSetupNotSubmitted, WorkbenchSetupOutcomeUnknownReason, WorkbenchSetupPrecommit,
+    WorkbenchSetupSubmission,
 };
 use crate::local_client::workbench::{
     WorkbenchTabCreateNotSubmitted, WorkbenchTabCreatePrecommit,
     workspace_launch::{WorkspaceLaunchRequest, WorkspaceLaunchSubmission},
 };
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     pub(super) fn submit_setup_launch(
         &mut self,
         command: WorkbenchCommand,
         deadline: Instant,
-        wake: Option<orchbee_local_ipc::LocalIo<'_>>,
     ) -> WorkbenchSetupSubmission {
         let request = WorkspaceLaunchRequest::try_from(command)
             .expect("setup launch action checked by caller");
-        match self.submit_workspace_launch_with_wake(request, deadline, wake) {
+        match self.submit_workspace_launch(request, deadline) {
             WorkspaceLaunchSubmission::Committed(commit) => WorkbenchSetupSubmission::Committed(
                 WorkbenchSetupCommit::WorkspaceLaunched(Box::new(commit)),
             ),

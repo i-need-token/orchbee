@@ -1,6 +1,6 @@
 //! One bounded `workbench.workspace-idle` read, for a command that asks whether closing a Workspace
 //! would ask first; a malformed or uncorrelated answer retires the connection.
-use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
+use crate::local_client::{Exchange, ExchangeAttempt, Exchanges};
 use orchbee_workbench_protocol::{
     WorkbenchRequest, WorkbenchResponse, WorkbenchWireError, WorkspaceIdleRequest,
     WorkspaceIdleResult, read_workbench_response, write_workbench_request,
@@ -16,7 +16,7 @@ pub enum WorkspaceIdleReadError {
     Timeout,
 }
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     /// Asks once, before `deadline`, whether closing a Workspace would ask first. Send it only to
     /// a Session whose handshake answer listed `workspace-idle`; the Server reads for up to four
     /// seconds, so `deadline` leaves it that long.
@@ -34,19 +34,12 @@ impl LocalClient {
         let deadline = self
             .submission_deadline_before(deadline)
             .map_err(|_| WorkspaceIdleReadError::Timeout)?;
-        let connection = self
+        if !self.connection.is_connected() {
+            return Err(WorkspaceIdleReadError::Unavailable);
+        }
+        let attempt = self
             .connection
-            .as_mut()
-            .ok_or(WorkspaceIdleReadError::Unavailable)?;
-        let attempt = exchange_once(
-            connection,
-            &self.clock,
-            deadline,
-            self.io_chunk_limits,
-            None,
-            &frame,
-            |io| read_workbench_response(io),
-        );
+            .exchange_once(deadline, &frame, |io| read_workbench_response(io));
         let error = match attempt {
             ExchangeAttempt::Result(WorkbenchResponse::WorkspaceIdle(result))
                 if result.answers(&request) =>
@@ -67,7 +60,7 @@ impl LocalClient {
                 return Err(WorkspaceIdleReadError::Transport);
             }
         };
-        self.connection = None;
+        self.connection.retire();
         Err(error)
     }
 }

@@ -12,25 +12,15 @@ use orchbee_workbench_protocol::{
     WorkbenchWireError, read_workbench_response, write_workbench_request,
 };
 
-use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
+use crate::local_client::{Exchange, ExchangeAttempt, Exchanges};
 
-impl LocalClient {
-    #[cfg(test)]
-    pub(crate) fn submit_workbench_panel_relocate(
+impl<X: Exchange> Exchanges<X> {
+    pub fn submit_workbench_panel_relocate(
         &mut self,
         request: WorkbenchPanelRelocateRequest,
         deadline: Instant,
     ) -> WorkbenchPanelRelocateSubmission {
-        self.submit_workbench_panel_relocate_with_wake(request, deadline, None)
-    }
-
-    pub fn submit_workbench_panel_relocate_with_wake(
-        &mut self,
-        request: WorkbenchPanelRelocateRequest,
-        deadline: Instant,
-        wake: Option<orchbee_local_ipc::LocalIo<'_>>,
-    ) -> WorkbenchPanelRelocateSubmission {
-        if self.connection.is_none() {
+        if !self.connection.is_connected() {
             return WorkbenchPanelRelocateSubmission::DefinitelyNotSubmitted(
                 WorkbenchPanelRelocateNotSubmitted::ConnectionUnavailable,
             );
@@ -66,20 +56,14 @@ impl LocalClient {
                 );
             }
         };
-        let Some(connection) = self.connection.as_mut() else {
+        if !self.connection.is_connected() {
             return WorkbenchPanelRelocateSubmission::DefinitelyNotSubmitted(
                 WorkbenchPanelRelocateNotSubmitted::ConnectionUnavailable,
             );
-        };
-        let attempt = exchange_once(
-            connection,
-            &self.clock,
-            deadline,
-            self.io_chunk_limits,
-            wake,
-            &frame,
-            |io| read_workbench_response(io),
-        );
+        }
+        let attempt = self
+            .connection
+            .exchange_once(deadline, &frame, |io| read_workbench_response(io));
         let response = match attempt {
             ExchangeAttempt::Result(response) => response,
             ExchangeAttempt::NotSubmitted(error) => {

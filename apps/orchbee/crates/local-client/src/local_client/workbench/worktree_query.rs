@@ -1,6 +1,5 @@
 //! A bounded, read-only exchange; malformed correlation retires the connection.
-use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
-use orchbee_local_ipc::LocalIo;
+use crate::local_client::{Exchange, ExchangeAttempt, Exchanges};
 use orchbee_workbench_protocol::{
     WorkbenchRequest, WorkbenchResponse, WorkbenchWireError, WorkbenchWorktreeQuery,
     WorkbenchWorktreeQueryOutcome, WorkbenchWorktreeQueryResult, WorktreeSource,
@@ -17,12 +16,11 @@ pub enum WorktreeQueryError {
     Timeout,
 }
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     pub fn query_worktrees(
         &mut self,
         request: WorkbenchWorktreeQuery,
         deadline: Instant,
-        wake: Option<LocalIo<'_>>,
     ) -> Result<WorkbenchWorktreeQueryResult, WorktreeQueryError> {
         let mut frame = Vec::new();
         write_workbench_request(
@@ -33,19 +31,12 @@ impl LocalClient {
         let deadline = self
             .submission_deadline_before(deadline)
             .map_err(|_| WorktreeQueryError::Timeout)?;
-        let connection = self
+        if !self.connection.is_connected() {
+            return Err(WorktreeQueryError::Unavailable);
+        }
+        let attempt = self
             .connection
-            .as_mut()
-            .ok_or(WorktreeQueryError::Unavailable)?;
-        let attempt = exchange_once(
-            connection,
-            &self.clock,
-            deadline,
-            self.io_chunk_limits,
-            wake,
-            &frame,
-            |io| read_workbench_response(io),
-        );
+            .exchange_once(deadline, &frame, |io| read_workbench_response(io));
         let error = match attempt {
             ExchangeAttempt::Result(WorkbenchResponse::WorktreeQuery(result))
                 if correlated(&request, &result) =>
@@ -66,7 +57,7 @@ impl LocalClient {
                 return Err(WorktreeQueryError::Transport);
             }
         };
-        self.connection = None;
+        self.connection.retire();
         Err(error)
     }
 }

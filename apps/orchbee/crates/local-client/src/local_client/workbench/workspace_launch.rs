@@ -4,7 +4,7 @@ use super::{
     WorkbenchTabCreateNotSubmitted as NotSubmitted,
     WorkbenchTabCreateOutcomeUnknownReason as Unknown, WorkbenchTabCreatePrecommit as Precommit,
 };
-use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
+use crate::local_client::{Exchange, ExchangeAttempt, Exchanges};
 pub use orchbee_workbench_protocol::exchange::WorkspaceLaunchCommit;
 use orchbee_workbench_protocol::{
     WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason,
@@ -36,21 +36,13 @@ pub enum WorkspaceLaunchSubmission {
     },
 }
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     pub fn submit_workspace_launch(
         &mut self,
         request: WorkspaceLaunchRequest,
         deadline: Instant,
     ) -> WorkspaceLaunchSubmission {
-        self.submit_workspace_launch_with_wake(request, deadline, None)
-    }
-    pub fn submit_workspace_launch_with_wake(
-        &mut self,
-        request: WorkspaceLaunchRequest,
-        deadline: Instant,
-        wake: Option<orchbee_local_ipc::LocalIo<'_>>,
-    ) -> WorkspaceLaunchSubmission {
-        if self.connection.is_none() {
+        if !self.connection.is_connected() {
             return WorkspaceLaunchSubmission::DefinitelyNotSubmitted(
                 NotSubmitted::ConnectionUnavailable,
             );
@@ -74,20 +66,14 @@ impl LocalClient {
                 );
             }
         };
-        let Some(connection) = self.connection.as_mut() else {
+        if !self.connection.is_connected() {
             return WorkspaceLaunchSubmission::DefinitelyNotSubmitted(
                 NotSubmitted::ConnectionUnavailable,
             );
-        };
-        let attempt = exchange_once(
-            connection,
-            &self.clock,
-            deadline,
-            self.io_chunk_limits,
-            wake,
-            &frame,
-            |io| read_workbench_response(io),
-        );
+        }
+        let attempt = self
+            .connection
+            .exchange_once(deadline, &frame, |io| read_workbench_response(io));
         let response = match attempt {
             ExchangeAttempt::Result(response) => response,
             ExchangeAttempt::NotSubmitted(error) => {

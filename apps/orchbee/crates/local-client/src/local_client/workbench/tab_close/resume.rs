@@ -6,7 +6,7 @@ use super::{
     CloseExchangeError, WorkbenchTabCloseFailure, WorkbenchTabCloseNotSubmitted,
     validate_correlation, validate_target,
 };
-use crate::local_client::LocalClient;
+use crate::local_client::{Exchange, Exchanges};
 use orchbee_workbench_protocol::{
     WorkbenchRequest, WorkbenchResponse, WorkbenchTabCloseResume, WorkbenchTabCloseResumeOutcome,
 };
@@ -19,7 +19,7 @@ pub enum WorkbenchTabCloseResumeSubmission {
     OutcomeUnknown,
 }
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     pub fn submit_workbench_tab_close_resume(
         &mut self,
         request: WorkbenchTabCloseResume,
@@ -39,7 +39,7 @@ impl LocalClient {
         match validate_resume_result(&request, response) {
             Ok(outcome) => WorkbenchTabCloseResumeSubmission::Returned(outcome),
             Err(_) => {
-                self.connection.take();
+                self.connection.retire();
                 WorkbenchTabCloseResumeSubmission::OutcomeUnknown
             }
         }

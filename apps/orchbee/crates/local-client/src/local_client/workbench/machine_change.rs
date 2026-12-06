@@ -1,8 +1,8 @@
 //! Send-once transport for a change of the machine a Workspace, a Tab or a terminal uses, answered
 //! as a creation is: the outcome of an admitted receipt, a request that was never sent, or one
 //! whose delivery is unknown.
-use crate::local_client::LocalClient;
 use crate::local_client::workbench::creation::CreationSubmission;
+use crate::local_client::{Exchange, Exchanges};
 use orchbee_workbench_protocol::{TabConfiguration, WorkbenchAction, WorkbenchCommand};
 use std::time::Instant;
 
@@ -27,17 +27,15 @@ impl TryFrom<WorkbenchCommand> for MachineChangeRequest {
     }
 }
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     pub fn submit_workbench_machine_change(
         &mut self,
         request: MachineChangeRequest,
         deadline: Instant,
-        wake: Option<orchbee_local_ipc::LocalIo<'_>>,
     ) -> CreationSubmission {
         self.submit_once(
             request.0,
             deadline,
-            wake,
             WorkbenchCommand::admits_machine_change_outcome,
         )
     }

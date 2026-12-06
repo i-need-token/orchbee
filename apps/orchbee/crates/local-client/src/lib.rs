@@ -50,7 +50,7 @@ pub mod workbench {
     };
 
     pub mod agent_integration {
-        pub use crate::local_client::workbench::agent_integration::AgentIntegrationJobEnd;
+        pub use crate::local_client::agent_integration_job::AgentIntegrationJobEnd;
     }
 
     pub mod client_view {

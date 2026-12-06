@@ -27,7 +27,6 @@ mod window_title;
 mod workspace_git;
 mod workspace_idle;
 pub(crate) mod workspace_metadata;
-use orchbee_local_ipc::LocalIo as BorrowedFd;
 use std::{fmt, io, time::Instant};
 
 use orchbee_workbench_protocol::{
@@ -39,7 +38,7 @@ use orchbee_workbench_protocol::{
     WorkbenchWorktreeListResult, read_workbench_response, write_workbench_request,
 };
 
-use super::{ExchangeAttempt, LocalClient, exchange_once};
+use super::{Exchange, ExchangeAttempt, Exchanges};
 
 pub(crate) mod label_rename;
 pub(crate) mod launch_profile;
@@ -88,31 +87,21 @@ pub use workspace_group_close::GroupCloseExchangeError;
 pub use workspace_idle::WorkspaceIdleReadError;
 pub use worktree_operation::WorktreeExchangeError;
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     pub fn submit_workbench_snapshot_read_before(
         &mut self,
         request: SnapshotReadIntent,
         deadline: Instant,
     ) -> Result<WorkbenchSnapshotResult, SnapshotReadError> {
-        self.submit_workbench_snapshot_read_with_deadline(request, Some(deadline), None)
-    }
-
-    pub fn submit_workbench_snapshot_read_before_cancellable(
-        &mut self,
-        request: SnapshotReadIntent,
-        deadline: Instant,
-        wake: Option<BorrowedFd<'_>>,
-    ) -> Result<WorkbenchSnapshotResult, SnapshotReadError> {
-        self.submit_workbench_snapshot_read_with_deadline(request, Some(deadline), wake)
+        self.submit_workbench_snapshot_read_with_deadline(request, Some(deadline))
     }
 
     fn submit_workbench_snapshot_read_with_deadline(
         &mut self,
         request: SnapshotReadIntent,
         caller_deadline: Option<Instant>,
-        wake: Option<BorrowedFd<'_>>,
     ) -> Result<WorkbenchSnapshotResult, SnapshotReadError> {
-        if self.connection.is_none() {
+        if !self.connection.is_connected() {
             return Err(SnapshotReadError::ConnectionUnavailable);
         }
 
@@ -124,29 +113,16 @@ impl LocalClient {
             Some(deadline) => self
                 .submission_deadline_before(deadline)
                 .map_err(SnapshotReadError::RequestNotSubmitted)?,
-            None => {
-                let mut deadline =
-                    super::SubmissionDeadline::start(&self.clock, self.request_timeout)
-                        .map_err(SnapshotReadError::RequestNotSubmitted)?;
-                if let Some(startup) = self.submission_deadline {
-                    deadline.expires_at = deadline.expires_at.min(startup);
-                }
-                deadline
-            }
+            None => self
+                .default_submission_deadline()
+                .map_err(SnapshotReadError::RequestNotSubmitted)?,
         };
         let attempt = {
-            let Some(connection) = self.connection.as_mut() else {
+            if !self.connection.is_connected() {
                 return Err(SnapshotReadError::ConnectionUnavailable);
-            };
-            exchange_once(
-                connection,
-                &self.clock,
-                deadline,
-                self.io_chunk_limits,
-                wake,
-                &frame,
-                |io| read_workbench_response(io),
-            )
+            }
+            self.connection
+                .exchange_once(deadline, &frame, |io| read_workbench_response(io))
         };
         let response = match attempt {
             ExchangeAttempt::Result(response) => response,
@@ -200,7 +176,7 @@ impl LocalClient {
         request: PublicationReadIntent,
         caller_deadline: Option<Instant>,
     ) -> Result<WorkbenchPublicationResult, PublicationReadError> {
-        if self.connection.is_none() {
+        if !self.connection.is_connected() {
             return Err(PublicationReadError::ConnectionUnavailable);
         }
 
@@ -212,29 +188,16 @@ impl LocalClient {
             Some(deadline) => self
                 .submission_deadline_before(deadline)
                 .map_err(PublicationReadError::RequestNotSubmitted)?,
-            None => {
-                let mut deadline =
-                    super::SubmissionDeadline::start(&self.clock, self.request_timeout)
-                        .map_err(PublicationReadError::RequestNotSubmitted)?;
-                if let Some(startup) = self.submission_deadline {
-                    deadline.expires_at = deadline.expires_at.min(startup);
-                }
-                deadline
-            }
+            None => self
+                .default_submission_deadline()
+                .map_err(PublicationReadError::RequestNotSubmitted)?,
         };
         let attempt = {
-            let Some(connection) = self.connection.as_mut() else {
+            if !self.connection.is_connected() {
                 return Err(PublicationReadError::ConnectionUnavailable);
-            };
-            exchange_once(
-                connection,
-                &self.clock,
-                deadline,
-                self.io_chunk_limits,
-                None,
-                &frame,
-                |io| read_workbench_response(io),
-            )
+            }
+            self.connection
+                .exchange_once(deadline, &frame, |io| read_workbench_response(io))
         };
         let response = match attempt {
             ExchangeAttempt::Result(response) => response,
@@ -287,7 +250,7 @@ impl LocalClient {
         request: WorkbenchWorktreeListRead,
         deadline: Instant,
     ) -> Result<WorkbenchWorktreeListResult, WorktreeListReadError> {
-        if self.connection.is_none() {
+        if !self.connection.is_connected() {
             return Err(WorktreeListReadError::ConnectionUnavailable);
         }
 
@@ -299,18 +262,11 @@ impl LocalClient {
             .submission_deadline_before(deadline)
             .map_err(WorktreeListReadError::RequestNotSubmitted)?;
         let attempt = {
-            let Some(connection) = self.connection.as_mut() else {
+            if !self.connection.is_connected() {
                 return Err(WorktreeListReadError::ConnectionUnavailable);
-            };
-            exchange_once(
-                connection,
-                &self.clock,
-                deadline,
-                self.io_chunk_limits,
-                None,
-                &frame,
-                |io| read_workbench_response(io),
-            )
+            }
+            self.connection
+                .exchange_once(deadline, &frame, |io| read_workbench_response(io))
         };
         let response = match attempt {
             ExchangeAttempt::Result(response) => response,
@@ -360,16 +316,7 @@ impl LocalClient {
         request: WorkbenchTabCreateRequest,
         deadline: Instant,
     ) -> WorkbenchTabCreateSubmission {
-        self.submit_workbench_tab_create_with_wake(request, deadline, None)
-    }
-
-    pub fn submit_workbench_tab_create_with_wake(
-        &mut self,
-        request: WorkbenchTabCreateRequest,
-        deadline: Instant,
-        wake: Option<orchbee_local_ipc::LocalIo<'_>>,
-    ) -> WorkbenchTabCreateSubmission {
-        if self.connection.is_none() {
+        if !self.connection.is_connected() {
             return WorkbenchTabCreateSubmission::DefinitelyNotSubmitted(
                 WorkbenchTabCreateNotSubmitted::ConnectionUnavailable,
             );
@@ -406,20 +353,13 @@ impl LocalClient {
             }
         };
         let attempt = {
-            let Some(connection) = self.connection.as_mut() else {
+            if !self.connection.is_connected() {
                 return WorkbenchTabCreateSubmission::DefinitelyNotSubmitted(
                     WorkbenchTabCreateNotSubmitted::ConnectionUnavailable,
                 );
-            };
-            exchange_once(
-                connection,
-                &self.clock,
-                deadline,
-                self.io_chunk_limits,
-                wake,
-                &frame,
-                |io| read_workbench_response(io),
-            )
+            }
+            self.connection
+                .exchange_once(deadline, &frame, |io| read_workbench_response(io))
         };
         let response = match attempt {
             ExchangeAttempt::Result(response) => response,

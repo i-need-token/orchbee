@@ -1,7 +1,7 @@
 //! One bounded `workbench.machine-release` exchange, for a Client that removes a saved machine:
 //! the Session ends its terminals there first. A malformed or uncorrelated answer retires the
 //! connection, and an answer that does not arrive leaves the release unknown.
-use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
+use crate::local_client::{Exchange, ExchangeAttempt, Exchanges};
 use orchbee_workbench_protocol::{
     WorkbenchMachineReleaseRequest, WorkbenchMachineReleaseResult, WorkbenchRequest,
     WorkbenchResponse, WorkbenchWireError, read_workbench_response, write_workbench_request,
@@ -17,7 +17,7 @@ pub enum MachineReleaseError {
     Timeout,
 }
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     /// Asks once, before `deadline`, that the Session release a saved machine before it is
     /// removed. Send it only to a Session whose handshake answer listed `machine-release`; the
     /// Server spends up to fifteen seconds ending the terminals there, so `deadline` leaves it
@@ -36,19 +36,12 @@ impl LocalClient {
         let deadline = self
             .submission_deadline_before(deadline)
             .map_err(|_| MachineReleaseError::Timeout)?;
-        let connection = self
+        if !self.connection.is_connected() {
+            return Err(MachineReleaseError::Unavailable);
+        }
+        let attempt = self
             .connection
-            .as_mut()
-            .ok_or(MachineReleaseError::Unavailable)?;
-        let attempt = exchange_once(
-            connection,
-            &self.clock,
-            deadline,
-            self.io_chunk_limits,
-            None,
-            &frame,
-            |io| read_workbench_response(io),
-        );
+            .exchange_once(deadline, &frame, |io| read_workbench_response(io));
         let error = match attempt {
             ExchangeAttempt::Result(WorkbenchResponse::MachineRelease(result))
                 if result.answers(&request) =>
@@ -69,7 +62,7 @@ impl LocalClient {
                 return Err(MachineReleaseError::Transport);
             }
         };
-        self.connection = None;
+        self.connection.retire();
         Err(error)
     }
 }

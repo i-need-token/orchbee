@@ -1,6 +1,5 @@
 //! One exchange, exact correlation, and retirement on an unknown transport outcome.
-use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
-use orchbee_local_ipc::LocalIo;
+use crate::local_client::{Exchange, ExchangeAttempt, Exchanges};
 use orchbee_workbench_protocol::{
     ClientViewAction, ClientViewOutcome, WorkbenchClientViewRequest, WorkbenchClientViewResult,
     WorkbenchRequest, WorkbenchResponse, WorkbenchWireError, read_workbench_response,
@@ -16,12 +15,11 @@ pub enum ClientViewExchangeError {
     Transport,
     Timeout,
 }
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     pub fn exchange_client_view(
         &mut self,
         request: WorkbenchClientViewRequest,
         deadline: Instant,
-        wake: Option<LocalIo<'_>>,
     ) -> Result<WorkbenchClientViewResult, ClientViewExchangeError> {
         let mut frame = Vec::new();
         write_workbench_request(&mut frame, &WorkbenchRequest::ClientView(request.clone()))
@@ -29,20 +27,13 @@ impl LocalClient {
         let deadline = self
             .submission_deadline_before(deadline)
             .map_err(|_| ClientViewExchangeError::Timeout)?;
-        let connection = self
+        if !self.connection.is_connected() {
+            return Err(ClientViewExchangeError::Unavailable);
+        }
+        let attempt = self
             .connection
-            .as_mut()
-            .ok_or(ClientViewExchangeError::Unavailable)?;
-        let attempt = exchange_once(
-            connection,
-            &self.clock,
-            deadline,
-            self.io_chunk_limits,
-            wake,
-            &frame,
-            |io| read_workbench_response(io),
-        );
-        let generation = connection.reply_generation();
+            .exchange_once(deadline, &frame, |io| read_workbench_response(io));
+        let generation = self.connection.reply_generation();
         let error = match attempt {
             ExchangeAttempt::Result(WorkbenchResponse::ClientView(result))
                 if generation
@@ -63,7 +54,7 @@ impl LocalClient {
             }
             ExchangeAttempt::NotSubmitted(_)
             | ExchangeAttempt::ReadFailed(WorkbenchWireError::Io(_)) => {
-                self.connection = None;
+                self.connection.retire();
                 ClientViewExchangeError::Transport
             }
             ExchangeAttempt::WriteFailed(error) => {
@@ -71,7 +62,7 @@ impl LocalClient {
                 return Err(ClientViewExchangeError::Transport);
             }
         };
-        self.connection = None;
+        self.connection.retire();
         Err(error)
     }
 }

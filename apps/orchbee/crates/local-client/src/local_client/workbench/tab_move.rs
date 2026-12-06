@@ -11,15 +11,15 @@ use orchbee_workbench_protocol::{
     read_workbench_response, write_workbench_request,
 };
 
-use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
+use crate::local_client::{Exchange, ExchangeAttempt, Exchanges};
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     pub fn submit_workbench_tab_move(
         &mut self,
         request: WorkbenchTabMoveRequest,
         deadline: Instant,
     ) -> WorkbenchTabMoveSubmission {
-        if self.connection.is_none() {
+        if !self.connection.is_connected() {
             return WorkbenchTabMoveSubmission::DefinitelyNotSubmitted(
                 WorkbenchTabMoveNotSubmitted::ConnectionUnavailable,
             );
@@ -58,20 +58,14 @@ impl LocalClient {
                 );
             }
         };
-        let Some(connection) = self.connection.as_mut() else {
+        if !self.connection.is_connected() {
             return WorkbenchTabMoveSubmission::DefinitelyNotSubmitted(
                 WorkbenchTabMoveNotSubmitted::ConnectionUnavailable,
             );
-        };
-        let attempt = exchange_once(
-            connection,
-            &self.clock,
-            deadline,
-            self.io_chunk_limits,
-            None,
-            &frame,
-            |io| read_workbench_response(io),
-        );
+        }
+        let attempt = self
+            .connection
+            .exchange_once(deadline, &frame, |io| read_workbench_response(io));
         let response = match attempt {
             ExchangeAttempt::Result(response) => response,
             ExchangeAttempt::NotSubmitted(error) => {

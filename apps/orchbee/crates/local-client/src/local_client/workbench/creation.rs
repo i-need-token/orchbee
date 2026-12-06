@@ -1,5 +1,5 @@
 //! Send-once transport for unbound layout structure and terminal member creation.
-use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
+use crate::local_client::{Exchange, ExchangeAttempt, Exchanges};
 use orchbee_workbench_protocol::{
     WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome as Outcome, WorkbenchRequest,
     WorkbenchResponse, read_workbench_response, write_workbench_request,
@@ -31,17 +31,15 @@ pub enum CreationSubmission {
         reason: &'static str,
     },
 }
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     pub fn submit_workbench_creation(
         &mut self,
         request: CreationRequest,
         deadline: Instant,
-        wake: Option<orchbee_local_ipc::LocalIo<'_>>,
     ) -> CreationSubmission {
         self.submit_once(
             request.0,
             deadline,
-            wake,
             WorkbenchCommand::admits_creation_outcome,
         )
     }
@@ -51,13 +49,12 @@ impl LocalClient {
         &mut self,
         command: WorkbenchCommand,
         deadline: Instant,
-        wake: Option<orchbee_local_ipc::LocalIo<'_>>,
         admits: fn(&WorkbenchCommand, &Outcome) -> bool,
     ) -> CreationSubmission {
         fn not_submitted(kind: io::ErrorKind, reason: &'static str) -> CreationSubmission {
             CreationSubmission::NotSubmitted { kind, reason }
         }
-        if self.connection.is_none() {
+        if !self.connection.is_connected() {
             return not_submitted(io::ErrorKind::NotConnected, "session-unavailable");
         }
         let mut frame = Vec::new();
@@ -69,16 +66,10 @@ impl LocalClient {
             Ok(value) => value,
             Err(error) => return not_submitted(error.kind(), "request-not-submitted"),
         };
-        let attempt = exchange_once(
-            self.connection.as_mut().expect("checked connection"),
-            &self.clock,
-            deadline,
-            self.io_chunk_limits,
-            wake,
-            &frame,
-            |io| read_workbench_response(io),
-        );
-        let keep_connection = LocalClient::keep_connection_after_attempt(&attempt);
+        let attempt = self
+            .connection
+            .exchange_once(deadline, &frame, |io| read_workbench_response(io));
+        let keep_connection = self.keep_connection_after_attempt(&attempt);
         let reason = match attempt {
             ExchangeAttempt::NotSubmitted(error) => {
                 return not_submitted(error.kind(), "request-not-submitted");
@@ -98,7 +89,7 @@ impl LocalClient {
             },
         };
         if !keep_connection {
-            self.connection.take();
+            self.connection.retire();
         }
         CreationSubmission::Unknown { reason }
     }

@@ -10,18 +10,18 @@ use orchbee_workbench_protocol::{
     WorkbenchRevision, WorkbenchWireError, read_workbench_response, write_workbench_request,
 };
 
-use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
+use crate::local_client::{Exchange, ExchangeAttempt, Exchanges};
 pub use orchbee_workbench_protocol::exchange::{
     WorkbenchLabelRenamePrecommit, WorkbenchLabelRenameRequest,
 };
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     pub fn submit_workbench_label_rename(
         &mut self,
         request: WorkbenchLabelRenameRequest,
         deadline: Instant,
     ) -> WorkbenchLabelRenameSubmission {
-        if self.connection.is_none() {
+        if !self.connection.is_connected() {
             return WorkbenchLabelRenameSubmission::DefinitelyNotSubmitted(
                 WorkbenchLabelRenameNotSubmitted::ConnectionUnavailable,
             );
@@ -45,20 +45,14 @@ impl LocalClient {
                 );
             }
         };
-        let Some(connection) = self.connection.as_mut() else {
+        if !self.connection.is_connected() {
             return WorkbenchLabelRenameSubmission::DefinitelyNotSubmitted(
                 WorkbenchLabelRenameNotSubmitted::ConnectionUnavailable,
             );
-        };
-        let attempt = exchange_once(
-            connection,
-            &self.clock,
-            deadline,
-            self.io_chunk_limits,
-            None,
-            &frame,
-            |io| read_workbench_response(io),
-        );
+        }
+        let attempt = self
+            .connection
+            .exchange_once(deadline, &frame, |io| read_workbench_response(io));
         let response = match attempt {
             ExchangeAttempt::Result(response) => response,
             ExchangeAttempt::NotSubmitted(error) => {

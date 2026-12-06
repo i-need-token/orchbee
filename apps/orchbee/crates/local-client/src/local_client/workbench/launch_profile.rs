@@ -12,9 +12,9 @@ use orchbee_workbench_protocol::{
     read_workbench_response, write_workbench_request,
 };
 
-use crate::local_client::{ExchangeAttempt, LocalClient, exchange_once};
+use crate::local_client::{Exchange, ExchangeAttempt, Exchanges};
 
-impl LocalClient {
+impl<X: Exchange> Exchanges<X> {
     /// The `launch-profile list`/`get` read: one typed request on the
     /// admitted session under the caller's absolute deadline. The selector is
     /// resolved Server-side under the same coordinator lock that owns the
@@ -26,7 +26,7 @@ impl LocalClient {
         request: WorkbenchLaunchProfileCatalogRead,
         deadline: Instant,
     ) -> Result<WorkbenchLaunchProfileCatalogResult, LaunchProfileCatalogReadError> {
-        if self.connection.is_none() {
+        if !self.connection.is_connected() {
             return Err(LaunchProfileCatalogReadError::ConnectionUnavailable);
         }
 
@@ -41,18 +41,11 @@ impl LocalClient {
             .submission_deadline_before(deadline)
             .map_err(LaunchProfileCatalogReadError::RequestNotSubmitted)?;
         let attempt = {
-            let Some(connection) = self.connection.as_mut() else {
+            if !self.connection.is_connected() {
                 return Err(LaunchProfileCatalogReadError::ConnectionUnavailable);
-            };
-            exchange_once(
-                connection,
-                &self.clock,
-                deadline,
-                self.io_chunk_limits,
-                None,
-                &frame,
-                |io| read_workbench_response(io),
-            )
+            }
+            self.connection
+                .exchange_once(deadline, &frame, |io| read_workbench_response(io))
         };
         let response = match attempt {
             ExchangeAttempt::Result(response) => response,
@@ -137,7 +130,7 @@ impl LocalClient {
         command: WorkbenchCommand,
         deadline: Instant,
     ) -> WorkbenchLaunchProfileMutationSubmission {
-        if self.connection.is_none() {
+        if !self.connection.is_connected() {
             return WorkbenchLaunchProfileMutationSubmission::DefinitelyNotSubmitted(
                 LaunchProfileMutationNotSubmitted::ConnectionUnavailable,
             );
@@ -159,20 +152,14 @@ impl LocalClient {
                 );
             }
         };
-        let Some(connection) = self.connection.as_mut() else {
+        if !self.connection.is_connected() {
             return WorkbenchLaunchProfileMutationSubmission::DefinitelyNotSubmitted(
                 LaunchProfileMutationNotSubmitted::ConnectionUnavailable,
             );
-        };
-        let attempt = exchange_once(
-            connection,
-            &self.clock,
-            deadline,
-            self.io_chunk_limits,
-            None,
-            &frame,
-            |io| read_workbench_response(io),
-        );
+        }
+        let attempt = self
+            .connection
+            .exchange_once(deadline, &frame, |io| read_workbench_response(io));
         let response = match attempt {
             ExchangeAttempt::Result(response) => response,
             ExchangeAttempt::NotSubmitted(error) => {
