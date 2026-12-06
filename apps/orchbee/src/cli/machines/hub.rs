@@ -22,13 +22,17 @@ mod server;
 mod sources;
 mod state;
 
-use crate::{cli::Output, localization::Locale, tui_capabilities::Capability};
+use crate::{
+    cli::Output,
+    localization::Locale,
+    tui_capabilities::{self, Capability},
+};
 
 /// Serves the hub until it closes. The status is 0 after closing or when another hub holds the
 /// data root's lock, and 1 when the hub cannot serve; it writes nothing. A host without saved
 /// machines answers unsupported before it touches the data root.
 pub(crate) fn serve(locale: Locale) -> Output {
-    if Capability::SavedMachines.require().is_err() {
+    if tui_capabilities::require(Capability::SavedMachines).is_err() {
         return crate::cli::unsupported_platform(None, locale);
     }
     Output {
@@ -41,7 +45,7 @@ pub(crate) fn serve(locale: Locale) -> Output {
 
 /// Attaches to the hub, starting it when none runs, and prints its state.
 pub(crate) fn print_state(locale: Locale) -> Output {
-    if Capability::SavedMachines.require().is_err() {
+    if tui_capabilities::require(Capability::SavedMachines).is_err() {
         return crate::cli::unsupported_platform(None, locale);
     }
     printer::run(locale)
@@ -50,7 +54,7 @@ pub(crate) fn print_state(locale: Locale) -> Output {
 /// Attaches with `presence` and `watch`, starting the hub when none runs, and prints each
 /// attachment and event until standard input ends.
 pub(crate) fn hold(locale: Locale) -> Output {
-    if Capability::SavedMachines.require().is_err() {
+    if tui_capabilities::require(Capability::SavedMachines).is_err() {
         return crate::cli::unsupported_platform(None, locale);
     }
     hold::run(locale)

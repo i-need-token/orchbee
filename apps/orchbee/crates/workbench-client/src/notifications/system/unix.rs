@@ -54,7 +54,9 @@ impl SystemNotifications {
     }
 
     pub fn submit(&mut self, message: Notification) -> io::Result<()> {
-        crate::tui_capabilities::Capability::SystemNotification.require()?;
+        crate::host_capabilities::admission::require(
+            crate::host_capabilities::Capability::SystemNotification,
+        )?;
         let Some(notifier) = host::facts().notifier.as_ref() else {
             return Err(crate::host_capabilities::Unsupported(
                 crate::host_capabilities::Capability::SystemNotification,

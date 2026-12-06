@@ -220,9 +220,7 @@ impl Report {
     }
 }
 pub(crate) fn run(command: &MachineCommand, format: OutputFormat, locale: Locale) -> Output {
-    if crate::tui_capabilities::Capability::SavedMachines
-        .require()
-        .is_err()
+    if crate::tui_capabilities::require(crate::tui_capabilities::Capability::SavedMachines).is_err()
     {
         return super::unsupported_platform(Some(format), locale);
     }

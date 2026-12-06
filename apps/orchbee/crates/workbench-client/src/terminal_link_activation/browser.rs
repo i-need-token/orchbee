@@ -15,8 +15,7 @@ pub(crate) enum Error {
 pub(super) struct SystemBrowser;
 impl SystemBrowser {
     pub(super) fn open(&mut self, url: &str) -> Result<(), Error> {
-        crate::tui_capabilities::Capability::Browser
-            .require()
+        crate::host_capabilities::admission::require(crate::host_capabilities::Capability::Browser)
             .map_err(|_| Error::Unsupported)?;
         platform::open(url).map_err(|_| Error::Failed)
     }

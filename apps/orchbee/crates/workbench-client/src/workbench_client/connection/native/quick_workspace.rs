@@ -81,7 +81,9 @@ fn launch_directory() -> std::io::Result<Option<WorkbenchDirectoryPath>> {
 /// macOS a folder reached through `/tmp` reads `/private/tmp`, as a shell started there reports it.
 #[cfg(not(windows))]
 fn launch_directory() -> std::io::Result<Option<WorkbenchDirectoryPath>> {
-    crate::host_capabilities::Capability::DirectoryInput.require()?;
+    crate::host_capabilities::admission::require(
+        crate::host_capabilities::Capability::DirectoryInput,
+    )?;
     // The Client never changes its process directory, so it remains the launch directory.
     Ok(std::env::current_dir()
         .ok()

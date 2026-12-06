@@ -418,8 +418,7 @@ pub(crate) fn completion(shell: CompletionShell, locale: Locale) -> Output {
 }
 
 pub(crate) fn default_config(locale: Locale) -> Output {
-    if crate::tui_capabilities::Capability::ConfigurationFile
-        .require()
+    if crate::tui_capabilities::require(crate::tui_capabilities::Capability::ConfigurationFile)
         .is_err()
     {
         return unsupported_platform(None, locale);

@@ -16,7 +16,9 @@ struct Unsupported;
 /// Keep the supported canonical template ahead of even locale environment reads.
 pub(crate) fn offline_default_config(request: &Request) -> Option<Output> {
     (matches!(request, Request::DefaultConfig)
-        && crate::tui_capabilities::Capability::ConfigurationFile.available())
+        && crate::tui_capabilities::available(
+            crate::tui_capabilities::Capability::ConfigurationFile,
+        ))
     .then(|| super::default_config(Locale::EnUs))
 }
 

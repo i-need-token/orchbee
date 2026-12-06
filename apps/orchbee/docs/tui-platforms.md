@@ -8,7 +8,8 @@ action menus, settings drafts, Agent reads, retained terminal content, copy-mode
 layout and rendering compile on every supported platform. A Server still authorizes each request;
 compilation never asserts that a Server or Host implements a requested effect.
 
-`tui_capabilities` owns the immutable host capability snapshot used by the composition layer.
+`host_capabilities` owns the immutable host capability snapshot used by the composition layer;
+its `admission` builds the snapshot of this build and session.
 The snapshot enters the Client view and native UI explicitly. Pure state and protocol modules
 have no operating-system gates and perform no environment, filesystem or process probes.
 The old Unix-only compact renderer and context-click route are retired; every platform uses the

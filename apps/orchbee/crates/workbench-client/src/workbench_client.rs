@@ -287,7 +287,9 @@ impl WorkbenchClient {
         runtime: &std::path::Path,
         directory: StartupDirectory,
     ) -> io::Result<Self> {
-        if !crate::tui_capabilities::Capability::PositionStorage.available() {
+        if !crate::host_capabilities::admission::available(
+            crate::host_capabilities::Capability::PositionStorage,
+        ) {
             // Without a remembered position an existing Session opens on its first Workspace, as
             // `start` does; an empty one still starts in the launch directory.
             let context = Some(ClientStartupTarget::LocalDirectory {
@@ -393,7 +395,7 @@ impl WorkbenchClient {
         let mut native = ui::WorkbenchClientUi::with_capabilities(
             mailbox,
             tui_clock,
-            crate::tui_capabilities::Capabilities::for_host(),
+            crate::host_capabilities::admission::for_host(),
         );
         native.set_clipboard(Box::new(terminal_clipboard::Writer::new()));
         native.set_diagnostics(Box::new(diagnostic_events::Log));
@@ -543,14 +545,15 @@ impl WorkbenchClient {
         runtime: &std::path::Path,
         context: Option<ClientStartupTarget>,
     ) -> io::Result<Self> {
-        let (writer, remembered) =
-            if crate::tui_capabilities::Capability::PositionStorage.available() {
-                let preferences = crate::startup_preference::store::Preferences::load(runtime);
-                let remembered = preferences.position.clone();
-                (preferences.writer().ok().flatten(), remembered)
-            } else {
-                (None, None)
-            };
+        let (writer, remembered) = if crate::host_capabilities::admission::available(
+            crate::host_capabilities::Capability::PositionStorage,
+        ) {
+            let preferences = crate::startup_preference::store::Preferences::load(runtime);
+            let remembered = preferences.position.clone();
+            (preferences.writer().ok().flatten(), remembered)
+        } else {
+            (None, None)
+        };
         let position = match context {
             Some(ClientStartupTarget::Context(target)) => {
                 Some(crate::startup_preference::Position {

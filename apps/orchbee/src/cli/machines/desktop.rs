@@ -9,7 +9,7 @@ use crate::{
     cli::Output,
     desktop_machines::{DesktopMachines, parse_intent, parse_locale},
     localization::Locale,
-    tui_capabilities::Capability,
+    tui_capabilities::{self, Capability},
     workbench_client::UiWakeup,
 };
 use orchbee_machine_protocol::wipe;
@@ -45,7 +45,7 @@ enum Line {
 }
 
 pub(crate) fn serve(locale: Locale) -> Output {
-    let available = Capability::SavedMachines.require().is_ok();
+    let available = tui_capabilities::require(Capability::SavedMachines).is_ok();
     let mut out = io::stdout().lock();
     let started = write(
         &mut out,

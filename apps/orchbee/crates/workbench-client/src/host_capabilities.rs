@@ -1,8 +1,10 @@
-//! Names optional host effects and their current platform admission.
-//! View action selection and feature state stay with the composition owner.
+//! Names optional host effects, the set of them a composition admits and the refusal of one it
+//! does not; `admission` admits each effect on this build and session. View action selection and
+//! feature state stay with the composition owner.
 
 // module-layer: values
 
+pub(crate) mod admission;
 #[cfg(not(windows))]
 pub(crate) mod unix;
 
@@ -42,34 +44,6 @@ impl Capability {
         Self::Graphics,
     ];
 
-    pub fn available(self) -> bool {
-        // The terminal, local transport, shared Workbench operations and client-local interaction
-        // are separate capabilities. The macOS and Linux adapters of the session-dependent effects
-        // admit what this session's frozen facts support.
-        match self {
-            Self::Clipboard | Self::Browser | Self::SystemNotification | Self::WindowTitle => {
-                session_admits(self)
-            }
-            // Every platform's shells get the managed prompt and run prefix; every platform keeps
-            // the position record and `config.toml` under its data root, resolves a typed folder in
-            // its own grammar from its launch folder, and its Server serves Worktree operations and
-            // Panel graphics. Graphics admits only the outer terminal's probe; its replies, never
-            // the terminal's name, select the renderer. The machine hub, its carriers and the far
-            // end run over the system `ssh`.
-            Self::AgentLaunch
-            | Self::PositionStorage
-            | Self::ConfigurationFile
-            | Self::DirectoryInput
-            | Self::Worktrees
-            | Self::Graphics
-            | Self::SavedMachines => true,
-        }
-    }
-
-    pub fn require(self) -> Result<(), Unsupported> {
-        self.available().then_some(()).ok_or(Unsupported(self))
-    }
-
     /// Whether this build's adapter depends on the session (a desktop, a remote login or the
     /// outer terminal), so a refusal describes the session rather than the platform.
     pub(crate) const fn session_dependent(self) -> bool {
@@ -81,26 +55,42 @@ impl Capability {
     }
 }
 
-#[cfg(windows)]
-const fn session_admits(_capability: Capability) -> bool {
-    true
+/// Immutable composition input. Pure UI traces can exercise any capability set on any host.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Capabilities {
+    effects: u16,
+    pub(crate) login_shell: bool,
 }
-#[cfg(not(windows))]
-fn session_admits(capability: Capability) -> bool {
-    unix::admits(capability)
-}
-
-/// Whether the outer terminal is one known to print a capability query it cannot parse. Such a
-/// host receives no graphics probe and no DECRQM query; each capability keeps the value an
-/// unanswered probe settles to.
-pub fn host_prints_unparsed_queries() -> bool {
-    #[cfg(windows)]
-    {
-        false
+impl Capabilities {
+    /// No optional host effect.
+    pub(crate) const fn none() -> Self {
+        Self {
+            effects: 0,
+            login_shell: false,
+        }
     }
-    #[cfg(not(windows))]
-    {
-        unix::facts().query_echo
+    pub(crate) const fn all() -> Self {
+        Self {
+            effects: (1 << 11) - 1,
+            login_shell: true,
+        }
+    }
+    /// This set with `capability` admitted as well.
+    pub(crate) const fn admitting(self, capability: Capability) -> Self {
+        Self {
+            effects: self.effects | (1 << capability as u8),
+            ..self
+        }
+    }
+    /// This set with the POSIX login shell admitted or not.
+    pub(crate) const fn with_login_shell(self, login_shell: bool) -> Self {
+        Self {
+            login_shell,
+            ..self
+        }
+    }
+    pub const fn supports(self, capability: Capability) -> bool {
+        self.effects & (1 << capability as u8) != 0
     }
 }
 

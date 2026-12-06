@@ -172,8 +172,7 @@ pub(super) fn runtime_checks() -> Result<[CheckReport; 3], Failure> {
 
 /// The `user-config` row; none where this platform reads no configuration file.
 pub(super) fn settings_check() -> Option<CheckReport> {
-    crate::tui_capabilities::Capability::ConfigurationFile
-        .require()
+    crate::tui_capabilities::require(crate::tui_capabilities::Capability::ConfigurationFile)
         .ok()?;
     Some(match super::configuration::load() {
         Ok(settings) => {

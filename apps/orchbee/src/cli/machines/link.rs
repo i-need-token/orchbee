@@ -12,7 +12,11 @@ mod install;
 mod node;
 mod state;
 
-use crate::{cli::Output, localization::Locale, tui_capabilities::Capability};
+use crate::{
+    cli::Output,
+    localization::Locale,
+    tui_capabilities::{self, Capability},
+};
 
 /// The helper's whole command line after the program name, in either spelling: a hub of a release
 /// up to 0.1.0-beta.24 sends only the earlier one.
@@ -62,7 +66,7 @@ pub(crate) fn admit_rights() -> Option<std::process::ExitCode> {
 /// output. A host without saved machines answers unsupported before reading a byte. The helper
 /// writes no text; routed commands carry their own locale.
 pub(crate) fn serve(locale: Locale) -> Output {
-    if Capability::SavedMachines.require().is_err() {
+    if tui_capabilities::require(Capability::SavedMachines).is_err() {
         return crate::cli::unsupported_platform(None, locale);
     }
     #[cfg(windows)]

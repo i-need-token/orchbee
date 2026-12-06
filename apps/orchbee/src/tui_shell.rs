@@ -342,10 +342,8 @@ fn run_prepared_surface(
             .map_err(TuiFailure::Runtime)?;
     let measurements = measurement_recorder.measurements();
 
-    let mut initial_view = ClientView::with_capabilities(
-        dimensions.columns,
-        crate::tui_capabilities::Capabilities::for_host(),
-    );
+    let mut initial_view =
+        ClientView::with_capabilities(dimensions.columns, crate::tui_capabilities::for_host());
     initial_view.mark_build_environment(build_environment_marker());
     initial_view.configure_home_folder(
         std::env::home_dir().and_then(|home| home.into_os_string().into_string().ok()),
@@ -390,7 +388,9 @@ fn run_prepared_surface(
     {
         // `config.toml` reaches the Client only through the Server's configuration snapshot; the
         // watcher applies the startup baseline before the first creation can read it.
-        if crate::tui_capabilities::Capability::ConfigurationFile.available() {
+        if crate::tui_capabilities::available(
+            crate::tui_capabilities::Capability::ConfigurationFile,
+        ) {
             initial_view.configure_theme(crate::tui_theme::ThemeName::TerminalNative);
         }
     }
@@ -412,7 +412,7 @@ fn run_prepared_surface(
     let backend = {
         let mut backend = backend;
         let mut nonce = [0; 4];
-        if crate::tui_capabilities::Capability::Graphics.available()
+        if crate::tui_capabilities::available(crate::tui_capabilities::Capability::Graphics)
             && getrandom::fill(&mut nonce).is_ok()
         {
             backend.enable_graphics_probe(u32::from_ne_bytes(nonce).max(1));
@@ -506,16 +506,17 @@ fn run_prepared_surface(
                     crate::notifications::sound(effect.message.sound);
                     result
                 }
-                ModeRequest::WindowTitle(title) => crate::tui_capabilities::Capability::WindowTitle
-                    .require()
-                    .map_err(io::Error::from)
-                    .and_then(|()| {
-                        modes.set_window_title(
-                            title
-                                .as_ref()
-                                .map_or("Orchbee", orchbee_workbench_protocol::WindowTitle::as_str),
-                        )
-                    }),
+                ModeRequest::WindowTitle(title) => crate::tui_capabilities::require(
+                    crate::tui_capabilities::Capability::WindowTitle,
+                )
+                .map_err(io::Error::from)
+                .and_then(|()| {
+                    modes.set_window_title(
+                        title
+                            .as_ref()
+                            .map_or("Orchbee", orchbee_workbench_protocol::WindowTitle::as_str),
+                    )
+                }),
                 ModeRequest::BracketedPaste(enabled) => modes.set_bracketed_paste(enabled),
                 ModeRequest::PointerCapture(request) => {
                     modes.set_pointer_capture_level(pointer_tracking_level(request))

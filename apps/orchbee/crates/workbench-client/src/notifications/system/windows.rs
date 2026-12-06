@@ -47,7 +47,9 @@ impl SystemNotifications {
     }
 
     pub fn submit(&mut self, message: Notification) -> io::Result<()> {
-        crate::tui_capabilities::Capability::SystemNotification.require()?;
+        crate::host_capabilities::admission::require(
+            crate::host_capabilities::Capability::SystemNotification,
+        )?;
         if self.sender.is_none() {
             let (sender, receiver) = mpsc::sync_channel(4);
             let stop = Arc::clone(&self.stop);
