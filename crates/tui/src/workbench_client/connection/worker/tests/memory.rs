@@ -5,6 +5,7 @@
 //! at over a socket.
 
 use super::super::{ClientExecutor, SessionCarrier, WorkerHost};
+use crate::workbench_client::connection::polled::PolledConnection;
 use crate::workbench_client::diagnostics_port::{ContainedCommand, Diagnostics, RecordContainment};
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{ClosedSite, CommandMailbox, MailboxClock};
@@ -263,6 +264,18 @@ pub(super) fn run(
 ) -> super::super::ClientConnectionExit {
     let host = carrier.host();
     super::super::run_over(carrier, host, initial_geometry, mailbox, context).block_on()
+}
+
+/// The worker over `carrier`, with the test host, as a connection that runs on its caller's turns.
+pub(super) fn polled(
+    carrier: MemoryCarrier,
+    initial_geometry: orchbee_client_server_protocol::Geometry,
+    mailbox: Arc<CommandMailbox>,
+) -> PolledConnection {
+    let host = carrier.host();
+    let worker =
+        super::super::run_over(carrier, host, initial_geometry, Arc::clone(&mailbox), None);
+    PolledConnection::new(mailbox, worker)
 }
 
 impl Exchange for MemoryCarrier {

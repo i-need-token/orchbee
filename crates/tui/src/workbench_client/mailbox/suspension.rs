@@ -2,7 +2,8 @@
 //! reads the change epoch under the mailbox lock together with its condition, releases the lock,
 //! and stays suspended until a later change wakes it or until its timeout passes; it leaves that
 //! timeout for the executor polling it on this thread. The mailbox itself never parks a thread or
-//! reads a clock here: each host's executor does the parking.
+//! reads a clock here: each host's executor does the parking, or, without a thread to park, polls
+//! the task again on its next entry.
 
 use super::{CommandMailbox, MailboxState};
 use std::{
@@ -144,4 +145,16 @@ pub fn block_on_with<F: Future>(
         }
         park(RESUME_WITHIN.take());
     }
+}
+
+/// Polls `future`, which waits only on mailboxes, once on the caller, for a host that has no thread
+/// to park: the future runs until it finishes or waits. It needs no waker, since a suspended wait
+/// re-checks its condition, and its timeout against its own clock, each time it is polled again;
+/// the host polls it again on its next entry.
+pub fn poll_once<F: Future + ?Sized>(future: Pin<&mut F>) -> Poll<F::Output> {
+    RESUME_WITHIN.set(None);
+    let polled = future.poll(&mut Context::from_waker(Waker::noop()));
+    // The waits' timeouts serve an executor that parks; this host polls on its own schedule.
+    RESUME_WITHIN.set(None);
+    polled
 }

@@ -5,6 +5,7 @@ mod control_takeover;
 mod location_labels;
 mod memory;
 mod panel;
+mod polled;
 mod presentations;
 mod quick_workspace;
 mod setup;

@@ -9,6 +9,7 @@ use crate::workbench_state::{PendingCloseResult, PendingCreateCommit, PendingPan
 use orchbee_client_exchange::time::Instant;
 use orchbee_client_exchange::{Exchange, Exchanges};
 use std::io;
+pub mod polled;
 pub mod worker;
 
 /// The mailbox's worker side. The composition starts it beside the UI, which reaches it only
@@ -24,6 +25,10 @@ pub trait ClientConnection {
     /// # Errors
     /// TimedOut when the connection is still running at the deadline.
     fn join_before(&mut self, deadline: Instant) -> io::Result<()>;
+    /// Runs the connection's work on the caller until it waits again; the Client calls it each
+    /// time it ticks, before the UI reads what came back. A connection on its own thread runs by
+    /// itself and does nothing here.
+    fn turn(&mut self) {}
 }
 
 /// The Session connection that the worker runs its exchanges over: the send-once [`Exchange`], with

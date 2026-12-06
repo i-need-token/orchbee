@@ -392,6 +392,9 @@ impl<H: ClientHost> WorkbenchClient<H> {
         &mut self,
         client_capture: crate::tui_composition::ClientCaptureClaims,
     ) -> bool {
+        if let Some(connection) = &mut self.connection {
+            connection.turn();
+        }
         let changed = match &mut self.backend {
             ClientBackend::Native(native) => {
                 let changed = native.tick_with_client_capture(client_capture);

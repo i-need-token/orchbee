@@ -73,8 +73,8 @@ mod switch_membership;
 pub(super) use switch_membership::{SwitchAdmissionFacts, SwitchExpiryPermit};
 use switch_membership::{SwitchAnchorInvalidation, SwitchHandoffRecord};
 mod suspension;
-pub use suspension::block_on_with;
 use suspension::{Change, Changes};
+pub use suspension::{block_on_with, poll_once};
 #[cfg(any(test, feature = "test-support"))]
 pub(super) mod test_support;
 

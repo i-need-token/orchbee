@@ -153,7 +153,8 @@ so another host can supply its own or none:
   work. A host without them keeps the defaults.
 - `workbench_client::connection::ClientConnection` is the command mailbox's worker side. The
   composition starts it beside the UI, which reaches it only through the mailbox, and joins it for
-  its retained evidence when the Client retires.
+  its retained evidence when the Client retires. A host without a thread for the worker gives
+  `connection::polled::PolledConnection`, which runs the worker each time the Client ticks.
 - `workbench_port::WorkbenchPort` carries requests, record streams, and change watches. A feature
   whose work is a polled exchange keeps its protocol logic and uses only this port.
 - `workbench_client::lane_origin::LaneOrigin` adds a factory for each lane whose work blocks on
