@@ -1,75 +1,136 @@
-/* The stage is the column's width and as tall as 16:10 allows, at most what the screen leaves above
-   the 100 px band under it and between 16 px margins. The demo's 1280×800 frame scales to fit in its
-   middle, so the window inside it keeps its own layout at any size. */
+/* The stage is the column's width and as tall as the screen leaves above the 100 px band under it
+   and between 16 px margins, up to a limit. The demo's frame fills it at the page's own scale, so
+   its windows read at their real size, cropped rather than shrunk. */
 .story {
 	composes: homeColumn from '../../../page-shell/PageShell.module.css';
 }
+
 /* With script the stage stays in the middle of the screen while the steps' stretches pass under it. */
 :global(html[data-js]) .pin {
 	position: sticky;
 	top: max(
 		var(--ob-ref-length-website-16),
 		calc(
-			(var(--ob-ref-length-website-small-viewport-height) - 62.5cqw -
-					var(--ob-ref-length-website-100)) /
+			(var(--ob-ref-length-website-small-viewport-height) -
+					var(--ob-ref-length-website-story-stage) - var(--ob-ref-length-website-100)) /
 				2
 		)
 	);
 }
+
+/* A soft field of color, lighter toward the top, which the windows stand on. */
 .stage {
 	position: relative;
-	width: 100%;
-	aspect-ratio: 16 / 10;
-	max-height: calc(
-		var(--ob-ref-length-website-small-viewport-height) - var(--ob-ref-length-website-100) - 2 *
-			var(--ob-ref-length-website-16)
-	);
+	height: var(--ob-ref-length-website-story-stage);
 	overflow: hidden;
 	border-radius: var(--ob-ref-length-website-stage-radius);
-	background: var(--ob-sys-color-website-stage);
-	box-shadow: var(--ob-sys-shadow-website-stage);
+	background:
+		radial-gradient(
+			ellipse 75% 95% at 22% 0%,
+			var(--ob-sys-color-website-field-light),
+			transparent 72%
+		),
+		linear-gradient(
+			172deg,
+			var(--ob-sys-color-website-field-top),
+			var(--ob-sys-color-website-field-bottom)
+		);
 	container-type: size;
 }
-/* The frame and the window standing in for it share the frame's own size, scaled into the stage. */
-.placeholder,
-.stage iframe {
+
+/* The windows settle into place from a slight tilt as the page opens, once. However narrow the
+   stage, they lay out at least as wide as the desktop app's wide layout, and the stage crops them. */
+.windows {
 	position: absolute;
-	top: 50%;
-	left: 50%;
-	width: var(--ob-ref-length-website-1280);
-	height: var(--ob-ref-length-website-800);
-	transform: translate(-50%, -50%)
-		scale(
-			min(
-				tan(atan2(100cqw, var(--ob-ref-length-website-1280))),
-				tan(atan2(100cqh, var(--ob-ref-length-website-800)))
-			)
-		);
+	top: 0;
+	bottom: 0;
+	left: 0;
+	width: max(100%, var(--ob-ref-length-website-story-frame-min));
+	transform-origin: 50% 100%;
+	container-type: size;
+}
+
+@keyframes settle {
+	from {
+		opacity: 0;
+		transform: perspective(var(--ob-ref-length-website-1280)) rotateX(14deg)
+			translateY(var(--ob-ref-length-website-64));
+	}
+}
+
+:global(html[data-motion]) .windows {
+	animation: settle var(--ob-sys-motion-duration-website-1100)
+		var(--ob-sys-motion-easing-website-settle) var(--ob-sys-motion-duration-website-300) backwards;
+}
+
+/* Two quiet windows where the demo's stand, in from the same edges, each fading out where its crop
+   ends: the Desktop app's, light, with its Sidebar, and a dark terminal beside it. A phone's stage
+   keeps the first alone, as the demo does. */
+.placeholder {
+	position: absolute;
+	inset: 0;
 	transition: opacity var(--ob-sys-motion-duration-website-450)
 		var(--ob-sys-motion-easing-website-ease);
 }
-/* A quiet window where the demo's stands, as far inside the frame as the demo keeps its own. */
-.placeholder::before {
-	content: '';
+
+.desk,
+.terminal {
 	position: absolute;
-	inset: calc(var(--ob-ref-size-control-lg) * 1.25);
+	top: var(--ob-comp-demo-pair-inset);
+	bottom: 0;
+	width: calc((100% - 2 * var(--ob-comp-demo-pair-inset) - var(--ob-comp-demo-pair-gap)) / 2);
+	box-sizing: border-box;
 	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line);
-	border-radius: var(--ob-ref-radius-xl);
-	background: var(--ob-sys-color-website-bg);
+	border-radius: var(--ob-ref-radius-xl) var(--ob-ref-radius-xl) 0 0;
+	mask-image:
+		linear-gradient(to right, black calc(100% - var(--ob-comp-demo-pair-fade)), transparent),
+		linear-gradient(to bottom, black calc(100% - var(--ob-comp-demo-pair-fade)), transparent);
+	mask-composite: intersect;
 }
+
+.desk {
+	left: var(--ob-comp-demo-pair-inset);
+	background: linear-gradient(
+		to right,
+		var(--ob-sys-color-website-stage) var(--ob-ref-length-website-250),
+		var(--ob-sys-color-website-bg) 0
+	);
+}
+
+.terminal {
+	left: calc(50% + var(--ob-comp-demo-pair-gap) / 2);
+	border-color: transparent;
+	background: var(--ob-comp-website-terminal-background);
+}
+
+@container (max-width: 48rem) {
+	.terminal {
+		display: none;
+	}
+}
+
 /* The frame takes no pointer, so the wheel and touch scroll the page over it. */
 .stage iframe {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
 	border: none;
 	opacity: 0;
 	pointer-events: none;
 	color-scheme: light;
+	transition: opacity var(--ob-sys-motion-duration-website-450)
+		var(--ob-sys-motion-easing-website-ease);
 }
+
 .stage[data-ready] iframe {
 	opacity: var(--ob-ref-opacity-website-100);
 }
+
 .stage[data-ready] .placeholder {
 	opacity: 0;
 }
+
 .below {
 	composes: homeInset from '../../../page-shell/PageShell.module.css';
 	display: grid;
@@ -82,13 +143,19 @@
 .caption {
 	display: grid;
 	min-height: 1lh;
-	color: var(--ob-sys-color-website-fg);
+	color: var(--ob-sys-color-website-fg3);
 	font: var(--ob-sys-typography-website-story-caption);
 	letter-spacing: var(--ob-sys-typography-website-story-caption-tracking);
 }
 .now,
 .was {
 	grid-area: 1 / 1;
+}
+
+/* Each caption reads in two tones: its lead in the page's ink, the rest in grey. */
+.caption strong,
+.steps strong {
+	color: var(--ob-sys-color-website-fg);
 }
 .was {
 	opacity: 0;

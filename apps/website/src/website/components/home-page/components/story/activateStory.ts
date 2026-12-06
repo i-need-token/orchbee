@@ -24,7 +24,7 @@ function demoReport(data: unknown): { readonly loading: boolean; readonly step: 
 }
 
 // Plays the demo as the visitor scrolls. The stage stays in the middle of the screen while the
-// steps' stretches pass under it: the whole window coming into view asks for step 1, each stretch
+// steps' stretches pass under it: the whole stage coming into view asks for step 1, each stretch
 // after that for the next step, and scrolling back up for the earlier ones; a scroll across several
 // steps asks only for the last, which the demo reaches at once. Nothing takes over the wheel, the
 // keys or touch. The caption and the dots follow the step the demo reports; a dot scrolls to its
@@ -37,6 +37,7 @@ export function activateStory({ document, reducedMotion }: ActivationContext): v
 	const pin = section.querySelector<HTMLElement>('[data-story-pin]');
 	const stage = section.querySelector<HTMLElement>('[data-story-stage]');
 	const caption = section.querySelector<HTMLElement>('[data-story-caption]');
+	const windows = section.querySelector<HTMLElement>('[data-story-windows]');
 	const now = section.querySelector<HTMLElement>('[data-story-now]');
 	const was = section.querySelector<HTMLElement>('[data-story-was]');
 	const controls = section.querySelector<HTMLElement>('[data-story-controls]');
@@ -47,6 +48,7 @@ export function activateStory({ document, reducedMotion }: ActivationContext): v
 	if (
 		pin === null ||
 		stage === null ||
+		windows === null ||
 		caption === null ||
 		now === null ||
 		was === null ||
@@ -55,7 +57,8 @@ export function activateStory({ document, reducedMotion }: ActivationContext): v
 		source === undefined
 	)
 		return;
-	const captions = stretches.map((stretch) => stretch.textContent);
+	// Each caption as its stretch words it, the bold lead included.
+	const captions = stretches.map((stretch) => [...stretch.childNodes]);
 	caption.hidden = false;
 	controls.hidden = false;
 
@@ -78,8 +81,8 @@ export function activateStory({ document, reducedMotion }: ActivationContext): v
 	const show = (step: number): void => {
 		if (step === shown) return;
 		shown = step;
-		was.textContent = now.textContent;
-		now.textContent = step > 0 ? (captions[step - 1] ?? '') : '';
+		was.replaceChildren(...now.childNodes);
+		now.replaceChildren(...(captions[step - 1] ?? []).map((node) => node.cloneNode(true)));
 		caption.dataset['turn'] = caption.dataset['turn'] === 'a' ? 'b' : 'a';
 		for (const [index, dot] of dots.entries()) {
 			if (index + 1 === step) dot.setAttribute('aria-current', 'step');
@@ -189,7 +192,7 @@ export function activateStory({ document, reducedMotion }: ActivationContext): v
 		frame.title = stage.dataset['storyTitle'] ?? '';
 		frame.tabIndex = -1;
 		frame.setAttribute('aria-hidden', 'true');
-		stage.append(frame);
+		windows.append(frame);
 	};
 	const watch = (): void => {
 		const observer = new IntersectionObserver(

@@ -16,7 +16,7 @@ export const websiteHomeMessages = defineMessages({
 	),
 	title: message(
 		'website.home.title',
-		'Headline of the home page: the slogan over the demo, two short sentences.',
+		'Headline of the home page: the slogan over the demo, two short sentences, each on its own line; <lead> marks the first, in bold, and <rest> the second, in grey.',
 	),
 	lead: message('website.home.lead', 'Paragraph under the headline.'),
 	facts: message(
@@ -53,43 +53,80 @@ export const websiteHomeMessages = defineMessages({
 	),
 	storyOnePrompt: message(
 		'website.home.story.onePrompt',
-		'Caption of demo step 1, one line: one prompt starts three lead Agents, which start 48 sub-Agents.',
+		'Caption of demo step 1, one line: <b> marks the bold lead, the rest reads in grey; one prompt starts three lead Agents, which start 48 sub-Agents.',
 	),
 	storyWork: message(
 		'website.home.story.work',
-		'Caption of demo step 2, one line: a sub-Agent at work in its own child terminal.',
+		'Caption of demo step 2, one line: <b> marks the bold lead, the rest reads in grey; a sub-Agent at work in its own child terminal.',
 	),
 	storySidebar: message(
 		'website.home.story.sidebar',
-		'Caption of demo step 3, one line: the Sidebar lists the sub-Agents under their leads.',
+		'Caption of demo step 3, one line: <b> marks the bold lead, the rest reads in grey; the Sidebar lists the sub-Agents under their leads.',
 	),
 	storyBuild: message(
 		'website.home.story.build',
-		'Caption of demo step 4, one line: the Build & test Tab, named as the demo shows it, reruns its checks on every change.',
+		'Caption of demo step 4, one line: <b> marks the bold lead, the rest reads in grey; the Build & test Tab, named as the demo shows it, reruns its checks on every change.',
 	),
 	storyNeedsYou: message(
 		'website.home.story.needsYou',
-		'Caption of demo step 5, one line: a sub-Agent asks for approval and the person approves it in its Tab.',
+		'Caption of demo step 5, one line: <b> marks the bold lead, the rest reads in grey; a sub-Agent asks for approval and the person approves it in its Tab.',
 	),
 	storyVerified: message(
 		'website.home.story.verified',
-		'Caption of demo step 6, one line: hours later the port is done and the whole test suite passes.',
+		'Caption of demo step 6, one line: <b> marks the bold lead, the rest reads in grey; hours later the port is done and the whole test suite passes.',
 	),
 	storyReview: message(
 		'website.home.story.review',
-		'Caption of demo step 7, one line: Source Control lists the ported modules and a diff opens.',
+		'Caption of demo step 7, one line: <b> marks the bold lead, the rest reads in grey; Source Control lists the ported modules and a diff opens.',
 	),
 	storyPullRequest: message(
 		'website.home.story.pullRequest',
-		'Caption of demo step 8, one line: the person approves the commit and Claude opens one pull request.',
+		'Caption of demo step 8, one line: <b> marks the bold lead, the rest reads in grey; the person approves the commit and Claude opens one pull request.',
 	),
 	storyTerminalInterface: message(
 		'website.home.story.terminalInterface',
-		'Caption of demo step 9, one line: the same Session shown in the terminal interface; orchbee is the command.',
+		'Caption of demo step 9, one line: <b> marks the bold lead, the rest reads in grey; the same Session shown in the terminal interface; orchbee is the command.',
 	),
 	storyCommandLine: message(
 		'website.home.story.commandLine',
-		'Caption of demo step 10, one line: the orchbee command line reaches every Agent, for scripts and other Agents.',
+		'Caption of demo step 10, one line: <b> marks the bold lead, the rest reads in grey; the orchbee command line reaches every Agent, for scripts and other Agents.',
+	),
+	paletteLabel: message(
+		'website.home.palette.label',
+		'Accessible name of the preview-only row of swatches that picks the color behind the demo; it goes once a color is chosen.',
+	),
+	paletteCobalt: message('website.home.palette.cobalt', 'Swatch name: a soft cobalt blue.'),
+	paletteSky: message('website.home.palette.sky', 'Swatch name: a soft sky blue.'),
+	paletteViolet: message('website.home.palette.violet', 'Swatch name: a soft violet.'),
+	paletteSand: message('website.home.palette.sand', 'Swatch name: a warm sand.'),
+	paletteNeutral: message('website.home.palette.neutral', 'Swatch name: a neutral gray.'),
+	featuresLabel: message(
+		'website.home.features.label',
+		'Accessible name of the row of cards under the demo, each about one thing Orchbee does.',
+	),
+	featuresStates: message(
+		'website.home.features.states',
+		'Card text: <b> marks the bold lead, the rest reads in grey; the Sidebar shows each Agent state as it changes.',
+	),
+	featuresStatesWindow: message(
+		'website.home.features.states.window',
+		'Accessible name of the cropped picture of the desktop app on the Agent states card.',
+	),
+	featuresCommandLine: message(
+		'website.home.features.commandLine',
+		'Card text: <b> marks the bold lead, the rest reads in grey; the orchbee command line reaches every Agent.',
+	),
+	featuresCommandLineWindow: message(
+		'website.home.features.commandLine.window',
+		'Accessible name of the cropped picture of a terminal on the command line card; the command stays in English.',
+	),
+	featuresAgents: message(
+		'website.home.features.agents',
+		'Card text: <b> marks the bold lead, the rest reads in grey; Orchbee runs the Agent CLIs people already use, unchanged.',
+	),
+	featuresAgentsList: message(
+		'website.home.features.agents.list',
+		'Accessible name of the list of recognized Agent CLI names on the Agents card.',
 	),
 	installKicker: message(
 		'website.home.install.kicker',

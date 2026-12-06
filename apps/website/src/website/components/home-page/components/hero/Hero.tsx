@@ -25,9 +25,10 @@ const FACTS = {
 	all: messages.factsAll,
 } as const satisfies Record<OfferedPlatforms, unknown>;
 
-// The head of the home page: the slogan, the lead, the Download button that opens the download
-// dialog (before a release, the source build), the GitHub button, and the line of facts. It fills
-// the first screen down to the top of the demo, which the story section below it draws.
+// The head of the home page: the slogan in two tones, a line each, the lead, the Download button
+// that opens the download dialog (before a release, the source build), the GitHub button, and the
+// line of facts. It fills the first screen down to the top of the demo, which the story section
+// below it draws.
 export function Hero({
 	locale,
 	release,
@@ -39,7 +40,18 @@ export function Hero({
 	return (
 		<section className={styles['hero']}>
 			<div className={styles['head']}>
-				<h1 className={styles['slogan']}>{t(messages.title)}</h1>
+				<h1 className={styles['slogan']}>
+					{t(messages.title, {
+						lead: (chunks: readonly ReactNode[]) => (
+							<span className={styles['line']}>{chunks}</span>
+						),
+						rest: (chunks: readonly ReactNode[]) => (
+							<span className={styles['line']} data-rest=''>
+								{chunks}
+							</span>
+						),
+					})}
+				</h1>
 				<p className={styles['lead']}>{t(messages.lead)}</p>
 				<div className={styles['actions']}>
 					{release.published ? (

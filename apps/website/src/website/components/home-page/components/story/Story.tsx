@@ -1,5 +1,5 @@
 import { useOrchbeeIntl, websiteHomeMessages as messages, type OrchbeeLocale } from '@orchbee/i18n';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { Icon } from '../../../icon/Icon';
 import styles from './Story.module.css';
@@ -18,11 +18,16 @@ const CAPTIONS = [
 	messages.storyCommandLine,
 ] as const;
 
-// The demo, played by scrolling. The stage holds the window the site serves from /demo/, which
-// `activateStory` frames once the section nears the screen; until then, and without script, a quiet
-// window stands in for it. Every caption is a stretch of the scroll: with script the stage stays put
-// while the stretches pass, the step under the screen plays, and its caption shows under the window
-// beside the dots that lead to each step. Without script the captions are a list under the stage.
+// A caption's lead, in bold before the rest of it.
+const bold = (chunks: readonly ReactNode[]): ReactNode => <strong>{chunks}</strong>;
+
+// The demo, played by scrolling. The stage is a soft field of color holding the two windows the
+// site serves from /demo/, the Desktop app's and a terminal's beside it, which `activateStory`
+// frames once the section nears the screen; until then, and without script, two quiet windows
+// stand in for them. They settle into place as the page opens. Every caption is a stretch of the
+// scroll: with script the stage stays put while the stretches pass, the step under the screen plays
+// in both windows, and its caption shows under them beside the dots that lead to each step. Without
+// script the captions are a list under the stage.
 export function Story({ locale }: { locale: OrchbeeLocale }): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();
 	return (
@@ -34,7 +39,12 @@ export function Story({ locale }: { locale: OrchbeeLocale }): ReactElement {
 					data-story-source={`/demo/?lang=${locale}`}
 					data-story-title={t(messages.storyLabel)}
 				>
-					<div className={styles['placeholder']} aria-hidden='true' />
+					<div className={styles['windows']} data-story-windows=''>
+						<div className={styles['placeholder']} aria-hidden='true'>
+							<div className={styles['desk']} />
+							<div className={styles['terminal']} />
+						</div>
+					</div>
 				</div>
 				<div className={styles['below']}>
 					<p className={styles['caption']} aria-live='polite' data-story-caption='' hidden>
@@ -69,7 +79,7 @@ export function Story({ locale }: { locale: OrchbeeLocale }): ReactElement {
 			<ol className={styles['steps']} data-story-steps=''>
 				{CAPTIONS.map((caption) => (
 					<li className={styles['step']} key={caption.id}>
-						{t(caption)}
+						{t(caption, { b: bold })}
 					</li>
 				))}
 			</ol>

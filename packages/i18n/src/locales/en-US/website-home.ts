@@ -3,7 +3,7 @@ export const enUSWebsiteHomeMessages = {
 		'Orchbee — A modern, multiplexed terminal for running and orchestrating AI agents',
 	'website.home.metaDescription':
 		'Run Claude Code, Codex, Gemini CLI and more than 30 other agents side by side. See which one needs you, and close the window without stopping them. Free and open source.',
-	'website.home.title': 'All your agents. One terminal.',
+	'website.home.title': '<lead>All your agents.</lead> <rest>One terminal.</rest>',
 	'website.home.lead':
 		'Run Claude Code, Codex, Gemini CLI and more than 30 other agents side by side. See which one needs you, close the window without stopping them, and let agents hand work to each other.',
 	'website.home.facts': 'Free and <repo>open source</repo> · Windows · No\u00A0telemetry',
@@ -18,23 +18,41 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.story.step': 'Step {number}',
 	'website.home.story.dark': 'Dark window',
 	'website.home.story.onePrompt':
-		'One prompt to Claude Code: three lead Agents start 48 sub-Agents.',
+		'<b>One prompt to Claude Code.</b> Three lead Agents start 48 sub-Agents.',
 	'website.home.story.work':
-		'Each sub-Agent ports one module from Zig to Rust in its own terminal.',
-	'website.home.story.sidebar': 'The Sidebar follows all 48 sub-Agents under their leads.',
+		'<b>A terminal for every sub-Agent.</b> Each ports one module from Zig to Rust.',
+	'website.home.story.sidebar':
+		'<b>Both Sidebars follow all 48.</b> In the app and in the terminal, under their leads.',
 	'website.home.story.build':
-		'A Build & test Tab reruns the build, tests and benchmarks on every change.',
+		'<b>A Build & test Tab</b> reruns the build, tests and benchmarks on every change.',
 	'website.home.story.needsYou':
-		'A sub-Agent needs you: its Tab says so, and you approve it in place.',
-	'website.home.story.verified': 'Hours later, every module is in Rust and all 10,864 tests pass.',
+		'<b>A sub-Agent needs you.</b> Its Tab says so, and you approve it in place.',
+	'website.home.story.verified':
+		'<b>Close the window; the Agents keep going.</b> Hours later, all 10,864 tests pass.',
 	'website.home.story.review':
-		'Source Control lists every ported module; open one to read its diff.',
+		'<b>Open it again to review.</b> Source Control lists every module; one click shows its diff.',
 	'website.home.story.pullRequest':
-		'Approve the commit: Claude pushes the branch and opens one pull request.',
+		'<b>Approve from either window.</b> Claude Code commits, pushes and opens one pull request.',
 	'website.home.story.terminalInterface':
-		'The same Session in the terminal interface: run orchbee in any terminal.',
+		'<b>The same Session in the terminal.</b> Run orchbee in any terminal you like.',
 	'website.home.story.commandLine':
-		'And on the command line, where scripts and other Agents reach every Agent.',
+		'<b>And on the command line,</b> where scripts and other Agents reach every Agent.',
+	'website.home.palette.label': 'Stage color (preview)',
+	'website.home.palette.cobalt': 'Cobalt',
+	'website.home.palette.sky': 'Sky',
+	'website.home.palette.violet': 'Violet',
+	'website.home.palette.sand': 'Sand',
+	'website.home.palette.neutral': 'Neutral',
+	'website.home.features.label': 'What Orchbee does',
+	'website.home.features.states':
+		'<b>See which Agent needs you.</b> Each Agent’s state shows in the Sidebar the moment it changes: working, waiting for you, or done.',
+	'website.home.features.states.window': 'The Sidebar of the desktop app',
+	'website.home.features.commandLine':
+		'<b>Every Agent, from the command line.</b> Scripts and other Agents start, read and wait on Agents with one command.',
+	'website.home.features.commandLine.window': '`orchbee agent list` in a terminal',
+	'website.home.features.agents':
+		'<b>Bring the Agents you use.</b> Claude Code, Codex, Gemini CLI and more than 30 other Agent CLIs run as they are.',
+	'website.home.features.agents.list': 'Agent CLIs Orchbee recognizes',
 	'website.home.install.kicker': 'beta',
 	'website.home.install.title': 'Install',
 	'website.home.install.lead':

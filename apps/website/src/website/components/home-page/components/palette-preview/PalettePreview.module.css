@@ -1,0 +1,54 @@
+/* Preview only: a small upright pill of swatches at the middle of the screen's left edge, clear of
+   the story's controls. */
+.preview {
+	position: fixed;
+	z-index: var(--ob-ref-layer-website-navigation);
+	top: 50%;
+	left: var(--ob-ref-length-website-16);
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-length-website-6);
+	padding: var(--ob-ref-length-website-6);
+	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line-strong);
+	border-radius: var(--ob-ref-length-website-999);
+	background: var(--ob-sys-color-website-bg);
+	box-shadow: var(--ob-sys-shadow-website-pill-secondary);
+	translate: 0 -50%;
+}
+
+.preview[hidden] {
+	display: none;
+}
+
+.swatch {
+	width: var(--ob-ref-length-website-22);
+	height: var(--ob-ref-length-website-22);
+	border: var(--ob-ref-length-website-2) solid var(--ob-sys-color-website-bg);
+	border-radius: var(--ob-ref-length-website-999);
+	box-shadow: var(--ob-sys-shadow-website-theme-swatch);
+	cursor: pointer;
+}
+
+.swatch[aria-pressed='true'] {
+	border-color: var(--ob-sys-color-website-fg);
+}
+
+.swatch[data-palette-choice='cobalt'] {
+	background: var(--ob-sys-color-website-swatch-cobalt);
+}
+
+.swatch[data-palette-choice='sky'] {
+	background: var(--ob-sys-color-website-swatch-sky);
+}
+
+.swatch[data-palette-choice='violet'] {
+	background: var(--ob-sys-color-website-swatch-violet);
+}
+
+.swatch[data-palette-choice='sand'] {
+	background: var(--ob-sys-color-website-swatch-sand);
+}
+
+.swatch[data-palette-choice='neutral'] {
+	background: var(--ob-sys-color-website-swatch-neutral);
+}

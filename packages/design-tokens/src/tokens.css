@@ -1060,6 +1060,10 @@
 	--ob-comp-demo-spotlight-inline-size: 0px;
 	--ob-comp-demo-spotlight-inline-start: 0px;
 	--ob-comp-demo-spotlight-shadow: 0 0 2.5rem 200vmax var(--ob-sys-color-surface-scrim-subtle);
+	/* How far a feature card on the website's home page leans toward the pointer over it, which its
+	   script sets as the pointer moves. */
+	--ob-comp-website-card-tilt-x: 0deg;
+	--ob-comp-website-card-tilt-y: 0deg;
 	/* Where the message of the Explorer's inline name input shows, below the input. */
 	--ob-comp-explorer-name-message-block-start: 0px;
 	--ob-comp-explorer-name-message-inline-size: 0px;
@@ -1580,6 +1584,22 @@
 	--ob-ref-color-website-tray-taskbar-glyph: #cfcfcf;
 	--ob-ref-color-website-tray-taskbar-text: #e4e4e4;
 	--ob-ref-color-website-white: #ffffff;
+	/* The soft fields of color the home page's story may stand on, each lighter toward its top. */
+	--ob-ref-color-website-field-cobalt-bottom: #b9c8f1;
+	--ob-ref-color-website-field-cobalt-light: #f5f7ff;
+	--ob-ref-color-website-field-cobalt-top: #dee6fb;
+	--ob-ref-color-website-field-neutral-bottom: #d7d7dd;
+	--ob-ref-color-website-field-neutral-light: #fbfbfc;
+	--ob-ref-color-website-field-neutral-top: #eeeef1;
+	--ob-ref-color-website-field-sand-bottom: #e3d0b0;
+	--ob-ref-color-website-field-sand-light: #fffaf2;
+	--ob-ref-color-website-field-sand-top: #f4ece0;
+	--ob-ref-color-website-field-sky-bottom: #b4daef;
+	--ob-ref-color-website-field-sky-light: #f4fbff;
+	--ob-ref-color-website-field-sky-top: #ddeff9;
+	--ob-ref-color-website-field-violet-bottom: #cbbfef;
+	--ob-ref-color-website-field-violet-light: #f9f6ff;
+	--ob-ref-color-website-field-violet-top: #e9e3fa;
 	--ob-sys-color-website-bg: var(--ob-ref-color-website-bg);
 	--ob-sys-color-website-button-hover: var(--ob-ref-color-website-white);
 	--ob-sys-color-website-console-background: var(--ob-ref-color-website-console-background);
@@ -1813,7 +1833,13 @@
 		var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-slogan-tracking: -0.042em;
 	--ob-sys-typography-website-stage-hint: 400 13.5px / 1.3 var(--ob-ref-font-family-website-sans);
-	--ob-sys-typography-website-story-caption: 450 clamp(14px, 1.05vw, 16px) / 1.45
+	--ob-sys-typography-website-story-caption: 450 clamp(16px, 1.3vw, 19px) / 1.42
+		var(--ob-ref-font-family-website-sans);
+	/* A feature card's words under the demo: a bold lead, then the rest in grey. */
+	--ob-sys-typography-website-feature: 450 clamp(17px, 1.35vw, 20px) / 1.4
+		var(--ob-ref-font-family-website-sans);
+	--ob-sys-typography-website-feature-tracking: -0.012em;
+	--ob-sys-typography-website-feature-name: 500 clamp(17px, 1.5vw, 22px) / 1.5
 		var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-story-caption-tracking: -0.008em;
 	--ob-sys-typography-website-tray-label: 400 11.5px / 1 var(--ob-ref-font-family-website-mono);
@@ -1936,6 +1962,13 @@
 	--ob-ref-length-website-stage-radius: clamp(14px, 1.5vw, 22px);
 	/* The scroll that moves the home page's story on by one step. */
 	--ob-ref-length-website-story-stretch: 60svh;
+	/* The story's stage: as tall as the screen leaves above the band under it and between 16 px
+	   margins, up to a limit. */
+	--ob-ref-length-website-story-stage: min(calc(100svh - 132px), 48rem);
+	/* The narrowest the story lays its demo out: past the desktop app's narrow-window width (731 px),
+	   and as narrow as the demo's frame gets before it shows one window at a time. A phone's stage
+	   crops it to that window's left side, Sidebar and all, rather than show the app's phone layout. */
+	--ob-ref-length-website-story-frame-min: 48rem;
 	--ob-ref-length-website-1: 1px;
 	--ob-ref-length-website-1-3: 1.3px;
 	--ob-ref-length-website-1-5: 1.5px;
@@ -2051,10 +2084,49 @@
 	--ob-sys-color-website-stage: var(--ob-ref-color-website-bright-stage);
 	--ob-sys-color-website-stage-edge: var(--ob-ref-color-website-bright-stage-edge);
 	--ob-sys-color-website-surface: var(--ob-ref-color-website-bright-surface);
+	--ob-sys-color-website-field-bottom: var(--ob-ref-color-website-field-cobalt-bottom);
+	--ob-sys-color-website-field-light: var(--ob-ref-color-website-field-cobalt-light);
+	--ob-sys-color-website-field-top: var(--ob-ref-color-website-field-cobalt-top);
+	/* The one dark card among the home page's feature cards. */
+	--ob-sys-color-website-card-dark: var(--ob-ref-color-website-terminal-chrome);
+	--ob-sys-color-website-card-dark-fg: var(--ob-ref-color-website-fg);
+	--ob-sys-color-website-card-dark-fg3: var(--ob-ref-color-website-console-dim);
+	/* Preview only: the swatch of each field the owner may pick. */
+	--ob-sys-color-website-swatch-cobalt: var(--ob-ref-color-website-field-cobalt-bottom);
+	--ob-sys-color-website-swatch-neutral: var(--ob-ref-color-website-field-neutral-bottom);
+	--ob-sys-color-website-swatch-sand: var(--ob-ref-color-website-field-sand-bottom);
+	--ob-sys-color-website-swatch-sky: var(--ob-ref-color-website-field-sky-bottom);
+	--ob-sys-color-website-swatch-violet: var(--ob-ref-color-website-field-violet-bottom);
 	--ob-sys-shadow-website-logo-ring: none;
 	--ob-sys-shadow-website-window:
 		0 0 0 1px rgba(10, 10, 11, 0.08), 0 24px 60px -14px rgba(10, 10, 11, 0.28),
 		0 2px 6px rgba(10, 10, 11, 0.05);
+}
+
+/* Preview only: the owner picks the story's field among these on the home page; the others go once
+ * one is chosen. Cobalt is the default. */
+:root[data-palette='sky'] {
+	--ob-sys-color-website-field-bottom: var(--ob-ref-color-website-field-sky-bottom);
+	--ob-sys-color-website-field-light: var(--ob-ref-color-website-field-sky-light);
+	--ob-sys-color-website-field-top: var(--ob-ref-color-website-field-sky-top);
+}
+
+:root[data-palette='violet'] {
+	--ob-sys-color-website-field-bottom: var(--ob-ref-color-website-field-violet-bottom);
+	--ob-sys-color-website-field-light: var(--ob-ref-color-website-field-violet-light);
+	--ob-sys-color-website-field-top: var(--ob-ref-color-website-field-violet-top);
+}
+
+:root[data-palette='sand'] {
+	--ob-sys-color-website-field-bottom: var(--ob-ref-color-website-field-sand-bottom);
+	--ob-sys-color-website-field-light: var(--ob-ref-color-website-field-sand-light);
+	--ob-sys-color-website-field-top: var(--ob-ref-color-website-field-sand-top);
+}
+
+:root[data-palette='neutral'] {
+	--ob-sys-color-website-field-bottom: var(--ob-ref-color-website-field-neutral-bottom);
+	--ob-sys-color-website-field-light: var(--ob-ref-color-website-field-neutral-light);
+	--ob-sys-color-website-field-top: var(--ob-ref-color-website-field-neutral-top);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2063,6 +2135,8 @@
 		--ob-sys-motion-duration-normal: var(--ob-ref-motion-duration-instant);
 		--ob-sys-motion-duration-slow: var(--ob-ref-motion-duration-instant);
 		--ob-sys-motion-duration-spin: var(--ob-ref-motion-duration-instant);
+		--ob-sys-motion-duration-demo-window: var(--ob-ref-motion-duration-instant);
+		--ob-sys-motion-duration-demo-spotlight: var(--ob-ref-motion-duration-instant);
 	}
 }
 
@@ -2098,5 +2172,3 @@
 		animation-timing-function: cubic-bezier(0, 0, 0.2, 1);
 	}
 }
-		--ob-sys-motion-duration-demo-window: var(--ob-ref-motion-duration-instant);
-		--ob-sys-motion-duration-demo-spotlight: var(--ob-ref-motion-duration-instant);
