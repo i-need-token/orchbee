@@ -10,8 +10,9 @@ import styles from './DownloadOptions.module.css';
 
 // How to get a published release, in the order a visitor decides: the platform, among every platform of the
 // catalog; that platform's desktop app, the recommended client, with its first installer as the main button; then
-// the command line, the install commands of every published platform and npm together. A platform the release did
-// not publish says it is not out yet. The install section and the download dialog both show these options.
+// the command line, npm first and then the install commands of every published platform together. A platform the
+// release did not publish says it is not out yet. The install section and the download dialog both show these
+// options.
 //
 // Without script every platform shows, one under another, and the choice stays hidden. activateDownloadOptions
 // shows the choice, opens it on the visitor's platform and shows that platform alone; a visitor on a phone or a

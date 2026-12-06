@@ -132,8 +132,9 @@ interface Platform {
 // Every surface that offers Orchbee reads this catalog through the download options, which the install section
 // and the download dialog both show: first the choice of platform, every platform here in this order, opening on
 // the visitor's own (activateDownloadOptions); then the chosen platform's desktop application, its first published
-// installer the main button; then one command line block with the install commands of every published platform
-// together, and npm. A platform the release did not publish stays a choice and says that it is not out yet.
+// installer the main button; then one command line block, npm first and then the install commands of every
+// published platform together. A platform the release did not publish stays a choice and says that it is not out
+// yet.
 //
 // To add a platform, in this order (the "Release state" section of apps/website/README.md lists the same steps):
 // 1. Its download key: in ReleaseDownloads above, and in the `downloads` table of scripts/website-release.mjs,
@@ -272,9 +273,9 @@ interface ReleaseCommand {
 }
 
 /**
- * The command line block of a release: each install command of the published platforms once, under the label
- * that names every platform offering it, those that install the terminal interface and CLI first, then the npm
- * package, then those that add the desktop application.
+ * The command line block of a release: the npm package first, which installs on every platform, then each install
+ * command of the published platforms once, under the label that names every platform offering it, those that
+ * install the terminal interface and CLI before those that add the desktop application.
  */
 export function releaseCommands(offered: Release): readonly ReleaseCommand[] {
 	const commands = publishedPlatforms(offered).flatMap(({ platform }) => platform.commands);
@@ -286,8 +287,8 @@ export function releaseCommands(offered: Release): readonly ReleaseCommand[] {
 			return [{ label: shared && sharedLabel !== undefined ? sharedLabel : label, command }];
 		});
 	return [
-		...listed(false),
 		{ label: 'downloadNpm', command: NPM_INSTALL_COMMAND },
+		...listed(false),
 		...listed(true),
 	];
 }
