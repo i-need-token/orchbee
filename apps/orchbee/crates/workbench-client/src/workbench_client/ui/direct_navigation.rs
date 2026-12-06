@@ -1,6 +1,6 @@
 //! Admit verified sidebar Agent targets into the existing Client selection and cleanup owners.
+use super::ContextNavigationAdmission as Admission;
 use super::{Arc, OperationDeadlines, WorkbenchClientUi, finish_action};
-use crate::workbench_client::ContextNavigationAdmission as Admission;
 use crate::workbench_projection::ClientMemberTarget;
 use crate::workbench_projection::{ClientMemberSelection, project_native_context_tabs};
 

@@ -86,8 +86,8 @@ pub(crate) use ui::{
     LaunchProfile, SetupCaptureContext, WorkspaceCloseStatus,
 };
 pub use ui::{
-    CaptureContext, DisplayPhase, DrawReceipt, NavigationHold, RetainedFrameBank,
-    WorkbenchClientView, notification_available,
+    CaptureContext, ContextNavigationAdmission, DisplayPhase, DrawReceipt, NavigationHold,
+    RetainedFrameBank, WorkbenchClientView, notification_available,
 };
 pub(crate) use ui::{
     CaptureReadiness, ClientTabView, CloseConfirmationView, HeldRestoreView,
@@ -97,15 +97,6 @@ pub(crate) use ui::{
 pub use ui::{CloseConfirmationToken, WorkspaceCloseToken};
 
 pub use crate::localization::TerminalStatus;
-
-/// Admission only: the existing Client still owns the accepted asynchronous handoff.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ContextNavigationAdmission {
-    Current,
-    Admitted,
-    Busy,
-    Unavailable,
-}
 
 enum ClientBackend {
     Native(Box<ui::WorkbenchClientUi>),

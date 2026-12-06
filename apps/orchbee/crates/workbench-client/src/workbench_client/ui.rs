@@ -198,6 +198,15 @@ pub(crate) use crate::localization::ClientProjectionStatus;
 
 pub(crate) use crate::localization::DisplayRetirement;
 
+/// Admission only: the existing Client still owns the accepted asynchronous handoff.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ContextNavigationAdmission {
+    Current,
+    Admitted,
+    Busy,
+    Unavailable,
+}
+
 #[derive(Clone, Copy)]
 pub struct ClientTabView<'a> {
     inner: StateTabView<'a>,
@@ -4018,11 +4027,10 @@ impl WorkbenchClientUi {
     pub(super) fn navigate_context(
         &mut self,
         target: &super::ClientContextTarget,
-    ) -> super::ContextNavigationAdmission {
+    ) -> ContextNavigationAdmission {
         self.remember_history_positions();
         // Each retry re-decides whether background reads keep yielding to it.
         self.end_navigation_yield();
-        use super::ContextNavigationAdmission;
         let Some(state) = self.state.as_ref() else {
             return ContextNavigationAdmission::Unavailable;
         };
@@ -4052,7 +4060,7 @@ impl WorkbenchClientUi {
 
     /// A navigation that met only a background read retries next tick, and no further
     /// background read may start ahead of it; any other blocker waits on its own owner.
-    pub(super) fn context_navigation_busy(&mut self) -> super::ContextNavigationAdmission {
+    pub(super) fn context_navigation_busy(&mut self) -> ContextNavigationAdmission {
         if self
             .state
             .as_ref()
@@ -4062,7 +4070,7 @@ impl WorkbenchClientUi {
         } else {
             self.end_navigation_yield();
         }
-        super::ContextNavigationAdmission::Busy
+        ContextNavigationAdmission::Busy
     }
 
     /// Whether a requested navigation has not landed: the focused pane is the one being left.

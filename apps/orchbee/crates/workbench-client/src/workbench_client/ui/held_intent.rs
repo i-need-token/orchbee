@@ -526,7 +526,7 @@ impl WorkbenchClientUi {
                 self.create_agent_tab(provider)
             }
             StructureAction::CreateWorkspaceAgentTab(provider, target) => {
-                use crate::workbench_client::ContextNavigationAdmission;
+                use super::ContextNavigationAdmission;
                 match self.navigate_context(&target) {
                     ContextNavigationAdmission::Current => self.create_agent_tab(provider),
                     ContextNavigationAdmission::Admitted => {
