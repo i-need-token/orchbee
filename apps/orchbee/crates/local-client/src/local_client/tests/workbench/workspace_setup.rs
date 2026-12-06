@@ -2,7 +2,7 @@ use super::*;
 mod location_labels;
 mod tab_configuration;
 mod workspace_order;
-use crate::local_client::workbench::workspace_setup::{
+use orchbee_client_exchange::workbench::workspace_setup::{
     WorkbenchSetupCommit, WorkbenchSetupNotSubmitted, WorkbenchSetupOutcomeUnknownReason,
     WorkbenchSetupPrecommit, WorkbenchSetupRequest, WorkbenchSetupSubmission,
 };

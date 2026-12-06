@@ -9,7 +9,7 @@ pub use local_client::{
 };
 
 pub mod agent {
-    pub use crate::local_client::agent::{
+    pub use orchbee_client_exchange::agent::{
         AgentExchangeError, AgentExchangeFailure, AgentReadOperation,
     };
 }
@@ -29,7 +29,7 @@ pub mod subscription {
 }
 
 pub mod workbench {
-    pub use crate::local_client::workbench::{
+    pub use orchbee_client_exchange::workbench::{
         CurrentDirectoryError, GroupCloseExchangeError, LaunchProfileCatalogReadError,
         LaunchProfileCatalogReadFailure, MachineReleaseError, PublicationReadError,
         PublicationReadFailure, SnapshotReadError, SnapshotReadFailure, TabSetCloseExchangeError,
@@ -54,19 +54,21 @@ pub mod workbench {
     }
 
     pub mod client_view {
-        pub use crate::local_client::workbench::client_view::ClientViewExchangeError;
+        pub use orchbee_client_exchange::workbench::client_view::ClientViewExchangeError;
     }
 
     pub mod creation {
-        pub use crate::local_client::workbench::creation::{CreationRequest, CreationSubmission};
+        pub use orchbee_client_exchange::workbench::creation::{
+            CreationRequest, CreationSubmission,
+        };
     }
 
     pub mod machine_change {
-        pub use crate::local_client::workbench::machine_change::MachineChangeRequest;
+        pub use orchbee_client_exchange::workbench::machine_change::MachineChangeRequest;
     }
 
     pub mod label_rename {
-        pub use crate::local_client::workbench::label_rename::{
+        pub use orchbee_client_exchange::workbench::label_rename::{
             WorkbenchLabelRenameNotSubmitted, WorkbenchLabelRenameOutcomeUnknownReason,
             WorkbenchLabelRenamePrecommit, WorkbenchLabelRenameRequest,
             WorkbenchLabelRenameSubmission,
@@ -74,7 +76,7 @@ pub mod workbench {
     }
 
     pub mod launch_profile {
-        pub use crate::local_client::workbench::launch_profile::{
+        pub use orchbee_client_exchange::workbench::launch_profile::{
             LaunchProfileMutationNotSubmitted, LaunchProfileOutcomeUnknownReason,
             WorkbenchLaunchProfileCreateRequest, WorkbenchLaunchProfileDeleteRequest,
             WorkbenchLaunchProfileMutationPrecommit, WorkbenchLaunchProfileMutationSubmission,
@@ -82,13 +84,13 @@ pub mod workbench {
     }
 
     pub mod metadata_exchange {
-        pub use crate::local_client::workbench::metadata_exchange::{
+        pub use orchbee_client_exchange::workbench::metadata_exchange::{
             MetadataExchangeError, MetadataExchangeReason,
         };
     }
 
     pub mod panel_close {
-        pub use crate::local_client::workbench::panel_close::{
+        pub use orchbee_client_exchange::workbench::panel_close::{
             WorkbenchPanelCloseAccepted, WorkbenchPanelCloseFailure,
             WorkbenchPanelCloseNotSubmitted, WorkbenchPanelClosePrecommit,
             WorkbenchPanelCloseRequest, WorkbenchPanelCloseSubmission,
@@ -96,7 +98,7 @@ pub mod workbench {
     }
 
     pub mod panel_placement {
-        pub use crate::local_client::workbench::panel_placement::{
+        pub use orchbee_client_exchange::workbench::panel_placement::{
             WorkbenchPanelPlacementCommit, WorkbenchPanelPlacementNotSubmitted,
             WorkbenchPanelPlacementOutcomeUnknownReason, WorkbenchPanelPlacementPrecommit,
             WorkbenchPanelPlacementRequest, WorkbenchPanelPlacementSubmission,
@@ -104,7 +106,7 @@ pub mod workbench {
     }
 
     pub mod panel_relocate {
-        pub use crate::local_client::workbench::panel_relocate::{
+        pub use orchbee_client_exchange::workbench::panel_relocate::{
             RelocatedSplitIds, WorkbenchPanelRelocateCommit, WorkbenchPanelRelocateNotSubmitted,
             WorkbenchPanelRelocateOutcomeUnknownReason, WorkbenchPanelRelocatePrecommit,
             WorkbenchPanelRelocateRequest, WorkbenchPanelRelocateSubmission,
@@ -112,7 +114,7 @@ pub mod workbench {
     }
 
     pub mod panel_split {
-        pub use crate::local_client::workbench::panel_split::{
+        pub use orchbee_client_exchange::workbench::panel_split::{
             WorkbenchPanelSplitCommit, WorkbenchPanelSplitNotSubmitted,
             WorkbenchPanelSplitOutcomeUnknownReason, WorkbenchPanelSplitPrecommit,
             WorkbenchPanelSplitRequest, WorkbenchPanelSplitSubmission,
@@ -120,24 +122,24 @@ pub mod workbench {
     }
 
     pub mod split_ratio {
-        pub use crate::local_client::workbench::split_ratio::SplitRatioFailure;
+        pub use orchbee_client_exchange::workbench::split_ratio::SplitRatioFailure;
     }
 
     pub mod workspace_launch {
-        pub use crate::local_client::workbench::workspace_launch::{
+        pub use orchbee_client_exchange::workbench::workspace_launch::{
             WorkspaceLaunchCommit, WorkspaceLaunchRequest, WorkspaceLaunchSubmission,
         };
     }
 
     pub mod workspace_setup {
-        pub use crate::local_client::workbench::workspace_setup::{
+        pub use orchbee_client_exchange::workbench::workspace_setup::{
             WorkbenchSetupCommit, WorkbenchSetupNotSubmitted, WorkbenchSetupOutcomeUnknownReason,
             WorkbenchSetupPrecommit, WorkbenchSetupRequest, WorkbenchSetupSubmission,
         };
     }
 
     pub mod worktree_query {
-        pub use crate::local_client::workbench::worktree_query::WorktreeQueryError;
+        pub use orchbee_client_exchange::workbench::worktree_query::WorktreeQueryError;
     }
 }
 

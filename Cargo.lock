@@ -1590,6 +1590,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "orchbee-client-exchange"
+version = "0.1.0"
+dependencies = [
+ "orchbee-agent-observation-protocol",
+ "orchbee-client-server-protocol",
+ "orchbee-workbench-protocol",
+ "serde_json",
+]
+
+[[package]]
 name = "orchbee-client-server-protocol"
 version = "0.1.0"
 dependencies = [
@@ -1686,6 +1696,7 @@ dependencies = [
  "nix",
  "orchbee-agent-integration",
  "orchbee-agent-observation-protocol",
+ "orchbee-client-exchange",
  "orchbee-client-server-protocol",
  "orchbee-connection-handshake",
  "orchbee-local-client-protocol",

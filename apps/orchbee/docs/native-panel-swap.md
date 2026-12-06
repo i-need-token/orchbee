@@ -15,8 +15,8 @@ admits 1 through 3600000 ms. There is no detached mode or caller-supplied workfl
 The CLI does not start a Session, create a terminal, or own durable workflow state.
 
 The Server owns canonical positions and ratios. The TUI owns focus and the maximized state. The CLI owns the finite
-sequence connecting those operations and its receipts. `local_client/workbench/panel_placement.rs`
-owns one structural command exchange; the Server's `terminal_panel_placement` authority owns
+sequence connecting those operations and its receipts. `workbench::panel_placement` in
+[`orchbee-client-exchange`](../../../crates/client-exchange/README.md) owns one structural command exchange; the Server's `terminal_panel_placement` authority owns
 shared move/swap admission. The existing Client control protocol carries layout reads and focus.
 No new TUI mutation mailbox or global selection authority is introduced.
 

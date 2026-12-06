@@ -1,5 +1,5 @@
 use super::*;
-use crate::local_client::workbench::creation::{CreationRequest, CreationSubmission};
+use orchbee_client_exchange::workbench::creation::{CreationRequest, CreationSubmission};
 use orchbee_workbench_protocol::WorkbenchPanelTerminalTarget;
 
 fn layout_command() -> WorkbenchCommand {

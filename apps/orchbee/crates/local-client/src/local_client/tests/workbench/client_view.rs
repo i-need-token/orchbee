@@ -1,5 +1,5 @@
 use super::*;
-use crate::local_client::workbench::client_view::ClientViewExchangeError;
+use orchbee_client_exchange::workbench::client_view::ClientViewExchangeError;
 use orchbee_workbench_protocol::{
     ClientViewAction, ClientViewAvailability, ClientViewOutcome, ClientViewRecord,
     ClientViewSequence, WorkbenchClientId, WorkbenchClientViewResult,

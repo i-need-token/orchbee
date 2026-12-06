@@ -1,5 +1,5 @@
 use super::*;
-use crate::local_client::workbench::metadata_exchange::MetadataExchangeReason as Reason;
+use orchbee_client_exchange::workbench::metadata_exchange::MetadataExchangeReason as Reason;
 use orchbee_workbench_protocol::{
     MetadataSource, MetadataTokenKey, MetadataTokenPatch, MetadataTokenValue,
     WorkspaceMetadataAction, WorkspaceMetadataRequest, WorkspaceMetadataResult,

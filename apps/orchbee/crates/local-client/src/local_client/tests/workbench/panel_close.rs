@@ -1,5 +1,5 @@
 use super::*;
-use crate::local_client::workbench::panel_close::{
+use orchbee_client_exchange::workbench::panel_close::{
     WorkbenchPanelCloseAccepted, WorkbenchPanelCloseFailure, WorkbenchPanelCloseNotSubmitted,
     WorkbenchPanelClosePrecommit, WorkbenchPanelCloseRequest, WorkbenchPanelCloseSubmission,
 };

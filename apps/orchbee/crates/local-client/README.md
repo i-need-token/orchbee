@@ -7,6 +7,9 @@ Only that application and its sibling internal crates consume this crate.
 
 [`src/lib.rs`](src/lib.rs) lists the exported boundary. `LocalClient` admits a verified peer and
 submits typed protocol exchanges with the caller's absolute deadline and optional cancellation.
+The exchanges, with their receipts and failures, come from
+[`orchbee-client-exchange`](../../../../crates/client-exchange/README.md): this crate lends them its
+transport, clock, and the caller's wake, and re-exports their types on its own paths.
 Origins retain connection identity and freshness, create lanes, and admit requests and subscriptions.
 Clients, origins, clocks, shutdown handles, subscriptions, and retained carriers keep their state
 private. Typed receipts and failures preserve submission and outcome uncertainty.
@@ -17,11 +20,11 @@ Workbench interaction stay with the application. The crate does not select featu
 ## Module direction
 
 The library root declares one implementation module, `local_client`, and inline facades that only
-re-export it. `local_client` owns the connection core that its children `agent`, `cancellation`,
-`carrier`, `multiplex`, `subscription`, and `workbench` share. Children use the parent's shared
-items and never import each other, except `subscription -> multiplex`, because subscriptions share
-the connection actor's cancellation and fresh-snapshot recovery. Reverse and other lateral imports
-remain forbidden.
+re-export it and the shared exchanges' types. `local_client` owns the connection core that its
+children `agent_integration_job`, `cancellation`, `multiplex`, `subscription`, and
+`typed_exchanges` share. Children use the parent's shared items and never import each other, except
+`subscription -> multiplex`, because subscriptions share the connection actor's cancellation and
+fresh-snapshot recovery. Reverse and other lateral imports remain forbidden.
 
 The whole crate is the transport beneath the Workbench Client's `workflow` layer, so it keeps this
 lateral list instead of a [module-layer](../workbench-client/docs/module-layers.md) assignment.

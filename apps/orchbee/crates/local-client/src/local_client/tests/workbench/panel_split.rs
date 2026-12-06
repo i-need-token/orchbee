@@ -1,5 +1,5 @@
 use super::*;
-use crate::local_client::workbench::panel_split::{
+use orchbee_client_exchange::workbench::panel_split::{
     WorkbenchPanelSplitCommit, WorkbenchPanelSplitOutcomeUnknownReason,
     WorkbenchPanelSplitPrecommit, WorkbenchPanelSplitRequest, WorkbenchPanelSplitSubmission,
 };

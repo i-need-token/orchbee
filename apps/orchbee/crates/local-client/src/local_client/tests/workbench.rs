@@ -14,14 +14,12 @@ mod workspace_group_close;
 mod workspace_setup;
 mod worktree_operation;
 mod worktree_query;
-use crate::local_client::{
-    SystemMonotonicClock,
-    workbench::{
-        PublicationReadError, PublicationReadFailure, SnapshotReadError, SnapshotReadFailure,
-        WorkbenchTabCreateCommit, WorkbenchTabCreateNotSubmitted,
-        WorkbenchTabCreateOutcomeUnknownReason, WorkbenchTabCreatePrecommit,
-        WorkbenchTabCreateRequest, WorkbenchTabCreateSubmission,
-    },
+use crate::local_client::SystemMonotonicClock;
+use orchbee_client_exchange::workbench::{
+    PublicationReadError, PublicationReadFailure, SnapshotReadError, SnapshotReadFailure,
+    WorkbenchTabCreateCommit, WorkbenchTabCreateNotSubmitted,
+    WorkbenchTabCreateOutcomeUnknownReason, WorkbenchTabCreatePrecommit, WorkbenchTabCreateRequest,
+    WorkbenchTabCreateSubmission,
 };
 use orchbee_workbench_protocol::{
     ContractError, LaunchProfileId, MAXIMUM_ENCODED_INTENT_BYTES,
@@ -1524,6 +1522,8 @@ mod workspace_metadata;
 
 mod panel_agent;
 mod panel_metadata;
+mod settings;
+mod split_ratio;
 
 mod agent_integration;
 mod agent_view;

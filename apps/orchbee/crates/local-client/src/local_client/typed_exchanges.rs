@@ -5,9 +5,15 @@
 use orchbee_local_ipc::LocalIo;
 use std::time::Instant;
 
-use super::{
-    LocalClient, SubmissionError,
+use super::LocalClient;
+
+use orchbee_agent_observation_protocol::{
+    AgentLaunchRequest, AgentLaunchResult, AgentNamesRequest, AgentNamesResult, AgentReadRequest,
+    AgentReadResult,
+};
+use orchbee_client_exchange::{
     agent::AgentExchangeError,
+    terminal::SubmissionError,
     workbench::{
         CurrentDirectoryError, GroupCloseExchangeError, LaunchProfileCatalogReadError,
         MachineReleaseError, PublicationReadError, SnapshotReadError, TabSetCloseExchangeError,
@@ -34,10 +40,6 @@ use super::{
         workspace_setup::WorkbenchSetupSubmission,
         worktree_query::WorktreeQueryError,
     },
-};
-use orchbee_agent_observation_protocol::{
-    AgentLaunchRequest, AgentLaunchResult, AgentNamesRequest, AgentNamesResult, AgentReadRequest,
-    AgentReadResult,
 };
 use orchbee_client_server_protocol::{
     TerminalControlRequest, TerminalControlResult, TerminalLaunchReadRequest,

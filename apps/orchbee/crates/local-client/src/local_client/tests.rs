@@ -28,12 +28,12 @@ use orchbee_local_client_protocol::{
 };
 use orchbee_local_ipc::{AsLocalIo, LocalIo, PollFlags};
 
-use super::agent::{AgentExchangeError, AgentExchangeFailure};
 use super::{
     DeadlineIo, IoChunkLimits, LocalClient, LocalClientConnectError, LocalOperationClock,
     MonotonicClock, OutcomeUnknownReason, ResultKind, SubmissionDeadline, SubmissionError,
     exchange_wake_fault, exchange_wake_ready,
 };
+use orchbee_client_exchange::agent::{AgentExchangeError, AgentExchangeFailure};
 
 const FIRST_REQUEST_ID: &str = "11111111111111111111111111111111";
 const SECOND_REQUEST_ID: &str = "22222222222222222222222222222222";

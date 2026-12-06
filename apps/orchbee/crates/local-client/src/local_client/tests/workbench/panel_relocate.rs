@@ -1,5 +1,5 @@
 use super::*;
-use crate::local_client::workbench::panel_relocate::{
+use orchbee_client_exchange::workbench::panel_relocate::{
     WorkbenchPanelRelocateRequest, WorkbenchPanelRelocateSubmission,
 };
 use orchbee_workbench_protocol::{

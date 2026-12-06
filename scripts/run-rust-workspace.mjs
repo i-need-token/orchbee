@@ -147,7 +147,12 @@ const productLint = ['clippy', '--workspace', '--locked', '--', '-D', 'warnings'
 // docs/RUST.md#platform-specific-code. Clippy compiles their libraries for the browser target, so a
 // native-only API fails here first; a seam crate is empty on every other target, so only this pass
 // checks it.
-const browserPackages = Object.freeze(['orchbee-tui', 'orchbee-user-settings', 'web-tui']);
+const browserPackages = Object.freeze([
+	'orchbee-client-exchange',
+	'orchbee-tui',
+	'orchbee-user-settings',
+	'web-tui',
+]);
 const browserTarget = 'wasm32-unknown-unknown';
 const command = commands.get(task);
 

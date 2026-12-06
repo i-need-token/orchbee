@@ -13,6 +13,7 @@ test-support = []
 getrandom.workspace = true
 orchbee-agent-integration = { path = "../../../../crates/agent-integration" }
 orchbee-agent-observation-protocol = { path = "../../../../crates/agent-observation-protocol" }
+orchbee-client-exchange = { path = "../../../../crates/client-exchange" }
 orchbee-client-server-protocol = { path = "../../../../crates/client-server-protocol" }
 orchbee-connection-handshake = { path = "../../../../crates/connection-handshake" }
 orchbee-local-client-protocol = { path = "../../../../crates/local-client-protocol" }
@@ -23,6 +24,7 @@ orchbee-workbench-protocol = { path = "../../../../crates/workbench-protocol" }
 nix = { workspace = true, features = ["fs"] }
 
 [dev-dependencies]
+orchbee-client-exchange = { path = "../../../../crates/client-exchange", features = ["test-support"] }
 serde_json.workspace = true
 
 [lints]

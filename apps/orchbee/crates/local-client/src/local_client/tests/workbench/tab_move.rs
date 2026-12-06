@@ -1,5 +1,5 @@
 use super::*;
-use crate::local_client::workbench::{
+use orchbee_client_exchange::workbench::{
     WorkbenchTabMoveCommit, WorkbenchTabMoveNotSubmitted, WorkbenchTabMoveOutcomeUnknownReason,
     WorkbenchTabMovePrecommit, WorkbenchTabMoveRequest, WorkbenchTabMoveSubmission,
 };

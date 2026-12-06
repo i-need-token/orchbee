@@ -1,6 +1,6 @@
 use super::*;
 mod transport;
-use crate::local_client::workbench::{
+use orchbee_client_exchange::workbench::{
     WorkbenchTabCloseAccepted, WorkbenchTabClosePrecommit, WorkbenchTabCloseReadError,
     WorkbenchTabCloseRequest, WorkbenchTabCloseResumeSubmission, WorkbenchTabCloseSubmission,
 };
@@ -52,7 +52,7 @@ fn close_retires_maximum_canonical_revision_for_primary_and_alias() -> TestResul
                 true,
             )?,
             WorkbenchTabCloseSubmission::OutcomeUnknown {
-                reason: crate::local_client::workbench::WorkbenchTabCloseFailure::AcceptedRevisionMismatch { .. },
+                reason: orchbee_client_exchange::workbench::WorkbenchTabCloseFailure::AcceptedRevisionMismatch { .. },
                 ..
             }
         ));

@@ -1,5 +1,5 @@
 use super::*;
-use crate::local_client::workbench::panel_placement::{
+use orchbee_client_exchange::workbench::panel_placement::{
     WorkbenchPanelPlacementCommit, WorkbenchPanelPlacementNotSubmitted,
     WorkbenchPanelPlacementOutcomeUnknownReason, WorkbenchPanelPlacementPrecommit,
     WorkbenchPanelPlacementRequest, WorkbenchPanelPlacementSubmission,

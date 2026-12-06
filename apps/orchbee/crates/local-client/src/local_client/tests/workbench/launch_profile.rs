@@ -1,5 +1,5 @@
 use super::*;
-use crate::local_client::workbench::launch_profile::{
+use orchbee_client_exchange::workbench::launch_profile::{
     LaunchProfileCatalogReadError, LaunchProfileCatalogReadFailure,
     LaunchProfileOutcomeUnknownReason, WorkbenchLaunchProfileCreateRequest,
     WorkbenchLaunchProfileDeleteRequest, WorkbenchLaunchProfileMutationPrecommit,

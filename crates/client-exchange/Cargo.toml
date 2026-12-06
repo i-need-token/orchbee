@@ -1,0 +1,21 @@
+[package]
+name = "orchbee-client-exchange"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+# Exposes the test-only exchanges and no-deadline entry points that the local client's tests drive.
+test-support = []
+
+[dependencies]
+orchbee-agent-observation-protocol = { path = "../agent-observation-protocol" }
+orchbee-client-server-protocol = { path = "../client-server-protocol" }
+orchbee-workbench-protocol = { path = "../workbench-protocol" }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

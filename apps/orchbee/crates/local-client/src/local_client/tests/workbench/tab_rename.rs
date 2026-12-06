@@ -1,5 +1,5 @@
 use super::*;
-use crate::local_client::workbench::label_rename::{
+use orchbee_client_exchange::workbench::label_rename::{
     WorkbenchLabelRenameNotSubmitted, WorkbenchLabelRenameOutcomeUnknownReason,
     WorkbenchLabelRenamePrecommit, WorkbenchLabelRenameRequest, WorkbenchLabelRenameSubmission,
 };

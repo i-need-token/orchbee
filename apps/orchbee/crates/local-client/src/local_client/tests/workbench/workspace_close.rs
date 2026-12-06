@@ -1,5 +1,5 @@
 use super::*;
-use crate::local_client::workbench::{
+use orchbee_client_exchange::workbench::{
     WorkbenchWorkspaceCloseFailure, WorkbenchWorkspaceCloseNotSubmitted,
     WorkbenchWorkspaceClosePrecommit, WorkbenchWorkspaceCloseReadError,
     WorkbenchWorkspaceCloseRequest, WorkbenchWorkspaceCloseResumeSubmission,

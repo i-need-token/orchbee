@@ -1,5 +1,5 @@
 use super::*;
-use crate::local_client::workbench::{WorkbenchTabCloseFailure, WorkbenchTabCloseNotSubmitted};
+use orchbee_client_exchange::workbench::{WorkbenchTabCloseFailure, WorkbenchTabCloseNotSubmitted};
 
 #[derive(Clone, Copy, Debug)]
 enum Family {

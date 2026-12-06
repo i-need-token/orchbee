@@ -1,5 +1,5 @@
 use super::*;
-use crate::local_client::workbench::worktree_query::WorktreeQueryError;
+use orchbee_client_exchange::workbench::worktree_query::WorktreeQueryError;
 use orchbee_workbench_protocol::{
     WorkbenchWorktreeQuery, WorkbenchWorktreeQueryOutcome as O, WorktreeSource,
 };

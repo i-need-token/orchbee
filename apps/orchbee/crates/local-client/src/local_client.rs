@@ -1,7 +1,7 @@
-//! Owns admitted Client protocol exchanges, request correlation, absolute submission budgets,
-//! and explicit pre-submission versus unknown-delivery failure classification. It does not
-//! activate a Session, authorize Server effects, or treat local cancellation as retraction of
-//! a delivered operation.
+//! Owns the admitted Client connection that the shared typed exchanges run over: its transport and
+//! lanes, the monotonic clock, chunked I/O under each exchange's absolute deadline, and the caller's
+//! cancellation wake. It does not activate a Session, authorize Server effects, or treat local
+//! cancellation as retraction of a delivered operation.
 
 pub(crate) mod cancellation;
 
@@ -22,8 +22,8 @@ use std::os::fd::AsFd;
 use orchbee_connection_handshake::Offer;
 use orchbee_local_client_protocol::{ClientConnection, ConnectClientError};
 
-pub(crate) use exchange::{Exchange, ExchangeAttempt, Exchanges, Response, SubmissionDeadline};
-pub use terminal::{OutcomeUnknownReason, ResultKind, SubmissionError};
+pub use orchbee_client_exchange::terminal::{OutcomeUnknownReason, ResultKind, SubmissionError};
+use orchbee_client_exchange::{Exchange, ExchangeAttempt, Exchanges, Response, SubmissionDeadline};
 
 const REQUEST_TOTAL_TIMEOUT: Duration = Duration::from_secs(50);
 
@@ -829,12 +829,8 @@ impl Write for DeadlineIo<'_> {
     }
 }
 
-pub(crate) mod agent;
 pub(crate) mod agent_integration_job;
-mod exchange;
-mod terminal;
 mod typed_exchanges;
-pub(crate) mod workbench;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
