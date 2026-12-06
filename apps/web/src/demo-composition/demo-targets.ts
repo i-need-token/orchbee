@@ -29,7 +29,7 @@ function shown(element: Element | null | undefined): element is HTMLElement {
 	return rect.width > 0 && rect.height > 0;
 }
 
-/** Shown, and not hidden by the layout, as a phone's hides the terminal window. */
+/** Shown, and not hidden by the layout, as a narrow frame hides the window a step is not about. */
 function visible(element: HTMLElement | null): element is HTMLElement {
 	return (
 		shown(element) &&

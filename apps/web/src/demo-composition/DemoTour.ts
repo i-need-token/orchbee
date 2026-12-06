@@ -201,7 +201,7 @@ export class DemoTour {
 	/** Whether the code editor started for the page, which it does once. */
 	#codeEditorStarted = false;
 	/** Where the Desktop window stands beside the terminal interface's window. */
-	#desk: DemoDeskPlace = 'behind';
+	#desk: DemoDeskPlace = 'focus';
 	#disposed = false;
 	#drift: Animation | null = null;
 	#driving = false;
@@ -316,6 +316,7 @@ export class DemoTour {
 
 	public readonly attachStage = (element: HTMLElement | null): void => {
 		this.#stage = element;
+		this.#shareShownWidth();
 	};
 
 	public readonly attachWindow = (element: HTMLElement | null): void => {
@@ -344,7 +345,7 @@ export class DemoTour {
 		const scope = this.#scope(episode);
 		const element = demoTargetElement(scope, target);
 		if (element === null) return null;
-		// A window's surface runs on past its crop, under the other window, which shows none of it.
+		// The other window shows none of this one.
 		if (!frame.contains(element)) return 'elsewhere';
 		const rect = demoTargetRect(scope, target);
 		return rect === null
@@ -672,7 +673,8 @@ export class DemoTour {
 	 * nothing unnoticed, in a production build too.
 	 */
 	#reportMissing(target: DemoTarget): void {
-		// A phone's frame shows the Desktop window alone, and the terminal window only in its stead.
+		// A narrow frame shows one window at a time, so the terminal window hides while the Desktop
+		// window shows.
 		const shown = this.#interfaceElement;
 		const hidden =
 			shown !== null && this.#options.view.getComputedStyle(shown).visibility === 'hidden';
@@ -708,6 +710,7 @@ export class DemoTour {
 		if (message.command === 'shown') {
 			// A resting cursor keeps within the new width as it follows its target.
 			this.#shownWidth = message.width;
+			this.#shareShownWidth();
 			return;
 		}
 		if (message.command === 'play') this.#unfreeze();
@@ -727,8 +730,8 @@ export class DemoTour {
 	}
 
 	/**
-	 * Closes the Desktop window, which leaves the terminal window alone, opens it again in front of
-	 * the terminal window, or lets the terminal window come forward again.
+	 * Moves the Desktop window to another place beside the terminal window: in focus or at its end
+	 * in two thirds of the stage, aside in one, or closed, which leaves the terminal window alone.
 	 */
 	#setDesk(place: DemoDeskPlace): void {
 		if (this.#desk === place) return;
@@ -822,8 +825,8 @@ export class DemoTour {
 
 	/**
 	 * Where the cursor aims at `element`, from the stage's corner: the middle of what shows of it, or
-	 * for a terminal window as a whole a place clear of its text, kept within the part of its window
-	 * the stage shows, since a window runs on unseen past the stage's edges and under the other.
+	 * for a terminal window as a whole a place clear of its text, kept within the part of the stage
+	 * that shows its window, since a window runs on unseen past that part's right edge.
 	 */
 	#aim(element: Element): DemoPoint | null {
 		const stage = this.#stage?.getBoundingClientRect();
@@ -852,13 +855,16 @@ export class DemoTour {
 		return { x: point.x - stage.left, y: point.y - stage.top };
 	}
 
-	/** The part of the window holding `element` that the stage shows, short of what hides it. */
+	/** The part of the stage that shows the window holding `element`, whose edges cut off the rest. */
 	#shownPart(element: Element): DOMRect | null {
-		for (const frame of [this.#windowElement?.parentElement, this.#interfaceElement]) {
-			if (frame?.contains(element) !== true) continue;
-			return frame.querySelector(':scope > [data-demo-shown]')?.getBoundingClientRect() ?? null;
-		}
-		return null;
+		return element.closest('[data-demo-shown]')?.getBoundingClientRect() ?? null;
+	}
+
+	/** The windows share out only the width of the stage that the framing page shows. */
+	#shareShownWidth(): void {
+		const width = this.#shownWidth;
+		if (width === null) return;
+		this.#stage?.style.setProperty('--ob-comp-demo-pair-shown-inline-size', `${width}px`);
 	}
 
 	/**

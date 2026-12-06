@@ -63,9 +63,10 @@
 		var(--ob-sys-motion-easing-website-settle) var(--ob-sys-motion-duration-website-300) backwards;
 }
 
-/* Two quiet windows where the demo's stand, edged as the demo's are: the Desktop app's, light, with
-   its Sidebar, and a dark terminal a little lower over its right side, running past the stage's
-   right. Both run past the stage's bottom. A phone's stage keeps the first alone, as the demo does. */
+/* Two quiet windows where the demo's stand, edged as the demo's are, sharing the stage's width in
+   thirds between its insets and standing its full height: the Desktop app's, light, with its
+   Sidebar, in two thirds, and a dark terminal in the last. A stage no wider than 48rem keeps the
+   first alone, as the demo does, across the width the stage shows. */
 .placeholder {
 	position: absolute;
 	inset: 0;
@@ -76,13 +77,10 @@
 .desk,
 .terminal {
 	position: absolute;
-	width: max(
-		calc(100cqw - 2 * var(--ob-comp-demo-pair-inset)),
-		var(--ob-comp-demo-pair-min-inline-size)
-	);
-	height: max(
-		calc(100cqh - var(--ob-comp-demo-pair-inset) + var(--ob-comp-demo-pair-stagger)),
-		var(--ob-comp-demo-pair-min-block-size)
+	top: var(--ob-comp-demo-pair-inset);
+	bottom: var(--ob-comp-demo-pair-inset);
+	width: calc(
+		min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 * var(--ob-comp-demo-pair-inset)
 	);
 	box-sizing: border-box;
 	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line);
@@ -90,7 +88,6 @@
 }
 
 .desk {
-	top: var(--ob-comp-demo-pair-inset);
 	left: var(--ob-comp-demo-pair-inset);
 	background: linear-gradient(
 		to right,
@@ -100,16 +97,31 @@
 }
 
 .terminal {
-	top: calc(var(--ob-comp-demo-pair-inset) + var(--ob-comp-demo-pair-stagger));
-	left: 50%;
+	right: calc(
+		100cqw - min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) +
+			var(--ob-comp-demo-pair-inset)
+	);
+	display: none;
 	border-color: transparent;
 	background: var(--ob-comp-website-terminal-background);
-	box-shadow: var(--ob-sys-shadow-overlay);
 }
 
-@container (max-width: 48rem) {
+@container (width > 48rem) {
+	.desk {
+		width: calc(
+			(min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 *
+					var(--ob-comp-demo-pair-inset) - var(--ob-comp-demo-pair-gap)) *
+				2 / 3
+		);
+	}
+
 	.terminal {
-		display: none;
+		display: block;
+		width: calc(
+			(min(100cqw, var(--ob-comp-demo-pair-shown-inline-size)) - 2 *
+					var(--ob-comp-demo-pair-inset) - var(--ob-comp-demo-pair-gap)) /
+				3
+		);
 	}
 }
 

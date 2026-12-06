@@ -1044,21 +1044,16 @@
 	--ob-comp-demo-note-block-start: 0px;
 	--ob-comp-demo-note-inline-start: 0px;
 	--ob-comp-demo-note-max-inline-size: 18.75rem;
-	/* Inside another page's frame, the Desktop window stands this far in from the frame's top and
-	   left, and the terminal window from the frame's middle, over the Desktop window's right side,
-	   lower by the Desktop window's Tab bar, whose whole row shows above it. Each lays out at least
-	   this large however little of it shows, and runs past the frame's bottom by that same stagger
-	   below the Desktop window's place. For the command
-	   line the terminal window stands whole in the frame's middle, as tall as the shell's lines and
-	   narrower than the Desktop window by about its Sidebar, since the Agents the shell reads draw
-	   their lines as wide as the Desktop window's Panels. The lengths follow the frame's width, so
-	   the page around it can draw the same windows. */
+	/* Inside another page's frame, the Desktop window and the terminal window share the frame's
+	   width in thirds, side by side between insets and half an inset apart, and stand its full
+	   height between the same insets. Each lays out at least this wide however little of it shows,
+	   so its third cuts it off on the right. A page that shows only the frame's left part sets the
+	   width it shows, which the thirds then share; until then it is the frame's whole width. The
+	   lengths follow the frame's width, so the page around it can draw the same windows. */
+	--ob-comp-demo-pair-gap: calc(var(--ob-comp-demo-pair-inset) / 2);
 	--ob-comp-demo-pair-inset: clamp(1rem, 3.6cqw, 3rem);
-	--ob-comp-demo-pair-min-block-size: 40rem;
 	--ob-comp-demo-pair-min-inline-size: 62.5rem;
-	--ob-comp-demo-pair-shell-block-size: 25rem;
-	--ob-comp-demo-pair-shell-inline-trim: 12rem;
-	--ob-comp-demo-pair-stagger: var(--ob-comp-workbench-horizontal-chrome-height);
+	--ob-comp-demo-pair-shown-inline-size: 100cqw;
 	/* Where the part of a window a step is about stands, which the tour sets as it moves; the faint
 	   dimness, tightly edged, that it casts over the rest; and the lighter dimness over a whole
 	   window while the step is about the other. */

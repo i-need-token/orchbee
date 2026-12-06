@@ -10,11 +10,12 @@ import type { DemoSceneView } from './viewDemoScene';
 export type DemoWindowMode = 'cli' | 'desktop' | 'tui';
 
 /**
- * Where the Desktop window stands beside the terminal interface's window: open behind it, which lies
- * over its right side; closed; or opened again in front of it, which waits behind where it took the
- * stage until it comes forward again.
+ * Where the Desktop window stands beside the terminal window, the two sharing the stage in thirds:
+ * in focus, in two thirds that show its left side; at its end, in the same two thirds showing its
+ * right side, where the File Bar opens; aside, in one third while the terminal window takes two; or
+ * closed, while the terminal window takes the whole stage.
  */
-export type DemoDeskPlace = 'behind' | 'closed' | 'front';
+export type DemoDeskPlace = 'aside' | 'closed' | 'end' | 'focus';
 
 /** One of the File Bar's views. */
 type DemoFileBarView = 'explorer' | 'search' | 'source-control';
@@ -64,10 +65,7 @@ export interface DemoFilesView {
 
 /** What a click or a cue leaves the window showing, as a story played ahead records it. */
 export type DemoViewEffect =
-	/**
-	 * The Desktop window closes, opens again in front of the terminal interface's window, or goes
-	 * behind it as that window comes forward again.
-	 */
+	/** The Desktop window moves to another place beside the terminal window, or closes. */
 	| { readonly kind: 'desk'; readonly place: DemoDeskPlace }
 	| { readonly files: Partial<DemoFilesView>; readonly kind: 'files' }
 	| { readonly kind: 'none' }
@@ -124,11 +122,11 @@ export interface DemoCues {
 }
 
 /**
- * How long a `show` cue takes, which a played and a skipped step share. The terminal interface's
- * window comes forward as the cursor crosses to it, so the cue after it starts as it moves.
+ * How long a `show` cue takes, which a played and a skipped step share. The terminal window widens
+ * as the cursor crosses to it, so the cue after it starts as it moves.
  */
 export function demoShowMilliseconds(effect: DemoViewEffect): number {
-	if (effect.kind === 'desk' && effect.place === 'behind') return DEMO_CUE_MILLISECONDS.reveal;
+	if (effect.kind === 'desk' && effect.place === 'aside') return DEMO_CUE_MILLISECONDS.reveal;
 	return effect.kind === 'window' || effect.kind === 'desk'
 		? DEMO_CUE_MILLISECONDS.window
 		: DEMO_CUE_MILLISECONDS.reveal;
@@ -147,8 +145,8 @@ export class DemoStoryView implements DemoSceneView {
 	readonly activeTabs = new Map<string, string>();
 	/** What the cursor last went to, where it rests while a step stands still. */
 	cursor: DemoTarget | null = null;
-	/** Where the Desktop window stands beside the terminal interface's window. */
-	desk: DemoDeskPlace = 'behind';
+	/** Where the Desktop window stands beside the terminal window. */
+	desk: DemoDeskPlace = 'focus';
 	readonly expandedProjectIds: string[] = [];
 	files: DemoFilesView = { diff: null, open: false, view: null };
 	readonly focusedPanels = new Map<string, string>();

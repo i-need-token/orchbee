@@ -62,6 +62,12 @@ export function activateStory({ document, reducedMotion }: ActivationContext): v
 	const captions = stretches.map((stretch) => [...stretch.childNodes]);
 	caption.hidden = false;
 	controls.hidden = false;
+	// The quiet windows share out only the width the stage shows, as the demo's do.
+	const shareWidth = (): void => {
+		windows.style.setProperty('--ob-comp-demo-pair-shown-inline-size', `${stage.clientWidth}px`);
+	};
+	shareWidth();
+	view.addEventListener('resize', shareWidth, { passive: true });
 
 	let frame: HTMLIFrameElement | null = null;
 	/** Whether the demo has answered: before that, it may not hear what the page sends. */
@@ -81,8 +87,8 @@ export function activateStory({ document, reducedMotion }: ActivationContext): v
 		frame?.contentWindow?.postMessage({ type: MESSAGE_TYPE, ...command }, view.location.origin);
 	};
 
-	// However narrow the stage, the frame lays out at least as wide as the desktop app's wide layout,
-	// and the stage shows its left side; the demo keeps its cursor within what shows.
+	// However narrow the stage, the frame lays out at least a tablet's width, and the stage shows its
+	// left side; the demo shares out only what shows between its windows, and keeps its cursor there.
 	const tellWidth = (): void => {
 		const width = stage.clientWidth;
 		if (!heard || width === toldWidth || width <= 0) return;

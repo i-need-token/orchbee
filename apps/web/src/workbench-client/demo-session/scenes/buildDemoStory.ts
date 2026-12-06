@@ -909,10 +909,11 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 			},
 		},
 		{
-			// A sub-Agent at work, in the child terminal its lead started.
+			// A sub-Agent at work, in the child terminal its lead started: in the first part, whose
+			// Panel stands first and shows whole beside the Sidebar.
 			chapter: 0,
 			play: async (cues) => {
-				const working = firstChild('b');
+				const working = firstChild('a');
 				if (working === null) return;
 				await cues.click(
 					{ kind: 'child-item', presentationId: working },
@@ -929,8 +930,8 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 			// Folded away: the lead is back, and its strip and the Sidebar follow the rest.
 			chapter: 0,
 			play: async (cues) => {
-				const working = firstChild('b');
-				const leadPanel = leads.get('b');
+				const working = firstChild('a');
+				const leadPanel = leads.get('a');
 				if (working === null || leadPanel === undefined) return;
 				const leadTerminal = leadPanel.primary.presentationId;
 				await cues.click(
@@ -997,8 +998,8 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 		},
 		{
 			// Hours pass: every part is done, and the whole suite passes on the Rust build. Beside the
-			// terminal interface, the Desktop window closes meanwhile, the cursor goes over to the
-			// terminal interface, and the Agents work on.
+			// terminal interface, the Desktop window closes meanwhile, leaving it the whole stage; the
+			// cursor goes over to it, and the Agents work on.
 			chapter: 2,
 			play: async (cues) => {
 				const opened: DemoChecks | null = checks;
@@ -1027,13 +1028,16 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 			},
 		},
 		{
-			// The review: Source Control lists every ported module, and a diff opens over the Panels;
-			// a closed Desktop window opens again first, on the work done, in front of the terminal
-			// interface's window.
+			// The review: Source Control lists every ported module, and a diff opens over the Panels.
+			// Beside the terminal interface, the closed Desktop window opens again first, on the work
+			// done, and turns to its end, where the File Bar opens.
 			chapter: 2,
 			codeEditor: true,
 			play: async (cues) => {
-				if (paired) await cues.show({ kind: 'desk', place: 'front' });
+				if (paired) {
+					await cues.show({ kind: 'desk', place: 'focus' });
+					await cues.show({ kind: 'desk', place: 'end' });
+				}
 				await cues.click({ kind: 'file-bar-toggle' }, { files: { open: true }, kind: 'files' });
 				await cues.click(
 					{ kind: 'file-bar-view', view: 'source-control' },
@@ -1053,6 +1057,8 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 			play: async (cues) => {
 				await cues.click({ kind: 'file-overlay-close' }, { files: { diff: null }, kind: 'files' });
 				await cues.click({ kind: 'file-bar-toggle' }, { files: { open: false }, kind: 'files' });
+				// Back at its left side, the Desktop window shows its Sidebar again.
+				if (paired) await cues.show({ kind: 'desk', place: 'focus' });
 				session.focusInterface({
 					panelId: claudePanel.panelId,
 					tabId: mainTab.tabId,
@@ -1063,8 +1069,8 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 					{ kind: 'terminal', presentationId: lead },
 				);
 				await cues.until(() => claude.agent.state === 'blocked' || coordinatorDone);
-				// As the cursor crosses to it, the terminal interface's window comes forward again.
-				if (paired) await cues.show({ kind: 'desk', place: 'behind' });
+				// As the cursor crosses to it, the terminal interface's window takes two thirds.
+				if (paired) await cues.show({ kind: 'desk', place: 'aside' });
 				const approving: DemoTarget = paired
 					? { kind: 'interface' }
 					: { kind: 'panel', presentationId: lead };

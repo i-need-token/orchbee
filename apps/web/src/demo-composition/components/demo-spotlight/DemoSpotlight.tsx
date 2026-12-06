@@ -40,14 +40,12 @@ export function DemoSpotlight({ tour }: DemoSpotlightProps): ReactNode {
 				layer.dataset['lit'] = 'whole';
 				return;
 			}
+			// The window's part of the stage cuts it off: the bright part lights only what shows of
+			// the target.
 			const bounds = frame.getBoundingClientRect();
-			// The stage's edges and the other window hide part of this one: the bright part lights
-			// only what shows of the target, and runs on unseen under what hides the rest.
-			const shown =
-				frame.querySelector(':scope > [data-demo-shown]')?.getBoundingClientRect() ?? bounds;
 			if (
-				Math.min(target.right, shown.right) - Math.max(target.left, shown.left) < SMALLEST_PART ||
-				Math.min(target.bottom, shown.bottom) - Math.max(target.top, shown.top) < SMALLEST_PART
+				Math.min(target.right, bounds.right) - Math.max(target.left, bounds.left) < SMALLEST_PART ||
+				Math.min(target.bottom, bounds.bottom) - Math.max(target.top, bounds.top) < SMALLEST_PART
 			) {
 				layer.dataset['lit'] = 'whole';
 				return;

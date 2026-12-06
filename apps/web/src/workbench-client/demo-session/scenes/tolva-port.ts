@@ -42,7 +42,10 @@ type ModuleRow = readonly [
 
 /** The module whose diff the review opens, written out in full. */
 export const DEMO_FEATURED_MODULE = 'buffer';
-/** The module whose sub-Agent needs the shared allocator changed. */
+/**
+ * The module whose sub-Agent needs the shared allocator changed. It falls in the first part, whose
+ * Panel stands first beside the Sidebar, so the Desktop window shows where the person approves it.
+ */
 export const DEMO_SHARED_MODULE = 'ffi';
 
 const PART_A: readonly ModuleRow[] = [
@@ -68,7 +71,7 @@ const PART_A: readonly ModuleRow[] = [
 	['crypto', 'Hashes and ciphers', 'hash', 'Hasher', 'update', 2318, 2476, 344, [26]],
 	['zlib', 'Deflate and gzip', 'deflate', 'Deflate', 'write', 1264, 1331, 142, [11]],
 	['brotli', 'Brotli compression', 'encoder', 'Encoder', 'write', 708, 742, 64, [4]],
-	['encoding', 'TextEncoder and TextDecoder', 'text', 'TextDecoder', 'decode', 902, 958, 212, [18]],
+	['ffi', 'Calls into native libraries', 'ffi', 'Library', 'call', 1402, 1531, 156, [14]],
 	['streams', 'Web streams', 'readable', 'ReadableStream', 'pull', 2036, 2197, 318, [29, 7]],
 	['buffer', 'node:buffer', 'buffer', 'Buffer', 'subarray', 1412, 1516, 402, [9]],
 	['events', 'EventEmitter', 'emitter', 'EventEmitter', 'emit', 748, 802, 186, [8]],
@@ -87,7 +90,7 @@ const PART_B: readonly ModuleRow[] = [
 	['napi', 'Node-API for native addons', 'napi', 'NapiEnv', 'call', 2264, 2430, 292, [27, 6]],
 	['inspector', 'The inspector protocol', 'session', 'Inspector', 'dispatch', 1374, 1466, 88, [8]],
 	['console', 'The console object', 'console', 'Console', 'log', 666, 708, 144, [9]],
-	['ffi', 'Calls into native libraries', 'ffi', 'Library', 'call', 1402, 1531, 156, [14]],
+	['encoding', 'TextEncoder and TextDecoder', 'text', 'TextDecoder', 'decode', 902, 958, 212, [18]],
 	['repl', 'The REPL', 'repl', 'Repl', 'eval', 584, 621, 52, [4]],
 	['readline', 'Line input', 'readline', 'Interface', 'prompt', 528, 566, 76, [5]],
 	['cli', 'Command-line arguments', 'args', 'Args', 'parse', 1138, 1204, 168, [13]],

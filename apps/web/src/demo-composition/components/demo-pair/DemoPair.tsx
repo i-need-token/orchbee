@@ -23,15 +23,14 @@ export interface DemoPairProps {
 
 /**
  * The demo inside another page's frame, which words and steers the story: the Desktop window and,
- * over its right side, a terminal window over the same Session, on that page's backdrop. The stage's
- * edges cut both cleanly, and each shows its left side and part of its middle. The terminal window
- * keeps a dark terminal of its own and runs the terminal interface, a stand-in drawn by the demo
- * until the real one runs here. The Desktop window can close while the Agents work on, and open
- * again in front; while it is closed, and once the story turns to the terminal, the terminal window
- * takes the stage, where it waits behind the Desktop window opened again until it comes forward to
- * its place. For the command line it stands whole in the middle as a shell. What a step is about
- * stays bright while the rest dims faintly, and the cursor keeps to what each window shows. Neither
- * window takes pointer, key or focus.
+ * beside it, a terminal window over the same Session, on that page's backdrop. They share the stage
+ * in thirds: the window a step is about takes two and the other one, and each shows its left side,
+ * cut off on the right. The terminal window keeps a dark terminal of its own and runs the terminal
+ * interface, a stand-in drawn by the demo until the real one runs here, or for the command line a
+ * shell. The Desktop window can close while the Agents work on, leaving the terminal window the whole
+ * stage, and open again; at its end it shows its right side, where the File Bar opens. What a step is
+ * about stays bright while the rest dims faintly, and the cursor keeps to what each window shows.
+ * Neither window takes pointer, key or focus.
  */
 export function DemoPair({ applicationLocaleSource, onReload, tour }: DemoPairProps): ReactNode {
 	const stage = useSyncExternalStore(tour.subscribe, tour.stage);
@@ -46,19 +45,22 @@ export function DemoPair({ applicationLocaleSource, onReload, tour }: DemoPairPr
 		<ApplicationLocaleProvider source={applicationLocaleSource}>
 			<div
 				className={styles['pair']}
-				data-desk={stage.desk === 'behind' ? undefined : stage.desk}
+				data-desk={stage.desk === 'focus' ? undefined : stage.desk}
 				data-fading={stage.fading || undefined}
 				data-slot='demo-page'
 				data-theme='light'
 				data-window={stage.window}
 				ref={tour.attachStage}
 			>
-				<div className={styles['desk']}>
+				<div
+					className={styles['desk']}
+					data-color-theme={stage.colorTheme ?? undefined}
+					data-demo-shown=''
+					data-theme={stage.theme ?? 'light'}
+				>
 					<div
 						className={styles['deskWindow']}
-						data-color-theme={stage.colorTheme ?? undefined}
 						data-still={stage.still || undefined}
-						data-theme={stage.theme ?? 'light'}
 						inert
 						ref={tour.attachWindow}
 					>
@@ -72,10 +74,14 @@ export function DemoPair({ applicationLocaleSource, onReload, tour }: DemoPairPr
 							/>
 						)}
 					</div>
-					<div className={styles['shown']} data-demo-shown='' />
 					<DemoSpotlight tour={tour} />
 				</div>
-				<div className={styles['terminal']} data-theme='dark' ref={tour.attachInterface}>
+				<div
+					className={styles['terminal']}
+					data-demo-shown=''
+					data-theme='dark'
+					ref={tour.attachInterface}
+				>
 					<div className={styles['terminalWindow']} inert>
 						{episode === null ? null : (
 							<ProjectedTerminalSurfaceCapabilityContext.Provider
@@ -93,7 +99,6 @@ export function DemoPair({ applicationLocaleSource, onReload, tour }: DemoPairPr
 							</ProjectedTerminalSurfaceCapabilityContext.Provider>
 						)}
 					</div>
-					<div className={styles['shown']} data-demo-shown='' />
 					<DemoSpotlight tour={tour} />
 				</div>
 				<DemoCursor tour={tour} />

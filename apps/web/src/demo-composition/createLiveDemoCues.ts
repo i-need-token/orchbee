@@ -44,10 +44,7 @@ export interface DemoTourHand {
 	/** Says that the window did not show what a cue points at. */
 	reportMissing(target: DemoTarget): void;
 	scope(): DemoTargetScope;
-	/**
-	 * Closes the Desktop window beside the terminal interface's, opens it again in front of that
-	 * window, or lets that window come forward again.
-	 */
+	/** Moves the Desktop window to another place beside the terminal window, or closes it. */
 	setDesk(place: DemoDeskPlace): void;
 	setWindow(mode: DemoWindowMode): void;
 	showNote(note: DemoNoteContent): void;
