@@ -23,6 +23,7 @@
 		"@orchbee/design-tokens": "workspace:*",
 		"@orchbee/i18n": "workspace:*",
 		"@orchbee/terminal": "workspace:*",
+		"@orchbee/workbench-client-protocol": "workspace:^",
 		"@vscode/codicons": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:"

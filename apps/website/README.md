@@ -10,7 +10,7 @@ pnpm website:build
 pnpm website:preview
 ```
 
-Development and static preview use `http://127.0.0.1:3100`. Development resolves shared workspace exports to source, so editing translations and tokens requires no library rebuild. It serves the website demo at `/demo/` from `apps/web/dist-demo/`, which `pnpm web:demo:build` writes. The build command builds the demo, then prepares the declared localization and token dependencies before building the application.
+Development and static preview use `http://127.0.0.1:3100`. Development resolves shared workspace exports to source, so editing translations and tokens requires no library rebuild. It serves the website demo at `/demo/` from `apps/web/dist-demo/`, which `pnpm web:demo:build` writes. The build command builds the demo, then prepares the workspace packages the application declares before building it.
 
 ## Static delivery
 
