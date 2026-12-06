@@ -1,0 +1,21 @@
+/* The two Panels share the height, 1 px apart on the product's split divider, framed as a piece of
+   the window with its rounded corner at the top left, wide enough that no row wraps. */
+.panels {
+	display: grid;
+	grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--ob-ref-border-width-default);
+	width: var(--ob-ref-length-website-560);
+	height: var(--ob-ref-length-website-400);
+	box-sizing: border-box;
+	overflow: hidden;
+	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line);
+	border-radius: var(--ob-ref-radius-xl) 0 0 0;
+	background-color: var(--ob-sys-color-surface-canvas);
+	background-image: linear-gradient(
+		var(--ob-sys-color-border-default),
+		var(--ob-sys-color-border-default)
+	);
+	cursor: default;
+	-webkit-user-select: none;
+	user-select: none;
+}

@@ -38,9 +38,26 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.story.commandLine':
 		'<b>And on the command line,</b> where scripts and other Agents reach every Agent.',
 	'website.home.features.label': 'What Orchbee does',
+	'website.home.features.orchestration':
+		'<b>Agents hand work to each other.</b> One Agent starts others, gives each a part of the job and waits for them to finish.',
+	'website.home.features.orchestration.window':
+		'Claude Code and the three Agents it started, in the desktop app',
 	'website.home.features.states':
 		'<b>See which Agent needs you.</b> Each Agent’s state shows in the Sidebar the moment it changes: working, waiting for you, or done.',
 	'website.home.features.states.window': 'The Sidebar of the desktop app',
+	'website.home.features.background':
+		'<b>Close the window, and they keep working.</b> Open Orchbee again and every Agent and terminal is where you left it.',
+	'website.home.features.background.window':
+		'The notice and the icon’s menu after the window closes',
+	'website.home.features.review':
+		'<b>See what changed.</b> In the desktop app, the File Bar shows the Workspace’s files, and Source Control shows every change and its diff.',
+	'website.home.features.review.window': 'Source Control in the File Bar of the desktop app',
+	'website.home.features.session':
+		'<b>One Session, three ways in.</b> The desktop app, the terminal interface and the command line all reach the same Session, so you can switch at any time.',
+	'website.home.features.session.window': 'The same Session in the terminal interface',
+	'website.home.features.machines':
+		'<b>Terminals on your other computers.</b> Add a computer you reach over SSH, and its terminals open in the same Session, marked with its name.',
+	'website.home.features.machines.window': 'Terminals on two other computers, in the desktop app',
 	'website.home.features.commandLine':
 		'<b>Every Agent, from the command line.</b> Scripts and other Agents start, read and wait on Agents with one command.',
 	'website.home.features.commandLine.window': '`orchbee agent list` in a terminal',

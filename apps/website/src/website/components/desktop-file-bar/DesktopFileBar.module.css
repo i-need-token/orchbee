@@ -1,0 +1,127 @@
+/* The File Bar on its raised surface: the toggles' row in line with the Tab strip, under its bottom
+   border, then the view. Sizes and colors are the product's tokens. */
+.fileBar {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	background: var(--ob-sys-color-surface-raised);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	cursor: default;
+	-webkit-user-select: none;
+	user-select: none;
+}
+.views {
+	display: flex;
+	flex: none;
+	height: var(--ob-comp-workbench-horizontal-chrome-height);
+	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+}
+.view {
+	position: relative;
+	display: flex;
+	align-items: center;
+	padding-inline: var(--ob-ref-space-3);
+	color: var(--ob-sys-color-icon-secondary);
+}
+/* The selected view takes the selection accent along its bottom edge. */
+.view[data-selected] {
+	color: var(--ob-sys-color-icon-primary);
+}
+.view[data-selected]::after {
+	position: absolute;
+	inset: 0;
+	border-bottom: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-selected);
+	content: '';
+}
+/* VS Code's message box across the row, 12px from its sides, and the Commit button under it. */
+.message {
+	flex: none;
+	margin: var(--ob-ref-space-3) var(--ob-ref-space-3) 0;
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
+	overflow: hidden;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	color: var(--ob-sys-color-text-placeholder);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.commit {
+	display: flex;
+	flex: none;
+	justify-content: center;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	height: var(--ob-ref-size-control-sm);
+	margin: var(--ob-ref-space-2) var(--ob-ref-space-3) var(--ob-ref-space-2);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: var(--ob-sys-color-action-primary);
+	color: var(--ob-sys-color-action-primary-text);
+	font: var(--ob-sys-typography-control-sm);
+}
+/* The group's row and the file rows below it, a disclosure's width further in. */
+.group,
+.change {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	height: calc(var(--ob-ref-size-control-2xs) + 2 * var(--ob-ref-space-0-5));
+	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-4);
+}
+.group {
+	gap: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-label);
+	font: var(--ob-sys-typography-label-sm);
+}
+.groupName {
+	flex: 1;
+}
+.count {
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-xs);
+}
+.change {
+	padding-inline-start: calc(
+		var(--ob-ref-space-2) + var(--ob-ref-size-icon-xs) + var(--ob-ref-space-1)
+	);
+	color: var(--ob-sys-color-icon-secondary);
+}
+.name {
+	overflow: hidden;
+	color: var(--ob-sys-color-text-primary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.name[data-deleted] {
+	text-decoration: var(--ob-sys-text-decoration-deleted);
+}
+/* The folder gives up its room before the name does. */
+.folder {
+	flex: 0 100000 auto;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.letter {
+	margin-inline-start: auto;
+	padding-inline-start: var(--ob-ref-space-1);
+	font: var(--ob-sys-typography-label-sm);
+}
+.letter[data-status='added'] {
+	color: var(--ob-sys-color-git-added);
+}
+.letter[data-status='deleted'] {
+	color: var(--ob-sys-color-git-deleted);
+}
+.letter[data-status='modified'] {
+	color: var(--ob-sys-color-git-modified);
+}
+.letter[data-status='untracked'] {
+	color: var(--ob-sys-color-git-untracked);
+}

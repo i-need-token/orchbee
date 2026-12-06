@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 
+import type { TerminalThemeData } from '../terminal-text/terminalThemeData';
 import styles from './DesktopWindow.module.css';
 
 /**
@@ -12,24 +13,30 @@ export type DesktopWindowSize = 'full' | 'play';
  * The Orchbee desktop application in its window: the optional sidebar beside the main area
  * (`children`: a Tab strip and the Panels). Its colors are the product's own system colors, and its
  * root scopes the product's appearance: it is dark, and `data-theme='light'` set on it gives the
- * product's light look. Place it in a WindowFit. It is a picture, labelled by `label`.
+ * product's light look. Place it in a WindowFit. It is a picture, labelled by `label`. `theme`
+ * gives it a look of its own: its root takes the theme's polarity and carries the theme as page
+ * data, whose terminal colors a script applies (applyTerminalTheme).
  */
 export function DesktopWindow({
 	label,
 	size,
 	sidebar,
+	theme,
 	children,
 }: {
 	label: string;
 	size: DesktopWindowSize;
 	sidebar?: ReactNode;
+	theme?: TerminalThemeData;
 	children: ReactNode;
 }): ReactElement {
 	return (
 		<div
 			className={sidebar === undefined ? styles['window'] : styles['windowWithSidebar']}
 			data-size={size}
-			data-theme='dark'
+			data-theme={theme?.polarity ?? 'dark'}
+			data-terminal-theme={theme?.polarity}
+			data-terminal-colors={theme?.colors}
 			role='img'
 			aria-label={label}
 		>

@@ -1,11 +1,18 @@
 import { useOrchbeeIntl, websiteHomeMessages as messages } from '@orchbee/i18n';
+import { orchbeeTerminalColorTheme } from '@orchbee/terminal';
 import type { ReactElement, ReactNode } from 'react';
 
+import { DesktopFileBar, type DesktopChange } from '../../../desktop-file-bar/DesktopFileBar';
 import { DesktopSidebar } from '../../../desktop-sidebar/DesktopSidebar';
+import { DesktopTray } from '../../../desktop-tray/DesktopTray';
 import { agentList } from '../../../session-scene/session';
 import { ShellWindow } from '../../../shell-window/ShellWindow';
 import { bold as boldText, textRow } from '../../../terminal-text/terminal-row';
+import { terminalThemeData } from '../../../terminal-text/terminalThemeData';
 import type { TuiSidebarWorkspace } from '../../../tui-sidebar/TuiSidebar';
+import { MachinePanels } from './components/machine-panels/MachinePanels';
+import { OrchestrationWindow } from './components/orchestration-window/OrchestrationWindow';
+import { SessionInterface } from './components/session-interface/SessionInterface';
 import { FEATURED_AGENTS, RECOGNIZED_AGENTS } from './recognized-agents';
 import styles from './Features.module.css';
 
@@ -52,16 +59,43 @@ const SHELL_ROWS = [
 	textRow('PS C:\\code\\tolva> '),
 ];
 
+// What the port changed, as Source Control lists it: each module's new crate, the Zig it forwards
+// from, and the allocator the crates share.
+const CHANGES: readonly DesktopChange[] = [
+	{ name: 'lib.rs', folder: 'crates/http/src', status: 'untracked' },
+	{ name: 'lib.rs', folder: 'crates/http2/src', status: 'untracked' },
+	{ name: 'lib.rs', folder: 'crates/fetch/src', status: 'untracked' },
+	{ name: 'alloc.rs', folder: 'crates/bridge/src', status: 'modified' },
+	{ name: 'server.zig', folder: 'src/http', status: 'modified' },
+	{ name: 'session.zig', folder: 'src/http2', status: 'modified' },
+	{ name: 'fetch.zig', folder: 'src/fetch', status: 'modified' },
+];
+
+// The drawn terminals take the product's light look, as the page around them does.
+const LIGHT = terminalThemeData(orchbeeTerminalColorTheme('light'));
+
 const FEATURED = new Set(FEATURED_AGENTS);
 
 // Under the story, one card per thing Orchbee does, each with its words over a cropped piece of the
-// product: the Sidebar with each Agent's state, the command line listing every Agent, on the one
-// dark card, and the Agent CLIs Orchbee recognizes, by name. A card leans a little toward the
-// pointer over it, and its piece slides to meet it.
+// product, orchestration first and wide: Claude Code and the leads it started; the Sidebar with
+// each Agent's state; on a dark card, the corner of the desktop where Orchbee waits after its
+// window closes; Source Control in the File Bar; the same Session in the terminal interface;
+// terminals on two other computers; the command line listing every Agent, on the other dark card;
+// and the Agent CLIs Orchbee recognizes, by name. Pieces with terminals carry the light terminal
+// theme, which the page's script applies. A card leans a little toward the pointer over it, and its
+// piece slides to meet it.
 export function Features(): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();
 	return (
 		<section className={styles['features']} aria-label={t(messages.featuresLabel)}>
+			<article className={styles['card']} data-wide='' data-feature-card=''>
+				<p className={styles['words']}>{t(messages.featuresOrchestration, { b: bold })}</p>
+				<div className={styles['piece']}>
+					<div className={styles['desk']}>
+						<OrchestrationWindow label={t(messages.featuresOrchestrationWindow)} theme={LIGHT} />
+					</div>
+				</div>
+			</article>
 			<article className={styles['card']} data-feature-card=''>
 				<p className={styles['words']}>{t(messages.featuresStates, { b: bold })}</p>
 				<div className={styles['piece']}>
@@ -72,6 +106,49 @@ export function Features(): ReactElement {
 						aria-label={t(messages.featuresStatesWindow)}
 					>
 						<DesktopSidebar project='tolva' workspaces={WORKSPACES} />
+					</div>
+				</div>
+			</article>
+			<article className={styles['card']} data-dark='' data-feature-card=''>
+				<p className={styles['words']}>{t(messages.featuresBackground, { b: bold })}</p>
+				<div
+					className={styles['corner']}
+					role='img'
+					aria-label={t(messages.featuresBackgroundWindow)}
+				>
+					<DesktopTray />
+				</div>
+			</article>
+			<article className={styles['card']} data-feature-card=''>
+				<p className={styles['words']}>{t(messages.featuresReview, { b: bold })}</p>
+				<div className={styles['piece']}>
+					<div
+						className={styles['fileBar']}
+						data-theme='light'
+						role='img'
+						aria-label={t(messages.featuresReviewWindow)}
+					>
+						<DesktopFileBar branch='port/rust' changes={CHANGES} />
+					</div>
+				</div>
+			</article>
+			<article className={styles['card']} data-feature-card=''>
+				<p className={styles['words']}>{t(messages.featuresSession, { b: bold })}</p>
+				<div className={styles['piece']}>
+					<div className={styles['tui']}>
+						<SessionInterface
+							label={t(messages.featuresSessionWindow)}
+							theme={LIGHT}
+							workspaces={WORKSPACES}
+						/>
+					</div>
+				</div>
+			</article>
+			<article className={styles['card']} data-feature-card=''>
+				<p className={styles['words']}>{t(messages.featuresMachines, { b: bold })}</p>
+				<div className={styles['piece']}>
+					<div className={styles['machines']}>
+						<MachinePanels label={t(messages.featuresMachinesWindow)} theme={LIGHT} />
 					</div>
 				</div>
 			</article>

@@ -1,5 +1,5 @@
-/* Three cards side by side on a wide screen, the middle one wider for its terminal's columns; two
-   then one on narrower screens. */
+/* Three cards to a row on a wide screen, the middle column wider for its terminal's columns, and the
+   first card across two columns; two cards to a row, then one, on narrower screens. */
 .features {
 	composes: section from '../../../page-shell/PageShell.module.css';
 	display: grid;
@@ -20,6 +20,10 @@
 		rotateX(var(--ob-comp-website-card-tilt-x)) rotateY(var(--ob-comp-website-card-tilt-y));
 	transition: transform var(--ob-sys-motion-duration-website-400)
 		var(--ob-sys-motion-easing-website-settle);
+}
+
+.card[data-wide] {
+	grid-column: span 2;
 }
 
 .card[data-dark] {
@@ -60,8 +64,12 @@
 }
 
 .app,
+.desk,
+.fileBar,
+.machines,
+.names,
 .shell,
-.names {
+.tui {
 	position: absolute;
 	top: 0;
 	left: 0;
@@ -70,8 +78,12 @@
 }
 
 .card:hover .app,
+.card:hover .desk,
+.card:hover .fileBar,
+.card:hover .machines,
+.card:hover .names,
 .card:hover .shell,
-.card:hover .names {
+.card:hover .tui {
 	translate: calc(-1 * var(--ob-ref-length-website-10)) calc(-1 * var(--ob-ref-length-website-8));
 }
 
@@ -93,6 +105,36 @@
 	border-radius: var(--ob-ref-radius-xl) 0 0 0;
 }
 
+/* A drawn window at its own size: each is as wide as its container, which keeps it at scale 1. The
+   terminal interface starts under its host's title bar, which runs past the card's top. */
+.desk,
+.tui {
+	width: var(--ob-ref-length-website-820);
+	container-type: inline-size;
+}
+
+.tui {
+	top: calc(-1 * var(--ob-ref-length-website-32));
+}
+
+/* The File Bar, light, framed as a piece of the window with its rounded corner at the top left. */
+.fileBar {
+	width: var(--ob-ref-length-website-420);
+	height: var(--ob-ref-length-website-560);
+	box-sizing: border-box;
+	overflow: hidden;
+	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line);
+	border-radius: var(--ob-ref-radius-xl) 0 0 0;
+}
+
+/* The corner of the desktop fills the card under its words, the taskbar along the card's foot. */
+.corner {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	justify-content: flex-end;
+}
+
 /* Every recognized Agent by name, the ones most visitors use in the page's ink. */
 .names {
 	display: flex;
@@ -112,6 +154,12 @@
 @media (max-width: 64rem) {
 	.features {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	/* The first and the last card each take a row of their own, so the rows fill. */
+	.card[data-wide],
+	.card:last-child {
+		grid-column: 1 / -1;
 	}
 }
 

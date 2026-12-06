@@ -95,6 +95,14 @@ export const websiteHomeMessages = defineMessages({
 		'website.home.features.label',
 		'Accessible name of the row of cards under the demo, each about one thing Orchbee does.',
 	),
+	featuresOrchestration: message(
+		'website.home.features.orchestration',
+		'Card text: <b> marks the bold lead, the rest reads in grey; one Agent starts other Agents, gives each a part of the work and waits for them.',
+	),
+	featuresOrchestrationWindow: message(
+		'website.home.features.orchestration.window',
+		'Accessible name of the cropped picture of the desktop app on the card about Agents handing work to each other.',
+	),
 	featuresStates: message(
 		'website.home.features.states',
 		'Card text: <b> marks the bold lead, the rest reads in grey; the Sidebar shows each Agent state as it changes.',
@@ -102,6 +110,38 @@ export const websiteHomeMessages = defineMessages({
 	featuresStatesWindow: message(
 		'website.home.features.states.window',
 		'Accessible name of the cropped picture of the desktop app on the Agent states card.',
+	),
+	featuresBackground: message(
+		'website.home.features.background',
+		'Card text: <b> marks the bold lead, the rest reads in grey; closing the desktop window leaves the Agents and terminals running, and reopening it shows them as they were.',
+	),
+	featuresBackgroundWindow: message(
+		'website.home.features.background.window',
+		'Accessible name of the cropped picture of the desktop corner on the background card: the notice Orchbee shows when its window closes and the menu of its notification-area icon.',
+	),
+	featuresReview: message(
+		'website.home.features.review',
+		'Card text: <b> marks the bold lead, the rest reads in grey; in the desktop app the File Bar shows the files and Source Control shows the changes.',
+	),
+	featuresReviewWindow: message(
+		'website.home.features.review.window',
+		'Accessible name of the cropped picture of Source Control in the File Bar on the review card.',
+	),
+	featuresSession: message(
+		'website.home.features.session',
+		'Card text: <b> marks the bold lead, the rest reads in grey; the desktop app, the terminal interface and the command line reach the same Session.',
+	),
+	featuresSessionWindow: message(
+		'website.home.features.session.window',
+		'Accessible name of the cropped picture of the terminal interface on the Session card.',
+	),
+	featuresMachines: message(
+		'website.home.features.machines',
+		'Card text: <b> marks the bold lead, the rest reads in grey; terminals of computers reached over SSH open in the same Session, marked with the computer name.',
+	),
+	featuresMachinesWindow: message(
+		'website.home.features.machines.window',
+		'Accessible name of the cropped picture of two terminals on other computers on the remote machines card.',
 	),
 	featuresCommandLine: message(
 		'website.home.features.commandLine',
