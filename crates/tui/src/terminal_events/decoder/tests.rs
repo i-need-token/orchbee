@@ -74,6 +74,24 @@ fn ss3_and_modified_csi_decode_modifiers() {
 }
 
 #[test]
+fn a_modified_page_down_is_a_key_although_the_cell_size_reply_shares_its_prefix() {
+    for (raw, mods) in [
+        (b"\x1b[6;2~".as_slice(), Modifiers::NONE.with_shift()),
+        (b"\x1b[6;3~", Modifiers::NONE.with_alt()),
+        (b"\x1b[6;5~", Modifiers::CTRL),
+    ] {
+        let items = decode(raw);
+        assert_eq!(items.len(), 1, "{raw:?}");
+        assert_eq!(
+            items[0].kind,
+            DecodedKind::Key(KeyEvent::press(KeyCode::PageDown, mods)),
+            "{raw:?}"
+        );
+        assert_eq!(items[0].raw.as_ref(), raw);
+    }
+}
+
+#[test]
 fn kitty_u_decodes_modifiers_and_event_kinds() {
     let items = decode(b"\x1b[97;5u");
     assert_eq!(

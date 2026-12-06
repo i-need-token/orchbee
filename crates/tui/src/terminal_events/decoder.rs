@@ -1274,8 +1274,12 @@ fn primary_device_attributes(body: &[u8]) -> bool {
 
 /// A complete private CSI is host metadata only when it carries a reply final.
 /// Unknown private modes such as `?25h` remain generic input and pass through.
+/// The cell-size reply `6;h;w t` shares its prefix with a modified Page Down
+/// (`6;m~`): an unfinished `6;` body may still be the reply and owns its tail,
+/// but a finished one is metadata only with the reply's `t` final.
 pub fn csi_host_metadata_shaped(body: &[u8]) -> bool {
-    body.starts_with(b"6;")
+    let finished = body.last().is_some_and(|byte| (0x40..=0x7e).contains(byte));
+    (body.starts_with(b"6;") && (!finished || body.ends_with(b"t")))
         || (body.starts_with(b"?") && (body.ends_with(b"c") || body.ends_with(b"$y")))
 }
 
