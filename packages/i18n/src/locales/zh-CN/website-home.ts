@@ -4,7 +4,7 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.metaTitle': 'Orchbee — 运行和编排 AI Agent 的现代多路复用终端',
 	'website.home.metaDescription':
 		'并排运行 Claude Code、Codex、Antigravity CLI 等 30 多种 Agent。哪个需要你一眼就能看到，关掉窗口它们也照常运行。免费开源。',
-	'website.home.title': '<lead>所有 Agent，</lead><rest>一个终端。</rest>',
+	'website.home.title': '<lead>所有 Agent，</lead><rest>一处编排。</rest>',
 	'website.home.lead':
 		'并排运行 Claude Code、Codex、Antigravity CLI 等 30 多种 Agent。哪个需要你一眼就能看到；关掉窗口，它们照常运行；Agent 之间还能互相派活。',
 	'website.home.facts': '免费<repo>开源</repo> · Windows · 不做遥测',
