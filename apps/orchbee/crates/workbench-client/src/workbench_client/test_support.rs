@@ -11,11 +11,10 @@ pub use super::ui::test_support::{
     a_candidate_previews_on_the_whole_page_without_runtime_effects,
     a_change_made_elsewhere_shows_on_the_open_page_at_once,
     actual_native_shell_places_confirmed_pixels_inside_one_frame_and_clears_under_a_board,
-    covering_client_owner_uses_confirmed_appearance_until_settings_returns, spin, spin_with_draw,
+    covering_client_owner_uses_confirmed_appearance_until_settings_returns, dispatch_close_input,
+    spin, spin_with_draw,
 };
-#[cfg(test)]
-pub(crate) use close::dispatch_close_input_at;
-pub use close::{dispatch_close_input, interactive_close_server};
+pub use close::interactive_close_server;
 #[cfg(test)]
 pub use rename::RenameResponse;
 pub use rename::RenameServer;
@@ -23,11 +22,7 @@ pub use rename::RenameServer;
 use super::ui::test_support::SETTLE_BOUND;
 use super::{ClientBackend, Geometry, LocalClient, WorkbenchClient, connection, io, mailbox, ui};
 use crate::local_client::test_support::multiplex_peer::Peer as UnixStream;
-use crate::{
-    client_view::ClientView,
-    local_client::test_support::server::FakeServer,
-    terminal_input::{DispatchOutcome, InputDispatcher, dispatch_input},
-};
+use crate::local_client::test_support::server::FakeServer;
 use orchbee_client_server_protocol::{
     ClientMessage, HostEpoch, ServerMessage, TerminalControlAction, TerminalControlOutcome,
     TerminalControlResult, TerminalViewerAction, TerminalViewerOutcome, TerminalViewerResult,

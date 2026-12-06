@@ -1,16 +1,15 @@
 //! Fake Server peer for interactive Tab close confirmation.
 
 use super::{
-    Arc, AtomicBool, ClientMessage, ClientView, DispatchOutcome, FakeServer, Geometry, ID,
-    InputDispatcher, Instant, Ordering, ProtocolVersion, Read, ServerMessage,
-    TerminalControlAction, TerminalControlOutcome, TerminalControlResult, TerminalViewerAction,
-    TerminalViewerOutcome, TerminalViewerResult, UnixStream, WorkbenchAction, WorkbenchClient,
-    WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchPublicationOutcome,
+    Arc, AtomicBool, ClientMessage, FakeServer, Geometry, ID, Ordering, ProtocolVersion, Read,
+    ServerMessage, TerminalControlAction, TerminalControlOutcome, TerminalControlResult,
+    TerminalViewerAction, TerminalViewerOutcome, TerminalViewerResult, UnixStream, WorkbenchAction,
+    WorkbenchClient, WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchPublicationOutcome,
     WorkbenchPublicationResult, WorkbenchRequest, WorkbenchResponse, accept_native_frame_feedback,
-    binding_viewer_id, dispatch_input, io, read_client_message, read_workbench_request,
+    binding_viewer_id, io, read_client_message, read_workbench_request,
     serve_native_controlling_frame, write_server_message, write_workbench_response,
 };
-use std::{convert::Infallible, sync::atomic::AtomicUsize};
+use std::sync::atomic::AtomicUsize;
 
 pub struct CloseTestServer {
     pub server: FakeServer,
@@ -36,35 +35,6 @@ pub(crate) fn peer_disconnected(error: &(dyn std::error::Error + 'static)) -> bo
                 | io::ErrorKind::NotConnected
         )
     }) || error.source().is_some_and(peer_disconnected)
-}
-
-pub fn dispatch_close_input(
-    workbench_client: &mut WorkbenchClient,
-    view: &mut ClientView,
-    bytes: &[u8],
-) {
-    dispatch_close_input_at(
-        &mut InputDispatcher::default(),
-        workbench_client,
-        view,
-        bytes,
-        Instant::now(),
-    );
-}
-
-pub(crate) fn dispatch_close_input_at(
-    dispatcher: &mut InputDispatcher,
-    workbench_client: &mut WorkbenchClient,
-    view: &mut ClientView,
-    bytes: &[u8],
-    now: Instant,
-) {
-    assert_eq!(
-        dispatch_input(dispatcher, view, bytes, workbench_client, now, |_, _| {
-            Ok::<_, Infallible>(())
-        }),
-        Ok(DispatchOutcome::Continue),
-    );
 }
 
 pub fn interactive_close_server(

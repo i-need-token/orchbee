@@ -2,6 +2,8 @@
 //! application's whole-frame tests.
 
 #[cfg(test)]
+pub(in crate::workbench_client) mod close_prompt;
+#[cfg(test)]
 pub(in crate::workbench_client) mod tab_close;
 
 pub use super::pane_graphics::test_support::actual_native_shell_places_confirmed_pixels_inside_one_frame_and_clears_under_a_board;
@@ -17,6 +19,8 @@ use super::{
     KeyedProjection, PaneRef, ProtocolVersion, TerminalProjection, WorkbenchClientUi,
     WorkbenchPanelId, WorkbenchTabId, WorkerEvent,
 };
+use crate::client_view::ClientView;
+use crate::terminal_input::{DispatchOutcome, InputDispatcher, TerminalInputPort, dispatch_input};
 use crate::time::TestClock;
 use crate::workbench_client::ShellSurface;
 use crate::workbench_client::mailbox::EventDeadline;
@@ -32,6 +36,7 @@ use orchbee_workbench_protocol::{
     WorkbenchTerminalContextId, WorkerId,
 };
 use std::{
+    convert::Infallible,
     num::NonZeroU64,
     sync::atomic::AtomicU64,
     thread,
@@ -71,6 +76,37 @@ pub fn spin_with_draw<S: ShellSurface + ?Sized>(
         thread::sleep(Duration::from_millis(1));
     }
     true
+}
+
+/// Dispatches `bytes` to `port` through a fresh decoder; the shell must keep running.
+pub fn dispatch_close_input<P: TerminalInputPort + ?Sized>(
+    port: &mut P,
+    view: &mut ClientView,
+    bytes: &[u8],
+) {
+    dispatch_close_input_at(
+        &mut InputDispatcher::default(),
+        port,
+        view,
+        bytes,
+        Instant::now(),
+    );
+}
+
+/// Dispatches `bytes` to `port` through `dispatcher` at `now`; the shell must keep running.
+fn dispatch_close_input_at<P: TerminalInputPort + ?Sized>(
+    dispatcher: &mut InputDispatcher,
+    port: &mut P,
+    view: &mut ClientView,
+    bytes: &[u8],
+    now: Instant,
+) {
+    assert_eq!(
+        dispatch_input(dispatcher, view, bytes, port, now, |_, _| {
+            Ok::<_, Infallible>(())
+        }),
+        Ok(DispatchOutcome::Continue),
+    );
 }
 
 /// The composed Client a scenario drives: the shell's surface over this UI, and the connection
