@@ -9,7 +9,7 @@ mod retirement_redraw;
 use super::test_support::*;
 use super::*;
 use crate::local_client::test_support::multiplex_peer::Peer as UnixStream;
-use crate::localization::{ClientProjectionStatus, RefreshStatus, WorkbenchClientNotice};
+use crate::localization::{ClientProjectionStatus, WorkbenchClientNotice};
 use crate::{
     client_view::{ClientActionDisposition, ClientView},
     local_client::test_support::server::FakeServer,

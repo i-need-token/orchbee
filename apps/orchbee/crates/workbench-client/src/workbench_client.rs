@@ -698,13 +698,6 @@ impl WorkbenchClient {
         ticked || about || offered
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn rename_input_context(&mut self) -> Option<ui::RenameInputContext> {
-        match &mut self.backend {
-            ClientBackend::Native(native) => native.rename_input_context(),
-        }
-    }
-
     // Only the shell's successful draw calls this, so an undrawn frame is never acknowledged.
     pub fn configure_agent_notifications(
         &mut self,

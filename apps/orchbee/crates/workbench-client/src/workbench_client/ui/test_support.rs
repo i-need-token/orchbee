@@ -6,6 +6,8 @@ pub(in crate::workbench_client) mod close_prompt;
 #[cfg(test)]
 pub(in crate::workbench_client) mod tab_close;
 #[cfg(test)]
+pub(in crate::workbench_client) mod tab_rename;
+#[cfg(test)]
 pub(in crate::workbench_client) mod unknown_outcomes;
 
 pub use super::pane_graphics::test_support::actual_native_shell_places_confirmed_pixels_inside_one_frame_and_clears_under_a_board;
@@ -124,6 +126,34 @@ pub(in crate::workbench_client) trait ComposedClient:
     fn ui_mut(&mut self) -> &mut WorkbenchClientUi;
     /// Whether the composition still holds its connection task.
     fn connected(&self) -> bool;
+}
+
+/// How a host's fake Server answers the one Tab rename of a rename scenario, and what it serves
+/// after it.
+#[derive(Clone, Copy)]
+pub enum RenameResponse {
+    /// Denies the rename.
+    Denied,
+    /// Answers that the label did not change.
+    Unchanged,
+    /// Renames the Tab and serves the new label after it.
+    Changed,
+    /// Renames the Tab, denies the first read after it and serves the new label after that.
+    Recover,
+    /// Renames the Tab and then serves no Tabs.
+    Removed,
+    /// Renames the Tab, then serves another Tab in its place and rejects attaching to it.
+    Successor,
+    /// Renames the Tab, then serves another Tab in its place and attaches, controls and draws it.
+    SuccessorReady,
+    /// Renames the Tab and then serves another label than the one asked for.
+    WrongLabel,
+    /// Records the rename and closes the connection without answering it.
+    Unknown,
+    /// Renames the Tab and closes the connection at the next read.
+    LostSnapshot,
+    /// Rejects the rename because the Tab is unavailable.
+    TabUnavailable,
 }
 
 pub(in crate::workbench_client) fn attachment() -> AttachmentId {

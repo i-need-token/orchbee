@@ -1,5 +1,8 @@
 //! Fake Server peer for native Tab rename.
 
+use super::ui::test_support::RenameResponse;
+#[cfg(test)]
+use super::ui::test_support::tab_rename::RenameRecord;
 use super::{
     Arc, AtomicBool, AtomicU8, CREATED_TAB_ID, ClientMessage, FakeServer, Geometry, ID, Ordering,
     ProtocolVersion, Read, SETTLE_BOUND, ServerMessage, TerminalControlAction,
@@ -22,21 +25,6 @@ pub struct RenameServer {
     pub snapshots: Arc<AtomicU8>,
     pub detached: Arc<AtomicBool>,
     pub successor_ready: Arc<AtomicBool>,
-}
-
-#[derive(Clone, Copy)]
-pub enum RenameResponse {
-    Denied,
-    Unchanged,
-    Changed,
-    Recover,
-    Removed,
-    Successor,
-    SuccessorReady,
-    WrongLabel,
-    Unknown,
-    LostSnapshot,
-    TabUnavailable,
 }
 
 impl RenameServer {
@@ -370,6 +358,18 @@ impl RenameServer {
             detached,
             successor_ready,
         })
+    }
+
+    /// What the Server records, for a rename scenario's client half.
+    #[cfg(test)]
+    pub(in crate::workbench_client) fn record(&self) -> RenameRecord<'_> {
+        RenameRecord {
+            commands: &self.commands,
+            inputs: &self.inputs,
+            snapshots: &self.snapshots,
+            detached: &self.detached,
+            successor_ready: &self.successor_ready,
+        }
     }
 
     pub fn finish(self, workbench_client: WorkbenchClient) -> io::Result<()> {

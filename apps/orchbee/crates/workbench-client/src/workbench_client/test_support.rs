@@ -5,6 +5,8 @@ mod close;
 mod rename;
 
 #[cfg(test)]
+pub use super::ui::test_support::RenameResponse;
+#[cfg(test)]
 pub(crate) use super::ui::test_support::open_settings_for_test;
 pub use super::ui::test_support::{
     SettingsFrameSource, TestResult,
@@ -15,8 +17,6 @@ pub use super::ui::test_support::{
     spin, spin_with_draw,
 };
 pub use close::interactive_close_server;
-#[cfg(test)]
-pub use rename::RenameResponse;
 pub use rename::RenameServer;
 
 use super::ui::test_support::SETTLE_BOUND;

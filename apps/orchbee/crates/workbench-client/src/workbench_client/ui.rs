@@ -130,8 +130,6 @@ mod terminal_effects;
 mod terminal_selection;
 pub use super::input::CaptureContext;
 pub(crate) use super::input::CaptureReadiness;
-#[cfg(any(test, feature = "test-support"))]
-pub(crate) use super::input::RenameInputContext;
 #[cfg(test)]
 pub(crate) use super::input::WorktreeCaptureContext;
 #[cfg(test)]

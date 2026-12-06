@@ -1,5 +1,6 @@
 use super::*;
 use crate::workbench_client::TerminalStatus;
+use orchbee_workbench_client::test_support::tui_composition::WorkbenchCaptureOwner;
 use orchbee_workbench_client::test_support::workbench_client::{
     RenameServer, TestResult, fixture_geometry, native_client, native_workbench_client,
     spin_with_draw,
@@ -139,7 +140,11 @@ fn actual_loop_outer_resize_blocks_hidden_enter_then_restores_the_draft() -> Tes
     );
     drop(commands);
     assert!(server.inputs.lock().unwrap().is_empty());
-    assert!(workbench_client.rename_input_context().is_none());
+    assert!(
+        workbench_client
+            .native_capture_context(WorkbenchCaptureOwner::Rename)
+            .is_none()
+    );
     server.finish(workbench_client)?;
     Ok(())
 }
