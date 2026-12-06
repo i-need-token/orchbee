@@ -58,7 +58,7 @@ fn invalidate_painted_frame<B: Backend>(terminal: &mut Terminal<B>) {
 }
 
 /// Settles the host's graphics replies on the backend's surface; true when a frame is due.
-pub fn update_graphics_surface<B: Backend + ResizableBackend>(
+pub(super) fn update_graphics_surface<B: Backend + ResizableBackend>(
     terminal: &Terminal<B>,
     dispatcher: &mut InputDispatcher,
     now: std::time::Instant,
@@ -84,7 +84,7 @@ pub fn draw_measured_surface<B: Backend + ResizableBackend>(
     surface: &mut (impl ShellSurface + ?Sized),
     dispatcher: &mut InputDispatcher,
     mode: &mut impl FnMut(ModeRequest) -> io::Result<()>,
-    frames: &mut impl FrameHost,
+    frames: &impl FrameHost,
 ) -> Result<bool, LoopFailure<B::Error>> {
     let mut frame_measurement = frames.time_frame();
     // One reversible projection reaches every painter, including background panes and native

@@ -1,6 +1,7 @@
-//! Owns the inherited-terminal TUI event loop, surface switching, bounded input polling,
-//! drawing, and transfer of mode or draw receipts to feature owners. It does not own canonical
-//! Workbench state or treat transport observations as painted output.
+//! Owns the inherited-terminal TUI event loop: bounded input polling, the turns of the shell step
+//! that every host runs, the native work between its phases (surface switching for machines and
+//! Sessions, and the release update's progress), and the terminal writes of its mode requests. It
+//! does not own canonical Workbench state or treat transport observations as painted output.
 
 // module-layer: composition
 
@@ -11,6 +12,7 @@ mod sessions;
 use std::{
     fmt,
     io::{self, BufWriter, Write},
+    ops::ControlFlow,
     time::{Duration, Instant},
 };
 #[cfg(unix)]
@@ -26,24 +28,27 @@ use ratatui::{Terminal, TerminalOptions, Viewport, backend::Backend};
 #[cfg(unix)]
 use std::os::fd::AsFd;
 
+#[cfg(test)]
+use crate::terminal_input::InputDispatcher;
 use crate::{
     client_view::ClientView,
     environment_marker::{EnvironmentMarker, MarkedEnvironment},
+    host_appearance::HostAppearance,
     localization::Locale,
     shell_step::{
-        Chrome, FrameHost, LoopFailure, ResizableBackend, ViewportSource, client_capture_claims,
-        draw_measured_surface, observe_surface_geometry, synchronize_viewport, to_area,
-        update_graphics_surface,
+        Chrome, Departure, FrameHost, LoopFailure, ResizableBackend, ShellStep, StepHost,
+        ViewportSource, to_area,
     },
     terminal_device::{InheritedTerminal, TerminalAdmissionError, WindowDimensions},
-    terminal_input::{
-        DispatchOutcome, InputDispatcher, ModeRequest, PointerCaptureRequest, TerminalObservation,
-        UnavailableTerminalInputPort,
-    },
+    terminal_input::{ModeRequest, PointerCaptureRequest, UnavailableTerminalInputPort},
     terminal_lifecycle::{InheritedTerminalModes, PointerTrackingLevel, TerminalModeGuard},
     termination_signal::{TerminationSignal, TerminationSource},
     tui_backend::{FixedViewportBackend, RestorationGatedWriter},
     tui_layout::terminal_geometry,
+};
+#[cfg(test)]
+use orchbee_workbench_client::test_support::shell_step::{
+    draw_measured_surface, observe_surface_geometry, synchronize_viewport,
 };
 
 const EVENT_POLL_INTERVAL_MILLISECONDS: u16 = 50;
@@ -101,6 +106,15 @@ impl std::error::Error for TuiFailure {
 enum LoopExit {
     Signal,
     User,
+}
+
+impl From<Departure> for LoopExit {
+    fn from(departure: Departure) -> Self {
+        match departure {
+            Departure::Stopped => Self::Signal,
+            Departure::Left => Self::User,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -275,8 +289,54 @@ impl FrameHost for NativeFrames<'_> {
     fn time_frame(&self) -> Option<measurement::Frame> {
         self.0.frame()
     }
-    fn notification_sound(&mut self, sound: orchbee_workbench_protocol::NotificationSound) {
+    fn notification_sound(&self, sound: orchbee_workbench_protocol::NotificationSound) {
         crate::notifications::sound(sound);
+    }
+}
+
+/// The native shell's side of one step: the inherited terminal's window, the clock of the input
+/// source, the termination signal, and the measurements, which time the frames and the dispatch of
+/// the batch the loop read last.
+struct NativeHost<'a, I, T, V> {
+    inputs: &'a I,
+    termination: &'a T,
+    viewport: &'a V,
+    frames: NativeFrames<'a>,
+    batch: Option<measurement::Batch>,
+}
+
+impl<I, T, V: ViewportSource> ViewportSource for NativeHost<'_, I, T, V> {
+    fn window_dimensions(&self) -> io::Result<Option<WindowDimensions>> {
+        self.viewport.window_dimensions()
+    }
+}
+
+impl<I, T, V> FrameHost for NativeHost<'_, I, T, V> {
+    type Timing = measurement::Frame;
+    fn time_frame(&self) -> Option<measurement::Frame> {
+        self.frames.time_frame()
+    }
+    fn notification_sound(&self, sound: orchbee_workbench_protocol::NotificationSound) {
+        self.frames.notification_sound(sound);
+    }
+}
+
+impl<I: InputSource, T: TerminationSource, V: ViewportSource> StepHost for NativeHost<'_, I, T, V> {
+    type Dispatch = measurement::Dispatch;
+    fn now(&self) -> Instant {
+        self.inputs.sample_time()
+    }
+    fn stop_requested(&self) -> bool {
+        self.termination.requested()
+    }
+    fn time_dispatch(&self) -> Option<measurement::Dispatch> {
+        self.frames.0.dispatch(self.batch)
+    }
+    fn prints_unparsed_queries(&self) -> bool {
+        crate::tui_capabilities::host_prints_unparsed_queries()
+    }
+    fn system_appearance() -> HostAppearance {
+        crate::system_appearance::system_fallback()
     }
 }
 
@@ -711,105 +771,41 @@ fn run_surface_loop<B: Backend + ResizableBackend>(
     surface: &mut SurfaceSlot<'_>,
     termination: &impl TerminationSource,
     viewport: &impl ViewportSource,
-    mut dimensions: WindowDimensions,
+    dimensions: WindowDimensions,
     mouse: bool,
     mut view: ClientView,
     retained: &mut Retained,
 ) -> Result<LoopCompletion, LoopFailure<B::Error>> {
-    let mut dispatcher = InputDispatcher::default();
-    if crate::tui_capabilities::host_prints_unparsed_queries() {
-        dispatcher.withhold_host_queries();
-    }
     let wakeup = crate::workbench_client::UiWakeup::current();
     surface.active().set_ui_wakeup(Some(wakeup.clone()));
     // Only an owned surface can be replaced by another machine's or Session's.
     let owned = matches!(surface, SurfaceSlot::Owned(_));
     let mut sessions = owned.then(|| sessions::Sessions::new(&mut view, wakeup.clone()));
     let mut machines = owned.then(|| machines::Manager::new(&mut view, wakeup.clone()));
+    let mut step = ShellStep::new(view, dimensions);
     let result = (|| {
         let (inputs, mode) = input_runtime;
         let measurements = inputs.measurements();
-        let mut frames = NativeFrames(&measurements);
-        let terminal_input = surface.active();
-        if let Some(id) = terminal.backend().graphics_probe_id() {
-            dispatcher.activate_graphics_probe(id);
-        }
-        // The lifecycle write already armed or released host reporting; the
-        // dispatcher and the status indicator settle to the same truth here.
-        dispatcher.settle_pointer_capture(
-            &mut view,
-            terminal_input,
-            if mouse {
-                PointerCaptureRequest::ButtonOnly
-            } else {
-                PointerCaptureRequest::Release
-            },
-        );
-        if termination.requested() {
-            return Ok(LoopExit::Signal);
-        }
-        synchronize_viewport(
-            terminal,
+        let host = NativeHost {
+            inputs: &*inputs,
+            termination,
             viewport,
-            &mut view,
-            terminal_input,
-            &mut dimensions,
-            dispatcher.graphics_facts().measurement,
-            (
-                &dispatcher.resize_projection(),
-                dispatcher.resize_presentation_allowed(),
-            ),
-        )?;
-        dispatcher.query_graphics(
-            (dimensions.columns, dimensions.rows),
-            inputs.sample_time(),
-            &mut |request| mode(request).map_err(LoopFailure::Input),
-        )?;
-        terminal_input.observe_terminal(TerminalObservation::HostGraphics(
-            dispatcher.graphics_facts(),
-        ));
-        let _changed = terminal_input.tick_with_client_capture(client_capture_claims(&view));
-        if terminal_input.client_control_tick(&mut view, to_area(dimensions), chrome.locale) {
-            dispatcher.invalidate_hit_map_for_control(terminal_input);
-            synchronize_viewport(
-                terminal,
-                viewport,
-                &mut view,
-                terminal_input,
-                &mut dimensions,
-                dispatcher.graphics_facts().measurement,
-                (
-                    &dispatcher.resize_projection(),
-                    dispatcher.resize_presentation_allowed(),
-                ),
-            )?;
+            frames: NativeFrames(&measurements),
+            batch: None,
+        };
+        let pointer = if mouse {
+            PointerCaptureRequest::ButtonOnly
+        } else {
+            PointerCaptureRequest::Release
+        };
+        match step.start(terminal, &host, mode, surface.active(), chrome, pointer)? {
+            ControlFlow::Break(departure) => return Ok(departure.into()),
+            ControlFlow::Continue(another_frame) => {
+                if another_frame {
+                    wakeup.signal();
+                }
+            }
         }
-        update_graphics_surface(terminal, &mut dispatcher, inputs.sample_time());
-        let mut pointer_projection_redraw = draw_measured_surface(
-            terminal,
-            &mut view,
-            chrome,
-            terminal_input,
-            &mut dispatcher,
-            mode,
-            &mut frames,
-        )?;
-        if pointer_projection_redraw {
-            wakeup.signal();
-        }
-        // Cold viewport synchronization and the first paint must not consume
-        // the host's bounded reply window before the reader can run.
-        dispatcher.begin_host_appearance(
-            inputs.sample_time(),
-            crate::system_appearance::system_fallback,
-            &mut |request| mode(request).map_err(LoopFailure::Input),
-        )?;
-        dispatcher.begin_pointer_admission(inputs.sample_time(), &mut |request| {
-            mode(request).map_err(LoopFailure::Input)
-        })?;
-        dispatcher.begin_grapheme_clustering(inputs.sample_time(), &mut |request| {
-            mode(request).map_err(LoopFailure::Input)
-        })?;
         loop {
             if termination.requested() {
                 return Ok(LoopExit::Signal);
@@ -825,283 +821,75 @@ fn run_surface_loop<B: Backend + ResizableBackend>(
             let input_received_at = inputs.sample_time();
             let batch = started.and_then(|started| started.input_completed(&input));
             let input = input.map_err(LoopFailure::Input)?;
-            let terminal_input = surface.active();
-            let mut redraw = std::mem::take(&mut pointer_projection_redraw);
-            let viewport_changed = synchronize_viewport(
-                terminal,
+            let host = NativeHost {
+                inputs: &*inputs,
+                termination,
                 viewport,
-                &mut view,
-                terminal_input,
-                &mut dimensions,
-                dispatcher.graphics_facts().measurement,
-                (
-                    &dispatcher.resize_projection(),
-                    dispatcher.resize_presentation_allowed(),
-                ),
-            )?;
-            redraw |= viewport_changed;
-            if viewport_changed {
-                // Resize discards the recorded regions: until the next
-                // successful draw publishes a fresh map, pointer events drop
-                // instead of resolving against stale geometry.
-                dispatcher.invalidate_hit_map(terminal_input);
-            }
-            redraw |= terminal_input.tick_with_client_capture(client_capture_claims(&view));
-            let now = inputs.sample_time();
-            redraw |= view.expire_notice(now);
-            redraw |= view.machines.advance_working_motion(now);
-            redraw |= dispatcher.query_graphics(
-                (dimensions.columns, dimensions.rows),
-                now,
-                &mut |request| mode(request).map_err(LoopFailure::Input),
-            )?;
-            terminal_input.observe_terminal(TerminalObservation::HostGraphics(
-                dispatcher.graphics_facts(),
-            ));
-            // A ready continuation outranks the idle timeout, even when the
-            // previous frame took longer than the decoder's bounded wait.
-            // Dispatch still reconciles current owners before reading bytes.
-            if input.is_none() {
-                redraw |=
-                    dispatcher.synchronize(&mut view, terminal_input, now, &mut |request| {
-                        mode(request).map_err(LoopFailure::Input)
-                    })?;
-            }
-            let menu_measurement = dispatcher.graphics_facts().measurement;
-            let menu_resize = dispatcher.resize_projection();
-            let menu_resize_allowed = dispatcher.resize_presentation_allowed();
-            if let Some(outcome) = dispatcher.complete_deferred_input(
-                &mut view,
-                terminal_input,
-                now,
-                &mut |view, terminal_input| {
-                    synchronize_viewport(
-                        terminal,
-                        viewport,
-                        view,
-                        terminal_input,
-                        &mut dimensions,
-                        menu_measurement,
-                        (&menu_resize, menu_resize_allowed),
-                    )
-                },
-                &mut |request| mode(request).map_err(LoopFailure::Input),
+                frames: NativeFrames(&measurements),
+                batch,
+            };
+            let mut advanced = match step.advance(
+                terminal,
+                &host,
+                mode,
+                surface.active(),
+                chrome,
+                input.map(|input| (input, input_received_at)),
             )? {
-                if outcome == DispatchOutcome::Exit {
-                    return Ok(LoopExit::User);
-                }
-                redraw = true;
-            }
-            let previous_measurement = dispatcher.graphics_facts().measurement;
-            if let Some(mut input) = input {
-                let login = view.machines.login_shown();
-                let measurement = dispatcher.graphics_facts().measurement;
-                let resize = dispatcher.resize_projection();
-                let resize_allowed = dispatcher.resize_presentation_allowed();
-                let started = measurements.start();
-                let outcome = dispatcher.dispatch(
-                    &mut view,
-                    &input,
-                    terminal_input,
-                    input_received_at,
-                    |view, terminal_input| {
-                        synchronize_viewport(
-                            terminal,
-                            viewport,
-                            view,
-                            terminal_input,
-                            &mut dimensions,
-                            measurement,
-                            (&resize, resize_allowed),
-                        )
-                    },
-                    &mut |request| mode(request).map_err(LoopFailure::Input),
-                );
-                // The bytes a login answer arrived in leave no copy in this loop's buffer.
-                if login || view.machines.login_shown() {
-                    orchbee_machine_protocol::wipe(&mut input);
-                }
-                if let Some(started) = started {
-                    started.dispatch_completed(batch, outcome.is_ok());
-                }
-                let outcome = outcome?;
-                if outcome == DispatchOutcome::Exit {
-                    return Ok(LoopExit::User);
-                }
-                redraw |= dispatcher.dispatch_requested_redraw();
-            }
-            redraw |= dispatcher.query_graphics(
-                (dimensions.columns, dimensions.rows),
-                now,
-                &mut |request| mode(request).map_err(LoopFailure::Input),
-            )?;
-            terminal_input.observe_terminal(TerminalObservation::HostGraphics(
-                dispatcher.graphics_facts(),
-            ));
-            if previous_measurement != dispatcher.graphics_facts().measurement {
-                redraw |= synchronize_viewport(
-                    terminal,
-                    viewport,
-                    &mut view,
-                    terminal_input,
-                    &mut dimensions,
-                    dispatcher.graphics_facts().measurement,
-                    (
-                        &dispatcher.resize_projection(),
-                        dispatcher.resize_presentation_allowed(),
-                    ),
-                )?;
-            }
-            // Observe the newest owned draft without sampling or reporting an external
-            // host change. This keeps both geometry consumers on one held position.
-            observe_surface_geometry(
-                &dimensions,
-                &view,
-                terminal_input,
-                (
-                    &dispatcher.resize_projection(),
-                    dispatcher.resize_presentation_allowed(),
-                ),
-            )
-            .map_err(LoopFailure::Viewport)?;
-            if termination.requested() {
-                return Ok(LoopExit::Signal);
-            }
-
-            if terminal_input.client_control_tick(&mut view, to_area(dimensions), chrome.locale) {
-                synchronize_viewport(
-                    terminal,
-                    viewport,
-                    &mut view,
-                    terminal_input,
-                    &mut dimensions,
-                    dispatcher.graphics_facts().measurement,
-                    (
-                        &dispatcher.resize_projection(),
-                        dispatcher.resize_presentation_allowed(),
-                    ),
-                )?;
-                dispatcher.invalidate_hit_map_for_control(terminal_input);
-                redraw = true;
-            }
-            // A click's restart reaches the shell whichever surface now holds the update offer.
-            match surface.active().take_update_progress() {
-                Some(crate::release_update::UpdateSwitch::Leave) => return Ok(LoopExit::User),
-                Some(progress) => {
-                    view.update_refused(progress);
-                    redraw = true;
-                }
-                None => {}
-            }
-            // A Host replacement waits for the person's answer; declined, the update waits.
-            if let Some(confirmed) = view.machines.take_host_replacement_answer() {
-                let answer = surface.active().replace_host_for_update(confirmed);
-                view.update_refused(answer);
-                redraw = true;
-            }
-            redraw |= view.machines.tick_host_replacement(now);
+                ControlFlow::Break(departure) => return Ok(departure.into()),
+                ControlFlow::Continue(advanced) => advanced,
+            };
+            let now = advanced.now;
             let mut switched = false;
-            if let Some(machines) = &mut machines {
-                let change = machines.tick(surface, &mut view, dimensions, now, &mut |old| {
-                    dispatcher.invalidate_hit_map(old);
-                });
-                redraw |= change.redraw;
-                if change.leave {
-                    // The idle move ended the local Session to run a newer version, which this
-                    // TUI leaves for as a click on Update does.
-                    return Ok(LoopExit::User);
+            {
+                let (view, dimensions, mut release) = step.host_turn();
+                // A click's restart reaches the shell whichever surface now holds the update offer.
+                match surface.active().take_update_progress() {
+                    Some(crate::release_update::UpdateSwitch::Leave) => return Ok(LoopExit::User),
+                    Some(progress) => {
+                        view.update_refused(progress);
+                        advanced.redraw = true;
+                    }
+                    None => {}
                 }
-                switched |= change.switched;
-            }
-            if let Some(sessions) = &mut sessions {
-                redraw |= view.sessions.set_default_label(
-                    view.effective_locale(chrome.locale)
-                        .sessions_default_label(),
-                );
-                let change = sessions.tick(
-                    surface,
-                    &mut view,
-                    &mut machines,
-                    dimensions,
-                    now,
-                    &mut |old| {
-                        dispatcher.invalidate_hit_map(old);
-                    },
-                );
-                redraw |= change.redraw || change.switched;
-                switched |= change.switched;
+                // A Host replacement waits for the person's answer; declined, the update waits.
+                if let Some(confirmed) = view.machines.take_host_replacement_answer() {
+                    let answer = surface.active().replace_host_for_update(confirmed);
+                    view.update_refused(answer);
+                    advanced.redraw = true;
+                }
+                advanced.redraw |= view.machines.tick_host_replacement(now);
+                if let Some(machines) = &mut machines {
+                    let change = machines.tick(surface, view, dimensions, now, &mut release);
+                    advanced.redraw |= change.redraw;
+                    if change.leave {
+                        // The idle move ended the local Session to run a newer version, which this
+                        // TUI leaves for as a click on Update does.
+                        return Ok(LoopExit::User);
+                    }
+                    switched |= change.switched;
+                }
+                if let Some(sessions) = &mut sessions {
+                    advanced.redraw |= view.sessions.set_default_label(
+                        view.effective_locale(chrome.locale)
+                            .sessions_default_label(),
+                    );
+                    let change =
+                        sessions.tick(surface, view, &mut machines, dimensions, now, &mut release);
+                    advanced.redraw |= change.redraw || change.switched;
+                    switched |= change.switched;
+                }
             }
             if switched {
                 surface.active().set_ui_wakeup(Some(wakeup.clone()));
-                dispatcher.machine_surface_changed();
-                if let Err(error) = mode(ModeRequest::WindowTitle(None)) {
-                    view.window_title_unavailable(error.kind() == io::ErrorKind::Unsupported);
-                }
-
-                // This new surface has not participated in the old surface's controller tick.
-                surface
-                    .active()
-                    .client_control_tick(&mut view, to_area(dimensions), chrome.locale);
-                synchronize_viewport(
-                    terminal,
-                    viewport,
-                    &mut view,
-                    surface.active(),
-                    &mut dimensions,
-                    dispatcher.graphics_facts().measurement,
-                    (
-                        &dispatcher.resize_projection(),
-                        dispatcher.resize_presentation_allowed(),
-                    ),
-                )?;
+                step.surface_switched(terminal, &host, mode, surface.active(), chrome)?;
             }
-            let terminal_input = surface.active();
-            terminal_input.observe_terminal(TerminalObservation::HostGraphics(
-                dispatcher.graphics_facts(),
-            ));
-            {
-                redraw |= update_graphics_surface(terminal, &mut dispatcher, now);
-            }
-            if let Some(snapshot) = view.window_title.take()
-                && let Err(error) = mode(ModeRequest::WindowTitle(snapshot.title))
-            {
-                view.window_title_unavailable(error.kind() == io::ErrorKind::Unsupported);
-                redraw = true;
-            }
-            if redraw {
-                pointer_projection_redraw = draw_measured_surface(
-                    terminal,
-                    &mut view,
-                    chrome,
-                    terminal_input,
-                    &mut dispatcher,
-                    mode,
-                    &mut frames,
-                )?;
-                if pointer_projection_redraw {
-                    wakeup.signal();
-                }
-            }
-            if let Some(effect) = view.notifications.take_effect()
-                && let Err(error) = mode(ModeRequest::Notification(effect))
-            {
-                view.notification_unavailable(error.kind() == io::ErrorKind::Unsupported);
-                pointer_projection_redraw = draw_measured_surface(
-                    terminal,
-                    &mut view,
-                    chrome,
-                    terminal_input,
-                    &mut dispatcher,
-                    mode,
-                    &mut frames,
-                )?;
-                if pointer_projection_redraw {
-                    wakeup.signal();
-                }
+            if step.present(terminal, &host, mode, surface.active(), chrome, advanced)? {
+                wakeup.signal();
             }
         }
     })();
-    dispatcher.cancel_pointer(surface.active());
+    step.finish(surface.active());
     surface.active().set_ui_wakeup(None);
     // Exit settlement starts here: every background owner is asked to stop before any wait.
     surface.active().request_stop();
@@ -1115,7 +903,7 @@ fn run_surface_loop<B: Backend + ResizableBackend>(
     retained.sessions = sessions;
     result.map(|exit| LoopCompletion {
         exit,
-        locale: view.effective_locale(chrome.locale),
+        locale: step.view().effective_locale(chrome.locale),
         return_command: return_command(crate::local_activation::selected_session_name().as_deref()),
     })
 }
@@ -1151,7 +939,7 @@ fn draw_surface<B: Backend + ResizableBackend>(
         surface,
         dispatcher,
         mode,
-        &mut NativeFrames(&Measurements::default()),
+        &NativeFrames(&Measurements::default()),
     )
 }
 

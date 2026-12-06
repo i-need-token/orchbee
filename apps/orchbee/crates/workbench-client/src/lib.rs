@@ -139,6 +139,10 @@ pub mod application {
         pub use crate::environment_marker::{EnvironmentMarker, MarkedEnvironment};
     }
 
+    pub mod host_appearance {
+        pub use crate::host_appearance::HostAppearance;
+    }
+
     pub mod local_activation {
         pub use crate::local_activation::restart_cohort_directory;
         pub use crate::local_activation::{
@@ -337,9 +341,8 @@ pub mod application {
 
     pub mod shell_step {
         pub use crate::shell_step::{
-            Chrome, FrameHost, FrameTiming, LoopFailure, ResizableBackend, ViewportSource,
-            client_capture_claims, draw_measured_surface, observe_surface_geometry,
-            synchronize_viewport, to_area, update_graphics_surface,
+            Chrome, Departure, DispatchTiming, FrameHost, FrameTiming, LoopFailure,
+            ResizableBackend, ShellStep, StepHost, ViewportSource, to_area,
         };
     }
 
@@ -557,7 +560,8 @@ pub mod test_support {
 
     pub mod shell_step {
         pub use crate::shell_step::{
-            DividerPresentation, DividerPreview, popup_surface_area, render_divider,
+            DividerPresentation, DividerPreview, draw_measured_surface, observe_surface_geometry,
+            popup_surface_area, render_divider, synchronize_viewport,
         };
     }
 

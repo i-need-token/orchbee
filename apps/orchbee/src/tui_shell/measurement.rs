@@ -212,6 +212,11 @@ impl Measurements {
         })
     }
 
+    /// Starts timing the dispatch of `batch`; `None` when nothing is measured.
+    pub(super) fn dispatch(&self, batch: Option<Batch>) -> Option<Dispatch> {
+        self.start().map(|started| Dispatch { started, batch })
+    }
+
     pub(super) fn frame(&self) -> Option<Frame> {
         let started = self.start()?;
         let (id, last_input_batch) = {
@@ -282,7 +287,7 @@ impl Started {
         batch
     }
 
-    pub(super) fn dispatch_completed(self, batch: Option<Batch>, succeeded: bool) {
+    fn dispatch_completed(self, batch: Option<Batch>, succeeded: bool) {
         self.finish(Event::Dispatch { batch, succeeded });
     }
 
@@ -302,6 +307,18 @@ impl Drop for Started {
                 None => journal.invalid = true,
             }
         }
+    }
+}
+
+/// One input dispatch's timing, for the batch it handles.
+pub(super) struct Dispatch {
+    started: Started,
+    batch: Option<Batch>,
+}
+
+impl crate::shell_step::DispatchTiming for Dispatch {
+    fn finish(self, succeeded: bool) {
+        self.started.dispatch_completed(self.batch, succeeded);
     }
 }
 

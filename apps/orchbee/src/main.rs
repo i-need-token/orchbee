@@ -28,6 +28,7 @@ use orchbee_workbench_client::application::background_thread;
 use orchbee_workbench_client::application::client_view;
 use orchbee_workbench_client::application::desktop_machines;
 use orchbee_workbench_client::application::environment_marker;
+use orchbee_workbench_client::application::host_appearance;
 use orchbee_workbench_client::application::local_activation;
 use orchbee_workbench_client::application::local_client;
 use orchbee_workbench_client::application::localization;

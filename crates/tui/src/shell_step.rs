@@ -1,29 +1,34 @@
-//! One frame step of the TUI shell that every host runs: it follows the host's window, draws the
-//! Workbench and the shell's chrome on the host's backend, and reports each drawn frame to the
-//! surface it shows. The host reads input, owns its surfaces and writes every effect.
+//! The TUI shell that every host runs, one step per turn of the host's loop: it follows the host's
+//! window, dispatches the input the host read, draws the Workbench and the shell's chrome on the
+//! host's backend, and reports each drawn frame to the surface it shows. The host reads input, owns
+//! its surfaces and writes every effect.
 
 // module-layer: composition
 
 mod divider;
 mod draw;
+mod phases;
 mod viewport;
 
 use crate::client_view::ClientView;
 use crate::graphics_surface_port::FrameGraphics;
+use crate::host_appearance::HostAppearance;
 use crate::host_graphics::WindowDimensions;
 use crate::localization::Locale;
 use orchbee_workbench_protocol::NotificationSound;
 use ratatui::{backend::Backend, layout::Rect};
 use std::io;
+use std::time::Instant;
 
 #[cfg(any(test, feature = "test-support"))]
 pub use divider::{
     Presentation as DividerPresentation, Preview as DividerPreview, render as render_divider,
 };
-pub use draw::{draw_measured_surface, update_graphics_surface};
 #[cfg(any(test, feature = "test-support"))]
-pub use viewport::popup_surface_area;
-pub use viewport::{observe_surface_geometry, synchronize_viewport};
+pub use draw::draw_measured_surface;
+pub use phases::{Advanced, Departure, ShellStep};
+#[cfg(any(test, feature = "test-support"))]
+pub use viewport::{observe_surface_geometry, popup_surface_area, synchronize_viewport};
 
 /// A backend whose viewport follows the host's window rather than ratatui's own size queries.
 pub trait ResizableBackend: Backend {
@@ -91,7 +96,7 @@ pub trait FrameHost {
     /// Starts timing a frame; `None` when the host does not measure.
     fn time_frame(&self) -> Option<Self::Timing>;
     /// Plays a painted notification's sound once its frame reached the terminal.
-    fn notification_sound(&mut self, sound: NotificationSound);
+    fn notification_sound(&self, sound: NotificationSound);
 }
 
 /// One frame's timing marks, in the order the frame passes them.
@@ -104,13 +109,39 @@ pub trait FrameTiming {
     fn finish(self, succeeded: bool);
 }
 
+/// The host's side of each step besides the terminal the shell draws on and the writer of its
+/// terminal modes: its window and frames, its clock, its request to stop, the timing of each input
+/// dispatch, and what it knows of its terminal before the terminal answers.
+pub trait StepHost: ViewportSource + FrameHost {
+    /// The timing of one input dispatch.
+    type Dispatch: DispatchTiming;
+    /// The host's monotonic clock now. Each phase reads it at the same points, so a host that
+    /// scripts its clock sees each instant land on the same work.
+    fn now(&self) -> Instant;
+    /// Whether the host asked the shell to stop; each phase asks at the same points.
+    fn stop_requested(&self) -> bool;
+    /// Starts timing the dispatch of the input the host read last; `None` when it does not measure.
+    fn time_dispatch(&self) -> Option<Self::Dispatch>;
+    /// Whether the host's terminal prints the queries it cannot parse, so the shell sends none.
+    fn prints_unparsed_queries(&self) -> bool;
+    /// The appearance the host's system shows, which the shell takes when the terminal does not
+    /// report its own in time.
+    fn system_appearance() -> HostAppearance;
+}
+
+/// One input dispatch's timing.
+pub trait DispatchTiming {
+    /// The dispatch ended; `succeeded` when it did not fail.
+    fn finish(self, succeeded: bool);
+}
+
 /// The terminal area a window of `dimensions` shows.
 pub const fn to_area(dimensions: WindowDimensions) -> Rect {
     Rect::new(0, 0, dimensions.columns, dimensions.rows)
 }
 
 /// The input the shell's own machine and Session views hold.
-pub fn client_capture_claims(_view: &ClientView) -> crate::tui_composition::ClientCaptureClaims {
+fn client_capture_claims(_view: &ClientView) -> crate::tui_composition::ClientCaptureClaims {
     let claims = crate::tui_composition::ClientCaptureClaims::default();
     claims
         .with_machine(_view.machines.captures())
