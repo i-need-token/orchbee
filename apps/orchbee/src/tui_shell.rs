@@ -31,6 +31,7 @@ use crate::{
     client_view::ClientView,
     environment_marker::{EnvironmentMarker, MarkedEnvironment},
     localization::Locale,
+    shell_step::{FrameGraphics, ResizableBackend},
     terminal_device::{InheritedTerminal, TerminalAdmissionError, WindowDimensions},
     terminal_input::{
         DispatchOutcome, InputDispatcher, ModeRequest, PointerCaptureRequest, TerminalObservation,
@@ -38,7 +39,7 @@ use crate::{
     },
     terminal_lifecycle::{InheritedTerminalModes, PointerTrackingLevel, TerminalModeGuard},
     termination_signal::{TerminationSignal, TerminationSource},
-    tui_backend::{FixedViewportBackend, ResizableBackend, RestorationGatedWriter},
+    tui_backend::{FixedViewportBackend, RestorationGatedWriter},
     tui_layout::terminal_geometry,
     tui_pointer::HitMapBuilder,
     workbench_client::NavigationHold,

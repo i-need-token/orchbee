@@ -292,7 +292,7 @@ fn panic_cleans_partial_graphics_before_sync_and_discards_buffered_output() -> i
 
 #[test]
 fn actual_backend_graphics_write_failure_keeps_owned_cleanup_until_restoration() {
-    use crate::tui_backend::ResizableBackend;
+    use crate::shell_step::ResizableBackend;
     use orchbee_workbench_client::test_support::terminal_graphics::Probe;
     use orchbee_workbench_client::test_support::terminal_graphics::Reply;
     use orchbee_workbench_client::test_support::workbench_client::PaneGraphicsCanvas;

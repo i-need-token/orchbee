@@ -79,7 +79,7 @@ pub(super) fn render(
     view: &ClientView,
     chrome: Chrome<'_>,
     surface: &(impl TerminalSurface + ?Sized),
-    graphics: Option<&crate::tui_graphics::Surface>,
+    graphics: Option<&impl crate::shell_step::FrameGraphics>,
     presentation: Presentation<'_>,
     hits: &mut HitMapBuilder,
 ) -> (DrawReceipt, bool) {

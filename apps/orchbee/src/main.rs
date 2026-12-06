@@ -43,6 +43,7 @@ use orchbee_workbench_client::application::machine_spaces;
 use orchbee_workbench_client::application::machines;
 use orchbee_workbench_client::application::notifications;
 use orchbee_workbench_client::application::release_update;
+use orchbee_workbench_client::application::shell_step;
 use orchbee_workbench_client::application::terminal_copy;
 use orchbee_workbench_client::application::terminal_device;
 use orchbee_workbench_client::application::terminal_graphics;

@@ -22,6 +22,7 @@ use ratatui::{
 };
 
 use crate::{
+    shell_step::ResizableBackend,
     terminal_device::WindowDimensions,
     terminal_lifecycle::{
         SYNCHRONIZED_UPDATE_BEGIN, SYNCHRONIZED_UPDATE_END, SynchronizedUpdateLease,
@@ -32,21 +33,6 @@ use crate::{
 };
 
 mod colors;
-
-pub(crate) trait ResizableBackend: Backend {
-    fn graphics_surface(&self) -> Option<crate::tui_graphics::Surface> {
-        None
-    }
-    fn set_window_dimensions(&mut self, dimensions: WindowDimensions);
-    fn graphics_probe_id(&self) -> Option<u32> {
-        None
-    }
-    /// Opens the synchronized frame that the next draw writes into and its flush closes, so a clear
-    /// issued before that draw joins the same update. A backend without synchronized frames has none.
-    fn begin_frame(&mut self) -> Result<(), Self::Error> {
-        Ok(())
-    }
-}
 
 pub(crate) struct FixedViewportBackend<W: Write> {
     graphics: Option<crate::tui_graphics::Surface>,
@@ -276,6 +262,7 @@ impl<W: Write> Write for RestorationGatedWriter<W> {
 }
 
 impl<W: Write> ResizableBackend for FixedViewportBackend<W> {
+    type Graphics = crate::tui_graphics::Surface;
     fn graphics_surface(&self) -> Option<crate::tui_graphics::Surface> {
         self.graphics.clone()
     }

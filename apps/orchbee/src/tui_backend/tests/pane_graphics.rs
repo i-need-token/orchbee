@@ -2,7 +2,8 @@
 
 use std::sync::Arc;
 
-use crate::tui_backend::{FixedViewportBackend, ResizableBackend};
+use crate::shell_step::ResizableBackend;
+use crate::tui_backend::FixedViewportBackend;
 use orchbee_workbench_client::test_support::terminal_lifecycle::synchronized_update_lease;
 use orchbee_workbench_client::test_support::workbench_client as test_support;
 

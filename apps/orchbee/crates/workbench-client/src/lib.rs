@@ -61,6 +61,7 @@ mod runtime_records;
 mod runtime_text;
 mod search_match;
 mod session_capabilities;
+mod shell_step;
 mod startup_directory;
 mod startup_preference;
 mod startup_status;
@@ -373,6 +374,11 @@ pub mod application {
             depart,
         };
         pub use crate::update_status::UpdateSwitch;
+    }
+
+    pub mod shell_step {
+        pub use crate::graphics_surface_port::FrameGraphics;
+        pub use crate::shell_step::ResizableBackend;
     }
 
     pub mod terminal_content {

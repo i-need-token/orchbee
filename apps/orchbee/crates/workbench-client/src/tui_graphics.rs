@@ -3,7 +3,7 @@
 // module-layer: workflow
 
 use crate::{
-    graphics_surface_port::{Choice, GraphicsSurface},
+    graphics_surface_port::{Choice, FrameGraphics, GraphicsSurface},
     pane_canvas::{Canvas as PaneGraphicsCanvas, Draw as PaneGraphicsDraw},
     terminal_graphics::{Facts, Reply},
     terminal_lifecycle::{SynchronizedUpdateLease, graphics::delete},
@@ -339,6 +339,18 @@ impl GraphicsSurface for Surface {
         body: Rect,
     ) -> Option<Choice> {
         Surface::select(self, session, canvas, body)
+    }
+}
+
+impl FrameGraphics for Surface {
+    fn update(&self, facts: Facts, now: Instant, replies: Vec<Reply>, overflow: bool) -> bool {
+        Surface::update(self, facts, now, replies, overflow)
+    }
+    fn begin_frame(&self, covered: bool) {
+        Surface::begin_frame(self, covered);
+    }
+    fn finish_frame(&self, draws: &[PaneGraphicsDraw], covered: bool) {
+        Surface::finish_frame(self, draws, covered);
     }
 }
 

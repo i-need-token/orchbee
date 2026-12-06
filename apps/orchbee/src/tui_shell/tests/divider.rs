@@ -403,7 +403,7 @@ fn divider_rejected_preview_preserves_the_draw_pointer_projection() {
                         theme: &theme,
                     },
                     &surface,
-                    None,
+                    None::<&crate::tui_graphics::Surface>,
                     super::super::divider::Presentation {
                         projection: &crate::tui_layout::ResizeProjection::Canonical,
                         preview: None,
@@ -466,7 +466,7 @@ fn divider_rejected_preview_preserves_the_draw_pointer_projection() {
                         theme: &theme,
                     },
                     &surface,
-                    None,
+                    None::<&crate::tui_graphics::Surface>,
                     super::super::divider::Presentation {
                         projection: &crate::tui_layout::ResizeProjection::Divider {
                             source: drag.target().clone(),

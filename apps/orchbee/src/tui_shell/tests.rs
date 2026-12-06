@@ -14,10 +14,11 @@ use ratatui::{Terminal, TerminalOptions, Viewport, backend::TestBackend};
 use crate::{
     client_view::ClientView,
     localization::Locale,
+    shell_step::ResizableBackend,
     terminal_device::WindowDimensions,
     terminal_input::{ModeRequest, TerminalInputPort, TerminalObservation},
     termination_signal::TerminationSource,
-    tui_backend::{FixedViewportBackend, ResizableBackend},
+    tui_backend::FixedViewportBackend,
 };
 use orchbee_workbench_client::test_support::client_view::ClientAction;
 use orchbee_workbench_client::test_support::client_view::ClientActionDisposition;
@@ -269,12 +270,6 @@ impl TerminalInputPort for RecordingTerminalInput {
     fn forward(&mut self, input: &[u8]) -> Result<(), TerminalInputUnavailable> {
         self.forwarded.push(input.to_vec());
         Err(TerminalInputUnavailable)
-    }
-}
-
-impl ResizableBackend for TestBackend {
-    fn set_window_dimensions(&mut self, dimensions: WindowDimensions) {
-        self.resize(dimensions.columns, dimensions.rows);
     }
 }
 
