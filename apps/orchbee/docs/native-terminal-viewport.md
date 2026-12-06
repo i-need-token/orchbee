@@ -6,7 +6,7 @@ This reference governs the native Client's local live-grid view and retained-his
 reading mode entered with `Ctrl+b PageUp`, primary-screen wheel-up or the scrollbar, its demand legs, the row-window read/acknowledge
 handshake, navigation intent, recovery, and how the painted surface is produced and fenced.
 Maintain it with `terminal_viewport.rs`, `workbench_client/mailbox.rs`,
-`workbench_client/connection/native.rs`, `workbench_client/ui.rs`, `terminal_input/dispatcher.rs`,
+`workbench_client/connection/worker.rs`, `workbench_client/ui.rs`, `terminal_input/dispatcher.rs`,
 `client_view.rs`, `client_view/bindings.rs`, `tui_pointer.rs`, `tui_render.rs` and its
 `tui_render/viewport.rs` painter, `terminal_live_view.rs`, `tui_backend.rs` and `localization.rs`.
 The protocol contract is owned by `crates/terminal-protocol` (`row_window.rs`, `history.rs`,

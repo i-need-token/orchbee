@@ -195,4 +195,4 @@ upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::
 upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::terminal_runtime 1
 upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::viewport 5
 upward apps/orchbee/crates/workbench-client lib tui_render -> workbench_client::ui in tui_render::workspace_sidebar 1
-upward apps/orchbee/crates/workbench-client lib workbench_client::connection -> workbench_client in workbench_client::connection::native 2
+upward apps/orchbee/crates/workbench-client lib workbench_client::connection -> workbench_client in workbench_client::connection::worker 2

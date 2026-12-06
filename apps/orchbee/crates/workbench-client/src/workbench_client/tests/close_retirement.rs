@@ -72,7 +72,7 @@ fn panic_after_close_handoff_preserves_uncertainty_after_exact_join() -> TestRes
     ));
     let worker_mailbox = Arc::clone(&mailbox);
     let task = thread::spawn(move || -> connection::ClientConnectionExit {
-        let _lost_return = connection::native::run(client, geometry, worker_mailbox);
+        let _lost_return = connection::worker::run(client, geometry, worker_mailbox);
         panic!("injected worker panic after transport returned");
     });
     let mut workbench_client = WorkbenchClient {
@@ -89,7 +89,7 @@ fn panic_after_close_handoff_preserves_uncertainty_after_exact_join() -> TestRes
             mailbox,
             clock.clone(),
         ))),
-        connection: Some(Box::new(connection::native::Run::adopt(task, shutdown))),
+        connection: Some(Box::new(connection::worker::Run::adopt(task, shutdown))),
         retirement_redraw_pending: false,
         operation_clock: clock.clone(),
         lanes: Some(std::rc::Rc::new(

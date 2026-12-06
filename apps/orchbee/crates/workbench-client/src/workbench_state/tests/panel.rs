@@ -1376,7 +1376,7 @@ fn committed_membership_for_a_removed_tab_walks_cleanup_and_install() {
 #[test]
 fn tab_unavailable_membership_installs_without_cleanup_when_unattached() {
     // Input tier: `TabUnavailable` is adapter-producible only for Move intents
-    // (`connection/native/panel.rs:152-159`); bound to a Split operation it is a
+    // (`connection/worker/panel.rs:152-159`); bound to a Split operation it is a
     // deliberate reducer-defense fixture — no honest adapter returns it this way.
     let mut state = retryable_state(Instant::now());
     let operation = plan(&state, 70_090, split_kind());
@@ -1495,7 +1495,7 @@ fn superseding_snapshot_missing_the_selected_leaf_repairs_through_paired_members
 #[test]
 fn superseding_leaf_loss_installs_fresh_attachment_without_cleanup_when_unattached() {
     // Input tier: `TabUnavailable` is adapter-producible only for Move intents
-    // (`connection/native/panel.rs:152-159`); bound to a Split operation it is a
+    // (`connection/worker/panel.rs:152-159`); bound to a Split operation it is a
     // deliberate reducer-defense fixture — no honest adapter returns it this way.
     let mut state = split_retryable();
     assert!(state.attached_key().is_none());
@@ -2230,7 +2230,7 @@ fn stale_baseline_move_receives_reachable_revision_mismatch_refusal() {
 fn tab_unavailable_sub_arms_cover_only_defensive_tiers() {
     // Reachability tiers (R7 server-order review `955a72ec` §7.1/§7.6):
     // `TabUnavailable` is producible on the wire ONLY for Move intents
-    // (`connection/native/panel.rs:152-159`), and a real `Rejected{TabUnavailable}`
+    // (`connection/worker/panel.rs:152-159`), and a real `Rejected{TabUnavailable}`
     // always carries `revision == expected == baseline` — the server checks
     // `expected != current` FIRST (the shared placement authority preflight) and answers
     // `Rejected{RevisionMismatch, revision: current}` before `plan()` could emit

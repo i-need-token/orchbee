@@ -239,7 +239,7 @@ fn install_decision(decision: MembershipInstallDecision) -> RefreshDecision {
     }
 }
 
-pub(in crate::workbench_client::connection::native::tests) fn drive_switch_snapshot(
+pub(in crate::workbench_client::connection::worker::tests) fn drive_switch_snapshot(
     harness: &mut Harness,
 ) -> TestResult<UiEvent> {
     let request = harness.carrier.take_read()?;

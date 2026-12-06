@@ -8,7 +8,7 @@
 use crate::workbench_state::{PendingCloseResult, PendingCreateCommit, PendingPanelCommit};
 use orchbee_client_exchange::{Exchange, Exchanges};
 use std::{io, time::Instant};
-pub(super) mod native;
+pub(super) mod worker;
 
 /// The mailbox's worker side. The composition starts it beside the UI, which reaches it only
 /// through the mailbox.

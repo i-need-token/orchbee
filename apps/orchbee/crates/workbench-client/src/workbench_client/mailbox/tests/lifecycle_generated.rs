@@ -4783,8 +4783,8 @@ impl OutcomeClass {
     }
 }
 
-/// The adapter-legality boundary (`connection/native/panel.rs`): which `PanelResult` shapes
-/// the native adapter can return for each intent, crossed with the server-side honesty tier
+/// The adapter-legality boundary (`connection/worker/panel.rs`): which `PanelResult` shapes
+/// the worker's adapter can return for each intent, crossed with the server-side honesty tier
 /// (`report-server-panel-outcomes-18` §5–§7): `Unchanged` exists only on Move,
 /// `CloseAccepted` only on Close, Close never returns `Committed`, and
 /// `PanelResult::TabUnavailable` is a defensive-only variant no honest normal trajectory

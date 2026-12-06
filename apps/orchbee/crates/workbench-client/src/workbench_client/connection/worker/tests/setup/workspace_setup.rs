@@ -6,7 +6,7 @@ use crate::workbench_state::workspace_setup::{
 use crate::workbench_state::{MembershipInstallDecision, PreparedRefresh};
 
 impl UiDriver {
-    pub(in crate::workbench_client::connection::native::tests) fn setup_group_draft(
+    pub(in crate::workbench_client::connection::worker::tests) fn setup_group_draft(
         &mut self,
         label: &str,
         drawn: bool,
@@ -29,7 +29,7 @@ impl UiDriver {
         Ok(token)
     }
 
-    pub(in crate::workbench_client::connection::native::tests) fn enqueue_setup_token(
+    pub(in crate::workbench_client::connection::worker::tests) fn enqueue_setup_token(
         &mut self,
         token: SetupToken,
     ) -> TestResult {
@@ -42,7 +42,7 @@ impl UiDriver {
             .map_err(|error| test_error(&format!("setup admission: {error:?}")))
     }
 
-    pub(in crate::workbench_client::connection::native::tests) fn draw_setup(
+    pub(in crate::workbench_client::connection::worker::tests) fn draw_setup(
         &mut self,
         token: SetupToken,
     ) {
@@ -50,7 +50,7 @@ impl UiDriver {
     }
 
     // The explicit recovery action uses the same admission and frozen-state checks as WorkbenchClientUi.
-    pub(in crate::workbench_client::connection::native::tests) fn refresh_known_setup(
+    pub(in crate::workbench_client::connection::worker::tests) fn refresh_known_setup(
         &mut self,
     ) -> TestResult {
         let clock = self.clock.clone();
@@ -77,7 +77,7 @@ impl UiDriver {
 
     // This driver uses the production state reducer and mailbox reply transaction. These traces
     // preserve the current selection; context-changing cleanup remains covered by its own driver.
-    pub(in crate::workbench_client::connection::native::tests) fn settle_setup_next(
+    pub(in crate::workbench_client::connection::worker::tests) fn settle_setup_next(
         &mut self,
     ) -> TestResult {
         let (wait, event) = self.take_next()?.into_parts();
@@ -187,7 +187,7 @@ impl UiDriver {
 }
 
 impl Harness {
-    pub(in crate::workbench_client::connection::native::tests) fn finish_with_setup_not_applied(
+    pub(in crate::workbench_client::connection::worker::tests) fn finish_with_setup_not_applied(
         mut self,
         expected: CarrierFailure,
     ) -> TestResult<WorkbenchClientState> {
@@ -222,7 +222,7 @@ impl Harness {
 }
 
 impl UiDriver {
-    pub(in crate::workbench_client::connection::native::tests) fn location_label_draft(
+    pub(in crate::workbench_client::connection::worker::tests) fn location_label_draft(
         &mut self,
         target: crate::workbench_state::workspace_setup::LocationLabelTarget,
         replacement: Option<&str>,

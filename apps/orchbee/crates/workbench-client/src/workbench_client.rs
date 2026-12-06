@@ -382,7 +382,7 @@ impl WorkbenchClient {
         let origin = client.origin();
         let mailbox = Arc::new(mailbox::CommandMailbox::new(identity_seed, geometry));
         let connection =
-            connection::native::Run::spawn(client, geometry, Arc::clone(&mailbox), context)?;
+            connection::worker::Run::spawn(client, geometry, Arc::clone(&mailbox), context)?;
         let lanes = Rc::new(native_lane_origin::NativeLaneOrigin::new(
             origin.clone(),
             clock.clone(),

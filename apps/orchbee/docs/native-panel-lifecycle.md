@@ -33,8 +33,8 @@ attachment incarnation per visible leaf. Maintain it with `workbench_state/panel
 `workbench_client/mailbox/panel.rs`, `workbench_client/ui/panel.rs`, the pane record and reconcile
 machinery in `workbench_state.rs` and `workbench_state/membership.rs`, the
 projection validators in
-`workbench_projection.rs`, the native executor in
-`workbench_client/connection/native/panel.rs`, and the local-client workbench panel modules.
+`workbench_projection.rs`, the connection worker in
+`workbench_client/connection/worker/panel.rs`, and the local-client workbench panel modules.
 
 The Client never merges a panel result it cannot correlate. Admission requires a stable Session
 with a selected leaf, a free structural-mutation slot, and an unexpired forward deadline. A panel
