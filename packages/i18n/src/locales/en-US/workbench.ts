@@ -268,6 +268,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.search.empty.settings': 'No settings',
 	'workbench.search.empty.files': 'Type a file name to find it',
 	'workbench.search.empty.filesIn': 'Type a file name to search {workspace}',
+	'workbench.search.goToLine.noEditor': 'Open a text editor first to go to a line.',
 	'workbench.search.providers.loading': 'Searching {provider}…',
 	'workbench.search.providers.failed': "Couldn't search {provider}.",
 	'workbench.search.providers.retry': 'Retry',

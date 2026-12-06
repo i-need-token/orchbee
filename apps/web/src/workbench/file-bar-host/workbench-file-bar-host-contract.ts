@@ -41,6 +41,7 @@ import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProject
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
 import type { WorkbenchMachineMenu } from '../types/workbench-machine-menu';
+import type { WorkbenchSearchGoToLine } from '../types/workbench-search';
 import type { WorkbenchSearchProvider } from '../types/workbench-search-provider';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import type { WorkbenchPanelTerminalFileOpener } from '../types/workbench-terminal-surface';
@@ -162,6 +163,8 @@ export interface WorkbenchFileBarHostView {
 	readonly searchEditors: SearchViewEditors;
 	/** Search's Files for the shown Workspace; null without one. */
 	readonly searchFiles: WorkbenchSearchProvider | null;
+	/** Go to Line of the shown overlay's text editor, which Search's leading `:` hands its text to. */
+	readonly searchGoToLine: WorkbenchSearchGoToLine;
 	/** The window's Search view; null until the File Bar's chunk loads. */
 	readonly searchViews: SearchViews | null;
 	/** The cards, with what the buttons of Source Control's show. */

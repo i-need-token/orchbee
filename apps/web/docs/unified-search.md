@@ -85,7 +85,9 @@ nothing. Search answers those entry keys itself while it is open, Go to File's i
 it was opened from, because its dialog keeps every key it does not bind: the key of the filter it
 shows closes it, and another's turns to that filter and keeps the text. A `>` typed first outside `Actions` turns
 to `Actions` and takes no part in matching; deleting it returns to the filter it left, and choosing
-a filter drops it.
+a filter drops it. Where the window opens files, a `:` typed first goes to a line as Quick Open's
+does: while the overlay shows a text editor, Search closes and Go to Line opens with the rest of the
+text; otherwise the list says to open a text editor first and searches nothing.
 
 Under the field the filters `All`, `Agents`, `Workspaces`, `Actions`, `Settings`, and `Files` stand
 on one line in that order; once there is text, each after `All` shows how many results that can run
@@ -96,14 +98,15 @@ filter shows no line.
 
 Before anything is typed, `All` lists Waiting for you, the Agents stopped on a prompt, then those
 that failed and those done that the person has not seen; then Recent, up to five results used in
-this run that can still run, other than what the person is in now or what already waits; then
+this run that can still run, other than what the person is in now, the Workspace shown or the file
+the overlay shows, or what already waits; then
 Suggested, a short reviewed list for someone new to the window. `Agents` lists those that wait
 first, then the rest in the sidebar's order. `Workspaces` lists the current one first, then those
 shown most recently, then the rest in the sidebar's order, and highlights the one after the
 current, so Enter goes back to the Workspace shown before. `Actions` lists up to three Recent, then
 every Action under its category, and `Settings` lists by category. `Files` lists, under Recent, the
-files the overlay showed in this run, the latest first, or else says in which Workspace a typed name
-is looked for.
+files the overlay showed in this run, the latest first, other than the one it shows now, or else
+says in which Workspace a typed name is looked for.
 
 Typed text splits into words, each of which must match a result's name, its name in the other
 application language, a reviewed alias, or its detail, with the matcher Settings and pickers share;
@@ -142,7 +145,8 @@ Action in both application languages with its keywords in both as aliases, follo
 category, and shows the composing application's current shortcut label for Workbench and descendant
 terminal Actions. An Action several scopes register, as each mounted terminal registers its own, is
 listed once: the copy under the terminal the Workbench has in focus, so it acts where the person was,
-or else the first found. A selected ready result runs through `executePrepared(...)`. An Action that needs
+or else the first found; the Action that opens Search is not listed. A selected ready result runs
+through `executePrepared(...)`. An Action that needs
 input opens an in-surface picker supplied by `argumentPickerForAction`, binds the selected value
 through `prepareInvocation(...)`, and then executes that same scope-bound token; one that needs input
 no picker offers is not listed, since it could never run from here.

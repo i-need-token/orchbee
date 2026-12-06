@@ -1172,6 +1172,7 @@ export function Workbench({
 					filters={view.searchFilters}
 					findInFiles={findInFiles}
 					focusScopeId={view.searchFocusScopeId}
+					goToLine={fileBarView?.searchGoToLine ?? undefined}
 					places={{
 						agentOverviews: agentPresentation.workspaceAgentOverviews,
 						locationSource: workspaceLocationSource,

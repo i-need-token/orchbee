@@ -1286,6 +1286,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Section of unified search, before anything is typed, that lists the Agents stopped on a prompt, then those failed or done that the person has not seen.',
 	},
+	searchGoToLineWithoutEditor: {
+		id: 'workbench.search.goToLine.noEditor',
+		defaultMessage: enUSWorkbenchMessages['workbench.search.goToLine.noEditor'],
+		description:
+			'What unified search lists after a leading `:`, which goes to a line of a text editor, while no text editor shows.',
+	},
 	searchInputActions: {
 		id: 'workbench.search.input.actions',
 		defaultMessage: enUSWorkbenchMessages['workbench.search.input.actions'],

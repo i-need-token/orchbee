@@ -36,7 +36,7 @@ describe('useWorkbenchSearchProviders', () => {
 		const providers = [provider];
 		const rendered = renderHook(
 			({ state }: { readonly state: typeof browsingState }) =>
-				useWorkbenchSearchProviders({ locale: 'en-US', providers, state }),
+				useWorkbenchSearchProviders({ locale: 'en-US', providers, query: state.query, state }),
 			{ initialProps: { state: browsingState } },
 		);
 

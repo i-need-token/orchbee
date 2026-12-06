@@ -40,7 +40,10 @@ export interface WorkbenchSearchResult {
 	/** The result's name in the other application language, which matches as its own name does. */
 	readonly alternateLabel?: string | undefined;
 	readonly availability: ActionAvailability;
-	/** Whether it is what the person is in now, as the Workspace shown, which Recent leaves out. */
+	/**
+	 * Whether it is what the person is in now, as the Workspace shown or the file the overlay shows,
+	 * which Recent leaves out.
+	 */
 	readonly current?: boolean | undefined;
 	/** What shows after the name, as an Action's category; it matches after the name and aliases. */
 	readonly description?: string | undefined;

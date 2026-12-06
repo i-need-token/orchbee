@@ -30,6 +30,7 @@ import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
+import type { WorkbenchSearchGoToLine } from '../types/workbench-search';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import {
 	formatWorkbenchShortcut,
@@ -46,6 +47,8 @@ interface WorkbenchQuickOpen {
 	readonly recentFiles: (workspaceId: string) => readonly FileResource[];
 	/** Search's Files for the shown Workspace; null without one, or without file sessions. */
 	readonly searchFiles: WorkbenchSearchFiles | null;
+	/** Go to Line of the shown overlay's text editor, which Search's leading `:` hands its text to. */
+	readonly searchGoToLine: WorkbenchSearchGoToLine;
 }
 
 interface UseWorkbenchQuickOpenOptions {
@@ -157,11 +160,19 @@ export function useWorkbenchQuickOpen({
 			actionRuntime.execute(FILE_OVERLAY_ACTION_IDS.goToLine, { value }, goToLineInvocation),
 		);
 	});
-	const activePath = useMemoizedFn((id: string) => {
+	const activeInput = useMemoizedFn((id: string) => {
 		const { tabs } = workspaceTabs(id).store.state.getState();
-		const input = tabs.tabs.find((tab) => tab.id === tabs.activeId)?.input;
+		return tabs.tabs.find((tab) => tab.id === tabs.activeId)?.input;
+	});
+	const activePath = useMemoizedFn((id: string) => {
+		const input = activeInput(id);
 		if (input?.kind === 'untitled') return input.name;
 		return input === undefined ? null : (fileTabFile(input)?.resource.path ?? null);
+	});
+	// The file the overlay's active tab shows, which Search's Recent leaves out.
+	const currentFile = useMemoizedFn((id: string): FileResource | null => {
+		const input = activeInput(id);
+		return input === undefined ? null : (fileTabFile(input)?.resource ?? null);
 	});
 	const keysOf = useMemoizedFn((prefix: FileQuickOpenPrefix): string | undefined => {
 		switch (prefix) {
@@ -404,6 +415,7 @@ export function useWorkbenchQuickOpen({
 			quickOpen === null || workspaceId === null
 				? null
 				: new WorkbenchSearchFiles({
+						currentFile: () => currentFile(workspaceId),
 						label: intl.formatMessage(workbenchMessages.searchProviderFiles),
 						locale: intl.locale,
 						quickOpen,
@@ -411,7 +423,11 @@ export function useWorkbenchQuickOpen({
 						scope: actionScope,
 						workspaceId,
 					}),
-		[actionRuntime, actionScope, intl, quickOpen, workspaceId],
+		[actionRuntime, actionScope, currentFile, intl, quickOpen, workspaceId],
 	);
-	return { recentFiles, searchFiles };
+	const searchGoToLine = React.useMemo(
+		() => ({ available: canGoToLine, open: goToLine }),
+		[canGoToLine, goToLine],
+	);
+	return { recentFiles, searchFiles, searchGoToLine };
 }

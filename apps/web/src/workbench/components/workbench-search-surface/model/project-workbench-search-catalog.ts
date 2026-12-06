@@ -49,15 +49,10 @@ export function projectWorkbenchSearchCatalog({
 	shortcutLabelForAction,
 }: ProjectWorkbenchSearchCatalogOptions): WorkbenchSearchCatalog {
 	const discovery = oneCopyEach(
-		runtime.discover(
-			{ scope, source: 'command-surface' },
-			{
-				includeDescendants: true,
-				inputByActionId: {
-					[WORKBENCH_ACTION_IDS.openSearch]: { filter: 'all' },
-				},
-			},
-		),
+		runtime
+			.discover({ scope, source: 'command-surface' }, { includeDescendants: true })
+			// Search lists no row that opens Search itself.
+			.filter((result) => result.descriptor.id !== WORKBENCH_ACTION_IDS.openSearch),
 		focusScopeId,
 	);
 	const alternate = alternateIntl(intl);

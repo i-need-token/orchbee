@@ -250,6 +250,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.search.empty.settings': '没有设置',
 	'workbench.search.empty.files': '输入文件名来查找文件',
 	'workbench.search.empty.filesIn': '输入文件名，在 {workspace} 中查找',
+	'workbench.search.goToLine.noEditor': '请先打开文本编辑器，再转到行。',
 	'workbench.search.providers.loading': '正在搜索{provider}…',
 	'workbench.search.providers.failed': '没能搜索{provider}。',
 	'workbench.search.providers.retry': '重试',

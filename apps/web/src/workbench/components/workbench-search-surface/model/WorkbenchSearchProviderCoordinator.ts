@@ -342,6 +342,7 @@ function normalizeProviderResult(
 		aliases: [...result.keywords],
 		...(result.alternateLabel === undefined ? {} : { alternateLabel: result.alternateLabel }),
 		availability: result.availability,
+		...(result.current === true ? { current: true } : {}),
 		...(result.description === undefined ? {} : { description: result.description }),
 		groupId: `${provider.id}:${section.id}`,
 		groupLabel: section.label,

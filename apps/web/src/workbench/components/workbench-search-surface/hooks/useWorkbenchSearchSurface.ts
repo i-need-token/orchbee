@@ -6,7 +6,11 @@ import * as React from 'react';
 
 import { workbenchActionNotAppliedDescriptor } from '../../../actions/workbenchActionNotAppliedDescriptor';
 import type { WorkbenchAuthorityNoticeView } from '../../../hooks/useWorkbenchAuthorityNotice';
-import type { WorkbenchSearchFilter, WorkbenchSearchKind } from '../../../types/workbench-search';
+import type {
+	WorkbenchSearchFilter,
+	WorkbenchSearchGoToLine,
+	WorkbenchSearchKind,
+} from '../../../types/workbench-search';
 import type { WorkbenchSearchProvider } from '../../../types/workbench-search-provider';
 import type { WorkbenchSearchSetting } from '../../../types/workbench-search-settings';
 import type { SearchBoxField } from '../components/search-box/SearchBox';
@@ -59,6 +63,8 @@ interface UseWorkbenchSearchSurfaceOptions {
 	readonly findInFiles: ((query: string) => void) | null;
 	/** The scope in focus, whose copy Search lists of an Action several scopes register. */
 	readonly focusScopeId: string | null;
+	/** Go to Line, which a leading `:` hands the text to; null where the window opens no files. */
+	readonly goToLine: WorkbenchSearchGoToLine | null;
 	/** Notes a result chosen, which Search offers again first in this run. */
 	readonly onChosen: (resultId: string) => void;
 	/** The window's Agents and Workspaces; none where Search lists no places. */
@@ -124,6 +130,9 @@ interface WorkbenchSearchSurfaceView {
 /** Search moves stop at the list's ends, where results may still be coming. */
 const MOVE_MODE = { cycles: false, navigating: false } as const;
 
+/** The first character that goes to a line, as VS Code's Quick Open goes to one of its editor. */
+const LINE_PREFIX = ':';
+
 const FILTER_LABELS = {
 	actions: workbenchMessages.searchFilterActions,
 	agents: workbenchMessages.searchFilterAgents,
@@ -157,6 +166,7 @@ export function useWorkbenchSearchSurface({
 	filters: offered,
 	findInFiles,
 	focusScopeId,
+	goToLine,
 	onChosen,
 	places,
 	platform,
@@ -214,14 +224,18 @@ export function useWorkbenchSearchSurface({
 				: providers.filter((provider) => provider.kind !== 'files'),
 		[filesOffline, providers],
 	);
+	const browsing = state.kind === 'browsing' ? state : state.parent;
+	const { filter } = browsing;
+	// A leading `:` goes to a line, so it searches nothing; without a text editor the list says so.
+	const lineAsked =
+		goToLine !== null && state.kind === 'browsing' && state.query.startsWith(LINE_PREFIX);
+	const query = lineAsked ? '' : workbenchSearchQuery(filter, browsing.query);
 	const providerView = useWorkbenchSearchProviders({
 		locale: intl.locale,
 		providers: searchedProviders,
+		query,
 		state,
 	});
-	const browsing = state.kind === 'browsing' ? state : state.parent;
-	const { filter } = browsing;
-	const query = workbenchSearchQuery(filter, browsing.query);
 	const searched = query.trim().length > 0;
 	const results = React.useMemo(
 		() => [
@@ -300,14 +314,14 @@ export function useWorkbenchSearchSurface({
 	const { choices, rows } = React.useMemo(
 		() =>
 			pickerQuery === null
-				? workbenchSearchRows({ entries: listing.entries, intl, query })
+				? workbenchSearchRows({ entries: lineAsked ? [] : listing.entries, intl, query })
 				: workbenchSearchOptionRows({
 						intl,
 						options: pickerOptions,
 						query: pickerQuery,
 						status: pickerStatus,
 					}),
-		[intl, listing, pickerOptions, pickerQuery, pickerStatus, query],
+		[intl, lineAsked, listing, pickerOptions, pickerQuery, pickerStatus, query],
 	);
 	// Before the keys move it, the highlight starts where the list prefers, else on its first row.
 	const highlighted =
@@ -467,7 +481,9 @@ export function useWorkbenchSearchSurface({
 		busyLabel: intl.formatMessage(workbenchMessages.searchSearching),
 		count: resultCount(intl, state, listing.total, searching, rows),
 		description: intl.formatMessage(workbenchMessages.searchDialogDescription),
-		empty: emptyMessage(intl, state.kind, filter, currentWorkspace?.label),
+		empty: lineAsked
+			? intl.formatMessage(workbenchMessages.searchGoToLineWithoutEditor)
+			: emptyMessage(intl, state.kind, filter, currentWorkspace?.label),
 		filters: stripShown
 			? offered.map((each) => ({
 					count: each === 'all' ? null : filterCount(each, listing.counts, statuses),
@@ -487,7 +503,20 @@ export function useWorkbenchSearchSurface({
 			'aria-label': intl.formatMessage(workbenchMessages.searchDialogTitle),
 			onChange: (event) => {
 				setLiveMessage('');
-				update({ query: event.currentTarget.value, type: 'query-changed' });
+				const text = event.currentTarget.value;
+				// As Quick Open hands a leading `:` on, Search closes for Go to Line, which takes the
+				// rest of the text, while a text editor shows.
+				if (
+					goToLine !== null &&
+					state.kind === 'browsing' &&
+					text.startsWith(LINE_PREFIX) &&
+					goToLine.available()
+				) {
+					update({ type: 'close' });
+					goToLine.open(text.slice(LINE_PREFIX.length));
+					return;
+				}
+				update({ query: text, type: 'query-changed' });
 			},
 			onKeyDown,
 			placeholder:

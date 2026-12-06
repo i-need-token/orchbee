@@ -339,10 +339,11 @@ function unsearchedEntries(
 				.map((result) => plainEntry(result, true));
 		}
 		case 'files':
-			// The files the overlay showed in this run, the latest first, as their provider lists them.
+			// The files the overlay showed in this run, the latest first, as their provider lists them,
+			// less the one it shows now.
 			return titled(
 				'recent',
-				runnable.filter((result) => result.kind === filter),
+				runnable.filter((result) => result.kind === filter && result.current !== true),
 			);
 	}
 }

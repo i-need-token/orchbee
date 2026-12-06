@@ -6,6 +6,7 @@ import type {
 } from '@orchbee/actions';
 
 import { FILE_OVERLAY_ACTION_IDS } from '../../file-overlay';
+import type { FileResource } from '../../file-session';
 import {
 	foundFileToOpen,
 	type FileQuickOpen,
@@ -24,6 +25,8 @@ import type {
 const FILES_LIMIT = 200;
 
 interface WorkbenchSearchFilesOptions {
+	/** The file the shown overlay's active tab shows, which Recent leaves out; null for none. */
+	readonly currentFile: () => FileResource | null;
 	/** What Search calls the files, as its lines about them name them. */
 	readonly label: string;
 	readonly locale: string;
@@ -142,7 +145,8 @@ export class WorkbenchSearchFiles implements WorkbenchSearchProvider {
 	): readonly WorkbenchSearchProviderSection[] {
 		const open = this.#openFileAction();
 		if (open === null) return [];
-		const { runtime, workspaceId } = this.#options;
+		const { currentFile, runtime, workspaceId } = this.#options;
+		const current = currentFile()?.key;
 		const results = files.flatMap((file): readonly WorkbenchSearchProviderResult[] => {
 			// VS Code's Quick Open opens a pinned editor and focuses it.
 			const prepared = runtime.prepareInvocation(open, {
@@ -155,6 +159,7 @@ export class WorkbenchSearchFiles implements WorkbenchSearchProvider {
 			return [
 				{
 					availability: prepared.availability,
+					...(file.resource.key === current ? { current: true } : {}),
 					...(file.folder === '' ? {} : { description: file.folder }),
 					icon: { kind: 'file', name: file.name, path: file.resource.path },
 					id: `${workspaceId}:${file.resource.key}`,

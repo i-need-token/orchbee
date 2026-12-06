@@ -5,7 +5,7 @@ import * as React from 'react';
 
 import { EMPTY_WORKBENCH_SEARCH_PROVIDERS } from '../../constants/search-providers';
 import type { WorkbenchAuthorityNoticeView } from '../../hooks/useWorkbenchAuthorityNotice';
-import type { WorkbenchSearchFilter } from '../../types/workbench-search';
+import type { WorkbenchSearchFilter, WorkbenchSearchGoToLine } from '../../types/workbench-search';
 import type { WorkbenchSearchSetting } from '../../types/workbench-search-settings';
 import type {
 	WorkbenchSearchProvider,
@@ -36,6 +36,8 @@ interface WorkbenchSearchSurfaceProps {
 	readonly findInFiles?: ((query: string) => void) | undefined;
 	/** The scope in focus, whose copy Search lists of an Action several scopes register. */
 	readonly focusScopeId: string | null;
+	/** Go to Line, which a leading `:` hands the text to; none where the window opens no files. */
+	readonly goToLine?: WorkbenchSearchGoToLine | undefined;
 	/** Notes a result chosen, which Search offers again first in this run. */
 	readonly onChosen: (resultId: string) => void;
 	/** The window's Agents and Workspaces, which Search lists; none lists no places. */
@@ -80,6 +82,7 @@ export function WorkbenchSearchSurface({
 	filters,
 	findInFiles,
 	focusScopeId,
+	goToLine,
 	onChosen,
 	places,
 	platform,
@@ -98,6 +101,7 @@ export function WorkbenchSearchSurface({
 		filters,
 		findInFiles: findInFiles ?? null,
 		focusScopeId,
+		goToLine: goToLine ?? null,
 		onChosen,
 		places,
 		platform,

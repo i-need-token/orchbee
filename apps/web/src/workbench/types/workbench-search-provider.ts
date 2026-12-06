@@ -70,6 +70,8 @@ export interface WorkbenchSearchProviderResult {
 	/** The result's name in the other application language, which matches as its own name does. */
 	readonly alternateLabel?: string | undefined;
 	readonly availability: ActionAvailability;
+	/** Whether it is what the person is in now, as the file the overlay shows, which Recent leaves out. */
+	readonly current?: boolean | undefined;
 	readonly description?: string | undefined;
 	readonly icon: WorkbenchSearchProviderIcon;
 	readonly id: string;

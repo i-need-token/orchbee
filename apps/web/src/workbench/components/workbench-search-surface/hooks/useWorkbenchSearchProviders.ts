@@ -7,11 +7,13 @@ import type {
 	WorkbenchSearchProviderRun,
 	WorkbenchSearchProviderState,
 } from '../model/workbench-search-provider-state';
-import { workbenchSearchQuery, type WorkbenchSearchState } from '../model/workbench-search-state';
+import type { WorkbenchSearchState } from '../model/workbench-search-state';
 
 interface UseWorkbenchSearchProvidersOptions {
 	readonly locale: string;
 	readonly providers: readonly WorkbenchSearchProvider[];
+	/** The text the providers search, as the filter matches it. */
+	readonly query: string;
 	readonly state: Exclude<WorkbenchSearchState, { readonly kind: 'closed' }>;
 }
 
@@ -24,6 +26,7 @@ interface WorkbenchSearchProvidersView {
 export function useWorkbenchSearchProviders({
 	locale,
 	providers,
+	query,
 	state,
 }: UseWorkbenchSearchProvidersOptions): WorkbenchSearchProvidersView {
 	const resolvedLocale = resolveOrchbeeLocale([locale]);
@@ -44,7 +47,6 @@ export function useWorkbenchSearchProviders({
 		const connection = coordinator.connect();
 		return () => connection.dispose();
 	}, [coordinator]);
-	const query = workbenchSearchQuery(request.filter, request.query);
 	React.useEffect(() => {
 		coordinator.request({
 			filter: request.filter,
