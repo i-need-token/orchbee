@@ -49,9 +49,9 @@ const DEMO_PROVIDERS: ReadonlyMap<WorkbenchAgentStartProvider, DemoAgentLabel> =
 	WorkbenchAgentStartProvider,
 	DemoAgentLabel
 >([
+	['antigravity', 'agy'],
 	['claude-code', 'claude'],
 	['codex', 'codex'],
-	['gemini', 'gemini'],
 	['opencode', 'opencode'],
 ]);
 
@@ -498,7 +498,12 @@ export function createDemoAuthority(session: DemoSession): WorkbenchAuthority {
 		agents: [
 			{ command: 'claude', productName: 'Claude Code', providerId: 'claude-code', state: 'found' },
 			{ command: 'codex', productName: 'Codex', providerId: 'codex', state: 'found' },
-			{ command: 'gemini', productName: 'Gemini CLI', providerId: 'gemini', state: 'found' },
+			{
+				command: 'agy',
+				productName: 'Antigravity CLI',
+				providerId: 'antigravity',
+				state: 'found',
+			},
 			{ command: 'opencode', productName: 'OpenCode', providerId: 'opencode', state: 'found' },
 		],
 		lookup: { checkedAt: Date.now(), status: 'complete' },

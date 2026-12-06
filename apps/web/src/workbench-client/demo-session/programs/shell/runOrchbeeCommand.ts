@@ -1,7 +1,7 @@
 import { websiteDemoMessages, type IntlShape } from '@orchbee/i18n';
 
 import { demoTextWidth, span, truncateDemoLine, type DemoLine, type DemoStyle } from '../../screen';
-import type { DemoAgentLabel } from '../../terminal';
+import { DEMO_AGENT_PROVIDERS, type DemoAgentLabel } from '../../terminal';
 import type {
 	DemoAgentListing,
 	DemoAgentListingState,
@@ -12,11 +12,11 @@ import type { DemoShellIo } from './shell-io';
 
 /** The version the demo reports, as the release that ships this demo does. */
 const DEMO_ORCHBEE_VERSION = '0.1.0-beta.28';
-const AGENT_LABELS: readonly DemoAgentLabel[] = ['claude', 'codex', 'gemini', 'opencode'];
+const AGENT_LABELS: readonly DemoAgentLabel[] = ['claude', 'codex', 'agy', 'opencode'];
 const PRODUCT_NAMES: Readonly<Record<DemoAgentLabel, string>> = {
+	agy: 'Antigravity CLI',
 	claude: 'Claude Code',
 	codex: 'Codex',
-	gemini: 'Gemini CLI',
 	opencode: 'opencode',
 };
 /** How many rows `agent read` shows when `--lines` names none: the real command reads 80. */
@@ -186,7 +186,7 @@ function layOutAgentTable(
 	const cells = agents.map((agent, index) => [
 		String(first + index + 1),
 		agent.handle,
-		agent.agent,
+		DEMO_AGENT_PROVIDERS[agent.agent],
 		agent.name,
 		intl.formatMessage(STATE_MESSAGES[agent.state]),
 		agent.directory,
@@ -224,12 +224,8 @@ function promptOf(args: readonly string[]): string | null {
 	const words = args.filter((word, index) => {
 		if (word.startsWith('-')) return false;
 		const before = args[index - 1];
-		// `gemini -i <prompt>` and `opencode --prompt <prompt>` name the prompt after an option.
-		return (
-			before === undefined ||
-			!before.startsWith('-') ||
-			/^(?:-i|--prompt(?:-interactive)?)$/u.test(before)
-		);
+		// `opencode --prompt <prompt>` names the prompt after an option.
+		return before === undefined || !before.startsWith('-') || before === '--prompt';
 	});
 	const prompt = words.at(-1);
 	return prompt === undefined || prompt.length === 0 ? null : prompt;
@@ -276,7 +272,7 @@ function startAgent(io: DemoShellIo, words: readonly string[]): number {
 			return refuse(io, word);
 		}
 	}
-	const agent = AGENT_LABELS.find((candidate) => candidate === label);
+	const agent = AGENT_LABELS.find((candidate) => DEMO_AGENT_PROVIDERS[candidate] === label);
 	if (agent === undefined) {
 		const typed = label ?? '';
 		io.print((intl) => [

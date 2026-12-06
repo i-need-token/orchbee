@@ -3,10 +3,10 @@ import type { WebsiteHomeMessageId } from '../en-US';
 export const zhCNWebsiteHomeMessages = {
 	'website.home.metaTitle': 'Orchbee — 运行和编排 AI Agent 的现代多路复用终端',
 	'website.home.metaDescription':
-		'并排运行 Claude Code、Codex、Gemini CLI 等 30 多种 Agent。哪个需要你一眼就能看到，关掉窗口它们也照常运行。免费开源。',
+		'并排运行 Claude Code、Codex、Antigravity CLI 等 30 多种 Agent。哪个需要你一眼就能看到，关掉窗口它们也照常运行。免费开源。',
 	'website.home.title': '<lead>所有 Agent，</lead><rest>一个终端。</rest>',
 	'website.home.lead':
-		'并排运行 Claude Code、Codex、Gemini CLI 等 30 多种 Agent。哪个需要你一眼就能看到；关掉窗口，它们照常运行；Agent 之间还能互相派活。',
+		'并排运行 Claude Code、Codex、Antigravity CLI 等 30 多种 Agent。哪个需要你一眼就能看到；关掉窗口，它们照常运行；Agent 之间还能互相派活。',
 	'website.home.facts': '免费<repo>开源</repo> · Windows · 不做遥测',
 	'website.home.factsMacos': '免费<repo>开源</repo> · Windows 与 macOS · 不做遥测',
 	'website.home.factsLinux': '免费<repo>开源</repo> · Windows 与 Linux · 不做遥测',
@@ -45,7 +45,7 @@ export const zhCNWebsiteHomeMessages = {
 		'<b>在命令行里操作每个 Agent。</b>脚本和其他 Agent 用一个命令就能启动、读取和等待 Agent。',
 	'website.home.features.commandLine.window': '终端里的 `orchbee agent list`',
 	'website.home.features.agents':
-		'<b>带上你在用的 Agent。</b>Claude Code、Codex、Gemini CLI 等 30 多种 Agent CLI 照原样运行。',
+		'<b>带上你在用的 Agent。</b>Claude Code、Codex、Antigravity CLI 等 30 多种 Agent CLI 照原样运行。',
 	'website.home.features.agents.list': 'Orchbee 能识别的 Agent CLI',
 	'website.home.install.kicker': '测试版',
 	'website.home.install.title': '安装',

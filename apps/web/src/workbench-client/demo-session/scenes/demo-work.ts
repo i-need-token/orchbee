@@ -31,12 +31,12 @@ const BACKGROUND_RESULT = 'Running in the background (↓ to manage)';
 const EDIT_RESULTS: Readonly<
 	Record<DemoAgentLabel, (path: string, added: number, removed: number, created: boolean) => string>
 > = {
+	agy: (_path, added, removed) => `+${added} -${removed}`,
 	claude: (path, added, removed, created) =>
 		created
 			? `Wrote ${added} lines to ${path}`
 			: `Updated ${path} with ${added} ${added === 1 ? 'addition' : 'additions'} and ${removed} ${removed === 1 ? 'removal' : 'removals'}`,
 	codex: (_path, added, removed) => `(+${added} -${removed})`,
-	gemini: (_path, added, removed) => `+${added} -${removed}`,
 	opencode: (_path, added, removed) => `+${added} -${removed}`,
 };
 

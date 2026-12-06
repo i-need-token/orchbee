@@ -2,28 +2,29 @@ import { agentObservationMessages, type MessageDescriptor } from '@orchbee/i18n'
 
 /**
  * The Agent CLIs the product recognizes, by the names the product shows. Each name is the
- * product's own descriptor; the set and its order follow the provider descriptors of
- * `agentObservationMessages` (`packages/i18n/src/descriptors/agent-observation.ts`), which the
- * desktop application's `AGENT_NAMES` (`apps/web/src/workbench/utils/workbench-agent-names.ts`)
- * maps every recognized provider to, as the Server's `Provider` list
+ * product's own descriptor, and the set is the provider descriptors of `agentObservationMessages`
+ * (`packages/i18n/src/descriptors/agent-observation.ts`), which the desktop application's
+ * `AGENT_NAMES` (`apps/web/src/workbench/utils/workbench-agent-names.ts`) maps every recognized
+ * provider to, as the Server's `Provider` list
  * (`crates/agent-observation-protocol/src/report_values/provider.rs`) reports them. A provider
- * added there is added here too.
+ * added there is added here too. The order is the owner's ranking by use: the seven most used
+ * first, the CLIs with models of their own before the general frameworks, then the rest.
  */
 export const RECOGNIZED_AGENTS: readonly MessageDescriptor[] = [
 	agentObservationMessages.providerClaudeCode,
 	agentObservationMessages.providerCodex,
+	agentObservationMessages.providerAntigravityCli,
 	agentObservationMessages.providerGrok,
+	agentObservationMessages.providerOmp,
+	agentObservationMessages.providerPi,
+	agentObservationMessages.providerOpenCode,
 	agentObservationMessages.providerGeminiCli,
 	agentObservationMessages.providerGitHubCopilotCli,
 	agentObservationMessages.providerCline,
-	agentObservationMessages.providerOmp,
-	agentObservationMessages.providerOpenCode,
-	agentObservationMessages.providerPi,
 	agentObservationMessages.providerQwenCode,
 	agentObservationMessages.providerKilo,
 	agentObservationMessages.providerCursor,
 	agentObservationMessages.providerQoderCli,
-	agentObservationMessages.providerAntigravityCli,
 	agentObservationMessages.providerMastracode,
 	agentObservationMessages.providerDroid,
 	agentObservationMessages.providerKimi,
@@ -48,14 +49,13 @@ export const RECOGNIZED_AGENTS: readonly MessageDescriptor[] = [
 	agentObservationMessages.providerPrimeAgent,
 ];
 
-/** The agents the home page names first, the ones most visitors already use; the rest fold away. */
+/** The agents the home page names first, the seven most used, in the same order; the rest fold away. */
 export const FEATURED_AGENTS: readonly MessageDescriptor[] = [
 	agentObservationMessages.providerClaudeCode,
 	agentObservationMessages.providerCodex,
-	agentObservationMessages.providerGeminiCli,
-	agentObservationMessages.providerGitHubCopilotCli,
-	agentObservationMessages.providerCursor,
-	agentObservationMessages.providerOpenCode,
-	agentObservationMessages.providerAmp,
+	agentObservationMessages.providerAntigravityCli,
 	agentObservationMessages.providerGrok,
+	agentObservationMessages.providerOmp,
+	agentObservationMessages.providerPi,
+	agentObservationMessages.providerOpenCode,
 ];

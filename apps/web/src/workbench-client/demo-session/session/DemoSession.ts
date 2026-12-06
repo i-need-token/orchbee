@@ -978,9 +978,7 @@ export class DemoSession {
 								presentation === panel.primary
 									? `@panel:0x${trimmedHex(panel.panelId)}`
 									: `@terminal:0x${trimmedHex(presentation.presentationId)}`,
-							name:
-								(agent.look.titleNamesTask ? readServerTerminalTask(status.title) : null) ??
-								agent.look.productName,
+							name: readServerTerminalTask(status.title) ?? agent.look.productName,
 							state: report.state,
 						});
 					}
@@ -1127,7 +1125,7 @@ export class DemoSession {
 		const agent = this.agentIn(presentation.presentationId);
 		const status = presentation.terminal.status();
 		if (agent === null) return status.title;
-		const task = agent.look.titleNamesTask ? readServerTerminalTask(status.title) : null;
+		const task = readServerTerminalTask(status.title);
 		return task === null ? agent.look.productName : `${agent.look.productName} · ${task}`;
 	}
 

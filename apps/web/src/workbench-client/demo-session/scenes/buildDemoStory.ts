@@ -11,7 +11,7 @@ import {
 	type DemoWorldTab,
 	type DemoWorldWorkspace,
 } from '../session';
-import type { DemoAgentLabel } from '../terminal';
+import { DEMO_AGENT_PROVIDERS, type DemoAgentLabel } from '../terminal';
 import type { DemoCues, DemoTarget } from './demo-cues';
 import { DemoStoryView } from './demo-cues';
 import { demoCheckout } from './demoCheckout';
@@ -105,12 +105,12 @@ const LAPSE_RATE = 6;
 const PART_LEADS: Readonly<Record<DemoPart, DemoAgentLabel>> = {
 	a: 'opencode',
 	b: 'codex',
-	c: 'gemini',
+	c: 'agy',
 };
 const PRODUCT_NAMES: Readonly<Record<DemoAgentLabel, string>> = {
+	agy: 'Antigravity CLI',
 	claude: 'Claude Code',
 	codex: 'Codex',
-	gemini: 'Gemini CLI',
 	opencode: 'opencode',
 };
 /** The branch Claude Code makes its worktree on. */
@@ -397,7 +397,7 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 				module: '$m',
 			});
 			await worker.run(
-				`for m in $(cat port/${part}.txt); do orchbee agent start ${label} --child --panel ${panelHandle} -- "${loopPrompt}"; done`,
+				`for m in $(cat port/${part}.txt); do orchbee agent start ${DEMO_AGENT_PROVIDERS[label]} --child --panel ${panelHandle} -- "${loopPrompt}"; done`,
 				async () => {
 					const started: string[] = [];
 					for (const [index, module] of modules.entries()) {
@@ -490,7 +490,7 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 	};
 
 	const leadCommand = (part: DemoPart, where: string): string =>
-		`orchbee agent start ${PART_LEADS[part]} ${where} -- "${leadPrompt(part)}"`;
+		`orchbee agent start ${DEMO_AGENT_PROVIDERS[PART_LEADS[part]]} ${where} -- "${leadPrompt(part)}"`;
 
 	/** The commit's summary: each module's forward to Zig for its whole Rust, and the allocator's change. */
 	const commitSummary = (workspace: DemoWorldWorkspace, paths: readonly string[]): string => {

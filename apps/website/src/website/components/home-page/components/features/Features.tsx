@@ -33,9 +33,9 @@ const WORKSPACES: readonly TuiSidebarWorkspace[] = [
 		selected: true,
 		ahead: 3,
 		agents: [
-			{ title: 'Port part A', provider: 'opencode', state: 'working', unread: false },
+			{ title: 'Port part A', provider: 'OpenCode', state: 'working', unread: false },
 			{ title: 'Port part B', provider: 'Codex', state: 'attention', unread: true },
-			{ title: 'Port part C', provider: 'Gemini CLI', state: 'done', unread: true },
+			{ title: 'Port part C', provider: 'Antigravity CLI', state: 'done', unread: true },
 		],
 	},
 ];
@@ -47,7 +47,7 @@ const SHELL_ROWS = [
 		{ handle: '@panel:0x2a', agent: 'claude-code', state: 'working', cwd: 'C:\\code\\tolva' },
 		{ handle: '@panel:0x41', agent: 'opencode', state: 'working', cwd: 'C:\\code\\port-rust' },
 		{ handle: '@panel:0x4c', agent: 'codex', state: 'attention', cwd: 'C:\\code\\port-rust' },
-		{ handle: '@panel:0x57', agent: 'gemini', state: 'done', cwd: 'C:\\code\\port-rust' },
+		{ handle: '@panel:0x57', agent: 'antigravity', state: 'done', cwd: 'C:\\code\\port-rust' },
 	]),
 	textRow('PS C:\\code\\tolva> '),
 ];

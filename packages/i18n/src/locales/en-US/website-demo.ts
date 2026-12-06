@@ -51,7 +51,7 @@ export const enUSWebsiteDemoMessages = {
 	'website.demo.cli.noAgentThere':
 		'No Agent runs in {target}. Run orchbee agent list to see the handles.',
 	'website.demo.cli.unknownAgent':
-		'Unknown Agent "{agent}". Choose claude, codex, gemini, or opencode.',
+		'Unknown Agent "{agent}". Choose claude-code, codex, antigravity, or opencode.',
 	'website.demo.cli.unknownCommand':
 		'This demo does not run "{command}". Run orchbee --help to see what it runs.',
 	'website.demo.tui.newWorkspace': 'New workspace',
@@ -109,7 +109,7 @@ export const enUSWebsiteDemoMessages = {
 	'website.demo.note.onePrompt':
 		'One prompt to Claude Code: port a JavaScript runtime of about 68,000 lines from Zig to Rust.',
 	'website.demo.note.leads':
-		'Claude makes a worktree and starts three lead Agents, opencode, Codex and Gemini CLI: three columns, one part each.',
+		'Claude makes a worktree and starts three lead Agents, opencode, Codex and Antigravity CLI: three columns, one part each.',
 	'website.demo.note.children':
 		'Each lead opens 16 child terminals: 48 sub-Agents, one per module.',
 	'website.demo.note.subAgents':

@@ -40,7 +40,15 @@ export interface DemoRenderContext {
 }
 
 /** The Agent providers whose screens the demo draws, by the labels the Workbench knows them by. */
-export type DemoAgentLabel = 'claude' | 'codex' | 'gemini' | 'opencode';
+export type DemoAgentLabel = 'agy' | 'claude' | 'codex' | 'opencode';
+
+/** The provider ID `orchbee agent start` takes for each of them. */
+export const DEMO_AGENT_PROVIDERS: Readonly<Record<DemoAgentLabel, string>> = {
+	agy: 'antigravity',
+	claude: 'claude-code',
+	codex: 'codex',
+	opencode: 'opencode',
+};
 
 /** What the Server would observe of an Agent: who it is and what it is doing. */
 export interface DemoAgentReport {

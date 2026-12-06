@@ -8,6 +8,7 @@ import {
 	type DemoSpan,
 	type DemoStyle,
 } from '../../screen';
+import type { DemoAgentLabel } from '../../terminal';
 import type { DemoShellOutput, DemoShellPlace } from './shell-environment';
 import type { DemoShellCommand, DemoShellIo } from './shell-io';
 import { runOrchbeeCommand } from './runOrchbeeCommand';
@@ -22,10 +23,10 @@ const TERMINAL_TAB_WIDTH = 8;
 
 function help(io: DemoShellIo): number {
 	const rows = [
-		['claude, codex, gemini, opencode', websiteDemoMessages.shellHelpAgents],
+		['claude, codex, agy, opencode', websiteDemoMessages.shellHelpAgents],
 		['orchbee agent list', websiteDemoMessages.shellHelpList],
 		['orchbee agent start codex --split right', websiteDemoMessages.shellHelpStart],
-		['orchbee agent start gemini --child', websiteDemoMessages.shellHelpChild],
+		['orchbee agent start antigravity --child', websiteDemoMessages.shellHelpChild],
 		['ls, cat, cd, git status, git log, npm test', websiteDemoMessages.shellHelpFiles],
 	] as const;
 	const width = Math.max(...rows.map(([command]) => demoTextWidth(command))) + 3;
@@ -385,7 +386,7 @@ function clear(io: DemoShellIo): number {
 	return 0;
 }
 
-function launch(label: 'claude' | 'codex' | 'gemini' | 'opencode'): DemoShellCommand {
+function launch(label: DemoAgentLabel): DemoShellCommand {
 	return (io) => {
 		io.launchAgent(label);
 		return 0;
@@ -397,6 +398,7 @@ export const DEMO_SHELL_COMMANDS: ReadonlyMap<string, DemoShellCommand> = new Ma
 	string,
 	DemoShellCommand
 >([
+	['agy', launch('agy')],
 	['cat', concatenate],
 	['cd', changeDirectory],
 	['claude', launch('claude')],
@@ -404,7 +406,6 @@ export const DEMO_SHELL_COMMANDS: ReadonlyMap<string, DemoShellCommand> = new Ma
 	['codex', launch('codex')],
 	['echo', echo],
 	['exit', () => 0],
-	['gemini', launch('gemini')],
 	['git', git],
 	['help', help],
 	['ls', list],

@@ -253,6 +253,7 @@ export class DemoAgent implements DemoProgram {
 				columns,
 				this.#options.directory,
 				this.#exitArmed === null ? this.#notice : 'Press Ctrl-C again to exit',
+				this.#state === 'working',
 			),
 		);
 		const overflow = Math.max(0, lines.length - rows);
@@ -269,7 +270,6 @@ export class DemoAgent implements DemoProgram {
 			agent: { label: this.#options.look.label, state: this.#state },
 			directory: this.#options.path,
 			title: this.#options.look.title({
-				folder: this.#options.path.slice(this.#options.path.lastIndexOf('/') + 1),
 				state: this.#state,
 				task,
 			}),

@@ -63,8 +63,6 @@ interface DemoInputLines {
 
 /** What an Agent's terminal title reports. */
 interface DemoTitleView {
-	/** The last part of the directory the Agent runs in. */
-	readonly folder: string;
 	readonly state: DemoAgentReport['state'];
 	readonly task: string | null;
 }
@@ -83,7 +81,8 @@ export interface DemoAgentLook {
 	readonly verbs: readonly string[];
 	activity(view: DemoActivityView, width: number): DemoLine[];
 	banner(width: number, directory: string): DemoLine[];
-	footer(width: number, directory: string, notice: string | null): DemoLine[];
+	/** The rows under the composer; `working` while a turn runs. */
+	footer(width: number, directory: string, notice: string | null, working: boolean): DemoLine[];
 	/** The line a turn ends on while work it started runs on; a CLI without one shows nothing. */
 	readonly handOver?: ((view: DemoHandOverView, width: number) => DemoLine[]) | undefined;
 	input(view: DemoInputView, width: number): DemoInputLines;
@@ -97,8 +96,6 @@ export interface DemoAgentLook {
 	commandApproval(command: string): DemoApproval;
 	/** The terminal title, as the CLI sets it. */
 	title(view: DemoTitleView): string;
-	/** Whether the title names the task; Gemini CLI's names only its state and folder. */
-	readonly titleNamesTask: boolean;
 	tool(view: DemoToolView, width: number): DemoLine[];
 	/** The names the CLI shows for reading, editing, writing and running a command. */
 	readonly tools: Readonly<Record<DemoToolKind, string>>;
@@ -122,21 +119,14 @@ const DIFF_STYLES: Readonly<Record<DemoDiffLine['sign'], DemoStyle>> = {
 	'+': ADDED,
 	'-': REMOVED,
 };
-const BRAILLE = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'] as const;
+/** Antigravity CLI's spinner. */
+const AGY_DOTS = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷'] as const;
 const CLAUDE_STARS = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢'] as const;
 
+const AGY_BLUE = 0x42_85_f4;
 const CLAUDE_ORANGE = 0xd9_77_57;
 const CODEX_BLUE = 0x5d_6b_ff;
-const GEMINI_PURPLE = 0xa2_74_e8;
 const OPENCODE_SLATE = 0x5b_6b_86;
-
-/** Gemini CLI titles its terminal with its state and folder, never a task. */
-const GEMINI_TITLE_STATES: Readonly<Record<DemoAgentReport['state'], string>> = {
-	blocked: '✋  Action Required',
-	done: '◇  Ready',
-	idle: '◇  Ready',
-	working: '✦  Working…',
-};
 
 function frameOf(frames: readonly string[], frame: number): string {
 	return frames[frame % frames.length] ?? frames[0] ?? ' ';
@@ -342,7 +332,6 @@ const claudeLook: DemoAgentLook = {
 		);
 	},
 	title: ({ state, task }) => `${state === 'working' ? '✶' : '✳'} ${task ?? 'Claude Code'}`,
-	titleNamesTask: true,
 	tool: ({ argument, detail, hidden, name, result, running }, width) => [
 		...hanging(
 			[span('● ', running ? DIM : { foreground: 'green' })],
@@ -451,7 +440,6 @@ const codexLook: DemoAgentLook = {
 		),
 	],
 	title: ({ state, task }) => `${state === 'working' ? '◐' : '·'} ${task ?? 'Codex'}`,
-	titleNamesTask: true,
 	tool: ({ argument, detail, hidden, name, result, running }, width) => [
 		...hanging(
 			[span('• ', running ? DIM : { foreground: 'green' })],
@@ -463,107 +451,97 @@ const codexLook: DemoAgentLook = {
 	],
 };
 
-const geminiLook: DemoAgentLook = {
-	command: 'gemini',
-	composerHint: '  Type your message or @path/to/file',
-	label: 'gemini',
-	productName: 'Gemini CLI',
-	tools: { edit: 'Edit', read: 'ReadFile', run: 'Shell', write: 'WriteFile' },
-	verbs: ['Thinking', 'Reticulating splines', 'Consulting the docs'],
+const agyLook: DemoAgentLook = {
+	command: 'agy',
+	// The empty composer is a bare `>`.
+	composerHint: '',
+	label: 'agy',
+	productName: 'Antigravity CLI',
+	tools: { edit: 'Edit', read: 'Read', run: 'Run', write: 'Write' },
+	verbs: ['Generating', 'Thinking'],
 	activity: ({ elapsedSeconds, frame, verb }, width) => [
 		truncateDemoLine(
 			[
-				span(`${frameOf(BRAILLE, frame)} `, { foreground: GEMINI_PURPLE }),
-				span(`${verb}… `, { foreground: GEMINI_PURPLE }),
-				span(`(esc to cancel, ${elapsed(elapsedSeconds)})`, DIM),
+				span(`${frameOf(AGY_DOTS, frame)}  `, { foreground: AGY_BLUE }),
+				span(`${verb}... `),
+				span(elapsed(elapsedSeconds), DIM),
 			],
 			width,
 		),
 	],
-	banner: (width) => [
-		[
-			span('✦ ', { foreground: GEMINI_PURPLE }),
-			span('Gemini CLI', { bold: true, foreground: GEMINI_PURPLE }),
-		],
+	banner: (width, directory) => [
+		truncateDemoLine([span('Antigravity CLI', BOLD), span(' v1.5.16', DIM)], width),
+		...wrapDemoLine([span(directory, DIM)], width),
 		[],
-		[span('Tips for getting started:')],
-		...wrapDemoLine([span('1. Ask questions, edit files, or run commands.')], width, 3),
-		...wrapDemoLine([span('2. Be specific for the best results.')], width, 3),
-		...wrapDemoLine(
-			[span('3. '), span('/help', { foreground: GEMINI_PURPLE }), span(' for more information.')],
-			width,
-			3,
-		),
+		...hanging([span('└ ', DIM)], [span('Tip: Use /cs to search in your codebase.', DIM)], width),
 	],
-	commandApproval: (command) => ({
-		options: ['Yes, allow once', 'Yes, allow always', 'No, suggest changes (esc)'],
-		question: `Allow execution of: '${command.split(' ')[0] ?? command}'?`,
+	commandApproval: () => ({
+		options: ['Yes', "Yes, and don't ask again for this command", 'No'],
+		question: 'Do you want to proceed?',
 	}),
 	editApproval: () => ({
-		options: ['Yes, allow once', 'Yes, allow always', 'No, suggest changes (esc)'],
-		question: 'Apply this change?',
+		options: ['Yes', "Yes, and don't ask again for this file", 'No'],
+		question: 'Do you want to proceed?',
 	}),
-	footer: (width, directory, notice) => [
+	footer: (width, _directory, notice, working) => [
 		notice === null
 			? spread(
-					[span(directory, { foreground: 'cyan' })],
-					[span('gemini-2.5-pro ', { foreground: GEMINI_PURPLE }), span('(97% context left)', DIM)],
+					[span(working ? 'esc to cancel' : '? for shortcuts', DIM)],
+					[span('auto · Gemini 3 Pro · high', DIM)],
 					width,
 				)
 			: truncateDemoLine([span(notice, DIM)], width),
 	],
-	input: (view, width) =>
-		inputInBox(view, width, [span('> ', { foreground: GEMINI_PURPLE })], BORDER),
-	message: (text, width) =>
-		hanging([span('✦ ', { foreground: GEMINI_PURPLE })], [span(text)], width),
-	note: (text, width) => hanging([span('ℹ ', { foreground: 'yellow' })], [span(text, DIM)], width),
-	prompt: (text, width) => hanging([span('> ', DIM)], [span(text, DIM)], width),
-	question: (view, width) =>
-		box(
-			[
-				[
-					span('? ', { foreground: 'yellow' }),
-					span(view.kind === 'edit' ? `Edit ${view.target}` : 'Shell', BOLD),
+	input: (view, width) => {
+		const rule: DemoLine = [span('─'.repeat(Math.max(0, width)), BORDER)];
+		const typed = view.text.length > 0;
+		const line: DemoLine = [span('> '), typed ? span(view.text) : span(view.hint ?? '', DIM)];
+		const textWidth = 2 + (typed ? demoLineWidth([span(view.text)]) : 0);
+		return {
+			cursor: {
+				column: textWidth % Math.max(1, width),
+				row: 1 + Math.floor(textWidth / Math.max(1, width)),
+			},
+			lines: [rule, ...wrapDemoLine(line, width, 2), rule],
+		};
+	},
+	message: (text, width) => hanging([span('  ')], [span(text)], width),
+	note: (text, width) => hanging([span('└ ', DIM)], [span(text, DIM)], width),
+	prompt: (text, width) => hanging([span('> ')], [span(text)], width),
+	question: (view, width) => {
+		const approval =
+			view.kind === 'edit'
+				? agyLook.editApproval(view.target)
+				: agyLook.commandApproval(view.target);
+		return [
+			...hanging(
+				[span('Requesting permission for: ', BOLD)],
+				[span(view.kind === 'edit' ? `Edit ${view.target}` : 'Run command', BOLD)],
+				width,
+			),
+			...questionSubject(view, width, 2, { foreground: AGY_BLUE }),
+			[],
+			[span(approval.question)],
+			...view.options.map(
+				(option, index): DemoLine => [
+					span(index === view.selected ? '> ' : '  ', { foreground: AGY_BLUE }),
+					span(option, index === view.selected ? { foreground: AGY_BLUE } : undefined),
 				],
-				...questionSubject(view, Math.max(1, width - 4), 0, BOLD),
-				[],
-				[
-					span(
-						(view.kind === 'edit'
-							? geminiLook.editApproval(view.target)
-							: geminiLook.commandApproval(view.target)
-						).question,
-					),
-				],
-				...view.options.map(
-					(option, index): DemoLine => [
-						span(index === view.selected ? '● ' : '  ', { foreground: 'green' }),
-						span(
-							`${index + 1}. ${option}`,
-							index === view.selected ? { foreground: 'green' } : undefined,
-						),
-					],
-				),
-			],
+			),
+			[],
+			truncateDemoLine([span('↑/↓ Navigate · tab Amend · enter Select · esc Cancel', DIM)], width),
+		];
+	},
+	title: ({ task }) => task ?? 'Antigravity CLI',
+	tool: ({ argument, detail, hidden, name, result, running }, width) => [
+		...hanging(
+			[span('● ', running ? DIM : { foreground: 'green' })],
+			[span(name, BOLD), span(` (${argument})`)],
 			width,
-			{ foreground: 'yellow' },
 		),
-	title: ({ folder, state }) => `${GEMINI_TITLE_STATES[state]} (${folder})`,
-	titleNamesTask: false,
-	tool: ({ argument, detail, hidden, name, result, running }, width) =>
-		box(
-			[
-				[
-					span(running ? '⊷  ' : '✓  ', running ? DIM : { foreground: 'green' }),
-					span(name, BOLD),
-					span(` ${argument}`, DIM),
-				],
-				...(result === null ? [] : result.split('\n').map((line): DemoLine => [span(line, DIM)])),
-				...diffLines(detail, Math.max(1, width - 4), 0, hidden),
-			],
-			width,
-			BORDER,
-		),
+		...resultLines([span('  ')], result, width, DIM),
+		...diffLines(detail, width, 2, hidden),
+	],
 };
 
 const opencodeLook: DemoAgentLook = {
@@ -650,7 +628,6 @@ const opencodeLook: DemoAgentLook = {
 			{ foreground: 'yellow' },
 		),
 	title: ({ state, task }) => `${state === 'working' ? '◑' : '·'} ${task ?? 'opencode'}`,
-	titleNamesTask: true,
 	tool: ({ argument, detail, hidden, name, result, running }, width) => [
 		...hanging(
 			[span('→ ', running ? DIM : { foreground: OPENCODE_SLATE })],
@@ -663,9 +640,9 @@ const opencodeLook: DemoAgentLook = {
 };
 
 const LOOKS: Readonly<Record<DemoAgentLabel, DemoAgentLook>> = {
+	agy: agyLook,
 	claude: claudeLook,
 	codex: codexLook,
-	gemini: geminiLook,
 	opencode: opencodeLook,
 };
 

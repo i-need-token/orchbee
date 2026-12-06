@@ -2,10 +2,10 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.metaTitle':
 		'Orchbee — A modern, multiplexed terminal for running and orchestrating AI agents',
 	'website.home.metaDescription':
-		'Run Claude Code, Codex, Gemini CLI and more than 30 other agents side by side. See which one needs you, and close the window without stopping them. Free and open source.',
+		'Run Claude Code, Codex, Antigravity CLI and more than 30 other agents side by side. See which one needs you, and close the window without stopping them. Free and open source.',
 	'website.home.title': '<lead>All your agents.</lead> <rest>One terminal.</rest>',
 	'website.home.lead':
-		'Run Claude Code, Codex, Gemini CLI and more than 30 other agents side by side. See which one needs you, close the window without stopping them, and let agents hand work to each other.',
+		'Run Claude Code, Codex, Antigravity CLI and more than 30 other agents side by side. See which one needs you, close the window without stopping them, and let agents hand work to each other.',
 	'website.home.facts': 'Free and <repo>open source</repo> · Windows · No\u00A0telemetry',
 	'website.home.factsMacos':
 		'Free and <repo>open source</repo> · Windows and macOS · No\u00A0telemetry',
@@ -51,7 +51,7 @@ export const enUSWebsiteHomeMessages = {
 		'<b>Every Agent, from the command line.</b> Scripts and other Agents start, read and wait on Agents with one command.',
 	'website.home.features.commandLine.window': '`orchbee agent list` in a terminal',
 	'website.home.features.agents':
-		'<b>Bring the Agents you use.</b> Claude Code, Codex, Gemini CLI and more than 30 other Agent CLIs run as they are.',
+		'<b>Bring the Agents you use.</b> Claude Code, Codex, Antigravity CLI and more than 30 other Agent CLIs run as they are.',
 	'website.home.features.agents.list': 'Agent CLIs Orchbee recognizes',
 	'website.home.install.kicker': 'beta',
 	'website.home.install.title': 'Install',
