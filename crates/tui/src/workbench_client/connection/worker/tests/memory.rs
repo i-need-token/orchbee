@@ -239,7 +239,7 @@ impl MemoryCarrier {
     fn host(&self) -> WorkerHost {
         WorkerHost {
             clock: self.clock.time(),
-            deferral_clock: Instant::now,
+            deferral_clock: Box::new(Instant::now),
             diagnostics: Box::new(NoLog),
             launch_directory: || Ok(WorkbenchDirectoryPath::parse(LAUNCH_DIRECTORY).ok()),
         }

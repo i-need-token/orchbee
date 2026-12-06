@@ -165,7 +165,7 @@ pub struct WorkerHost {
     /// The clock that the ready queue's deferrals count on, which the worker sleeps by while only
     /// deferred work is queued. It runs apart from the carrier's clock, so a carrier clock that a
     /// script holds still never holds back a deferred retry.
-    pub deferral_clock: fn() -> Instant,
+    pub deferral_clock: Box<dyn Fn() -> Instant>,
     /// The host's diagnostic log, which records the faults that the worker contained.
     pub diagnostics: Box<dyn Diagnostics>,
     /// Where this Client was launched from, read each time a quick Workspace falls back to it.
@@ -184,7 +184,7 @@ struct ClientExecutor<C> {
     /// The carrier's clock, which every deadline of the worker runs on.
     clock: Clock,
     /// The clock that the ready queue's deferrals count on.
-    deferral_clock: fn() -> Instant,
+    deferral_clock: Box<dyn Fn() -> Instant>,
     diagnostics: Box<dyn Diagnostics>,
     launch_directory: LaunchDirectory,
     mailbox: Arc<CommandMailbox>,
@@ -968,7 +968,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         loop {
             let mut lease = self
                 .mailbox
-                .recv(self.deferral_clock)
+                .recv(&*self.deferral_clock)
                 .await
                 .map_err(closed)?;
             if self.membership_recovery && !matches!(lease.record(), QueuedCommand::Refresh(_)) {

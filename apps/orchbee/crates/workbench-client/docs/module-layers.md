@@ -145,7 +145,7 @@ tests.
 
 The UI reaches the Session's Server and the host's clipboard, diagnostic log, graphics surface,
 installed shells, System shell, and machine layer only through ports that `composition` supplies,
-so another host can supply its own or none:
+so another host can supply its own or none, as `orchbee_tui::browser_host` does over a page:
 
 - `workbench_client::composition::ClientHost` is what a host adds to the Workbench Client it
   completes: its own work in each tick, the notices of its own start, the position a draw settles,

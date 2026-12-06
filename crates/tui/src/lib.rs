@@ -2,9 +2,10 @@
 //! it composes, the Workbench state it projects, the connection worker and command mailbox behind
 //! it, decoded host input and its dispatch, the shell step that each host's loop turns, terminal
 //! projection, copy mode and the line editor, layout, the frame hit map and rendering, localized
-//! copy and themes, the host's clocks as the interface reads them, and the cell frames a browser
-//! host draws. It also builds for `wasm32-unknown-unknown`, so it performs no I/O and reads no
-//! clock or environment of its own; the Workbench Client composes it with the native host.
+//! copy and themes, the host's clocks as the interface reads them, the cell frames a browser host
+//! draws, and the browser host that runs the Client over a page. It also builds for
+//! `wasm32-unknown-unknown`, so it performs no I/O and reads no clock or environment of its own;
+//! the Workbench Client composes it with the native host.
 
 pub mod action_menu;
 pub mod action_projection;
@@ -12,6 +13,7 @@ pub mod agent_board;
 pub mod agent_notifications;
 pub mod agent_provider;
 pub mod agent_unread;
+pub mod browser_host;
 pub mod child_drawer;
 pub mod client_actions;
 pub mod client_context;

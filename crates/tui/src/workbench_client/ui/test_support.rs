@@ -425,11 +425,11 @@ pub(in crate::workbench_client) fn ready_snapshot(
     }
     (ui, mailbox, clock, snapshot)
 }
-pub(in crate::workbench_client) fn snapshot_terminal(index: usize) -> TerminalId {
+pub(crate) fn snapshot_terminal(index: usize) -> TerminalId {
     TerminalId::parse(&format!("{:032x}", 1004 + index * 10)).unwrap()
 }
 
-pub(in crate::workbench_client) fn snapshot(count: usize, revision: u64) -> Snapshot {
+pub(crate) fn snapshot(count: usize, revision: u64) -> Snapshot {
     let context = WorkbenchTerminalContextId::parse(&format!("{:032x}", 2)).unwrap();
     Snapshot {
         navigation: {

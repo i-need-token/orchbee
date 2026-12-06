@@ -301,7 +301,7 @@ impl SessionCarrier for NativeCarrier {
 fn process_host(client: &LocalClient) -> WorkerHost {
     WorkerHost {
         clock: crate::local_client::tui_clock(&client.operation_clock()),
-        deferral_clock: Instant::now,
+        deferral_clock: Box::new(Instant::now),
         diagnostics: Box::new(diagnostic_events::Log),
         launch_directory,
     }
