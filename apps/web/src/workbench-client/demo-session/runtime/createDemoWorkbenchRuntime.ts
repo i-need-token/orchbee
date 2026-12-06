@@ -135,6 +135,8 @@ export async function createDemoWorkbenchRuntime(
 		ctrlCCopiesSelection: options.ctrlCCopiesSelection,
 		documentElement: options.documentElement,
 		interactionConfigurationSource: options.interactionConfigurationSource,
+		// No one types into the demo's terminals, whose windows take no pointer, key or focus.
+		mobileInputBar: false,
 		// The Session names each terminal itself as its program changes, so frames carry nothing more.
 		observeTerminalMetadata: () => undefined,
 		platformEffects: options.platformEffects,
