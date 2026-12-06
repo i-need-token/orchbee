@@ -3,7 +3,7 @@
 //! it, decoded host input and its dispatch, the shell step that each host's loop turns, terminal
 //! projection, copy mode and the line editor, layout, the frame hit map and rendering, localized
 //! copy and themes, the host's clocks as the interface reads them, the cell frames a browser host
-//! draws, and the browser host that runs the Client over a page. It also builds for
+//! draws, and the browser host that runs the interface over a page. It also builds for
 //! `wasm32-unknown-unknown`, so it performs no I/O and reads no clock or environment of its own;
 //! the Workbench Client composes it with the native host.
 

@@ -6,7 +6,7 @@ projects, the connection worker and command mailbox behind it, decoded host inpu
 the shell step that each host's loop turns, terminal projection, copy mode and the line editor,
 layout, the frame hit map and rendering, localized copy and themes, the host's clocks as the
 interface reads them, the cell frames that a browser host draws, and that browser host, which runs
-the Client over a page that plays its Session's Server. The
+the interface over a page that plays its Session's Server. The
 [Workbench Client](../../apps/orchbee/crates/workbench-client/README.md) is its native host: it
 completes the composition and supplies the terminal, transport, lanes, and machine layer behind the
 interface's

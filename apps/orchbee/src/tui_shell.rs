@@ -332,7 +332,7 @@ impl<I: InputSource, T: TerminationSource, V: ViewportSource> StepHost for Nativ
     fn time_dispatch(&self) -> Option<measurement::Dispatch> {
         self.frames.0.dispatch(self.batch)
     }
-    fn prints_unparsed_queries(&self) -> bool {
+    fn withholds_queries(&self) -> bool {
         crate::tui_capabilities::host_prints_unparsed_queries()
     }
     fn system_appearance() -> HostAppearance {

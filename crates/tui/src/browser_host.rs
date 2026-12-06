@@ -1,14 +1,17 @@
-//! The browser host: the Workbench Client over a page that hosts the interface and plays its
-//! Session's Server. The page answers the Session's requests and streams and serves its
-//! terminals; the host carries the connection worker's exchanges and the lanes' requests to it,
-//! runs the worker on the Client's ticks, and reads the page's clock. A lane the page does not run
-//! answers that it is unsupported, as a Server without the feature does.
+//! The browser host: the interface over a page that hosts it and plays its Session's Server. The
+//! page answers the Session's requests and streams and serves its terminals; the host carries the
+//! connection worker's exchanges and the lanes' requests to it, runs the worker on the Client's
+//! ticks, reads the page's clock, and turns the shell's step on a screen of cells that the page
+//! reads. A lane the page does not run answers that it is unsupported, as a Server without the
+//! feature does.
 
 // module-layer: composition
 
+mod backend;
 mod carrier;
 mod lanes;
 mod page;
+mod shell;
 
 use crate::host_capabilities::Capabilities;
 use crate::time::Clock;
@@ -37,6 +40,7 @@ use orchbee_workbench_protocol::{
 use std::{io, rc::Rc, sync::Arc};
 
 pub use page::{Page, PageStream, PageViewer, ViewerIdentity};
+pub use shell::{Effect, Ended, Interaction, Tui, Turn};
 
 /// The request identity of the carrier's publication stream, as the native carrier's.
 const CARRIER_PUBLICATIONS: u128 = u128::MAX - 1;
@@ -46,7 +50,7 @@ const CHANGES: u128 = u128::MAX - 2;
 /// their own requests downward from below it.
 const PUBLICATIONS: u128 = u128::MAX - 3;
 
-/// What a page gives the Client it hosts.
+/// What a page gives the interface it hosts.
 pub struct Options {
     /// The page's monotonic and wall clocks, which every deadline of the Client runs on.
     pub clock: Clock,
@@ -60,17 +64,21 @@ pub struct Options {
     /// Where the Client's own identities count from: random bits, as the native Client's, unless
     /// the page scripts what it answers.
     pub identity_seed: u128,
+    /// The folder the page names as its home, which the interface shows as `~`.
+    pub home_folder: Option<String>,
 }
 
-/// Starts a Client over `page` at its first Workspace, for a window of `geometry`. Its connection
-/// worker runs each time the Client ticks.
-pub fn start(page: Rc<dyn Page>, geometry: Geometry, options: Options) -> WorkbenchClient<()> {
+/// Starts a Client over `page` at its first Workspace, for a terminal of `geometry`. Its
+/// connection worker runs each time the Client ticks.
+fn start(page: Rc<dyn Page>, geometry: Geometry, options: Options) -> WorkbenchClient<()> {
     let Options {
         clock,
         session,
         effects,
         facts,
         identity_seed,
+        // The interface's view takes the home folder.
+        home_folder: _,
     } = options;
     let mailbox = Arc::new(CommandMailbox::new(identity_seed, geometry));
     let carrier = PageCarrier::new(Rc::clone(&page), clock.clone(), session.clone());

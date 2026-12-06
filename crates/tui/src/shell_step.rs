@@ -122,8 +122,10 @@ pub trait StepHost: ViewportSource + FrameHost {
     fn stop_requested(&self) -> bool;
     /// Starts timing the dispatch of the input the host read last; `None` when it does not measure.
     fn time_dispatch(&self) -> Option<Self::Dispatch>;
-    /// Whether the host's terminal prints the queries it cannot parse, so the shell sends none.
-    fn prints_unparsed_queries(&self) -> bool;
+    /// Whether the shell withholds its capability probes from the host's terminal: one that prints
+    /// the queries it cannot parse, or one that answers none. Each capability then keeps the value an
+    /// unanswered probe settles to.
+    fn withholds_queries(&self) -> bool;
     /// The appearance the host's system shows, which the shell takes when the terminal does not
     /// report its own in time.
     fn system_appearance() -> HostAppearance;

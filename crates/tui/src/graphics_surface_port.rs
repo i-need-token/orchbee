@@ -37,10 +37,8 @@ pub trait FrameGraphics: GraphicsSurface {
 
 /// The graphics surface of a backend that has none: no value exists, so every image falls back to
 /// cell drawing.
-#[cfg(any(test, feature = "test-support"))]
 pub enum NoGraphics {}
 
-#[cfg(any(test, feature = "test-support"))]
 impl GraphicsSurface for NoGraphics {
     fn cover(&self) {
         match *self {}
@@ -50,7 +48,6 @@ impl GraphicsSurface for NoGraphics {
     }
 }
 
-#[cfg(any(test, feature = "test-support"))]
 impl FrameGraphics for NoGraphics {
     fn update(&self, _facts: Facts, _now: Instant, _replies: Vec<Reply>, _overflow: bool) -> bool {
         match *self {}

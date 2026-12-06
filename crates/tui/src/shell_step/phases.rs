@@ -89,7 +89,7 @@ impl ShellStep {
             dimensions,
             pointer_projection_redraw,
         } = self;
-        if host.prints_unparsed_queries() {
+        if host.withholds_queries() {
             dispatcher.withhold_host_queries();
         }
         if let Some(id) = terminal.backend().graphics_probe_id() {
