@@ -47,6 +47,7 @@ impl crate::terminal_input::TerminalInputPort for Busy {
     }
 }
 
+impl crate::workbench_client::ShellSurface for Busy {}
 impl TerminalSurface for Busy {
     fn request_stop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);

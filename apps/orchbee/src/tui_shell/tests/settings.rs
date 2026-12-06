@@ -20,7 +20,7 @@ fn settings_frame(
             panic!("drawing Settings cannot forward input");
         }
     }
-    impl super::super::TerminalSurface for Surface<'_> {
+    impl crate::workbench_client::ShellSurface for Surface<'_> {
         fn view(&self) -> Option<WorkbenchClientView<'_>> {
             Some(self.session.settings_view())
         }
@@ -28,6 +28,7 @@ fn settings_frame(
             self.receipt = receipt;
         }
     }
+    impl super::super::TerminalSurface for Surface<'_> {}
     let mut terminal = test_terminal(dimensions(size.0, size.1));
     let mut surface = Surface {
         session,

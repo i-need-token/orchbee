@@ -1602,7 +1602,8 @@ fn observe_surface_geometry(
     Ok(())
 }
 
-trait TerminalSurface: crate::terminal_input::TerminalInputPort {
+/// What only the native shell asks of a surface, beside the frame step's `ShellSurface`.
+trait TerminalSurface: crate::workbench_client::ShellSurface {
     fn navigate_main_terminal(
         &mut self,
         _context: &crate::workbench_client::ClientContextTarget,
@@ -1636,13 +1637,8 @@ trait TerminalSurface: crate::terminal_input::TerminalInputPort {
     fn stop_before(&mut self, _deadline: Instant) -> io::Result<()> {
         Ok(())
     }
-    fn next_poll_delay(&self) -> Option<Duration> {
-        None
-    }
     /// The attached Session published an Agent change; Client-owned Agent reads start early.
     fn expedite_agent_reads(&mut self) {}
-    fn observe_client_viewport(&mut self, _view: &ClientView, _viewport: Rect) {}
-    fn popup_surface(&mut self, _area: Rect, _pixels: (u16, u16)) {}
 
     fn machine_source(
         &self,
@@ -1696,52 +1692,6 @@ trait TerminalSurface: crate::terminal_input::TerminalInputPort {
         crate::release_update::UpdateSwitch::Waiting
     }
 
-    fn client_control_tick(
-        &mut self,
-        _view: &mut ClientView,
-        _viewport: Rect,
-        _locale: Locale,
-    ) -> bool {
-        false
-    }
-    fn tick(&mut self) -> bool {
-        false
-    }
-    fn tick_with_client_capture(
-        &mut self,
-        _claims: crate::tui_composition::ClientCaptureClaims,
-    ) -> bool {
-        self.tick()
-    }
-    fn after_draw(&mut self) {}
-    fn prepare_draw(
-        &mut self,
-        _viewport: Rect,
-        _sidebar: crate::client_view::SidebarSurface,
-        _allow_defer: bool,
-    ) -> NavigationHold {
-        NavigationHold::None
-    }
-    fn deliver_terminal_effect(
-        &mut self,
-        _emit: &mut dyn FnMut(ModeRequest) -> io::Result<()>,
-    ) -> io::Result<()> {
-        Ok(())
-    }
-    fn after_close_draw(&mut self, _receipt: crate::workbench_client::DrawReceipt) {}
-    fn graphics_covered(&mut self) {}
-    fn observe_panes(
-        &mut self,
-        _panes: &[(
-            orchbee_workbench_protocol::WorkbenchPanelId,
-            usize,
-            orchbee_client_server_protocol::Geometry,
-        )],
-    ) {
-    }
-    fn view(&self) -> Option<crate::workbench_client::WorkbenchClientView<'_>> {
-        None
-    }
     /// `None` while Settings is closed; otherwise whether Settings › Machines shows.
     fn machine_settings_shown(&self) -> Option<bool> {
         None
@@ -1830,17 +1780,8 @@ impl TerminalSurface for crate::workbench_client::WorkbenchClient {
     fn stop_before(&mut self, deadline: Instant) -> io::Result<()> {
         crate::workbench_client::WorkbenchClient::stop_before(self, deadline)
     }
-    fn next_poll_delay(&self) -> Option<Duration> {
-        self.next_poll_delay()
-    }
     fn expedite_agent_reads(&mut self) {
         self.expedite_agent_reads();
-    }
-    fn observe_client_viewport(&mut self, view: &ClientView, viewport: Rect) {
-        self.observe_client_viewport(view, viewport);
-    }
-    fn popup_surface(&mut self, area: Rect, pixels: (u16, u16)) {
-        self.observe_popup_surface(area, pixels);
     }
 
     fn machine_source(
@@ -1878,61 +1819,6 @@ impl TerminalSurface for crate::workbench_client::WorkbenchClient {
             crate::workbench_client::TerminalStatus::Unavailable
                 | crate::workbench_client::TerminalStatus::OutcomeUnknown
         )
-    }
-    fn client_control_tick(
-        &mut self,
-        view: &mut ClientView,
-        viewport: Rect,
-        locale: Locale,
-    ) -> bool {
-        let changed = self.shared_preferences_tick(view)
-            | self.automatic_notifications_tick(view, view.effective_locale(locale));
-        changed | self.client_control_tick(view, viewport, view.effective_locale(locale))
-    }
-    fn tick(&mut self) -> bool {
-        self.tick()
-    }
-    fn tick_with_client_capture(
-        &mut self,
-        claims: crate::tui_composition::ClientCaptureClaims,
-    ) -> bool {
-        crate::workbench_client::WorkbenchClient::tick_with_client_capture(self, claims)
-    }
-    fn after_draw(&mut self) {
-        self.after_draw()
-    }
-    fn prepare_draw(
-        &mut self,
-        viewport: Rect,
-        sidebar: crate::client_view::SidebarSurface,
-        allow_defer: bool,
-    ) -> NavigationHold {
-        self.prepare_draw(viewport, sidebar, allow_defer)
-    }
-    fn deliver_terminal_effect(
-        &mut self,
-        emit: &mut dyn FnMut(ModeRequest) -> io::Result<()>,
-    ) -> io::Result<()> {
-        self.deliver_terminal_effect(emit)
-    }
-    fn observe_panes(
-        &mut self,
-        panes: &[(
-            orchbee_workbench_protocol::WorkbenchPanelId,
-            usize,
-            orchbee_client_server_protocol::Geometry,
-        )],
-    ) {
-        self.observe_panes(panes)
-    }
-    fn after_close_draw(&mut self, receipt: crate::workbench_client::DrawReceipt) {
-        self.after_close_draw(receipt)
-    }
-    fn graphics_covered(&mut self) {
-        self.graphics_covered();
-    }
-    fn view(&self) -> Option<crate::workbench_client::WorkbenchClientView<'_>> {
-        Some(self.view())
     }
     fn machine_settings_shown(&self) -> Option<bool> {
         crate::workbench_client::WorkbenchClient::machine_settings_shown(self)

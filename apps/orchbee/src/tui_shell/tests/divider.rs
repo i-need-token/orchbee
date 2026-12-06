@@ -169,7 +169,7 @@ fn external_pixel_resize_retires_the_lease_while_owned_observation_does_not_samp
     assert_eq!((size.columns, size.rows), (initial.columns, initial.rows));
     assert_eq!(size.pixel_width, resized.pixel_width);
 }
-impl super::super::TerminalSurface for Surface {
+impl crate::workbench_client::ShellSurface for Surface {
     fn client_control_tick(&mut self, _: &mut ClientView, _: Rect, _: Locale) -> bool {
         self.control_samples += 1;
         false
@@ -189,6 +189,7 @@ impl super::super::TerminalSurface for Surface {
         }
     }
 }
+impl super::super::TerminalSurface for Surface {}
 
 #[test]
 fn divider_every_successful_surface_draw_observes_controller_geometry_before_publication() {

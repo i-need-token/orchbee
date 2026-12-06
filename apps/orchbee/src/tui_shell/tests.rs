@@ -85,7 +85,7 @@ fn run_native_close_resize_confirmation(
             }
         }
     }
-    impl super::TerminalSurface for Surface<'_> {
+    impl crate::workbench_client::ShellSurface for Surface<'_> {
         fn tick(&mut self) -> bool {
             self.session.tick()
         }
@@ -103,6 +103,7 @@ fn run_native_close_resize_confirmation(
             Some(self.session.view())
         }
     }
+    impl super::TerminalSurface for Surface<'_> {}
     let initial = dimensions(100, 24);
     let resized = dimensions(70, 24);
     let mut terminal = test_terminal(initial);
@@ -261,6 +262,7 @@ struct RecordingTerminalInput {
     forwarded: Vec<Vec<u8>>,
 }
 
+impl crate::workbench_client::ShellSurface for RecordingTerminalInput {}
 impl super::TerminalSurface for RecordingTerminalInput {}
 
 impl TerminalInputPort for RecordingTerminalInput {
@@ -678,7 +680,7 @@ impl TerminalInputPort for OrderedSurface {
     }
 }
 
-impl super::TerminalSurface for OrderedSurface {
+impl crate::workbench_client::ShellSurface for OrderedSurface {
     fn tick(&mut self) -> bool {
         self.events.push(SurfaceEvent::Tick);
         false
@@ -688,6 +690,7 @@ impl super::TerminalSurface for OrderedSurface {
         self.events.push(SurfaceEvent::AfterDraw);
     }
 }
+impl super::TerminalSurface for OrderedSurface {}
 
 #[test]
 fn observes_fresh_geometry_before_initial_draw_tick_and_same_batch_effects() -> io::Result<()> {
@@ -893,7 +896,7 @@ fn failed_draw_never_acknowledges_the_pending_terminal_frame() {
             Ok(())
         }
     }
-    impl super::TerminalSurface for Surface {
+    impl crate::workbench_client::ShellSurface for Surface {
         fn after_close_draw(&mut self, _receipt: crate::workbench_client::DrawReceipt) {
             self.close_acknowledged += 1;
         }
@@ -908,6 +911,7 @@ fn failed_draw_never_acknowledges_the_pending_terminal_frame() {
             self.acknowledged += 1;
         }
     }
+    impl super::TerminalSurface for Surface {}
     let dimensions = dimensions(120, 32);
     let failure = Arc::new(AtomicBool::new(false));
     let backend = FixedViewportBackend::new(

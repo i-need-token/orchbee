@@ -15,6 +15,8 @@ mod diagnostics_port;
 mod host_facts;
 pub(crate) mod input;
 pub use input::InputAction;
+mod shell_surface;
+pub use shell_surface::ShellSurface;
 mod configuration;
 mod lane_origin;
 mod native_lane_origin;
@@ -1567,6 +1569,77 @@ impl TerminalInputPort for WorkbenchClient {
         };
         self.finalize_native_retirement();
         disposition
+    }
+}
+
+impl ShellSurface for WorkbenchClient {
+    fn next_poll_delay(&self) -> Option<std::time::Duration> {
+        self.next_poll_delay()
+    }
+    fn observe_client_viewport(
+        &mut self,
+        view: &crate::client_view::ClientView,
+        viewport: ratatui::layout::Rect,
+    ) {
+        self.observe_client_viewport(view, viewport);
+    }
+    fn popup_surface(&mut self, area: ratatui::layout::Rect, pixels: (u16, u16)) {
+        self.observe_popup_surface(area, pixels);
+    }
+    fn client_control_tick(
+        &mut self,
+        view: &mut crate::client_view::ClientView,
+        viewport: ratatui::layout::Rect,
+        locale: crate::localization::Locale,
+    ) -> bool {
+        let changed = self.shared_preferences_tick(view)
+            | self.automatic_notifications_tick(view, view.effective_locale(locale));
+        changed | self.client_control_tick(view, viewport, view.effective_locale(locale))
+    }
+    fn tick(&mut self) -> bool {
+        self.tick()
+    }
+    fn tick_with_client_capture(
+        &mut self,
+        claims: crate::tui_composition::ClientCaptureClaims,
+    ) -> bool {
+        crate::workbench_client::WorkbenchClient::tick_with_client_capture(self, claims)
+    }
+    fn after_draw(&mut self) {
+        self.after_draw()
+    }
+    fn prepare_draw(
+        &mut self,
+        viewport: ratatui::layout::Rect,
+        sidebar: crate::client_view::SidebarSurface,
+        allow_defer: bool,
+    ) -> NavigationHold {
+        self.prepare_draw(viewport, sidebar, allow_defer)
+    }
+    fn deliver_terminal_effect(
+        &mut self,
+        emit: &mut dyn FnMut(input::ModeRequest) -> io::Result<()>,
+    ) -> io::Result<()> {
+        self.deliver_terminal_effect(emit)
+    }
+    fn observe_panes(
+        &mut self,
+        panes: &[(
+            orchbee_workbench_protocol::WorkbenchPanelId,
+            usize,
+            orchbee_client_server_protocol::Geometry,
+        )],
+    ) {
+        self.observe_panes(panes)
+    }
+    fn after_close_draw(&mut self, receipt: crate::workbench_client::DrawReceipt) {
+        self.after_close_draw(receipt)
+    }
+    fn graphics_covered(&mut self) {
+        self.graphics_covered();
+    }
+    fn view(&self) -> Option<crate::workbench_client::WorkbenchClientView<'_>> {
+        Some(self.view())
     }
 }
 

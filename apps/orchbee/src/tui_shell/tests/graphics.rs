@@ -51,6 +51,7 @@ impl TerminalInputPort for Surface {
         }
     }
 }
+impl crate::workbench_client::ShellSurface for Surface {}
 impl super::super::TerminalSurface for Surface {}
 
 #[test]

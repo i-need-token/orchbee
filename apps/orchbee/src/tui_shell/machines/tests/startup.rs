@@ -541,6 +541,7 @@ fn machine_local_workspace_selection_reuses_local_origin_and_replaces_only_after
             Ok(())
         }
     }
+    impl crate::workbench_client::ShellSurface for SourceSurface {}
     impl TerminalSurface for SourceSurface {
         fn machine_source(
             &self,

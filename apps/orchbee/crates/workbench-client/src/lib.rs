@@ -515,8 +515,8 @@ pub mod application {
         pub use crate::workbench_client::{
             ClientContextLocation, ClientContextTarget, ClientMemberTarget, ClientStartupTarget,
             ContextNavigationAdmission, DisplayPhase, DrawReceipt, NavigationHold,
-            RetainedFrameBank, StartupDirectory, TerminalStatus, UiWakeup, WorkbenchClient,
-            WorkbenchClientView,
+            RetainedFrameBank, ShellSurface, StartupDirectory, TerminalStatus, UiWakeup,
+            WorkbenchClient, WorkbenchClientView,
         };
     }
 

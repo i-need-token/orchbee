@@ -16,7 +16,7 @@ fn window_title_control_tick_reaches_owner_once_without_consuming_input() {
             Ok(())
         }
     }
-    impl super::super::TerminalSurface for Surface {
+    impl crate::workbench_client::ShellSurface for Surface {
         fn client_control_tick(
             &mut self,
             view: &mut ClientView,
@@ -35,6 +35,7 @@ fn window_title_control_tick_reaches_owner_once_without_consuming_input() {
             false
         }
     }
+    impl super::super::TerminalSurface for Surface {}
     for title in [None, Some(WindowTitle::normalize("Build title").unwrap())] {
         for (fail, previous) in [
             (false, None),
@@ -116,7 +117,7 @@ fn notification_effect_reaches_owner_once_and_failure_keeps_input_and_exit_worki
             Ok(())
         }
     }
-    impl super::super::TerminalSurface for Surface {
+    impl crate::workbench_client::ShellSurface for Surface {
         fn client_control_tick(
             &mut self,
             view: &mut ClientView,
@@ -146,6 +147,7 @@ fn notification_effect_reaches_owner_once_and_failure_keeps_input_and_exit_worki
             false
         }
     }
+    impl super::super::TerminalSurface for Surface {}
     for fail in [false, true] {
         let initial = dimensions(100, 24);
         let mut terminal = test_terminal(initial);

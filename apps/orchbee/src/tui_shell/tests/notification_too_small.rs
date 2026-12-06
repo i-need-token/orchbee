@@ -30,7 +30,7 @@ impl TerminalInputPort for Surface {
     }
 }
 
-impl super::super::TerminalSurface for Surface {
+impl crate::workbench_client::ShellSurface for Surface {
     fn view(&self) -> Option<WorkbenchClientView<'_>> {
         Some(WorkbenchClientView::notification_test_view())
     }
@@ -54,6 +54,7 @@ impl super::super::TerminalSurface for Surface {
         self.pane_observations += 1;
     }
 }
+impl super::super::TerminalSurface for Surface {}
 
 #[test]
 fn native_too_small_withholds_membership_observations_and_resumes_at_the_minimal_boundary() {

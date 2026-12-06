@@ -26,6 +26,7 @@ impl crate::terminal_input::TerminalInputPort for Surface {
         Ok(())
     }
 }
+impl crate::workbench_client::ShellSurface for Surface {}
 impl TerminalSurface for Surface {
     fn navigate_context(&mut self, target: &ClientContextTarget) -> ContextNavigationAdmission {
         let mut state = self.0.borrow_mut();
@@ -269,6 +270,7 @@ impl crate::terminal_input::TerminalInputPort for AgentSurface {
         Ok(())
     }
 }
+impl crate::workbench_client::ShellSurface for AgentSurface {}
 impl TerminalSurface for AgentSurface {
     fn navigate_agent(
         &mut self,

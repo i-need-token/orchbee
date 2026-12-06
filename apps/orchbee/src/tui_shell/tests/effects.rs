@@ -181,7 +181,7 @@ fn partial_frame_retires_old_press_authority_without_receipt_effect_or_replay() 
     assert_eq!(remaining.get(), 0);
     lease.block_frame_output();
 }
-impl super::super::TerminalSurface for Surface {
+impl crate::workbench_client::ShellSurface for Surface {
     fn after_close_draw(&mut self, _receipt: crate::workbench_client::DrawReceipt) {
         self.receipts.set(self.receipts.get() + 1);
     }
@@ -198,6 +198,7 @@ impl super::super::TerminalSurface for Surface {
         Ok(())
     }
 }
+impl super::super::TerminalSurface for Surface {}
 
 #[test]
 fn bell_is_outside_the_flushed_frame_and_failed_drawing_dispatches_nothing() {

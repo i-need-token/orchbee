@@ -25,6 +25,7 @@ impl TerminalInputPort for Surface {
     }
 }
 
+impl crate::workbench_client::ShellSurface for Surface {}
 impl super::super::TerminalSurface for Surface {}
 
 fn screen_rows(terminal: &Terminal<TestBackend>) -> Vec<String> {
