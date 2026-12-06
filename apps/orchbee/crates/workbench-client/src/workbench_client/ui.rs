@@ -2015,7 +2015,10 @@ impl WorkbenchClientUi {
             configured_commands: Vec::new(),
             machine_facts: None,
             machine_placement: machine_placement::MachinePlacement::default(),
-            settings: settings::Coordinator::new(capabilities.login_shell),
+            settings: settings::Coordinator::new(
+                capabilities.login_shell,
+                capabilities.supports(crate::tui_capabilities::Capability::SavedMachines),
+            ),
             duplication: tab_duplication::Duplication::default(),
             held_restore: held_restore::HeldRestore::default(),
             agent_confirmations: agent_confirmations::AgentConfirmations::default(),

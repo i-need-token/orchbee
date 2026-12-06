@@ -33,12 +33,15 @@ impl Editor {
             page.picker = None;
             if !page.rows().contains(&row)
                 && page.page == Page::General
-                && let Some(category) = super::Category::all().iter().copied().find(|category| {
-                    category
-                        .groups()
-                        .iter()
-                        .any(|group| group.rows().contains(&row))
-                })
+                && let Some(category) = super::Category::all(page.saved_machines)
+                    .iter()
+                    .copied()
+                    .find(|category| {
+                        category
+                            .groups()
+                            .iter()
+                            .any(|group| group.rows().contains(&row))
+                    })
             {
                 page.show_category(category);
             }
@@ -163,7 +166,7 @@ impl Editor {
             _ => {}
         }
         if page.pane == Pane::Categories && page.page == Page::General {
-            let all = Category::all();
+            let all = Category::all(page.saved_machines);
             let index = all
                 .iter()
                 .position(|category| *category == page.category)

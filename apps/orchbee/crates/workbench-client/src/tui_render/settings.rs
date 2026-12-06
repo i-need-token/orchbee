@@ -328,7 +328,7 @@ fn render_nav(
         }
     }
     y += 2;
-    for &category in Category::all() {
+    for &category in page.categories() {
         if y >= nav.bottom() {
             break;
         }

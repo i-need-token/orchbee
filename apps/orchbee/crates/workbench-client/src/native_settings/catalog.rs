@@ -36,7 +36,7 @@ const EVERY: [Category; 9] = [
     Category::About,
 ];
 
-/// The categories where this platform saves no machines.
+/// The categories where the host saves no machines.
 const WITHOUT_MACHINES: [Category; 8] = [
     Category::General,
     Category::Appearance,
@@ -49,9 +49,9 @@ const WITHOUT_MACHINES: [Category; 8] = [
 ];
 
 impl Category {
-    /// The categories this platform shows, in order: Machines only where machines can be saved.
-    pub(crate) fn all() -> &'static [Self] {
-        if crate::host_capabilities::Capability::SavedMachines.available() {
+    /// The categories a host shows, in order: Machines only where the host saves machines.
+    pub(crate) const fn all(saved_machines: bool) -> &'static [Self] {
+        if saved_machines {
             &EVERY
         } else {
             &WITHOUT_MACHINES
@@ -416,6 +416,7 @@ pub(super) fn entries(
     category: Category,
     filter: Filter<'_>,
     picker: Option<(Row, &'static [Choice])>,
+    saved_machines: bool,
 ) -> Vec<Entry> {
     let mut entries = Vec::new();
     match page {
@@ -444,7 +445,7 @@ pub(super) fn entries(
     let categories: &[Category] = if terms.is_empty() {
         std::slice::from_ref(&category)
     } else {
-        Category::all()
+        Category::all(saved_machines)
     };
     for category in categories
         .iter()

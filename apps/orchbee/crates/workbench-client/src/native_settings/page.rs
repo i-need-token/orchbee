@@ -54,6 +54,8 @@ pub(super) struct Navigation {
 
 pub(super) struct PageState {
     pub(super) login_shell_supported: bool,
+    /// The host saves machines, so the page lists Machines.
+    pub(super) saved_machines: bool,
     pub(super) reduced_color: bool,
     /// Shows the rows whose key the settings registry does not yet mark for the page.
     pub(super) unlisted: bool,
@@ -115,6 +117,7 @@ impl PageState {
             ),
             self.picker
                 .map(|picker| (picker.row(), Choice::options(picker.row()))),
+            self.saved_machines,
         )
     }
 
@@ -639,6 +642,10 @@ impl<'a> PageView<'a> {
     pub(crate) const fn category(self) -> Category {
         self.state.category
     }
+    /// The categories the page lists, in order.
+    pub(crate) const fn categories(self) -> &'static [Category] {
+        Category::all(self.state.saved_machines)
+    }
     pub(crate) const fn pane(self) -> Pane {
         self.state.pane
     }
@@ -663,7 +670,7 @@ impl<'a> PageView<'a> {
         if self.state.page != Page::General || terms.is_empty() {
             return None;
         }
-        let category = Category::all()
+        let category = Category::all(self.state.saved_machines)
             .iter()
             .copied()
             .find(|category| category.groups().contains(&group))?;

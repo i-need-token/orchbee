@@ -256,6 +256,8 @@ enum State {
 #[derive(Default)]
 pub(crate) struct Editor {
     login_shell_supported: bool,
+    /// The host saves machines, so the page lists Machines.
+    saved_machines: bool,
     reduced_color: bool,
     /// Only tests set it, to show the rows the settings registry keeps off the page.
     unlisted: bool,
@@ -279,9 +281,10 @@ pub(crate) struct Editor {
     latest: Option<Confirmed>,
 }
 impl Editor {
-    pub(crate) fn new(login_shell_supported: bool) -> Self {
+    pub(crate) fn new(login_shell_supported: bool, saved_machines: bool) -> Self {
         Self {
             login_shell_supported,
+            saved_machines,
             ..Self::default()
         }
     }
@@ -334,7 +337,7 @@ impl Editor {
     /// Opens on the setting Search lists at `place`, its row in focus: Search goes to a setting
     /// and changes nothing.
     pub(crate) fn open_at_setting(&mut self, place: u16) -> Option<Token> {
-        let (category, row) = search::landing(place)?;
+        let (category, row) = search::landing(place, self.saved_machines)?;
         let token = self.open()?;
         self.landing = Some((category, Some(row)));
         Some(token)
@@ -357,6 +360,7 @@ impl Editor {
         let confirmed = Confirmed::of(snapshot);
         let mut page = PageState {
             login_shell_supported: self.login_shell_supported,
+            saved_machines: self.saved_machines,
             reduced_color: self.reduced_color,
             unlisted: self.unlisted,
             token,
@@ -393,7 +397,7 @@ impl Editor {
         if let Some((category, row)) = self
             .landing
             .take()
-            .filter(|(category, _)| Category::all().contains(category))
+            .filter(|(category, _)| Category::all(self.saved_machines).contains(category))
         {
             page.show_category(category);
             page.pane = Pane::Rows;
@@ -547,7 +551,7 @@ impl Editor {
     ) -> Vec<crate::client_actions::SearchEntry> {
         self.latest
             .as_ref()
-            .map(|confirmed| search::entries(confirmed, self.unlisted, locale))
+            .map(|confirmed| search::entries(confirmed, self.unlisted, self.saved_machines, locale))
             .unwrap_or_default()
     }
     /// The appearance the page shows: the confirmed or requested values, with an open list's

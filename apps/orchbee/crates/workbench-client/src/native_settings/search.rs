@@ -10,8 +10,8 @@ use crate::localization::Locale;
 
 /// Every row Search can list, whatever the values: each category's setting rows in the window's
 /// order. A row's place here names it, so it stays the same row while values come and go.
-fn catalog() -> impl Iterator<Item = (Category, Group, Row)> {
-    Category::all()
+fn catalog(saved_machines: bool) -> impl Iterator<Item = (Category, Group, Row)> {
+    Category::all(saved_machines)
         .iter()
         .filter(|category| category.searched())
         .flat_map(|category| {
@@ -30,8 +30,8 @@ fn catalog() -> impl Iterator<Item = (Category, Group, Row)> {
 }
 
 /// The category and the row of the setting Search lists at `place`.
-pub(super) fn landing(place: u16) -> Option<(Category, Row)> {
-    catalog()
+pub(super) fn landing(place: u16, saved_machines: bool) -> Option<(Category, Row)> {
+    catalog(saved_machines)
         .nth(usize::from(place))
         .map(|(category, _, row)| (category, row))
 }
@@ -49,7 +49,12 @@ const fn named_after_agent(row: Row) -> bool {
 }
 
 /// The settings `confirmed` shows now, as Search lists them in `locale`.
-pub(super) fn entries(confirmed: &Confirmed, unlisted: bool, locale: Locale) -> Vec<SearchEntry> {
+pub(super) fn entries(
+    confirmed: &Confirmed,
+    unlisted: bool,
+    saved_machines: bool,
+    locale: Locale,
+) -> Vec<SearchEntry> {
     let filter = Filter::of(
         "",
         locale,
@@ -57,8 +62,8 @@ pub(super) fn entries(confirmed: &Confirmed, unlisted: bool, locale: Locale) -> 
         unlisted,
         &confirmed.published,
     );
-    let categories = Category::all();
-    catalog()
+    let categories = Category::all(saved_machines);
+    catalog(saved_machines)
         .enumerate()
         .filter(|(_, (_, _, row))| filter.shows(*row))
         .filter_map(|(place, (category, group, row))| {

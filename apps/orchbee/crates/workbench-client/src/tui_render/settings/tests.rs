@@ -199,7 +199,7 @@ fn every_description_fits_its_row_at_the_reference_width_in_both_locales() {
     for locale in [Locale::EnUs, Locale::ZhCn] {
         // A machine's page frames its rows as a category does.
         let pages = [Group::Machine, Group::MachineEnd];
-        let groups = Category::all()
+        let groups = Category::all(true)
             .iter()
             .flat_map(|category| category.groups())
             .chain(&pages);
@@ -358,7 +358,7 @@ const REFERENCE_WINDOW: (u16, u16) = (106, 40);
 fn the_restore_action_leaves_a_changed_rows_description_whole() {
     let snapshot = every_key_set();
     for locale in [Locale::EnUs, Locale::ZhCn] {
-        for category in Category::all() {
+        for category in Category::all(true) {
             for row in category.groups().iter().flat_map(|group| group.rows()) {
                 if matches!(row, Row::ThemeOption(_)) {
                     continue;

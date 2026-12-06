@@ -70,9 +70,9 @@ enum Landing {
 }
 
 impl Coordinator {
-    pub(super) fn new(login_shell_supported: bool) -> Self {
+    pub(super) fn new(login_shell_supported: bool, saved_machines: bool) -> Self {
         Self {
-            editor: Editor::new(login_shell_supported),
+            editor: Editor::new(login_shell_supported, saved_machines),
             ..Self::default()
         }
     }

@@ -154,7 +154,7 @@ fn quota_controls_follow_the_server_and_explain_an_invalid_prompt() {
 #[test]
 fn every_common_setting_has_one_row_with_one_place_on_the_page() {
     // A theme list shows its slot's setting once, however many themes it lists.
-    let mut placed: Vec<Row> = Category::all()
+    let mut placed: Vec<Row> = Category::all(true)
         .iter()
         .flat_map(|category| category.groups())
         .flat_map(|group| group.rows())
@@ -177,6 +177,7 @@ fn every_common_setting_has_one_row_with_one_place_on_the_page() {
             Category::Agents,
             catalog::Filter::of("", crate::localization::Locale::EnUs, &defaults, false, &[]),
             None,
+            true,
         )
         .into_iter()
         .filter_map(|entry| match entry {
