@@ -3,6 +3,7 @@ use super::super::test_support::snapshot_terminal;
 use super::super::*;
 use crate::local_client::test_support::server::adjustable_operation_clock;
 use crate::localization::WorkbenchClientNotice;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{EventDeadline, SwitchMarker};
 use crate::workbench_projection::ClientContextLocation;
 use crate::workbench_state::{
@@ -39,6 +40,7 @@ fn close_snapshot_waiting_ui(
             EventDeadline::Startup(deadline),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.take_deposited_reply(&wait).unwrap().unwrap();
@@ -113,6 +115,7 @@ fn close_snapshot_waiting_ui(
             deadline,
             &clock,
         )
+        .block_on()
         .unwrap();
     (ui, mailbox, clock, lease, wait)
 }
@@ -138,6 +141,7 @@ fn close_acknowledgement_after_empty_install_requests_the_status_removal_redraw(
             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             &clock,
         )
+        .block_on()
         .unwrap();
     assert!(ui.tick());
     drop(reply);
@@ -190,6 +194,7 @@ fn close_snapshot_late_ui_starts_one_budget_and_gone_never_installs_after_forwar
                 EventDeadline::TotalCleanup(cleanup.deadlines().total()),
                 &clock,
             )
+            .block_on()
             .unwrap();
         elapsed.store(75_000 + offset, Ordering::SeqCst);
         assert!(ui.tick());
@@ -238,6 +243,7 @@ fn actual_attached_refresh_freezes_until_exact_cleanup_and_never_installs_after_
                 EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         mailbox.take_deposited_reply(&wait).unwrap().unwrap();
@@ -281,6 +287,7 @@ fn actual_attached_refresh_freezes_until_exact_cleanup_and_never_installs_after_
                 EventDeadline::TotalCleanup(cleanup.deadlines().total()),
                 &clock,
             )
+            .block_on()
             .unwrap();
         elapsed.store(millis, Ordering::SeqCst);
         ui.tick();
@@ -323,6 +330,7 @@ fn actual_refresh_reply_installs_empty_and_later_peer_membership_with_one_shared
             EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(matches!(
@@ -377,6 +385,7 @@ fn actual_refresh_reply_installs_empty_and_later_peer_membership_with_one_shared
             EventDeadline::PlacementOnly(deadlines.forward_cutoff()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let Some(UiReply::Switch(settlement)) = mailbox.take_deposited_reply(&wait).unwrap() else {
@@ -399,6 +408,7 @@ fn actual_refresh_reply_installs_empty_and_later_peer_membership_with_one_shared
             EventDeadline::TotalCleanup(deadlines.total()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let Some(UiReply::Switch(settlement)) = mailbox.take_deposited_reply(&wait).unwrap() else {
@@ -478,6 +488,7 @@ fn actual_refresh_reply_installs_empty_and_later_peer_membership_with_one_shared
             EventDeadline::Forward(marker.operation().deadlines().forward_cutoff()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert_eq!(ui.view().phase(), DisplayPhase::Empty);
@@ -543,6 +554,7 @@ fn removed_context_refresh_cleans_every_pending_viewer_then_lands_on_initial_wor
             EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.take_deposited_reply(&wait).unwrap().unwrap();
@@ -607,6 +619,7 @@ fn removed_context_refresh_cleans_every_pending_viewer_then_lands_on_initial_wor
             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let Some(UiReply::Membership(settlement)) = mailbox.take_deposited_reply(&wait).unwrap() else {
@@ -700,6 +713,7 @@ fn refresh_attaches_the_shown_terminal_started_again_on_another_machine() {
             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let Some(UiReply::Membership(settlement)) = mailbox.take_deposited_reply(&wait).unwrap() else {
@@ -814,6 +828,7 @@ fn place_refresh_outcome(
     );
     let wait = mailbox
         .publish_refresh_result_before(marker.generation(), outcome, marker.deadline(), clock)
+        .block_on()
         .unwrap();
     (lease, wait)
 }

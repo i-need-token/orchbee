@@ -1,5 +1,6 @@
 use super::*;
 use crate::client_view::ClientAction;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{
     CommandLease, EventDeadline, MutationResult, QueuedCommand, UiReply, WorkerEvent,
 };
@@ -110,6 +111,7 @@ fn reconnecting_drops_typed_keys_and_serving_reattaches_at_once() {
             clock.now() + OPERATION_TOTAL,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(ui.state.as_ref().unwrap().focused_viewer_lost());
@@ -203,6 +205,7 @@ fn an_unreachable_machine_drops_typed_keys_and_its_return_reattaches_at_once() {
             clock.now() + OPERATION_TOTAL,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(ui.state.as_ref().unwrap().focused_viewer_lost());
@@ -271,6 +274,7 @@ fn a_terminal_its_machine_stopped_drops_typed_keys_and_never_reattaches() {
             clock.now() + OPERATION_TOTAL,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(ui.state.as_ref().unwrap().focused_viewer_lost());
@@ -450,6 +454,7 @@ fn the_focus_leaves_a_terminal_its_machine_stopped_and_comes_back() {
             clock.now() + OPERATION_TOTAL,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.terminal_runtime.observe_stops(vec![TerminalRuntimeStop {
         presentation_id: presentation,
@@ -555,6 +560,7 @@ fn serving_again_reattaches_a_tab_whose_sibling_lost_its_viewer() {
             clock.now() + OPERATION_TOTAL,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(!ui.retirement_requested());
@@ -601,6 +607,7 @@ fn a_lost_focused_viewer_reattaches_its_own_panel_after_a_pause() {
             clock.now() + OPERATION_TOTAL,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(ui.state.as_ref().unwrap().focused_viewer_lost());
@@ -644,6 +651,7 @@ fn a_lost_focused_viewer_reattaches_its_own_panel_after_a_pause() {
             EventDeadline::PlacementOnly(target.deadlines().forward_cutoff()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(
@@ -671,6 +679,7 @@ fn a_lost_focused_viewer_reattaches_its_own_panel_after_a_pause() {
             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let UiReply::Switch(settlement) = mailbox.take_deposited_reply(&wait).unwrap().unwrap() else {
@@ -714,6 +723,7 @@ fn removing_a_focus_parked_by_a_failed_attach_keeps_the_client() {
             EventDeadline::Forward(clock.now() + OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -764,6 +774,7 @@ fn removing_a_focus_parked_by_a_failed_attach_keeps_the_client() {
             marker.deadline(),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert_eq!(
@@ -787,6 +798,7 @@ fn removing_a_focus_parked_by_a_failed_attach_keeps_the_client() {
             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let Some(UiReply::Membership(settlement)) = mailbox.take_deposited_reply(&wait).unwrap() else {
@@ -857,6 +869,7 @@ fn a_focused_viewer_lost_beside_a_background_close_parks() {
             operation.deadline(),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -872,6 +885,7 @@ fn a_focused_viewer_lost_beside_a_background_close_parks() {
             clock.now() + OPERATION_TOTAL,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert_eq!(
@@ -961,6 +975,7 @@ fn a_focused_viewer_lost_beside_a_tab_set_parks_and_reattaches() {
     });
     let wait = mailbox
         .publish_close_result_before(operation.clone(), accepted, operation.deadline(), &clock)
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -976,6 +991,7 @@ fn a_focused_viewer_lost_beside_a_tab_set_parks_and_reattaches() {
             clock.now() + OPERATION_TOTAL,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert_eq!(mailbox.is_closed(), None, "a set never costs the Client");
@@ -1016,6 +1032,7 @@ fn a_focused_viewer_lost_under_a_rename_draft_parks() {
             clock.now() + OPERATION_TOTAL,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert_eq!(

@@ -1,5 +1,6 @@
 use super::super::*;
 use crate::local_client::test_support::server::adjustable_operation_clock;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{CommandLease, EventDeadline, UiWaitKey};
 use orchbee_workbench_protocol::*;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -58,6 +59,7 @@ pub(in crate::workbench_client::ui) fn ready(
             EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.take_deposited_reply(&wait).unwrap().unwrap();
@@ -109,6 +111,7 @@ fn publish_accepted_selection(
             deadlines.forward_cutoff(),
             clock,
         )
+        .block_on()
         .unwrap();
     (lease, wait)
 }
@@ -147,6 +150,7 @@ fn settle_accepted_selection(
             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let Some(UiReply::Membership(settlement)) = mailbox.take_deposited_reply(&wait).unwrap() else {
@@ -236,6 +240,7 @@ fn context_ui_requires_exact_cleanup_and_installs_empty_without_burning_a_tab_ge
                 EventDeadline::TotalCleanup(cleanup.deadlines().total()),
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         if wrong_key {
@@ -363,6 +368,7 @@ fn context_ui_uses_admission_budget_through_snapshot_and_detach() {
                 EventDeadline::TotalCleanup(cleanup.deadlines().total()),
                 &clock,
             )
+            .block_on()
             .unwrap();
         elapsed.store(detach_millis, Ordering::SeqCst);
         ui.tick();

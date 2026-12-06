@@ -5,6 +5,7 @@ use crate::client_view::{ClientKey, ClientView};
 use crate::terminal_input::{
     DispatchOutcome, InputDispatcher, TerminalInputPort, TerminalInputUnavailable,
 };
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_state::{CarrierFailure, PanelIntent};
 use orchbee_workbench_protocol::{WorkbenchPanelSplitDirection, WorkbenchSnapshotOutcome};
 use std::{
@@ -1034,6 +1035,7 @@ fn a_panel_close_confirmed_while_another_close_reads_is_never_dropped_silently()
                             deadline,
                             &clock,
                         )
+                        .block_on()
                         .unwrap();
                     ui.tick();
                     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -1079,6 +1081,7 @@ fn a_panel_close_confirmed_while_another_close_reads_is_never_dropped_silently()
             first.deadline(),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -1124,6 +1127,7 @@ fn a_panel_close_confirmed_while_another_close_reads_is_never_dropped_silently()
             read.deadline(),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -1205,6 +1209,7 @@ fn a_panel_a_stopped_close_shows_again_takes_typing_and_keeps_the_client() {
                             deadline,
                             &clock,
                         )
+                        .block_on()
                         .unwrap();
                     ui.tick();
                     let _ = mailbox.take_deposited_reply(&wait);
@@ -1248,6 +1253,7 @@ fn a_panel_a_stopped_close_shows_again_takes_typing_and_keeps_the_client() {
                 operation.deadline(),
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -1300,6 +1306,7 @@ fn a_panel_a_stopped_close_shows_again_takes_typing_and_keeps_the_client() {
                             read.deadline(),
                             &clock,
                         )
+                        .block_on()
                         .unwrap();
                     ui.tick();
                     let _ = mailbox.take_deposited_reply(&wait);
@@ -1410,6 +1417,7 @@ fn a_tab_close_confirmed_during_a_background_read_is_never_dropped_silently() {
             deadline,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());

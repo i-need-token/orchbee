@@ -1,6 +1,7 @@
 use super::super::tests::publication_hint::starting_split_ui;
 use super::super::*;
 use crate::workbench_client::mailbox::EventDeadline;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use orchbee_client_server_protocol::ControllerId;
 use orchbee_terminal_protocol::{AttachmentId, HostEpoch};
 use orchbee_workbench_protocol::WorkbenchPanelId;
@@ -18,6 +19,7 @@ fn publish(
             EventDeadline::Forward(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.take_deposited_reply(&wait).unwrap().unwrap()

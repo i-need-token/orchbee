@@ -2,6 +2,7 @@ use super::super::tests::ready::ready_ui;
 use super::super::*;
 use crate::terminal_input::{PaneAdmission, PointerSelectionIntent};
 use crate::workbench_client::input::PointerSelectionCell;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_state;
 use orchbee_terminal_protocol::{
     CURRENT_PROTOCOL_VERSION, CorrelationId, Envelope, MessageRole, PayloadEncoding,
@@ -247,6 +248,7 @@ fn selection_start_on_a_ready_read_only_pane_enters_the_real_command_mailbox() {
             ui.clock.now() + workbench_state::OPERATION_TOTAL,
             &ui.clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(ui.retirement_failure.is_none());
@@ -288,6 +290,7 @@ fn selection_poll_keeps_the_frame_and_uses_the_normal_no_feedback_settlement() {
     let cutoff = clock.now() + workbench_state::OPERATION_TOTAL;
     mailbox
         .publish_poll_result_before(poll.clone(), Some(record), false, cutoff, &clock)
+        .block_on()
         .unwrap();
     ui.tick();
     ui.after_draw();
@@ -302,7 +305,10 @@ fn selection_poll_keeps_the_frame_and_uses_the_normal_no_feedback_settlement() {
         &changed.state
     );
     assert!(matches!(
-        mailbox.take_causal_before(&poll, cutoff, &clock).unwrap(),
+        mailbox
+            .take_causal_before(&poll, cutoff, &clock)
+            .block_on()
+            .unwrap(),
         Some(CausalSettlement::NoFeedback)
     ));
     mailbox.finish_lease(lease).unwrap();
@@ -355,6 +361,7 @@ fn pane_effect_poll_keeps_the_frame_and_settles_without_frame_feedback() {
         let cutoff = clock.now() + workbench_state::OPERATION_TOTAL;
         mailbox
             .publish_poll_result_before(poll.clone(), Some(record), false, cutoff, &clock)
+            .block_on()
             .unwrap();
         ui.tick();
         assert!(
@@ -381,7 +388,10 @@ fn pane_effect_poll_keeps_the_frame_and_settles_without_frame_feedback() {
         drop(job);
         ui.after_draw();
         assert!(matches!(
-            mailbox.take_causal_before(&poll, cutoff, &clock).unwrap(),
+            mailbox
+                .take_causal_before(&poll, cutoff, &clock)
+                .block_on()
+                .unwrap(),
             Some(CausalSettlement::NoFeedback)
         ));
         assert!(!ui.effects.has_pending());

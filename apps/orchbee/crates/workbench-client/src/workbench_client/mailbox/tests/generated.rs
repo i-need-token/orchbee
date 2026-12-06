@@ -1,4 +1,5 @@
 use super::*;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 
 const SEEDS: [u64; 6] = [
     0x243f_6a88,
@@ -728,6 +729,7 @@ fn exercise_pre_marker_poll(
             cutoff,
             &clock,
         )
+        .block_on()
         .map_err(|_| "publish poll")?;
     let event = mailbox
         .take_event_before_using(&clock)
@@ -748,6 +750,7 @@ fn exercise_pre_marker_poll(
         .map_err(|_| "deposit causal")?;
     if mailbox
         .take_causal_before_using(&poll_key, cutoff, &clock)
+        .block_on()
         .map_err(|_| "take causal")?
         != Some(settlement)
     {
@@ -844,6 +847,7 @@ fn exercise_refresh_ui_fence(coverage: &mut Coverage) -> Result<(), &'static str
             EventDeadline::PlacementOnly(deadline),
             &clock,
         )
+        .block_on()
         .map_err(|_| "refresh event")?;
     if mailbox.pending_refresh_stage() != Some((generation, PendingRefreshStage::AwaitingUi)) {
         return Err("refresh awaiting UI stage");
@@ -940,6 +944,7 @@ fn exercise_supersession(
         enqueue_switch(&mailbox, base).map_err(|_| "switch")?;
         if mailbox
             .publish_poll_result_before_using(poll_key.clone(), Some(vec![1]), cutoff, &clock)
+            .block_on()
             .map_err(|_| "stale publish")?
             != MutationResult::Stale
         {
@@ -948,6 +953,7 @@ fn exercise_supersession(
     } else if cut != SupersessionCut::BeforePollHandoff {
         mailbox
             .publish_poll_result_before_using(poll_key.clone(), Some(vec![1]), cutoff, &clock)
+            .block_on()
             .map_err(|_| "publish")?;
         if cut == SupersessionCut::AfterFrameDelivery {
             enqueue_switch(&mailbox, base).map_err(|_| "switch")?;
@@ -985,6 +991,7 @@ fn exercise_supersession(
                     enqueue_switch(&mailbox, base).map_err(|_| "switch")?;
                     if mailbox
                         .take_causal_before_using(&poll_key, cutoff, &clock)
+                        .block_on()
                         .map_err(|_| "causal take")?
                         .is_some()
                     {
@@ -993,6 +1000,7 @@ fn exercise_supersession(
                 } else {
                     if mailbox
                         .take_causal_before_using(&poll_key, cutoff, &clock)
+                        .block_on()
                         .map_err(|_| "causal take")?
                         .is_none()
                     {
@@ -1010,6 +1018,7 @@ fn exercise_supersession(
     if cut == SupersessionCut::BeforePollHandoff
         && mailbox
             .publish_poll_result_before_using(poll_key.clone(), Some(vec![1]), cutoff, &clock)
+            .block_on()
             .map_err(|_| "before handoff stale")?
             != MutationResult::Stale
     {
@@ -1017,6 +1026,7 @@ fn exercise_supersession(
     }
     if mailbox
         .take_causal_before_using(&poll_key, cutoff, &clock)
+        .block_on()
         .map_err(|_| "final causal")?
         .is_some()
     {
@@ -1047,12 +1057,15 @@ fn exercise_deadline(cut: DeadlineCut, coverage: &mut Coverage) -> Result<(), &'
     ) {
         clock.set(deadline);
         expect_expiry(
-            mailbox.publish_event_before_using(cleanup_event(key(1, 1)), event_deadline, &clock),
+            mailbox
+                .publish_event_before_using(cleanup_event(key(1, 1)), event_deadline, &clock)
+                .block_on(),
             total,
         )?;
     } else {
         let wait = mailbox
             .publish_event_before_using(cleanup_event(key(1, 1)), event_deadline, &clock)
+            .block_on()
             .map_err(|_| "publish")?;
         if matches!(cut, DeadlineCut::ForwardTake | DeadlineCut::TotalTake) {
             clock.set(deadline);
@@ -1061,6 +1074,7 @@ fn exercise_deadline(cut: DeadlineCut, coverage: &mut Coverage) -> Result<(), &'
                 expect_forward_expiry(
                     mailbox
                         .await_ui_reply_before_using(&wait, deadline, &clock)
+                        .block_on()
                         .map(|_| ()),
                 )?;
             }
@@ -1097,6 +1111,7 @@ fn exercise_deadline(cut: DeadlineCut, coverage: &mut Coverage) -> Result<(), &'
                     expect_forward_expiry(
                         mailbox
                             .await_ui_reply_before_using(&wait, deadline, &clock)
+                            .block_on()
                             .map(|_| ()),
                     )?;
                 }
@@ -1145,11 +1160,15 @@ fn exercise_forward_barrier(
     if boundary == UiBoundary::Placement {
         enqueue_create(&mailbox, base)?;
         clock.set(barrier_cutoff);
-        expect_forward_expiry(mailbox.publish_event_before_using(
-            worker_event(),
-            EventDeadline::Forward(ordinary_cutoff),
-            &clock,
-        ))?;
+        expect_forward_expiry(
+            mailbox
+                .publish_event_before_using(
+                    worker_event(),
+                    EventDeadline::Forward(ordinary_cutoff),
+                    &clock,
+                )
+                .block_on(),
+        )?;
     } else {
         let published = mailbox
             .publish_event_before_using(
@@ -1157,6 +1176,7 @@ fn exercise_forward_barrier(
                 EventDeadline::Forward(ordinary_cutoff),
                 &clock,
             )
+            .block_on()
             .map_err(|_| "publish")?;
         wait = Some(published.clone());
         enqueue_create(&mailbox, base)?;
@@ -1187,6 +1207,7 @@ fn exercise_forward_barrier(
         expect_forward_expiry(
             mailbox
                 .await_ui_reply_before_using(&wait, barrier_cutoff, &clock)
+                .block_on()
                 .map(|_| ()),
         )?;
     }

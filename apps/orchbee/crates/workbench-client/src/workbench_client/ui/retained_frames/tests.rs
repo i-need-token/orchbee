@@ -1,5 +1,6 @@
 use super::super::{ClientAction, ClientActionDisposition, DisplayPhase, WorkbenchClientUi};
 use super::*;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_state::ControllerMode;
 
 #[test]
@@ -245,6 +246,7 @@ fn blocked_projection_drops_cached_pixels_before_another_draw() {
             clock.now() + std::time::Duration::from_secs(1),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(ui.retained_frames.entries.is_empty());
@@ -381,6 +383,7 @@ fn ready_for_retained_handoff(
             EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.take_deposited_reply(&wait).unwrap().unwrap();

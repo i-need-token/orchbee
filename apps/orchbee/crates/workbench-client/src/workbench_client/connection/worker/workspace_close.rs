@@ -17,7 +17,7 @@ use orchbee_workbench_protocol::{WorkbenchSnapshotOutcome, WorkspaceGroupCloseOu
 use std::time::Instant;
 
 impl<C: SessionCarrier> ClientExecutor<C> {
-    pub(super) fn run_workspace_close(
+    pub(super) async fn run_workspace_close(
         &mut self,
         lease: &CommandLease,
         marker: RefreshMarker,
@@ -83,8 +83,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 EventDeadline::PlacementOnly(cutoff),
                 &self.clock,
             )
+            .await
             .map_err(event)?;
-        let result = self.finish_refresh(lease, &marker, &wait);
+        let result = self.finish_refresh(lease, &marker, &wait).await;
         if result.is_ok() {
             self.pending_workspace_close = None;
         }
@@ -192,7 +193,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     /// for the retained admission, so it can never submit the close again, and publishes what it
     /// saw for the UI to retain. A read the Server no longer answers is published as such; it
     /// decides nothing about the retained admission.
-    pub(super) fn run_workspace_close_read(
+    pub(super) async fn run_workspace_close_read(
         &mut self,
         lease: &CommandLease,
         read: &WorkspaceCloseSettlementRead,
@@ -252,6 +253,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 cutoff,
                 &self.clock,
             )
+            .await
             .map_err(event)?;
         Ok(())
     }

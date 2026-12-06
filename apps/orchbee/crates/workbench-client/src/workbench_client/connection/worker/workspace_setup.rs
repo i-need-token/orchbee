@@ -14,7 +14,7 @@ use orchbee_client_exchange::workbench::workspace_setup::{
 };
 
 impl<C: SessionCarrier> ClientExecutor<C> {
-    pub(super) fn run_workspace_setup(
+    pub(super) async fn run_workspace_setup(
         &mut self,
         lease: &CommandLease,
         operation: SetupOperation,
@@ -144,10 +144,12 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         let wait = self
             .mailbox
             .publish_setup_result_before(operation.clone(), outcome, &self.clock)
+            .await
             .map_err(event)?;
         let reply = self
             .mailbox
             .await_ui_reply_before(&wait, operation.deadlines.total(), &self.clock)
+            .await
             .map_err(event)?
             .ok_or(CarrierFailure::Protocol)?;
         let UiReply::Refresh(settlement) = reply else {
@@ -156,7 +158,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         let result = match settlement.decision() {
             RefreshDecision::Continue | RefreshDecision::SettledWithoutAttachment => Ok(()),
             RefreshDecision::Cleanup(cleanup) => {
-                self.run_membership_cleanup(lease, cleanup.clone())
+                self.run_membership_cleanup(lease, cleanup.clone()).await
             }
             RefreshDecision::Retire => Err(CarrierFailure::AuthorityDivergence),
             RefreshDecision::AttachRecovered(target) => self
@@ -165,6 +167,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     SetupOwner::Lease(lease),
                     SetupEntryExpiry::Retire,
                 )
+                .await
                 .map(|_| ()),
         };
         if result.is_ok() {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_state::CloseStatusKind;
 
 #[test]
@@ -77,6 +78,7 @@ fn missing_worker_return_does_not_turn_a_proven_queued_successor_into_submission
             EventDeadline::PlacementOnly(first.deadline()),
             &clock,
         )
+        .block_on()
         .unwrap();
     let _taken = mailbox.take_event_before_using(&clock).unwrap().unwrap();
     mailbox
@@ -127,6 +129,7 @@ fn timely_typed_close_deposit_survives_mailbox_retirement_without_a_worker_retur
             EventDeadline::PlacementOnly(operation.deadline()),
             &clock,
         )
+        .block_on()
         .unwrap();
     mailbox.close(CarrierFailure::WorkerExited);
     assert_eq!(
@@ -167,6 +170,7 @@ fn a_deposited_closed_read_survives_missing_worker_return_with_its_revision() {
             EventDeadline::PlacementOnly(operation.deadline()),
             &clock,
         )
+        .block_on()
         .unwrap();
     mailbox.take_event_before_using(&clock).unwrap().unwrap();
     mailbox
@@ -177,7 +181,7 @@ fn a_deposited_closed_read_survives_missing_worker_return_with_its_revision() {
             Ok(UiReply::Close(operation.key().clone()))
         })
         .unwrap();
-    mailbox.await_ui_reply(&wait).unwrap().unwrap();
+    mailbox.await_ui_reply(&wait).block_on().unwrap().unwrap();
     mailbox.finish_lease(lease).unwrap();
     let deadline = base + Duration::from_secs(50);
     let read = mailbox
@@ -210,6 +214,7 @@ fn a_deposited_closed_read_survives_missing_worker_return_with_its_revision() {
             EventDeadline::PlacementOnly(deadline),
             &clock,
         )
+        .block_on()
         .unwrap();
     mailbox.close(CarrierFailure::WorkerExited);
     assert_eq!(
@@ -284,6 +289,7 @@ fn retired_recovery_seed_never_resets_any_exhausted_allocator() {
                         deadline,
                         &clock
                     )
+                    .block_on()
                     .is_err()
             );
         }
@@ -371,6 +377,7 @@ fn a_close_of_another_tab_delivers_typed_input_after_it_and_refuses_only_its_own
             EventDeadline::PlacementOnly(operation.deadline()),
             &clock,
         )
+        .block_on()
         .unwrap();
     let _taken = mailbox.take_event_before_using(&clock).unwrap().unwrap();
     mailbox
@@ -381,7 +388,7 @@ fn a_close_of_another_tab_delivers_typed_input_after_it_and_refuses_only_its_own
             Ok(UiReply::Close(operation.key().clone()))
         })
         .unwrap();
-    mailbox.await_ui_reply(&wait).unwrap().unwrap();
+    mailbox.await_ui_reply(&wait).block_on().unwrap().unwrap();
     mailbox.finish_lease(close).unwrap();
 
     let first = mailbox.try_recv().unwrap().unwrap();

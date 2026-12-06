@@ -16,6 +16,7 @@ use super::{
 };
 use crate::local_client::{LocalOperationClock, test_support::server::adjustable_operation_clock};
 use crate::workbench_client::mailbox::EventDeadline;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use orchbee_client_server_protocol::ControllerId;
 use orchbee_terminal_protocol::{
     AttachmentId, HostEpoch, TerminalFrameRoute, TerminalInteraction, TerminalPixelGeometry,
@@ -180,6 +181,7 @@ pub(in crate::workbench_client) fn controlling_ui_with(
             EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -268,6 +270,7 @@ pub(in crate::workbench_client) fn ready_snapshot(
             EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.take_deposited_reply(&wait).unwrap().unwrap();

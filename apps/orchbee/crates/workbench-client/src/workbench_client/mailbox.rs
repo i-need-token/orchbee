@@ -27,7 +27,7 @@ use orchbee_workbench_protocol::{WorkbenchRequestId, WorkbenchSnapshotOutcome};
 use std::{
     collections::VecDeque,
     panic::Location,
-    sync::{Condvar, Mutex, MutexGuard, TryLockError},
+    sync::{Mutex, MutexGuard, TryLockError},
     time::{Duration, Instant},
 };
 
@@ -71,6 +71,11 @@ pub(super) use panel::{PanelMarker, PanelSettlement};
 mod switch_membership;
 pub(super) use switch_membership::{SwitchAdmissionFacts, SwitchExpiryPermit};
 use switch_membership::{SwitchAnchorInvalidation, SwitchHandoffRecord};
+mod suspension;
+pub(super) use suspension::block_on_with;
+use suspension::{Change, Changes};
+#[cfg(any(test, feature = "test-support"))]
+pub(super) mod test_support;
 
 /// The monotonic clock the mailbox samples for admission deadlines. The composition supplies the
 /// Client Connection's operation clock, so the mailbox never reaches the transport.
@@ -387,7 +392,7 @@ struct QueuedRecord {
     /// Background work that met a `ServerBusy` re-enters the queue deferred
     /// instead of holding the executor lease through the retry window, so
     /// live commands behind it keep progressing; the wait itself is the
-    /// condvar's timed sleep, interruptible by any admission.
+    /// lease wait's timeout, which any admission wakes early.
     retry_at: Option<Instant>,
 }
 
@@ -1324,6 +1329,8 @@ struct MailboxState {
     publication_hint_pending: bool,
     closed: Option<CarrierFailure>,
     closed_site: Option<ClosedSite>,
+    /// The change epoch and the waits suspended on it.
+    changes: Changes,
 }
 
 pub(super) struct UiReplyTransaction<'a> {
@@ -1385,7 +1392,6 @@ pub(super) trait UiWake: Send + Sync {
 
 pub(super) struct CommandMailbox {
     state: Mutex<MailboxState>,
-    changed: Condvar,
     ui_wakeup: Mutex<Option<Box<dyn UiWake>>>,
     viewer_hints: Mutex<ViewerHints>,
     #[cfg(test)]
@@ -1526,8 +1532,8 @@ impl CommandMailbox {
                 publication_hint_pending: false,
                 closed: None,
                 closed_site: None,
+                changes: Changes::default(),
             }),
-            changed: Condvar::new(),
             ui_wakeup: Mutex::new(None),
             viewer_hints: Mutex::default(),
             #[cfg(test)]
@@ -1645,7 +1651,7 @@ impl CommandMailbox {
                 return Err(self.close_admission(&mut state, CarrierFailure::Protocol));
             };
             queued.value = combined;
-            self.changed.notify_all();
+            state.changes.note();
             return Ok(serial);
         }
         if state.queue.len() == COMMAND_CAPACITY {
@@ -1663,7 +1669,7 @@ impl CommandMailbox {
             command: QueuedCommand::Input(input),
             retry_at: None,
         });
-        self.changed.notify_all();
+        state.changes.note();
         Ok(serial)
     }
 
@@ -1743,7 +1749,7 @@ impl CommandMailbox {
             command,
             retry_at: None,
         });
-        self.changed.notify_all();
+        state.changes.note();
         Ok(serial)
     }
 
@@ -1788,7 +1794,7 @@ impl CommandMailbox {
             let discarded = self
                 .abandon_stale_poll_locked(&mut state)
                 .map_err(|failure| self.close_admission(&mut state, failure))?;
-            self.changed.notify_all();
+            state.changes.note();
             return Ok((serial, discarded));
         }
         if state.queue.len() == COMMAND_CAPACITY {
@@ -1816,7 +1822,7 @@ impl CommandMailbox {
         let discarded = self
             .abandon_stale_poll_locked(&mut state)
             .map_err(|failure| self.close_admission(&mut state, failure))?;
-        self.changed.notify_all();
+        state.changes.note();
         Ok((serial, discarded))
     }
 
@@ -1861,7 +1867,7 @@ impl CommandMailbox {
             command: QueuedCommand::ReconcilePanes(marker),
             retry_at: Some(retry_at),
         });
-        self.changed.notify_all();
+        state.changes.note();
         Ok(())
     }
 
@@ -1991,7 +1997,7 @@ impl CommandMailbox {
                 .switch_anchor_invalidation
                 .take()
                 .map(|fact| fact.discarded);
-            self.changed.notify_all();
+            state.changes.note();
             Ok(generation)
         })();
         let facts = SwitchAdmissionFacts::new(
@@ -2078,7 +2084,7 @@ impl CommandMailbox {
                 command: QueuedCommand::Create(marker),
                 retry_at: None,
             });
-            self.changed.notify_all();
+            state.changes.note();
             Ok(operation_key)
         })();
         finish(canonical, &result);
@@ -2200,7 +2206,7 @@ impl CommandMailbox {
                 command: QueuedCommand::Refresh(marker),
                 retry_at: None,
             });
-            self.changed.notify_all();
+            state.changes.note();
             Ok(generation)
         })();
         finish(canonical, &result);
@@ -2218,40 +2224,38 @@ impl CommandMailbox {
 
     /// Leases the next ready record, waiting while none is ready. `clock` reads the time that the
     /// records' deferrals count on.
-    pub(super) fn recv(&self, clock: impl Fn() -> Instant) -> Result<CommandLease, MailboxClosed> {
-        let mut state = self.lock();
+    pub(super) async fn recv(
+        &self,
+        clock: impl Fn() -> Instant,
+    ) -> Result<CommandLease, MailboxClosed> {
         loop {
-            Self::ensure_open(&state)?;
-            if state.desired.awaiting_bootstrap() {
-                state = self.wait(state);
-                continue;
-            }
-            if state.active_lease.is_none() {
-                let now = clock();
-                if let Some(position) = Self::ready_position(&state, now)
-                    && let Some(record) = state.queue.remove(position)
-                {
-                    state.active_lease = Some(ActiveLease::of(record.serial, &record.command));
-                    return Ok(CommandLease {
-                        serial: record.serial,
-                        record: record.command,
-                    });
+            let change = {
+                let mut state = self.lock();
+                Self::ensure_open(&state)?;
+                let mut within = None;
+                if !state.desired.awaiting_bootstrap() && state.active_lease.is_none() {
+                    let now = clock();
+                    if let Some(position) = Self::ready_position(&state, now)
+                        && let Some(record) = state.queue.remove(position)
+                    {
+                        state.active_lease = Some(ActiveLease::of(record.serial, &record.command));
+                        return Ok(CommandLease {
+                            serial: record.serial,
+                            record: record.command,
+                        });
+                    }
+                    // Only deferred background work remains: sleep until the
+                    // earliest retry; any admission wakes the wait early.
+                    within = state
+                        .queue
+                        .iter()
+                        .filter_map(|record| record.retry_at)
+                        .min()
+                        .map(|earliest| earliest.saturating_duration_since(now));
                 }
-                // Only deferred background work remains: sleep until the
-                // earliest retry; any admission wakes the wait early.
-                if let Some(earliest) = state
-                    .queue
-                    .iter()
-                    .filter_map(|record| record.retry_at)
-                    .min()
-                {
-                    let remaining = earliest.saturating_duration_since(now);
-                    let (next, _timed_out) = self.wait_timeout(state, remaining);
-                    state = next;
-                    continue;
-                }
-            }
-            state = self.wait(state);
+                self.change_after(state, within)
+            };
+            change.await;
         }
     }
 
@@ -2301,7 +2305,7 @@ impl CommandMailbox {
             state.close_acknowledgement = close_ack;
         }
         state.active_lease = None;
-        self.changed.notify_all();
+        state.changes.note();
         self.wake_ui();
         Ok(())
     }
@@ -2352,46 +2356,51 @@ impl CommandMailbox {
             .map(SetupPollKey::Allocated)
     }
 
-    pub(super) fn await_startup_change_before(
+    pub(super) async fn await_startup_change_before(
         &self,
         key: &PaneRef,
         cutoff: Instant,
         clock: &dyn MailboxClock,
     ) -> Result<DesiredFence, EventError> {
         self.await_startup_change_before_using(key, cutoff, clock)
+            .await
     }
 
-    fn await_startup_change_before_using(
+    async fn await_startup_change_before_using(
         &self,
         key: &PaneRef,
         cutoff: Instant,
         clock: &dyn MailboxClock,
     ) -> Result<DesiredFence, EventError> {
-        let (mut state, mut observed_at) = self.lock_with_fresh_sample(clock);
-        Self::ensure_open(&state).map_err(EventError::Closed)?;
-        if state.desired.key() != Some(key.pane()) {
-            return Ok(state.desired.fence());
-        }
-        if observed_at >= cutoff {
-            return Err(self.close_deadline(&mut state));
-        }
-        let backoff_end = observed_at
-            .checked_add(CONDITION_WAIT_SLICE)
-            .map_or(cutoff, |end| end.min(cutoff));
-        loop {
-            let remaining = backoff_end.saturating_duration_since(observed_at);
-            let (next, _timed_out) = self.wait_timeout(state, remaining);
-            drop(next);
-            let sampled;
-            (state, sampled) = self.lock_with_fresh_sample(clock);
+        let (backoff_end, mut change) = {
+            let (mut state, observed_at) = self.lock_with_fresh_sample(clock);
             Self::ensure_open(&state).map_err(EventError::Closed)?;
-            if state.desired.key() != Some(key.pane()) || sampled >= backoff_end {
-                if state.desired.key() == Some(key.pane()) && sampled >= cutoff {
-                    return Err(self.close_deadline(&mut state));
-                }
+            if state.desired.key() != Some(key.pane()) {
                 return Ok(state.desired.fence());
             }
-            observed_at = sampled;
+            if observed_at >= cutoff {
+                return Err(self.close_deadline(&mut state));
+            }
+            let backoff_end = observed_at
+                .checked_add(CONDITION_WAIT_SLICE)
+                .map_or(cutoff, |end| end.min(cutoff));
+            let remaining = backoff_end.saturating_duration_since(observed_at);
+            (backoff_end, self.change_after(state, Some(remaining)))
+        };
+        loop {
+            change.await;
+            change = {
+                let (mut state, observed_at) = self.lock_with_fresh_sample(clock);
+                Self::ensure_open(&state).map_err(EventError::Closed)?;
+                if state.desired.key() != Some(key.pane()) || observed_at >= backoff_end {
+                    if state.desired.key() == Some(key.pane()) && observed_at >= cutoff {
+                        return Err(self.close_deadline(&mut state));
+                    }
+                    return Ok(state.desired.fence());
+                }
+                let remaining = backoff_end.saturating_duration_since(observed_at);
+                self.change_after(state, Some(remaining))
+            };
         }
     }
 
@@ -2400,42 +2409,51 @@ impl CommandMailbox {
         Self::execution_fence_locked(&state, lease)
     }
 
-    pub(super) fn await_execution_change_before(
+    pub(super) async fn await_execution_change_before(
         &self,
         lease: &CommandLease,
         cutoff: Instant,
         clock: &dyn MailboxClock,
     ) -> Result<ExecutionFence, MailboxClosed> {
         self.await_execution_change_before_using(lease, cutoff, clock)
+            .await
     }
 
-    fn await_execution_change_before_using(
+    async fn await_execution_change_before_using(
         &self,
         lease: &CommandLease,
         cutoff: Instant,
         clock: &dyn MailboxClock,
     ) -> Result<ExecutionFence, MailboxClosed> {
-        let (mut state, mut observed_at) = self.lock_with_fresh_sample(clock);
-        Self::ensure_open(&state)?;
-        let initial = Self::execution_fence_locked(&state, lease);
-        if observed_at >= cutoff {
-            return Ok(initial);
-        }
-        let backoff_end = observed_at
-            .checked_add(CONDITION_WAIT_SLICE)
-            .map_or(cutoff, |end| end.min(cutoff));
-        loop {
-            let remaining = backoff_end.saturating_duration_since(observed_at);
-            let (next, _timed_out) = self.wait_timeout(state, remaining);
-            drop(next);
-            let sampled;
-            (state, sampled) = self.lock_with_fresh_sample(clock);
+        let (initial, backoff_end, mut change) = {
+            let (state, observed_at) = self.lock_with_fresh_sample(clock);
             Self::ensure_open(&state)?;
-            let current = Self::execution_fence_locked(&state, lease);
-            if current != initial || sampled >= backoff_end {
-                return Ok(current);
+            let initial = Self::execution_fence_locked(&state, lease);
+            if observed_at >= cutoff {
+                return Ok(initial);
             }
-            observed_at = sampled;
+            let backoff_end = observed_at
+                .checked_add(CONDITION_WAIT_SLICE)
+                .map_or(cutoff, |end| end.min(cutoff));
+            let remaining = backoff_end.saturating_duration_since(observed_at);
+            (
+                initial,
+                backoff_end,
+                self.change_after(state, Some(remaining)),
+            )
+        };
+        loop {
+            change.await;
+            change = {
+                let (state, observed_at) = self.lock_with_fresh_sample(clock);
+                Self::ensure_open(&state)?;
+                let current = Self::execution_fence_locked(&state, lease);
+                if current != initial || observed_at >= backoff_end {
+                    return Ok(current);
+                }
+                let remaining = backoff_end.saturating_duration_since(observed_at);
+                self.change_after(state, Some(remaining))
+            };
         }
     }
 
@@ -2478,42 +2496,49 @@ impl CommandMailbox {
         }
         self.abandon_stale_poll_locked(&mut state)
             .map_err(|failure| self.close_locked(&mut state, failure))?;
-        self.changed.notify_all();
+        state.changes.note();
         Ok(())
     }
 
-    pub(super) fn publish_event_before(
+    pub(super) async fn publish_event_before(
         &self,
         event: WorkerEvent,
         deadline: EventDeadline,
         clock: &dyn MailboxClock,
     ) -> Result<UiWaitKey, EventError> {
         self.publish_event_before_using(event, deadline, clock)
+            .await
     }
 
-    fn publish_event_before_using(
+    async fn publish_event_before_using(
         &self,
         event: WorkerEvent,
         deadline: EventDeadline,
         clock: &dyn MailboxClock,
     ) -> Result<UiWaitKey, EventError> {
-        let (mut state, mut observed_at) = self.lock_with_fresh_sample(clock);
-        let event_anchor_serial = state.active_lease.map(|lease| lease.serial);
         let is_bootstrap = matches!(&event, WorkerEvent::Bootstrap { .. });
-        if is_bootstrap != state.desired.awaiting_bootstrap() {
-            return Err(self.close_protocol(&mut state));
-        }
-        loop {
-            Self::ensure_open(&state).map_err(EventError::Closed)?;
-            if matches!(state.event, EventCell::Empty) {
-                break;
-            }
-            let effective =
-                Self::forward_event_deadline_locked(&state, deadline, event_anchor_serial);
-            state = self.wait_for_event_deadline_observed(state, effective, observed_at)?;
-            drop(state);
-            (state, observed_at) = self.lock_with_fresh_sample(clock);
-        }
+        let mut first = true;
+        let mut event_anchor_serial = None;
+        let (mut state, observed_at) = loop {
+            let change = {
+                let (mut state, observed_at) = self.lock_with_fresh_sample(clock);
+                if first {
+                    first = false;
+                    event_anchor_serial = state.active_lease.map(|lease| lease.serial);
+                    if is_bootstrap != state.desired.awaiting_bootstrap() {
+                        return Err(self.close_protocol(&mut state));
+                    }
+                }
+                Self::ensure_open(&state).map_err(EventError::Closed)?;
+                if matches!(state.event, EventCell::Empty) {
+                    break (state, observed_at);
+                }
+                let effective =
+                    Self::forward_event_deadline_locked(&state, deadline, event_anchor_serial);
+                self.wait_for_event_deadline_observed(state, effective, observed_at)?
+            };
+            change.await;
+        };
         let effective = Self::forward_event_deadline_locked(&state, deadline, event_anchor_serial);
         self.ensure_event_before_locked(&mut state, effective, observed_at, false)?;
         let Some(serial) = state.next_ui_wait_serial.checked_add(1) else {
@@ -2601,7 +2626,7 @@ impl CommandMailbox {
         state.event_deadline = deadline;
         state.event_anchor_serial = event_anchor_serial;
         state.event = EventCell::Event(Box::new(event));
-        self.changed.notify_all();
+        state.changes.note();
         self.wake_ui();
         Ok(wait_key)
     }
@@ -2612,32 +2637,38 @@ impl CommandMailbox {
     /// notices are still delivered; the state's settle functions discard
     /// non-matching incarnations, so the worker never has to guess whether the
     /// UI raced ahead of the reconcile that produced the notice.
-    pub(super) fn publish_notice_before(
+    pub(super) async fn publish_notice_before(
         &self,
         event: WorkerEvent,
         cutoff: Instant,
         clock: &dyn MailboxClock,
     ) -> Result<MutationResult, EventError> {
         debug_assert!(event.is_notice());
-        let (mut state, mut observed_at) = self.lock_with_fresh_sample(clock);
-        if state.desired.awaiting_bootstrap() {
-            return Err(self.close_protocol(&mut state));
-        }
-        let anchor_serial = state.active_lease.map(|lease| lease.serial);
-        loop {
-            Self::ensure_open(&state).map_err(EventError::Closed)?;
-            if matches!(state.event, EventCell::Empty) {
-                break;
-            }
-            let effective = Self::forward_event_deadline_locked(
-                &state,
-                EventDeadline::Forward(cutoff),
-                anchor_serial,
-            );
-            state = self.wait_for_event_deadline_observed(state, effective, observed_at)?;
-            drop(state);
-            (state, observed_at) = self.lock_with_fresh_sample(clock);
-        }
+        let mut first = true;
+        let mut anchor_serial = None;
+        let (mut state, observed_at) = loop {
+            let change = {
+                let (mut state, observed_at) = self.lock_with_fresh_sample(clock);
+                if first {
+                    first = false;
+                    if state.desired.awaiting_bootstrap() {
+                        return Err(self.close_protocol(&mut state));
+                    }
+                    anchor_serial = state.active_lease.map(|lease| lease.serial);
+                }
+                Self::ensure_open(&state).map_err(EventError::Closed)?;
+                if matches!(state.event, EventCell::Empty) {
+                    break (state, observed_at);
+                }
+                let effective = Self::forward_event_deadline_locked(
+                    &state,
+                    EventDeadline::Forward(cutoff),
+                    anchor_serial,
+                );
+                self.wait_for_event_deadline_observed(state, effective, observed_at)?
+            };
+            change.await;
+        };
         let effective = Self::forward_event_deadline_locked(
             &state,
             EventDeadline::Forward(cutoff),
@@ -2648,12 +2679,12 @@ impl CommandMailbox {
         state.event_deadline = effective;
         state.event_anchor_serial = anchor_serial;
         state.event = EventCell::Event(Box::new(event));
-        self.changed.notify_all();
+        state.changes.note();
         self.wake_ui();
         Ok(MutationResult::Applied)
     }
 
-    pub(super) fn publish_refresh_result_before(
+    pub(super) async fn publish_refresh_result_before(
         &self,
         generation: u64,
         outcome: WorkbenchSnapshotOutcome,
@@ -2668,9 +2699,10 @@ impl CommandMailbox {
             EventDeadline::PlacementOnly(deadline),
             clock,
         )
+        .await
     }
 
-    pub(super) fn publish_poll_result_before(
+    pub(super) async fn publish_poll_result_before(
         &self,
         poll_key: PollKey,
         record: Option<Vec<u8>>,
@@ -2679,6 +2711,7 @@ impl CommandMailbox {
         clock: &dyn MailboxClock,
     ) -> Result<MutationResult, EventError> {
         self.publish_poll_result_with_hint_using(poll_key, record, publication_hint, cutoff, clock)
+            .await
     }
 
     /// The admitted incarnation of the pane under `anchor` — UI tests tag
@@ -2689,7 +2722,7 @@ impl CommandMailbox {
     }
 
     #[cfg(test)]
-    fn publish_poll_result_before_using(
+    async fn publish_poll_result_before_using(
         &self,
         poll_key: PollKey,
         record: Option<Vec<u8>>,
@@ -2697,10 +2730,11 @@ impl CommandMailbox {
         clock: &dyn MailboxClock,
     ) -> Result<MutationResult, EventError> {
         self.publish_poll_result_with_hint_using(poll_key, record, false, cutoff, clock)
+            .await
     }
 
     #[cfg(test)]
-    fn publish_poll_result_hint_before_using(
+    async fn publish_poll_result_hint_before_using(
         &self,
         poll_key: PollKey,
         record: Option<Vec<u8>>,
@@ -2709,9 +2743,10 @@ impl CommandMailbox {
         clock: &dyn MailboxClock,
     ) -> Result<MutationResult, EventError> {
         self.publish_poll_result_with_hint_using(poll_key, record, publication_hint, cutoff, clock)
+            .await
     }
 
-    fn publish_poll_result_with_hint_using(
+    async fn publish_poll_result_with_hint_using(
         &self,
         poll_key: PollKey,
         record: Option<Vec<u8>>,
@@ -2719,32 +2754,37 @@ impl CommandMailbox {
         cutoff: Instant,
         clock: &dyn MailboxClock,
     ) -> Result<MutationResult, EventError> {
-        let (mut state, mut observed_at) = self.lock_with_fresh_sample(clock);
-        Self::ensure_open(&state).map_err(EventError::Closed)?;
-        if publication_hint {
-            // The executor already folded the publication into its baseline; register the
-            // hint once, before stale/wait branches, so it survives every later drop.
-            state.publication_hint_pending = true;
-        }
-        loop {
-            Self::ensure_open(&state).map_err(EventError::Closed)?;
-            if !state.desired.admits(poll_key.pane_ref()) {
-                Self::record_switch_discard_locked(&mut state, poll_key.pane())
-                    .map_err(|failure| self.close_failure(&mut state, failure))?;
-                return Ok(MutationResult::Stale);
-            }
-            if matches!(state.event, EventCell::Empty) {
-                break;
-            }
-            let deadline = Self::forward_event_deadline_locked(
-                &state,
-                EventDeadline::Forward(cutoff),
-                Some(poll_key.serial()),
-            );
-            state = self.wait_for_event_deadline_observed(state, deadline, observed_at)?;
-            drop(state);
-            (state, observed_at) = self.lock_with_fresh_sample(clock);
-        }
+        let mut first = true;
+        let (mut state, observed_at) = loop {
+            let change = {
+                let (mut state, observed_at) = self.lock_with_fresh_sample(clock);
+                Self::ensure_open(&state).map_err(EventError::Closed)?;
+                if first {
+                    first = false;
+                    if publication_hint {
+                        // The executor already folded the publication into its baseline; register
+                        // the hint once, before stale/wait branches, so it survives every later
+                        // drop.
+                        state.publication_hint_pending = true;
+                    }
+                }
+                if !state.desired.admits(poll_key.pane_ref()) {
+                    Self::record_switch_discard_locked(&mut state, poll_key.pane())
+                        .map_err(|failure| self.close_failure(&mut state, failure))?;
+                    return Ok(MutationResult::Stale);
+                }
+                if matches!(state.event, EventCell::Empty) {
+                    break (state, observed_at);
+                }
+                let deadline = Self::forward_event_deadline_locked(
+                    &state,
+                    EventDeadline::Forward(cutoff),
+                    Some(poll_key.serial()),
+                );
+                self.wait_for_event_deadline_observed(state, deadline, observed_at)?
+            };
+            change.await;
+        };
         let deadline = Self::forward_event_deadline_locked(
             &state,
             EventDeadline::Forward(cutoff),
@@ -2759,7 +2799,7 @@ impl CommandMailbox {
         state.event_anchor_serial = Some(poll_key.serial());
         state.causal = CausalCell::Awaiting(poll_key.clone());
         state.event = EventCell::Event(Box::new(WorkerEvent::PollResult { poll_key, record }));
-        self.changed.notify_all();
+        state.changes.note();
         self.wake_ui();
         Ok(MutationResult::Applied)
     }
@@ -2772,33 +2812,36 @@ impl CommandMailbox {
     }
 
     #[cfg(test)]
-    pub(super) fn await_event_before(
+    pub(super) async fn await_event_before(
         &self,
         clock: &dyn MailboxClock,
         wall_deadline: Instant,
     ) -> Result<Option<TakenEvent>, EventError> {
-        self.await_event_before_using(clock, wall_deadline)
+        self.await_event_before_using(clock, wall_deadline).await
     }
 
     #[cfg(test)]
-    fn await_event_before_using(
+    async fn await_event_before_using(
         &self,
         clock: &dyn MailboxClock,
         wall_deadline: Instant,
     ) -> Result<Option<TakenEvent>, EventError> {
         loop {
-            let state = self.lock();
-            Self::ensure_open(&state).map_err(EventError::Closed)?;
-            if matches!(state.event, EventCell::Event(_)) {
-                drop(state);
-                return self.take_event_before_using(clock);
-            }
-            let observed_at = Instant::now();
-            if observed_at >= wall_deadline {
-                return Ok(None);
-            }
-            let remaining = wall_deadline.saturating_duration_since(observed_at);
-            drop(self.wait_timeout(state, remaining).0);
+            let change = {
+                let state = self.lock();
+                Self::ensure_open(&state).map_err(EventError::Closed)?;
+                if matches!(state.event, EventCell::Event(_)) {
+                    drop(state);
+                    return self.take_event_before_using(clock);
+                }
+                let observed_at = Instant::now();
+                if observed_at >= wall_deadline {
+                    return Ok(None);
+                }
+                let remaining = wall_deadline.saturating_duration_since(observed_at);
+                self.change_after(state, Some(remaining))
+            };
+            change.await;
         }
     }
 
@@ -2834,7 +2877,7 @@ impl CommandMailbox {
             state.event_wait_key = None;
             state.event_deadline = EventDeadline::Unbounded;
             state.event_anchor_serial = None;
-            self.changed.notify_all();
+            state.changes.note();
             return Ok(Some(TakenEvent {
                 wait_key: None,
                 event: *event,
@@ -2851,14 +2894,14 @@ impl CommandMailbox {
             }
             state.event_deadline = EventDeadline::Unbounded;
             state.event_anchor_serial = None;
-            self.changed.notify_all();
+            state.changes.note();
             return Ok(Some(TakenEvent {
                 wait_key: None,
                 event: *event,
             }));
         };
         state.event = EventCell::AwaitingUi(wait_key.clone());
-        self.changed.notify_all();
+        state.changes.note();
         Ok(Some(TakenEvent {
             wait_key: Some(wait_key),
             event: *event,
@@ -3132,7 +3175,7 @@ impl CommandMailbox {
         }
         self.settle_reply_locked(&mut state, wait_key, &reply)?;
         state.event = EventCell::Reply(wait_key.clone(), Box::new(reply));
-        self.changed.notify_all();
+        state.changes.note();
         Ok(MutationResult::Applied)
     }
 
@@ -3201,7 +3244,7 @@ impl CommandMailbox {
             wait_key.clone(),
             Box::new(UiReply::BootstrapApplied(target)),
         );
-        self.changed.notify_all();
+        state.changes.note();
         Ok(MutationResult::Applied)
     }
 
@@ -3215,125 +3258,126 @@ impl CommandMailbox {
         self.take_deposited_reply_locked(&mut state, wait_key)
     }
 
-    pub(super) fn await_ui_reply_before(
+    pub(super) async fn await_ui_reply_before(
         &self,
         wait_key: &UiWaitKey,
         deadline: Instant,
         clock: &dyn MailboxClock,
     ) -> Result<Option<UiReply>, EventError> {
         self.await_ui_reply_before_using(wait_key, deadline, clock)
+            .await
     }
 
-    fn await_ui_reply_before_using(
+    async fn await_ui_reply_before_using(
         &self,
         wait_key: &UiWaitKey,
         deadline: Instant,
         clock: &dyn MailboxClock,
     ) -> Result<Option<UiReply>, EventError> {
-        let (mut state, mut observed_at) = self.lock_with_fresh_sample(clock);
-        #[cfg(test)]
-        if self.ui_reply_await_sample_checkpoint.load(Ordering::SeqCst) == 1 {
-            drop(state);
-            Self::stop_at_resume_checkpoint(&self.ui_reply_await_sample_checkpoint);
-            (state, observed_at) = self.lock_with_fresh_sample(clock);
-        }
         loop {
-            Self::ensure_open(&state).map_err(EventError::Closed)?;
-            if matches!(&state.event, EventCell::Reply(current, _) if current == wait_key) {
+            let change = {
+                #[cfg(not(test))]
+                let (mut state, observed_at) = self.lock_with_fresh_sample(clock);
                 #[cfg(test)]
-                if self.ui_reply_resume_checkpoint.load(Ordering::SeqCst) == 1 {
-                    drop(state);
-                    self.stop_at_ui_reply_resume_checkpoint();
-                    (state, observed_at) = self.lock_with_fresh_sample(clock);
-                    continue;
+                let (mut state, observed_at) = {
+                    let (state, observed_at) = self.lock_with_fresh_sample(clock);
+                    self.hold_at_ui_reply_await_sample(state, observed_at, clock)
+                };
+                Self::ensure_open(&state).map_err(EventError::Closed)?;
+                if matches!(&state.event, EventCell::Reply(current, _) if current == wait_key) {
+                    #[cfg(test)]
+                    if self.ui_reply_resume_checkpoint.load(Ordering::SeqCst) == 1 {
+                        drop(state);
+                        self.stop_at_ui_reply_resume_checkpoint();
+                        continue;
+                    }
+                    return self
+                        .take_deposited_reply_locked(&mut state, wait_key)
+                        .map_err(EventError::Closed);
                 }
-                return self
-                    .take_deposited_reply_locked(&mut state, wait_key)
-                    .map_err(EventError::Closed);
-            }
-            if matches!(&state.event, EventCell::ForwardExpired(current) if current == wait_key) {
-                Self::clear_event_locked(&mut state);
-                self.changed.notify_all();
-                return Err(EventError::ForwardExpired);
-            }
-            let exact_pending = matches!(&state.event, EventCell::AwaitingUi(current) if current == wait_key)
-                || matches!(state.event, EventCell::Event(_))
-                    && state.event_wait_key.as_ref() == Some(wait_key);
-            if !exact_pending {
-                return self
-                    .take_deposited_reply_locked(&mut state, wait_key)
-                    .map_err(EventError::Closed);
-            }
-            let effective = match state.event_deadline {
-                EventDeadline::Startup(event_deadline) => {
-                    EventDeadline::Startup(event_deadline.min(deadline))
-                }
-                EventDeadline::Forward(event_deadline) => {
-                    EventDeadline::Forward(event_deadline.min(deadline))
-                }
-                EventDeadline::TotalCleanup(event_deadline) => {
-                    EventDeadline::TotalCleanup(event_deadline.min(deadline))
-                }
-                EventDeadline::PlacementOnly(_) | EventDeadline::Unbounded => {
-                    EventDeadline::Forward(deadline)
-                }
-            };
-            let effective =
-                Self::forward_event_deadline_locked(&state, effective, state.event_anchor_serial);
-            if let Err(error) =
-                self.ensure_event_before_locked(&mut state, effective, observed_at, true)
-            {
-                if error == EventError::ForwardExpired
-                    && matches!(&state.event, EventCell::ForwardExpired(current) if current == wait_key)
+                if matches!(&state.event, EventCell::ForwardExpired(current) if current == wait_key)
                 {
                     Self::clear_event_locked(&mut state);
-                    self.changed.notify_all();
+                    state.changes.note();
+                    return Err(EventError::ForwardExpired);
                 }
-                return Err(error);
-            }
-            let remaining = effective
-                .placement()
-                .unwrap_or(deadline)
-                .saturating_duration_since(observed_at);
-            let (next, _timed_out) = self.wait_timeout(state, remaining);
-            drop(next);
-            (state, observed_at) = self.lock_with_fresh_sample(clock);
-            #[cfg(test)]
-            if self.ui_reply_await_sample_checkpoint.load(Ordering::SeqCst) == 1 {
-                drop(state);
-                Self::stop_at_resume_checkpoint(&self.ui_reply_await_sample_checkpoint);
-                (state, observed_at) = self.lock_with_fresh_sample(clock);
-            }
+                let exact_pending = matches!(&state.event, EventCell::AwaitingUi(current) if current == wait_key)
+                    || matches!(state.event, EventCell::Event(_))
+                        && state.event_wait_key.as_ref() == Some(wait_key);
+                if !exact_pending {
+                    return self
+                        .take_deposited_reply_locked(&mut state, wait_key)
+                        .map_err(EventError::Closed);
+                }
+                let effective = match state.event_deadline {
+                    EventDeadline::Startup(event_deadline) => {
+                        EventDeadline::Startup(event_deadline.min(deadline))
+                    }
+                    EventDeadline::Forward(event_deadline) => {
+                        EventDeadline::Forward(event_deadline.min(deadline))
+                    }
+                    EventDeadline::TotalCleanup(event_deadline) => {
+                        EventDeadline::TotalCleanup(event_deadline.min(deadline))
+                    }
+                    EventDeadline::PlacementOnly(_) | EventDeadline::Unbounded => {
+                        EventDeadline::Forward(deadline)
+                    }
+                };
+                let effective = Self::forward_event_deadline_locked(
+                    &state,
+                    effective,
+                    state.event_anchor_serial,
+                );
+                if let Err(error) =
+                    self.ensure_event_before_locked(&mut state, effective, observed_at, true)
+                {
+                    if error == EventError::ForwardExpired
+                        && matches!(&state.event, EventCell::ForwardExpired(current) if current == wait_key)
+                    {
+                        Self::clear_event_locked(&mut state);
+                        state.changes.note();
+                    }
+                    return Err(error);
+                }
+                let remaining = effective
+                    .placement()
+                    .unwrap_or(deadline)
+                    .saturating_duration_since(observed_at);
+                self.change_after(state, Some(remaining))
+            };
+            change.await;
         }
     }
 
-    pub(super) fn await_ui_reply(
+    pub(super) async fn await_ui_reply(
         &self,
         wait_key: &UiWaitKey,
     ) -> Result<Option<UiReply>, MailboxClosed> {
-        let mut state = self.lock();
         loop {
-            Self::ensure_open(&state)?;
-            if matches!(&state.event, EventCell::Reply(current, _) if current == wait_key) {
-                #[cfg(test)]
-                if self.ui_reply_resume_checkpoint.load(Ordering::SeqCst) == 1 {
-                    drop(state);
-                    self.stop_at_ui_reply_resume_checkpoint();
-                    state = self.lock();
-                    continue;
+            let change = {
+                let mut state = self.lock();
+                Self::ensure_open(&state)?;
+                if matches!(&state.event, EventCell::Reply(current, _) if current == wait_key) {
+                    #[cfg(test)]
+                    if self.ui_reply_resume_checkpoint.load(Ordering::SeqCst) == 1 {
+                        drop(state);
+                        self.stop_at_ui_reply_resume_checkpoint();
+                        continue;
+                    }
+                    return self.take_deposited_reply_locked(&mut state, wait_key);
                 }
-                return self.take_deposited_reply_locked(&mut state, wait_key);
-            }
-            let exact_pending = matches!(&state.event, EventCell::AwaitingUi(current) if current == wait_key)
-                || matches!(state.event, EventCell::Event(_))
-                    && state.event_wait_key.as_ref() == Some(wait_key);
-            if !exact_pending {
-                return self.take_deposited_reply_locked(&mut state, wait_key);
-            }
-            if state.event_deadline.ui_settlement().is_some() {
-                return Err(self.close_locked(&mut state, CarrierFailure::Protocol));
-            }
-            state = self.wait(state);
+                let exact_pending = matches!(&state.event, EventCell::AwaitingUi(current) if current == wait_key)
+                    || matches!(state.event, EventCell::Event(_))
+                        && state.event_wait_key.as_ref() == Some(wait_key);
+                if !exact_pending {
+                    return self.take_deposited_reply_locked(&mut state, wait_key);
+                }
+                if state.event_deadline.ui_settlement().is_some() {
+                    return Err(self.close_locked(&mut state, CarrierFailure::Protocol));
+                }
+                self.change_after(state, None)
+            };
+            change.await;
         }
     }
 
@@ -3354,7 +3398,7 @@ impl CommandMailbox {
         match &state.causal {
             CausalCell::Awaiting(current) if current == poll_key => {
                 state.causal = CausalCell::Settled(poll_key.clone(), settlement);
-                self.changed.notify_all();
+                state.changes.note();
                 Ok(MutationResult::Applied)
             }
             CausalCell::Awaiting(current) | CausalCell::Settled(current, _)
@@ -3372,13 +3416,13 @@ impl CommandMailbox {
         }
     }
 
-    pub(super) fn take_causal_before(
+    pub(super) async fn take_causal_before(
         &self,
         poll_key: &PollKey,
         cutoff: Instant,
         clock: &dyn MailboxClock,
     ) -> Result<Option<CausalSettlement>, EventError> {
-        let settlement = self.take_causal_before_using(poll_key, cutoff, clock);
+        let settlement = self.take_causal_before_using(poll_key, cutoff, clock).await;
         #[cfg(test)]
         if matches!(&settlement, Ok(Some(CausalSettlement::Feedback(_)))) {
             Self::stop_at_resume_checkpoint(&self.causal_take_resume_checkpoint);
@@ -3386,70 +3430,70 @@ impl CommandMailbox {
         settlement
     }
 
-    fn take_causal_before_using(
+    async fn take_causal_before_using(
         &self,
         poll_key: &PollKey,
         cutoff: Instant,
         clock: &dyn MailboxClock,
     ) -> Result<Option<CausalSettlement>, EventError> {
-        let (mut state, mut observed_at) = self.lock_with_fresh_sample(clock);
         loop {
-            Self::ensure_open(&state).map_err(EventError::Closed)?;
-            if !state.desired.admits(poll_key.pane_ref()) {
-                if matches!(&state.causal, CausalCell::Awaiting(current) | CausalCell::Settled(current, _) if current == poll_key)
-                {
-                    Self::record_switch_discard_locked(&mut state, poll_key.pane())
-                        .map_err(|failure| self.close_failure(&mut state, failure))?;
-                    state.causal = CausalCell::Empty;
-                    self.changed.notify_all();
-                }
-                return Ok(None);
-            }
-            let effective_cutoff = state
-                .queue
-                .iter()
-                .filter(|record| record.serial > poll_key.serial())
-                .filter_map(|record| record.command.barrier())
-                .map(BarrierFence::forward_cutoff)
-                .fold(cutoff, Instant::min);
-            match &state.causal {
-                CausalCell::Settled(current, _) if current == poll_key => {
-                    let cell = std::mem::replace(&mut state.causal, CausalCell::Empty);
-                    let CausalCell::Settled(_, settlement) = cell else {
-                        return Err(self.close_protocol(&mut state));
-                    };
-                    self.changed.notify_all();
-                    return Ok(Some(settlement));
-                }
-                CausalCell::Awaiting(current) if current == poll_key => {
-                    if observed_at >= effective_cutoff {
-                        Self::clear_poll_event_locked(&mut state, poll_key);
+            let change = {
+                let (mut state, observed_at) = self.lock_with_fresh_sample(clock);
+                Self::ensure_open(&state).map_err(EventError::Closed)?;
+                if !state.desired.admits(poll_key.pane_ref()) {
+                    if matches!(&state.causal, CausalCell::Awaiting(current) | CausalCell::Settled(current, _) if current == poll_key)
+                    {
+                        Self::record_switch_discard_locked(&mut state, poll_key.pane())
+                            .map_err(|failure| self.close_failure(&mut state, failure))?;
                         state.causal = CausalCell::Empty;
-                        self.changed.notify_all();
-                        return Err(EventError::ForwardExpired);
+                        state.changes.note();
                     }
-                    let remaining = effective_cutoff.saturating_duration_since(observed_at);
-                    let (next, _timed_out) = self.wait_timeout(state, remaining);
-                    state = next;
-                    drop(state);
-                    (state, observed_at) = self.lock_with_fresh_sample(clock);
-                }
-                CausalCell::Empty if poll_key.serial() <= state.next_command_serial => {
-                    return if observed_at >= effective_cutoff {
-                        Err(EventError::ForwardExpired)
-                    } else {
-                        Ok(None)
-                    };
-                }
-                CausalCell::Awaiting(current) | CausalCell::Settled(current, _)
-                    if poll_key.serial() < current.serial() =>
-                {
                     return Ok(None);
                 }
-                CausalCell::Empty | CausalCell::Awaiting(_) | CausalCell::Settled(_, _) => {
-                    return Err(self.close_protocol(&mut state));
+                let effective_cutoff = state
+                    .queue
+                    .iter()
+                    .filter(|record| record.serial > poll_key.serial())
+                    .filter_map(|record| record.command.barrier())
+                    .map(BarrierFence::forward_cutoff)
+                    .fold(cutoff, Instant::min);
+                match &state.causal {
+                    CausalCell::Settled(current, _) if current == poll_key => {
+                        let cell = std::mem::replace(&mut state.causal, CausalCell::Empty);
+                        let CausalCell::Settled(_, settlement) = cell else {
+                            return Err(self.close_protocol(&mut state));
+                        };
+                        state.changes.note();
+                        return Ok(Some(settlement));
+                    }
+                    CausalCell::Awaiting(current) if current == poll_key => {
+                        if observed_at >= effective_cutoff {
+                            Self::clear_poll_event_locked(&mut state, poll_key);
+                            state.causal = CausalCell::Empty;
+                            state.changes.note();
+                            return Err(EventError::ForwardExpired);
+                        }
+                        let remaining = effective_cutoff.saturating_duration_since(observed_at);
+                        self.change_after(state, Some(remaining))
+                    }
+                    CausalCell::Empty if poll_key.serial() <= state.next_command_serial => {
+                        return if observed_at >= effective_cutoff {
+                            Err(EventError::ForwardExpired)
+                        } else {
+                            Ok(None)
+                        };
+                    }
+                    CausalCell::Awaiting(current) | CausalCell::Settled(current, _)
+                        if poll_key.serial() < current.serial() =>
+                    {
+                        return Ok(None);
+                    }
+                    CausalCell::Empty | CausalCell::Awaiting(_) | CausalCell::Settled(_, _) => {
+                        return Err(self.close_protocol(&mut state));
+                    }
                 }
-            }
+            };
+            change.await;
         }
     }
 
@@ -3483,8 +3527,7 @@ impl CommandMailbox {
     /// scripted clock advance repeats the wake until it observes its outcome.
     #[cfg(test)]
     pub(super) fn wake_waiters(&self) {
-        let _state = self.lock();
-        self.changed.notify_all();
+        self.lock().changes.note();
     }
 
     pub(super) fn is_closed(&self) -> Option<CarrierFailure> {
@@ -3510,7 +3553,7 @@ impl CommandMailbox {
                     generation,
                     stage: to,
                 });
-                self.changed.notify_all();
+                state.changes.note();
                 Ok(MutationResult::Applied)
             }
             Some(flight) if generation < flight.generation => Ok(MutationResult::Stale),
@@ -3664,7 +3707,7 @@ impl CommandMailbox {
                 state.event_wait_key = None;
                 state.event_deadline = EventDeadline::Unbounded;
                 state.event_anchor_serial = None;
-                self.changed.notify_all();
+                state.changes.note();
                 Ok(Some(*reply))
             }
             EventCell::AwaitingUi(current) if current == wait_key => Ok(None),
@@ -3720,7 +3763,7 @@ impl CommandMailbox {
         if matches!(deadline, EventDeadline::Forward(_)) {
             if invalidate_current {
                 Self::expire_forward_event_locked(state);
-                self.changed.notify_all();
+                state.changes.note();
             }
             return Err(EventError::ForwardExpired);
         }
@@ -3729,14 +3772,16 @@ impl CommandMailbox {
         ))
     }
 
+    /// Releases `state` and returns the wait for the event cell to change before `deadline`, as
+    /// observed at `observed_at`; past it, a forward deadline expires and any other closes.
     fn wait_for_event_deadline_observed<'a>(
-        &self,
+        &'a self,
         state: MutexGuard<'a, MailboxState>,
         deadline: EventDeadline,
         observed_at: Instant,
-    ) -> Result<MutexGuard<'a, MailboxState>, EventError> {
+    ) -> Result<Change<'a>, EventError> {
         let Some(expires_at) = deadline.placement() else {
-            return Ok(self.wait(state));
+            return Ok(self.change_after(state, None));
         };
         if observed_at >= expires_at {
             let mut state = state;
@@ -3749,8 +3794,7 @@ impl CommandMailbox {
             };
         }
         let remaining = expires_at.saturating_duration_since(observed_at);
-        let (state, _timed_out) = self.wait_timeout(state, remaining);
-        Ok(state)
+        Ok(self.change_after(state, Some(remaining)))
     }
 
     fn clear_event_locked(state: &mut MailboxState) {
@@ -3851,7 +3895,7 @@ impl CommandMailbox {
         }
         state.close_flight = None;
         state.close_reconciliation = None;
-        self.changed.notify_all();
+        state.changes.note();
         self.wake_ui();
         MailboxClosed { failure }
     }
@@ -3935,37 +3979,6 @@ impl CommandMailbox {
         }
     }
 
-    fn wait<'a>(&self, state: MutexGuard<'a, MailboxState>) -> MutexGuard<'a, MailboxState> {
-        #[cfg(test)]
-        self.waiting_threads.fetch_add(1, Ordering::SeqCst);
-        let state = self
-            .changed
-            .wait(state)
-            .unwrap_or_else(|poison| poison.into_inner());
-        #[cfg(test)]
-        self.waiting_threads.fetch_sub(1, Ordering::SeqCst);
-        state
-    }
-
-    fn wait_timeout<'a>(
-        &self,
-        state: MutexGuard<'a, MailboxState>,
-        timeout: Duration,
-    ) -> (MutexGuard<'a, MailboxState>, bool) {
-        #[cfg(test)]
-        self.waiting_threads.fetch_add(1, Ordering::SeqCst);
-        let result = match self.changed.wait_timeout(state, timeout) {
-            Ok((state, result)) => (state, result.timed_out()),
-            Err(poison) => {
-                let (state, result) = poison.into_inner();
-                (state, result.timed_out())
-            }
-        };
-        #[cfg(test)]
-        self.waiting_threads.fetch_sub(1, Ordering::SeqCst);
-        result
-    }
-
     #[cfg(test)]
     pub(super) fn await_condition_waiter_before(&self, wall_deadline: Instant) -> bool {
         while Instant::now() < wall_deadline {
@@ -3984,7 +3997,7 @@ impl CommandMailbox {
 
     #[cfg(test)]
     /// Park before consuming an exact reply, whether it preceded the await or
-    /// woke a condition waiter. Always release the mutex and revalidate after it.
+    /// woke a suspended wait. Always release the mutex and revalidate after it.
     pub(super) fn pause_next_ui_reply_resume_for_test(&self) -> WorkerResumeCheckpoint<'_> {
         Self::arm_resume_checkpoint(&self.ui_reply_resume_checkpoint)
     }
@@ -4038,6 +4051,24 @@ impl CommandMailbox {
         Self::stop_at_resume_checkpoint(&self.ui_reply_resume_checkpoint);
     }
 
+    /// `pause_next_ui_reply_await_sample_for_test` hook, entered after each lock with a fresh
+    /// clock sample inside `await_ui_reply_before_using`. When armed it drops the guard, parks
+    /// until the test releases it, and re-locks with a fresh sample.
+    #[cfg(test)]
+    fn hold_at_ui_reply_await_sample<'a>(
+        &'a self,
+        state: MutexGuard<'a, MailboxState>,
+        observed_at: Instant,
+        clock: &dyn MailboxClock,
+    ) -> (MutexGuard<'a, MailboxState>, Instant) {
+        if self.ui_reply_await_sample_checkpoint.load(Ordering::SeqCst) != 1 {
+            return (state, observed_at);
+        }
+        drop(state);
+        Self::stop_at_resume_checkpoint(&self.ui_reply_await_sample_checkpoint);
+        self.lock_with_fresh_sample(clock)
+    }
+
     /// `pause_next_ui_reply_deposit_for_test` hook, entered right after the deposit clock
     /// sample inside `deposit_ui_reply_before_using`. When armed it drops the just-acquired
     /// mailbox guard, marks the sample reached, and spins outside the mutex until the guard
@@ -4064,7 +4095,7 @@ impl CommandMailbox {
             .compare_exchange(1, 2, Ordering::SeqCst, Ordering::SeqCst)
             .is_ok()
         {
-            self.changed.notify_all();
+            self.lock().changes.note();
             let bound = Instant::now() + UI_REPLY_DEPOSIT_SAMPLE_BOUND;
             while self
                 .ui_reply_deposit_sample_checkpoint

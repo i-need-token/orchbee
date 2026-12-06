@@ -2,7 +2,7 @@
 //! serialized recovery executor with the exact origin and mailbox. It does not resubmit a
 //! close or infer physical disposal when observation fails.
 
-use super::{ClientConnectionExit, NativeCarrier, WorkerExit, process_host, worker};
+use super::{ClientConnectionExit, NativeCarrier, WorkerExit, block_on, process_host, worker};
 use crate::local_client::{LocalClientOrigin, LocalClientShutdown, LocalOperationClock};
 use crate::workbench_client::mailbox::CommandMailbox;
 use crate::workbench_state::CarrierFailure;
@@ -74,5 +74,7 @@ pub(super) fn run_status_recovery(
     }
     let host = process_host(&client);
     let carrier = NativeCarrier::new(client, &mailbox);
-    worker::recover_status_over(carrier, host, mailbox, membership, &mut exit)
+    block_on(worker::recover_status_over(
+        carrier, host, mailbox, membership, &mut exit,
+    ))
 }

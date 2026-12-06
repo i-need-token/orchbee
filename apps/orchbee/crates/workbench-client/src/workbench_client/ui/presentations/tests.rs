@@ -3,6 +3,7 @@ use super::super::{
     WorkerEvent,
 };
 use super::*;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use orchbee_workbench_protocol::{
     PanelNode, Presentation, PresentationBinding, TerminalId, WorkerId,
 };
@@ -827,6 +828,7 @@ fn empty_ui() -> (
             EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());

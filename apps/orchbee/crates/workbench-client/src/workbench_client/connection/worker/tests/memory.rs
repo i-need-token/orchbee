@@ -6,6 +6,7 @@
 
 use super::super::{ClientExecutor, SessionCarrier, WorkerHost};
 use crate::workbench_client::diagnostics_port::{ContainedCommand, Diagnostics, RecordContainment};
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{ClosedSite, CommandMailbox, MailboxClock};
 use crate::workbench_state::CarrierFailure;
 use orchbee_client_exchange::{Exchange, ExchangeAttempt, Response, SubmissionDeadline};
@@ -261,7 +262,7 @@ pub(super) fn run(
     context: Option<crate::startup_directory::ClientStartupTarget>,
 ) -> super::super::ClientConnectionExit {
     let host = carrier.host();
-    super::super::run_over(carrier, host, initial_geometry, mailbox, context)
+    super::super::run_over(carrier, host, initial_geometry, mailbox, context).block_on()
 }
 
 impl Exchange for MemoryCarrier {

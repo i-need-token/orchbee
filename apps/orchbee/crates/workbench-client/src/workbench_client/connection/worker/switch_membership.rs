@@ -11,7 +11,7 @@ use orchbee_client_server_protocol::{
 };
 
 impl<C: SessionCarrier> ClientExecutor<C> {
-    pub(super) fn run_switch_membership(
+    pub(super) async fn run_switch_membership(
         &mut self,
         lease: &CommandLease,
         target: AttachTarget,
@@ -30,15 +30,19 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     return Ok(());
                 };
                 let total = target.deadlines().total();
-                let reply = self.publish_and_wait(
-                    WorkerEvent::SwitchForwardExpired { permit },
-                    EventDeadline::TotalCleanup(total),
-                    total,
-                )?;
+                let reply = self
+                    .publish_and_wait(
+                        WorkerEvent::SwitchForwardExpired { permit },
+                        EventDeadline::TotalCleanup(total),
+                        total,
+                    )
+                    .await?;
                 let UiReply::SwitchExpired(settlement) = reply else {
                     return Err(CarrierFailure::Protocol);
                 };
-                return self.continue_switch_membership(lease, settlement.decision());
+                return self
+                    .continue_switch_membership(lease, settlement.decision())
+                    .await;
             }
             Err(failure) => return Err(failure),
         };
@@ -55,6 +59,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 EventDeadline::PlacementOnly(cutoff),
                 &self.clock,
             )
+            .await
             .map_err(event)?;
         #[cfg(test)]
         self.mailbox.stop_at_switch_snapshot_wait_for_test();
@@ -62,15 +67,17 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         let reply = self
             .mailbox
             .await_ui_reply(&wait)
+            .await
             .map_err(closed)?
             .ok_or(CarrierFailure::Protocol)?;
         let UiReply::Switch(settlement) = reply else {
             return Err(CarrierFailure::Protocol);
         };
         self.continue_switch_membership(lease, settlement.decision())
+            .await
     }
 
-    fn continue_switch_membership(
+    async fn continue_switch_membership(
         &mut self,
         lease: &CommandLease,
         decision: &RefreshDecision,
@@ -78,16 +85,19 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         match decision {
             RefreshDecision::Continue | RefreshDecision::SettledWithoutAttachment => Ok(()),
             RefreshDecision::Cleanup(cleanup) => {
-                self.run_membership_cleanup(lease, cleanup.clone())
+                // A switch's cleanup can settle into another cleanup through this decision, so
+                // the nested run is held on the heap.
+                Box::pin(self.run_membership_cleanup(lease, cleanup.clone())).await
             }
             RefreshDecision::AttachRecovered(target) => {
                 self.continue_switch_without_viewer(lease, target.clone())
+                    .await
             }
             RefreshDecision::Retire => Err(CarrierFailure::Deadline),
         }
     }
 
-    pub(super) fn run_switch_membership_cleanup(
+    pub(super) async fn run_switch_membership_cleanup(
         &mut self,
         lease: &CommandLease,
         cleanup: MembershipCleanup,
@@ -134,7 +144,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                         | SubmissionError::RequestEncoding(_)),
                     ) => {
                         if self.mailbox.answer_switch_cleanup(permit, false)? {
-                            return self.settle_switch_cleanup_skipped(lease, cleanup);
+                            return self.settle_switch_cleanup_skipped(lease, cleanup).await;
                         }
                         return Err(submission(error));
                     }
@@ -159,41 +169,49 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             }
             if busy {
                 if self.mailbox.answer_switch_cleanup(permit, false)? {
-                    return self.settle_switch_cleanup_skipped(lease, cleanup);
+                    return self.settle_switch_cleanup_skipped(lease, cleanup).await;
                 }
                 self.mailbox
                     .await_execution_change_before(lease, total, &self.clock)
+                    .await
                     .map_err(closed)?;
                 continue;
             }
             self.mailbox.answer_switch_cleanup(permit, true)?;
             let detached = cleanup.old().clone();
-            let reply = self.publish_and_wait(
-                WorkerEvent::MembershipDetached { cleanup, detached },
-                EventDeadline::TotalCleanup(total),
-                total,
-            )?;
+            let reply = self
+                .publish_and_wait(
+                    WorkerEvent::MembershipDetached { cleanup, detached },
+                    EventDeadline::TotalCleanup(total),
+                    total,
+                )
+                .await?;
             let UiReply::Switch(settlement) = reply else {
                 return Err(CarrierFailure::Protocol);
             };
-            return self.continue_switch_membership(lease, settlement.decision());
+            return self
+                .continue_switch_membership(lease, settlement.decision())
+                .await;
         }
     }
 
-    fn settle_switch_cleanup_skipped(
+    async fn settle_switch_cleanup_skipped(
         &mut self,
         lease: &CommandLease,
         cleanup: MembershipCleanup,
     ) -> Result<()> {
         let total = cleanup.deadlines().total();
-        let reply = self.publish_and_wait(
-            WorkerEvent::MembershipCleanupSkipped { cleanup },
-            EventDeadline::TotalCleanup(total),
-            total,
-        )?;
+        let reply = self
+            .publish_and_wait(
+                WorkerEvent::MembershipCleanupSkipped { cleanup },
+                EventDeadline::TotalCleanup(total),
+                total,
+            )
+            .await?;
         let UiReply::Switch(settlement) = reply else {
             return Err(CarrierFailure::Protocol);
         };
         self.continue_switch_membership(lease, settlement.decision())
+            .await
     }
 }

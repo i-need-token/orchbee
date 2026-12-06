@@ -4,6 +4,7 @@ use super::super::*;
 use crate::local_client::test_support::server::adjustable_operation_clock;
 use crate::terminal_projection::TerminalProjection;
 use crate::workbench_client::mailbox::EventDeadline;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_projection::project_preferred_workspace;
 use orchbee_client_server_protocol::MAXIMUM_CONTROL_INPUT_BYTES;
 use orchbee_terminal_protocol::{AttachmentId, HostEpoch};
@@ -40,6 +41,7 @@ fn run_poll(
     assert_eq!(
         mailbox
             .publish_poll_result_before(poll_key.clone(), None, publication_hint, cutoff, clock)
+            .block_on()
             .expect("PollResult publication"),
         MutationResult::Applied
     );
@@ -47,6 +49,7 @@ fn run_poll(
     assert!(matches!(
         mailbox
             .take_causal_before(&poll_key, cutoff, clock)
+            .block_on()
             .expect("causal take"),
         Some(CausalSettlement::NoFeedback)
     ));
@@ -71,6 +74,7 @@ pub(in crate::workbench_client) fn settle_queued_refresh(
     );
     let wait = mailbox
         .publish_refresh_result_before(marker.generation(), outcome, marker.deadline(), clock)
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -97,6 +101,7 @@ fn pushed_membership_hints_recover_a_lost_focused_viewer_without_periodic_reads(
             clock.now() + OPERATION_TOTAL,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(ui.state.as_ref().unwrap().focused_viewer_lost());
@@ -175,6 +180,7 @@ fn focused_runtime_loss_keeps_the_sibling_poll_owner() {
             clock.now() + OPERATION_TOTAL,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(ui.state.as_ref().unwrap().focused_viewer_lost());
@@ -189,10 +195,14 @@ fn focused_runtime_loss_keeps_the_sibling_poll_owner() {
     let cutoff = clock.now() + OPERATION_TOTAL;
     mailbox
         .publish_poll_result_before(poll.clone(), None, false, cutoff, &clock)
+        .block_on()
         .unwrap();
     ui.tick();
     assert_eq!(
-        mailbox.take_causal_before(&poll, cutoff, &clock).unwrap(),
+        mailbox
+            .take_causal_before(&poll, cutoff, &clock)
+            .block_on()
+            .unwrap(),
         Some(CausalSettlement::NoFeedback)
     );
     mailbox.finish_lease(lease).unwrap();
@@ -310,6 +320,7 @@ fn full_refused_publication_hint_survives_until_queue_drains() {
     assert_eq!(
         mailbox
             .publish_poll_result_before(poll_key.clone(), None, true, cutoff, &clock)
+            .block_on()
             .expect("PollResult publication"),
         MutationResult::Applied
     );
@@ -332,6 +343,7 @@ fn full_refused_publication_hint_survives_until_queue_drains() {
     assert!(matches!(
         mailbox
             .take_causal_before(&poll_key, cutoff, &clock)
+            .block_on()
             .expect("causal take"),
         Some(CausalSettlement::NoFeedback)
     ));
@@ -393,6 +405,7 @@ fn hint_during_debt_flight_leaves_exactly_one_follow_up_demand() {
     assert_eq!(
         mailbox
             .publish_poll_result_before(setup_key.clone(), None, true, cutoff, &clock)
+            .block_on()
             .expect("PollResult publication"),
         MutationResult::Applied
     );
@@ -404,6 +417,7 @@ fn hint_during_debt_flight_leaves_exactly_one_follow_up_demand() {
     assert!(matches!(
         mailbox
             .take_causal_before(&setup_key, cutoff, &clock)
+            .block_on()
             .expect("causal take"),
         Some(CausalSettlement::NoFeedback)
     ));
@@ -417,6 +431,7 @@ fn hint_during_debt_flight_leaves_exactly_one_follow_up_demand() {
             marker.deadline(),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -597,6 +612,7 @@ fn manual_clean_flight_hint_stays_pending_through_refusal_and_drains_once() {
     assert_eq!(
         mailbox
             .publish_poll_result_before(setup_key.clone(), None, true, cutoff, &clock)
+            .block_on()
             .expect("PollResult publication"),
         MutationResult::Applied
     );
@@ -608,6 +624,7 @@ fn manual_clean_flight_hint_stays_pending_through_refusal_and_drains_once() {
     assert!(matches!(
         mailbox
             .take_causal_before(&setup_key, cutoff, &clock)
+            .block_on()
             .expect("causal take"),
         Some(CausalSettlement::NoFeedback)
     ));
@@ -624,7 +641,7 @@ fn manual_clean_flight_hint_stays_pending_through_refusal_and_drains_once() {
             },
             marker.deadline(),
             &clock,
-        )
+        ).block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -658,6 +675,7 @@ fn manual_clean_flight_hint_stays_pending_through_refusal_and_drains_once() {
             follow_up_marker.deadline(),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -762,6 +780,7 @@ pub(in crate::workbench_client::ui) fn starting_ui_over(
             EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -817,6 +836,7 @@ pub(in crate::workbench_client::ui) fn ready_ui_over(
                 EventDeadline::Forward(clock.now() + crate::workbench_state::OPERATION_TOTAL),
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -886,6 +906,7 @@ fn explicit_refresh_install_uses_transaction_clock_and_publication_does_not_reop
         assert_eq!(
             mailbox
                 .publish_poll_result_before(poll_key.clone(), None, false, cutoff, &clock)
+                .block_on()
                 .unwrap(),
             MutationResult::Applied
         );
@@ -893,6 +914,7 @@ fn explicit_refresh_install_uses_transaction_clock_and_publication_does_not_reop
         assert!(matches!(
             mailbox
                 .take_causal_before(&poll_key, cutoff, &clock)
+                .block_on()
                 .unwrap(),
             Some(CausalSettlement::NoFeedback)
         ));
@@ -1020,6 +1042,7 @@ fn panel_focus_silent_poll_finish_restores_anchor_and_readmits_one_fresh_poll() 
             EventDeadline::PlacementOnly(target.deadlines().forward_cutoff()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(matches!(
@@ -1108,6 +1131,7 @@ fn departed_pane_pending_draw_settles_no_feedback_not_frame_applied() {
             EventDeadline::Forward(cutoff),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -1142,6 +1166,7 @@ fn departed_pane_pending_draw_settles_no_feedback_not_frame_applied() {
     assert_eq!(
         mailbox
             .publish_poll_result_before(poll_key.clone(), Some(record), false, cutoff, &clock)
+            .block_on()
             .expect("PollResult publication"),
         MutationResult::Applied
     );
@@ -1165,6 +1190,7 @@ fn departed_pane_pending_draw_settles_no_feedback_not_frame_applied() {
     assert_eq!(
         mailbox
             .take_causal_before(&poll_key, cutoff, &clock)
+            .block_on()
             .expect("causal take"),
         Some(CausalSettlement::NoFeedback)
     );
@@ -1223,6 +1249,7 @@ pub(in crate::workbench_client) fn attach_split_peer_with_mode(
                 EventDeadline::Forward(clock.now() + crate::workbench_state::OPERATION_TOTAL),
                 clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -1266,6 +1293,7 @@ fn remote_panel_focus_refuses_a_faulted_peer_instead_of_waiting_or_reattaching()
             clock.now() + crate::workbench_state::OPERATION_TOTAL,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(!ui.state.as_ref().unwrap().panel_viewer_live(&peer));
@@ -1295,6 +1323,7 @@ fn a_repeated_focus_loss_is_stale_and_keeps_the_session() {
                 clock.now() + OPERATION_TOTAL,
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
     }

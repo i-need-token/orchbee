@@ -2,6 +2,7 @@ use super::super::tests::membership::snapshot;
 use super::super::*;
 use crate::local_client::test_support::server::adjustable_operation_clock;
 use crate::localization::PersistentStatus;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{CommandLease, EventDeadline};
 use crate::workbench_projection::project_preferred_workspace;
 use crate::workbench_state::CloseWorkerReturn;
@@ -50,6 +51,7 @@ fn ready_with_cache(
             EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.take_deposited_reply(&wait).unwrap().unwrap();
@@ -165,6 +167,7 @@ fn removed_origin_context_lands_on_the_surviving_context_and_consumes_the_permit
                 cutoff,
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         let UiReply::Refresh(reply) = mailbox.take_deposited_reply(&wait).unwrap().unwrap() else {
@@ -225,6 +228,7 @@ fn malformed_removal_snapshot_parks_the_attempt_truthfully() {
             cutoff,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert_eq!(
@@ -328,6 +332,7 @@ fn recovery_checks_original_forward_deadline_and_installs_empty_or_one_successor
                     cutoff,
                     &clock,
                 )
+                .block_on()
                 .unwrap();
             elapsed.store(offset, Ordering::SeqCst);
             ui.tick();
@@ -411,6 +416,7 @@ fn unavailable_present_and_invalid_candidates_preserve_origin_for_fresh_explicit
         mailbox.mark_refresh_in_flight(first).unwrap();
         mailbox
             .publish_refresh_result_before(first, outcome, deadline, &clock)
+            .block_on()
             .unwrap();
         ui.tick();
         assert_eq!(ui.state.as_ref().unwrap().cache(), &baseline);
@@ -435,6 +441,7 @@ fn unavailable_present_and_invalid_candidates_preserve_origin_for_fresh_explicit
                 deadline,
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         assert_eq!(ui.view().phase(), DisplayPhase::Empty);
@@ -464,6 +471,7 @@ fn cancelled_old_reply_cannot_install_into_a_later_explicit_attempt() {
             deadline,
             &clock,
         )
+        .block_on()
         .unwrap();
     let stale = first.take_event_before(&clock).unwrap().unwrap();
     ui.retire(CarrierFailure::Closed);
@@ -502,6 +510,7 @@ fn ready_controlling(
             EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.take_deposited_reply(&wait).unwrap().unwrap();
@@ -623,6 +632,7 @@ fn armed_attempt_expired_wait_and_failed_refresh_settle_truthfully_without_zombi
                     cutoff,
                     &clock,
                 )
+                .block_on()
                 .unwrap();
             elapsed.store(50_000, Ordering::SeqCst);
             ui.tick();
@@ -661,6 +671,7 @@ fn installed_survivor_clears_marker_and_resumes_ordinary_admission() {
             cutoff,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     // The atomic install cleared the attempt marker inside this same tick:
@@ -729,6 +740,7 @@ fn empty_install_stays_inert_and_ready_control_admits_pending_reconcile() {
             cutoff,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     // Empty installs desired=None: every ordinary scheduler is inert even
@@ -897,6 +909,7 @@ fn status_only_carrier_suppresses_ordinary_reconcile_until_install() {
             operation.deadline(),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.finish_lease(read_lease).unwrap();
@@ -972,6 +985,7 @@ fn status_only_carrier_suppresses_ordinary_reconcile_until_install() {
             marker.deadline(),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.finish_lease(reconciliation_lease).unwrap();
@@ -1093,6 +1107,7 @@ fn retired_workspace_replacement_attaches_same_panel_only_with_fresh_physical_id
                 cutoff,
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         if replace_presentation {

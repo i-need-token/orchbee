@@ -3,6 +3,7 @@ use super::super::*;
 use super::normal_exit_hold::{exited, poll};
 use crate::action_menu::MenuAction;
 use crate::localization::CloseImpact;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 
 const fn impact(running: usize, ended: usize) -> CloseImpact {
     CloseImpact { running, ended }
@@ -101,6 +102,7 @@ pub(super) fn stopped_focus_ui() -> (WorkbenchClientUi, std::sync::Arc<CommandMa
             clock.now() + OPERATION_TOTAL,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.terminal_runtime.observe_stops(vec![TerminalRuntimeStop {
         presentation_id: presentation,

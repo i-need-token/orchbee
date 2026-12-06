@@ -1,5 +1,6 @@
 use super::super::tests::workspace_setup::{finish_preparation, finish_preparation_with_directory};
 use super::super::*;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_state::workspace_setup::{SetupEdit, SetupStage};
 use orchbee_workbench_protocol::Snapshot;
 
@@ -51,6 +52,7 @@ pub(in crate::workbench_client::ui) fn empty_ui(
             ),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.take_deposited_reply(&wait).unwrap().unwrap();
@@ -162,6 +164,7 @@ fn refused_directory_reopens_the_review_with_the_typed_text_and_the_server_cause
             SetupResult::DirectoryRefused(FieldError::DirectoryMissing),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -266,6 +269,7 @@ fn after_last_workspace_close() -> (
             EventDeadline::PlacementOnly(operation.deadlines.forward_cutoff()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let Some(UiReply::Refresh(settlement)) = mailbox.take_deposited_reply(&wait).unwrap() else {

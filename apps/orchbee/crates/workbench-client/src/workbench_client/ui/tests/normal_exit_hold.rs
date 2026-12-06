@@ -1,6 +1,7 @@
 use super::super::test_support::{controlling_ui, install_projection};
 use super::super::*;
 use crate::localization::TerminalEnd;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::normal_exit_hold::BOUND;
 use orchbee_terminal_protocol::{
     CURRENT_PROTOCOL_VERSION, CreationId, Envelope, ExitResult, LifecycleControl, MessageRole,
@@ -52,6 +53,7 @@ pub(super) fn poll(
     assert_eq!(
         mailbox
             .publish_poll_result_before(poll_key, Some(record), false, cutoff, clock)
+            .block_on()
             .unwrap(),
         MutationResult::Applied
     );

@@ -30,7 +30,7 @@ use orchbee_workbench_protocol::{
 };
 
 impl<C: SessionCarrier> ClientExecutor<C> {
-    pub(super) fn run_panel(
+    pub(super) async fn run_panel(
         &mut self,
         lease: &CommandLease,
         operation: PanelOperation,
@@ -303,10 +303,12 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         let wait = self
             .mailbox
             .publish_panel_result_before(operation.clone(), result, cutoff, &self.clock)
+            .await
             .map_err(event)?;
         let reply = self
             .mailbox
             .await_ui_reply(&wait)
+            .await
             .map_err(closed)?
             .ok_or(CarrierFailure::Protocol)?;
         let UiReply::Panel(settlement) = reply else {
@@ -334,7 +336,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 {
                     return Err(CarrierFailure::Protocol);
                 }
-                self.run_membership_cleanup(lease, cleanup.clone())
+                self.run_membership_cleanup(lease, cleanup.clone()).await
             }
             PanelDecision::AttachRecovered(target) => {
                 if settlement.desired() != Some(target.selected().key())
@@ -347,6 +349,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     SetupOwner::Lease(lease),
                     SetupEntryExpiry::Retire,
                 )
+                .await
                 .map(|_| ())
             }
             PanelDecision::SettledWithoutAttachment if self.attachments.is_empty() => Ok(()),

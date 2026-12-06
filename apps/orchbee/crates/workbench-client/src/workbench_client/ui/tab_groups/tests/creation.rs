@@ -1,6 +1,7 @@
 use super::*;
 use crate::local_client::workbench::WorkbenchTabCreateCommit;
 use crate::workbench_client::mailbox::EventDeadline;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use orchbee_workbench_protocol::{
     NewTerminalTab, PanelNode, TabCreationPlacement, WorkbenchSnapshotOutcome,
     WorkbenchSnapshotUnavailableReason, WorkbenchTerminalOutcome, create_terminal_tab,
@@ -83,6 +84,7 @@ fn commit(
             EventDeadline::TotalCleanup(marker.operation().deadlines().total()),
             clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(matches!(
@@ -191,6 +193,7 @@ fn creation_routes_install_foreground_marks_and_preserve_duplicate_or_removed_ta
                 EventDeadline::PlacementOnly(clock.now() + std::time::Duration::from_secs(45)),
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         let Some(UiReply::CreateProjection(CreateProjectionDecision::Cleanup(cleanup))) =
@@ -218,6 +221,7 @@ fn creation_routes_install_foreground_marks_and_preserve_duplicate_or_removed_ta
                 EventDeadline::TotalCleanup(cleanup.deadlines().total()),
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         assert!(matches!(
@@ -289,6 +293,7 @@ fn duplicate_unavailable_snapshot_recovers_by_read_without_replaying_create() {
             EventDeadline::PlacementOnly(clock.now() + std::time::Duration::from_secs(45)),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(matches!(
@@ -322,6 +327,7 @@ fn duplicate_unavailable_snapshot_recovers_by_read_without_replaying_create() {
             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(matches!(

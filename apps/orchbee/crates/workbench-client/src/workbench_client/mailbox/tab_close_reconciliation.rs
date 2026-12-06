@@ -176,7 +176,7 @@ impl CommandMailbox {
             command: QueuedCommand::ReconcileClose(marker.clone()),
             retry_at: None,
         });
-        self.changed.notify_all();
+        state.changes.note();
         Ok(marker)
     }
 
@@ -200,7 +200,7 @@ impl CommandMailbox {
         }
     }
 
-    pub(in crate::workbench_client) fn publish_close_reconciliation_before(
+    pub(in crate::workbench_client) async fn publish_close_reconciliation_before(
         &self,
         marker: CloseReconciliationMarker,
         outcome: WorkbenchSnapshotOutcome,
@@ -212,5 +212,6 @@ impl CommandMailbox {
             EventDeadline::PlacementOnly(deadline),
             clock,
         )
+        .await
     }
 }

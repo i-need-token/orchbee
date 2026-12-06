@@ -293,7 +293,7 @@ impl CommandMailbox {
             command: QueuedCommand::WorkspaceSetup(Box::new(marker)),
             retry_at: None,
         });
-        self.changed.notify_all();
+        state.changes.note();
         Ok(())
     }
     pub(in crate::workbench_client) fn mark_setup_in_flight(
@@ -319,7 +319,7 @@ impl CommandMailbox {
         });
         Ok(MutationResult::Applied)
     }
-    pub(in crate::workbench_client) fn publish_setup_result_before(
+    pub(in crate::workbench_client) async fn publish_setup_result_before(
         &self,
         operation: SetupOperation,
         outcome: SetupResult,
@@ -331,6 +331,7 @@ impl CommandMailbox {
             EventDeadline::PlacementOnly(deadline),
             clock,
         )
+        .await
     }
     pub(in crate::workbench_client) fn retain_setup_not_applied(
         &self,

@@ -1,5 +1,6 @@
 use super::super::*;
 use crate::workbench_client::mailbox::EventDeadline;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_state::tab_rename::RenameResult;
 use crate::{localization::Locale, tui_render::render_tab_rename_for_test, tui_theme::Theme};
 use orchbee_workbench_protocol::{WorkbenchRevision, WorkbenchSnapshotOutcome};
@@ -100,6 +101,7 @@ fn rename_removed_candidate_samples_one_posttransport_pair_and_never_renews_at_c
                 operation.deadline(),
                 &clock,
             )
+            .block_on()
             .unwrap();
         elapsed.store(75_000, Ordering::SeqCst);
         ui.tick();
@@ -139,6 +141,7 @@ fn rename_removed_candidate_samples_one_posttransport_pair_and_never_renews_at_c
                 EventDeadline::TotalCleanup(cleanup.deadlines().total()),
                 &clock,
             )
+            .block_on()
             .unwrap();
         elapsed.store(75_000 + millis, Ordering::SeqCst);
         ui.tick();
@@ -192,6 +195,7 @@ fn rename_retained_key_consumes_timely_result_after_original_cutoff_without_memb
             operation.deadline(),
             &clock,
         )
+        .block_on()
         .unwrap();
     elapsed.store(1_000_000, Ordering::SeqCst);
     ui.tick();

@@ -32,6 +32,7 @@ pub(in crate::workbench_client::ui) mod workspace_setup;
 pub(in crate::workbench_client::ui) mod worktree_launch;
 
 use super::*;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use std::{sync::atomic::Ordering, time::Duration};
 
 #[test]
@@ -48,6 +49,7 @@ fn worker_completion_interrupts_the_ui_wait() {
             clock.now() + Duration::from_secs(1),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(matches!(
@@ -57,6 +59,7 @@ fn worker_completion_interrupts_the_ui_wait() {
                 clock.now() + Duration::from_secs(1),
                 &clock
             )
+            .block_on()
             .unwrap(),
         Some(CausalSettlement::NoFeedback)
     ));
@@ -109,6 +112,7 @@ fn one_second_of_empty_replies_is_bounded_even_with_repeated_same_instant_ticks(
                         clock.now() + Duration::from_secs(1),
                         &clock,
                     )
+                    .block_on()
                     .unwrap();
                 ui.tick();
                 assert!(matches!(
@@ -118,6 +122,7 @@ fn one_second_of_empty_replies_is_bounded_even_with_repeated_same_instant_ticks(
                             clock.now() + Duration::from_secs(1),
                             &clock
                         )
+                        .block_on()
                         .unwrap(),
                     Some(CausalSettlement::NoFeedback)
                 ));
@@ -154,6 +159,7 @@ fn worker_publication_and_lease_completion_wake_ui_while_empty_polls_are_paced()
             clock.now() + Duration::from_secs(1),
             &clock,
         )
+        .block_on()
         .unwrap();
     assert!(
         wakeup.take(),
@@ -168,6 +174,7 @@ fn worker_publication_and_lease_completion_wake_ui_while_empty_polls_are_paced()
                 clock.now() + Duration::from_secs(1),
                 &clock
             )
+            .block_on()
             .unwrap(),
         Some(CausalSettlement::NoFeedback)
     ));
@@ -194,6 +201,7 @@ fn worker_publication_and_lease_completion_wake_ui_while_empty_polls_are_paced()
             clock.now() + Duration::from_secs(1),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox
@@ -202,6 +210,7 @@ fn worker_publication_and_lease_completion_wake_ui_while_empty_polls_are_paced()
             clock.now() + Duration::from_secs(1),
             &clock,
         )
+        .block_on()
         .unwrap();
     mailbox.finish_lease(next).unwrap();
     assert_eq!(ui.next_poll_delay(), Some(Duration::from_millis(8)));

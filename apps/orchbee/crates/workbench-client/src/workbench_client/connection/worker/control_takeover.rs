@@ -23,7 +23,7 @@ pub(super) const CONTROL_OBSERVATION_INTERVAL: std::time::Duration =
     std::time::Duration::from_millis(250);
 
 impl<C: SessionCarrier> ClientExecutor<C> {
-    pub(super) fn run_takeover(
+    pub(super) async fn run_takeover(
         &mut self,
         lease: &CommandLease,
         marker: RefreshMarker,
@@ -45,7 +45,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         // sent, and the takeover settles as refused.
         if self.attached_ref(&operation.key).is_err() {
             self.retain_takeover_result(&operation, TakeoverResult::Refused)?;
-            return self.finish_control_activation(lease, marker, cutoff);
+            return self.finish_control_activation(lease, marker, cutoff).await;
         }
         let viewer = self.viewer_id_for(&operation.key)?;
         self.ensure_before(cutoff)?;
@@ -63,16 +63,14 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     | TerminalControlOutcome::Unavailable { .. },
                 ) => {
                     self.retain_takeover_result(&operation, TakeoverResult::Refused)?;
-                    return self.finish_control_activation(lease, marker, cutoff);
+                    return self.finish_control_activation(lease, marker, cutoff).await;
                 }
                 Ok(TerminalControlOutcome::OutcomeUnknown {})
                 | Err(CarrierFailure::OutcomeUnknown) => {
                     self.retain_takeover_result(&operation, TakeoverResult::Unknown)?;
-                    return self.finish_control_activation(
-                        lease,
-                        marker,
-                        operation.deadlines.total(),
-                    );
+                    return self
+                        .finish_control_activation(lease, marker, operation.deadlines.total())
+                        .await;
                 }
                 Err(failure) => return Err(failure),
                 _ => return Err(CarrierFailure::Protocol),
@@ -87,7 +85,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     && attached.control_frame.is_none()
                 {
                     self.retain_takeover_result(&operation, TakeoverResult::Unchanged(id.clone()))?;
-                    return self.finish_control_activation(lease, marker, cutoff);
+                    return self.finish_control_activation(lease, marker, cutoff).await;
                 }
             }
             state.controller_id
@@ -110,11 +108,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 Ok(reply) => reply.into_outcome(),
                 Err(error) => {
                     if matches!(error, SubmissionError::OutcomeUnknown { .. }) {
-                        return self.finish_control_activation(
-                            lease,
-                            marker,
-                            operation.deadlines.total(),
-                        );
+                        return self
+                            .finish_control_activation(lease, marker, operation.deadlines.total())
+                            .await;
                     }
                     self.retain_takeover_result(&operation, TakeoverResult::NotSubmitted)?;
                     return Err(submission(error));
@@ -142,6 +138,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                         controller_id.clone(),
                         cutoff,
                     )
+                    .await
                     .map(drop),
                 )?;
                 self.attached_mut(&operation.key)?.control_frame =
@@ -207,7 +204,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                         )?;
                     }
                     TerminalControlOutcome::OutcomeUnknown {} => {
-                        return self.finish_control_activation(lease, marker, cutoff);
+                        return self.finish_control_activation(lease, marker, cutoff).await;
                     }
                     // The Host did not take this window's size, so the window cannot type at
                     // it: the takeover settles as lost and leaves the connection and every other
@@ -228,7 +225,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 self.retain_takeover_result(&operation, TakeoverResult::Refused)?
             }
             TerminalControlOutcome::OutcomeUnknown {} => {
-                return self.finish_control_activation(lease, marker, cutoff);
+                return self.finish_control_activation(lease, marker, cutoff).await;
             }
             TerminalControlOutcome::Observed { .. }
             | TerminalControlOutcome::InputAccepted {}
@@ -238,9 +235,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             | TerminalControlOutcome::Cleared { .. }
             | TerminalControlOutcome::ResetAccepted { .. } => return Err(CarrierFailure::Protocol),
         }
-        self.finish_control_activation(lease, marker, cutoff)
+        self.finish_control_activation(lease, marker, cutoff).await
     }
-    fn finish_control_activation(
+    async fn finish_control_activation(
         &mut self,
         lease: &CommandLease,
         marker: RefreshMarker,
@@ -257,14 +254,15 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 EventDeadline::PlacementOnly(cutoff),
                 &self.clock,
             )
+            .await
             .map_err(event)?;
-        let result = self.finish_refresh(lease, &marker, &wait);
+        let result = self.finish_refresh(lease, &marker, &wait).await;
         if result.is_ok() {
             self.pending_takeover = None;
         }
         result
     }
-    pub(super) fn observe_controller(
+    pub(super) async fn observe_controller(
         &mut self,
         lease: &CommandLease,
         key: &crate::workbench_state::PaneRef,
@@ -315,10 +313,11 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 cutoff,
                 &self.clock,
             )
+            .await
             .map_err(|error| self.ready_event_error(lease, key, deadline, error))?;
         Ok(())
     }
-    pub(super) fn prepare_control_frame(
+    pub(super) async fn prepare_control_frame(
         &mut self,
         lease: &CommandLease,
         key: &crate::workbench_state::PaneRef,
@@ -328,15 +327,17 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             return Ok(());
         }
         for demand in [ProjectionDemand::Paused, ProjectionDemand::Active] {
-            let Some((_, outcome)) = self.viewer_for_ready_lease(
-                lease,
-                key,
-                TerminalViewerAction::SetProjectionDemand {
-                    attachment_id: self.viewer_id_for(key)?,
-                    demand,
-                },
-                deadline,
-            )?
+            let Some((_, outcome)) = self
+                .viewer_for_ready_lease(
+                    lease,
+                    key,
+                    TerminalViewerAction::SetProjectionDemand {
+                        attachment_id: self.viewer_id_for(key)?,
+                        demand,
+                    },
+                    deadline,
+                )
+                .await?
             else {
                 return Ok(());
             };
@@ -347,19 +348,19 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 }
                 | TerminalViewerOutcome::Rejected {
                     reason: ViewerRejectedReason::TerminalUnavailable,
-                } => return self.dispose_lost_viewer(lease, key, deadline),
+                } => return self.dispose_lost_viewer(lease, key, deadline).await,
                 // A refusal can leave the viewer paused: release it rather than wait for frames.
                 refused => {
                     self.diagnostics
                         .viewer_fault_contained(ContainedCommand::ControlFrame, &refused);
-                    return self.release_refused_viewer(lease, key, deadline);
+                    return self.release_refused_viewer(lease, key, deadline).await;
                 }
             }
         }
         self.attached_mut(key)?.control_frame = Some(super::ControlFrame::Waiting);
         Ok(())
     }
-    pub(super) fn finish_control_frame(
+    pub(super) async fn finish_control_frame(
         &mut self,
         lease: &CommandLease,
         key: &crate::workbench_state::PaneRef,
@@ -382,6 +383,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 cutoff,
                 &self.clock,
             )
+            .await
             .map_err(|error| self.ready_event_error(lease, key, deadline, error))?;
         Ok(())
     }

@@ -1,6 +1,7 @@
 use super::super::tests::context_selection::ready;
 use super::*;
 use crate::workbench_client::mailbox::QueuedCommand;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use orchbee_workbench_protocol::WorkbenchRevision;
 
 fn row(ui: &WorkbenchClientUi, target: Target) -> Row {
@@ -106,6 +107,7 @@ fn unavailable_current_tab_is_a_guarded_noop_but_ordinary_selection_can_retry() 
             EventDeadline::PlacementOnly(target.deadlines().forward_cutoff()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let UiReply::Switch(settlement) = mailbox.take_deposited_reply(&wait).unwrap().unwrap() else {
@@ -128,6 +130,7 @@ fn unavailable_current_tab_is_a_guarded_noop_but_ordinary_selection_can_retry() 
             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(matches!(

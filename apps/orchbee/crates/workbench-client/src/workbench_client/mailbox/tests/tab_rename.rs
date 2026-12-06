@@ -1,4 +1,5 @@
 use super::*;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_state::rename_draft::RenameDraftEdit;
 
 #[test]
@@ -149,6 +150,7 @@ fn rename_typed_placement_has_one_cutoff_but_ui_ack_can_be_late_with_b_queued() 
             EventDeadline::PlacementOnly(deadline),
             &clock,
         )
+        .block_on()
         .unwrap();
     clock.set(deadline + Duration::from_secs(100));
     mailbox.take_event_before_using(&clock).unwrap().unwrap();
@@ -220,6 +222,7 @@ fn rename_missing_worker_preserves_exact_handoff_evidence_through_mailbox_close(
                     EventDeadline::PlacementOnly(deadline),
                     &clock,
                 )
+                .block_on()
                 .unwrap();
         }
         mailbox.close(CarrierFailure::WorkerExited);

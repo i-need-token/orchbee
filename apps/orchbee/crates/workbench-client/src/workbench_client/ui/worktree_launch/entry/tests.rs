@@ -1,4 +1,5 @@
 use super::*;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::ui::tests::{
     context_selection, membership, viewport, worktree_launch,
 };
@@ -174,6 +175,7 @@ fn completed_create_entry_accepts_one_fresh_noncurrent_project_checkout_after_di
             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             &ui.clock,
         )
+        .block_on()
         .unwrap();
     assert!(ui.tick());
     let Some(UiReply::Membership(reply)) = mailbox.take_deposited_reply(&wait).unwrap() else {
@@ -512,6 +514,7 @@ fn publish_snapshot(
             marker.deadline(),
             &ui.clock,
         )
+        .block_on()
         .unwrap()
 }
 
@@ -712,6 +715,7 @@ fn worktree_entry_reordered_target_selects_frozen_member_through_actual_cleanup_
             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             &ui.clock,
         )
+        .block_on()
         .unwrap();
     assert!(ui.tick());
     let Some(UiReply::Membership(reply)) = mailbox.take_deposited_reply(&wait).unwrap() else {
@@ -860,6 +864,7 @@ fn worktree_entry_current_context_child_uses_existing_primary_presentation_switc
             EventDeadline::Startup(entry.deadline),
             &ui.clock,
         )
+        .block_on()
         .unwrap();
     assert!(ui.tick());
     mailbox.take_deposited_reply(&wait).unwrap().unwrap();

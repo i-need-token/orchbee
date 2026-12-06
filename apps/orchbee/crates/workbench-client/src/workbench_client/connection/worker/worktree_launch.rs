@@ -6,7 +6,7 @@ use super::{
 use crate::workbench_state::worktree_launch::Preparation;
 use orchbee_workbench_protocol::WorktreeSource;
 impl<C: SessionCarrier> ClientExecutor<C> {
-    pub(super) fn run_worktree_preparation(
+    pub(super) async fn run_worktree_preparation(
         &mut self,
         lease: &CommandLease,
         marker: &crate::workbench_client::mailbox::RefreshMarker,
@@ -37,8 +37,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 EventDeadline::PlacementOnly(p.deadlines.forward_cutoff()),
                 &self.clock,
             )
+            .await
             .map_err(event)?;
-        self.finish_refresh(lease, marker, &wait)
+        self.finish_refresh(lease, marker, &wait).await
     }
     pub(super) fn prepare_worktree_source(
         &mut self,

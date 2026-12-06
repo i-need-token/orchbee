@@ -4,6 +4,7 @@
 use super::super::test_support::{controlling_ui, install_projection};
 use super::super::*;
 use super::normal_exit_hold::{exited, poll};
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_state::{CloseOperationKind, PanelIntent};
 use std::sync::atomic::Ordering;
 
@@ -205,6 +206,7 @@ fn a_set_asks_the_server_first_with_one_conditional_start() {
                 operation.deadline(),
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -350,6 +352,7 @@ fn second_drawn_tab_close_holds_across_close_exchange_switch_and_revision_advanc
     });
     let wait = mailbox
         .publish_close_result_before(op0.clone(), accepted, op0.deadline(), &clock)
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -387,6 +390,7 @@ fn second_drawn_tab_close_holds_across_close_exchange_switch_and_revision_advanc
             EventDeadline::PlacementOnly(switch_deadlines.forward_cutoff()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let Some(UiReply::Switch(settlement)) = mailbox.take_deposited_reply(&wait).unwrap() else {
@@ -409,6 +413,7 @@ fn second_drawn_tab_close_holds_across_close_exchange_switch_and_revision_advanc
             EventDeadline::TotalCleanup(switch_deadlines.total()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let Some(UiReply::Switch(settlement)) = mailbox.take_deposited_reply(&wait).unwrap() else {
@@ -547,6 +552,7 @@ fn settle_accepted_tab_close(
             op.deadline(),
             clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -595,6 +601,7 @@ fn land_switch_with_snapshot(
             EventDeadline::PlacementOnly(deadlines.forward_cutoff()),
             clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let Some(UiReply::Switch(settlement)) = mailbox.take_deposited_reply(&wait).unwrap() else {
@@ -617,6 +624,7 @@ fn land_switch_with_snapshot(
             EventDeadline::TotalCleanup(deadlines.total()),
             clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(matches!(
@@ -681,6 +689,7 @@ fn third_close_click_and_held_tab_switch_preserve_all_pending_close_targets() {
             op1.deadline(),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait1).unwrap().is_some());
@@ -764,6 +773,7 @@ fn serve_background_commands(
                         deadline,
                         clock,
                     )
+                    .block_on()
                     .unwrap();
                 ui.tick();
                 let _ = mailbox.take_deposited_reply(&wait);
@@ -800,6 +810,7 @@ fn serve_background_commands(
                         read.deadline(),
                         clock,
                     )
+                    .block_on()
                     .unwrap();
                 ui.tick();
                 let _ = mailbox.take_deposited_reply(&wait);
@@ -862,6 +873,7 @@ fn drawn_tab_close_opens_while_a_panel_of_that_tab_is_slowly_closing() {
             panel_op.deadline(),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -993,6 +1005,7 @@ fn held_tab_menu_close_verifies_frozen_target_set_and_closes_behind_active_tab_s
             set_op.deadline(),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -1026,6 +1039,7 @@ fn held_tab_menu_close_verifies_frozen_target_set_and_closes_behind_active_tab_s
             status_op.deadline(),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());

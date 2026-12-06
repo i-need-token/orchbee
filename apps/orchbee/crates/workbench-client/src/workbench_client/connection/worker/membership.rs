@@ -10,7 +10,7 @@ use super::{
 use crate::workbench_state::MembershipCleanup;
 
 impl<C: SessionCarrier> ClientExecutor<C> {
-    pub(super) fn run_membership_cleanup(
+    pub(super) async fn run_membership_cleanup(
         &mut self,
         lease: &CommandLease,
         cleanup: MembershipCleanup,
@@ -19,7 +19,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             cleanup.result(),
             crate::workbench_state::MembershipResultKey::Switch(_)
         ) {
-            return self.run_switch_membership_cleanup(lease, cleanup);
+            return self.run_switch_membership_cleanup(lease, cleanup).await;
         }
         // Epoch teardown: every live attachment must sit under the retiring
         // anchor, and the focus pane must still name that anchor.
@@ -38,24 +38,33 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 .close_marker()
                 .cloned()
                 .ok_or(CarrierFailure::Protocol)?;
-            let reply = self.publish_and_wait(
-                WorkerEvent::MembershipGone { cleanup, proof },
-                EventDeadline::TotalCleanup(total),
-                total,
-            )?;
-            return self.finish_close_membership_cleanup(lease, &marker, reply);
+            let reply = self
+                .publish_and_wait(
+                    WorkerEvent::MembershipGone { cleanup, proof },
+                    EventDeadline::TotalCleanup(total),
+                    total,
+                )
+                .await?;
+            return self
+                .finish_close_membership_cleanup(lease, &marker, reply)
+                .await;
         }
-        self.detach_anchor_panes(lease, cleanup.old(), total)?;
+        self.detach_anchor_panes(lease, cleanup.old(), total)
+            .await?;
         let detached = cleanup.old().clone();
         let close_marker = cleanup.close_marker().cloned();
         let origin = cleanup.result().clone();
-        let reply = self.publish_and_wait(
-            WorkerEvent::MembershipDetached { cleanup, detached },
-            EventDeadline::TotalCleanup(total),
-            total,
-        )?;
+        let reply = self
+            .publish_and_wait(
+                WorkerEvent::MembershipDetached { cleanup, detached },
+                EventDeadline::TotalCleanup(total),
+                total,
+            )
+            .await?;
         if let Some(marker) = close_marker {
-            return self.finish_close_membership_cleanup(lease, &marker, reply);
+            return self
+                .finish_close_membership_cleanup(lease, &marker, reply)
+                .await;
         }
         let decision = match (&origin, &reply) {
             (
@@ -73,6 +82,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     SetupOwner::Lease(lease),
                     SetupEntryExpiry::Retire,
                 )
+                .await
                 .map(|_| ()),
             RefreshDecision::Retire => Err(CarrierFailure::Deadline),
             RefreshDecision::Cleanup(_) => Err(CarrierFailure::Protocol),
@@ -92,7 +102,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     /// Detaches and canonically disposes every pane under `anchor`, publishing
     /// one `PaneDetached` proof per incarnation before the caller emits the
     /// anchor-level settlement event.
-    fn detach_anchor_panes(
+    async fn detach_anchor_panes(
         &mut self,
         lease: &CommandLease,
         anchor: &crate::workbench_state::AttachmentKey,
@@ -107,13 +117,15 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             else {
                 return Ok(());
             };
-            let response = self.viewer_for_cleanup(
-                SetupOwner::Lease(lease),
-                TerminalViewerAction::Detach {
-                    attachment_id: self.viewer_id_for(&pane)?,
-                },
-                total,
-            )?;
+            let response = self
+                .viewer_for_cleanup(
+                    SetupOwner::Lease(lease),
+                    TerminalViewerAction::Detach {
+                        attachment_id: self.viewer_id_for(&pane)?,
+                    },
+                    total,
+                )
+                .await?;
             if !matches!(response, TerminalViewerOutcome::Detached {}) {
                 return Err(CarrierFailure::Protocol);
             }
@@ -142,7 +154,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         Ok(())
     }
 
-    fn finish_close_membership_cleanup(
+    async fn finish_close_membership_cleanup(
         &mut self,
         lease: &CommandLease,
         marker: &crate::workbench_state::CloseReconciliationMarker,
@@ -162,6 +174,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     SetupOwner::Lease(lease),
                     SetupEntryExpiry::Retire,
                 )
+                .await
                 .map(|_| ()),
             RefreshDecision::Retire => Err(CarrierFailure::Deadline),
             RefreshDecision::Cleanup(_) => Err(CarrierFailure::Protocol),

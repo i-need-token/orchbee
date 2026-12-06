@@ -1,4 +1,5 @@
 use super::*;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 
 fn admit(
     mailbox: &CommandMailbox,
@@ -69,6 +70,7 @@ fn admission_invalidates_only_actual_old_event_or_causal_cell_and_missing_callba
                     base + Duration::from_secs(30),
                     &clock,
                 )
+                .block_on()
                 .unwrap();
             if cell != "event" {
                 mailbox.take_event_before_using(&clock).unwrap().unwrap();
@@ -85,6 +87,7 @@ fn admission_invalidates_only_actual_old_event_or_causal_cell_and_missing_callba
         assert_eq!(
             mailbox
                 .take_causal_before_using(&poll, base + Duration::from_secs(30), &clock)
+                .block_on()
                 .unwrap(),
             None
         );
@@ -115,6 +118,7 @@ fn late_fact_survives_build_and_full_refusal_and_queued_marker_becoming_active()
     assert_eq!(
         mailbox
             .publish_poll_result_before_using(poll, None, base, &clock)
+            .block_on()
             .unwrap(),
         MutationResult::Stale
     );
@@ -176,6 +180,7 @@ fn successful_successor_admission_transfers_only_matching_anchor_lineage() {
     let first = admit(&mailbox, &mut state, 1, base);
     mailbox
         .publish_poll_result_before_using(lease.poll_key().unwrap(), Some(vec![1]), base, &clock)
+        .block_on()
         .unwrap();
     let second = admit(&mailbox, &mut state, 0, base);
     assert_eq!(mailbox.switch_anchor_invalidation_for_test(), None);

@@ -4,6 +4,7 @@ use super::memory::{MemoryServer, TestClock};
 use super::setup::TestResult;
 use crate::client_view::ClientAction;
 use crate::workbench_client::mailbox::QueuedCommand;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::ui::tests::ready::ready_ui;
 use crate::workbench_state::control_takeover::TakeoverResult;
 use crate::workbench_state::{CarrierFailure, ControllerMode};
@@ -207,7 +208,7 @@ fn exercise(cut: Cut) -> TestResult {
                 None
             },
         });
-        let result = executor.run_refresh(&lease, marker);
+        let result = executor.run_refresh(&lease, marker).block_on();
         let evidence = executor.pending_takeover.take();
         match result {
             Ok(()) => worker_mailbox.finish_lease(lease).unwrap(),
@@ -325,6 +326,7 @@ fn control_takeover_without_a_viewer_settles_as_refused_beside_the_parked_focus(
             clock.now() + crate::workbench_state::OPERATION_TOTAL,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let server = MemoryServer::start(move |mut stream| {
@@ -336,7 +338,7 @@ fn control_takeover_without_a_viewer_settles_as_refused_beside_the_parked_focus(
     let worker_mailbox = Arc::clone(&mailbox);
     let worker = thread::spawn(move || {
         let mut executor = super::memory::executor(client, Arc::clone(&worker_mailbox));
-        let result = executor.run_refresh(&lease, marker);
+        let result = executor.run_refresh(&lease, marker).block_on();
         if result.is_ok() {
             worker_mailbox.finish_lease(lease).unwrap();
         }

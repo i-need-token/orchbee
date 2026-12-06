@@ -1,9 +1,11 @@
 //! The native Client connection: runs the connection worker on its own thread over the Client
-//! Connection and lends it this process's ports. The native carrier lends the Client Connection,
-//! the Workbench publication stream subscribed on its origin, and the viewer-ready watch; the
-//! process host lends the connection's operation clock, this computer's monotonic clock for
-//! deferrals, this process's diagnostic log and its launch directory. Retained-close status
-//! recovery opens its own lane before the worker runs over it.
+//! Connection and lends it this process's ports. The thread polls the worker and parks while the
+//! worker's mailbox waits are suspended, until the mailbox wakes it or the earliest of their
+//! timeouts passes; the carrier's exchanges block it as they always have. The native carrier
+//! lends the Client Connection, the Workbench publication stream subscribed on its origin, and the
+//! viewer-ready watch; the process host lends the connection's operation clock, this computer's
+//! monotonic clock for deferrals, this process's diagnostic log and its launch directory.
+//! Retained-close status recovery opens its own lane before the worker runs over it.
 
 use super::worker::{self, WorkerExit, WorkerHost};
 use super::{ClientConnection, ClientConnectionExit, SessionCarrier};
@@ -13,7 +15,7 @@ use crate::local_client::{
 };
 use crate::startup_directory::ClientStartupTarget;
 use crate::workbench_client::diagnostic_events;
-use crate::workbench_client::mailbox::CommandMailbox;
+use crate::workbench_client::mailbox::{CommandMailbox, block_on_with};
 use orchbee_client_exchange::{Exchange, ExchangeAttempt, Response, SubmissionDeadline};
 use orchbee_client_server_protocol::Geometry;
 use orchbee_workbench_protocol::{
@@ -23,6 +25,8 @@ use std::{
     io,
     num::NonZeroU64,
     sync::Arc,
+    task::{Wake, Waker},
+    thread::{self, Thread},
     time::{Duration, Instant},
 };
 
@@ -139,7 +143,36 @@ fn run_at(
 ) -> ClientConnectionExit {
     let host = process_host(&client);
     let carrier = NativeCarrier::new(client, &mailbox);
-    worker::run_over(carrier, host, initial_geometry, mailbox, context)
+    block_on(worker::run_over(
+        carrier,
+        host,
+        initial_geometry,
+        mailbox,
+        context,
+    ))
+}
+
+/// Runs the worker's `future` to completion on this thread, parking the thread while the worker
+/// waits on its mailbox.
+fn block_on<F: Future>(future: F) -> F::Output {
+    let waker = Waker::from(Arc::new(Unpark(thread::current())));
+    block_on_with(future, &waker, |within| match within {
+        Some(within) => thread::park_timeout(within),
+        None => thread::park(),
+    })
+}
+
+/// Wakes the worker by unparking the thread that runs it.
+struct Unpark(Thread);
+
+impl Wake for Unpark {
+    fn wake(self: Arc<Self>) {
+        self.0.unpark();
+    }
+
+    fn wake_by_ref(self: &Arc<Self>) {
+        self.0.unpark();
+    }
 }
 
 /// The directory this Client was launched from, as a quick Workspace takes it.

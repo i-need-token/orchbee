@@ -1,4 +1,5 @@
 use super::super::*;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_state::worktree_launch::WorktreeStage;
 use crate::workbench_state::worktree_launch::tests::discovery;
 use crate::workbench_state::worktree_launch::{WorktreeEdit, WorktreeMode, WorktreeToken};
@@ -1172,6 +1173,7 @@ fn worktree_keys_in_a_workspace_without_a_ready_view_say_why_and_start_nothing()
             EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());

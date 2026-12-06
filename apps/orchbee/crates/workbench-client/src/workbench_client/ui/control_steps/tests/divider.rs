@@ -1,5 +1,6 @@
 //! Actual renderer/source preparation and the shared local acknowledgement for divider releases.
 use super::*;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::{
     client_view::{ClientView, Notice, PanelDirection},
     localization::Locale,
@@ -416,11 +417,13 @@ fn held_viewport_observations_keep_the_cas_source_and_resize_only_its_controller
         let deadline = clock.now() + OPERATION_TOTAL;
         mailbox
             .publish_poll_result_before(poll_key.clone(), None, false, deadline, &clock)
+            .block_on()
             .unwrap();
         native.tick();
         assert!(matches!(
             mailbox
                 .take_causal_before(&poll_key, deadline, &clock)
+                .block_on()
                 .unwrap(),
             Some(CausalSettlement::NoFeedback)
         ));

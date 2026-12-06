@@ -9,7 +9,7 @@ use super::{
 use crate::workbench_state::CloseReconciliationMarker;
 
 impl<C: SessionCarrier> ClientExecutor<C> {
-    pub(super) fn run_close_reconciliation(
+    pub(super) async fn run_close_reconciliation(
         &mut self,
         lease: &CommandLease,
         marker: &CloseReconciliationMarker,
@@ -28,10 +28,12 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         let wait = self
             .mailbox
             .publish_close_reconciliation_before(marker.clone(), outcome, cutoff, &self.clock)
+            .await
             .map_err(event)?;
         let reply = self
             .mailbox
             .await_ui_reply(&wait)
+            .await
             .map_err(closed)?
             .ok_or(CarrierFailure::Protocol)?;
         let UiReply::CloseReconciliation(reply) = reply else {
@@ -42,7 +44,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
         match reply.settlement().decision() {
             RefreshDecision::Cleanup(cleanup) => {
-                self.run_membership_cleanup(lease, cleanup.clone())
+                self.run_membership_cleanup(lease, cleanup.clone()).await
             }
             RefreshDecision::Continue => Ok(()),
             RefreshDecision::SettledWithoutAttachment => {
@@ -56,6 +58,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     SetupOwner::Lease(lease),
                     SetupEntryExpiry::Retire,
                 )
+                .await
                 .map(|_| ())
             }
             RefreshDecision::Retire => Err(CarrierFailure::AuthorityDivergence),

@@ -231,7 +231,7 @@ impl CommandMailbox {
             }),
             retry_at: None,
         });
-        self.changed.notify_all();
+        state.changes.note();
         Ok(operation)
     }
 
@@ -250,14 +250,14 @@ impl CommandMailbox {
             {
                 flight.stage = PendingRefreshStage::InFlight;
                 state.close_queued_key = None;
-                self.changed.notify_all();
+                state.changes.note();
                 Ok(MutationResult::Applied)
             }
             _ => Ok(MutationResult::Stale),
         }
     }
 
-    pub(in crate::workbench_client) fn publish_close_result_before(
+    pub(in crate::workbench_client) async fn publish_close_result_before(
         &self,
         operation: CloseOperation,
         outcome: CloseResult,
@@ -269,5 +269,6 @@ impl CommandMailbox {
             EventDeadline::PlacementOnly(deadline),
             clock,
         )
+        .await
     }
 }

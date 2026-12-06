@@ -23,7 +23,7 @@ use orchbee_workbench_protocol::{
 use std::time::Instant;
 
 impl<C: SessionCarrier> ClientExecutor<C> {
-    pub(super) fn run_close(
+    pub(super) async fn run_close(
         &mut self,
         lease: &CommandLease,
         operation: CloseOperation,
@@ -52,10 +52,12 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         let wait = self
             .mailbox
             .publish_close_result_before(operation.clone(), result, cutoff, &self.clock)
+            .await
             .map_err(event)?;
         let reply = self
             .mailbox
             .await_ui_reply(&wait)
+            .await
             .map_err(closed)?
             .ok_or(CarrierFailure::Protocol)?;
         if !matches!(reply, UiReply::Close(ref key) if key == operation.key())

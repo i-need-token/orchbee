@@ -4,6 +4,7 @@ use super::super::*;
 use super::context_selection::snapshot;
 use crate::local_client::test_support::server::adjustable_operation_clock;
 use crate::workbench_client::ContextNavigationAdmission as Admission;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{CommandLease, EventDeadline};
 use crate::workbench_projection::ClientContextTarget;
 use orchbee_client_server_protocol::ControllerId;
@@ -27,6 +28,7 @@ fn controlling() -> (WorkbenchClientUi, Arc<CommandMailbox>, LocalOperationClock
             EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.take_deposited_reply(&wait).unwrap().unwrap();
@@ -88,6 +90,7 @@ pub(in crate::workbench_client::ui) fn settle_background_read(
             marker.deadline(),
             clock,
         )
+        .block_on()
         .unwrap();
     if output_continues {
         ui.state.as_mut().unwrap().note_publication_hint();

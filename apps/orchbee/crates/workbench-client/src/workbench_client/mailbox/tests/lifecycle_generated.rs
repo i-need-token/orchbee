@@ -15,6 +15,7 @@ use crate::local_client::workbench::{
 };
 use crate::localization::WorkbenchClientNotice;
 use crate::terminal_projection::TerminalProjection;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_projection::project_preferred_workspace;
 use crate::workbench_state::{
     AttachTarget, AttachmentKey, CarrierFailure, CleanupContinuation, ClientPhaseKind,
@@ -1039,12 +1040,14 @@ impl Trace {
         let record = feedback.then(|| vec![0x5a]);
         require(
             observed(
-                self.mailbox.publish_poll_result_before_using(
-                    poll_key.clone(),
-                    record.clone(),
-                    self.base + Duration::from_secs(30),
-                    &self.clock,
-                ),
+                self.mailbox
+                    .publish_poll_result_before_using(
+                        poll_key.clone(),
+                        record.clone(),
+                        self.base + Duration::from_secs(30),
+                        &self.clock,
+                    )
+                    .block_on(),
                 "publish Poll result",
             )? == MutationResult::Applied,
             "current Poll result was stale",
@@ -1089,11 +1092,13 @@ impl Trace {
             CausalSettlement::NoFeedback
         };
         let actual = observed(
-            self.mailbox.take_causal_before_using(
-                &poll_key,
-                self.base + Duration::from_secs(30),
-                &self.clock,
-            ),
+            self.mailbox
+                .take_causal_before_using(
+                    &poll_key,
+                    self.base + Duration::from_secs(30),
+                    &self.clock,
+                )
+                .block_on(),
             "take Poll causal settlement",
         )?;
         require(actual == Some(expected), "causal Poll settlement changed")?;
@@ -1112,15 +1117,17 @@ impl Trace {
             CreatePrecommitOutcome::NotSubmitted
         };
         let wait = observed(
-            self.mailbox.publish_event_before_using(
-                WorkerEvent::CreatePrecommit {
-                    operation: operation.clone(),
-                    outcome,
-                    applied_geometry: Some(geometry()),
-                },
-                EventDeadline::Forward(self.base + Duration::from_secs(30)),
-                &self.clock,
-            ),
+            self.mailbox
+                .publish_event_before_using(
+                    WorkerEvent::CreatePrecommit {
+                        operation: operation.clone(),
+                        outcome,
+                        applied_geometry: Some(geometry()),
+                    },
+                    EventDeadline::Forward(self.base + Duration::from_secs(30)),
+                    &self.clock,
+                )
+                .block_on(),
             "publish Create precommit",
         )?;
         let (taken_wait, event) = self.take_ui_event()?;
@@ -1220,14 +1227,16 @@ impl Trace {
         let candidate = self.authority.snapshot();
         let commit = pending_commit(&candidate)?;
         let wait = observed(
-            self.mailbox.publish_event_before_using(
-                WorkerEvent::CreateCommittedKnown {
-                    operation: operation.clone(),
-                    commit: commit.clone(),
-                },
-                EventDeadline::Forward(self.base + Duration::from_secs(30)),
-                &self.clock,
-            ),
+            self.mailbox
+                .publish_event_before_using(
+                    WorkerEvent::CreateCommittedKnown {
+                        operation: operation.clone(),
+                        commit: commit.clone(),
+                    },
+                    EventDeadline::Forward(self.base + Duration::from_secs(30)),
+                    &self.clock,
+                )
+                .block_on(),
             "publish committed Create",
         )?;
         let (taken_wait, event) = self.take_ui_event()?;
@@ -1263,14 +1272,16 @@ impl Trace {
             snapshot: candidate.clone(),
         };
         let wait = observed(
-            self.mailbox.publish_event_before_using(
-                WorkerEvent::CreateSnapshotResult {
-                    operation: operation.clone(),
-                    outcome: outcome.clone(),
-                },
-                EventDeadline::PlacementOnly(self.base + Duration::from_secs(30)),
-                &self.clock,
-            ),
+            self.mailbox
+                .publish_event_before_using(
+                    WorkerEvent::CreateSnapshotResult {
+                        operation: operation.clone(),
+                        outcome: outcome.clone(),
+                    },
+                    EventDeadline::PlacementOnly(self.base + Duration::from_secs(30)),
+                    &self.clock,
+                )
+                .block_on(),
             "publish committed snapshot",
         )?;
         let (taken_wait, event) = self.take_ui_event()?;
@@ -1319,14 +1330,16 @@ impl Trace {
             return violation("cleanup decision missing");
         };
         let wait = observed(
-            self.mailbox.publish_event_before_using(
-                WorkerEvent::MembershipDetached {
-                    cleanup: cleanup.clone(),
-                    detached: cleanup.old().clone(),
-                },
-                EventDeadline::TotalCleanup(cleanup.deadlines().total()),
-                &self.clock,
-            ),
+            self.mailbox
+                .publish_event_before_using(
+                    WorkerEvent::MembershipDetached {
+                        cleanup: cleanup.clone(),
+                        detached: cleanup.old().clone(),
+                    },
+                    EventDeadline::TotalCleanup(cleanup.deadlines().total()),
+                    &self.clock,
+                )
+                .block_on(),
             "publish exact old cleanup",
         )?;
         let (taken_wait, event) = self.take_ui_event()?;
@@ -1485,14 +1498,16 @@ impl Trace {
             snapshot: candidate,
         };
         let wait = observed(
-            self.mailbox.publish_event_before_using(
-                WorkerEvent::RefreshSnapshotResult {
-                    generation,
-                    outcome: outcome.clone(),
-                },
-                EventDeadline::PlacementOnly(deadline),
-                &self.clock,
-            ),
+            self.mailbox
+                .publish_event_before_using(
+                    WorkerEvent::RefreshSnapshotResult {
+                        generation,
+                        outcome: outcome.clone(),
+                    },
+                    EventDeadline::PlacementOnly(deadline),
+                    &self.clock,
+                )
+                .block_on(),
             "publish Refresh snapshot",
         )?;
         require(
@@ -1859,14 +1874,16 @@ impl Trace {
             "switch cleanup answer did not retain the detached receipt",
         )?;
         let wait = observed(
-            self.mailbox.publish_event_before_using(
-                WorkerEvent::MembershipDetached {
-                    cleanup: cleanup.clone(),
-                    detached: cleanup.old().clone(),
-                },
-                EventDeadline::TotalCleanup(cleanup.deadlines().total()),
-                &self.clock,
-            ),
+            self.mailbox
+                .publish_event_before_using(
+                    WorkerEvent::MembershipDetached {
+                        cleanup: cleanup.clone(),
+                        detached: cleanup.old().clone(),
+                    },
+                    EventDeadline::TotalCleanup(cleanup.deadlines().total()),
+                    &self.clock,
+                )
+                .block_on(),
             "publish switch MembershipDetached",
         )?;
         require(
@@ -1957,15 +1974,17 @@ impl Trace {
         // attempted Attach. The real carrier classification is covered by the scripted executor
         // suite; this lifecycle trace exercises its atomic mailbox/reducer settlement.
         let wait = observed(
-            self.mailbox.publish_event_before_using(
-                WorkerEvent::SetupWithoutAttachment {
-                    key: target.pane_ref(),
-                    target_index: target.selected().index(),
-                    target_provenance: target.provenance().clone(),
-                },
-                EventDeadline::Forward(self.base + Duration::from_secs(30)),
-                &self.clock,
-            ),
+            self.mailbox
+                .publish_event_before_using(
+                    WorkerEvent::SetupWithoutAttachment {
+                        key: target.pane_ref(),
+                        target_index: target.selected().index(),
+                        target_provenance: target.provenance().clone(),
+                    },
+                    EventDeadline::Forward(self.base + Duration::from_secs(30)),
+                    &self.clock,
+                )
+                .block_on(),
             "publish stale Switch setup",
         )?;
         let (taken_wait, event) = self.take_ui_event()?;
@@ -2379,14 +2398,16 @@ impl Trace {
         }
 
         let wait = observed(
-            self.mailbox.publish_event_before_using(
-                WorkerEvent::PanelResult {
-                    operation: operation.clone(),
-                    outcome: outcome.clone(),
-                },
-                EventDeadline::PlacementOnly(deadline),
-                &self.clock,
-            ),
+            self.mailbox
+                .publish_event_before_using(
+                    WorkerEvent::PanelResult {
+                        operation: operation.clone(),
+                        outcome: outcome.clone(),
+                    },
+                    EventDeadline::PlacementOnly(deadline),
+                    &self.clock,
+                )
+                .block_on(),
             "publish Panel result",
         )?;
         require(
@@ -2773,14 +2794,16 @@ impl Trace {
         self.coverage.panel_ordering_probes += 1;
 
         let wait = observed(
-            self.mailbox.publish_event_before_using(
-                WorkerEvent::MembershipDetached {
-                    cleanup: cleanup.clone(),
-                    detached: cleanup.old().clone(),
-                },
-                EventDeadline::TotalCleanup(cleanup.deadlines().total()),
-                &self.clock,
-            ),
+            self.mailbox
+                .publish_event_before_using(
+                    WorkerEvent::MembershipDetached {
+                        cleanup: cleanup.clone(),
+                        detached: cleanup.old().clone(),
+                    },
+                    EventDeadline::TotalCleanup(cleanup.deadlines().total()),
+                    &self.clock,
+                )
+                .block_on(),
             "publish MembershipDetached",
         )?;
         require(
@@ -2889,18 +2912,20 @@ impl Trace {
         let frame = FrameIdentity::new(self.coverage.panel_attaches as u64 + 2);
 
         let wait = observed(
-            self.mailbox.publish_event_before_using(
-                WorkerEvent::Attached {
-                    key: target.pane_ref(),
-                    projection: TerminalProjection::new(
-                        AttachmentId::parse(&id(self.authority.fresh()))
-                            .expect("attachment fixture"),
-                        HostEpoch::parse(&id(self.authority.fresh())).expect("epoch fixture"),
-                    ),
-                },
-                EventDeadline::Forward(cutoff),
-                &self.clock,
-            ),
+            self.mailbox
+                .publish_event_before_using(
+                    WorkerEvent::Attached {
+                        key: target.pane_ref(),
+                        projection: TerminalProjection::new(
+                            AttachmentId::parse(&id(self.authority.fresh()))
+                                .expect("attachment fixture"),
+                            HostEpoch::parse(&id(self.authority.fresh())).expect("epoch fixture"),
+                        ),
+                    },
+                    EventDeadline::Forward(cutoff),
+                    &self.clock,
+                )
+                .block_on(),
             "publish Attached",
         )?;
         let (taken_wait, event) = self.take_ui_event()?;
@@ -2933,15 +2958,17 @@ impl Trace {
         )?;
 
         let wait = observed(
-            self.mailbox.publish_event_before_using(
-                WorkerEvent::SetupConfigured {
-                    key: target.pane_ref(),
-                    mode: controlling(),
-                    applied_geometry: Some(geometry()),
-                },
-                EventDeadline::Forward(cutoff),
-                &self.clock,
-            ),
+            self.mailbox
+                .publish_event_before_using(
+                    WorkerEvent::SetupConfigured {
+                        key: target.pane_ref(),
+                        mode: controlling(),
+                        applied_geometry: Some(geometry()),
+                    },
+                    EventDeadline::Forward(cutoff),
+                    &self.clock,
+                )
+                .block_on(),
             "publish SetupConfigured",
         )?;
         let (taken_wait, event) = self.take_ui_event()?;
@@ -2983,14 +3010,16 @@ impl Trace {
             "attach frame did not stage",
         )?;
         let wait = observed(
-            self.mailbox.publish_event_before_using(
-                WorkerEvent::FeedbackAccepted {
-                    key: target.pane_ref(),
-                    frame,
-                },
-                EventDeadline::Forward(cutoff),
-                &self.clock,
-            ),
+            self.mailbox
+                .publish_event_before_using(
+                    WorkerEvent::FeedbackAccepted {
+                        key: target.pane_ref(),
+                        frame,
+                    },
+                    EventDeadline::Forward(cutoff),
+                    &self.clock,
+                )
+                .block_on(),
             "publish FeedbackAccepted",
         )?;
         let (taken_wait, event) = self.take_ui_event()?;
@@ -3024,16 +3053,18 @@ impl Trace {
         )?;
 
         let wait = observed(
-            self.mailbox.publish_event_before_using(
-                WorkerEvent::ReadyCandidate {
-                    key: target.pane_ref(),
-                    mode: controlling(),
-                    last_accepted_geometry: Some(geometry()),
-                    frame,
-                },
-                EventDeadline::Forward(cutoff),
-                &self.clock,
-            ),
+            self.mailbox
+                .publish_event_before_using(
+                    WorkerEvent::ReadyCandidate {
+                        key: target.pane_ref(),
+                        mode: controlling(),
+                        last_accepted_geometry: Some(geometry()),
+                        frame,
+                    },
+                    EventDeadline::Forward(cutoff),
+                    &self.clock,
+                )
+                .block_on(),
             "publish ReadyCandidate",
         )?;
         let (taken_wait, event) = self.take_ui_event()?;
@@ -3116,14 +3147,16 @@ impl Trace {
             snapshot: self.authority.snapshot(),
         };
         let wait = observed(
-            self.mailbox.publish_event_before_using(
-                WorkerEvent::RefreshSnapshotResult {
-                    generation,
-                    outcome: outcome.clone(),
-                },
-                EventDeadline::PlacementOnly(deadline),
-                &self.clock,
-            ),
+            self.mailbox
+                .publish_event_before_using(
+                    WorkerEvent::RefreshSnapshotResult {
+                        generation,
+                        outcome: outcome.clone(),
+                    },
+                    EventDeadline::PlacementOnly(deadline),
+                    &self.clock,
+                )
+                .block_on(),
             "publish drain Refresh result",
         )?;
         let (taken_wait, event) = self.take_ui_event()?;
@@ -3606,14 +3639,17 @@ impl Trace {
                 },
             };
             let error = self.expect_protocol_close(
-                sandbox.mailbox.publish_event_before_using(
-                    WorkerEvent::PanelResult {
-                        operation: operation.clone(),
-                        outcome,
-                    },
-                    EventDeadline::PlacementOnly(operation.deadline()),
-                    &sandbox.clock,
-                ),
+                sandbox
+                    .mailbox
+                    .publish_event_before_using(
+                        WorkerEvent::PanelResult {
+                            operation: operation.clone(),
+                            outcome,
+                        },
+                        EventDeadline::PlacementOnly(operation.deadline()),
+                        &sandbox.clock,
+                    )
+                    .block_on(),
                 "publish Panel result before in-flight mark",
             )?;
             require(error == CarrierFailure::Protocol, "wrong close failure")?;
@@ -3639,14 +3675,17 @@ impl Trace {
                 operation.deadline(),
             );
             let error = self.expect_protocol_close(
-                sandbox.mailbox.publish_event_before_using(
-                    WorkerEvent::PanelResult {
-                        operation: forged,
-                        outcome: PanelResult::NotSubmitted,
-                    },
-                    EventDeadline::PlacementOnly(operation.deadline()),
-                    &sandbox.clock,
-                ),
+                sandbox
+                    .mailbox
+                    .publish_event_before_using(
+                        WorkerEvent::PanelResult {
+                            operation: forged,
+                            outcome: PanelResult::NotSubmitted,
+                        },
+                        EventDeadline::PlacementOnly(operation.deadline()),
+                        &sandbox.clock,
+                    )
+                    .block_on(),
                 "publish forged Panel result",
             )?;
             require(
@@ -3664,14 +3703,17 @@ impl Trace {
             let mut sandbox = PanelSandbox::new()?;
             let (operation, _lease) = sandbox.admit_split_inflight()?;
             let error = self.expect_protocol_close(
-                sandbox.mailbox.publish_event_before_using(
-                    WorkerEvent::PanelResult {
-                        operation: operation.clone(),
-                        outcome: PanelResult::NotSubmitted,
-                    },
-                    EventDeadline::Forward(operation.deadline()),
-                    &sandbox.clock,
-                ),
+                sandbox
+                    .mailbox
+                    .publish_event_before_using(
+                        WorkerEvent::PanelResult {
+                            operation: operation.clone(),
+                            outcome: PanelResult::NotSubmitted,
+                        },
+                        EventDeadline::Forward(operation.deadline()),
+                        &sandbox.clock,
+                    )
+                    .block_on(),
                 "publish Panel result under forward deadline",
             )?;
             require(
@@ -3688,14 +3730,17 @@ impl Trace {
             let (operation, _lease, wait) = sandbox.admit_split_awaiting()?;
             sandbox.settle_published(&operation, &wait)?;
             let error = self.expect_protocol_close(
-                sandbox.mailbox.publish_event_before_using(
-                    WorkerEvent::PanelResult {
-                        operation: operation.clone(),
-                        outcome: PanelResult::NotSubmitted,
-                    },
-                    EventDeadline::PlacementOnly(operation.deadline()),
-                    &sandbox.clock,
-                ),
+                sandbox
+                    .mailbox
+                    .publish_event_before_using(
+                        WorkerEvent::PanelResult {
+                            operation: operation.clone(),
+                            outcome: PanelResult::NotSubmitted,
+                        },
+                        EventDeadline::PlacementOnly(operation.deadline()),
+                        &sandbox.clock,
+                    )
+                    .block_on(),
                 "post-settlement Panel re-publication",
             )?;
             require(
@@ -4003,14 +4048,17 @@ impl Trace {
                 operation.baseline().revision().value() + 1,
             ));
             let wait = observed(
-                sandbox.mailbox.publish_event_before_using(
-                    WorkerEvent::PanelResult {
-                        operation: operation.clone(),
-                        outcome: outcome.clone(),
-                    },
-                    EventDeadline::PlacementOnly(operation.deadline()),
-                    &sandbox.clock,
-                ),
+                sandbox
+                    .mailbox
+                    .publish_event_before_using(
+                        WorkerEvent::PanelResult {
+                            operation: operation.clone(),
+                            outcome: outcome.clone(),
+                        },
+                        EventDeadline::PlacementOnly(operation.deadline()),
+                        &sandbox.clock,
+                    )
+                    .block_on(),
                 "publish foreign-revision Unchanged",
             )?;
             sandbox.published = Some(outcome);
@@ -4110,14 +4158,16 @@ impl Trace {
             // Publish under a deadline shape other than the placement-only operation deadline.
             0 => {
                 let error = self.expect_protocol_close(
-                    self.mailbox.publish_event_before_using(
-                        WorkerEvent::PanelResult {
-                            operation: operation.clone(),
-                            outcome: PanelResult::NotSubmitted,
-                        },
-                        EventDeadline::TotalCleanup(deadline),
-                        &self.clock,
-                    ),
+                    self.mailbox
+                        .publish_event_before_using(
+                            WorkerEvent::PanelResult {
+                                operation: operation.clone(),
+                                outcome: PanelResult::NotSubmitted,
+                            },
+                            EventDeadline::TotalCleanup(deadline),
+                            &self.clock,
+                        )
+                        .block_on(),
                     "terminal wrong-deadline publish",
                 )?;
                 require(
@@ -4139,14 +4189,16 @@ impl Trace {
                     operation.deadline(),
                 );
                 let error = self.expect_protocol_close(
-                    self.mailbox.publish_event_before_using(
-                        WorkerEvent::PanelResult {
-                            operation: forged,
-                            outcome: PanelResult::NotSubmitted,
-                        },
-                        EventDeadline::PlacementOnly(deadline),
-                        &self.clock,
-                    ),
+                    self.mailbox
+                        .publish_event_before_using(
+                            WorkerEvent::PanelResult {
+                                operation: forged,
+                                outcome: PanelResult::NotSubmitted,
+                            },
+                            EventDeadline::PlacementOnly(deadline),
+                            &self.clock,
+                        )
+                        .block_on(),
                     "terminal forged-operation publish",
                 )?;
                 require(
@@ -4157,14 +4209,16 @@ impl Trace {
             // Deposit a reply under the current serial but a foreign correlation.
             2 => {
                 let wait = observed(
-                    self.mailbox.publish_event_before_using(
-                        WorkerEvent::PanelResult {
-                            operation: operation.clone(),
-                            outcome: PanelResult::NotSubmitted,
-                        },
-                        EventDeadline::PlacementOnly(deadline),
-                        &self.clock,
-                    ),
+                    self.mailbox
+                        .publish_event_before_using(
+                            WorkerEvent::PanelResult {
+                                operation: operation.clone(),
+                                outcome: PanelResult::NotSubmitted,
+                            },
+                            EventDeadline::PlacementOnly(deadline),
+                            &self.clock,
+                        )
+                        .block_on(),
                     "publish terminal Panel result",
                 )?;
                 let _ = self.take_ui_event()?;
@@ -4189,14 +4243,16 @@ impl Trace {
             // Deposit a reply under a future serial.
             _ => {
                 let wait = observed(
-                    self.mailbox.publish_event_before_using(
-                        WorkerEvent::PanelResult {
-                            operation: operation.clone(),
-                            outcome: PanelResult::NotSubmitted,
-                        },
-                        EventDeadline::PlacementOnly(deadline),
-                        &self.clock,
-                    ),
+                    self.mailbox
+                        .publish_event_before_using(
+                            WorkerEvent::PanelResult {
+                                operation: operation.clone(),
+                                outcome: PanelResult::NotSubmitted,
+                            },
+                            EventDeadline::PlacementOnly(deadline),
+                            &self.clock,
+                        )
+                        .block_on(),
                     "publish terminal Panel result",
                 )?;
                 let _ = self.take_ui_event()?;
@@ -4519,7 +4575,11 @@ fn occupied_cell_publication(
         let publisher = {
             let results = results.clone();
             scope.spawn(move || {
-                let _ = results.send(mailbox.publish_event_before_using(event, deadline, clock));
+                let _ = results.send(
+                    mailbox
+                        .publish_event_before_using(event, deadline, clock)
+                        .block_on(),
+                );
             })
         };
         require(
@@ -5481,14 +5541,16 @@ impl PanelSandbox {
             },
         };
         let wait = observed(
-            self.mailbox.publish_event_before_using(
-                WorkerEvent::PanelResult {
-                    operation: operation.clone(),
-                    outcome: outcome.clone(),
-                },
-                EventDeadline::PlacementOnly(operation.deadline()),
-                &self.clock,
-            ),
+            self.mailbox
+                .publish_event_before_using(
+                    WorkerEvent::PanelResult {
+                        operation: operation.clone(),
+                        outcome: outcome.clone(),
+                    },
+                    EventDeadline::PlacementOnly(operation.deadline()),
+                    &self.clock,
+                )
+                .block_on(),
             "publish sandbox committed result",
         )?;
         self.published = Some(outcome);
@@ -5536,14 +5598,16 @@ impl PanelSandbox {
             outcome: WorkbenchSnapshotOutcome::Available { snapshot },
         };
         let wait = observed(
-            self.mailbox.publish_event_before_using(
-                WorkerEvent::PanelResult {
-                    operation: operation.clone(),
-                    outcome: outcome.clone(),
-                },
-                EventDeadline::PlacementOnly(operation.deadline()),
-                &self.clock,
-            ),
+            self.mailbox
+                .publish_event_before_using(
+                    WorkerEvent::PanelResult {
+                        operation: operation.clone(),
+                        outcome: outcome.clone(),
+                    },
+                    EventDeadline::PlacementOnly(operation.deadline()),
+                    &self.clock,
+                )
+                .block_on(),
             "publish sandbox divergent result",
         )?;
         self.published = Some(outcome);

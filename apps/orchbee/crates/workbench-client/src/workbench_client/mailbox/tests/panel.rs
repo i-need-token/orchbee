@@ -3,6 +3,7 @@ use crate::client_view::PanelDirection;
 use crate::local_client::workbench::panel_close::WorkbenchPanelCloseAccepted;
 use crate::local_client::workbench::panel_placement::WorkbenchPanelPlacementCommit;
 use crate::local_client::workbench::panel_split::WorkbenchPanelSplitCommit;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_state::{
     MembershipInstallDecision, PanelCommit, PanelDecision, PanelIntent, PanelOperation,
     PanelRequestKind, PanelResult, PendingPanelCommit,
@@ -192,14 +193,16 @@ fn publish_panel_result(
     outcome: PanelResult,
     clock: &dyn MailboxClock,
 ) -> Result<UiWaitKey, EventError> {
-    mailbox.publish_event_before_using(
-        WorkerEvent::PanelResult {
-            operation: operation.clone(),
-            outcome,
-        },
-        EventDeadline::PlacementOnly(operation.deadline()),
-        clock,
-    )
+    mailbox
+        .publish_event_before_using(
+            WorkerEvent::PanelResult {
+                operation: operation.clone(),
+                outcome,
+            },
+            EventDeadline::PlacementOnly(operation.deadline()),
+            clock,
+        )
+        .block_on()
 }
 
 struct StagedCleanup {
@@ -462,14 +465,16 @@ fn panel_result_placement_requires_inflight_anchor_and_deadline() {
         .unwrap();
         let _lease = mailbox.try_recv().unwrap().unwrap();
         mailbox.mark_panel_in_flight(&operation).unwrap();
-        let result = mailbox.publish_event_before_using(
-            WorkerEvent::PanelResult {
-                operation,
-                outcome: PanelResult::Unchanged(WorkbenchRevision::new(1)),
-            },
-            wrong,
-            &clock,
-        );
+        let result = mailbox
+            .publish_event_before_using(
+                WorkerEvent::PanelResult {
+                    operation,
+                    outcome: PanelResult::Unchanged(WorkbenchRevision::new(1)),
+                },
+                wrong,
+                &clock,
+            )
+            .block_on();
         assert_eq!(
             result.unwrap_err().closed_failure(),
             Some(CarrierFailure::Protocol)
@@ -714,6 +719,7 @@ fn panel_membership_cleanup_holds_flight_until_exact_install() {
             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             &clock,
         )
+        .block_on()
         .unwrap();
     let taken = mailbox.take_event_before_using(&clock).unwrap().unwrap();
     assert_eq!(taken.wait_key, Some(detached_wait.clone()));
@@ -806,6 +812,7 @@ fn panel_membership_reply_rejects_a_foreign_detached_lease() {
             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             &clock,
         )
+        .block_on()
         .unwrap();
     let taken = mailbox.take_event_before_using(&clock).unwrap().unwrap();
     assert_eq!(taken.wait_key, Some(wait.clone()));

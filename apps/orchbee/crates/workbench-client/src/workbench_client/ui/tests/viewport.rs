@@ -12,6 +12,7 @@ pub(in crate::workbench_client::ui) use super::super::test_support::{
 use super::super::tests::publication_hint::ready_split_ui;
 use super::super::tests::ready::ready_ui;
 use super::super::*;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 mod chrome;
 mod scrollbar;
 use crate::client_view::{ClientView, KeyCode, KeyEvent, Modifiers};
@@ -49,6 +50,7 @@ fn publish(
             EventDeadline::Forward(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -411,6 +413,7 @@ fn removed_projection_drops_late_history_facts_and_viewport_outcomes() {
     assert_eq!(
         mailbox
             .publish_poll_result_before(poll_key.clone(), Some(record), false, cutoff, &clock)
+            .block_on()
             .unwrap(),
         MutationResult::Applied
     );
@@ -436,6 +439,7 @@ fn removed_projection_drops_late_history_facts_and_viewport_outcomes() {
     assert_eq!(
         mailbox
             .take_causal_before(&poll_key, cutoff, &clock)
+            .block_on()
             .unwrap(),
         Some(CausalSettlement::NoFeedback),
         "a removed incarnation's facts produce no HistoryObserved feedback"
@@ -545,6 +549,7 @@ fn viewport_outcome_notice_survives_publish_take_apply() {
             clock.now() + crate::workbench_state::OPERATION_TOTAL,
             &clock,
         )
+        .block_on()
         .expect("the fire-and-forget outcome publishes");
     ui.tick();
     assert!(

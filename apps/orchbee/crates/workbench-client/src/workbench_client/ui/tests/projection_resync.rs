@@ -2,6 +2,7 @@
 //! an unreadable record stops that pane alone, without retiring the Session.
 use super::super::test_support::{controlling_ui, install_projection};
 use super::super::*;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use orchbee_terminal_protocol::{
     CURRENT_PROTOCOL_VERSION, Envelope, MessageRole, PayloadEncoding, encode_transport_envelope,
 };
@@ -49,11 +50,13 @@ fn deliver(
     let cutoff = clock.now() + crate::workbench_state::OPERATION_TOTAL;
     mailbox
         .publish_poll_result_before(poll_key.clone(), Some(record), false, cutoff, clock)
+        .block_on()
         .unwrap();
     ui.tick();
     ui.after_draw();
     let settlement = mailbox
         .take_causal_before(&poll_key, cutoff, clock)
+        .block_on()
         .unwrap();
     mailbox.finish_lease(lease).unwrap();
     settlement

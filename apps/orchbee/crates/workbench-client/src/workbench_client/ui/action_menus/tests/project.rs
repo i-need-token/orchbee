@@ -2,6 +2,7 @@ use super::*;
 use crate::client_view::{KeyCode, Modifiers};
 use crate::local_client::test_support::server::adjustable_operation_clock;
 use crate::workbench_client::mailbox::EventDeadline;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::ui::CommandMailbox;
 use crate::workbench_state::workspace_setup::{SetupEdit, SetupStage};
 use orchbee_workbench_protocol::WorkbenchAction;
@@ -181,6 +182,7 @@ fn ready(
             EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(matches!(

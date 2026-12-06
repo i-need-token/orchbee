@@ -174,7 +174,7 @@ impl CommandMailbox {
             command: QueuedCommand::Rename(marker),
             retry_at: None,
         });
-        self.changed.notify_all();
+        state.changes.note();
         Ok(operation)
     }
 
@@ -198,7 +198,7 @@ impl CommandMailbox {
         }
     }
 
-    pub(in crate::workbench_client) fn publish_rename_result_before(
+    pub(in crate::workbench_client) async fn publish_rename_result_before(
         &self,
         operation: RenameOperation,
         outcome: RenameResult,
@@ -210,6 +210,7 @@ impl CommandMailbox {
             EventDeadline::PlacementOnly(deadline),
             clock,
         )
+        .await
     }
 }
 

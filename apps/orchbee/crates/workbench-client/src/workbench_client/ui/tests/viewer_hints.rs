@@ -2,6 +2,7 @@
 use super::super::*;
 use super::publication_hint::{attach_split_peer, ready_split_ui};
 use crate::workbench_client::mailbox::CausalSettlement;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -69,11 +70,13 @@ impl Split {
         let cutoff = self.clock.now() + Duration::from_secs(1);
         self.mailbox
             .publish_poll_result_before(poll.clone(), None, false, cutoff, &self.clock)
+            .block_on()
             .unwrap();
         self.ui.tick();
         assert!(matches!(
             self.mailbox
                 .take_causal_before(&poll, cutoff, &self.clock)
+                .block_on()
                 .unwrap(),
             Some(CausalSettlement::NoFeedback)
         ));

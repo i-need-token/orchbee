@@ -1,6 +1,7 @@
 //! Program effects use the exact attached stream, including before the first frame.
 use super::super::*;
 use super::super::{tests::publication_hint::starting_split_ui, tests::ready::ready_ui};
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::{
     mailbox::EventDeadline,
     terminal_effects::{Kind, Outcome},
@@ -72,6 +73,7 @@ fn program_effect_before_first_frame_survives_starting_and_uses_no_feedback() {
                     EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
                     &clock,
                 )
+                .block_on()
                 .unwrap();
             ui.tick();
             assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -91,6 +93,7 @@ fn program_effect_before_first_frame_survives_starting_and_uses_no_feedback() {
                 cutoff,
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         ui.reconcile_effects();
@@ -111,7 +114,10 @@ fn program_effect_before_first_frame_survives_starting_and_uses_no_feedback() {
         .unwrap();
         assert_eq!(bells, usize::from(!clipboard));
         assert!(matches!(
-            mailbox.take_causal_before(&poll, cutoff, &clock).unwrap(),
+            mailbox
+                .take_causal_before(&poll, cutoff, &clock)
+                .block_on()
+                .unwrap(),
             Some(CausalSettlement::NoFeedback)
         ));
         assert_eq!(

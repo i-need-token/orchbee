@@ -6,6 +6,7 @@ use crate::localization::Locale;
 use crate::tui_hit_map::HitMapBuilder;
 use crate::tui_theme::Theme;
 use crate::workbench_client::WorkspaceCloseStatus;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{
     CommandLease, CommandMailbox, EventDeadline, QueuedCommand, WorkerEvent,
 };
@@ -170,6 +171,7 @@ fn ready_at(
             EventDeadline::Startup(clock.now() + OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.take_deposited_reply(&wait).unwrap().unwrap();
@@ -501,7 +503,7 @@ fn exercise(scope: Scope, cut: Cut) -> TestResult {
     let worker_mailbox = Arc::clone(&mailbox);
     let worker = thread::spawn(move || {
         let mut executor = super::memory::executor(client, Arc::clone(&worker_mailbox));
-        let result = executor.run_refresh(&lease, marker);
+        let result = executor.run_refresh(&lease, marker).block_on();
         let evidence = executor.pending_workspace_close.take();
         if result.is_ok() {
             worker_mailbox.finish_lease(lease).unwrap();
@@ -863,7 +865,7 @@ fn accepted_current_close_lands_on_the_neighbour_before_settlement_and_is_never_
     let (report, finished) = mpsc::channel();
     let worker = thread::spawn(move || -> Result<(), CarrierFailure> {
         let mut executor = super::memory::executor(client, Arc::clone(&worker_mailbox));
-        executor.run_refresh(&lease, marker)?;
+        executor.run_refresh(&lease, marker).block_on()?;
         worker_mailbox
             .finish_lease(lease)
             .map_err(|closed| closed.failure())?;
@@ -871,12 +873,15 @@ fn accepted_current_close_lands_on_the_neighbour_before_settlement_and_is_never_
         for _ in 0..2 {
             let lease = worker_mailbox
                 .recv(Instant::now)
+                .block_on()
                 .map_err(|closed| closed.failure())?;
             let QueuedCommand::WorkspaceCloseRead(read) = lease.record() else {
                 return Err(CarrierFailure::Protocol);
             };
             let read = read.clone();
-            executor.run_workspace_close_read(&lease, &read)?;
+            executor
+                .run_workspace_close_read(&lease, &read)
+                .block_on()?;
             worker_mailbox
                 .finish_lease(lease)
                 .map_err(|closed| closed.failure())?;

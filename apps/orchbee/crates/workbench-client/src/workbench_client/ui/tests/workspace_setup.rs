@@ -1,6 +1,7 @@
 pub(in crate::workbench_client::ui) use super::super::test_support::{ready, ready_snapshot};
 use super::super::*;
 use crate::local_client::workbench::workspace_setup::WorkbenchSetupCommit;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{CommandLease, EventDeadline, UiWaitKey};
 use crate::workbench_state::workspace_setup::SetupResult;
 use crate::workbench_state::workspace_setup::{SetupEdit, SetupStage};
@@ -67,6 +68,7 @@ pub(in crate::workbench_client::ui) fn finish_preparation_with_directory(
             EventDeadline::PlacementOnly(preparation.deadlines.forward_cutoff()),
             clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(matches!(
@@ -216,6 +218,7 @@ pub(in crate::workbench_client::ui) fn place(
             },
             clock,
         )
+        .block_on()
         .unwrap()
 }
 #[test]
@@ -247,6 +250,7 @@ fn workspace_ui_result_does_not_publish_new_location_until_exact_old_viewer_is_d
             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let Some(UiReply::Membership(settlement)) = mailbox.take_deposited_reply(&wait).unwrap() else {
@@ -540,6 +544,7 @@ fn shell_control_tick_lands_all_launch_entries_unless_newer_focus_revokes_them()
                             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
                             &clock,
                         )
+                        .block_on()
                         .unwrap();
                     workbench_client.backend.native_mut().unwrap().tick();
                     let Some(UiReply::Membership(settlement)) =

@@ -1,5 +1,6 @@
 use super::*;
 use crate::localization::Locale;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::ui::tests::ready::ready_ui;
 
 fn custom() -> UserLaunchProfile {
@@ -242,6 +243,7 @@ fn failed_default_and_one_shot_launches_keep_their_exact_created_presentation_de
                 EventDeadline::TotalCleanup(deadline),
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         assert!(matches!(
@@ -259,6 +261,7 @@ fn failed_default_and_one_shot_launches_keep_their_exact_created_presentation_de
                 EventDeadline::PlacementOnly(deadline),
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         let Some(UiReply::CreateProjection(CreateProjectionDecision::Cleanup(cleanup))) =
@@ -275,6 +278,7 @@ fn failed_default_and_one_shot_launches_keep_their_exact_created_presentation_de
                 EventDeadline::TotalCleanup(deadline),
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         assert!(matches!(

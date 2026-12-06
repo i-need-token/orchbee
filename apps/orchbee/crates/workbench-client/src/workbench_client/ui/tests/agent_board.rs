@@ -5,6 +5,7 @@
 use super::super::*;
 use crate::local_client::test_support::server::adjustable_operation_clock;
 use crate::workbench_client::mailbox::EventDeadline;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use orchbee_workbench_protocol::*;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
@@ -46,6 +47,7 @@ fn bootstrap(ui: &mut WorkbenchClientUi, mailbox: &CommandMailbox, clock: &Local
             EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             clock,
         )
+        .block_on()
         .unwrap();
     assert!(ui.tick());
     assert!(matches!(
@@ -133,14 +135,16 @@ fn an_accepted_refresh_rebuilds_but_an_unaccepted_snapshot_never_feeds() {
         mailbox.mark_refresh_in_flight(marker.generation()).unwrap(),
         MutationResult::Applied
     );
-    let published = mailbox.publish_refresh_result_before(
-        marker.generation() + 7,
-        WorkbenchSnapshotOutcome::Available {
-            snapshot: super::super::tests::membership::snapshot(3, 9),
-        },
-        marker.deadline(),
-        &clock,
-    );
+    let published = mailbox
+        .publish_refresh_result_before(
+            marker.generation() + 7,
+            WorkbenchSnapshotOutcome::Available {
+                snapshot: super::super::tests::membership::snapshot(3, 9),
+            },
+            marker.deadline(),
+            &clock,
+        )
+        .block_on();
     assert_eq!(
         published.unwrap_err().closed_failure(),
         Some(CarrierFailure::Protocol),

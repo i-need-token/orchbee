@@ -1,4 +1,5 @@
 use super::super::*;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 mod tab_close;
 mod workspace_setup;
 use super::memory::{
@@ -1304,6 +1305,7 @@ impl UiDriver {
     pub(super) fn take_next(&self) -> TestResult<TakenEvent> {
         self.mailbox
             .await_event_before(&self.clock, Instant::now() + WALL_GUARD)
+            .block_on()
             .map_err(event_error)?
             .ok_or_else(|| test_error("timed out awaiting native worker event"))
     }

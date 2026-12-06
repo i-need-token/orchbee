@@ -1,6 +1,7 @@
 //! Controlled completion order for immediate creation feedback and canonical handoff.
 use super::*;
 use crate::localization::WorkspaceCreationPhase;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 
 fn rendered_text(buffer: &ratatui::buffer::Buffer) -> String {
     let mut text = String::new();
@@ -153,6 +154,7 @@ fn definite_refusal_removes_the_preview_and_unknown_or_failed_commits_keep_recov
             assert!(mailbox.retain_setup_not_applied(&operation));
             let wait = mailbox
                 .publish_setup_result_before(operation, SetupResult::NotApplied, &clock)
+                .block_on()
                 .unwrap();
             ui.tick();
             assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());

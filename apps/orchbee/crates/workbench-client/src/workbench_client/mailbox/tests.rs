@@ -1,6 +1,7 @@
 use super::*;
 use crate::client_view::ClientAction;
 use crate::localization::WorkbenchClientNotice;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_projection::project_preferred_workspace;
 use crate::workbench_state::{ClientPhaseKind, SelectionPlan, WorkbenchClientState};
 use orchbee_client_server_protocol::{ControllerId, ViewerId};
@@ -68,14 +69,16 @@ fn live_empty_mailbox_rejects_old_attachment_commands_and_second_bootstrap() {
         Err(AdmissionError::StaleAttachment)
     ));
     let base = Instant::now();
-    let error = mailbox.publish_event_before_using(
-        WorkerEvent::Bootstrap {
-            selection: None,
-            cache: projected_one_tab(),
-        },
-        EventDeadline::Startup(base + Duration::from_secs(10)),
-        &FakeClock::new(base),
-    );
+    let error = mailbox
+        .publish_event_before_using(
+            WorkerEvent::Bootstrap {
+                selection: None,
+                cache: projected_one_tab(),
+            },
+            EventDeadline::Startup(base + Duration::from_secs(10)),
+            &FakeClock::new(base),
+        )
+        .block_on();
     assert!(matches!(
         error,
         Err(EventError::Closed(MailboxClosed {
@@ -223,12 +226,14 @@ fn test_event_await_uses_existing_cell_and_real_wall_guard() {
                 EventDeadline::Startup(base + Duration::from_secs(1)),
                 publisher_clock.as_ref(),
             )
+            .block_on()
             .unwrap();
     });
 
     start.wait();
     let event = mailbox
         .await_event_before_using(clock.as_ref(), Instant::now() + Duration::from_secs(1))
+        .block_on()
         .unwrap()
         .unwrap();
     assert!(matches!(event.into_event(), WorkerEvent::Bootstrap { .. }));
@@ -237,6 +242,7 @@ fn test_event_await_uses_existing_cell_and_real_wall_guard() {
     assert!(
         mailbox
             .await_event_before_using(clock.as_ref(), Instant::now())
+            .block_on()
             .unwrap()
             .is_none()
     );
@@ -263,6 +269,7 @@ fn bootstrap_uses_latest_geometry_and_publishes_first_desired_key_with_its_reply
             EventDeadline::Startup(base + Duration::from_secs(1)),
             &clock,
         )
+        .block_on()
         .unwrap();
     let event = mailbox.take_event_before_using(&clock).unwrap().unwrap();
     let WorkerEvent::Bootstrap { cache, .. } = event.into_event() else {
@@ -301,6 +308,7 @@ fn bootstrap_uses_latest_geometry_and_publishes_first_desired_key_with_its_reply
             EventDeadline::Startup(base + Duration::from_secs(1)),
             &clock,
         )
+        .block_on()
         .unwrap();
     let stale_ran = AtomicBool::new(false);
     assert_eq!(
@@ -338,6 +346,7 @@ fn empty_bootstrap_publishes_live_generation_and_admits_refresh_without_a_viewer
             EventDeadline::Startup(base + Duration::from_secs(1)),
             &clock,
         )
+        .block_on()
         .unwrap();
     let WorkerEvent::Bootstrap { cache, .. } = mailbox
         .take_event_before_using(&clock)
@@ -406,6 +415,7 @@ fn fifo_has_exactly_eight_records_and_keeps_causal_settlement_outside_the_capaci
             base + Duration::from_secs(1),
             &clock,
         )
+        .block_on()
         .unwrap();
     let taken = mailbox.take_event_before_using(&clock).unwrap().unwrap();
     assert!(matches!(
@@ -432,6 +442,7 @@ fn fifo_has_exactly_eight_records_and_keeps_causal_settlement_outside_the_capaci
     assert_eq!(
         mailbox
             .take_causal_before_using(&poll_key, base + Duration::from_secs(1), &clock)
+            .block_on()
             .unwrap(),
         Some(CausalSettlement::NoFeedback)
     );
@@ -765,6 +776,7 @@ fn ui_reply_cell_has_no_second_payload_and_stale_wait_cannot_satisfy_newer_event
             EventDeadline::Forward(base + Duration::from_secs(2)),
             &clock,
         )
+        .block_on()
         .unwrap();
     assert_eq!(mailbox.cells(), ("event", "empty"));
     let taken = mailbox.take_event_before_using(&clock).unwrap().unwrap();
@@ -791,6 +803,7 @@ fn ui_reply_cell_has_no_second_payload_and_stale_wait_cannot_satisfy_newer_event
             EventDeadline::Forward(base + Duration::from_secs(2)),
             &clock,
         )
+        .block_on()
         .unwrap();
     assert!(second.serial() > first.serial());
     let stale_ran = AtomicBool::new(false);
@@ -836,6 +849,7 @@ fn genuinely_current_ui_key_mismatch_closes_as_protocol_failure() {
             EventDeadline::Forward(base + Duration::from_secs(2)),
             &clock,
         )
+        .block_on()
         .unwrap();
     mailbox.take_event_before_using(&clock).unwrap().unwrap();
     let mut mismatched = wait_key.clone();
@@ -863,6 +877,7 @@ fn cleanup_settlement_uses_strict_total_but_deposited_reply_has_no_take_deadline
             EventDeadline::TotalCleanup(total),
             &clock,
         )
+        .block_on()
         .unwrap();
     mailbox.take_event_before_using(&clock).unwrap().unwrap();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_none());
@@ -889,6 +904,7 @@ fn cleanup_settlement_uses_strict_total_but_deposited_reply_has_no_take_deadline
             EventDeadline::TotalCleanup(total),
             &clock,
         )
+        .block_on()
         .unwrap();
     equality.take_event_before_using(&clock).unwrap().unwrap();
     clock.set(total);
@@ -917,6 +933,7 @@ fn reply_settlement_resamples_after_mailbox_contention_and_never_runs_late_closu
             EventDeadline::TotalCleanup(total),
             clock.as_ref(),
         )
+        .block_on()
         .unwrap();
     mailbox
         .take_event_before_using(clock.as_ref())
@@ -964,6 +981,7 @@ fn forward_expiry_invalidates_only_exact_wait_and_late_ui_callback_is_stale() {
             EventDeadline::Forward(cutoff),
             &clock,
         )
+        .block_on()
         .unwrap();
     mailbox.take_event_before_using(&clock).unwrap().unwrap();
     clock.set(cutoff);
@@ -983,6 +1001,7 @@ fn forward_expiry_invalidates_only_exact_wait_and_late_ui_callback_is_stale() {
     assert_eq!(
         mailbox
             .await_ui_reply_before_using(&wait, cutoff, &clock)
+            .block_on()
             .unwrap_err(),
         EventError::ForwardExpired
     );
@@ -1015,6 +1034,7 @@ fn exact_forward_expiry_receipt_survives_ui_settlement_until_worker_observes_it(
             EventDeadline::Forward(cutoff),
             &clock,
         )
+        .block_on()
         .unwrap();
     mailbox.take_event_before_using(&clock).unwrap().unwrap();
 
@@ -1038,6 +1058,7 @@ fn exact_forward_expiry_receipt_survives_ui_settlement_until_worker_observes_it(
     assert_eq!(
         mailbox
             .await_ui_reply_before_using(&wait, cutoff, &clock)
+            .block_on()
             .unwrap_err(),
         EventError::ForwardExpired
     );
@@ -1066,6 +1087,7 @@ fn exact_forward_expiry_receipt_survives_ui_settlement_until_worker_observes_it(
             EventDeadline::Forward(cutoff),
             &clock,
         )
+        .block_on()
         .unwrap();
     mismatched.take_event_before_using(&clock).unwrap().unwrap();
     clock.set(cutoff);
@@ -1084,6 +1106,7 @@ fn exact_forward_expiry_receipt_survives_ui_settlement_until_worker_observes_it(
     assert_eq!(
         mismatched
             .await_ui_reply_before_using(&wrong, cutoff, &clock)
+            .block_on()
             .unwrap_err()
             .closed_failure(),
         Some(CarrierFailure::Protocol)
@@ -1102,6 +1125,7 @@ fn forward_expiry_preserves_exact_worker_receipt_and_clears_causal_wait() {
             EventDeadline::Forward(cutoff),
             &clock,
         )
+        .block_on()
         .unwrap();
     clock.set(cutoff);
     assert!(matches!(
@@ -1112,6 +1136,7 @@ fn forward_expiry_preserves_exact_worker_receipt_and_clears_causal_wait() {
     assert_eq!(
         mailbox
             .await_ui_reply_before_using(&wait, cutoff, &clock)
+            .block_on()
             .unwrap_err(),
         EventError::ForwardExpired
     );
@@ -1124,12 +1149,14 @@ fn forward_expiry_preserves_exact_worker_receipt_and_clears_causal_wait() {
     let poll_key = lease.poll_key().unwrap();
     mailbox
         .publish_poll_result_before_using(poll_key.clone(), Some(vec![1]), cutoff, &clock)
+        .block_on()
         .unwrap();
     mailbox.take_event_before_using(&clock).unwrap().unwrap();
     clock.set(cutoff);
     assert_eq!(
         mailbox
             .take_causal_before_using(&poll_key, cutoff, &clock)
+            .block_on()
             .unwrap_err(),
         EventError::ForwardExpired
     );
@@ -1160,6 +1187,7 @@ fn poll_publication_reserves_causal_wait_before_ui_takes_the_event() {
                 base + Duration::from_secs(1),
                 clock.as_ref(),
             )
+            .block_on()
             .unwrap(),
         MutationResult::Applied
     );
@@ -1172,11 +1200,13 @@ fn poll_publication_reserves_causal_wait_before_ui_takes_the_event() {
     let (finished_tx, finished_rx) = std::sync::mpsc::sync_channel(0);
     let worker = std::thread::spawn(move || {
         started_tx.send(()).unwrap();
-        let result = worker_mailbox.take_causal_before_using(
-            &worker_key,
-            base + Duration::from_secs(1),
-            worker_clock.as_ref(),
-        );
+        let result = worker_mailbox
+            .take_causal_before_using(
+                &worker_key,
+                base + Duration::from_secs(1),
+                worker_clock.as_ref(),
+            )
+            .block_on();
         finished_tx.send(result).unwrap();
     });
     started_rx.recv().unwrap();
@@ -1225,6 +1255,7 @@ fn superseded_poll_result_is_stale_and_does_not_publish_or_retire() {
                 base + Duration::from_secs(1),
                 &clock,
             )
+            .block_on()
             .unwrap(),
         MutationResult::Stale
     );
@@ -1233,6 +1264,7 @@ fn superseded_poll_result_is_stale_and_does_not_publish_or_retire() {
     assert_eq!(
         mailbox
             .take_causal_before_using(&poll_key, base + Duration::from_secs(1), &clock,)
+            .block_on()
             .unwrap(),
         None
     );
@@ -1255,13 +1287,16 @@ fn causal_wait_clamps_to_the_earliest_later_barrier() {
             base + Duration::from_secs(50),
             &clock,
         )
+        .block_on()
         .unwrap();
     mailbox
         .try_enqueue_refresh(barrier_cutoff, |_| Ok::<_, ()>(()))
         .unwrap();
     clock.set(barrier_cutoff);
     assert!(matches!(
-        mailbox.take_causal_before_using(&poll_key, base + Duration::from_secs(50), &clock,),
+        mailbox
+            .take_causal_before_using(&poll_key, base + Duration::from_secs(50), &clock,)
+            .block_on(),
         Err(EventError::ForwardExpired)
     ));
     assert_eq!(mailbox.cells(), ("empty", "empty"));
@@ -1292,12 +1327,9 @@ fn poll_event_publication_and_ui_take_clamp_to_a_later_create_cutoff() {
         .unwrap();
     clock.set(create_cutoff);
     assert_eq!(
-        before_publication.publish_poll_result_before_using(
-            poll_key,
-            Some(vec![1]),
-            poll_cutoff,
-            &clock,
-        ),
+        before_publication
+            .publish_poll_result_before_using(poll_key, Some(vec![1]), poll_cutoff, &clock,)
+            .block_on(),
         Err(EventError::ForwardExpired)
     );
     assert_eq!(before_publication.cells(), ("empty", "empty"));
@@ -1313,6 +1345,7 @@ fn poll_event_publication_and_ui_take_clamp_to_a_later_create_cutoff() {
     let poll_key = lease.poll_key().unwrap();
     before_take
         .publish_poll_result_before_using(poll_key, Some(vec![2]), poll_cutoff, &clock)
+        .block_on()
         .unwrap();
     before_take
         .try_enqueue_create(|generation, request_id| {
@@ -1371,6 +1404,7 @@ fn generic_forward_events_clamp_placement_take_and_ui_settlement_to_later_barrie
                         EventDeadline::Forward(ordinary_cutoff),
                         &clock,
                     )
+                    .block_on()
                     .unwrap(),
             );
             if stage == 2 {
@@ -1385,11 +1419,13 @@ fn generic_forward_events_clamp_placement_take_and_ui_settlement_to_later_barrie
         clock.set(create_cutoff);
         match stage {
             0 => assert!(matches!(
-                mailbox.publish_event_before_using(
-                    event(),
-                    EventDeadline::Forward(ordinary_cutoff),
-                    &clock,
-                ),
+                mailbox
+                    .publish_event_before_using(
+                        event(),
+                        EventDeadline::Forward(ordinary_cutoff),
+                        &clock,
+                    )
+                    .block_on(),
                 Err(EventError::ForwardExpired)
             )),
             1 => assert!(matches!(
@@ -1414,6 +1450,7 @@ fn generic_forward_events_clamp_placement_take_and_ui_settlement_to_later_barrie
             assert_eq!(
                 mailbox
                     .await_ui_reply_before_using(wait, create_cutoff, &clock)
+                    .block_on()
                     .unwrap_err(),
                 EventError::ForwardExpired
             );
@@ -1447,6 +1484,7 @@ fn generic_forward_events_clamp_placement_take_and_ui_settlement_to_later_barrie
             EventDeadline::Forward(create_cutoff),
             &clock,
         )
+        .block_on()
         .unwrap();
     current_marker
         .take_event_before_using(&clock)
@@ -1477,6 +1515,7 @@ fn same_serial_wrong_ui_proof_is_protocol_failure_in_every_current_cell() {
                 EventDeadline::Forward(base + Duration::from_secs(1)),
                 &clock,
             )
+            .block_on()
             .unwrap();
         if stage >= 1 {
             mailbox.take_event_before_using(&clock).unwrap().unwrap();
@@ -1506,6 +1545,7 @@ fn same_serial_wrong_ui_proof_is_protocol_failure_in_every_current_cell() {
                 EventDeadline::Forward(base + Duration::from_secs(1)),
                 &clock,
             )
+            .block_on()
             .unwrap();
         if take_first {
             mailbox.take_event_before_using(&clock).unwrap().unwrap();
@@ -1547,6 +1587,7 @@ fn stale_after_draw_settlement_is_inert_after_desired_generation_changes() {
             base + Duration::from_secs(1),
             &clock,
         )
+        .block_on()
         .unwrap();
     mailbox.take_event_before_using(&clock).unwrap().unwrap();
     mailbox.lock().attachment_generation = 2;
@@ -1568,6 +1609,7 @@ fn stale_after_draw_settlement_is_inert_after_desired_generation_changes() {
     assert_eq!(
         mailbox
             .take_causal_before_using(&poll_key, base + Duration::from_secs(1), &clock)
+            .block_on()
             .unwrap(),
         None
     );
@@ -1589,6 +1631,7 @@ fn empty_poll_requires_explicit_ui_settlement() {
             base + Duration::from_secs(1),
             &clock,
         )
+        .block_on()
         .unwrap();
     let event = mailbox.take_event_before_using(&clock).unwrap().unwrap();
     assert!(matches!(
@@ -1603,6 +1646,7 @@ fn empty_poll_requires_explicit_ui_settlement() {
     assert_eq!(
         mailbox
             .take_causal_before_using(&poll_key, base + Duration::from_secs(1), &clock)
+            .block_on()
             .unwrap(),
         Some(CausalSettlement::NoFeedback)
     );
@@ -1637,6 +1681,7 @@ fn execution_fence_dynamically_observes_earliest_later_barrier() {
     assert!(fence.lease_current());
     let waited = mailbox
         .await_execution_change_before_using(&lease, base, &clock)
+        .block_on()
         .unwrap();
     assert_eq!(waited.barrier(), Some(barrier));
     mailbox.finish_lease(lease).unwrap();
@@ -1733,6 +1778,7 @@ fn startup_change_wait_has_a_strict_cutoff_and_wakes_on_close() {
     assert_eq!(
         equality
             .await_startup_change_before_using(&pane_ref(&key(1, 1)), cutoff, &equality_clock)
+            .block_on()
             .unwrap_err()
             .closed_failure(),
         Some(CarrierFailure::Deadline)
@@ -1744,11 +1790,13 @@ fn startup_change_wait_has_a_strict_cutoff_and_wakes_on_close() {
     let task_mailbox = Arc::clone(&mailbox);
     let task_clock = Arc::clone(&clock);
     let waiter = std::thread::spawn(move || {
-        task_mailbox.await_startup_change_before_using(
-            &pane_ref(&key(1, 1)),
-            base + Duration::from_secs(60),
-            task_clock.as_ref(),
-        )
+        task_mailbox
+            .await_startup_change_before_using(
+                &pane_ref(&key(1, 1)),
+                base + Duration::from_secs(60),
+                task_clock.as_ref(),
+            )
+            .block_on()
     });
     clock.wait_for_observation_after(previous);
     mailbox.close(CarrierFailure::Transport);
@@ -1776,11 +1824,9 @@ fn busy_backoffs_ignore_ordinary_and_spurious_notifications_until_the_fixed_cap(
         let task_clock = &execution_clock;
         let task_lease = &lease;
         let waiter = scope.spawn(move || {
-            let result = task_mailbox.await_execution_change_before_using(
-                task_lease,
-                cutoff,
-                task_clock.as_ref(),
-            );
+            let result = task_mailbox
+                .await_execution_change_before_using(task_lease, cutoff, task_clock.as_ref())
+                .block_on();
             finished_tx.send(result).unwrap();
         });
         execution_clock.wait_for_observation_after(previous);
@@ -1811,11 +1857,13 @@ fn busy_backoffs_ignore_ordinary_and_spurious_notifications_until_the_fixed_cap(
         let task_mailbox = &startup_mailbox;
         let task_clock = &startup_clock;
         let waiter = scope.spawn(move || {
-            let result = task_mailbox.await_startup_change_before_using(
-                &pane_ref(&key(1, 1)),
-                cutoff,
-                task_clock.as_ref(),
-            );
+            let result = task_mailbox
+                .await_startup_change_before_using(
+                    &pane_ref(&key(1, 1)),
+                    cutoff,
+                    task_clock.as_ref(),
+                )
+                .block_on();
             finished_tx.send(result).unwrap();
         });
         startup_clock.wait_for_observation_after(previous);
@@ -1877,6 +1925,7 @@ fn refresh_generation_is_single_pending_and_moves_through_three_exact_stages() {
             EventDeadline::PlacementOnly(deadline),
             &clock,
         )
+        .block_on()
         .unwrap();
     assert_eq!(
         mailbox.pending_refresh_stage(),
@@ -1952,6 +2001,7 @@ fn assert_refresh_reply_resume_window(reply_first: bool, bounded: bool) {
             EventDeadline::PlacementOnly(deadline),
             &clock,
         )
+        .block_on()
         .unwrap();
     let event = mailbox.take_event_before_using(&clock).unwrap().unwrap();
     assert!(matches!(
@@ -1970,9 +2020,10 @@ fn assert_refresh_reply_resume_window(reply_first: bool, bounded: bool) {
                 let reply = if bounded {
                     mailbox
                         .await_ui_reply_before_using(&wait, deadline, &clock)
+                        .block_on()
                         .unwrap()
                 } else {
-                    mailbox.await_ui_reply(&wait).unwrap()
+                    mailbox.await_ui_reply(&wait).block_on().unwrap()
                 };
                 (reply, mailbox.execution_fence(&refresh_lease))
             })
@@ -2102,6 +2153,7 @@ fn pending_refresh_blocks_retryable_selection_at_all_three_stages_until_ui_settl
             EventDeadline::PlacementOnly(deadline),
             &clock,
         )
+        .block_on()
         .unwrap();
     assert_refresh_selection_blocked(
         &workbench_client,
@@ -2310,6 +2362,7 @@ fn close_is_idempotent_preserves_first_reason_and_clears_all_bounded_storage() {
             base + Duration::from_secs(1),
             &clock,
         )
+        .block_on()
         .unwrap();
     assert_eq!(
         mailbox.close(CarrierFailure::OutcomeUnknown).failure(),
@@ -2347,6 +2400,7 @@ fn publication_hint_latch_survives_stale_publish_and_captures_once() {
     assert_eq!(
         mailbox
             .publish_poll_result_hint_before_using(poll_key.clone(), None, true, cutoff, &clock)
+            .block_on()
             .expect("stale publish"),
         MutationResult::Stale
     );
@@ -2384,6 +2438,7 @@ fn publication_hint_latch_survives_event_and_causal_cleanup() {
     assert_eq!(
         mailbox
             .publish_poll_result_hint_before_using(poll_key.clone(), None, true, cutoff, &clock)
+            .block_on()
             .expect("publish"),
         MutationResult::Applied
     );
@@ -2404,6 +2459,7 @@ fn publication_hint_latch_survives_event_and_causal_cleanup() {
     assert!(matches!(
         mailbox
             .take_causal_before_using(&poll_key, cutoff, &clock)
+            .block_on()
             .expect("causal take"),
         Some(CausalSettlement::NoFeedback)
     ));

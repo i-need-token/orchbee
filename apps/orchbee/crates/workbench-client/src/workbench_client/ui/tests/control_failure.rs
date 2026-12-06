@@ -1,6 +1,7 @@
 use super::super::test_support::{controlling_ui, install_projection};
 use super::super::*;
 use super::normal_exit_hold::exited;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{ControlAction, ControlActionFailure};
 use crate::workbench_state::OPERATION_TOTAL;
 
@@ -21,6 +22,7 @@ fn refuse_resize(
             clock.now() + OPERATION_TOTAL,
             clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
 }
@@ -42,6 +44,7 @@ fn answer_poll(
             clock.now() + OPERATION_TOTAL,
             clock,
         )
+        .block_on()
         .unwrap();
     assert!(ui.tick());
     mailbox.finish_lease(lease).unwrap();

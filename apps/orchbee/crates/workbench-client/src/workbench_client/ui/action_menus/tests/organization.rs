@@ -1,4 +1,5 @@
 use super::*;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use orchbee_workbench_protocol::WorkbenchAction;
 
 fn choose(
@@ -300,6 +301,7 @@ fn workspace_delete_menu_reviews_only_a_known_resumable_guard_refusal() {
                 ),
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());

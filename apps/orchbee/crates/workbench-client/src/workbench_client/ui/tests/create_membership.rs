@@ -2,6 +2,7 @@ use super::super::tests::membership::{canonical_snapshot, place_refresh, snapsho
 use super::super::*;
 use crate::local_client::test_support::server::adjustable_operation_clock;
 use crate::workbench_client::mailbox::EventDeadline;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_state::{ControllerMode, FrameIdentity};
 use orchbee_workbench_protocol::*;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -27,6 +28,7 @@ fn timely_create_candidate_reserve_cleans_without_install_and_total_expiry_never
                 EventDeadline::PlacementOnly(clock.now() + std::time::Duration::from_secs(45)),
                 &clock,
             )
+            .block_on()
             .unwrap();
         elapsed.store(millis, Ordering::SeqCst);
         ui.tick();
@@ -49,6 +51,7 @@ fn timely_create_candidate_reserve_cleans_without_install_and_total_expiry_never
                     EventDeadline::TotalCleanup(cleanup.deadlines().total()),
                     &clock,
                 )
+                .block_on()
                 .unwrap();
             ui.tick();
             if millis < 45_000 {
@@ -98,6 +101,7 @@ fn actual_create_unavailable_consumed_after_total_keeps_old_identity_without_eff
             EventDeadline::PlacementOnly(clock.now() + std::time::Duration::from_secs(45)),
             &clock,
         )
+        .block_on()
         .unwrap();
     elapsed.store(51_000, Ordering::SeqCst);
     ui.tick();
@@ -143,6 +147,7 @@ fn actual_create_candidate_installs_reserved_survivor_fresh_fallback_or_empty() 
                 EventDeadline::PlacementOnly(clock.now() + std::time::Duration::from_secs(45)),
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         let Some(UiReply::CreateProjection(CreateProjectionDecision::Cleanup(cleanup))) =
@@ -167,6 +172,7 @@ fn actual_create_candidate_installs_reserved_survivor_fresh_fallback_or_empty() 
                 EventDeadline::TotalCleanup(cleanup.deadlines().total()),
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         assert!(matches!(
@@ -221,6 +227,7 @@ fn actual_empty_create_installs_without_old_cleanup_and_preserves_prior_receipt_
             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.take_deposited_reply(&wait).unwrap();
@@ -255,6 +262,7 @@ fn actual_empty_create_installs_without_old_cleanup_and_preserves_prior_receipt_
                 EventDeadline::Forward(marker.operation().deadlines().forward_cutoff()),
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         mailbox.take_deposited_reply(&wait).unwrap();
@@ -298,6 +306,7 @@ fn actual_empty_create_installs_without_old_cleanup_and_preserves_prior_receipt_
                 EventDeadline::PlacementOnly(clock.now() + std::time::Duration::from_secs(45)),
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         assert!(matches!(
@@ -359,6 +368,7 @@ fn ready_create_ui_from(
             EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.take_deposited_reply(&wait).unwrap();
@@ -426,6 +436,7 @@ fn retain_ui_create(
             EventDeadline::TotalCleanup(marker.operation().deadlines().total()),
             clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(matches!(

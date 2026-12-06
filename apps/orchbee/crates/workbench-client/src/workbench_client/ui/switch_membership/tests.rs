@@ -4,6 +4,7 @@ use super::super::{
 };
 use super::*;
 use crate::local_client::test_support::server::adjustable_operation_clock;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{CommandLease, EventDeadline, UiWaitKey};
 use crate::workbench_state::{ControllerMode, FrameIdentity, PaneFault};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -39,6 +40,7 @@ fn ready() -> (
             EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.take_deposited_reply(&wait).unwrap().unwrap();
@@ -82,6 +84,7 @@ fn stage(
             EventDeadline::PlacementOnly(target.deadlines().forward_cutoff()),
             clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let UiReply::Switch(settlement) = mailbox.take_deposited_reply(&wait).unwrap().unwrap() else {
@@ -107,6 +110,7 @@ fn detached(
             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             clock,
         )
+        .block_on()
         .unwrap()
 }
 
@@ -166,7 +170,7 @@ fn split_refusal_restores_both_visible_projections_and_local_focus_through_mailb
         },
         EventDeadline::PlacementOnly(target.deadlines().forward_cutoff()),
         &clock,
-    ).unwrap();
+    ).block_on().unwrap();
     ui.tick();
     let UiReply::Switch(settlement) = mailbox.take_deposited_reply(&wait).unwrap().unwrap() else {
         panic!("Switch reply")
@@ -236,6 +240,7 @@ fn split_refusal_after_a_lost_focused_viewer_restores_the_live_sibling() {
             clock.now() + OPERATION_TOTAL,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let state = ui.state.as_ref().unwrap();
@@ -268,7 +273,7 @@ fn split_refusal_after_a_lost_focused_viewer_restores_the_live_sibling() {
         },
         EventDeadline::PlacementOnly(target.deadlines().forward_cutoff()),
         &clock,
-    ).unwrap();
+    ).block_on().unwrap();
     ui.tick();
     assert!(mailbox.is_closed().is_none());
     assert!(!ui.retirement_requested());
@@ -324,6 +329,7 @@ fn land_switch(
             EventDeadline::PlacementOnly(target.deadlines().forward_cutoff()),
             clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert_eq!(
@@ -382,6 +388,7 @@ fn a_reattach_whose_panel_was_removed_lands_on_the_surviving_leaf() {
             clock.now() + OPERATION_TOTAL,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(ui.state.as_ref().unwrap().focused_viewer_lost());
@@ -478,6 +485,7 @@ fn a_switch_whose_workspace_was_closed_restores_and_the_refresh_lands() {
             EventDeadline::PlacementOnly(target.deadlines().forward_cutoff()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert_eq!(
@@ -521,6 +529,7 @@ fn a_switch_whose_workspace_was_closed_restores_and_the_refresh_lands() {
             refresh.deadline(),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let UiReply::Refresh(settlement) = mailbox.take_deposited_reply(&wait).unwrap().unwrap() else {
@@ -577,7 +586,7 @@ fn a_switch_refused_after_a_resize_restores_and_resizes_the_focus() {
             },
             EventDeadline::PlacementOnly(target.deadlines().forward_cutoff()),
             &clock,
-        )
+        ).block_on()
         .unwrap();
     ui.tick();
     assert_eq!(
@@ -676,6 +685,7 @@ fn a_switch_refused_while_resizes_await_the_host_restores_and_resends_them() {
                     EventDeadline::Forward(clock.now() + crate::workbench_state::OPERATION_TOTAL),
                     &clock,
                 )
+                .block_on()
                 .unwrap();
             ui.tick();
             assert_eq!(
@@ -708,7 +718,7 @@ fn a_switch_refused_while_resizes_await_the_host_restores_and_resends_them() {
             },
             EventDeadline::PlacementOnly(target.deadlines().forward_cutoff()),
             &clock,
-        )
+        ).block_on()
         .unwrap();
     ui.tick();
     assert_eq!(
@@ -777,7 +787,7 @@ fn refuse_unrestorable_switch(
             },
             EventDeadline::PlacementOnly(target.deadlines().forward_cutoff()),
             clock,
-        )
+        ).block_on()
         .unwrap();
     ui.tick();
     assert_eq!(
@@ -870,6 +880,7 @@ fn a_switch_refused_before_a_resized_frame_parks_and_reattaches_the_focus() {
             EventDeadline::Forward(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -905,6 +916,7 @@ fn a_switch_refused_after_the_focus_lost_control_parks_and_reattaches_the_focus(
             clock.now() + crate::workbench_state::OPERATION_TOTAL,
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert_eq!(
@@ -1001,6 +1013,7 @@ fn launch_failed_focus_beside_a_live_sibling() -> (
             EventDeadline::PlacementOnly(target.deadlines().forward_cutoff()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let UiReply::Switch(settlement) = mailbox.take_deposited_reply(&wait).unwrap().unwrap() else {
@@ -1137,6 +1150,7 @@ fn superseded_busy_waits_for_typed_ui_settlement_and_preserves_viewer() {
             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert_eq!(
@@ -1212,6 +1226,7 @@ fn forward_expired_before_snapshot_cleans_exact_old_viewer_without_fabricating_e
             EventDeadline::TotalCleanup(target.deadlines().total()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let UiReply::SwitchExpired(settlement) = mailbox.take_deposited_reply(&wait).unwrap().unwrap()
@@ -1291,6 +1306,7 @@ fn expiry_permit_rejects_new_target_on_old_lease_and_settles_superseded_original
                     EventDeadline::TotalCleanup(original.deadlines().total()),
                     &clock,
                 )
+                .block_on()
                 .unwrap();
             ui.tick();
             assert!(

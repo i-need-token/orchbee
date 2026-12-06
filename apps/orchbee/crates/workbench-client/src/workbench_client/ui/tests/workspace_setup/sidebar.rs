@@ -1,6 +1,7 @@
 //! Immediate admitted reorder, refusal rollback and authoritative handoff through the real UI lane.
 use super::*;
 use crate::machine_picker::{Choice, Picker, SidebarRow};
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use orchbee_workbench_protocol::{NavigationConfiguration, configure_navigation};
 
 fn ready_sidebar() -> (
@@ -104,6 +105,7 @@ fn reorder_projects_before_dequeue_and_settles_without_a_metadata_poll() {
             assert!(mailbox.retain_setup_not_applied(&marker.0));
             mailbox
                 .publish_setup_result_before(marker.0.clone(), SetupResult::NotApplied, &clock)
+                .block_on()
                 .unwrap()
         };
         assert!(wakeup.take(), "the result interrupts the existing UI wait");

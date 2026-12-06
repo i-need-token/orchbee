@@ -2,6 +2,7 @@ use super::*;
 use crate::client_context::ClientMemberTarget;
 use crate::client_view::{ClientAction, PanelDirection};
 use crate::local_client::test_support::server::adjustable_operation_clock;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{CommandMailbox, EventDeadline, QueuedCommand, WorkerEvent};
 use crate::workbench_client::ui::tests::publication_hint::{ready_ui_over, split_snapshot};
 use crate::workbench_projection::project_preferred_workspace;
@@ -85,6 +86,7 @@ fn held_child_ui() -> (
             EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());

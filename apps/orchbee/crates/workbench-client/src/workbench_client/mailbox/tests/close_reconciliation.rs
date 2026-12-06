@@ -1,5 +1,6 @@
 use super::*;
 use crate::local_client::workbench::WorkbenchTabCloseAccepted;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use orchbee_workbench_protocol::{
     WorkbenchTabCloseAttemptGeneration, WorkbenchTabCloseReadOutcome, WorkbenchTabCloseStatus,
 };
@@ -239,6 +240,7 @@ fn timely_snapshot_placement_is_untimed_but_a_stale_retry_reply_cannot_enter_the
             EventDeadline::PlacementOnly(first.deadline()),
             &clock,
         )
+        .block_on()
         .unwrap();
     clock.set(now + Duration::from_secs(60));
     let _taken = mailbox.take_event_before_using(&clock).unwrap().unwrap();
@@ -256,7 +258,7 @@ fn timely_snapshot_placement_is_untimed_but_a_stale_retry_reply_cannot_enter_the
             )))
         })
         .unwrap();
-    mailbox.await_ui_reply(&wait).unwrap().unwrap();
+    mailbox.await_ui_reply(&wait).block_on().unwrap().unwrap();
     mailbox.finish_lease(lease).unwrap();
     state.acknowledge_close_lease(mailbox.take_close_acknowledgement().unwrap());
     state.request_live_close_reconciliation();
@@ -278,6 +280,7 @@ fn timely_snapshot_placement_is_untimed_but_a_stale_retry_reply_cannot_enter_the
             EventDeadline::PlacementOnly(retry.deadline()),
             &clock,
         )
+        .block_on()
         .unwrap();
     let _taken = mailbox.take_event_before_using(&clock).unwrap().unwrap();
     let identity_cursor = mailbox.lock().identity_cursor;
@@ -336,7 +339,7 @@ fn timely_snapshot_placement_is_untimed_but_a_stale_retry_reply_cannot_enter_the
         mailbox.take_close_acknowledgement().is_none(),
         "deposit does not release the worker lease"
     );
-    mailbox.await_ui_reply(&newer).unwrap().unwrap();
+    mailbox.await_ui_reply(&newer).block_on().unwrap().unwrap();
     assert!(
         mailbox.take_close_acknowledgement().is_none(),
         "taking a reply still leaves the worker lease live"
@@ -369,6 +372,7 @@ fn fabricated_current_serial_with_a_stale_reconciliation_correlation_closes_as_p
             EventDeadline::PlacementOnly(first.deadline()),
             &clock,
         )
+        .block_on()
         .unwrap();
     clock.set(now + Duration::from_secs(60));
     let _taken = mailbox.take_event_before_using(&clock).unwrap().unwrap();
@@ -386,7 +390,7 @@ fn fabricated_current_serial_with_a_stale_reconciliation_correlation_closes_as_p
             )))
         })
         .unwrap();
-    mailbox.await_ui_reply(&wait).unwrap().unwrap();
+    mailbox.await_ui_reply(&wait).block_on().unwrap().unwrap();
     mailbox.finish_lease(lease).unwrap();
     state.acknowledge_close_lease(mailbox.take_close_acknowledgement().unwrap());
     state.request_live_close_reconciliation();
@@ -407,6 +411,7 @@ fn fabricated_current_serial_with_a_stale_reconciliation_correlation_closes_as_p
             EventDeadline::PlacementOnly(retry.deadline()),
             &clock,
         )
+        .block_on()
         .unwrap();
     let _taken = mailbox.take_event_before_using(&clock).unwrap().unwrap();
     let fabricated = UiWaitKey {

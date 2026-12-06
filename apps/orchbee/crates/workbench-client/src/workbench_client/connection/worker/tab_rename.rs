@@ -13,7 +13,7 @@ use orchbee_client_exchange::workbench::label_rename::{
 };
 
 impl<C: SessionCarrier> ClientExecutor<C> {
-    pub(super) fn run_rename(
+    pub(super) async fn run_rename(
         &mut self,
         lease: &CommandLease,
         operation: RenameOperation,
@@ -88,10 +88,12 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         let wait = self
             .mailbox
             .publish_rename_result_before(operation.clone(), outcome, cutoff, &self.clock)
+            .await
             .map_err(event)?;
         let UiReply::Rename(settlement) = self
             .mailbox
             .await_ui_reply(&wait)
+            .await
             .map_err(closed)?
             .ok_or(CarrierFailure::Protocol)?
         else {
@@ -108,9 +110,10 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     SetupOwner::Lease(lease),
                     SetupEntryExpiry::Retire,
                 )
+                .await
                 .map(|_| ()),
             RefreshDecision::Cleanup(cleanup) => {
-                self.run_membership_cleanup(lease, cleanup.clone())
+                self.run_membership_cleanup(lease, cleanup.clone()).await
             }
             RefreshDecision::Retire => Err(CarrierFailure::AuthorityDivergence),
         };

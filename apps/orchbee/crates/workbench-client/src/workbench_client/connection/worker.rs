@@ -3,7 +3,8 @@
 //! exact evidence without mutating canonical UI state directly or replaying uncertain effects. It
 //! runs its exchanges over the `SessionCarrier` port and reads its clocks, diagnostic log and
 //! launch directory through the `WorkerHost` that its host lends it, so it names no transport,
-//! thread, clock or environment of its own.
+//! thread, clock or environment of its own. Its entries are futures: its mailbox waits suspend it,
+//! and its host polls it to completion.
 
 use super::{ClientConnectionExit, SessionCarrier};
 use crate::startup_directory::ClientStartupTarget;
@@ -86,7 +87,7 @@ impl From<CarrierFailure> for ReadyFlowError {
 /// Runs the worker over `carrier` from its startup until the mailbox closes or the connection
 /// fails, and returns the evidence it retained. The mailbox closes when the worker ends, with the
 /// failure that ended it.
-pub(super) fn run_over<C: SessionCarrier>(
+pub(super) async fn run_over<C: SessionCarrier>(
     carrier: C,
     host: WorkerHost,
     initial_geometry: Geometry,
@@ -96,7 +97,7 @@ pub(super) fn run_over<C: SessionCarrier>(
     let mut exit = WorkerExit::new(Arc::clone(&mailbox));
     let mut executor = ClientExecutor::over(carrier, host, mailbox);
     executor.initial_context = context;
-    let result = executor.run(initial_geometry);
+    let result = executor.run(initial_geometry).await;
     let failure = result.err();
     if let Some(failure) = failure {
         exit.failure = failure;
@@ -115,7 +116,7 @@ pub(super) fn run_over<C: SessionCarrier>(
 
 /// Recovers a retained close's status over `carrier`, or a retired membership when `membership`,
 /// and returns the evidence it kept; `exit` closes the mailbox with the failure that ended it.
-pub(super) fn recover_status_over<C: SessionCarrier>(
+pub(super) async fn recover_status_over<C: SessionCarrier>(
     carrier: C,
     host: WorkerHost,
     mailbox: Arc<CommandMailbox>,
@@ -125,7 +126,7 @@ pub(super) fn recover_status_over<C: SessionCarrier>(
     let mut executor = ClientExecutor::over(carrier, host, mailbox);
     executor.status_only = !membership;
     executor.membership_recovery = membership;
-    if let Err(failure) = executor.run_ready_queue() {
+    if let Err(failure) = executor.run_ready_queue().await {
         exit.failure = failure;
     }
     ClientConnectionExit::new(
@@ -427,18 +428,18 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
     }
 
-    fn run(&mut self, initial_geometry: Geometry) -> Result<()> {
+    async fn run(&mut self, initial_geometry: Geometry) -> Result<()> {
         let startup_deadline = self
             .carrier
             .submission_ceiling()
             .ok_or(CarrierFailure::Protocol)?;
-        let Some(bootstrap) = self.bootstrap(initial_geometry, startup_deadline)? else {
+        let Some(bootstrap) = self.bootstrap(initial_geometry, startup_deadline).await? else {
             self.carrier.set_submission_ceiling(None);
-            return self.run_ready_queue();
+            return self.run_ready_queue().await;
         };
         if bootstrap.binding().is_none() {
             self.carrier.set_submission_ceiling(None);
-            return self.run_ready_queue();
+            return self.run_ready_queue().await;
         }
         let target = SetupTarget::bootstrap(bootstrap)?;
         if !matches!(
@@ -448,16 +449,17 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     cutoff: startup_deadline,
                 },
                 SetupEntryExpiry::Retire,
-            )?,
+            )
+            .await?,
             SetupCompletion::Ready | SetupCompletion::StableWithoutViewer
         ) {
             return Err(CarrierFailure::Protocol);
         }
         self.carrier.set_submission_ceiling(None);
-        self.run_ready_queue()
+        self.run_ready_queue().await
     }
 
-    fn bootstrap(
+    async fn bootstrap(
         &mut self,
         initial_geometry: Geometry,
         startup_deadline: Instant,
@@ -527,7 +529,8 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             WorkerEvent::Bootstrap { cache, selection },
             EventDeadline::Startup(startup_deadline),
             startup_deadline,
-        )?
+        )
+        .await?
         .into_bootstrap()
     }
 
@@ -557,7 +560,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         Ok(None)
     }
 
-    fn setup_target(
+    async fn setup_target(
         &mut self,
         target: SetupTarget,
         owner: SetupOwner<'_>,
@@ -572,20 +575,25 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             return Ok(SetupCompletion::Superseded);
         }
         if !target.provenance.attachable() {
-            return self.settle_without_attachment(&target, forward_cutoff);
+            return self
+                .settle_without_attachment(&target, forward_cutoff)
+                .await;
         }
 
-        let outcome = match self.viewer_for_initial_attach(
-            owner,
-            &target.key,
-            target.attach.clone(),
-            forward_cutoff,
-            entry_expiry,
-        )? {
+        let outcome = match self
+            .viewer_for_initial_attach(
+                owner,
+                &target.key,
+                target.attach.clone(),
+                forward_cutoff,
+                entry_expiry,
+            )
+            .await?
+        {
             InitialAttachResult::Outcome(outcome) => outcome,
             InitialAttachResult::Superseded => return Ok(SetupCompletion::Superseded),
             InitialAttachResult::EntryExpired => {
-                return self.settle_switch_entry_expired_setup(owner, &target);
+                return self.settle_switch_entry_expired_setup(owner, &target).await;
             }
         };
         let TerminalViewerOutcome::Attached {
@@ -602,8 +610,10 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                         Ok(SetupCompletion::Superseded)
                     } else if target.fault_on_failure {
                         self.settle_attach_fault(&target, &outcome, forward_cutoff)
+                            .await
                     } else {
                         self.settle_without_attachment(&target, forward_cutoff)
+                            .await
                     }
                 }
                 TerminalViewerOutcome::Empty {}
@@ -631,24 +641,26 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 || host_terminal_id.as_str() != expected.host_terminal_id.as_str()
         }) {
             // No poll or projection was admitted for this unexpected physical terminal.
-            return self.cleanup_after_setup_failure(owner, &target);
+            return self.cleanup_after_setup_failure(owner, &target).await;
         }
         if matches!(owner, SetupOwner::Startup { .. })
             && let Some(ClientStartupTarget::Agent(expected)) = &self.initial_context
             && (host_epoch.as_str() != expected.physical.host_epoch.as_str()
                 || host_terminal_id.as_str() != expected.physical.host_terminal_id.as_str())
         {
-            self.cleanup_startup_setup(owner, &target.key)?;
+            self.cleanup_startup_setup(owner, &target.key).await?;
             return Err(CarrierFailure::AuthorityDivergence);
         }
-        let setup = self.finish_attached_setup(
-            &target,
-            owner,
-            forward_cutoff,
-            attachment_id.as_str(),
-            host_epoch.as_str(),
-            host_terminal_id,
-        );
+        let setup = self
+            .finish_attached_setup(
+                &target,
+                owner,
+                forward_cutoff,
+                attachment_id.as_str(),
+                host_epoch.as_str(),
+                host_terminal_id,
+            )
+            .await;
         match setup {
             Ok(completion) => Ok(completion),
             Err(failure) if !self.carrier.is_connected() || self.mailbox.is_closed().is_some() => {
@@ -663,14 +675,14 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 Err(failure)
             }
             Err(failure) if target.deadlines.is_none() => {
-                self.cleanup_startup_setup(owner, &target.key)?;
+                self.cleanup_startup_setup(owner, &target.key).await?;
                 Err(failure)
             }
-            Err(_failure) => self.cleanup_after_setup_failure(owner, &target),
+            Err(_failure) => self.cleanup_after_setup_failure(owner, &target).await,
         }
     }
 
-    fn finish_attached_setup(
+    async fn finish_attached_setup(
         &mut self,
         target: &SetupTarget,
         owner: SetupOwner<'_>,
@@ -687,9 +699,10 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             host_epoch,
             host_terminal_id,
         )
+        .await
     }
 
-    fn finish_attached_setup_inner(
+    async fn finish_attached_setup_inner(
         &mut self,
         target: &SetupTarget,
         owner: SetupOwner<'_>,
@@ -706,14 +719,16 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         if !self.setup_is_current(owner, &target.key)? {
             return Err(CarrierFailure::Deadline);
         }
-        let installed = self.publish_and_wait(
-            WorkerEvent::Attached {
-                key: target.key.clone(),
-                projection,
-            },
-            EventDeadline::Forward(forward_cutoff),
-            forward_cutoff,
-        )?;
+        let installed = self
+            .publish_and_wait(
+                WorkerEvent::Attached {
+                    key: target.key.clone(),
+                    projection,
+                },
+                EventDeadline::Forward(forward_cutoff),
+                forward_cutoff,
+            )
+            .await?;
         match installed {
             UiReply::AttachedSettled(SetupEventDisposition::Applied) => {}
             UiReply::AttachedSettled(SetupEventDisposition::Superseded { .. }) => {
@@ -736,7 +751,8 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     attachment_id: self.viewer_id_for(&target.key)?,
                 },
                 forward_cutoff,
-            )?
+            )
+            .await?
             .ok_or(CarrierFailure::Deadline)?;
         let mode = match acquire {
             TerminalControlOutcome::Observed { .. } => return Err(CarrierFailure::Protocol),
@@ -769,28 +785,35 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             // so a later focus here claims the terminal instead of trusting a lost grant.
             self.attached_mut(&target.key)?.control_observation_due =
                 Some(self.clock.now() + control_takeover::CONTROL_OBSERVATION_INTERVAL);
-            if self.report_host_colors_for_setup(
-                owner,
-                &target.key,
-                controller_id.clone(),
-                forward_cutoff,
-            )? {
+            if self
+                .report_host_colors_for_setup(
+                    owner,
+                    &target.key,
+                    controller_id.clone(),
+                    forward_cutoff,
+                )
+                .await?
+            {
                 let geometry = match target.geometry {
                     Some(geometry) => geometry,
                     None => self.mailbox.latest_geometry().map_err(closed)?,
                 };
-                if !self.resize_for_setup(
-                    owner,
-                    &target.key,
-                    controller_id.clone(),
-                    geometry,
-                    forward_cutoff,
-                )? {
+                if !self
+                    .resize_for_setup(
+                        owner,
+                        &target.key,
+                        controller_id.clone(),
+                        geometry,
+                        forward_cutoff,
+                    )
+                    .await?
+                {
                     return Err(CarrierFailure::Deadline);
                 }
             }
         } else {
-            self.publish_setup_configuration(&target.key, forward_cutoff)?;
+            self.publish_setup_configuration(&target.key, forward_cutoff)
+                .await?;
         }
 
         loop {
@@ -808,7 +831,8 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                         attachment_id: self.viewer_id_for(&target.key)?,
                     },
                     forward_cutoff,
-                )?
+                )
+                .await?
                 .ok_or(CarrierFailure::Deadline)?;
             let record = match outcome {
                 TerminalViewerOutcome::Empty {} => None,
@@ -827,7 +851,8 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             if record.as_deref().is_some_and(settled_record) {
                 self.set_attached_mode(&target.key, ControllerMode::ReadOnly)?;
                 self.attached_mut(&target.key)?.accepted_geometry = None;
-                self.publish_setup_configuration(&target.key, forward_cutoff)?;
+                self.publish_setup_configuration(&target.key, forward_cutoff)
+                    .await?;
             }
             self.mailbox
                 .publish_poll_result_before(
@@ -837,10 +862,12 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     forward_cutoff,
                     &self.clock,
                 )
+                .await
                 .map_err(event)?;
             let causal = self
                 .mailbox
                 .take_causal_before(&poll_key, forward_cutoff, &self.clock)
+                .await
                 .map_err(event)?
                 .ok_or(CarrierFailure::Deadline)?;
             let CausalSettlement::Feedback(feedback) = causal else {
@@ -851,7 +878,8 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             }
             let frame_applied = matches!(feedback, TerminalViewerAction::FrameApplied { .. });
             let result = self
-                .viewer_for_setup(owner, &target.key, feedback, forward_cutoff)?
+                .viewer_for_setup(owner, &target.key, feedback, forward_cutoff)
+                .await?
                 .ok_or(CarrierFailure::Deadline)?;
             match result {
                 TerminalViewerOutcome::FeedbackAccepted {} => {}
@@ -874,14 +902,17 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 continue;
             }
             let frame = FrameIdentity::new(poll_key.serial());
-            match self.publish_and_wait(
-                WorkerEvent::FeedbackAccepted {
-                    key: target.key.clone(),
-                    frame,
-                },
-                EventDeadline::Forward(forward_cutoff),
-                forward_cutoff,
-            )? {
+            match self
+                .publish_and_wait(
+                    WorkerEvent::FeedbackAccepted {
+                        key: target.key.clone(),
+                        frame,
+                    },
+                    EventDeadline::Forward(forward_cutoff),
+                    forward_cutoff,
+                )
+                .await?
+            {
                 UiReply::FeedbackSettled(SetupEventDisposition::Applied) => {}
                 UiReply::FeedbackSettled(SetupEventDisposition::Superseded { .. }) => {
                     return Err(CarrierFailure::Deadline);
@@ -895,16 +926,18 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 return Ok(SetupCompletion::Ready);
             }
             let (mode, accepted_geometry) = self.attached_setup_facts(&target.key)?;
-            let reply = self.publish_and_wait(
-                WorkerEvent::ReadyCandidate {
-                    key: target.key.clone(),
-                    mode: mode.clone(),
-                    last_accepted_geometry: accepted_geometry,
-                    frame,
-                },
-                EventDeadline::Forward(forward_cutoff),
-                forward_cutoff,
-            )?;
+            let reply = self
+                .publish_and_wait(
+                    WorkerEvent::ReadyCandidate {
+                        key: target.key.clone(),
+                        mode: mode.clone(),
+                        last_accepted_geometry: accepted_geometry,
+                        frame,
+                    },
+                    EventDeadline::Forward(forward_cutoff),
+                    forward_cutoff,
+                )
+                .await?;
             match reply {
                 UiReply::Ready(ReadyDecision::Ready) => {
                     // Setup ordinals belong to its frozen cache. Ready work retains only identity.
@@ -918,13 +951,16 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     let ControllerMode::Controlling(controller_id) = mode else {
                         return Err(CarrierFailure::Protocol);
                     };
-                    if !self.resize_for_setup(
-                        owner,
-                        &target.key,
-                        controller_id,
-                        geometry,
-                        forward_cutoff,
-                    )? {
+                    if !self
+                        .resize_for_setup(
+                            owner,
+                            &target.key,
+                            controller_id,
+                            geometry,
+                            forward_cutoff,
+                        )
+                        .await?
+                    {
                         return Err(CarrierFailure::Deadline);
                     }
                 }
@@ -933,9 +969,13 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
     }
 
-    fn run_ready_queue(&mut self) -> Result<()> {
+    async fn run_ready_queue(&mut self) -> Result<()> {
         loop {
-            let mut lease = self.mailbox.recv(self.deferral_clock).map_err(closed)?;
+            let mut lease = self
+                .mailbox
+                .recv(self.deferral_clock)
+                .await
+                .map_err(closed)?;
             if self.membership_recovery && !matches!(lease.record(), QueuedCommand::Refresh(_)) {
                 return Err(CarrierFailure::Protocol);
             }
@@ -955,56 +995,60 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 _ => None,
             };
             if let Some((request, operation)) = create {
-                self.run_create(&lease, request, operation)?;
+                self.run_create(&lease, request, operation).await?;
             } else {
                 let step = match lease.record() {
                     QueuedCommand::Input(tagged) => {
                         let deadline = self.next_operation_deadline();
-                        settle_ready_flow(self.run_input(&lease, tagged, deadline))
+                        settle_ready_flow(self.run_input(&lease, tagged, deadline).await)
                     }
                     QueuedCommand::Resize(tagged) => {
                         let deadline = self.next_operation_deadline();
-                        settle_ready_flow(self.run_resize(&lease, tagged, deadline))
+                        settle_ready_flow(self.run_resize(&lease, tagged, deadline).await)
                     }
                     QueuedCommand::Poll(_) => {
                         let deadline = self.next_operation_deadline();
-                        settle_ready_flow(self.run_poll(&lease, deadline))
+                        settle_ready_flow(self.run_poll(&lease, deadline).await)
                     }
                     QueuedCommand::Viewport(tagged) => {
                         let deadline = self.next_operation_deadline();
-                        settle_ready_flow(self.run_viewport(&lease, tagged, deadline))
+                        settle_ready_flow(self.run_viewport(&lease, tagged, deadline).await)
                     }
                     QueuedCommand::Selection(tagged) => {
                         let deadline = self.next_operation_deadline();
-                        settle_ready_flow(self.run_selection(&lease, tagged, deadline))
+                        settle_ready_flow(self.run_selection(&lease, tagged, deadline).await)
                     }
                     QueuedCommand::ClearTerminal(tagged) => {
                         let deadline = self.next_operation_deadline();
-                        settle_ready_flow(self.run_terminal_clear(&lease, tagged, deadline))
+                        settle_ready_flow(self.run_terminal_clear(&lease, tagged, deadline).await)
                     }
                     QueuedCommand::Switch(marker) => {
-                        self.run_switch(&lease, marker.target().clone())
+                        self.run_switch(&lease, marker.target().clone()).await
                     }
                     QueuedCommand::Create(_) => Err(CarrierFailure::Protocol),
-                    QueuedCommand::Refresh(marker) => self.run_refresh(&lease, marker.clone()),
+                    QueuedCommand::Refresh(marker) => {
+                        self.run_refresh(&lease, marker.clone()).await
+                    }
                     QueuedCommand::Panel(marker) => {
-                        self.run_panel(&lease, marker.operation().clone())
+                        self.run_panel(&lease, marker.operation().clone()).await
                     }
                     QueuedCommand::WorkspaceSetup(marker) => {
-                        self.run_workspace_setup(&lease, marker.0.clone())
+                        self.run_workspace_setup(&lease, marker.0.clone()).await
                     }
                     QueuedCommand::Rename(marker) => {
-                        self.run_rename(&lease, marker.operation().clone())
+                        self.run_rename(&lease, marker.operation().clone()).await
                     }
                     QueuedCommand::Close(marker) => {
-                        self.run_close(&lease, marker.operation().clone())
+                        self.run_close(&lease, marker.operation().clone()).await
                     }
                     QueuedCommand::ReconcileClose(marker) => {
-                        self.run_close_reconciliation(&lease, marker)
+                        self.run_close_reconciliation(&lease, marker).await
                     }
-                    QueuedCommand::ReconcilePanes(marker) => self.run_reconcile(&lease, marker),
+                    QueuedCommand::ReconcilePanes(marker) => {
+                        self.run_reconcile(&lease, marker).await
+                    }
                     QueuedCommand::WorkspaceCloseRead(read) => {
-                        self.run_workspace_close_read(&lease, read)
+                        self.run_workspace_close_read(&lease, read).await
                     }
                 };
                 step?;
@@ -1017,7 +1061,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     /// controlling lease. A focus-scoped command that arrives for a degraded
     /// or detached pane is dropped — pane-local failure never kills the
     /// session carrying unrelated panes.
-    fn run_input(
+    async fn run_input(
         &mut self,
         lease: &CommandLease,
         tagged: &Tagged<orchbee_client_server_protocol::ControlInput>,
@@ -1034,30 +1078,36 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         let Some(controller) = self.controller_for(key)? else {
             return Ok(());
         };
-        if !self.sync_host_colors_for_lease(lease, key, controller.clone(), deadline)? {
+        if !self
+            .sync_host_colors_for_lease(lease, key, controller.clone(), deadline)
+            .await?
+        {
             return Ok(());
         }
         let sequence = self.next_control_sequence(key)?;
-        let outcome = self.control_for_lease(
-            lease,
-            key,
-            TerminalControlAction::Input {
-                attachment_id: self.viewer_id_for(key)?,
-                controller_id: controller,
-                sequence,
-                bytes: input,
-            },
-            deadline,
-        )?;
+        let outcome = self
+            .control_for_lease(
+                lease,
+                key,
+                TerminalControlAction::Input {
+                    attachment_id: self.viewer_id_for(key)?,
+                    controller_id: controller,
+                    sequence,
+                    bytes: input,
+                },
+                deadline,
+            )
+            .await?;
         match outcome {
             TerminalControlOutcome::InputAccepted {} => Ok(()),
             outcome => {
                 self.settle_control_failure(lease, key, ControlAction::Input, &outcome, deadline)
+                    .await
             }
         }
     }
 
-    fn run_resize(
+    async fn run_resize(
         &mut self,
         lease: &CommandLease,
         tagged: &Tagged<Geometry>,
@@ -1074,39 +1124,41 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         let Some(controller) = self.controller_for(&key)? else {
             return Ok(());
         };
-        if !self.sync_host_colors_for_lease(lease, &key, controller.clone(), deadline)? {
+        if !self
+            .sync_host_colors_for_lease(lease, &key, controller.clone(), deadline)
+            .await?
+        {
             return Ok(());
         }
         let sequence = self.next_control_sequence(&key)?;
-        let outcome = self.control_for_lease(
-            lease,
-            &key,
-            TerminalControlAction::Resize {
-                attachment_id: self.viewer_id_for(&key)?,
-                controller_id: controller,
-                sequence,
-                geometry,
-            },
-            deadline,
-        )?;
+        let outcome = self
+            .control_for_lease(
+                lease,
+                &key,
+                TerminalControlAction::Resize {
+                    attachment_id: self.viewer_id_for(&key)?,
+                    controller_id: controller,
+                    sequence,
+                    geometry,
+                },
+                deadline,
+            )
+            .await?;
         match outcome {
             TerminalControlOutcome::Resized { geometry: actual } if actual == geometry => {}
             // The accepted geometry stays the one the Host last took. Admission compares each
             // observed layout with the last size sent, so the next layout change sends again and
             // an unchanged layout never resends the refused size.
             outcome => {
-                return self.settle_control_failure(
-                    lease,
-                    &key,
-                    ControlAction::Resize,
-                    &outcome,
-                    deadline,
-                );
+                return self
+                    .settle_control_failure(lease, &key, ControlAction::Resize, &outcome, deadline)
+                    .await;
             }
         }
         self.set_accepted_geometry(&key, geometry)?;
         let cutoff = self.effective_lease_cutoff(lease, deadline)?;
         self.publish_ready_setup_configuration(lease, &key, deadline, cutoff)
+            .await
     }
 
     /// One retained-history step for a pane incarnation. Every leg runs
@@ -1115,7 +1167,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     /// a fire-and-forget `ViewportOutcome` notice. The viewport core in the UI
     /// owns the state machine; this executor only guarantees the action ran
     /// against a still-admitted attachment and reports what the host said.
-    fn run_viewport(
+    async fn run_viewport(
         &mut self,
         lease: &CommandLease,
         tagged: &Tagged<ViewportStep>,
@@ -1127,7 +1179,8 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             return Ok(());
         }
         if let Some(controller) = self.controller_for(&key)? {
-            self.sync_host_colors_for_lease(lease, &key, controller, deadline)?;
+            self.sync_host_colors_for_lease(lease, &key, controller, deadline)
+                .await?;
         }
         let attachment_id = self.viewer_id_for(&key)?;
         let outcome = match step {
@@ -1137,8 +1190,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 } else {
                     ProjectionDemand::Paused
                 };
-                let Some(outcome) =
-                    self.viewport_enter(lease, &key, &attachment_id, demand, deadline)?
+                let Some(outcome) = self
+                    .viewport_enter(lease, &key, &attachment_id, demand, deadline)
+                    .await?
                 else {
                     return Ok(());
                 };
@@ -1152,21 +1206,23 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 request_sequence,
                 maximum_bytes,
             } => {
-                let Some((_, outcome)) = self.viewer_for_ready_lease(
-                    lease,
-                    &key,
-                    TerminalViewerAction::ReadViewportRows {
-                        detail: orchbee_client_server_protocol::ViewerRowDetail::Render,
-                        attachment_id,
-                        origin,
-                        row_count,
-                        revision,
-                        generation,
-                        request_sequence,
-                        maximum_bytes,
-                    },
-                    deadline,
-                )?
+                let Some((_, outcome)) = self
+                    .viewer_for_ready_lease(
+                        lease,
+                        &key,
+                        TerminalViewerAction::ReadViewportRows {
+                            detail: orchbee_client_server_protocol::ViewerRowDetail::Render,
+                            attachment_id,
+                            origin,
+                            row_count,
+                            revision,
+                            generation,
+                            request_sequence,
+                            maximum_bytes,
+                        },
+                        deadline,
+                    )
+                    .await?
                 else {
                     return Ok(());
                 };
@@ -1197,7 +1253,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     // The Server released the viewer whose read the Host answered this way.
                     TerminalViewerOutcome::Rejected {
                         reason: ViewerRejectedReason::HostRejected,
-                    } => return self.dispose_lost_viewer(lease, &key, deadline),
+                    } => return self.dispose_lost_viewer(lease, &key, deadline).await,
                     // A read still busy past its retries took nothing; the viewer is as it was.
                     TerminalViewerOutcome::Rejected { .. }
                     | TerminalViewerOutcome::Unavailable {
@@ -1208,9 +1264,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     },
                     TerminalViewerOutcome::Unavailable {
                         reason: ViewerUnavailableReason::TerminalRuntimeUnavailable,
-                    } => return self.dispose_lost_viewer(lease, &key, deadline),
+                    } => return self.dispose_lost_viewer(lease, &key, deadline).await,
                     TerminalViewerOutcome::Unavailable { .. } => {
-                        return self.settle_pane_viewer_lost(lease, &key, deadline);
+                        return self.settle_pane_viewer_lost(lease, &key, deadline).await;
                     }
                     TerminalViewerOutcome::Attached { .. }
                     | TerminalViewerOutcome::FeedbackAccepted {}
@@ -1225,17 +1281,19 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 generation,
                 revision,
             } => {
-                let Some((_, outcome)) = self.viewer_for_ready_lease(
-                    lease,
-                    &key,
-                    TerminalViewerAction::RowsApplied {
-                        attachment_id,
-                        request_sequence,
-                        generation,
-                        revision,
-                    },
-                    deadline,
-                )?
+                let Some((_, outcome)) = self
+                    .viewer_for_ready_lease(
+                        lease,
+                        &key,
+                        TerminalViewerAction::RowsApplied {
+                            attachment_id,
+                            request_sequence,
+                            generation,
+                            revision,
+                        },
+                        deadline,
+                    )
+                    .await?
                 else {
                     return Ok(());
                 };
@@ -1254,9 +1312,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     },
                     TerminalViewerOutcome::Unavailable {
                         reason: ViewerUnavailableReason::TerminalRuntimeUnavailable,
-                    } => return self.dispose_lost_viewer(lease, &key, deadline),
+                    } => return self.dispose_lost_viewer(lease, &key, deadline).await,
                     TerminalViewerOutcome::Unavailable { .. } => {
-                        return self.settle_pane_viewer_lost(lease, &key, deadline);
+                        return self.settle_pane_viewer_lost(lease, &key, deadline).await;
                     }
                     TerminalViewerOutcome::Attached { .. }
                     | TerminalViewerOutcome::Detached {}
@@ -1267,7 +1325,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 }
             }
             ViewportStep::Recover => {
-                let Some(outcome) = self.viewport_recover(lease, &key, &attachment_id, deadline)?
+                let Some(outcome) = self
+                    .viewport_recover(lease, &key, &attachment_id, deadline)
+                    .await?
                 else {
                     return Ok(());
                 };
@@ -1284,12 +1344,13 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 cutoff,
                 &self.clock,
             )
+            .await
             .map_err(|error| self.ready_event_error(lease, &key, deadline, error))?;
         Ok(())
     }
 
     /// Clear uses the same viewer-only, one-shot request as the CLI; it sends no program input.
-    fn run_terminal_clear(
+    async fn run_terminal_clear(
         &mut self,
         lease: &CommandLease,
         tagged: &Tagged<()>,
@@ -1326,11 +1387,12 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 cutoff,
                 &self.clock,
             )
+            .await
             .map_err(|error| self.ready_event_error(lease, key, deadline, error))?;
         Ok(())
     }
 
-    fn run_selection(
+    async fn run_selection(
         &mut self,
         lease: &CommandLease,
         tagged: &Tagged<crate::workbench_client::terminal_selection::Command>,
@@ -1342,7 +1404,10 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
         let command = *tagged.value();
         let action = command.viewer_action(self.viewer_id_for(&key)?);
-        let Some((_, outcome)) = self.viewer_for_ready_lease(lease, &key, action, deadline)? else {
+        let Some((_, outcome)) = self
+            .viewer_for_ready_lease(lease, &key, action, deadline)
+            .await?
+        else {
             return Ok(());
         };
         if matches!(
@@ -1351,7 +1416,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 reason: ViewerUnavailableReason::TerminalRuntimeUnavailable,
             }
         ) {
-            return self.dispose_lost_viewer(lease, &key, deadline);
+            return self.dispose_lost_viewer(lease, &key, deadline).await;
         }
         // A selection still busy past its retries took nothing and is published below, where the
         // pane hears it failed.
@@ -1361,7 +1426,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 reason: ViewerUnavailableReason::WorkbenchUnavailable,
             }
         ) {
-            return self.settle_pane_viewer_lost(lease, &key, deadline);
+            return self.settle_pane_viewer_lost(lease, &key, deadline).await;
         }
         let cutoff = self.effective_lease_cutoff(lease, deadline)?;
         self.mailbox
@@ -1374,6 +1439,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 cutoff,
                 &self.clock,
             )
+            .await
             .map_err(|error| self.ready_event_error(lease, &key, deadline, error))?;
         Ok(())
     }
@@ -1381,14 +1447,17 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     /// One demand-setting leg: what the Server settled, or `None` when the
     /// pane left the admitted set mid-flight or its runtime was lost and the
     /// caller must drop the whole step.
-    fn viewport_leg(
+    async fn viewport_leg(
         &mut self,
         lease: &CommandLease,
         key: &PaneRef,
         action: TerminalViewerAction,
         deadline: Instant,
     ) -> ReadyResult<Option<DemandLeg>> {
-        let Some((_, outcome)) = self.viewer_for_ready_lease(lease, key, action, deadline)? else {
+        let Some((_, outcome)) = self
+            .viewer_for_ready_lease(lease, key, action, deadline)
+            .await?
+        else {
             return Ok(None);
         };
         match outcome {
@@ -1396,7 +1465,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             TerminalViewerOutcome::Unavailable {
                 reason: ViewerUnavailableReason::TerminalRuntimeUnavailable,
             } => {
-                self.dispose_lost_viewer(lease, key, deadline)?;
+                self.dispose_lost_viewer(lease, key, deadline).await?;
                 Ok(None)
             }
             TerminalViewerOutcome::Rejected { .. } | TerminalViewerOutcome::Unavailable { .. } => {
@@ -1417,7 +1486,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     /// leg settles `applied:false` without the second; a failed second leg
     /// runs the single reset leg (`FollowingBottom`), and a reset that fails
     /// settles as a refused exit leg instead of guessing.
-    fn viewport_enter(
+    async fn viewport_enter(
         &mut self,
         lease: &CommandLease,
         key: &PaneRef,
@@ -1425,41 +1494,49 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         projection_demand: ProjectionDemand,
         deadline: Instant,
     ) -> ReadyResult<Option<ViewportOutcome>> {
-        let applied = self.viewport_leg(
-            lease,
-            key,
-            TerminalViewerAction::SetHistoryDemand {
-                attachment_id: attachment_id.clone(),
-                demand: HistoryDemand::ViewingHistory,
-            },
-            deadline,
-        )?;
+        let applied = self
+            .viewport_leg(
+                lease,
+                key,
+                TerminalViewerAction::SetHistoryDemand {
+                    attachment_id: attachment_id.clone(),
+                    demand: HistoryDemand::ViewingHistory,
+                },
+                deadline,
+            )
+            .await?;
         let outcome = match applied {
             None => return Ok(None),
             Some(DemandLeg::Refused) => ViewportOutcome::Enter { applied: false },
-            Some(DemandLeg::Applied) => match self.viewport_leg(
-                lease,
-                key,
-                TerminalViewerAction::SetProjectionDemand {
-                    attachment_id: attachment_id.clone(),
-                    demand: projection_demand,
-                },
-                deadline,
-            )? {
-                None => return Ok(None),
-                Some(DemandLeg::Applied) => ViewportOutcome::Enter { applied: true },
-                Some(DemandLeg::Refused) => match self.viewport_leg(
+            Some(DemandLeg::Applied) => match self
+                .viewport_leg(
                     lease,
                     key,
-                    TerminalViewerAction::SetHistoryDemand {
+                    TerminalViewerAction::SetProjectionDemand {
                         attachment_id: attachment_id.clone(),
-                        demand: HistoryDemand::FollowingBottom,
+                        demand: projection_demand,
                     },
                     deadline,
-                )? {
+                )
+                .await?
+            {
+                None => return Ok(None),
+                Some(DemandLeg::Applied) => ViewportOutcome::Enter { applied: true },
+                Some(DemandLeg::Refused) => match self
+                    .viewport_leg(
+                        lease,
+                        key,
+                        TerminalViewerAction::SetHistoryDemand {
+                            attachment_id: attachment_id.clone(),
+                            demand: HistoryDemand::FollowingBottom,
+                        },
+                        deadline,
+                    )
+                    .await?
+                {
                     Some(DemandLeg::Applied) => ViewportOutcome::Enter { applied: false },
                     Some(DemandLeg::Refused) => {
-                        self.release_refused_viewer(lease, key, deadline)?;
+                        self.release_refused_viewer(lease, key, deadline).await?;
                         return Ok(None);
                     }
                     None => return Ok(None),
@@ -1472,7 +1549,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     /// `Recover`'s demand pair: `FollowingBottom` then `Active`. Any leg
     /// failure settles as a refused exit leg — recovery is the exit ramp
     /// itself and has nothing left to fall back to.
-    fn viewport_recover(
+    async fn viewport_recover(
         &mut self,
         lease: &CommandLease,
         key: &PaneRef,
@@ -1489,10 +1566,10 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 demand: ProjectionDemand::Active,
             },
         ] {
-            match self.viewport_leg(lease, key, demand, deadline)? {
+            match self.viewport_leg(lease, key, demand, deadline).await? {
                 Some(DemandLeg::Applied) => {}
                 Some(DemandLeg::Refused) => {
-                    self.release_refused_viewer(lease, key, deadline)?;
+                    self.release_refused_viewer(lease, key, deadline).await?;
                     return Ok(None);
                 }
                 None => return Ok(None),
@@ -1507,21 +1584,23 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     /// Server proves the slot gone, the pane takes the typed loss path, which parks a quiescent
     /// focus and leaves every other Panel and the connection as they were. A release the Server
     /// does not prove keeps the non-typed loss boundary.
-    fn release_refused_viewer(
+    async fn release_refused_viewer(
         &mut self,
         lease: &CommandLease,
         key: &PaneRef,
         deadline: Instant,
     ) -> ReadyResult<()> {
-        let Some((_, outcome)) = self.paced_viewer_for_ready_lease(
-            lease,
-            key,
-            TerminalViewerAction::Detach {
-                attachment_id: self.viewer_id_for(key)?,
-            },
-            deadline,
-            BusyRetry::UntilDeadline,
-        )?
+        let Some((_, outcome)) = self
+            .paced_viewer_for_ready_lease(
+                lease,
+                key,
+                TerminalViewerAction::Detach {
+                    attachment_id: self.viewer_id_for(key)?,
+                },
+                deadline,
+                BusyRetry::UntilDeadline,
+            )
+            .await?
         else {
             return Ok(());
         };
@@ -1529,9 +1608,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             TerminalViewerOutcome::Detached {}
             | TerminalViewerOutcome::Unavailable {
                 reason: ViewerUnavailableReason::TerminalRuntimeUnavailable,
-            } => self.dispose_lost_viewer(lease, key, deadline),
+            } => self.dispose_lost_viewer(lease, key, deadline).await,
             TerminalViewerOutcome::Rejected { .. } | TerminalViewerOutcome::Unavailable { .. } => {
-                self.settle_pane_viewer_lost(lease, key, deadline)
+                self.settle_pane_viewer_lost(lease, key, deadline).await
             }
             TerminalViewerOutcome::Attached { .. }
             | TerminalViewerOutcome::Empty {}
@@ -1549,30 +1628,33 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     /// or one it released after a Host-rejected answer, is lost, and any other
     /// refusal releases the viewer first; either way the state owner decides
     /// whether the focus may park or must retire an active structural operation.
-    fn run_poll(&mut self, lease: &CommandLease, deadline: Instant) -> ReadyResult<()> {
+    async fn run_poll(&mut self, lease: &CommandLease, deadline: Instant) -> ReadyResult<()> {
         let poll_key = lease.poll_key().ok_or(CarrierFailure::Protocol)?;
         let key = poll_key.pane_ref().clone();
         if self.attached_ref(&key).is_err() || !self.pane_admitted(lease, &key)? {
             return Ok(());
         }
         if let Some(controller) = self.controller_for(&key)? {
-            self.sync_host_colors_for_lease(lease, &key, controller, deadline)?;
+            self.sync_host_colors_for_lease(lease, &key, controller, deadline)
+                .await?;
         }
-        self.prepare_control_frame(lease, &key, deadline)?;
-        let Some((request_id, outcome)) = self.viewer_for_ready_lease(
-            lease,
-            &key,
-            TerminalViewerAction::Poll {
-                attachment_id: self.viewer_id_for(&key)?,
-            },
-            deadline,
-        )?
+        self.prepare_control_frame(lease, &key, deadline).await?;
+        let Some((request_id, outcome)) = self
+            .viewer_for_ready_lease(
+                lease,
+                &key,
+                TerminalViewerAction::Poll {
+                    attachment_id: self.viewer_id_for(&key)?,
+                },
+                deadline,
+            )
+            .await?
         else {
             return Ok(());
         };
         let current = self.pane_admitted(lease, &key)?;
         if current {
-            self.observe_controller(lease, &key, deadline)?;
+            self.observe_controller(lease, &key, deadline).await?;
         }
         if current
             && matches!(
@@ -1603,7 +1685,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             | TerminalViewerOutcome::Rejected {
                 reason:
                     ViewerRejectedReason::TerminalUnavailable | ViewerRejectedReason::HostRejected,
-            } => return self.dispose_lost_viewer(lease, &key, deadline),
+            } => return self.dispose_lost_viewer(lease, &key, deadline).await,
             TerminalViewerOutcome::Unavailable {
                 reason: ViewerUnavailableReason::ServerBusy,
             } => None,
@@ -1611,7 +1693,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             | TerminalViewerOutcome::Unavailable { .. }) => {
                 self.diagnostics
                     .viewer_fault_contained(ContainedCommand::Poll, &refused);
-                return self.release_refused_viewer(lease, &key, deadline);
+                return self.release_refused_viewer(lease, &key, deadline).await;
             }
             TerminalViewerOutcome::Attached { .. }
             | TerminalViewerOutcome::FeedbackAccepted {}
@@ -1621,7 +1703,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             }
         };
         if current && record.as_deref().is_some_and(settled_record) {
-            self.settle_pane_control_lost(lease, &key, deadline)?;
+            self.settle_pane_control_lost(lease, &key, deadline).await?;
         }
         // Publish even a now-stale Record/Empty result so the mailbox retains its exact discard.
         // The publication probe rides on the poll so a peer Client's committed Workbench changes
@@ -1636,10 +1718,12 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 cutoff,
                 &self.clock,
             )
+            .await
             .map_err(|error| self.ready_event_error(lease, &key, deadline, error))?;
         let Some(causal) = self
             .mailbox
             .take_causal_before(&poll_key, cutoff, &self.clock)
+            .await
             .map_err(|error| self.ready_event_error(lease, &key, deadline, error))?
         else {
             return Ok(());
@@ -1652,8 +1736,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             return Ok(());
         }
         let frame_applied = matches!(feedback, TerminalViewerAction::FrameApplied { .. });
-        let Some((_request_id, result)) =
-            self.viewer_for_ready_lease(lease, &key, feedback, deadline)?
+        let Some((_request_id, result)) = self
+            .viewer_for_ready_lease(lease, &key, feedback, deadline)
+            .await?
         else {
             self.mailbox.discard_taken_switch_causal(lease, &poll_key)?;
             return Ok(());
@@ -1675,7 +1760,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     ViewerRejectedReason::TerminalUnavailable | ViewerRejectedReason::HostRejected,
             } => {
                 self.mailbox.discard_taken_switch_causal(lease, &poll_key)?;
-                return self.dispose_lost_viewer(lease, &key, deadline);
+                return self.dispose_lost_viewer(lease, &key, deadline).await;
             }
             // Refused feedback, a busy one past its retries included, leaves the frame flight
             // waiting for it.
@@ -1684,7 +1769,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 self.diagnostics
                     .viewer_fault_contained(ContainedCommand::FrameFeedback, &refused);
                 self.mailbox.discard_taken_switch_causal(lease, &poll_key)?;
-                return self.release_refused_viewer(lease, &key, deadline);
+                return self.release_refused_viewer(lease, &key, deadline).await;
             }
             TerminalViewerOutcome::Attached { .. }
             | TerminalViewerOutcome::Detached {}
@@ -1699,16 +1784,18 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
         if frame_applied && current {
             let cutoff = self.effective_lease_cutoff(lease, deadline)?;
-            let reply = self.publish_and_wait_ready(
-                lease,
-                &key,
-                deadline,
-                WorkerEvent::FeedbackAccepted {
-                    key: key.clone(),
-                    frame: FrameIdentity::new(poll_key.serial()),
-                },
-                cutoff,
-            )?;
+            let reply = self
+                .publish_and_wait_ready(
+                    lease,
+                    &key,
+                    deadline,
+                    WorkerEvent::FeedbackAccepted {
+                        key: key.clone(),
+                        frame: FrameIdentity::new(poll_key.serial()),
+                    },
+                    cutoff,
+                )
+                .await?;
             match reply {
                 UiReply::FeedbackSettled(SetupEventDisposition::Applied) => {}
                 UiReply::FeedbackSettled(SetupEventDisposition::Superseded { .. }) => {
@@ -1716,16 +1803,16 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 }
                 _ => return Err(ReadyFlowError::Carrier(CarrierFailure::Protocol)),
             }
-            self.finish_control_frame(lease, &key, deadline)?;
+            self.finish_control_frame(lease, &key, deadline).await?;
         }
         Ok(())
     }
 
-    fn run_switch(&mut self, lease: &CommandLease, target: AttachTarget) -> Result<()> {
-        self.run_switch_membership(lease, target)
+    async fn run_switch(&mut self, lease: &CommandLease, target: AttachTarget) -> Result<()> {
+        self.run_switch_membership(lease, target).await
     }
 
-    fn continue_switch_without_viewer(
+    async fn continue_switch_without_viewer(
         &mut self,
         lease: &CommandLease,
         target: AttachTarget,
@@ -1736,17 +1823,18 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             return Ok(());
         }
         if self.clock.now() >= target.deadlines().forward_cutoff() {
-            return self.settle_switch_entry_expired(lease, &target);
+            return self.settle_switch_entry_expired(lease, &target).await;
         }
         self.setup_target(
             SetupTarget::operation(target)?,
             SetupOwner::Lease(lease),
             SetupEntryExpiry::SettleSwitch,
         )
+        .await
         .map(|_completion| ())
     }
 
-    fn settle_switch_entry_expired(
+    async fn settle_switch_entry_expired(
         &self,
         lease: &CommandLease,
         target: &AttachTarget,
@@ -1763,10 +1851,11 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             target.provenance(),
             total,
         )
+        .await
         .map(|_completion| ())
     }
 
-    fn settle_switch_entry_expired_setup(
+    async fn settle_switch_entry_expired_setup(
         &self,
         owner: SetupOwner<'_>,
         target: &SetupTarget,
@@ -1785,9 +1874,10 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             &target.provenance,
             total,
         )
+        .await
     }
 
-    fn settle_switch_entry_expired_parts(
+    async fn settle_switch_entry_expired_parts(
         &self,
         lease: &CommandLease,
         target_key: &PaneRef,
@@ -1798,15 +1888,17 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         if self.execution_desired(lease)?.as_ref() != Some(target_key.pane()) {
             return Ok(SetupCompletion::Superseded);
         }
-        let reply = self.publish_and_wait(
-            WorkerEvent::SwitchEntryExpired {
-                key: target_key.clone(),
-                target_index,
-                target_provenance: target_provenance.clone(),
-            },
-            EventDeadline::TotalCleanup(total),
-            total,
-        )?;
+        let reply = self
+            .publish_and_wait(
+                WorkerEvent::SwitchEntryExpired {
+                    key: target_key.clone(),
+                    target_index,
+                    target_provenance: target_provenance.clone(),
+                },
+                EventDeadline::TotalCleanup(total),
+                total,
+            )
+            .await?;
         match reply {
             UiReply::SwitchEntryExpiredApplied(CleanupContinuation::Stable) => {
                 Ok(SetupCompletion::StableWithoutViewer)
@@ -1818,7 +1910,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
     }
 
-    fn run_create(
+    async fn run_create(
         &mut self,
         lease: &CommandLease,
         request: WorkbenchTabCreateRequest,
@@ -1844,13 +1936,16 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     &operation,
                     CreatePrecommitOutcome::NotSubmitted,
                 )
+                .await
             }
-            WorkbenchTabCreateSubmission::DefinitePrecommit(outcome) => self
-                .restore_create_precommit(
+            WorkbenchTabCreateSubmission::DefinitePrecommit(outcome) => {
+                self.restore_create_precommit(
                     lease,
                     &operation,
                     CreatePrecommitOutcome::Returned(outcome),
-                ),
+                )
+                .await
+            }
             // No new identity can replay it; the UI returns to where it stood and reads the Tabs
             // again.
             WorkbenchTabCreateSubmission::OutcomeUnknown { .. } => {
@@ -1860,6 +1955,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     &operation,
                     CreatePrecommitOutcome::OutcomeUnknown,
                 )
+                .await
             }
             WorkbenchTabCreateSubmission::Committed(commit) => {
                 if self.pending_create.is_some() {
@@ -1868,6 +1964,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 self.pending_create =
                     Some(PendingCreateCommit::new(operation.clone(), commit.clone()));
                 self.continue_committed_create(lease, operation, commit)
+                    .await
             }
         }
     }
@@ -1883,7 +1980,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
     }
 
-    fn restore_create_precommit(
+    async fn restore_create_precommit(
         &mut self,
         lease: &CommandLease,
         operation: &CreateOperation,
@@ -1910,15 +2007,17 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             }
         };
         let cutoff = self.effective_lease_cutoff(lease, operation.deadlines().forward_cutoff())?;
-        let reply = self.publish_and_wait(
-            WorkerEvent::CreatePrecommit {
-                operation: operation.key().clone(),
-                outcome,
-                applied_geometry,
-            },
-            EventDeadline::Forward(cutoff),
-            cutoff,
-        )?;
+        let reply = self
+            .publish_and_wait(
+                WorkerEvent::CreatePrecommit {
+                    operation: operation.key().clone(),
+                    outcome,
+                    applied_geometry,
+                },
+                EventDeadline::Forward(cutoff),
+                cutoff,
+            )
+            .await?;
         if matches!(reply, UiReply::PrecommitRestored) {
             Ok(())
         } else {
@@ -1926,21 +2025,23 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
     }
 
-    fn continue_committed_create(
+    async fn continue_committed_create(
         &mut self,
         lease: &CommandLease,
         operation: CreateOperation,
         commit: orchbee_client_exchange::workbench::WorkbenchTabCreateCommit,
     ) -> Result<()> {
         let total = operation.deadlines().total();
-        let reply = self.publish_and_wait(
-            WorkerEvent::CreateCommittedKnown {
-                operation: operation.key().clone(),
-                commit,
-            },
-            EventDeadline::TotalCleanup(total),
-            total,
-        )?;
+        let reply = self
+            .publish_and_wait(
+                WorkerEvent::CreateCommittedKnown {
+                    operation: operation.key().clone(),
+                    commit,
+                },
+                EventDeadline::TotalCleanup(total),
+                total,
+            )
+            .await?;
         if !matches!(reply, UiReply::CommitRetained) {
             return Err(CarrierFailure::Protocol);
         }
@@ -1971,15 +2072,17 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 EventDeadline::PlacementOnly(cutoff),
                 &self.clock,
             )
+            .await
             .map_err(event)?;
         let reply = self
             .mailbox
             .await_ui_reply(&wait)
+            .await
             .map_err(closed)?
             .ok_or(CarrierFailure::Protocol)?;
         match reply {
             UiReply::CreateProjection(CreateProjectionDecision::Cleanup(cleanup)) => {
-                self.run_membership_cleanup(lease, cleanup)
+                self.run_membership_cleanup(lease, cleanup).await
             }
             UiReply::CreateProjection(CreateProjectionDecision::Attach(target)) => self
                 .setup_target(
@@ -1987,6 +2090,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     SetupOwner::Lease(lease),
                     SetupEntryExpiry::Retire,
                 )
+                .await
                 .map(|_completion| ()),
             UiReply::CreateProjection(
                 CreateProjectionDecision::SettledWithoutAttachment
@@ -1999,19 +2103,21 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
     }
 
-    fn run_refresh(
+    async fn run_refresh(
         &mut self,
         lease: &CommandLease,
         marker: crate::workbench_client::mailbox::RefreshMarker,
     ) -> Result<()> {
         if let Some(preparation) = marker.worktree_preparation().cloned() {
-            return self.run_worktree_preparation(lease, &marker, preparation);
+            return self
+                .run_worktree_preparation(lease, &marker, preparation)
+                .await;
         }
         if let Some(operation) = marker.takeover().cloned() {
-            return self.run_takeover(lease, marker, operation);
+            return self.run_takeover(lease, marker, operation).await;
         }
         if let Some(operation) = marker.workspace_close().cloned() {
-            return self.run_workspace_close(lease, marker, operation);
+            return self.run_workspace_close(lease, marker, operation).await;
         }
         if self
             .mailbox
@@ -2045,6 +2151,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     EventDeadline::PlacementOnly(snapshot_deadline),
                     &self.clock,
                 )
+                .await
                 .map_err(event)?
         } else {
             self.mailbox
@@ -2054,12 +2161,13 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     snapshot_deadline,
                     &self.clock,
                 )
+                .await
                 .map_err(event)?
         };
-        self.finish_refresh(lease, &marker, &wait)
+        self.finish_refresh(lease, &marker, &wait).await
     }
 
-    fn finish_refresh(
+    async fn finish_refresh(
         &mut self,
         lease: &CommandLease,
         marker: &crate::workbench_client::mailbox::RefreshMarker,
@@ -2069,9 +2177,11 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         let reply = if bounded_recovery || marker.context_deadlines().is_some() {
             self.mailbox
                 .await_ui_reply_before(wait, marker.deadline(), &self.clock)
+                .await
         } else {
             self.mailbox
                 .await_ui_reply(wait)
+                .await
                 .map_err(EventError::Closed)
         }
         .map_err(event)?
@@ -2090,7 +2200,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
         match settlement.decision() {
             RefreshDecision::Cleanup(cleanup) => {
-                self.run_membership_cleanup(lease, cleanup.clone())
+                self.run_membership_cleanup(lease, cleanup.clone()).await
             }
             RefreshDecision::Continue | RefreshDecision::SettledWithoutAttachment => Ok(()),
             RefreshDecision::Retire => Err(CarrierFailure::AuthorityDivergence),
@@ -2100,6 +2210,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     SetupOwner::Lease(lease),
                     SetupEntryExpiry::Retire,
                 )
+                .await
                 .and_then(|completion| {
                     if bounded_recovery && !matches!(completion, SetupCompletion::Ready) {
                         Err(CarrierFailure::Transport)
@@ -2239,17 +2350,19 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
     }
 
-    fn publish_setup_configuration(&mut self, key: &PaneRef, cutoff: Instant) -> Result<()> {
+    async fn publish_setup_configuration(&mut self, key: &PaneRef, cutoff: Instant) -> Result<()> {
         let (mode, applied_geometry) = self.attached_setup_facts(key)?;
-        let reply = self.publish_and_wait(
-            WorkerEvent::SetupConfigured {
-                key: key.clone(),
-                mode,
-                applied_geometry,
-            },
-            EventDeadline::Forward(cutoff),
-            cutoff,
-        )?;
+        let reply = self
+            .publish_and_wait(
+                WorkerEvent::SetupConfigured {
+                    key: key.clone(),
+                    mode,
+                    applied_geometry,
+                },
+                EventDeadline::Forward(cutoff),
+                cutoff,
+            )
+            .await?;
         match reply {
             UiReply::SetupConfigurationSettled(SetupEventDisposition::Applied) => Ok(()),
             UiReply::SetupConfigurationSettled(SetupEventDisposition::Superseded { .. }) => {
@@ -2259,7 +2372,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
     }
 
-    fn publish_ready_setup_configuration(
+    async fn publish_ready_setup_configuration(
         &mut self,
         lease: &CommandLease,
         key: &PaneRef,
@@ -2267,17 +2380,19 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         cutoff: Instant,
     ) -> ReadyResult<()> {
         let (mode, applied_geometry) = self.attached_setup_facts(key)?;
-        let reply = self.publish_and_wait_ready(
-            lease,
-            key,
-            deadline,
-            WorkerEvent::SetupConfigured {
-                key: key.clone(),
-                mode,
-                applied_geometry,
-            },
-            cutoff,
-        )?;
+        let reply = self
+            .publish_and_wait_ready(
+                lease,
+                key,
+                deadline,
+                WorkerEvent::SetupConfigured {
+                    key: key.clone(),
+                    mode,
+                    applied_geometry,
+                },
+                cutoff,
+            )
+            .await?;
         match reply {
             UiReply::SetupConfigurationSettled(
                 SetupEventDisposition::Applied | SetupEventDisposition::Superseded { .. },
@@ -2286,7 +2401,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
     }
 
-    fn publish_and_wait(
+    async fn publish_and_wait(
         &self,
         event_value: WorkerEvent,
         deadline: EventDeadline,
@@ -2295,10 +2410,12 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         let key = self
             .mailbox
             .publish_event_before(event_value, deadline, &self.clock)
+            .await
             .map_err(event)?;
         let reply = self
             .mailbox
             .await_ui_reply_before(&key, cutoff, &self.clock)
+            .await
             .map_err(event)?;
         match reply {
             Some(reply) => Ok(reply),
@@ -2307,7 +2424,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
     }
 
-    fn publish_and_wait_ready(
+    async fn publish_and_wait_ready(
         &self,
         lease: &CommandLease,
         key: &PaneRef,
@@ -2318,10 +2435,12 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         let wait = self
             .mailbox
             .publish_event_before(event_value, EventDeadline::Forward(cutoff), &self.clock)
+            .await
             .map_err(|error| self.ready_event_error(lease, key, deadline, error))?;
         let reply = self
             .mailbox
             .await_ui_reply_before(&wait, cutoff, &self.clock)
+            .await
             .map_err(|error| self.ready_event_error(lease, key, deadline, error))?;
         match reply {
             Some(reply) => Ok(reply),
@@ -2329,20 +2448,22 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
     }
 
-    fn settle_without_attachment(
+    async fn settle_without_attachment(
         &self,
         target: &SetupTarget,
         cutoff: Instant,
     ) -> Result<SetupCompletion> {
-        let reply = self.publish_and_wait(
-            WorkerEvent::SetupWithoutAttachment {
-                key: target.key.clone(),
-                target_index: target.index,
-                target_provenance: target.provenance.clone(),
-            },
-            EventDeadline::Forward(cutoff),
-            cutoff,
-        )?;
+        let reply = self
+            .publish_and_wait(
+                WorkerEvent::SetupWithoutAttachment {
+                    key: target.key.clone(),
+                    target_index: target.index,
+                    target_provenance: target.provenance.clone(),
+                },
+                EventDeadline::Forward(cutoff),
+                cutoff,
+            )
+            .await?;
         match reply {
             UiReply::SetupWithoutAttachmentApplied(CleanupContinuation::Stable) => {
                 Ok(SetupCompletion::StableWithoutViewer)
@@ -2356,7 +2477,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
 
     /// A definite attach refusal or carrier loss before any viewer existed:
     /// pane-local fault, published as a notice — never a session error.
-    fn settle_attach_fault(
+    async fn settle_attach_fault(
         &self,
         target: &SetupTarget,
         outcome: &TerminalViewerOutcome,
@@ -2390,11 +2511,12 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 cutoff,
                 &self.clock,
             )
+            .await
             .map_err(event)?;
         Ok(SetupCompletion::StableWithoutViewer)
     }
 
-    fn cleanup_after_setup_failure(
+    async fn cleanup_after_setup_failure(
         &mut self,
         owner: SetupOwner<'_>,
         target: &SetupTarget,
@@ -2405,13 +2527,15 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         if self.attached_ref(&target.key).is_err() {
             return Err(CarrierFailure::Deadline);
         }
-        let outcome = self.viewer_for_cleanup(
-            owner,
-            TerminalViewerAction::Detach {
-                attachment_id: self.viewer_id_for(&target.key)?,
-            },
-            deadlines.total(),
-        )?;
+        let outcome = self
+            .viewer_for_cleanup(
+                owner,
+                TerminalViewerAction::Detach {
+                    attachment_id: self.viewer_id_for(&target.key)?,
+                },
+                deadlines.total(),
+            )
+            .await?;
         if !matches!(outcome, TerminalViewerOutcome::Detached {}) {
             return Err(CarrierFailure::Protocol);
         }
@@ -2429,6 +2553,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     deadlines.total(),
                     &self.clock,
                 )
+                .await
                 .map_err(event)?;
             return Ok(SetupCompletion::StableWithoutViewer);
         }
@@ -2443,10 +2568,12 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 EventDeadline::TotalCleanup(deadlines.total()),
                 &self.clock,
             )
+            .await
             .map_err(event)?;
         let reply = self
             .mailbox
             .await_ui_reply_before(&wait, deadlines.total(), &self.clock)
+            .await
             .map_err(event)?
             .ok_or(CarrierFailure::Protocol)?;
         match reply {
@@ -2460,20 +2587,22 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
     }
 
-    fn cleanup_startup_setup(&mut self, owner: SetupOwner<'_>, key: &PaneRef) -> Result<()> {
+    async fn cleanup_startup_setup(&mut self, owner: SetupOwner<'_>, key: &PaneRef) -> Result<()> {
         let SetupOwner::Startup { cutoff } = owner else {
             return Err(CarrierFailure::Protocol);
         };
         if self.attached_ref(key).is_err() {
             return Err(CarrierFailure::Protocol);
         }
-        let outcome = self.viewer_for_cleanup(
-            owner,
-            TerminalViewerAction::Detach {
-                attachment_id: self.viewer_id_for(key)?,
-            },
-            cutoff,
-        )?;
+        let outcome = self
+            .viewer_for_cleanup(
+                owner,
+                TerminalViewerAction::Detach {
+                    attachment_id: self.viewer_id_for(key)?,
+                },
+                cutoff,
+            )
+            .await?;
         if !matches!(outcome, TerminalViewerOutcome::Detached {}) {
             return Err(CarrierFailure::Protocol);
         }
@@ -2481,7 +2610,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         Ok(())
     }
 
-    fn viewer_for_initial_attach(
+    async fn viewer_for_initial_attach(
         &mut self,
         owner: SetupOwner<'_>,
         key: &PaneRef,
@@ -2530,11 +2659,11 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             ) {
                 return Ok(InitialAttachResult::Outcome(outcome));
             }
-            self.await_setup_retry(owner, key, cutoff)?;
+            self.await_setup_retry(owner, key, cutoff).await?;
         }
     }
 
-    fn viewer_for_setup(
+    async fn viewer_for_setup(
         &mut self,
         owner: SetupOwner<'_>,
         key: &PaneRef,
@@ -2555,11 +2684,11 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             ) {
                 return Ok(Some(outcome));
             }
-            self.await_setup_retry(owner, key, cutoff)?;
+            self.await_setup_retry(owner, key, cutoff).await?;
         }
     }
 
-    fn control_for_setup(
+    async fn control_for_setup(
         &mut self,
         owner: SetupOwner<'_>,
         key: &PaneRef,
@@ -2581,7 +2710,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             ) {
                 return Ok(Some(outcome));
             }
-            self.await_setup_retry(owner, key, cutoff)?;
+            self.await_setup_retry(owner, key, cutoff).await?;
             if !self.setup_is_current(owner, key)? {
                 return Ok(None);
             }
@@ -2589,7 +2718,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
     }
 
-    fn resize_for_setup(
+    async fn resize_for_setup(
         &mut self,
         owner: SetupOwner<'_>,
         key: &PaneRef,
@@ -2603,7 +2732,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             sequence: self.next_control_sequence(key)?,
             geometry,
         };
-        let Some(outcome) = self.control_for_setup(owner, key, action, cutoff)? else {
+        let Some(outcome) = self.control_for_setup(owner, key, action, cutoff).await? else {
             return Ok(false);
         };
         match outcome {
@@ -2622,7 +2751,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 }
                 self.set_attached_mode(key, ControllerMode::ReadOnly)?;
                 self.attached_mut(key)?.accepted_geometry = None;
-                self.publish_setup_configuration(key, cutoff)?;
+                self.publish_setup_configuration(key, cutoff).await?;
                 return Ok(true);
             }
             TerminalControlOutcome::Rejected { .. }
@@ -2641,11 +2770,11 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             return Ok(false);
         }
         self.set_accepted_geometry(key, geometry)?;
-        self.publish_setup_configuration(key, cutoff)?;
+        self.publish_setup_configuration(key, cutoff).await?;
         Ok(true)
     }
 
-    fn control_for_lease(
+    async fn control_for_lease(
         &mut self,
         lease: &CommandLease,
         key: &PaneRef,
@@ -2667,12 +2796,13 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             }
             self.mailbox
                 .await_execution_change_before(lease, cutoff, &self.clock)
+                .await
                 .map_err(closed)?;
             action = self.refresh_control_sequence(key, action)?;
         }
     }
 
-    fn viewer_for_cleanup(
+    async fn viewer_for_cleanup(
         &mut self,
         owner: SetupOwner<'_>,
         action: TerminalViewerAction,
@@ -2698,11 +2828,13 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                         .ok_or(CarrierFailure::Protocol)?;
                     self.mailbox
                         .await_startup_change_before(&key, total, &self.clock)
+                        .await
                         .map_err(event)?;
                 }
                 SetupOwner::Lease(lease) => {
                     self.mailbox
                         .await_execution_change_before(lease, total, &self.clock)
+                        .await
                         .map_err(closed)?;
                 }
                 // Same yield contract as `await_setup_retry`: background
@@ -2719,7 +2851,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     /// polling and applying frames. A busy Server is asked again after each of
     /// [`VIEWER_BUSY_RETRY_PAUSES`]; past the last the busy outcome is the
     /// answer, which its caller settles like a refusal.
-    fn viewer_for_ready_lease(
+    async fn viewer_for_ready_lease(
         &mut self,
         lease: &CommandLease,
         key: &PaneRef,
@@ -2732,9 +2864,10 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         )>,
     > {
         self.paced_viewer_for_ready_lease(lease, key, action, deadline, BusyRetry::Bounded)
+            .await
     }
 
-    fn paced_viewer_for_ready_lease(
+    async fn paced_viewer_for_ready_lease(
         &mut self,
         lease: &CommandLease,
         key: &PaneRef,
@@ -2781,6 +2914,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 let fence = self
                     .mailbox
                     .await_execution_change_before(lease, resume.unwrap_or(cutoff), &self.clock)
+                    .await
                     .map_err(closed)?;
                 if !fence.lease_current() {
                     return Err(ReadyFlowError::Carrier(CarrierFailure::Protocol));
@@ -2995,7 +3129,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
     }
 
-    fn await_setup_retry(
+    async fn await_setup_retry(
         &self,
         owner: SetupOwner<'_>,
         key: &PaneRef,
@@ -3006,6 +3140,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 let desired = self
                     .mailbox
                     .await_startup_change_before(key, cutoff, &self.clock)
+                    .await
                     .map_err(event)?;
                 if desired.key() != Some(key.pane()) {
                     return Err(CarrierFailure::Protocol);
@@ -3014,6 +3149,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             SetupOwner::Lease(lease) => {
                 self.mailbox
                     .await_execution_change_before(lease, cutoff, &self.clock)
+                    .await
                     .map_err(closed)?;
             }
             // A reconcile-owned step is background work: its ServerBusy wait
@@ -3301,7 +3437,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     /// Best effort: an unknown outcome on a live carrier releases the Client's control grant
     /// without retiring the session, matching ready-state host color synchronization. Any settled
     /// outcome marks the colors reported so a refused report is not retried on every command.
-    fn report_host_colors_for_setup(
+    async fn report_host_colors_for_setup(
         &mut self,
         owner: SetupOwner<'_>,
         key: &PaneRef,
@@ -3311,7 +3447,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         let Some((action, colors)) = self.host_colors_action(key, controller_id)? else {
             return Ok(true);
         };
-        match self.control_for_setup(owner, key, action, cutoff)? {
+        match self.control_for_setup(owner, key, action, cutoff).await? {
             Some(TerminalControlOutcome::Observed { .. }) => Err(CarrierFailure::Protocol),
             Some(outcome @ TerminalControlOutcome::OutcomeUnknown {}) => {
                 self.diagnostics
@@ -3335,8 +3471,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                         cutoff,
                         &self.clock,
                     )
+                    .await
                     .map_err(event)?;
-                self.publish_setup_configuration(key, cutoff)?;
+                self.publish_setup_configuration(key, cutoff).await?;
                 Ok(false)
             }
             Some(
@@ -3361,7 +3498,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     /// whether the pane still holds it. The report is best effort: any settled answer marks the
     /// colors reported so a refused report is not retried on every command. An unknown outcome
     /// released the Server's grant, so the pane parks view-only and the caller sends nothing.
-    fn sync_host_colors_for_lease(
+    async fn sync_host_colors_for_lease(
         &mut self,
         lease: &CommandLease,
         key: &PaneRef,
@@ -3371,7 +3508,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         let Some((action, colors)) = self.host_colors_action(key, controller_id)? else {
             return Ok(true);
         };
-        let outcome = self.control_for_lease(lease, key, action, deadline)?;
+        let outcome = self.control_for_lease(lease, key, action, deadline).await?;
         if !matches!(outcome, TerminalControlOutcome::HostColorsAccepted {}) {
             self.diagnostics
                 .fault_contained(ContainedCommand::HostColors, &outcome);
@@ -3380,7 +3517,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             attached.reported_host_colors = Some(colors);
         }
         if matches!(outcome, TerminalControlOutcome::OutcomeUnknown {}) {
-            self.settle_pane_control_lost(lease, key, deadline)?;
+            self.settle_pane_control_lost(lease, key, deadline).await?;
             return Ok(false);
         }
         Ok(true)
@@ -3397,7 +3534,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     ///   outcome is not known.
     ///
     /// Every answer but another Client's takeover writes a contained-fault record.
-    fn settle_control_failure(
+    async fn settle_control_failure(
         &mut self,
         lease: &CommandLease,
         key: &PaneRef,
@@ -3424,7 +3561,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             }
             | TerminalControlOutcome::Unavailable {
                 reason: ControlUnavailableReason::TerminalRuntimeUnavailable,
-            } => return self.settle_pane_control_lost(lease, key, deadline),
+            } => return self.settle_pane_control_lost(lease, key, deadline).await,
             TerminalControlOutcome::OutcomeUnknown {} => {
                 self.publish_control_action_failure(
                     lease,
@@ -3432,8 +3569,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     action,
                     ControlActionFailure::Unknown,
                     deadline,
-                )?;
-                return self.settle_pane_control_lost(lease, key, deadline);
+                )
+                .await?;
+                return self.settle_pane_control_lost(lease, key, deadline).await;
             }
             TerminalControlOutcome::Rejected { .. }
             | TerminalControlOutcome::Unavailable { .. } => ControlActionFailure::NotDone,
@@ -3447,9 +3585,10 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             | TerminalControlOutcome::ResetAccepted { .. } => ControlActionFailure::Unknown,
         };
         self.publish_control_action_failure(lease, key, action, failure, deadline)
+            .await
     }
 
-    fn publish_control_action_failure(
+    async fn publish_control_action_failure(
         &self,
         lease: &CommandLease,
         key: &PaneRef,
@@ -3468,6 +3607,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 cutoff,
                 &self.clock,
             )
+            .await
             .map_err(|error| self.ready_event_error(lease, key, deadline, error))?;
         Ok(())
     }
@@ -3476,7 +3616,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     /// live but the pane is parked view-only. `ControlLost` is a definite
     /// fact — no automatic re-acquire — so the local mode is pinned ReadOnly
     /// and the notice parks the record.
-    fn settle_pane_control_lost(
+    async fn settle_pane_control_lost(
         &mut self,
         lease: &CommandLease,
         key: &PaneRef,
@@ -3487,6 +3627,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             attached.accepted_geometry = None;
         }
         self.publish_pane_fault(lease, key, PaneFault::ControlLost, deadline)
+            .await
     }
 
     /// The pane's viewer carrier is gone: local removal plus a `ViewerLost`
@@ -3494,7 +3635,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     /// carrier makes any wire detach meaningless, so disposal is canonical
     /// here. The focus pane is the session's terminal: its loss retires the
     /// session exactly like a protocol failure.
-    fn settle_pane_viewer_lost(
+    async fn settle_pane_viewer_lost(
         &mut self,
         lease: &CommandLease,
         key: &PaneRef,
@@ -3503,13 +3644,13 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         if self.execution_desired(lease)?.as_ref() == Some(key.pane()) {
             return Err(ReadyFlowError::Carrier(CarrierFailure::Protocol));
         }
-        self.dispose_lost_viewer(lease, key, deadline)
+        self.dispose_lost_viewer(lease, key, deadline).await
     }
 
     /// Only a typed runtime-loss outcome reaches this path for the focus. The
     /// state parks a Ready focus beside whatever owns the Client; a takeover
     /// queued behind this lease finds no viewer and settles as refused.
-    fn dispose_lost_viewer(
+    async fn dispose_lost_viewer(
         &mut self,
         lease: &CommandLease,
         key: &PaneRef,
@@ -3520,9 +3661,10 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             self.remove_attachment(key)?;
         }
         self.publish_pane_fault(lease, key, PaneFault::ViewerLost, deadline)
+            .await
     }
 
-    fn publish_pane_fault(
+    async fn publish_pane_fault(
         &self,
         lease: &CommandLease,
         key: &PaneRef,
@@ -3539,6 +3681,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 cutoff,
                 &self.clock,
             )
+            .await
             .map_err(|error| self.ready_event_error(lease, key, deadline, error))?;
         Ok(())
     }
@@ -3554,7 +3697,11 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     /// Reaching the shared deadline ends the episode: the marker is dropped
     /// without requeue and the state side settles the expiry as the terminal
     /// fact — no fresh budget is minted here.
-    fn run_reconcile(&mut self, lease: &CommandLease, marker: &ReconcileMarker) -> Result<()> {
+    async fn run_reconcile(
+        &mut self,
+        lease: &CommandLease,
+        marker: &ReconcileMarker,
+    ) -> Result<()> {
         let desired = self.execution_desired(lease)?;
         if desired.as_ref().map(PaneKey::anchor) != Some(marker.anchor()) {
             return Ok(());
@@ -3571,7 +3718,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         let Some(step) = pending.pop_front() else {
             return Ok(());
         };
-        let progress = self.run_reconcile_step(lease, &marker, &step, desired.as_ref())?;
+        let progress = self
+            .run_reconcile_step(lease, &marker, &step, desired.as_ref())
+            .await?;
         let deferred = match progress {
             ReconcileProgress::Done => false,
             ReconcileProgress::Retry => {
@@ -3642,7 +3791,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     /// without a wire action; an attach blocked by a half-installed zombie
     /// rotates behind the disposal step that still owns it; and the `focus`
     /// pane is never attached here (see the Attach arm).
-    fn run_reconcile_step(
+    async fn run_reconcile_step(
         &mut self,
         lease: &CommandLease,
         marker: &ReconcileMarker,
@@ -3686,10 +3835,11 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                                 total,
                                 &self.clock,
                             )
+                            .await
                             .map_err(event)?;
                     }
                     (true, false) => {}
-                    (false, _) => self.publish_pane_detached(key, total)?,
+                    (false, _) => self.publish_pane_detached(key, total).await?,
                 }
                 Ok(ReconcileProgress::Done)
             }
@@ -3722,7 +3872,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 if focus == Some(target.pane_ref().pane()) {
                     return Ok(ReconcileProgress::Done);
                 }
-                match self.attach_reconcile_pane(lease, marker, target) {
+                match self.attach_reconcile_pane(lease, marker, target).await {
                     Ok(()) => Ok(ReconcileProgress::Done),
                     Err(CarrierFailure::Deadline) => Ok(self.reconcile_deadline_progress(total)),
                     Err(failure) => Err(failure),
@@ -3776,13 +3926,14 @@ impl<C: SessionCarrier> ClientExecutor<C> {
 
     /// Publishes the canonical disposal proof for one pane incarnation — the
     /// fire-and-forget notice that retires the departing `PaneRecord`.
-    fn publish_pane_detached(&self, key: &PaneRef, cutoff: Instant) -> Result<()> {
+    async fn publish_pane_detached(&self, key: &PaneRef, cutoff: Instant) -> Result<()> {
         self.mailbox
             .publish_notice_before(
                 WorkerEvent::PaneDetached { key: key.clone() },
                 cutoff,
                 &self.clock,
             )
+            .await
             .map_err(event)?;
         Ok(())
     }
@@ -3794,7 +3945,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     /// expiry. Definite attach failures (`Rejected`, non-`ServerBusy`
     /// `Unavailable`) are pane-local faults reported by notice; unknown or
     /// submitted-but-uncertain outcomes stay carrier failures.
-    fn attach_reconcile_pane(
+    async fn attach_reconcile_pane(
         &mut self,
         lease: &CommandLease,
         marker: &ReconcileMarker,
@@ -3806,6 +3957,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             SetupOwner::Reconcile(lease),
             SetupEntryExpiry::Retire,
         )
+        .await
         .map(|_| ())
     }
 

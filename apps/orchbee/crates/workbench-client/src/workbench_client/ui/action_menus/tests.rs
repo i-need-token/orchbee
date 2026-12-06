@@ -3,6 +3,7 @@ use super::*;
 use crate::client_view::ClientActionDisposition;
 use crate::localization::DisplayPhase;
 use crate::workbench_client::DrawReceipt;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::ui::{
     CarrierFailure, QueuedCommand, RefreshDecision, UiReply, WorkerEvent,
 };
@@ -281,6 +282,7 @@ fn empty_ui_without_focused_panel() -> WorkbenchClientUi {
             ),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -816,6 +818,7 @@ fn a_parked_focus_disables_the_terminal_rows_that_need_its_attachment() {
             EventDeadline::Forward(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -1814,6 +1817,7 @@ fn empty_workspace_navigation_uses_owned_refresh_and_exact_cleanup_then_original
             marker.deadline(),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let Some(UiReply::Refresh(reply)) = mailbox.take_deposited_reply(&wait).unwrap() else {
@@ -1832,6 +1836,7 @@ fn empty_workspace_navigation_uses_owned_refresh_and_exact_cleanup_then_original
             super::super::super::mailbox::EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.take_deposited_reply(&wait).unwrap().unwrap();
@@ -2016,6 +2021,7 @@ fn drawn_snapshot_source_and_owned_workspace_directory_replacement_are_fenced() 
             marker.deadline(),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let Some(UiReply::Refresh(reply)) = mailbox.take_deposited_reply(&wait).unwrap() else {

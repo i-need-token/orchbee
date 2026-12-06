@@ -98,7 +98,7 @@ impl CommandMailbox {
             command: QueuedCommand::Refresh(marker),
             retry_at: None,
         });
-        self.changed.notify_all();
+        state.changes.note();
         true
     }
     pub(in crate::workbench_client) fn retain_takeover_result(

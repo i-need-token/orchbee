@@ -4,6 +4,7 @@ use crate::localization::Locale;
 use crate::terminal_input::{InputDispatcher, TerminalInputPort, TerminalInputUnavailable};
 use crate::tui_hit_map::{FrameHitMap, HitMapBuilder, HitTarget};
 use crate::tui_theme::Theme;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_projection::{ClientContextLocation, project_native_context_tabs};
 use crate::workbench_state::workspace_close::{
     WorkspaceCloseOperation, WorkspaceCloseResult, WorkspaceCloseTarget,
@@ -85,6 +86,7 @@ pub(in crate::workbench_client) fn ready_after_guard_refusal() -> (
             ),
             &clock,
         )
+        .block_on()
         .unwrap();
     assert!(ui.tick());
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -185,6 +187,7 @@ fn ready_at(
             ),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.take_deposited_reply(&wait).unwrap().unwrap();
@@ -504,6 +507,7 @@ fn background_workspace_close_ui_keeps_the_live_origin_through_cancel_and_canoni
                         ),
                         &clock,
                     )
+                    .block_on()
                     .unwrap();
                 assert!(ui.tick());
                 let Some(UiReply::Refresh(settlement)) =
@@ -1149,6 +1153,7 @@ fn reply_conditional(
             ),
             clock,
         )
+        .block_on()
         .unwrap();
     assert!(ui.tick());
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());

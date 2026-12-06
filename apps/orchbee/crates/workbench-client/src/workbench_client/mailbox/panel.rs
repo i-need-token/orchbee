@@ -142,7 +142,7 @@ impl CommandMailbox {
             command: QueuedCommand::Panel(PanelMarker::new(operation.clone())),
             retry_at: None,
         });
-        self.changed.notify_all();
+        state.changes.note();
         Ok(operation)
     }
 
@@ -160,14 +160,14 @@ impl CommandMailbox {
                     && active_serial == Some(flight.serial) =>
             {
                 flight.stage = PendingRefreshStage::InFlight;
-                self.changed.notify_all();
+                state.changes.note();
                 Ok(MutationResult::Applied)
             }
             _ => Ok(MutationResult::Stale),
         }
     }
 
-    pub(in crate::workbench_client) fn publish_panel_result_before(
+    pub(in crate::workbench_client) async fn publish_panel_result_before(
         &self,
         operation: PanelOperation,
         outcome: PanelResult,
@@ -179,6 +179,7 @@ impl CommandMailbox {
             EventDeadline::PlacementOnly(deadline),
             clock,
         )
+        .await
     }
 }
 

@@ -1,4 +1,5 @@
 use super::*;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::{
     client_view::{ClientKey, ClientView},
     localization::Locale,
@@ -66,6 +67,7 @@ fn an_accepted_set_leaves_the_strip_and_moves_the_selection_in_the_same_tick() {
     });
     let wait = mailbox
         .publish_close_result_before(operation.clone(), accepted, operation.deadline(), &clock)
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());

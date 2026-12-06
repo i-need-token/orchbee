@@ -3,6 +3,7 @@
 use super::super::*;
 use crate::local_client::test_support::server::adjustable_operation_clock;
 use crate::workbench_client::mailbox::EventDeadline;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use orchbee_workbench_protocol::Snapshot;
 use std::sync::atomic::AtomicU64;
 
@@ -51,6 +52,7 @@ pub(in crate::workbench_client) fn ready_ui_with_mode(
             EventDeadline::Startup(clock.now() + crate::workbench_state::OPERATION_TOTAL),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());

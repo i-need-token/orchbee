@@ -2,6 +2,7 @@
 //! press order, one request at a time, and end with the change that did not land.
 use super::*;
 use crate::localization::WorkbenchClientNotice;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::ui::tests::{membership, ready::ready_ui_with_snapshot};
 use crate::workbench_state::workspace_setup::SetupResult;
 use orchbee_workbench_protocol::{WorkbenchTabId, WorkbenchTabMoveDirection};
@@ -65,6 +66,7 @@ fn a_refused_tab_change_ends_the_move_tab_presses_held_behind_it() {
     assert!(mailbox.retain_setup_not_applied(&marker.0));
     let wait = mailbox
         .publish_setup_result_before(marker.0.clone(), SetupResult::NotApplied, &clock)
+        .block_on()
         .unwrap();
     ui.tick();
     mailbox.take_deposited_reply(&wait).unwrap().unwrap();

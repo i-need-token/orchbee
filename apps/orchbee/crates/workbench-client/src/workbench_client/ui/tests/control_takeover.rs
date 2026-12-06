@@ -1,6 +1,7 @@
 use super::super::tests::ready::ready_ui;
 use super::super::*;
 use crate::workbench_client::mailbox::EventDeadline;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_state::OPERATION_TOTAL;
 use crate::workbench_state::control_takeover::{TakeoverEvidence, TakeoverResult};
 use crate::{
@@ -41,6 +42,7 @@ fn published_controller_changes_reach_the_client_without_disconnect_or_discardin
                 clock.now() + OPERATION_TOTAL,
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         assert!(
@@ -80,6 +82,7 @@ fn poll_snapshot(
     let cutoff = clock.now() + OPERATION_TOTAL;
     mailbox
         .publish_poll_result_before(poll.clone(), Some(record), false, cutoff, clock)
+        .block_on()
         .unwrap();
     ui.tick();
     assert_eq!(
@@ -88,7 +91,10 @@ fn poll_snapshot(
     );
     ui.after_draw();
     assert!(matches!(
-        mailbox.take_causal_before(&poll, cutoff, clock).unwrap(),
+        mailbox
+            .take_causal_before(&poll, cutoff, clock)
+            .block_on()
+            .unwrap(),
         Some(CausalSettlement::Feedback(
             TerminalViewerAction::FrameApplied { .. }
         ))
@@ -102,6 +108,7 @@ fn poll_snapshot(
             EventDeadline::PlacementOnly(cutoff),
             clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -153,6 +160,7 @@ fn returning_to_a_controlled_terminal_preserves_typing_and_its_current_frame() {
             EventDeadline::PlacementOnly(operation.deadlines.forward_cutoff()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -230,6 +238,7 @@ fn focus_takeover_keeps_early_keys_until_frame_feedback_then_forwards_the_whole_
             EventDeadline::PlacementOnly(operation.deadlines.forward_cutoff()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -272,6 +281,7 @@ fn an_unknown_focus_transfer_does_not_loop_and_a_later_activation_can_reconcile_
             EventDeadline::PlacementOnly(operation.deadlines.forward_cutoff()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -365,6 +375,7 @@ fn a_viewer_with_stale_host_focus_claims_the_size_from_raw_focus_click_or_key() 
                 EventDeadline::PlacementOnly(operation.deadlines.forward_cutoff()),
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
@@ -469,6 +480,7 @@ fn takeover_rearmed_snapshot_restores_typing_paste_and_control_without_reselecti
                 EventDeadline::PlacementOnly(operation.deadlines.forward_cutoff()),
                 &clock,
             )
+            .block_on()
             .unwrap();
         ui.tick();
         assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());

@@ -1,4 +1,5 @@
 use super::*;
+use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{
     CommandMailbox, EventDeadline, MutationResult, QueuedCommand, UiReply, WorkerEvent,
 };
@@ -85,6 +86,7 @@ fn land_switch(
             EventDeadline::PlacementOnly(target.deadlines().forward_cutoff()),
             clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     assert_eq!(
@@ -112,6 +114,7 @@ fn land_switch(
             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let UiReply::Switch(settlement) = mailbox.take_deposited_reply(&wait).unwrap().unwrap() else {
@@ -256,6 +259,7 @@ fn direct_cross_context_agent_installs_exact_child_without_intermediate_default_
             marker.context_deadlines().unwrap().forward_cutoff(),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let UiReply::Refresh(settlement) = mailbox.take_deposited_reply(&wait).unwrap().unwrap() else {
@@ -274,6 +278,7 @@ fn direct_cross_context_agent_installs_exact_child_without_intermediate_default_
             EventDeadline::TotalCleanup(cleanup.deadlines().total()),
             &clock,
         )
+        .block_on()
         .unwrap();
     ui.tick();
     let UiReply::Membership(settlement) = mailbox.take_deposited_reply(&wait).unwrap().unwrap()
