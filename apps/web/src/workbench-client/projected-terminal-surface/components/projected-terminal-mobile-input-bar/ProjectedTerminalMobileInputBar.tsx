@@ -1,6 +1,6 @@
 import { projectedTerminalMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Button } from '@orchbee/ui/components';
-import type { PointerEvent, ReactNode } from 'react';
+import { memo, type PointerEvent, type ReactNode } from 'react';
 
 import type {
 	MobileTerminalInputState,
@@ -17,7 +17,8 @@ export interface ProjectedTerminalMobileInputBarProps {
 	onModifierToggle(modifier: MobileTerminalModifier): void;
 }
 
-export function ProjectedTerminalMobileInputBar({
+// Its surface renders again with every Workbench pass, while its state and handlers rarely change.
+export const ProjectedTerminalMobileInputBar = memo(function ProjectedTerminalMobileInputBar({
 	state,
 	onKey,
 	onKeyboardToggle,
@@ -109,4 +110,4 @@ export function ProjectedTerminalMobileInputBar({
 			))}
 		</div>
 	);
-}
+});
