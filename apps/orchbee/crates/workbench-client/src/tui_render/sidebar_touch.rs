@@ -14,11 +14,26 @@ use super::controls::{
     InteractionState, NavigationState, OperationState, PointerPresentation, action_rect,
     render_action,
 };
-use super::sidebar_chrome::TouchRow;
 use crate::tui_hit_map::{
-    HitLayer, HitMapBuilder, InteractionSpec, InteractionTarget, PrimaryContract,
+    HitLayer, HitMapBuilder, InteractionSpec, InteractionTarget, PrimaryContract, ProjectedPointer,
 };
 use crate::tui_theme::{Role, Theme};
+
+/// Where a touch-sized control sits: its content row and the lines its target spans.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct TouchRow {
+    pub(super) row: Rect,
+    pub(super) top: u16,
+    pub(super) height: u16,
+}
+
+fn pointer_presentation(pointer: ProjectedPointer) -> PointerPresentation {
+    match pointer {
+        ProjectedPointer::Rest => PointerPresentation::Rest,
+        ProjectedPointer::Hovered => PointerPresentation::Hovered,
+        ProjectedPointer::Pressed => PointerPresentation::Pressed,
+    }
+}
 
 /// One fixed action at touch size: `[ Label ]` on `place.row`, owning every line of `place` from
 /// the row's start to the column its owner passes when painting it. Hover and press fill the
@@ -91,13 +106,7 @@ pub(super) fn paint_action(
         InteractionSpec::disabled(PrimaryContract::ActivateOnRelease)
     };
     let pointer = hits.as_deref().map_or(PointerPresentation::Rest, |hits| {
-        super::tabs::pointer_presentation(hits.projected_pointer(
-            layer,
-            hit,
-            hit,
-            &target,
-            interaction,
-        ))
+        pointer_presentation(hits.projected_pointer(layer, hit, hit, &target, interaction))
     });
     let pointer = if enabled {
         pointer

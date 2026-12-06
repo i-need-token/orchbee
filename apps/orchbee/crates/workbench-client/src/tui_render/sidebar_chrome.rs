@@ -18,6 +18,7 @@ use super::controls::{
     Availability, ControlSurface, IconActionGlyph, IconActionSpec, PointerPresentation,
     TOUCH_ICON_ACTION_WIDTH, icon_action_rect, render_icon_action, render_touch_icon_action,
 };
+pub(super) use super::sidebar_touch::TouchRow;
 use crate::{
     client_view::{ClientAction, ClientView, PrefixAction},
     localization::{Locale, TooltipLabel},
@@ -198,14 +199,6 @@ fn paint(
         publish(hits, painted, control, context);
     }
     Some(painted)
-}
-
-/// Where a touch-sized control sits: its content row and the lines its target spans.
-#[derive(Clone, Copy, Debug)]
-pub(super) struct TouchRow {
-    pub(super) row: Rect,
-    pub(super) top: u16,
-    pub(super) height: u16,
 }
 
 /// Where a touch-sized control ending `row` paints its brackets, after `leading` and the

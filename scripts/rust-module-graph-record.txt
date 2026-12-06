@@ -134,16 +134,7 @@ cycle apps/orchbee/crates/workbench-client lib tui_capabilities -> client_action
 cycle apps/orchbee/crates/workbench-client lib tui_capabilities -> host_capabilities
 cycle apps/orchbee/crates/workbench-client lib tui_hit_map -> tui_layout
 cycle apps/orchbee/crates/workbench-client lib tui_pointer -> terminal_input
-cycle apps/orchbee/crates/workbench-client lib tui_render::sidebar_chrome -> tui_render::sidebar_touch
-cycle apps/orchbee/crates/workbench-client lib tui_render::sidebar_touch -> tui_render::sidebar_chrome
-cycle apps/orchbee/crates/workbench-client lib tui_render::sidebar_touch -> tui_render::tabs
-cycle apps/orchbee/crates/workbench-client lib tui_render::tabs -> tui_render::sidebar_chrome
-cycle apps/orchbee/crates/workbench-client lib tui_render::tabs -> tui_render::sidebar_touch
 cycle apps/orchbee/crates/workbench-client lib workbench_client -> release_update
-cycle apps/orchbee/crates/workbench-client lib workbench_client::ui::held_intent -> workbench_client::ui::tab_close
-cycle apps/orchbee/crates/workbench-client lib workbench_client::ui::tab_close -> workbench_client::ui::held_intent
-cycle apps/orchbee/crates/workbench-client lib workbench_client::ui::tab_close -> workbench_client::ui::tab_groups
-cycle apps/orchbee/crates/workbench-client lib workbench_client::ui::tab_groups -> workbench_client::ui::held_intent
 cycle apps/orchbee/crates/workbench-client lib workbench_state -> workbench_projection
 cycle crates/agent-integration-writer lib capsule -> files
 cycle crates/agent-integration-writer lib files -> inspect

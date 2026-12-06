@@ -107,6 +107,20 @@ pub(super) enum CloseRequestIntent {
     CloseFocusedChild(orchbee_workbench_protocol::TerminalPresentationId),
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum CloseRequestOutcome {
+    Opened,
+    Held,
+    NotApplicable,
+    Refused,
+}
+
+impl CloseRequestOutcome {
+    pub(super) const fn accepted(self) -> bool {
+        matches!(self, Self::Opened | Self::Held)
+    }
+}
+
 struct HeldCloseRequest {
     request: CloseRequestIntent,
     until: Instant,
@@ -716,16 +730,15 @@ impl WorkbenchClientUi {
                 && let Some(entry) = self.held_intents.close_requests.pop_front()
             {
                 match self.replay_close_request_intent(entry.request) {
-                    super::tab_close::CloseRequestOutcome::Opened => {
+                    CloseRequestOutcome::Opened => {
                         self.held_intents.layout_replayed = true;
                         changed = true;
                         break;
                     }
-                    super::tab_close::CloseRequestOutcome::Refused => {
+                    CloseRequestOutcome::Refused => {
                         changed = true;
                     }
-                    super::tab_close::CloseRequestOutcome::Held
-                    | super::tab_close::CloseRequestOutcome::NotApplicable => {}
+                    CloseRequestOutcome::Held | CloseRequestOutcome::NotApplicable => {}
                 }
             }
         }

@@ -2,7 +2,7 @@
 //! mailbox admission. It observes Server close truth without painting the
 //! prompt, executing physical closure, or acknowledging a merely prepared frame.
 
-use super::held_intent::{CloseSubmission, ConfirmedClose};
+use super::held_intent::{CloseRequestOutcome, CloseSubmission, ConfirmedClose};
 use super::{PanelCloseConfirmationToken, WorkbenchClientUi, WorkbenchClientView};
 use crate::client_view::{ClientActionDisposition, ClientKey};
 use crate::localization::CloseImpact;
@@ -934,19 +934,5 @@ impl WorkbenchClientUi {
             state.acknowledge_workspace_close_draw(None);
         }
         self.invalidate_panel_close_display();
-    }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum CloseRequestOutcome {
-    Opened,
-    Held,
-    NotApplicable,
-    Refused,
-}
-
-impl CloseRequestOutcome {
-    pub(super) const fn accepted(self) -> bool {
-        matches!(self, Self::Opened | Self::Held)
     }
 }
