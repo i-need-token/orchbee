@@ -153,8 +153,8 @@ so another host can supply its own or none:
   factory as a supertrait; `set_agent_board_origin` gives each feature the port it needs. It also
   starts the connection that observes a retained close after the first connection ended.
 - `workbench_client::clipboard_port::ClipboardWriter` writes copied text.
-- `workbench_client::diagnostics_port::Diagnostics` writes the UI's records to the host's
-  diagnostic log, which bounds how often each repeats.
+- `workbench_client::diagnostics_port::Diagnostics` writes the records of the UI and its
+  connection worker to the host's diagnostic log, which bounds how often each repeats.
 - `graphics_surface_port::GraphicsSurface` places a Panel's images on the outer terminal itself;
   the Shell lends it to each frame, and a frame without it falls back to cell drawing.
 - `native_settings::detect_installed_shells` installs how the host finds the shells that Settings'

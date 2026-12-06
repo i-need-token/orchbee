@@ -4,7 +4,7 @@
 //! interrupted and the source location that closed the mailbox, by directory, file stem and line; a
 //! contained fault names the command and the answer, and a contained record its family, validation
 //! stage and containment. None holds terminal content, input or paths.
-use super::diagnostics_port::{Diagnostics, RecordContainment};
+use super::diagnostics_port::{ContainedCommand, Diagnostics, RecordContainment};
 use super::mailbox::ClosedSite;
 use crate::workbench_state::CarrierFailure;
 use orchbee_client_server_protocol::{
@@ -15,7 +15,7 @@ use orchbee_local_runtime::{LogLevel, LogValue, log_event};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-/// The diagnostic log of this process, where the UI's records go.
+/// The diagnostic log of this process, where the records of the UI and its connection worker go.
 pub(super) struct Log;
 
 impl Diagnostics for Log {
@@ -31,51 +31,17 @@ impl Diagnostics for Log {
     fn connection_retired(&self, failure: CarrierFailure, site: ClosedSite) {
         connection_retired(failure, site);
     }
-}
 
-/// A command whose fault the Client contained to one Panel.
-#[derive(Clone, Copy, Eq, PartialEq)]
-pub(super) enum ContainedCommand {
-    Input,
-    Resize,
-    HostColors,
-    /// A terminal poll the Server refused, which releases the viewer.
-    Poll,
-    /// Frame feedback the Server refused, which releases the viewer.
-    FrameFeedback,
-    /// The demand pair that asks for a fresh frame after a takeover.
-    ControlFrame,
-    Clear,
-    /// A projection record the Client refused and contained to its Panel.
-    ProjectionRecord,
-}
-
-impl ContainedCommand {
-    const fn token(self) -> &'static str {
-        match self {
-            Self::Input => "input",
-            Self::Resize => "resize",
-            Self::HostColors => "host-colors",
-            Self::Poll => "poll",
-            Self::FrameFeedback => "frame-feedback",
-            Self::ControlFrame => "control-frame",
-            Self::Clear => "clear",
-            Self::ProjectionRecord => "projection-record",
-        }
+    /// Each command and answer pair writes at most once a minute, with the number of records it
+    /// suppressed since, so a refused key per keystroke cannot flood the log.
+    fn fault_contained(&self, command: ContainedCommand, outcome: &TerminalControlOutcome) {
+        record(command, control_answer_token(outcome));
     }
-}
 
-/// Records that `command` got `outcome` and the Client dropped the command alone, keeping the
-/// connection and every Panel. Each command and answer pair writes at most once a minute, with the
-/// number of records it suppressed since, so a refused key per keystroke cannot flood the log.
-pub(super) fn fault_contained(command: ContainedCommand, outcome: &TerminalControlOutcome) {
-    record(command, control_answer_token(outcome));
-}
-
-/// Records that a viewer request for `command` got `outcome` and the Client contained it to the
-/// Panel, under the same once-a-minute bound.
-pub(super) fn viewer_fault_contained(command: ContainedCommand, outcome: &TerminalViewerOutcome) {
-    record(command, viewer_answer_token(outcome));
+    /// Under the same once-a-minute bound as a control fault.
+    fn viewer_fault_contained(&self, command: ContainedCommand, outcome: &TerminalViewerOutcome) {
+        record(command, viewer_answer_token(outcome));
+    }
 }
 
 fn record(command: ContainedCommand, answer: &'static str) {

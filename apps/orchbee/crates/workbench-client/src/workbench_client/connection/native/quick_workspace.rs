@@ -59,33 +59,8 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         if let Some(directory) = preparation.baseline.directory() {
             return Ok(found(&directory.path));
         }
-        Ok(launch_directory()
+        Ok((self.launch_directory)()
             .map_err(|_| CarrierFailure::Transport)?
             .and_then(|directory| found(&directory)))
     }
-}
-
-#[cfg(windows)]
-fn launch_directory() -> std::io::Result<Option<WorkbenchDirectoryPath>> {
-    // The Client never changes its process directory, so it remains the launch directory.
-    Ok(orchbee_local_runtime::normalize_user_path(
-        ".",
-        |name| std::env::var_os(name),
-        std::env::current_dir,
-    )
-    .ok()
-    .and_then(|path| WorkbenchDirectoryPath::parse(&path).ok()))
-}
-
-/// The operating system's spelling of the launch directory, as directory startup takes it: on
-/// macOS a folder reached through `/tmp` reads `/private/tmp`, as a shell started there reports it.
-#[cfg(not(windows))]
-fn launch_directory() -> std::io::Result<Option<WorkbenchDirectoryPath>> {
-    crate::host_capabilities::admission::require(
-        crate::host_capabilities::Capability::DirectoryInput,
-    )?;
-    // The Client never changes its process directory, so it remains the launch directory.
-    Ok(std::env::current_dir()
-        .ok()
-        .and_then(|path| WorkbenchDirectoryPath::parse(path.to_str()?).ok()))
 }

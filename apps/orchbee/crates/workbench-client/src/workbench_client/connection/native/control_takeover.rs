@@ -3,7 +3,7 @@
 //! delivered takeover.
 
 use super::{ClientExecutor, Result, SessionCarrier, closed, event, submission};
-use crate::workbench_client::diagnostic_events::{self, ContainedCommand};
+use crate::workbench_client::diagnostics_port::ContainedCommand;
 use crate::workbench_client::mailbox::{
     CommandLease, EventDeadline, MutationResult, RefreshMarker, WorkerEvent,
 };
@@ -179,7 +179,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                             )? {
                                 TerminalViewerOutcome::FeedbackAccepted {} => {}
                                 refused => {
-                                    diagnostic_events::viewer_fault_contained(
+                                    self.diagnostics.viewer_fault_contained(
                                         ContainedCommand::ControlFrame,
                                         &refused,
                                     );
@@ -213,7 +213,8 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     // it: the takeover settles as lost and leaves the connection and every other
                     // Panel alone. Taking control again reuses the grant and resends the size.
                     refused => {
-                        diagnostic_events::fault_contained(ContainedCommand::Resize, &refused);
+                        self.diagnostics
+                            .fault_contained(ContainedCommand::Resize, &refused);
                         self.set_attached_mode(&operation.key, ControllerMode::ReadOnly)?;
                         self.retain_takeover_result(
                             &operation,
@@ -349,10 +350,8 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 } => return self.dispose_lost_viewer(lease, key, deadline),
                 // A refusal can leave the viewer paused: release it rather than wait for frames.
                 refused => {
-                    diagnostic_events::viewer_fault_contained(
-                        ContainedCommand::ControlFrame,
-                        &refused,
-                    );
+                    self.diagnostics
+                        .viewer_fault_contained(ContainedCommand::ControlFrame, &refused);
                     return self.release_refused_viewer(lease, key, deadline);
                 }
             }

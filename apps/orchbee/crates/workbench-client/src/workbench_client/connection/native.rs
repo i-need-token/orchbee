@@ -16,7 +16,8 @@ use crate::terminal_viewport::{
     ViewportReadRejection, ViewportStep, ViewportWindowFailure, decode_viewport_window,
 };
 use crate::time::Clock;
-use crate::workbench_client::diagnostic_events::{self, ContainedCommand};
+use crate::workbench_client::diagnostic_events;
+use crate::workbench_client::diagnostics_port::{ContainedCommand, Diagnostics};
 use crate::workbench_client::mailbox::{
     AdmissionError, BarrierKind, CausalSettlement, CommandLease, CommandMailbox, ControlAction,
     ControlActionFailure, CreatePrecommitOutcome, EventDeadline, EventError, MailboxClosed,
@@ -50,8 +51,8 @@ use orchbee_terminal_protocol::{AttachmentId, HostEpoch};
 use orchbee_workbench_protocol::{
     DeltaRejectionReason, PanelAgentAction, PanelAgentRequest, ProtocolVersion,
     PublicationReadIntent, SessionId as WorkbenchSessionId, Snapshot, SnapshotReadIntent,
-    WorkbenchPublicationOutcome, WorkbenchRequestId, WorkbenchSnapshotOutcome,
-    apply_workbench_publication,
+    WorkbenchDirectoryPath, WorkbenchPublicationOutcome, WorkbenchRequestId,
+    WorkbenchSnapshotOutcome, apply_workbench_publication,
 };
 use std::{
     collections::VecDeque,
@@ -219,6 +220,32 @@ fn run_at(
     returned.with_unavailable_poll(executor.unavailable_poll.take())
 }
 
+/// The directory this Client was launched from, as a quick Workspace takes it.
+#[cfg(windows)]
+fn launch_directory() -> io::Result<Option<WorkbenchDirectoryPath>> {
+    // The Client never changes its process directory, so it remains the launch directory.
+    Ok(orchbee_local_runtime::normalize_user_path(
+        ".",
+        |name| std::env::var_os(name),
+        std::env::current_dir,
+    )
+    .ok()
+    .and_then(|path| WorkbenchDirectoryPath::parse(&path).ok()))
+}
+
+/// The operating system's spelling of the launch directory, as directory startup takes it: on
+/// macOS a folder reached through `/tmp` reads `/private/tmp`, as a shell started there reports it.
+#[cfg(not(windows))]
+fn launch_directory() -> io::Result<Option<WorkbenchDirectoryPath>> {
+    crate::host_capabilities::admission::require(
+        crate::host_capabilities::Capability::DirectoryInput,
+    )?;
+    // The Client never changes its process directory, so it remains the launch directory.
+    Ok(std::env::current_dir()
+        .ok()
+        .and_then(|path| WorkbenchDirectoryPath::parse(path.to_str()?).ok()))
+}
+
 struct WorkerExit {
     mailbox: Arc<CommandMailbox>,
     failure: CarrierFailure,
@@ -334,6 +361,24 @@ impl SessionCarrier for NativeCarrier {
     }
 }
 
+/// What the worker reads of its host besides its carrier; it reads no clock, log, or environment
+/// of its own.
+struct WorkerHost {
+    /// The carrier's clock, which every deadline of the worker runs on.
+    clock: Clock,
+    /// The clock that the ready queue's deferrals count on, which the worker sleeps by while only
+    /// deferred work is queued. It runs apart from the carrier's clock, so a carrier clock that a
+    /// script holds still never holds back a deferred retry.
+    deferral_clock: fn() -> Instant,
+    /// The host's diagnostic log, which records the faults that the worker contained.
+    diagnostics: Box<dyn Diagnostics>,
+    /// Where this Client was launched from, read each time a quick Workspace falls back to it.
+    launch_directory: LaunchDirectory,
+}
+
+/// Reads the directory this Client was launched from; `None` when it names no Workbench directory.
+type LaunchDirectory = fn() -> io::Result<Option<WorkbenchDirectoryPath>>;
+
 struct ClientExecutor<C> {
     initial_context: Option<ClientStartupTarget>,
     status_only: bool,
@@ -342,6 +387,10 @@ struct ClientExecutor<C> {
     carrier: C,
     /// The carrier's clock, which every deadline of the worker runs on.
     clock: Clock,
+    /// The clock that the ready queue's deferrals count on.
+    deferral_clock: fn() -> Instant,
+    diagnostics: Box<dyn Diagnostics>,
+    launch_directory: LaunchDirectory,
     mailbox: Arc<CommandMailbox>,
     /// Live viewer attachments keyed by exact pane incarnation. The shared
     /// server-side HostViewers budget (8 slots) bounds this collection; the
@@ -358,7 +407,7 @@ struct ClientExecutor<C> {
     pending_takeover: Option<crate::workbench_state::control_takeover::TakeoverEvidence>,
 }
 
-/// The wall-clock backoff before a reconcile that yielded on `ServerBusy`
+/// The deferral-clock backoff before a reconcile that yielded on `ServerBusy`
 /// re-enters the queue — the same slice the in-lease retry wait used, now
 /// spent off the lease so queued live work runs first.
 const RECONCILE_BUSY_RETRY: Duration = Duration::from_millis(10);
@@ -547,17 +596,29 @@ enum DemandLeg {
 }
 
 impl ClientExecutor<NativeCarrier> {
-    /// The executor over `client`, timing with its operation clock.
+    /// The executor over `client`, timing with its operation clock and deferring on this
+    /// computer's monotonic clock, with this process's diagnostic log and launch directory.
     fn new(client: LocalClient, mailbox: Arc<CommandMailbox>) -> Self {
-        let clock = crate::local_client::tui_clock(&client.operation_clock());
+        let host = WorkerHost {
+            clock: crate::local_client::tui_clock(&client.operation_clock()),
+            deferral_clock: Instant::now,
+            diagnostics: Box::new(diagnostic_events::Log),
+            launch_directory,
+        };
         let carrier = NativeCarrier::new(client, &mailbox);
-        Self::over(carrier, clock, mailbox)
+        Self::over(carrier, host, mailbox)
     }
 }
 
 impl<C: SessionCarrier> ClientExecutor<C> {
-    /// The executor over `carrier`, whose deadlines run on `clock`, the carrier's own clock.
-    fn over(carrier: C, clock: Clock, mailbox: Arc<CommandMailbox>) -> Self {
+    /// The executor over `carrier`, reading the rest of its host through `host`.
+    fn over(carrier: C, host: WorkerHost, mailbox: Arc<CommandMailbox>) -> Self {
+        let WorkerHost {
+            clock,
+            deferral_clock,
+            diagnostics,
+            launch_directory,
+        } = host;
         Self {
             carrier,
             initial_context: None,
@@ -565,6 +626,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             membership_recovery: false,
             unavailable_poll: None,
             clock,
+            deferral_clock,
+            diagnostics,
+            launch_directory,
             mailbox,
             attachments: Vec::new(),
             workbench_baseline: None,
@@ -1086,7 +1150,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
 
     fn run_ready_queue(&mut self) -> Result<()> {
         loop {
-            let mut lease = self.mailbox.recv(Instant::now).map_err(closed)?;
+            let mut lease = self.mailbox.recv(self.deferral_clock).map_err(closed)?;
             if self.membership_recovery && !matches!(lease.record(), QueuedCommand::Refresh(_)) {
                 return Err(CarrierFailure::Protocol);
             }
@@ -1464,7 +1528,8 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 | TerminalControlOutcome::OutcomeUnknown {}
         ) {
             // An answer to another action says nothing of this clear; the pane alone hears so.
-            diagnostic_events::fault_contained(ContainedCommand::Clear, &outcome);
+            self.diagnostics
+                .fault_contained(ContainedCommand::Clear, &outcome);
             outcome = TerminalControlOutcome::OutcomeUnknown {};
         }
         self.mailbox
@@ -1759,7 +1824,8 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             } => None,
             refused @ (TerminalViewerOutcome::Rejected { .. }
             | TerminalViewerOutcome::Unavailable { .. }) => {
-                diagnostic_events::viewer_fault_contained(ContainedCommand::Poll, &refused);
+                self.diagnostics
+                    .viewer_fault_contained(ContainedCommand::Poll, &refused);
                 return self.release_refused_viewer(lease, &key, deadline);
             }
             TerminalViewerOutcome::Attached { .. }
@@ -1830,10 +1896,8 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             // waiting for it.
             refused @ (TerminalViewerOutcome::Rejected { .. }
             | TerminalViewerOutcome::Unavailable { .. }) => {
-                diagnostic_events::viewer_fault_contained(
-                    ContainedCommand::FrameFeedback,
-                    &refused,
-                );
+                self.diagnostics
+                    .viewer_fault_contained(ContainedCommand::FrameFeedback, &refused);
                 self.mailbox.discard_taken_switch_causal(lease, &poll_key)?;
                 return self.release_refused_viewer(lease, &key, deadline);
             }
@@ -2768,7 +2832,8 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             }
             | TerminalControlOutcome::OutcomeUnknown {} => {
                 if matches!(outcome, TerminalControlOutcome::OutcomeUnknown {}) {
-                    diagnostic_events::fault_contained(ContainedCommand::Resize, &outcome);
+                    self.diagnostics
+                        .fault_contained(ContainedCommand::Resize, &outcome);
                 }
                 self.set_attached_mode(key, ControllerMode::ReadOnly)?;
                 self.attached_mut(key)?.accepted_geometry = None;
@@ -3464,7 +3529,8 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         match self.control_for_setup(owner, key, action, cutoff)? {
             Some(TerminalControlOutcome::Observed { .. }) => Err(CarrierFailure::Protocol),
             Some(outcome @ TerminalControlOutcome::OutcomeUnknown {}) => {
-                diagnostic_events::fault_contained(ContainedCommand::HostColors, &outcome);
+                self.diagnostics
+                    .fault_contained(ContainedCommand::HostColors, &outcome);
                 if let Ok(attached) = self.attached_mut(key) {
                     attached.reported_host_colors = Some(colors);
                 }
@@ -3522,7 +3588,8 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         };
         let outcome = self.control_for_lease(lease, key, action, deadline)?;
         if !matches!(outcome, TerminalControlOutcome::HostColorsAccepted {}) {
-            diagnostic_events::fault_contained(ContainedCommand::HostColors, &outcome);
+            self.diagnostics
+                .fault_contained(ContainedCommand::HostColors, &outcome);
         }
         if let Ok(attached) = self.attached_mut(key) {
             attached.reported_host_colors = Some(colors);
@@ -3563,7 +3630,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 reason: ControlRejectedReason::NotController
             }
         ) {
-            diagnostic_events::fault_contained(command, outcome);
+            self.diagnostics.fault_contained(command, outcome);
         }
         let failure = match outcome {
             TerminalControlOutcome::Rejected {
@@ -3733,9 +3800,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         }
         marker.set_pending(pending);
         let retry_at = if deferred {
-            Instant::now() + RECONCILE_BUSY_RETRY
+            (self.deferral_clock)() + RECONCILE_BUSY_RETRY
         } else {
-            Instant::now()
+            (self.deferral_clock)()
         };
         match self.mailbox.requeue_reconcile(marker, retry_at) {
             // A full queue keeps the pending marker in state — the next
