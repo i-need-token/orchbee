@@ -8,9 +8,8 @@
 //! module keeps only what the notice needs.
 
 use super::{Choice, Picker};
-use crate::client_view::{Binding, ClientView, KeyCode, KeyEvent, KeyKind, Modifiers};
+use crate::client_view::{Binding, KeyCode, KeyEvent, KeyKind, Modifiers};
 use crate::machine_login::Offered;
-use crate::terminal_input::TerminalInputPort;
 use orchbee_machine_protocol::Id;
 use std::time::{Duration, Instant};
 
@@ -70,23 +69,6 @@ impl WaitingNotice {
     const fn disarm(&mut self) {
         self.since = None;
         self.armed = false;
-    }
-}
-
-impl ClientView {
-    /// Whether something else holds the keyboard, so a login notice waits: the picker or a login
-    /// question, another overlay, a mode, copy mode, a native capture, sidebar navigation, the Tab
-    /// list or an armed prefix.
-    pub fn login_notice_held(&self, port: &(impl TerminalInputPort + ?Sized)) -> bool {
-        self.machines.open
-            || self.machines.login.is_some()
-            || self.machines.move_shown()
-            || self.machines.refusal_shown()
-            || self.overlay().is_some()
-            || self.prefix_active()
-            || self.surface_owns_input()
-            || port.copy_mode_active()
-            || port.native_capture_claims().exclusive_any()
     }
 }
 

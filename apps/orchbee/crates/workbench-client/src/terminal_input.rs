@@ -10,6 +10,7 @@ pub use crate::terminal_events::{
 };
 use crate::terminal_events::{decoder, mouse, utf8};
 use crate::workbench_client::RenameEdit;
+use crate::workbench_client::input::navigation_holds_input;
 pub use crate::workbench_client::input::{
     BoardAction, CopyAction, LayoutAction, MenuAction, RenameAction, SettingsAction, SetupAction,
     SurfaceAction, TabAction, WorktreeAction,
@@ -72,17 +73,21 @@ fn forward_or_report(
     }
 }
 
-/// Input during a requested navigation reaches no pane: the focused pane is the one being left,
-/// and replaying it later would reach a destination the user has not seen. The refusal is visible.
-pub(crate) fn navigation_holds_input(
-    view: &mut ClientView,
-    terminal_input: &(impl TerminalInputPort + ?Sized),
-) -> bool {
-    if view.machines.direct_selection_pending() || terminal_input.navigation_pending() {
-        view.report_input_held_for_navigation();
-        return true;
+impl ClientView {
+    /// Whether something else holds the keyboard, so a login notice waits: the picker or a login
+    /// question, another overlay, a mode, copy mode, a native capture, sidebar navigation, the Tab
+    /// list or an armed prefix.
+    pub fn login_notice_held(&self, port: &(impl TerminalInputPort + ?Sized)) -> bool {
+        self.machines.open
+            || self.machines.login_shown()
+            || self.machines.move_shown()
+            || self.machines.refusal_shown()
+            || self.overlay().is_some()
+            || self.prefix_active()
+            || self.surface_owns_input()
+            || port.copy_mode_active()
+            || port.native_capture_claims().exclusive_any()
     }
-    false
 }
 
 #[cfg(test)]

@@ -236,7 +236,7 @@ fn forward_or_report(
     input: &[u8],
     terminal_input: &mut (impl TerminalInputPort + ?Sized),
 ) {
-    if crate::terminal_input::navigation_holds_input(view, terminal_input) {
+    if crate::workbench_client::input::navigation_holds_input(view, terminal_input) {
         return;
     }
     if terminal_input.forward(input).is_err() {

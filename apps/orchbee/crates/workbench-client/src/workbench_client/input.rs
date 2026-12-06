@@ -22,7 +22,7 @@ pub use surface::{
     SettingsAction, SetupAction, SurfaceAction, SurfaceInput, TabAction, TextEntry, WorktreeAction,
 };
 
-use crate::client_view::{ClientAction, ClientActionDisposition};
+use crate::client_view::{ClientAction, ClientActionDisposition, ClientView};
 use crate::tui_composition::{CaptureClaims, WorkbenchCaptureOwner};
 use orchbee_client_server_protocol::Geometry;
 use orchbee_terminal_protocol::{MouseFormat, MouseTracking};
@@ -480,6 +480,19 @@ impl TerminalInputPort for UnavailableTerminalInputPort {
     fn forward(&mut self, _input: &[u8]) -> Result<(), TerminalInputUnavailable> {
         Err(TerminalInputUnavailable)
     }
+}
+
+/// Input during a requested navigation reaches no pane: the focused pane is the one being left,
+/// and replaying it later would reach a destination the user has not seen. The refusal is visible.
+pub(crate) fn navigation_holds_input(
+    view: &mut ClientView,
+    terminal_input: &(impl TerminalInputPort + ?Sized),
+) -> bool {
+    if view.machines.direct_selection_pending() || terminal_input.navigation_pending() {
+        view.report_input_held_for_navigation();
+        return true;
+    }
+    false
 }
 
 /// Crate-internal `InputAction` operations the application's tests drive.
