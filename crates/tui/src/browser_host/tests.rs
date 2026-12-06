@@ -9,14 +9,15 @@ use orchbee_client_exchange::time::Instant;
 use orchbee_client_server_protocol::Geometry;
 use orchbee_connection_handshake::CapabilitySet;
 use orchbee_terminal_protocol::{
-    AttachmentId, COLOR_DEFAULT, COLOR_NONE, HostEpoch, MouseFormat, MouseTracking,
+    AttachmentId, COLOR_DEFAULT, COLOR_NONE, HostEpoch, InputMessage, KeyAction, KeyInput,
+    MouseFormat, MouseTracking, TerminalKeyCode, TerminalModifiers,
 };
 use orchbee_workbench_protocol::{
     ProtocolVersion, Snapshot, StreamMode, WorkbenchPublicationOutcome, WorkbenchPublicationResult,
     WorkbenchRequest, WorkbenchResponse, WorkbenchSnapshotOutcome, WorkbenchSnapshotResult,
     parse_workbench_request, serialize_workbench_response,
 };
-use std::{cell::RefCell, rc::Rc, time::Duration};
+use std::{cell::RefCell, error::Error, num::NonZeroU64, rc::Rc, time::Duration};
 
 /// What the fake page's terminals show from their top left: ASCII, so each byte is a cell.
 const SCREEN: [&str; 2] = ["orchbee page", "$ ls -a"];
@@ -246,9 +247,25 @@ fn turn_until(tui: &mut Tui, done: impl Fn(&Tui) -> bool) -> Result<bool, String
     Ok(true)
 }
 
+/// The page's report of the key of the lowercase ASCII `letter`, pressed alone.
+fn typed(letter: char) -> Result<InputMessage, Box<dyn Error>> {
+    Ok(InputMessage::KeyInput(KeyInput {
+        action: KeyAction::Press,
+        attachment_id: AttachmentId::from_bytes([1; 16])?,
+        capability_revision: NonZeroU64::MIN,
+        composing: false,
+        consumed_modifiers: TerminalModifiers::default(),
+        key: TerminalKeyCode::parse(&format!("Key{}", letter.to_ascii_uppercase()))?,
+        modifiers: TerminalModifiers::default(),
+        option_as_alt: false,
+        text: letter.to_string(),
+        unshifted_codepoint: u32::from(letter),
+    }))
+}
+
 /// The page's answers satisfy the real connection worker, interface and shell: the interface
 /// reads the Workspace, attaches to its terminal, takes control, draws the page's frame on its
-/// screen, and types the keys the page's terminal read into it.
+/// screen, and types the keys the page reports into it.
 #[test]
 fn a_page_runs_the_interface_over_its_workspace_screen_and_keyboard() -> TestResult {
     let seen = Rc::new(RefCell::new(Seen::default()));
@@ -271,6 +288,7 @@ fn a_page_runs_the_interface_over_its_workspace_screen_and_keyboard() -> TestRes
             facts: HostFacts::default(),
             identity_seed: 0x100,
             home_folder: None,
+            mac_keyboard: false,
         },
     )?;
     assert!(matches!(tui.turn(), Turn::Continued { drawn: true, .. }));
@@ -297,7 +315,9 @@ fn a_page_runs_the_interface_over_its_workspace_screen_and_keyboard() -> TestRes
             mouse_format: MouseFormat::Sgr,
         }
     );
-    tui.input(b"ls");
+    for letter in ['l', 's'] {
+        assert_eq!(tui.command(&typed(letter)?), Ok(()));
+    }
     assert!(turn_until(&mut tui, |_tui| seen
         .borrow()
         .input

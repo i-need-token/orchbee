@@ -2,13 +2,14 @@
 //! page answers the Session's requests and streams and serves its terminals; the host carries the
 //! connection worker's exchanges and the lanes' requests to it, runs the worker on the Client's
 //! ticks, reads the page's clock, and turns the shell's step on a screen of cells that the page
-//! reads. A lane the page does not run answers that it is unsupported, as a Server without the
-//! feature does.
+//! reads, with the page's input reports as its terminal's bytes. A lane the page does not run
+//! answers that it is unsupported, as a Server without the feature does.
 
 // module-layer: composition
 
 mod backend;
 mod carrier;
+mod input;
 mod lanes;
 mod page;
 mod shell;
@@ -39,8 +40,9 @@ use orchbee_workbench_protocol::{
 };
 use std::{io, rc::Rc, sync::Arc};
 
+pub use input::{Interaction, Refused};
 pub use page::{Page, PageStream, PageViewer, ViewerIdentity};
-pub use shell::{Effect, Ended, Interaction, Tui, Turn};
+pub use shell::{Effect, Ended, Tui, Turn};
 
 /// The request identity of the carrier's publication stream, as the native carrier's.
 const CARRIER_PUBLICATIONS: u128 = u128::MAX - 1;
@@ -66,6 +68,9 @@ pub struct Options {
     pub identity_seed: u128,
     /// The folder the page names as its home, which the interface shows as `~`.
     pub home_folder: Option<String>,
+    /// The page's keyboard is a Mac's: a key's Option types characters unless the key reports
+    /// that it acts as Alt.
+    pub mac_keyboard: bool,
 }
 
 /// Starts a Client over `page` at its first Workspace, for a terminal of `geometry`. Its
@@ -77,8 +82,9 @@ fn start(page: Rc<dyn Page>, geometry: Geometry, options: Options) -> WorkbenchC
         effects,
         facts,
         identity_seed,
-        // The interface's view takes the home folder.
+        // The interface's view takes the home folder, and the shell's input the keyboard.
         home_folder: _,
+        mac_keyboard: _,
     } = options;
     let mailbox = Arc::new(CommandMailbox::new(identity_seed, geometry));
     let carrier = PageCarrier::new(Rc::clone(&page), clock.clone(), session.clone());

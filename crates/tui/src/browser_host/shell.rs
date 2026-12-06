@@ -1,9 +1,10 @@
 //! The interface a page runs: the Workbench Client and the shell's step over a screen of cells.
-//! The page hands it input and its window's size and turns it when either arrives or the last
-//! turn's wait is over; it then reads the screen the turn drew, the modes the interface asked of
-//! its terminal, and the effects that are due.
+//! The page hands it its input reports and its window's size and turns it when either arrives or
+//! the last turn's wait is over; it then reads the screen the turn drew, the modes the interface
+//! asked of its terminal, and the effects that are due.
 
 use super::backend::CellBackend;
+use super::input::{Encoder, Interaction, Refused};
 use super::{Options, Page};
 use crate::client_view::ClientView;
 use crate::frame::CellFrame;
@@ -22,7 +23,7 @@ use crate::tui_theme::{ColorLevel, Theme};
 use crate::workbench_client::composition::WorkbenchClient;
 use orchbee_client_exchange::time::Instant;
 use orchbee_machine_protocol::wipe;
-use orchbee_terminal_protocol::{MouseFormat, MouseTracking};
+use orchbee_terminal_protocol::{InputMessage, MouseFormat, MouseTracking};
 use orchbee_user_settings::notification_policy::NotificationDelivery;
 use orchbee_workbench_protocol::{Notification, NotificationSound, WindowTitle};
 use ratatui::{Terminal, TerminalOptions, Viewport};
@@ -42,6 +43,7 @@ pub struct Tui {
     theme: Theme,
     locale: Locale,
     terminal: PageTerminal,
+    encoder: Encoder,
     /// The input that arrived since the last turn, and when its first byte did.
     input: Option<(Vec<u8>, Instant)>,
     stage: Stage,
@@ -65,20 +67,6 @@ pub enum Ended {
     Departed(Departure),
     /// Its step failed with an error of this kind.
     Failed(io::ErrorKind),
-}
-
-/// What the interface asked of the page's terminal: how the page reports paste, focus and the
-/// pointer.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Interaction {
-    /// Paste arrives between the bracketed-paste markers.
-    pub bracketed_paste: bool,
-    /// A change of focus arrives as a focus report.
-    pub focus_reporting: bool,
-    /// The pointer events the interface takes.
-    pub mouse_tracking: MouseTracking,
-    /// How a pointer report encodes.
-    pub mouse_format: MouseFormat,
 }
 
 /// Something the interface asks of the page beyond its screen.
@@ -124,6 +112,7 @@ impl Tui {
         let locale = options.facts.locale;
         let titles = options.effects.supports(Capability::WindowTitle);
         let clock = options.clock.clone();
+        let encoder = Encoder::new(options.mac_keyboard);
         let client = super::start(page, geometry, options);
         let Ok(screen) = Terminal::with_options(
             CellBackend::new(dimensions),
@@ -147,14 +136,35 @@ impl Tui {
                 titles,
                 title: None,
             },
+            encoder,
             input: None,
             stage: Stage::Starting,
         })
     }
 
-    /// Takes `bytes` that the page's terminal read, as a terminal's input; the next turn dispatches
-    /// them with whatever else arrived before it.
-    pub fn input(&mut self, bytes: &[u8]) {
+    /// Takes one of the page's input reports as the bytes a terminal sends for it while the
+    /// interface asks for its current [`Interaction`]; the next turn dispatches them with whatever
+    /// else arrived before it. A report that sends nothing, such as a key's release, changes
+    /// nothing, and so does any report once the interface ended.
+    ///
+    /// # Errors
+    /// Refuses a paste that the page prepared for another bracketed-paste mode, and a report that
+    /// is no terminal's input.
+    pub fn command(&mut self, report: &InputMessage) -> Result<(), Refused> {
+        let mut bytes = Vec::new();
+        let encoded = self.encoder.encode(
+            report,
+            self.terminal.interaction,
+            self.host.dimensions,
+            &mut bytes,
+        );
+        self.queue(&bytes);
+        wipe(&mut bytes);
+        encoded
+    }
+
+    /// Queues `bytes` for the next turn, unless the interface ended.
+    fn queue(&mut self, bytes: &[u8]) {
         if bytes.is_empty() || matches!(self.stage, Stage::Ended(_)) {
             return;
         }
@@ -179,6 +189,7 @@ impl Tui {
             theme,
             locale,
             terminal,
+            encoder: _,
             input,
             stage,
         } = self;
