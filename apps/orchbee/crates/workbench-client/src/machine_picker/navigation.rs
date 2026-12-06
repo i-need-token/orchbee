@@ -3,6 +3,7 @@ use super::{
     Choice, ClientContextTarget, Context, KeyCode, KeyEvent, KeyKind, Modifiers, Picker, Row,
     Selection,
 };
+use crate::client_actions::SidebarCommand;
 use crate::client_view::{Binding, KeyLabelGlyphs, LabelStyle, format_binding_with_glyphs};
 use crate::machine_agents::Row as Agent;
 use crate::workbench_projection::ClientContextLocation;
@@ -501,42 +502,6 @@ impl<'a> SidebarRow<'a> {
             },
             Self::MainTerminal { machine, child } => agent_groups::main_target(machine, child)
                 .expect("a child Agent observation names its main terminal"),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum SidebarCommand {
-    MoveUp,
-    MoveDown,
-    NewWorkspace,
-    Search,
-    Previous,
-    Next,
-    First,
-    Last,
-    Expand,
-    Collapse,
-    Activate,
-    OpenMenu,
-    Exit,
-}
-impl From<SidebarCommand> for crate::localization::SidebarActionLabel {
-    fn from(action: SidebarCommand) -> Self {
-        match action {
-            SidebarCommand::MoveUp => Self::MoveUp,
-            SidebarCommand::MoveDown => Self::MoveDown,
-            SidebarCommand::NewWorkspace => Self::NewWorkspace,
-            SidebarCommand::Search => Self::Search,
-            SidebarCommand::Previous => Self::Previous,
-            SidebarCommand::Next => Self::Next,
-            SidebarCommand::First => Self::First,
-            SidebarCommand::Last => Self::Last,
-            SidebarCommand::Expand => Self::Expand,
-            SidebarCommand::Collapse => Self::Collapse,
-            SidebarCommand::Activate => Self::Activate,
-            SidebarCommand::OpenMenu => Self::OpenMenu,
-            SidebarCommand::Exit => Self::Exit,
         }
     }
 }

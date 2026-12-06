@@ -1,18 +1,9 @@
 //! Painted shell chrome witnesses and their projected pointer state.
 
-use orchbee_workbench_protocol::{WorkbenchTabGroupId, WorkbenchTabId};
 use ratatui::layout::Rect;
 
 use super::{HitLayer, HitTarget, ProjectedPointer};
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum TabTarget {
-    Tab(WorkbenchTabId),
-    Group {
-        tab: WorkbenchTabId,
-        group: WorkbenchTabGroupId,
-    },
-}
+pub(crate) use crate::client_view::tab_list::TabTarget;
 
 impl TabTarget {
     pub(crate) fn from_hit(target: &HitTarget) -> Option<Self> {

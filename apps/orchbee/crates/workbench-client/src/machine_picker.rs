@@ -24,6 +24,7 @@ mod search;
 mod sidebar;
 mod spaces;
 mod waiting;
+pub(crate) use crate::client_actions::SidebarCommand;
 pub use crate::localization::MenuItem;
 pub(crate) use crate::localization::{ManageNotice, ManageProblem};
 use agents::Navigation;
@@ -36,8 +37,8 @@ pub(crate) use moving::MoveConfirmation;
 pub use navigation::SidebarTarget;
 pub(crate) use navigation::{
     DrawnSidebarFixedTarget, DrawnSidebarTarget, SIDEBAR_BINDINGS, SidebarActivation,
-    SidebarCommand, SidebarFixedAction, SidebarFixedActivation, SidebarIntent, SidebarPart,
-    SidebarRow, SidebarSource, SidebarWindow, sidebar_binding_label,
+    SidebarFixedAction, SidebarFixedActivation, SidebarIntent, SidebarPart, SidebarRow,
+    SidebarSource, SidebarWindow, sidebar_binding_label,
 };
 pub(crate) use navigation::{PanelAgents, main_label};
 pub(crate) use refusal::RefusalNotice;

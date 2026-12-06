@@ -402,7 +402,43 @@ pub enum KeyRow {
     /// A key of keyboard copy mode.
     Copy(crate::localization::PrefixDesc),
     /// A key of the focused sidebar.
-    Sidebar(crate::machine_picker::SidebarCommand),
+    Sidebar(SidebarCommand),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SidebarCommand {
+    MoveUp,
+    MoveDown,
+    NewWorkspace,
+    Search,
+    Previous,
+    Next,
+    First,
+    Last,
+    Expand,
+    Collapse,
+    Activate,
+    OpenMenu,
+    Exit,
+}
+impl From<SidebarCommand> for crate::localization::SidebarActionLabel {
+    fn from(action: SidebarCommand) -> Self {
+        match action {
+            SidebarCommand::MoveUp => Self::MoveUp,
+            SidebarCommand::MoveDown => Self::MoveDown,
+            SidebarCommand::NewWorkspace => Self::NewWorkspace,
+            SidebarCommand::Search => Self::Search,
+            SidebarCommand::Previous => Self::Previous,
+            SidebarCommand::Next => Self::Next,
+            SidebarCommand::First => Self::First,
+            SidebarCommand::Last => Self::Last,
+            SidebarCommand::Expand => Self::Expand,
+            SidebarCommand::Collapse => Self::Collapse,
+            SidebarCommand::Activate => Self::Activate,
+            SidebarCommand::OpenMenu => Self::OpenMenu,
+            SidebarCommand::Exit => Self::Exit,
+        }
+    }
 }
 
 impl MenuAction {

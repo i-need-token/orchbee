@@ -4,10 +4,17 @@
 //! Every effect a key names is an existing Tab strip action, applied by the dispatcher.
 
 use super::{KeyEvent, KeyKind};
-use crate::{
-    machine_picker::{SIDEBAR_BINDINGS, SidebarCommand},
-    tui_hit_map::chrome::TabTarget,
-};
+use crate::machine_picker::{SIDEBAR_BINDINGS, SidebarCommand};
+use orchbee_workbench_protocol::{WorkbenchTabGroupId, WorkbenchTabId};
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum TabTarget {
+    Tab(WorkbenchTabId),
+    Group {
+        tab: WorkbenchTabId,
+        group: WorkbenchTabGroupId,
+    },
+}
 
 /// One painted row of the list: a Tab, or a group's header.
 #[derive(Clone, Debug, Eq, PartialEq)]

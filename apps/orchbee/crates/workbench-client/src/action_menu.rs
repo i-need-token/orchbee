@@ -86,6 +86,33 @@ impl MenuTarget {
     }
 }
 
+impl crate::machine_picker::Picker {
+    /// Where the drawn Workspace row that `target` names stands, while it shows a branch for it. A
+    /// row without one proves nothing: the Server answers a folder outside Git and a detached HEAD
+    /// alike, with no branch.
+    pub(crate) fn sidebar_git_directory(
+        &self,
+        target: &MenuTarget,
+    ) -> Option<orchbee_workbench_protocol::WorkbenchDirectoryPath> {
+        let MenuTarget::Drawn { source, target } = target else {
+            return None;
+        };
+        let MenuTarget::Workspace(location) = target.as_ref() else {
+            return None;
+        };
+        self.space_checkpoint(&self.current)
+            .filter(|checkpoint| checkpoint.session_id == source.session)?
+            .rows
+            .iter()
+            .find(|row| &row.target.location == location)
+            .filter(|row| {
+                !row.git_stale && row.git.as_ref().is_some_and(|git| git.branch.is_some())
+            })?
+            .source_path()
+            .cloned()
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DrawnMenuSource {
     pub(crate) session: orchbee_workbench_protocol::SessionId,
