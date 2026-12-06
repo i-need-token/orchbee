@@ -17,6 +17,7 @@ const SIDES: Readonly<Record<DemoTarget['kind'] | 'key', readonly DemoNoteSide[]
 	'file-bar-toggle': ['below', 'left'],
 	'file-bar-view': ['below', 'left'],
 	'file-overlay-close': ['left', 'below'],
+	interface: ['inside-bottom'],
 	key: ['inside-bottom'],
 	panel: ['inside-top'],
 	panels: ['inside-top'],

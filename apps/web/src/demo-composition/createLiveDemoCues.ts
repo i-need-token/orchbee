@@ -27,8 +27,12 @@ export type DemoNoteContent =
 
 /** The tour's hand on the page, which the stage lends the cues. */
 export interface DemoTourHand {
+	/** Where the cursor aims at `element`: its middle, within what the window shows of it. */
+	aim(element: Element): DemoPoint | null;
 	/** Where the cursor stands, or null while it is hidden. */
 	cursor(): DemoPoint | null;
+	/** Beside the terminal interface's window, whether the Desktop window is open. */
+	desk(): boolean;
 	/** Fades the window out, or back in. */
 	fade(fading: boolean): void;
 	hideNote(): void;
@@ -39,6 +43,8 @@ export interface DemoTourHand {
 	/** Says that the window did not show what a cue points at. */
 	reportMissing(target: DemoTarget): void;
 	scope(): DemoTargetScope;
+	/** Closes the Desktop window beside the terminal interface's, or opens it again. */
+	setDesk(open: boolean): void;
 	setWindow(mode: DemoWindowMode): void;
 	showNote(note: DemoNoteContent): void;
 	/** The stage's place on the page, which the cursor's coordinates start from. */
@@ -145,16 +151,6 @@ export function createLiveDemoCues(
 		while (!test()) await wait(DEMO_UNTIL_POLL_MILLISECONDS);
 	};
 
-	const centerOf = (element: Element): DemoPoint | null => {
-		const stage = hand.stageRect();
-		if (stage === null) return null;
-		const rect = element.getBoundingClientRect();
-		return {
-			x: rect.left + rect.width / 2 - stage.left,
-			y: rect.top + rect.height / 2 - stage.top,
-		};
-	};
-
 	const shows = (target: DemoTarget): boolean => demoTargetElement(hand.scope(), target) !== null;
 
 	/**
@@ -180,7 +176,7 @@ export function createLiveDemoCues(
 		for (;;) {
 			const share = Math.min(1, (timeline.now() - started) / duration);
 			element = demoTargetElement(hand.scope(), target) ?? element;
-			const to = element === null ? null : centerOf(element);
+			const to = element === null ? null : hand.aim(element);
 			if (to !== null) hand.moveCursor(pathPoint(from, to, spring(share)), share >= 1);
 			if (share >= 1) return element;
 			await wait(Math.min(CURSOR_STEP_MILLISECONDS, end - timeline.now()));
@@ -192,6 +188,9 @@ export function createLiveDemoCues(
 		switch (effect.kind) {
 			case 'none':
 			case 'files':
+				return;
+			case 'desk':
+				hand.setDesk(effect.open);
 				return;
 			case 'window':
 				hand.setWindow(effect.mode);
@@ -214,6 +213,9 @@ export function createLiveDemoCues(
 		switch (effect.kind) {
 			case 'none':
 			case 'files':
+				return;
+			case 'desk':
+				if (hand.desk() !== effect.open) hand.setDesk(effect.open);
 				return;
 			case 'window':
 				if (hand.window() !== effect.mode) hand.setWindow(effect.mode);
@@ -276,10 +278,10 @@ export function createLiveDemoCues(
 			story.view.cursor = target;
 			await waitUntil(started + DEMO_CUE_MILLISECONDS.point);
 		},
-		press: async (presentationId, key) => {
+		press: async (presentationId, key, at) => {
 			story.view.note = null;
 			hand.hideNote();
-			const target: DemoTarget = { kind: 'panel', presentationId };
+			const target: DemoTarget = at ?? { kind: 'panel', presentationId };
 			hand.showNote({ kind: 'key', label: KEY_LABELS[key] ?? key, target });
 			await show(target, DEMO_CUE_MILLISECONDS.press);
 			session.input(presentationId, { key, kind: 'key' });

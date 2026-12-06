@@ -39,6 +39,11 @@ export type DemoTarget =
 	| { readonly kind: 'diff' }
 	/** The button that closes the files open over the Panels. */
 	| { readonly kind: 'file-overlay-close' }
+	/**
+	 * Beside the Desktop window, the terminal window that runs the terminal interface or a shell, as
+	 * far as it shows.
+	 */
+	| { readonly kind: 'interface' }
 	| { readonly kind: 'window' };
 
 /** What the File Bar shows, which lives in the Workbench alone and which no Session records. */
@@ -52,6 +57,8 @@ export interface DemoFilesView {
 
 /** What a click or a cue leaves the window showing, as a story played ahead records it. */
 export type DemoViewEffect =
+	/** The Desktop window closes, or opens again, beside the terminal interface's window. */
+	| { readonly kind: 'desk'; readonly open: boolean }
 	| { readonly files: Partial<DemoFilesView>; readonly kind: 'files' }
 	| { readonly kind: 'none' }
 	| { readonly kind: 'tab'; readonly tabId: string }
@@ -89,8 +96,11 @@ export interface DemoCues {
 	note(note: MessageDescriptor, target: DemoTarget, duration: number): Promise<void>;
 	/** Moves the cursor onto `target`, where it rests. */
 	point(target: DemoTarget): Promise<void>;
-	/** Presses a key in a terminal, as the person would at their keyboard. */
-	press(presentationId: string, key: DemoKey): Promise<void>;
+	/**
+	 * Presses a key in a terminal, as the person would at their keyboard: in the window `at` names,
+	 * or in the terminal's Panel.
+	 */
+	press(presentationId: string, key: DemoKey, at?: DemoTarget): Promise<void>;
 	/**
 	 * Leaves the window showing what `effect` names without the cursor, as a notification, a
 	 * shortcut or a change to another app would.
@@ -105,7 +115,9 @@ export interface DemoCues {
 
 /** How long a `show` cue takes, which a played and a skipped step share. */
 export function demoShowMilliseconds(effect: DemoViewEffect): number {
-	return effect.kind === 'window' ? DEMO_CUE_MILLISECONDS.window : DEMO_CUE_MILLISECONDS.reveal;
+	return effect.kind === 'window' || effect.kind === 'desk'
+		? DEMO_CUE_MILLISECONDS.window
+		: DEMO_CUE_MILLISECONDS.reveal;
 }
 
 /** Each cue's duration for `text`, which a played and a skipped step share. */
@@ -121,6 +133,8 @@ export class DemoStoryView implements DemoSceneView {
 	readonly activeTabs = new Map<string, string>();
 	/** What the cursor last went to, where it rests while a step stands still. */
 	cursor: DemoTarget | null = null;
+	/** Beside the terminal interface's window, whether the Desktop window is open. */
+	desk = true;
 	readonly expandedProjectIds: string[] = [];
 	files: DemoFilesView = { diff: null, open: false, view: null };
 	readonly focusedPanels = new Map<string, string>();
@@ -138,6 +152,9 @@ export class DemoStoryView implements DemoSceneView {
 	public apply(session: DemoSession, effect: DemoViewEffect): void {
 		switch (effect.kind) {
 			case 'none':
+				return;
+			case 'desk':
+				this.desk = effect.open;
 				return;
 			case 'files':
 				this.files = { ...this.files, ...effect.files };

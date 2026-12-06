@@ -22,6 +22,7 @@ import {
 	ProjectedTerminalSurface,
 	registerTerminalProductFonts,
 } from '../workbench-client';
+import { DemoPair } from './components/demo-pair/DemoPair';
 import { DemoStage } from './components/demo-stage/DemoStage';
 import { createDemoUserSettings } from './createDemoUserSettings';
 import { DemoTour, type DemoEpisodeParts } from './DemoTour';
@@ -31,6 +32,34 @@ import { readDemoOptions } from './readDemoOptions';
 const HOME_DIRECTORY = '/Users/demo';
 
 type PageStorage = Pick<Storage, 'getItem' | 'setItem'>;
+type ThemePreferencesSource = Parameters<typeof createServerTerminalColorsSource>[0];
+type ThemePreferencesSnapshot = ReturnType<ThemePreferencesSource['getSnapshot']>;
+
+/**
+ * The theme preferences of a terminal window that stays dark beside a Workbench in any theme, as a
+ * person's own terminal app keeps its colors whatever the desktop application's are.
+ */
+function darkThemePreferences(source: ThemePreferencesSource): ThemePreferencesSource {
+	let last: {
+		readonly dark: ThemePreferencesSnapshot;
+		readonly from: ThemePreferencesSnapshot;
+	} | null = null;
+	return {
+		getSnapshot: () => {
+			const from = source.getSnapshot();
+			if (last?.from !== from) {
+				const preferences = { ...from.preferences, applicationTheme: 'dark' as const };
+				const presented =
+					from.presented === from.preferences
+						? preferences
+						: { ...from.presented, applicationTheme: 'dark' as const };
+				last = { dark: { preferences, presented }, from };
+			}
+			return last.dark;
+		},
+		subscribeSnapshot: (listener) => source.subscribeSnapshot(listener),
+	};
+}
 
 /** What the Workbench would keep on this device, kept for this visit alone. */
 function visitStorage(): PageStorage {
@@ -108,6 +137,15 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 		terminalSettingsController,
 		systemTheme,
 	);
+	// Inside another page's frame, the terminal interface's window stands beside the Workbench in a
+	// dark terminal of its own.
+	const embedded = targetWindow.parent !== targetWindow;
+	const interfaceColorsSource = embedded
+		? createServerTerminalColorsSource(
+				darkThemePreferences(terminalSettingsController),
+				systemTheme,
+			)
+		: null;
 	// Each run of the story is a fresh Session in memory, with the Workbench's routes over it.
 	const openEpisode = async (steps: number, signal: AbortSignal): Promise<DemoEpisodeParts> => {
 		const runtime = await createDemoWorkbenchRuntime({
@@ -116,7 +154,9 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 			documentElement,
 			homeDirectory: HOME_DIRECTORY,
 			interactionConfigurationSource: terminalInteractionSettingsController,
+			interfaceColorsSource,
 			keepUnshownScreens: options.keepUnshownScreens,
+			paired: embedded,
 			platformEffects,
 			preferredLocales: navigator.languages,
 			shortcutBindingSource: keyboardShortcutSettingsController,
@@ -153,7 +193,6 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 		);
 		return { routing, runtime };
 	};
-	const embedded = targetWindow.parent !== targetWindow;
 	if (embedded) {
 		// The framing page shows through around the window. A frame stays clear only while its
 		// document keeps the light scheme of the page around it, whatever theme the window takes.
@@ -190,7 +229,7 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 		{ once: true },
 	);
 	reactRoot.render(
-		createElement(DemoStage, {
+		createElement(embedded ? DemoPair : DemoStage, {
 			applicationLocaleSource: applicationLocaleController,
 			onReload: () => location.reload(),
 			tour,

@@ -9,14 +9,6 @@
 	color: var(--ob-sys-color-text-primary);
 }
 
-/* Inside another page's frame, that page's backdrop shows around the window, with room for its
-   shadow and for the cursor reaching past its edges. */
-.page[data-embedded] {
-	grid-template-rows: minmax(0, 1fr);
-	padding: calc(var(--ob-ref-size-control-lg) * 1.25);
-	background: transparent;
-}
-
 .stage {
 	position: relative;
 	min-height: 0;

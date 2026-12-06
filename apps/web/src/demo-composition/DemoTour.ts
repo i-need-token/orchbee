@@ -26,6 +26,8 @@ export interface DemoEpisode extends DemoEpisodeParts {
 /** What the stage shows: the episode's Workbench, the window it shows, and the window's theme. */
 export interface DemoStageState {
 	readonly colorTheme: string | null;
+	/** Beside the terminal interface's window, whether the Desktop window is open. */
+	readonly desk: boolean;
 	readonly episode: DemoEpisode | null;
 	/** Before the story starts over, the window fades out and back. */
 	readonly fading: boolean;
@@ -45,6 +47,12 @@ export interface DemoRailState {
 export interface DemoNoteState {
 	readonly content: DemoNoteContent;
 	readonly id: number;
+}
+
+/** Inside another page's frame, what the step is about, which stays bright while the rest dims. */
+export interface DemoSpotState {
+	readonly id: number;
+	readonly target: DemoTarget;
 }
 
 export interface DemoTourOptions {
@@ -83,6 +91,10 @@ const DRIFT_MILLISECONDS = 2_400;
 const PRODUCT_TITLE = 'Orchbee';
 /** The messages a framing page and the demo exchange. */
 const MESSAGE_TYPE = 'orchbee-demo';
+/** What pops in as it arrives in the Sidebar while a step plays inside another page's frame. */
+const ARRIVAL_SELECTOR = '[data-agent-row], [data-slot="workbench-workspace-agent-status"] button';
+const ARRIVAL_MILLISECONDS = 360;
+const ARRIVAL_EASING = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 /** The furthest step a framing page may ask for; the story's own count bounds it further. */
 const STEP_LIMIT = 99;
 const ParentCommandSchema = z.union([
@@ -110,6 +122,13 @@ function disposeEpisode(episode: DemoEpisodeParts): void {
 
 function sameTarget(left: DemoTarget, right: DemoTarget): boolean {
 	return JSON.stringify(left) === JSON.stringify(right);
+}
+
+/** The Sidebar's rows and glyphs in what was just added to the window. */
+function arrivals(node: Element): Element[] {
+	const found = node.matches(ARRIVAL_SELECTOR) ? [node] : [];
+	found.push(...node.querySelectorAll(ARRIVAL_SELECTOR));
+	return found;
 }
 
 /**
@@ -140,6 +159,8 @@ export class DemoTour {
 	#cursor: HTMLElement | null = null;
 	#cursorAt: DemoPoint | null = null;
 	#cursorTimer: number | null = null;
+	/** Beside the terminal interface's window, whether the Desktop window is open. */
+	#desk = true;
 	#disposed = false;
 	#drift: Animation | null = null;
 	#driving = false;
@@ -150,6 +171,7 @@ export class DemoTour {
 	/** The step the tour should stand at the end of. */
 	#goal: number;
 	#hold: number | null = null;
+	#interfaceElement: HTMLElement | null = null;
 	/** How the step playing now is abandoned. */
 	#live: AbortController | null = null;
 	#note: DemoNoteState | null = null;
@@ -163,6 +185,8 @@ export class DemoTour {
 	#railState: DemoRailState;
 	/** Whether the episode's File Bar has yet to be shown as the story's view records it. */
 	#restoreFiles = false;
+	#spot: DemoSpotState | null = null;
+	#spots = 0;
 	#stage: HTMLElement | null = null;
 	#stageState: DemoStageState;
 	#title = PRODUCT_TITLE;
@@ -197,6 +221,8 @@ export class DemoTour {
 	public readonly rail = (): DemoRailState => this.#railState;
 
 	public readonly note = (): DemoNoteState | null => this.#note;
+
+	public readonly spotlight = (): DemoSpotState | null => this.#spot;
 
 	/** Inside another page's frame, which shows the tour's place and controls in its stead. */
 	public get embedded(): boolean {
@@ -254,6 +280,32 @@ export class DemoTour {
 
 	public readonly attachCursor = (element: HTMLElement | null): void => {
 		this.#cursor = element;
+	};
+
+	/** The terminal window beside the Desktop window, inside another page's frame. */
+	public readonly attachInterface = (element: HTMLElement | null): void => {
+		this.#interfaceElement = element;
+	};
+
+	/**
+	 * Where the spotlit target lies on the page when it lies in `frame`, one of the windows:
+	 * 'elsewhere' while it lies in the other, and null while neither shows it.
+	 */
+	public readonly spotRect = (
+		target: DemoTarget,
+		frame: HTMLElement,
+	): DOMRect | 'elsewhere' | null => {
+		const episode = this.#episode;
+		if (episode === null) return null;
+		const scope = this.#scope(episode);
+		const element = demoTargetElement(scope, target);
+		if (element === null) return null;
+		// A window's surface runs on past its crop, under the other window, which shows none of it.
+		if (!frame.contains(element)) return 'elsewhere';
+		const rect = demoTargetRect(scope, target);
+		return rect === null
+			? null
+			: new DOMRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
 	};
 
 	/** Where a note of `size` stands on the stage, or null while its target is not shown. */
@@ -363,6 +415,7 @@ export class DemoTour {
 		this.#phase = 'loading';
 		this.#stopFollowing();
 		this.#hideCursor();
+		this.#spot = null;
 		this.#setNote(null);
 		this.#emit();
 		let parts: DemoEpisodeParts;
@@ -389,6 +442,7 @@ export class DemoTour {
 		this.#position = steps;
 		this.#restoreFiles = true;
 		this.#window = parts.runtime.story.view.window;
+		this.#desk = parts.runtime.story.view.desk;
 		const mounted = new Promise<void>((resolve) => {
 			this.#mounted.set(id, resolve);
 		});
@@ -408,6 +462,7 @@ export class DemoTour {
 		this.#phase = 'playing';
 		this.#stopFollowing();
 		this.#emit();
+		const arriving = this.#watchArrivals();
 		if (!this.#frozen) clock.play();
 		let finished = false;
 		let failure: unknown = null;
@@ -436,6 +491,7 @@ export class DemoTour {
 			this.#abandoned = true;
 		}
 		if (this.#live === controller) this.#live = null;
+		arriving?.disconnect();
 		clock.pause();
 		clock.rate = 1;
 		this.#stopDrift();
@@ -452,6 +508,7 @@ export class DemoTour {
 		this.#phase = 'settled';
 		this.#fading = false;
 		this.#window = story.view.window;
+		this.#desk = story.view.desk;
 		this.#emit();
 		if (this.#restoreFiles) await this.#restore(episode);
 		if (this.#episode !== episode || this.#goal !== this.#position || this.#disposed) return;
@@ -523,13 +580,16 @@ export class DemoTour {
 
 	#handOf(episode: DemoEpisode): DemoTourHand {
 		return {
+			aim: (element) => this.#aim(element),
 			cursor: () => this.#cursorAt,
+			desk: () => this.#desk,
 			fade: (fading) => this.#setFading(fading),
 			hideNote: () => this.#setNote(null),
 			moveCursor: (point, resting) => this.#moveCursor(point, resting),
 			pressCursor: () => this.#pressCursor(),
 			reportMissing: (target) => this.#reportMissing(target),
 			scope: () => this.#scope(episode),
+			setDesk: (open) => this.#setDesk(open),
 			setWindow: (mode) => this.#setWindow(mode),
 			showNote: (content) => this.#setNote(content),
 			stageRect: () => this.#stage?.getBoundingClientRect() ?? null,
@@ -543,6 +603,11 @@ export class DemoTour {
 	 * nothing unnoticed, in a production build too.
 	 */
 	#reportMissing(target: DemoTarget): void {
+		// A phone's frame shows the Desktop window alone, and the terminal window only in its stead.
+		const shown = this.#interfaceElement;
+		const hidden =
+			shown !== null && this.#options.view.getComputedStyle(shown).visibility === 'hidden';
+		if (target.kind === 'interface' && hidden) return;
 		const name = JSON.stringify(target);
 		if (this.#missing.has(name)) return;
 		this.#missing.add(name);
@@ -551,6 +616,7 @@ export class DemoTour {
 
 	#scope(episode: DemoEpisode): DemoTargetScope {
 		return {
+			interface: this.#interfaceElement,
 			page: this.#options.view.document,
 			session: episode.runtime.session,
 			window: this.#windowElement,
@@ -586,6 +652,50 @@ export class DemoTour {
 		this.#emit();
 	}
 
+	/** Closes the Desktop window, or opens it again; closed, it leaves the terminal window alone. */
+	#setDesk(open: boolean): void {
+		if (this.#desk === open) return;
+		this.#desk = open;
+		if (!open) {
+			this.#hideCursor();
+			this.#spot = null;
+		}
+		this.#emit();
+	}
+
+	/**
+	 * While a step plays inside another page's frame, each Agent arriving in the Sidebar pops in, so
+	 * the sub-Agents a lead starts cascade in as the Session starts them.
+	 */
+	#watchArrivals(): MutationObserver | null {
+		const root = this.#windowElement;
+		if (!this.#options.embedded || this.#options.reducedMotion || root === null) return null;
+		const observer = new MutationObserver((records) => {
+			for (const record of records) {
+				for (const node of record.addedNodes) {
+					if (!(node instanceof Element)) continue;
+					for (const arrived of arrivals(node)) {
+						const glyph = arrived.matches('button');
+						arrived.animate(
+							glyph
+								? [
+										{ opacity: 0, scale: '0.2' },
+										{ opacity: 1, scale: '1' },
+									]
+								: [
+										{ opacity: 0, translate: '-12px 0' },
+										{ opacity: 1, translate: '0 0' },
+									],
+							{ duration: ARRIVAL_MILLISECONDS, easing: ARRIVAL_EASING },
+						);
+					}
+				}
+			}
+		});
+		observer.observe(root, { childList: true, subtree: true });
+		return observer;
+	}
+
 	#setFading(fading: boolean): void {
 		if (this.#fading === fading) return;
 		this.#fading = fading;
@@ -593,7 +703,13 @@ export class DemoTour {
 	}
 
 	#setNote(content: DemoNoteContent | null): void {
-		// Inside another page's frame, that page words each step, so the tour shows no note.
+		// Inside another page's frame, that page words each step, so the tour shows no note: what it
+		// points at stays bright instead, until the next note points elsewhere.
+		if (this.#options.embedded && content !== null) {
+			this.#spots += 1;
+			this.#spot = { id: this.#spots, target: content.target };
+			for (const listener of new Set(this.#listeners)) listener();
+		}
 		const shown = this.#options.embedded ? null : content;
 		if (shown === null && this.#note === null) return;
 		this.#noteIds += 1;
@@ -604,6 +720,32 @@ export class DemoTour {
 	#cursorPart(name: 'body' | 'drift' | 'ripple'): HTMLElement | null {
 		const part = this.#cursor?.querySelector(`[data-demo-cursor-${name}]`);
 		return part instanceof HTMLElement ? part : null;
+	}
+
+	/**
+	 * Where the cursor aims at `element`, from the stage's corner: its middle, kept within the part of
+	 * its window the stage shows clearly, since a cropped window runs on unseen under the other.
+	 */
+	#aim(element: Element): DemoPoint | null {
+		const stage = this.#stage?.getBoundingClientRect();
+		if (stage === undefined) return null;
+		const rect = element.getBoundingClientRect();
+		const point = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+		const shown = this.#shownPart(element);
+		if (shown !== null) {
+			point.x = Math.min(Math.max(point.x, shown.left), shown.right);
+			point.y = Math.min(Math.max(point.y, shown.top), shown.bottom);
+		}
+		return { x: point.x - stage.left, y: point.y - stage.top };
+	}
+
+	/** The part of the window holding `element` that the stage shows clearly, where it crops one. */
+	#shownPart(element: Element): DOMRect | null {
+		for (const frame of [this.#windowElement?.parentElement, this.#interfaceElement]) {
+			if (frame?.contains(element) !== true) continue;
+			return frame.querySelector(':scope > [data-demo-shown]')?.getBoundingClientRect() ?? null;
+		}
+		return null;
 	}
 
 	/** Puts the cursor's point at `point`, kept inside the window; resting, it drifts gently there. */
@@ -675,22 +817,14 @@ export class DemoTour {
 		this.#stopFollowing();
 		this.#stopDrift();
 		const target = episode.runtime.story.view.cursor;
-		if (target === null || this.#window !== 'desktop') {
+		if (target === null || this.#window !== 'desktop' || !this.#desk) {
 			this.#hideCursor();
 			return;
 		}
 		const rest = (): void => {
 			const element = demoTargetElement(this.#scope(episode), target);
-			const stage = this.#stage?.getBoundingClientRect();
-			if (element === null || stage === undefined) return;
-			const rect = element.getBoundingClientRect();
-			this.#moveCursor(
-				{
-					x: rect.left + rect.width / 2 - stage.left,
-					y: rect.top + rect.height / 2 - stage.top,
-				},
-				false,
-			);
+			const point = element === null ? null : this.#aim(element);
+			if (point !== null) this.#moveCursor(point, false);
 		};
 		rest();
 		this.#cursorTimer = this.#options.view.setInterval(rest, CURSOR_FOLLOW_MILLISECONDS);
@@ -729,6 +863,7 @@ export class DemoTour {
 		const root = this.#options.view.document.documentElement;
 		const next: DemoStageState = {
 			colorTheme: root.getAttribute('data-color-theme'),
+			desk: this.#desk,
 			episode: this.#episode,
 			fading: this.#fading,
 			still: this.#phase !== 'playing' || this.#frozen,
@@ -737,6 +872,7 @@ export class DemoTour {
 		};
 		return current !== null &&
 			current.colorTheme === next.colorTheme &&
+			current.desk === next.desk &&
 			current.episode === next.episode &&
 			current.fading === next.fading &&
 			current.still === next.still &&

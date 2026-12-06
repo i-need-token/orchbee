@@ -197,6 +197,9 @@ function layOut(
  * Orchbee's terminal interface, as a bare `orchbee` opens it in a terminal: the Sidebar with every
  * Workspace and its Agents, the Tab strip, and the current Tab's panes, each drawing its own
  * terminal's screen. Keys go to the focused pane, as they do in the real interface.
+ *
+ * A stand-in: `WasmTuiProgram`, the real terminal interface built to WebAssembly in step 10 of that
+ * work, replaces it, here and in the website's frame beside the Desktop window.
  */
 export class DemoTuiProgram implements DemoProgram {
 	readonly #host: DemoProgramHost;

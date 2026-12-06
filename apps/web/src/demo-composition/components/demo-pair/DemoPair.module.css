@@ -1,0 +1,124 @@
+/* The frame's whole size is the stage. The two windows stand in from its top and sides, run past
+   its bottom, and each shows its left side, fading out on the right and at the bottom. */
+.pair {
+	position: relative;
+	height: 100%;
+	overflow: hidden;
+	container-type: size;
+}
+
+.desk,
+.terminal {
+	position: absolute;
+	top: var(--ob-comp-demo-pair-inset);
+	bottom: 0;
+	width: calc((100% - 2 * var(--ob-comp-demo-pair-inset) - var(--ob-comp-demo-pair-gap)) / 2);
+	overflow: hidden;
+	border-radius: var(--ob-ref-radius-xl) var(--ob-ref-radius-xl) 0 0;
+	mask-image:
+		linear-gradient(to right, black calc(100% - var(--ob-comp-demo-pair-fade)), transparent),
+		linear-gradient(to bottom, black calc(100% - var(--ob-comp-demo-pair-fade)), transparent);
+	mask-composite: intersect;
+}
+
+/* What a window shows clearly, short of its fading edges: the cursor keeps inside it. */
+.shown {
+	position: absolute;
+	top: 0;
+	right: var(--ob-comp-demo-pair-fade);
+	bottom: var(--ob-comp-demo-pair-fade);
+	left: 0;
+	visibility: hidden;
+	pointer-events: none;
+}
+
+.desk {
+	left: var(--ob-comp-demo-pair-inset);
+	transform-origin: 50% 0;
+	transition:
+		opacity var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard),
+		scale var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard),
+		translate var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard);
+}
+
+.terminal {
+	left: calc(50% + var(--ob-comp-demo-pair-gap) / 2);
+	transition:
+		left var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard),
+		width var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard),
+		bottom var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard);
+}
+
+/* Each window lays out at the stage's size, however little of it shows, so a crop that moves never
+   resizes what it shows. */
+.deskWindow,
+.terminalWindow {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: max(
+		calc(100cqw - 2 * var(--ob-comp-demo-pair-inset)),
+		var(--ob-comp-demo-pair-min-inline-size)
+	);
+	height: max(
+		calc(100cqh - var(--ob-comp-demo-pair-inset)),
+		var(--ob-comp-demo-pair-min-block-size)
+	);
+	box-sizing: border-box;
+	overflow: hidden;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-xl);
+	background: var(--ob-sys-color-surface-canvas);
+	isolation: isolate;
+}
+
+.terminalWindow {
+	transition: opacity var(--ob-sys-motion-duration-slow) var(--ob-sys-motion-easing-standard);
+}
+
+/* Standing still at a step's end, the window's own animations stop with the Session's time. */
+.deskWindow[data-still] * {
+	animation-play-state: paused;
+}
+
+/* Closed, the Desktop window shrinks away; the terminal window stays where it stands. */
+.pair[data-desk='closed'] .desk {
+	opacity: 0;
+	scale: 0.94;
+	translate: 0 var(--ob-ref-space-8);
+}
+
+/* Before the story turns to the terminal, the Desktop window fades; then the terminal window takes
+   its place across the stage, and folds to a shell's height for the command line. */
+.pair[data-fading][data-window='desktop'] .desk,
+.pair:not([data-window='desktop']) .desk {
+	opacity: 0;
+}
+
+.pair:not([data-window='desktop']) .terminal {
+	left: var(--ob-comp-demo-pair-inset);
+	width: calc(100% - 2 * var(--ob-comp-demo-pair-inset));
+}
+
+.pair[data-window='cli'] .terminal {
+	bottom: 40%;
+}
+
+.pair[data-fading]:not([data-window='desktop']) .terminalWindow {
+	opacity: 0;
+}
+
+/* A frame as narrow as a phone's, which its page lays out wider than it shows and crops to the left
+   half, shows one window at a time where the Desktop window stands: the terminal window only in its
+   stead. */
+@media (max-width: 48rem) {
+	.terminal,
+	.pair:not([data-window='desktop']) .terminal {
+		left: var(--ob-comp-demo-pair-inset);
+		width: calc((100% - 2 * var(--ob-comp-demo-pair-inset) - var(--ob-comp-demo-pair-gap)) / 2);
+	}
+
+	.pair[data-window='desktop']:not([data-desk='closed']) .terminal {
+		visibility: hidden;
+	}
+}

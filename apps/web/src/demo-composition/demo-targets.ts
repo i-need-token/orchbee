@@ -1,7 +1,11 @@
 import type { DemoSession, DemoTarget } from '../workbench-client';
 
-/** Where the tour looks for what it points at: the page, the Session it shows, and its window. */
+/**
+ * Where the tour looks for what it points at: the page, the Session it shows, its window, and the
+ * terminal window beside it inside another page's frame.
+ */
 export interface DemoTargetScope {
+	readonly interface: HTMLElement | null;
 	readonly page: Document;
 	readonly session: DemoSession;
 	readonly window: HTMLElement | null;
@@ -23,6 +27,14 @@ function shown(element: Element | null | undefined): element is HTMLElement {
 	if (!(element instanceof HTMLElement)) return false;
 	const rect = element.getBoundingClientRect();
 	return rect.width > 0 && rect.height > 0;
+}
+
+/** Shown, and not hidden by the layout, as a phone's hides the terminal window. */
+function visible(element: HTMLElement | null): element is HTMLElement {
+	return (
+		shown(element) &&
+		element.ownerDocument.defaultView?.getComputedStyle(element).visibility !== 'hidden'
+	);
 }
 
 function first(scope: DemoTargetScope, selector: string): HTMLElement | null {
@@ -141,6 +153,8 @@ export function demoTargetElement(scope: DemoTargetScope, target: DemoTarget): H
 			return first(scope, '[data-slot="code-editor-diff-view"]');
 		case 'file-overlay-close':
 			return first(scope, '[data-slot="file-overlay-close"]');
+		case 'interface':
+			return visible(scope.interface) ? scope.interface : null;
 		case 'window':
 			return scope.window;
 	}

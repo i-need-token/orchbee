@@ -12,7 +12,7 @@ import {
 	type DemoWorldWorkspace,
 } from '../session';
 import type { DemoAgentLabel } from '../terminal';
-import type { DemoCues } from './demo-cues';
+import type { DemoCues, DemoTarget } from './demo-cues';
 import { DemoStoryView } from './demo-cues';
 import { demoCheckout } from './demoCheckout';
 import { DemoWorker, demoWorkPlace, type DemoPace, type DemoWorkPlace } from './demo-work';
@@ -63,6 +63,15 @@ interface DemoChecks {
 	readonly release: DemoWorldPanel;
 	readonly suite: DemoWorldPanel;
 	readonly tab: DemoWorldTab;
+}
+
+/** How the story is shown. */
+export interface DemoStoryOptions {
+	/**
+	 * Whether the terminal interface's window stands beside the Desktop window from the start: the
+	 * Desktop window then closes while the Agents work on, and the person approves from the terminal.
+	 */
+	readonly paired: boolean;
 }
 
 /** One field of an `orchbee` receipt: its localized name, and its value. */
@@ -182,7 +191,11 @@ function shellWord(word: string): string {
  * builds, tests and benchmarks every change; one sub-Agent needs the person; then the review and the
  * pull request, and the same Session in the terminal interface and on the command line.
  */
-export function buildDemoStory(session: DemoSession, homeDirectory: string): DemoStory {
+export function buildDemoStory(
+	session: DemoSession,
+	homeDirectory: string,
+	{ paired }: DemoStoryOptions,
+): DemoStory {
 	const code = `${homeDirectory}/code`;
 	const worktreePath = `${code}/tolva-worktrees/port-rust`;
 	const { timeline } = session;
@@ -855,6 +868,8 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 		leads.get(part)?.children[0]?.presentationId ?? null;
 	const childCount = (part: DemoPart): number => leads.get(part)?.children.length ?? 0;
 	const lead = claude.presentation.presentationId;
+	/** The window the terminal interface and the shell show in. */
+	const shownWindow: DemoTarget = paired ? { kind: 'interface' } : { kind: 'window' };
 
 	const steps: DemoStep[] = [
 		{
@@ -979,23 +994,39 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 			},
 		},
 		{
-			// Hours pass: every part is done, and the whole suite passes on the Rust build.
+			// Hours pass: every part is done, and the whole suite passes on the Rust build. Beside the
+			// terminal interface, the Desktop window closes meanwhile, and the Agents work on.
 			chapter: 2,
 			play: async (cues) => {
 				const opened: DemoChecks | null = checks;
-				if (opened === null) return;
-				await cues.click(
-					{ kind: 'tab', tabId: opened.tab.tabId },
-					{ kind: 'tab', tabId: opened.tab.tabId },
-				);
+				const worktree = port;
+				if (opened === null || worktree === null) return;
+				session.focusInterface({
+					panelId: opened.release.panelId,
+					tabId: opened.tab.tabId,
+					workspaceId: worktree.workspace.workspaceId,
+				});
+				if (paired) await cues.show({ kind: 'desk', open: false });
+				else {
+					await cues.click(
+						{ kind: 'tab', tabId: opened.tab.tabId },
+						{ kind: 'tab', tabId: opened.tab.tabId },
+					);
+				}
 				await cues.lapse(() => claude.agent.state === 'blocked' || coordinatorDone, LAPSE_RATE);
-				await cues.note(websiteDemoMessages.noteVerified, { kind: 'panels' }, 3_000);
+				await cues.note(
+					websiteDemoMessages.noteVerified,
+					paired ? { kind: 'interface' } : { kind: 'panels' },
+					3_000,
+				);
 			},
 		},
 		{
-			// The review: Source Control lists every ported module, and a diff opens over the Panels.
+			// The review: Source Control lists every ported module, and a diff opens over the Panels;
+			// a closed Desktop window opens again first, on the work done.
 			chapter: 2,
 			play: async (cues) => {
+				if (paired) await cues.show({ kind: 'desk', open: true });
 				await cues.click({ kind: 'file-bar-toggle' }, { files: { open: true }, kind: 'files' });
 				await cues.click(
 					{ kind: 'file-bar-view', view: 'source-control' },
@@ -1009,26 +1040,32 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 			},
 		},
 		{
-			// The commit the person approves, and the one pull request.
+			// The commit the person approves, and the one pull request. Beside the terminal interface,
+			// the person opens Claude Code in the Desktop window and approves from the terminal.
 			chapter: 2,
 			play: async (cues) => {
 				await cues.click({ kind: 'file-overlay-close' }, { files: { diff: null }, kind: 'files' });
 				await cues.click({ kind: 'file-bar-toggle' }, { files: { open: false }, kind: 'files' });
+				session.focusInterface({
+					panelId: claudePanel.panelId,
+					tabId: mainTab.tabId,
+					workspaceId: main.workspaceId,
+				});
 				await cues.click(
 					{ kind: 'sidebar-agent', presentationId: lead },
 					{ kind: 'terminal', presentationId: lead },
 				);
 				await cues.until(() => claude.agent.state === 'blocked' || coordinatorDone);
+				const approving: DemoTarget = paired
+					? { kind: 'interface' }
+					: { kind: 'panel', presentationId: lead };
 				if (!coordinatorDone) {
-					await cues.note(
-						websiteDemoMessages.noteApproveCommit,
-						{ kind: 'panel', presentationId: lead },
-						2_600,
-					);
-					await cues.press(lead, 'enter');
+					if (paired) await cues.point(approving);
+					await cues.note(websiteDemoMessages.noteApproveCommit, approving, 2_600);
+					await cues.press(lead, 'enter', approving);
 					await cues.until(() => coordinatorDone);
 				}
-				await cues.note(websiteDemoMessages.notePr, { kind: 'panel', presentationId: lead }, 2_600);
+				await cues.note(websiteDemoMessages.notePr, approving, 2_600);
 			},
 		},
 		{
@@ -1044,7 +1081,7 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 					});
 				}
 				await cues.show({ kind: 'window', mode: 'tui' });
-				await cues.note(websiteDemoMessages.noteTui, { kind: 'window' }, 3_500);
+				await cues.note(websiteDemoMessages.noteTui, shownWindow, 3_500);
 			},
 		},
 		{
@@ -1054,7 +1091,7 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 				await cues.show({ kind: 'window', mode: 'cli' });
 				await cues.type(cli.presentationId, 'orchbee agent list --limit 6');
 				await cues.wait(800);
-				await cues.note(websiteDemoMessages.noteCli, { kind: 'window' }, 3_000);
+				await cues.note(websiteDemoMessages.noteCli, shownWindow, 3_000);
 				await cues.type(
 					cli.presentationId,
 					`orchbee agent read --panel ${session.panelHandle(claudePanel)} --lines 10`,

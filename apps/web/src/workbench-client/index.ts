@@ -40,6 +40,9 @@ export {
 	type ServerMachineReturns,
 	type ServerMachineTerminals,
 } from './server-workbench';
-export { ProjectedTerminalSurface } from './projected-terminal-surface';
+export {
+	ProjectedTerminalSurface,
+	ProjectedTerminalSurfaceCapabilityContext,
+} from './projected-terminal-surface';
 export { WorkbenchClientApplication } from './workbench-client-application';
 export type { WorkbenchClientApplicationProps } from './workbench-client-application';

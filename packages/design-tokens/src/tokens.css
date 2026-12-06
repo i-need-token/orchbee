@@ -554,6 +554,7 @@
 	--ob-ref-motion-duration-slow: 280ms;
 	--ob-ref-motion-duration-300: 300ms;
 	--ob-ref-motion-duration-500: 500ms;
+	--ob-ref-motion-duration-700: 700ms;
 	--ob-ref-motion-duration-1000: 1000ms;
 	--ob-ref-motion-duration-1250: 1250ms;
 	--ob-ref-motion-duration-1568: 1568ms;
@@ -938,6 +939,10 @@
 	--ob-sys-motion-duration-tab-strip-long: var(--ob-ref-motion-duration-1000);
 	--ob-sys-motion-duration-tab-strip-spinner: var(--ob-ref-motion-duration-1568);
 	--ob-sys-motion-duration-tab-strip-recording: var(--ob-ref-motion-duration-2600);
+	/* The website demo inside another page's frame: a window closing, opening or taking another's
+	   place, and the bright part of a window moving to what the next step is about. */
+	--ob-sys-motion-duration-demo-window: var(--ob-ref-motion-duration-700);
+	--ob-sys-motion-duration-demo-spotlight: var(--ob-ref-motion-duration-500);
 	--ob-sys-motion-easing-standard: var(--ob-ref-motion-easing-standard);
 	--ob-sys-motion-easing-enter: var(--ob-ref-motion-easing-enter);
 	--ob-sys-motion-easing-exit: var(--ob-ref-motion-easing-exit);
@@ -1039,6 +1044,22 @@
 	--ob-comp-demo-note-block-start: 0px;
 	--ob-comp-demo-note-inline-start: 0px;
 	--ob-comp-demo-note-max-inline-size: 18.75rem;
+	/* Inside another page's frame, the Desktop window and the terminal window beside it stand this
+	   far in from the frame's top and sides and this far apart, fade out over this length where
+	   their crop ends, and lay out at least this large however little of them shows. The lengths
+	   follow the frame's width, so the page around it can draw the same windows. */
+	--ob-comp-demo-pair-fade: clamp(3rem, 9cqw, 8rem);
+	--ob-comp-demo-pair-gap: clamp(0.75rem, 1.8cqw, 1.5rem);
+	--ob-comp-demo-pair-inset: clamp(1rem, 3.6cqw, 3rem);
+	--ob-comp-demo-pair-min-block-size: 40rem;
+	--ob-comp-demo-pair-min-inline-size: 62.5rem;
+	/* Where the part of a window a step is about stands, which the tour sets as it moves, and the
+	   soft dimness it casts over the rest. */
+	--ob-comp-demo-spotlight-block-size: 0px;
+	--ob-comp-demo-spotlight-block-start: 0px;
+	--ob-comp-demo-spotlight-inline-size: 0px;
+	--ob-comp-demo-spotlight-inline-start: 0px;
+	--ob-comp-demo-spotlight-shadow: 0 0 2.5rem 200vmax var(--ob-sys-color-surface-scrim-subtle);
 	/* Where the message of the Explorer's inline name input shows, below the input. */
 	--ob-comp-explorer-name-message-block-start: 0px;
 	--ob-comp-explorer-name-message-inline-size: 0px;
@@ -2077,3 +2098,5 @@
 		animation-timing-function: cubic-bezier(0, 0, 0.2, 1);
 	}
 }
+		--ob-sys-motion-duration-demo-window: var(--ob-ref-motion-duration-instant);
+		--ob-sys-motion-duration-demo-spotlight: var(--ob-ref-motion-duration-instant);

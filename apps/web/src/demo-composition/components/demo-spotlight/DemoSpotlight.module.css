@@ -1,0 +1,43 @@
+/* Over its window, under the tour's cursor. */
+.layer {
+	position: absolute;
+	z-index: var(--ob-ref-layer-raised);
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.whole {
+	position: absolute;
+	inset: 0;
+	background: var(--ob-sys-color-surface-scrim-subtle);
+	transition: opacity var(--ob-sys-motion-duration-demo-spotlight)
+		var(--ob-sys-motion-easing-standard);
+}
+
+/* The bright part: clear itself, it casts the dimness over everything around it, softly edged. */
+.hole {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: var(--ob-comp-demo-spotlight-inline-size);
+	height: var(--ob-comp-demo-spotlight-block-size);
+	border-radius: var(--ob-ref-radius-lg);
+	box-shadow: var(--ob-comp-demo-spotlight-shadow);
+	translate: var(--ob-comp-demo-spotlight-inline-start) var(--ob-comp-demo-spotlight-block-start);
+	transition: opacity var(--ob-sys-motion-duration-demo-spotlight)
+		var(--ob-sys-motion-easing-standard);
+}
+
+.layer[data-lit='hole'] .hole {
+	transition:
+		opacity var(--ob-sys-motion-duration-demo-spotlight) var(--ob-sys-motion-easing-standard),
+		translate var(--ob-sys-motion-duration-demo-spotlight) var(--ob-sys-motion-easing-standard),
+		width var(--ob-sys-motion-duration-demo-spotlight) var(--ob-sys-motion-easing-standard),
+		height var(--ob-sys-motion-duration-demo-spotlight) var(--ob-sys-motion-easing-standard);
+}
+
+.layer:not([data-lit='whole']) .whole,
+.layer:not([data-lit='hole']) .hole {
+	opacity: 0;
+}

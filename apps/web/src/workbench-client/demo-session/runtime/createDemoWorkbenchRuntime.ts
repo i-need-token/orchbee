@@ -43,8 +43,15 @@ export interface DemoWorkbenchRuntimeOptions {
 	/** The home folder of the simulated machine, which paths show as `~`. */
 	readonly homeDirectory: string;
 	readonly interactionConfigurationSource: TerminalInteractionConfigurationSource;
+	/**
+	 * The colors of the terminal window beside the Workbench, which keeps a theme of its own; null
+	 * paints it in the Workbench's.
+	 */
+	readonly interfaceColorsSource: ServerTerminalColorsSource | null;
 	/** Whether terminals nobody shows keep their screens laid out, as a real terminal's would be. */
 	readonly keepUnshownScreens: boolean;
+	/** Whether the terminal interface's window stands beside the Desktop window, as the story tells. */
+	readonly paired: boolean;
 	readonly platformEffects: ProjectedTerminalPlatformEffects;
 	readonly preferredLocales: readonly string[];
 	readonly shortcutBindingSource: ProjectedTerminalShortcutBindingSource;
@@ -73,6 +80,8 @@ export interface DemoWorkbenchRuntime {
 	readonly story: DemoStory;
 	readonly subscribeAgentNavigation: WorkbenchAgentNavigationSubscription;
 	readonly terminalSurfaceCapability: ProjectedTerminalSurfaceCapability;
+	/** The terminal surfaces of the terminal window beside the Workbench, in that window's colors. */
+	readonly interfaceSurfaceCapability: ProjectedTerminalSurfaceCapability;
 	readonly workspaceLocationSource: WorkbenchWorkspaceLocationSource;
 	dispose(): void;
 }
@@ -101,7 +110,7 @@ export async function createDemoWorkbenchRuntime(
 	let story: DemoStory;
 	try {
 		signal?.throwIfAborted();
-		story = buildDemoStory(session, options.homeDirectory);
+		story = buildDemoStory(session, options.homeDirectory, { paired: options.paired });
 		const cues = instantDemoCues(session, session.timeline, story.view);
 		for (const step of story.steps.slice(0, options.steps)) await clock.skip(step.play(cues));
 		signal?.throwIfAborted();
@@ -139,6 +148,16 @@ export async function createDemoWorkbenchRuntime(
 		shortcutBindingSource: options.shortcutBindingSource,
 		shortcutPlatform: options.shortcutPlatform,
 	};
+	const interfaceSurfaceCapability: ProjectedTerminalSurfaceCapability =
+		options.interfaceColorsSource === null
+			? terminalSurfaceCapability
+			: {
+					...terminalSurfaceCapability,
+					presentationConfigurationSource: presentServerTerminalColors(
+						options.terminalPresentationConfigurationSource,
+						options.interfaceColorsSource,
+					),
+				};
 	let disposed = false;
 	return {
 		actionRuntime,
@@ -161,6 +180,7 @@ export async function createDemoWorkbenchRuntime(
 			);
 		},
 		fileSessionPort: fileSessions.port,
+		interfaceSurfaceCapability,
 		projectWorkspaceRuntime,
 		session,
 		story,
