@@ -6,7 +6,7 @@
 use super::agent_read_port::AgentReadLane;
 use super::agent_start_lane;
 use super::client_control::{self, ClientControlOrigin, ClientControlRun, ControlHandoff};
-use super::connection::{ClientConnection, worker::Run as ConnectionRun};
+use super::connection::{ClientConnection, native::Run as ConnectionRun};
 use super::lane_origin::LaneOrigin;
 use super::mailbox::CommandMailbox;
 use super::plugin_overlay_port::PluginOverlays;

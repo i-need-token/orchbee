@@ -1,22 +1,17 @@
-//! The native Client connection: owns the background Client executor's serialized command,
-//! attachment, projection, and cleanup exchanges with correlated UI handoffs and bounded
-//! deadlines, on its own thread over the Client Connection. It reports exact evidence without
-//! mutating canonical UI state directly or replaying uncertain effects. The executor runs its
-//! exchanges over the `SessionCarrier` port; the native carrier lends it the Client Connection,
-//! the Workbench publication stream subscribed on its origin, and the viewer-ready watch.
+//! The Client connection worker: owns the Client executor's serialized command, attachment,
+//! projection, and cleanup exchanges with correlated UI handoffs and bounded deadlines. It reports
+//! exact evidence without mutating canonical UI state directly or replaying uncertain effects. It
+//! runs its exchanges over the `SessionCarrier` port and reads its clocks, diagnostic log and
+//! launch directory through the `WorkerHost` that its host lends it, so it names no transport,
+//! thread, clock or environment of its own.
 
-use super::{ClientConnection, ClientConnectionExit, SessionCarrier};
-use crate::background_thread::BackgroundThread;
-use crate::local_client::{
-    LocalClient, LocalClientOrigin, LocalClientShutdown, LocalOperationClock,
-};
+use super::{ClientConnectionExit, SessionCarrier};
 use crate::startup_directory::ClientStartupTarget;
 use crate::terminal_projection::TerminalProjection;
 use crate::terminal_viewport::{
     ViewportReadRejection, ViewportStep, ViewportWindowFailure, decode_viewport_window,
 };
 use crate::time::Clock;
-use crate::workbench_client::diagnostic_events;
 use crate::workbench_client::diagnostics_port::{ContainedCommand, Diagnostics};
 use crate::workbench_client::mailbox::{
     AdmissionError, BarrierKind, CausalSettlement, CommandLease, CommandMailbox, ControlAction,
@@ -33,12 +28,10 @@ use crate::workbench_state::{
     OperationDeadlines, PaneFault, PaneKey, PaneRef, PendingCloseResult, PendingCreateCommit,
     ReadyDecision, ReconcileStep, ReconcileTarget, RefreshDecision, SetupEventDisposition,
 };
+use orchbee_client_exchange::terminal::SubmissionError;
 use orchbee_client_exchange::workbench::{
     PublicationReadError, PublicationReadFailure, SnapshotReadError, SnapshotReadFailure,
     WorkbenchTabCreateNotSubmitted, WorkbenchTabCreateRequest, WorkbenchTabCreateSubmission,
-};
-use orchbee_client_exchange::{
-    Exchange, ExchangeAttempt, Response, SubmissionDeadline, terminal::SubmissionError,
 };
 use orchbee_client_server_protocol::{
     ControlRejectedReason, ControlUnavailableReason, Geometry, HistoryDemand, ProjectionDemand,
@@ -51,8 +44,8 @@ use orchbee_terminal_protocol::{AttachmentId, HostEpoch};
 use orchbee_workbench_protocol::{
     DeltaRejectionReason, PanelAgentAction, PanelAgentRequest, ProtocolVersion,
     PublicationReadIntent, SessionId as WorkbenchSessionId, Snapshot, SnapshotReadIntent,
-    WorkbenchDirectoryPath, WorkbenchPublicationOutcome, WorkbenchRequestId,
-    WorkbenchSnapshotOutcome, apply_workbench_publication,
+    WorkbenchDirectoryPath, WorkbenchPublicationOutcome, WorkbenchSnapshotOutcome,
+    apply_workbench_publication,
 };
 use std::{
     collections::VecDeque,
@@ -63,16 +56,14 @@ use std::{
 };
 
 mod close_reconciliation;
-mod membership;
-mod panel;
-mod status_recovery;
-mod switch_membership;
-mod tab_close;
-use status_recovery::{RecoveryShutdown, run_status_recovery};
 mod control_takeover;
 mod current_directory;
+mod membership;
+mod panel;
 mod quick_workspace;
 mod startup_directory;
+mod switch_membership;
+mod tab_close;
 mod tab_rename;
 mod workspace_close;
 mod workspace_setup;
@@ -92,123 +83,10 @@ impl From<CarrierFailure> for ReadyFlowError {
     }
 }
 
-/// A native connection: the thread that runs it, and the handle that ends its transport.
-pub(in crate::workbench_client) struct Run {
-    task: BackgroundThread<ClientConnectionExit>,
-    transport: Transport,
-}
-
-enum Transport {
-    Client(LocalClientShutdown),
-    Recovery(RecoveryShutdown),
-}
-
-impl Run {
-    /// Starts the Client's connection over `client`.
-    pub(in crate::workbench_client) fn spawn(
-        client: LocalClient,
-        initial_geometry: Geometry,
-        mailbox: Arc<CommandMailbox>,
-        context: Option<ClientStartupTarget>,
-    ) -> io::Result<Self> {
-        let shutdown = client.connection_shutdown_handle()?;
-        let task = BackgroundThread::spawn("orchbee-workbench-client", move || {
-            run_at(client, initial_geometry, mailbox, context)
-        })?;
-        Ok(Self {
-            task,
-            transport: Transport::Client(shutdown),
-        })
-    }
-
-    /// Starts a connection over a new lane from `origin` that observes the retained close status,
-    /// or recovers a retired membership when `membership`, until `deadline`.
-    pub(in crate::workbench_client) fn recover(
-        origin: LocalClientOrigin,
-        clock: LocalOperationClock,
-        mailbox: Arc<CommandMailbox>,
-        deadline: Instant,
-        membership: bool,
-    ) -> io::Result<Self> {
-        let shutdown = RecoveryShutdown::new();
-        let worker_shutdown = shutdown.clone();
-        match BackgroundThread::spawn("orchbee-close-status-recovery", move || {
-            run_status_recovery(
-                origin,
-                clock,
-                mailbox,
-                worker_shutdown,
-                deadline,
-                membership,
-            )
-        }) {
-            Ok(task) => Ok(Self {
-                task,
-                transport: Transport::Recovery(shutdown),
-            }),
-            Err(error) => {
-                shutdown.close();
-                Err(error)
-            }
-        }
-    }
-
-    /// Adopts a connection thread that a test fixture started over the transport `shutdown` ends.
-    #[cfg(test)]
-    pub(in crate::workbench_client) const fn adopt(
-        task: std::thread::JoinHandle<ClientConnectionExit>,
-        shutdown: LocalClientShutdown,
-    ) -> Self {
-        Self {
-            task: BackgroundThread::adopt(task),
-            transport: Transport::Client(shutdown),
-        }
-    }
-}
-
-impl ClientConnection for Run {
-    fn request_stop(&mut self) {
-        match &self.transport {
-            Transport::Client(shutdown) => {
-                let _closed = shutdown.close();
-            }
-            Transport::Recovery(shutdown) => shutdown.close(),
-        }
-    }
-
-    fn join(&mut self) -> Option<ClientConnectionExit> {
-        self.task.join().and_then(std::thread::Result::ok)
-    }
-
-    fn join_before(&mut self, deadline: Instant) -> io::Result<()> {
-        self.task.join_before(deadline)
-    }
-}
-
-#[cfg(test)]
-pub(in crate::workbench_client) fn run(
-    client: LocalClient,
-    initial_geometry: Geometry,
-    mailbox: Arc<CommandMailbox>,
-) -> ClientConnectionExit {
-    run_at(client, initial_geometry, mailbox, None)
-}
-
-fn run_at(
-    client: LocalClient,
-    initial_geometry: Geometry,
-    mailbox: Arc<CommandMailbox>,
-    context: Option<ClientStartupTarget>,
-) -> ClientConnectionExit {
-    let host = WorkerHost::native(&client);
-    let carrier = NativeCarrier::new(client, &mailbox);
-    run_over(carrier, host, initial_geometry, mailbox, context)
-}
-
 /// Runs the worker over `carrier` from its startup until the mailbox closes or the connection
 /// fails, and returns the evidence it retained. The mailbox closes when the worker ends, with the
 /// failure that ended it.
-fn run_over<C: SessionCarrier>(
+pub(super) fn run_over<C: SessionCarrier>(
     carrier: C,
     host: WorkerHost,
     initial_geometry: Geometry,
@@ -235,39 +113,41 @@ fn run_over<C: SessionCarrier>(
     returned.with_unavailable_poll(executor.unavailable_poll.take())
 }
 
-/// The directory this Client was launched from, as a quick Workspace takes it.
-#[cfg(windows)]
-fn launch_directory() -> io::Result<Option<WorkbenchDirectoryPath>> {
-    // The Client never changes its process directory, so it remains the launch directory.
-    Ok(orchbee_local_runtime::normalize_user_path(
-        ".",
-        |name| std::env::var_os(name),
-        std::env::current_dir,
-    )
-    .ok()
-    .and_then(|path| WorkbenchDirectoryPath::parse(&path).ok()))
-}
-
-/// The operating system's spelling of the launch directory, as directory startup takes it: on
-/// macOS a folder reached through `/tmp` reads `/private/tmp`, as a shell started there reports it.
-#[cfg(not(windows))]
-fn launch_directory() -> io::Result<Option<WorkbenchDirectoryPath>> {
-    crate::host_capabilities::admission::require(
-        crate::host_capabilities::Capability::DirectoryInput,
-    )?;
-    // The Client never changes its process directory, so it remains the launch directory.
-    Ok(std::env::current_dir()
-        .ok()
-        .and_then(|path| WorkbenchDirectoryPath::parse(path.to_str()?).ok()))
-}
-
-struct WorkerExit {
+/// Recovers a retained close's status over `carrier`, or a retired membership when `membership`,
+/// and returns the evidence it kept; `exit` closes the mailbox with the failure that ended it.
+pub(super) fn recover_status_over<C: SessionCarrier>(
+    carrier: C,
+    host: WorkerHost,
     mailbox: Arc<CommandMailbox>,
-    failure: CarrierFailure,
+    membership: bool,
+    exit: &mut WorkerExit,
+) -> ClientConnectionExit {
+    let mut executor = ClientExecutor::over(carrier, host, mailbox);
+    executor.status_only = !membership;
+    executor.membership_recovery = membership;
+    if let Err(failure) = executor.run_ready_queue() {
+        exit.failure = failure;
+    }
+    ClientConnectionExit::new(
+        executor.pending_create.take(),
+        executor.pending_panel.take(),
+        executor.pending_close.take(),
+        executor.pending_rename.take(),
+    )
+    .with_unavailable_poll(executor.unavailable_poll.take())
+}
+
+/// Closes the mailbox when the worker's run ends, by return or by unwinding, with the failure that
+/// ended it.
+pub(super) struct WorkerExit {
+    mailbox: Arc<CommandMailbox>,
+    /// The failure the mailbox closes with: `WorkerExited` until the run records why it ended.
+    pub(super) failure: CarrierFailure,
 }
 
 impl WorkerExit {
-    fn new(mailbox: Arc<CommandMailbox>) -> Self {
+    /// The guard over `mailbox`.
+    pub(super) fn new(mailbox: Arc<CommandMailbox>) -> Self {
         Self {
             mailbox,
             failure: CarrierFailure::WorkerExited,
@@ -281,114 +161,19 @@ impl Drop for WorkerExit {
     }
 }
 
-/// The native carrier: the Client Connection, the Workbench publication stream subscribed on its
-/// origin, and the watch that hints the mailbox when a Viewer has a frame ready.
-struct NativeCarrier {
-    client: LocalClient,
-    publications: Option<crate::local_client::multiplex::Subscription>,
-    _viewer_ready: Option<crate::local_client::multiplex::ViewerReadyWatch>,
-}
-
-impl NativeCarrier {
-    /// The carrier over `client`. Its viewer-ready hints reach `mailbox` while the mailbox lives.
-    fn new(client: LocalClient, mailbox: &Arc<CommandMailbox>) -> Self {
-        let publications = client
-            .origin()
-            .subscribe(
-                &orchbee_workbench_protocol::WorkbenchRequest::SnapshotRead(SnapshotReadIntent {
-                    protocol_version: ProtocolVersion,
-                    request_id: WorkbenchRequestId::parse("fffffffffffffffffffffffffffffffe")
-                        .expect("nonzero subscription identity"),
-                }),
-                orchbee_workbench_protocol::StreamMode::State,
-            )
-            .ok();
-        let hinted = Arc::downgrade(mailbox);
-        let viewer_ready = client.origin().watch_viewer_ready(move |viewer| {
-            if let Some(mailbox) = hinted.upgrade() {
-                mailbox.note_viewer_ready(viewer.value());
-            }
-        });
-        Self {
-            client,
-            publications,
-            _viewer_ready: viewer_ready,
-        }
-    }
-}
-
-impl Exchange for NativeCarrier {
-    fn now(&self) -> Instant {
-        self.client.now()
-    }
-
-    fn request_timeout(&self) -> Duration {
-        self.client.request_timeout()
-    }
-
-    fn submission_ceiling(&self) -> Option<Instant> {
-        self.client.submission_ceiling()
-    }
-
-    fn is_connected(&self) -> bool {
-        self.client.is_connected()
-    }
-
-    fn reply_generation(&self) -> Option<NonZeroU64> {
-        self.client.reply_generation()
-    }
-
-    fn exchange_once<ResultType, ReadError>(
-        &mut self,
-        deadline: SubmissionDeadline,
-        frame: &[u8],
-        read: impl FnOnce(&mut Response<'_>) -> std::result::Result<ResultType, ReadError>,
-    ) -> ExchangeAttempt<ResultType, ReadError> {
-        self.client.exchange_once(deadline, frame, read)
-    }
-
-    fn keeps_connection_after(&self, write_error: &io::Error) -> bool {
-        self.client.keeps_connection_after(write_error)
-    }
-
-    fn retire(&mut self) {
-        self.client.retire();
-    }
-}
-
-impl SessionCarrier for NativeCarrier {
-    fn set_submission_ceiling(&mut self, ceiling: Option<Instant>) {
-        self.client.set_submission_deadline(ceiling);
-    }
-
-    fn server_serves(&self, capability: &str) -> bool {
-        self.client.server_serves(capability)
-    }
-
-    fn poll_publication(&mut self) -> io::Result<bool> {
-        let Some(subscription) = &self.publications else {
-            return Ok(false);
-        };
-        Ok(matches!(
-            subscription.poll()?,
-            Some(crate::local_client::multiplex::StreamEvent::Record(_))
-        ))
-    }
-}
-
 /// What the worker reads of its host besides its carrier; it reads no clock, log, or environment
 /// of its own.
-struct WorkerHost {
+pub(super) struct WorkerHost {
     /// The carrier's clock, which every deadline of the worker runs on.
-    clock: Clock,
+    pub(super) clock: Clock,
     /// The clock that the ready queue's deferrals count on, which the worker sleeps by while only
     /// deferred work is queued. It runs apart from the carrier's clock, so a carrier clock that a
     /// script holds still never holds back a deferred retry.
-    deferral_clock: fn() -> Instant,
+    pub(super) deferral_clock: fn() -> Instant,
     /// The host's diagnostic log, which records the faults that the worker contained.
-    diagnostics: Box<dyn Diagnostics>,
+    pub(super) diagnostics: Box<dyn Diagnostics>,
     /// Where this Client was launched from, read each time a quick Workspace falls back to it.
-    launch_directory: LaunchDirectory,
+    pub(super) launch_directory: LaunchDirectory,
 }
 
 /// Reads the directory this Client was launched from; `None` when it names no Workbench directory.
@@ -608,29 +393,6 @@ enum DemandLeg {
     Applied,
     /// A refusal or unavailability, which can leave the viewer slot under the refused demand.
     Refused,
-}
-
-impl WorkerHost {
-    /// This process's host for a worker over `client`: the client's operation clock, this
-    /// computer's monotonic clock for the deferrals, and this process's diagnostic log and launch
-    /// directory.
-    fn native(client: &LocalClient) -> Self {
-        Self {
-            clock: crate::local_client::tui_clock(&client.operation_clock()),
-            deferral_clock: Instant::now,
-            diagnostics: Box::new(diagnostic_events::Log),
-            launch_directory,
-        }
-    }
-}
-
-impl ClientExecutor<NativeCarrier> {
-    /// The executor over `client`, with this process's host.
-    fn new(client: LocalClient, mailbox: Arc<CommandMailbox>) -> Self {
-        let host = WorkerHost::native(&client);
-        let carrier = NativeCarrier::new(client, &mailbox);
-        Self::over(carrier, host, mailbox)
-    }
 }
 
 impl<C: SessionCarrier> ClientExecutor<C> {

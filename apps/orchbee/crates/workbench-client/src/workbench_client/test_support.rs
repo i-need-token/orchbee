@@ -512,7 +512,7 @@ pub(super) fn workbench_client_with_identity(
         NATIVE_TEST_IDENTITY_SEED,
         geometry,
     ));
-    let connection = connection::worker::Run::spawn(client, geometry, Arc::clone(&mailbox), None)?;
+    let connection = connection::native::Run::spawn(client, geometry, Arc::clone(&mailbox), None)?;
     Ok((
         WorkbenchClient {
             position_writer: None,
