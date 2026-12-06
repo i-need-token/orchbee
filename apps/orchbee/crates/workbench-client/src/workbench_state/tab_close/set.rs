@@ -7,8 +7,7 @@
 use super::{
     ClientTerminalBinding, CloseConfirmation, CloseConfirmationToken, CloseIntent, CloseOperation,
     CloseOperationKind, CloseResult, CloseSelection, CloseState, CloseStateError, CloseTarget,
-    PaneKey, WorkbenchLabel, WorkbenchRequestId, WorkbenchRevision, WorkbenchTabCloseStatus,
-    WorkbenchTabId,
+    PaneKey, WorkbenchLabel, WorkbenchRequestId, WorkbenchRevision, WorkbenchTabId,
 };
 use crate::workbench_state::{ClientPhase, PaneRef, WorkbenchClientNotice, WorkbenchClientState};
 use orchbee_workbench_protocol::{
@@ -1041,30 +1040,4 @@ fn tab_set_start(
         }),
         deadline,
     )
-}
-
-/// Whether this set Start was refused whole: nothing closed, the Client keeps every member, and
-/// the user is told. A revision race goes again instead, and a required confirmation presents.
-pub(super) fn tab_set_start_refused(operation: &CloseOperation, result: &CloseResult) -> bool {
-    matches!(
-        operation.kind(),
-        CloseOperationKind::TabSet(TabSetCloseAction::Start { .. })
-    ) && match result {
-        CloseResult::NotSubmitted => true,
-        CloseResult::TabSet(outcome) => !matches!(
-            outcome,
-            TabSetCloseOutcome::Available { .. }
-                | TabSetCloseOutcome::ConfirmationRequired {}
-                | TabSetCloseOutcome::Rejected {
-                    reason: TabSetCloseRejection::RevisionMismatch,
-                    ..
-                }
-        ),
-        _ => false,
-    }
-}
-
-/// Whether the adopted record's read saw its close closed.
-pub(super) const fn closed(status: &WorkbenchTabCloseStatus) -> bool {
-    matches!(status, WorkbenchTabCloseStatus::Closed { .. })
 }

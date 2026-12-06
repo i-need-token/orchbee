@@ -145,13 +145,6 @@ cycle apps/orchbee/crates/workbench-client lib workbench_client::ui::tab_close -
 cycle apps/orchbee/crates/workbench-client lib workbench_client::ui::tab_close -> workbench_client::ui::tab_groups
 cycle apps/orchbee/crates/workbench-client lib workbench_client::ui::tab_groups -> workbench_client::ui::held_intent
 cycle apps/orchbee/crates/workbench-client lib workbench_state -> workbench_projection
-cycle apps/orchbee/crates/workbench-client lib workbench_state::membership -> workbench_state::tab_close
-cycle apps/orchbee/crates/workbench-client lib workbench_state::panel -> workbench_state::membership
-cycle apps/orchbee/crates/workbench-client lib workbench_state::tab_close -> workbench_state::panel
-cycle apps/orchbee/crates/workbench-client lib workbench_state::tab_close::flight -> workbench_state::tab_close::set
-cycle apps/orchbee/crates/workbench-client lib workbench_state::tab_close::set -> workbench_state::tab_close::flight
-cycle apps/orchbee/crates/workbench-client lib workbench_state::worktree_launch::addressed -> workbench_state::worktree_launch::removal
-cycle apps/orchbee/crates/workbench-client lib workbench_state::worktree_launch::removal -> workbench_state::worktree_launch::addressed
 cycle crates/agent-integration-writer lib capsule -> files
 cycle crates/agent-integration-writer lib files -> inspect
 cycle crates/agent-integration-writer lib hermes -> providers

@@ -11,8 +11,9 @@ use crate::workbench_state::{
 };
 use orchbee_workbench_protocol::exchange::{WorkbenchTabCloseAccepted, WorkbenchTabClosePrecommit};
 use orchbee_workbench_protocol::{
-    TabSetCloseAction, TabSetCloseCondition, TabSetCloseOutcome, WorkbenchRejectionReason,
-    WorkbenchRequestId, WorkbenchTabCloseReadOutcome, WorkbenchTabId,
+    TabSetCloseAction, TabSetCloseCondition, TabSetCloseOutcome, TabSetCloseRejection,
+    WorkbenchRejectionReason, WorkbenchRequestId, WorkbenchTabCloseReadOutcome,
+    WorkbenchTabCloseStatus, WorkbenchTabId,
 };
 use std::time::{Duration, Instant};
 
@@ -251,11 +252,11 @@ impl CloseState {
                     if target.panel_id().is_some() {
                         // A completed Panel close ends its follow; the leaf stays hidden until the
                         // publication removes it.
-                        if super::set::closed(status) {
+                        if closed(status) {
                             self.records.remove(index);
                             self.manual_pass.retain(|queued| queued != target);
                         }
-                    } else if super::set::closed(status) {
+                    } else if closed(status) {
                         self.set_member_closed(target);
                     }
                 }
@@ -692,7 +693,7 @@ impl WorkbenchClientState {
             Some(PendingCloseResult::new(operation.clone(), result.clone()));
         let refused_start = if matches!(operation.kind(), CloseOperationKind::TabSet(_)) {
             self.settle_tab_set_exchange(result);
-            super::set::tab_set_start_refused(operation, result)
+            tab_set_start_refused(operation, result)
         } else {
             matches!(
                 result,
@@ -815,4 +816,30 @@ impl WorkbenchClientState {
                     && (record.reconciliation.is_some() || !record.request_scoped_unknown)
             })
     }
+}
+
+/// Whether this set Start was refused whole: nothing closed, the Client keeps every member, and
+/// the user is told. A revision race goes again instead, and a required confirmation presents.
+fn tab_set_start_refused(operation: &CloseOperation, result: &CloseResult) -> bool {
+    matches!(
+        operation.kind(),
+        CloseOperationKind::TabSet(TabSetCloseAction::Start { .. })
+    ) && match result {
+        CloseResult::NotSubmitted => true,
+        CloseResult::TabSet(outcome) => !matches!(
+            outcome,
+            TabSetCloseOutcome::Available { .. }
+                | TabSetCloseOutcome::ConfirmationRequired {}
+                | TabSetCloseOutcome::Rejected {
+                    reason: TabSetCloseRejection::RevisionMismatch,
+                    ..
+                }
+        ),
+        _ => false,
+    }
+}
+
+/// Whether the adopted record's read saw its close closed.
+const fn closed(status: &WorkbenchTabCloseStatus) -> bool {
+    matches!(status, WorkbenchTabCloseStatus::Closed { .. })
 }

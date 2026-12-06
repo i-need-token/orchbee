@@ -625,6 +625,11 @@ impl WorkbenchClientState {
         }
     }
 
+    pub(super) fn panel_close_confirmation_deciding(&self) -> bool {
+        self.pending_panel()
+            .is_some_and(|operation| matches!(operation.intent(), PanelIntent::CloseIfIdle))
+    }
+
     /// The Panel the focused Panel trades places with when it moves toward `direction`, found in
     /// the unzoomed layout of the selected Tab.
     pub(crate) fn panel_move_target(

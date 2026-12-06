@@ -1002,11 +1002,6 @@ impl super::WorkbenchClientState {
             })
     }
 
-    fn panel_close_confirmation_deciding(&self) -> bool {
-        self.pending_panel()
-            .is_some_and(|operation| matches!(operation.intent(), super::PanelIntent::CloseIfIdle))
-    }
-
     pub(crate) fn permits_held_close_scope(&self) -> bool {
         matches!(self.close.carrier, CloseCarrier::Client)
             && (self.close.confirmation.is_none() || self.close_confirmation_deciding())

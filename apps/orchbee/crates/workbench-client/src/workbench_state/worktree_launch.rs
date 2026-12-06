@@ -477,7 +477,7 @@ impl Launcher {
         }
         // Git would fail only after the Workspace closed, so nothing is submitted.
         if let (Some(removal), Some(client)) = (&draft.removal, &self.client_directory)
-            && removal::inside_checkout(client, removal.path.as_str())
+            && addressed::inside_checkout(client, removal.path.as_str())
         {
             self.fail(WorktreeNotice::ClientInCheckout);
             return None;
