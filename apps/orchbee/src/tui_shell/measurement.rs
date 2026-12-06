@@ -341,6 +341,18 @@ impl Frame {
     }
 }
 
+impl crate::shell_step::FrameTiming for Frame {
+    fn buffer_started(&mut self) {
+        Frame::buffer_started(self);
+    }
+    fn buffer_prepared(&mut self) {
+        Frame::buffer_prepared(self);
+    }
+    fn finish(self, succeeded: bool) {
+        Frame::finish(self, succeeded);
+    }
+}
+
 pub(super) struct MeasuredWriter<W> {
     inner: W,
     measurements: Measurements,

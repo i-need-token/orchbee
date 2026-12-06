@@ -363,9 +363,7 @@ pub mod application {
     }
 
     pub mod notifications {
-        pub use crate::notifications::paint::render;
         pub use crate::notifications::system::{SystemNotifications, sound};
-        pub use crate::workbench_client::notification_available as available;
     }
 
     pub mod release_update {
@@ -377,8 +375,11 @@ pub mod application {
     }
 
     pub mod shell_step {
-        pub use crate::graphics_surface_port::FrameGraphics;
-        pub use crate::shell_step::ResizableBackend;
+        pub use crate::shell_step::{
+            Chrome, FrameHost, FrameTiming, LoopFailure, ResizableBackend, ViewportSource,
+            client_capture_claims, draw_measured_surface, observe_surface_geometry,
+            synchronize_viewport, to_area, update_graphics_surface,
+        };
     }
 
     pub mod terminal_content {
@@ -396,10 +397,6 @@ pub mod application {
         pub use crate::terminal_device::{
             InheritedTerminal, TerminalAdmissionError, WindowDimensions,
         };
-    }
-
-    pub mod terminal_graphics {
-        pub use crate::terminal_graphics::Measurement;
     }
 
     pub mod terminal_host_appearance {
@@ -476,22 +473,14 @@ pub mod application {
         pub use crate::tui_capabilities::{Capabilities, Capability};
     }
 
-    pub mod tui_composition {
-        pub use crate::tui_composition::{
-            CaptureClaims, CaptureOwner, ClientCaptureClaims, WorkbenchCaptureOwner,
-            project_capture,
-        };
-    }
-
     pub mod tui_graphics {
         pub use crate::tui_graphics::Surface;
     }
 
     pub mod tui_layout {
         pub use crate::tui_layout::{
-            DividerDrag, DrawnSidebarWidth, PaneFrame, ResizeProjection, SidebarWidthDrag,
-            ViewportTier, active_pane_area, native_terminal_area, project_shell_areas,
-            terminal_geometry,
+            PaneFrame, ResizeProjection, active_pane_area, native_terminal_area,
+            project_shell_areas, terminal_geometry,
         };
     }
 
@@ -500,10 +489,7 @@ pub mod application {
     }
 
     pub mod tui_render {
-        pub use crate::tui_render::{
-            render_divider_preview, render_sessions, render_sidebar_reorder_preview,
-            render_tab_drag_preview, render_terminal_shell_with_resize, render_width_preview,
-        };
+        pub use crate::tui_render::render_terminal_shell_with_resize;
     }
 
     pub mod tui_theme {
@@ -599,6 +585,13 @@ pub mod test_support {
 
     pub mod notifications {
         pub use crate::client_view::notifications::StateTestAccess;
+        pub use crate::workbench_client::notification_available as available;
+    }
+
+    pub mod shell_step {
+        pub use crate::shell_step::{
+            DividerPresentation, DividerPreview, popup_surface_area, render_divider,
+        };
     }
 
     pub mod terminal_device {
@@ -674,11 +667,16 @@ pub mod test_support {
         pub use crate::termination_signal::arm_install_fault;
     }
 
+    pub mod tui_composition {
+        pub use crate::tui_composition::{CaptureClaims, WorkbenchCaptureOwner};
+    }
+
     pub mod tui_graphics {
         pub use crate::tui_graphics::SurfaceTestAccess;
     }
 
     pub mod tui_layout {
+        pub use crate::tui_layout::{DividerDrag, DrawnSidebarWidth, ViewportTier};
         pub use crate::tui_layout::{
             DividerDragTestAccess, DividerSource, DividerSourceFixture, DrawnDivider,
             DrawnDividerFixture, DrawnDividerTestAccess, DrawnSidebarWidthTestAccess,
@@ -688,8 +686,9 @@ pub mod test_support {
 
     pub mod tui_pointer {
         pub use crate::tui_hit_map::{
-            HitLayer, HitMapBuilderTestAccess, HitTarget, InteractionAvailability, InteractionSpec,
-            InteractionSpecTestAccess, InteractionTarget, PrimaryContract, ProjectedPointer,
+            HitLayer, HitMapBuilder, HitMapBuilderTestAccess, HitTarget, InteractionAvailability,
+            InteractionSpec, InteractionSpecTestAccess, InteractionTarget, PrimaryContract,
+            ProjectedPointer,
         };
         pub use crate::tui_pointer::{
             MotionObservability, PointerOutcome, PointerState, PointerStateTestAccess,

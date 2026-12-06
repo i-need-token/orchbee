@@ -27,6 +27,7 @@ use orchbee_workbench_client::test_support::terminal_input::TerminalInputUnavail
 
 use super::{InputSource, LoopExit, LoopFailure, ViewportSource, run_event_loop, to_area};
 use orchbee_workbench_client::test_support::client_view::ClientViewTestAccess;
+use orchbee_workbench_client::test_support::shell_step::popup_surface_area;
 use orchbee_workbench_client::test_support::tui_layout::ShellAreasTestAccess;
 use orchbee_workbench_client::test_support::tui_layout::SidebarAreaTestAccess;
 use orchbee_workbench_client::test_support::tui_theme::ThemeTestAccess;
@@ -55,12 +56,14 @@ fn run_native_close_resize_confirmation(
         prompts_after_draw: Vec<bool>,
     }
     impl TerminalInputPort for Surface<'_> {
-        fn native_capture_claims(&self) -> crate::tui_composition::CaptureClaims {
+        fn native_capture_claims(
+            &self,
+        ) -> orchbee_workbench_client::test_support::tui_composition::CaptureClaims {
             self.session.native_capture_claims()
         }
         fn native_capture_context(
             &self,
-            owner: crate::tui_composition::WorkbenchCaptureOwner,
+            owner: orchbee_workbench_client::test_support::tui_composition::WorkbenchCaptureOwner,
         ) -> Option<orchbee_workbench_client::test_support::workbench_client::CaptureContext>
         {
             self.session.native_capture_context(owner)
@@ -334,7 +337,7 @@ fn too_small_native_popup_surface_is_empty_until_the_shell_can_paint_it() {
     for tiny in [dimensions(100, 4), dimensions(19, 24)] {
         let view = ClientView::new(tiny.columns);
         assert_eq!(
-            super::popup_surface_area(tiny, &view, 1, false),
+            popup_surface_area(tiny, &view, 1, false),
             ratatui::layout::Rect::default(),
             "{tiny:?} must suspend a popup that the shell cannot paint"
         );
@@ -342,7 +345,7 @@ fn too_small_native_popup_surface_is_empty_until_the_shell_can_paint_it() {
 
     let restored = dimensions(100, 24);
     let view = ClientView::new(restored.columns);
-    let area = super::popup_surface_area(restored, &view, 1, false);
+    let area = popup_surface_area(restored, &view, 1, false);
     assert!(area.width > 0 && area.height > 0);
 }
 
@@ -1207,7 +1210,7 @@ fn cached_theme_replaces_the_complete_frame_without_changing_geometry_or_forward
                     while x < width {
                         let cell = &terminal.backend().buffer()[(x, y)];
                         let position = (x, y).into();
-                        let too_small_row = areas.tier == crate::tui_layout::ViewportTier::TooSmall
+                        let too_small_row = areas.tier == orchbee_workbench_client::test_support::tui_layout::ViewportTier::TooSmall
                             && areas.status().contains(position);
                         let role = if too_small_row
                             || areas.tabs().contains(position)

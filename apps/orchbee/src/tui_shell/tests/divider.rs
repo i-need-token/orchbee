@@ -3,21 +3,25 @@ use super::*;
 use crate::{
     client_view::Modifiers,
     terminal_input::{MouseAction, MouseButton, MouseEvent},
-    tui_layout::DividerDrag,
-    tui_pointer::HitMapBuilder,
 };
 use orchbee_workbench_client::test_support::localization::LocaleTestAccess;
 use orchbee_workbench_client::test_support::machine_picker::PickerSourceTestAccess;
 use orchbee_workbench_client::test_support::machine_picker::PickerTestAccess;
+use orchbee_workbench_client::test_support::shell_step::DividerPresentation;
+use orchbee_workbench_client::test_support::shell_step::DividerPreview;
+use orchbee_workbench_client::test_support::shell_step::render_divider;
 use orchbee_workbench_client::test_support::tui_graphics::SurfaceTestAccess;
+use orchbee_workbench_client::test_support::tui_layout::DividerDrag;
 use orchbee_workbench_client::test_support::tui_layout::DividerDragTestAccess;
 use orchbee_workbench_client::test_support::tui_layout::DividerSource;
 use orchbee_workbench_client::test_support::tui_layout::DividerSourceFixture;
 use orchbee_workbench_client::test_support::tui_layout::DrawnDivider;
 use orchbee_workbench_client::test_support::tui_layout::DrawnDividerFixture;
 use orchbee_workbench_client::test_support::tui_layout::DrawnDividerTestAccess;
+use orchbee_workbench_client::test_support::tui_layout::DrawnSidebarWidth;
 use orchbee_workbench_client::test_support::tui_layout::DrawnSidebarWidthTestAccess;
 use orchbee_workbench_client::test_support::tui_pointer::HitLayer;
+use orchbee_workbench_client::test_support::tui_pointer::HitMapBuilder;
 use orchbee_workbench_client::test_support::tui_pointer::HitMapBuilderTestAccess;
 use orchbee_workbench_client::test_support::tui_pointer::HitTarget;
 use orchbee_workbench_client::test_support::tui_pointer::InteractionSpec;
@@ -395,7 +399,7 @@ fn divider_rejected_preview_preserves_the_draw_pointer_projection() {
         let mut hits = HitMapBuilder::with_pointer(pointer.projection());
         terminal
             .draw(|frame| {
-                let (_, preview_painted) = super::super::divider::render(
+                let (_, preview_painted) = render_divider(
                     frame,
                     &view,
                     super::super::Chrome {
@@ -404,7 +408,7 @@ fn divider_rejected_preview_preserves_the_draw_pointer_projection() {
                     },
                     &surface,
                     None::<&crate::tui_graphics::Surface>,
-                    super::super::divider::Presentation {
+                    DividerPresentation {
                         projection: &crate::tui_layout::ResizeProjection::Canonical,
                         preview: None,
                     },
@@ -458,7 +462,7 @@ fn divider_rejected_preview_preserves_the_draw_pointer_projection() {
         let mut hits = HitMapBuilder::with_pointer(pointer.projection());
         terminal
             .draw(|frame| {
-                let (_, preview_painted) = super::super::divider::render(
+                let (_, preview_painted) = render_divider(
                     frame,
                     &view,
                     super::super::Chrome {
@@ -467,12 +471,12 @@ fn divider_rejected_preview_preserves_the_draw_pointer_projection() {
                     },
                     &surface,
                     None::<&crate::tui_graphics::Surface>,
-                    super::super::divider::Presentation {
+                    DividerPresentation {
                         projection: &crate::tui_layout::ResizeProjection::Divider {
                             source: drag.target().clone(),
                             ratio: drag.ratio(),
                         },
-                        preview: Some(super::super::divider::Preview::Divider(&drag)),
+                        preview: Some(DividerPreview::Divider(&drag)),
                     },
                     &mut hits,
                 );
@@ -556,9 +560,7 @@ fn divider_lost_preview_restores_graphics_in_the_same_flushed_frame_without_anot
         if sidebar {
             view.machines.available = true;
             view.machines.observe_agent_sidebar(true);
-            let target =
-                crate::tui_layout::DrawnSidebarWidth::new(to_area(size), view.sidebar_surface())
-                    .unwrap();
+            let target = DrawnSidebarWidth::new(to_area(size), view.sidebar_surface()).unwrap();
             hits.record(
                 HitLayer::Chrome,
                 target.edge(),

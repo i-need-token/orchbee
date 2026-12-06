@@ -4,7 +4,6 @@
 
 // module-layer: composition
 
-mod divider;
 mod machines;
 mod measurement;
 mod sessions;
@@ -23,7 +22,7 @@ use nix::{
     errno::Errno,
     poll::{PollFd, PollFlags, PollTimeout, poll},
 };
-use ratatui::{Terminal, TerminalOptions, Viewport, backend::Backend, layout::Rect};
+use ratatui::{Terminal, TerminalOptions, Viewport, backend::Backend};
 #[cfg(unix)]
 use std::os::fd::AsFd;
 
@@ -31,7 +30,11 @@ use crate::{
     client_view::ClientView,
     environment_marker::{EnvironmentMarker, MarkedEnvironment},
     localization::Locale,
-    shell_step::{FrameGraphics, ResizableBackend},
+    shell_step::{
+        Chrome, FrameHost, LoopFailure, ResizableBackend, ViewportSource, client_capture_claims,
+        draw_measured_surface, observe_surface_geometry, synchronize_viewport, to_area,
+        update_graphics_surface,
+    },
     terminal_device::{InheritedTerminal, TerminalAdmissionError, WindowDimensions},
     terminal_input::{
         DispatchOutcome, InputDispatcher, ModeRequest, PointerCaptureRequest, TerminalObservation,
@@ -41,8 +44,6 @@ use crate::{
     termination_signal::{TerminationSignal, TerminationSource},
     tui_backend::{FixedViewportBackend, RestorationGatedWriter},
     tui_layout::terminal_geometry,
-    tui_pointer::HitMapBuilder,
-    workbench_client::NavigationHold,
 };
 
 const EVENT_POLL_INTERVAL_MILLISECONDS: u16 = 50;
@@ -109,21 +110,6 @@ struct LoopCompletion {
     return_command: String,
 }
 
-#[derive(Debug)]
-enum LoopFailure<E> {
-    Input(io::Error),
-    Terminal(E),
-    Viewport(io::Error),
-}
-
-impl LoopFailure<io::Error> {
-    fn into_io_error(self) -> io::Error {
-        match self {
-            Self::Input(error) | Self::Terminal(error) | Self::Viewport(error) => error,
-        }
-    }
-}
-
 trait InputSource {
     fn next_input(&mut self, timeout: Duration) -> io::Result<Option<Vec<u8>>>;
 
@@ -146,10 +132,6 @@ trait InputSource {
     fn sample_time(&self) -> Instant {
         Instant::now()
     }
-}
-
-trait ViewportSource {
-    fn window_dimensions(&self) -> io::Result<Option<WindowDimensions>>;
 }
 
 struct InheritedInputSource {
@@ -275,9 +257,26 @@ impl InheritedInputSource {
     }
 }
 
-impl ViewportSource for InheritedTerminal {
+/// The inherited terminal's window, as the frame step reads it.
+struct InheritedViewport<'a>(&'a InheritedTerminal);
+
+impl ViewportSource for InheritedViewport<'_> {
     fn window_dimensions(&self) -> io::Result<Option<WindowDimensions>> {
-        self.observe_window_dimensions()
+        self.0.observe_window_dimensions()
+    }
+}
+
+/// The native shell's frames: its measurements time them, and the system plays a painted
+/// notification's sound.
+struct NativeFrames<'a>(&'a Measurements);
+
+impl FrameHost for NativeFrames<'_> {
+    type Timing = measurement::Frame;
+    fn time_frame(&self) -> Option<measurement::Frame> {
+        self.0.frame()
+    }
+    fn notification_sound(&mut self, sound: orchbee_workbench_protocol::NotificationSound) {
+        crate::notifications::sound(sound);
     }
 }
 
@@ -529,7 +528,7 @@ fn run_prepared_surface(
         }),
         &mut surface,
         &termination,
-        &inherited,
+        &InheritedViewport(&inherited),
         dimensions,
         mouse,
         initial_view,
@@ -612,45 +611,6 @@ fn settle_background_exit(
         .map_or(Ok(()), |sessions| sessions.stop_before(deadline));
     let notifications = system_notifications.stop_before(deadline);
     surface.and(machines).and(sessions).and(notifications)
-}
-
-/// Presentation inputs that travel together through the event loop: the
-/// localized copy and the resolved theme.
-#[derive(Clone, Copy)]
-struct Chrome<'a> {
-    locale: Locale,
-    theme: &'a crate::tui_theme::Theme,
-}
-
-fn frame_appearance(
-    view: &ClientView,
-    chrome: Chrome<'_>,
-    workbench_client: Option<crate::workbench_client::WorkbenchClientView<'_>>,
-) -> (crate::tui_theme::Theme, Locale) {
-    let preview = match workbench_client.as_ref() {
-        Some(native)
-            if crate::tui_composition::project_capture(
-                client_capture_claims(view),
-                native.capture_claims(),
-            ) == Some(crate::tui_composition::CaptureOwner::Native(
-                crate::tui_composition::WorkbenchCaptureOwner::Settings,
-            )) =>
-        {
-            native.settings_appearance_preview()
-        }
-        _ => None,
-    };
-    let (theme, locale) = match preview {
-        Some(values) => (
-            view.preview_theme(values),
-            view.presentation_locale(chrome.locale, Some(values.locale)),
-        ),
-        None => (
-            view.configured_theme().unwrap_or(*chrome.theme),
-            view.effective_locale(chrome.locale),
-        ),
-    };
-    (theme.with_no_color(view.no_color()), locale)
 }
 
 #[cfg(test)]
@@ -768,6 +728,7 @@ fn run_surface_loop<B: Backend + ResizableBackend>(
     let result = (|| {
         let (inputs, mode) = input_runtime;
         let measurements = inputs.measurements();
+        let mut frames = NativeFrames(&measurements);
         let terminal_input = surface.active();
         if let Some(id) = terminal.backend().graphics_probe_id() {
             dispatcher.activate_graphics_probe(id);
@@ -830,7 +791,7 @@ fn run_surface_loop<B: Backend + ResizableBackend>(
             terminal_input,
             &mut dispatcher,
             mode,
-            &measurements,
+            &mut frames,
         )?;
         if pointer_projection_redraw {
             wakeup.signal();
@@ -1112,7 +1073,7 @@ fn run_surface_loop<B: Backend + ResizableBackend>(
                     terminal_input,
                     &mut dispatcher,
                     mode,
-                    &measurements,
+                    &mut frames,
                 )?;
                 if pointer_projection_redraw {
                     wakeup.signal();
@@ -1129,7 +1090,7 @@ fn run_surface_loop<B: Backend + ResizableBackend>(
                     terminal_input,
                     &mut dispatcher,
                     mode,
-                    &measurements,
+                    &mut frames,
                 )?;
                 if pointer_projection_redraw {
                     wakeup.signal();
@@ -1171,30 +1132,6 @@ fn return_command(session: Option<&str>) -> String {
     }
 }
 
-/// Makes the next draw write every cell in place. The previous frame becomes one no real frame
-/// matches, so the diff covers every cell without the blank a clear would show first.
-fn invalidate_painted_frame<B: Backend>(terminal: &mut Terminal<B>) {
-    for cell in &mut terminal.current_buffer_mut().content {
-        // A one-column private-use symbol: no frame draws it, and a control byte would break widths.
-        cell.set_symbol("\u{10fffd}");
-    }
-    terminal.swap_buffers();
-}
-
-fn update_graphics_surface<B: Backend + ResizableBackend>(
-    terminal: &Terminal<B>,
-    dispatcher: &mut InputDispatcher,
-    now: std::time::Instant,
-) -> bool {
-    let (replies, overflow) = dispatcher.take_graphics_replies();
-    terminal
-        .backend()
-        .graphics_surface()
-        .is_some_and(|graphics| {
-            graphics.update(dispatcher.graphics_facts(), now, replies, overflow)
-        })
-}
-
 #[cfg(test)]
 fn draw_surface<B: Backend + ResizableBackend>(
     terminal: &mut Terminal<B>,
@@ -1211,396 +1148,8 @@ fn draw_surface<B: Backend + ResizableBackend>(
         surface,
         dispatcher,
         mode,
-        &Measurements::default(),
+        &mut NativeFrames(&Measurements::default()),
     )
-}
-
-fn draw_measured_surface<B: Backend + ResizableBackend>(
-    terminal: &mut Terminal<B>,
-    view: &mut ClientView,
-    chrome: Chrome<'_>,
-    surface: &mut (impl TerminalSurface + ?Sized),
-    dispatcher: &mut InputDispatcher,
-    mode: &mut impl FnMut(ModeRequest) -> io::Result<()>,
-    measurements: &Measurements,
-) -> Result<bool, LoopFailure<B::Error>> {
-    let mut frame_measurement = measurements.frame();
-    // One reversible projection reaches every painter, including background panes and native
-    // chrome. Runtime effects still consume only the separately confirmed preferences.
-    let (theme, locale) = frame_appearance(view, chrome, surface.view());
-    let chrome = Chrome {
-        theme: &theme,
-        locale,
-    };
-    surface.observe_client_viewport(view, terminal.get_frame().area());
-    let capture_owner = {
-        let native_claims = match surface.view() {
-            Some(native) => native.capture_claims(),
-            _ => crate::tui_composition::CaptureClaims::default(),
-        };
-        crate::tui_composition::project_capture(client_capture_claims(view), native_claims)
-    };
-    let allow_defer = capture_owner.is_none() && view.permits_navigation_hold();
-    let hold = surface.prepare_draw(
-        terminal.get_frame().area(),
-        view.sidebar_surface(),
-        allow_defer,
-    );
-    if hold == NavigationHold::Frame {
-        // Pixels remain from the last successful frame: retain a `panel_held` Chrome/Strip map
-        // across repeated wait ticks so Strip clicks keep working, while invalidating full-frame
-        // holds whose targets cannot authorize actions against the newly selected terminal.
-        dispatcher.invalidate_hit_map_preserving_panel_held(surface);
-        return Ok(false);
-    }
-    dispatcher.show_sidebar_reorder(view);
-    let mut notification_painted = false;
-    let mut receipt = crate::workbench_client::DrawReceipt::default();
-    let mut hits = HitMapBuilder::with_pointer(dispatcher.pointer_projection());
-    let preview = if capture_owner.is_none() {
-        dispatcher
-            .divider_preview()
-            .map(divider::Preview::Divider)
-            .or_else(|| {
-                dispatcher
-                    .sidebar_width_preview()
-                    .map(divider::Preview::Sidebar)
-            })
-    } else {
-        None
-    };
-    let graphics = terminal.backend().graphics_surface();
-    let resize = divider::project(
-        view,
-        surface,
-        terminal.get_frame().area(),
-        &dispatcher.resize_projection(),
-        dispatcher.resize_presentation_allowed(),
-    );
-    let mut preview_painted = false;
-    let tab_drag = capture_owner
-        .is_none()
-        .then(|| dispatcher.tab_drag_preview())
-        .flatten();
-    let sidebar_reorder = capture_owner
-        .is_none()
-        .then(|| dispatcher.sidebar_reorder_preview())
-        .flatten();
-    let panel_held = hold == NavigationHold::Panel;
-    if panel_held
-        && (resize != crate::tui_layout::ResizeProjection::Canonical
-            || preview.is_some()
-            || tab_drag.is_some()
-            || sidebar_reorder.is_some())
-    {
-        // A gesture preview reshapes or covers the Panel it would keep; hold the whole frame.
-        dispatcher.invalidate_hit_map(surface);
-        return Ok(false);
-    }
-    // The held Panel keeps its pixels, images included, until the next terminal's first frame.
-    let graphics = graphics.filter(|_| !panel_held);
-    if let Some(measurement) = &mut frame_measurement {
-        measurement.buffer_started();
-    }
-    if dispatcher.full_repaint_pending() {
-        // The clear joins the synchronized update the repaint draws into, so a host that honours
-        // synchronized updates never shows the blank between the two.
-        let cleared = terminal
-            .backend_mut()
-            .begin_frame()
-            .and_then(|()| terminal.clear());
-        if let Err(error) = cleared {
-            dispatcher.invalidate_hit_map(surface);
-            return Err(LoopFailure::Terminal(error));
-        }
-    } else if dispatcher.rewrite_pending() {
-        invalidate_painted_frame(terminal);
-    }
-    let drawn = terminal.draw(|frame| {
-        {
-            (receipt, preview_painted) = divider::render(
-                frame,
-                view,
-                chrome,
-                surface,
-                graphics.as_ref(),
-                divider::Presentation {
-                    projection: &resize,
-                    preview,
-                },
-                &mut hits,
-            );
-        }
-
-        let notifications_presentable =
-            crate::tui_layout::project_shell_areas(frame.area(), view.sidebar_surface()).tier
-                != crate::tui_layout::ViewportTier::TooSmall;
-        if notifications_presentable && crate::notifications::available(view, surface.view()) {
-            notification_painted =
-                crate::notifications::render(frame, &view.notifications, chrome.theme, &mut hits)
-                    .is_some();
-        }
-        render_machine_surface(
-            frame,
-            view,
-            chrome,
-            capture_owner,
-            preview_painted,
-            &mut hits,
-        );
-        crate::tui_render::render_sessions(frame, view, chrome.locale, chrome.theme, &mut hits);
-        if let Some(preview) = sidebar_reorder
-            .as_ref()
-            .and_then(|preview| hits.resolve_sidebar_reorder_preview(preview))
-        {
-            crate::tui_render::render_sidebar_reorder_preview(
-                frame,
-                &preview,
-                chrome.locale,
-                chrome.theme,
-            );
-        }
-        if let Some(preview) = &tab_drag {
-            crate::tui_render::render_tab_drag_preview(frame, preview, chrome.locale, chrome.theme);
-        }
-        if let Some(graphics) = &graphics {
-            graphics.finish_frame(
-                receipt.graphics_draws(),
-                preview_painted
-                    || matches!(
-                        capture_owner,
-                        Some(
-                            crate::tui_composition::CaptureOwner::Machine
-                                | crate::tui_composition::CaptureOwner::Sessions
-                        )
-                    )
-                    || notification_painted
-                    || sidebar_reorder.is_some(),
-            );
-        }
-        if panel_held {
-            let panel =
-                crate::tui_layout::project_shell_areas(frame.area(), view.sidebar_surface()).panel;
-            hold_panel(frame.buffer_mut(), panel);
-        }
-        if let Some(measurement) = &mut frame_measurement {
-            measurement.buffer_prepared();
-        }
-    });
-    if let Some(measurement) = frame_measurement {
-        measurement.finish(drawn.is_ok());
-    }
-    if let Err(error) = drawn {
-        // A partial frame may already have reached the host. Its candidate
-        // cannot authorize interaction; this loop exits before another input.
-        dispatcher.invalidate_hit_map(surface);
-        return Err(LoopFailure::Terminal(error));
-    }
-    // The frame that repainted every cell is painted, so later frames repaint only what changed.
-    dispatcher.clear_full_repaint();
-    dispatcher.synchronize_host_background(&theme, &mut |request| {
-        mode(request).map_err(LoopFailure::Input)
-    })?;
-    if panel_held {
-        // Keep Panel targets held while the previous pane stays visible; freshly drawn
-        // Strip and Chrome targets around it stay clickable without minting a panel draw receipt.
-        dispatcher.publish_hit_map(hits.finish_panel_held());
-        return Ok(false);
-    }
-    if notification_painted {
-        // Settle sound only after the card and its matching hit shield were
-        // included in the successfully flushed frame.
-        crate::notifications::sound(view.notifications.take_sound_after_draw());
-    }
-    dispatcher.publish_hit_map(hits.finish());
-    let pointer_projection_redraw = dispatcher.take_pointer_projection_redraw();
-    if matches!(
-        capture_owner,
-        Some(
-            crate::tui_composition::CaptureOwner::Machine
-                | crate::tui_composition::CaptureOwner::Sessions
-        )
-    ) {
-        // Covered native content cannot acknowledge successful visible presentation.
-        surface.graphics_covered();
-        surface.after_close_draw(crate::workbench_client::DrawReceipt::default());
-        return Ok(pointer_projection_redraw);
-    }
-    if notification_painted {
-        receipt = receipt.with_attention(None);
-        {
-            receipt = receipt.with_graphics(Vec::new()).with_position(None);
-        }
-    }
-    surface.after_close_draw(receipt);
-    surface.after_draw();
-    surface
-        .deliver_terminal_effect(&mut |request| mode(request))
-        .map_err(LoopFailure::Input)?;
-    Ok(pointer_projection_redraw)
-}
-
-/// Leaves every Panel cell as the terminal already shows it, so the flush redraws only the chrome
-/// around it. The next full frame differs in each of these cells and repaints the whole Panel.
-fn hold_panel(buffer: &mut ratatui::buffer::Buffer, panel: Rect) {
-    for position in panel.intersection(buffer.area).positions() {
-        buffer[position].set_diff_option(ratatui::buffer::CellDiffOption::Skip);
-    }
-}
-
-fn render_machine_surface(
-    frame: &mut ratatui::Frame<'_>,
-    view: &mut ClientView,
-    chrome: Chrome<'_>,
-    capture_owner: Option<crate::tui_composition::CaptureOwner>,
-    preview_painted: bool,
-    hits: &mut HitMapBuilder,
-) {
-    // The preview's persistent status owns this tail until the gesture ends.
-    if preview_painted || capture_owner == Some(crate::tui_composition::CaptureOwner::Copy) {
-    } else {
-        view.machines
-            .render(frame, chrome.locale, chrome.theme, hits);
-    }
-}
-
-fn synchronize_sidebar_visibility(view: &mut ClientView, dimensions: WindowDimensions) -> bool {
-    let owned = view.machines.sidebar_navigation_active();
-    let areas = crate::tui_layout::project_shell_areas(to_area(dimensions), view.sidebar_surface());
-    let visible = areas.sidebar.is_some();
-    view.machines.observe_agent_sidebar(visible);
-    owned && !view.machines.sidebar_navigation_active()
-}
-
-fn popup_surface_area(
-    dimensions: WindowDimensions,
-    view: &ClientView,
-    panel_count: usize,
-    zoomed: bool,
-) -> Rect {
-    let areas = crate::tui_layout::project_shell_areas(to_area(dimensions), view.sidebar_surface());
-    if areas.tier == crate::tui_layout::ViewportTier::TooSmall {
-        Rect::default()
-    } else {
-        crate::tui_layout::native_terminal_area(
-            areas.panel,
-            crate::tui_layout::PaneFrame::of(areas.tier.shows_panel_frame(), panel_count, zoomed),
-        )
-    }
-}
-
-fn synchronize_viewport<B: Backend + ResizableBackend>(
-    terminal: &mut Terminal<B>,
-    viewport: &impl ViewportSource,
-    view: &mut ClientView,
-    terminal_input: &mut (impl TerminalSurface + ?Sized),
-    dimensions: &mut WindowDimensions,
-    measurement: Option<crate::terminal_graphics::Measurement>,
-    resize: (&crate::tui_layout::ResizeProjection, bool),
-) -> Result<bool, LoopFailure<B::Error>> {
-    let next = viewport
-        .window_dimensions()
-        .map_err(LoopFailure::Viewport)?
-        .map(|next| measurement.map_or(next, |measurement| measurement.apply(next)))
-        .unwrap_or(*dimensions);
-    let changed = next != *dimensions;
-    if changed {
-        {
-            view.machines.cancel_sidebar_scroll();
-            // A login question or notice is off screen until a frame of this size shows it whole.
-            view.machines.login_undrawn();
-            view.machines.waiting_undrawn();
-            view.machines.move_undrawn();
-        }
-        terminal_input.observe_terminal(TerminalObservation::DisplayInvalidated);
-        terminal.backend_mut().set_window_dimensions(next);
-        terminal
-            .resize(to_area(next))
-            .map_err(LoopFailure::Terminal)?;
-        view.resize(next.columns);
-        *dimensions = next;
-    }
-    let changed = synchronize_sidebar_visibility(view, *dimensions) || changed;
-    let resize = if changed {
-        // Pixel-only host changes also retire a released presentation lease, even when
-        // the cell rectangle still matches. An owned projection never enters this branch.
-        (&crate::tui_layout::ResizeProjection::Canonical, false)
-    } else {
-        resize
-    };
-    observe_surface_geometry(dimensions, view, terminal_input, resize)
-        .map_err(LoopFailure::Viewport)?;
-    Ok(changed)
-}
-
-/// Apply the same admitted local projection used by paint, without changing host ownership.
-fn observe_surface_geometry(
-    dimensions: &WindowDimensions,
-    view: &ClientView,
-    terminal_input: &mut (impl TerminalSurface + ?Sized),
-    resize: (&crate::tui_layout::ResizeProjection, bool),
-) -> io::Result<()> {
-    let resize = divider::project(
-        view,
-        terminal_input,
-        to_area(*dimensions),
-        resize.0,
-        resize.1,
-    );
-
-    let mut client_view = terminal_input.view();
-    if let Some(native) = client_view.as_mut() {
-        native.set_resize_projection(&resize);
-    }
-    match client_view {
-        Some(native) => {
-            let panes = native.pane_geometries(*dimensions, view)?;
-            let presentable = crate::tui_layout::project_shell_areas(
-                to_area(*dimensions),
-                native.sidebar_surface(view.sidebar_surface()),
-            )
-            .tier
-                != crate::tui_layout::ViewportTier::TooSmall;
-            let (panel_count, zoomed) = (
-                native
-                    .active_position()
-                    .and_then(|p| p.checked_sub(1))
-                    .and_then(|i| native.tab(i))
-                    .map_or(0, |tab| tab.panel_count()),
-                native.zoom_active(),
-            );
-            // TooSmall withholds geometry; it is not evidence that the canonical panes left.
-            if presentable {
-                terminal_input.observe_panes(&panes);
-            }
-            {
-                let area = popup_surface_area(*dimensions, view, panel_count, zoomed);
-                let pixels = (
-                    dimensions
-                        .pixel_width
-                        .checked_div(dimensions.columns)
-                        .unwrap_or(0),
-                    dimensions
-                        .pixel_height
-                        .checked_div(dimensions.rows)
-                        .unwrap_or(0),
-                );
-                let pixels = if pixels.0 == 0 || pixels.1 == 0 {
-                    (0, 0)
-                } else {
-                    pixels
-                };
-                terminal_input.popup_surface(area, pixels);
-            }
-        }
-        _ => {
-            let geometry = terminal_geometry(*dimensions, view)?;
-            if let Some(geometry) = geometry {
-                terminal_input.observe_terminal(TerminalObservation::Geometry(geometry));
-            }
-        }
-    }
-    Ok(())
 }
 
 /// What only the native shell asks of a surface, beside the frame step's `ShellSurface`.
@@ -1848,17 +1397,6 @@ impl TerminalSurface for crate::workbench_client::WorkbenchClient {
     fn take_machine_refusal(&mut self) -> Option<crate::machine_refusal::Refusal> {
         crate::workbench_client::WorkbenchClient::take_machine_refusal(self)
     }
-}
-
-const fn to_area(dimensions: WindowDimensions) -> Rect {
-    Rect::new(0, 0, dimensions.columns, dimensions.rows)
-}
-
-fn client_capture_claims(_view: &ClientView) -> crate::tui_composition::ClientCaptureClaims {
-    let claims = crate::tui_composition::ClientCaptureClaims::default();
-    claims
-        .with_machine(_view.machines.captures())
-        .with_sessions(_view.sessions.captures())
 }
 
 #[cfg(test)]

@@ -176,10 +176,12 @@ fn notification_waits_for_a_presentable_root_frame_before_painting_and_settling_
     let mut terminal = Terminal::new(TestBackend::new(SMALL_WIDTH, SMALL_HEIGHT)).unwrap();
     let mut surface = Surface::default();
     let mut dispatcher = InputDispatcher::default();
-    assert!(crate::notifications::available(
-        &shell,
-        Some(WorkbenchClientView::notification_test_view(),),
-    ));
+    assert!(
+        orchbee_workbench_client::test_support::notifications::available(
+            &shell,
+            Some(WorkbenchClientView::notification_test_view(),),
+        )
+    );
     draw(
         &mut terminal,
         &mut shell,

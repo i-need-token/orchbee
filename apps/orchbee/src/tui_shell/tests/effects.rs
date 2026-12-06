@@ -116,7 +116,7 @@ fn partial_frame_retires_old_press_authority_without_receipt_effect_or_replay() 
     };
     let mut dispatcher = InputDispatcher::default();
     dispatcher.set_pointer_capture(&mut view, &mut surface, true);
-    let mut hits = crate::tui_pointer::HitMapBuilder::new();
+    let mut hits = orchbee_workbench_client::test_support::tui_pointer::HitMapBuilder::new();
     hits.start_modal();
     hits.record_modal_control(
         orchbee_workbench_client::test_support::tui_pointer::HitLayer::Overlay,

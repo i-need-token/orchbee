@@ -1,25 +1,34 @@
 //! One admitted local resize projection feeds both frame composition and viewport observations.
-use super::{Chrome, ClientView, HitMapBuilder, TerminalSurface};
+use super::Chrome;
 use crate::{
+    client_view::ClientView,
+    graphics_surface_port::FrameGraphics,
+    tui_hit_map::HitMapBuilder,
     tui_layout::{DividerDrag, DrawnSidebarWidth, ResizeProjection, SidebarWidthDrag},
-    workbench_client::DrawReceipt,
+    workbench_client::{DrawReceipt, ShellSurface},
 };
 use ratatui::{Frame, widgets::Clear};
 
+/// The gesture preview a frame paints over its resize projection.
 #[derive(Clone, Copy)]
-pub(super) enum Preview<'a> {
+pub enum Preview<'a> {
+    /// A Panel divider being dragged.
     Divider(&'a DividerDrag),
+    /// The sidebar's edge being dragged.
     Sidebar(&'a SidebarWidthDrag),
 }
 
-pub(super) struct Presentation<'a> {
-    pub(super) projection: &'a ResizeProjection,
-    pub(super) preview: Option<Preview<'a>>,
+/// What a frame shows of a resize: the projection and the gesture preview over it.
+pub struct Presentation<'a> {
+    /// The resize the frame draws.
+    pub projection: &'a ResizeProjection,
+    /// The gesture preview painted over it, if any.
+    pub preview: Option<Preview<'a>>,
 }
 
 pub(super) fn project(
     view: &ClientView,
-    surface: &mut (impl TerminalSurface + ?Sized),
+    surface: &mut (impl ShellSurface + ?Sized),
     viewport: ratatui::layout::Rect,
     proposed: &ResizeProjection,
     transport_allowed: bool,
@@ -74,12 +83,12 @@ pub(super) fn project(
 }
 
 /// A lost source gets one clean canonical projection in this same frame, never a second flush.
-pub(super) fn render(
+pub fn render(
     frame: &mut Frame<'_>,
     view: &ClientView,
     chrome: Chrome<'_>,
-    surface: &(impl TerminalSurface + ?Sized),
-    graphics: Option<&impl crate::shell_step::FrameGraphics>,
+    surface: &(impl ShellSurface + ?Sized),
+    graphics: Option<&impl FrameGraphics>,
     presentation: Presentation<'_>,
     hits: &mut HitMapBuilder,
 ) -> (DrawReceipt, bool) {
@@ -90,7 +99,7 @@ pub(super) fn render(
                 *candidate != ResizeProjection::Canonical
                     || view.machines.captures()
                     || (!view.notifications.empty()
-                        && crate::notifications::available(view, surface.view())),
+                        && crate::workbench_client::notification_available(view, surface.view())),
             );
         }
         let mut session = surface.view();
