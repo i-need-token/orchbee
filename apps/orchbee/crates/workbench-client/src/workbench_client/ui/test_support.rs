@@ -5,6 +5,8 @@
 pub(in crate::workbench_client) mod close_prompt;
 #[cfg(test)]
 pub(in crate::workbench_client) mod tab_close;
+#[cfg(test)]
+pub(in crate::workbench_client) mod unknown_outcomes;
 
 pub use super::pane_graphics::test_support::actual_native_shell_places_confirmed_pixels_inside_one_frame_and_clears_under_a_board;
 #[cfg(test)]
@@ -118,6 +120,8 @@ pub(in crate::workbench_client) trait ComposedClient:
 {
     /// The UI the composition shows.
     fn ui(&self) -> &WorkbenchClientUi;
+    /// The UI the composition shows, for a step that settles its state.
+    fn ui_mut(&mut self) -> &mut WorkbenchClientUi;
     /// Whether the composition still holds its connection task.
     fn connected(&self) -> bool;
 }

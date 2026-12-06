@@ -505,6 +505,11 @@ impl ui::test_support::ComposedClient for WorkbenchClient {
             ClientBackend::Native(native) => native,
         }
     }
+    fn ui_mut(&mut self) -> &mut ui::WorkbenchClientUi {
+        match &mut self.backend {
+            ClientBackend::Native(native) => native,
+        }
+    }
     fn connected(&self) -> bool {
         self.connection.is_some()
     }

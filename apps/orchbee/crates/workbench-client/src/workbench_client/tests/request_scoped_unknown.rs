@@ -1,18 +1,10 @@
 use super::*;
 use crate::client_view::TerminalQueryColors;
-use crate::terminal_input::{
-    RenameAction, SetupAction, SurfaceAction, SurfaceInput, TerminalInputPort,
-};
-use crate::tui_hit_map::HitMapBuilder;
-use crate::tui_render::render_terminal_shell;
-use crate::tui_theme::Theme;
-use crate::workbench_client::input::RenameEdit;
-use crate::workbench_state::workspace_close::WorkspaceCloseStatus;
-use crate::workbench_state::workspace_setup::{LocationLabelStatus, SetupEdit, SetupStatus};
+use crate::terminal_input::TerminalInputPort;
+use crate::workbench_client::ui::test_support::unknown_outcomes;
 use orchbee_workbench_protocol::{
     Snapshot, TerminalContext, WorkbenchTerminalContextId, WorkbenchWorkspaceId, Workspace,
 };
-use ratatui::{Terminal, backend::TestBackend};
 use std::io::Read;
 use std::sync::{Arc, Mutex, mpsc};
 
@@ -23,37 +15,6 @@ enum InitUnknownCut {
     Resize,
 }
 
-fn draw_workbench(
-    workbench_client: &mut WorkbenchClient,
-    view: &ClientView,
-) -> Result<String, Box<dyn std::error::Error>> {
-    let mut terminal = Terminal::new(TestBackend::new(120, 32))?;
-    let mut receipt = DrawReceipt::default();
-    let mut hits = HitMapBuilder::new();
-    terminal.draw(|frame| {
-        receipt = render_terminal_shell(
-            frame,
-            view,
-            Locale::EnUs,
-            Some(workbench_client.view()),
-            &Theme::terminal_native(),
-            &mut hits,
-        );
-    })?;
-    workbench_client.after_close_draw(receipt);
-    Ok(terminal
-        .backend()
-        .buffer()
-        .content
-        .chunks(120)
-        .map(|row| {
-            let mut line: String = row.iter().map(|cell| cell.symbol()).collect();
-            line.push('\n');
-            line
-        })
-        .collect())
-}
-
 fn start_multiplexed(
     server: &FakeServer,
     geometry: Geometry,
@@ -61,12 +22,6 @@ fn start_multiplexed(
     let client = native_client(server)?.into_multiplexed()?;
     let (workbench_client, _) = workbench_client_with_identity(client, geometry)?;
     Ok(workbench_client)
-}
-
-fn spin_controlling_settled(workbench_client: &mut WorkbenchClient) {
-    assert!(spin_with_draw(workbench_client, |client| {
-        client.status() == TerminalStatus::Controlling && client.view().refresh_status().is_none()
-    }));
 }
 
 fn respond_resized(
@@ -514,46 +469,11 @@ fn tab_rename_and_workspace_rename_unknown_persist_until_keypress_without_replay
         })?;
 
         let mut workbench_client = start_multiplexed(&server, geometry)?;
-        spin_controlling_settled(&mut workbench_client);
-        let view = ClientView::new(120);
-        let disposition =
-            workbench_client.apply_client_action(ClientAction::RequestRenameTab.into());
-        draw_workbench(&mut workbench_client, &view)?;
-        let token = workbench_client
-            .rename_input_context()
-            .unwrap_or_else(|| panic!("expected rename context after {disposition:?}"))
-            .token();
-        assert!(workbench_client.surface_input(SurfaceInput::Rename {
-            token,
-            edit: RenameEdit::Completeness(true),
-        }));
-        assert!(workbench_client.surface_input(SurfaceInput::Rename {
-            token,
-            edit: RenameEdit::Append("Renamed"),
-        }));
-        workbench_client.surface_action(SurfaceAction::Rename(RenameAction::Submit(token)));
-
-        assert!(spin_with_draw(&mut workbench_client, |client| {
-            client.view().notice() == Some(WorkbenchClientNotice::ChangeOutcomeUnknown)
-        }));
-        assert_eq!(workbench_client.status(), TerminalStatus::Controlling);
-        assert!(workbench_client.connection.is_some());
-
-        // Notice persists across frames and ticks until a keypress arrives.
-        draw_workbench(&mut workbench_client, &view)?;
-        workbench_client.tick();
-        assert_eq!(
-            workbench_client.view().notice(),
-            Some(WorkbenchClientNotice::ChangeOutcomeUnknown)
-        );
-
-        assert!(workbench_client.forward(b"k").is_ok());
-        assert!(workbench_client.view().notice().is_none());
-        spin(&mut workbench_client, |_| {
-            !inputs.lock().unwrap().is_empty()
-        });
-        assert_eq!(*inputs.lock().unwrap(), b"k");
-        assert_eq!(commands.lock().unwrap().len(), 1);
+        unknown_outcomes::tab_rename_unknown_persists_until_keypress_without_replay(
+            &mut workbench_client,
+            &commands,
+            &inputs,
+        )?;
         drop(workbench_client);
         server.finish()?;
     }
@@ -594,57 +514,11 @@ fn tab_rename_and_workspace_rename_unknown_persist_until_keypress_without_replay
         })?;
 
         let mut workbench_client = start_multiplexed(&server, geometry)?;
-        spin_controlling_settled(&mut workbench_client);
-        let view = ClientView::new(120);
-        workbench_client.apply_client_action(ClientAction::RequestWorkspaceRename.into());
-        let has_draft_before = workbench_client.view().setup_draft().is_some();
-        draw_workbench(&mut workbench_client, &view)?;
-        let token = workbench_client
-            .view()
-            .setup_input_context()
-            .unwrap_or_else(|| {
-                let view = workbench_client.view();
-                panic!(
-                    "expected setup context: before={has_draft_before} after={} status={:?} phase={:?}",
-                    view.setup_draft().is_some(),
-                    view.setup_status(),
-                    view.phase()
-                );
-            })
-            .token();
-        assert!(workbench_client.surface_input(SurfaceInput::Setup {
-            token,
-            edit: SetupEdit::Completeness(true),
-        }));
-        assert!(workbench_client.surface_input(SurfaceInput::Setup {
-            token,
-            edit: SetupEdit::Append("_v2"),
-        }));
-        workbench_client.surface_action(SurfaceAction::Setup(SetupAction::Submit(token)));
-
-        assert!(spin_with_draw(&mut workbench_client, |client| {
-            matches!(
-                client.view().setup_status(),
-                Some(SetupStatus::LocationLabel {
-                    status: LocationLabelStatus::OutcomeUnknown,
-                    ..
-                })
-            )
-        }));
-        assert_eq!(workbench_client.status(), TerminalStatus::Controlling);
-        assert!(workbench_client.connection.is_some());
-
-        draw_workbench(&mut workbench_client, &view)?;
-        workbench_client.tick();
-        assert!(workbench_client.view().setup_status().is_some());
-
-        assert!(workbench_client.forward(b"w").is_ok());
-        assert!(workbench_client.view().setup_status().is_none());
-        spin(&mut workbench_client, |_| {
-            !inputs.lock().unwrap().is_empty()
-        });
-        assert_eq!(*inputs.lock().unwrap(), b"w");
-        assert_eq!(commands.lock().unwrap().len(), 1);
+        unknown_outcomes::workspace_rename_unknown_persists_until_keypress_without_replay(
+            &mut workbench_client,
+            &commands,
+            &inputs,
+        )?;
         drop(workbench_client);
         server.finish()?;
     }
@@ -689,30 +563,11 @@ fn tab_and_workspace_close_unknown_keep_tab_interactive_until_keypress() -> Test
         })?;
 
         let mut workbench_client = start_multiplexed(&server, geometry)?;
-        spin_controlling_settled(&mut workbench_client);
-        let view = ClientView::new(120);
-        workbench_client.apply_client_action(ClientAction::RequestCloseTab.into());
-        draw_workbench(&mut workbench_client, &view)?;
-        workbench_client.apply_client_action(ClientAction::ConfirmClose.into());
-
-        assert!(spin_with_draw(&mut workbench_client, |client| {
-            client.view().announced_close_status().is_some()
-        }));
-        assert_eq!(workbench_client.status(), TerminalStatus::Controlling);
-        assert!(workbench_client.connection.is_some());
-
-        draw_workbench(&mut workbench_client, &view)?;
-        workbench_client.tick();
-        assert!(workbench_client.view().announced_close_status().is_some());
-
-        // Shown Tab stays interactive after ambiguous Close, and keypress clears notice.
-        assert!(workbench_client.forward(b"t").is_ok());
-        assert!(workbench_client.view().announced_close_status().is_none());
-        spin(&mut workbench_client, |_| {
-            !inputs.lock().unwrap().is_empty()
-        });
-        assert_eq!(*inputs.lock().unwrap(), b"t");
-        assert_eq!(commands.lock().unwrap().len(), 1);
+        unknown_outcomes::tab_close_unknown_keeps_tab_interactive_until_keypress(
+            &mut workbench_client,
+            &commands,
+            &inputs,
+        )?;
         drop(workbench_client);
         server.finish()?;
     }
@@ -749,32 +604,12 @@ fn tab_and_workspace_close_unknown_keep_tab_interactive_until_keypress() -> Test
         })?;
 
         let mut workbench_client = start_multiplexed(&server, geometry)?;
-        spin_controlling_settled(&mut workbench_client);
-        let view = ClientView::new(120);
-        let second_ws = WorkbenchWorkspaceId::parse(CREATED_TAB_ID).unwrap();
-        workbench_client
-            .apply_client_action(ClientAction::RequestWorkspaceCloseAt(second_ws).into());
-
-        assert!(spin_with_draw(&mut workbench_client, |client| {
-            client
-                .view()
-                .workspace_close_status()
-                .is_some_and(|status| status.status() == WorkspaceCloseStatus::Unknown)
-        }));
-        assert_eq!(workbench_client.status(), TerminalStatus::Controlling);
-        assert!(workbench_client.connection.is_some());
-
-        draw_workbench(&mut workbench_client, &view)?;
-        workbench_client.tick();
-        assert!(workbench_client.view().workspace_close_status().is_some());
-
-        assert!(workbench_client.forward(b"z").is_ok());
-        assert!(workbench_client.view().workspace_close_status().is_none());
-        spin(&mut workbench_client, |_| {
-            !inputs.lock().unwrap().is_empty()
-        });
-        assert_eq!(*inputs.lock().unwrap(), b"z");
-        assert_eq!(commands.lock().unwrap().len(), 1);
+        unknown_outcomes::workspace_close_unknown_keeps_tab_interactive_until_keypress(
+            &mut workbench_client,
+            WorkbenchWorkspaceId::parse(CREATED_TAB_ID).unwrap(),
+            &commands,
+            &inputs,
+        )?;
         drop(workbench_client);
         server.finish()?;
     }
