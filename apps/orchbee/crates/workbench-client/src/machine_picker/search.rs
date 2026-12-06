@@ -5,6 +5,7 @@
 use super::{Choice, ClientContextTarget, Picker, SelectionOrigin, SidebarRow, SidebarTarget};
 use crate::machine_agents::checkpoint::{Row as Agent, Target};
 use crate::machine_overview::display_label;
+use crate::machines::ProfileId;
 use crate::workbench_projection::ClientContextLocation;
 use orchbee_workbench_protocol::{MetadataState, WorkbenchMachineId};
 
@@ -36,7 +37,7 @@ pub(crate) struct AgentPlace {
     pub(crate) unseen: bool,
     /// Its terminal is the one in focus.
     pub(crate) current: bool,
-    /// The machine whose Workspace list holds it is connected.
+    /// The machine it runs on, and the one whose Workspace list holds it, are connected.
     pub(crate) connected: bool,
 }
 
@@ -53,7 +54,7 @@ pub(crate) struct WorkspacePlace {
     pub(crate) runs_on: Option<String>,
     /// The person is in it.
     pub(crate) current: bool,
-    /// The machine whose Workspace list holds it is connected.
+    /// The machine its directory is on, and the one whose Workspace list holds it, are connected.
     pub(crate) connected: bool,
 }
 
@@ -88,7 +89,7 @@ impl Picker {
     pub(crate) fn search_places(&self, home: Option<&str>) -> SearchPlaces {
         let mut places = SearchPlaces::default();
         // An Agent's row follows its Workspace's, whose name and machine it repeats.
-        let mut workspace: Option<(String, Option<String>)> = None;
+        let mut workspace: Option<(String, Option<&WorkbenchMachineId>)> = None;
         for row in self.navigation_rows(false) {
             match row {
                 SidebarRow::Context { row, .. } => {
@@ -112,25 +113,24 @@ impl Picker {
                     let runs_on = self
                         .space_checkpoint_row(row)
                         .and_then(|observed| observed.directory.as_ref())
-                        .and_then(|directory| directory.machine.as_ref())
-                        .map(|machine| self.remote_name(machine));
-                    workspace = Some((name.clone(), runs_on.clone()));
+                        .and_then(|directory| directory.machine.as_ref());
+                    workspace = Some((name.clone(), runs_on));
                     places.workspaces.push(WorkspacePlace {
                         machine: row.choice.clone(),
                         target: context.target.clone(),
                         name,
                         line: line.filter(|line| !line.is_empty()),
-                        runs_on,
+                        runs_on: runs_on.map(|machine| self.remote_name(machine)),
                         current: self.current_workspace(row),
-                        connected: self.unconnected_state(&row.choice).is_none(),
+                        connected: self.unconnected_state(&row.choice).is_none()
+                            && runs_on.is_none_or(|machine| self.runs_connected(machine)),
                     });
                 }
                 SidebarRow::Agent { machine, agent } => {
                     let Some((name, workspace_runs_on)) = &workspace else {
                         continue;
                     };
-                    let place =
-                        self.agent_place(machine, agent, name, workspace_runs_on.as_deref());
+                    let place = self.agent_place(machine, agent, name, *workspace_runs_on);
                     places.agents.push(place);
                 }
                 SidebarRow::Project { .. }
@@ -146,7 +146,7 @@ impl Picker {
         machine: &Choice,
         agent: &Agent,
         workspace: &str,
-        workspace_runs_on: Option<&str>,
+        workspace_runs_on: Option<&WorkbenchMachineId>,
     ) -> AgentPlace {
         // Where its terminal runs: its own mark, else its main terminal's, else its Workspace's.
         let mark = agent
@@ -154,8 +154,8 @@ impl Picker {
             .as_ref()
             .or_else(|| agent.primary.as_ref().and_then(|main| main.mark.as_ref()));
         let runs_on = match mark {
-            Some(placement) => placement.machine().map(|id| self.remote_name(id)),
-            None => workspace_runs_on.map(str::to_owned),
+            Some(placement) => placement.machine(),
+            None => workspace_runs_on,
         };
         AgentPlace {
             machine: machine.clone(),
@@ -163,7 +163,7 @@ impl Picker {
             title: agent.identity_title(),
             provider: display_label(agent.provider()),
             workspace: workspace.to_owned(),
-            runs_on,
+            runs_on: runs_on.map(|machine| self.remote_name(machine)),
             state: agent.display_state(),
             state_label: agent
                 .state_label()
@@ -172,13 +172,26 @@ impl Picker {
             state_key: agent.state_word_key(),
             unseen: !agent.seen,
             current: self.current_agent(machine, agent),
-            connected: self.unconnected_state(machine).is_none(),
+            connected: self.unconnected_state(machine).is_none()
+                && runs_on.is_none_or(|machine| self.runs_connected(machine)),
         }
     }
 
     /// The name another machine than this computer goes by after `@`, as its mark names it.
     fn remote_name(&self, machine: &WorkbenchMachineId) -> String {
         self.remote_mark(machine).name
+    }
+
+    /// Whether the saved machine a place runs on is connected: neither disabled nor in any state but
+    /// online. A machine no saved row names shows no state, so it counts as connected.
+    fn runs_connected(&self, machine: &WorkbenchMachineId) -> bool {
+        let Some(choice) = ProfileId::parse(machine.as_str()).map(Choice::Remote) else {
+            return true;
+        };
+        self.rows
+            .iter()
+            .find(|row| row.choice == choice)
+            .is_none_or(|row| row.enabled && self.unconnected_state(&choice).is_none())
     }
 
     /// Goes to the Agent or the Workspace Search chose, as a press on its sidebar row does, whether
