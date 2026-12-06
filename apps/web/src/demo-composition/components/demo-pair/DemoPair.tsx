@@ -27,8 +27,9 @@ export interface DemoPairProps {
  * edges cut both cleanly, and each shows its left side and part of its middle. The terminal window
  * keeps a dark terminal of its own and runs the terminal interface, a stand-in drawn by the demo
  * until the real one runs here. The Desktop window can close while the Agents work on, and open
- * again; while it is closed, and once the story turns to the terminal, the terminal window takes the
- * stage, and for the command line it stands whole in the middle as a shell. What a step is about
+ * again in front; while it is closed, and once the story turns to the terminal, the terminal window
+ * takes the stage, where it waits behind the Desktop window opened again until it comes forward to
+ * its place. For the command line it stands whole in the middle as a shell. What a step is about
  * stays bright while the rest dims faintly, and the cursor keeps to what each window shows. Neither
  * window takes pointer, key or focus.
  */
@@ -45,7 +46,7 @@ export function DemoPair({ applicationLocaleSource, onReload, tour }: DemoPairPr
 		<ApplicationLocaleProvider source={applicationLocaleSource}>
 			<div
 				className={styles['pair']}
-				data-desk={stage.desk ? undefined : 'closed'}
+				data-desk={stage.desk === 'behind' ? undefined : stage.desk}
 				data-fading={stage.fading || undefined}
 				data-slot='demo-page'
 				data-theme='light'

@@ -1045,9 +1045,10 @@
 	--ob-comp-demo-note-inline-start: 0px;
 	--ob-comp-demo-note-max-inline-size: 18.75rem;
 	/* Inside another page's frame, the Desktop window stands this far in from the frame's top and
-	   left, and the terminal window this much lower from the frame's middle, over the Desktop
-	   window's right side. Each lays out at least this large however little of it shows, and runs
-	   past the frame's bottom by that same stagger below the Desktop window's place. For the command
+	   left, and the terminal window from the frame's middle, over the Desktop window's right side,
+	   lower by the Desktop window's Tab bar, whose whole row shows above it. Each lays out at least
+	   this large however little of it shows, and runs past the frame's bottom by that same stagger
+	   below the Desktop window's place. For the command
 	   line the terminal window stands whole in the frame's middle, as tall as the shell's lines and
 	   narrower than the Desktop window by about its Sidebar, since the Agents the shell reads draw
 	   their lines as wide as the Desktop window's Panels. The lengths follow the frame's width, so
@@ -1057,7 +1058,7 @@
 	--ob-comp-demo-pair-min-inline-size: 62.5rem;
 	--ob-comp-demo-pair-shell-block-size: 25rem;
 	--ob-comp-demo-pair-shell-inline-trim: 12rem;
-	--ob-comp-demo-pair-stagger: clamp(0.75rem, 1.8cqw, 1.5rem);
+	--ob-comp-demo-pair-stagger: var(--ob-comp-workbench-horizontal-chrome-height);
 	/* Where the part of a window a step is about stands, which the tour sets as it moves; the faint
 	   dimness, tightly edged, that it casts over the rest; and the lighter dimness over a whole
 	   window while the step is about the other. */

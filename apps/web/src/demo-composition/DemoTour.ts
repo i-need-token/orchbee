@@ -2,7 +2,12 @@ import { websiteDemoMessages, type MessageDescriptor } from '@orchbee/i18n';
 import { z } from 'zod';
 
 import type { WebApplicationRouting } from '../application-routing';
-import type { DemoTarget, DemoWindowMode, DemoWorkbenchRuntime } from '../workbench-client';
+import type {
+	DemoDeskPlace,
+	DemoTarget,
+	DemoWindowMode,
+	DemoWorkbenchRuntime,
+} from '../workbench-client';
 import {
 	createLiveDemoCues,
 	type DemoNoteContent,
@@ -26,8 +31,8 @@ export interface DemoEpisode extends DemoEpisodeParts {
 /** What the stage shows: the episode's Workbench, the window it shows, and the window's theme. */
 export interface DemoStageState {
 	readonly colorTheme: string | null;
-	/** Beside the terminal interface's window, whether the Desktop window is open. */
-	readonly desk: boolean;
+	/** Where the Desktop window stands beside the terminal interface's window. */
+	readonly desk: DemoDeskPlace;
 	readonly episode: DemoEpisode | null;
 	/** Before the story starts over, the window fades out and back. */
 	readonly fading: boolean;
@@ -159,8 +164,8 @@ export class DemoTour {
 	#cursor: HTMLElement | null = null;
 	#cursorAt: DemoPoint | null = null;
 	#cursorTimer: number | null = null;
-	/** Beside the terminal interface's window, whether the Desktop window is open. */
-	#desk = true;
+	/** Where the Desktop window stands beside the terminal interface's window. */
+	#desk: DemoDeskPlace = 'behind';
 	#disposed = false;
 	#drift: Animation | null = null;
 	#driving = false;
@@ -589,7 +594,7 @@ export class DemoTour {
 			pressCursor: () => this.#pressCursor(),
 			reportMissing: (target) => this.#reportMissing(target),
 			scope: () => this.#scope(episode),
-			setDesk: (open) => this.#setDesk(open),
+			setDesk: (place) => this.#setDesk(place),
 			setWindow: (mode) => this.#setWindow(mode),
 			showNote: (content) => this.#setNote(content),
 			stageRect: () => this.#stage?.getBoundingClientRect() ?? null,
@@ -652,11 +657,14 @@ export class DemoTour {
 		this.#emit();
 	}
 
-	/** Closes the Desktop window, or opens it again; closed, it leaves the terminal window alone. */
-	#setDesk(open: boolean): void {
-		if (this.#desk === open) return;
-		this.#desk = open;
-		if (!open) {
+	/**
+	 * Closes the Desktop window, which leaves the terminal window alone, opens it again in front of
+	 * the terminal window, or lets the terminal window come forward again.
+	 */
+	#setDesk(place: DemoDeskPlace): void {
+		if (this.#desk === place) return;
+		this.#desk = place;
+		if (place === 'closed') {
 			this.#hideCursor();
 			this.#spot = null;
 		}
@@ -825,7 +833,7 @@ export class DemoTour {
 		this.#stopFollowing();
 		this.#stopDrift();
 		const target = episode.runtime.story.view.cursor;
-		if (target === null || this.#window !== 'desktop' || !this.#desk) {
+		if (target === null || this.#window !== 'desktop' || this.#desk === 'closed') {
 			this.#hideCursor();
 			return;
 		}

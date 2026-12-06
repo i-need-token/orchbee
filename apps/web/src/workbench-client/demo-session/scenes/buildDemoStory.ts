@@ -1006,7 +1006,7 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 					tabId: opened.tab.tabId,
 					workspaceId: worktree.workspace.workspaceId,
 				});
-				if (paired) await cues.show({ kind: 'desk', open: false });
+				if (paired) await cues.show({ kind: 'desk', place: 'closed' });
 				else {
 					await cues.click(
 						{ kind: 'tab', tabId: opened.tab.tabId },
@@ -1023,10 +1023,11 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 		},
 		{
 			// The review: Source Control lists every ported module, and a diff opens over the Panels;
-			// a closed Desktop window opens again first, on the work done.
+			// a closed Desktop window opens again first, on the work done, in front of the terminal
+			// interface's window.
 			chapter: 2,
 			play: async (cues) => {
-				if (paired) await cues.show({ kind: 'desk', open: true });
+				if (paired) await cues.show({ kind: 'desk', place: 'front' });
 				await cues.click({ kind: 'file-bar-toggle' }, { files: { open: true }, kind: 'files' });
 				await cues.click(
 					{ kind: 'file-bar-view', view: 'source-control' },
@@ -1056,6 +1057,8 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 					{ kind: 'terminal', presentationId: lead },
 				);
 				await cues.until(() => claude.agent.state === 'blocked' || coordinatorDone);
+				// As the cursor crosses to it, the terminal interface's window comes forward again.
+				if (paired) await cues.show({ kind: 'desk', place: 'behind' });
 				const approving: DemoTarget = paired
 					? { kind: 'interface' }
 					: { kind: 'panel', presentationId: lead };

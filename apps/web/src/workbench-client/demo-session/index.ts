@@ -6,5 +6,5 @@ export {
 	demoShowMilliseconds,
 	demoTypingMilliseconds,
 } from './scenes';
-export type { DemoCues, DemoTarget, DemoViewEffect, DemoWindowMode } from './scenes';
+export type { DemoCues, DemoDeskPlace, DemoTarget, DemoViewEffect, DemoWindowMode } from './scenes';
 export type { DemoSession } from './session';

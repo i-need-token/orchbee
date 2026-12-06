@@ -1,7 +1,7 @@
 /* The frame's whole size is the stage, whose edges cut off what runs past them. The Desktop window
-   stands in from its top and left; the terminal window stands a little lower, from its middle, over
-   the Desktop window's right side, and runs past its right edge. Both run past its bottom, so each
-   shows its left side and part of its middle, like two windows on a desk. */
+   stands in from its top and left; the terminal window stands a little lower, from its middle, in
+   front of the Desktop window's right side, and runs past its right edge. Both run past its bottom,
+   so each shows its left side and part of its middle, like two windows on a desk. */
 .pair {
 	position: relative;
 	height: 100%;
@@ -22,10 +22,13 @@
 		calc(100cqh - var(--ob-comp-demo-pair-inset) + var(--ob-comp-demo-pair-stagger)),
 		var(--ob-comp-demo-pair-min-block-size)
 	);
+	z-index: var(--ob-ref-layer-base);
 	border-radius: var(--ob-ref-radius-xl);
 	isolation: isolate;
 }
 
+/* Behind the terminal window, the Desktop window stays in front until the terminal window has come
+   back to its place. */
 .desk {
 	top: var(--ob-comp-demo-pair-inset);
 	left: var(--ob-comp-demo-pair-inset);
@@ -33,7 +36,8 @@
 	transition:
 		opacity var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard),
 		scale var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard),
-		translate var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard);
+		translate var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard),
+		z-index var(--ob-sys-motion-duration-instant) linear var(--ob-sys-motion-duration-demo-window);
 }
 
 .terminal {
@@ -96,6 +100,20 @@
 	translate: 0 var(--ob-ref-space-8);
 }
 
+/* Opened again, the Desktop window stands in front, whole up to the stage's edges. */
+.pair[data-desk='front'] .desk {
+	z-index: var(--ob-ref-layer-raised);
+	transition:
+		opacity var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard),
+		scale var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard),
+		translate var(--ob-sys-motion-duration-demo-window) var(--ob-sys-motion-easing-standard);
+}
+
+.pair[data-desk='front'] .desk > .shown {
+	width: min(100%, calc(100cqw - var(--ob-comp-demo-pair-inset)));
+	height: min(100%, calc(100cqh - var(--ob-comp-demo-pair-inset)));
+}
+
 /* Before the story turns to the terminal, the Desktop window fades. */
 .pair[data-fading][data-window='desktop'] .desk,
 .pair:not([data-window='desktop']) .desk {
@@ -103,8 +121,10 @@
 }
 
 /* While the Desktop window is closed, and once the story turns to the terminal, the terminal window
-   glides over to take the stage where the Desktop window stood. */
+   glides over to take the stage where the Desktop window stood. It waits there behind the Desktop
+   window opened again, and glides back to its place as it comes forward. */
 .pair[data-desk='closed'] .terminal,
+.pair[data-desk='front'] .terminal,
 .pair[data-window='tui'] .terminal {
 	translate: calc(var(--ob-comp-demo-pair-inset) - 50cqw)
 		calc(-1 * var(--ob-comp-demo-pair-stagger));
@@ -114,6 +134,11 @@
 .pair[data-window='tui'] .terminal > .shown {
 	width: min(100%, calc(100cqw - var(--ob-comp-demo-pair-inset)));
 	height: min(100%, calc(100cqh - var(--ob-comp-demo-pair-inset)));
+}
+
+.pair[data-window='desktop'][data-desk='front'] .terminal > .shown {
+	width: 0;
+	height: 0;
 }
 
 /* For the command line it stands whole in the stage's middle, a shell's size, which it takes while

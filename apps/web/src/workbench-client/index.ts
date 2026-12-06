@@ -9,6 +9,7 @@ export {
 } from './demo-session';
 export type {
 	DemoCues,
+	DemoDeskPlace,
 	DemoSession,
 	DemoTarget,
 	DemoViewEffect,

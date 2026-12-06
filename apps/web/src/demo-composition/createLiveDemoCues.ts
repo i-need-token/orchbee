@@ -4,6 +4,7 @@ import {
 	demoShowMilliseconds,
 	demoTypingMilliseconds,
 	type DemoCues,
+	type DemoDeskPlace,
 	type DemoTarget,
 	type DemoViewEffect,
 	type DemoWindowMode,
@@ -31,8 +32,8 @@ export interface DemoTourHand {
 	aim(element: Element): DemoPoint | null;
 	/** Where the cursor stands, or null while it is hidden. */
 	cursor(): DemoPoint | null;
-	/** Beside the terminal interface's window, whether the Desktop window is open. */
-	desk(): boolean;
+	/** Where the Desktop window stands beside the terminal interface's window. */
+	desk(): DemoDeskPlace;
 	/** Fades the window out, or back in. */
 	fade(fading: boolean): void;
 	hideNote(): void;
@@ -43,8 +44,11 @@ export interface DemoTourHand {
 	/** Says that the window did not show what a cue points at. */
 	reportMissing(target: DemoTarget): void;
 	scope(): DemoTargetScope;
-	/** Closes the Desktop window beside the terminal interface's, or opens it again. */
-	setDesk(open: boolean): void;
+	/**
+	 * Closes the Desktop window beside the terminal interface's, opens it again in front of that
+	 * window, or lets that window come forward again.
+	 */
+	setDesk(place: DemoDeskPlace): void;
 	setWindow(mode: DemoWindowMode): void;
 	showNote(note: DemoNoteContent): void;
 	/** The stage's place on the page, which the cursor's coordinates start from. */
@@ -190,7 +194,7 @@ export function createLiveDemoCues(
 			case 'files':
 				return;
 			case 'desk':
-				hand.setDesk(effect.open);
+				hand.setDesk(effect.place);
 				return;
 			case 'window':
 				hand.setWindow(effect.mode);
@@ -215,7 +219,7 @@ export function createLiveDemoCues(
 			case 'files':
 				return;
 			case 'desk':
-				if (hand.desk() !== effect.open) hand.setDesk(effect.open);
+				if (hand.desk() !== effect.place) hand.setDesk(effect.place);
 				return;
 			case 'window':
 				if (hand.window() !== effect.mode) hand.setWindow(effect.mode);

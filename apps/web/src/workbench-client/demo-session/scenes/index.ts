@@ -7,5 +7,11 @@ export {
 	demoTypingMilliseconds,
 	instantDemoCues,
 } from './demo-cues';
-export type { DemoCues, DemoTarget, DemoViewEffect, DemoWindowMode } from './demo-cues';
+export type {
+	DemoCues,
+	DemoDeskPlace,
+	DemoTarget,
+	DemoViewEffect,
+	DemoWindowMode,
+} from './demo-cues';
 export { viewDemoScene } from './viewDemoScene';

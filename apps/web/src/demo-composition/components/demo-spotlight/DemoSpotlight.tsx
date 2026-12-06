@@ -16,7 +16,7 @@ const SMALLEST_PART = 8;
 /**
  * Dims the rest of the window it lies over a little around what the step is about, which stays
  * bright: no box and no bubble mark it. A window that shows none of it, or where it lies in the
- * other window, dims whole.
+ * other window, dims whole, and once it has gone, as a closed diff has, neither window dims.
  */
 export function DemoSpotlight({ tour }: DemoSpotlightProps): ReactNode {
 	const spot = useSyncExternalStore(tour.subscribe, tour.spotlight);
@@ -32,7 +32,10 @@ export function DemoSpotlight({ tour }: DemoSpotlightProps): ReactNode {
 		}
 		const place = (): void => {
 			const target = tour.spotRect(spot.target, frame);
-			if (target === null) return;
+			if (target === null) {
+				delete layer.dataset['lit'];
+				return;
+			}
 			if (target === 'elsewhere') {
 				layer.dataset['lit'] = 'whole';
 				return;
