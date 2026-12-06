@@ -6,12 +6,7 @@
 
 // module-layer: workflow
 
-#[cfg(windows)]
-use std::io;
-use std::{
-    fmt,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 pub use crate::terminal_events::ModeReportState;
 pub use crate::terminal_events::pointer::HostReply;
@@ -28,22 +23,6 @@ pub struct Query;
 impl Query {
     pub(crate) const fn sequence(self) -> &'static str {
         "\x1b[?1003$p\x1b[c"
-    }
-}
-
-impl crossterm::Command for Query {
-    #[cfg(windows)]
-    fn execute_winapi(&self) -> io::Result<()> {
-        Err(io::ErrorKind::Unsupported.into())
-    }
-
-    #[cfg(windows)]
-    fn is_ansi_code_supported(&self) -> bool {
-        true
-    }
-
-    fn write_ansi(&self, output: &mut impl fmt::Write) -> fmt::Result {
-        output.write_str(self.sequence())
     }
 }
 

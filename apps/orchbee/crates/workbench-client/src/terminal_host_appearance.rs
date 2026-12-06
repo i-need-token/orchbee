@@ -4,9 +4,6 @@
 
 use crate::host_appearance::{HostAppearance, HostColors};
 pub(crate) use crate::terminal_events::appearance::{ColorReply, ColorTarget};
-use std::fmt;
-#[cfg(windows)]
-use std::io;
 use std::time::{Duration, Instant};
 
 const QUERY_DEADLINE: Duration = Duration::from_millis(350);
@@ -43,22 +40,6 @@ impl Query {
             "\x1b]10;?\x1b\\\x1b]11;?\x1b\\\x1b]12;?\x1b\\",
             "\x1b]4;0;?;1;?;2;?;3;?;4;?;5;?;6;?;7;?;8;?;9;?;10;?;11;?;12;?;13;?;14;?;15;?\x1b\\"
         )
-    }
-}
-
-impl crossterm::Command for Query {
-    #[cfg(windows)]
-    fn execute_winapi(&self) -> io::Result<()> {
-        Err(io::ErrorKind::Unsupported.into())
-    }
-
-    #[cfg(windows)]
-    fn is_ansi_code_supported(&self) -> bool {
-        true
-    }
-
-    fn write_ansi(&self, output: &mut impl fmt::Write) -> fmt::Result {
-        output.write_str(self.sequence())
     }
 }
 

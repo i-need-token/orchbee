@@ -1045,13 +1045,7 @@ fn pointer_admission_query_uses_the_lifecycle_writer_and_obeys_output_fences() {
 
 #[test]
 fn host_appearance_query_uses_the_lifecycle_writer_without_acquiring_a_mode() {
-    use crossterm::Command;
-
     let query = crate::terminal_host_appearance::Query;
-    let mut bytes = String::new();
-    query.write_ansi(&mut bytes).unwrap();
-    assert_eq!(bytes, query.sequence());
-
     let control = FakeTerminalModes::default();
     let mut guard = TerminalModeGuard::enter_without_panic_hook(control.clone()).unwrap();
     guard.query_host_appearance(query).unwrap();

@@ -3,12 +3,7 @@ use std::time::{Duration, Instant};
 
 #[test]
 fn query_is_exact_and_can_begin_only_once() {
-    use crossterm::Command;
-
     assert_eq!(Query.sequence(), "\x1b[?1003$p\x1b[c");
-    let mut encoded = String::new();
-    Query.write_ansi(&mut encoded).unwrap();
-    assert_eq!(encoded, Query.sequence());
     let now = Instant::now();
     let mut probe = Probe::default();
     assert_eq!(probe.begin(now), Some(Query));

@@ -78,6 +78,22 @@ impl crossterm::Command for GraphicsQuery {
     }
 }
 
+/// One terminal probe's query, as the probe states it.
+struct ProbeQuery(&'static str);
+impl crossterm::Command for ProbeQuery {
+    #[cfg(windows)]
+    fn execute_winapi(&self) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+    #[cfg(windows)]
+    fn is_ansi_code_supported(&self) -> bool {
+        true
+    }
+    fn write_ansi(&self, output: &mut impl fmt::Write) -> fmt::Result {
+        output.write_str(self.0)
+    }
+}
+
 impl crossterm::Command for FocusReporting {
     #[cfg(windows)]
     fn execute_winapi(&self) -> io::Result<()> {
@@ -1229,13 +1245,13 @@ impl TerminalModes for InheritedTerminalModes {
         &self,
         query: crate::terminal_pointer_admission::Query,
     ) -> io::Result<()> {
-        self.write_command(query)
+        self.write_command(ProbeQuery(query.sequence()))
     }
     fn query_host_appearance(
         &self,
         query: crate::terminal_host_appearance::Query,
     ) -> io::Result<()> {
-        self.write_command(query)
+        self.write_command(ProbeQuery(query.sequence()))
     }
     fn notify_terminal(
         &self,
@@ -1302,7 +1318,7 @@ impl TerminalModes for InheritedTerminalModes {
         &self,
         query: crate::terminal_grapheme_admission::Query,
     ) -> io::Result<()> {
-        self.write_command(query)
+        self.write_command(ProbeQuery(query.sequence()))
     }
     fn enable_grapheme_clustering(&self) -> io::Result<()> {
         self.write_command(GraphemeClustering(true))

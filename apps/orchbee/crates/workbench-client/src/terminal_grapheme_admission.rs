@@ -6,9 +6,7 @@
 //! terminal as it is. The first report inside the window settles the probe, so a later
 //! report cannot reopen admission.
 
-#[cfg(windows)]
-use std::io;
-use std::{fmt, time::Instant};
+use std::time::Instant;
 
 use crate::{terminal_events::ModeReportState, terminal_pointer_admission::QUERY_DEADLINE};
 
@@ -19,22 +17,6 @@ pub struct Query;
 impl Query {
     pub(crate) const fn sequence(self) -> &'static str {
         "\x1b[?2027$p"
-    }
-}
-
-impl crossterm::Command for Query {
-    #[cfg(windows)]
-    fn execute_winapi(&self) -> io::Result<()> {
-        Err(io::ErrorKind::Unsupported.into())
-    }
-
-    #[cfg(windows)]
-    fn is_ansi_code_supported(&self) -> bool {
-        true
-    }
-
-    fn write_ansi(&self, output: &mut impl fmt::Write) -> fmt::Result {
-        output.write_str(self.sequence())
     }
 }
 
