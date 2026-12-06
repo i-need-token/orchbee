@@ -1954,6 +1954,11 @@ impl WorkbenchClientUi {
     ) {
         self.diagnostics = Some(diagnostics);
     }
+    /// Installs how this computer's System shell resolves; without it, no launch profile starts
+    /// the System shell here.
+    pub(super) fn set_system_shell(&mut self, resolve: launch_profiles::SystemShell) {
+        self.launch_profiles.set_system_shell(resolve);
+    }
     /// Installs what the UI reads about its host; until then it reads a host that reports none.
     pub(super) fn set_host_facts(&mut self, facts: super::host_facts::HostFacts) {
         self.settings

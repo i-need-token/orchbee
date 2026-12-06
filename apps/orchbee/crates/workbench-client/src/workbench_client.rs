@@ -61,6 +61,7 @@ mod normal_exit_hold;
 pub use crate::startup_directory::{ClientStartupTarget, StartupDirectory};
 mod clipboard_port;
 mod status_recovery;
+mod system_shell;
 mod terminal_clipboard;
 mod terminal_effects;
 mod terminal_selection;
@@ -395,6 +396,7 @@ impl WorkbenchClient {
         native.set_clipboard(Box::new(terminal_clipboard::Writer::new()));
         native.set_diagnostics(Box::new(diagnostic_events::Log));
         native.set_host_facts(host_facts());
+        native.set_system_shell(system_shell::launch);
         crate::native_settings::detect_installed_shells(orchbee_local_runtime::installed_shells);
         // Every feature uses a logical scope on this carrier. An ambiguous Agent read
         // retires that scope; only the shared connection actor owns physical reconnect.

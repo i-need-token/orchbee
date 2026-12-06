@@ -4,13 +4,18 @@ use crate::client_view::ClientActionDisposition;
 use orchbee_workbench_protocol::{LaunchSelection, UserLaunchCommand, UserLaunchProfile};
 use std::time::Duration;
 
-mod system_shell;
 #[cfg(test)]
 mod tests;
+
+/// Resolves this computer's System shell as the executable and arguments that start it, a login
+/// shell when asked; `Err` when it has no usable shell, or no login shell.
+pub(crate) type SystemShell = fn(login: bool) -> Result<(String, Vec<String>), ()>;
 
 #[derive(Default)]
 pub(super) struct Coordinator {
     local_system_shell: bool,
+    /// How this computer's System shell resolves; without it, no profile starts it here.
+    system_shell: Option<SystemShell>,
 }
 
 impl Coordinator {
@@ -20,24 +25,20 @@ impl Coordinator {
         self.local_system_shell = origin.is_local();
     }
 
+    pub(super) fn set_system_shell(&mut self, resolve: SystemShell) {
+        self.system_shell = Some(resolve);
+    }
+
     fn resolve(&self, profile: &UserLaunchProfile) -> Result<LaunchSelection, ()> {
         let (executable, arguments) = match &profile.command {
             UserLaunchCommand::CustomExecutable {
                 executable,
                 arguments,
             } => (executable.clone(), arguments.clone()),
-            // A login shell takes `-l`, as the Worker starts the default profile's login shell.
-            UserLaunchCommand::SystemShell { login }
-                if self.local_system_shell
-                    && (!*login || crate::host_capabilities::login_shell_available()) =>
-            {
-                let mut launch = system_shell::resolve().map_err(|_| ())?;
-                if *login {
-                    launch.arguments.push("-l".into());
-                }
-                (launch.executable, launch.arguments)
-            }
-            UserLaunchCommand::SystemShell { .. } => return Err(()),
+            UserLaunchCommand::SystemShell { login } => match self.system_shell {
+                Some(resolve) if self.local_system_shell => resolve(*login)?,
+                _ => return Err(()),
+            },
         };
         LaunchSelection::new(executable, arguments).map_err(|_| ())
     }

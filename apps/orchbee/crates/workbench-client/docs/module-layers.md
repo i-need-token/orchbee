@@ -139,8 +139,8 @@ tests.
 ## Host ports
 
 The UI reaches the Session's Server and the host's clipboard, diagnostic log, graphics surface,
-installed shells, and machine layer only through ports that `composition` supplies, so another host
-can supply its own or none:
+installed shells, System shell, and machine layer only through ports that `composition` supplies,
+so another host can supply its own or none:
 
 - `workbench_client::connection::ClientConnection` is the command mailbox's worker side. The
   composition starts it beside the UI, which reaches it only through the mailbox, and joins it for
@@ -159,6 +159,9 @@ can supply its own or none:
   the Shell lends it to each frame, and a frame without it falls back to cell drawing.
 - `native_settings::detect_installed_shells` installs how the host finds the shells that Settings'
   Add profile lists.
+- `workbench_client::ui::launch_profiles::SystemShell` resolves this computer's System shell, and
+  whether a login shell can start, for a launch profile on a local Session; without it, no profile
+  starts the System shell here.
 - `time::Clock`, from `orchbee-tui`, is the host's monotonic and wall clocks, which the UI and its
   features read; code that reads no clock of its own takes the current instant from its caller. The
   composition gives them one over the Client Connection's operation clock and this computer's wall

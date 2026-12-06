@@ -66,6 +66,8 @@ fn system_one_shot_requires_local_origin_while_ordinary_defaults_stay_unpinned()
     ] {
         for one_shot in [false, true] {
             let (mut ui, mailbox, clock, _) = ready_ui();
+            // A host with a System shell, as the composition installs it.
+            ui.set_system_shell(|_| Ok(("/bin/sh".to_owned(), Vec::new())));
             for origin in [initial.as_ref(), replacement.as_ref()]
                 .into_iter()
                 .flatten()
@@ -138,6 +140,7 @@ fn remote_custom_selection_is_literal_and_local_system_selection_still_checks_pr
     assert!(mailbox.try_recv().unwrap().is_some());
 
     let (mut ui, mailbox, clock, _) = ready_ui();
+    ui.set_system_shell(|_| Ok(("/bin/sh".to_owned(), Vec::new())));
     ui.set_agent_board_origin(crate::workbench_client::test_support::lane_origin(
         disconnected_origin(),
         clock,
