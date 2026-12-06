@@ -38,6 +38,8 @@ import {
 interface DemoStep {
 	/** Its chapter, from 0. */
 	readonly chapter: number;
+	/** Whether it opens a file in the code editor, which then starts while the step before stands. */
+	readonly codeEditor?: boolean;
 	play(cues: DemoCues): Promise<void>;
 }
 
@@ -1026,6 +1028,7 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 			// a closed Desktop window opens again first, on the work done, in front of the terminal
 			// interface's window.
 			chapter: 2,
+			codeEditor: true,
 			play: async (cues) => {
 				if (paired) await cues.show({ kind: 'desk', place: 'front' });
 				await cues.click({ kind: 'file-bar-toggle' }, { files: { open: true }, kind: 'files' });

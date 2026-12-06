@@ -27,6 +27,7 @@ import { DemoStage } from './components/demo-stage/DemoStage';
 import { createDemoUserSettings } from './createDemoUserSettings';
 import { DemoTour, type DemoEpisodeParts } from './DemoTour';
 import { readDemoOptions } from './readDemoOptions';
+import { warmDemoCodeEditor } from './warmDemoCodeEditor';
 
 /** The simulated machine's home folder, which paths show as `~`. */
 const HOME_DIRECTORY = '/Users/demo';
@@ -201,6 +202,8 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 		embedded,
 		openEpisode,
 		paused: options.paused,
+		prepareCodeEditor: (signal) =>
+			warmDemoCodeEditor(targetWindow, applicationLocaleController.current(), signal),
 		reducedMotion: targetWindow.matchMedia('(prefers-reduced-motion: reduce)').matches,
 		setDark: (dark) => {
 			void userSettings.edit([settingChange('appearance.mode', dark ? 'dark' : 'light')]);

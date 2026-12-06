@@ -67,6 +67,11 @@ export interface DemoTourOptions {
 	readonly openEpisode: (steps: number, signal: AbortSignal) => Promise<DemoEpisodeParts>;
 	/** `?paused`: the tour stands at its step without moving on. */
 	readonly paused: boolean;
+	/**
+	 * Starts the code editor while a step stands before one that opens it, until `signal` aborts as
+	 * the tour moves on; resolves whether it started.
+	 */
+	readonly prepareCodeEditor: (signal: AbortSignal) => Promise<boolean>;
 	/** No step plays for the visitor: each shows as it ends, standing still. */
 	readonly reducedMotion: boolean;
 	readonly setDark: (dark: boolean) => void;
@@ -164,6 +169,10 @@ export class DemoTour {
 	#cursor: HTMLElement | null = null;
 	#cursorAt: DemoPoint | null = null;
 	#cursorTimer: number | null = null;
+	/** Stops the code editor's start, which waits for the tour to stand still. */
+	#codeEditorStart: AbortController | null = null;
+	/** Whether the code editor started for the page, which it does once. */
+	#codeEditorStarted = false;
 	/** Where the Desktop window stands beside the terminal interface's window. */
 	#desk: DemoDeskPlace = 'behind';
 	#disposed = false;
@@ -255,6 +264,7 @@ export class DemoTour {
 		this.#live?.abort();
 		this.#wake?.();
 		this.#observer?.disconnect();
+		this.#stopCodeEditorStart();
 		if (this.#titleTimer !== null) view.clearInterval(this.#titleTimer);
 		view.removeEventListener('message', this.#onMessage);
 		for (const resolve of this.#mounted.values()) resolve();
@@ -417,6 +427,7 @@ export class DemoTour {
 		this.#openings += 1;
 		const id = this.#openings;
 		this.#episode?.runtime.clock.pause();
+		this.#stopCodeEditorStart();
 		this.#phase = 'loading';
 		this.#stopFollowing();
 		this.#hideCursor();
@@ -464,6 +475,7 @@ export class DemoTour {
 		const { clock } = episode.runtime;
 		const controller = new AbortController();
 		this.#live = controller;
+		this.#stopCodeEditorStart();
 		this.#phase = 'playing';
 		this.#stopFollowing();
 		this.#emit();
@@ -530,6 +542,29 @@ export class DemoTour {
 		}
 		this.#emit();
 		this.#scheduleHold();
+		// The step to come opens a file, so the code editor starts while nothing moves.
+		if (
+			!this.#codeEditorStarted &&
+			this.#codeEditorStart === null &&
+			story.steps[this.#position]?.codeEditor === true
+		) {
+			const start = new AbortController();
+			this.#codeEditorStart = start;
+			void this.#options
+				.prepareCodeEditor(start.signal)
+				// A start that fails leaves the step to load the editor itself.
+				.catch(() => false)
+				.then((started) => {
+					if (this.#codeEditorStart === start) this.#codeEditorStart = null;
+					if (started) this.#codeEditorStarted = true;
+				});
+		}
+	}
+
+	/** The tour moves: a start of the code editor still waiting for it to stand still begins no part. */
+	#stopCodeEditorStart(): void {
+		this.#codeEditorStart?.abort();
+		this.#codeEditorStart = null;
 	}
 
 	/** Shows a fresh Workbench's File Bar as the story's view records it, once it has laid out. */
