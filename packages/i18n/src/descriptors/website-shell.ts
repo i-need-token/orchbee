@@ -37,7 +37,7 @@ export const websiteShellMessages = defineMessages({
 	navCli: message('website.shell.nav.cli', 'Navigation link to the command line page.'),
 	navDownload: message(
 		'website.shell.nav.download',
-		'Button that opens the download dialog once a release is published, in the navigation bar and the home hero.',
+		"Button that opens the download dialog once a release is published: in the navigation bar, in the home hero and in the client pages' calls to action.",
 	),
 	navInstall: message(
 		'website.shell.nav.install',
@@ -71,128 +71,92 @@ export const websiteShellMessages = defineMessages({
 	),
 	downloadForWindows: message(
 		'website.shell.downloadForWindows',
-		'Button that downloads the Windows installer.',
-	),
-	downloadForMac: message(
-		'website.shell.downloadForMac',
-		'Button that leads to the macOS downloads in the install section once a release offers macOS.',
-	),
-	downloadForMacAppleSilicon: message(
-		'website.shell.downloadForMacAppleSilicon',
-		'Button that downloads the macOS disk image for Apple silicon.',
-	),
-	downloadForMacIntel: message(
-		'website.shell.downloadForMacIntel',
-		'Link that downloads the macOS disk image for Intel Macs.',
-	),
-	downloadForLinux: message(
-		'website.shell.downloadForLinux',
-		'Button that downloads the Linux AppImage for x86_64 processors.',
-	),
-	downloadForLinuxDeb: message(
-		'website.shell.downloadForLinuxDeb',
-		'Link that downloads the Debian package for Linux on x86_64 processors.',
-	),
-	downloadForLinuxArmAppImage: message(
-		'website.shell.downloadForLinuxArmAppImage',
-		'Link that downloads the Linux AppImage for ARM64 processors.',
-	),
-	downloadForLinuxArmDeb: message(
-		'website.shell.downloadForLinuxArmDeb',
-		'Link that downloads the Debian package for Linux on ARM64 processors.',
+		'Main button of the Windows desktop app: downloads the Windows installer.',
 	),
 	platformWindows: message(
 		'website.shell.platform.windows',
-		'Name of the Windows platform: the heading over its installers in the download dialog.',
+		'Name of the Windows platform: its choice in the download options.',
 	),
 	platformMacos: message(
 		'website.shell.platform.macos',
-		'Name of the macOS platform: the heading over its disk images in the download dialog.',
+		'Name of the macOS platform: its choice in the download options.',
 	),
 	platformLinux: message(
 		'website.shell.platform.linux',
-		'Name of the Linux platform: the heading over its AppImages and Debian packages in the download dialog.',
-	),
-	downloadAction: message(
-		'website.shell.download.action',
-		'Button in the download dialog that downloads the only installer of a platform.',
-	),
-	downloadAppleSilicon: message(
-		'website.shell.download.appleSilicon',
-		'Button in the download dialog that downloads the macOS disk image for Macs with Apple silicon.',
-	),
-	downloadIntel: message(
-		'website.shell.download.intel',
-		'Button in the download dialog that downloads the macOS disk image for Macs with an Intel processor.',
-	),
-	downloadAppImageX64: message(
-		'website.shell.download.appImageX64',
-		'Button in the download dialog that downloads the Linux AppImage for x86_64 processors.',
-	),
-	downloadDebX64: message(
-		'website.shell.download.debX64',
-		'Button in the download dialog that downloads the Debian package for x86_64 processors.',
-	),
-	downloadAppImageArm: message(
-		'website.shell.download.appImageArm',
-		'Button in the download dialog that downloads the Linux AppImage for ARM64 processors.',
-	),
-	downloadDebArm: message(
-		'website.shell.download.debArm',
-		'Button in the download dialog that downloads the Debian package for ARM64 processors.',
+		'Name of the Linux platform: its choice in the download options.',
 	),
 	downloadTitle: message('website.shell.download.title', 'Heading of the download dialog.'),
 	downloadHandheld: message(
 		'website.shell.download.handheld',
-		'Note under the download dialog heading, shown only to a visitor on a phone or tablet.',
+		'Note above the download options, shown only to a visitor on a phone or tablet.',
 	),
 	downloadClose: message(
 		'website.shell.download.close',
 		'Accessible name of the button that closes the download dialog.',
 	),
-	downloadOther: message(
-		'website.shell.download.other',
-		'Heading above the other ways to install in the download dialog; the dialog shows it in lowercase.',
-	),
 	downloadNpm: message(
 		'website.shell.download.npm',
-		'Label above the npm command in the download dialog; the package is for the CLI only.',
+		'Label of the npm command in the command line block of the download options.',
 	),
 	downloadScriptDesktop: message(
 		'website.shell.download.scriptDesktop',
-		'Label above the macOS install script command that installs the desktop app, terminal interface, and CLI.',
+		'Label of the install script command that also installs the desktop app, when a release offers it for macOS only.',
 	),
 	downloadScriptCli: message(
 		'website.shell.download.scriptCli',
-		'Label above the macOS install script command that installs only the terminal interface and CLI.',
+		'Label of the install script command, when a release offers it for macOS only.',
 	),
 	downloadScriptDesktopLinux: message(
 		'website.shell.download.scriptDesktopLinux',
-		'Label above the Linux install script command that installs the desktop app, terminal interface, and CLI.',
+		'Label of the install script command that also installs the desktop app, when a release offers it for Linux only.',
 	),
 	downloadScriptCliLinux: message(
 		'website.shell.download.scriptCliLinux',
-		'Label above the Linux install script command that installs only the terminal interface and CLI.',
+		'Label of the install script command, when a release offers it for Linux only.',
 	),
 	downloadScriptDesktopShared: message(
 		'website.shell.download.scriptDesktopShared',
-		'Label above the install script command that installs the desktop app, terminal interface, and CLI, when a release offers it for both macOS and Linux.',
+		'Label of the install script command that also installs the desktop app, when a release offers it for both macOS and Linux.',
 	),
 	downloadScriptCliShared: message(
 		'website.shell.download.scriptCliShared',
-		'Label above the install script command that installs only the terminal interface and CLI, when a release offers it for both macOS and Linux.',
+		'Label of the install script command, when a release offers it for both macOS and Linux.',
 	),
 	downloadScriptCliWindows: message(
 		'website.shell.download.scriptCliWindows',
-		'Label above the Windows PowerShell install command, which installs only the terminal interface and CLI.',
+		'Label of the Windows install command, which runs in PowerShell.',
 	),
 	downloadReleaseNotes: message(
 		'website.shell.download.releaseNotes',
 		'Link in the download dialog to the notes of the published release; {version} is its version.',
 	),
-	allInstallOptions: message(
-		'website.shell.allInstallOptions',
-		'Link to the install section showing all platforms and command-line installation methods.',
+	downloadPlatform: message(
+		'website.shell.download.platform',
+		'Accessible name of the row of platform choices in the download options.',
+	),
+	downloadRecommended: message(
+		'website.shell.download.recommended',
+		"Tag beside the heading of a platform's desktop app in the download options.",
+	),
+	downloadIncludes: message(
+		'website.shell.download.includes',
+		"Line under the heading of a platform's desktop app: what it installs besides itself.",
+	),
+	downloadUnavailable: message(
+		'website.shell.download.unavailable',
+		'Shown for a platform the current release has no installer for; {platform} is its name.',
+	),
+	downloadCommandLine: message(
+		'website.shell.download.commandLine',
+		'Heading of the block of install commands in the download options.',
+	),
+	downloadCommandLineLead: message(
+		'website.shell.download.commandLineLead',
+		'Line under the command line heading: what every install command installs.',
+	),
+	downloadStart: message(
+		'website.shell.download.start',
+		'Line under the install commands; <code> marks the command.',
 	),
 	getSource: message(
 		'website.shell.getSource',
@@ -200,7 +164,7 @@ export const websiteShellMessages = defineMessages({
 	),
 	installWindowsTitle: message(
 		'website.shell.install.windows.title',
-		'What the Windows installer contains, beside the macOS rows.',
+		'Heading of the Windows desktop app in the download options.',
 	),
 	installWindowsDetail: message(
 		'website.shell.install.windows.detail',
@@ -208,67 +172,35 @@ export const websiteShellMessages = defineMessages({
 	),
 	installWindowsNote: message(
 		'website.shell.install.windows.note',
-		'Warning under the install rows about the unsigned installer.',
-	),
-	installWindowsScriptTitle: message(
-		'website.shell.install.windows.scriptTitle',
-		'Row of the PowerShell install command for Windows.',
-	),
-	installWindowsScriptDetail: message(
-		'website.shell.install.windows.scriptDetail',
-		'Where to run the PowerShell install command.',
+		'Note under the Windows desktop app: the installer is not code-signed yet.',
 	),
 	installMacosTitle: message(
 		'website.shell.install.macos.title',
-		'Row of the macOS disk images: what they contain.',
+		'Heading of the macOS desktop app in the download options.',
 	),
 	installMacosDetail: message(
 		'website.shell.install.macos.detail',
 		'How to install from the macOS disk image.',
 	),
-	installMacosScriptTitle: message(
-		'website.shell.install.macos.scriptTitle',
-		'Row of the install script command for macOS.',
-	),
-	installMacosScriptDetail: message(
-		'website.shell.install.macos.scriptDetail',
-		'What the two install script commands do.',
-	),
-	installScriptDesktop: message(
-		'website.shell.install.scriptDesktop',
-		'Label above the install script command that installs the desktop app, terminal interface, and CLI, under the macOS or the Linux tab.',
-	),
-	installScriptCli: message(
-		'website.shell.install.scriptCli',
-		'Label above the install command that installs only the terminal interface and CLI, under the Windows, the macOS or the Linux tab.',
-	),
 	installDownloadAppleSilicon: message(
 		'website.shell.install.downloadAppleSilicon',
-		'Button that downloads the disk image for Macs with Apple silicon.',
+		'Main button of the macOS desktop app: downloads the disk image for Macs with Apple silicon.',
 	),
 	installDownloadIntel: message(
 		'website.shell.install.downloadIntel',
-		'Button that downloads the disk image for Macs with an Intel processor.',
+		'Button beside it that downloads the disk image for Macs with an Intel processor.',
 	),
 	installLinuxTitle: message(
 		'website.shell.install.linux.title',
-		'Row of the Linux AppImages and Debian packages: what they contain.',
+		'Heading of the Linux desktop app in the download options.',
 	),
 	installLinuxDetail: message(
 		'website.shell.install.linux.detail',
 		'How to install from the Linux AppImage or Debian package.',
 	),
-	installLinuxScriptTitle: message(
-		'website.shell.install.linux.scriptTitle',
-		'Row of the install script command for Linux.',
-	),
-	installLinuxScriptDetail: message(
-		'website.shell.install.linux.scriptDetail',
-		'What the two install script commands do on Linux.',
-	),
 	installDownloadAppImageX64: message(
 		'website.shell.install.downloadAppImageX64',
-		'Button that downloads the Linux AppImage for x86_64 processors.',
+		'Main button of the Linux desktop app: downloads the AppImage for x86_64 processors.',
 	),
 	installDownloadDebX64: message(
 		'website.shell.install.downloadDebX64',

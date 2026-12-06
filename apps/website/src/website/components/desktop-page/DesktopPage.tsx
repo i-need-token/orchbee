@@ -32,7 +32,7 @@ export function DesktopPage({
 				address='orchbee.com/desktop'
 				title={t(shellMessages.clientDesktop)}
 				lead={t(messages.lead)}
-				action={<GetOrchbee locale={locale} release={release} offer='installer' />}
+				action={<GetOrchbee locale={locale} release={release} />}
 			>
 				<DesktopStage />
 			</PageHead>

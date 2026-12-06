@@ -129,20 +129,6 @@ export const websiteHomeMessages = defineMessages({
 		'website.home.install.releaseNotes',
 		'Link to the notes of the published release.',
 	),
-	installApp: message(
-		'website.home.install.app',
-		'Install section title when one platform is published; it names no platform.',
-	),
-	installNpm: message('website.home.install.npm', 'What the npm package contains.'),
-	installNpmNote: message(
-		'website.home.install.npmNote',
-		'Requirement and contents of the npm package.',
-	),
-	installStart: message(
-		'website.home.install.start',
-		'Row that shows how to start Orchbee after installing.',
-	),
-	installStartNote: message('website.home.install.startNote', 'What the start command opens.'),
 	installLeadMacos: message(
 		'website.home.install.leadMacos',
 		'Paragraph under the install heading once a release offers macOS downloads.',
@@ -154,26 +140,6 @@ export const websiteHomeMessages = defineMessages({
 	installLeadAll: message(
 		'website.home.install.leadAll',
 		'Paragraph under the install heading once a release offers macOS and Linux downloads.',
-	),
-	installPlatform: message(
-		'website.home.install.platform',
-		'Accessible label for the platform switcher in the install section.',
-	),
-	installTabNpm: message(
-		'website.home.install.tabNpm',
-		'Tab label for npm CLI-only installation instructions.',
-	),
-	installStartNoteMacos: message(
-		'website.home.install.startNoteMacos',
-		'What the start command opens, once a release offers macOS downloads.',
-	),
-	installStartNoteLinux: message(
-		'website.home.install.startNoteLinux',
-		'What the start command opens, once a release offers Linux downloads but no macOS ones.',
-	),
-	installStartNoteAll: message(
-		'website.home.install.startNoteAll',
-		'What the start command opens, once a release offers macOS and Linux downloads.',
 	),
 	installSource: message(
 		'website.home.install.source',

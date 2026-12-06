@@ -12,7 +12,6 @@ export function LinkButton({
 	icon,
 	size = 'regular',
 	primary = true,
-	platform,
 	downloadTrigger = false,
 }: {
 	href: string;
@@ -20,7 +19,6 @@ export function LinkButton({
 	icon?: IconName;
 	size?: 'regular' | 'small';
 	primary?: boolean;
-	platform?: string;
 	downloadTrigger?: boolean;
 }): ReactElement {
 	return (
@@ -28,7 +26,6 @@ export function LinkButton({
 			className={joinClassNames(styles['button'], size === 'small' && styles['small'])}
 			href={href}
 			data-primary={primary ? '' : undefined}
-			data-platform={platform}
 			data-download-trigger={downloadTrigger ? '' : undefined}
 		>
 			{icon === undefined ? null : <Icon name={icon} />}

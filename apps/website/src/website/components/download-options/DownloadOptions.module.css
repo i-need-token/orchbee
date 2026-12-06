@@ -1,0 +1,114 @@
+/* The options read top to bottom in the order a visitor decides: the platform, its desktop app, then the
+   command line. Every block starts at the same left edge. */
+.options {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--ob-ref-length-website-24);
+}
+/* Shown only on a phone or a tablet, where none of the installers runs. */
+.handheld {
+	margin: 0;
+	padding: var(--ob-ref-length-website-10) var(--ob-ref-length-website-12);
+	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line-strong);
+	border-radius: var(--ob-ref-length-website-8);
+	color: var(--ob-sys-color-website-fg);
+	font: var(--ob-sys-typography-website-highlight-body);
+}
+/* The platforms as one segmented control across the full width, each choice an equal share. */
+.choices {
+	display: grid;
+	grid-auto-columns: minmax(0, 1fr);
+	grid-auto-flow: column;
+	padding: var(--ob-ref-length-website-3);
+	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line);
+	border-radius: var(--ob-ref-length-website-9);
+	background: var(--ob-sys-color-website-surface);
+}
+.choice {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--ob-ref-length-website-8);
+	height: var(--ob-ref-length-website-36);
+	padding: 0 var(--ob-ref-length-website-12);
+	border-radius: var(--ob-ref-length-website-6);
+	color: var(--ob-sys-color-website-fg2);
+	font: var(--ob-sys-typography-website-label);
+	white-space: nowrap;
+	transition:
+		background var(--ob-sys-motion-duration-website-150) var(--ob-sys-motion-easing-website-ease),
+		color var(--ob-sys-motion-duration-website-150) var(--ob-sys-motion-easing-website-ease);
+}
+.choice:hover {
+	color: var(--ob-sys-color-website-fg);
+}
+.choice[aria-pressed='true'] {
+	background: var(--ob-sys-color-website-pressed);
+	color: var(--ob-sys-color-website-fg);
+}
+.platform {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	justify-items: start;
+	gap: var(--ob-ref-length-website-12);
+}
+.title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ob-ref-length-website-10);
+	margin: 0;
+	font: var(--ob-sys-typography-website-install-title);
+}
+.recommended {
+	padding: var(--ob-ref-length-website-2) var(--ob-ref-length-website-8);
+	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line-strong);
+	border-radius: var(--ob-ref-length-website-999);
+	color: var(--ob-sys-color-website-fg2);
+	font: var(--ob-sys-typography-website-label);
+}
+.detail {
+	margin: 0;
+	color: var(--ob-sys-color-website-fg3);
+	font: var(--ob-sys-typography-website-install-body);
+	text-wrap: pretty;
+}
+.detail code {
+	color: var(--ob-sys-color-website-fg2);
+}
+/* The main installer first, the platform's other installers beside it, wrapping onto a second line. */
+.installers {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ob-ref-length-website-8);
+}
+.note {
+	margin: 0;
+	color: var(--ob-sys-color-website-fg3);
+	font: var(--ob-sys-typography-website-install-note);
+}
+.commands {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--ob-ref-length-website-12);
+	padding-top: var(--ob-ref-length-website-24);
+	border-top: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line);
+}
+.methods {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--ob-ref-length-website-14);
+}
+/* Each command is its label above it; the command takes the full width, so every copy button ends on the same
+   edge. */
+.method {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--ob-ref-length-website-6);
+}
+.label {
+	color: var(--ob-sys-color-website-fg2);
+	font: var(--ob-sys-typography-website-install-body);
+	text-wrap: pretty;
+}

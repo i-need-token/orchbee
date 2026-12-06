@@ -19,8 +19,8 @@
 		opacity: 0;
 	}
 }
-/* Every block starts at the panel's content edge, so the title, the buttons and the install rows share
-   one left edge. */
+/* Every block starts at the panel's content edge, so the title and the download options share one left
+   edge. */
 .panel {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -82,84 +82,6 @@
 }
 .notes:hover {
 	color: var(--ob-sys-color-website-fg);
-}
-/* Shown only on a phone or a tablet, where none of the installers below runs. */
-.handheld {
-	margin-top: var(--ob-ref-length-website-12);
-	padding: var(--ob-ref-length-website-10) var(--ob-ref-length-website-12);
-	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line-strong);
-	border-radius: var(--ob-ref-length-website-8);
-	color: var(--ob-sys-color-website-fg);
-	font: var(--ob-sys-typography-website-highlight-body);
-}
-/* The platforms, each a heading over its installers; the visitor's platform comes first and its first
-   installer is the solid button. */
-.downloads {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: var(--ob-ref-length-website-16);
-}
-.group {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: var(--ob-ref-length-website-8);
-}
-/* The icon and the name share one line; the icon is the same size as the icons in the buttons. */
-.groupTitle {
-	height: var(--ob-ref-length-website-24);
-	display: flex;
-	align-items: center;
-	gap: var(--ob-ref-length-website-8);
-	margin: 0;
-	font: var(--ob-sys-typography-website-install-title);
-}
-/* The name's box ends at its capitals, so the icon centers on the letters rather than on the line box, as the
-   title does. */
-.groupName {
-	text-box: trim-both cap alphabetic;
-}
-/* A platform's installers sit side by side where two fit (Apple silicon and Intel) and stack on a phone;
-   at most two to a row, so four (Linux) make two even rows. */
-.variants {
-	display: grid;
-	grid-template-columns: repeat(
-		auto-fit,
-		minmax(
-			max(var(--ob-ref-length-website-190), calc((100% - var(--ob-ref-length-website-8)) / 2)),
-			1fr
-		)
-	);
-	gap: var(--ob-ref-length-website-8);
-}
-.other {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: var(--ob-ref-length-website-12);
-	padding-top: var(--ob-ref-length-website-24);
-	border-top: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line);
-}
-.kicker {
-	margin: 0;
-	font: var(--ob-sys-typography-website-label);
-	color: var(--ob-sys-color-website-fg3);
-	text-transform: lowercase;
-}
-.methods {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: var(--ob-ref-length-website-16);
-}
-/* Each method is its label above its command, both at the content edge; the command takes the full width,
-   so every copy button ends on the same edge. */
-.method {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: var(--ob-ref-length-website-6);
-}
-.label {
-	color: var(--ob-sys-color-website-fg2);
-	font: var(--ob-sys-typography-website-install-body);
-	text-wrap: pretty;
 }
 /* Locks the page's scroll while the dialog is open; the gutter stays, so the page does not shift. */
 :global(html[data-download-open]) {

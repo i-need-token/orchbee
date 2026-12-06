@@ -8,10 +8,11 @@ import type { IconName } from './components/icon/Icon';
 // download buttons and the update channel always name the same version. Keep the block's shape:
 // the command rewrites it.
 //
-// Every section that offers Orchbee or names its platforms reads this value. A platform appears on
-// those surfaces only while the release publishes one of its installers; PLATFORMS below says which
-// copy and which downloads each platform brings. Sentences that name platforms are copy, not data:
-// apps/website/README.md lists the ones to update when a platform is added.
+// Every section that offers Orchbee or names its platforms reads this value. A platform's downloads
+// and commands appear only while the release publishes one of its installers, and until then its
+// choice says it is not out yet; PLATFORMS below says which copy and which downloads each platform
+// brings. Sentences that name platforms are copy, not data: apps/website/README.md lists the ones to
+// update when a platform is added.
 
 export const REPOSITORY_URL = 'https://github.com/i-need-token/orchbee';
 
@@ -92,40 +93,32 @@ export function releaseNotesUrl(version: string): string {
 
 type ShellMessageKey = keyof typeof websiteShellMessages;
 
-// One installer of a platform, with the copy that names it wherever a surface offers it. `download` is its key in
-// ReleaseDownloads. `label` names it in the download dialog, `install` is its button in the install section, `cta`
-// is the call to action's button when it is the platform's first published installer, and `link` is its text in the
-// call to action's link line when it is one of the others (`cta` stands in when there is no `link`).
+// One installer of a platform: `download` is its key in ReleaseDownloads, and `label` is its button. A platform's
+// first published installer is its main button.
 interface PlatformVariant {
 	readonly download: keyof ReleaseDownloads;
 	readonly label: ShellMessageKey;
-	readonly install: ShellMessageKey;
-	readonly cta: ShellMessageKey;
-	readonly link?: ShellMessageKey;
 }
 
-// One other way to install that a platform needs: its label in the download dialog, its label there
-// when another published platform offers the same command (the dialog lists it once), its label in
-// the install section, and its command.
+// One install command a platform offers: its label, its label when another published platform offers the same
+// command (the command line lists it once), and whether it installs the desktop application too.
 interface PlatformCommand {
 	readonly label: ShellMessageKey;
 	readonly sharedLabel?: ShellMessageKey;
-	readonly install: ShellMessageKey;
 	readonly command: string;
+	readonly desktop: boolean;
 }
 
-// A platform's rows in the install section: the downloads row (its title, its description and a button per
-// installer) and, when the platform has commands, a commands row under it, so the desktop application comes first.
-// Both show under the platform's tab, followed by the platform's note when it has one.
+// The copy of a platform's desktop application: its heading, how to install it, and a note on what a user will
+// find unusual, when there is one.
 interface PlatformInstall {
 	readonly title: ShellMessageKey;
 	readonly detail: ShellMessageKey;
 	readonly note?: ShellMessageKey;
-	readonly commands?: { readonly title: ShellMessageKey; readonly detail: ShellMessageKey };
 }
 
 interface Platform {
-	/** The platform's key on the page: its tab, its download group and its button attributes. */
+	/** The platform's key on the page: its choice and its downloads. */
 	readonly id: string;
 	readonly name: ShellMessageKey;
 	readonly icon: IconName;
@@ -136,100 +129,77 @@ interface Platform {
 	readonly install: PlatformInstall;
 }
 
-// Every surface that names a platform reads this catalog: the download dialog's groups, the call-to-action
-// buttons and their links, and the install section's tabs and rows. A platform appears only while the release
-// publishes one of its installers, in this order. The visitor's platform leads the dialog and the call to action
-// (activateDownloadDialog and activateGetOrchbee move it first), and the install section opens on it
-// (activateInstall).
+// Every surface that offers Orchbee reads this catalog through the download options, which the install section
+// and the download dialog both show: first the choice of platform, every platform here in this order, opening on
+// the visitor's own (activateDownloadOptions); then the chosen platform's desktop application, its first published
+// installer the main button; then one command line block with the install commands of every published platform
+// together, and npm. A platform the release did not publish stays a choice and says that it is not out yet.
 //
 // To add a platform, in this order (the "Release state" section of apps/website/README.md lists the same steps):
 // 1. Its download key: in ReleaseDownloads above, and in the `downloads` table of scripts/website-release.mjs,
 //    which refuses a release that publishes a platform missing from that table. `pnpm website:release` then
 //    writes its download into the release block under that key, once a release publishes that installer.
 // 2. Its entry here: `id`, `name` (its copy key), `icon`, the `visitor` pattern (it must not match Android, whose
-//    platform string also starts with "Linux"), `variants` (one per installer: its `download` key and the copy keys
-//    `label`, `install` and `cta`; `link` names a non-first installer in the call to action's link line, and `cta`
-//    stands in when there is no `link`), `commands` (other ways to install, if any, the one that installs the
-//    desktop application first), and `install` (the copy of its
-//    install rows: `title`, `detail` and `note`, plus `commands` when it has commands).
+//    platform string also starts with "Linux"), `variants` (one per installer, the main one first: its `download`
+//    key and its `label`), `commands` (its install commands, if any, each with `desktop` set when it installs the
+//    desktop application too, and `sharedLabel` when another platform offers the same command), and `install` (the
+//    copy of its desktop application: `title`, `detail` and, for what a user will find unusual, `note`).
 // 3. Its icon: a PATHS entry in components/icon/Icon.tsx, under the name `icon` gives.
 // 4. Its copy keys: every key the entry references, in packages/i18n/src/descriptors/website-shell.ts with a
 //    description for translators, and in both locales (en-US and zh-CN). The typecheck names a key that a locale
 //    lacks or the catalog does not know; then run `pnpm --filter @orchbee/i18n build`.
-// 5. The sentences that name platforms. They are copy, not generated: the install lead and start note
-//    (installLead* and installStartNote* in website-home), the home head's line of facts (facts* in website-home),
-//    and the desktop sections that describe macOS and Linux (DesktopBackground, DesktopHighlights, DesktopKeys).
-//    They read offeredPlatforms, offersMacos or offersLinux, so each names a platform only while it is published.
+// 5. The sentences that name platforms. They are copy, not generated: the install lead (installLead* in
+//    website-home), the home head's line of facts (facts* in website-home), and the desktop sections that describe
+//    macOS and Linux (DesktopBackground, DesktopHighlights, DesktopKeys). They read offeredPlatforms, offersMacos or
+//    offersLinux, so each names a platform only while it is published.
 // 6. The checks: `pnpm --filter @orchbee/website typecheck` and `pnpm --filter @orchbee/website test`. Then the
-//    call to action and the install section at 400 and 1440 pixels in both locales, with a visitor of each platform.
-// Nothing else needs a change: the call-to-action buttons, the download dialog's groups, the install tabs and rows,
-// and the visitor ordering all read PLATFORMS.
+//    install section and the download dialog at 400 and 1440 pixels in both locales, with a visitor of each
+//    platform.
+// Nothing else needs a change: the choices, the desktop applications, the command line and the visitor's opening
+// choice all read PLATFORMS.
 const PLATFORMS = [
-	{
-		id: 'windows',
-		name: 'platformWindows',
-		icon: 'windows',
-		visitor: /Win/iu,
-		variants: [
-			{
-				download: 'windows-x86_64',
-				label: 'downloadAction',
-				install: 'downloadForWindows',
-				cta: 'downloadForWindows',
-			},
-		],
-		commands: [
-			{
-				label: 'downloadScriptCliWindows',
-				install: 'installScriptCli',
-				command: INSTALL_POWERSHELL_COMMAND,
-			},
-		],
-		install: {
-			title: 'installWindowsTitle',
-			detail: 'installWindowsDetail',
-			note: 'installWindowsNote',
-			commands: { title: 'installWindowsScriptTitle', detail: 'installWindowsScriptDetail' },
-		},
-	},
 	{
 		id: 'macos',
 		name: 'platformMacos',
 		icon: 'apple',
 		visitor: /Mac|iPhone|iPad|iPod/iu,
 		variants: [
-			{
-				download: 'macos-aarch64',
-				label: 'downloadAppleSilicon',
-				install: 'installDownloadAppleSilicon',
-				cta: 'downloadForMacAppleSilicon',
-			},
-			{
-				download: 'macos-x86_64',
-				label: 'downloadIntel',
-				install: 'installDownloadIntel',
-				cta: 'downloadForMac',
-				link: 'downloadForMacIntel',
-			},
+			{ download: 'macos-aarch64', label: 'installDownloadAppleSilicon' },
+			{ download: 'macos-x86_64', label: 'installDownloadIntel' },
 		],
 		commands: [
 			{
-				label: 'downloadScriptDesktop',
-				sharedLabel: 'downloadScriptDesktopShared',
-				install: 'installScriptDesktop',
-				command: INSTALL_SCRIPT_DESKTOP_COMMAND,
-			},
-			{
 				label: 'downloadScriptCli',
 				sharedLabel: 'downloadScriptCliShared',
-				install: 'installScriptCli',
 				command: INSTALL_SCRIPT_COMMAND,
+				desktop: false,
+			},
+			{
+				label: 'downloadScriptDesktop',
+				sharedLabel: 'downloadScriptDesktopShared',
+				command: INSTALL_SCRIPT_DESKTOP_COMMAND,
+				desktop: true,
+			},
+		],
+		install: { title: 'installMacosTitle', detail: 'installMacosDetail' },
+	},
+	{
+		id: 'windows',
+		name: 'platformWindows',
+		icon: 'windows',
+		visitor: /Win/iu,
+		variants: [{ download: 'windows-x86_64', label: 'downloadForWindows' }],
+		commands: [
+			{
+				label: 'downloadScriptCliWindows',
+				command: INSTALL_POWERSHELL_COMMAND,
+				desktop: false,
 			},
 		],
 		install: {
-			title: 'installMacosTitle',
-			detail: 'installMacosDetail',
-			commands: { title: 'installMacosScriptTitle', detail: 'installMacosScriptDetail' },
+			title: 'installWindowsTitle',
+			detail: 'installWindowsDetail',
+			note: 'installWindowsNote',
 		},
 	},
 	{
@@ -240,50 +210,26 @@ const PLATFORMS = [
 		// with "Linux" but names an ARM processor, as an ARM desktop's does, so neither is matched.
 		visitor: /^Linux x86_64|X11/u,
 		variants: [
-			{
-				download: 'linux-x86_64-appimage',
-				label: 'downloadAppImageX64',
-				install: 'installDownloadAppImageX64',
-				cta: 'downloadForLinux',
-			},
-			{
-				download: 'linux-x86_64-deb',
-				label: 'downloadDebX64',
-				install: 'installDownloadDebX64',
-				cta: 'downloadForLinuxDeb',
-			},
-			{
-				download: 'linux-aarch64-appimage',
-				label: 'downloadAppImageArm',
-				install: 'installDownloadAppImageArm',
-				cta: 'downloadForLinuxArmAppImage',
-			},
-			{
-				download: 'linux-aarch64-deb',
-				label: 'downloadDebArm',
-				install: 'installDownloadDebArm',
-				cta: 'downloadForLinuxArmDeb',
-			},
+			{ download: 'linux-x86_64-appimage', label: 'installDownloadAppImageX64' },
+			{ download: 'linux-x86_64-deb', label: 'installDownloadDebX64' },
+			{ download: 'linux-aarch64-appimage', label: 'installDownloadAppImageArm' },
+			{ download: 'linux-aarch64-deb', label: 'installDownloadDebArm' },
 		],
 		commands: [
 			{
-				label: 'downloadScriptDesktopLinux',
-				sharedLabel: 'downloadScriptDesktopShared',
-				install: 'installScriptDesktop',
-				command: INSTALL_SCRIPT_DESKTOP_COMMAND,
-			},
-			{
 				label: 'downloadScriptCliLinux',
 				sharedLabel: 'downloadScriptCliShared',
-				install: 'installScriptCli',
 				command: INSTALL_SCRIPT_COMMAND,
+				desktop: false,
+			},
+			{
+				label: 'downloadScriptDesktopLinux',
+				sharedLabel: 'downloadScriptDesktopShared',
+				command: INSTALL_SCRIPT_DESKTOP_COMMAND,
+				desktop: true,
 			},
 		],
-		install: {
-			title: 'installLinuxTitle',
-			detail: 'installLinuxDetail',
-			commands: { title: 'installLinuxScriptTitle', detail: 'installLinuxScriptDetail' },
-		},
+		install: { title: 'installLinuxTitle', detail: 'installLinuxDetail' },
 	},
 ] as const satisfies readonly Platform[];
 
@@ -295,21 +241,55 @@ interface PublishedVariant extends PlatformVariant {
 	readonly url: string;
 }
 
-interface PublishedPlatform {
+interface ReleasePlatform {
 	readonly platform: Platform;
+	/** Its installers the release published; none when the release did not publish the platform. */
 	readonly variants: readonly PublishedVariant[];
 }
 
+/** Every platform of the catalog, in catalog order, each with the installers a release published. */
+export function releasePlatforms(offered: Release): readonly ReleasePlatform[] {
+	return catalog.map((platform) => ({
+		platform,
+		variants: offered.published
+			? platform.variants.flatMap((variant) => {
+					const url = offered.downloads[variant.download];
+					return url === undefined ? [] : [{ ...variant, url }];
+				})
+			: [],
+	}));
+}
+
 /** The platforms a release published, in catalog order, each with its published installers; empty before a release. */
-export function publishedPlatforms(offered: Release): readonly PublishedPlatform[] {
-	if (!offered.published) return [];
-	return catalog.flatMap((platform) => {
-		const variants = platform.variants.flatMap((variant) => {
-			const url = offered.downloads[variant.download];
-			return url === undefined ? [] : [{ ...variant, url }];
+export function publishedPlatforms(offered: Release): readonly ReleasePlatform[] {
+	return releasePlatforms(offered).filter(({ variants }) => variants.length > 0);
+}
+
+/** One line of the command line block: what it installs where, and the command. */
+interface ReleaseCommand {
+	readonly label: ShellMessageKey;
+	readonly command: string;
+}
+
+/**
+ * The command line block of a release: each install command of the published platforms once, under the label
+ * that names every platform offering it, those that install the terminal interface and CLI first, then the npm
+ * package, then those that add the desktop application.
+ */
+export function releaseCommands(offered: Release): readonly ReleaseCommand[] {
+	const commands = publishedPlatforms(offered).flatMap(({ platform }) => platform.commands);
+	const listed = (desktop: boolean): ReleaseCommand[] =>
+		commands.flatMap(({ label, sharedLabel, command, desktop: adds }, index) => {
+			if (adds !== desktop) return [];
+			if (commands.findIndex((other) => other.command === command) !== index) return [];
+			const shared = commands.some((other, at) => at !== index && other.command === command);
+			return [{ label: shared && sharedLabel !== undefined ? sharedLabel : label, command }];
 		});
-		return variants.length === 0 ? [] : [{ platform, variants }];
-	});
+	return [
+		...listed(false),
+		{ label: 'downloadNpm', command: NPM_INSTALL_COMMAND },
+		...listed(true),
+	];
 }
 
 /** The platform whose pattern matches a browser's platform string, or undefined when none does. */
@@ -334,20 +314,4 @@ export function visitorHandheld({
 		/iPhone|iPad|iPod|Android/iu.test(userAgent) ||
 		(platform.startsWith('Mac') && maxTouchPoints > 1)
 	);
-}
-
-/**
- * The items with the visitor's platform first and the others after them in their own order. Without a visitor
- * platform, or when no item belongs to it, the items keep their order.
- */
-export function visitorFirst<T>(
-	items: readonly T[],
-	platformOf: (item: T) => string | undefined,
-	visitor: PlatformId | undefined,
-): readonly T[] {
-	if (visitor === undefined) return items;
-	return [
-		...items.filter((item) => platformOf(item) === visitor),
-		...items.filter((item) => platformOf(item) !== visitor),
-	];
 }

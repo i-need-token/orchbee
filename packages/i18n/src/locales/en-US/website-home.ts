@@ -52,27 +52,12 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.install.lead':
 		'Orchbee is in beta. It runs on Windows (x86_64) today; macOS and Linux builds are in progress.',
 	'website.home.install.releaseNotes': '{version} · Release notes',
-	'website.home.install.app': 'Desktop app, terminal and CLI',
-	'website.home.install.npm': 'Terminal and CLI only',
-	'website.home.install.npmNote':
-		'Requires Node.js 22 or later. Installs the terminal interface and the CLI, without the desktop app.',
-	'website.home.install.start': 'Start',
-	'website.home.install.startNote':
-		'Opens the terminal interface. Or open Orchbee from the Start menu.',
 	'website.home.install.leadMacos':
 		'Orchbee is in beta. It runs on Windows (x86_64) and macOS 13 or later today; Linux builds are in progress.',
 	'website.home.install.leadLinux':
 		'Orchbee is in beta. It runs on Windows (x86_64) and Linux (x86_64 and ARM64) today; macOS builds are in progress.',
 	'website.home.install.leadAll':
 		'Orchbee is in beta. It runs on Windows (x86_64), macOS 13 or later, and Linux (x86_64 and ARM64).',
-	'website.home.install.platform': 'Platform',
-	'website.home.install.tabNpm': 'npm (CLI only)',
-	'website.home.install.startNoteMacos':
-		'Opens the terminal interface. Or open Orchbee from the Start menu on Windows, or from Applications on a Mac.',
-	'website.home.install.startNoteLinux':
-		'Opens the terminal interface. Or open Orchbee from the Start menu on Windows, or from the applications menu on Linux.',
-	'website.home.install.startNoteAll':
-		'Opens the terminal interface. Or open Orchbee from the Start menu on Windows, from Applications on a Mac, or from the applications menu on Linux.',
 	'website.home.install.source': 'Get the source and install its dependencies',
 	'website.home.install.sourceRequirements':
 		'Windows (x86_64). Needs Git, Node.js 22+, Corepack, Rust 1.97.0 and Zig 0.16.0.',

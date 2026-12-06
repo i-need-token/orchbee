@@ -1,5 +1,4 @@
 import type { ActivationContext } from '../../activation';
-import { visitorFirst, visitorHandheld, visitorPlatform } from '../../release';
 
 // The fragment that addresses the dialog. A page opened with it shows the dialog, and the open dialog
 // writes it into the address, so the page can be shared that way.
@@ -9,19 +8,16 @@ const DOWNLOAD_HASH = '#download';
 const FOCUSABLE =
 	'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-// Opens the download dialog from each download trigger (the navigation bar's and the home hero's) and when
-// the page is addressed with #download. While it is open, Tab stays inside it; Escape, its close button or
-// a click on the backdrop close it; focus returns to the trigger that opened it; and the page does not
-// scroll. The platform group of the visitor's operating system is listed first, and its first installer is
-// the primary one. A visitor on a phone or a tablet, which cannot run Orchbee, is told to download it on a
-// computer instead, and no installer is the primary one.
+// Opens the download dialog from each download trigger (the navigation bar's, the home hero's and the client
+// pages' calls to action) and when the page is addressed with #download, with focus on the platform chosen in
+// it. While it is open, Tab stays inside it; Escape, its close button or a click on the backdrop close it; focus
+// returns to the trigger that opened it; and the page does not scroll.
 export function activateDownloadDialog({ document }: ActivationContext): void {
 	const view = document.defaultView;
 	const dialog = document.querySelector<HTMLElement>('[data-download-dialog]');
 	if (view === null || dialog === null) return;
 	const panel = dialog.querySelector<HTMLElement>('[data-download-panel]');
 	if (panel === null) return;
-	const list = panel.querySelector<HTMLElement>('[data-download-list]');
 	const triggers = [...document.querySelectorAll<HTMLElement>('[data-download-trigger]')];
 	let open = false;
 	let opener: HTMLElement | null = null;
@@ -32,21 +28,6 @@ export function activateDownloadDialog({ document }: ActivationContext): void {
 			(element) => element.closest('[hidden]') === null,
 		);
 
-	if (list !== null) {
-		const groups = [...list.querySelectorAll<HTMLElement>('[data-download-group]')];
-		const preferred = visitorPlatform(view.navigator.platform || view.navigator.userAgent);
-		const ordered = visitorFirst(groups, (group) => group.dataset['downloadGroup'], preferred);
-		for (const group of ordered) {
-			list.append(group);
-			for (const link of group.querySelectorAll<HTMLElement>('a')) {
-				link.removeAttribute('data-primary');
-			}
-		}
-		const handheldNote = panel.querySelector<HTMLElement>('[data-download-handheld]');
-		if (visitorHandheld(view.navigator) && handheldNote !== null) handheldNote.hidden = false;
-		else ordered[0]?.querySelector('a')?.setAttribute('data-primary', '');
-	}
-
 	const show = (trigger: HTMLElement | null): void => {
 		if (open) return;
 		open = true;
@@ -56,7 +37,8 @@ export function activateDownloadDialog({ document }: ActivationContext): void {
 		if (view.location.hash !== DOWNLOAD_HASH) {
 			view.history.replaceState(view.history.state, '', DOWNLOAD_HASH);
 		}
-		(list?.querySelector<HTMLElement>('a[href]') ?? focusable()[0])?.focus();
+		const chosen = panel.querySelector<HTMLElement>('[data-download-choice][aria-pressed="true"]');
+		(chosen !== null && chosen.closest('[hidden]') === null ? chosen : focusable()[0])?.focus();
 	};
 
 	const hide = (): void => {
