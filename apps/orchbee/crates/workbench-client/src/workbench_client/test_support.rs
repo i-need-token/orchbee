@@ -7,10 +7,11 @@ mod rename;
 #[cfg(test)]
 pub(crate) use super::ui::test_support::open_settings_for_test;
 pub use super::ui::test_support::{
-    SettingsFrameSource, a_candidate_previews_on_the_whole_page_without_runtime_effects,
+    SettingsFrameSource, TestResult,
+    a_candidate_previews_on_the_whole_page_without_runtime_effects,
     a_change_made_elsewhere_shows_on_the_open_page_at_once,
     actual_native_shell_places_confirmed_pixels_inside_one_frame_and_clears_under_a_board,
-    covering_client_owner_uses_confirmed_appearance_until_settings_returns,
+    covering_client_owner_uses_confirmed_appearance_until_settings_returns, spin, spin_with_draw,
 };
 #[cfg(test)]
 pub(crate) use close::dispatch_close_input_at;
@@ -19,6 +20,7 @@ pub use close::{dispatch_close_input, interactive_close_server};
 pub use rename::RenameResponse;
 pub use rename::RenameServer;
 
+use super::ui::test_support::SETTLE_BOUND;
 use super::{ClientBackend, Geometry, LocalClient, WorkbenchClient, connection, io, mailbox, ui};
 use crate::local_client::test_support::multiplex_peer::Peer as UnixStream;
 use crate::{
@@ -46,7 +48,6 @@ use orchbee_workbench_protocol::{
     read_workbench_request, write_workbench_response,
 };
 use std::io::Read;
-use std::thread;
 use std::{
     num::NonZeroU64,
     sync::{
@@ -84,8 +85,6 @@ pub(crate) const FRAME: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../../../schemas/terminal/v1/fixtures/ghostty-surface.bin"
 ));
-
-pub type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 #[cfg(test)]
 pub fn geometry() -> Result<Geometry, Box<dyn std::error::Error>> {
@@ -447,35 +446,6 @@ pub(crate) fn accept_native_frame_feedback(stream: &mut UnixStream) -> io::Resul
     .map_err(io::Error::other)
 }
 
-/// Failure bound for waits on an observable Workbench Client state. A satisfied wait returns at
-/// once; the bound only absorbs scheduling delay on a heavily loaded test host.
-const SETTLE_BOUND: Duration = Duration::from_secs(10);
-
-pub fn spin(workbench_client: &mut WorkbenchClient, predicate: impl Fn(&WorkbenchClient) -> bool) {
-    let deadline = Instant::now() + SETTLE_BOUND;
-    while !predicate(workbench_client) {
-        assert!(Instant::now() < deadline, "session did not settle");
-        workbench_client.tick();
-        thread::sleep(Duration::from_millis(1));
-    }
-}
-
-pub fn spin_with_draw(
-    workbench_client: &mut WorkbenchClient,
-    predicate: impl Fn(&WorkbenchClient) -> bool,
-) -> bool {
-    let deadline = Instant::now() + SETTLE_BOUND;
-    while !predicate(workbench_client) {
-        if Instant::now() >= deadline {
-            return false;
-        }
-        workbench_client.tick();
-        workbench_client.after_draw();
-        thread::sleep(Duration::from_millis(1));
-    }
-    true
-}
-
 pub fn native_client(server: &FakeServer) -> Result<LocalClient, Box<dyn std::error::Error>> {
     let mut client = LocalClient::connect(server.endpoint())?;
     client.set_submission_deadline(Some(Instant::now() + Duration::from_secs(5)));
@@ -531,6 +501,18 @@ pub(super) fn workbench_client_with_identity(
         },
         mailbox,
     ))
+}
+
+#[cfg(test)]
+impl ui::test_support::ComposedClient for WorkbenchClient {
+    fn ui(&self) -> &ui::WorkbenchClientUi {
+        match &self.backend {
+            ClientBackend::Native(native) => native,
+        }
+    }
+    fn connected(&self) -> bool {
+        self.connection.is_some()
+    }
 }
 
 /// The native Client composed over `ui`, and over `client_control` when given, without a

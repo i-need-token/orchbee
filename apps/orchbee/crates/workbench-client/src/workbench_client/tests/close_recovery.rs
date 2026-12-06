@@ -1,5 +1,6 @@
 use super::*;
 mod close_membership;
+use crate::workbench_client::ui::test_support::tab_close;
 use orchbee_workbench_protocol::{
     CloseOperationOutcome, CloseOperationResult, CloseOperationTarget, WorkbenchCommand,
     WorkbenchTabCloseAttemptGeneration, WorkbenchTabCloseBlockedReason,
@@ -53,32 +54,6 @@ fn receive_close_after_frame(stream: &mut UnixStream) -> io::Result<WorkbenchCom
             )),
         )
         .map_err(io::Error::other)?;
-    }
-}
-
-fn draw_recovery(workbench_client: &mut WorkbenchClient) -> TestResult {
-    let view = ClientView::new(120);
-    let mut terminal = Terminal::new(TestBackend::new(120, 32))?;
-    let mut receipt = DrawReceipt::default();
-    terminal.draw(|frame| {
-        receipt = render_terminal_shell(
-            frame,
-            &view,
-            Locale::EnUs,
-            Some(workbench_client.view()),
-            &crate::tui_theme::Theme::terminal_native(),
-            &mut crate::tui_hit_map::HitMapBuilder::new(),
-        );
-    })?;
-    workbench_client.after_close_draw(receipt);
-    Ok(())
-}
-
-fn recovered_status(workbench_client: &WorkbenchClient, expected: CloseStatusKind) -> bool {
-    {
-        let view = workbench_client.view();
-        view.close_status()
-            .is_some_and(|status| status.status() == expected && !status.unavailable())
     }
 }
 
@@ -137,33 +112,11 @@ fn recovery_rejects_foreign_target_without_adopting_its_operation() -> TestResul
     })?;
     let (mut workbench_client, _) =
         workbench_client_with_identity(native_client(&server)?, geometry)?;
-    assert!(spin_with_draw(
+    tab_close::recovery_rejects_foreign_target_without_adopting_its_operation(
         &mut workbench_client,
-        |workbench_client| workbench_client.status() == TerminalStatus::Controlling
-    ));
-    workbench_client.apply_client_action((ClientAction::RequestCloseTab).into());
-    draw_recovery(&mut workbench_client)?;
-    workbench_client.apply_client_action((ClientAction::ConfirmClose).into());
-    assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        workbench_client.connection.is_none()
-    }));
-    let wire_id = wire_receiver.recv_timeout(Duration::from_secs(1))?;
-    workbench_client.apply_client_action((ClientAction::OpenWorkbenchNavigator).into());
-    assert!(workbench_client.connection.is_some());
-    assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        workbench_client.connection.is_none()
-    }));
-    let ClientBackend::Native(native) = &workbench_client.backend;
-    let (retained, canonical) = native.uncertain_close_identity().unwrap();
-    assert_eq!(retained.request_id(), &wire_id);
-    assert_eq!(retained.target().tab_id().as_str(), ID);
-    assert!(canonical.is_none());
-    draw_recovery(&mut workbench_client)?;
-    workbench_client.apply_client_action((ClientAction::RequestCloseTab).into());
-    assert!({
-        let view = workbench_client.view();
-        view.close_confirmation().is_none()
-    });
+        &wire_receiver,
+        ID,
+    )?;
     server.finish()?;
     Ok(())
 }
@@ -231,50 +184,10 @@ fn early_not_closing_preserves_uncertain_identity_until_explicit_read_resolves_i
     })?;
     let (mut workbench_client, _) =
         workbench_client_with_identity(native_client(&server)?, geometry)?;
-    assert!(spin_with_draw(
+    tab_close::early_not_closing_preserves_uncertain_identity_until_explicit_read_resolves_it(
         &mut workbench_client,
-        |workbench_client| workbench_client.status() == TerminalStatus::Controlling
-    ));
-    workbench_client.apply_client_action((ClientAction::RequestCloseTab).into());
-    draw_recovery(&mut workbench_client)?;
-    workbench_client.apply_client_action((ClientAction::ConfirmClose).into());
-    assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        workbench_client.connection.is_none()
-    }));
-    let wire_id = wire_receiver.recv_timeout(Duration::from_secs(1))?;
-    workbench_client.apply_client_action((ClientAction::OpenWorkbenchNavigator).into());
-    workbench_client.tick();
-    let read_id = wire_receiver.recv_timeout(Duration::from_secs(1))?;
-    assert!(
-        spin_with_draw(&mut workbench_client, |workbench_client| {
-            matches!(&workbench_client.backend, ClientBackend::Native(native) if native.settled_close_identity().is_some_and(|key| key.request_id() == &read_id))
-        }),
-        "the exact NotClosing observation must semantically settle"
-    );
-    assert!(
-        {
-            let view = workbench_client.view();
-            view.close_status()
-                .is_some_and(|status| status.unavailable())
-        },
-        "early NotClosing remains inconclusive"
-    );
-    assert!(workbench_client.connection.is_some());
-    let ClientBackend::Native(native) = &workbench_client.backend;
-    let (retained, canonical) = native
-        .uncertain_close_identity()
-        .expect("inconclusive Read cannot erase the submitted identity");
-    assert_eq!(retained.request_id(), &wire_id);
-    assert!(canonical.is_none());
-    workbench_client.apply_client_action((ClientAction::OpenWorkbenchNavigator).into());
-    assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        recovered_status(workbench_client, CloseStatusKind::CleanupBlocked)
-    }));
-    let ClientBackend::Native(native) = &workbench_client.backend;
-    assert!(
-        native.uncertain_close_identity().is_none(),
-        "only validated canonical status resolves local uncertainty"
-    );
+        &wire_receiver,
+    )?;
     drop(workbench_client);
     server.finish()?;
     Ok(())

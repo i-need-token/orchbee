@@ -62,13 +62,6 @@ fn serve_closed(
     Ok(id)
 }
 
-fn is_empty(workbench_client: &WorkbenchClient) -> bool {
-    {
-        let view = workbench_client.view();
-        view.phase() == DisplayPhase::Empty
-    }
-}
-
 /// Waits until the Client has ticked through its manual gap, then requires that nothing arrived
 /// meanwhile or just after. The guard on the next request starts only once the ticks are done, so
 /// a host whose short sleeps run long cannot spend it.
@@ -86,14 +79,6 @@ fn require_manual_gap(stream: &mut UnixStream, ticked: &mpsc::Receiver<()>) -> i
         io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
     ));
     stream.set_read_timeout(Some(Duration::from_secs(1)))
-}
-
-fn tick_manual_gap(workbench_client: &mut WorkbenchClient) {
-    for _ in 0..24 {
-        workbench_client.tick();
-        workbench_client.after_draw();
-        thread::sleep(Duration::from_millis(10));
-    }
 }
 
 #[test]
@@ -127,27 +112,11 @@ fn status_only_closed_requires_a_new_drawn_manual_membership_transition_before_e
     })?;
     let (mut workbench_client, _) =
         workbench_client_with_identity(native_client(&server)?, geometry)?;
-    assert!(spin_with_draw(
+    tab_close::status_only_closed_requires_a_new_drawn_manual_membership_transition_before_empty(
         &mut workbench_client,
-        |workbench_client| workbench_client.status() == TerminalStatus::Controlling
-    ));
-    workbench_client.apply_client_action((ClientAction::RequestCloseTab).into());
-    draw_recovery(&mut workbench_client)?;
-    workbench_client.apply_client_action((ClientAction::ConfirmClose).into());
-    assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        workbench_client.connection.is_none()
-    }));
-    workbench_client.apply_client_action((ClientAction::OpenWorkbenchNavigator).into());
-    assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        recovered_status(workbench_client, CloseStatusKind::Closed)
-    }));
-    tick_manual_gap(&mut workbench_client);
-    ticked_tx.send(())?;
-    gap_rx.recv_timeout(Duration::from_secs(1))?;
-    assert!(!is_empty(&workbench_client));
-    draw_recovery(&mut workbench_client)?;
-    workbench_client.apply_client_action((ClientAction::OpenWorkbenchNavigator).into());
-    assert!(spin_with_draw(&mut workbench_client, is_empty));
+        &ticked_tx,
+        &gap_rx,
+    )?;
     drop(workbench_client);
     server.finish()?;
     Ok(())
@@ -191,25 +160,11 @@ fn failed_close_snapshot_retains_closed_and_manual_retry_uses_a_fresh_snapshot_i
     })?;
     let (mut workbench_client, _) =
         workbench_client_with_identity(native_client(&server)?, geometry)?;
-    assert!(spin_with_draw(
+    tab_close::failed_close_snapshot_retains_closed_and_manual_retry_uses_a_fresh_snapshot_id(
         &mut workbench_client,
-        |workbench_client| workbench_client.status() == TerminalStatus::Controlling
-    ));
-    workbench_client.apply_client_action((ClientAction::RequestCloseTab).into());
-    draw_recovery(&mut workbench_client)?;
-    workbench_client.apply_client_action((ClientAction::ConfirmClose).into());
-    assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        let view = workbench_client.view();
-        view.close_status().is_some_and(|status| {
-            status.status() == CloseStatusKind::Closed && status.unavailable()
-        })
-    }));
-    tick_manual_gap(&mut workbench_client);
-    ticked_tx.send(())?;
-    gap_rx.recv_timeout(Duration::from_secs(1))?;
-    assert!(!is_empty(&workbench_client));
-    workbench_client.apply_client_action((ClientAction::OpenWorkbenchNavigator).into());
-    assert!(spin_with_draw(&mut workbench_client, is_empty));
+        &ticked_tx,
+        &gap_rx,
+    )?;
     drop(workbench_client);
     server.finish()?;
     Ok(())
@@ -257,24 +212,10 @@ fn close_closed_snapshot_uses_exact_gone_and_installs_empty_without_another_term
     })?;
     let (mut workbench_client, _mailbox) =
         workbench_client_with_identity(native_client(&server)?, geometry)?;
-    assert!(spin_with_draw(
+    tab_close::close_closed_snapshot_uses_exact_gone_and_installs_empty_without_another_terminal_call(
         &mut workbench_client,
-        |workbench_client| workbench_client.status() == TerminalStatus::Controlling
-    ));
-    workbench_client.apply_client_action((ClientAction::RequestCloseTab).into());
-    draw_recovery(&mut workbench_client)?;
-    workbench_client.apply_client_action((ClientAction::ConfirmClose).into());
-    assert!(
-        spin_with_draw(&mut workbench_client, is_empty),
-        "Closed must complete canonical removal and Empty"
-    );
-    done_rx.recv_timeout(Duration::from_secs(1))?;
-
-    for _ in 0..10 {
-        workbench_client.tick();
-        workbench_client.after_draw();
-    }
-    assert!(is_empty(&workbench_client));
+        &done_rx,
+    )?;
     drop(workbench_client);
     server.finish()?;
     Ok(())

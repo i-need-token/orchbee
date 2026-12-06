@@ -85,8 +85,8 @@ pub use ui::WorkbenchClientViewTestAccess;
 pub(crate) use ui::WorktreeCaptureContext;
 #[cfg(test)]
 pub(crate) use ui::{
-    AgentBoardInputContext, CloseStatusKind, ConfirmationCaptureContext, DisplayRetirement,
-    LaunchProfile, SetupCaptureContext, WorkspaceCloseStatus,
+    AgentBoardInputContext, ConfirmationCaptureContext, DisplayRetirement, LaunchProfile,
+    SetupCaptureContext, WorkspaceCloseStatus,
 };
 pub use ui::{
     CaptureContext, ContextNavigationAdmission, DisplayPhase, DrawReceipt, NavigationHold,

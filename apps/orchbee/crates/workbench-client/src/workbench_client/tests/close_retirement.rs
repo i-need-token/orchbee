@@ -1,4 +1,5 @@
 use super::*;
+use crate::workbench_client::ui::test_support::tab_close;
 
 #[test]
 fn panic_after_close_handoff_preserves_uncertainty_after_exact_join() -> TestResult {
@@ -102,38 +103,11 @@ fn panic_after_close_handoff_preserves_uncertainty_after_exact_join() -> TestRes
         updater: None,
         local_runtime: None,
     };
-    assert!(spin_with_draw(
+    tab_close::panic_after_close_handoff_preserves_uncertainty_after_exact_join(
         &mut workbench_client,
-        |workbench_client| workbench_client.status() == TerminalStatus::Controlling
-    ));
-    workbench_client.apply_client_action((ClientAction::RequestCloseTab).into());
-    let view = workbench_client.view();
-    let token = view.close_confirmation().unwrap().token();
-    workbench_client.after_close_draw(DrawReceipt::new(
-        Some(ModalPresentation::Presented(token)),
-        None,
-    ));
-    workbench_client.apply_client_action((ClientAction::ConfirmClose).into());
-    assert!(spin_with_draw(&mut workbench_client, |workbench_client| {
-        workbench_client.connection.is_none()
-    }));
-    assert!(saw_close.load(Ordering::SeqCst));
-    let view = workbench_client.view();
-    let status = view
-        .close_status()
-        .expect("missing worker return cannot erase the possibly submitted Close");
-    assert_eq!(status.status(), CloseStatusKind::AwaitingStatus);
-    assert!(status.unavailable());
-    let submitted = wire_id_receiver.recv_timeout(Duration::from_secs(1))?;
-    let ClientBackend::Native(native) = &workbench_client.backend;
-    let (retained, canonical) = native
-        .uncertain_close_identity()
-        .expect("retain original uncertain exchange identity");
-    assert_eq!(retained.request_id(), &submitted);
-    assert!(
-        canonical.is_none(),
-        "submitted identity is not proof of canonical operation identity"
-    );
+        &saw_close,
+        &wire_id_receiver,
+    )?;
     server.finish()?;
     Ok(())
 }

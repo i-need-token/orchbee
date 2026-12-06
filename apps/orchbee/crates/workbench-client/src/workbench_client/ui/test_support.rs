@@ -1,6 +1,9 @@
 //! Ready and controlling Workbench Client UI fixtures shared by unit tests and the owning
 //! application's whole-frame tests.
 
+#[cfg(test)]
+pub(in crate::workbench_client) mod tab_close;
+
 pub use super::pane_graphics::test_support::actual_native_shell_places_confirmed_pixels_inside_one_frame_and_clears_under_a_board;
 #[cfg(test)]
 pub use super::settings::test_support::open_settings_for_test;
@@ -15,6 +18,7 @@ use super::{
     WorkbenchPanelId, WorkbenchTabId, WorkerEvent,
 };
 use crate::time::TestClock;
+use crate::workbench_client::ShellSurface;
 use crate::workbench_client::mailbox::EventDeadline;
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use orchbee_client_server_protocol::ControllerId;
@@ -27,7 +31,60 @@ use orchbee_workbench_protocol::{
     TerminalContext, TerminalId, TerminalPresentationId, WorkbenchProjectId, WorkbenchRevision,
     WorkbenchTerminalContextId, WorkerId,
 };
-use std::{num::NonZeroU64, sync::atomic::AtomicU64};
+use std::{
+    num::NonZeroU64,
+    sync::atomic::AtomicU64,
+    thread,
+    time::{Duration, Instant},
+};
+
+/// A scenario's outcome: a fixture step that fails returns its error.
+pub type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+/// Failure bound for waits on an observable Workbench Client state. A satisfied wait returns at
+/// once; the bound only absorbs scheduling delay on a heavily loaded test host.
+pub(in crate::workbench_client) const SETTLE_BOUND: Duration = Duration::from_secs(10);
+
+/// Ticks `surface` until `predicate` holds; panics when it has not settled within the bound.
+pub fn spin<S: ShellSurface + ?Sized>(surface: &mut S, predicate: impl Fn(&S) -> bool) {
+    let deadline = Instant::now() + SETTLE_BOUND;
+    while !predicate(surface) {
+        assert!(Instant::now() < deadline, "session did not settle");
+        surface.tick();
+        thread::sleep(Duration::from_millis(1));
+    }
+}
+
+/// Ticks `surface` and settles each tick as drawn until `predicate` holds; false when it has not
+/// settled within the bound.
+pub fn spin_with_draw<S: ShellSurface + ?Sized>(
+    surface: &mut S,
+    predicate: impl Fn(&S) -> bool,
+) -> bool {
+    let deadline = Instant::now() + SETTLE_BOUND;
+    while !predicate(surface) {
+        if Instant::now() >= deadline {
+            return false;
+        }
+        surface.tick();
+        surface.after_draw();
+        thread::sleep(Duration::from_millis(1));
+    }
+    true
+}
+
+/// The composed Client a scenario drives: the shell's surface over this UI, and the connection
+/// task it holds. A host's tests implement it for their own composition and pass that to a
+/// scenario body while their fake Server plays the Server's half.
+#[cfg(test)]
+pub(in crate::workbench_client) trait ComposedClient:
+    ShellSurface
+{
+    /// The UI the composition shows.
+    fn ui(&self) -> &WorkbenchClientUi;
+    /// Whether the composition still holds its connection task.
+    fn connected(&self) -> bool;
+}
 
 pub(in crate::workbench_client) fn attachment() -> AttachmentId {
     AttachmentId::parse(&format!("{:032x}", 7_001)).unwrap()
