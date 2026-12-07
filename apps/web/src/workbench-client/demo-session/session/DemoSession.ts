@@ -56,6 +56,7 @@ import {
 	type DemoTerminalInput,
 } from '../terminal';
 import { buildDemoSnapshot } from './buildDemoSnapshot';
+import { DemoAgentConfirmations } from './DemoAgentConfirmations';
 import { DemoAgentReports } from './DemoAgentReports';
 import { DemoFiles } from './DemoFiles';
 import { DemoTuiPage } from './DemoTuiPage';
@@ -176,6 +177,8 @@ function trimmedHex(identifier: string): string {
  */
 export class DemoSession {
 	public readonly agentReports = new DemoAgentReports();
+	/** The Server's runs that answer the Agents' routine confirmations, or offer to. */
+	public readonly agentConfirmations: DemoAgentConfirmations;
 	/** Commands the story adds to every shell of the Session, such as its project's build tools. */
 	public readonly commands = new Map<string, DemoShellCommand>();
 	public readonly files = new DemoFiles();
@@ -318,6 +321,10 @@ export class DemoSession {
 		this.#background = options.terminalBackground.current();
 		this.#clock = new DemoFrameClock(options.view);
 		this.timeline = new DemoTimeline(options.clock);
+		this.agentConfirmations = new DemoAgentConfirmations(
+			this.agentReports.observations,
+			this.timeline,
+		);
 		this.ticker = new DemoTicker(this.timeline);
 		this.world = {
 			projects: [],
@@ -743,6 +750,7 @@ export class DemoSession {
 		this.projectionClient.dispose();
 		this.#clock.dispose();
 		this.timeline.dispose();
+		this.agentConfirmations.dispose();
 		this.agentReports.dispose();
 		this.#publicationListeners.clear();
 		this.#interfaceListeners.clear();

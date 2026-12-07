@@ -504,6 +504,7 @@ export function createDemoAuthority(session: DemoSession): WorkbenchAuthority {
 			refresh: () => undefined,
 			subscribe: () => () => undefined,
 		},
+		agentConfirmations: session.agentConfirmations,
 		childTerminalActions: true,
 		minimumSplitPercent: MINIMUM_SPLIT_PERCENT,
 		change: (context, change) => {
