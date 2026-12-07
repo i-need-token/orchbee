@@ -104,14 +104,14 @@ const LAPSE_RATE = 6;
  */
 const PART_LEADS: Readonly<Record<DemoPart, DemoAgentLabel>> = {
 	a: 'opencode',
-	b: 'codex',
-	c: 'agy',
+	b: 'agy',
+	c: 'codex',
 };
 const PRODUCT_NAMES: Readonly<Record<DemoAgentLabel, string>> = {
 	agy: 'Antigravity CLI',
 	claude: 'Claude Code',
 	codex: 'Codex',
-	opencode: 'opencode',
+	opencode: 'OpenCode',
 };
 /** The branch Claude Code makes its worktree on. */
 const PORT_BRANCH = 'port/rust';

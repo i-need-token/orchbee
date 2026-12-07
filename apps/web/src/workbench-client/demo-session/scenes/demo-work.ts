@@ -1,6 +1,6 @@
 import type { DemoAgent, DemoAgentTurn, DemoDiffLine } from '../programs';
 import { diffDemoLines, type DemoSession, type DemoWorldWorkspace } from '../session';
-import type { DemoAgentLabel, DemoText } from '../terminal';
+import type { DemoText } from '../terminal';
 import type { DemoEdit } from './demoCheckout';
 
 /** How long a question waits for the person before it is answered for them; never, without it. */
@@ -26,19 +26,6 @@ export interface DemoWorkPlace {
 const FOLDED_LINES_SHOWN = 8;
 /** What Claude Code reports of a command it runs in the background, in its own English. */
 const BACKGROUND_RESULT = 'Running in the background (↓ to manage)';
-
-/** What each CLI says once an edit is made, in its own words. */
-const EDIT_RESULTS: Readonly<
-	Record<DemoAgentLabel, (path: string, added: number, removed: number, created: boolean) => string>
-> = {
-	agy: (_path, added, removed) => `+${added} -${removed}`,
-	claude: (path, added, removed, created) =>
-		created
-			? `Wrote ${added} lines to ${path}`
-			: `Updated ${path} with ${added} ${added === 1 ? 'addition' : 'additions'} and ${removed} ${removed === 1 ? 'removal' : 'removals'}`,
-	codex: (_path, added, removed) => `(+${added} -${removed})`,
-	opencode: (_path, added, removed) => `+${added} -${removed}`,
-};
 
 /**
  * The line of `content` where an edit starts: where `find` is, or where `replace` is once an earlier
@@ -105,9 +92,9 @@ export class DemoWorker {
 
 	/** Reads a file: `lines` long in full, where the checkout keeps only its start. */
 	public async read(path: string, lines?: number): Promise<void> {
-		await this.#turn.tool(this.#agent.look.tools.read, path, {
+		await this.#turn.tool('read', path, {
 			duration: this.#pace.beat * 2,
-			result: `Read ${lines ?? lineCount(this.#place.read(path))} lines`,
+			lines: lines ?? lineCount(this.#place.read(path)),
 		});
 	}
 
@@ -139,11 +126,11 @@ export class DemoWorker {
 			hidden = diff.length + claimed - added - detail.length;
 			added = claimed;
 		}
-		await this.#turn.tool(created ? look.tools.write : look.tools.edit, edit.path, {
+		await this.#turn.tool(created ? 'write' : 'edit', edit.path, {
+			change: { added, removed },
 			detail,
 			duration: this.#pace.beat * 3,
 			hidden,
-			result: EDIT_RESULTS[look.label](edit.path, added, removed, created),
 		});
 		this.#place.apply(edit);
 		return true;
@@ -167,7 +154,7 @@ export class DemoWorker {
 				return false;
 			}
 		}
-		await this.#turn.tool(look.tools.run, command, {
+		await this.#turn.tool('run', command, {
 			duration: this.#pace.beat * (options.beats ?? 6),
 			result,
 		});
@@ -187,7 +174,7 @@ export class DemoWorker {
 			readonly waiting: DemoText;
 		},
 	): Promise<void> {
-		await this.#turn.tool(this.#agent.look.tools.run, command, {
+		await this.#turn.tool('run', command, {
 			duration: this.#pace.beat,
 			result: BACKGROUND_RESULT,
 		});

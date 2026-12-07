@@ -168,6 +168,16 @@ function trimmedHex(identifier: string): string {
 }
 
 /**
+ * The name `orchbee agent list` gives an Agent: what its title names, unless the title names only
+ * the program, as a CLI that sets no title of its own leaves the shell's; else its product.
+ */
+function listedName(task: string | null, look: DemoAgent['look']): string {
+	return task === null || task === look.command || task === look.productName
+		? look.productName
+		: task;
+}
+
+/**
  * The simulated Session: its Projects, Workspaces, Tabs and Panels, each terminal's programs, and
  * what the Server publishes of them. Every change commits here at once and reaches the Workbench as
  * a published snapshot, as a Server's would.
@@ -1098,7 +1108,7 @@ export class DemoSession {
 								presentation === panel.primary
 									? `@panel:0x${trimmedHex(panel.panelId)}`
 									: `@terminal:0x${trimmedHex(presentation.presentationId)}`,
-							name: readServerTerminalTask(status.title) ?? agent.look.productName,
+							name: listedName(readServerTerminalTask(status.title), agent.look),
 							state: agent.state,
 						});
 					}

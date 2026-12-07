@@ -72,7 +72,7 @@ export const zhCNWebsiteDemoMessages = {
 	'website.demo.note.onePrompt':
 		'给 Claude Code 一个提示：把约 6.8 万行的 JavaScript 运行时从 Zig 移植到 Rust。',
 	'website.demo.note.leads':
-		'Claude 新建了一个工作树，启动 opencode、Codex 和 Antigravity CLI 三个 Agent：三列，各负责一组。',
+		'Claude 新建了一个工作树，启动 OpenCode、Antigravity CLI 和 Codex 三个 Agent：三列，各负责一组。',
 	'website.demo.note.children': '每个 Agent 打开 16 个子终端：48 个子 Agent，每个模块一个。',
 	'website.demo.note.subAgents':
 		'边栏把这 48 个子 Agent 列在各自的 Agent 下，从工作中一直跟到完成。',

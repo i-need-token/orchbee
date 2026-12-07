@@ -9,7 +9,13 @@ import {
 	type DemoTerminalInput,
 	type DemoText,
 } from '../../terminal';
-import type { DemoAgentLook, DemoDiffLine } from './demoAgentLook';
+import type {
+	DemoAgentLook,
+	DemoAgentPart,
+	DemoDiffLine,
+	DemoToolChange,
+	DemoToolKind,
+} from './demoAgentLook';
 
 /** Entries older than this scroll off for good, as they would past a terminal's history. */
 const MAXIMUM_ENTRIES = 48;
@@ -28,12 +34,14 @@ type DemoAgentEntry =
 	| { readonly kind: 'note'; readonly text: DemoText }
 	| {
 			readonly argument: string;
+			readonly change: DemoToolChange | null;
 			readonly detail: readonly DemoDiffLine[];
 			readonly hidden: number;
 			readonly kind: 'tool';
-			readonly name: string;
+			readonly lines: number | null;
 			readonly result: DemoText | null;
 			readonly running: boolean;
+			readonly tool: DemoToolKind;
 	  };
 
 type DemoAgentState = 'blocked' | 'done' | 'idle' | 'working';
@@ -92,6 +100,8 @@ export class DemoAgent implements DemoProgram {
 	readonly #opened: Promise<void>;
 	/** Draws the first screen; null once it is drawn. */
 	#opening: (() => void) | null = null;
+	/** Whether a prompt was sent yet. */
+	#prompted = false;
 	#question: PendingQuestion | null = null;
 	#state: DemoAgentState = 'idle';
 	#stopTicking: (() => void) | null = null;
@@ -198,44 +208,63 @@ export class DemoAgent implements DemoProgram {
 				title: this.status(context).title,
 			};
 		}
+		const parted = look.parted ?? ((): boolean => true);
+		const fullScreen = look.fullScreen === true;
+		let above: DemoAgentPart | null = null;
 		for (const entry of this.#entries) {
-			if (lines.length > 0 && entry.kind !== 'banner') lines.push([]);
-			for (const line of this.#entryLines(entry, columns, context)) lines.push(line);
+			// A full-screen CLI clears what the shell showed.
+			if (fullScreen && entry.kind === 'preamble') continue;
+			const entryLines = this.#entryLines(entry, columns, context);
+			if (entryLines.length === 0) continue;
+			if (above !== null && entry.kind !== 'banner' && parted(above, entry.kind)) lines.push([]);
+			lines.push(...entryLines);
+			above = entry.kind;
 		}
-		lines.push([]);
+		const task = this.#task === null ? null : formatDemoText(this.#task, context.intl);
+		const bottom: DemoLine[] = [];
 		const activity = this.#activity;
 		if (activity !== null && this.#state === 'working') {
-			lines.push(
-				...look.activity(
-					{
-						elapsedSeconds: Math.max(
-							0,
-							Math.floor(
-								((this.#timeline.now() - activity.since) * this.#options.timeScale()) / 1_000,
-							),
-						),
-						frame: this.#frame,
-						verb: activity.verb,
-					},
-					columns,
-				),
-				[],
-			);
-		}
-		let cursor: { column: number; row: number } | null = null;
-		const question = this.#question;
-		if (question === null) {
-			const composer = look.input(
+			const activityLines = look.activity(
 				{
-					hint: look.composerHint,
-					text: this.#input,
+					elapsedSeconds: Math.max(
+						0,
+						Math.floor(
+							((this.#timeline.now() - activity.since) * this.#options.timeScale()) / 1_000,
+						),
+					),
+					frame: this.#frame,
+					verb: activity.verb,
 				},
 				columns,
 			);
-			cursor = { column: composer.cursor.column, row: lines.length + composer.cursor.row };
-			lines.push(...composer.lines);
+			if (activityLines.length > 0) {
+				if (above !== null && parted(above, 'activity')) bottom.push([]);
+				bottom.push(...activityLines);
+				above = 'activity';
+			}
+		}
+		if (above !== null && parted(above, 'composer')) bottom.push([]);
+		let cursor: { column: number; row: number } | null = null;
+		const question = this.#question;
+		if (question === null) {
+			const composer = look.input({ prompted: this.#prompted, text: this.#input }, columns);
+			cursor = { column: composer.cursor.column, row: bottom.length + composer.cursor.row };
+			bottom.push(
+				...composer.lines,
+				...look.footer(
+					{
+						directory: this.#options.directory,
+						frame: this.#frame,
+						notice: this.#notice,
+						task,
+						working: this.#state === 'working',
+					},
+					columns,
+				),
+			);
 		} else {
-			lines.push(
+			// The question stands in place of the composer and its footer.
+			bottom.push(
 				...look.question(
 					{
 						kind: question.kind,
@@ -248,9 +277,16 @@ export class DemoAgent implements DemoProgram {
 				),
 			);
 		}
-		lines.push(
-			...look.footer(columns, this.#options.directory, this.#notice, this.#state === 'working'),
-		);
+		if (fullScreen) {
+			// Its top rows and its composer stay put, and the transcript's latest rows fill the rest.
+			const top = look.top?.({ frame: this.#frame, state: this.#state, task }, columns) ?? [];
+			const room = Math.max(0, rows - top.length - bottom.length);
+			const shown = lines.slice(Math.max(0, lines.length - room));
+			lines.splice(0, lines.length, ...top, ...shown);
+			while (lines.length < rows - bottom.length) lines.push([]);
+		}
+		if (cursor !== null) cursor = { column: cursor.column, row: lines.length + cursor.row };
+		lines.push(...bottom);
 		const overflow = Math.max(0, lines.length - rows);
 		return {
 			background: look.background,
@@ -274,10 +310,7 @@ export class DemoAgent implements DemoProgram {
 		return {
 			agent: { label: look.label, state: this.#state },
 			directory: this.#options.path,
-			title: look.title({
-				state: this.#state,
-				task,
-			}),
+			title: look.title({ path: this.#options.path, state: this.#state, task }),
 		};
 	}
 
@@ -300,7 +333,10 @@ export class DemoAgent implements DemoProgram {
 			return turn;
 		}
 		this.#turn = turn;
-		if (prompt !== null) this.#push({ kind: 'prompt', text: prompt });
+		if (prompt !== null) {
+			this.#prompted = true;
+			this.#push({ kind: 'prompt', text: prompt });
+		}
 		this.#setState('working');
 		return turn;
 	}
@@ -458,9 +494,11 @@ export class DemoAgent implements DemoProgram {
 				lines = look.tool(
 					{
 						argument: entry.argument,
+						change: entry.change,
 						detail: entry.detail,
 						hidden: entry.hidden,
-						name: entry.name,
+						kind: entry.tool,
+						lines: entry.lines,
 						result: entry.result === null ? null : text(entry.result),
 						running: entry.running,
 					},
@@ -586,27 +624,34 @@ export class DemoAgentTurn {
 		if (!this.live) await never();
 	}
 
+	/** Calls a tool that does `tool` with `argument`, a file or a command, for `duration`. */
 	public async tool(
-		name: string,
+		tool: DemoToolKind,
 		argument: string,
 		options: {
+			/** What an edit or a write changed. */
+			readonly change?: DemoToolChange | undefined;
 			readonly detail?: readonly DemoDiffLine[] | undefined;
 			readonly duration: number;
 			/** Lines of the detail folded away after those it shows. */
 			readonly hidden?: number | undefined;
-			/** What the tool reports, or how to make its effect and then say what it reports. */
+			/** How many lines a read took in. */
+			readonly lines?: number | undefined;
+			/** What a command printed, or how to make its effect and then say what it printed. */
 			readonly result?: DemoText | (() => DemoText | Promise<DemoText>) | undefined;
 		},
 	): Promise<void> {
 		await this.#ready();
 		const running = this.#agent.addEntry({
 			argument,
+			change: null,
 			detail: [],
 			hidden: 0,
 			kind: 'tool',
-			name,
+			lines: null,
 			result: null,
 			running: true,
+			tool,
 		});
 		await this.#timeline.wait(options.duration);
 		const { result } = options;
@@ -614,12 +659,14 @@ export class DemoAgentTurn {
 		if (!this.live) await never();
 		this.#agent.replaceEntry(running, {
 			argument,
+			change: options.change ?? null,
 			detail: options.detail ?? [],
 			hidden: options.hidden ?? 0,
 			kind: 'tool',
-			name,
+			lines: options.lines ?? null,
 			result: reported ?? null,
 			running: false,
+			tool,
 		});
 	}
 
