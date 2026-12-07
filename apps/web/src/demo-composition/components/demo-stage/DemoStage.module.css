@@ -15,8 +15,8 @@
 	min-width: 0;
 }
 
-/* The window lays out the Workbench as its own: popups the Workbench opens on the page still lie
-   over it, and the tour's pointer and notes lie over both. */
+/* The window lays out the Workbench as its own and holds the popups the Workbench opens, as
+   Desktop's window does; the tour's pointer and notes lie over both. */
 .window {
 	position: relative;
 	height: 100%;
@@ -34,7 +34,8 @@
 	opacity: 0;
 }
 
-/* Standing still at a step's end, the window's own animations stop with the Session's time. */
-.window[data-still] * {
+/* Standing still at a step's end, the window's own animations stop with the Session's time; the
+   popups it opens for the tour's pointer show as under a person's mouse. */
+.window[data-still] *:not(.popups *) {
 	animation-play-state: paused;
 }

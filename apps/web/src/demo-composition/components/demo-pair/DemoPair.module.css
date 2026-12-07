@@ -89,8 +89,9 @@
 	transition: opacity var(--ob-sys-motion-duration-slow) var(--ob-sys-motion-easing-standard);
 }
 
-/* Standing still at a step's end, the window's own animations stop with the Session's time. */
-.deskWindow[data-still] * {
+/* Standing still at a step's end, the window's own animations stop with the Session's time; the
+   popups it opens for the tour's pointer show as under a person's mouse. */
+.deskWindow[data-still] *:not(.popups *) {
 	animation-play-state: paused;
 }
 

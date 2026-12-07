@@ -1,4 +1,5 @@
-import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { PopupContainerProvider } from '@orchbee/ui/components';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import type { ApplicationLocaleSource } from '../../../application-locale';
 import { ApplicationLocaleProvider } from '../../../application-locale-provider';
@@ -21,11 +22,13 @@ export interface DemoStageProps {
 /**
  * The demo's own page: a window that shows the real Workbench, or a terminal over the same Session,
  * the tour's cursor and notes over it, and the tour's rail below. The window only plays: it is
- * inert, so no pointer, key or focus reaches it. The page keeps its light look; the window takes
- * the theme the Workbench's settings choose.
+ * inert, so no pointer, key or focus of the visitor's reaches it, only the tour's. The page keeps
+ * its light look; the window takes the theme the Workbench's settings choose.
  */
 export function DemoStage({ applicationLocaleSource, onReload, tour }: DemoStageProps): ReactNode {
 	const stage = useSyncExternalStore(tour.subscribe, tour.stage);
+	// The window opens the Workbench's popups within itself, as Desktop's own window holds them.
+	const [popups, setPopups] = useState<HTMLElement | null>(null);
 	const { episode } = stage;
 
 	useEffect(() => {
@@ -59,15 +62,18 @@ export function DemoStage({ applicationLocaleSource, onReload, tour }: DemoStage
 						ref={tour.attachWindow}
 					>
 						{episode === null ? null : (
-							<WorkbenchClientApplication
-								applicationLocaleSource={applicationLocaleSource}
-								cover={cover}
-								failure={<DemoFailure onReload={onReload} />}
-								key={episode.id}
-								router={episode.routing.router}
-								terminalSurfaceCapability={episode.runtime.terminalSurfaceCapability}
-							/>
+							<PopupContainerProvider container={popups}>
+								<WorkbenchClientApplication
+									applicationLocaleSource={applicationLocaleSource}
+									cover={cover}
+									failure={<DemoFailure onReload={onReload} />}
+									key={episode.id}
+									router={episode.routing.router}
+									terminalSurfaceCapability={episode.runtime.terminalSurfaceCapability}
+								/>
+							</PopupContainerProvider>
 						)}
+						<div className={styles['popups']} ref={setPopups} />
 					</div>
 					<DemoNote tour={tour} />
 					<DemoCursor tour={tour} />

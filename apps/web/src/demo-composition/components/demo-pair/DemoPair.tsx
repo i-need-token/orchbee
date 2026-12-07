@@ -1,4 +1,4 @@
-import { TooltipProvider } from '@orchbee/ui/components';
+import { PopupContainerProvider, TooltipProvider } from '@orchbee/ui/components';
 import type { SettingsPlatform } from '@orchbee/workbench-client-protocol';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 
@@ -36,13 +36,14 @@ const NEVER = { getSnapshot: () => false, subscribe: () => () => undefined };
  * share the stage in thirds: the window a step is about takes two and the other one. Each window
  * shows its corner and left side clear of its panel, which cuts it off on the right and at the
  * bottom. The Desktop window is Desktop's own, under the window controls the visitor's system would
- * draw over it, and shows as the focused window. The terminal window keeps a dark terminal of its own and runs the real terminal
- * interface, or for the command line a shell. The Desktop window can close while the Agents work
- * on, leaving the terminal window's panel the whole stage, and open again; for the review its own
- * panel takes the whole stage, and it hides its Sidebar, so its File Bar shows. What a step is
- * about stays bright while the rest dims faintly, and the cursor keeps to what each window shows.
- * The Desktop window takes no pointer, key or focus. The terminal window takes them: a visitor who
- * clicks into it may type there, and a button on it gives it back to the tour.
+ * draw over it, and shows as the focused window. The terminal window keeps a dark terminal of its
+ * own and runs the real terminal interface, or for the command line a shell. The Desktop window
+ * can close while the Agents work on, leaving the terminal window's panel the whole stage, and open
+ * again; for the review its own panel takes the whole stage, and it hides its Sidebar, so its File
+ * Bar shows. What a step is about stays bright while the rest dims faintly, and the cursor keeps to
+ * what each window shows. The Desktop window takes no pointer, key or focus of the visitor's, only
+ * the tour's. The terminal window takes them: a visitor who clicks into it may type there, and a
+ * button on it gives it back to the tour.
  */
 export function DemoPair({
 	applicationLocaleSource,
@@ -53,6 +54,8 @@ export function DemoPair({
 }: DemoPairProps): ReactNode {
 	const stage = useSyncExternalStore(tour.subscribe, tour.stage);
 	const [captionInlineSize, setCaptionInlineSize] = useState(0);
+	// The Desktop window opens its popups within itself, as Desktop's own window holds them.
+	const [popups, setPopups] = useState<HTMLElement | null>(null);
 	const { episode } = stage;
 
 	useEffect(() => {
@@ -87,19 +90,22 @@ export function DemoPair({
 							}}
 						>
 							{episode === null ? null : (
-								<DesktopWorkbench
-									applicationLocaleSource={applicationLocaleSource}
-									ended={NEVER}
-									failure={<DemoFailure onReload={onReload} />}
-									heldBack={NEVER}
-									key={episode.id}
-									onReconnect={onReload}
-									router={episode.routing.router}
-									sessions={sessions}
-									terminalSurfaceCapability={episode.runtime.terminalSurfaceCapability}
-									windowControls={system === 'macos' ? 'leading' : 'trailing'}
-								/>
+								<PopupContainerProvider container={popups}>
+									<DesktopWorkbench
+										applicationLocaleSource={applicationLocaleSource}
+										ended={NEVER}
+										failure={<DemoFailure onReload={onReload} />}
+										heldBack={NEVER}
+										key={episode.id}
+										onReconnect={onReload}
+										router={episode.routing.router}
+										sessions={sessions}
+										terminalSurfaceCapability={episode.runtime.terminalSurfaceCapability}
+										windowControls={system === 'macos' ? 'leading' : 'trailing'}
+									/>
+								</PopupContainerProvider>
 							)}
+							<div className={styles['popups']} ref={setPopups} />
 							<DemoWindowControls onCaptionInlineSize={setCaptionInlineSize} system={system} />
 						</div>
 						<DemoSpotlight tour={tour} />
