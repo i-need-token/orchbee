@@ -38,8 +38,6 @@ export interface DemoStageState {
 	readonly episode: DemoEpisode | null;
 	/** Before the story starts over, the window fades out and back. */
 	readonly fading: boolean;
-	/** Whether the visitor holds the terminal window, which the tour leaves to them until they give it back. */
-	readonly held: boolean;
 	/** Whether the window stands still: its own animations stop with the Session's time. */
 	readonly still: boolean;
 	readonly theme: string | null;
@@ -177,10 +175,8 @@ function arrivals(node: Element): Element[] {
  * tour moves on by itself; the step after the one shown plays for the visitor, with the tour's
  * cursor and notes, then stands still at its end. Any other step opens a fresh Session that played
  * ahead to it with no time to see it: back to an earlier step's end, or forward to the start of the
- * step asked for, which then plays. Steps passed quickly never queue. The visitor watches the
- * Desktop window, which takes no pointer or keys; a pointer down in the terminal window beside it
- * hands that window to them, and the tour holds every cue that would take it until they give it
- * back. The wheel there scrolls the page, as it does over the rest of the stage.
+ * step asked for, which then plays. Steps passed quickly never queue. The visitor only watches:
+ * neither window takes their pointer or keys.
  */
 export class DemoTour {
 	readonly #listeners = new Set<() => void>();
@@ -219,8 +215,6 @@ export class DemoTour {
 	#frozen = false;
 	/** The step the tour should stand at the end of. */
 	#goal: number;
-	/** Whether the visitor holds the terminal window, whose cues then wait for them to give it back. */
-	#held = false;
 	#hold: number | null = null;
 	#interfaceElement: HTMLElement | null = null;
 	/** How much of the stage, from its left edge, the framing page shows, when it crops the frame. */
@@ -241,8 +235,6 @@ export class DemoTour {
 	#position = 0;
 	#posted = '';
 	#railState: DemoRailState;
-	/** The cues that wait for the visitor to give the terminal window back. */
-	#releases: (() => void)[] = [];
 	/** Whether the episode's Sidebar and File Bar have yet to show as the story's view records. */
 	#restoreColumns = false;
 	#spot: DemoSpotState | null = null;
@@ -321,7 +313,6 @@ export class DemoTour {
 		for (const resolve of this.#mounted.values()) resolve();
 		this.#mounted.clear();
 		this.attachStage(null);
-		this.attachInterface(null);
 		for (const episode of this.#retired.splice(0)) disposeEpisode(episode);
 		if (this.#episode !== null) disposeEpisode(this.#episode);
 		this.#episode = null;
@@ -351,52 +342,21 @@ export class DemoTour {
 		this.#cursor = element;
 	};
 
-	/**
-	 * The terminal window beside the Desktop window, inside another page's frame: a pointer down in
-	 * it hands it to the visitor, and its wheel goes past its terminal to scroll the page.
-	 */
+	/** The terminal window beside the Desktop window, inside another page's frame. */
 	public readonly attachInterface = (element: HTMLElement | null): void => {
-		const previous = this.#interfaceElement;
-		previous?.removeEventListener('pointerdown', this.#onInterfacePointer, true);
-		previous?.removeEventListener('wheel', this.#onInterfaceWheel, true);
 		this.#interfaceElement = element;
-		element?.addEventListener('pointerdown', this.#onInterfacePointer, true);
-		element?.addEventListener('wheel', this.#onInterfaceWheel, { capture: true, passive: true });
-	};
-
-	/**
-	 * Gives the terminal window back to the tour: what the visitor started in it ends, the terminal
-	 * interface starts again where the tour wants it, and the cues that waited for it go on.
-	 */
-	public readonly resume = (): void => {
-		const episode = this.#episode;
-		if (!this.#held || episode === null) return;
-		this.#held = false;
-		const { clock, session, story } = episode.runtime;
-		session.resetShell(story.cli);
-		session.resumeInterface(story.tui);
-		session.holdInterface(false);
-		if (this.#phase !== 'playing' || this.#frozen) clock.pause();
-		const active = this.#options.view.document.activeElement;
-		if (active instanceof HTMLElement && this.#interfaceElement?.contains(active) === true) {
-			active.blur();
-		}
-		this.#release();
-		if (this.#phase === 'settled') this.#restCursor(episode);
-		this.#emit();
 	};
 
 	/**
 	 * Where the spotlit target lies on the page when it lies in `frame`, one of the windows:
-	 * 'elsewhere' while it lies in the other, and null while neither shows it or the visitor holds
-	 * `frame`, which then never dims.
+	 * 'elsewhere' while it lies in the other, and null while neither shows it.
 	 */
 	public readonly spotRect = (
 		target: DemoTarget,
 		frame: HTMLElement,
 	): DOMRect | 'elsewhere' | null => {
 		const episode = this.#episode;
-		if (episode === null || (this.#held && frame === this.#interfaceElement)) return null;
+		if (episode === null) return null;
 		const scope = this.#scope(episode);
 		const element = demoTargetElement(scope, target);
 		if (element === null) return null;
@@ -538,9 +498,6 @@ export class DemoTour {
 		const previous = this.#episode;
 		if (previous !== null) this.#retired.push(previous);
 		this.#episode = { ...parts, id };
-		// A fresh Session's terminal window is the tour's, whatever the visitor did in the last one.
-		this.#held = false;
-		this.#release();
 		this.#abandoned = false;
 		this.#fading = false;
 		this.#position = steps;
@@ -597,8 +554,7 @@ export class DemoTour {
 		}
 		if (this.#live === controller) this.#live = null;
 		arriving?.disconnect();
-		// Time runs on while the visitor holds the terminal window, as it does for what they type.
-		if (!this.#held) clock.pause();
+		clock.pause();
 		clock.rate = 1;
 		this.#stopDrift();
 		if (this.#abandoned || this.#disposed) return;
@@ -609,7 +565,7 @@ export class DemoTour {
 	/** Stands still at the end of the step shown, as the story's view records it. */
 	async #settle(episode: DemoEpisode): Promise<void> {
 		const { clock, story } = episode.runtime;
-		if (!this.#held) clock.pause();
+		clock.pause();
 		clock.rate = 1;
 		this.#phase = 'settled';
 		this.#fading = false;
@@ -707,41 +663,6 @@ export class DemoTour {
 		this.#hold = null;
 	}
 
-	/**
-	 * A pointer down in the terminal window hands it to the visitor: the terminal interface stays
-	 * where they take it, the Session's time runs for what they type, and the tour's cursor leaves
-	 * the window to theirs.
-	 */
-	readonly #onInterfacePointer = (event: PointerEvent): void => {
-		const episode = this.#episode;
-		if (!event.isTrusted || this.#held || episode === null || this.#building !== null) return;
-		this.#held = true;
-		episode.runtime.session.holdInterface(true);
-		episode.runtime.clock.play();
-		if (this.#cursorOnTerminal()) {
-			this.#stopFollowing();
-			this.#hideCursor();
-		}
-		this.#emit();
-	};
-
-	/** The wheel over the terminal window scrolls the page, as over the rest of the stage. */
-	readonly #onInterfaceWheel = (event: WheelEvent): void => {
-		event.stopPropagation();
-	};
-
-	/** Resolves once the visitor leaves the terminal window to the tour: at once, unless they hold it. */
-	#released(): Promise<void> {
-		if (!this.#held) return Promise.resolve();
-		return new Promise((resolve) => {
-			this.#releases.push(resolve);
-		});
-	}
-
-	#release(): void {
-		for (const resolve of this.#releases.splice(0)) resolve();
-	}
-
 	#unfreeze(): void {
 		this.#frozen = false;
 		if (this.#phase === 'playing') this.#episode?.runtime.clock.play();
@@ -761,7 +682,6 @@ export class DemoTour {
 			pressKey: (presentationId, key) =>
 				pressDemoTerminalKey(this.#windowElement, presentationId, key),
 			releaseCursor: () => this.#pointer?.release(),
-			released: () => this.#released(),
 			reportMissing: (target) => this.#reportMissing(target),
 			scope: () => this.#scope(episode),
 			setDesk: (place) => this.#setDesk(place),
@@ -1098,9 +1018,7 @@ export class DemoTour {
 		this.#stopDrift();
 		const target = episode.runtime.story.view.cursor;
 		const desktopShown = this.#window === 'desktop' && this.#desk !== 'closed';
-		const terminal = isTerminalWindow(target);
-		// The terminal window the visitor holds shows their own cursor alone.
-		if (target === null || (terminal ? this.#held : !desktopShown)) {
+		if (target === null || (!isTerminalWindow(target) && !desktopShown)) {
 			this.#hideCursor();
 			return;
 		}
@@ -1149,8 +1067,7 @@ export class DemoTour {
 			desk: this.#desk,
 			episode: this.#episode,
 			fading: this.#fading,
-			held: this.#held,
-			still: !this.#held && (this.#phase !== 'playing' || this.#frozen),
+			still: this.#phase !== 'playing' || this.#frozen,
 			theme: root.getAttribute('data-theme'),
 			window: this.#window,
 		};
@@ -1159,7 +1076,6 @@ export class DemoTour {
 			current.desk === next.desk &&
 			current.episode === next.episode &&
 			current.fading === next.fading &&
-			current.held === next.held &&
 			current.still === next.still &&
 			current.theme === next.theme &&
 			current.window === next.window

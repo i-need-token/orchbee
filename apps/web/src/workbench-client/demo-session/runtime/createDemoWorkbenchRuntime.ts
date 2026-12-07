@@ -77,9 +77,8 @@ export interface DemoWorkbenchRuntime {
 	readonly session: DemoSession;
 	readonly story: DemoStory;
 	readonly subscribeAgentNavigation: WorkbenchAgentNavigationSubscription;
+	/** The surfaces of the Workbench and of the terminal window beside it. */
 	readonly terminalSurfaceCapability: ProjectedTerminalSurfaceCapability;
-	/** The surfaces of the terminal window beside the Workbench, which takes the page's focus. */
-	readonly interfaceSurfaceCapability: ProjectedTerminalSurfaceCapability;
 	readonly workspaceLocationSource: WorkbenchWorkspaceLocationSource;
 	dispose(): void;
 }
@@ -133,11 +132,10 @@ export async function createDemoWorkbenchRuntime(
 		applicationLocaleSource: options.applicationLocaleSource,
 		ctrlCCopiesSelection: options.ctrlCCopiesSelection,
 		documentElement: options.documentElement,
-		// The Desktop window shows as the focused window it would be, though it never takes the keyboard.
+		// Each window shows as the focused window it would be, though neither takes the keyboard.
 		focusPresentation: 'workbench',
 		interactionConfigurationSource: options.interactionConfigurationSource,
-		// Only a fine pointer reaches the one window a visitor may type into, so no touch screen
-		// needs the bar.
+		// No one types into the demo's terminals, whose windows take no pointer, key or focus.
 		mobileInputBar: false,
 		// The Session names each terminal itself as its program changes, so frames carry nothing more.
 		observeTerminalMetadata: () => undefined,
@@ -151,11 +149,6 @@ export async function createDemoWorkbenchRuntime(
 		projectionClient: session.projectionClient,
 		shortcutBindingSource: options.shortcutBindingSource,
 		shortcutPlatform: options.shortcutPlatform,
-	};
-	// A visitor may click into the terminal window and type, so its focus is the page's own.
-	const interfaceSurfaceCapability: ProjectedTerminalSurfaceCapability = {
-		...terminalSurfaceCapability,
-		focusPresentation: 'document',
 	};
 	let disposed = false;
 	return {
@@ -179,7 +172,6 @@ export async function createDemoWorkbenchRuntime(
 			);
 		},
 		fileSessionPort: fileSessions.port,
-		interfaceSurfaceCapability,
 		projectWorkspaceRuntime,
 		session,
 		story,

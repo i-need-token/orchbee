@@ -1,5 +1,4 @@
 import type { IntlShape, MessageDescriptor } from '@orchbee/i18n';
-import type { ProjectedTerminalCommand } from '@orchbee/workbench-client-protocol';
 
 import type { DemoRaster, DemoScreenContent, DemoScreenSize, DemoStyleTable } from '../screen';
 
@@ -35,12 +34,6 @@ export type DemoKey =
 export type DemoTerminalInput =
 	| { readonly kind: 'key'; readonly key: DemoKey }
 	| { readonly kind: 'text'; readonly text: string };
-
-/** What a surface sends its terminal as the person types, pastes, uses the mouse or moves focus. */
-export type DemoTerminalCommand = Extract<
-	ProjectedTerminalCommand,
-	{ readonly kind: 'focus-input' | 'key-input' | 'mouse-input' | 'paste-input' | 'text-input' }
->;
 
 /** The size of one cell in pixels, as the surface that shows a terminal lays its cells out. */
 export interface DemoCellSize {
@@ -100,12 +93,6 @@ export interface DemoProgram {
 	input(input: DemoTerminalInput): void;
 	render(size: DemoScreenSize, context: DemoRenderContext): DemoScreenContent;
 	status(context: DemoRenderContext): DemoProgramStatus;
-	/**
-	 * Takes a surface's input as the terminal protocol carries it, in place of `input`, as a
-	 * program that reads every key, the mouse and focus does; without it, keys and text reach
-	 * `input`.
-	 */
-	command?(command: DemoTerminalCommand): void;
 	/**
 	 * Draws its own screen into cells at `size`, in place of `render`, as a program that keeps a
 	 * screen of its own does, with the modes it asks of its terminal.

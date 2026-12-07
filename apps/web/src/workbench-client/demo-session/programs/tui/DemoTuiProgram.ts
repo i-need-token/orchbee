@@ -1,5 +1,6 @@
 import { KeyAction, MessageKind, encodeInputRequest } from '@orchbee/terminal-protocol';
 import type { Tui } from '@orchbee/web-tui';
+import type { ProjectedTerminalCommand } from '@orchbee/workbench-client-protocol';
 
 import {
 	span,
@@ -16,13 +17,14 @@ import type {
 	DemoProgramHost,
 	DemoProgramStatus,
 	DemoRenderContext,
-	DemoTerminalCommand,
 	DemoTerminalInput,
 } from '../../terminal';
 import type { DemoTuiPageHandle, DemoTuiPlace, DemoTuiSession } from './demo-terminal-interface';
 import { rasterizeTuiFrame, tuiInteraction } from './tui-frame-raster';
 
-type KeyPayload = Extract<DemoTerminalCommand, { readonly kind: 'key-input' }>['payload'];
+type KeyPayload = Extract<ProjectedTerminalCommand, { readonly kind: 'key-input' }>['payload'];
+/** The input records the program hands the interface: the keys it presses and the text it types. */
+type InputKind = (typeof MessageKind)['keyInput' | 'textInput'];
 
 /** A key the program presses as the person would: its code, the text it types, and Control. */
 interface DemoTuiKey {
@@ -53,13 +55,6 @@ const NO_MODIFIERS = {
 	numLock: false,
 	shift: false,
 	shiftRight: false,
-} as const;
-const COMMAND_KINDS = {
-	'focus-input': MessageKind.focusInput,
-	'key-input': MessageKind.keyInput,
-	'mouse-input': MessageKind.mouseInput,
-	'paste-input': MessageKind.pasteInput,
-	'text-input': MessageKind.textInput,
 } as const;
 /** The interface's prefix, which the key that follows it names an action of. */
 const PREFIX: DemoTuiKey = { code: 'KeyB', control: true, text: 'b' };
@@ -120,10 +115,9 @@ function blankRaster(size: DemoScreenSize): DemoRaster {
 /**
  * The real terminal interface, built for the browser, as a bare `orchbee` runs it in a terminal
  * outside the Session: it reaches the Session through a page that plays its Server, draws its own
- * screen, and reads every key, the mouse and focus its terminal sends it. It starts once the page
- * has loaded it and the Session has published, and until then shows nothing, as a full-screen
- * program that has yet to draw. Where the tour wants it on another Tab, it presses the keys a
- * person would, unless the visitor holds it.
+ * screen, and takes the keys the tour presses as a person's. It starts once the page has loaded it
+ * and the Session has published, and until then shows nothing, as a full-screen program that has
+ * yet to draw. Where the tour wants it on another Tab, it presses the keys a person would.
  */
 export class DemoTuiProgram implements DemoProgram {
 	readonly #directory: string;
@@ -167,17 +161,6 @@ export class DemoTuiProgram implements DemoProgram {
 		this.#disposed = true;
 		this.#stopListening();
 		this.#stop();
-	}
-
-	/** Starts the interface over, as it starts again where the tour wants it. */
-	public restart(): void {
-		if (this.#disposed) return;
-		this.#stop();
-		this.#host.screenChanged();
-	}
-
-	public command(command: DemoTerminalCommand): void {
-		this.#send(COMMAND_KINDS[command.kind], command.payload);
 	}
 
 	public input(input: DemoTerminalInput): void {
@@ -425,7 +408,7 @@ export class DemoTuiProgram implements DemoProgram {
 	}
 
 	/** Hands the interface one input record, as its terminal's emulator reports what the person did. */
-	#send(kind: (typeof COMMAND_KINDS)[keyof typeof COMMAND_KINDS], payload: unknown): void {
+	#send(kind: InputKind, payload: unknown): void {
 		const tui = this.#tui;
 		if (tui === null || this.#busy) return;
 		const encoded = encodeInputRequest(kind, payload);

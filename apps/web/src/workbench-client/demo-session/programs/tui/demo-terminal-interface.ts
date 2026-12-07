@@ -52,6 +52,6 @@ export interface DemoTuiSession {
 	route(shown: DemoTuiPlace, target: DemoTuiPlace): DemoTuiRouteStep;
 	/** Hears when the module loads, the Session first publishes, or the tour wants another place. */
 	subscribe(listener: () => void): () => void;
-	/** Where the tour wants the interface; null while the visitor holds it, or nothing asks. */
+	/** Where the tour wants the interface; null while nothing asks. */
 	target(): DemoTuiPlace | null;
 }

@@ -4,7 +4,6 @@ export const zhCNWebsiteDemoMessages = {
 	'website.demo.failure.title': '演示已停止',
 	'website.demo.failure.description': '页面出了点问题。重新加载即可重新开始演示。',
 	'website.demo.failure.reload': '重新加载',
-	'website.demo.shell.hint': '这是一个演示用的 Shell。输入 help 查看它能运行的命令。',
 	'website.demo.shell.help.title': '这个演示 Shell 能运行这些命令：',
 	'website.demo.shell.help.agents': '在这个终端里启动对应的 Agent',
 	'website.demo.shell.help.list': '列出这个会话里的 Agent',
@@ -51,7 +50,6 @@ export const zhCNWebsiteDemoMessages = {
 		'未知的智能体“{agent}”。可选 claude-code、codex、antigravity 或 opencode。',
 	'website.demo.cli.unknownCommand':
 		'这个演示不能运行“{command}”。运行 orchbee --help 查看它能运行的命令。',
-	'website.demo.terminal.resume': '继续导览',
 	'website.demo.agent.reply':
 		'这是演示，这里没有运行任何模型。在 Orchbee 里，这个面板就是你自己电脑上一个真实的 {product} 会话，它现在就会开始处理这个请求。',
 	'website.demo.cli.worktreeOpened':

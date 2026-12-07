@@ -2,7 +2,6 @@ import type { AttachmentId, HostEpoch } from '@orchbee/terminal-protocol';
 import type { TuiPageViewer } from '@orchbee/web-tui';
 
 import type { DemoStyleTable } from '../screen';
-import { decodeDemoTerminalBytes, decodeDemoTerminalPaste } from './terminal-input-decoding';
 import type { DemoFrameClock } from './DemoFrameClock';
 import type { DemoTerminal } from './DemoTerminal';
 import { DemoTerminalAttachment } from './DemoTerminalAttachment';
@@ -17,8 +16,8 @@ function frameOf(event: unknown): Uint8Array | null {
 /**
  * The terminal interface's viewer of a demo terminal, in the place of the Host's viewer a Server
  * relays: it holds the terminal's frames under the identity the interface gave it until the
- * interface reads them, and hands what the interface types to the terminal's program as the bytes
- * a terminal's keyboard sends. The terminal lays out for the viewer once the interface sizes it.
+ * interface reads them. The terminal lays out for the viewer once the interface sizes it. No one
+ * types into the demo, so the interface passes on no input.
  */
 export class DemoTuiViewer implements TuiPageViewer {
 	public readonly terminal: DemoTerminal;
@@ -76,14 +75,12 @@ export class DemoTuiViewer implements TuiPageViewer {
 		this.#attachment?.setDemand(paused ? 'paused' : 'active');
 	}
 
-	public input(bytes: Uint8Array): void {
-		if (this.#detached) return;
-		for (const input of decodeDemoTerminalBytes(bytes)) this.terminal.input(input);
+	public input(): void {
+		// The tour steers the interface itself, which then passes no keys to a terminal.
 	}
 
-	public paste(bytes: Uint8Array): void {
-		if (this.#detached) return;
-		for (const input of decodeDemoTerminalPaste(bytes)) this.terminal.input(input);
+	public paste(): void {
+		// Nothing is pasted into the demo.
 	}
 
 	public resize(columns: number, rows: number, cellWidth: number, cellHeight: number): void {

@@ -140,9 +140,7 @@
 	}
 }
 
-/* Until the demo shows, and on a touch screen, the frame takes no pointer, so touch scrolls the page
-   over it. A mouse reaches the demo's terminal window, which the visitor may type into; the demo
-   leaves the wheel to scroll the page. */
+/* The frame takes no pointer, so the wheel and touch scroll the page over it. */
 .stage iframe {
 	position: absolute;
 	inset: 0;
@@ -158,12 +156,6 @@
 
 .stage[data-ready] iframe {
 	opacity: var(--ob-ref-opacity-website-100);
-}
-
-@media (pointer: fine) and (hover: hover) {
-	.stage[data-ready] iframe {
-		pointer-events: auto;
-	}
 }
 
 .stage[data-ready] .placeholder {

@@ -10,7 +10,6 @@ import { ProjectedTerminalSurfaceCapabilityContext } from '../../../workbench-cl
 import type { DemoTour } from '../../DemoTour';
 import { DemoCursor } from '../demo-cursor/DemoCursor';
 import { DemoFailure } from '../demo-failure/DemoFailure';
-import { DemoResume } from '../demo-resume/DemoResume';
 import { DemoSpotlight } from '../demo-spotlight/DemoSpotlight';
 import { DemoTerminalWindow } from '../demo-terminal-window/DemoTerminalWindow';
 import { DemoWindowControls } from '../demo-window-controls/DemoWindowControls';
@@ -41,9 +40,8 @@ const NEVER = { getSnapshot: () => false, subscribe: () => () => undefined };
  * command line a shell. The Desktop window can close while the Agents work on, leaving the
  * terminal window's panel the whole stage, and open again; for the review its own panel takes the
  * whole stage, and it hides its Sidebar, so its File Bar shows. What a step is about stays bright
- * while the rest dims faintly, and the cursor keeps to what each window shows. The Desktop window
- * takes no pointer, key or focus of the visitor's, only the tour's. The terminal window takes them:
- * a visitor who clicks into it may type there, and a button on it gives it back to the tour.
+ * while the rest dims faintly, and the cursor keeps to what each window shows. Neither window
+ * takes the visitor's pointer, keys or focus: only the tour drives them.
  */
 export function DemoPair({
 	applicationLocaleSource,
@@ -118,10 +116,10 @@ export function DemoPair({
 						data-theme={stage.theme ?? 'light'}
 						ref={tour.attachInterface}
 					>
-						<div className={styles['terminalWindow']}>
+						<div className={styles['terminalWindow']} inert>
 							{episode === null ? null : (
 								<ProjectedTerminalSurfaceCapabilityContext.Provider
-									value={episode.runtime.interfaceSurfaceCapability}
+									value={episode.runtime.terminalSurfaceCapability}
 								>
 									<TooltipProvider>
 										<DemoTerminalWindow
@@ -135,7 +133,6 @@ export function DemoPair({
 						</div>
 						<DemoSpotlight tour={tour} />
 					</div>
-					<DemoResume tour={tour} />
 				</div>
 				<DemoCursor tour={tour} />
 			</div>

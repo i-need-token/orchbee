@@ -137,8 +137,6 @@ interface DemoWorkspaceSeed {
 export interface DemoShellSeed {
 	/** Where the shell starts; the Workspace's folder by default. */
 	readonly directory?: string | undefined;
-	/** Whether it first says it is a demo and how to see its commands. */
-	readonly greet?: boolean | undefined;
 	readonly suggestions?: readonly string[] | undefined;
 }
 
@@ -206,8 +204,6 @@ export class DemoSession {
 	readonly #workspaceListeners = new Set<(workspace: DemoWorldWorkspace) => void>();
 	readonly #styles = new DemoStyleTable();
 	#index = new Map<string, DemoLocated>();
-	/** Whether the visitor holds the terminal interface, which then stays where they take it. */
-	#interfaceHeld = false;
 	#interfaceModule: DemoTerminalInterfaceModule | null = null;
 	/** Where the tour wants the terminal interface; null leaves it where it stands. */
 	#interfaceTarget: DemoTuiPlace | null = null;
@@ -301,7 +297,7 @@ export class DemoSession {
 					this.#interfaceListeners.delete(listener);
 				};
 			},
-			target: () => (this.#interfaceHeld ? null : this.#interfaceTarget),
+			target: () => this.#interfaceTarget,
 		};
 	}
 
@@ -645,41 +641,6 @@ export class DemoSession {
 		this.#interfaceChanged();
 	}
 
-	/**
-	 * Leaves the terminal interface to the visitor while `held`, so the tour no longer takes it
-	 * anywhere; released, it goes where the tour wants it.
-	 */
-	public holdInterface(held: boolean): void {
-		if (this.#interfaceHeld === held) return;
-		this.#interfaceHeld = held;
-		this.#interfaceChanged();
-	}
-
-	/**
-	 * Gives the terminal interface in a terminal back to the tour: running, it starts again where
-	 * the tour wants it; quit, what the visitor started in its place ends and the shell runs it
-	 * again.
-	 */
-	public resumeInterface(presentationId: string): void {
-		const record = this.#records.get(presentationId);
-		if (record === undefined) return;
-		const program = record.presentation.terminal.foreground;
-		if (program instanceof DemoTuiProgram) {
-			program.restart();
-			return;
-		}
-		this.resetShell(presentationId);
-		record.shell.run('orchbee');
-	}
-
-	/** Leaves a terminal's shell at a bare prompt: what runs over it ends, and what was typed goes. */
-	public resetShell(presentationId: string): void {
-		const record = this.#records.get(presentationId);
-		if (record === undefined) return;
-		record.presentation.terminal.endStarted();
-		record.shell.interrupt();
-	}
-
 	/** The product name of an Agent that waits for the person, in Sidebar order; null when none does. */
 	public waitingProduct(): string | null {
 		for (const presentationId of this.#index.keys()) {
@@ -727,7 +688,7 @@ export class DemoSession {
 
 	/** A new terminal running the shell, as a new Tab, split or child terminal gets. */
 	public newShell(workspace: DemoWorldWorkspace, directory: string): DemoWorldPresentation {
-		return this.#createTerminal(workspace, directory, { greet: true });
+		return this.#createTerminal(workspace, directory, {});
 	}
 
 	/** A new terminal where the shell started `label` right away, as `orchbee agent start` does. */
@@ -834,7 +795,6 @@ export class DemoSession {
 				const shell = new DemoShell({
 					commands: this.commands,
 					environment: this.#environment(presentationId, workspace, timeline),
-					greet: seed.greet ?? false,
 					host,
 					place: this.place(directory),
 					suggestions: seed.suggestions,

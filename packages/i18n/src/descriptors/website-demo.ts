@@ -18,10 +18,6 @@ export const websiteDemoMessages = defineMessages({
 		'website.demo.failure.reload',
 		'Button that reloads the website demo after it failed to render.',
 	),
-	shellHint: message(
-		'website.demo.shell.hint',
-		'First line of a demo shell on the website, telling the visitor it is a demo and how to see its commands.',
-	),
 	shellHelpTitle: message(
 		'website.demo.shell.help.title',
 		'Heading of the list the demo shell prints for help.',
@@ -163,10 +159,6 @@ export const websiteDemoMessages = defineMessages({
 	cliUnknownCommand: message(
 		'website.demo.cli.unknownCommand',
 		'Demo orchbee failure for a command it does not run; {command} is what the visitor typed.',
-	),
-	terminalResume: message(
-		'website.demo.terminal.resume',
-		'Button on the demo terminal window, shown once the visitor used the terminal interface there, that gives it back to the tour.',
 	),
 	agentReply: message(
 		'website.demo.agent.reply',

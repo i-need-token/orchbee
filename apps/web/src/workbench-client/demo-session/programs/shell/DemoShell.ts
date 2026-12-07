@@ -1,4 +1,4 @@
-import { websiteDemoMessages, type IntlShape } from '@orchbee/i18n';
+import type { IntlShape } from '@orchbee/i18n';
 
 import type { DemoTimeline } from '../../demo-timeline';
 import {
@@ -31,8 +31,6 @@ export interface DemoShellOptions {
 	/** Commands the scene adds to the shell's own, such as its project's build tools. */
 	readonly commands: ReadonlyMap<string, DemoShellCommand>;
 	readonly environment: DemoShellEnvironment;
-	/** Whether the shell first says it is a demo and how to see its commands. */
-	readonly greet: boolean;
 	readonly host: DemoProgramHost;
 	readonly place: DemoShellPlace;
 	/**
@@ -86,11 +84,6 @@ export class DemoShell implements DemoProgram {
 		this.#options = options;
 		this.#place = options.place;
 		this.#suggestions = options.suggestions ?? [];
-		if (options.greet) {
-			this.#output.push((intl) => [
-				span(intl.formatMessage(websiteDemoMessages.shellHint), { dim: true }),
-			]);
-		}
 	}
 
 	public get place(): DemoShellPlace {
@@ -167,15 +160,6 @@ export class DemoShell implements DemoProgram {
 		}
 		await this.#options.timeline.wait(240);
 		this.input({ kind: 'key', key: 'enter' });
-	}
-
-	/**
-	 * Stops the command in the foreground, or drops what was typed at the prompt, as Ctrl-C does; a
-	 * bare prompt stays as it is.
-	 */
-	public interrupt(): void {
-		if (this.#job === null && this.#input.length === 0) return;
-		this.input({ key: 'interrupt', kind: 'key' });
 	}
 
 	/** Runs `command` at once, as if it was typed before anyone looked. */

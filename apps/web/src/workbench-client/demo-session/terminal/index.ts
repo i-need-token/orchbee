@@ -8,7 +8,6 @@ export type {
 	DemoProgramHost,
 	DemoProgramStatus,
 	DemoRenderContext,
-	DemoTerminalCommand,
 	DemoTerminalInput,
 	DemoText,
 } from './demo-program';

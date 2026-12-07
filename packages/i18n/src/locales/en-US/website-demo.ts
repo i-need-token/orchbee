@@ -3,7 +3,6 @@ export const enUSWebsiteDemoMessages = {
 	'website.demo.failure.description':
 		'Something on this page failed. Reload it to start the demo again.',
 	'website.demo.failure.reload': 'Reload',
-	'website.demo.shell.hint': 'This is a demo shell. Type help to see what it runs.',
 	'website.demo.shell.help.title': 'This demo shell runs a few commands:',
 	'website.demo.shell.help.agents': 'Start that Agent in this terminal',
 	'website.demo.shell.help.list': 'List the Agents in this Session',
@@ -54,7 +53,6 @@ export const enUSWebsiteDemoMessages = {
 		'Unknown Agent "{agent}". Choose claude-code, codex, antigravity, or opencode.',
 	'website.demo.cli.unknownCommand':
 		'This demo does not run "{command}". Run orchbee --help to see what it runs.',
-	'website.demo.terminal.resume': 'Resume tour',
 	'website.demo.agent.reply':
 		'This is a demo, so no model runs here. In Orchbee, this Panel is a real {product} session on your own machine, and it would start on that now.',
 	'website.demo.cli.worktreeOpened':

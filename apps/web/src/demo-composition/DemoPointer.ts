@@ -37,9 +37,9 @@ interface DemoPointerEventParts {
  * tooltips and hover-only controls show as under a person's mouse, and a click is the pointer's
  * button going down and up there. The window stays inert, so nothing of the visitor's own reaches
  * it; to find what lies under the cursor, the pointer lifts that for the moment it looks. Popups
- * the window opens into the page's body count as the window's; the terminal window, which a
- * visitor may hold, does not. The pointer marks what it is over and what it presses, which the
- * page's styles read as `:hover` and `:active`.
+ * the window opens into the page's body count as the window's; the terminal window does not. The
+ * pointer marks what it is over and what it presses, which the page's styles read as `:hover` and
+ * `:active`.
  */
 export class DemoPointer {
 	readonly #stopStyling: () => void;

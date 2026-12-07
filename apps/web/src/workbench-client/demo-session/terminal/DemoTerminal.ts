@@ -10,7 +10,6 @@ import type {
 	DemoProgramFactory,
 	DemoProgramStatus,
 	DemoRenderContext,
-	DemoTerminalCommand,
 	DemoTerminalInput,
 } from './demo-program';
 import type { DemoFrameClock, DemoFrameClockTarget } from './DemoFrameClock';
@@ -109,26 +108,6 @@ export class DemoTerminal implements DemoFrameClockTarget {
 	public input(input: DemoTerminalInput): void {
 		if (this.#disposed) return;
 		this.foreground.input(input);
-	}
-
-	/**
-	 * Hands a surface's input to the foreground program as the terminal protocol carries it, where
-	 * that program reads its terminal's input itself; false where it reads keys and text alone.
-	 */
-	public command(command: DemoTerminalCommand): boolean {
-		if (this.#disposed) return true;
-		const program = this.foreground;
-		if (program.command === undefined) return false;
-		program.command(command);
-		return true;
-	}
-
-	/** Ends every program started over the first, which answers again, as quitting each would. */
-	public endStarted(): void {
-		if (this.#disposed || this.#programs.length <= 1) return;
-		for (const program of this.#programs.splice(1).reverse()) program.dispose();
-		this.#statusChanged();
-		this.screenChanged();
 	}
 
 	/** Starts a program over the one running now, as a shell starts a command in the foreground. */

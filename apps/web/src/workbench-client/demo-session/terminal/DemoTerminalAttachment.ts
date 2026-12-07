@@ -12,7 +12,7 @@ import type {
 
 import type { ProjectedTerminalTransport } from '../../terminal-projection';
 import { encodeDemoFrame, type DemoRaster, type DemoStyleTable } from '../screen';
-import { decodeDemoTerminalInput } from './terminal-input-decoding';
+import { decodeDemoTerminalInput } from './decodeDemoTerminalInput';
 import type { DemoFrameClock } from './DemoFrameClock';
 import type { DemoTerminal, DemoTerminalViewer } from './DemoTerminal';
 
@@ -43,8 +43,7 @@ interface DemoSelection {
 /**
  * One surface's attachment to a demo terminal, in the Host's place: it sends the screen as OBTF
  * frames, one at a time as the renderer applies them, as deltas of the rows that changed; it answers
- * selection as the Host owns it; and it hands input to the terminal's program, raw to a program
- * that reads its terminal's input itself and as keys and text to any other.
+ * selection as the Host owns it; and it hands typed input to the terminal's program.
  */
 export class DemoTerminalAttachment implements DemoTerminalViewer {
 	public readonly attachmentId: AttachmentId;
@@ -231,14 +230,9 @@ export class DemoTerminalAttachment implements DemoTerminalViewer {
 			case 'set-projection-demand':
 				this.setDemand(command.payload.demand);
 				return;
-			case 'focus-input':
-			case 'mouse-input':
-				this.#terminal.command(command);
-				return;
 			case 'key-input':
 			case 'paste-input':
 			case 'text-input':
-				if (this.#terminal.command(command)) return;
 				for (const input of decodeDemoTerminalInput(command)) this.#terminal.input(input);
 				return;
 			case 'read-rows':
