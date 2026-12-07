@@ -37,6 +37,7 @@ export {
 	writeCodeEditorFindHistory,
 } from './code-editor-find-history-storage';
 export { codeEditorFontZoom } from './code-editor-font-zoom';
+export { codeEditorTextSize } from './code-editor-text-size';
 export {
 	CodeEditorHeldTextSchema,
 	CodeEditorHeldViewStateSchema,

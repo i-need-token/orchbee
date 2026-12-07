@@ -47,7 +47,7 @@ export interface DemoTuiPageHandle {
 export interface DemoTuiSession {
 	/** The simulated machine's home folder, which the interface shows paths under as `~`. */
 	readonly homeFolder: string;
-	/** Whether the visitor's keyboard is a Mac's, whose labels the interface then shows. */
+	/** Whether the simulated machine's keyboard is a Mac's, whose labels the interface then shows. */
 	readonly macKeyboard: boolean;
 	/** The Session's name, which the interface's Session switcher lists alone; null offers none. */
 	readonly sessionName: string | null;

@@ -1,5 +1,4 @@
 import { PopupContainerProvider } from '@orchbee/ui/components';
-import type { SettingsPlatform } from '@orchbee/workbench-client-protocol';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import type { ApplicationLocaleSource } from '../../../application-locale';
@@ -17,8 +16,6 @@ import styles from './DemoStage.module.css';
 export interface DemoStageProps {
 	readonly applicationLocaleSource: ApplicationLocaleSource;
 	readonly onReload: () => void;
-	/** The visitor's own system, whose window controls the terminal window shows. */
-	readonly system: SettingsPlatform;
 	readonly tour: DemoTour;
 }
 
@@ -28,12 +25,7 @@ export interface DemoStageProps {
  * inert, so no pointer, key or focus of the visitor's reaches it, only the tour's. The page keeps
  * its light look; the window takes the theme the Workbench's settings choose.
  */
-export function DemoStage({
-	applicationLocaleSource,
-	onReload,
-	system,
-	tour,
-}: DemoStageProps): ReactNode {
+export function DemoStage({ applicationLocaleSource, onReload, tour }: DemoStageProps): ReactNode {
 	const stage = useSyncExternalStore(tour.subscribe, tour.stage);
 	// The window opens the Workbench's popups within itself, as Desktop's own window holds them.
 	const [popups, setPopups] = useState<HTMLElement | null>(null);
@@ -53,7 +45,6 @@ export function DemoStage({
 				key={stage.window}
 				presentationId={stage.window === 'tui' ? runtime.story.tui : runtime.story.cli}
 				session={runtime.session}
-				system={system}
 			/>
 		);
 	}

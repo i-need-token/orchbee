@@ -1,6 +1,7 @@
 import { codeEditorCompactness } from './code-editor-compactness';
 import type { CodeEditorDisplay, CodeEditorDisplayOptions } from './code-editor-display';
 import { TEXT_EDITOR_PARTS, type CodeEditorParts } from './code-editor-parts';
+import { codeEditorTextSize } from './code-editor-text-size';
 import { codeEditorLanguageOptions } from './codeEditorLanguageOptions';
 import type { editor } from './monaco-entry';
 
@@ -40,8 +41,8 @@ function shownParts(
 
 /**
  * Makes an editor of a file's text, or the sides of a diff, follow the display options and the page's
- * compactness from now on, with `parts` around its text; `update` gives the editor its options, all
- * of a change at once. As VS Code's Toggle Column Selection Mode does, a change to or from column
+ * compactness from now on, with `parts` around its text, sized as the page sizes its editors' text;
+ * `update` gives the editor its options, all of a change at once. As VS Code's Toggle Column Selection Mode does, a change to or from column
  * selection turns what each of `sides` selects into the other kind. Returns what ends it.
  */
 export function followCodeEditorDisplay(
@@ -53,7 +54,11 @@ export function followCodeEditorDisplay(
 	let { columnSelection } = display.getOptions();
 	const show = (): void => {
 		const options = display.getOptions();
-		update({ ...codeEditorDisplayOptions(options), ...shownParts(parts, sides) });
+		update({
+			...codeEditorTextSize.getOptions(),
+			...codeEditorDisplayOptions(options),
+			...shownParts(parts, sides),
+		});
 		if (options.columnSelection === columnSelection) return;
 		({ columnSelection } = options);
 		for (const side of sides) {

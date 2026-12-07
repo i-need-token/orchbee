@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 
 import { ApplicationLocaleController } from '../application-locale';
 import { createWebApplicationRouting } from '../application-routing';
+import { codeEditorTextSize } from '../code-editor';
 import {
 	KeyboardShortcutSettingsController,
 	loadKeyboardShortcutScopedRules,
@@ -34,6 +35,22 @@ import { warmDemoCodeEditor } from './warmDemoCodeEditor';
 /** The simulated machine's home folder, which paths show as `~`. */
 const HOME_DIRECTORY = '/Users/demo';
 
+/**
+ * The simulated machine's system, a Mac's, which both windows show to every visitor whatever system
+ * theirs is: a Mac's window controls, shortcuts and Settings, and its keyboard's labels.
+ */
+const SYSTEM = {
+	ctrlCCopiesSelection: false,
+	macKeyboard: true,
+	settings: 'macos',
+	shortcuts: 'apple',
+} as const satisfies {
+	readonly ctrlCCopiesSelection: boolean;
+	readonly macKeyboard: boolean;
+	readonly settings: SettingsPlatform;
+	readonly shortcuts: WorkbenchShortcutPlatform;
+};
+
 type PageStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 /**
@@ -55,28 +72,12 @@ function visitStorage(): PageStorage {
 	};
 }
 
-/** The visitor's own system, so shortcuts and Settings read as theirs. */
-function readPlatform(platform: string): {
-	readonly ctrlCCopiesSelection: boolean;
-	readonly settings: SettingsPlatform;
-	readonly shortcuts: WorkbenchShortcutPlatform;
-} {
-	if (/^(?:Mac|iPhone|iPad|iPod)/u.test(platform)) {
-		return { ctrlCCopiesSelection: false, settings: 'macos', shortcuts: 'apple' };
-	}
-	const windows = platform.startsWith('Win');
-	return {
-		ctrlCCopiesSelection: windows,
-		settings: windows ? 'windows' : 'linux',
-		shortcuts: 'standard',
-	};
-}
-
 async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void> {
 	const { document, location, navigator } = targetWindow;
 	const documentElement = document.documentElement;
 	const options = readDemoOptions(location.search);
-	const platform = readPlatform(navigator.platform);
+	// Its editors set their text as a Mac's do, before any of them shows.
+	codeEditorTextSize.setMac();
 	// The File Bar's code loads before anything lists its shortcuts or shows it, as in Desktop.
 	const [fileBarHost, scopedShortcutRules] = await Promise.all([
 		loadWorkbenchFileBarHost(),
@@ -84,7 +85,7 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 	]);
 	const userSettings = createDemoUserSettings(
 		{ 'appearance.mode': options.theme, 'general.language': options.language },
-		platform.settings,
+		SYSTEM.settings,
 	);
 	const applicationLocaleController = new ApplicationLocaleController({
 		documentElement,
@@ -92,7 +93,7 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 		userSettings,
 	});
 	const keyboardShortcutSettingsController = new KeyboardShortcutSettingsController({
-		platform: platform.shortcuts,
+		platform: SYSTEM.shortcuts,
 		scopedShortcuts: { entries: fileBarHost.scopedShortcuts, rules: scopedShortcutRules },
 		storage: visitStorage(),
 	});
@@ -130,7 +131,7 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 	const openEpisode = async (steps: number, signal: AbortSignal): Promise<DemoEpisodeParts> => {
 		const runtime = await createDemoWorkbenchRuntime({
 			applicationLocaleSource: applicationLocaleController,
-			ctrlCCopiesSelection: platform.ctrlCCopiesSelection,
+			ctrlCCopiesSelection: SYSTEM.ctrlCCopiesSelection,
 			documentElement,
 			homeDirectory: HOME_DIRECTORY,
 			interactionConfigurationSource: terminalInteractionSettingsController,
@@ -139,12 +140,12 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 			platformEffects,
 			preferredLocales: navigator.languages,
 			shortcutBindingSource: keyboardShortcutSettingsController,
-			shortcutPlatform: platform.shortcuts,
+			shortcutPlatform: SYSTEM.shortcuts,
 			signal,
 			steps,
 			terminalColorsSource,
 			terminalInterface: {
-				macKeyboard: platform.settings === 'macos',
+				macKeyboard: SYSTEM.macKeyboard,
 				module: terminalInterface.module,
 				sessionName: sessions?.getSnapshot()?.current ?? null,
 				settings: userSettings.session,
@@ -167,7 +168,7 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 				openExternal,
 				projectWorkspaceRuntime: runtime.projectWorkspaceRuntime,
 				sessions,
-				shortcutPlatform: platform.shortcuts,
+				shortcutPlatform: SYSTEM.shortcuts,
 				subscribeAgentNavigation: runtime.subscribeAgentNavigation,
 				terminalInteractionSettingsController,
 				terminalSettingsController,
@@ -199,9 +200,9 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 		view: targetWindow,
 	});
 	if (sessions !== undefined) {
-		// Dialogs and quick inputs, which show outside the Workbench, keep clear of the window's controls.
-		documentElement.dataset['windowControls'] =
-			platform.settings === 'macos' ? 'leading' : 'trailing';
+		// Dialogs and quick inputs, which show outside the Workbench, keep clear of the window's
+		// controls, which stand at its start, as a Mac's do.
+		documentElement.dataset['windowControls'] = 'leading';
 	}
 	const reactRoot = createRoot(rootElement);
 	targetWindow.addEventListener(
@@ -227,14 +228,12 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 			? createElement(DemoStage, {
 					applicationLocaleSource: applicationLocaleController,
 					onReload,
-					system: platform.settings,
 					tour,
 				})
 			: createElement(DemoPair, {
 					applicationLocaleSource: applicationLocaleController,
 					onReload,
 					sessions,
-					system: platform.settings,
 					tour,
 				}),
 	);

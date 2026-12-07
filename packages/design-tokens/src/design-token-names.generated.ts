@@ -34,7 +34,6 @@ export const designTokenNames = [
 	'--ob-comp-demo-spotlight-inline-start',
 	'--ob-comp-demo-spotlight-shadow',
 	'--ob-comp-demo-terminal-background',
-	'--ob-comp-demo-terminal-tab-inline-size',
 	'--ob-comp-demo-window-close',
 	'--ob-comp-demo-window-light-edge',
 	'--ob-comp-demo-window-minimize',

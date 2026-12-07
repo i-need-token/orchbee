@@ -105,9 +105,9 @@ interface DemoTerminalBackgroundSource {
 	subscribe(listener: () => void): () => void;
 }
 
-/** The terminal interface as the page loads it, and the visitor's system it runs for. */
+/** The terminal interface as the page loads it, and the simulated machine's system it runs for. */
 export interface DemoTerminalInterfaceOptions {
-	/** Whether the visitor's keyboard is a Mac's, whose labels the interface then shows. */
+	/** Whether the simulated machine's keyboard is a Mac's, whose labels the interface then shows. */
 	readonly macKeyboard: boolean;
 	/** Settles once the page loaded the interface, with null where it could not. */
 	readonly module: Promise<DemoTerminalInterfaceModule | null>;

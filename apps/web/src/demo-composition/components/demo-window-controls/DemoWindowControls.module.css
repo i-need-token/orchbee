@@ -1,5 +1,5 @@
-/* The system draws its controls over the window's top band, as tall as the horizontal chrome they
-   share, above everything the page draws. */
+/* A Mac draws its controls over the window's top band, as tall as the horizontal chrome they share,
+   above everything the page draws. */
 .controls {
 	position: absolute;
 	inset-block-start: 0;
@@ -10,15 +10,9 @@
 	pointer-events: none;
 }
 
-/* Each drawing is as tall as the band and as wide as its own proportions make it. */
-.lights,
-.caption {
+/* The drawing is as tall as the band and as wide as its own proportions make it. */
+.lights {
 	height: 100%;
-}
-
-.caption {
-	margin-inline-start: auto;
-	color: var(--ob-sys-color-icon-secondary);
 }
 
 .lights circle {
@@ -35,19 +29,4 @@
 
 .zoom {
 	fill: var(--ob-comp-demo-window-zoom);
-}
-
-.crisp,
-.stroke {
-	fill: none;
-	stroke: currentcolor;
-}
-
-/* Windows draws the minimize and maximize symbols without smoothing, the close symbol with it. */
-.crisp {
-	shape-rendering: crispEdges;
-}
-
-.fill {
-	fill: currentcolor;
 }
