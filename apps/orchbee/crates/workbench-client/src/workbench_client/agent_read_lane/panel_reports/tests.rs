@@ -5,8 +5,9 @@ use crate::workbench_client::agent_read_port::panel_reports::SelectedPanel;
 use crate::workbench_client::agent_read_port::{AgentReadLane, LaneCommand, LaneOutcome};
 use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};
 use orchbee_workbench_protocol::{
-    PanelAgentResult, PanelMetadataResult, WorkbenchRequest, WorkbenchResponse,
-    read_workbench_request, write_workbench_response,
+    PanelAgentAction, PanelAgentResult, PanelMetadataAction, PanelMetadataResult,
+    TerminalPresentationId, WorkbenchPanelId, WorkbenchRequest, WorkbenchResponse,
+    WorkbenchRevision, read_workbench_request, write_workbench_response,
 };
 use serde_json::json;
 use std::sync::mpsc;

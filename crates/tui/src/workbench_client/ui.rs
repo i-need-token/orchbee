@@ -16,6 +16,7 @@ mod control_failure;
 mod held_restore;
 mod last_panel;
 mod launch_profiles;
+mod machine_contexts;
 mod machine_placement;
 mod machine_release;
 mod pane_graphics;

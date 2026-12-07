@@ -1,11 +1,13 @@
 //! An overlapping complete metadata/report checkpoint joined by exact member identity.
 use super::{
-    Cancellation, Instant, LocalClient, MAXIMUM_BYTES, MAXIMUM_PANEL_AGENT_READ_ROWS,
-    MAXIMUM_PANEL_METADATA_READ_ROWS, PanelAgentAction, PanelAgentOutcome, PanelAgentRequest,
+    Instant, MAXIMUM_BYTES, ObservationPort, PanelAgentAction, PanelAgentRequest, Placement,
+    ProtocolVersion, Snapshot, TerminalPresentationId, WorkbenchRevision,
+};
+use orchbee_workbench_protocol::{
+    MAXIMUM_PANEL_AGENT_READ_ROWS, MAXIMUM_PANEL_METADATA_READ_ROWS, PanelAgentOutcome,
     PanelAgentView, PanelMetadataAction, PanelMetadataOutcome, PanelMetadataRequest,
-    PanelMetadataRow, Placement, PresentationAgentRow, PresentationBinding,
-    PresentationMetadataRow, ProtocolVersion, Snapshot, TerminalPresentationId, WorkbenchPanelId,
-    WorkbenchRevision, check, request_id,
+    PanelMetadataRow, PresentationAgentRow, PresentationBinding, PresentationMetadataRow,
+    WorkbenchPanelId,
 };
 use std::collections::BTreeMap;
 
@@ -13,16 +15,15 @@ pub(super) struct Extra {
     pub(super) metadata: PanelMetadataRow,
     pub(super) report: Option<PanelAgentView>,
 }
-struct Reader<'a> {
-    client: &'a mut LocalClient,
+struct Reader<'a, P> {
+    port: &'a mut P,
     snapshot: &'a Snapshot,
     placements: &'a [Placement],
     deadline: Instant,
-    cancel: Cancellation<'a>,
     bytes: &'a mut usize,
     physical_revision: Option<WorkbenchRevision>,
 }
-impl Reader<'_> {
+impl<P: ObservationPort> Reader<'_, P> {
     fn count<T: serde::Serialize>(&mut self, row: &T) -> Result<(), ()> {
         *self.bytes = self
             .bytes
@@ -51,20 +52,21 @@ impl Reader<'_> {
         &mut self,
         ids: &[TerminalPresentationId],
     ) -> Result<(WorkbenchRevision, Vec<PresentationMetadataRow>), ()> {
-        check(self.deadline, self.cancel)?;
+        self.port.check(self.deadline)?;
+        let request_id = self.port.request_id()?;
         let reply = self
-            .client
+            .port
+            .exchanges()
             .panel_metadata(
                 PanelMetadataRequest {
                     protocol_version: ProtocolVersion,
-                    request_id: request_id()?,
+                    request_id,
                     session_id: self.snapshot.session_id.clone(),
                     action: PanelMetadataAction::ReadPresentations {
                         presentation_ids: ids.to_vec(),
                     },
                 },
                 self.deadline,
-                self.cancel.wake(),
             )
             .map_err(|_| ())?;
         match reply.outcome {
@@ -96,20 +98,21 @@ impl Reader<'_> {
         &mut self,
         ids: &[TerminalPresentationId],
     ) -> Result<(WorkbenchRevision, Vec<PresentationAgentRow>), ()> {
-        check(self.deadline, self.cancel)?;
+        self.port.check(self.deadline)?;
+        let request_id = self.port.request_id()?;
         let reply = self
-            .client
+            .port
+            .exchanges()
             .panel_agent(
                 PanelAgentRequest {
                     protocol_version: ProtocolVersion,
-                    request_id: request_id()?,
+                    request_id,
                     session_id: self.snapshot.session_id.clone(),
                     action: PanelAgentAction::ReadPresentations {
                         presentation_ids: ids.to_vec(),
                     },
                 },
                 self.deadline,
-                self.cancel.wake(),
             )
             .map_err(|_| ())?;
         match reply.outcome {
@@ -186,7 +189,7 @@ impl Reader<'_> {
             return Err(());
         }
         same(&mut report_revision, revision)?;
-        check(self.deadline, self.cancel)?;
+        self.port.check(self.deadline)?;
         ids.into_iter()
             .map(|id| {
                 let row = Extra {
@@ -206,20 +209,18 @@ fn same(held: &mut Option<WorkbenchRevision>, revision: WorkbenchRevision) -> Re
     Ok(())
 }
 pub(super) fn read(
-    client: &mut LocalClient,
+    port: &mut impl ObservationPort,
     snapshot: &Snapshot,
     placements: &[Placement],
     deadline: Instant,
-    cancel: Cancellation<'_>,
     bytes: &mut usize,
     physical_revision: Option<WorkbenchRevision>,
 ) -> Result<BTreeMap<TerminalPresentationId, Extra>, ()> {
     Reader {
-        client,
+        port,
         snapshot,
         placements,
         deadline,
-        cancel,
         bytes,
         physical_revision,
     }

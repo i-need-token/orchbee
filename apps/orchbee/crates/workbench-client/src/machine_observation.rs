@@ -9,33 +9,15 @@ use crate::local_client::subscription::{ChangeEvent, ChangeSubscription};
 use crate::machine_discovery::Connection;
 use crate::machines::Choice;
 use crate::ui_wakeup::UiWakeup;
+use orchbee_client_exchange::{Exchange, Exchanges};
 pub(crate) use orchbee_tui::machine_observation::outcome;
-use orchbee_workbench_protocol::{
-    ProtocolVersion, Snapshot, SnapshotReadIntent, WorkbenchRequestId, WorkbenchSnapshotOutcome,
+use orchbee_tui::machine_observation::port::ObservationPort;
+use orchbee_tui::machine_observation::schedule::{
+    FRESH_FOR, READ_TIMEOUT, retry_after, sample_cooldown,
 };
+use orchbee_workbench_protocol::{Snapshot, WorkbenchRequestId};
 pub use outcome::Observation;
-use std::{
-    sync::Arc,
-    time::{Duration, Instant},
-};
-// A sampled observation stays valid this long after its read completed, through failed refreshes,
-// reset subscriptions and carrier blips; only sustained loss withdraws it.
-const FRESH_FOR: Duration = Duration::from_secs(10);
-// Host process titles and optional external Git observations have no committed notification source.
-// Only collectors requesting those observations sample; canonical metadata follows invalidations.
-const SAMPLE_INTERVAL: Duration = Duration::from_secs(2);
-// A sampled read shares the carrier with the terminals. Its cooldown stretches to this many times
-// the read, so Workspaces reporting Git normally take at most a quarter of the carrier. The cap lets
-// the next five-second read complete before the last checkpoint ages out.
-const SAMPLE_DUTY: u32 = 3;
-const MAXIMUM_SAMPLE_COOLDOWN: Duration = Duration::from_secs(4);
-// Failed admission/reads retry independently of successful state subscriptions. This is bounded
-// recovery backoff, never a periodic read of a successful canonical checkpoint.
-fn retry_after(failures: &mut u8) -> Duration {
-    let delay = Duration::from_millis((500_u64 << (*failures).min(6)).min(30_000));
-    *failures = failures.saturating_add(1);
-    delay
-}
+use std::{sync::Arc, time::Instant};
 #[derive(Clone)]
 pub struct Source {
     pub choice: Choice,
@@ -60,6 +42,28 @@ pub(crate) fn check(deadline: Instant, cancel: Cancellation<'_>) -> Result<(), (
         Ok(())
     }
 }
+/// One machine's Session over a connection of this Client's own, every wait of which `cancel`
+/// interrupts.
+pub(crate) struct NativeObservation<'c, 'w> {
+    client: &'c mut LocalClient,
+    cancel: Cancellation<'w>,
+}
+impl<'c, 'w> NativeObservation<'c, 'w> {
+    pub(crate) fn new(client: &'c mut LocalClient, cancel: Cancellation<'w>) -> Self {
+        Self { client, cancel }
+    }
+}
+impl ObservationPort for NativeObservation<'_, '_> {
+    fn exchanges(&mut self) -> Exchanges<impl Exchange + '_> {
+        self.client.exchanges(self.cancel.wake())
+    }
+    fn request_id(&mut self) -> Result<WorkbenchRequestId, ()> {
+        request_id()
+    }
+    fn check(&self, deadline: Instant) -> Result<(), ()> {
+        check(deadline, self.cancel)
+    }
+}
 #[expect(
     clippy::result_unit_err,
     reason = "application-private boundary whose callers only branch on failure"
@@ -69,24 +73,10 @@ pub fn snapshot(
     deadline: Instant,
     cancel: Cancellation<'_>,
 ) -> Result<Snapshot, ()> {
-    check(deadline, cancel)?;
-    match client
-        .submit_workbench_snapshot_read_before_cancellable(
-            SnapshotReadIntent {
-                protocol_version: ProtocolVersion,
-                request_id: request_id()?,
-            },
-            deadline,
-            cancel.wake(),
-        )
-        .map_err(|_| ())?
-        .outcome
-    {
-        WorkbenchSnapshotOutcome::Available { snapshot } => Ok(snapshot),
-        WorkbenchSnapshotOutcome::Denied { .. } | WorkbenchSnapshotOutcome::Unavailable { .. } => {
-            Err(())
-        }
-    }
+    orchbee_tui::machine_observation::port::snapshot(
+        &mut NativeObservation::new(client, cancel),
+        deadline,
+    )
 }
 struct Completed<T> {
     at: Instant,
@@ -365,9 +355,8 @@ impl<T: Clone + Send + Sync + 'static> Collector<T> {
                         entry.read_failures = 0;
                         entry.observed = Some(at);
                         if entry.sampling {
-                            let took = at.saturating_duration_since(entry.started);
-                            let cooldown = (took * SAMPLE_DUTY)
-                                .clamp(SAMPLE_INTERVAL, MAXIMUM_SAMPLE_COOLDOWN);
+                            let cooldown =
+                                sample_cooldown(at.saturating_duration_since(entry.started));
                             entry.next = self.sample_external.then_some(now + cooldown);
                         }
                         entry.observation = Observation::Ready(rows);
@@ -402,7 +391,7 @@ impl<T: Clone + Send + Sync + 'static> Collector<T> {
                     entry.next = None;
                 }
                 entry.started = now;
-                let deadline = now + Duration::from_secs(5);
+                let deadline = now + READ_TIMEOUT;
                 let started = match expedited {
                     Some(read) => Job::start(
                         entry.connection.clone(),

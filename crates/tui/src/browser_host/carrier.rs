@@ -1,8 +1,6 @@
 //! The page host's Session connection: the connection worker's exchanges, carried to the page. An
 //! OBWP request reaches the page as its JSON payload, and the page's answer comes back framed as a
-//! Server frames it; an OBCS viewer or control request is answered from the page's terminals. The
-//! page answers before an exchange returns, so no exchange waits for time, and an answer that is
-//! not a response reads as one that could not be read.
+//! Server frames it; an OBCS viewer or control request is answered from the page's terminals.
 
 mod terminals;
 
@@ -13,7 +11,7 @@ use orchbee_client_exchange::time::Instant;
 use orchbee_client_exchange::{Exchange, ExchangeAttempt, Response, SubmissionDeadline};
 use orchbee_client_server_protocol::{decode_client_frame, encode_server_frame};
 use orchbee_connection_handshake::CapabilitySet;
-use orchbee_workbench_protocol::{StreamMode, WORKBENCH_MAGIC, read_workbench_request};
+use orchbee_workbench_protocol::{StreamMode, WORKBENCH_MAGIC};
 use std::{io, num::NonZeroU64, rc::Rc, time::Duration};
 use terminals::Terminals;
 
@@ -55,22 +53,19 @@ impl PageCarrier {
             retired: false,
         }
     }
+}
 
-    /// The page's answer to the request `frame` carries, framed as a Server answers it; empty
-    /// when the page's answer is not a response. `Err` before the page saw the request.
-    fn answer(&mut self, frame: &[u8]) -> io::Result<Vec<u8>> {
-        if frame.starts_with(&WORKBENCH_MAGIC) {
-            let request = read_workbench_request(&mut &*frame).map_err(io::Error::other)?;
-            let answer = self.page.workbench(&super::request_payload(&request)?);
-            return Ok(super::framed_response(&answer).unwrap_or_default());
-        }
-        let message = decode_client_frame(frame).map_err(io::Error::other)?;
-        Ok(self
-            .terminals
-            .answer(&message)
-            .and_then(|reply| encode_server_frame(&reply).ok())
-            .unwrap_or_default())
+/// The page's answer to the request `frame` carries, framed as a Server answers it; empty when the
+/// page's answer is not a response. `Err` before the page saw the request.
+fn answer(page: &dyn Page, terminals: &mut Terminals, frame: &[u8]) -> io::Result<Vec<u8>> {
+    if frame.starts_with(&WORKBENCH_MAGIC) {
+        return super::answer_workbench(page, frame);
     }
+    let message = decode_client_frame(frame).map_err(io::Error::other)?;
+    Ok(terminals
+        .answer(&message)
+        .and_then(|reply| encode_server_frame(&reply).ok())
+        .unwrap_or_default())
 }
 
 impl Exchange for PageCarrier {
@@ -103,20 +98,13 @@ impl Exchange for PageCarrier {
         if self.retired {
             return ExchangeAttempt::NotSubmitted(io::ErrorKind::NotConnected.into());
         }
-        if let Err(error) = deadline.remaining(self.clock.now()) {
-            return ExchangeAttempt::NotSubmitted(error);
-        }
-        let answer = match self.answer(frame) {
-            Ok(answer) => answer,
-            Err(error) => return ExchangeAttempt::NotSubmitted(error),
-        };
-        match read(&mut Response::new(&mut answer.as_slice())) {
-            Ok(result) => match deadline.remaining(self.clock.now()) {
-                Ok(_remaining) => ExchangeAttempt::Result(result),
-                Err(error) => ExchangeAttempt::ReadDeadline(error),
-            },
-            Err(error) => ExchangeAttempt::ReadFailed(error),
-        }
+        let Self {
+            page,
+            clock,
+            terminals,
+            ..
+        } = self;
+        super::exchange_with_page(clock, deadline, || answer(&**page, terminals, frame), read)
     }
 
     fn keeps_connection_after(&self, _write_error: &io::Error) -> bool {

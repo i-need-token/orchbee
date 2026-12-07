@@ -1,6 +1,10 @@
 //! What a Panel report read covers and returns: the active tab's selected Panels and each one's
 //! report and metadata.
 
+mod read;
+
+pub use read::read;
+
 use crate::workbench_projection::{ClientPanel, ClientPresentation};
 use crate::workbench_state::WorkbenchClientState;
 use orchbee_workbench_protocol::{

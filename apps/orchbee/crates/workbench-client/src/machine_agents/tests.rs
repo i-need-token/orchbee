@@ -3,12 +3,17 @@ use super::*;
 use crate::local_client::cancellation::OwnedCancellation;
 use crate::local_client::test_support::server::FakeServer;
 use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};
+use orchbee_tui::machine_agents::placement::placements;
 use orchbee_workbench_protocol::{
-    AgentViewResult, MetadataSource, MetadataState, MetadataTokenKey, MetadataTokenValue,
-    MetadataTokens, PanelAgentResult, PanelAgentRow, PanelAgentState, PanelMetadataResult, Project,
-    TerminalId, TerminalTitleRow, WorkbenchProjectId, WorkbenchRequest, WorkbenchResponse,
-    WorkbenchSnapshotOutcome, WorkbenchSnapshotResult, WorkbenchTerminalContextId,
-    WorkbenchWorkspaceId, Workspace, read_workbench_request, write_workbench_response,
+    AgentViewAction, AgentViewOutcome, AgentViewResult, AgentViewSnapshot, MetadataSource,
+    MetadataState, MetadataTokenKey, MetadataTokenValue, MetadataTokens, PanelAgentAction,
+    PanelAgentOutcome, PanelAgentResult, PanelAgentRow, PanelAgentState, PanelAgentView,
+    PanelMetadataAction, PanelMetadataOutcome, PanelMetadataResult, PanelMetadataRow,
+    PresentationAgentRow, PresentationMetadataRow, Project, ProtocolVersion, TerminalAgentStateRow,
+    TerminalAgentStateSnapshot, TerminalId, TerminalTitleObservation, TerminalTitleRow,
+    WorkbenchProjectId, WorkbenchRequest, WorkbenchResponse, WorkbenchSnapshotOutcome,
+    WorkbenchSnapshotResult, WorkbenchTerminalContextId, WorkbenchWorkspaceId, Workspace,
+    read_workbench_request, write_workbench_response,
 };
 use std::{io, num::NonZeroU64, thread, time::Duration};
 

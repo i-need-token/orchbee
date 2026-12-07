@@ -1,5 +1,5 @@
 //! Read display aliases once within the physical observation's deadline and byte budget.
-use super::{Cancellation, Instant, LocalClient, MAXIMUM_BYTES, check, request_id};
+use super::{Instant, MAXIMUM_BYTES, ObservationPort};
 use orchbee_agent_observation_protocol::{
     AgentNameTarget, AgentNamedTarget, AgentNamesListOutcome, AgentNamesRequest, AgentNamesResult,
     MAXIMUM_NAME_BINDINGS, ObapRequestId,
@@ -8,20 +8,15 @@ use orchbee_agent_observation_protocol::{
 /// Lists bound names and launch reservations. The contract keeps their targets disjoint, so a
 /// terminal shows its chosen name while its startup is still pending.
 pub(super) fn read(
-    client: &mut LocalClient,
+    port: &mut impl ObservationPort,
     deadline: Instant,
-    cancel: Cancellation<'_>,
     bytes: &mut usize,
 ) -> Result<Vec<AgentNamedTarget>, ()> {
-    check(deadline, cancel)?;
-    let reply = client
-        .submit_agent_names_before_cancellable(
-            AgentNamesRequest::NamesList {
-                request_id: ObapRequestId::parse(request_id()?.as_str()).map_err(|_| ())?,
-            },
-            deadline,
-            cancel.wake(),
-        )
+    port.check(deadline)?;
+    let request_id = ObapRequestId::parse(port.request_id()?.as_str()).map_err(|_| ())?;
+    let reply = port
+        .exchanges()
+        .submit_agent_names_before(AgentNamesRequest::NamesList { request_id }, deadline)
         .map_err(|_| ())?;
     *bytes = bytes
         .checked_add(serde_json::to_vec(&reply).map_err(|_| ())?.len())
@@ -29,7 +24,7 @@ pub(super) fn read(
     if *bytes > MAXIMUM_BYTES {
         return Err(());
     }
-    check(deadline, cancel)?;
+    port.check(deadline)?;
     let AgentNamesResult::NamesList { result, .. } = reply else {
         return Err(());
     };

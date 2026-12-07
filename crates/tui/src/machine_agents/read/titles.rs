@@ -1,17 +1,17 @@
 //! Compact title reads join only the already-observed exact physical Agent bindings.
 use super::{
-    Cancellation, Instant, LocalClient, MAXIMUM_BYTES, MAXIMUM_TERMINAL_TITLE_ROWS,
-    PanelAgentAction, PanelAgentOutcome, PanelAgentRequest, ProtocolVersion, Snapshot,
-    TerminalAgentStateSnapshot, TerminalPresentationId, TerminalTitleObservation, check,
-    request_id,
+    Instant, MAXIMUM_BYTES, ObservationPort, PanelAgentAction, PanelAgentRequest, ProtocolVersion,
+    Snapshot, TerminalAgentStateSnapshot, TerminalPresentationId,
+};
+use orchbee_workbench_protocol::{
+    MAXIMUM_TERMINAL_TITLE_ROWS, PanelAgentOutcome, TerminalTitleObservation,
 };
 use std::collections::BTreeMap;
 pub(super) fn read(
-    client: &mut LocalClient,
+    port: &mut impl ObservationPort,
     snapshot: &Snapshot,
     states: &BTreeMap<TerminalPresentationId, Option<TerminalAgentStateSnapshot>>,
     deadline: Instant,
-    cancel: Cancellation<'_>,
     bytes: &mut usize,
 ) -> Result<BTreeMap<TerminalPresentationId, TerminalTitleObservation>, ()> {
     let bindings: Vec<_> = states
@@ -22,19 +22,20 @@ pub(super) fn read(
         .collect();
     let mut titles = BTreeMap::new();
     for chunk in bindings.chunks(MAXIMUM_TERMINAL_TITLE_ROWS) {
-        check(deadline, cancel)?;
-        let result = client
+        port.check(deadline)?;
+        let request_id = port.request_id()?;
+        let result = port
+            .exchanges()
             .panel_agent(
                 PanelAgentRequest {
                     protocol_version: ProtocolVersion,
-                    request_id: request_id()?,
+                    request_id,
                     session_id: snapshot.session_id.clone(),
                     action: PanelAgentAction::Titles {
                         bindings: chunk.to_vec(),
                     },
                 },
                 deadline,
-                cancel.wake(),
             )
             .map_err(|_| ())?;
         let PanelAgentOutcome::Titles {
@@ -61,6 +62,6 @@ pub(super) fn read(
             }
         }
     }
-    check(deadline, cancel)?;
+    port.check(deadline)?;
     Ok(titles)
 }

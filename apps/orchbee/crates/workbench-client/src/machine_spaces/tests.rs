@@ -1,12 +1,15 @@
 use super::*;
 use crate::local_client::cancellation::OwnedCancellation;
 use crate::{local_client::test_support::server::FakeServer, machine_agents::tests::accept};
+use orchbee_tui::machine_spaces::checkpoint::ProjectSummary;
 use orchbee_tui::machine_spaces::test_support::fixture;
 use orchbee_workbench_protocol::{GitDivergence, MetadataTokens, WorkbenchProjectId};
 use orchbee_workbench_protocol::{
-    MetadataTokenKey, MetadataTokenValue, WorkbenchRequest, WorkbenchResponse,
-    WorkbenchSnapshotOutcome, WorkbenchSnapshotResult, WorkspaceGitResult, WorkspaceMetadataResult,
-    read_workbench_request, write_workbench_response,
+    MetadataTokenKey, MetadataTokenValue, ProtocolVersion, WorkbenchRequest, WorkbenchResponse,
+    WorkbenchRevision, WorkbenchSnapshotOutcome, WorkbenchSnapshotResult, WorkspaceGitFailure,
+    WorkspaceGitOutcome, WorkspaceGitResult, WorkspaceMetadataAction, WorkspaceMetadataOutcome,
+    WorkspaceMetadataResult, WorkspaceMetadataRow, read_workbench_request,
+    write_workbench_response,
 };
 use std::{
     io::{self, Read},

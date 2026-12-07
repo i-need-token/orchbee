@@ -1,6 +1,10 @@
 //! What a physical attention read returns: the Session's terminal Agent states at one report
 //! revision, within the read's bounds.
 
+mod read;
+
+pub use read::read;
+
 use orchbee_workbench_protocol::{TerminalAgentStateSnapshot, WorkbenchRevision};
 
 pub const MAXIMUM_PHYSICAL_ENTRIES: usize = 4096;

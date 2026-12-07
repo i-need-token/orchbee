@@ -1,8 +1,10 @@
 //! The page host's lanes: the Workbench port over the page, whose requests the page answers before
-//! they return and whose streams and watches read what the page's streams sent. The page runs no
-//! Agent start, popup, copy query, link, Worktree, Agent read or client control lane and no status
-//! recovery, so opening one answers that it is unsupported, and it has no plugin overlays.
+//! they return and whose streams and watches read what the page's streams sent, and the Agent read
+//! lane over the page. The page runs no Agent start, popup, copy query, link, Worktree or client
+//! control lane and no status recovery, so opening one answers that it is unsupported, and it has no
+//! plugin overlays.
 
+use super::agent_reads::PageAgentReads;
 use super::page::{Page, PageStream};
 use crate::agent_board::start::jobs::{RunRequest, StartOrigin, StartRun};
 use crate::independent_popup::{PopupLaunch, PopupOrigin, PopupRun};
@@ -39,8 +41,9 @@ pub(super) struct PageLanes {
     clock: Clock,
     /// The capabilities the page's Session serves.
     session: CapabilitySet,
-    /// The request identity minted last; the lanes count down from below the host's own streams.
-    minted: Cell<u128>,
+    /// The request identity minted last; the lanes count down from below the host's own streams,
+    /// for the machine sidebar's and the Agent reads' requests too.
+    minted: Rc<Cell<u128>>,
 }
 
 impl PageLanes {
@@ -50,8 +53,13 @@ impl PageLanes {
             page,
             clock,
             session,
-            minted: Cell::new(super::PUBLICATIONS),
+            minted: Rc::new(Cell::new(super::MACHINE_CHANGES)),
         }
+    }
+
+    /// The count that numbers the lanes' requests, for the host's other reads of the page.
+    pub(super) fn minted(&self) -> Rc<Cell<u128>> {
+        Rc::clone(&self.minted)
     }
 
     /// A watch over the snapshot stream of request identity `identity` in `mode`.
@@ -75,9 +83,7 @@ impl WorkbenchPort for PageLanes {
     }
 
     fn request_id(&self) -> Result<WorkbenchRequestId, ()> {
-        let next = self.minted.get().checked_sub(1).ok_or(())?;
-        self.minted.set(next);
-        WorkbenchRequestId::parse(&format!("{next:032x}")).map_err(|_| ())
+        super::mint(&self.minted)
     }
 
     fn request(
@@ -202,7 +208,11 @@ impl LaneOrigin for PageLanes {
     }
 
     fn agent_read_lane(&self) -> io::Result<Box<dyn AgentReadLane>> {
-        unsupported()
+        Ok(Box::new(PageAgentReads::new(
+            Rc::clone(&self.page),
+            self.clock.clone(),
+            Rc::clone(&self.minted),
+        )))
     }
 
     fn worktree_lane(&self) -> io::Result<Box<dyn WorktreeLane>> {

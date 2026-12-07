@@ -1,0 +1,40 @@
+//! The Workspace contexts this view navigates, as the machine sidebar names them.
+use super::WorkbenchClientView;
+use crate::client_context::ClientContextTarget;
+use crate::machine_overview::{Context, display_label};
+
+impl WorkbenchClientView<'_> {
+    /// Every Workspace context of the navigated Session, in the view's order, labelled for the
+    /// sidebar.
+    #[must_use]
+    pub fn machine_contexts(&self) -> Vec<Context> {
+        let Some(session) = self.navigation_session() else {
+            return Vec::new();
+        };
+        (0..self.context_count())
+            .filter_map(|index| self.context_at(index))
+            .map(|context| Context {
+                target: ClientContextTarget {
+                    session_id: session.clone(),
+                    location: context.location().clone(),
+                },
+                project_id: context.project_id().cloned(),
+                project: context.project_label().map(display_label),
+                workspace: context.workspace_label().map(display_label),
+            })
+            .collect()
+    }
+
+    /// The context the view shows now.
+    #[must_use]
+    pub fn active_context_target(&self) -> Option<ClientContextTarget> {
+        let location = self
+            .context_at(self.active_context_position()?.checked_sub(1)?)?
+            .location()
+            .clone();
+        Some(ClientContextTarget {
+            session_id: self.navigation_session()?.clone(),
+            location,
+        })
+    }
+}

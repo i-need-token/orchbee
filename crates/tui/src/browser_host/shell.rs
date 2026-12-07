@@ -5,6 +5,7 @@
 
 use super::backend::CellBackend;
 use super::input::{Encoder, Interaction, Refused};
+use super::machines::Machines;
 use super::{Options, Page};
 use crate::client_view::{ClientView, LabelStyle};
 use crate::frame::CellFrame;
@@ -37,6 +38,8 @@ const LONGEST_WAIT: Duration = Duration::from_millis(50);
 /// anything changed.
 pub struct Tui {
     client: WorkbenchClient<()>,
+    /// The machine sidebar's feed over the page's Session.
+    machines: Machines,
     step: ShellStep,
     screen: Terminal<CellBackend>,
     host: PageHost,
@@ -119,7 +122,7 @@ impl Tui {
         } else {
             LabelStyle::Other
         };
-        let client = super::start(page, geometry, options);
+        let (client, machines) = super::start(page, geometry, options, &mut view);
         let Ok(screen) = Terminal::with_options(
             CellBackend::new(dimensions),
             TerminalOptions {
@@ -128,6 +131,7 @@ impl Tui {
         );
         Ok(Self {
             client,
+            machines,
             step: ShellStep::new(view, dimensions),
             screen,
             host: PageHost {
@@ -189,6 +193,7 @@ impl Tui {
     pub fn turn(&mut self) -> Turn {
         let Self {
             client,
+            machines,
             step,
             screen,
             host,
@@ -210,9 +215,17 @@ impl Tui {
             Stage::Starting => step.start(screen, host, mode, client, chrome, STARTING_CAPTURE),
             Stage::Running => {
                 match step.advance(screen, host, mode, client, chrome, input.take()) {
-                    Ok(ControlFlow::Continue(advanced)) => step
-                        .present(screen, host, mode, client, chrome, advanced)
-                        .map(ControlFlow::Continue),
+                    Ok(ControlFlow::Continue(mut advanced)) => {
+                        // The host's own work between the advance and the present, as the native
+                        // shell's machine work.
+                        {
+                            let (view, _dimensions, mut release) = step.host_turn();
+                            advanced.redraw |=
+                                machines.tick(client, view, advanced.now, &mut release);
+                        }
+                        step.present(screen, host, mode, client, chrome, advanced)
+                            .map(ControlFlow::Continue)
+                    }
                     Ok(ControlFlow::Break(departure)) => Ok(ControlFlow::Break(departure)),
                     Err(failure) => Err(failure),
                 }

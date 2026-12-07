@@ -25,6 +25,9 @@ use orchbee_agent_observation_protocol::{
     AgentListCursor, AgentListOutcome, AgentListRejectionReason, AgentReadRequest, AgentReadResult,
     AgentSafeInteger, AgentSessionSummary, MAXIMUM_LIST_LIMIT, ObapRequestId,
 };
+use orchbee_client_exchange::{Exchange, Exchanges};
+use orchbee_tui::machine_observation::port::ObservationPort;
+use orchbee_workbench_protocol::WorkbenchRequestId;
 
 use crate::local_client::{
     LocalClient, LocalClientOrigin, LocalOperationClock, agent::AgentExchangeError,
@@ -50,6 +53,36 @@ pub(super) struct ListRound {
     pub(super) items: Vec<AgentSessionSummary>,
     pub(super) complete: bool,
     pub(super) revision: Option<u64>,
+}
+
+/// The lane's connection as a bounded read reaches it: the shutdown flag and the deadline end the
+/// read, and the wake interrupts its exchanges.
+struct LaneObservation<'a> {
+    client: &'a mut LocalClient,
+    clock: &'a LocalOperationClock,
+    wake: orchbee_local_ipc::LocalIo<'a>,
+    shutdown: &'a AtomicBool,
+}
+
+impl ObservationPort for LaneObservation<'_> {
+    fn exchanges(&mut self) -> Exchanges<impl Exchange + '_> {
+        self.client.exchanges(Some(self.wake))
+    }
+
+    fn request_id(&mut self) -> Result<WorkbenchRequestId, ()> {
+        mint_request_id()
+            .ok()
+            .and_then(|id| WorkbenchRequestId::parse(id.as_str()).ok())
+            .ok_or(())
+    }
+
+    fn check(&self, deadline: Instant) -> Result<(), ()> {
+        if self.shutdown.load(Ordering::SeqCst) || self.clock.now() >= deadline {
+            Err(())
+        } else {
+            Ok(())
+        }
+    }
 }
 
 /// One lane handle: command channel, outcome drain, the wake

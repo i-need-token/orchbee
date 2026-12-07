@@ -8,7 +8,7 @@ use crate::background_thread::BackgroundThread;
 use crate::{
     client_view::ClientView,
     local_client::{LocalClient, OwnedCancellation},
-    machine_discovery::{Connection, Context, Discovery, display_label},
+    machine_discovery::{Connection, Context, Discovery},
     machine_picker::{Choice, SelectionOrigin, SelectionScope},
     machines::{Profile, Store},
     terminal_device::WindowDimensions,
@@ -848,35 +848,12 @@ fn navigate_within_session(
 }
 
 fn navigation(surface: &dyn TerminalSurface) -> Vec<Context> {
-    let Some(native) = surface.view() else {
-        return Vec::new();
-    };
-    let Some(session) = native.navigation_session() else {
-        return Vec::new();
-    };
-    (0..native.context_count())
-        .filter_map(|index| native.context_at(index))
-        .map(|context| Context {
-            target: ClientContextTarget {
-                session_id: session.clone(),
-                location: context.location().clone(),
-            },
-            project_id: context.project_id().cloned(),
-            project: context.project_label().map(display_label),
-            workspace: context.workspace_label().map(display_label),
-        })
-        .collect()
+    surface
+        .view()
+        .map_or_else(Vec::new, |native| native.machine_contexts())
 }
 fn active_context(surface: &dyn TerminalSurface) -> Option<ClientContextTarget> {
-    let native = surface.view()?;
-    let location = native
-        .context_at(native.active_context_position()?.checked_sub(1)?)?
-        .location()
-        .clone();
-    Some(ClientContextTarget {
-        session_id: native.navigation_session()?.clone(),
-        location,
-    })
+    surface.view()?.active_context_target()
 }
 
 fn focused_member(

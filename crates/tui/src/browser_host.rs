@@ -1,19 +1,23 @@
 //! The browser host: the interface over a page that hosts it and plays its Session's Server. The
 //! page answers the Session's requests and streams and serves its terminals; the host carries the
-//! connection worker's exchanges and the lanes' requests to it, runs the worker on the Client's
-//! ticks, reads the page's clock, and turns the shell's step on a screen of cells that the page
-//! reads, with the page's input reports as its terminal's bytes. A lane the page does not run
-//! answers that it is unsupported, as a Server without the feature does.
+//! connection worker's exchanges, the lanes' requests and the machine sidebar's reads to it, runs
+//! the worker on the Client's ticks, reads the page's clock, and turns the shell's step on a screen
+//! of cells that the page reads, with the page's input reports as its terminal's bytes. A lane the
+//! page does not run answers that it is unsupported, as a Server without the feature does.
 
 // module-layer: composition
 
+mod agent_reads;
 mod backend;
 mod carrier;
 mod input;
 mod lanes;
+mod machines;
+mod observation;
 mod page;
 mod shell;
 
+use crate::client_view::ClientView;
 use crate::host_capabilities::Capabilities;
 use crate::time::Clock;
 use crate::workbench_client::{
@@ -31,14 +35,16 @@ use crate::workbench_client::{
 use crate::workbench_state::CarrierFailure;
 use carrier::PageCarrier;
 use lanes::PageLanes;
+use machines::Machines;
+use orchbee_client_exchange::{ExchangeAttempt, Response, SubmissionDeadline};
 use orchbee_client_server_protocol::{Geometry, TerminalControlOutcome, TerminalViewerOutcome};
 use orchbee_connection_handshake::CapabilitySet;
 use orchbee_workbench_protocol::{
     ProtocolVersion, SnapshotReadIntent, WorkbenchDirectoryPath, WorkbenchRequest,
-    WorkbenchRequestId, parse_workbench_response, serialize_workbench_request,
-    write_workbench_response,
+    WorkbenchRequestId, parse_workbench_response, read_workbench_request,
+    serialize_workbench_request, write_workbench_response,
 };
-use std::{io, rc::Rc, sync::Arc};
+use std::{cell::Cell, io, rc::Rc, sync::Arc};
 
 pub use input::{Interaction, Refused};
 pub use page::{Page, PageStream, PageViewer, ViewerIdentity};
@@ -48,9 +54,11 @@ pub use shell::{Effect, Ended, Tui, Turn};
 const CARRIER_PUBLICATIONS: u128 = u128::MAX - 1;
 /// The request identity of the lanes' change watch, as the native lanes'.
 const CHANGES: u128 = u128::MAX - 2;
-/// The request identity of the lanes' publication watch, as the native lanes'. The lanes number
-/// their own requests downward from below it.
+/// The request identity of the lanes' publication watch, as the native lanes'.
 const PUBLICATIONS: u128 = u128::MAX - 3;
+/// The request identity of the machine sidebar's change watch. The lanes number their own requests
+/// downward from below it, and the host's reads of the page take their numbers from the lanes.
+const MACHINE_CHANGES: u128 = u128::MAX - 4;
 
 /// What a page gives the interface it hosts.
 pub struct Options {
@@ -73,9 +81,15 @@ pub struct Options {
     pub mac_keyboard: bool,
 }
 
-/// Starts a Client over `page` at its first Workspace, for a terminal of `geometry`. Its
-/// connection worker runs each time the Client ticks.
-fn start(page: Rc<dyn Page>, geometry: Geometry, options: Options) -> WorkbenchClient<()> {
+/// Starts a Client over `page` at its first Workspace, for a terminal of `geometry`, with the
+/// machine sidebar's feed that `view` shows. Its connection worker runs each time the Client
+/// ticks.
+fn start(
+    page: Rc<dyn Page>,
+    geometry: Geometry,
+    options: Options,
+    view: &mut ClientView,
+) -> (WorkbenchClient<()>, Machines) {
     let Options {
         clock,
         session,
@@ -99,11 +113,14 @@ fn start(page: Rc<dyn Page>, geometry: Geometry, options: Options) -> WorkbenchC
         Arc::clone(&mailbox),
         worker::run_over(carrier, host, geometry, Arc::clone(&mailbox), None),
     );
-    let lanes: Rc<dyn LaneOrigin> = Rc::new(PageLanes::new(page, clock.clone(), session));
+    let page_lanes = PageLanes::new(Rc::clone(&page), clock.clone(), session);
+    let machines = Machines::new(page, page_lanes.minted(), clock.clone(), view);
+    let lanes: Rc<dyn LaneOrigin> = Rc::new(page_lanes);
     let mut ui = WorkbenchClientUi::with_capabilities(mailbox, clock.clone(), effects);
     ui.set_host_facts(facts);
     ui.set_agent_board_origin(Rc::clone(&lanes));
-    WorkbenchClient::new(ui, clock, Some(Box::new(connection)), Some(lanes), None, ())
+    let client = WorkbenchClient::new(ui, clock, Some(Box::new(connection)), Some(lanes), None, ());
+    (client, machines)
 }
 
 /// A page names no directory the Client was launched from.
@@ -115,6 +132,46 @@ fn no_launch_directory() -> io::Result<Option<WorkbenchDirectoryPath>> {
 fn request_payload(request: &WorkbenchRequest) -> io::Result<String> {
     let payload = serialize_workbench_request(request).map_err(io::Error::other)?;
     String::from_utf8(payload).map_err(io::Error::other)
+}
+
+/// The next request identity of the lanes' count `minted`, which counts down.
+fn mint(minted: &Cell<u128>) -> Result<WorkbenchRequestId, ()> {
+    let next = minted.get().checked_sub(1).ok_or(())?;
+    minted.set(next);
+    WorkbenchRequestId::parse(&format!("{next:032x}")).map_err(|_| ())
+}
+
+/// The page's answer to the OBWP request that `frame` carries, framed as a Server frames it; empty
+/// when the page's answer is not a response. `Err` before the page saw the request.
+fn answer_workbench(page: &dyn Page, frame: &[u8]) -> io::Result<Vec<u8>> {
+    let request = read_workbench_request(&mut &*frame).map_err(io::Error::other)?;
+    let answer = page.workbench(&request_payload(&request)?);
+    Ok(framed_response(&answer).unwrap_or_default())
+}
+
+/// One exchange with the page, which answers before the exchange returns: `answer` gives the
+/// answer's frame, which `read` reads, and both keep `deadline` on `clock`. No exchange waits for
+/// time, and an answer that is not a response reads as one that could not be read.
+fn exchange_with_page<ResultType, ReadError>(
+    clock: &Clock,
+    deadline: SubmissionDeadline,
+    answer: impl FnOnce() -> io::Result<Vec<u8>>,
+    read: impl FnOnce(&mut Response<'_>) -> Result<ResultType, ReadError>,
+) -> ExchangeAttempt<ResultType, ReadError> {
+    if let Err(error) = deadline.remaining(clock.now()) {
+        return ExchangeAttempt::NotSubmitted(error);
+    }
+    let answer = match answer() {
+        Ok(answer) => answer,
+        Err(error) => return ExchangeAttempt::NotSubmitted(error),
+    };
+    match read(&mut Response::new(&mut answer.as_slice())) {
+        Ok(result) => match deadline.remaining(clock.now()) {
+            Ok(_remaining) => ExchangeAttempt::Result(result),
+            Err(error) => ExchangeAttempt::ReadDeadline(error),
+        },
+        Err(error) => ExchangeAttempt::ReadFailed(error),
+    }
 }
 
 /// The frame a Server sends for the response whose JSON payload is `answer`; `None` when `answer`

@@ -4,7 +4,9 @@ use crate::{
     local_client::test_support::server::FakeServer,
     machine_agents::{Checkpoint, test_support::checkpoint, tests::accept},
 };
-use std::{io, thread};
+use orchbee_tui::machine_observation::schedule::SAMPLE_INTERVAL;
+use orchbee_workbench_protocol::{ProtocolVersion, SnapshotReadIntent, WorkbenchSnapshotOutcome};
+use std::{io, thread, time::Duration};
 fn id(n: u64) -> String {
     format!("{n:032x}")
 }

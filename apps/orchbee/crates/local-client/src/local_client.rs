@@ -431,7 +431,7 @@ impl LocalClient {
 
     /// The typed exchanges over this client, with `wake`, when the caller passes one, joined to
     /// every wait.
-    fn exchanges<'w>(&mut self, wake: Option<BorrowedFd<'w>>) -> Exchanges<ClientExchange<'_, 'w>> {
+    pub fn exchanges<'w>(&mut self, wake: Option<BorrowedFd<'w>>) -> Exchanges<impl Exchange> {
         Exchanges::new(ClientExchange { client: self, wake })
     }
 }

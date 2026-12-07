@@ -7,6 +7,10 @@ use crate::workbench_client::host_facts::HostFacts;
 use crate::workbench_client::ui::test_support::{
     TestResult, settings_snapshot, snapshot, snapshot_terminal,
 };
+use orchbee_agent_observation_protocol::{
+    AgentAttachmentGeneration, AgentHostEpoch, AgentHostTerminalId, AgentLaunchBinding,
+    AgentPresentationId,
+};
 use orchbee_client_exchange::time::Instant;
 use orchbee_client_server_protocol::Geometry;
 use orchbee_connection_handshake::CapabilitySet;
@@ -15,15 +19,27 @@ use orchbee_terminal_protocol::{
     KeyInput, MouseFormat, MouseTracking, TerminalKeyCode, TerminalModifiers,
 };
 use orchbee_workbench_protocol::{
-    ApplicationAppearance, ProtocolVersion, SettingsOutcome, SettingsResult, Snapshot, StreamMode,
-    UserSettingsValues, WorkbenchPublicationOutcome, WorkbenchPublicationResult, WorkbenchRequest,
-    WorkbenchResponse, WorkbenchSnapshotOutcome, WorkbenchSnapshotResult, parse_workbench_request,
-    serialize_workbench_response,
+    AgentViewAction, AgentViewOutcome, AgentViewResult, AgentViewSnapshot, ApplicationAppearance,
+    MetadataTokens, PanelAgentAction, PanelAgentOutcome, PanelAgentResult, PanelAgentRow,
+    PanelAgentState, PanelAgentView, PanelMetadataAction, PanelMetadataOutcome,
+    PanelMetadataResult, PanelMetadataRow, PanelNode, PresentationAgentRow, PresentationBinding,
+    PresentationMetadataRow, ProtocolVersion, SettingsOutcome, SettingsResult, Snapshot,
+    StreamMode, TerminalAgentStateRow, TerminalAgentStateSnapshot, TerminalPresentationId,
+    TerminalTitleObservation, TerminalTitleRow, UserSettingsValues, WorkbenchPanelId,
+    WorkbenchPublicationOutcome, WorkbenchPublicationResult, WorkbenchRequest, WorkbenchResponse,
+    WorkbenchRevision, WorkbenchSnapshotOutcome, WorkbenchSnapshotResult, WorkspaceGitOutcome,
+    WorkspaceGitResult, WorkspaceMetadataAction, WorkspaceMetadataOutcome, WorkspaceMetadataResult,
+    WorkspaceMetadataRow, parse_workbench_request, serialize_workbench_response,
 };
 use std::{cell::RefCell, error::Error, num::NonZeroU64, rc::Rc, time::Duration};
 
 /// What the fake page's terminals show from their top left: ASCII, so each byte is a cell.
 const SCREEN: [&str; 2] = ["orchbee page", "$ ls -a"];
+/// The Agent each of the fake page's terminals runs, and the title its terminal program set.
+const AGENT: &str = "codex";
+const AGENT_TITLE: &str = "fix tests";
+/// The revision of the fake Session's Agent reports and metadata, which never change.
+const REPORTS: WorkbenchRevision = WorkbenchRevision::new(1);
 
 /// What the page saw of the Client.
 #[derive(Default)]
@@ -36,7 +52,7 @@ struct Seen {
     unexpected: Vec<String>,
 }
 
-/// A page whose Session holds `snapshot`, whose terminals all show [`SCREEN`].
+/// A page whose Session holds `snapshot`, whose terminals all show [`SCREEN`] and run [`AGENT`].
 struct FakePage {
     snapshot: Snapshot,
     /// The values of the Session's settings file, which its settings stream sends; none sends
@@ -45,10 +61,13 @@ struct FakePage {
     seen: Rc<RefCell<Seen>>,
 }
 
-impl Page for FakePage {
-    fn workbench(&self, request: &str) -> String {
-        let response = match parse_workbench_request(request.as_bytes()) {
-            Ok(WorkbenchRequest::SnapshotRead(intent)) => {
+impl FakePage {
+    /// The Session's answer to `request`; `None` for a request the page does not serve. It
+    /// answers the reads of the Workbench and of its Agents, as the Server does.
+    fn answer(&self, request: WorkbenchRequest) -> Option<WorkbenchResponse> {
+        let revision = self.snapshot.revision;
+        Some(match request {
+            WorkbenchRequest::SnapshotRead(intent) => {
                 WorkbenchResponse::Snapshot(WorkbenchSnapshotResult {
                     protocol_version: ProtocolVersion,
                     request_id: intent.request_id,
@@ -57,19 +76,203 @@ impl Page for FakePage {
                     },
                 })
             }
-            Ok(WorkbenchRequest::PublicationRead(intent)) => {
+            WorkbenchRequest::PublicationRead(intent) => {
                 WorkbenchResponse::Publication(WorkbenchPublicationResult {
                     protocol_version: ProtocolVersion,
                     request_id: intent.request_id,
-                    outcome: WorkbenchPublicationOutcome::Current {
-                        revision: self.snapshot.revision,
+                    outcome: WorkbenchPublicationOutcome::Current { revision },
+                })
+            }
+            WorkbenchRequest::AgentView(read) if read.action == AgentViewAction::Read {} => {
+                WorkbenchResponse::AgentView(AgentViewResult {
+                    protocol_version: ProtocolVersion,
+                    request_id: read.request_id,
+                    session_id: read.session_id,
+                    outcome: AgentViewOutcome::Available {
+                        snapshot: AgentViewSnapshot {
+                            revision: REPORTS,
+                            spec: None,
+                        },
                     },
                 })
             }
-            _ => {
-                self.seen.borrow_mut().unexpected.push(request.to_owned());
-                return String::new();
+            WorkbenchRequest::PanelAgent(read) => {
+                let outcome = match read.action {
+                    PanelAgentAction::States { presentation_ids } => PanelAgentOutcome::States {
+                        workbench_revision: revision,
+                        report_revision: REPORTS,
+                        presentations: presentation_ids
+                            .into_iter()
+                            .map(|presentation_id| {
+                                Some(TerminalAgentStateRow {
+                                    snapshot: Some(TerminalAgentStateSnapshot {
+                                        binding: agent_binding(&presentation_id)?,
+                                        sequence: REPORTS,
+                                        agent: Some(AGENT.to_owned()),
+                                        state: PanelAgentState::Working,
+                                        completion: Default::default(),
+                                    }),
+                                    presentation_id,
+                                })
+                            })
+                            .collect::<Option<_>>()?,
+                    },
+                    PanelAgentAction::Titles { bindings } => PanelAgentOutcome::Titles {
+                        workbench_revision: revision,
+                        presentations: bindings
+                            .into_iter()
+                            .map(|binding| TerminalTitleRow {
+                                binding,
+                                observation: TerminalTitleObservation::Observed {
+                                    revision: REPORTS,
+                                    title: Some(AGENT_TITLE.to_owned()),
+                                },
+                            })
+                            .collect(),
+                    },
+                    PanelAgentAction::ReadPresentations { presentation_ids } => {
+                        PanelAgentOutcome::PresentationsRead {
+                            workbench_revision: revision,
+                            report_revision: REPORTS,
+                            presentations: presentation_ids
+                                .into_iter()
+                                .map(|presentation_id| {
+                                    let (panel_id, binding) = self.panel_of(&presentation_id)?;
+                                    Some(PresentationAgentRow {
+                                        presentation_id,
+                                        panel: PanelAgentRow {
+                                            panel_id,
+                                            binding,
+                                            report: Some(PanelAgentView {
+                                                agent: Some(AGENT.to_owned()),
+                                                state: PanelAgentState::Working,
+                                                ..PanelAgentView::default()
+                                            }),
+                                        },
+                                    })
+                                })
+                                .collect::<Option<_>>()?,
+                        }
+                    }
+                    _ => return None,
+                };
+                WorkbenchResponse::PanelAgent(PanelAgentResult {
+                    protocol_version: ProtocolVersion,
+                    request_id: read.request_id,
+                    session_id: read.session_id,
+                    outcome,
+                })
             }
+            WorkbenchRequest::PanelMetadata(read) => {
+                let PanelMetadataAction::ReadPresentations { presentation_ids } = read.action
+                else {
+                    return None;
+                };
+                WorkbenchResponse::PanelMetadata(PanelMetadataResult {
+                    protocol_version: ProtocolVersion,
+                    request_id: read.request_id,
+                    session_id: read.session_id,
+                    outcome: PanelMetadataOutcome::PresentationsRead {
+                        workbench_revision: revision,
+                        metadata_revision: REPORTS,
+                        presentations: presentation_ids
+                            .into_iter()
+                            .map(|presentation_id| {
+                                let (panel_id, binding) = self.panel_of(&presentation_id)?;
+                                Some(PresentationMetadataRow {
+                                    presentation_id,
+                                    panel: PanelMetadataRow {
+                                        panel_id,
+                                        binding,
+                                        tokens: MetadataTokens::default(),
+                                        presentations: Vec::new(),
+                                    },
+                                })
+                            })
+                            .collect::<Option<_>>()?,
+                    },
+                })
+            }
+            WorkbenchRequest::WorkspaceMetadata(read) => {
+                let WorkspaceMetadataAction::Read { workspace_ids } = read.action else {
+                    return None;
+                };
+                WorkbenchResponse::WorkspaceMetadata(WorkspaceMetadataResult {
+                    protocol_version: ProtocolVersion,
+                    request_id: read.request_id,
+                    session_id: read.session_id,
+                    outcome: WorkspaceMetadataOutcome::Read {
+                        workbench_revision: revision,
+                        metadata_revision: REPORTS,
+                        workspaces: workspace_ids
+                            .into_iter()
+                            .map(|workspace_id| WorkspaceMetadataRow {
+                                workspace_id,
+                                tokens: MetadataTokens::default(),
+                            })
+                            .collect(),
+                    },
+                })
+            }
+            WorkbenchRequest::WorkspaceGit(read) => {
+                WorkbenchResponse::WorkspaceGit(WorkspaceGitResult {
+                    protocol_version: ProtocolVersion,
+                    request_id: read.request_id,
+                    session_id: read.session_id,
+                    workspace_id: read.workspace_id,
+                    outcome: WorkspaceGitOutcome::Observed {
+                        workbench_revision: revision,
+                        branch: Some("main".to_owned()),
+                        divergence: None,
+                    },
+                })
+            }
+            _ => return None,
+        })
+    }
+
+    /// The Panel whose main terminal `member` is, and the terminal bound to it; the fake
+    /// Session's Tabs each hold one Panel.
+    fn panel_of(
+        &self,
+        member: &TerminalPresentationId,
+    ) -> Option<(WorkbenchPanelId, Option<PresentationBinding>)> {
+        self.snapshot
+            .terminal_contexts
+            .iter()
+            .flat_map(|context| &context.tabs)
+            .find_map(|tab| match &tab.root {
+                PanelNode::Panel {
+                    panel_id,
+                    primary_presentation,
+                    ..
+                } if &primary_presentation.presentation_id == member => {
+                    Some((panel_id.clone(), primary_presentation.binding.clone()))
+                }
+                PanelNode::Panel { .. } | PanelNode::Split { .. } => None,
+            })
+    }
+}
+
+/// The incarnation of the Agent that runs in the terminal `member` presents.
+fn agent_binding(member: &TerminalPresentationId) -> Option<AgentLaunchBinding> {
+    let id = |n: u64| format!("{n:032x}");
+    Some(AgentLaunchBinding {
+        presentation_id: AgentPresentationId::parse(member.as_str()).ok()?,
+        generation: AgentAttachmentGeneration::parse(&id(1)).ok()?,
+        host_epoch: AgentHostEpoch::parse(&id(2)).ok()?,
+        host_terminal_id: AgentHostTerminalId::parse(&id(3)).ok()?,
+    })
+}
+
+impl Page for FakePage {
+    fn workbench(&self, request: &str) -> String {
+        let Some(response) = parse_workbench_request(request.as_bytes())
+            .ok()
+            .and_then(|parsed| self.answer(parsed))
+        else {
+            self.seen.borrow_mut().unexpected.push(request.to_owned());
+            return String::new();
         };
         serialize_workbench_response(&response)
             .ok()
@@ -302,23 +505,37 @@ fn page_tui(
 
 /// The page's report of the key of the lowercase ASCII `letter`, pressed alone.
 fn typed(letter: char) -> Result<InputMessage, Box<dyn Error>> {
+    pressed(
+        &format!("Key{}", letter.to_ascii_uppercase()),
+        letter,
+        false,
+    )
+}
+
+/// The page's report of the key `code`, which types the ASCII `character`, pressed with Control
+/// when `control` and alone otherwise.
+fn pressed(code: &str, character: char, control: bool) -> Result<InputMessage, Box<dyn Error>> {
     Ok(InputMessage::KeyInput(KeyInput {
         action: KeyAction::Press,
         attachment_id: AttachmentId::from_bytes([1; 16])?,
         capability_revision: NonZeroU64::MIN,
         composing: false,
         consumed_modifiers: TerminalModifiers::default(),
-        key: TerminalKeyCode::parse(&format!("Key{}", letter.to_ascii_uppercase()))?,
-        modifiers: TerminalModifiers::default(),
+        key: TerminalKeyCode::parse(code)?,
+        modifiers: TerminalModifiers {
+            control,
+            ..TerminalModifiers::default()
+        },
         option_as_alt: false,
-        text: letter.to_string(),
-        unshifted_codepoint: u32::from(letter),
+        text: character.to_string(),
+        unshifted_codepoint: u32::from(character),
     }))
 }
 
 /// The page's answers satisfy the real connection worker, interface and shell: the interface
 /// reads the Workspace, attaches to its terminal, takes control, draws the page's frame on its
-/// screen, and types the keys the page reports into it.
+/// screen, lists the Agent the terminal runs in its sidebar, as the native interface lists a
+/// Session's Agents, and types the keys the page reports into it.
 #[test]
 fn a_page_runs_the_interface_over_its_workspace_screen_and_keyboard() -> TestResult {
     let seen = Rc::new(RefCell::new(Seen::default()));
@@ -330,6 +547,7 @@ fn a_page_runs_the_interface_over_its_workspace_screen_and_keyboard() -> TestRes
         let screen = text(&tui.frame());
         seen.borrow().applied.contains(&1)
             && screen.contains("Tab 0")
+            && screen.contains(AGENT_TITLE)
             && SCREEN.iter().all(|line| screen.contains(line))
     })?;
     assert!(
@@ -379,7 +597,8 @@ fn painted(frame: &CellFrame) -> bool {
 
 /// Key labels name the modifiers of the page's keyboard, whatever platform runs the interface and
 /// whichever theme shows: a Mac page's show the Mac's symbols, as the native interface does on a
-/// Mac, and another page's spell them.
+/// Mac, and another page's spell them. The action menu, which the prefix and Space open, lists
+/// every shortcut.
 #[test]
 fn key_labels_name_the_modifiers_of_the_pages_keyboard() -> TestResult {
     const MAC: [&str; 4] = ["⌃", "⌥", "⇧", "⌘"];
@@ -394,6 +613,10 @@ fn key_labels_name_the_modifiers_of_the_pages_keyboard() -> TestResult {
             let themed = settings.is_some();
             let seen = Rc::new(RefCell::new(Seen::default()));
             let mut tui = page_tui(&seen, mac_keyboard, settings)?;
+            assert!(turn_until(&mut tui, |tui| text(&tui.frame()).contains("Tab 0"))?);
+            for key in [pressed("KeyB", 'b', true)?, pressed("Space", ' ', false)?] {
+                assert_eq!(tui.command(&key), Ok(()));
+            }
             let labeled = turn_until(&mut tui, |tui| {
                 let frame = tui.frame();
                 let screen = text(&frame);
