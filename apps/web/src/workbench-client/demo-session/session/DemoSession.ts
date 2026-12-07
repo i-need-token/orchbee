@@ -2,7 +2,6 @@ import { createOrchbeeIntl, websiteDemoMessages, type IntlShape } from '@orchbee
 import {
 	TerminalPresentationIdSchema,
 	type SettingChange,
-	type SettingsPlatform,
 	type SettingsSnapshot,
 	type WorkbenchSnapshot,
 } from '@orchbee/workbench-client-protocol';
@@ -59,7 +58,6 @@ import {
 import { buildDemoSnapshot } from './buildDemoSnapshot';
 import { DemoAgentReports } from './DemoAgentReports';
 import { DemoFiles } from './DemoFiles';
-import { demoSettingsSnapshot, editDemoSettings } from './demo-settings';
 import { DemoTuiPage } from './DemoTuiPage';
 import {
 	demoPanelsOf,
@@ -104,8 +102,19 @@ export interface DemoTerminalInterfaceOptions {
 	readonly macKeyboard: boolean;
 	/** Settles once the page loaded the interface, with null where it could not. */
 	readonly module: Promise<DemoTerminalInterfaceModule | null>;
-	/** The system the interface's settings describe. */
-	readonly platform: SettingsPlatform;
+	/** The Session's settings, which the Workbench reads and edits too. */
+	readonly settings: DemoSessionSettings;
+}
+
+/**
+ * The settings the simulated Session keeps, which every window of it reads and edits: an edit
+ * settles at once and reaches every listener, as a Server's snapshot carries it to every Client.
+ */
+export interface DemoSessionSettings {
+	current(): SettingsSnapshot;
+	/** Makes `changes`, and returns the settings they leave. */
+	edit(changes: readonly SettingChange[]): SettingsSnapshot;
+	subscribe(listener: () => void): () => void;
 }
 
 /**
@@ -200,8 +209,6 @@ export class DemoSession {
 	/** Whether the visitor holds the terminal interface, which then stays where they take it. */
 	#interfaceHeld = false;
 	#interfaceModule: DemoTerminalInterfaceModule | null = null;
-	/** The terminal interface's settings, which live with the Session apart from the Desktop's. */
-	#interfaceSettings: SettingsSnapshot | null = null;
 	/** Where the tour wants the terminal interface; null leaves it where it stands. */
 	#interfaceTarget: DemoTuiPlace | null = null;
 	#intl: IntlShape;
@@ -215,6 +222,7 @@ export class DemoSession {
 	#runtime: WorkbenchProjectWorkspaceRuntime | null = null;
 	#snapshot: WorkbenchSnapshot | null = null;
 	#stopLocale: (() => void) | null = null;
+	readonly #stopSettings: () => void;
 
 	public readonly locations: WorkbenchWorkspaceLocationSource = {
 		getSnapshot: () => this.#locations,
@@ -249,7 +257,7 @@ export class DemoSession {
 									revision: this.#reportRevision,
 								}),
 								clock: this.#clock,
-								editSettings: (changes) => this.#editInterfaceSettings(changes),
+								editSettings: (changes) => options.terminalInterface.settings.edit(changes),
 								git: (workspaceId) => this.#locations.get(workspaceId)?.git ?? null,
 								place: (presentationId) => {
 									const located = this.#index.get(presentationId);
@@ -264,7 +272,7 @@ export class DemoSession {
 									return { terminalId, title: terminal.status().title };
 								},
 								publication: () => this.#publication(),
-								settings: () => this.#interfaceSettingsSnapshot(),
+								settings: () => options.terminalInterface.settings.current(),
 								snapshot: () => this.#snapshot,
 								styles: this.#styles,
 								subscribe: (listener) => {
@@ -331,6 +339,9 @@ export class DemoSession {
 		// The terminal interface hears of each report the Workbench hears, as a change of the Session.
 		this.agentReports.observations.subscribe(() => {
 			this.#reportRevision += 1n;
+			for (const listener of this.#pageListeners) listener();
+		});
+		this.#stopSettings = options.terminalInterface.settings.subscribe(() => {
 			for (const listener of this.#pageListeners) listener();
 		});
 	}
@@ -735,6 +746,7 @@ export class DemoSession {
 
 	public dispose(): void {
 		this.#stopLocale?.();
+		this.#stopSettings();
 		for (const presentationId of this.#records.keys()) this.endTerminal(presentationId);
 		this.projectionClient.dispose();
 		this.#clock.dispose();
@@ -930,18 +942,6 @@ export class DemoSession {
 
 	#interfaceChanged(): void {
 		for (const listener of this.#interfaceListeners) listener();
-	}
-
-	#interfaceSettingsSnapshot(): SettingsSnapshot {
-		this.#interfaceSettings ??= demoSettingsSnapshot({}, this.#options.terminalInterface.platform);
-		return this.#interfaceSettings;
-	}
-
-	#editInterfaceSettings(changes: readonly SettingChange[]): SettingsSnapshot {
-		const snapshot = editDemoSettings(this.#interfaceSettingsSnapshot(), changes);
-		this.#interfaceSettings = snapshot;
-		for (const listener of this.#pageListeners) listener();
-		return snapshot;
 	}
 
 	/** The last publication as the Server serves it, in JSON. */

@@ -182,7 +182,7 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 			terminalInterface: {
 				macKeyboard: platform.settings === 'macos',
 				module: terminalInterface.module,
-				platform: platform.settings,
+				settings: userSettings.session,
 			},
 			terminalPresentationConfigurationSource: terminalSettingsController,
 			view: targetWindow,

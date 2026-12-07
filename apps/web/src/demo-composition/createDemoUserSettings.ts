@@ -10,7 +10,17 @@ import {
 	type UserSettingsResult,
 	type UserSettingsState,
 } from '../user-settings';
-import { demoSettingsSnapshot, editDemoSettings } from '../workbench-client';
+import {
+	demoSettingsSnapshot,
+	editDemoSettings,
+	type DemoSessionSettings,
+} from '../workbench-client';
+
+/** The demo's settings as the Workbench reads them, and as the Session's other windows do. */
+interface DemoUserSettings extends UserSettingsControl {
+	/** The same settings as the terminal interface reads and edits them, which settle at once. */
+	readonly session: DemoSessionSettings;
+}
 
 /**
  * The demo's settings, held in this page alone: Settings changes them at once and nothing keeps them
@@ -19,7 +29,7 @@ import { demoSettingsSnapshot, editDemoSettings } from '../workbench-client';
 export function createDemoUserSettings(
 	initial: Partial<SettingValues>,
 	platform: SettingsPlatform,
-): UserSettingsControl {
+): DemoUserSettings {
 	const listeners = new Set<() => void>();
 	let snapshot = demoSettingsSnapshot(initial, platform);
 	let state: UserSettingsState = { available: true, failure: null, pending: false, snapshot };
@@ -35,17 +45,27 @@ export function createDemoUserSettings(
 		publish({ ...state, failure: null, pending: false, snapshot });
 		return { changed: true, kind: 'edited', snapshot };
 	};
+	const subscribe = (listener: () => void): (() => void) => {
+		listeners.add(listener);
+		return () => {
+			listeners.delete(listener);
+		};
+	};
 	return {
 		edit,
 		getSnapshot: () => state,
 		refresh: () => Promise.resolve({ kind: 'current', snapshot }),
 		restore: (keys) => edit(keys.map((key) => ({ key, restore: true }))),
-		set: (key, value) => edit([settingChange(key, value)]),
-		subscribe: (listener) => {
-			listeners.add(listener);
-			return () => {
-				listeners.delete(listener);
-			};
+		session: {
+			current: () => snapshot,
+			edit: (changes) => {
+				snapshot = editDemoSettings(snapshot, changes);
+				publish({ ...state, snapshot });
+				return snapshot;
+			},
+			subscribe,
 		},
+		set: (key, value) => edit([settingChange(key, value)]),
+		subscribe,
 	};
 }

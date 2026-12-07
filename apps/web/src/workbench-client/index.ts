@@ -13,6 +13,7 @@ export type {
 	DemoCues,
 	DemoDeskPlace,
 	DemoSession,
+	DemoSessionSettings,
 	DemoTarget,
 	DemoTerminalInterfaceModule,
 	DemoViewEffect,

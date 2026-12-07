@@ -3,7 +3,11 @@ export { createDemoFileSessions } from './createDemoFileSessions';
 export { diffDemoLines } from './demo-diff';
 export { demoSettingsSnapshot, editDemoSettings } from './demo-settings';
 export { DemoSession } from './DemoSession';
-export type { DemoSessionOptions, DemoTerminalInterfaceOptions } from './DemoSession';
+export type {
+	DemoSessionOptions,
+	DemoSessionSettings,
+	DemoTerminalInterfaceOptions,
+} from './DemoSession';
 export type {
 	DemoWorldPanel,
 	DemoWorldPresentation,

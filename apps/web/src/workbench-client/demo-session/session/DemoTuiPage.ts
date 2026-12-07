@@ -36,7 +36,7 @@ export interface DemoTuiPageSource extends Pick<
 	place(presentationId: string): DemoTuiPlace | null;
 	settings(): SettingsSnapshot;
 	editSettings(changes: readonly SettingChange[]): SettingsSnapshot;
-	/** Hears every publication, report of an Agent, settings edit and terminal title change. */
+	/** Hears every publication, report of an Agent, edit of the settings and terminal title change. */
 	subscribe(listener: () => void): () => void;
 }
 
@@ -146,9 +146,9 @@ class DemoTuiStream implements TuiPageStream {
  * Server: it answers what the interface reads of the Workbench, its Agents, its Git and its
  * settings at once, from what the Workbench beside it shows; streams each publication, report of an
  * Agent, settings edit and terminal title as it comes; and attaches the interface's viewers to the
- * Session's terminals. Settings live with the Session, apart from the Desktop window's. Commands
- * that would change the Workbench are refused as a Server that cannot serve them refuses them, and
- * so is any other request the page serves no part of.
+ * Session's terminals. Its settings are the Session's, which the Desktop window reads and edits
+ * too. Commands that would change the Workbench are refused as a Server that cannot serve them
+ * refuses them, and so is any other request the page serves no part of.
  */
 export class DemoTuiPage implements DemoTuiPageHandle {
 	public readonly hostEpoch: string;
