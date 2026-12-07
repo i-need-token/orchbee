@@ -8,12 +8,7 @@ import {
 	type DemoSpan,
 	type DemoStyle,
 } from '../screen';
-import type {
-	DemoProgram,
-	DemoProgramHost,
-	DemoProgramStatus,
-	DemoTerminalInput,
-} from '../terminal';
+import type { DemoProgram, DemoProgramHost, DemoProgramStatus } from '../terminal';
 
 /** bacon's default skin, which names its colors by their 256-color codes. */
 const PINK = 0xff_5f_87; // 204
@@ -69,8 +64,6 @@ export interface BaconScreenOptions {
 	readonly job: string;
 	/** The package's name, as its badge shows it. */
 	readonly project: string;
-	/** Ends the `bacon` command, once its screen closed. */
-	readonly quit: () => void;
 	/** The command line that started bacon, which titles its terminal. */
 	readonly title: string;
 }
@@ -78,7 +71,7 @@ export interface BaconScreenOptions {
 /**
  * bacon's screen over one job, drawn as bacon draws it: a line of badges, `computing...` while the
  * job runs, then its output, or the errors alone when the job found some, and the help line. The
- * job's runs report to it; `q` or an interrupt closes it.
+ * job's runs report to it, and it stays until its terminal closes.
  */
 export class BaconScreen implements DemoProgram {
 	readonly #options: BaconScreenOptions;
@@ -122,14 +115,8 @@ export class BaconScreen implements DemoProgram {
 		this.#host = null;
 	}
 
-	public input(input: DemoTerminalInput): void {
-		const quits =
-			(input.kind === 'text' && input.text === 'q') ||
-			(input.kind === 'key' && input.key === 'interrupt');
-		if (!quits) return;
-		this.#host?.exit();
-		this.#host = null;
-		this.#options.quit();
+	public input(): void {
+		// The tour presses no key in bacon's screen.
 	}
 
 	public render(size: DemoScreenSize): DemoScreenContent {

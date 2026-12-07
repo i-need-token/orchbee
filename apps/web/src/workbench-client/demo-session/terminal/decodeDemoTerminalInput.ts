@@ -1,32 +1,11 @@
 import type { ProjectedTerminalCommand } from '@orchbee/workbench-client-protocol';
 
-import type { DemoKey, DemoTerminalInput } from './demo-program';
+import type { DemoTerminalInput } from './demo-program';
 
 type KeyInputPayload = Extract<ProjectedTerminalCommand, { readonly kind: 'key-input' }>['payload'];
 
-const NAMED_KEYS: Readonly<Partial<Record<KeyInputPayload['key'], DemoKey>>> = {
-	ArrowDown: 'down',
-	ArrowLeft: 'left',
-	ArrowRight: 'right',
-	ArrowUp: 'up',
-	Backspace: 'backspace',
-	Delete: 'delete',
-	End: 'end',
-	Enter: 'enter',
-	Escape: 'escape',
-	Home: 'home',
-	NumpadEnter: 'enter',
-	Tab: 'tab',
-};
-
-const CONTROL_KEYS: Readonly<Partial<Record<KeyInputPayload['key'], DemoKey>>> = {
-	KeyA: 'home',
-	KeyC: 'interrupt',
-	KeyD: 'end-of-input',
-	KeyE: 'end',
-	KeyL: 'clear-screen',
-	KeyU: 'kill-line',
-};
+/** The keyboard's Enter keys: Enter is the one key a demo program answers. */
+const ENTER_KEYS: ReadonlySet<KeyInputPayload['key']> = new Set(['Enter', 'NumpadEnter']);
 
 /**
  * What a person typed into a terminal, as the program reads it: a named key, or text with every line
@@ -50,13 +29,8 @@ export function decodeDemoTerminalInput(
 function decodeKey(payload: KeyInputPayload): readonly DemoTerminalInput[] {
 	if (payload.action === 'release' || payload.composing) return [];
 	const { alt, control, meta } = payload.modifiers;
-	if (meta) return [];
-	if (control) {
-		const key = alt ? undefined : CONTROL_KEYS[payload.key];
-		return key === undefined ? [] : [{ key, kind: 'key' }];
-	}
-	const named = NAMED_KEYS[payload.key];
-	if (named !== undefined) return [{ key: named, kind: 'key' }];
+	if (meta || control) return [];
+	if (ENTER_KEYS.has(payload.key)) return [{ key: 'enter', kind: 'key' }];
 	return payload.text.length === 0 || alt ? [] : splitLines(payload.text);
 }
 

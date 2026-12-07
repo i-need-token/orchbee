@@ -91,12 +91,8 @@ const SPRING_FREQUENCY = 5.3 / SPRING_DAMPING;
 /** How far its path bows from a straight line, as a share of the way, and at most. */
 const PATH_BOW = 0.18;
 const PATH_BOW_LIMIT = 120;
-const KEY_LABELS: Partial<Readonly<Record<DemoKey, string>>> = {
-	down: '↓',
+const KEY_LABELS: Readonly<Record<DemoKey, string>> = {
 	enter: '⏎',
-	escape: '⎋',
-	tab: '⇥',
-	up: '↑',
 };
 
 function abortError(): DOMException {
@@ -319,7 +315,7 @@ export function createLiveDemoCues(
 			story.view.note = null;
 			hand.hideNote();
 			const target: DemoTarget = at ?? { kind: 'panel', presentationId };
-			hand.showNote({ kind: 'key', label: KEY_LABELS[key] ?? key, target });
+			hand.showNote({ kind: 'key', label: KEY_LABELS[key], target });
 			await show(target, DEMO_CUE_MILLISECONDS.press);
 			// In the Desktop window the key goes through the window's own key handling to the terminal.
 			const inWindow = !isTerminalWindow(at) && !terminals.has(presentationId);

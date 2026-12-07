@@ -215,7 +215,8 @@ export class TolvaBuild {
 
 	/**
 	 * `bacon <job>`: shows the job's screen and runs the job as it starts, then again after each
-	 * change to what the job watches. Only the port changes; elsewhere, the first run stays.
+	 * change to what the job watches, until its terminal closes. Only the port changes; elsewhere,
+	 * the first run stays.
 	 */
 	#bacon(io: DemoShellIo): number | Promise<number> {
 		const name = io.args[0] ?? 'check';
@@ -224,23 +225,21 @@ export class TolvaBuild {
 			io.print([span(`Error: job not found: "${name}"`)]);
 			return 1;
 		}
-		return new Promise<number>((resolve) => {
-			const screen = new BaconScreen({
-				directory: io.place.path,
-				job: name,
-				project: BACON_PROJECT,
-				quit: () => resolve(0),
-				title: ['bacon', ...io.args].join(' '),
-			});
-			io.launch((host) => screen.open(host));
-			const run: TolvaRun = {
-				now: () => io.now(),
-				place: io.place,
-				print: (...lines) => screen.print(...lines),
-				wait: (milliseconds) => io.wait(milliseconds),
-			};
-			void this.#watch(run, screen, job);
+		const screen = new BaconScreen({
+			directory: io.place.path,
+			job: name,
+			project: BACON_PROJECT,
+			title: ['bacon', ...io.args].join(' '),
 		});
+		io.launch((host) => screen.open(host));
+		const run: TolvaRun = {
+			now: () => io.now(),
+			place: io.place,
+			print: (...lines) => screen.print(...lines),
+			wait: (milliseconds) => io.wait(milliseconds),
+		};
+		void this.#watch(run, screen, job);
+		return new Promise<number>(() => undefined);
 	}
 
 	async #watch(

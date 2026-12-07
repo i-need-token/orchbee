@@ -172,7 +172,6 @@ export class DemoAgent implements DemoProgram {
 			this.#changed();
 			return;
 		}
-		if (input.key !== 'enter') return;
 		if (question !== null) {
 			question.resolve(0);
 			return;

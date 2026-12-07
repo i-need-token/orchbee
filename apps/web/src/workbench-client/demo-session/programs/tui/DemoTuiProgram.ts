@@ -12,7 +12,6 @@ import {
 } from '../../screen';
 import type {
 	DemoCellSize,
-	DemoKey,
 	DemoProgram,
 	DemoProgramHost,
 	DemoProgramStatus,
@@ -71,23 +70,8 @@ const ROUTE_KEYS: Readonly<Record<string, DemoTuiKey>> = {
 	']': { code: 'BracketRight', text: ']' },
 	n: { code: 'KeyN', text: 'n' },
 };
-const DEMO_KEYS: Readonly<Record<DemoKey, DemoTuiKey>> = {
-	backspace: { code: 'Backspace' },
-	'clear-screen': { code: 'KeyL', control: true, text: 'l' },
-	delete: { code: 'Delete' },
-	down: { code: 'ArrowDown' },
-	end: { code: 'End' },
-	'end-of-input': { code: 'KeyD', control: true, text: 'd' },
-	enter: { code: 'Enter' },
-	escape: { code: 'Escape' },
-	home: { code: 'Home' },
-	interrupt: { code: 'KeyC', control: true, text: 'c' },
-	'kill-line': { code: 'KeyU', control: true, text: 'u' },
-	left: { code: 'ArrowLeft' },
-	right: { code: 'ArrowRight' },
-	tab: { code: 'Tab' },
-	up: { code: 'ArrowUp' },
-};
+/** Enter, the one key a demo program answers. */
+const ENTER: DemoTuiKey = { code: 'Enter' };
 
 function interfaceLocale(locale: string): 'en-US' | 'zh-CN' {
 	return locale.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en-US';
@@ -172,7 +156,7 @@ export class DemoTuiProgram implements DemoProgram {
 			});
 			return;
 		}
-		this.#press(DEMO_KEYS[input.key]);
+		this.#press(ENTER);
 	}
 
 	public raster(

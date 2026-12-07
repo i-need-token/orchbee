@@ -13,23 +13,8 @@ export type DemoText =
 			readonly values?: Readonly<Record<string, number | string>> | undefined;
 	  };
 
-/** The keys a demo program answers; everything else a person types arrives as text. */
-export type DemoKey =
-	| 'backspace'
-	| 'clear-screen'
-	| 'delete'
-	| 'down'
-	| 'end'
-	| 'enter'
-	| 'end-of-input'
-	| 'escape'
-	| 'home'
-	| 'interrupt'
-	| 'kill-line'
-	| 'left'
-	| 'right'
-	| 'tab'
-	| 'up';
+/** The one key a demo program answers, the one the tour presses; what is typed arrives as text. */
+export type DemoKey = 'enter';
 
 export type DemoTerminalInput =
 	| { readonly kind: 'key'; readonly key: DemoKey }

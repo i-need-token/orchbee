@@ -89,12 +89,13 @@ export class DemoShell implements DemoProgram {
 		this.#job = null;
 	}
 
+	/** Text goes to the prompt, and Enter runs it. */
 	public input(input: DemoTerminalInput): void {
 		if (this.#disposed || this.#job !== null) return;
 		if (input.kind === 'text') {
 			this.#input += input.text;
 			this.#changed();
-		} else if (input.key === 'enter') {
+		} else {
 			this.#submit();
 		}
 	}
