@@ -135,6 +135,14 @@ export const websiteHomeMessages = defineMessages({
 		'website.home.features.review.window',
 		'Accessible name of the picture in the review row: a diff and Source Control in the File Bar of the desktop app.',
 	),
+	featuresSearch: message(
+		'website.home.features.search',
+		'Sixth wide row, one bold sentence and one short line: <b> marks the bold sentence, the rest reads in grey; Search in the desktop app and the terminal interface finds Agents, Workspaces, actions and settings and lists the Agents waiting for the person first, and the desktop app also finds files.',
+	),
+	featuresSearchWindow: message(
+		'website.home.features.search.window',
+		'Accessible name of the picture in the Search row: Search open in the desktop app, its top hit an Agent waiting for the person.',
+	),
 	featuresStates: message(
 		'website.home.features.states',
 		'Small cell, one sentence beside an icon: each Agent shows its state, so the person sees which one needs them.',

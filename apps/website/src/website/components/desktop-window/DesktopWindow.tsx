@@ -8,9 +8,10 @@ import styles from './DesktopWindow.module.css';
  * The sizes a drawn desktop application comes in: `full` narrows to the mini and phone layouts;
  * `play`, the window of a PanelPlay, narrows to its phone layout; `band` keeps the full width at
  * the height its holder gives it and never narrows, for a picture that shows the window down to its
- * bottom edge.
+ * bottom edge; `fill` takes its holder's whole width and height at scale 1, for a window that lays
+ * out at whatever size its holder leaves it, as the product lays out at its window's.
  */
-export type DesktopWindowSize = 'full' | 'play' | 'band';
+export type DesktopWindowSize = 'full' | 'play' | 'band' | 'fill';
 
 /**
  * The Orchbee desktop application in its window, as it shows on a Mac to every visitor: the

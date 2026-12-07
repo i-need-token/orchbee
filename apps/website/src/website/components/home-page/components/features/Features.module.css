@@ -1,4 +1,4 @@
-/* Five wide rows, then a row of three small cells. */
+/* Six wide rows, then a row of three small cells. */
 .features {
 	composes: section from '../../../page-shell/PageShell.module.css';
 	display: grid;
@@ -60,6 +60,10 @@
 	background: var(--ob-sys-color-website-field-sage);
 }
 
+.field[data-field='lilac'] {
+	background: var(--ob-sys-color-website-field-lilac);
+}
+
 /* Where each window stands on a panel of its own, the panels take the field's place. */
 .panels {
 	height: var(--ob-ref-length-website-500);
@@ -93,6 +97,18 @@
 	top: var(--ob-ref-length-website-56);
 	right: var(--ob-ref-length-website-56);
 	bottom: calc(-1 * var(--ob-ref-length-website-56));
+	left: var(--ob-ref-length-website-56);
+	container-type: inline-size;
+}
+
+/* The desktop app as tall as the field leaves it inside the same margins and as wide, running a
+   little past the field's right edge, which cuts it off there. It lays out at that size as the
+   product does in its window, so Search, centered in it, stays whole. */
+.search {
+	position: absolute;
+	top: var(--ob-ref-length-website-56);
+	right: calc(-1 * var(--ob-ref-length-website-16));
+	bottom: var(--ob-ref-length-website-56);
 	left: var(--ob-ref-length-website-56);
 	container-type: inline-size;
 }
@@ -147,13 +163,21 @@
 
 	.orchestration,
 	.band,
-	.review {
+	.review,
+	.search {
 		top: var(--ob-ref-length-website-24);
 		left: var(--ob-ref-length-website-24);
 	}
 
-	.band {
+	.band,
+	.search {
 		bottom: var(--ob-ref-length-website-24);
+	}
+
+	/* The Search window runs only a little past the field's edge, so the box in it, which leaves
+	   16 px of the window at its end, stays whole there too. */
+	.search {
+		right: calc(-1 * var(--ob-ref-length-website-8));
 	}
 
 	.review {

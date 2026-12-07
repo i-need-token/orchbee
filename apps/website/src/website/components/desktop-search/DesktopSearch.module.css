@@ -1,0 +1,283 @@
+/* The product's Search as its stylesheets lay it out in the desktop application, in its tokens, so
+   the drawing follows the product. The window the box opens over stands in for the product's
+   viewport: a drawn desktop window holds the scrim and the box. */
+
+/* The scrim dims the whole window; the window's controls stay over it, as a Mac draws them. */
+.scrim {
+	position: absolute;
+	inset: 0;
+	background: var(--ob-sys-color-surface-scrim);
+}
+
+/* The box stands a tenth of the window's height down, as the product's 10vh does in its own window,
+   and never higher than the end of the band the window's controls take, as the desktop application
+   keeps it at every width; centered, as wide as the window leaves it up to its own width, and no
+   taller than the window leaves it under that start. */
+.surface {
+	position: absolute;
+	top: max(10%, var(--ob-comp-workbench-horizontal-chrome-height));
+	left: 50%;
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-0);
+	width: calc(100% - var(--ob-ref-space-8));
+	max-width: var(--ob-comp-workbench-search-inline-size);
+	max-height: calc(
+		100% - max(10%, var(--ob-comp-workbench-horizontal-chrome-height)) - var(--ob-ref-space-8)
+	);
+	padding: var(--ob-ref-space-0);
+	overflow: hidden;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-2xl);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	translate: -50% var(--ob-ref-space-0);
+}
+
+.scope {
+	display: flex;
+	min-height: var(--ob-ref-space-0);
+	flex: 1 1 auto;
+	flex-direction: column;
+}
+
+.field {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-3);
+	min-height: var(--ob-comp-workbench-search-input-height);
+	padding-inline: var(--ob-ref-space-4);
+	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.input {
+	min-width: var(--ob-ref-space-0);
+	flex: 1;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-md);
+	white-space: nowrap;
+}
+
+/* How many results the text found, quietly at the field's end. */
+.count {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	white-space: nowrap;
+}
+
+/* The filters stand on one line under the field; a narrow box cuts them at its edge. */
+.filters {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	height: var(--ob-comp-workbench-search-filter-height);
+	padding-inline: var(--ob-ref-space-3);
+	overflow: hidden;
+	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.filter {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	height: var(--ob-ref-size-control-xs);
+	padding-inline: var(--ob-ref-space-2-5);
+	border-radius: var(--ob-ref-radius-ui-md);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	white-space: nowrap;
+}
+
+.filter[data-selected] {
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-sm-strong);
+}
+
+.filterCount {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+/* The keys that change the filter, at the line's end. They give way first where room runs out, and
+   whole: a spacer as tall as the strip holds the first line, so keys that do not fit beside it wrap
+   below, out of sight. */
+.filterKeys {
+	display: flex;
+	min-width: var(--ob-ref-space-0);
+	flex: 1 1 0;
+	flex-wrap: wrap;
+	align-items: center;
+	align-self: stretch;
+	justify-content: flex-end;
+	padding-left: var(--ob-ref-space-2);
+	overflow: hidden;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
+	white-space: nowrap;
+}
+
+.filterKeys::before {
+	flex: 1 0 0;
+	height: 100%;
+	content: '';
+}
+
+/* The list keeps its height as the results change and gives it up first in a short window. */
+.list {
+	min-width: var(--ob-ref-space-0);
+	min-height: var(--ob-ref-space-0);
+	height: var(--ob-comp-workbench-search-list-height);
+	max-height: var(--ob-comp-workbench-search-list-height);
+	flex: 1 1 auto;
+	overflow: hidden;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-1-5);
+}
+
+/* A section's label stands on a line of its own, small and quiet, just over its first row. */
+.section {
+	display: flex;
+	align-items: flex-end;
+	gap: var(--ob-ref-space-2);
+	min-height: var(--ob-ref-size-control-xs);
+	padding: var(--ob-ref-space-0) var(--ob-ref-space-2-5) var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
+}
+
+.sectionLabel {
+	min-width: var(--ob-ref-space-0);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* One line: the icon, the label, the description after it, and the state at the end. */
+.row {
+	display: grid;
+	grid-template-columns: var(--ob-ref-size-icon-md) minmax(var(--ob-ref-space-0), 1fr) auto;
+	align-items: center;
+	gap: var(--ob-ref-space-2-5);
+	height: var(--ob-comp-workbench-search-row-height);
+	padding-inline: var(--ob-ref-space-2-5);
+	border-radius: var(--ob-ref-radius-ui-md);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.row[data-highlighted] {
+	background: var(--ob-sys-color-surface-selected);
+}
+
+/* A row that leads on to more results, rather than being one, says so more quietly. */
+.row[data-leads] .rowLabel {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.rowIcon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-icon-secondary);
+	font: var(--ob-sys-typography-body-md);
+}
+
+/* Too narrow, the description gives way first, then the label; the end keeps its width. */
+.rowContent {
+	display: flex;
+	min-width: var(--ob-ref-space-0);
+	align-items: baseline;
+	gap: var(--ob-ref-space-2-5);
+}
+
+.rowLabel {
+	min-width: var(--ob-ref-space-0);
+	flex: 0 1 auto;
+	overflow: hidden;
+	font: var(--ob-sys-typography-body-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.rowDescription {
+	min-width: var(--ob-ref-space-0);
+	flex: 1 1 0;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* A folder gives way from its start, so the folders nearest the item stay. */
+.rowDescription[data-folder] {
+	direction: rtl;
+	text-align: left;
+}
+
+.rowEnd {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	white-space: nowrap;
+}
+
+/* The characters the query matched, in the list highlight's link blue. */
+.match {
+	color: var(--ob-sys-color-text-link);
+}
+
+/* Hints past the width wrap onto lines the footer's height leaves out, so only whole ones show. */
+.footer {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--ob-ref-space-4);
+	height: var(--ob-comp-workbench-search-footer-height);
+	padding-inline: var(--ob-ref-space-4);
+	overflow: hidden;
+	border-top: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.hint {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	height: var(--ob-comp-workbench-search-footer-height);
+	white-space: nowrap;
+}
+
+.keys {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+}
+
+/* The product's key cap: a small muted plate with the key's name in medium weight. */
+.key {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--ob-ref-space-1);
+	min-width: var(--ob-ref-space-5);
+	height: var(--ob-ref-space-5);
+	padding-inline: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: var(--ob-sys-color-surface-subtle);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-website-desktop-key);
+}

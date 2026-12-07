@@ -1630,6 +1630,7 @@
 	   another. */
 	--ob-ref-color-website-field-aqua: #cfecee;
 	--ob-ref-color-website-field-cobalt: #dee6fb;
+	--ob-ref-color-website-field-lilac: #ede1f7;
 	--ob-ref-color-website-field-rose: #fce0e2;
 	--ob-ref-color-website-field-sage: #dbebe0;
 	--ob-ref-color-website-field-sand: #f3e4cf;
@@ -1764,6 +1765,10 @@
 	--ob-sys-typography-website-command-output: 400 13px / 21px
 		var(--ob-ref-font-family-website-terminal);
 	--ob-sys-typography-website-command-row: 400 14px / 1.5 var(--ob-ref-font-family-website-sans);
+	/* The product's key cap, as a drawn desktop application's Search shows it under its list. */
+	--ob-sys-typography-website-desktop-key: var(--ob-ref-font-weight-medium)
+		var(--ob-ref-font-size-xs) / var(--ob-ref-font-size-xs-line-height)
+		var(--ob-sys-font-family-sans);
 	--ob-sys-typography-website-detail-lead: 400 17px / 1.6 var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-display: 500 clamp(40px, 5.7vw, 86px) / 0.98
 		var(--ob-ref-font-family-website-sans);
@@ -2110,6 +2115,7 @@
 	/* The flat fields the home page's features stand on, the demo's own among them. */
 	--ob-sys-color-website-field-aqua: var(--ob-ref-color-website-field-aqua);
 	--ob-sys-color-website-field-cobalt: var(--ob-ref-color-website-field-cobalt);
+	--ob-sys-color-website-field-lilac: var(--ob-ref-color-website-field-lilac);
 	--ob-sys-color-website-field-rose: var(--ob-ref-color-website-field-rose);
 	--ob-sys-color-website-field-sage: var(--ob-ref-color-website-field-sage);
 	--ob-sys-color-website-field-sand: var(--ob-ref-color-website-field-sand);

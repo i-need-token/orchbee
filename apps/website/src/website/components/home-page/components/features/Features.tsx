@@ -11,6 +11,7 @@ import { terminalThemeData } from '../../../terminal-text/terminalThemeData';
 import { MachinesWindow } from './components/machines-window/MachinesWindow';
 import { OrchestrationWindow } from './components/orchestration-window/OrchestrationWindow';
 import { ReviewWindow } from './components/review-window/ReviewWindow';
+import { SearchWindow } from './components/search-window/SearchWindow';
 import { SessionWindows } from './components/session-windows/SessionWindows';
 import { SubAgentsWindow } from './components/sub-agents-window/SubAgentsWindow';
 import styles from './Features.module.css';
@@ -28,17 +29,18 @@ const CELLS = [
 	{ icon: 'terminal', words: messages.featuresAgents },
 ] as const satisfies readonly { icon: CodiconName; words: MessageDescriptor }[];
 
-// Under the story, what Orchbee does, the most important first. Five wide rows, each a bold
+// Under the story, what Orchbee does, the most important first. Six wide rows, each a bold
 // sentence and a short line beside flat fields of color, its words on alternate sides: Agents
 // orchestrating each other, on the story's own cobalt; sub-Agents in child terminals and in the
 // Sidebar, on aqua; one Session in the desktop app, the terminal interface and the command line,
-// each window on a sand panel of its own; the computers a Session reaches over SSH, on rose; and
-// reviewing changes in the desktop app, on grey-green. Each window is drawn at its real size and
-// stands clear of its field's top and left edges, so its frame shows; the field cuts it off on the
-// right or at the bottom. The sub-Agent and machine windows stand clear of the bottom edge as well,
-// as tall as the field leaves them, so their bottom bar and lower Panel show. Then three small
-// cells, each one icon and one sentence. The drawn terminals carry the light terminal theme, which
-// the page's script applies.
+// each window on a sand panel of its own; the computers a Session reaches over SSH, on rose;
+// reviewing changes in the desktop app, on grey-green; and Search, which puts the Agents waiting
+// for the person first, on lilac. Each window is drawn at its real size and stands clear of its
+// field's top and left edges, so its frame shows; the field cuts it off on the right or at the
+// bottom. The sub-Agent, machine and Search windows stand clear of the bottom edge as well, as tall
+// as the field leaves them, so their bottom edge shows. Then three small cells, each one icon and
+// one sentence. The drawn terminals carry the light terminal theme, which the page's script
+// applies.
 export function Features(): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();
 	return (
@@ -78,6 +80,14 @@ export function Features(): ReactElement {
 				<div className={styles['field']} data-field='sage'>
 					<div className={styles['review']}>
 						<ReviewWindow label={t(messages.featuresReviewWindow)} />
+					</div>
+				</div>
+			</article>
+			<article className={styles['row']} data-feature=''>
+				<p className={styles['words']}>{t(messages.featuresSearch, { b: bold })}</p>
+				<div className={styles['field']} data-field='lilac'>
+					<div className={styles['search']}>
+						<SearchWindow label={t(messages.featuresSearchWindow)} theme={LIGHT} />
 					</div>
 				</div>
 			</article>

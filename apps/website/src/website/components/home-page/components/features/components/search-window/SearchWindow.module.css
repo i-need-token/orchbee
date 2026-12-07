@@ -1,0 +1,20 @@
+/* The Tab's two columns side by side, the first split in two, all 1 px apart on the product's split
+   divider: its border color on the canvas. */
+.panels {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--ob-ref-border-width-default);
+	min-height: 0;
+	background-color: var(--ob-sys-color-surface-canvas);
+	background-image: linear-gradient(
+		var(--ob-sys-color-border-default),
+		var(--ob-sys-color-border-default)
+	);
+}
+
+.column {
+	display: grid;
+	grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--ob-ref-border-width-default);
+	min-height: 0;
+}

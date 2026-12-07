@@ -27,6 +27,12 @@
 [data-size='band']:is(.window, .windowWithSidebar) {
 	height: 100%;
 }
+/* A filling window takes its holder's whole size, unzoomed. */
+[data-size='fill']:is(.window, .windowWithSidebar) {
+	width: 100%;
+	height: 100%;
+	zoom: 1;
+}
 .window[data-size='play'] {
 	width: var(--ob-ref-length-website-820);
 	height: var(--ob-ref-length-website-500);

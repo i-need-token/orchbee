@@ -1,0 +1,30 @@
+/* The 16 px icon column. The glyph's 21 px em box, 150% of the 14 px text the product's list rows
+   set their icon column in, starts at the column's start, runs past its end and centers on its
+   height, as the product's glyph in the Seti font does. */
+.icon {
+	position: relative;
+	display: inline-flex;
+	flex: none;
+	width: var(--ob-ref-size-icon-md);
+	height: var(--ob-ref-size-icon-md);
+}
+
+.icon svg {
+	position: absolute;
+	top: calc((var(--ob-ref-size-icon-md) - var(--ob-ref-length-website-21)) / 2);
+	left: 0;
+	width: var(--ob-ref-length-website-21);
+	height: var(--ob-ref-length-website-21);
+	overflow: visible;
+	fill: currentColor;
+}
+
+/* Each type's hue, as the product's file-type colors give it. */
+.icon[data-type='config'],
+.icon[data-type='rust'] {
+	color: var(--ob-sys-color-file-type-grey-light);
+}
+
+.icon[data-type='zig'] {
+	color: var(--ob-sys-color-file-type-orange);
+}

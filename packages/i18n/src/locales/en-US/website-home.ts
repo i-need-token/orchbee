@@ -57,6 +57,10 @@ export const enUSWebsiteHomeMessages = {
 		'<b>Review every change in the desktop app.</b> The File Bar lists the Workspace’s files, and Source Control each change with its diff.',
 	'website.home.features.review.window':
 		'A diff and Source Control in the File Bar of the desktop app',
+	'website.home.features.search':
+		'<b>Find any Agent, Workspace, action or setting.</b> Search in the desktop app and the terminal interface puts the Agents waiting for you first, and the desktop app finds files too.',
+	'website.home.features.search.window':
+		'Search in the desktop app, with the Agent waiting for you as the top hit',
 	'website.home.features.states': 'See at a glance which Agent needs you.',
 	'website.home.features.background': 'Close the window, and the Agents keep working.',
 	'website.home.features.agents': 'Claude Code, Codex and 30+ other Agent CLIs run as they are.',

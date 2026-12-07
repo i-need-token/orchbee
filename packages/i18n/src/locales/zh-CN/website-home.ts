@@ -47,6 +47,9 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.features.review':
 		'<b>在桌面应用里审阅每处改动。</b>文件栏列出工作区的文件，源代码管理列出每处改动及其差异。',
 	'website.home.features.review.window': '桌面应用里的差异和文件栏中的源代码管理',
+	'website.home.features.search':
+		'<b>Agent、工作区、操作和设置，一搜就到。</b>桌面应用和终端界面的搜索都把等你处理的 Agent 排在最前，桌面应用还能搜到文件。',
+	'website.home.features.search.window': '桌面应用里的搜索，最佳匹配是等你处理的 Agent',
 	'website.home.features.states': '一眼看出哪个 Agent 需要你。',
 	'website.home.features.background': '关掉窗口，Agent 照常工作。',
 	'website.home.features.agents': 'Claude Code、Codex 等 30 多种 Agent CLI 照原样运行。',
