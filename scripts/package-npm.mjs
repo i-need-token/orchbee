@@ -237,6 +237,7 @@ export function packageNpm({
 		name: stem,
 		version,
 		description,
+		homepage: 'https://orchbee.com',
 		license: 'MIT',
 		...repositoryField,
 		bin: { [stem]: 'bin/orchbee.mjs' },
