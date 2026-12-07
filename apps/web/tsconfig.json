@@ -3,7 +3,8 @@
 	"compilerOptions": {
 		"jsx": "react-jsx",
 		"lib": ["es2022", "dom", "dom.iterable"],
-		"types": ["react", "react-dom", "vitest/globals"]
+		"types": ["react", "react-dom", "vitest/globals"],
+		"paths": { "@orchbee/web-tui": ["./src/web-tui.d.ts"] }
 	},
 	"include": ["src", "rsbuild.config.ts", "rsbuild.demo.config.ts", "vitest.config.ts"]
 }

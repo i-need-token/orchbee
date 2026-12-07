@@ -17,6 +17,7 @@ const DEMO_TYPES: Readonly<Record<string, string>> = {
 	'.svg': 'image/svg+xml',
 	'.ttf': 'font/ttf',
 	'.txt': 'text/plain; charset=utf-8',
+	'.wasm': 'application/wasm',
 	'.woff': 'font/woff',
 	'.woff2': 'font/woff2',
 };

@@ -1,6 +1,9 @@
 import { createOrchbeeIntl, websiteDemoMessages, type IntlShape } from '@orchbee/i18n';
 import {
 	TerminalPresentationIdSchema,
+	type SettingChange,
+	type SettingsPlatform,
+	type SettingsSnapshot,
 	type WorkbenchSnapshot,
 } from '@orchbee/workbench-client-protocol';
 
@@ -36,10 +39,10 @@ import {
 	type DemoShellCommand,
 	type DemoShellEnvironment,
 	type DemoShellPlace,
-	type DemoTuiLayout,
-	type DemoTuiMainRow,
-	type DemoTuiSource,
-	type DemoTuiView,
+	type DemoTerminalInterfaceModule,
+	type DemoTuiPlace,
+	type DemoTuiRouteStep,
+	type DemoTuiSession,
 } from '../programs';
 import { DemoStyleTable, type DemoLine } from '../screen';
 import {
@@ -56,6 +59,8 @@ import {
 import { buildDemoSnapshot } from './buildDemoSnapshot';
 import { DemoAgentReports } from './DemoAgentReports';
 import { DemoFiles } from './DemoFiles';
+import { demoSettingsSnapshot, editDemoSettings } from './demo-settings';
+import { DemoTuiPage } from './DemoTuiPage';
 import {
 	demoPanelsOf,
 	demoParentOf,
@@ -76,13 +81,6 @@ import { diffDemoText } from './demo-diff';
 
 /** A Tab the demo CLI fills to this many Panels takes no more, so each stays readable. */
 const MAXIMUM_CLI_PANELS = 4;
-/** The order the Sidebar ranks sub-Agents in, the one that needs the person first. */
-const STATE_URGENCY: Readonly<Record<DemoAgentListingState, number>> = {
-	blocked: 0,
-	working: 1,
-	done: 2,
-	idle: 3,
-};
 
 type FrameView = Pick<Window, 'cancelAnimationFrame' | 'requestAnimationFrame'>;
 
@@ -94,8 +92,20 @@ export interface DemoSessionOptions {
 	/** Whether terminals nobody shows keep their screens laid out as their programs change them. */
 	readonly keepUnshownScreens: boolean;
 	readonly locale: ApplicationLocaleSource;
+	/** The real terminal interface, which a bare `orchbee` runs outside the Session's Panels. */
+	readonly terminalInterface: DemoTerminalInterfaceOptions;
 	/** What times frames; null times them with a timeout. */
 	readonly view: FrameView | null;
+}
+
+/** The terminal interface as the page loads it, and the visitor's system it runs for. */
+export interface DemoTerminalInterfaceOptions {
+	/** Whether the visitor's keyboard is a Mac's, whose labels the interface then shows. */
+	readonly macKeyboard: boolean;
+	/** Settles once the page loaded the interface, with null where it could not. */
+	readonly module: Promise<DemoTerminalInterfaceModule | null>;
+	/** The system the interface's settings describe. */
+	readonly platform: SettingsPlatform;
 }
 
 /**
@@ -134,13 +144,6 @@ interface DemoTerminalRecord {
 	readonly workspace: DemoWorldWorkspace | null;
 }
 
-/** What the terminal interface shows as current: a Workspace, its Tab and its focused Panel. */
-interface DemoInterfaceFocus {
-	readonly panelId: string | null;
-	readonly tabId: string | null;
-	readonly workspaceId: string;
-}
-
 /** Where a terminal stands in the Workbench. */
 interface DemoLocated {
 	readonly panel: DemoWorldPanel;
@@ -176,9 +179,15 @@ export class DemoSession {
 	readonly #agents = new Map<string, DemoAgent>();
 	readonly #clock: DemoFrameClock;
 	readonly #fileListeners = new Set<(workspace: DemoWorldWorkspace, path: string) => void>();
+	/** The Session as the terminal interface reaches it, through a page that plays its Server. */
+	readonly #interface: DemoTuiSession;
+	/** The terminal interface's runs, which hear when it loads and where the tour wants it. */
+	readonly #interfaceListeners = new Set<() => void>();
 	readonly #locationListeners = new Set<() => void>();
 	readonly #navigators = new Set<(input: WorkbenchAgentNavigationInput) => void>();
 	readonly #options: DemoSessionOptions;
+	/** The pages the terminal interface reaches the Session through, which stream what changes. */
+	readonly #pageListeners = new Set<() => void>();
 	readonly #publicationListeners = new Set<() => void>();
 	readonly #records = new Map<string, DemoTerminalRecord>();
 	readonly #repositories = new WeakMap<DemoWorldWorkspace, DemoRepository>();
@@ -188,10 +197,18 @@ export class DemoSession {
 	readonly #workspaceListeners = new Set<(workspace: DemoWorldWorkspace) => void>();
 	readonly #styles = new DemoStyleTable();
 	#index = new Map<string, DemoLocated>();
-	#interfaceFocus: DemoInterfaceFocus | null = null;
+	/** Whether the visitor holds the terminal interface, which then stays where they take it. */
+	#interfaceHeld = false;
+	#interfaceModule: DemoTerminalInterfaceModule | null = null;
+	/** The terminal interface's settings, which live with the Session apart from the Desktop's. */
+	#interfaceSettings: SettingsSnapshot | null = null;
+	/** Where the tour wants the terminal interface; null leaves it where it stands. */
+	#interfaceTarget: DemoTuiPlace | null = null;
 	#intl: IntlShape;
 	#locations: ReadonlyMap<string, WorkbenchWorkspaceLocation> = new Map();
 	#promptHandler: DemoPromptHandler | null = null;
+	/** The last publication's snapshot as the Server serves it, in JSON, once a page reads it. */
+	#publicationJson: { readonly json: string; readonly revision: string } | null = null;
 	#revision = 0;
 	#runtime: WorkbenchProjectWorkspaceRuntime | null = null;
 	#snapshot: WorkbenchSnapshot | null = null;
@@ -214,8 +231,67 @@ export class DemoSession {
 		};
 	};
 
+	/** The Session as the terminal interface reaches it, through a page that plays its Server. */
+	#interfaceSession(options: DemoSessionOptions): DemoTuiSession {
+		return {
+			homeFolder: options.homeDirectory,
+			macKeyboard: options.terminalInterface.macKeyboard,
+			module: () => this.#interfaceModule,
+			openPage: (wake) =>
+				this.#snapshot === null
+					? null
+					: new DemoTuiPage(
+							{
+								clock: this.#clock,
+								editSettings: (changes) => this.#editInterfaceSettings(changes),
+								place: (presentationId) => {
+									const located = this.#index.get(presentationId);
+									return located === undefined
+										? null
+										: { tabId: located.tab.tabId, workspaceId: located.workspace.workspaceId };
+								},
+								presentation: (presentationId) => {
+									const record = this.#records.get(presentationId);
+									if (record === undefined || !this.#index.has(presentationId)) return null;
+									const { terminal, terminalId } = record.presentation;
+									return { terminalId, title: terminal.status().title };
+								},
+								publication: () => this.#publication(),
+								settings: () => this.#interfaceSettingsSnapshot(),
+								styles: this.#styles,
+								subscribe: (listener) => {
+									this.#pageListeners.add(listener);
+									return () => {
+										this.#pageListeners.delete(listener);
+									};
+								},
+								terminal: (terminalId) => {
+									for (const [presentationId, record] of this.#records) {
+										if (record.presentation.terminalId !== terminalId) continue;
+										return this.#index.has(presentationId)
+											? { presentationId, terminal: record.presentation.terminal }
+											: null;
+									}
+									return null;
+								},
+								workerId: this.world.workerId,
+							},
+							wake,
+						),
+			route: (shown, target) => this.#routeInterface(shown, target),
+			subscribe: (listener) => {
+				this.#interfaceListeners.add(listener);
+				return () => {
+					this.#interfaceListeners.delete(listener);
+				};
+			},
+			target: () => (this.#interfaceHeld ? null : this.#interfaceTarget),
+		};
+	}
+
 	public constructor(options: DemoSessionOptions) {
 		this.#options = options;
+		this.#interface = this.#interfaceSession(options);
 		this.#intl = createOrchbeeIntl(options.locale.current());
 		this.#clock = new DemoFrameClock(options.view);
 		this.timeline = new DemoTimeline(options.clock);
@@ -239,6 +315,10 @@ export class DemoSession {
 			},
 			identifiers: this.identifiers,
 			styles: this.#styles,
+		});
+		void options.terminalInterface.module.then((module) => {
+			this.#interfaceModule = module;
+			this.#interfaceChanged();
 		});
 	}
 
@@ -535,25 +615,45 @@ export class DemoSession {
 		return presentation;
 	}
 
-	/** Chooses the Workspace, Tab and Panel the terminal interface shows as current. */
-	public focusInterface(focus: DemoInterfaceFocus): void {
-		this.#interfaceFocus = focus;
+	/** Has the terminal interface show a Workspace's Tab, as a person would take it there. */
+	public focusInterface(place: DemoTuiPlace): void {
+		this.#interfaceTarget = place;
+		this.#interfaceChanged();
 	}
 
-	/** The terminal interface over this Session, as a bare `orchbee` opens it. */
-	public terminalInterface(): DemoProgramFactory {
-		const source: DemoTuiSource = {
-			focused: () => this.#interfacePlace()?.panel?.primary.presentationId ?? null,
-			input: (presentationId, input) => {
-				this.#records.get(presentationId)?.presentation.terminal.input(input);
-			},
-			screen: (presentationId, size, context) =>
-				this.#records.get(presentationId)?.presentation.terminal.foreground.render(size, context) ??
-				null,
-			subscribe: (listener) => this.ticker.subscribe(() => listener()),
-			view: () => this.#interfaceView(),
-		};
-		return (host) => new DemoTuiProgram(host, source);
+	/**
+	 * Leaves the terminal interface to the visitor while `held`, so the tour no longer takes it
+	 * anywhere; released, it goes where the tour wants it.
+	 */
+	public holdInterface(held: boolean): void {
+		if (this.#interfaceHeld === held) return;
+		this.#interfaceHeld = held;
+		this.#interfaceChanged();
+	}
+
+	/**
+	 * Gives the terminal interface in a terminal back to the tour: running, it starts again where
+	 * the tour wants it; quit, what the visitor started in its place ends and the shell runs it
+	 * again.
+	 */
+	public resumeInterface(presentationId: string): void {
+		const record = this.#records.get(presentationId);
+		if (record === undefined) return;
+		const program = record.presentation.terminal.foreground;
+		if (program instanceof DemoTuiProgram) {
+			program.restart();
+			return;
+		}
+		this.resetShell(presentationId);
+		record.shell.run('orchbee');
+	}
+
+	/** Leaves a terminal's shell at a bare prompt: what runs over it ends, and what was typed goes. */
+	public resetShell(presentationId: string): void {
+		const record = this.#records.get(presentationId);
+		if (record === undefined) return;
+		record.presentation.terminal.endStarted();
+		record.shell.interrupt();
 	}
 
 	/** The product name of an Agent that waits for the person, in Sidebar order; null when none does. */
@@ -628,6 +728,8 @@ export class DemoSession {
 		this.timeline.dispose();
 		this.agentReports.dispose();
 		this.#publicationListeners.clear();
+		this.#interfaceListeners.clear();
+		this.#pageListeners.clear();
 		this.#fileListeners.clear();
 		this.#repositoryListeners.clear();
 		this.#workspaceListeners.clear();
@@ -751,7 +853,8 @@ export class DemoSession {
 			readFile: (path) => this.files.read(path),
 			resolveDirectory: (from, target) => this.#resolveDirectory(from, target),
 			startAgent: (request) => this.startAgent(request, presentationId),
-			terminalInterface: () => (workspace === null ? this.terminalInterface() : null),
+			terminalInterface: () =>
+				workspace === null ? this.#terminalInterface(presentationId) : null,
 		};
 	}
 
@@ -802,6 +905,54 @@ export class DemoSession {
 			status.agent === null ? null : readServerTerminalTask(status.title),
 		);
 		this.#applyMetadata(record);
+		for (const listener of this.#pageListeners) listener();
+	}
+
+	/** The terminal interface over this Session, as a bare `orchbee` opens it in a terminal. */
+	#terminalInterface(presentationId: string): DemoProgramFactory {
+		const terminal = this.#records.get(presentationId)?.presentation.terminal;
+		const directory = terminal?.status().directory ?? this.#options.homeDirectory;
+		return (host) => new DemoTuiProgram(host, this.#interface, directory);
+	}
+
+	#interfaceChanged(): void {
+		for (const listener of this.#interfaceListeners) listener();
+	}
+
+	#interfaceSettingsSnapshot(): SettingsSnapshot {
+		this.#interfaceSettings ??= demoSettingsSnapshot({}, this.#options.terminalInterface.platform);
+		return this.#interfaceSettings;
+	}
+
+	#editInterfaceSettings(changes: readonly SettingChange[]): SettingsSnapshot {
+		const snapshot = editDemoSettings(this.#interfaceSettingsSnapshot(), changes);
+		this.#interfaceSettings = snapshot;
+		for (const listener of this.#pageListeners) listener();
+		return snapshot;
+	}
+
+	/** The last publication as the Server serves it, in JSON. */
+	#publication(): { readonly json: string; readonly revision: string } | null {
+		const snapshot = this.#snapshot;
+		if (snapshot === null) return null;
+		if (this.#publicationJson?.revision !== snapshot.revision) {
+			this.#publicationJson = { json: JSON.stringify(snapshot), revision: snapshot.revision };
+		}
+		return this.#publicationJson;
+	}
+
+	/**
+	 * The key that takes the terminal interface from the Tab it shows one step toward `target`: on
+	 * to the next Workspace, which comes round to the first after the last, then to the Tab.
+	 */
+	#routeInterface(shown: DemoTuiPlace, target: DemoTuiPlace): DemoTuiRouteStep {
+		const workspace = this.world.workspaces.find((each) => each.workspaceId === target.workspaceId);
+		const index = workspace?.tabs.findIndex((tab) => tab.tabId === target.tabId) ?? -1;
+		if (index === -1) return { kind: 'lost' };
+		if (shown.workspaceId !== target.workspaceId) return { key: ']', kind: 'key' };
+		if (shown.tabId === target.tabId) return { kind: 'arrived' };
+		const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
+		return { key: keys[index] ?? 'n', kind: 'key' };
 	}
 
 	/** Tells the Workbench a terminal's title and directory, as its surface's metadata would. */
@@ -854,6 +1005,8 @@ export class DemoSession {
 		}
 		this.#refreshLocations();
 		for (const listener of this.#publicationListeners) listener();
+		for (const listener of this.#pageListeners) listener();
+		this.#interfaceChanged();
 	}
 
 	#localeChanged(): void {
@@ -1099,87 +1252,6 @@ export class DemoSession {
 		this.#repositories.delete(workspace);
 		for (const listener of this.#repositoryListeners) listener(workspace);
 		this.#refreshLocations();
-	}
-
-	/** The Workspace, Tab and Panel the terminal interface shows; the first of each by default. */
-	#interfacePlace(): {
-		readonly panel: DemoWorldPanel | null;
-		readonly tab: DemoWorldTab | null;
-		readonly workspace: DemoWorldWorkspace;
-	} | null {
-		const focus = this.#interfaceFocus;
-		const workspace =
-			this.world.workspaces.find((each) => each.workspaceId === focus?.workspaceId) ??
-			this.world.workspaces[0];
-		if (workspace === undefined) return null;
-		const tab =
-			workspace.tabs.find((each) => each.tabId === focus?.tabId) ?? workspace.tabs[0] ?? null;
-		const panels = tab === null ? [] : demoPanelsOf(tab.root);
-		const panel = panels.find((each) => each.panelId === focus?.panelId) ?? panels[0] ?? null;
-		return { panel, tab, workspace };
-	}
-
-	/** What a Panel's main terminal is called in the Sidebar and on its frame. */
-	#panelTitle(panel: DemoWorldPanel): string {
-		const presentation = panel.primary;
-		const agent = this.agentIn(presentation.presentationId);
-		const status = presentation.terminal.status();
-		if (agent === null) return status.title;
-		const task = readServerTerminalTask(status.title);
-		return task === null ? agent.look.productName : `${agent.look.productName} · ${task}`;
-	}
-
-	#interfaceView(): DemoTuiView {
-		const place = this.#interfacePlace();
-		const stateOf = (presentation: DemoWorldPresentation): DemoAgentListingState | null =>
-			presentation.terminal.status().agent?.state ?? null;
-		const layoutOf = (node: DemoWorldNode): DemoTuiLayout =>
-			node.kind === 'panel'
-				? {
-						focused: node === place?.panel,
-						kind: 'pane',
-						presentationId: node.primary.presentationId,
-						state: stateOf(node.primary),
-						title: this.#panelTitle(node),
-					}
-				: {
-						first: layoutOf(node.first.node),
-						kind: 'split',
-						orientation: node.orientation,
-						ratio: node.ratio,
-						second: layoutOf(node.second.node),
-					};
-		return {
-			layout: place?.tab === null || place === null ? null : layoutOf(place.tab.root),
-			tabs:
-				place?.workspace.tabs.map((tab, index) => {
-					const first = demoPanelsOf(tab.root)[0];
-					return {
-						current: tab === place.tab,
-						title: tab.label ?? (first === undefined ? String(index + 1) : this.#panelTitle(first)),
-					};
-				}) ?? [],
-			workspaces: this.#sidebarOrder().map((workspace) => ({
-				ahead: workspace.repository.ahead,
-				behind: workspace.repository.behind,
-				current: workspace === place?.workspace,
-				label: workspace.label,
-				location: workspace.repository.branch,
-				mains: workspace.tabs.flatMap((tab) =>
-					demoPanelsOf(tab.root).map(
-						(panel): DemoTuiMainRow => ({
-							current: panel === place?.panel,
-							state: stateOf(panel.primary),
-							subAgents: panel.children
-								.map(stateOf)
-								.filter((state) => state !== null)
-								.sort((left, right) => STATE_URGENCY[left] - STATE_URGENCY[right]),
-							title: this.#panelTitle(panel),
-						}),
-					),
-				),
-			})),
-		};
 	}
 
 	/** Splits `panel`, putting a new Panel with `presentation` on the `direction` side of it. */

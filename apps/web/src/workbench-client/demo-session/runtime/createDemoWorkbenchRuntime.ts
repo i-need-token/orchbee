@@ -34,6 +34,7 @@ import {
 	createDemoFileSessions,
 	DemoSession,
 	type DemoSessionOptions,
+	type DemoTerminalInterfaceOptions,
 } from '../session';
 
 export interface DemoWorkbenchRuntimeOptions {
@@ -61,6 +62,8 @@ export interface DemoWorkbenchRuntimeOptions {
 	/** How many of the story's steps the Session stands after: they play ahead unseen. */
 	readonly steps: number;
 	readonly terminalColorsSource: ServerTerminalColorsSource;
+	/** The real terminal interface, which `orchbee` runs in the terminal window. */
+	readonly terminalInterface: DemoTerminalInterfaceOptions;
 	readonly terminalPresentationConfigurationSource: TerminalPresentationConfigurationSource;
 	/** What times terminal frames; null times them with a timeout. */
 	readonly view: DemoSessionOptions['view'];
@@ -101,6 +104,7 @@ export async function createDemoWorkbenchRuntime(
 		homeDirectory: options.homeDirectory,
 		keepUnshownScreens: options.keepUnshownScreens,
 		locale: options.applicationLocaleSource,
+		terminalInterface: options.terminalInterface,
 		view: options.view,
 	});
 	const { signal } = options;
@@ -135,7 +139,8 @@ export async function createDemoWorkbenchRuntime(
 		ctrlCCopiesSelection: options.ctrlCCopiesSelection,
 		documentElement: options.documentElement,
 		interactionConfigurationSource: options.interactionConfigurationSource,
-		// No one types into the demo's terminals, whose windows take no pointer, key or focus.
+		// Only a fine pointer reaches the one window a visitor may type into, so no touch screen
+		// needs the bar.
 		mobileInputBar: false,
 		// The Session names each terminal itself as its program changes, so frames carry nothing more.
 		observeTerminalMetadata: () => undefined,

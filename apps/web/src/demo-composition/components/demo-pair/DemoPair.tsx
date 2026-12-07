@@ -10,6 +10,7 @@ import {
 import type { DemoTour } from '../../DemoTour';
 import { DemoCursor } from '../demo-cursor/DemoCursor';
 import { DemoFailure } from '../demo-failure/DemoFailure';
+import { DemoResume } from '../demo-resume/DemoResume';
 import { DemoSpotlight } from '../demo-spotlight/DemoSpotlight';
 import { DemoTerminalWindow } from '../demo-terminal-window/DemoTerminalWindow';
 
@@ -26,12 +27,13 @@ export interface DemoPairProps {
  * beside it, a terminal window over the same Session, each on a panel of its own color. The panels
  * share the stage in thirds: the window a step is about takes two and the other one. Each window
  * shows its corner and left side clear of its panel, which cuts it off on the right and at the
- * bottom. The terminal window keeps a dark terminal of its own and runs the terminal interface, a
- * stand-in drawn by the demo until the real one runs here, or for the command line a shell. The
- * Desktop window can close while the Agents work on, leaving the terminal window's panel the whole
- * stage, and open again; for the review its own panel takes the whole stage, and it hides its
- * Sidebar, so its File Bar shows. What a step is about stays bright while the rest dims faintly,
- * and the cursor keeps to what each window shows. Neither window takes pointer, key or focus.
+ * bottom. The terminal window keeps a dark terminal of its own and runs the real terminal
+ * interface, or for the command line a shell. The Desktop window can close while the Agents work
+ * on, leaving the terminal window's panel the whole stage, and open again; for the review its own
+ * panel takes the whole stage, and it hides its Sidebar, so its File Bar shows. What a step is
+ * about stays bright while the rest dims faintly, and the cursor keeps to what each window shows.
+ * The Desktop window takes no pointer, key or focus. The terminal window takes them: a visitor who
+ * clicks into it may type there, and a button on it gives it back to the tour.
  */
 export function DemoPair({ applicationLocaleSource, onReload, tour }: DemoPairProps): ReactNode {
 	const stage = useSyncExternalStore(tour.subscribe, tour.stage);
@@ -80,14 +82,12 @@ export function DemoPair({ applicationLocaleSource, onReload, tour }: DemoPairPr
 				</div>
 				<div className={styles['terminal']} data-demo-shown=''>
 					<div className={styles['frame']} data-theme='dark' ref={tour.attachInterface}>
-						<div className={styles['terminalWindow']} inert>
+						<div className={styles['terminalWindow']}>
 							{episode === null ? null : (
 								<ProjectedTerminalSurfaceCapabilityContext.Provider
 									value={episode.runtime.interfaceSurfaceCapability}
 								>
 									<TooltipProvider>
-										{/* The terminal interface here is DemoTuiProgram, a stand-in that
-										    WASM step 10's WasmTuiProgram replaces. */}
 										<DemoTerminalWindow
 											actionRuntime={episode.runtime.actionRuntime}
 											key={`${episode.id}:${shell ? 'cli' : 'tui'}`}
@@ -99,6 +99,7 @@ export function DemoPair({ applicationLocaleSource, onReload, tour }: DemoPairPr
 						</div>
 						<DemoSpotlight tour={tour} />
 					</div>
+					<DemoResume tour={tour} />
 				</div>
 				<DemoCursor tour={tour} />
 			</div>

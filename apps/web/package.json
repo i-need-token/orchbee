@@ -7,8 +7,8 @@
 	"scripts": {
 		"dev": "rsbuild dev",
 		"build": "rsbuild build --log-level error",
-		"demo": "rsbuild dev --config rsbuild.demo.config.ts",
-		"demo:build": "rsbuild build --config rsbuild.demo.config.ts --log-level error",
+		"demo": "node crates/tui/scripts/build-module.mjs && rsbuild dev --config rsbuild.demo.config.ts",
+		"demo:build": "node crates/tui/scripts/build-module.mjs && rsbuild build --config rsbuild.demo.config.ts --log-level error",
 		"demo:preview": "rsbuild preview --config rsbuild.demo.config.ts",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p system-tests",
 		"test": "vitest run",

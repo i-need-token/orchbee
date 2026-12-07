@@ -169,6 +169,15 @@ export class DemoShell implements DemoProgram {
 		this.input({ kind: 'key', key: 'enter' });
 	}
 
+	/**
+	 * Stops the command in the foreground, or drops what was typed at the prompt, as Ctrl-C does; a
+	 * bare prompt stays as it is.
+	 */
+	public interrupt(): void {
+		if (this.#job === null && this.#input.length === 0) return;
+		this.input({ key: 'interrupt', kind: 'key' });
+	}
+
 	/** Runs `command` at once, as if it was typed before anyone looked. */
 	public run(command: string): void {
 		if (this.#job !== null) return;

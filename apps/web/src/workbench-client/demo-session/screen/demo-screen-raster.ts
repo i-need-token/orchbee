@@ -1,6 +1,9 @@
 import {
 	CellWidth,
+	TerminalColorEncoding,
 	TerminalColorKind,
+	TerminalStyleFlag,
+	TerminalUnderlineKindCode,
 	UnderlineKind,
 	type TerminalFrame,
 } from '@orchbee/terminal-protocol';
@@ -29,28 +32,46 @@ export interface DemoScreenSize {
 
 type DemoCellWidth = (typeof CellWidth)[keyof typeof CellWidth];
 
-interface DemoCell {
+export interface DemoCell {
 	readonly grapheme: string;
 	/** An entry of the raster's style table. */
 	readonly style: number;
 	readonly width: DemoCellWidth;
 }
 
-interface DemoRasterRow {
+export interface DemoRasterRow {
 	readonly cells: readonly DemoCell[];
 	/** Equal for two rows exactly when they show the same cells. */
 	readonly key: string;
 }
 
+/** The modes a program asks of its terminal, which tell a surface what to report to it. */
+export type DemoInteraction = TerminalFrame['interaction'];
+
 /** A program's content placed in cells at one size. */
 export interface DemoRaster {
 	readonly columns: number;
 	readonly cursor: { readonly column: number; readonly row: number; readonly visible: boolean };
+	/** What the program asks of its terminal; a program that asks nothing leaves it out. */
+	readonly interaction?: DemoInteraction | undefined;
 	readonly rows: readonly DemoRasterRow[];
 	readonly title: string | null;
 }
 
+/**
+ * One style in the codes of the terminal frame protocol: the foreground, background and underline
+ * color codes, the style flags, and the underline kind.
+ */
+export interface DemoStyleCodes {
+	readonly background: number;
+	readonly flags: number;
+	readonly foreground: number;
+	readonly underlineColor: number;
+	readonly underlineKind: number;
+}
+
 type TerminalStyle = TerminalFrame['styles'][number];
+type TerminalColor = TerminalStyle['foreground'];
 
 const BLANK = ' ';
 
@@ -68,19 +89,31 @@ export class DemoStyleTable {
 
 	public idOf(style: DemoStyle | undefined): number {
 		if (style === undefined) return 0;
-		const key = styleKey(style);
-		const known = this.#ids.get(key);
-		if (known !== undefined) return known;
-		const id = this.#styles.length;
-		this.#styles.push(terminalStyle(style));
-		this.#ids.set(key, id);
-		return id;
+		return this.#intern(styleKey(style), () => terminalStyle(style));
+	}
+
+	/** The number of a style a program gives in the frame protocol's codes. */
+	public idOfCodes(codes: DemoStyleCodes): number {
+		const { background, flags, foreground, underlineColor, underlineKind } = codes;
+		return this.#intern(
+			`codes:${foreground}:${background}:${underlineColor}:${flags}:${underlineKind}`,
+			() => codedStyle(codes),
+		);
 	}
 
 	public styleOf(id: number): TerminalStyle {
 		const style = this.#styles[id];
 		if (style === undefined) throw new RangeError(`The demo style table has no style ${id}.`);
 		return style;
+	}
+
+	#intern(key: string, style: () => TerminalStyle): number {
+		const known = this.#ids.get(key);
+		if (known !== undefined) return known;
+		const id = this.#styles.length;
+		this.#styles.push(style());
+		this.#ids.set(key, id);
+		return id;
 	}
 }
 
@@ -156,6 +189,45 @@ function terminalColor(color: DemoColor | undefined): TerminalStyle['foreground'
 	if (color === undefined) return { kind: TerminalColorKind.default };
 	if (typeof color === 'number') return { kind: TerminalColorKind.rgb, rgb: color };
 	return { index: DEMO_PALETTE[color], kind: TerminalColorKind.palette };
+}
+
+/** A color in the frame protocol's code: the default, none, one of the 16 palette colors, or RGB. */
+function codedColor(code: number): TerminalColor {
+	if (code === TerminalColorEncoding.default) return { kind: TerminalColorKind.default };
+	if (code === TerminalColorEncoding.none) return { kind: TerminalColorKind.none };
+	const index = code - TerminalColorEncoding.palette;
+	if (index >= 0 && index < 16) return { index, kind: TerminalColorKind.palette };
+	if (code >= 0 && code <= TerminalColorEncoding.rgbMask) {
+		return { kind: TerminalColorKind.rgb, rgb: code };
+	}
+	return { kind: TerminalColorKind.default };
+}
+
+const UNDERLINE_KINDS: Readonly<Record<number, TerminalStyle['underlineKind']>> = {
+	[TerminalUnderlineKindCode.curly]: UnderlineKind.curly,
+	[TerminalUnderlineKindCode.dashed]: UnderlineKind.dashed,
+	[TerminalUnderlineKindCode.dotted]: UnderlineKind.dotted,
+	[TerminalUnderlineKindCode.double]: UnderlineKind.double,
+	[TerminalUnderlineKindCode.single]: UnderlineKind.single,
+};
+
+function codedStyle(codes: DemoStyleCodes): TerminalStyle {
+	const flag = (bit: number): boolean => (codes.flags & bit) !== 0;
+	return {
+		background: codedColor(codes.background),
+		blink: flag(TerminalStyleFlag.blink),
+		bold: flag(TerminalStyleFlag.bold),
+		faint: flag(TerminalStyleFlag.faint),
+		foreground: codedColor(codes.foreground),
+		hyperlink: null,
+		inverse: flag(TerminalStyleFlag.inverse),
+		invisible: flag(TerminalStyleFlag.invisible),
+		italic: flag(TerminalStyleFlag.italic),
+		overline: flag(TerminalStyleFlag.overline),
+		strikethrough: flag(TerminalStyleFlag.strikethrough),
+		underline: codedColor(codes.underlineColor),
+		underlineKind: UNDERLINE_KINDS[codes.underlineKind] ?? UnderlineKind.none,
+	};
 }
 
 function terminalStyle(style: DemoStyle): TerminalStyle {

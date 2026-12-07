@@ -5,16 +5,19 @@ import {
 	type DemoStyleTable,
 } from '../screen';
 import type {
+	DemoCellSize,
 	DemoProgram,
 	DemoProgramFactory,
 	DemoProgramStatus,
 	DemoRenderContext,
+	DemoTerminalCommand,
 	DemoTerminalInput,
 } from './demo-program';
 import type { DemoFrameClock, DemoFrameClockTarget } from './DemoFrameClock';
 
 /** What a terminal's screen is drawn for until a surface reports its own size. */
 const UNSHOWN_SIZE: DemoScreenSize = { columns: 100, rows: 30 };
+const UNSHOWN_CELL: DemoCellSize = { height: 16, width: 8 };
 
 /** One attached surface's end of a terminal, which the terminal tells about each change. */
 export interface DemoTerminalViewer {
@@ -46,7 +49,9 @@ export class DemoTerminal implements DemoFrameClockTarget {
 	readonly #programs: DemoProgram[] = [];
 	readonly #viewers = new Set<DemoTerminalViewer>();
 	#disposed = false;
+	#cell: DemoCellSize = UNSHOWN_CELL;
 	#raster: {
+		readonly cell: DemoCellSize;
 		readonly locale: string;
 		readonly raster: DemoRaster;
 		readonly size: DemoScreenSize;
@@ -106,6 +111,26 @@ export class DemoTerminal implements DemoFrameClockTarget {
 		this.foreground.input(input);
 	}
 
+	/**
+	 * Hands a surface's input to the foreground program as the terminal protocol carries it, where
+	 * that program reads its terminal's input itself; false where it reads keys and text alone.
+	 */
+	public command(command: DemoTerminalCommand): boolean {
+		if (this.#disposed) return true;
+		const program = this.foreground;
+		if (program.command === undefined) return false;
+		program.command(command);
+		return true;
+	}
+
+	/** Ends every program started over the first, which answers again, as quitting each would. */
+	public endStarted(): void {
+		if (this.#disposed || this.#programs.length <= 1) return;
+		for (const program of this.#programs.splice(1).reverse()) program.dispose();
+		this.#statusChanged();
+		this.screenChanged();
+	}
+
 	/** Starts a program over the one running now, as a shell starts a command in the foreground. */
 	public launch(program: DemoProgramFactory): DemoProgram {
 		// A program may reach its host while it is built, before the factory returns it.
@@ -118,8 +143,11 @@ export class DemoTerminal implements DemoFrameClockTarget {
 		return started;
 	}
 
-	/** The screen at `size`, laid out again only when it changed since it was last laid out. */
-	public raster(size: DemoScreenSize): DemoRaster {
+	/**
+	 * The screen at `size`, in cells of `cell` pixels, laid out again only when it changed since it
+	 * was last laid out.
+	 */
+	public raster(size: DemoScreenSize, cell: DemoCellSize = this.#cell): DemoRaster {
 		const context = this.#options.context();
 		const cached = this.#raster;
 		if (
@@ -127,16 +155,19 @@ export class DemoTerminal implements DemoFrameClockTarget {
 			cached.version === this.#version &&
 			cached.locale === context.intl.locale &&
 			cached.size.columns === size.columns &&
-			cached.size.rows === size.rows
+			cached.size.rows === size.rows &&
+			cached.cell.width === cell.width &&
+			cached.cell.height === cell.height
 		) {
 			return cached.raster;
 		}
-		const raster = rasterizeDemoScreen(
-			this.foreground.render(size, context),
-			size,
-			this.#options.styles,
-		);
-		this.#raster = { locale: context.intl.locale, raster, size, version: this.#version };
+		const program = this.foreground;
+		const { styles } = this.#options;
+		const raster =
+			program.raster === undefined
+				? rasterizeDemoScreen(program.render(size, context), size, styles)
+				: program.raster(size, cell, context, styles);
+		this.#raster = { cell, locale: context.intl.locale, raster, size, version: this.#version };
 		return raster;
 	}
 
@@ -147,9 +178,17 @@ export class DemoTerminal implements DemoFrameClockTarget {
 	}
 
 	/** A surface reported the size it shows the terminal at; the programs lay out for it from now. */
-	public resize(size: DemoScreenSize): void {
-		if (size.columns === this.#size.columns && size.rows === this.#size.rows) return;
+	public resize(size: DemoScreenSize, cell: DemoCellSize = this.#cell): void {
+		if (
+			size.columns === this.#size.columns &&
+			size.rows === this.#size.rows &&
+			cell.width === this.#cell.width &&
+			cell.height === this.#cell.height
+		) {
+			return;
+		}
 		this.#size = size;
+		this.#cell = cell;
 		this.screenChanged();
 	}
 

@@ -164,21 +164,9 @@ export const websiteDemoMessages = defineMessages({
 		'website.demo.cli.unknownCommand',
 		'Demo orchbee failure for a command it does not run; {command} is what the visitor typed.',
 	),
-	tuiNewWorkspace: message(
-		'website.demo.tui.newWorkspace',
-		'Top row of the terminal interface Sidebar in the demo, which makes a new Workspace.',
-	),
-	tuiSearch: message(
-		'website.demo.tui.search',
-		'Second row of the terminal interface Sidebar in the demo, which searches.',
-	),
-	tuiWorkspaces: message(
-		'website.demo.tui.workspaces',
-		'Heading over the Workspaces in the terminal interface Sidebar in the demo.',
-	),
-	tuiSettings: message(
-		'website.demo.tui.settings',
-		'Bottom row of the terminal interface Sidebar in the demo, which opens Settings.',
+	terminalResume: message(
+		'website.demo.terminal.resume',
+		'Button on the demo terminal window, shown once the visitor used the terminal interface there, that gives it back to the tour.',
 	),
 	agentReply: message(
 		'website.demo.agent.reply',

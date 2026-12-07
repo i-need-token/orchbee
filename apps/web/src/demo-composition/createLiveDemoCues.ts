@@ -41,6 +41,8 @@ export interface DemoTourHand {
 	moveCursor(point: DemoPoint, resting: boolean): void;
 	/** Presses the cursor where it stands, leaving a ripple there. */
 	pressCursor(): void;
+	/** Resolves once the visitor leaves the terminal window to the tour: at once, unless they hold it. */
+	released(): Promise<void>;
 	/** Says that the window did not show what a cue points at. */
 	reportMissing(target: DemoTarget): void;
 	scope(): DemoTargetScope;
@@ -84,6 +86,11 @@ function abortError(): DOMException {
 	return new DOMException('The tour stopped.', 'AbortError');
 }
 
+/** Whether `target` names a terminal window as a whole, which a visitor may hold. */
+function isTerminalWindow(target: DemoTarget | undefined): boolean {
+	return target?.kind === 'interface' || target?.kind === 'window';
+}
+
 function springAt(share: number): number {
 	const decay = SPRING_DAMPING * SPRING_FREQUENCY;
 	const damped = SPRING_FREQUENCY * Math.sqrt(1 - SPRING_DAMPING ** 2);
@@ -119,8 +126,9 @@ function pathPoint(from: DemoPoint, to: DemoPoint, progress: number): DemoPoint 
  * The cues of a step the tour plays on the page: the tour's cursor travels to the real element and
  * clicks it, notes appear beside what they name, and keys and text reach the terminals as a
  * person's would. Each cue takes the Session's time an instant cue takes, so a step ends where a
- * jump would leave it. Every cue rejects once `signal` aborts, which is how the tour abandons a
- * step.
+ * jump would leave it. A cue that would take the terminal window from a visitor who holds it waits
+ * first until they give it back. Every cue rejects once `signal` aborts, which is how the tour
+ * abandons a step.
  */
 export function createLiveDemoCues(
 	runtime: DemoWorkbenchRuntime,
@@ -129,8 +137,11 @@ export function createLiveDemoCues(
 ): DemoCues {
 	const { clock, session, story } = runtime;
 	const { timeline } = session;
+	/** The terminals of the terminal window, which a visitor may hold. */
+	const terminals = new Set<string>([story.tui, story.cli]);
 
-	const wait = async (milliseconds: number): Promise<void> => {
+	/** Waits for `pending`, rejecting at once should `signal` abort first. */
+	const abortable = async (pending: () => Promise<void>): Promise<void> => {
 		if (signal.aborted) throw abortError();
 		let stop = (): void => undefined;
 		const aborted = new Promise<never>((_resolve, reject) => {
@@ -139,11 +150,18 @@ export function createLiveDemoCues(
 			stop = () => signal.removeEventListener('abort', onAbort);
 		});
 		try {
-			await Promise.race([timeline.wait(milliseconds), aborted]);
+			await Promise.race([pending(), aborted]);
 		} finally {
 			stop();
 		}
 	};
+
+	const wait = (milliseconds: number): Promise<void> =>
+		abortable(() => timeline.wait(milliseconds));
+
+	/** Before a cue that takes the terminal window, waits until the visitor gives it back. */
+	const takeTerminal = (takes: boolean): Promise<void> =>
+		takes ? abortable(() => hand.released()) : Promise.resolve();
 
 	/** Waits until the Session's time reaches `at`. */
 	const waitUntil = (at: number): Promise<void> => wait(Math.max(0, at - timeline.now()));
@@ -255,6 +273,7 @@ export function createLiveDemoCues(
 
 	return {
 		click: async (target, effect) => {
+			await takeTerminal(isTerminalWindow(target) || effect.kind === 'window');
 			const started = timeline.now();
 			story.view.note = null;
 			hand.hideNote();
@@ -277,17 +296,20 @@ export function createLiveDemoCues(
 			}
 		},
 		note: async (message, target, duration) => {
+			await takeTerminal(isTerminalWindow(target));
 			story.view.note = { message, target };
 			hand.showNote({ kind: 'note', message, target });
 			await show(target, duration);
 		},
 		point: async (target) => {
+			await takeTerminal(isTerminalWindow(target));
 			const started = timeline.now();
 			await travel(target, DEMO_CUE_MILLISECONDS.point);
 			story.view.cursor = target;
 			await waitUntil(started + DEMO_CUE_MILLISECONDS.point);
 		},
 		press: async (presentationId, key, at) => {
+			await takeTerminal(isTerminalWindow(at) || terminals.has(presentationId));
 			story.view.note = null;
 			hand.hideNote();
 			const target: DemoTarget = at ?? { kind: 'panel', presentationId };
@@ -297,6 +319,7 @@ export function createLiveDemoCues(
 			hand.hideNote();
 		},
 		show: async (effect) => {
+			await takeTerminal(effect.kind === 'window');
 			const started = timeline.now();
 			const duration = demoShowMilliseconds(effect);
 			if (effect.kind !== 'window') {
@@ -315,6 +338,7 @@ export function createLiveDemoCues(
 			await waitUntil(started + duration);
 		},
 		type: async (presentationId, text) => {
+			await takeTerminal(terminals.has(presentationId));
 			const started = timeline.now();
 			story.view.note = null;
 			hand.hideNote();

@@ -2,8 +2,9 @@
 // profile compiles `web-tui` for `wasm32-unknown-unknown`; wasm-bindgen, which must be the version
 // `Cargo.lock` resolves for the crate and which `mise.toml` pins, writes the module and its
 // JavaScript and TypeScript bindings to `web-tui` in Cargo's target directory, without the name
-// section that only a debugger reads. The build fails when the module, compressed as a page
-// downloads it, exceeds the budget.
+// section that only a debugger reads. The bindings are for a bundler, which loads the module when
+// the page first imports them. The build fails when the module, compressed as a page downloads it,
+// exceeds the budget.
 //
 //   node apps/web/crates/tui/scripts/build-module.mjs
 import { execFileSync } from 'node:child_process';
@@ -47,7 +48,7 @@ execFileSync(
 	'wasm-bindgen',
 	[
 		'--target',
-		'web',
+		'bundler',
 		'--remove-name-section',
 		'--out-dir',
 		output,

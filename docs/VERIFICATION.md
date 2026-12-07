@@ -356,8 +356,11 @@ complete clean search that took every required action, followed by its mutation 
   [build script of `web-tui`](../apps/web/crates/tui/README.md#commands), which fails when the
   module exceeds its download budget. `web-tui` is empty on every native target, so it selects no
   native job; its Clippy pass for `wasm32-unknown-unknown` runs in the `verify` job's lint. The job
-  downloads the wasm-bindgen release that `Cargo.lock` resolves from the project's official
-  archive, which must match its pinned digest before it is unpacked.
+  downloads the wasm-bindgen release that `Cargo.lock` resolves with the local action
+  `.github/actions/wasm-bindgen`, which holds the pinned version and the digest that the project's
+  official archive must match before it is unpacked. The update check's `website-release` job
+  builds the module the same way, since the website's build includes it, and reads this job's
+  dependency cache entry without saving one.
 - Every job that needs Zig, here and in the release workflow, installs it with the local action
   `.github/actions/zig`, which holds the pinned version and each runner's archive digest. The
   archive comes from the Actions cache when an earlier run kept it, otherwise from ziglang.org,

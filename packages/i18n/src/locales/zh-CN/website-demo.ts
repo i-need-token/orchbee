@@ -51,10 +51,7 @@ export const zhCNWebsiteDemoMessages = {
 		'未知的智能体“{agent}”。可选 claude-code、codex、antigravity 或 opencode。',
 	'website.demo.cli.unknownCommand':
 		'这个演示不能运行“{command}”。运行 orchbee --help 查看它能运行的命令。',
-	'website.demo.tui.newWorkspace': '新建工作区',
-	'website.demo.tui.search': '搜索',
-	'website.demo.tui.workspaces': '工作区',
-	'website.demo.tui.settings': '设置',
+	'website.demo.terminal.resume': '继续导览',
 	'website.demo.agent.reply':
 		'这是演示，这里没有运行任何模型。在 Orchbee 里，这个面板就是你自己电脑上一个真实的 {product} 会话，它现在就会开始处理这个请求。',
 	'website.demo.cli.worktreeOpened':

@@ -1006,7 +1006,6 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 				const worktree = port;
 				if (opened === null || worktree === null) return;
 				session.focusInterface({
-					panelId: opened.release.panelId,
 					tabId: opened.tab.tabId,
 					workspaceId: worktree.workspace.workspaceId,
 				});
@@ -1065,11 +1064,7 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 					await cues.click({ kind: 'sidebar-toggle' }, { kind: 'sidebar', shown: true });
 					await cues.show({ kind: 'desk', place: 'focus' });
 				}
-				session.focusInterface({
-					panelId: claudePanel.panelId,
-					tabId: mainTab.tabId,
-					workspaceId: main.workspaceId,
-				});
+				session.focusInterface({ tabId: mainTab.tabId, workspaceId: main.workspaceId });
 				await cues.click(
 					{ kind: 'sidebar-agent', presentationId: lead },
 					{ kind: 'terminal', presentationId: lead },
@@ -1096,7 +1091,6 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 				const worktree = port;
 				if (worktree !== null) {
 					session.focusInterface({
-						panelId: worktree.leadPanel.panelId,
 						tabId: worktree.tab.tabId,
 						workspaceId: worktree.workspace.workspaceId,
 					});

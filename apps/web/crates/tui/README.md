@@ -25,8 +25,8 @@ node apps/web/crates/tui/scripts/build-module.mjs
 ```
 
 The build needs the wasm-bindgen version that `Cargo.lock` resolves, which `mise.toml` pins and the
-CI job downloads by its digest; a change to one changes all three, and `mise install` then installs
-it. The build writes the module and its bindings to `target/web-tui/` and fails when the module,
+local action `.github/actions/wasm-bindgen` downloads for CI by its digest; a change to one changes
+all three, and `mise install` then installs it. The build writes the module and its bindings to `target/web-tui/` and fails when the module,
 compressed with Brotli, exceeds the budget that the script declares. The
 [Rust lint](../../../../docs/RUST.md#platform-specific-code) runs the first command whenever this
 crate is in its scope, and the `wasm` job of [CI](../../../../docs/VERIFICATION.md#ci-contract)

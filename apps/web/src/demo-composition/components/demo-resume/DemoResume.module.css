@@ -1,0 +1,8 @@
+/* Over the bottom corner of what its panel shows of the terminal window, clear of its edges. */
+.resume {
+	position: absolute;
+	right: var(--ob-comp-demo-pair-room);
+	bottom: var(--ob-comp-demo-pair-room);
+	z-index: var(--ob-ref-layer-raised);
+	box-shadow: var(--ob-sys-shadow-overlay);
+}

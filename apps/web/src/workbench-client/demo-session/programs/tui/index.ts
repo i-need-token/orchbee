@@ -1,2 +1,8 @@
+export type {
+	DemoTerminalInterfaceModule,
+	DemoTuiPageHandle,
+	DemoTuiPlace,
+	DemoTuiRouteStep,
+	DemoTuiSession,
+} from './demo-terminal-interface';
 export { DemoTuiProgram } from './DemoTuiProgram';
-export type { DemoTuiLayout, DemoTuiMainRow, DemoTuiSource, DemoTuiView } from './DemoTuiProgram';

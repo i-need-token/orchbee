@@ -1,379 +1,455 @@
-import { websiteDemoMessages, type IntlShape } from '@orchbee/i18n';
+import { KeyAction, MessageKind, encodeInputRequest } from '@orchbee/terminal-protocol';
+import type { Tui } from '@orchbee/web-tui';
 
 import {
-	demoTextWidth,
 	span,
-	type DemoLine,
+	type DemoInteraction,
+	type DemoRaster,
 	type DemoScreenContent,
 	type DemoScreenSize,
-	type DemoStyle,
+	type DemoStyleTable,
 } from '../../screen';
 import type {
+	DemoCellSize,
+	DemoKey,
 	DemoProgram,
 	DemoProgramHost,
 	DemoProgramStatus,
 	DemoRenderContext,
+	DemoTerminalCommand,
 	DemoTerminalInput,
 } from '../../terminal';
-import type { DemoAgentListingState } from '../shell';
+import type { DemoTuiPageHandle, DemoTuiPlace, DemoTuiSession } from './demo-terminal-interface';
+import { rasterizeTuiFrame, tuiInteraction } from './tui-frame-raster';
 
-/** One Panel's main terminal as the Sidebar lists it, with the sub-Agents of its child terminals. */
-export interface DemoTuiMainRow {
-	readonly current: boolean;
-	/** Null where the terminal runs no Agent. */
-	readonly state: DemoAgentListingState | null;
-	/** The sub-Agents' states, most urgent first. */
-	readonly subAgents: readonly DemoAgentListingState[];
-	readonly title: string;
+type KeyPayload = Extract<DemoTerminalCommand, { readonly kind: 'key-input' }>['payload'];
+
+/** A key the program presses as the person would: its code, the text it types, and Control. */
+interface DemoTuiKey {
+	readonly code: KeyPayload['key'];
+	readonly control?: boolean;
+	readonly text?: string;
 }
 
-interface DemoTuiWorkspaceRow {
-	readonly ahead: number;
-	readonly behind: number;
-	readonly current: boolean;
-	readonly label: string;
-	/** The Git branch, or the folder's name. */
-	readonly location: string;
-	readonly mains: readonly DemoTuiMainRow[];
-}
-
-export type DemoTuiLayout =
-	| {
-			readonly focused: boolean;
-			readonly kind: 'pane';
-			readonly presentationId: string;
-			readonly state: DemoAgentListingState | null;
-			readonly title: string;
-	  }
-	| {
-			readonly first: DemoTuiLayout;
-			readonly kind: 'split';
-			readonly orientation: 'horizontal' | 'vertical';
-			readonly ratio: number;
-			readonly second: DemoTuiLayout;
-	  };
-
-/** What the terminal interface shows of the Session at one moment. */
-export interface DemoTuiView {
-	readonly layout: DemoTuiLayout | null;
-	readonly tabs: readonly { readonly current: boolean; readonly title: string }[];
-	readonly workspaces: readonly DemoTuiWorkspaceRow[];
-}
-
-/** The Session as the terminal interface reaches it. */
-export interface DemoTuiSource {
-	/** The terminal of the focused pane, which keys go to; null where no pane shows. */
-	focused(): string | null;
-	/** Sends a keystroke to a pane's terminal. */
-	input(presentationId: string, input: DemoTerminalInput): void;
-	/** The screen of a pane's terminal at `size`, as its program lays it out. */
-	screen(
-		presentationId: string,
-		size: DemoScreenSize,
-		context: DemoRenderContext,
-	): DemoScreenContent | null;
-	/** Hears every beat on which something the interface shows may have changed. */
-	subscribe(listener: () => void): () => void;
-	view(): DemoTuiView;
-}
-
-/** The Sidebar's width, its right padding cell included, as the terminal interface docks it. */
-const SIDEBAR_COLUMNS = 30;
-const DIM: DemoStyle = { dim: true };
-const BOLD: DemoStyle = { bold: true };
-const FRAME: DemoStyle = { foreground: 'brightBlack' };
-const ACTION: DemoStyle = { inverse: true };
-const STATE_STYLES: Readonly<Record<DemoAgentListingState, DemoStyle>> = {
-	blocked: { foreground: 'yellow' },
-	done: { foreground: 'green' },
-	idle: { foreground: 'brightBlack' },
-	working: { foreground: 'blue' },
+/** How many turns the interface takes at once before it lets the page go on. */
+const MAXIMUM_TURNS = 64;
+/** How many turns a start takes at most to stand where the tour wants it before it first shows. */
+const MAXIMUM_START_TURNS = 400;
+/** How long a press that should move the interface waits for it before the next. */
+const PRESS_PATIENCE_MILLISECONDS = 1_000;
+/** How many presses the interface gets to reach one place before the tour leaves it where it is. */
+const MAXIMUM_PRESSES = 8;
+/** The attachment and capability the interface's input names, which the interface reads neither of. */
+const INPUT_ATTACHMENT = '00000000000000000000000000000001';
+const INPUT_CAPABILITY = '1';
+const NO_MODIFIERS = {
+	alt: false,
+	altRight: false,
+	capsLock: false,
+	control: false,
+	controlRight: false,
+	meta: false,
+	metaRight: false,
+	numLock: false,
+	shift: false,
+	shiftRight: false,
+} as const;
+const COMMAND_KINDS = {
+	'focus-input': MessageKind.focusInput,
+	'key-input': MessageKind.keyInput,
+	'mouse-input': MessageKind.mouseInput,
+	'paste-input': MessageKind.pasteInput,
+	'text-input': MessageKind.textInput,
+} as const;
+/** The interface's prefix, which the key that follows it names an action of. */
+const PREFIX: DemoTuiKey = { code: 'KeyB', control: true, text: 'b' };
+const ROUTE_KEYS: Readonly<Record<string, DemoTuiKey>> = {
+	'1': { code: 'Digit1', text: '1' },
+	'2': { code: 'Digit2', text: '2' },
+	'3': { code: 'Digit3', text: '3' },
+	'4': { code: 'Digit4', text: '4' },
+	'5': { code: 'Digit5', text: '5' },
+	'6': { code: 'Digit6', text: '6' },
+	'7': { code: 'Digit7', text: '7' },
+	'8': { code: 'Digit8', text: '8' },
+	'9': { code: 'Digit9', text: '9' },
+	']': { code: 'BracketRight', text: ']' },
+	n: { code: 'KeyN', text: 'n' },
+};
+const DEMO_KEYS: Readonly<Record<DemoKey, DemoTuiKey>> = {
+	backspace: { code: 'Backspace' },
+	'clear-screen': { code: 'KeyL', control: true, text: 'l' },
+	delete: { code: 'Delete' },
+	down: { code: 'ArrowDown' },
+	end: { code: 'End' },
+	'end-of-input': { code: 'KeyD', control: true, text: 'd' },
+	enter: { code: 'Enter' },
+	escape: { code: 'Escape' },
+	home: { code: 'Home' },
+	interrupt: { code: 'KeyC', control: true, text: 'c' },
+	'kill-line': { code: 'KeyU', control: true, text: 'u' },
+	left: { code: 'ArrowLeft' },
+	right: { code: 'ArrowRight' },
+	tab: { code: 'Tab' },
+	up: { code: 'ArrowUp' },
 };
 
-/** The hexagons of the honeycomb mark: hollow for an Agent at rest, solid otherwise. */
-function stateGlyph(state: DemoAgentListingState): string {
-	return state === 'idle' ? '⬡' : '⬢';
+function interfaceLocale(locale: string): 'en-US' | 'zh-CN' {
+	return locale.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en-US';
 }
 
-interface Cell {
-	style: DemoStyle | undefined;
-	/** Empty for the second column of a wide character. */
-	text: string;
+function samePlace(left: DemoTuiPlace, right: DemoTuiPlace): boolean {
+	return left.tabId === right.tabId && left.workspaceId === right.workspaceId;
 }
 
-/** A screen of cells that text is painted into at a position, then read back as rows. */
-class CellGrid {
-	readonly #rows: Cell[][];
-	readonly #columns: number;
-
-	public constructor(columns: number, rows: number) {
-		this.#columns = columns;
-		this.#rows = Array.from({ length: rows }, () =>
-			Array.from({ length: columns }, (): Cell => ({ style: undefined, text: ' ' })),
-		);
-	}
-
-	/** Paints `line` from `column` on `row`, clipped to `width` columns; the columns it took. */
-	public paint(row: number, column: number, line: DemoLine, width: number): number {
-		const cells = this.#rows[row];
-		if (cells === undefined) return 0;
-		const end = Math.min(this.#columns, column + width);
-		let at = column;
-		for (const part of line) {
-			for (const character of part.text) {
-				const characterWidth = demoTextWidth(character);
-				if (characterWidth === 0) continue;
-				if (at + characterWidth > end) return at - column;
-				const cell = cells[at];
-				if (cell !== undefined) {
-					cell.text = character;
-					cell.style = part.style;
-				}
-				if (characterWidth === 2) {
-					const second = cells[at + 1];
-					if (second !== undefined) {
-						second.text = '';
-						second.style = part.style;
-					}
-				}
-				at += characterWidth;
-			}
-		}
-		return at - column;
-	}
-
-	/** Paints `text` on `row` across `width` columns, as a frame's rule or a filled surface does. */
-	public fill(row: number, column: number, width: number, text: string, style?: DemoStyle): void {
-		this.paint(row, column, [span(text.repeat(Math.max(0, width)), style)], width);
-	}
-
-	public lines(): DemoLine[] {
-		return this.#rows.map((cells) => {
-			const line: { style: DemoStyle | undefined; text: string }[] = [];
-			for (const cell of cells) {
-				if (cell.text === '') continue;
-				const last = line.at(-1);
-				if (last !== undefined && last.style === cell.style) last.text += cell.text;
-				else line.push({ style: cell.style, text: cell.text });
-			}
-			return line.map((part) => span(part.text, part.style));
-		});
-	}
-}
-
-interface PaneArea {
-	readonly column: number;
-	readonly height: number;
-	readonly pane: Extract<DemoTuiLayout, { kind: 'pane' }>;
-	readonly row: number;
-	readonly width: number;
-}
-
-/** Each pane's area inside `column`, `row`, `width` and `height`, with one shared rule between sides. */
-function layOut(
-	layout: DemoTuiLayout,
-	column: number,
-	row: number,
-	width: number,
-	height: number,
-	areas: PaneArea[],
-): void {
-	if (layout.kind === 'pane') {
-		areas.push({ column, height, pane: layout, row, width });
-		return;
-	}
-	if (layout.orientation === 'horizontal') {
-		const first = Math.max(1, Math.min(width - 2, Math.round((width - 1) * layout.ratio)));
-		layOut(layout.first, column, row, first, height, areas);
-		layOut(layout.second, column + first + 1, row, width - first - 1, height, areas);
-		return;
-	}
-	const first = Math.max(2, Math.min(height - 2, Math.round(height * layout.ratio)));
-	layOut(layout.first, column, row, width, first, areas);
-	layOut(layout.second, column, row + first, width, height - first, areas);
+function blankRaster(size: DemoScreenSize): DemoRaster {
+	const cells = Array.from({ length: size.columns }, () => ({
+		grapheme: ' ',
+		style: 0,
+		width: 'narrow' as const,
+	}));
+	const row = { cells, key: `${size.columns}:blank` };
+	return {
+		columns: size.columns,
+		cursor: { column: 0, row: 0, visible: false },
+		rows: Array.from({ length: size.rows }, () => row),
+		title: null,
+	};
 }
 
 /**
- * Orchbee's terminal interface, as a bare `orchbee` opens it in a terminal: the Sidebar with every
- * Workspace and its Agents, the Tab strip, and the current Tab's panes, each drawing its own
- * terminal's screen. Keys go to the focused pane, as they do in the real interface.
- *
- * A stand-in: `WasmTuiProgram`, the real terminal interface built to WebAssembly in step 10 of that
- * work, replaces it, here and in the website's frame beside the Desktop window.
+ * The real terminal interface, built for the browser, as a bare `orchbee` runs it in a terminal
+ * outside the Session: it reaches the Session through a page that plays its Server, draws its own
+ * screen, and reads every key, the mouse and focus its terminal sends it. It starts once the page
+ * has loaded it and the Session has published, and until then shows nothing, as a full-screen
+ * program that has yet to draw. Where the tour wants it on another Tab, it presses the keys a
+ * person would, unless the visitor holds it.
  */
 export class DemoTuiProgram implements DemoProgram {
+	readonly #directory: string;
 	readonly #host: DemoProgramHost;
-	readonly #source: DemoTuiSource;
-	readonly #stop: () => void;
+	readonly #session: DemoTuiSession;
+	readonly #stopListening: () => void;
+	#cell: DemoCellSize = { height: 16, width: 8 };
+	#disposed = false;
+	#drawing = false;
+	/** Whether a call into the interface is under way, which no other call may interrupt. */
+	#busy = false;
+	#interaction: { readonly key: string; readonly value: DemoInteraction } | null = null;
+	#last = 0;
+	#locale: 'en-US' | 'zh-CN' = 'en-US';
+	#page: DemoTuiPageHandle | null = null;
+	/** The press that should move the interface, while it has yet to. */
+	#pressed: { readonly at: number; readonly from: DemoTuiPlace } | null = null;
+	/** The place the interface is being moved to, and how many presses it took so far. */
+	#steering: { readonly place: DemoTuiPlace; presses: number } | null = null;
+	#raster: DemoRaster | null = null;
+	#size: DemoScreenSize | null = null;
+	/** How far the interface's clock runs ahead of the page's, from the turns a start skipped. */
+	#skew = 0;
+	#text: readonly string[] = [];
+	#timer: ReturnType<typeof setTimeout> | null = null;
+	#tui: Tui | null = null;
+	#woken = false;
 
-	public constructor(host: DemoProgramHost, source: DemoTuiSource) {
+	public constructor(host: DemoProgramHost, session: DemoTuiSession, directory: string) {
 		this.#host = host;
-		this.#source = source;
-		this.#stop = source.subscribe(() => host.screenChanged());
+		this.#session = session;
+		this.#directory = directory;
+		this.#stopListening = session.subscribe(() => {
+			if (this.#tui === null) this.#host.screenChanged();
+			else this.#wake();
+		});
 	}
 
 	public dispose(): void {
+		if (this.#disposed) return;
+		this.#disposed = true;
+		this.#stopListening();
 		this.#stop();
 	}
 
-	public input(input: DemoTerminalInput): void {
-		const focused = this.#source.focused();
-		if (focused !== null) this.#source.input(focused, input);
+	/** Starts the interface over, as it starts again where the tour wants it. */
+	public restart(): void {
+		if (this.#disposed) return;
+		this.#stop();
 		this.#host.screenChanged();
 	}
 
-	public render(size: DemoScreenSize, context: DemoRenderContext): DemoScreenContent {
-		const { intl } = context;
-		const { columns, rows } = size;
-		const view = this.#source.view();
-		const grid = new CellGrid(columns, rows);
-		const sidebar = Math.min(SIDEBAR_COLUMNS, Math.max(0, columns - 20));
-		this.#paintSidebar(grid, view, sidebar, rows, intl);
-		const contentColumn = sidebar + 1;
-		const contentWidth = columns - contentColumn;
-		this.#paintTabs(grid, view, contentColumn, contentWidth);
-		if (view.layout !== null && contentWidth > 4 && rows > 3) {
-			const areas: PaneArea[] = [];
-			layOut(view.layout, contentColumn, 1, contentWidth, rows - 1, areas);
-			for (const area of areas) this.#paintPane(grid, area, context);
-			// The rules between side-by-side panes run from the title line down.
-			for (const area of areas) {
-				const right = area.column + area.width;
-				if (right >= columns) continue;
-				for (let row = area.row; row < area.row + area.height; row += 1) {
-					grid.fill(row, right, 1, row === area.row ? '┬' : '│', FRAME);
-				}
-			}
+	public command(command: DemoTerminalCommand): void {
+		this.#send(COMMAND_KINDS[command.kind], command.payload);
+	}
+
+	public input(input: DemoTerminalInput): void {
+		if (input.kind === 'text') {
+			this.#send(MessageKind.textInput, {
+				attachmentId: INPUT_ATTACHMENT,
+				capabilityRevision: INPUT_CAPABILITY,
+				text: input.text,
+			});
+			return;
 		}
-		return { cursor: null, lines: grid.lines(), title: 'orchbee' };
+		this.#press(DEMO_KEYS[input.key]);
+	}
+
+	public raster(
+		size: DemoScreenSize,
+		cell: DemoCellSize,
+		context: DemoRenderContext,
+		styles: DemoStyleTable,
+	): DemoRaster {
+		const locale = interfaceLocale(context.intl.locale);
+		// Reached while the interface turns, the screen stays as it was, and draws again after.
+		if (this.#busy) {
+			queueMicrotask(() => this.#host.screenChanged());
+			return this.#raster ?? blankRaster(size);
+		}
+		if (this.#tui !== null && this.#locale !== locale) this.#stop();
+		const resized =
+			this.#size?.columns !== size.columns ||
+			this.#size.rows !== size.rows ||
+			this.#cell.width !== cell.width ||
+			this.#cell.height !== cell.height;
+		this.#size = size;
+		this.#cell = cell;
+		this.#drawing = true;
+		try {
+			if (this.#tui === null) this.#start(locale);
+			else if (resized) {
+				this.#tui.resize(
+					size.columns,
+					size.rows,
+					size.columns * cell.width,
+					size.rows * cell.height,
+				);
+				this.#turn(false);
+			}
+		} finally {
+			this.#drawing = false;
+		}
+		const tui = this.#tui;
+		if (tui === null) return blankRaster(size);
+		const frame = tui.frame();
+		try {
+			const raster = rasterizeTuiFrame(frame, size, styles, {
+				interaction: this.#readInteraction(tui),
+				title: tui.title ?? null,
+			});
+			this.#raster = raster;
+			this.#text = raster.rows.map((row) =>
+				row.cells
+					.map((each) => each.grapheme)
+					.join('')
+					.trimEnd(),
+			);
+			return raster;
+		} finally {
+			frame.free();
+		}
+	}
+
+	public render(): DemoScreenContent {
+		return { cursor: null, lines: this.#text.map((line) => [span(line)]), title: null };
 	}
 
 	public status(): DemoProgramStatus {
-		return { agent: null, directory: '/', title: 'orchbee' };
+		return { agent: null, directory: this.#directory, title: 'orchbee' };
 	}
 
-	#paintSidebar(
-		grid: CellGrid,
-		view: DemoTuiView,
-		width: number,
-		rows: number,
-		intl: IntlShape,
-	): void {
-		if (width === 0) return;
-		const list = width - 1;
-		grid.paint(
-			0,
-			0,
-			[span(` ${intl.formatMessage(websiteDemoMessages.tuiNewWorkspace)} `, ACTION)],
-			list,
-		);
-		grid.paint(0, list - 2, [span('◧', DIM)], 2);
-		grid.paint(
-			1,
-			0,
-			[span(` ${intl.formatMessage(websiteDemoMessages.tuiSearch)} `, ACTION)],
-			list,
-		);
-		let row = 3;
-		const bottom = rows - 1;
-		const heading = intl.formatMessage(websiteDemoMessages.tuiWorkspaces);
-		if (row < bottom) grid.paint(row, 1, [span(heading, DIM)], list - 1);
-		row += 1;
-		for (const workspace of view.workspaces) {
-			if (row >= bottom) break;
-			const divergence: DemoLine = [
-				...(workspace.ahead > 0 ? [span(`↑${workspace.ahead}`, { foreground: 'green' })] : []),
-				...(workspace.behind > 0 ? [span(`↓${workspace.behind}`, { foreground: 'yellow' })] : []),
-			];
-			const divergenceWidth = divergence.reduce(
-				(total, part) => total + demoTextWidth(part.text),
-				0,
-			);
-			grid.paint(row, 0, [span(workspace.current ? '›' : ' ', BOLD)], 1);
-			grid.paint(
-				row,
-				1,
-				[span(workspace.label, workspace.current ? BOLD : undefined)],
-				list - 2 - divergenceWidth,
-			);
-			grid.paint(row, list - divergenceWidth, divergence, divergenceWidth);
-			row += 1;
-			if (row < bottom) grid.paint(row, 1, [span(workspace.location, DIM)], list - 1);
-			row += 1;
-			for (const main of workspace.mains) {
-				if (row >= bottom) break;
-				const guide = main.current ? span('┃', BOLD) : span('│', FRAME);
-				const glyph =
-					main.state === null
-						? span('>', DIM)
-						: span(stateGlyph(main.state), STATE_STYLES[main.state]);
-				grid.paint(row, 1, [guide, span('  '), glyph, span(' ')], 5);
-				grid.paint(row, 6, [span(main.title, main.current ? BOLD : undefined)], list - 6);
-				row += 1;
-				if (main.subAgents.length > 0 && row < bottom) {
-					const line: DemoLine = main.subAgents.map((state) =>
-						span(stateGlyph(state), STATE_STYLES[state]),
-					);
-					grid.paint(row, 1, [guide], 1);
-					grid.paint(row, 6, line, list - 6);
-					row += 1;
-				}
+	/** Starts the interface at the size it shows at, once the page loaded it and the Session published. */
+	#start(locale: 'en-US' | 'zh-CN'): void {
+		const module = this.#session.module();
+		const size = this.#size;
+		if (module === null || size === null || this.#disposed) return;
+		const page = this.#session.openPage(() => this.#wake());
+		if (page === null) return;
+		const cell = this.#cell;
+		try {
+			this.#tui = new module.Tui(page.page, {
+				columns: size.columns,
+				effects: [],
+				homeFolder: this.#session.homeFolder,
+				identitySeed: crypto.getRandomValues(new Uint8Array(16)),
+				locale,
+				macKeyboard: this.#session.macKeyboard,
+				now: this.#now(),
+				pixelHeight: size.rows * cell.height,
+				pixelWidth: size.columns * cell.width,
+				rows: size.rows,
+				session: [],
+				unixMillis: Date.now(),
+			});
+		} catch (error) {
+			page.dispose();
+			reportError(error);
+			return;
+		}
+		this.#page = page;
+		this.#locale = locale;
+		this.#pressed = null;
+		this.#steering = null;
+		this.#turn(true);
+	}
+
+	#stop(): void {
+		if (this.#timer !== null) clearTimeout(this.#timer);
+		this.#timer = null;
+		this.#tui?.free();
+		this.#tui = null;
+		this.#page?.dispose();
+		this.#page = null;
+		this.#interaction = null;
+		this.#raster = null;
+		this.#text = [];
+	}
+
+	/** The interface's clock: the page's, ahead by the waits a start skipped, and never back. */
+	#now(): number {
+		this.#last = Math.max(this.#last, performance.now() + this.#skew);
+		return this.#last;
+	}
+
+	#wake(): void {
+		if (this.#woken || this.#disposed) return;
+		this.#woken = true;
+		queueMicrotask(() => {
+			this.#woken = false;
+			this.#turn(false);
+		});
+	}
+
+	/**
+	 * Lets the interface take its turns until it waits: for time to pass, or for news from the
+	 * page. Starting, it skips the waits until it stands where the tour wants it, so it first shows
+	 * there.
+	 */
+	#turn(starting: boolean): void {
+		const tui = this.#tui;
+		if (tui === null || this.#busy || this.#disposed) return;
+		if (this.#timer !== null) clearTimeout(this.#timer);
+		this.#timer = null;
+		let drawn = false;
+		let next: number | undefined = 0;
+		let ended: string | undefined;
+		let failure: string | undefined;
+		try {
+			const limit = starting ? MAXIMUM_START_TURNS : MAXIMUM_TURNS;
+			for (let count = 0; count < limit; count += 1) {
+				this.#busy = true;
+				const turn = tui.turn(this.#now());
+				this.#busy = false;
+				drawn ||= turn.drawn;
+				next = turn.next;
+				ended = turn.ended;
+				failure = turn.failure;
+				turn.free();
+				if (ended !== undefined || next === undefined) break;
+				if (next === 0) continue;
+				if (this.#steer() === 'arrived' || !starting) break;
+				this.#skew += next;
 			}
-			row += 1;
+			for (const effect of tui.takeEffects()) effect.free();
+		} catch (error) {
+			ended = 'failed';
+			failure = String(error);
+		} finally {
+			this.#busy = false;
 		}
-		grid.paint(
-			bottom,
-			0,
-			[span(` ${intl.formatMessage(websiteDemoMessages.tuiSettings)} `, ACTION)],
-			list,
-		);
-		grid.paint(bottom, list - 2, [span('?', DIM)], 2);
-		for (let line = 1; line < rows; line += 1) grid.fill(line, width, 1, '│', FRAME);
+		if (ended !== undefined || next === undefined) {
+			if (ended === 'failed') {
+				reportError(new Error(`The terminal interface failed: ${failure ?? ''}`));
+			}
+			this.#stop();
+			// The terminal shows the shell again once the screen that ended has been drawn.
+			queueMicrotask(() => this.#host.exit());
+			return;
+		}
+		this.#timer = setTimeout(() => this.#turn(false), next);
+		if (drawn && !this.#drawing) this.#host.screenChanged();
 	}
 
-	#paintTabs(grid: CellGrid, view: DemoTuiView, column: number, width: number): void {
-		let at = column;
-		for (const tab of view.tabs) {
-			const text = ` ${tab.title} `;
-			const taken = grid.paint(
-				0,
-				at,
-				[span(text, tab.current ? ACTION : DIM)],
-				column + width - at,
-			);
-			at += taken + 1;
-			if (at >= column + width) return;
+	/**
+	 * Presses the keys that take the interface one step toward the Tab the tour wants it on;
+	 * 'arrived' once it stands there or nothing wants it elsewhere.
+	 */
+	#steer(): 'arrived' | 'moving' {
+		const target = this.#session.target();
+		const page = this.#page;
+		if (target === null || page === null) return 'arrived';
+		if (this.#steering === null || !samePlace(this.#steering.place, target)) {
+			this.#steering = { place: target, presses: 0 };
+			this.#pressed = null;
 		}
-		grid.paint(0, at, [span('+', DIM)], Math.max(0, column + width - at));
+		const steering = this.#steering;
+		const shown = page.shownTab();
+		if (shown === null) return steering.presses < MAXIMUM_PRESSES ? 'moving' : 'arrived';
+		const step = this.#session.route(shown, target);
+		if (step.kind !== 'key') {
+			this.#pressed = null;
+			return 'arrived';
+		}
+		const now = this.#now();
+		const pressed = this.#pressed;
+		if (
+			pressed !== null &&
+			samePlace(pressed.from, shown) &&
+			now - pressed.at < PRESS_PATIENCE_MILLISECONDS
+		) {
+			return 'moving';
+		}
+		const key = ROUTE_KEYS[step.key];
+		// A place the presses never reach is left be, rather than pressed for without end.
+		if (key === undefined || steering.presses >= MAXIMUM_PRESSES) return 'arrived';
+		steering.presses += 1;
+		this.#pressed = { at: now, from: shown };
+		this.#press(PREFIX);
+		this.#press(key);
+		return 'moving';
 	}
 
-	#paintPane(grid: CellGrid, area: PaneArea, context: DemoRenderContext): void {
-		const { column, height, pane, row, width } = area;
-		const titleStyle: DemoStyle = pane.focused ? BOLD : DIM;
-		grid.fill(row, column, width, '─', pane.focused ? undefined : FRAME);
-		grid.paint(
-			row,
-			column + 1,
-			[
-				span(' ', titleStyle),
-				...(pane.state === null
-					? []
-					: [span(stateGlyph(pane.state), STATE_STYLES[pane.state]), span(' ', titleStyle)]),
-				span(pane.title, titleStyle),
-				span(' ', titleStyle),
-			],
-			width - 2,
-		);
-		const contentRows = height - 1;
-		if (contentRows <= 0) return;
-		const screen = this.#source.screen(
-			pane.presentationId,
-			{ columns: Math.max(1, width), rows: contentRows },
-			context,
-		);
-		if (screen === null) return;
-		for (const [index, line] of screen.lines.slice(-contentRows).entries()) {
-			grid.paint(row + 1 + index, column, line, width);
+	#press(key: DemoTuiKey): void {
+		const text = key.text ?? '';
+		this.#send(MessageKind.keyInput, {
+			action: KeyAction.press,
+			attachmentId: INPUT_ATTACHMENT,
+			capabilityRevision: INPUT_CAPABILITY,
+			composing: false,
+			consumedModifiers: NO_MODIFIERS,
+			key: key.code,
+			modifiers: key.control === true ? { ...NO_MODIFIERS, control: true } : NO_MODIFIERS,
+			optionAsAlt: false,
+			text,
+			unshiftedCodepoint: text.codePointAt(0) ?? 0,
+		});
+	}
+
+	/** Hands the interface one input record, as its terminal's emulator reports what the person did. */
+	#send(kind: (typeof COMMAND_KINDS)[keyof typeof COMMAND_KINDS], payload: unknown): void {
+		const tui = this.#tui;
+		if (tui === null || this.#busy) return;
+		const encoded = encodeInputRequest(kind, payload);
+		if (!encoded.ok) return;
+		this.#busy = true;
+		try {
+			tui.command(kind, encoded.value, this.#now());
+		} finally {
+			this.#busy = false;
+		}
+		this.#wake();
+	}
+
+	/** The modes the interface asks of its terminal, the same object while they stay the same. */
+	#readInteraction(tui: Tui): DemoInteraction {
+		const interaction = tui.interaction;
+		try {
+			const { bracketedPaste, focusReporting, mouseFormat, mouseTracking } = interaction;
+			const key = `${mouseTracking}:${mouseFormat}:${bracketedPaste}:${focusReporting}`;
+			if (this.#interaction?.key !== key) {
+				this.#interaction = { key, value: tuiInteraction(interaction) };
+			}
+			return this.#interaction.value;
+		} finally {
+			interaction.free();
 		}
 	}
 }

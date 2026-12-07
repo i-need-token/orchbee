@@ -54,10 +54,7 @@ export const enUSWebsiteDemoMessages = {
 		'Unknown Agent "{agent}". Choose claude-code, codex, antigravity, or opencode.',
 	'website.demo.cli.unknownCommand':
 		'This demo does not run "{command}". Run orchbee --help to see what it runs.',
-	'website.demo.tui.newWorkspace': 'New workspace',
-	'website.demo.tui.search': 'Search',
-	'website.demo.tui.workspaces': 'Workspaces',
-	'website.demo.tui.settings': 'Settings',
+	'website.demo.terminal.resume': 'Resume tour',
 	'website.demo.agent.reply':
 		'This is a demo, so no model runs here. In Orchbee, this Panel is a real {product} session on your own machine, and it would start on that now.',
 	'website.demo.cli.worktreeOpened':

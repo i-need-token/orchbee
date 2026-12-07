@@ -12,7 +12,7 @@ import type {
 
 import type { ProjectedTerminalTransport } from '../../terminal-projection';
 import { encodeDemoFrame, type DemoRaster, type DemoStyleTable } from '../screen';
-import { decodeDemoTerminalInput } from './decodeDemoTerminalInput';
+import { decodeDemoTerminalInput } from './terminal-input-decoding';
 import type { DemoFrameClock } from './DemoFrameClock';
 import type { DemoTerminal, DemoTerminalViewer } from './DemoTerminal';
 
@@ -43,7 +43,8 @@ interface DemoSelection {
 /**
  * One surface's attachment to a demo terminal, in the Host's place: it sends the screen as OBTF
  * frames, one at a time as the renderer applies them, as deltas of the rows that changed; it answers
- * selection as the Host owns it; and it hands typed input to the terminal's program.
+ * selection as the Host owns it; and it hands input to the terminal's program, raw to a program
+ * that reads its terminal's input itself and as keys and text to any other.
  */
 export class DemoTerminalAttachment implements DemoTerminalViewer {
 	public readonly attachmentId: AttachmentId;
@@ -80,7 +81,7 @@ export class DemoTerminalAttachment implements DemoTerminalViewer {
 		this.#hostEpoch = options.hostEpoch;
 		this.#styles = options.styles;
 		this.#terminal = options.terminal;
-		this.#terminal.resize({ columns: options.geometry.columns, rows: options.geometry.rows });
+		this.#sizeTerminal();
 		this.#detach = this.#terminal.attach(this);
 		this.transport = {
 			close: () => this.close(),
@@ -104,6 +105,36 @@ export class DemoTerminalAttachment implements DemoTerminalViewer {
 		this.#detach();
 	}
 
+	/** The surface applied the frame of `sequence`, so the next one may go. */
+	public applied(sequence: bigint): void {
+		this.#acknowledge(sequence.toString());
+	}
+
+	/** The surface could not apply a frame and waits for a snapshot. */
+	public needSnapshot(): void {
+		if (this.#closed) return;
+		this.#needsSnapshot = true;
+		this.#inFlightSince = null;
+		this.#request();
+	}
+
+	/** Holds frames back while the surface pauses, and sends the screen as it is once it resumes. */
+	public setDemand(demand: 'active' | 'paused'): void {
+		if (this.#closed) return;
+		this.#demand = demand;
+		if (demand === 'active') this.#request();
+	}
+
+	/** The surface shows the terminal at `geometry` from now; the next frame is a snapshot. */
+	public resize(geometry: DemoTerminalGeometry): void {
+		if (this.#closed) return;
+		this.#geometry = geometry;
+		this.#selection = null;
+		this.#needsSnapshot = true;
+		this.#sizeTerminal();
+		this.#request();
+	}
+
 	public flush(): void {
 		if (this.#closed || this.#listener === null || this.#demand === 'paused') return;
 		if (!this.#changed && !this.#needsSnapshot) return;
@@ -115,7 +146,10 @@ export class DemoTerminalAttachment implements DemoTerminalViewer {
 		}
 		if (this.#inFlightSince !== null) this.#needsSnapshot = true;
 		const { cellPixelHeight, cellPixelWidth, columns, rows } = this.#geometry;
-		const raster = this.#terminal.raster({ columns, rows });
+		const raster = this.#terminal.raster(
+			{ columns, rows },
+			{ height: cellPixelHeight, width: cellPixelWidth },
+		);
 		const previous = this.#sent;
 		const snapshot =
 			this.#needsSnapshot ||
@@ -131,6 +165,7 @@ export class DemoTerminalAttachment implements DemoTerminalViewer {
 			!snapshot &&
 			rowIndexes.length === 0 &&
 			previous?.title === raster.title &&
+			previous.interaction === raster.interaction &&
 			previous.cursor.column === raster.cursor.column &&
 			previous.cursor.row === raster.cursor.row &&
 			previous.cursor.visible === raster.cursor.visible
@@ -183,32 +218,27 @@ export class DemoTerminalAttachment implements DemoTerminalViewer {
 		if (this.#closed) return;
 		switch (command.kind) {
 			case 'frame-applied':
-				if (command.payload.sequence === this.#sequence.toString()) {
-					this.#inFlightSince = null;
-					if (this.#changed) this.#request();
-				}
+				this.#acknowledge(command.payload.sequence);
 				return;
 			case 'need-snapshot':
-				this.#needsSnapshot = true;
-				this.#inFlightSince = null;
-				this.#request();
+				this.needSnapshot();
 				return;
 			case 'resize-terminal': {
 				const { cellPixelHeight, cellPixelWidth, columns, rows } = command.payload;
-				this.#geometry = { cellPixelHeight, cellPixelWidth, columns, rows };
-				this.#selection = null;
-				this.#needsSnapshot = true;
-				this.#terminal.resize({ columns, rows });
-				this.#request();
+				this.resize({ cellPixelHeight, cellPixelWidth, columns, rows });
 				return;
 			}
 			case 'set-projection-demand':
-				this.#demand = command.payload.demand;
-				if (this.#demand === 'active') this.#request();
+				this.setDemand(command.payload.demand);
+				return;
+			case 'focus-input':
+			case 'mouse-input':
+				this.#terminal.command(command);
 				return;
 			case 'key-input':
 			case 'paste-input':
 			case 'text-input':
+				if (this.#terminal.command(command)) return;
 				for (const input of decodeDemoTerminalInput(command)) this.#terminal.input(input);
 				return;
 			case 'read-rows':
@@ -246,6 +276,17 @@ export class DemoTerminalAttachment implements DemoTerminalViewer {
 	#request(): void {
 		this.#changed = true;
 		this.#clock.request(this.#terminal);
+	}
+
+	#acknowledge(sequence: string): void {
+		if (this.#closed || sequence !== this.#sequence.toString()) return;
+		this.#inFlightSince = null;
+		if (this.#changed) this.#request();
+	}
+
+	#sizeTerminal(): void {
+		const { cellPixelHeight, cellPixelWidth, columns, rows } = this.#geometry;
+		this.#terminal.resize({ columns, rows }, { height: cellPixelHeight, width: cellPixelWidth });
 	}
 
 	#copySelection(

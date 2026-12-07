@@ -4,14 +4,17 @@ export {
 	createDemoWorkbenchRuntime,
 	DEMO_CUE_MILLISECONDS,
 	DEMO_UNTIL_POLL_MILLISECONDS,
+	demoSettingsSnapshot,
 	demoShowMilliseconds,
 	demoTypingMilliseconds,
+	editDemoSettings,
 } from './demo-session';
 export type {
 	DemoCues,
 	DemoDeskPlace,
 	DemoSession,
 	DemoTarget,
+	DemoTerminalInterfaceModule,
 	DemoViewEffect,
 	DemoWindowMode,
 	DemoWorkbenchRuntime,

@@ -119,7 +119,7 @@ export function encodeDemoFrame(
 		extensions: [],
 		generation: place.generation,
 		hostEpoch: target.hostEpoch,
-		interaction: NO_INTERACTION,
+		interaction: raster.interaction ?? NO_INTERACTION,
 		kind: place.kind === 'snapshot' ? TerminalFrameKind.snapshot : TerminalFrameKind.delta,
 		revision: place.revision,
 		rowData,

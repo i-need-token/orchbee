@@ -7,4 +7,6 @@ export {
 	demoTypingMilliseconds,
 } from './scenes';
 export type { DemoCues, DemoDeskPlace, DemoTarget, DemoViewEffect, DemoWindowMode } from './scenes';
+export type { DemoTerminalInterfaceModule } from './programs';
+export { demoSettingsSnapshot, editDemoSettings } from './session';
 export type { DemoSession } from './session';

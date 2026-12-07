@@ -26,6 +26,7 @@ import { DemoPair } from './components/demo-pair/DemoPair';
 import { DemoStage } from './components/demo-stage/DemoStage';
 import { createDemoUserSettings } from './createDemoUserSettings';
 import { DemoTour, type DemoEpisodeParts } from './DemoTour';
+import { loadDemoTerminalInterface } from './loadDemoTerminalInterface';
 import { readDemoOptions } from './readDemoOptions';
 import { warmDemoCodeEditor } from './warmDemoCodeEditor';
 
@@ -146,6 +147,8 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 				systemTheme,
 			)
 		: null;
+	// The real terminal interface, which every run of the story shares once the page loaded it.
+	const terminalInterface = loadDemoTerminalInterface(targetWindow);
 	// Each run of the story is a fresh Session in memory, with the Workbench's routes over it.
 	const openEpisode = async (steps: number, signal: AbortSignal): Promise<DemoEpisodeParts> => {
 		const runtime = await createDemoWorkbenchRuntime({
@@ -164,6 +167,11 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 			signal,
 			steps,
 			terminalColorsSource,
+			terminalInterface: {
+				macKeyboard: platform.settings === 'macos',
+				module: terminalInterface.module,
+				platform: platform.settings,
+			},
 			terminalPresentationConfigurationSource: terminalSettingsController,
 			view: targetWindow,
 		});
@@ -236,6 +244,7 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 			tour,
 		}),
 	);
+	terminalInterface.start();
 	tour.start();
 }
 

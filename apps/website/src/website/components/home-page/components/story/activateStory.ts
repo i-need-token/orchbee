@@ -28,9 +28,10 @@ function demoReport(data: unknown): { readonly loading: boolean; readonly step: 
 // steps' stretches pass under it: the whole stage coming into view asks for step 1, each stretch
 // after that for the next step, and scrolling back up for the earlier ones; a scroll across several
 // steps asks only for the last, which the demo reaches at once. Nothing takes over the wheel, the
-// keys or touch. The caption and the dots follow the step the demo reports; a dot scrolls to its
-// step's stretch, and the dark-window button switches the window's theme. Under reduced motion the
-// demo shows each step's end, the caption changes without a fade, and a dot jumps.
+// keys or touch; a mouse may type into the demo's terminal window, whose wheel still scrolls the
+// page. The caption and the dots follow the step the demo reports; a dot scrolls to its step's
+// stretch, and the dark-window button switches the window's theme. Under reduced motion the demo
+// shows each step's end, the caption changes without a fade, and a dot jumps.
 export function activateStory({ document, reducedMotion }: ActivationContext): void {
 	const view = document.defaultView;
 	const section = document.querySelector<HTMLElement>('[data-story]');
@@ -211,7 +212,6 @@ export function activateStory({ document, reducedMotion }: ActivationContext): v
 		frame.src = `${address.pathname}${address.search}`;
 		frame.title = stage.dataset['storyTitle'] ?? '';
 		frame.tabIndex = -1;
-		frame.setAttribute('aria-hidden', 'true');
 		windows.append(frame);
 	};
 	const watch = (): void => {

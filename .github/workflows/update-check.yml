@@ -172,6 +172,27 @@ jobs:
         if: steps.rollout.outputs.run == 'true'
         run: pnpm install --frozen-lockfile
 
+      # The website's build includes the demo's browser module of the TUI, which needs Rust and
+      # wasm-bindgen as Verify's `wasm` job does.
+      - name: Set up Rust
+        if: steps.rollout.outputs.run == 'true'
+        run: |
+          rustup toolchain install --profile minimal
+          rustc --version
+          cargo --version
+
+      # Reads the third-party crates that Verify's `wasm` job saves on `main`, and saves nothing.
+      - name: Restore the Rust dependency cache
+        if: steps.rollout.outputs.run == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: wasm
+          save-if: 'false'
+
+      - name: Set up wasm-bindgen
+        if: steps.rollout.outputs.run == 'true'
+        uses: ./.github/actions/wasm-bindgen
+
       - name: Update website channel and download links
         if: steps.rollout.outputs.commit == 'true'
         run: |

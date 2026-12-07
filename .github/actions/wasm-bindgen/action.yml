@@ -1,0 +1,24 @@
+name: wasm-bindgen
+description: >-
+  Puts the wasm-bindgen command line on PATH for every job that builds the browser module of the
+  TUI: the version that Cargo.lock resolves for `web-tui` and mise.toml pins, from the project's
+  official archive for Linux x86-64, which must match its pinned SHA-256 before it is unpacked.
+
+runs:
+  using: composite
+  steps:
+    # Update the version and the digest together with Cargo.lock and mise.toml.
+    - name: Set up wasm-bindgen
+      shell: bash
+      run: |
+        if [ "$RUNNER_OS-$RUNNER_ARCH" != Linux-X64 ]; then
+          echo "No pinned wasm-bindgen archive for $RUNNER_OS $RUNNER_ARCH" >&2
+          exit 1
+        fi
+        name=wasm-bindgen-0.2.127-x86_64-unknown-linux-musl
+        archive="$RUNNER_TEMP/$name.tar.gz"
+        curl --fail --location --silent --show-error --retry 5 --retry-all-errors --output "$archive" \
+          "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.127/$name.tar.gz"
+        echo "61d4a7dc85acfa0d2354ccc0b8361928c7e52a746d17f28ebaa795ed3dc1614a  $archive" | sha256sum --check --strict
+        tar --extract --gzip --file "$archive" --directory "$RUNNER_TEMP"
+        echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"

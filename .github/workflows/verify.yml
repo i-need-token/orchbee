@@ -490,17 +490,8 @@ jobs:
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      # The version that Cargo.lock resolves and mise.toml pins. The official archive must match its
-      # pinned SHA-256 before it is unpacked.
       - name: Set up wasm-bindgen
-        run: |
-          name=wasm-bindgen-0.2.127-x86_64-unknown-linux-musl
-          archive="$RUNNER_TEMP/$name.tar.gz"
-          curl --fail --location --silent --show-error --retry 5 --retry-all-errors --output "$archive" \
-            "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.127/$name.tar.gz"
-          echo "61d4a7dc85acfa0d2354ccc0b8361928c7e52a746d17f28ebaa795ed3dc1614a  $archive" | sha256sum --check --strict
-          tar --extract --gzip --file "$archive" --directory "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+        uses: ./.github/actions/wasm-bindgen
 
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
