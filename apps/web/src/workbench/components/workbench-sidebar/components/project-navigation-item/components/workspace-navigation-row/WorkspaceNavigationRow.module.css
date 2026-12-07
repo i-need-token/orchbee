@@ -24,14 +24,15 @@
    and line 2 align with the Agent titles beneath, and a Workspace no longer reads as its Project.
    38 px = 4 + 18 + 12 + 4: the name line takes its type's full line height and holds the 18 px
    tools, 4 px from the top and the end; line 2 runs 4 px under its type's line height, and its
-   text, centered optically, overflows the box but is never clipped. The end area keeps 58 px for
-   ↑NN ↓N and the dot, and ⋯ and × use 42. */
+   text, centered optically, overflows the box but is never clipped. The first line shares its
+   width with visible counts, the unread dot, or row tools. The second line spans the row. */
 .row {
 	position: relative;
-	display: flex;
+	display: grid;
 	min-width: 0;
-	flex-direction: column;
-	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	grid-template-columns: minmax(0, 1fr) auto auto;
+	padding: var(--ob-ref-space-1);
+	padding-inline-start: var(--ob-ref-space-2);
 	border-radius: var(--ob-ref-radius-ui-md);
 	color: var(--ob-sys-color-text-secondary);
 	cursor: default;
@@ -120,26 +121,18 @@
 	min-width: 0;
 	align-items: center;
 	gap: var(--ob-ref-space-0-5);
+	padding-inline-end: var(--ob-ref-space-1);
 }
 
 /* Line 1 is as tall as its row tools; line 2 is label-xs's 16 px line box less 4 px, so a row is
    4 + 18 + 12 + 4 = 38 px. */
 .line1 {
+	grid-area: 1 / 1;
 	height: var(--ob-ref-size-control-2xs);
 }
 
-.line1,
-.line2:not([data-agent-status]) {
-	padding-inline-end: calc(var(--ob-ref-space-12) + var(--ob-ref-space-0-5));
-}
-
-.row[data-agent-launch] .line1 {
-	padding-inline-end: calc(
-		var(--ob-ref-space-12) + var(--ob-ref-size-control-2xs) + var(--ob-ref-space-1)
-	);
-}
-
 .line2 {
+	grid-area: 2 / 1 / 3 / -1;
 	height: var(--ob-ref-space-3);
 	padding-inline-start: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
 	color: var(--ob-sys-color-text-muted);
@@ -213,14 +206,12 @@
 }
 
 .endInfo {
-	position: absolute;
-	top: var(--ob-ref-space-1);
-	right: var(--ob-ref-space-2);
 	z-index: var(--ob-ref-layer-raised);
 	display: flex;
-	height: var(--ob-ref-size-control-2xs);
+	grid-area: 1 / 2;
 	align-items: center;
 	gap: var(--ob-ref-space-1);
+	margin-inline-end: var(--ob-ref-space-1);
 	font: var(--ob-sys-typography-label-xs);
 	font-variant-numeric: tabular-nums;
 	pointer-events: none;
@@ -244,40 +235,38 @@
 
 /* The row tools end 4 px from the row's end and center on the name line (G21). */
 .tools {
-	position: absolute;
-	top: var(--ob-ref-space-1);
-	right: var(--ob-ref-space-1);
 	z-index: var(--ob-ref-layer-raised);
 	display: flex;
+	grid-area: 1 / 3;
+	align-items: center;
 	gap: var(--ob-ref-space-0-5);
-	visibility: hidden;
 }
 
-.row:hover .tools,
-.row[data-popup-open] .tools,
-.row:has(:focus-visible) .tools,
-.row:has(.tool[aria-expanded='true']) .tools {
-	visibility: visible;
+.tools .tool {
+	display: none;
+}
+
+.row:not([data-drag-ghost]):is(
+		:hover,
+		[data-popup-open],
+		:has(:focus-visible),
+		:has(.tool[aria-expanded='true'])
+	)
+	.tools
+	.tool,
+:global([data-workbench-touch]) .row:not([data-drag-ghost]) .tool[data-workspace-agent-launch] {
+	display: inline-flex;
 }
 
 :global([data-workbench-touch]) .tool[data-workspace-agent-launch] {
 	order: 1;
-	visibility: visible;
 }
 
-:global([data-workbench-touch]) .row[data-agent-launch] .endInfo {
-	inset-inline-end: calc(var(--ob-ref-space-2) + var(--ob-ref-size-control-2xs));
+.row:is(:hover, [data-popup-open], :has(:focus-visible), :has(.tool[aria-expanded='true']))
+	.endInfo {
+	display: none;
 }
 
-.row:hover .endInfo,
-.row[data-popup-open] .endInfo,
-.row:has(:focus-visible) .endInfo,
-.row:has(.tool[aria-expanded='true']) .endInfo {
-	visibility: hidden;
-}
-
-.row[data-drag-ghost] .tools,
-.row[data-drag-ghost] .tool[data-workspace-agent-launch],
 .row[data-drag-ghost] .chevron {
 	visibility: hidden;
 }
@@ -360,22 +349,12 @@
 	padding-block: calc(var(--ob-ref-space-1) + var(--ob-ref-space-2));
 }
 
-:global([data-workbench-touch]) .endInfo,
-:global([data-workbench-touch]) .tools {
-	top: calc(var(--ob-ref-space-1) + var(--ob-ref-space-2));
-}
-
 :global([data-workbench-touch]) .line2:empty {
 	display: none;
 }
 
 :global([data-workbench-touch]) .row:has(> .line2:empty) {
 	padding-block: calc(var(--ob-ref-space-1) + var(--ob-ref-space-2) + var(--ob-ref-space-3) / 2);
-}
-
-:global([data-workbench-touch]) .row:has(> .line2:empty) .endInfo,
-:global([data-workbench-touch]) .row:has(> .line2:empty) .tools {
-	top: calc(var(--ob-ref-space-1) + var(--ob-ref-space-2) + var(--ob-ref-space-3) / 2);
 }
 
 /* Simple mode's branch or folder follows the name in quieter text and truncates before it does. */

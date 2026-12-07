@@ -275,7 +275,6 @@ export function WorkspaceNavigationRow({
 						render={
 							<div
 								className={styles['row']}
-								data-agent-launch={agentMenu === undefined ? undefined : ''}
 								data-current={(active && !currentAgentBelow) || undefined}
 								data-current-agent-below={currentAgentBelow || undefined}
 								data-navigation-reorder-row='true'

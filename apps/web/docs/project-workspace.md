@@ -134,12 +134,12 @@ Workspace ID, as its folder, its Git branch and divergence, and the name a moved
 The sidebar subscribes once per source while it is mounted, so a source that reads only while
 watched stops when the sidebar goes. Workbench words these facts and decides nothing about them.
 
-A Workspace row shows them as the TUI does, in a fixed two-line row with no leading icon: the name
-and its Agent fold chevron on the first line, which holds the row tools, and a second line below.
-The end area keeps its room at all times, so names truncate at one width: at rest it holds
-`↑N`, commits to push in the success role, `↓N`, commits to pull in the warning role, each only when
-positive, and the unread dot; under the pointer or focus, Options and Close take its place. The
-arrows tell the counts apart without color. The second line names the branch, otherwise the folder,
+A Workspace row shows them as the TUI does, with the folder glyph and Agent fold control leading
+the name on the first line and a second line below. The first line's text uses the width left by
+the visible end items. At rest those are `↑N`, commits to push in the success role, `↓N`, commits
+to pull in the warning role, each only when positive, and the unread dot. Hover, keyboard focus,
+or an open menu shows the row tools in their place. The arrows tell the counts apart without color.
+The second line uses the full width after its leading indent and names the branch, otherwise the folder,
 `~` for home, and the folder too when the branch equals the Workspace name, as in the TUI, unless
 the Workspace's Agents are folded, when it shows them instead (see
 [Workspace Agent overview](#workspace-agent-overview)); a row with neither keeps the line empty. Names

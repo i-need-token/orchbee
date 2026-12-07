@@ -12,6 +12,7 @@ import type {
 	WorkbenchAgentSnapshot,
 	WorkbenchAuthority,
 	WorkbenchClientUpdate,
+	WorkbenchOtherMachinesSnapshot,
 	WorkbenchProjectWorkspaceRuntime,
 	WorkbenchTerminalSurfaceProps,
 	WorkbenchWorkspaceLocation,
@@ -848,8 +849,47 @@ export const WorkspaceAgentOverview: Story = {
 
 const workspaceLocationsStory = (() => {
 	const fixture = createWorkspaceAgentOverviewStoryFixture();
+	const catalog = {
+		agents: [{ command: 'codex', productName: 'Codex', providerId: 'codex', state: 'found' }],
+		lookup: { checkedAt: 1, status: 'complete' },
+		recent: [],
+		startable: true,
+	} as const;
+	const machines: WorkbenchOtherMachinesSnapshot = {
+		marks: {
+			agents: {},
+			shown: {},
+			tabs: {},
+			terminals: {},
+			workspaces: Object.fromEntries(
+				fixture.projectWorkspaceRuntime
+					.getSnapshot()
+					.workspaces.map(({ id, name }) => [
+						id,
+						name === 'Project Workspace'
+							? { color: 'blue', name: 'mac' }
+							: { color: null, name: 'local' },
+					]),
+			),
+		},
+		placement: null,
+		workspacesOnDeletedMachines: [],
+	};
 	return {
 		...fixture,
+		authority: {
+			...staticStoryAuthority,
+			agentCatalog: {
+				getSnapshot: () => catalog,
+				refresh: () => undefined,
+				subscribe: () => () => undefined,
+			},
+		},
+		otherMachines: {
+			getSnapshot: () => machines,
+			subscribe: () => () => undefined,
+			watchCapacity: () => undefined,
+		},
 		workspaceLocationSource: createStoryWorkspaceLocationSource(fixture.projectWorkspaceRuntime, {
 			'Batch Tasks': {
 				folder: '~/work/clients/northwind/batch-processing/nightly-reports',
@@ -882,7 +922,9 @@ export const WorkspaceLocations: Story = {
 	args: {
 		actionRuntime: new ActionRuntime({ confirm: () => true }),
 		agentObservationSource: workspaceLocationsStory.agentObservationSource,
+		authority: workspaceLocationsStory.authority,
 		onSettings: () => ({ kind: 'unchanged' }),
+		otherMachines: workspaceLocationsStory.otherMachines,
 		projectWorkspaceRuntime: workspaceLocationsStory.projectWorkspaceRuntime,
 		shortcutPlatform: 'apple',
 		terminalSurface: FocusStoryTerminalSurface,
