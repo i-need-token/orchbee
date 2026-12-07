@@ -31,10 +31,11 @@ interface WorkspaceMainAgentLineProps {
  * Simple mode's unfolded second line: the main terminal's state glyph, or the terminal icon where it
  * runs no Agent, its name, the machine it runs on where that differs from its Workspace's, and, at
  * the line's end, its product's mark, whose tooltip names the product, as the Workspace row's
- * accessible label does; a product without a mark is named after the name in quieter text instead,
- * as on an Agent row. A right-click opens the main Agent row's menu instead of the Workspace's; a
- * click opens the main terminal, as the whole Workspace row does in simple mode, and a press on the
- * machine mark that main Agent row's Change machine list.
+ * accessible label does, whether the Agent sets a title or not; a product without a mark is named
+ * after the name in quieter text instead, unless the name is that already, as on an Agent row. A
+ * right-click opens the main Agent row's menu instead of the Workspace's; a click opens the main
+ * terminal, as the whole Workspace row does in simple mode, and a press on the machine mark that
+ * main Agent row's Change machine list.
  */
 export function WorkspaceMainAgentLine({
 	mark,
@@ -48,20 +49,22 @@ export function WorkspaceMainAgentLine({
 	let product: ReactNode = null;
 	if (main.kind === 'terminal') {
 		name = main.title;
-	} else if (main.titleLabel === '') {
-		name = main.agentLabel;
 	} else {
-		name = main.titleLabel;
-		product = hasAgentProductMark(main.providerId) ? (
-			<Tooltip>
-				<TooltipTrigger render={<span className={styles['mark']} />}>
-					<AgentProviderIcon agents={[main.providerId]} gradientPrefix={markPrefix} />
-				</TooltipTrigger>
-				<TooltipContent side='bottom'>{main.agentLabel}</TooltipContent>
-			</Tooltip>
-		) : (
-			<span className={styles['provider']}>{main.agentLabel}</span>
-		);
+		// An untitled Agent's name is its product's, so the line names the product once; the mark shows
+		// whether the Agent sets a title or not, as on an Agent row.
+		name = main.titleLabel === '' ? main.agentLabel : main.titleLabel;
+		if (hasAgentProductMark(main.providerId)) {
+			product = (
+				<Tooltip>
+					<TooltipTrigger render={<span className={styles['mark']} />}>
+						<AgentProviderIcon agents={[main.providerId]} gradientPrefix={markPrefix} />
+					</TooltipTrigger>
+					<TooltipContent side='bottom'>{main.agentLabel}</TooltipContent>
+				</Tooltip>
+			);
+		} else if (main.titleLabel !== '') {
+			product = <span className={styles['provider']}>{main.agentLabel}</span>;
+		}
 	}
 	return (
 		// The Workspace row's own menu stays closed while this line's opens.

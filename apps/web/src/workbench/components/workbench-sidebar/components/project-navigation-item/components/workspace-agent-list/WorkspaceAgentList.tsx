@@ -194,10 +194,12 @@ interface WorkspaceAgentRowProps {
 /**
  * One row, as in the TUI: the state glyph, or the terminal icon, the title, the machine it runs on
  * where that differs from the level above it, the unread dot, and the provider's product mark at the
- * row's end, or its name where it has no mark. A press on the machine mark opens the row's Change
- * machine list beneath it, where its menu offers one. The current row takes the current fill across its
- * whole width, as the Workspace above it does. The glyph names its state under the pointer, with why
- * a confirmation waits where one does, the product mark names its product, and the dot says Unread. A double-click on a finished Agent marks its turn as seen, as typing into it
+ * row's end, whether its Agent sets a title or not; a product without a mark is named after the
+ * title instead, unless the title is that name already. A press on the machine mark opens the row's
+ * Change machine list beneath it, where its menu offers one. The current row takes the current fill
+ * across its whole width, as the Workspace above it does. The glyph names its state under the
+ * pointer, with why a confirmation waits where one does, the product mark names its product, and
+ * the dot says Unread. A double-click on a finished Agent marks its turn as seen, as typing into it
  * does, where the Server takes that. A right-click opens the row's menu, where it has one.
  */
 function WorkspaceAgentRow({
@@ -228,7 +230,9 @@ function WorkspaceAgentRow({
 		title = agent.titleLabel;
 		provider = agent.agentLabel;
 	}
-	const marked = agent !== null && provider !== null && hasAgentProductMark(agent.providerId);
+	// A product with a mark shows it at the row's end whether its Agent sets a title or not; an
+	// untitled row's title is the product's name already, so the row names the product once.
+	const marked = agent !== null && hasAgentProductMark(agent.providerId);
 	// Portaled tooltips and menus are not inside the row, so only a click within it opens the terminal.
 	const within = (event: MouseEvent<HTMLLIElement>) =>
 		event.target instanceof Node && event.currentTarget.contains(event.target);
@@ -326,7 +330,7 @@ function WorkspaceAgentRow({
 								providerId={agent.providerId}
 							/>
 						</TooltipTrigger>
-						<TooltipContent side='bottom'>{provider}</TooltipContent>
+						<TooltipContent side='bottom'>{agent.agentLabel}</TooltipContent>
 					</Tooltip>
 				) : null}
 			</span>
