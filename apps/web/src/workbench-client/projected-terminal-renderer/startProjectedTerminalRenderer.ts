@@ -154,6 +154,7 @@ type ProjectedTerminalDriver = Pick<
 			| 'liveCropped'
 			| 'onInjectedInputReadinessChange'
 			| 'onLiveCropChange'
+			| 'setFocusPresentation'
 			| 'textarea'
 		>
 	>;
@@ -268,6 +269,11 @@ export interface ProjectedTerminalRendererSession {
 	readonly transportUnavailable: Promise<void>;
 	/** Retire transport and interaction while retaining the already painted frame DOM. */
 	freeze(): void;
+	/**
+	 * Shows the terminal as focused or not whatever holds the document's focus; null shows the
+	 * document's focus again.
+	 */
+	presentFocus?(focused: boolean | null): void;
 	sendMobileKey?(key: MobileTerminalKey): boolean;
 	/** Notifies when the control presentation, the live crop, or the terminal's outcome changes. */
 	subscribeControlPresentation?(listener: () => void): ActionDisposable;
@@ -1665,6 +1671,10 @@ export async function startProjectedTerminalRenderer(
 		},
 		isTransportAvailable: () => transportAvailable,
 		presentationReady,
+		presentFocus: (focused) => {
+			if (disposed || frozen) return;
+			terminal.setFocusPresentation?.(focused);
+		},
 		sendMobileKey: (key) => mobileInputController?.sendKey(key) ?? false,
 		subscribeControlPresentation: (listener) => {
 			if (!disposed) controlPresentationListeners.add(listener);

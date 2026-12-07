@@ -1014,6 +1014,8 @@ export class ProjectedTerminal {
 	#nativeInputTextForNextKeyTimer: ReturnType<typeof setTimeout> | undefined;
 	#inputAdmission: ProjectedInputAdmission = ProjectedInputAdmission.accepting;
 	#inputFocused = false;
+	/** How the host shows this terminal's focus whatever the document's; null follows the document. */
+	#presentedFocus: boolean | null = null;
 	#mobileInputActive = false;
 	#mobileSyntheticInputForNextInput = '';
 	#mobileSyntheticInputForNextInputTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1439,6 +1441,7 @@ export class ProjectedTerminal {
 				});
 			});
 			renderer.setRenderRequestCallback(() => this.#scheduleRender());
+			if (this.#presentedFocus !== null) renderer.setFocused(this.#presentedFocus);
 			this.#renderer = renderer;
 			this.#installInputListeners(root, canvas, input, historyScrollbar);
 			void renderer.setDocumentHidden(this.#documentHidden);
@@ -2896,6 +2899,23 @@ export class ProjectedTerminal {
 	focus(): void {
 		if (this.#phase === ProjectedTerminalPhase.open) this.#synchronizeSurfaceBeforeFocus();
 		this.#input?.focus({ preventScroll: true });
+	}
+
+	/**
+	 * Shows this terminal as focused or not, whatever holds the document's focus, for a host that
+	 * shows a focused window without taking the page's focus; null shows the document's focus again.
+	 * Only the cursor's look follows it: input focus and focus reports stay the document's.
+	 */
+	setFocusPresentation(focused: boolean | null): void {
+		if (focused === this.#presentedFocus) return;
+		this.#presentedFocus = focused;
+		const input = this.#input;
+		this.#renderer?.setFocused(
+			focused ??
+				(input !== undefined &&
+					input.ownerDocument.activeElement === input &&
+					input.ownerDocument.hasFocus()),
+		);
 	}
 
 	/** Opens the native mobile text client without changing desktop focus behavior. */
@@ -6381,7 +6401,7 @@ export class ProjectedTerminal {
 			return;
 		}
 		this.#inputState = supersedeCancelledTerminalComposition(this.#inputState);
-		this.#renderer?.setFocused(true);
+		this.#renderer?.setFocused(this.#presentedFocus ?? true);
 		this.#updateInputPosition();
 		if (this.#inputAdmission === ProjectedInputAdmission.repairing && this.#inputEnabled) {
 			this.#inputFocused = true;
@@ -6420,7 +6440,7 @@ export class ProjectedTerminal {
 		if (this.#focusTargetIsWithinSurface(event.relatedTarget)) return;
 		this.#cancelHintSession('cancelled');
 		this.#relinquishAccessibilitySelectionOwnership();
-		this.#renderer?.setFocused(false);
+		this.#renderer?.setFocused(this.#presentedFocus ?? false);
 		this.#repairInputState();
 	};
 
@@ -6441,7 +6461,7 @@ export class ProjectedTerminal {
 	readonly #handleWindowBlur = (): void => {
 		this.#cancelHintSession('cancelled');
 		this.#relinquishAccessibilitySelectionOwnership();
-		this.#renderer?.setFocused(false);
+		this.#renderer?.setFocused(this.#presentedFocus ?? false);
 		this.#repairInputState();
 	};
 

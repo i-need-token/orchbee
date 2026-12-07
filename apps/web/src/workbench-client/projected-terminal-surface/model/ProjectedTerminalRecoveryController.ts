@@ -66,6 +66,8 @@ export class ProjectedTerminalRecoveryController {
 	#held = false;
 	#opening: symbol | undefined;
 	#pending: ManagedProjectionRequest | undefined;
+	/** How the host shows the terminal's focus whatever the document's; null follows the document. */
+	#presentedFocus: boolean | null = null;
 	#resolveDisposed: (() => void) | undefined;
 	#retained = false;
 	#retryTimer: ReturnType<typeof globalThis.setTimeout> | undefined;
@@ -188,6 +190,16 @@ export class ProjectedTerminalRecoveryController {
 		if (this.#disposed || this.#active === undefined) return false;
 		this.#active.session.focus();
 		return true;
+	}
+
+	/**
+	 * Shows the terminal as focused or not whatever holds the document's focus, also once it
+	 * attaches again; null shows the document's focus again.
+	 */
+	presentFocus(focused: boolean | null): void {
+		if (this.#disposed || focused === this.#presentedFocus) return;
+		this.#presentedFocus = focused;
+		this.#active?.session.presentFocus?.(focused);
 	}
 
 	getControlPresentation(): ProjectedTerminalControlPresentation {
@@ -397,6 +409,7 @@ export class ProjectedTerminalRecoveryController {
 		this.#candidate = undefined;
 		this.#pending = undefined;
 		this.#active = managed;
+		if (this.#presentedFocus !== null) session.presentFocus?.(this.#presentedFocus);
 		this.#bindActiveMobileInput(managed);
 		if (!this.#ownsActive(managed)) return;
 		this.#bindActiveControl(managed);

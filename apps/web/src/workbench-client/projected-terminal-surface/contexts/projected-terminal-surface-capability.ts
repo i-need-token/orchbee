@@ -104,6 +104,12 @@ export interface ProjectedTerminalSurfaceCapability {
 	readonly agentObservationSource?: WorkbenchAgentSource | undefined;
 	readonly applicationLocaleSource?: ApplicationLocaleSource | undefined;
 	readonly documentElement: Pick<HTMLElement, 'dir' | 'lang'>;
+	/**
+	 * What a terminal's focused look follows: the document's focus, when absent, or, for a host
+	 * whose window shows as focused though the page never takes the keyboard, the terminal the
+	 * Workbench would focus.
+	 */
+	readonly focusPresentation?: 'document' | 'workbench' | undefined;
 	readonly preferredLocales: readonly string[];
 	readonly platformEffects: ProjectedTerminalPlatformEffects;
 	readonly projectionClient: Pick<TerminalProjectionClient, 'open'>;

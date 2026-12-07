@@ -439,6 +439,21 @@ export function useProjectedTerminalSurface(
 		presentation.presentationId,
 		presentationMode,
 	]);
+	// A host whose window shows as focused without the page's focus shows the terminal the Workbench
+	// would focus as focused, and every other one as not.
+	const workbenchFocus = capability?.focusPresentation === 'workbench';
+	React.useEffect(() => {
+		if (!workbenchFocus) return;
+		const recovery = recoveryController.current;
+		if (recovery?.presentationId !== presentation.presentationId) return;
+		recovery.controller.presentFocus(presentationMode === 'active' && autoFocus);
+	}, [
+		autoFocus,
+		currentRecovery?.kind,
+		presentation.presentationId,
+		presentationMode,
+		workbenchFocus,
+	]);
 	// Without this, focus stays on the document body, where Tab starts from the sidebar.
 	React.useEffect(() => {
 		if (presentationMode !== 'active' || !autoFocus || !creationFailed) return;
