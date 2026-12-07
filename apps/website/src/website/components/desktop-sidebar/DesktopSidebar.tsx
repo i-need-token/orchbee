@@ -56,7 +56,7 @@ const URGENCY: Readonly<Record<AgentState, number>> = {
  * an open Project shows no chevron, and each Workspace leads with its folder, open while its Agents
  * show, one level above them. As the product starts a Workspace, it is folded while it has one
  * Agent, and its row stands for that Agent: the branch follows the name in quieter text, and the
- * second line gives the Agent's state glyph, title and product name. It opens once a second Agent
+ * second line gives the Agent's state glyph, title and product mark. It opens once a second Agent
  * shows. An Agent row ends with its product's mark, or names the product where it has none; while
  * its title only names its product, it names the product once. An Agent with sub-Agents lists their
  * states on a line under its row while folded, and unfolded, their rows one level deeper. The
@@ -190,21 +190,33 @@ function WorkspaceRows({ workspace }: { workspace: DesktopSidebarWorkspace }): R
 }
 
 /** The second line of a folded Workspace: its first Agent's state glyph, its title, and its
- * product's name in quieter text. */
+ * product's mark at the line's text size, or the product's name in quieter text where it has none. */
 function MainAgentLine({ agent }: { agent: DesktopSidebarAgent }): ReactElement {
+	const mark = AGENT_MARK_DRAWINGS.get(agent.provider);
+	const titled = agent.titled !== false;
 	return (
 		<span className={joinClassNames(styles['mainAgent'], styles['foldedOnly'])}>
 			<StateGlyph state={agent.state} bind={agent.bind?.state} host='desktop' />
 			<span className={styles['mainTitle']} data-scene-text={agent.bind?.title}>
 				{agent.title}
 			</span>
-			<span
-				className={styles['mainProvider']}
-				hidden={agent.titled === false}
-				data-scene-show={agent.bind?.titled}
-			>
-				{agent.provider}
-			</span>
+			{mark === undefined ? (
+				<span
+					className={styles['mainProvider']}
+					hidden={!titled}
+					data-scene-show={agent.bind?.titled}
+				>
+					{agent.provider}
+				</span>
+			) : (
+				<AgentMark
+					drawing={mark}
+					inline
+					shown={titled}
+					bind={agent.bind?.titled}
+					current={agent.current === true}
+				/>
+			)}
 		</span>
 	);
 }

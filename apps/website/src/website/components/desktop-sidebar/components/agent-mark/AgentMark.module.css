@@ -13,7 +13,13 @@
 .mark:not([data-current]) {
 	opacity: var(--ob-sys-opacity-muted);
 }
-.mark > svg {
+.mark:not([data-inline]) > svg {
 	width: var(--ob-ref-size-icon-sm);
 	height: var(--ob-ref-size-icon-sm);
+}
+/* On a folded Workspace's second line the mark has no box of its own and draws at the line's text
+   size, as the product draws its main Agent's mark there. */
+.mark[data-inline] {
+	width: auto;
+	height: auto;
 }

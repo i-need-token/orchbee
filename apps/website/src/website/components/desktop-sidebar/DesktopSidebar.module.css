@@ -145,9 +145,9 @@
 }
 /* A Workspace folded with its one Agent stands for that Agent, as the product draws it. Its branch
    follows the name in quieter text and gives way first. Its second line, the Agent's glyph, title
-   and product name, reaches into the end, which holds only the name line's ↑N ↓N and dot, and grows
-   to its text's padded box, so the row is about 42 px. The product name stays whole while the title
-   truncates. */
+   and product mark, reaches into the end, which holds only the name line's ↑N ↓N and dot, and grows
+   to its text's padded box, so the row is about 42 px. The mark, or a product name, stays whole
+   while the title truncates. */
 .nameLocation {
 	flex: 0 1000 auto;
 	padding-left: var(--ob-ref-space-1);
