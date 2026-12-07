@@ -58,6 +58,7 @@ import { DemoAgentConfirmations } from './DemoAgentConfirmations';
 import { DemoAgentReports } from './DemoAgentReports';
 import { DemoFiles } from './DemoFiles';
 import { DemoTuiPage } from './DemoTuiPage';
+import { demoTuiSidebarMoves } from './demoTuiSidebarMoves';
 import {
 	demoPanelsOf,
 	demoParentOf,
@@ -213,6 +214,8 @@ export class DemoSession {
 	#interfaceModule: DemoTerminalInterfaceModule | null = null;
 	/** Where the tour wants the terminal interface; null leaves it where it stands. */
 	#interfaceTarget: DemoTuiPlace | null = null;
+	/** The main Agent rows the tour wants the terminal interface's Sidebar to unfold. */
+	#interfaceUnfolded: readonly string[] = [];
 	#intl: IntlShape;
 	#background: number;
 	readonly #stopBackground: () => void;
@@ -303,6 +306,14 @@ export class DemoSession {
 							wake,
 						),
 			route: (shown, target) => this.#routeInterface(shown, target),
+			sidebarMoves: (from, to, unfolded) =>
+				demoTuiSidebarMoves(
+					this.world,
+					this.agentReports.observations.getSnapshot().presentations,
+					from,
+					to,
+					unfolded,
+				),
 			subscribe: (listener) => {
 				this.#interfaceListeners.add(listener);
 				return () => {
@@ -310,6 +321,7 @@ export class DemoSession {
 				};
 			},
 			target: () => this.#interfaceTarget,
+			unfolded: () => this.#interfaceUnfolded,
 		};
 	}
 
@@ -664,6 +676,16 @@ export class DemoSession {
 	/** Has the terminal interface show a Workspace's Tab, as a person would take it there. */
 	public focusInterface(place: DemoTuiPlace): void {
 		this.#interfaceTarget = place;
+		this.#interfaceChanged();
+	}
+
+	/**
+	 * Has the terminal interface's Sidebar show the sub-Agent rows of the main Agent row whose main
+	 * terminal is `presentationId`, as a person unfolds it there from the keyboard.
+	 */
+	public unfoldInterfaceAgents(presentationId: string): void {
+		if (this.#interfaceUnfolded.includes(presentationId)) return;
+		this.#interfaceUnfolded = [...this.#interfaceUnfolded, presentationId];
 		this.#interfaceChanged();
 	}
 

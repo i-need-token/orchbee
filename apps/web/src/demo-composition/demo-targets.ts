@@ -121,6 +121,16 @@ function agentRow(scope: DemoTargetScope, presentationId: string): HTMLElement |
 	return workspaceRow(scope, workspace.workspaceId);
 }
 
+/**
+ * The fold control of the main Agent row whose main terminal this is, which shows under the
+ * pointer in its glyph's place, but stands there all the same.
+ */
+function agentFold(scope: DemoTargetScope, presentationId: string): HTMLElement | null {
+	const row = first(scope, `[data-agent-row]${attribute('data-presentation-id', presentationId)}`);
+	const fold = row?.querySelector('[data-sidebar-fold]');
+	return shown(fold) ? fold : null;
+}
+
 /** The element of the real interface a target names, or null while the window does not show it. */
 export function demoTargetElement(scope: DemoTargetScope, target: DemoTarget): HTMLElement | null {
 	switch (target.kind) {
@@ -134,6 +144,13 @@ export function demoTargetElement(scope: DemoTargetScope, target: DemoTarget): H
 			return workspaceRow(scope, target.workspaceId);
 		case 'sidebar-agent':
 			return agentRow(scope, target.presentationId);
+		case 'sidebar-agent-fold':
+			return agentFold(scope, target.presentationId);
+		case 'sidebar-agents':
+			return first(
+				scope,
+				`li${attribute('data-workspace-id', target.workspaceId)} > [data-slot="workbench-sidebar-workspace-agents"]`,
+			);
 		case 'child-strip':
 			return stripOf(scope, target.presentationId);
 		case 'child-item':

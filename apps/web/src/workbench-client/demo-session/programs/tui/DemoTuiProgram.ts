@@ -18,7 +18,12 @@ import type {
 	DemoRenderContext,
 	DemoTerminalInput,
 } from '../../terminal';
-import type { DemoTuiPageHandle, DemoTuiPlace, DemoTuiSession } from './demo-terminal-interface';
+import type {
+	DemoTuiPageHandle,
+	DemoTuiPlace,
+	DemoTuiSession,
+	DemoTuiSidebarRow,
+} from './demo-terminal-interface';
 import { rasterizeTuiFrame, tuiInteraction } from './tui-frame-raster';
 
 type KeyPayload = Extract<ProjectedTerminalCommand, { readonly kind: 'key-input' }>['payload'];
@@ -70,6 +75,24 @@ const ROUTE_KEYS: Readonly<Record<string, DemoTuiKey>> = {
 	']': { code: 'BracketRight', text: ']' },
 	n: { code: 'KeyN', text: 'n' },
 };
+/**
+ * The keys that unfold a main Agent row in the interface's Sidebar, as a person presses them: Tab
+ * after the prefix takes the Sidebar's focus, the arrows move it and unfold the row, and Escape
+ * leaves the Sidebar.
+ */
+const SIDEBAR_KEYS = {
+	down: { code: 'ArrowDown' },
+	focus: { code: 'Tab' },
+	leave: { code: 'Escape' },
+	unfold: { code: 'ArrowRight' },
+	up: { code: 'ArrowUp' },
+} as const satisfies Readonly<Record<string, DemoTuiKey>>;
+/**
+ * How long the program waits after each key it presses in the Sidebar, a person's pace: the
+ * Sidebar takes no key that comes with the ones that gave it the keyboard, and the interface holds
+ * a lone Escape a moment, for a key that would follow it, before it reads it.
+ */
+const SIDEBAR_KEY_MILLISECONDS = 150;
 /** Enter, the one key a demo program answers. */
 const ENTER: DemoTuiKey = { code: 'Enter' };
 
@@ -101,7 +124,8 @@ function blankRaster(size: DemoScreenSize): DemoRaster {
  * outside the Session: it reaches the Session through a page that plays its Server, draws its own
  * screen, and takes the keys the tour presses as a person's. It starts once the page has loaded it
  * and the Session has published, and until then shows nothing, as a full-screen program that has
- * yet to draw. Where the tour wants it on another Tab, it presses the keys a person would.
+ * yet to draw. Where the tour wants it on another Tab, or a main Agent row of its Sidebar
+ * unfolded, it presses the keys a person would.
  */
 export class DemoTuiProgram implements DemoProgram {
 	readonly #directory: string;
@@ -122,12 +146,24 @@ export class DemoTuiProgram implements DemoProgram {
 	/** The place the interface is being moved to, and how many presses it took so far. */
 	#steering: { readonly place: DemoTuiPlace; presses: number } | null = null;
 	#raster: DemoRaster | null = null;
+	/**
+	 * Where this run of the interface left its Sidebar's focus; null before it first took it, which
+	 * then starts on the row of the Workspace shown.
+	 */
+	#sidebarFocus: DemoTuiSidebarRow | null = null;
+	/**
+	 * The keys this run of the interface still presses in its Sidebar, one at a time, and when it
+	 * pressed the last; null while it presses none there.
+	 */
+	#sidebarKeys: { readonly at: number; readonly keys: readonly DemoTuiKey[] } | null = null;
 	#size: DemoScreenSize | null = null;
 	/** How far the interface's clock runs ahead of the page's, from the turns a start skipped. */
 	#skew = 0;
 	#text: readonly string[] = [];
 	#timer: ReturnType<typeof setTimeout> | null = null;
 	#tui: Tui | null = null;
+	/** The main Agent rows this run of the interface unfolded, or found its Sidebar does not show. */
+	readonly #unfolded = new Set<string>();
 	#woken = false;
 
 	public constructor(host: DemoProgramHost, session: DemoTuiSession, directory: string) {
@@ -257,6 +293,9 @@ export class DemoTuiProgram implements DemoProgram {
 		this.#locale = locale;
 		this.#pressed = null;
 		this.#steering = null;
+		this.#sidebarFocus = null;
+		this.#sidebarKeys = null;
+		this.#unfolded.clear();
 		this.#turn(true);
 	}
 
@@ -333,18 +372,33 @@ export class DemoTuiProgram implements DemoProgram {
 			queueMicrotask(() => this.#host.exit());
 			return;
 		}
-		this.#timer = setTimeout(() => this.#turn(false), next);
+		// A key due in the Sidebar comes at its time, however long the interface would wait.
+		const pressing = this.#sidebarKeys;
+		const due =
+			pressing === null ? next : Math.max(0, pressing.at + SIDEBAR_KEY_MILLISECONDS - this.#now());
+		this.#timer = setTimeout(() => this.#turn(false), Math.min(next, due));
 		if (drawn && !this.#drawing) this.#host.screenChanged();
 	}
 
 	/**
-	 * Presses the keys that take the interface one step toward the Tab the tour wants it on;
-	 * 'arrived' once it stands there or nothing wants it elsewhere.
+	 * Presses the keys that take the interface one step toward where the tour wants it: on the Tab
+	 * it wants, with the Sidebar's main Agent rows it wants unfolded unfolded. 'arrived' once it
+	 * stands there, or nothing wants it elsewhere.
 	 */
 	#steer(): 'arrived' | 'moving' {
-		const target = this.#session.target();
 		const page = this.#page;
-		if (target === null || page === null) return 'arrived';
+		if (page === null) return 'arrived';
+		if (this.#pressSidebarKey() === 'moving') return 'moving';
+		const target = this.#session.target();
+		if (target !== null && this.#steerTo(page, target) === 'moving') return 'moving';
+		return this.#unfold(page);
+	}
+
+	/**
+	 * Presses the keys that take the interface one step toward the Tab `target`; 'arrived' once it
+	 * stands there.
+	 */
+	#steerTo(page: DemoTuiPageHandle, target: DemoTuiPlace): 'arrived' | 'moving' {
 		if (this.#steering === null || !samePlace(this.#steering.place, target)) {
 			this.#steering = { place: target, presses: 0 };
 			this.#pressed = null;
@@ -373,6 +427,56 @@ export class DemoTuiProgram implements DemoProgram {
 		this.#pressed = { at: now, from: shown };
 		this.#press(PREFIX);
 		this.#press(key);
+		return 'moving';
+	}
+
+	/**
+	 * Presses the next key under way in the Sidebar once its time has come; 'arrived' once none is,
+	 * and the last has had its time.
+	 */
+	#pressSidebarKey(): 'arrived' | 'moving' {
+		const pressing = this.#sidebarKeys;
+		if (pressing === null) return 'arrived';
+		const now = this.#now();
+		if (now - pressing.at < SIDEBAR_KEY_MILLISECONDS) return 'moving';
+		const [key, ...rest] = pressing.keys;
+		if (key === undefined) {
+			this.#sidebarKeys = null;
+			return 'arrived';
+		}
+		this.#press(key);
+		this.#sidebarKeys = { at: now, keys: rest };
+		return 'moving';
+	}
+
+	/**
+	 * Starts the keys that unfold the next main Agent row the tour wants unfolded in the Sidebar,
+	 * as a person presses them: the prefix and Tab give the Sidebar the keyboard, the arrows take
+	 * its focus from the row it starts on to that row, the right arrow unfolds it, and Escape leaves
+	 * the Sidebar. 'arrived' once each row the tour wants unfolded is, or is left folded where the
+	 * Sidebar does not show it.
+	 */
+	#unfold(page: DemoTuiPageHandle): 'arrived' | 'moving' {
+		const wanted = this.#session.unfolded().find((row) => !this.#unfolded.has(row));
+		if (wanted === undefined) return 'arrived';
+		const shown = page.shownTab();
+		if (shown === null) return 'moving';
+		const from = this.#sidebarFocus ?? { kind: 'workspace', workspaceId: shown.workspaceId };
+		const moves = this.#session.sidebarMoves(from, wanted, this.#unfolded);
+		this.#unfolded.add(wanted);
+		if (moves === null) return 'moving';
+		const arrow = moves < 0 ? SIDEBAR_KEYS.up : SIDEBAR_KEYS.down;
+		this.#press(PREFIX);
+		this.#press(SIDEBAR_KEYS.focus);
+		this.#sidebarKeys = {
+			at: this.#now(),
+			keys: [
+				...Array.from({ length: Math.abs(moves) }, () => arrow),
+				SIDEBAR_KEYS.unfold,
+				SIDEBAR_KEYS.leave,
+			],
+		};
+		this.#sidebarFocus = { kind: 'agent', presentationId: wanted };
 		return 'moving';
 	}
 

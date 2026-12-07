@@ -120,8 +120,13 @@ const POINTER_REST_MILLISECONDS = 200;
 const PRODUCT_TITLE = 'Orchbee';
 /** The messages a framing page and the demo exchange. */
 const MESSAGE_TYPE = 'orchbee-demo';
-/** What pops in as it arrives in the Sidebar while a step plays inside another page's frame. */
-const ARRIVAL_SELECTOR = '[data-agent-row], [data-slot="workbench-workspace-agent-status"] button';
+/**
+ * What pops in as it arrives in the Sidebar while a step plays inside another page's frame. A
+ * sub-Agent row shows as its main row unfolds, for an Agent the Sidebar already showed in that
+ * row's status line, so it shows at once, as the Desktop app shows it.
+ */
+const ARRIVAL_SELECTOR =
+	'[data-agent-row]:not([data-level="sub-agent"]), [data-slot="workbench-workspace-agent-status"] button';
 const ARRIVAL_MILLISECONDS = 360;
 const ARRIVAL_EASING = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 /** The furthest step a framing page may ask for; the story's own count bounds it further. */

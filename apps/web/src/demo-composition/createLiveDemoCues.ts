@@ -212,6 +212,7 @@ export function createLiveDemoCues(
 			case 'none':
 			case 'files':
 			case 'sidebar':
+			case 'sub-agents':
 				return;
 			case 'desk':
 				hand.setDesk(effect.place);
@@ -242,6 +243,16 @@ export function createLiveDemoCues(
 				const toggle = demoTargetElement(hand.scope(), { kind: 'sidebar-toggle' });
 				if (toggle !== null && (toggle.getAttribute('aria-pressed') === 'true') !== effect.shown) {
 					hand.clickElement(toggle);
+				}
+				return;
+			}
+			case 'sub-agents': {
+				const fold = demoTargetElement(hand.scope(), {
+					kind: 'sidebar-agent-fold',
+					presentationId: effect.presentationId,
+				});
+				if (fold !== null && (fold.getAttribute('aria-expanded') === 'true') !== effect.shown) {
+					hand.clickElement(fold);
 				}
 				return;
 			}

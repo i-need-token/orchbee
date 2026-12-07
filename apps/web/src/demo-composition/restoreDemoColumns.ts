@@ -1,7 +1,10 @@
 import type { DemoTarget, DemoWorkbenchRuntime } from '../workbench-client';
 import { demoTargetElement, type DemoTargetScope } from './demo-targets';
 
-type DemoColumnsView = Pick<DemoWorkbenchRuntime['story']['view'], 'files' | 'sidebarShown'>;
+type DemoColumnsView = Pick<
+	DemoWorkbenchRuntime['story']['view'],
+	'files' | 'sidebarShown' | 'subAgentsShown'
+>;
 
 /** How a restore clicks, and when it gives up. */
 export interface DemoColumnsRestore {
@@ -11,7 +14,7 @@ export interface DemoColumnsRestore {
 	readonly stale: () => boolean;
 }
 
-/** How long the File Bar may take to show what a restore asks of it, and how often to look. */
+/** How long the Workbench may take to show what a restore asks of it, and how often to look. */
 const PATIENCE_MILLISECONDS = 3_000;
 const POLL_MILLISECONDS = 50;
 /** The frames a hidden Sidebar takes to leave the File Bar the room it measures for docking. */
@@ -19,11 +22,12 @@ const SIDEBAR_FRAMES = 3;
 
 /**
  * Leaves the Sidebar and the File Bar of a Workbench just opened on a story's step as the tour's
- * clicks left them: the Sidebar hidden where the tour hid it, which a fresh Workbench docks, and
- * the File Bar open or closed, on the view the tour chose, with the diff it opened. The Workbench
- * keeps what they show alone, so a Session played ahead cannot record it. What the restore opens
- * shows as it ends, since a window standing still at a step's end pauses every entrance. It gives
- * up once the page moved on.
+ * clicks left them: the main Agent rows the tour unfolded unfolded, which a fresh Workbench folds,
+ * the Sidebar hidden where the tour hid it, which a fresh Workbench docks, and the File Bar open or
+ * closed, on the view the tour chose, with the diff it opened. The Workbench keeps what they show
+ * alone, so a Session played ahead cannot record it. What the restore opens shows as it ends, since
+ * a window standing still at a step's end pauses every entrance. It gives up once the page moved
+ * on.
  */
 export async function restoreDemoColumns(
 	scope: DemoTargetScope,
@@ -37,7 +41,7 @@ export async function restoreDemoColumns(
 
 async function restoreColumns(
 	scope: DemoTargetScope,
-	{ files, sidebarShown }: DemoColumnsView,
+	{ files, sidebarShown, subAgentsShown }: DemoColumnsView,
 	view: Window,
 	{ click, stale }: DemoColumnsRestore,
 ): Promise<void> {
@@ -53,6 +57,12 @@ async function restoreColumns(
 			});
 		}
 	};
+	// The rows unfold while the Sidebar shows them, as a fresh Workbench's does.
+	for (const presentationId of subAgentsShown) {
+		const fold = await poll({ kind: 'sidebar-agent-fold', presentationId });
+		if (stale()) return;
+		if (fold !== null && fold.getAttribute('aria-expanded') !== 'true') click(fold);
+	}
 	if (!sidebarShown) {
 		const sidebar = await poll({ kind: 'sidebar-toggle' });
 		if (sidebar === null) return;

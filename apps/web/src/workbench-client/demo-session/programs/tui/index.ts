@@ -4,5 +4,6 @@ export type {
 	DemoTuiPlace,
 	DemoTuiRouteStep,
 	DemoTuiSession,
+	DemoTuiSidebarRow,
 } from './demo-terminal-interface';
 export { DemoTuiProgram } from './DemoTuiProgram';

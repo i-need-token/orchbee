@@ -19,6 +19,14 @@ export type DemoTuiRouteStep =
 	/** The Session holds no such Tab. */
 	| { readonly kind: 'lost' };
 
+/**
+ * A row of the terminal interface's Sidebar that its focus stands on: a Workspace's, or a Panel's
+ * main Agent row, by the Panel's main terminal.
+ */
+export type DemoTuiSidebarRow =
+	| { readonly kind: 'agent'; readonly presentationId: string }
+	| { readonly kind: 'workspace'; readonly workspaceId: string };
+
 /** The page one run of the terminal interface reaches the Session through. */
 export interface DemoTuiPageHandle {
 	readonly page: TuiPage;
@@ -52,8 +60,23 @@ export interface DemoTuiSession {
 	openPage(wake: () => void): DemoTuiPageHandle | null;
 	/** The step from `shown` toward `target`. */
 	route(shown: DemoTuiPlace, target: DemoTuiPlace): DemoTuiRouteStep;
-	/** Hears when the module loads, the Session first publishes, or the tour wants another place. */
+	/**
+	 * How many rows the Sidebar's focus moves down, or up for a negative count, from `from` to the
+	 * main Agent row of the Panel whose main terminal is `to`, while the main Agent rows `unfolded`
+	 * names show their sub-Agent rows. Null where the Sidebar does not show both rows, or shows them
+	 * in different Projects.
+	 */
+	sidebarMoves(from: DemoTuiSidebarRow, to: string, unfolded: ReadonlySet<string>): number | null;
+	/**
+	 * Hears when the module loads, the Session first publishes, or the tour wants another place or
+	 * another row unfolded.
+	 */
 	subscribe(listener: () => void): () => void;
 	/** Where the tour wants the interface; null while nothing asks. */
 	target(): DemoTuiPlace | null;
+	/**
+	 * The main Agent rows the tour wants the interface's Sidebar to unfold, by the main terminals of
+	 * their Panels, in the order it asked.
+	 */
+	unfolded(): readonly string[];
 }

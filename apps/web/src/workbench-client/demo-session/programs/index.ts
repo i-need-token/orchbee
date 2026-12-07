@@ -8,6 +8,7 @@ export type {
 	DemoTuiPlace,
 	DemoTuiRouteStep,
 	DemoTuiSession,
+	DemoTuiSidebarRow,
 } from './tui';
 export type {
 	DemoAgentListing,

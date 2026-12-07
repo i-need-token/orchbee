@@ -925,21 +925,38 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 			},
 		},
 		{
-			// Folded away: the lead is back, and its strip and the Sidebar follow the rest.
+			// Folded away: the lead is back, and its strip and the Sidebar follow the rest. The last
+			// part's sub-Agents are still starting, and its row unfolds in both Sidebars, under the
+			// cursor in the Desktop window and from the keyboard in the terminal interface, so they go
+			// from Starting to working there as rows.
 			chapter: 0,
 			play: async (cues) => {
 				const working = firstChild('a');
+				const worktree = port;
 				const leadPanel = leads.get('a');
-				if (working === null || leadPanel === undefined) return;
+				const lastPanel = leads.get('c');
+				if (
+					working === null ||
+					worktree === null ||
+					leadPanel === undefined ||
+					lastPanel === undefined
+				) {
+					return;
+				}
 				const leadTerminal = leadPanel.primary.presentationId;
+				const lastLead = lastPanel.primary.presentationId;
 				await cues.click(
 					{ kind: 'child-item', presentationId: working },
 					{ kind: 'terminal', presentationId: leadTerminal },
 				);
-				await cues.point({ kind: 'sidebar-agent', presentationId: leadTerminal });
+				await cues.click(
+					{ kind: 'sidebar-agent-fold', presentationId: lastLead },
+					{ kind: 'sub-agents', presentationId: lastLead, shown: true },
+				);
+				session.unfoldInterfaceAgents(lastLead);
 				await cues.note(
 					websiteDemoMessages.noteSubAgents,
-					{ kind: 'sidebar-agent', presentationId: leadTerminal },
+					{ kind: 'sidebar-agents', workspaceId: worktree.workspace.workspaceId },
 					3_000,
 				);
 			},

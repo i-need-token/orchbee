@@ -34,6 +34,13 @@ export type DemoTarget =
 	| { readonly kind: 'sidebar-workspace'; readonly workspaceId: string }
 	/** The Sidebar row or glyph of the Agent in this terminal, or its Workspace's row. */
 	| { readonly kind: 'sidebar-agent'; readonly presentationId: string }
+	/** The fold control of a main Agent row in the Sidebar, by the main terminal of its Panel. */
+	| { readonly kind: 'sidebar-agent-fold'; readonly presentationId: string }
+	/**
+	 * A Workspace's Agent rows in the Sidebar: its main Agent rows, with the sub-Agent rows they show
+	 * and the status lines of the ones they fold.
+	 */
+	| { readonly kind: 'sidebar-agents'; readonly workspaceId: string }
 	/** The child terminal strip at the bottom of the Panel whose main terminal this is. */
 	| { readonly kind: 'child-strip'; readonly presentationId: string }
 	/** A child terminal's item in the strip of its Panel. */
@@ -73,6 +80,11 @@ export type DemoViewEffect =
 	| { readonly kind: 'none' }
 	/** The Sidebar shows, or hides to leave its room to the Panels and the File Bar. */
 	| { readonly kind: 'sidebar'; readonly shown: boolean }
+	/**
+	 * A main Agent row's sub-Agent rows show beneath it in the Sidebar, or fold into its status line;
+	 * by the main terminal of its Panel.
+	 */
+	| { readonly kind: 'sub-agents'; readonly presentationId: string; readonly shown: boolean }
 	| { readonly kind: 'tab'; readonly tabId: string }
 	| { readonly kind: 'terminal'; readonly presentationId: string }
 	| { readonly kind: 'window'; readonly mode: DemoWindowMode }
@@ -159,6 +171,11 @@ export class DemoStoryView implements DemoSceneView {
 	readonly openChildren = new Map<string, TerminalPresentationId>();
 	/** Whether the Desktop window shows its Sidebar, as a fresh Workbench does. */
 	sidebarShown = true;
+	/**
+	 * The main Agent rows whose sub-Agent rows the Desktop window's Sidebar shows, by the main
+	 * terminals of their Panels; a fresh Workbench folds every one.
+	 */
+	readonly subAgentsShown = new Set<string>();
 	window: DemoWindowMode = 'desktop';
 	workspaceId: string;
 
@@ -179,6 +196,10 @@ export class DemoStoryView implements DemoSceneView {
 				return;
 			case 'sidebar':
 				this.sidebarShown = effect.shown;
+				return;
+			case 'sub-agents':
+				if (effect.shown) this.subAgentsShown.add(effect.presentationId);
+				else this.subAgentsShown.delete(effect.presentationId);
 				return;
 			case 'window':
 				this.window = effect.mode;
