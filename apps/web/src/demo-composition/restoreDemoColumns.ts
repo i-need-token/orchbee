@@ -3,6 +3,14 @@ import { demoTargetElement, type DemoTargetScope } from './demo-targets';
 
 type DemoColumnsView = Pick<DemoWorkbenchRuntime['story']['view'], 'files' | 'sidebarShown'>;
 
+/** How a restore clicks, and when it gives up. */
+export interface DemoColumnsRestore {
+	/** Clicks `element` as the tour's pointer does. */
+	readonly click: (element: HTMLElement) => void;
+	/** Says that the page moved on. */
+	readonly stale: () => boolean;
+}
+
 /** How long the File Bar may take to show what a restore asks of it, and how often to look. */
 const PATIENCE_MILLISECONDS = 3_000;
 const POLL_MILLISECONDS = 50;
@@ -15,23 +23,23 @@ const SIDEBAR_FRAMES = 3;
  * the File Bar open or closed, on the view the tour chose, with the diff it opened. The Workbench
  * keeps what they show alone, so a Session played ahead cannot record it. What the restore opens
  * shows as it ends, since a window standing still at a step's end pauses every entrance. It gives
- * up once `stale` says the page moved on.
+ * up once the page moved on.
  */
 export async function restoreDemoColumns(
 	scope: DemoTargetScope,
 	columns: DemoColumnsView,
 	view: Window,
-	stale: () => boolean,
+	restore: DemoColumnsRestore,
 ): Promise<void> {
-	await restoreColumns(scope, columns, view, stale);
-	if (scope.window !== null && !stale()) finishAnimations(scope.window);
+	await restoreColumns(scope, columns, view, restore);
+	if (scope.window !== null && !restore.stale()) finishAnimations(scope.window);
 }
 
 async function restoreColumns(
 	scope: DemoTargetScope,
 	{ files, sidebarShown }: DemoColumnsView,
 	view: Window,
-	stale: () => boolean,
+	{ click, stale }: DemoColumnsRestore,
 ): Promise<void> {
 	const find = (target: DemoTarget): HTMLElement | null => demoTargetElement(scope, target);
 	const poll = async (target: DemoTarget): Promise<HTMLElement | null> => {
@@ -49,7 +57,7 @@ async function restoreColumns(
 		const sidebar = await poll({ kind: 'sidebar-toggle' });
 		if (sidebar === null) return;
 		if (sidebar.getAttribute('aria-pressed') === 'true') {
-			sidebar.click();
+			click(sidebar);
 			// The File Bar docks only once it has measured the room the Sidebar leaves.
 			for (let frame = 0; frame < SIDEBAR_FRAMES; frame += 1) {
 				await new Promise<void>((resolve) => {
@@ -58,18 +66,19 @@ async function restoreColumns(
 			}
 		}
 	}
-	if (files.diff === null) find({ kind: 'file-overlay-close' })?.click();
+	const close = files.diff === null ? find({ kind: 'file-overlay-close' }) : null;
+	if (close !== null) click(close);
 	const toggle = await poll({ kind: 'file-bar-toggle' });
 	if (toggle === null) return;
-	if ((toggle.getAttribute('aria-pressed') === 'true') !== files.open) toggle.click();
+	if ((toggle.getAttribute('aria-pressed') === 'true') !== files.open) click(toggle);
 	if (!files.open) return;
 	if (files.view !== null) {
 		const choice = await poll({ kind: 'file-bar-view', view: files.view });
-		if (choice !== null && choice.getAttribute('aria-selected') !== 'true') choice.click();
+		if (choice !== null && choice.getAttribute('aria-selected') !== 'true') click(choice);
 	}
 	if (files.diff === null) return;
 	const row = await poll({ kind: 'scm-file', path: files.diff });
-	row?.click();
+	if (row !== null) click(row);
 	await poll({ kind: 'diff' });
 }
 

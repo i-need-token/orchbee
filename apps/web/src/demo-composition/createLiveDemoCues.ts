@@ -30,6 +30,11 @@ export type DemoNoteContent =
 export interface DemoTourHand {
 	/** Where the cursor aims at `element`: its middle, within what the window shows of it. */
 	aim(element: Element): DemoPoint | null;
+	/**
+	 * Clicks `element` in the Desktop window where the cursor did not go, as the pointer's button
+	 * going down and up on it.
+	 */
+	clickElement(element: HTMLElement): void;
 	/** Where the cursor stands, or null while it is hidden. */
 	cursor(): DemoPoint | null;
 	/** Where the Desktop window stands beside the terminal interface's window. */
@@ -39,8 +44,20 @@ export interface DemoTourHand {
 	hideNote(): void;
 	/** Moves the cursor to `point` and shows it there; once `resting`, it idles there gently. */
 	moveCursor(point: DemoPoint, resting: boolean): void;
-	/** Presses the cursor where it stands, leaving a ripple there. */
-	pressCursor(): void;
+	/**
+	 * Presses the cursor where it stands, leaving a ripple there: the pointer's button goes down on
+	 * `element` there, or on what the Desktop window shows there for none, until `releaseCursor`.
+	 * Where the window shows `element` only out of the cursor's reach, as past a narrow stage's edge,
+	 * the button goes down on it all the same.
+	 */
+	pressCursor(element: Element | null): void;
+	/**
+	 * Presses `key` in the Desktop window's terminal `presentationId` through the window's own key
+	 * handling; false where the window shows no such terminal.
+	 */
+	pressKey(presentationId: string, key: DemoKey): boolean;
+	/** Lets the cursor's press go, which clicks what the press went down on. */
+	releaseCursor(): void;
 	/** Resolves once the visitor leaves the terminal window to the tour: at once, unless they hold it. */
 	released(): Promise<void>;
 	/** Says that the window did not show what a cue points at. */
@@ -59,6 +76,8 @@ export interface DemoTourHand {
 const CURSOR_STEP_MILLISECONDS = 16;
 /** Of a click's time, the cursor's travel; its press and what the click opens take the rest. */
 const CLICK_TRAVEL_MILLISECONDS = 800;
+/** How long a click holds the button down, as a person's quick click does. */
+const PRESS_HOLD_MILLISECONDS = 90;
 /** After a click, how long the tour gives the window to show what the click opened. */
 const SETTLE_MILLISECONDS = 120;
 /** Of a change to another app, the window's fade out before the other shows. */
@@ -237,7 +256,7 @@ export function createLiveDemoCues(
 			case 'sidebar': {
 				const toggle = demoTargetElement(hand.scope(), { kind: 'sidebar-toggle' });
 				if (toggle !== null && (toggle.getAttribute('aria-pressed') === 'true') !== effect.shown) {
-					toggle.click();
+					hand.clickElement(toggle);
 				}
 				return;
 			}
@@ -255,7 +274,6 @@ export function createLiveDemoCues(
 				return;
 			}
 			case 'tab': {
-				// A Tab is chosen as the pointer goes down on it, which a click alone does not do.
 				const tab = page.querySelector(`[role="tab"][data-tab-id="${CSS.escape(effect.tabId)}"]`);
 				if (tab?.hasAttribute('data-active') !== true) reveal(effect);
 				return;
@@ -279,11 +297,14 @@ export function createLiveDemoCues(
 			hand.hideNote();
 			const element = await travel(target, CLICK_TRAVEL_MILLISECONDS);
 			if (element === null) hand.reportMissing(target);
-			hand.pressCursor();
-			element?.click();
+			const pressed = started + CLICK_TRAVEL_MILLISECONDS + PRESS_HOLD_MILLISECONDS;
+			// Abandoned meanwhile, the press clicks nothing: the cursor leaves the window it pressed in.
+			hand.pressCursor(element);
+			await waitUntil(pressed);
+			hand.releaseCursor();
 			story.view.apply(session, effect);
 			story.view.cursor = target;
-			await waitUntil(started + CLICK_TRAVEL_MILLISECONDS + SETTLE_MILLISECONDS);
+			await waitUntil(pressed + SETTLE_MILLISECONDS);
 			ensure(effect);
 			await waitUntil(started + DEMO_CUE_MILLISECONDS.click);
 		},
@@ -315,7 +336,11 @@ export function createLiveDemoCues(
 			const target: DemoTarget = at ?? { kind: 'panel', presentationId };
 			hand.showNote({ kind: 'key', label: KEY_LABELS[key] ?? key, target });
 			await show(target, DEMO_CUE_MILLISECONDS.press);
-			session.input(presentationId, { key, kind: 'key' });
+			// In the Desktop window the key goes through the window's own key handling to the terminal.
+			const inWindow = !isTerminalWindow(at) && !terminals.has(presentationId);
+			if (!inWindow || !hand.pressKey(presentationId, key)) {
+				session.input(presentationId, { key, kind: 'key' });
+			}
 			hand.hideNote();
 		},
 		show: async (effect) => {

@@ -15,7 +15,9 @@ import {
 	type DemoTourHand,
 } from './createLiveDemoCues';
 import { demoTargetElement, demoTargetRect, type DemoTargetScope } from './demo-targets';
+import { DemoPointer } from './DemoPointer';
 import { placeDemoNote } from './placeDemoNote';
+import { pressDemoTerminalKey } from './pressDemoTerminalKey';
 import { restoreDemoColumns } from './restoreDemoColumns';
 
 /** What one run of the story needs: a fresh Session and the Workbench's routes over it. */
@@ -115,6 +117,8 @@ const PRESS_MILLISECONDS = 280;
 const RIPPLE_MILLISECONDS = 520;
 /** One round of the cursor's idle drift. */
 const DRIFT_MILLISECONDS = 2_400;
+/** How often a resting cursor's pointer goes where its drifting drawing points. */
+const POINTER_REST_MILLISECONDS = 200;
 const PRODUCT_TITLE = 'Orchbee';
 /** The messages a framing page and the demo exchange. */
 const MESSAGE_TYPE = 'orchbee-demo';
@@ -228,6 +232,11 @@ export class DemoTour {
 	#observer: MutationObserver | null = null;
 	#openings = 0;
 	#phase: DemoPhase = 'loading';
+	/** The tour's mouse in the Desktop window, from the tour's start. */
+	#pointer: DemoPointer | null = null;
+	/** Where the pointer stands in the page's viewport, the cursor's drift aside. */
+	#pointerAt: DemoPoint | null = null;
+	#pointerRest: number | null = null;
 	/** How many steps the episode's Session stands after. */
 	#position = 0;
 	#posted = '';
@@ -289,6 +298,8 @@ export class DemoTour {
 		});
 		this.#titleTimer = view.setInterval(() => this.#syncTitle(), TITLE_POLL_MILLISECONDS);
 		if (embedded) view.addEventListener('message', this.#onMessage);
+		this.#pointer = new DemoPointer(view);
+		this.#pointer.attach(this.#windowElement);
 		void this.#drive();
 	}
 
@@ -297,10 +308,13 @@ export class DemoTour {
 		this.#disposed = true;
 		this.#clearHold();
 		this.#stopFollowing();
+		this.#stopDrift();
 		this.#building?.controller.abort();
 		this.#live?.abort();
 		this.#wake?.();
 		this.#observer?.disconnect();
+		this.#pointer?.dispose();
+		this.#pointer = null;
 		this.#stopCodeEditorStart();
 		if (this.#titleTimer !== null) view.clearInterval(this.#titleTimer);
 		view.removeEventListener('message', this.#onMessage);
@@ -330,6 +344,7 @@ export class DemoTour {
 
 	public readonly attachWindow = (element: HTMLElement | null): void => {
 		this.#windowElement = element;
+		this.#pointer?.attach(element);
 	};
 
 	public readonly attachCursor = (element: HTMLElement | null): void => {
@@ -655,7 +670,10 @@ export class DemoTour {
 			});
 		}
 		if (stale()) return;
-		await restoreDemoColumns(this.#scope(episode), episode.runtime.story.view, view, stale);
+		await restoreDemoColumns(this.#scope(episode), episode.runtime.story.view, view, {
+			click: (element) => this.#click(element),
+			stale,
+		});
 	}
 
 	/** Lets the tour, playing by itself, move on after a while: to the next step, or over again. */
@@ -733,12 +751,16 @@ export class DemoTour {
 	#handOf(episode: DemoEpisode): DemoTourHand {
 		return {
 			aim: (element) => this.#aim(element),
+			clickElement: (element) => this.#click(element),
 			cursor: () => this.#cursorAt,
 			desk: () => this.#desk,
 			fade: (fading) => this.#setFading(fading),
 			hideNote: () => this.#setNote(null),
 			moveCursor: (point, resting) => this.#moveCursor(point, resting),
-			pressCursor: () => this.#pressCursor(),
+			pressCursor: (element) => this.#pressCursor(element),
+			pressKey: (presentationId, key) =>
+				pressDemoTerminalKey(this.#windowElement, presentationId, key),
+			releaseCursor: () => this.#pointer?.release(),
 			released: () => this.#released(),
 			reportMissing: (target) => this.#reportMissing(target),
 			scope: () => this.#scope(episode),
@@ -953,7 +975,9 @@ export class DemoTour {
 
 	/**
 	 * Puts the cursor's point at `point`, keeping the whole cursor within what the stage shows, which
-	 * a framing page may crop; resting, it drifts gently there.
+	 * a framing page may crop; resting, it drifts gently there. The pointer goes to `point` itself,
+	 * within the stage: what the cursor points at near the stage's edge stays under the pointer
+	 * while the drawing keeps clear of the edge.
 	 */
 	#moveCursor(point: DemoPoint, resting: boolean): void {
 		const cursor = this.#cursor?.querySelector('[data-demo-cursor]');
@@ -966,6 +990,12 @@ export class DemoTour {
 			y: Math.min(Math.max(point.y, reach.top), stage.height - reach.bottom),
 		};
 		this.#cursorAt = at;
+		const pointerAt = {
+			x: stage.left + Math.min(Math.max(point.x, 0), width - 1),
+			y: stage.top + Math.min(Math.max(point.y, 0), stage.height - 1),
+		};
+		this.#pointerAt = pointerAt;
+		this.#pointer?.moveTo(pointerAt.x, pointerAt.y);
 		cursor.style.setProperty('--ob-comp-demo-cursor-inline-start', `${at.x.toFixed(1)}px`);
 		cursor.style.setProperty('--ob-comp-demo-cursor-block-start', `${at.y.toFixed(1)}px`);
 		cursor.toggleAttribute('data-shown', true);
@@ -976,11 +1006,17 @@ export class DemoTour {
 	#hideCursor(): void {
 		this.#stopDrift();
 		this.#cursorAt = null;
+		this.#pointerAt = null;
+		this.#pointer?.leave();
 		this.#cursor?.querySelector('[data-demo-cursor]')?.toggleAttribute('data-shown', false);
 	}
 
-	/** Presses the cursor down and up where it stands, and sends a ripple out from there. */
-	#pressCursor(): void {
+	/**
+	 * Presses the cursor where it stands, its drawing down and up at once, and sends a ripple out from
+	 * there; the pointer's button goes down on `element`, and stays down until the hand lets it go.
+	 */
+	#pressCursor(element: Element | null): void {
+		this.#pointer?.press(element);
 		const at = this.#cursorAt;
 		if (at === null || this.#options.reducedMotion) return;
 		this.#cursorPart('body')?.animate(
@@ -1000,7 +1036,19 @@ export class DemoTour {
 		);
 	}
 
+	/** Clicks `element` in the Desktop window where the cursor did not go. */
+	#click(element: HTMLElement): void {
+		if (this.#pointer === null) element.click();
+		else this.#pointer.clickOn(element);
+	}
+
+	/**
+	 * Lets the resting cursor drift gently, its pointer going along where the drawing points, as a
+	 * resting hand's mouse goes; the pointer also finds what the window lays out under it meanwhile.
+	 */
 	#startDrift(): void {
+		const { view } = this.#options;
+		this.#pointerRest ??= view.setInterval(() => this.#restPointer(), POINTER_REST_MILLISECONDS);
 		if (this.#drift !== null || this.#options.reducedMotion) return;
 		this.#drift =
 			this.#cursorPart('drift')?.animate(
@@ -1016,8 +1064,21 @@ export class DemoTour {
 	}
 
 	#stopDrift(): void {
+		if (this.#pointerRest !== null) this.#options.view.clearInterval(this.#pointerRest);
+		this.#pointerRest = null;
 		this.#drift?.cancel();
 		this.#drift = null;
+	}
+
+	/** Puts the resting cursor's pointer where its drawing points now. */
+	#restPointer(): void {
+		const at = this.#pointerAt;
+		if (at === null) return;
+		const drift = this.#cursorPart('drift');
+		const translate =
+			drift === null ? 'none' : this.#options.view.getComputedStyle(drift).translate;
+		const [x = 0, y = 0] = translate === 'none' ? [] : translate.split(' ').map(Number.parseFloat);
+		this.#pointer?.moveTo(at.x + x, at.y + y);
 	}
 
 	/**
