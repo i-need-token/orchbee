@@ -1614,6 +1614,7 @@
 	--ob-ref-color-website-white: #ffffff;
 	/* The flat fields of color the home page's demo and features stand on, all as pale as one
 	   another. */
+	--ob-ref-color-website-field-aqua: #cfecee;
 	--ob-ref-color-website-field-cobalt: #dee6fb;
 	--ob-ref-color-website-field-sage: #dbebe0;
 	--ob-ref-color-website-field-sand: #f3e4cf;
@@ -2100,6 +2101,7 @@
 	--ob-sys-color-website-stage-edge: var(--ob-ref-color-website-bright-stage-edge);
 	--ob-sys-color-website-surface: var(--ob-ref-color-website-bright-surface);
 	/* The flat fields the home page's features stand on, the demo's own among them. */
+	--ob-sys-color-website-field-aqua: var(--ob-ref-color-website-field-aqua);
 	--ob-sys-color-website-field-cobalt: var(--ob-ref-color-website-field-cobalt);
 	--ob-sys-color-website-field-sage: var(--ob-ref-color-website-field-sage);
 	--ob-sys-color-website-field-sand: var(--ob-ref-color-website-field-sand);

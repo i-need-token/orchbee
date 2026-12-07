@@ -22,6 +22,10 @@
 .windowWithSidebar {
 	grid-template-columns: var(--ob-ref-length-website-250) minmax(0, 1fr);
 }
+/* A band takes its holder's height. */
+[data-size='band']:is(.window, .windowWithSidebar) {
+	height: 100%;
+}
 .window[data-size='play'] {
 	width: var(--ob-ref-length-website-820);
 	height: var(--ob-ref-length-website-500);

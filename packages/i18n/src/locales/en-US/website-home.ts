@@ -41,6 +41,10 @@ export const enUSWebsiteHomeMessages = {
 		'<b>Agents orchestrate each other.</b> One Agent starts others, gives each a part of the work and waits for them to finish.',
 	'website.home.features.orchestration.window':
 		'Claude Code and the three Agents it started, in the desktop app',
+	'website.home.features.subAgents':
+		'<b>Every sub-Agent in its own terminal.</b> An Agent starts each one in a child terminal of its Panel, and the Sidebar lists them under it with their states.',
+	'website.home.features.subAgents.window':
+		'Codex and the sub-Agents it started in child terminals, in the desktop app',
 	'website.home.features.session':
 		'<b>One Session, three ways in.</b> The desktop app, the terminal interface and the command line all reach the same Agents.',
 	'website.home.features.session.window':

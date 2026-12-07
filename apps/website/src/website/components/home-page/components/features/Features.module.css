@@ -1,4 +1,4 @@
-/* Three wide rows, then a row of four small cells. */
+/* Four wide rows, then a row of four small cells. */
 .features {
 	composes: section from '../../../page-shell/PageShell.module.css';
 	display: grid;
@@ -48,6 +48,10 @@
 	background: var(--ob-sys-color-website-field-cobalt);
 }
 
+.field[data-field='aqua'] {
+	background: var(--ob-sys-color-website-field-aqua);
+}
+
 .field[data-field='sage'] {
 	background: var(--ob-sys-color-website-field-sage);
 }
@@ -62,6 +66,17 @@
 .orchestration {
 	position: absolute;
 	top: var(--ob-ref-length-website-56);
+	left: var(--ob-ref-length-website-56);
+	width: var(--ob-ref-length-website-1180);
+	container-type: inline-size;
+}
+
+/* The desktop app at its real width, as tall as the field leaves it inside the same margins, so its
+   bottom edge shows; the field cuts off its right. */
+.band {
+	position: absolute;
+	top: var(--ob-ref-length-website-56);
+	bottom: var(--ob-ref-length-website-56);
 	left: var(--ob-ref-length-website-56);
 	width: var(--ob-ref-length-website-1180);
 	container-type: inline-size;
@@ -131,9 +146,14 @@
 	}
 
 	.orchestration,
+	.band,
 	.review {
 		top: var(--ob-ref-length-website-24);
 		left: var(--ob-ref-length-website-24);
+	}
+
+	.band {
+		bottom: var(--ob-ref-length-website-24);
 	}
 
 	.review {

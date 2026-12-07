@@ -5,9 +5,11 @@ import styles from './DesktopWindow.module.css';
 
 /**
  * The sizes a drawn desktop application comes in: `full` narrows to the mini and phone layouts;
- * `play`, the window of a PanelPlay, narrows to its phone layout.
+ * `play`, the window of a PanelPlay, narrows to its phone layout; `band` keeps the full width at
+ * the height its holder gives it and never narrows, for a picture that shows the window down to its
+ * bottom edge.
  */
-export type DesktopWindowSize = 'full' | 'play';
+export type DesktopWindowSize = 'full' | 'play' | 'band';
 
 /**
  * The Orchbee desktop application in its window: the optional sidebar beside the main area

@@ -116,6 +116,10 @@
 	background: var(--ob-sys-color-surface-selected);
 	color: var(--ob-sys-color-text-primary);
 }
+/* The selected Workspace leaves the current fill to the current row it shows. */
+.selectedRow[data-current-below] {
+	background: none;
+}
 .line1,
 .line2,
 .mainAgent {
@@ -223,6 +227,50 @@
 }
 .agent:not(:has(~ .agent:not([hidden])))::before {
 	inset-block-end: var(--ob-ref-space-0-5);
+}
+/* A sub-Agent row sits one level deeper than its Agent's row: its glyph starts at that row's
+   title. */
+.agent[data-level='sub-agent'] {
+	padding-left: calc(
+		var(--ob-ref-space-2) + (var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5)) * 2 -
+			var(--ob-ref-space-0-5)
+	);
+}
+/* The current row takes the current fill, a heavier title and a stretch of the guide in the
+   selection accent: 2 px over the 1 px guide, centered on it, 4 px clear of the row's ends. */
+.agent[data-current] {
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-primary);
+}
+.agent[data-current] .title {
+	font: var(--ob-sys-typography-label-sm-strong);
+}
+.agent[data-current]::after {
+	position: absolute;
+	inset-block: var(--ob-ref-space-1);
+	inset-inline-start: calc(
+		var(--ob-ref-space-2) + var(--ob-ref-size-icon-sm) / 2 - var(--ob-ref-border-width-strong) / 2
+	);
+	width: var(--ob-ref-border-width-strong);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-border-selected);
+	content: '';
+}
+/* A row folded over its sub-Agents lists their states on a further 12 px line under its title,
+   wrapping as the width needs, 4 px clear of the row's end. */
+.agent[data-status-line] {
+	grid-template-rows: var(--ob-ref-size-control-sm) auto;
+	height: auto;
+	padding-bottom: var(--ob-ref-space-1);
+}
+.statusLine {
+	display: flex;
+	flex-wrap: wrap;
+	grid-row: 2;
+	grid-column: 2 / -1;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+	margin-top: calc(var(--ob-ref-space-1) * -1);
 }
 .glyph,
 .text,

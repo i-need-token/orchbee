@@ -35,6 +35,9 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.features.orchestration':
 		'<b>Agent 之间互相调度。</b>一个 Agent 启动其他 Agent，给每个分一部分工作，再等它们完成。',
 	'website.home.features.orchestration.window': '桌面应用里的 Claude Code 和它启动的三个 Agent',
+	'website.home.features.subAgents':
+		'<b>每个子 Agent 都有自己的终端。</b>Agent 在自己面板的子终端里启动子 Agent，边栏把它们连同状态列在它下面。',
+	'website.home.features.subAgents.window': '桌面应用里的 Codex 和它在子终端里启动的子 Agent',
 	'website.home.features.session':
 		'<b>一个会话，三种入口。</b>桌面应用、终端界面和命令行连到的是同一批 Agent。',
 	'website.home.features.session.window': '桌面应用、终端界面和命令行里的同一个会话',

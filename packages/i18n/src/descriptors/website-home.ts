@@ -93,7 +93,7 @@ export const websiteHomeMessages = defineMessages({
 	),
 	featuresLabel: message(
 		'website.home.features.label',
-		'Accessible name of the section under the demo: three wide rows and four small cells, each about one thing Orchbee does.',
+		'Accessible name of the section under the demo: four wide rows and four small cells, each about one thing Orchbee does.',
 	),
 	featuresOrchestration: message(
 		'website.home.features.orchestration',
@@ -103,9 +103,17 @@ export const websiteHomeMessages = defineMessages({
 		'website.home.features.orchestration.window',
 		'Accessible name of the picture of the desktop app in the row about Agents orchestrating each other.',
 	),
+	featuresSubAgents: message(
+		'website.home.features.subAgents',
+		'Second wide row, one bold sentence and one short line: <b> marks the bold sentence, the rest reads in grey; an Agent starts each of its sub-Agents in a child terminal of its own Panel, and the Sidebar lists them under it with their states.',
+	),
+	featuresSubAgentsWindow: message(
+		'website.home.features.subAgents.window',
+		'Accessible name of the picture of the desktop app in the sub-Agent row: Codex and the sub-Agents it started, in child terminals of its Panel and in the Sidebar.',
+	),
 	featuresSession: message(
 		'website.home.features.session',
-		'Second wide row, one bold sentence and one short line: <b> marks the bold sentence, the rest reads in grey; the desktop app, the terminal interface and the command line reach the same Session and its Agents.',
+		'Third wide row, one bold sentence and one short line: <b> marks the bold sentence, the rest reads in grey; the desktop app, the terminal interface and the command line reach the same Session and its Agents.',
 	),
 	featuresSessionWindow: message(
 		'website.home.features.session.window',
@@ -113,7 +121,7 @@ export const websiteHomeMessages = defineMessages({
 	),
 	featuresReview: message(
 		'website.home.features.review',
-		'Third wide row, one bold sentence and one short line: <b> marks the bold sentence, the rest reads in grey; in the desktop app the File Bar lists the files and Source Control each change with its diff.',
+		'Fourth wide row, one bold sentence and one short line: <b> marks the bold sentence, the rest reads in grey; in the desktop app the File Bar lists the files and Source Control each change with its diff.',
 	),
 	featuresReviewWindow: message(
 		'website.home.features.review.window',

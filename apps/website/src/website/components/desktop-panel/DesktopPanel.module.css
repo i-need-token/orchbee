@@ -114,6 +114,168 @@
 	height: var(--ob-ref-size-control-xs);
 	color: var(--ob-sys-color-icon-muted);
 }
+/* A Panel with child terminals: the main terminal with the drawer over it, then the bottom bar. */
+.content {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+}
+/* The open drawer over the main terminal: the main terminal's first rows under the subtle scrim,
+   which runs on under the sheet's rounded top corners, then the sheet, square where it meets the
+   bottom bar. */
+.drawer {
+	position: absolute;
+	inset: 0;
+	z-index: var(--ob-ref-layer-raised);
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+.drawerGap {
+	flex: none;
+	height: calc(
+		var(--ob-comp-workbench-child-terminal-drawer-block-start) + var(--ob-ref-radius-xl)
+	);
+	margin-bottom: calc(var(--ob-ref-radius-xl) * -1);
+	background: var(--ob-sys-color-surface-scrim-subtle);
+}
+.sheet {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+	overflow: hidden;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-bottom: none;
+	border-radius: var(--ob-ref-radius-xl) var(--ob-ref-radius-xl) 0 0;
+	background: var(--ob-sys-color-surface-raised);
+	box-shadow: var(--ob-sys-shadow-raised);
+}
+/* The bottom bar: the items share the width + and ⌄ leave, each up to 164 px, under a rule over the
+   bar's first row of pixels. */
+.bar {
+	position: relative;
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+	height: var(--ob-comp-workbench-child-terminal-strip-height);
+	padding-inline: var(--ob-ref-space-1-5);
+	overflow: hidden;
+}
+.bar::before {
+	position: absolute;
+	inset-inline: 0;
+	top: 0;
+	height: var(--ob-ref-border-width-default);
+	background: var(--ob-sys-color-border-subtle);
+	content: '';
+}
+/* The items' row shrinks to the width + and ⌄ leave, and the items share it, each up to 164 px. */
+.items {
+	display: flex;
+	flex: 0 1 auto;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+	min-width: 0;
+	overflow: hidden;
+}
+/* An item reads as a Tab does: secondary text at rest, and the item of the child the drawer shows
+   in primary text on the current fill. */
+.item {
+	position: relative;
+	flex: 0 1 auto;
+	width: var(--ob-comp-workbench-panel-bottom-bar-item-inline-size);
+	min-width: 0;
+	height: var(--ob-ref-size-control-sm);
+	overflow: hidden;
+	border-radius: var(--ob-ref-radius-ui-md);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}
+.item[data-selected] {
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-primary);
+}
+/* The glyph, the name, which truncates, and the unread dot, clear of the close button. */
+.itemBody {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	height: 100%;
+	padding-inline: var(--ob-ref-space-2)
+		calc(var(--ob-ref-size-control-xs) + var(--ob-ref-space-0-5));
+}
+.itemGlyph {
+	display: inline-flex;
+	flex: none;
+	justify-content: center;
+	align-items: center;
+	width: var(--ob-ref-size-icon-sm);
+	height: var(--ob-ref-size-icon-sm);
+}
+.itemName {
+	flex: 0 1 auto;
+	padding-block: var(--ob-ref-space-1);
+	overflow: hidden;
+	text-box: trim-both cap alphabetic;
+	text-overflow: ellipsis;
+	translate: 0 var(--ob-ref-text-icon-center-shift);
+	white-space: nowrap;
+}
+.item[data-selected] .itemName {
+	font: var(--ob-sys-typography-label-md);
+}
+.dot {
+	flex: none;
+	width: var(--ob-ref-space-1-5);
+	height: var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-status-unread);
+}
+.itemClose {
+	position: absolute;
+	top: 50%;
+	right: var(--ob-ref-space-0-5);
+	display: grid;
+	place-items: center;
+	width: var(--ob-ref-size-control-xs);
+	height: var(--ob-ref-size-control-xs);
+	color: var(--ob-sys-color-icon-secondary);
+	translate: 0 -50%;
+}
+/* A bar of many children narrows its items below 74 px, too narrow for a name or, but for the
+   selected item, a close button: each glyph and dot center in the room the button leaves. */
+.bar[data-narrow] .itemName,
+.bar[data-narrow] .item:not([data-selected]) .itemClose {
+	display: none;
+}
+.bar[data-narrow] .itemBody {
+	justify-content: center;
+	gap: var(--ob-ref-space-0-5);
+	padding-inline: 0;
+}
+.bar[data-narrow] .item[data-selected] .itemBody {
+	padding-inline-end: calc(var(--ob-ref-size-control-xs) + var(--ob-ref-space-0-5));
+}
+/* + and ⌄ make one split button after the last item: the wide part with +, then the arrow. */
+.add,
+.addMenu {
+	display: grid;
+	flex: none;
+	place-items: center;
+	height: var(--ob-ref-size-control-sm);
+	color: var(--ob-sys-color-icon-secondary);
+}
+.add {
+	width: var(--ob-ref-size-control-lg);
+}
+.addMenu {
+	width: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
+}
 /* A Tab with a single Panel shows no Panel header. */
 .panel[data-alone] > .header {
 	display: none;
