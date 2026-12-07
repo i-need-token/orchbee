@@ -921,6 +921,7 @@ export function buildDemoStory(
 				await worker.run(
 					`orchbee tab rename ${resourceHandle('tab', tab.tabId)} --label ${shellWord(label)}`,
 					() => {
+						// A rename names the Tab alone; its main terminal keeps the label it opened with.
 						tab.label = label;
 						session.publish();
 						made.opened = { panel: worktree.panel, tab };

@@ -7,7 +7,11 @@ export interface DemoWorldPresentation {
 	customLabel: string | null;
 	/** Where its program stands, which a Workspace's first terminal lends the Workspace. */
 	directory: string;
-	/** The Server's label: the Panel's number for a main terminal, the next free number for a child. */
+	/**
+	 * The Server's label: for the main terminal of a Tab created with a name, that name, which a
+	 * later rename of the Tab leaves; else the Panel's number for a main terminal, and the next free
+	 * number for a child.
+	 */
 	label: string;
 	readonly presentationId: TerminalPresentationId;
 	readonly terminal: DemoTerminal;

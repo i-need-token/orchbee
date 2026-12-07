@@ -560,7 +560,10 @@ export class DemoSession {
 		};
 	}
 
-	/** Adds a Tab after `after`, or last; its terminals are numbered as the Server numbers them. */
+	/**
+	 * Adds a Tab after `after`, or last. A Tab with a name gives it to its main terminal as well, as
+	 * `orchbee tab create --label` does; the other terminals are numbered as the Server numbers them.
+	 */
 	public addTab(
 		workspace: DemoWorldWorkspace,
 		root: DemoWorldNode,
@@ -572,7 +575,7 @@ export class DemoSession {
 			tabId: this.identifiers.next(),
 		};
 		for (const [index, panel] of demoPanelsOf(root).entries()) {
-			panel.primary.label = `${index + 1}`;
+			panel.primary.label = index === 0 && tab.label !== null ? tab.label : `${index + 1}`;
 			for (const [childIndex, child] of panel.children.entries()) child.label = `${childIndex + 2}`;
 		}
 		const at = options.after === undefined ? -1 : workspace.tabs.indexOf(options.after);
