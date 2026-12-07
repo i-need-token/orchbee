@@ -44,7 +44,6 @@ interface PendingQuestion {
 	readonly preview: readonly DemoDiffLine[];
 	readonly resolve: (choice: number) => void;
 	readonly target: string;
-	selected: number;
 }
 
 export interface DemoAgentOptions {
@@ -59,27 +58,19 @@ export interface DemoAgentOptions {
 	/** Rows the shell showed before the Agent started, which stay above its first screen. */
 	readonly preamble: readonly DemoLine[];
 	/**
-	 * Hears a prompt sent to the Agent before it answers; true when a script of the demo takes the
-	 * prompt up, so the Agent works through that script instead of its own reply.
+	 * Hears a prompt sent from the composer, which a script of the demo takes up; the demo runs no
+	 * model, so the Agent answers no other prompt.
 	 */
-	readonly onPrompt?: ((agent: DemoAgent, prompt: string) => boolean) | undefined;
-	/** What the Agent answers a prompt the person typed, since the demo runs no model. */
-	readonly reply: (prompt: string) => DemoAgentReply;
+	readonly onPrompt?: ((agent: DemoAgent, prompt: string) => void) | undefined;
 	readonly ticker: DemoTicker;
 	readonly timeline: DemoTimeline;
 	/** How many seconds of the story one second of the timeline stands for, as the turn's clock counts. */
 	readonly timeScale: () => number;
 }
 
-/** What an Agent does with a prompt the person typed. */
-interface DemoAgentReply {
-	readonly message: DemoText;
-	readonly read: string;
-}
-
 /**
- * The screen and state of one Agent CLI. Scenes drive it a turn at a time through {@link turn}; once
- * the person types a prompt of their own, the Agent answers them and scripted turns stop.
+ * The screen and state of one Agent CLI. Scenes drive it a turn at a time through {@link turn}, and
+ * the tour sends the prompt waiting in its composer and approves its questions with Enter.
  */
 export class DemoAgent implements DemoProgram {
 	readonly #entries: DemoAgentEntry[] = [];
@@ -93,7 +84,6 @@ export class DemoAgent implements DemoProgram {
 	/** How many times the Agent started working, which picks its spinner's verb in turn. */
 	#activityCount = 0;
 	#disposed = false;
-	#exitArmed: (() => void) | null = null;
 	#frame = 0;
 	#input = '';
 	/** What the footer says of work the Agent left running in the background, if any. */
@@ -102,7 +92,6 @@ export class DemoAgent implements DemoProgram {
 	readonly #opened: Promise<void>;
 	/** Draws the first screen; null once it is drawn. */
 	#opening: (() => void) | null = null;
-	#personTookOver = false;
 	#question: PendingQuestion | null = null;
 	#state: DemoAgentState = 'idle';
 	#stopTicking: (() => void) | null = null;
@@ -163,11 +152,6 @@ export class DemoAgent implements DemoProgram {
 		return this.#state;
 	}
 
-	/** Whether the person typed a prompt here, after which no script drives this Agent. */
-	public get personTookOver(): boolean {
-		return this.#personTookOver;
-	}
-
 	public dispose(): void {
 		if (this.#disposed) return;
 		this.#disposed = true;
@@ -178,56 +162,25 @@ export class DemoAgent implements DemoProgram {
 		this.#timeline.dispose();
 	}
 
+	/** Text goes into the composer; Enter sends it, or approves an open question. */
 	public input(input: DemoTerminalInput): void {
 		if (this.#disposed) return;
 		const question = this.#question;
-		if (question !== null) {
-			this.#answer(question, input);
-			return;
-		}
 		if (input.kind === 'text') {
+			if (question !== null) return;
 			this.#input += input.text;
 			this.#changed();
 			return;
 		}
-		switch (input.key) {
-			case 'enter': {
-				const prompt = this.#input.trim();
-				this.#input = '';
-				if (prompt.length > 0) this.submit(prompt);
-				this.#changed();
-				return;
-			}
-			case 'backspace':
-				this.#input = [...this.#input].slice(0, -1).join('');
-				this.#changed();
-				return;
-			case 'kill-line':
-				this.#input = '';
-				this.#changed();
-				return;
-			case 'escape':
-				if (this.#state === 'working') this.#interrupt();
-				return;
-			case 'interrupt':
-				if (this.#input.length > 0) {
-					this.#input = '';
-				} else if (this.#state === 'working') {
-					this.#interrupt();
-				} else if (this.#exitArmed !== null) {
-					this.#options.host.exit();
-					return;
-				} else {
-					this.#exitArmed = this.#timeline.after(2_000, () => {
-						this.#exitArmed = null;
-						this.#changed();
-					});
-				}
-				this.#changed();
-				return;
-			default:
-				return;
+		if (input.key !== 'enter') return;
+		if (question !== null) {
+			question.resolve(0);
+			return;
 		}
+		const prompt = this.#input.trim();
+		this.#input = '';
+		if (prompt.length > 0) this.#options.onPrompt?.(this, prompt);
+		this.#changed();
 	}
 
 	public render(size: DemoScreenSize, context: DemoRenderContext): DemoScreenContent {
@@ -289,7 +242,7 @@ export class DemoAgent implements DemoProgram {
 						kind: question.kind,
 						options: question.options,
 						preview: question.preview,
-						selected: question.selected,
+						selected: 0,
 						target: question.target,
 					},
 					columns,
@@ -297,12 +250,7 @@ export class DemoAgent implements DemoProgram {
 			);
 		}
 		lines.push(
-			...look.footer(
-				columns,
-				this.#options.directory,
-				this.#exitArmed === null ? this.#notice : 'Press Ctrl-C again to exit',
-				this.#state === 'working',
-			),
+			...look.footer(columns, this.#options.directory, this.#notice, this.#state === 'working'),
 		);
 		const overflow = Math.max(0, lines.length - rows);
 		return {
@@ -341,14 +289,14 @@ export class DemoAgent implements DemoProgram {
 	}
 
 	/**
-	 * Starts a scripted turn on `prompt`, ending any turn before it. After the person took over, or
-	 * once the Agent ended, the turn does nothing and its waits never settle.
+	 * Starts a scripted turn on `prompt`, ending any turn before it. Once the Agent ended, the turn
+	 * does nothing and its waits never settle.
 	 */
 	public turn(prompt: DemoText | null): DemoAgentTurn {
 		this.#turn?.end();
 		this.#notice = null;
 		const turn = new DemoAgentTurn(this, this.#timeline.scope());
-		if (this.#disposed || this.#personTookOver) {
+		if (this.#disposed) {
 			turn.end();
 			return turn;
 		}
@@ -425,7 +373,6 @@ export class DemoAgent implements DemoProgram {
 					this.#setState('working');
 					resolve(choice);
 				},
-				selected: 0,
 				target,
 			};
 			this.#setState('blocked');
@@ -464,60 +411,6 @@ export class DemoAgent implements DemoProgram {
 		this.#turn = null;
 		this.#question = null;
 		this.#setState(state);
-	}
-
-	#answer(question: PendingQuestion, input: DemoTerminalInput): void {
-		if (input.kind === 'text') {
-			const choice = Number.parseInt(input.text, 10);
-			if (choice >= 1 && choice <= question.options.length) question.resolve(choice - 1);
-			return;
-		}
-		switch (input.key) {
-			case 'up':
-			case 'left':
-				question.selected = Math.max(0, question.selected - 1);
-				this.#changed();
-				return;
-			case 'down':
-			case 'right':
-			case 'tab':
-				question.selected = Math.min(question.options.length - 1, question.selected + 1);
-				this.#changed();
-				return;
-			case 'enter':
-				question.resolve(question.selected);
-				return;
-			case 'escape':
-			case 'interrupt':
-				question.resolve(question.options.length - 1);
-				return;
-			default:
-				return;
-		}
-	}
-
-	/**
-	 * A prompt the person typed here or sent with `orchbee agent prompt`. No script drives this Agent
-	 * after it: the demo reads a file and says what the real Agent would do.
-	 */
-	public submit(prompt: string): void {
-		if (this.#disposed) return;
-		if (this.#options.onPrompt?.(this, prompt) === true) return;
-		this.#personTookOver = true;
-		this.#turn?.end();
-		this.#turn = null;
-		this.#question = null;
-		const turn = new DemoAgentTurn(this, this.#timeline.scope());
-		this.#turn = turn;
-		this.#push({ kind: 'prompt', text: prompt });
-		this.#setState('working');
-		const reply = this.#options.reply(prompt);
-		void (async () => {
-			await turn.wait(700);
-			await turn.tool('Read', reply.read, { duration: 900, result: DEMO_READ_RESULT });
-			await turn.say(reply.message);
-			turn.finish();
-		})();
 	}
 
 	#changed(): void {
@@ -578,13 +471,6 @@ export class DemoAgent implements DemoProgram {
 		}
 		this.#lineCache.set(entry, { lines, locale: context.intl.locale, width });
 		return lines;
-	}
-
-	#interrupt(): void {
-		this.#turn?.end();
-		this.#turn = null;
-		this.#push({ kind: 'note', text: 'Interrupted by user' });
-		this.#setState('idle');
 	}
 
 	#push(entry: DemoAgentEntry): void {
@@ -756,6 +642,3 @@ export class DemoAgentTurn {
 function never(): Promise<never> {
 	return new Promise(() => undefined);
 }
-
-/** What the CLI prints under a read, in its own English. */
-const DEMO_READ_RESULT = 'Read 42 lines';

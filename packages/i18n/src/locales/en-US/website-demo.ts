@@ -26,8 +26,6 @@ export const enUSWebsiteDemoMessages = {
 		'No Agent runs in {target}. Run orchbee agent list to see the handles.',
 	'website.demo.cli.unknownCommand':
 		'This demo does not run "{command}". Run orchbee --help to see what it runs.',
-	'website.demo.agent.reply':
-		'This is a demo, so no model runs here. In Orchbee, this Panel is a real {product} session on your own machine, and it would start on that now.',
 	'website.demo.cli.worktreeOpened':
 		'Workspace associated\nOperation: {operation}\nWorkspace: {workspace}\nPath: {path}\nBranch: {branch}\nTerminal: started',
 	'website.demo.cli.sharedLayout': 'Shared layout (session scope)',

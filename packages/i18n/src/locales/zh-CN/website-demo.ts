@@ -26,8 +26,6 @@ export const zhCNWebsiteDemoMessages = {
 		'{target} 里没有运行中的智能体。运行 orchbee agent list 查看句柄。',
 	'website.demo.cli.unknownCommand':
 		'这个演示不能运行“{command}”。运行 orchbee --help 查看它能运行的命令。',
-	'website.demo.agent.reply':
-		'这是演示，这里没有运行任何模型。在 Orchbee 里，这个面板就是你自己电脑上一个真实的 {product} 会话，它现在就会开始处理这个请求。',
 	'website.demo.cli.worktreeOpened':
 		'已关联工作区\n操作: {operation}\nWorkspace: {workspace}\n路径: {path}\n分支: {branch}\n终端: started',
 	'website.demo.cli.sharedLayout': '共享布局（会话范围）',

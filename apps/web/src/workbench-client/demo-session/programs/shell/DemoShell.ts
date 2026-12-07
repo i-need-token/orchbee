@@ -12,7 +12,6 @@ import {
 } from '../../screen';
 import type {
 	DemoAgentLabel,
-	DemoKey,
 	DemoProgram,
 	DemoProgramHost,
 	DemoProgramStatus,
@@ -33,11 +32,6 @@ export interface DemoShellOptions {
 	readonly environment: DemoShellEnvironment;
 	readonly host: DemoProgramHost;
 	readonly place: DemoShellPlace;
-	/**
-	 * Commands the prompt offers in turn as dim text after what was typed, which Right Arrow or End
-	 * takes, as a shell's autosuggestions do; each is offered until it runs.
-	 */
-	readonly suggestions?: readonly string[] | undefined;
 	readonly timeline: DemoTimeline;
 }
 
@@ -57,12 +51,11 @@ function promptLine(place: DemoShellPlace, failed: boolean): DemoLine {
 }
 
 /**
- * A login shell in a demo terminal: a prompt with line editing and history, the commands in
- * {@link DEMO_SHELL_COMMANDS}, commands that keep running until they end or Ctrl-C stops them, and
- * Agent CLIs that take over the terminal until they exit.
+ * A login shell in a demo terminal, as the tour types into it: a prompt that takes text and runs it
+ * on Enter, the commands in {@link DEMO_SHELL_COMMANDS} and the scene's own, commands that keep
+ * running until they end, and Agent CLIs that take over the terminal until they exit.
  */
 export class DemoShell implements DemoProgram {
-	readonly #history: string[] = [];
 	readonly #options: DemoShellOptions;
 	readonly #output: DemoShellOutput[] = [];
 	readonly #place: DemoShellPlace;
@@ -70,20 +63,15 @@ export class DemoShell implements DemoProgram {
 		object,
 		{ readonly locale: string; readonly rows: readonly DemoLine[]; readonly width: number }
 	>();
-	#caret = 0;
 	#columns = 80;
 	#disposed = false;
-	#draft: string[] = [];
 	#failed = false;
-	#historyIndex: number | null = null;
-	#input: string[] = [];
+	#input = '';
 	#job: RunningJob | null = null;
-	#suggestions: readonly string[];
 
 	public constructor(options: DemoShellOptions) {
 		this.#options = options;
 		this.#place = options.place;
-		this.#suggestions = options.suggestions ?? [];
 	}
 
 	public get place(): DemoShellPlace {
@@ -102,20 +90,13 @@ export class DemoShell implements DemoProgram {
 	}
 
 	public input(input: DemoTerminalInput): void {
-		if (this.#disposed) return;
-		if (this.#job !== null) {
-			if (input.kind === 'key' && input.key === 'interrupt') this.#interruptJob();
-			return;
-		}
+		if (this.#disposed || this.#job !== null) return;
 		if (input.kind === 'text') {
-			const characters = [...input.text];
-			this.#input.splice(this.#caret, 0, ...characters);
-			this.#caret += characters.length;
-			this.#historyIndex = null;
+			this.#input += input.text;
 			this.#changed();
-			return;
+		} else if (input.key === 'enter') {
+			this.#submit();
 		}
-		this.#key(input.key);
 	}
 
 	public render(size: DemoScreenSize, context: DemoRenderContext): DemoScreenContent {
@@ -127,21 +108,10 @@ export class DemoShell implements DemoProgram {
 		let cursor: { column: number; row: number } | null = null;
 		if (this.#job === null) {
 			const prompt = promptLine(this.#place, this.#failed);
-			const before =
-				demoLineWidth(prompt) + demoTextWidth(this.#input.slice(0, this.#caret).join(''));
+			const before = demoLineWidth(prompt) + demoTextWidth(this.#input);
 			const columns = Math.max(1, size.columns);
 			cursor = { column: before % columns, row: lines.length + Math.floor(before / columns) };
-			const ghost = this.#ghost();
-			lines.push(
-				...hardWrapDemoLine(
-					[
-						...prompt,
-						span(this.#input.join('')),
-						...(ghost === null ? [] : [span(ghost, { dim: true })]),
-					],
-					columns,
-				),
-			);
+			lines.push(...hardWrapDemoLine([...prompt, span(this.#input)], columns));
 		}
 		const overflow = Math.max(0, lines.length - size.rows, (cursor?.row ?? 0) - size.rows + 1);
 		return {
@@ -151,22 +121,10 @@ export class DemoShell implements DemoProgram {
 		};
 	}
 
-	/** Types `command` at the prompt a few characters at a time, then runs it, as a person would. */
-	public async type(command: string, millisecondsPerCharacter = 55): Promise<void> {
-		for (const character of command) {
-			await this.#options.timeline.wait(millisecondsPerCharacter);
-			if (this.#job !== null) return;
-			this.input({ kind: 'text', text: character });
-		}
-		await this.#options.timeline.wait(240);
-		this.input({ kind: 'key', key: 'enter' });
-	}
-
 	/** Runs `command` at once, as if it was typed before anyone looked. */
 	public run(command: string): void {
 		if (this.#job !== null) return;
-		this.#input = [...command];
-		this.#caret = this.#input.length;
+		this.#input = command;
 		this.#submit();
 	}
 
@@ -212,17 +170,6 @@ export class DemoShell implements DemoProgram {
 		});
 	}
 
-	#interruptJob(): void {
-		const job = this.#job;
-		if (job === null) return;
-		job.timeline.dispose();
-		this.#job = null;
-		this.#print([span('^C')]);
-		this.#failed = true;
-		this.#options.host.statusChanged();
-		this.#changed();
-	}
-
 	#io(args: readonly string[], timeline: DemoTimeline): DemoShellIo {
 		return {
 			args,
@@ -247,115 +194,6 @@ export class DemoShell implements DemoProgram {
 		};
 	}
 
-	#key(key: DemoKey): void {
-		switch (key) {
-			case 'enter':
-				this.#submit();
-				return;
-			case 'backspace':
-				if (this.#caret === 0) return;
-				this.#input.splice(this.#caret - 1, 1);
-				this.#caret -= 1;
-				break;
-			case 'delete':
-				this.#input.splice(this.#caret, 1);
-				break;
-			case 'left':
-				this.#caret = Math.max(0, this.#caret - 1);
-				break;
-			case 'right':
-				if (!this.#acceptGhost()) this.#caret = Math.min(this.#input.length, this.#caret + 1);
-				break;
-			case 'home':
-				this.#caret = 0;
-				break;
-			case 'end':
-				if (!this.#acceptGhost()) this.#caret = this.#input.length;
-				break;
-			case 'kill-line':
-				this.#input.splice(0, this.#caret);
-				this.#caret = 0;
-				break;
-			case 'clear-screen':
-				this.#output.length = 0;
-				break;
-			case 'interrupt':
-				this.#print([...promptLine(this.#place, this.#failed), span(`${this.#input.join('')}^C`)]);
-				this.#input = [];
-				this.#caret = 0;
-				this.#historyIndex = null;
-				break;
-			case 'up':
-			case 'down':
-				this.#browseHistory(key === 'up' ? -1 : 1);
-				break;
-			case 'tab':
-				this.#complete();
-				break;
-			case 'end-of-input':
-			case 'escape':
-				return;
-		}
-		this.#changed();
-	}
-
-	/** The rest of the offered command after what was typed, while the caret is at the end. */
-	#ghost(): string | null {
-		const [next] = this.#suggestions;
-		const typed = this.#input.join('');
-		if (next === undefined || this.#caret !== this.#input.length || !next.startsWith(typed)) {
-			return null;
-		}
-		return next.length === typed.length ? null : next.slice(typed.length);
-	}
-
-	#acceptGhost(): boolean {
-		const ghost = this.#ghost();
-		if (ghost === null) return false;
-		this.#input.push(...ghost);
-		this.#caret = this.#input.length;
-		return true;
-	}
-
-	#browseHistory(step: -1 | 1): void {
-		if (this.#history.length === 0) return;
-		if (this.#historyIndex === null) {
-			if (step === 1) return;
-			this.#draft = this.#input;
-			this.#historyIndex = this.#history.length - 1;
-		} else {
-			const next = this.#historyIndex + step;
-			if (next >= this.#history.length) {
-				this.#historyIndex = null;
-				this.#input = this.#draft;
-				this.#caret = this.#input.length;
-				return;
-			}
-			this.#historyIndex = Math.max(0, next);
-		}
-		this.#input = [...(this.#history[this.#historyIndex] ?? '')];
-		this.#caret = this.#input.length;
-	}
-
-	/** Completes the word before the caret when one command or entry starts with it. */
-	#complete(): void {
-		const before = this.#input.slice(0, this.#caret).join('');
-		const start = before.lastIndexOf(' ') + 1;
-		const word = before.slice(start);
-		const candidates =
-			start === 0
-				? [...DEMO_SHELL_COMMANDS.keys()]
-				: (this.#options.environment.listDirectory(this.#place.path) ?? []).map((entry) =>
-						entry.directory ? `${entry.name}/` : entry.name,
-					);
-		const matches = candidates.filter((candidate) => candidate.startsWith(word));
-		const [only] = matches;
-		if (only === undefined || matches.length !== 1) return;
-		const completion = [...only.slice(word.length), ...(only.endsWith('/') ? [] : [' '])];
-		this.#input.splice(this.#caret, 0, ...completion);
-		this.#caret += completion.length;
-	}
-
 	#print(...lines: readonly DemoShellOutput[]): void {
 		this.#output.push(...lines);
 		if (this.#output.length > MAXIMUM_OUTPUT_ROWS) {
@@ -374,13 +212,9 @@ export class DemoShell implements DemoProgram {
 	}
 
 	#submit(): void {
-		const line = this.#input.join('');
+		const line = this.#input;
 		this.#print([...promptLine(this.#place, this.#failed), span(line)]);
-		this.#input = [];
-		this.#caret = 0;
-		this.#historyIndex = null;
-		if (line.trim().length > 0 && this.#history.at(-1) !== line) this.#history.push(line);
-		if (this.#suggestions[0] === line.trim()) this.#suggestions = this.#suggestions.slice(1);
+		this.#input = '';
 		this.#execute(line);
 		this.#changed();
 	}

@@ -1,4 +1,4 @@
-import { createOrchbeeIntl, websiteDemoMessages, type IntlShape } from '@orchbee/i18n';
+import { createOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
 import {
 	TerminalPresentationIdSchema,
 	type SettingChange,
@@ -128,26 +128,20 @@ export interface DemoSessionSettings {
 }
 
 /**
- * Runs a prompt the demo has a script for, as a scene's own Agents run theirs; false leaves the
- * Agent to answer it as a demo answers any prompt.
+ * Runs a prompt the demo has a script for, as a scene's own Agents run theirs. The demo runs no
+ * model, so an Agent answers no other prompt.
  */
 export type DemoPromptHandler = (
 	agent: DemoAgent,
 	workspace: DemoWorldWorkspace,
 	prompt: string,
-) => boolean;
+) => void;
 
 interface DemoWorkspaceSeed {
 	readonly label: string;
 	readonly path: string;
 	readonly project: DemoWorldProject | null;
 	readonly repository: DemoWorldRepository;
-}
-
-export interface DemoShellSeed {
-	/** Where the shell starts; the Workspace's folder by default. */
-	readonly directory?: string | undefined;
-	readonly suggestions?: readonly string[] | undefined;
 }
 
 /** One terminal of the Session with what runs in it. */
@@ -471,11 +465,8 @@ export class DemoSession {
 	}
 
 	/** A terminal running the login shell in `workspace`. */
-	public shellTerminal(
-		workspace: DemoWorldWorkspace,
-		seed: DemoShellSeed = {},
-	): DemoWorldPresentation {
-		return this.#createTerminal(workspace, seed.directory ?? workspace.path, seed);
+	public shellTerminal(workspace: DemoWorldWorkspace): DemoWorldPresentation {
+		return this.#createTerminal(workspace, workspace.path);
 	}
 
 	/** A terminal where someone started `label`'s CLI from the shell, which now shows its welcome. */
@@ -495,7 +486,7 @@ export class DemoSession {
 		label: DemoAgentLabel,
 		directory: string,
 	): { readonly agent: DemoAgent; readonly presentation: DemoWorldPresentation } {
-		const presentation = this.#createTerminal(workspace, directory, {});
+		const presentation = this.#createTerminal(workspace, directory);
 		this.shellIn(presentation.presentationId)?.run(demoAgentLook(label).command);
 		const agent = this.agentIn(presentation.presentationId);
 		if (agent === null) throw new Error(`The demo shell did not start ${label}.`);
@@ -664,8 +655,8 @@ export class DemoSession {
 	 * A terminal outside every Workspace, as a window of the person's own terminal app is: its shell
 	 * reaches the Session with `orchbee`, and a bare `orchbee` there opens the terminal interface.
 	 */
-	public standaloneShell(directory: string, seed: DemoShellSeed = {}): DemoWorldPresentation {
-		const presentation = this.#createTerminal(null, directory, seed);
+	public standaloneShell(directory: string): DemoWorldPresentation {
+		const presentation = this.#createTerminal(null, directory);
 		this.#standalone.add(presentation.presentationId);
 		return presentation;
 	}
@@ -732,7 +723,7 @@ export class DemoSession {
 
 	/** A new terminal running the shell, as a new Tab, split or child terminal gets. */
 	public newShell(workspace: DemoWorldWorkspace, directory: string): DemoWorldPresentation {
-		return this.#createTerminal(workspace, directory, {});
+		return this.#createTerminal(workspace, directory);
 	}
 
 	/** A new terminal where the shell started `label` right away, as `orchbee agent start` does. */
@@ -820,11 +811,7 @@ export class DemoSession {
 		};
 	}
 
-	#createTerminal(
-		workspace: DemoWorldWorkspace | null,
-		directory: string,
-		seed: DemoShellSeed,
-	): DemoWorldPresentation {
+	#createTerminal(workspace: DemoWorldWorkspace | null, directory: string): DemoWorldPresentation {
 		const presentationId = TerminalPresentationIdSchema.parse(this.identifiers.next());
 		const terminalId = this.identifiers.next();
 		const timeline = this.timeline.scope();
@@ -842,7 +829,6 @@ export class DemoSession {
 					environment: this.#environment(presentationId, workspace, timeline),
 					host,
 					place: this.place(directory),
-					suggestions: seed.suggestions,
 					timeline,
 				});
 				shellHolder.shell = shell;
@@ -876,7 +862,6 @@ export class DemoSession {
 				(host): DemoProgram =>
 					this.#createAgent(presentationId, label, preamble, place, host, timeline),
 			listAgents: () => this.#listAgents(),
-			listDirectory: (path) => this.files.list(path),
 			readAgent: (handle, lines) => this.readAgent(handle, lines),
 			terminalInterface: () =>
 				workspace === null ? this.#terminalInterface(presentationId) : null,
@@ -899,17 +884,10 @@ export class DemoSession {
 			look,
 			onPrompt: (prompting, prompt) => {
 				const workspace = this.#records.get(presentationId)?.workspace ?? null;
-				return workspace !== null && this.#promptHandler?.(prompting, workspace, prompt) === true;
+				if (workspace !== null) this.#promptHandler?.(prompting, workspace, prompt);
 			},
 			path: place.path,
 			preamble,
-			reply: () => ({
-				message: {
-					message: websiteDemoMessages.agentReply,
-					values: { product: look.productName },
-				},
-				read: place.repository === null ? 'README.md' : 'package.json',
-			}),
 			ticker: this.ticker,
 			timeline,
 			timeScale: () => this.timeScale,
@@ -1150,8 +1128,6 @@ export class DemoSession {
 				return { kind: 'busy', panel: panelHandle };
 			}
 			shell.run(demoAgentLook(request.label).command);
-			const agent = this.agentIn(panel.primary.presentationId);
-			if (request.prompt !== null) agent?.submit(request.prompt);
 			if (request.focus) this.reveal(panel.primary.presentationId);
 			return {
 				kind: 'started',
@@ -1199,8 +1175,6 @@ export class DemoSession {
 			};
 		}
 		this.publish();
-		const agent = this.agentIn(started.presentationId);
-		if (request.prompt !== null) agent?.submit(request.prompt);
 		if (request.focus) this.reveal(started.presentationId);
 		return outcome;
 	}

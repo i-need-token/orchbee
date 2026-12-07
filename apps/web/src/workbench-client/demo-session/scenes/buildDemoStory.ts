@@ -403,7 +403,7 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 					for (const [index, module] of modules.entries()) {
 						if (index > 0) await timeline.wait(CHILD_START_MILLISECONDS);
 						const outcome = session.startAgent(
-							{ focus: false, label, panel: panelHandle, place: 'child', prompt: null },
+							{ focus: false, label, panel: panelHandle, place: 'child' },
 							null,
 						);
 						if (outcome.kind !== 'started' || outcome.terminal === null) continue;
@@ -467,7 +467,7 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 	): string => {
 		const label = PART_LEADS[part];
 		const outcome = session.startAgent(
-			{ focus: false, label, panel: session.panelHandle(beside), place, prompt: null },
+			{ focus: false, label, panel: session.panelHandle(beside), place },
 			null,
 		);
 		if (outcome.kind !== 'started') return '';
@@ -854,15 +854,13 @@ error: could not compile \`${crate}\` (lib) due to 1 previous error`,
 
 	session.handlePrompts((agent, workspace, prompt) => {
 		if (
-			workspace !== main ||
-			coordinator !== null ||
-			agent !== claude.agent ||
-			!coordinatorPrompts().includes(normalizePrompt(prompt))
+			workspace === main &&
+			coordinator === null &&
+			agent === claude.agent &&
+			coordinatorPrompts().includes(normalizePrompt(prompt))
 		) {
-			return false;
+			void coordinate(agent, prompt);
 		}
-		void coordinate(agent, prompt);
-		return true;
 	});
 
 	/** The sub-Agent a part's lead started first, which the tour opens in its child terminal. */

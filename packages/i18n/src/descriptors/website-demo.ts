@@ -78,10 +78,6 @@ export const websiteDemoMessages = defineMessages({
 		'website.demo.cli.unknownCommand',
 		'Demo orchbee failure for a command it does not run; {command} is what the visitor typed.',
 	),
-	agentReply: message(
-		'website.demo.agent.reply',
-		'What a demo Agent answers a prompt the visitor typed; {product} is the Agent program name.',
-	),
 	cliWorktreeOpened: message(
 		'website.demo.cli.worktreeOpened',
 		'Demo output of orchbee worktree create, as the real command prints it in this language, field names in its own words; {operation} is an operation ID, {workspace} a handle, {path} a folder and {branch} a Git branch. The command prints "started" untranslated. Keep the line breaks.',
