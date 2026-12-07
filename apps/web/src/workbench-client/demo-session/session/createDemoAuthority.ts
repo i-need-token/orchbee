@@ -3,7 +3,6 @@ import type { TabStripArrangementChange } from '@orchbee/tab-strip';
 import type { WorkbenchAgentStartProvider } from '@orchbee/workbench-client-protocol';
 
 import type {
-	WorkbenchAgentCatalogSource,
 	WorkbenchAuthority,
 	WorkbenchAuthorityChange,
 	WorkbenchAuthorityCloseContext,
@@ -13,6 +12,7 @@ import type {
 } from '../../../workbench';
 import type { DemoAgentLabel } from '../terminal';
 import type { DemoSession } from './DemoSession';
+import { createDemoAgentCatalog } from './createDemoAgentCatalog';
 import {
 	demoPanelsOf,
 	demoPresentationsOf,
@@ -54,8 +54,6 @@ const DEMO_PROVIDERS: ReadonlyMap<WorkbenchAgentStartProvider, DemoAgentLabel> =
 	['codex', 'codex'],
 	['opencode', 'opencode'],
 ]);
-
-type DemoCatalogSnapshot = NonNullable<ReturnType<WorkbenchAgentCatalogSource['getSnapshot']>>;
 
 interface DemoTabPlace {
 	readonly tab: DemoWorldTab;
@@ -494,22 +492,11 @@ export function createDemoAuthority(session: DemoSession): WorkbenchAuthority {
 			? session.newShell(workspace, directory)
 			: session.newAgent(workspace, directory, label);
 
-	const catalogSnapshot: DemoCatalogSnapshot = {
-		agents: [
-			{ command: 'claude', productName: 'Claude Code', providerId: 'claude-code', state: 'found' },
-			{ command: 'codex', productName: 'Codex', providerId: 'codex', state: 'found' },
-			{
-				command: 'agy',
-				productName: 'Antigravity CLI',
-				providerId: 'antigravity',
-				state: 'found',
-			},
-			{ command: 'opencode', productName: 'OpenCode', providerId: 'opencode', state: 'found' },
-		],
-		lookup: { checkedAt: Date.now(), status: 'complete' },
-		recent: ['claude-code', 'codex'],
-		startable: true,
-	};
+	// Of every Agent the Server can start, the simulated machine has the four the story runs.
+	const catalogSnapshot = createDemoAgentCatalog(new Set(DEMO_PROVIDERS.keys()), [
+		'claude-code',
+		'codex',
+	]);
 
 	return {
 		agentCatalog: {
