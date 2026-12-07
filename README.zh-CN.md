@@ -96,14 +96,12 @@ irm https://orchbee.com/install.ps1 | iex
 `Orchbee-<version>-macos-aarch64.dmg`，Intel 下载 `Orchbee-<version>-macos-x86_64.dmg`。打开后把
 **Orchbee** 拖到“应用程序”。首次启动时会像下面的终端安装一样安装 `orchbee` 命令。
 
-也可以在终端中安装，脚本会自动识别 Apple 芯片与 Intel：
+也可以在终端中只安装终端界面与 CLI，脚本会自动识别 Apple 芯片与 Intel：
 
 ```sh
-curl -fsSL https://orchbee.com/install.sh | sh -s -- --desktop  # 桌面应用、终端界面与 CLI（推荐）
-curl -fsSL https://orchbee.com/install.sh | sh                  # 仅终端界面与 CLI
+curl -fsSL https://orchbee.com/install.sh | sh
 ```
 
-- 桌面应用装进 `/Applications`（有写权限时），否则装进 `~/Applications`。
 - 命令链接在 `~/.local/bin/orchbee`，安装程序会把这个文件夹加入新终端的 `PATH`：zsh 写在
   `~/.zshenv`，bash 写在它的登录文件中，各两行。新开一个终端即可使用 `orchbee`；`orchbee uninstall`
   会移除这两行。其他 shell 会打印要加入的那一行。
@@ -122,14 +120,13 @@ macOS 上的已知限制：
 `sudo apt install ./Orchbee-<version>-linux-x86_64.deb` 安装软件包。首次启动时会像下面的终端安装一样安装
 `orchbee` 命令。
 
-也可以在终端中安装，脚本会自动识别 x86_64 与 ARM64：
+也可以在终端中只安装终端界面与 CLI，脚本会自动识别 x86_64 与 ARM64：
 
 ```sh
-curl -fsSL https://orchbee.com/install.sh | sh -s -- --desktop  # 桌面应用、终端界面与 CLI（推荐）
-curl -fsSL https://orchbee.com/install.sh | sh                  # 仅终端界面与 CLI
+curl -fsSL https://orchbee.com/install.sh | sh
 ```
 
-- 全部装在你的主目录里，不需要 root 权限。桌面应用会加入应用程序菜单。
+- 全部装在你的主目录里，不需要 root 权限。
 - 命令链接在 `~/.local/bin/orchbee`，安装程序会把这个文件夹加入新终端的 `PATH`：bash 写在
   `~/.bashrc`，zsh 写在 `~/.zshenv`，各两行。新开一个终端即可使用 `orchbee`；`orchbee uninstall`
   会移除这两行。其他 shell 会打印要加入的那一行。

@@ -98,15 +98,13 @@ Download the disk image for your Mac's chip from the
 Intel. Open it and drag **Orchbee** to Applications. Its first start installs the `orchbee` command
 as the terminal install below does.
 
-Or install from a terminal; the script detects Apple silicon or Intel automatically:
+Or install the terminal interface and CLI only from a terminal; the script detects Apple silicon
+or Intel automatically:
 
 ```sh
-curl -fsSL https://orchbee.com/install.sh | sh -s -- --desktop  # desktop app, terminal and CLI (recommended)
-curl -fsSL https://orchbee.com/install.sh | sh                  # terminal interface and CLI only
+curl -fsSL https://orchbee.com/install.sh | sh
 ```
 
-- The desktop app goes into `/Applications` when you can write to it, otherwise into
-  `~/Applications`.
 - The command is linked at `~/.local/bin/orchbee`, and the installer puts that folder on `PATH` for
   new terminals: two lines in `~/.zshenv` for zsh, or in bash's login file. Open a new terminal to
   use `orchbee`; `orchbee uninstall` removes those lines. For another shell it prints the line to
@@ -127,15 +125,14 @@ Download the AppImage or the Debian package for your processor from the
 Debian or Ubuntu with `sudo apt install ./Orchbee-<version>-linux-x86_64.deb`. Its first start
 installs the `orchbee` command as the terminal install below does.
 
-Or install from a terminal; the script detects x86_64 or ARM64 automatically:
+Or install the terminal interface and CLI only from a terminal; the script detects x86_64 or ARM64
+automatically:
 
 ```sh
-curl -fsSL https://orchbee.com/install.sh | sh -s -- --desktop  # desktop app, terminal and CLI (recommended)
-curl -fsSL https://orchbee.com/install.sh | sh                  # terminal interface and CLI only
+curl -fsSL https://orchbee.com/install.sh | sh
 ```
 
-- Everything goes into your home folder; no root needed. The desktop app is added to your
-  applications menu.
+- Everything goes into your home folder; no root needed.
 - The command is linked at `~/.local/bin/orchbee`, and the installer puts that folder on `PATH` for
   new terminals: two lines in `~/.bashrc` for bash, or in `~/.zshenv` for zsh. Open a new terminal
   to use `orchbee`; `orchbee uninstall` removes those lines. For another shell it prints the line
