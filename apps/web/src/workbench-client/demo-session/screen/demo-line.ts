@@ -31,7 +31,7 @@ export interface DemoSchemeColor {
  * The terminal's own background moved `shade` of the way toward black where it is light and toward
  * white where it is dark, as a CLI tints a block against whatever background it finds.
  */
-export interface DemoShadeColor {
+interface DemoShadeColor {
 	readonly shade: number;
 }
 

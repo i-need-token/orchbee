@@ -99,7 +99,7 @@ export interface DemoSessionOptions {
 	readonly view: FrameView | null;
 }
 
-export interface DemoTerminalBackgroundSource {
+interface DemoTerminalBackgroundSource {
 	current(): number;
 	subscribe(listener: () => void): () => void;
 }
