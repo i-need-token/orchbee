@@ -261,6 +261,7 @@ export class DemoTuiProgram implements DemoProgram {
 				pixelWidth: size.columns * cell.width,
 				rows: size.rows,
 				session: page.session,
+				...(this.#session.sessionName === null ? {} : { sessionName: this.#session.sessionName }),
 				unixMillis: Date.now(),
 			});
 		} catch (error) {

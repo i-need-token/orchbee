@@ -122,7 +122,7 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 	// Inside another page's frame, the terminal interface's window stands beside the Workbench.
 	const embedded = targetWindow.parent !== targetWindow;
 	// Beside the terminal window, the Workbench is Desktop's window, whose Session switcher lists the
-	// simulated Session.
+	// simulated Session, and so does the terminal interface's.
 	const sessions = embedded ? createDemoSessions() : undefined;
 	// The real terminal interface, which every run of the story shares once the page loaded it.
 	const terminalInterface = loadDemoTerminalInterface(targetWindow);
@@ -146,6 +146,7 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 			terminalInterface: {
 				macKeyboard: platform.settings === 'macos',
 				module: terminalInterface.module,
+				sessionName: sessions?.getSnapshot()?.current ?? null,
 				settings: userSettings.session,
 			},
 			terminalPresentationConfigurationSource: terminalSettingsController,

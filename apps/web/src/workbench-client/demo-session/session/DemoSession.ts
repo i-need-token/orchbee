@@ -110,6 +110,11 @@ export interface DemoTerminalInterfaceOptions {
 	readonly macKeyboard: boolean;
 	/** Settles once the page loaded the interface, with null where it could not. */
 	readonly module: Promise<DemoTerminalInterfaceModule | null>;
+	/**
+	 * The Session's name, which the interface's Session switcher lists alone, as the Workbench's
+	 * lists it; null where the Workbench lists no Session, and the interface offers no switcher.
+	 */
+	readonly sessionName: string | null;
 	/** The Session's settings, which the Workbench reads and edits too. */
 	readonly settings: DemoSessionSettings;
 }
@@ -256,6 +261,7 @@ export class DemoSession {
 			homeFolder: options.homeDirectory,
 			macKeyboard: options.terminalInterface.macKeyboard,
 			module: () => this.#interfaceModule,
+			sessionName: options.terminalInterface.sessionName,
 			openPage: (wake) =>
 				this.#snapshot === null
 					? null

@@ -41,6 +41,8 @@ export interface DemoTuiSession {
 	readonly homeFolder: string;
 	/** Whether the visitor's keyboard is a Mac's, whose labels the interface then shows. */
 	readonly macKeyboard: boolean;
+	/** The Session's name, which the interface's Session switcher lists alone; null offers none. */
+	readonly sessionName: string | null;
 	/** The interface's module once the page loaded it; null until then. */
 	module(): DemoTerminalInterfaceModule | null;
 	/**
