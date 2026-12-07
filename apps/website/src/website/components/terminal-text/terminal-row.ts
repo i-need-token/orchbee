@@ -78,7 +78,7 @@ export function blue(text: string): TerminalSegment {
 	return { text, tone: 'blue' };
 }
 
-export function magenta(text: string): TerminalSegment {
+function magenta(text: string): TerminalSegment {
 	return { text, tone: 'magenta' };
 }
 
