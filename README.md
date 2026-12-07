@@ -4,11 +4,13 @@
 
 # Orchbee
 
-**A modern, multiplexed terminal for running and orchestrating AI agents.**
+**Orchestrate all your agents. One space.**
 
-Run Claude Code, Codex, Gemini CLI and more than 30 other agents side by side. See which one needs you, close the window without stopping them, and let agents hand work to each other.
+Run Claude Code, Codex, Antigravity CLI and 30 more at once, and let them orchestrate each other.
 
 Free and open source · Windows, macOS, and Linux · No telemetry
+
+**[orchbee.com](https://orchbee.com)**
 
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE) [![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org) [![Zig](https://img.shields.io/badge/Zig-F7A41D?style=flat-square&logo=zig&logoColor=white)](https://ziglang.org) [![TypeScript](https://img.shields.io/badge/TypeScript-blue?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org) [![Electron](https://img.shields.io/badge/Electron-47848C?style=flat-square&logo=electron&logoColor=white)](https://www.electronjs.org)
 
@@ -16,7 +18,7 @@ Free and open source · Windows, macOS, and Linux · No telemetry
 
 [Features](#features) · [Privacy](#privacy) · [Install](#install) · [Tech Stack](#tech-stack) · [Community](#community)
 
-<img src="resources/readme/hero.png" alt="The Orchbee terminal interface: a sidebar of Workspaces and agents, a shell, and two agents running in split Panels" width="880" />
+<a href="https://orchbee.com"><img src="resources/readme/hero.webp" alt="One prompt to Claude Code: three lead Agents, a Tab each, start 48 sub-Agents; a sub-Agent needs you and you approve it in place; Claude Code commits, pushes and opens one pull request" width="880" /></a>
 
 </div>
 
@@ -26,7 +28,7 @@ Orchbee is a modern terminal built for the age of AI agents. It is a complete te
 
 **Its core is multiplexing.** A conventional terminal session ends when its window closes. An Orchbee Session persists in the background and can be attached from several clients at once: the terminal interface, the desktop application, and the command line present and control the same Session in real time.
 
-**This makes Orchbee a shared environment for people and agents.** Every operation available to a person is equally available to an agent through the `orchbee` command line. CLI agents such as Claude Code, Codex, OpenCode, and Pi run unchanged and gain a capability they lack on their own: **the ability to work together**.
+**This makes Orchbee a shared environment for people and agents.** Every operation available to a person is equally available to an agent through the `orchbee` command line. CLI agents such as Claude Code, Codex, Antigravity CLI, OpenCode, and Pi run unchanged and gain a capability they lack on their own: **the ability to work together**.
 
 Orchbee recognizes more than 30 agent CLIs, presents the status of each at a glance, and organizes work by project in the sidebar.
 
@@ -37,61 +39,31 @@ The name combines **orch**estrator with **bee**—independent workers coordinati
 
 ## Features
 
-### High-Performance Terminal
+**Agents orchestrate each other.** One Agent starts others, gives each a part of the work and waits for them to finish.
 
-<!-- TODO: Add GIF showing fast rendering with heavy output (e.g. build logs, large git diffs) -->
+<img src="resources/readme/orchestration.webp" alt="Claude Code and the three Agents it started, in the desktop app" width="840" />
 
-The terminal is built on the core of Ghostty, with 24-bit color, ligatures, Kitty graphics, clickable links, input method composition and 16 built-in themes, chosen separately for light and dark. Terminal emulation runs in a lightweight native process; the terminal interface and the desktop application receive the finished screen from that process and only draw it. The desktop application renders with WebGPU, with a Canvas 2D fallback, and bundles JetBrains Mono and Nerd Font symbols, so glyphs render without installing a font.
+**Every sub-Agent in its own terminal.** An Agent starts each one in a child terminal of its Panel, and the Sidebar lists them under it with their states.
 
-### Multiplexed Sessions
+<img src="resources/readme/sub-agents.webp" alt="Codex and the sub-Agents it started in child terminals, in the desktop app" width="840" />
 
-![The terminal interface and the desktop application attached to the same Session; a command typed in one appears in the other](resources/readme/multiplex.gif)
+**One Session, three ways in.** The desktop app, the terminal interface and the command line all reach the same Agents.
 
-A Session keeps running in the background after its window is closed, along with the shells and agents in it. The terminal interface, the desktop application, and the command line can attach to the same Session at the same time, and input from one is visible in the others.
+<img src="resources/readme/session.webp" alt="The same Session in the desktop app, the terminal interface and the command line" width="840" />
 
-Like tmux, Orchbee keeps Sessions running in the background and splits them into Panels. It also knows which programs are agents and what state each one is in, lets agents drive each other from the command line, and comes with a desktop app as well as the terminal interface.
+**Your other computers, in the same Session.** Add one you reach over SSH, and a Workspace, a Tab or a single terminal can run there.
 
-### Agent-to-Agent Collaboration
+<img src="resources/readme/machines.webp" alt="Workspaces and terminals on this computer and two others, in the desktop app" width="840" />
 
-![An agent started, prompted, awaited, and read with orchbee commands from a shell Panel](resources/readme/agents-cli.gif)
+**Review every change in the desktop app.** The File Bar lists the Workspace's files, and Source Control each change with its diff.
 
-Stop managing agents one terminal at a time. Agents can prompt and spawn other agents, read each other's output, send commands across terminals, delegate tasks, and coordinate work—while you stay in control from one place.
+<img src="resources/readme/review.webp" alt="A diff and Source Control in the File Bar of the desktop app" width="840" />
 
-Each step is one `orchbee` command. Claude Code, for example, can run them through its shell tool to hand a task to Codex while you watch:
+**Find any Agent, Workspace, action or setting.** Search in the desktop app and the terminal interface puts the Agents waiting for you first, and the desktop app finds files too.
 
-```bash
-orchbee agent start codex --split right
-orchbee agent list
-orchbee agent prompt @panel:0x36 "Review the current changes"
-orchbee agent wait @panel:0x36 --until idle --timeout 120000
-orchbee agent read @panel:0x36 --source recent --lines 40
-```
+<img src="resources/readme/search.webp" alt="Search in the desktop app, with the Agent waiting for you as the top hit" width="840" />
 
-1. Starts Codex in a new Panel.
-2. Prints the handle of each agent, such as `@panel:0x36`.
-3. Submits the prompt to that agent.
-4. Blocks until the agent is idle again, for two minutes at most.
-5. Reads the last 40 lines of its terminal.
-
-### Agent Status and Organization
-
-![The Orchbee desktop application: the sidebar lists agents by project and Workspace with their states](resources/readme/desktop.png)
-
-Orchbee recognizes more than 30 agent CLIs, such as Claude Code, Codex, Gemini CLI, GitHub Copilot CLI, Cursor, OpenCode, Amp and Grok, and reads the state of each from its screen. There is nothing to install or configure in the agents themselves. The sidebar lists every agent in every project with its state: working, waiting for you, done or idle. You know which one needs you without opening each terminal. Work is organized by project, Workspace, and Git worktree.
-
-### One Session, Three Ways In
-
-The desktop app, the terminal interface and the command line show and control the same Session. Use whichever fits the moment.
-
-- **Terminal interface.** Runs inside the terminal you already use, with a sidebar, Tabs, and split Panels. Press `Ctrl+b`, then `Space`: a menu you can search lists every action with its key. The mouse works too. A new Git worktree opens as a Workspace beside the current one, so parallel work stays on separate branches. A Panel can hold child terminals for side work, such as a dev server or a second agent; each opens over the main terminal, which keeps its size, and folds away while it keeps running. Separate Sessions on one computer each keep their own Workspaces, settings, and machines, and `Ctrl+b s` switches between them.
-- **Desktop application.** Presents the same Session in its own window, with a Tab strip, a sidebar, and Panels you arrange with the mouse. One search covers agents, Workspaces, actions, settings, and files. The File Bar has Explorer, Search, and Source Control for the Workspace's folder, as in VS Code, and files open over the terminals, where you edit and save them, review changes, and preview Markdown. Closing the window is not quitting: while terminals are running, Orchbee keeps running with its icon in the notification area on Windows, the menu bar on macOS, or the panel on Linux, and an agent that needs attention opens directly from the icon's menu.
-- **Command line.** Every operation available to a person is equally available to an agent through the `orchbee` command line. Commands print handles such as `@panel:0x36` and take them, so the output of one command is the input of the next; add `--format json` where a command supports it to get a document for scripts. `orchbee --skill` prints an offline guide written for agents, and `orchbee completion` generates scripts for bash, elvish, fish, PowerShell, and zsh.
-
-### Remote Machines
-
-<!-- TODO: Add a visual showing the local machine connected to several remote machines -->
-
-Add a computer you reach over SSH in Settings › Machines, then choose where a Workspace, a Tab, or a single terminal runs; the list shows what each computer has free. The computer can run any system Orchbee supports, and Orchbee can install itself there. Terminals there keep running when the connection drops. From the command line, `orchbee machine add` saves a computer you reach over SSH, `--machine` opens a Workspace, a Tab, or a terminal there, and `set-machine` changes where each one runs.
+See at a glance which Agent needs you. Close the window, and the Agents keep working. Claude Code, Codex and 30+ other Agent CLIs run as they are.
 
 ## Privacy
 

@@ -4,11 +4,13 @@
 
 # Orchbee
 
-**一个运行和编排 AI Agent 的现代多路复用终端。**
+**所有 Agent，一处编排。**
 
-并排运行 Claude Code、Codex、Gemini CLI 等 30 多种 Agent。哪个需要你一眼就能看到；关掉窗口，它们照常运行；Agent 之间还能互相派活。
+Claude Code、Codex、Antigravity CLI 等 30 多种 Agent 同时开工，还能互相调度。
 
 免费开源 · Windows、macOS 与 Linux · 不做遥测
+
+**[orchbee.com](https://orchbee.com/zh-CN/)**
 
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE) [![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org) [![Zig](https://img.shields.io/badge/Zig-F7A41D?style=flat-square&logo=zig&logoColor=white)](https://ziglang.org) [![TypeScript](https://img.shields.io/badge/TypeScript-blue?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org) [![Electron](https://img.shields.io/badge/Electron-47848C?style=flat-square&logo=electron&logoColor=white)](https://www.electronjs.org)
 
@@ -16,7 +18,7 @@
 
 [核心特性](#核心特性) · [隐私](#隐私) · [安装](#安装) · [技术栈](#技术栈) · [社区](#社区)
 
-<img src="resources/readme/hero.png" alt="Orchbee 终端界面：侧边栏列出工作区与 Agent，分屏面板中运行着 Shell 和两个 Agent" width="880" />
+<a href="https://orchbee.com/zh-CN/"><img src="resources/readme/hero.webp" alt="给 Claude Code 一个提示：三个带队的 Agent 各用一个标签页，共启动 48 个子 Agent；一个子 Agent 需要你，你直接在原处批准；Claude Code 提交、推送，并开一个 PR" width="880" /></a>
 
 </div>
 
@@ -26,7 +28,7 @@ Orchbee 是为 AI Agent 时代打造的现代终端。它首先是一个完整�
 
 **多路复用是它的核心。** 传统终端的会话随窗口关闭而结束。Orchbee 的会话在后台持续运行，并可由多个客户端同时接入：终端界面、桌面应用与命令行实时呈现并控制同一个会话。
 
-**由此，Orchbee 成为人与 Agent 共享的工作环境。** 人可以执行的每一项操作，Agent 都可以通过 `orchbee` 命令行完成。Claude Code、Codex、OpenCode、Pi 等 CLI Agent 以原有方式运行，并获得一项自身不具备的能力：**协同工作**。
+**由此，Orchbee 成为人与 Agent 共享的工作环境。** 人可以执行的每一项操作，Agent 都可以通过 `orchbee` 命令行完成。Claude Code、Codex、Antigravity CLI、OpenCode、Pi 等 CLI Agent 以原有方式运行，并获得一项自身不具备的能力：**协同工作**。
 
 Orchbee 可识别 30 多种 CLI Agent，直观呈现每个 Agent 的状态，并在侧边栏按项目组织工作。
 
@@ -37,61 +39,31 @@ Orchbee 可识别 30 多种 CLI Agent，直观呈现每个 Agent 的状态，并
 
 ## 核心特性
 
-### 高性能终端
+**Agent 之间互相调度。** 一个 Agent 启动其他 Agent，给每个分一部分工作，再等它们完成。
 
-<!-- TODO: 添加 GIF 展示大量输出（如构建日志、大型 git diff）下的流畅渲染 -->
+<img src="resources/readme/orchestration.webp" alt="桌面应用里的 Claude Code 和它启动的三个 Agent" width="840" />
 
-终端基于 Ghostty 核心构建，支持 24 位真彩色、连字、Kitty 图形协议、可点击链接和输入法组合输入，内置 16 个主题，浅色和深色可以分别选择。终端模拟运行在一个轻量原生进程中，终端界面与桌面应用从该进程接收处理好的画面，只负责绘制。桌面应用使用 WebGPU 渲染，并提供 Canvas 2D 后备；它内置 JetBrains Mono 和 Nerd Font 符号，不用另装字体。
+**每个子 Agent 都有自己的终端。** Agent 在自己面板的子终端里启动子 Agent，边栏把它们连同状态列在它下面。
 
-### 会话多路复用
+<img src="resources/readme/sub-agents.webp" alt="桌面应用里的 Codex 和它在子终端里启动的子 Agent" width="840" />
 
-![终端界面与桌面应用接入同一个会话，在一处输入的命令同步出现在另一处](resources/readme/multiplex.gif)
+**一个会话，三种入口。** 桌面应用、终端界面和命令行连到的是同一批 Agent。
 
-会话在窗口关闭后继续在后台运行，其中的 Shell 与 Agent 不会中断。终端界面、桌面应用与命令行可以同时接入同一个会话，在一处输入，其他各处同步可见。
+<img src="resources/readme/session.webp" alt="桌面应用、终端界面和命令行里的同一个会话" width="840" />
 
-和 tmux 一样，Orchbee 让会话在后台持续运行，并能把会话分成多个面板。此外，它能识别哪些程序是 Agent、各自处于什么状态，让 Agent 通过命令行互相驱动，而且除了终端界面还提供桌面应用。
+**你的其他电脑，同在一个会话里。** 添加一台能通过 SSH 连上的电脑，工作区、标签页或单个终端就能在那里运行。
 
-### Agent 间协作
+<img src="resources/readme/machines.webp" alt="桌面应用里这台电脑和另外两台电脑上的工作区和终端" width="840" />
 
-![在 Shell 面板中用 orchbee 命令启动 Agent、发送 prompt、等待并读取输出](resources/readme/agents-cli.gif)
+**在桌面应用里审阅每处改动。** 文件栏列出工作区的文件，源代码管理列出每处改动及其差异。
 
-不再逐个盯着彼此孤立的终端。Agent 可以 prompt 和拉起其他 Agent、读取彼此的输出、跨终端发送命令、分派任务并协同推进；你只需在一个地方掌握全局。
+<img src="resources/readme/review.webp" alt="桌面应用里的差异和文件栏中的源代码管理" width="840" />
 
-每一步都是一条 `orchbee` 命令。比如 Claude Code 可以通过自己的 Shell 工具执行这些命令，把任务交给 Codex，你在一旁看着就行：
+**Agent、工作区、操作和设置，一搜就到。** 桌面应用和终端界面的搜索都把等你处理的 Agent 排在最前，桌面应用还能搜到文件。
 
-```bash
-orchbee agent start codex --split right
-orchbee agent list
-orchbee agent prompt @panel:0x36 "Review the current changes"
-orchbee agent wait @panel:0x36 --until idle --timeout 120000
-orchbee agent read @panel:0x36 --source recent --lines 40
-```
+<img src="resources/readme/search.webp" alt="桌面应用里的搜索，最佳匹配是等你处理的 Agent" width="840" />
 
-1. 在新面板中启动 Codex。
-2. 列出每个 Agent 的句柄，例如 `@panel:0x36`。
-3. 把 prompt 提交给这个 Agent。
-4. 等到这个 Agent 回到空闲状态，最多等两分钟。
-5. 读取它的终端最近 40 行输出。
-
-### Agent 状态与组织
-
-![Orchbee 桌面应用：侧边栏按项目和工作区列出 Agent 及其状态](resources/readme/desktop.png)
-
-Orchbee 可识别 30 多种 CLI Agent，例如 Claude Code、Codex、Gemini CLI、GitHub Copilot CLI、Cursor、OpenCode、Amp 和 Grok，直接从屏幕上读取每个 Agent 的状态，无需在 Agent 里安装或配置任何东西。侧边栏列出所有项目里的每个 Agent 及其状态：工作中、等你处理、已完成或空闲。不用逐个打开终端，就知道该看哪一个。工作按项目、工作区和 Git 工作树组织。
-
-### 一个会话，三种接入方式
-
-桌面应用、终端界面和命令行呈现并控制同一个会话，按场景选用即可。
-
-- **终端界面。** 运行在你已有的终端里，带侧边栏、标签页与分屏面板。按 `Ctrl+b`，再按空格：一个可以搜索的菜单列出每项操作和它的按键。鼠标同样能用。新建的 Git 工作树会作为相邻的工作区打开，并行的工作各在各的分支上。面板可以加子终端做旁支工作，比如跑开发服务器或另一个 Agent；子终端在主终端上方展开，主终端大小不变，收起后它继续运行。一台电脑上可以有多个互不相干的会话，各有自己的工作区、设置和机器，`Ctrl+b s` 在它们之间切换。
-- **桌面应用。** 在独立窗口中呈现同一个会话：标签栏、侧边栏，以及可以用鼠标排布的面板。一次搜索就能覆盖 Agent、工作区、操作、设置和文件。文件栏为工作区的文件夹提供资源管理器、搜索和源代码管理，用法和 VS Code 一样；文件在终端上方打开，可以编辑保存、查看改动、预览 Markdown。关闭窗口不等于退出：只要还有终端在运行，Orchbee 就会带着图标继续留在 Windows 的通知区域、macOS 的菜单栏或 Linux 的面板中，可以从图标菜单直接打开需要处理的 Agent。
-- **命令行。** 人可以执行的每一项操作，Agent 都可以通过 `orchbee` 命令行完成。命令会输出句柄（例如 `@panel:0x36`），也接受句柄，上一条命令的输出就是下一条命令的输入；在支持的命令上加 `--format json`，即可得到供脚本使用的文档。`orchbee --skill` 输出一份写给 Agent 的离线指南，`orchbee completion` 为 bash、elvish、fish、PowerShell 和 zsh 生成补全脚本。
-
-### 远程机器
-
-<!-- TODO: 添加示意图，展示本机与多台远程机器的连接 -->
-
-在“设置 › 机器”里添加一台能通过 SSH 连上的电脑，再选择工作区、标签页或单个终端在哪里运行；列表会显示每台电脑的空闲资源。那台电脑可以是 Orchbee 支持的任何系统，Orchbee 可以把自己装到那台电脑上。连接断开时，那里的终端继续运行。在命令行里，`orchbee machine add` 保存一台能通过 SSH 连上的电脑，`--machine` 在那里打开工作区、标签页或终端，`set-machine` 更换各层运行的机器。
+一眼看出哪个 Agent 需要你。关掉窗口，Agent 照常工作。Claude Code、Codex 等 30 多种 Agent CLI 照原样运行。
 
 ## 隐私
 
