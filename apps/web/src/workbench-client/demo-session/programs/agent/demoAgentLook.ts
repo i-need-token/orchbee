@@ -712,7 +712,7 @@ const claudeLook: DemoAgentLook = {
 			CLAUDE.userMessage,
 		),
 	question: (view, width) => {
-		const { description, kind, options, selected, target } = view;
+		const { description, directory, kind, options, selected, target } = view;
 		const accent: DemoStyle = { foreground: CLAUDE.permission };
 		const dashed: DemoLine = [span('╌'.repeat(Math.max(0, width)), DIM)];
 		const rows: DemoLine[] = [
@@ -752,12 +752,20 @@ const claudeLook: DemoAgentLook = {
 				? `Do you want to make this edit to ${baseName(target)}?`
 				: 'Do you want to proceed?';
 		rows.push(dashed, [span(` ${question}`)]);
+		// A rule kept for the folder a command runs in names that folder in bold.
+		const folder = ` in ${directory}`;
 		for (const [index, option] of options.entries()) {
-			const chosen = index === selected;
+			const style = index === selected ? accent : {};
+			const body = option.endsWith(folder)
+				? [
+						span(option.slice(0, option.length - directory.length), style),
+						span(directory, { ...style, bold: true }),
+					]
+				: [span(option, style)];
 			rows.push(
 				...hanging(
-					[span(chosen ? ' ❯ ' : '   ', accent), span(`${index + 1}. `, chosen ? accent : {})],
-					[span(option, chosen ? accent : {})],
+					[span(index === selected ? ' ❯ ' : '   ', accent), span(`${index + 1}. `, style)],
+					body,
 					width,
 				),
 			);
