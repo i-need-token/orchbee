@@ -29,12 +29,12 @@ interface WorkspaceMainAgentLineProps {
 
 /**
  * Simple mode's unfolded second line: the main terminal's state glyph, or the terminal icon where it
- * runs no Agent, its name, the machine it runs on where that differs from its Workspace's, and its
- * product's mark, whose tooltip names the product, as the Workspace row's accessible label does; a
- * product without a mark shows its name in quieter text instead. A right-click opens the main Agent
- * row's menu instead of the Workspace's; a click opens the main terminal, as the whole Workspace
- * row does in simple mode, and a press on the machine mark that main Agent row's Change machine
- * list.
+ * runs no Agent, its name, the machine it runs on where that differs from its Workspace's, and, at
+ * the line's end, its product's mark, whose tooltip names the product, as the Workspace row's
+ * accessible label does; a product without a mark is named after the name in quieter text instead,
+ * as on an Agent row. A right-click opens the main Agent row's menu instead of the Workspace's; a
+ * click opens the main terminal, as the whole Workspace row does in simple mode, and a press on the
+ * machine mark that main Agent row's Change machine list.
  */
 export function WorkspaceMainAgentLine({
 	mark,

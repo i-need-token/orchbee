@@ -4,11 +4,12 @@
 	flex: 1 1 auto;
 }
 
-/* The glyph, name and product mark on the Workspace's 12 px second line; the name truncates before
-   the mark, as on an Agent row. */
+/* The glyph, name and machine mark lead the Workspace's 12 px second line, which the line fills, and
+   the product mark ends it; the name truncates before the mark, as on an Agent row. */
 .line {
 	display: flex;
 	min-width: 0;
+	flex: 1 1 auto;
 	align-items: center;
 	gap: var(--ob-ref-space-1);
 }
@@ -36,17 +37,29 @@
 	color: var(--ob-sys-color-text-secondary);
 }
 
+/* A product without a mark follows the name after a dot, and stays whole while the name truncates
+   first, as on an Agent row; the line's gap stands before the dot. */
 .provider {
 	flex: 0 0 auto;
 	max-width: 70%;
 }
 
-/* The mark in primary text where it takes the text color, quieter than the name until the main
+.provider::before {
+	padding-inline-end: var(--ob-ref-space-1);
+	content: '·';
+}
+
+/* The mark stands at the line's end, centered in a box as wide as an Agent row's mark, which ends
+   the row as the line does, so the marks line up down the Sidebar whether a Workspace is folded or
+   not. It is in primary text where it takes the text color, quieter than the name until the main
    Agent is current or the line is under the pointer, as on an Agent row. */
 .mark {
 	display: inline-flex;
+	width: var(--ob-ref-size-icon-md);
 	flex: none;
 	align-items: center;
+	justify-content: center;
+	margin-inline-start: auto;
 	color: var(--ob-sys-color-text-primary);
 	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
 }
