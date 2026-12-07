@@ -26,6 +26,7 @@ export const designTokenNames = [
 	'--ob-comp-demo-pair-room',
 	'--ob-comp-demo-pair-shown-inline-size',
 	'--ob-comp-demo-pair-terminal-field',
+	'--ob-comp-demo-pair-terminal-spare-block-size',
 	'--ob-comp-demo-spotlight-block-size',
 	'--ob-comp-demo-spotlight-block-start',
 	'--ob-comp-demo-spotlight-dim',

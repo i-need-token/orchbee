@@ -29,10 +29,19 @@
 	white-space: nowrap;
 }
 
-/* The terminal's cells keep clear of the window's edges, a little more on the left. */
+/* The terminal's cells stand 2 px clear of the window's edges on every side, as Ghostty's default
+   padding sets them; on the left and right, the terminal's own clear edge counts toward them. */
 .screen {
 	flex: 1;
 	min-height: 0;
 	box-sizing: border-box;
-	padding: 0 var(--ob-ref-space-2) var(--ob-ref-space-2) var(--ob-ref-space-3);
+	padding: var(--ob-ref-space-0-5)
+		calc(var(--ob-ref-space-0-5) - var(--ob-ref-border-width-default));
+}
+
+/* Where a frame draws its edge over the window's sides and bottom, the cells stand 2 px clear of
+   that edge. */
+.root[data-edge-covered] .screen {
+	padding-inline: var(--ob-ref-space-0-5);
+	padding-bottom: calc(var(--ob-ref-space-0-5) + var(--ob-ref-border-width-default));
 }

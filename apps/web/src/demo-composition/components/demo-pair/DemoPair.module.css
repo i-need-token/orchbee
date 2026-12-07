@@ -90,6 +90,17 @@
 	transition: opacity var(--ob-sys-motion-duration-slow) var(--ob-sys-motion-easing-standard);
 }
 
+/* The terminal window ends just after its last whole row, as a terminal app on a Mac sizes its
+   window in whole rows: its frame gives back to the panel the part of the window's height the rows
+   leave over, while the window inside keeps the height the panel gives it, so its rows stay. */
+.terminal .frame {
+	bottom: calc(var(--ob-comp-demo-pair-room) + var(--ob-comp-demo-pair-terminal-spare-block-size));
+}
+
+.terminal .terminalWindow {
+	bottom: calc(-1 * var(--ob-comp-demo-pair-terminal-spare-block-size));
+}
+
 /* Standing still at a step's end, the window's own animations stop with the Session's time; the
    popups it opens for the tour's pointer show as under a person's mouse. */
 .deskWindow[data-still] *:not(.popups *) {

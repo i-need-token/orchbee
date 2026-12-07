@@ -1074,6 +1074,9 @@
 	--ob-comp-demo-pair-room: clamp(1rem, 3cqw, 2.5rem);
 	--ob-comp-demo-pair-shown-inline-size: 100cqw;
 	--ob-comp-demo-pair-terminal-field: var(--ob-ref-color-website-field-sand);
+	/* The part of the terminal window's height below its last whole row, which the window sets as
+	   it lays out and its frame gives back to its panel. */
+	--ob-comp-demo-pair-terminal-spare-block-size: 0px;
 	/* Where the part of a window a step is about stands, which the tour sets as it moves; the faint
 	   dimness, tightly edged, that it casts over the rest; and the lighter dimness over a whole
 	   window while the step is about the other. */

@@ -1,3 +1,4 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import { PopupContainerProvider, TooltipProvider } from '@orchbee/ui/components';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 
@@ -14,6 +15,15 @@ import { DemoTerminalWindow } from '../demo-terminal-window/DemoTerminalWindow';
 import { DemoWindowControls } from '../demo-window-controls/DemoWindowControls';
 
 import styles from './DemoPair.module.css';
+
+/** The longest the windows wait for the terminal window's rows before they show without them. */
+const ROWS_WAIT_MILLISECONDS = 3_000;
+
+/** The part of the terminal window's height below its last whole row, of one episode's window. */
+interface TerminalSpare {
+	readonly blockSize: number;
+	readonly episode: number;
+}
 
 export interface DemoPairProps {
 	readonly applicationLocaleSource: ApplicationLocaleSource;
@@ -50,11 +60,37 @@ export function DemoPair({
 	const stage = useSyncExternalStore(tour.subscribe, tour.stage);
 	// The Desktop window opens its popups within itself, as Desktop's own window holds them.
 	const [popups, setPopups] = useState<HTMLElement | null>(null);
+	// The part of the terminal window's height below its last whole row, which its frame gives back,
+	// as the terminal window last laid its rows out, and the episode whose window that was.
+	const [terminalSpare, setTerminalSpare] = useState<TerminalSpare | null>(null);
 	const { episode } = stage;
+	const rowsLaidOut = episode !== null && terminalSpare?.episode === episode.id;
 
+	// The windows show once the terminal window has laid its rows out, so its frame stands still as
+	// they show; should its renderer be slow to start, they show without them.
 	useEffect(() => {
-		if (episode !== null) tour.shown(episode.id);
-	}, [episode, tour]);
+		if (episode === null) return;
+		if (rowsLaidOut) {
+			tour.shown(episode.id);
+			return;
+		}
+		const timer = setTimeout(() => {
+			tour.shown(episode.id);
+		}, ROWS_WAIT_MILLISECONDS);
+		return () => {
+			clearTimeout(timer);
+		};
+	}, [episode, rowsLaidOut, tour]);
+
+	const takeTerminalSpare = useMemoizedFn((blockSize: number): void => {
+		if (episode === null) return;
+		const { id } = episode;
+		setTerminalSpare((previous) =>
+			previous?.episode === id && previous.blockSize === blockSize
+				? previous
+				: { blockSize, episode: id },
+		);
+	});
 
 	const shell = stage.window === 'cli';
 	// The window a step is about shows as the focused one, as the window a person works in does.
@@ -111,6 +147,9 @@ export function DemoPair({
 						data-color-theme={stage.colorTheme ?? undefined}
 						data-theme={stage.theme ?? 'light'}
 						ref={tour.attachInterface}
+						style={{
+							'--ob-comp-demo-pair-terminal-spare-block-size': `${terminalSpare?.blockSize ?? 0}px`,
+						}}
 					>
 						<div className={styles['terminalWindow']} inert>
 							{episode === null ? null : (
@@ -120,8 +159,10 @@ export function DemoPair({
 									<TooltipProvider>
 										<DemoTerminalWindow
 											actionRuntime={episode.runtime.actionRuntime}
+											edgeCovered
 											focused={terminalFocused}
 											key={`${episode.id}:${shell ? 'cli' : 'tui'}`}
+											onSpareBlockSize={takeTerminalSpare}
 											presentationId={shell ? episode.runtime.story.cli : episode.runtime.story.tui}
 											session={episode.runtime.session}
 										/>
