@@ -10,6 +10,7 @@ use orchbee_tui::host_capabilities::{Capabilities, Capability};
 use orchbee_tui::host_graphics::WindowDimensions;
 use orchbee_tui::localization::Locale;
 use orchbee_tui::workbench_client::host_facts::HostFacts;
+use orchbee_user_settings::session_name::SessionName;
 use std::rc::Rc;
 use wasm_bindgen::{JsError, prelude::wasm_bindgen};
 
@@ -48,6 +49,11 @@ export interface TuiOptions {
 	identitySeed: Uint8Array;
 	/** The capabilities that the page's Session serves, as a Session's handshake answer lists them. */
 	session: readonly string[];
+	/**
+	 * The name of the page's Session, which the Session switcher lists alone; every change the
+	 * switcher asks for fails. Without it, the interface offers no switcher.
+	 */
+	sessionName?: string;
 	/**
 	 * The epoch of the host that serves the page's terminals, in 32 lowercase hexadecimal digits:
 	 * the frames of every viewer the page attaches carry it, and so do the bindings of the Agents
@@ -116,6 +122,9 @@ extern "C" {
     #[wasm_bindgen(method, getter)]
     fn session(this: &TuiOptions) -> Vec<String>;
 
+    #[wasm_bindgen(method, getter = sessionName)]
+    fn session_name(this: &TuiOptions) -> Option<String>;
+
     #[wasm_bindgen(method, getter = hostEpoch)]
     fn host_epoch(this: &TuiOptions) -> Option<String>;
 
@@ -164,6 +173,13 @@ pub(crate) fn read(options: &TuiOptions) -> Result<Start, JsError> {
         .collect::<Result<Vec<_>, _>>()?;
     let session = CapabilitySet::new(session)
         .map_err(|error| JsError::new(&format!("session capabilities: {error}")))?;
+    let session_name = options
+        .session_name()
+        .map(|name| {
+            SessionName::parse(&name)
+                .map_err(|_| JsError::new(&format!("sessionName {name:?} is no Session name")))
+        })
+        .transpose()?;
     let host_epoch = HostEpoch::parse(
         options
             .host_epoch()
@@ -184,6 +200,7 @@ pub(crate) fn read(options: &TuiOptions) -> Result<Start, JsError> {
         options: Options {
             clock: clock.clock(),
             session,
+            session_name,
             host_epoch,
             effects,
             facts: HostFacts {

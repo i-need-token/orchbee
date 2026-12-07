@@ -2975,6 +2975,7 @@ dependencies = [
  "orchbee-machine-protocol",
  "orchbee-terminal-protocol",
  "orchbee-tui",
+ "orchbee-user-settings",
  "orchbee-workbench-protocol",
  "wasm-bindgen",
 ]

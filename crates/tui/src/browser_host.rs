@@ -15,6 +15,7 @@ mod lanes;
 mod machines;
 mod observation;
 mod page;
+mod sessions;
 mod shell;
 
 use crate::client_view::ClientView;
@@ -41,6 +42,7 @@ use orchbee_client_server_protocol::{
     Geometry, HostEpoch, TerminalControlOutcome, TerminalViewerOutcome,
 };
 use orchbee_connection_handshake::CapabilitySet;
+use orchbee_user_settings::session_name::SessionName;
 use orchbee_workbench_protocol::{
     ProtocolVersion, SnapshotReadIntent, WorkbenchDirectoryPath, WorkbenchRequest,
     WorkbenchRequestId, parse_workbench_response, read_workbench_request,
@@ -69,6 +71,10 @@ pub struct Options {
     /// The capabilities that the page's Session serves, as a Session's handshake answer lists
     /// them.
     pub session: CapabilitySet,
+    /// The name of the page's Session, which the Session switcher lists alone: the page plays no
+    /// other Session, so the switcher's every change fails. Without it, the interface offers no
+    /// switcher, as a native one whose Session is unknown.
+    pub session_name: Option<SessionName>,
     /// The epoch of the host that serves the page's terminals, as a terminal host's: the frames of
     /// every viewer the page attaches carry it, and so do the bindings of the Agents it reports.
     pub host_epoch: HostEpoch,
@@ -102,7 +108,9 @@ fn start(
         effects,
         facts,
         identity_seed,
-        // The interface's view takes the home folder, and the shell the keyboard.
+        // The interface's view takes the Session's name and the home folder, and the shell the
+        // keyboard.
+        session_name: _,
         home_folder: _,
         mac_keyboard: _,
     } = options;

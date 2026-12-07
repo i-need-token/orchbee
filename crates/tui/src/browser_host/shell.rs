@@ -106,6 +106,9 @@ impl Tui {
         let mut view = ClientView::with_capabilities(dimensions.columns, options.effects);
         view.configure_home_folder(options.home_folder.take());
         view.configure_color_level(ColorLevel::Truecolor);
+        if let Some(name) = options.session_name.take() {
+            super::sessions::offer(&mut view, &name);
+        }
         let geometry = terminal_geometry(dimensions, &view)?.ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -217,11 +220,12 @@ impl Tui {
                 match step.advance(screen, host, mode, client, chrome, input.take()) {
                     Ok(ControlFlow::Continue(mut advanced)) => {
                         // The host's own work between the advance and the present, as the native
-                        // shell's machine work.
+                        // shell's machine and Session work.
                         {
                             let (view, _dimensions, mut release) = step.host_turn();
                             advanced.redraw |=
                                 machines.tick(client, view, advanced.now, &mut release);
+                            advanced.redraw |= super::sessions::tick(view, *locale);
                         }
                         step.present(screen, host, mode, client, chrome, advanced)
                             .map(ControlFlow::Continue)

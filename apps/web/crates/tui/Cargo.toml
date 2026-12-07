@@ -19,6 +19,8 @@ orchbee-machine-protocol = { path = "../../../../crates/machine-protocol" }
 # The input requests a page types with, and the modes its terminal reports in.
 orchbee-terminal-protocol = { path = "../../../../crates/terminal-protocol" }
 orchbee-tui = { path = "../../../../crates/tui" }
+# The name of the Session a page plays.
+orchbee-user-settings = { path = "../../../../crates/user-settings" }
 # The modes of the Workbench streams a page serves, and the notifications it shows.
 orchbee-workbench-protocol = { path = "../../../../crates/workbench-protocol" }
 # Strings, typed arrays, and classes across the JavaScript boundary; the `std` feature is its
