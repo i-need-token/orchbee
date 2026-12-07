@@ -138,6 +138,8 @@ export async function createDemoWorkbenchRuntime(
 		applicationLocaleSource: options.applicationLocaleSource,
 		ctrlCCopiesSelection: options.ctrlCCopiesSelection,
 		documentElement: options.documentElement,
+		// The Desktop window shows as the focused window it would be, though it never takes the keyboard.
+		focusPresentation: 'workbench',
 		interactionConfigurationSource: options.interactionConfigurationSource,
 		// Only a fine pointer reaches the one window a visitor may type into, so no touch screen
 		// needs the bar.
@@ -155,16 +157,18 @@ export async function createDemoWorkbenchRuntime(
 		shortcutBindingSource: options.shortcutBindingSource,
 		shortcutPlatform: options.shortcutPlatform,
 	};
-	const interfaceSurfaceCapability: ProjectedTerminalSurfaceCapability =
-		options.interfaceColorsSource === null
-			? terminalSurfaceCapability
-			: {
-					...terminalSurfaceCapability,
-					presentationConfigurationSource: presentServerTerminalColors(
+	// A visitor may click into the terminal window and type, so its focus is the page's own.
+	const interfaceSurfaceCapability: ProjectedTerminalSurfaceCapability = {
+		...terminalSurfaceCapability,
+		focusPresentation: 'document',
+		presentationConfigurationSource:
+			options.interfaceColorsSource === null
+				? terminalSurfaceCapability.presentationConfigurationSource
+				: presentServerTerminalColors(
 						options.terminalPresentationConfigurationSource,
 						options.interfaceColorsSource,
 					),
-				};
+	};
 	let disposed = false;
 	return {
 		actionRuntime,
