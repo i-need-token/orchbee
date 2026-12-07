@@ -160,7 +160,7 @@ Nothing else needs a change: the platform choices, the desktop applications, the
 
 ## Type, brand, and look
 
-Geist and Geist Mono set the pages; JetBrains Mono is reserved for the text of drawn terminals. Chinese text uses the visitor's system fonts. All three come from Fontsource packages and are served from the site itself; the build never inlines them, because the Content Security Policy loads fonts only from the site. Their notices are in the repository `THIRD_PARTY_NOTICES.md`.
+Geist and Geist Mono set the pages; JetBrains Mono is reserved for the text of drawn terminals. Chinese text uses the visitor's system fonts. All three come from Fontsource packages and are served from the site itself; the build never inlines them, because the Content Security Policy loads fonts only from the site. The windows the pages draw, like the demo's, show a Mac to every visitor, so their interface text is set in a Mac's fonts; where the visitor's system lacks them, Inter and DejaVu Sans Mono stand in for their Latin text, served once from the demo build's `fonts` folder for the pages and the demo alike, and fetched only by a system that needs them. Their notices are in the repository `THIRD_PARTY_NOTICES.md`.
 
 The client pages have one dark look. The home page has a bright one, which `pageTheme` in `src/website/pages.ts` sets as `data-theme='light'` on its root; the demo it frames keeps the product's own light or dark theme, and so does the drawn desktop application. Agent states use the product's fixed status colors. The three text colors keep a contrast of at least 4.5:1 on the page and on the raised surface, the quietest one included; text inside a drawn window keeps the product's colors instead.
 

@@ -6,7 +6,6 @@ import { createRoot } from 'react-dom/client';
 
 import { ApplicationLocaleController } from '../application-locale';
 import { createWebApplicationRouting } from '../application-routing';
-import { codeEditorTextSize } from '../code-editor';
 import {
 	KeyboardShortcutSettingsController,
 	loadKeyboardShortcutScopedRules,
@@ -30,6 +29,7 @@ import { createDemoUserSettings } from './createDemoUserSettings';
 import { DemoTour, type DemoEpisodeParts } from './DemoTour';
 import { loadDemoTerminalInterface } from './loadDemoTerminalInterface';
 import { readDemoOptions } from './readDemoOptions';
+import { setMacFonts } from './setMacFonts';
 import { warmDemoCodeEditor } from './warmDemoCodeEditor';
 
 /** The simulated machine's home folder, which paths show as `~`. */
@@ -37,7 +37,8 @@ const HOME_DIRECTORY = '/Users/demo';
 
 /**
  * The simulated machine's system, a Mac's, which both windows show to every visitor whatever system
- * theirs is: a Mac's window controls, shortcuts and Settings, and its keyboard's labels.
+ * theirs is: a Mac's window controls, shortcuts and Settings, and its keyboard's labels. Its fonts
+ * are a Mac's too (setMacFonts).
  */
 const SYSTEM = {
 	ctrlCCopiesSelection: false,
@@ -76,8 +77,8 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 	const { document, location, navigator } = targetWindow;
 	const documentElement = document.documentElement;
 	const options = readDemoOptions(location.search);
-	// Its editors set their text as a Mac's do, before any of them shows.
-	codeEditorTextSize.setMac();
+	// Its text, its editors' too, is set as a Mac sets it, before any of it shows.
+	const fontsArrived = setMacFonts(targetWindow);
 	// The File Bar's code loads before anything lists its shortcuts or shows it, as in Desktop.
 	const [fileBarHost, scopedShortcutRules] = await Promise.all([
 		loadWorkbenchFileBarHost(),
@@ -188,6 +189,7 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 	}
 	const tour = new DemoTour({
 		embedded,
+		fontsArrived,
 		openEpisode,
 		paused: options.paused,
 		prepareCodeEditor: (signal) =>

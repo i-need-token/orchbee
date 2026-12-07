@@ -1,0 +1,32 @@
+/* The band the lights stand in: the top of their holder, as tall as the horizontal chrome they
+   share, above what the window draws there. */
+.controls {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	z-index: var(--ob-ref-layer-raised);
+	display: flex;
+	height: var(--ob-comp-workbench-horizontal-chrome-height);
+	pointer-events: none;
+}
+
+/* The drawing is as tall as the band and as wide as its own proportions make it. */
+.lights {
+	height: 100%;
+}
+
+.lights circle {
+	stroke: var(--ob-sys-color-website-window-light-edge);
+}
+
+.close {
+	fill: var(--ob-sys-color-website-window-close);
+}
+
+.minimize {
+	fill: var(--ob-sys-color-website-window-minimize);
+}
+
+.zoom {
+	fill: var(--ob-sys-color-website-window-zoom);
+}

@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 
 import type { TerminalThemeData } from '../terminal-text/terminalThemeData';
-import { WindowCaption } from '../window-caption/WindowCaption';
+import { WindowControls } from '../window-controls/WindowControls';
 import styles from './TuiWindow.module.css';
 
 /**
@@ -12,8 +12,10 @@ import styles from './TuiWindow.module.css';
 export type TuiWindowSize = 'full' | 'play' | 'duo';
 
 /**
- * The Orchbee terminal interface in the window of the host terminal that runs it: the title bar,
- * then the optional sidebar beside the main area (`children`: a Tab strip and the Panels). Place
+ * The Orchbee terminal interface in the window of the host terminal that runs it, as a current
+ * terminal app on a Mac draws it: the terminal's background runs up under the title bar, which
+ * shows the traffic lights at its start and the title centered; then the optional sidebar beside
+ * the main area (`children`: a Tab strip and the Panels). Place
  * it in a WindowFit. It is a picture, labelled by `label`. `theme` gives it a terminal theme of its
  * own: its root takes the theme's polarity and carries the theme as page data, whose colors a script
  * applies (applyTerminalTheme).
@@ -42,8 +44,8 @@ export function TuiWindow({
 			aria-label={label}
 		>
 			<div className={styles['bar']}>
-				<span>orchbee</span>
-				<WindowCaption placement='overlay' spacing='narrow' />
+				<span className={styles['title']}>orchbee</span>
+				<WindowControls />
 			</div>
 			<div className={sidebar === undefined ? styles['screen'] : styles['screenWithSidebar']}>
 				{sidebar === undefined ? null : <div className={styles['sidebar']}>{sidebar}</div>}

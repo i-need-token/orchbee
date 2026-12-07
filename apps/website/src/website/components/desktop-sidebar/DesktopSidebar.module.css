@@ -16,15 +16,16 @@
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-sm);
 }
-/* The sidebar button and the Session switcher, at the row's middle and 8 px in, as the product
-   places them. */
+/* The sidebar button and the Session switcher at the row's middle, after the traffic lights a Mac
+   draws at the window's start, which start at x 12: the button stands at x 76, as the product
+   places it. */
 .top {
 	flex: none;
 	height: var(--ob-comp-workbench-horizontal-chrome-height);
-	padding: calc(
-			(var(--ob-comp-workbench-horizontal-chrome-height) - var(--ob-ref-size-control-sm)) / 2
-		)
-		var(--ob-ref-space-2);
+	padding-block: calc(
+		(var(--ob-comp-workbench-horizontal-chrome-height) - var(--ob-ref-size-control-sm)) / 2
+	);
+	padding-inline: calc(var(--ob-ref-space-16) + var(--ob-ref-space-3)) var(--ob-ref-space-2);
 }
 .iconButton {
 	display: grid;

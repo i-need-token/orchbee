@@ -5,12 +5,14 @@
 	background: var(--ob-sys-color-website-theme-window);
 	box-shadow: var(--ob-sys-shadow-website-theme-window);
 }
+/* The title bar, as tall as the band of the traffic lights at its start. */
 .bar {
+	position: relative;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	gap: var(--ob-ref-length-website-8);
-	height: var(--ob-ref-length-website-34);
+	height: var(--ob-comp-workbench-horizontal-chrome-height);
 	color: var(--ob-sys-color-website-theme-bar);
 	font: var(--ob-sys-typography-website-theme-bar);
 }

@@ -65,6 +65,8 @@ export interface DemoSpotState {
 export interface DemoTourOptions {
 	/** Inside another page's frame, the tour shows the step that page asks for. */
 	readonly embedded: boolean;
+	/** Resolves once the first view's text has the faces it is set in. */
+	readonly fontsArrived: () => Promise<void>;
 	/** A fresh Session that stands after the story's first `steps` steps. */
 	readonly openEpisode: (steps: number, signal: AbortSignal) => Promise<DemoEpisodeParts>;
 	/** `?paused`: the tour stands at its step without moving on. */
@@ -514,6 +516,8 @@ export class DemoTour {
 		});
 		this.#emit();
 		await mounted;
+		// The view shows once its text has its faces, so none of it changes face as it shows.
+		await this.#options.fontsArrived();
 	}
 
 	/** Plays step `index` for the visitor, until it ends or the page asks for another step. */

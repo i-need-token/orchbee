@@ -73,6 +73,16 @@
 	--ob-ref-font-family-mono:
 		ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
 		'Microsoft YaHei', 'Noto Sans CJK SC', monospace;
+	/* The product's stacks as a Mac sets them, for a visitor on any system: a Mac's own fonts, and
+	   right after them the free lookalikes the website serves where those are missing, for Latin
+	   text only: Inter for SF Pro, and DejaVu Sans Mono for SF Mono and Menlo. */
+	--ob-ref-font-family-mac-sans:
+		-apple-system, BlinkMacSystemFont, 'Orchbee Inter', 'Segoe UI', Roboto, 'Helvetica Neue',
+		'Noto Sans', Arial, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif,
+		'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+	--ob-ref-font-family-mac-mono:
+		ui-monospace, SFMono-Regular, Menlo, Monaco, 'Orchbee DejaVu Sans Mono', Consolas,
+		'Liberation Mono', 'Courier New', 'Microsoft YaHei', 'Noto Sans CJK SC', monospace;
 	--ob-ref-color-red-50: oklch(97.1% 0.013 17.38);
 	--ob-ref-color-red-100: oklch(93.6% 0.032 17.717);
 	--ob-ref-color-red-200: oklch(88.5% 0.062 18.334);
@@ -878,46 +888,50 @@
 
 :root {
 	--ob-ref-line-height-display: 1.125;
+	/* The families the typography roles below take: the product's stacks, unless the document's root
+	   asks for a Mac's (data-system-fonts). */
+	--ob-sys-font-family-sans: var(--ob-ref-font-family-sans);
+	--ob-sys-font-family-mono: var(--ob-ref-font-family-mono);
 	--ob-sys-typography-display-lg: var(--ob-ref-font-weight-semibold) var(--ob-ref-font-size-7xl) /
-		var(--ob-ref-line-height-display) var(--ob-ref-font-family-sans);
+		var(--ob-ref-line-height-display) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-display-md: var(--ob-ref-font-weight-semibold) var(--ob-ref-font-size-6xl) /
-		var(--ob-ref-line-height-display) var(--ob-ref-font-family-sans);
+		var(--ob-ref-line-height-display) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-display-sm: var(--ob-ref-font-weight-semibold) var(--ob-ref-font-size-5xl) /
-		var(--ob-ref-line-height-display) var(--ob-ref-font-family-sans);
+		var(--ob-ref-line-height-display) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-body-xl: var(--ob-ref-font-weight-normal) var(--ob-ref-font-size-xl) /
-		var(--ob-ref-font-size-xl-line-height) var(--ob-ref-font-family-sans);
+		var(--ob-ref-font-size-xl-line-height) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-body-sm: var(--ob-ref-font-weight-normal) var(--ob-ref-font-size-ui-base) /
-		var(--ob-ref-font-size-ui-base-line-height) var(--ob-ref-font-family-sans);
+		var(--ob-ref-font-size-ui-base-line-height) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-body-md: var(--ob-ref-font-weight-normal) var(--ob-ref-font-size-sm) /
-		var(--ob-ref-font-size-sm-line-height) var(--ob-ref-font-family-sans);
+		var(--ob-ref-font-size-sm-line-height) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-body-lg: var(--ob-ref-font-weight-normal) var(--ob-ref-font-size-base) /
-		var(--ob-ref-font-size-base-line-height) var(--ob-ref-font-family-sans);
+		var(--ob-ref-font-size-base-line-height) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-control-sm: var(--ob-ref-font-weight-normal) var(--ob-ref-font-size-ui-base) /
-		var(--ob-ref-font-size-ui-base-line-height) var(--ob-ref-font-family-sans);
+		var(--ob-ref-font-size-ui-base-line-height) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-label-xs: var(--ob-ref-font-weight-normal) var(--ob-ref-font-size-2xs) /
-		var(--ob-ref-font-size-2xs-line-height) var(--ob-ref-font-family-sans);
+		var(--ob-ref-font-size-2xs-line-height) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-label-sm: var(--ob-ref-font-weight-normal) var(--ob-ref-font-size-xs) /
-		var(--ob-ref-font-size-xs-line-height) var(--ob-ref-font-family-sans);
+		var(--ob-ref-font-size-xs-line-height) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-label-sm-strong: var(--ob-ref-font-weight-semibold) var(--ob-ref-font-size-xs)
-		/ var(--ob-ref-font-size-xs-line-height) var(--ob-ref-font-family-sans);
+		/ var(--ob-ref-font-size-xs-line-height) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-label-md: var(--ob-ref-font-weight-medium) var(--ob-ref-font-size-ui-base) /
-		var(--ob-ref-font-size-ui-base-line-height) var(--ob-ref-font-family-sans);
+		var(--ob-ref-font-size-ui-base-line-height) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-label-lg: var(--ob-ref-font-weight-medium) var(--ob-ref-font-size-sm) /
-		var(--ob-ref-font-size-sm-line-height) var(--ob-ref-font-family-sans);
+		var(--ob-ref-font-size-sm-line-height) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-heading-xs: var(--ob-ref-font-weight-normal) var(--ob-ref-font-size-sm) /
-		var(--ob-ref-font-size-sm-line-height) var(--ob-ref-font-family-sans);
+		var(--ob-ref-font-size-sm-line-height) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-heading-sm: var(--ob-ref-font-weight-medium) var(--ob-ref-font-size-base) /
-		var(--ob-ref-font-size-sm-line-height) var(--ob-ref-font-family-sans);
+		var(--ob-ref-font-size-sm-line-height) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-heading-md: var(--ob-ref-font-weight-semibold) var(--ob-ref-font-size-xl) /
-		var(--ob-ref-font-size-xl-line-height) var(--ob-ref-font-family-sans);
+		var(--ob-ref-font-size-xl-line-height) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-heading-lg: var(--ob-ref-font-weight-semibold) var(--ob-ref-font-size-2xl) /
-		var(--ob-ref-font-size-2xl-line-height) var(--ob-ref-font-family-sans);
+		var(--ob-ref-font-size-2xl-line-height) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-heading-xl: var(--ob-ref-font-weight-bold) var(--ob-ref-font-size-4xl) /
-		var(--ob-ref-font-size-4xl-line-height) var(--ob-ref-font-family-sans);
+		var(--ob-ref-font-size-4xl-line-height) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-code-sm: var(--ob-ref-font-weight-normal) var(--ob-ref-font-size-xs) /
-		var(--ob-ref-font-size-xs-line-height) var(--ob-ref-font-family-mono);
+		var(--ob-ref-font-size-xs-line-height) var(--ob-sys-font-family-mono);
 	--ob-sys-typography-code-md: var(--ob-ref-font-weight-normal) var(--ob-ref-font-size-sm) /
-		var(--ob-ref-font-size-sm-line-height) var(--ob-ref-font-family-mono);
+		var(--ob-ref-font-size-sm-line-height) var(--ob-sys-font-family-mono);
 	--ob-sys-text-decoration-link: var(--ob-ref-text-decoration-none);
 	--ob-sys-text-decoration-link-hover: var(--ob-ref-text-decoration-underline);
 	--ob-sys-text-decoration-link-focus: var(--ob-ref-text-decoration-underline);
@@ -1487,12 +1501,18 @@
 	--ob-sys-color-syntax-variable: var(--ob-ref-color-blue-300);
 }
 
+/* A document that shows every visitor a Mac's windows, as the website and its demo do, sets
+ * data-system-fonts='mac' on its root: its typography roles take a Mac's fonts, a Mac's own where
+ * the visitor's system has them and the free lookalikes the document serves elsewhere. */
+:root[data-system-fonts='mac'] {
+	--ob-sys-font-family-mono: var(--ob-ref-font-family-mac-mono);
+	--ob-sys-font-family-sans: var(--ob-ref-font-family-mac-sans);
+}
+
 /* The product website: its dark palette, type, shadows, motion, layers and lengths, and those of
- * the product windows it draws (Orchbee Dark, the Windows console, the host window frame). */
+ * the windows it draws as a Mac shows them (Orchbee Dark, a terminal app's window) and of the
+ * corner of a Windows desktop it draws. */
 :root {
-	--ob-ref-font-family-website-console:
-		'Segoe UI', 'Geist Variable', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui,
-		sans-serif;
 	--ob-ref-font-family-website-sans:
 		'Geist Variable', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
 	--ob-ref-font-family-website-mono:
@@ -1500,6 +1520,9 @@
 		'Microsoft YaHei', monospace;
 	--ob-ref-font-family-website-terminal:
 		'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+	--ob-ref-font-family-website-windows:
+		'Segoe UI', 'Geist Variable', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui,
+		sans-serif;
 	--ob-ref-color-website-bg: #0b0a08;
 	--ob-ref-color-website-bright-button-hover: #2a2a2e;
 	--ob-ref-color-website-bright-fg: #0a0a0b;
@@ -1519,20 +1542,14 @@
 	--ob-ref-color-website-bright-stage-edge: rgba(10, 10, 11, 0.05);
 	--ob-ref-color-website-bright-surface: rgba(10, 10, 11, 0.025);
 	--ob-ref-color-website-console-background: #0c0c0c;
-	--ob-ref-color-website-console-bar: #1f1f1f;
 	--ob-ref-color-website-console-dim: #7e7e7e;
 	--ob-ref-color-website-console-foreground: #cccccc;
 	--ob-ref-color-website-console-input: #1d1d1d;
 	--ob-ref-color-website-console-key: #9cdcfe;
-	--ob-ref-color-website-console-tab: #e6e6e6;
 	--ob-ref-color-website-fg: #f4f2ec;
 	--ob-ref-color-website-fg2: #a8a398;
 	--ob-ref-color-website-fg3: #837e73;
 	--ob-ref-color-website-honey: #f2b51f;
-	--ob-ref-color-website-host-bar: #171717;
-	--ob-ref-color-website-host-caption: #9a9a9a;
-	--ob-ref-color-website-host-caption-light: #5e5e5e;
-	--ob-ref-color-website-host-edge: #2b2b2b;
 	--ob-ref-color-website-host-title: #7c7c7c;
 	--ob-ref-color-website-hover-current: rgba(248, 247, 244, 0.08);
 	--ob-ref-color-website-hover-faint: rgba(248, 247, 244, 0.06);
@@ -1616,22 +1633,21 @@
 	--ob-sys-color-website-bg: var(--ob-ref-color-website-bg);
 	--ob-sys-color-website-button-hover: var(--ob-ref-color-website-white);
 	--ob-sys-color-website-console-background: var(--ob-ref-color-website-console-background);
-	--ob-sys-color-website-console-bar: var(--ob-ref-color-website-console-bar);
 	--ob-sys-color-website-console-dim: var(--ob-ref-color-website-console-dim);
 	--ob-sys-color-website-console-foreground: var(--ob-ref-color-website-console-foreground);
 	--ob-sys-color-website-console-input: var(--ob-ref-color-website-console-input);
 	--ob-sys-color-website-console-key: var(--ob-ref-color-website-console-key);
-	--ob-sys-color-website-console-tab: var(--ob-ref-color-website-console-tab);
 	--ob-sys-color-website-fg: var(--ob-ref-color-website-fg);
 	--ob-sys-color-website-fg2: var(--ob-ref-color-website-fg2);
 	--ob-sys-color-website-fg3: var(--ob-ref-color-website-fg3);
 	--ob-sys-color-website-focus: var(--ob-ref-color-website-honey);
 	--ob-sys-color-website-honey: var(--ob-ref-color-website-honey);
-	--ob-sys-color-website-host-bar: var(--ob-ref-color-website-host-bar);
-	--ob-sys-color-website-host-caption: var(--ob-ref-color-website-host-caption);
-	--ob-sys-color-website-host-caption-light: var(--ob-ref-color-website-host-caption-light);
-	--ob-sys-color-website-host-edge: var(--ob-ref-color-website-host-edge);
 	--ob-sys-color-website-host-title: var(--ob-ref-color-website-host-title);
+	/* The traffic lights a Mac draws at the start of a window's title bar. */
+	--ob-sys-color-website-window-close: var(--ob-ref-color-traffic-light-red);
+	--ob-sys-color-website-window-light-edge: var(--ob-ref-color-traffic-light-edge);
+	--ob-sys-color-website-window-minimize: var(--ob-ref-color-traffic-light-yellow);
+	--ob-sys-color-website-window-zoom: var(--ob-ref-color-traffic-light-green);
 	--ob-sys-color-website-hover-current: var(--ob-ref-color-website-hover-current);
 	--ob-sys-color-website-hover-faint: var(--ob-ref-color-website-hover-faint);
 	--ob-sys-color-website-hover-soft: var(--ob-ref-color-website-hover-soft);
@@ -1745,7 +1761,6 @@
 	--ob-sys-typography-website-command-output: 400 13px / 21px
 		var(--ob-ref-font-family-website-terminal);
 	--ob-sys-typography-website-command-row: 400 14px / 1.5 var(--ob-ref-font-family-website-sans);
-	--ob-sys-typography-website-console-tab: 400 12px / 1 var(--ob-ref-font-family-website-console);
 	--ob-sys-typography-website-detail-lead: 400 17px / 1.6 var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-display: 500 clamp(40px, 5.7vw, 86px) / 0.98
 		var(--ob-ref-font-family-website-sans);
@@ -1827,9 +1842,7 @@
 		var(--ob-ref-font-family-website-terminal);
 	--ob-sys-typography-website-terminal-strong: 700 13px / 20px
 		var(--ob-ref-font-family-website-terminal);
-	--ob-sys-typography-website-terminal-title: 400 12px / 20px
-		var(--ob-ref-font-family-website-terminal);
-	--ob-sys-typography-website-theme-bar: 400 12px / 1 var(--ob-ref-font-family-website-console);
+	--ob-sys-typography-website-theme-bar: 400 12px / 1 var(--ob-sys-font-family-sans);
 	--ob-sys-typography-website-theme-option: 400 13px / 1.5 var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-theme-sample: 400 13px / 21px
 		var(--ob-ref-font-family-website-terminal);
@@ -1854,13 +1867,13 @@
 	--ob-sys-typography-website-feature-tracking: -0.012em;
 	--ob-sys-typography-website-story-caption-tracking: -0.008em;
 	--ob-sys-typography-website-tray-label: 400 11.5px / 1 var(--ob-ref-font-family-website-mono);
-	--ob-sys-typography-website-tray-menu: 400 12.5px / 1 var(--ob-ref-font-family-website-console);
+	--ob-sys-typography-website-tray-menu: 400 12.5px / 1 var(--ob-ref-font-family-website-windows);
 	--ob-sys-typography-website-tray-notice: 400 12.5px / 1.45
-		var(--ob-ref-font-family-website-console);
+		var(--ob-ref-font-family-website-windows);
 	--ob-sys-typography-website-tray-notice-title: 600 13.5px / 1.45
-		var(--ob-ref-font-family-website-console);
+		var(--ob-ref-font-family-website-windows);
 	--ob-sys-typography-website-tray-taskbar: 400 11.5px / 1.3
-		var(--ob-ref-font-family-website-console);
+		var(--ob-ref-font-family-website-windows);
 	--ob-sys-shadow-website-logo-ring: 0 0 0 1px rgba(248, 247, 244, 0.2);
 	--ob-sys-shadow-website-menu-bar: 0 5px 0 var(--ob-sys-color-website-fg);
 	--ob-sys-shadow-website-pill:
@@ -2009,13 +2022,9 @@
 	--ob-ref-length-website-26: 26px;
 	--ob-ref-length-website-28: 28px;
 	--ob-ref-length-website-30: 30px;
-	--ob-ref-length-website-31: 31px;
 	--ob-ref-length-website-32: 32px;
-	--ob-ref-length-website-34: 34px;
 	--ob-ref-length-website-36: 36px;
-	--ob-ref-length-website-38: 38px;
 	--ob-ref-length-website-40: 40px;
-	--ob-ref-length-website-42: 42px;
 	--ob-ref-length-website-44: 44px;
 	--ob-ref-length-website-46: 46px;
 	--ob-ref-length-website-48: 48px;

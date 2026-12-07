@@ -25,8 +25,8 @@ const LETTERS = {
 // The File Bar's views, in the order of their toggles.
 const VIEWS: readonly CodiconName[] = ['files', 'search', 'source-control'];
 
-// The commit key the message box names, as Windows writes it.
-const COMMIT_KEY = 'Ctrl+Enter';
+// The commit key the message box names, as a Mac writes it.
+const COMMIT_KEY = '⌘Enter';
 
 /**
  * The File Bar of the desktop application in its Source Control view: the toggles of its three

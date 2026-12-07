@@ -1,9 +1,9 @@
 import { green, red, row, textRow, type TerminalRow } from '../terminal-text/terminal-row';
 
-// What the Panels of a try-it window show: every Panel is a PowerShell prompt, the first one after
+// What the Panels of a try-it window show: every Panel is a zsh prompt, the first one after
 // a `git status -sb`. Only the focused Panel shows the cursor. English in every page language.
 
-const PROMPT = 'PS C:\\demo\\shop-api> ';
+const PROMPT = 'dev@macbook shop-api % ';
 const FIRST_PANEL = 1;
 const STATUS: readonly TerminalRow[] = [
 	textRow(`${PROMPT}git status -sb`),

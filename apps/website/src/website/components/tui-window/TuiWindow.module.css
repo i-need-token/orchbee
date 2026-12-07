@@ -2,7 +2,7 @@
    mini layout (one column of Panels, a narrower sidebar), then the phone layout (no sidebar). */
 .window {
 	display: grid;
-	grid-template-rows: var(--ob-ref-length-website-32) minmax(0, 1fr);
+	grid-template-rows: var(--ob-comp-workbench-horizontal-chrome-height) minmax(0, 1fr);
 	width: var(--ob-ref-length-website-1180);
 	height: var(--ob-ref-length-website-640);
 	zoom: min(tan(atan2(100cqw, var(--ob-ref-length-website-1180))), 1.3);
@@ -30,14 +30,20 @@
 :global([data-panel-host]:focus-visible) .window {
 	box-shadow: var(--ob-sys-shadow-website-window-focus);
 }
+/* The title bar, over the terminal's own background as a Mac's terminal app draws it, with no edge
+   between them: the title stands centered on the whole window, clear of the traffic lights. */
 .bar {
 	position: relative;
 	display: grid;
 	place-items: center;
-	border-bottom: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-host-edge);
-	background: var(--ob-sys-color-website-host-bar);
+	padding-inline: var(--ob-ref-space-20);
+}
+.title {
+	overflow: hidden;
 	color: var(--ob-sys-color-website-host-title);
-	font: var(--ob-sys-typography-website-terminal-title);
+	font: var(--ob-sys-typography-label-md);
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .screen,
 .screenWithSidebar {

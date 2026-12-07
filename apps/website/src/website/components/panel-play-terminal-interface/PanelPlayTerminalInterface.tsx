@@ -12,7 +12,7 @@ function TerminalPanel({ id, focus, alone, zoomed, rows }: PanelLeafProps): Reac
 	const { formatMessage: t } = useOrchbeeIntl();
 	return (
 		<TuiPanel
-			title='PowerShell'
+			title='Zsh'
 			focus={focus}
 			alone={alone}
 			zoomed={zoomed}
@@ -25,14 +25,14 @@ function TerminalPanel({ id, focus, alone, zoomed, rows }: PanelLeafProps): Reac
 }
 
 /**
- * The terminal interface of a PanelPlay: one PowerShell Tab whose Panels come from a PanelTree,
+ * The terminal interface of a PanelPlay: one Zsh Tab whose Panels come from a PanelTree,
  * drawn in the starting layout. Place it as the PanelPlay's `window`.
  */
 export function PanelPlayTerminalInterface(): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();
 	return (
 		<TuiWindow label={t(websiteProductMessages.terminalInterface)} size='play'>
-			<TuiTabStrip title='PowerShell' />
+			<TuiTabStrip title='Zsh' />
 			<div className={styles['panels']}>
 				<PanelTree layout={initialPanelLayout()} Leaf={TerminalPanel} />
 			</div>

@@ -21,9 +21,14 @@ export interface CliOutput {
 }
 
 const AGENTS: readonly AgentListEntry[] = [
-	{ handle: CLAUDE_HANDLE, agent: 'claude-code', state: 'working', cwd: 'C:\\demo\\shop-api' },
-	{ handle: CODEX_HANDLE, agent: 'codex', state: 'idle', cwd: 'C:\\demo\\shop-api' },
-	{ handle: OPENCODE_HANDLE, agent: 'opencode', state: 'done', cwd: 'C:\\demo\\shop-web' },
+	{
+		handle: CLAUDE_HANDLE,
+		agent: 'claude-code',
+		state: 'working',
+		cwd: '/Users/dev/demo/shop-api',
+	},
+	{ handle: CODEX_HANDLE, agent: 'codex', state: 'idle', cwd: '/Users/dev/demo/shop-api' },
+	{ handle: OPENCODE_HANDLE, agent: 'opencode', state: 'done', cwd: '/Users/dev/demo/shop-web' },
 ];
 
 const key = (text: string): OutputSegment => ({ tone: 'key', text: `"${text}"` });
@@ -55,7 +60,7 @@ function agentListJson(): OutputLine[] {
 		['  ', key('result'), ': {'],
 		['    ', ELIDED],
 		['    ', key('items'), ': ['],
-		...jsonItem(1, 'claude-code', 'working', 'C:\\demo\\shop-api'),
+		...jsonItem(1, 'claude-code', 'working', '/Users/dev/demo/shop-api'),
 		['      },'],
 		['      ', ELIDED],
 		['    ],'],
@@ -137,7 +142,7 @@ function help(): OutputLine[] {
 			'',
 		),
 		...wrap(
-			'Configuration: C:\\Users\\dev\\.orchbee\\config.toml. ORCHBEE_HOME moves the whole data folder; ORCHBEE_CONFIG_FILE moves only the configuration file. Use orchbee config check to inspect it and orchbee doctor to check the whole installation.',
+			'Configuration: ~/.orchbee/config.toml. ORCHBEE_HOME moves the whole data folder; ORCHBEE_CONFIG_FILE moves only the configuration file. Use orchbee config check to inspect it and orchbee doctor to check the whole installation.',
 			'',
 			'',
 		),

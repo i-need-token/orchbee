@@ -12,13 +12,18 @@
 	color: var(--ob-sys-color-text-secondary);
 	white-space: nowrap;
 }
-/* The sidebar button and the Session switcher at the strip's middle, its first Tab 8 px after
-   them. */
-.sidebarControls {
-	display: flex;
+/* While the Sidebar is hidden, the strip starts past the traffic lights a Mac draws at the window's
+   start, which start at x 12: the sidebar button at x 76 and the Session switcher after it, at the
+   strip's middle, its first Tab 8 px after them. */
+.start {
+	display: none;
 	flex: none;
 	align-items: center;
 	margin-right: var(--ob-ref-space-2);
+	padding-left: calc(var(--ob-ref-space-16) + var(--ob-ref-space-3) - var(--ob-ref-space-2));
+}
+.strip[data-sidebar-hidden] .start {
+	display: flex;
 }
 .tab {
 	display: flex;

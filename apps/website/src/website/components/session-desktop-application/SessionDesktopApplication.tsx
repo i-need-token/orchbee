@@ -24,7 +24,7 @@ export function SessionDesktopApplication(): ReactElement {
 			sidebar={<DesktopSidebar project='shop' workspaces={sessionWorkspaces(frame)} />}
 		>
 			<DesktopTabStrip
-				title='PowerShell'
+				title='Zsh'
 				state={frame.states.tab}
 				unread={frame.flags['unread:any']}
 				bind={{ state: 'tab', unread: 'unread:any' }}
@@ -36,7 +36,7 @@ export function SessionDesktopApplication(): ReactElement {
 					data-open={frame.flags['started:cx'] ? '' : undefined}
 					data-scene-open='started:cx'
 				>
-					<DesktopPanel title='PowerShell' focus rows={frame.rows.shell} bind={{ rows: 'shell' }} />
+					<DesktopPanel title='Zsh' focus rows={frame.rows.shell} bind={{ rows: 'shell' }} />
 					<DesktopPanel
 						title={frame.texts['title:cx']}
 						state={frame.states.cx}

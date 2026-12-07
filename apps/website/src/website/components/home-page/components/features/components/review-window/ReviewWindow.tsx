@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { Codicon } from '../../../../../codicon/Codicon';
 import { DesktopFileBar, type DesktopChange } from '../../../../../desktop-file-bar/DesktopFileBar';
 import { DesktopTabStrip } from '../../../../../desktop-tab-strip/DesktopTabStrip';
-import { WindowCaption } from '../../../../../window-caption/WindowCaption';
+import { WindowControls } from '../../../../../window-controls/WindowControls';
 import styles from './ReviewWindow.module.css';
 
 /** A line of a diff: whether the change took it away or added it, its number and its text. */
@@ -54,18 +54,17 @@ const CHANGES: readonly DesktopChange[] = [
 const SIGNS = { added: '+', removed: '-' } as const;
 
 /**
- * The desktop application in its light look with its Sidebar hidden, where a change is reviewed:
- * under the Tab strip, which starts with the sidebar button and the Session switcher, the diff of
- * one file the port changed, and beside it the File Bar, whose Source Control lists every changed
- * file and whose top row ends with the window's caption glyphs, as Windows draws them over the
- * page's top end. It lays out at the size of whatever holds it, and the diff gives way to the File
+ * The desktop application in its light look with its Sidebar hidden, as it shows on a Mac, where a
+ * change is reviewed: under the Tab strip, which starts past the traffic lights with the sidebar
+ * button and the Session switcher, the diff of one file the port changed, and beside it the File
+ * Bar, whose Source Control lists every changed file. It lays out at the size of whatever holds it, and the diff gives way to the File
  * Bar where little room is left. It is a picture labelled by `label`.
  */
 export function ReviewWindow({ label }: { label: string }): ReactElement {
 	return (
 		<div className={styles['window']} data-theme='light' role='img' aria-label={label}>
 			<div className={styles['main']}>
-				<DesktopTabStrip title='Port' state='done' caption={false} sidebarHidden />
+				<DesktopTabStrip title='Port' state='done' sidebarHidden />
 				<div className={styles['diff']}>
 					<div className={styles['file']}>
 						<Codicon name='file' />
@@ -87,10 +86,8 @@ export function ReviewWindow({ label }: { label: string }): ReactElement {
 			</div>
 			<div className={styles['bar']}>
 				<DesktopFileBar branch='port/rust' changes={CHANGES} />
-				<span className={styles['caption']}>
-					<WindowCaption placement='overlay' />
-				</span>
 			</div>
+			<WindowControls />
 		</div>
 	);
 }

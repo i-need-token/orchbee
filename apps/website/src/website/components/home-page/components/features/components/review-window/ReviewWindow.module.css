@@ -1,6 +1,7 @@
 /* The window with its Sidebar hidden: the Tab strip and the diff under it, then the File Bar its
    full height. Sizes and colors are the product's tokens, so the drawing follows the product. */
 .window {
+	position: relative;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) var(--ob-ref-length-website-300);
 	height: 100%;
@@ -80,15 +81,6 @@
 	position: relative;
 	min-height: 0;
 	border-left: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-}
-
-/* The caption glyphs over the end of the File Bar's top row. */
-.caption {
-	position: absolute;
-	top: 0;
-	right: 0;
-	left: 0;
-	height: var(--ob-comp-workbench-horizontal-chrome-height);
 }
 
 /* Where the window has little room, which its holder measures, the File Bar takes all of it. */

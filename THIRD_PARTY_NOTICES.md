@@ -609,6 +609,31 @@ files its `License text` item links, unless that item reads `none;` and the reas
 - License text: `LICENSE` in each of the two packages
 - Carried by: website
 
+## Inter
+
+- Copyright notice: Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
+- Source: <https://github.com/rsms/inter>
+- Version: 4.1
+- License: SIL Open Font License 1.1
+- Use in Orchbee: the unmodified Regular, Medium, SemiBold and Bold web faces of the release, which
+  the website and its demo serve for the Latin interface text of the windows they show as a Mac,
+  where the visitor's system lacks SF Pro
+- License text: [`Inter-OFL.txt`](apps/web/src/demo-composition/fonts/Inter-OFL.txt)
+- Carried by: website
+
+## DejaVu Sans Mono
+
+- Copyright notice: Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera is a
+  trademark of Bitstream, Inc. DejaVu changes are in the public domain.
+- Source: <https://github.com/dejavu-fonts/dejavu-fonts>
+- Version: 2.37
+- License: Bitstream Vera Fonts license, with the Arev Fonts license for glyphs from Arev
+- Use in Orchbee: the Book and Bold faces of the release, converted losslessly from TrueType to
+  WOFF2, which the website and its demo serve for the Latin monospaced text of the windows they show
+  as a Mac, where the visitor's system lacks SF Mono and Menlo
+- License text: [`DejaVu-LICENSE.txt`](apps/web/src/demo-composition/fonts/DejaVu-LICENSE.txt)
+- Carried by: website
+
 ## Nerd Fonts Symbols Only
 
 - Copyright notice: Copyright (c) 2014 Ryan L McIntyre

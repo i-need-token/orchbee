@@ -4,6 +4,7 @@ import '@fontsource-variable/jetbrains-mono/wght.css';
 import '@orchbee/design-tokens/tokens.css';
 
 import { activations } from '../website';
+import { setMacWindowFonts } from './setMacWindowFonts';
 
 // The static pages carry only class names, so the browser bundle loads every component stylesheet.
 const stylesheets = import.meta.webpackContext('../website', {
@@ -14,10 +15,12 @@ for (const key of stylesheets.keys()) stylesheets(key);
 
 // This script runs in the document head, before the body renders, so these marks are in place for
 // the first paint: data-js lets the page style script-only states, and data-motion lets content
-// start hidden for its entrance. Under reduced motion every scene keeps its final state.
+// start hidden for its entrance. Under reduced motion every scene keeps its final state. The
+// windows the pages draw take a Mac's fonts from the first paint too.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 document.documentElement.toggleAttribute('data-js', true);
 document.documentElement.toggleAttribute('data-motion', !reducedMotion);
+setMacWindowFonts(document);
 
 async function start(): Promise<void> {
 	if (import.meta.env.DEV) (await import('./render-development-page')).renderDevelopmentPage();

@@ -20,8 +20,11 @@ import type { TuiSidebarWorkspace } from '../tui-sidebar/TuiSidebar';
 // what the real commands print; the text formats are the ones in apps/orchbee/src/cli_text.
 // Terminal contents are English in every page language.
 
-const PROMPT = 'PS C:\\demo\\shop-api> ';
-const OUTSIDE = 'PS C:\\demo> ';
+// The prompts are zsh's own on a Mac: the user, the machine and the folder the shell works in.
+const PROMPT = 'dev@macbook shop-api % ';
+const OUTSIDE = 'dev@macbook demo % ';
+/** The folder the command line outside Orchbee works in, as its terminal's title bar shows it. */
+export const OUTSIDE_FOLDER = '~/demo';
 export const CLAUDE_HANDLE = '@panel:0x2a';
 export const CODEX_HANDLE = '@panel:0x36';
 export const OPENCODE_HANDLE = '@panel:0x41';
@@ -172,7 +175,7 @@ function agentTable(state: SessionState): TerminalRow[] {
 			handle: CLAUDE_HANDLE,
 			agent: 'claude-code',
 			state: state.states.cc,
-			cwd: 'C:\\demo\\shop-api',
+			cwd: '/Users/dev/demo/shop-api',
 		},
 		...(state.codexStarted
 			? [
@@ -180,7 +183,7 @@ function agentTable(state: SessionState): TerminalRow[] {
 						handle: CODEX_HANDLE,
 						agent: 'codex',
 						state: state.states.cx,
-						cwd: 'C:\\demo\\shop-api',
+						cwd: '/Users/dev/demo/shop-api',
 					},
 				]
 			: []),
@@ -188,7 +191,7 @@ function agentTable(state: SessionState): TerminalRow[] {
 			handle: OPENCODE_HANDLE,
 			agent: 'opencode',
 			state: state.states.oc,
-			cwd: 'C:\\demo\\shop-web',
+			cwd: '/Users/dev/demo/shop-web',
 		},
 	]);
 }

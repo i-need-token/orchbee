@@ -1,6 +1,7 @@
 import { useOrchbeeIntl, websiteProductMessages } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
+import { OUTSIDE_FOLDER } from '../session-scene/session';
 import { useSessionFrame } from '../session-scene/useSessionFrame';
 import { ShellWindow } from '../shell-window/ShellWindow';
 
@@ -16,6 +17,7 @@ export function SessionCommandLine(): ReactElement {
 		<ShellWindow
 			label={t(websiteProductMessages.commandLine)}
 			size='full'
+			title={OUTSIDE_FOLDER}
 			rows={frame.rows.cli}
 			bind='cli'
 		/>

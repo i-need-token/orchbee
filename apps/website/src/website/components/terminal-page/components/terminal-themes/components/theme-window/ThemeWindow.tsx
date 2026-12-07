@@ -1,6 +1,7 @@
 import { useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
+import { WindowControls } from '../../../../../window-controls/WindowControls';
 import { DEFAULT_TERMINAL_THEME } from '../../terminal-themes';
 import styles from './ThemeWindow.module.css';
 
@@ -12,9 +13,9 @@ type Segment =
 	| string
 	| { readonly text: string; readonly ansi?: Ansi; readonly bold?: true; readonly selected?: true };
 
-const PROMPT = 'PS C:\\demo\\shop-api> ';
+const PROMPT = 'dev@macbook shop-api % ';
 
-// A short session in shop-api, English in every language, that uses the colors a theme changes
+// A short zsh session in shop-api, English in every language, that uses the colors a theme changes
 // most visibly. The last row ends at the cursor.
 const ROWS: readonly (readonly Segment[])[] = [
 	[`${PROMPT}git log --oneline -2`],
@@ -82,8 +83,9 @@ function byPosition<Item>(items: readonly Item[]): { key: string; item: Item }[]
 const SWATCHES = Array.from({ length: 16 }, (_, index) => index);
 
 /**
- * A window that shows one terminal theme: its name in the title bar, a sample of terminal output,
- * and its sixteen ANSI colors in a strip. Every color is a --ob-comp-website-terminal-* property of
+ * A terminal app's window that shows one terminal theme, as a Mac draws it: its name centered in
+ * the title bar, after the traffic lights, a sample of terminal output, and its sixteen ANSI colors
+ * in a strip. Every color is a --ob-comp-website-terminal-* property of
  * the window, so applying a theme to the window (`data-theme-window`) recolors all of it; the
  * title (`data-theme-name`) is written with it. It shows the default theme as prerendered.
  */
@@ -95,6 +97,7 @@ export function ThemeWindow(): ReactElement {
 				<b className={styles['name']} data-theme-name=''>
 					{t(DEFAULT_TERMINAL_THEME.name)}
 				</b>
+				<WindowControls />
 			</div>
 			<div className={styles['sample']}>
 				{byPosition(ROWS).map(({ key, item: segments }, row) => (

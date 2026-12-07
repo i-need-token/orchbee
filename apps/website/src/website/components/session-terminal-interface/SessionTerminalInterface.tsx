@@ -24,7 +24,7 @@ export function SessionTerminalInterface(): ReactElement {
 			sidebar={<TuiSidebar project='shop' workspaces={sessionWorkspaces(frame)} />}
 		>
 			<TuiTabStrip
-				title='PowerShell'
+				title='Zsh'
 				state={frame.states.tab}
 				unread={frame.flags['unread:any']}
 				bind={{ state: 'tab', unread: 'unread:any' }}
@@ -35,7 +35,7 @@ export function SessionTerminalInterface(): ReactElement {
 					data-open={frame.flags['started:cx'] ? '' : undefined}
 					data-scene-open='started:cx'
 				>
-					<TuiPanel title='PowerShell' focus rows={frame.rows.shell} bind={{ rows: 'shell' }} />
+					<TuiPanel title='Zsh' focus rows={frame.rows.shell} bind={{ rows: 'shell' }} />
 					<TuiPanel
 						title={frame.texts['title:cx']}
 						state={frame.states.cx}

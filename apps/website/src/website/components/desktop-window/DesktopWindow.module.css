@@ -3,6 +3,7 @@
    product's tokens, so the drawing follows the product and the appearance its root carries. */
 .window,
 .windowWithSidebar {
+	position: relative;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	width: var(--ob-ref-length-website-1180);
@@ -42,6 +43,11 @@
 .sidebar {
 	display: contents;
 }
+/* With no sidebar beside it, the Tab strip starts as the product's does while the Sidebar is
+   hidden: past the traffic lights, with the sidebar button and the Session switcher. */
+.window :global([data-tab-strip-start]) {
+	display: flex;
+}
 .main {
 	display: grid;
 	grid-template-rows: var(--ob-comp-workbench-horizontal-chrome-height) minmax(0, 1fr);
@@ -68,6 +74,9 @@
 	}
 	[data-size='full'] > .sidebar {
 		display: none;
+	}
+	.windowWithSidebar[data-size='full'] :global([data-tab-strip-start]) {
+		display: flex;
 	}
 }
 @container window-fit (max-width: 40rem) {

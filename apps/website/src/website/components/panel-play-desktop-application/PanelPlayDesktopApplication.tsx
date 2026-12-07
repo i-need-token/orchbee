@@ -11,7 +11,7 @@ import styles from './PanelPlayDesktopApplication.module.css';
 function ApplicationPanel({ id, focus, alone, rows }: PanelLeafProps): ReactElement {
 	return (
 		<DesktopPanel
-			title='PowerShell'
+			title='Zsh'
 			focus={focus}
 			rows={rows}
 			bind={{ rows: 'panel' }}
@@ -22,14 +22,14 @@ function ApplicationPanel({ id, focus, alone, rows }: PanelLeafProps): ReactElem
 }
 
 /**
- * The desktop application of a PanelPlay: one PowerShell Tab whose Panels come from a PanelTree,
+ * The desktop application of a PanelPlay: one Zsh Tab whose Panels come from a PanelTree,
  * drawn in the starting layout. Place it as the PanelPlay's `window`.
  */
 export function PanelPlayDesktopApplication(): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();
 	return (
 		<DesktopWindow label={t(websiteProductMessages.desktopApplication)} size='play'>
-			<DesktopTabStrip title='PowerShell' />
+			<DesktopTabStrip title='Zsh' />
 			<div className={styles['panels']}>
 				<PanelTree layout={initialPanelLayout()} Leaf={ApplicationPanel} />
 			</div>

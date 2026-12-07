@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 
 import { TerminalText } from '../terminal-text/TerminalText';
 import type { TerminalRow } from '../terminal-text/terminal-row';
-import { WindowCaption } from '../window-caption/WindowCaption';
+import { WindowControls } from '../window-controls/WindowControls';
 import styles from './ShellWindow.module.css';
 
 /**
@@ -12,36 +12,30 @@ import styles from './ShellWindow.module.css';
 export type ShellWindowSize = 'full' | 'strip';
 
 /**
- * A plain terminal outside Orchbee with one PowerShell tab, in its own colors: where a person or
- * an agent runs the `orchbee` command line. Place it in a WindowFit. It is a picture, labelled by
- * `label`; `bind` names the scene rows script writes into it.
+ * A plain terminal app's window outside Orchbee with zsh in it, in its own colors, as a current
+ * terminal app on a Mac draws it: the terminal's background runs up under the title bar, which shows
+ * the traffic lights at its start and, centered, the `title` the shell gives it, the folder it works
+ * in. It is where a person or an agent runs the `orchbee` command line. Place it in a WindowFit. It
+ * is a picture, labelled by `label`; `bind` names the scene rows script writes into it.
  */
 export function ShellWindow({
 	label,
 	size,
+	title,
 	rows,
 	bind,
 }: {
 	label: string;
 	size: ShellWindowSize;
+	title?: string;
 	rows: readonly TerminalRow[];
 	bind?: string;
 }): ReactElement {
 	return (
 		<div className={styles['window']} data-size={size} role='img' aria-label={label}>
 			<div className={styles['bar']}>
-				<span className={styles['tab']}>
-					<span>PowerShell</span>
-					<svg viewBox='0 0 10 10'>
-						<path d='M1.5 1.5l7 7m0-7l-7 7' />
-					</svg>
-				</span>
-				<span className={styles['add']}>
-					<svg viewBox='0 0 10 10'>
-						<path d='M5 1v8M1 5h8' />
-					</svg>
-				</span>
-				<WindowCaption placement='end' />
+				<span className={styles['title']}>{title}</span>
+				<WindowControls />
 			</div>
 			<TerminalText rows={rows} host='console' bind={bind} />
 		</div>
