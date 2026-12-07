@@ -1,6 +1,7 @@
 /* The horizontal Tab strip on the product's track color; the selected Tab is raised from it with a
    hairline on three sides. */
 .strip {
+	position: relative;
 	display: flex;
 	align-items: stretch;
 	padding-left: var(--ob-ref-space-2);
@@ -65,7 +66,8 @@
 }
 .button,
 .newTab,
-.newTabMenu {
+.newTabMenu,
+.fileBarToggle {
 	display: grid;
 	flex: none;
 	place-items: center;
@@ -85,6 +87,15 @@
 }
 .newTabMenu {
 	width: var(--ob-ref-length-website-20);
+}
+/* The File Bar button floats over the strip's end, 12 px from the window's end as the traffic lights
+   stand 12 px from its start, centered on the strip's height. */
+.fileBarToggle {
+	position: absolute;
+	top: calc(
+		(var(--ob-comp-workbench-horizontal-chrome-height) - var(--ob-ref-size-control-sm)) / 2
+	);
+	right: var(--ob-ref-space-3);
 }
 /* The phone layout narrows the Tab. */
 @container window-fit (max-width: 40rem) {

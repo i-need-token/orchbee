@@ -1,8 +1,10 @@
-/* The window with its Sidebar hidden: the Tab strip and the diff under it, then the File Bar its
-   full height. Sizes and colors are the product's tokens, so the drawing follows the product. */
+/* The window with its Sidebar hidden: the Tab strip across it, over the docked File Bar too, and
+   under it the diff, then the File Bar. Sizes and colors are the product's tokens, so the drawing
+   follows the product. */
 .window {
 	position: relative;
 	display: grid;
+	grid-template-rows: var(--ob-comp-workbench-horizontal-chrome-height) minmax(0, 1fr);
 	grid-template-columns: minmax(0, 1fr) var(--ob-ref-length-website-300);
 	height: 100%;
 	overflow: hidden;
@@ -17,11 +19,10 @@
 	user-select: none;
 }
 
-.main {
+.strip {
 	display: grid;
-	grid-template-rows: var(--ob-comp-workbench-horizontal-chrome-height) minmax(0, 1fr);
+	grid-column: 1 / -1;
 	min-width: 0;
-	min-height: 0;
 }
 
 /* The diff on the canvas: the file's name and folder over its lines, each line's number and sign
@@ -89,7 +90,12 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 
-	.main {
+	.strip,
+	.diff {
 		display: none;
+	}
+
+	.bar {
+		grid-row: 1 / -1;
 	}
 }

@@ -10,6 +10,8 @@ import files from '@vscode/codicons/src/icons/files.svg?raw';
 import folderOpened from '@vscode/codicons/src/icons/folder-opened.svg?raw';
 import folder from '@vscode/codicons/src/icons/folder.svg?raw';
 import layoutSidebarLeft from '@vscode/codicons/src/icons/layout-sidebar-left.svg?raw';
+import layoutSidebarRightOff from '@vscode/codicons/src/icons/layout-sidebar-right-off.svg?raw';
+import layoutSidebarRight from '@vscode/codicons/src/icons/layout-sidebar-right.svg?raw';
 import pulse from '@vscode/codicons/src/icons/pulse.svg?raw';
 import search from '@vscode/codicons/src/icons/search.svg?raw';
 import settingsGear from '@vscode/codicons/src/icons/settings-gear.svg?raw';
@@ -34,6 +36,8 @@ const SOURCES = {
 	folder,
 	'folder-opened': folderOpened,
 	'layout-sidebar-left': layoutSidebarLeft,
+	'layout-sidebar-right': layoutSidebarRight,
+	'layout-sidebar-right-off': layoutSidebarRightOff,
 	pulse,
 	search,
 	'settings-gear': settingsGear,

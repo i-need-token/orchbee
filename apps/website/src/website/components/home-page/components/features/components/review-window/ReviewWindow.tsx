@@ -55,34 +55,35 @@ const SIGNS = { added: '+', removed: '-' } as const;
 
 /**
  * The desktop application in its light look with its Sidebar hidden, as it shows on a Mac, where a
- * change is reviewed: under the Tab strip, which starts past the traffic lights with the sidebar
- * button and the Session switcher, the diff of one file the port changed, and beside it the File
- * Bar, whose Source Control lists every changed file. It lays out at the size of whatever holds it, and the diff gives way to the File
- * Bar where little room is left. It is a picture labelled by `label`.
+ * change is reviewed: the Tab strip, which starts past the traffic lights with the sidebar button
+ * and the Session switcher and spans the docked File Bar, and under it the diff of one file the
+ * port changed, beside the File Bar, whose Source Control lists every changed file. It lays out at
+ * the size of whatever holds it, and the File Bar takes the whole window where little room is
+ * left. It is a picture labelled by `label`.
  */
 export function ReviewWindow({ label }: { label: string }): ReactElement {
 	return (
 		<div className={styles['window']} data-theme='light' role='img' aria-label={label}>
-			<div className={styles['main']}>
-				<DesktopTabStrip title='Port' state='done' sidebarHidden />
-				<div className={styles['diff']}>
-					<div className={styles['file']}>
-						<Codicon name='file' />
-						<span>lib.rs</span>
-						<span className={styles['folder']}>crates/buffer/src</span>
-					</div>
-					{LINES.map((line) => (
-						<div
-							className={styles['line']}
-							data-change={line.change}
-							key={`${line.change}:${line.number}`}
-						>
-							<span className={styles['number']}>{line.number}</span>
-							<span className={styles['sign']}>{SIGNS[line.change]}</span>
-							<span>{line.text}</span>
-						</div>
-					))}
+			<div className={styles['strip']}>
+				<DesktopTabStrip title='Port' state='done' sidebarHidden fileBarShown />
+			</div>
+			<div className={styles['diff']}>
+				<div className={styles['file']}>
+					<Codicon name='file' />
+					<span>lib.rs</span>
+					<span className={styles['folder']}>crates/buffer/src</span>
 				</div>
+				{LINES.map((line) => (
+					<div
+						className={styles['line']}
+						data-change={line.change}
+						key={`${line.change}:${line.number}`}
+					>
+						<span className={styles['number']}>{line.number}</span>
+						<span className={styles['sign']}>{SIGNS[line.change]}</span>
+						<span>{line.text}</span>
+					</div>
+				))}
 			</div>
 			<div className={styles['bar']}>
 				<DesktopFileBar branch='port/rust' changes={CHANGES} />
