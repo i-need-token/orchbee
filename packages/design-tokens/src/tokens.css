@@ -962,6 +962,11 @@
 	--ob-comp-workbench-panel-bottom-bar-item-inline-size: 164px;
 	--ob-comp-workbench-horizontal-chrome-height: 36px;
 	--ob-comp-workbench-window-inline-size: 100vw;
+	/* How much of the window's top end the Windows and Linux caption buttons take: what the window
+	   leaves past its title-bar area. A host that draws the buttons itself sets what they take. */
+	--ob-comp-workbench-window-caption-inline-size: calc(
+		var(--ob-comp-workbench-window-inline-size) - env(titlebar-area-x) - env(titlebar-area-width)
+	);
 	--ob-comp-workbench-search-block-start: 10vh;
 	--ob-comp-workbench-search-inline-size: 45rem;
 	--ob-comp-workbench-search-input-height: 3.5rem;
