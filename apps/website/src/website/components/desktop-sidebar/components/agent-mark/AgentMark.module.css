@@ -17,9 +17,10 @@
 	width: var(--ob-ref-size-icon-sm);
 	height: var(--ob-ref-size-icon-sm);
 }
-/* On a folded Workspace's second line the mark has no box of its own and draws at the line's text
-   size, as the product draws its main Agent's mark there. */
+/* On a folded Workspace's second line the mark draws at the line's text size at the line's end,
+   centered in the box an Agent row's mark takes, so the marks line up down the sidebar, as the
+   product draws its main Agent's mark there. */
 .mark[data-inline] {
-	width: auto;
 	height: auto;
+	margin-left: auto;
 }

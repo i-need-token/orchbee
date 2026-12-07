@@ -16,21 +16,16 @@ function fillOf(paint: AgentMarkDrawing['paint'], gradientId: string): string {
 
 /**
  * An Agent's product mark at the end of its desktop sidebar row, in the box the product gives it,
- * or `inline` at the text's size on a folded Workspace's second line, at full strength on the
- * current row (`current`). It is hidden while `shown` is false; `bind` names the scene flag that
- * script writes into that.
+ * or `inline` at the text's size at the end of a folded Workspace's second line, at full strength
+ * on the current row (`current`).
  */
 export function AgentMark({
 	drawing,
 	inline = false,
-	shown = true,
-	bind,
 	current = false,
 }: {
 	drawing: AgentMarkDrawing;
 	inline?: boolean;
-	shown?: boolean;
-	bind?: string | undefined;
 	current?: boolean;
 }): ReactElement {
 	const gradientId = useId();
@@ -38,8 +33,6 @@ export function AgentMark({
 	return (
 		<span
 			className={styles['mark']}
-			hidden={!shown}
-			data-scene-show={bind}
 			data-current={current ? '' : undefined}
 			data-inline={inline ? '' : undefined}
 		>

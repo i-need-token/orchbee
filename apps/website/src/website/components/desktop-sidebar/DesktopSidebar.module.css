@@ -146,8 +146,8 @@
 /* A Workspace folded with its one Agent stands for that Agent, as the product draws it. Its branch
    follows the name in quieter text and gives way first. Its second line, the Agent's glyph, title
    and product mark, reaches into the end, which holds only the name line's ↑N ↓N and dot, and grows
-   to its text's padded box, so the row is about 42 px. The mark, or a product name, stays whole
-   while the title truncates. */
+   to its text's padded box, so the row is about 42 px. The mark stands at the line's end, or a
+   product name after the title, and either stays whole while the title truncates. */
 .nameLocation {
 	flex: 0 1000 auto;
 	padding-left: var(--ob-ref-space-1);
@@ -165,6 +165,12 @@
 .mainProvider {
 	flex: 0 0 auto;
 	max-width: 70%;
+}
+/* A product without a mark follows the title after a dot, as on an Agent row; the line's gap
+   stands before the dot. */
+.mainProvider::before {
+	padding-right: var(--ob-ref-space-1);
+	content: '·';
 }
 /* The folder stands in the Agents' state column, so the name and branch align with their titles. */
 .folder {

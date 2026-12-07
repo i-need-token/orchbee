@@ -56,14 +56,15 @@ const URGENCY: Readonly<Record<AgentState, number>> = {
  * an open Project shows no chevron, and each Workspace leads with its folder, open while its Agents
  * show, one level above them. As the product starts a Workspace, it is folded while it has one
  * Agent, and its row stands for that Agent: the branch follows the name in quieter text, and the
- * second line gives the Agent's state glyph, title and product mark. It opens once a second Agent
- * shows. An Agent row ends with its product's mark, or names the product where it has none; while
- * its title only names its product, it names the product once. An Agent with sub-Agents lists their
- * states on a line under its row while folded, and unfolded, their rows one level deeper. The
- * current row takes the current fill, which its selected Workspace then leaves to it. A Workspace
- * with a `machine` writes its mark after its name, and its branch where it is folded. Every state
- * glyph takes the product's 12 px. The New workspace label is product chrome and follows the page
- * language. It is a DesktopWindow's `sidebar`.
+ * second line gives the Agent's state glyph and title, and ends with its product's mark. It opens
+ * once a second Agent shows. An Agent row ends with its product's mark, whether its title only names
+ * its product or not, or names the product after its title where it has none, unless the title is
+ * that name already. An Agent with sub-Agents lists their states on a line under its row while
+ * folded, and unfolded, their rows one level deeper. The current row takes the current fill, which
+ * its selected Workspace then leaves to it. A Workspace with a `machine` writes its mark after its
+ * name, and its branch where it is folded. Every state glyph takes the product's 12 px. The New
+ * workspace label is product chrome and follows the page language. It is a DesktopWindow's
+ * `sidebar`.
  */
 export function DesktopSidebar({
 	project,
@@ -189,8 +190,9 @@ function WorkspaceRows({ workspace }: { workspace: DesktopSidebarWorkspace }): R
 	);
 }
 
-/** The second line of a folded Workspace: its first Agent's state glyph, its title, and its
- * product's mark at the line's text size, or the product's name in quieter text where it has none. */
+/** The second line of a folded Workspace: its first Agent's state glyph and title, and its product's
+ * mark at the line's end, at the line's text size, or the product's name after the title in quieter
+ * text where it has none, unless the title is that name already. */
 function MainAgentLine({ agent }: { agent: DesktopSidebarAgent }): ReactElement {
 	const mark = AGENT_MARK_DRAWINGS.get(agent.provider);
 	const titled = agent.titled !== false;
@@ -209,13 +211,7 @@ function MainAgentLine({ agent }: { agent: DesktopSidebarAgent }): ReactElement 
 					{agent.provider}
 				</span>
 			) : (
-				<AgentMark
-					drawing={mark}
-					inline
-					shown={titled}
-					bind={agent.bind?.titled}
-					current={agent.current === true}
-				/>
+				<AgentMark drawing={mark} inline current={agent.current === true} />
 			)}
 		</span>
 	);
@@ -266,14 +262,7 @@ function AgentRow({
 				<span className={styles['unread']} hidden={!unread} data-scene-show={agent.bind?.unread}>
 					<span className={styles['dot']} />
 				</span>
-				{mark === undefined ? null : (
-					<AgentMark
-						drawing={mark}
-						shown={titled}
-						bind={agent.bind?.titled}
-						current={agent.current === true}
-					/>
-				)}
+				{mark === undefined ? null : <AgentMark drawing={mark} current={agent.current === true} />}
 			</span>
 			{folded ? <StatusLine subAgents={subAgents} /> : null}
 		</div>
