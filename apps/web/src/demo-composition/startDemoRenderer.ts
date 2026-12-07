@@ -35,34 +35,6 @@ import { warmDemoCodeEditor } from './warmDemoCodeEditor';
 const HOME_DIRECTORY = '/Users/demo';
 
 type PageStorage = Pick<Storage, 'getItem' | 'setItem'>;
-type ThemePreferencesSource = Parameters<typeof createServerTerminalColorsSource>[0];
-type ThemePreferencesSnapshot = ReturnType<ThemePreferencesSource['getSnapshot']>;
-
-/**
- * The theme preferences of a terminal window that stays dark beside a Workbench in any theme, as a
- * person's own terminal app keeps its colors whatever the desktop application's are.
- */
-function darkThemePreferences(source: ThemePreferencesSource): ThemePreferencesSource {
-	let last: {
-		readonly dark: ThemePreferencesSnapshot;
-		readonly from: ThemePreferencesSnapshot;
-	} | null = null;
-	return {
-		getSnapshot: () => {
-			const from = source.getSnapshot();
-			if (last?.from !== from) {
-				const preferences = { ...from.preferences, applicationTheme: 'dark' as const };
-				const presented =
-					from.presented === from.preferences
-						? preferences
-						: { ...from.presented, applicationTheme: 'dark' as const };
-				last = { dark: { preferences, presented }, from };
-			}
-			return last.dark;
-		},
-		subscribeSnapshot: (listener) => source.subscribeSnapshot(listener),
-	};
-}
 
 /**
  * The demo's Desktop window shows as the focused window it would be, so its focused Panel's Agent
@@ -147,15 +119,8 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 		terminalSettingsController,
 		systemTheme,
 	);
-	// Inside another page's frame, the terminal interface's window stands beside the Workbench in a
-	// dark terminal of its own.
+	// Inside another page's frame, the terminal interface's window stands beside the Workbench.
 	const embedded = targetWindow.parent !== targetWindow;
-	const interfaceColorsSource = embedded
-		? createServerTerminalColorsSource(
-				darkThemePreferences(terminalSettingsController),
-				systemTheme,
-			)
-		: null;
 	// Beside the terminal window, the Workbench is Desktop's window, whose Session switcher lists the
 	// simulated Session.
 	const sessions = embedded ? createDemoSessions() : undefined;
@@ -169,7 +134,6 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 			documentElement,
 			homeDirectory: HOME_DIRECTORY,
 			interactionConfigurationSource: terminalInteractionSettingsController,
-			interfaceColorsSource,
 			keepUnshownScreens: options.keepUnshownScreens,
 			paired: embedded,
 			platformEffects,

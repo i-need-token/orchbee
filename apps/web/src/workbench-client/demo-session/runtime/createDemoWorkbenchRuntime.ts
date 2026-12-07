@@ -44,11 +44,6 @@ export interface DemoWorkbenchRuntimeOptions {
 	/** The home folder of the simulated machine, which paths show as `~`. */
 	readonly homeDirectory: string;
 	readonly interactionConfigurationSource: TerminalInteractionConfigurationSource;
-	/**
-	 * The colors of the terminal window beside the Workbench, which keeps a theme of its own; null
-	 * paints it in the Workbench's.
-	 */
-	readonly interfaceColorsSource: ServerTerminalColorsSource | null;
 	/** Whether terminals nobody shows keep their screens laid out, as a real terminal's would be. */
 	readonly keepUnshownScreens: boolean;
 	/** Whether the terminal interface's window stands beside the Desktop window, as the story tells. */
@@ -83,7 +78,7 @@ export interface DemoWorkbenchRuntime {
 	readonly story: DemoStory;
 	readonly subscribeAgentNavigation: WorkbenchAgentNavigationSubscription;
 	readonly terminalSurfaceCapability: ProjectedTerminalSurfaceCapability;
-	/** The terminal surfaces of the terminal window beside the Workbench, in that window's colors. */
+	/** The surfaces of the terminal window beside the Workbench, which takes the page's focus. */
 	readonly interfaceSurfaceCapability: ProjectedTerminalSurfaceCapability;
 	readonly workspaceLocationSource: WorkbenchWorkspaceLocationSource;
 	dispose(): void;
@@ -161,13 +156,6 @@ export async function createDemoWorkbenchRuntime(
 	const interfaceSurfaceCapability: ProjectedTerminalSurfaceCapability = {
 		...terminalSurfaceCapability,
 		focusPresentation: 'document',
-		presentationConfigurationSource:
-			options.interfaceColorsSource === null
-				? terminalSurfaceCapability.presentationConfigurationSource
-				: presentServerTerminalColors(
-						options.terminalPresentationConfigurationSource,
-						options.interfaceColorsSource,
-					),
 	};
 	let disposed = false;
 	return {
