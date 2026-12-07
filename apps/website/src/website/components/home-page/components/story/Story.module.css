@@ -54,8 +54,8 @@
 }
 
 /* Two quiet panels where the demo's stand, sharing the stage's width in thirds a small gap apart,
-   each holding a quiet window as the demo's do, clear of its top and left edges and cut off on the
-   right and at the bottom: the Desktop app's, light, with its Sidebar, on cobalt in two thirds, and
+   each holding a quiet window as the demo's do, clear of its top, left and bottom edges and cut off
+   only on the right: the Desktop app's, light, with its Sidebar, on cobalt in two thirds, and
    a dark terminal on sand in the last. A stage no wider than 48rem keeps the first alone, as the
    demo does, across the width the stage shows. */
 .placeholder {
@@ -90,7 +90,7 @@
 .terminalWindow {
 	position: absolute;
 	top: var(--ob-comp-demo-pair-room);
-	bottom: calc(-1 * var(--ob-comp-demo-pair-room) / 2);
+	bottom: var(--ob-comp-demo-pair-room);
 	left: var(--ob-comp-demo-pair-room);
 	width: max(
 		calc(
