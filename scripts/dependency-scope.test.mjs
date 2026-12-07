@@ -137,6 +137,7 @@ export function computeValue() {
 			'apps/web/src/composition/entry.ts',
 			"import { useTabStripActions } from '@orchbee/tab-strip';\nprocess.stdout.write(String(useTabStripActions()));\n",
 		);
+		write(root, 'apps/web/src/demo-composition/entry.ts', 'export {};\n');
 		write(root, 'apps/web/src/runtime.system-fixture.ts', 'export {};\n');
 		write(root, 'apps/web/src/__tests__/runtime.unit.test.ts', "import '../composition/entry';\n");
 		write(root, 'apps/web/system-tests/runtime.spec.ts', "import '../src/composition/entry';\n");
