@@ -2,7 +2,8 @@
 // `web-tui` crate under this application builds it to Cargo's target directory, where the demo's
 // build finds it under this name. The `web_tui.d.ts` that wasm-bindgen writes beside it is the
 // authority; this declares the part of it the demo uses, so the application type-checks while the
-// module is not built.
+// module is not built, and `scripts/check-web-tui-declarations.mjs` holds it to that file each time
+// the demo's scripts build the module.
 
 export type TuiEffectKind = 'bell' | 'clipboard' | 'notification' | 'sound';
 export type TuiEnded = 'left' | 'stopped' | 'failed';
