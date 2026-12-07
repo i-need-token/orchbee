@@ -9,7 +9,7 @@ use crate::time::Clock;
 use crate::workbench_client::connection::SessionCarrier;
 use orchbee_client_exchange::time::Instant;
 use orchbee_client_exchange::{Exchange, ExchangeAttempt, Response, SubmissionDeadline};
-use orchbee_client_server_protocol::{decode_client_frame, encode_server_frame};
+use orchbee_client_server_protocol::{HostEpoch, decode_client_frame, encode_server_frame};
 use orchbee_connection_handshake::CapabilitySet;
 use orchbee_workbench_protocol::{StreamMode, WORKBENCH_MAGIC};
 use std::{io, num::NonZeroU64, rc::Rc, time::Duration};
@@ -38,13 +38,19 @@ pub(super) struct PageCarrier {
 }
 
 impl PageCarrier {
-    /// The connection to the Session that `page` plays, which serves `session`.
-    pub(super) fn new(page: Rc<dyn Page>, clock: Clock, session: CapabilitySet) -> Self {
+    /// The connection to the Session that `page` plays, which serves `session` and whose
+    /// terminals the host of `host_epoch` serves.
+    pub(super) fn new(
+        page: Rc<dyn Page>,
+        clock: Clock,
+        session: CapabilitySet,
+        host_epoch: HostEpoch,
+    ) -> Self {
         let publications = super::snapshot_read(super::CARRIER_PUBLICATIONS)
             .ok()
             .and_then(|request| page.subscribe(&request, StreamMode::State));
         Self {
-            terminals: Terminals::new(Rc::clone(&page)),
+            terminals: Terminals::new(Rc::clone(&page), host_epoch),
             page,
             ceiling: clock.now().checked_add(STARTUP),
             clock,

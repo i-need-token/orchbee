@@ -25,11 +25,11 @@ pub trait PageStream {
     fn next(&mut self) -> Option<String>;
 }
 
-/// The identity that the host mints for one viewer and that its frames carry.
+/// The identity that one viewer's frames carry.
 pub struct ViewerIdentity {
-    /// The viewer's attachment.
+    /// The viewer's attachment, which the host mints.
     pub attachment: ViewerId,
-    /// The epoch of the host that serves the terminal.
+    /// The epoch of the host that serves the terminal, as the page's options name it.
     pub host_epoch: HostEpoch,
 }
 

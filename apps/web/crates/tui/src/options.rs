@@ -3,6 +3,7 @@
 //! refuses the start.
 
 use crate::clock::PageClock;
+use orchbee_client_server_protocol::HostEpoch;
 use orchbee_connection_handshake::{CapabilityName, CapabilitySet};
 use orchbee_tui::browser_host::Options;
 use orchbee_tui::host_capabilities::{Capabilities, Capability};
@@ -47,6 +48,12 @@ export interface TuiOptions {
 	identitySeed: Uint8Array;
 	/** The capabilities that the page's Session serves, as a Session's handshake answer lists them. */
 	session: readonly string[];
+	/**
+	 * The epoch of the host that serves the page's terminals, in 32 lowercase hexadecimal digits:
+	 * the frames of every viewer the page attaches carry it, and so do the bindings of the Agents
+	 * it reports. Without it, the epoch is one.
+	 */
+	hostEpoch?: string;
 	/** The optional host effects that the page offers. */
 	effects: readonly TuiHostEffect[];
 }
@@ -65,6 +72,9 @@ export type TuiHostEffect =
 	| 'window-title'
 	| 'graphics';
 "#;
+
+/// The epoch of the host that serves the page's terminals when the page names none.
+const DEFAULT_HOST_EPOCH: &str = "00000000000000000000000000000001";
 
 // The page's options, as `OPTIONS_INTERFACE` declares them.
 #[wasm_bindgen]
@@ -105,6 +115,9 @@ extern "C" {
 
     #[wasm_bindgen(method, getter)]
     fn session(this: &TuiOptions) -> Vec<String>;
+
+    #[wasm_bindgen(method, getter = hostEpoch)]
+    fn host_epoch(this: &TuiOptions) -> Option<String>;
 
     #[wasm_bindgen(method, getter)]
     fn effects(this: &TuiOptions) -> Vec<String>;
@@ -151,6 +164,13 @@ pub(crate) fn read(options: &TuiOptions) -> Result<Start, JsError> {
         .collect::<Result<Vec<_>, _>>()?;
     let session = CapabilitySet::new(session)
         .map_err(|error| JsError::new(&format!("session capabilities: {error}")))?;
+    let host_epoch = HostEpoch::parse(
+        options
+            .host_epoch()
+            .as_deref()
+            .unwrap_or(DEFAULT_HOST_EPOCH),
+    )
+    .map_err(|_| JsError::new("hostEpoch must be 32 lowercase hexadecimal digits"))?;
     let mut effects = Capabilities::none();
     for name in options.effects() {
         let effect = Capability::ALL
@@ -164,6 +184,7 @@ pub(crate) fn read(options: &TuiOptions) -> Result<Start, JsError> {
         options: Options {
             clock: clock.clock(),
             session,
+            host_epoch,
             effects,
             facts: HostFacts {
                 locale,

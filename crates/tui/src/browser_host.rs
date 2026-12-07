@@ -37,7 +37,9 @@ use carrier::PageCarrier;
 use lanes::PageLanes;
 use machines::Machines;
 use orchbee_client_exchange::{ExchangeAttempt, Response, SubmissionDeadline};
-use orchbee_client_server_protocol::{Geometry, TerminalControlOutcome, TerminalViewerOutcome};
+use orchbee_client_server_protocol::{
+    Geometry, HostEpoch, TerminalControlOutcome, TerminalViewerOutcome,
+};
 use orchbee_connection_handshake::CapabilitySet;
 use orchbee_workbench_protocol::{
     ProtocolVersion, SnapshotReadIntent, WorkbenchDirectoryPath, WorkbenchRequest,
@@ -67,6 +69,9 @@ pub struct Options {
     /// The capabilities that the page's Session serves, as a Session's handshake answer lists
     /// them.
     pub session: CapabilitySet,
+    /// The epoch of the host that serves the page's terminals, as a terminal host's: the frames of
+    /// every viewer the page attaches carry it, and so do the bindings of the Agents it reports.
+    pub host_epoch: HostEpoch,
     /// The optional host effects that the page offers.
     pub effects: Capabilities,
     /// What the interface reads about its host.
@@ -93,6 +98,7 @@ fn start(
     let Options {
         clock,
         session,
+        host_epoch,
         effects,
         facts,
         identity_seed,
@@ -101,7 +107,7 @@ fn start(
         mac_keyboard: _,
     } = options;
     let mailbox = Arc::new(CommandMailbox::new(identity_seed, geometry));
-    let carrier = PageCarrier::new(Rc::clone(&page), clock.clone(), session.clone());
+    let carrier = PageCarrier::new(Rc::clone(&page), clock.clone(), session.clone(), host_epoch);
     let deferrals = clock.clone();
     let host = WorkerHost {
         clock: clock.clone(),

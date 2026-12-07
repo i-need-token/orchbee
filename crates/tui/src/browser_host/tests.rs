@@ -40,6 +40,8 @@ const AGENT: &str = "codex";
 const AGENT_TITLE: &str = "fix tests";
 /// The revision of the fake Session's Agent reports and metadata, which never change.
 const REPORTS: WorkbenchRevision = WorkbenchRevision::new(1);
+/// The epoch of the host that serves the fake page's terminals.
+const HOST_EPOCH: &str = "00000000000000000000000000000002";
 
 /// What the page saw of the Client.
 #[derive(Default)]
@@ -260,7 +262,7 @@ fn agent_binding(member: &TerminalPresentationId) -> Option<AgentLaunchBinding> 
     Some(AgentLaunchBinding {
         presentation_id: AgentPresentationId::parse(member.as_str()).ok()?,
         generation: AgentAttachmentGeneration::parse(&id(1)).ok()?,
-        host_epoch: AgentHostEpoch::parse(&id(2)).ok()?,
+        host_epoch: AgentHostEpoch::parse(HOST_EPOCH).ok()?,
         host_terminal_id: AgentHostTerminalId::parse(&id(3)).ok()?,
     })
 }
@@ -494,6 +496,7 @@ fn page_tui(
         Options {
             clock: Clock::new(Instant::now, || None),
             session: CapabilitySet::new([])?,
+            host_epoch: orchbee_client_server_protocol::HostEpoch::parse(HOST_EPOCH)?,
             effects: Capabilities::none(),
             facts: HostFacts::default(),
             identity_seed: 0x100,

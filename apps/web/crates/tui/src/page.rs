@@ -27,7 +27,8 @@ export interface TuiPage {
 	subscribe(request: string, mode: TuiStreamMode): TuiPageStream | undefined;
 	/**
 	 * Attaches a viewer to the terminal that `terminal` names; its frames carry the `attachment`
-	 * and `hostEpoch` identities. `undefined` when the page has no such terminal.
+	 * identity, which the interface mints, and the `hostEpoch` that the page's options name.
+	 * `undefined` when the page has no such terminal.
 	 */
 	attach(terminal: string, attachment: string, hostEpoch: string): TuiPageViewer | undefined;
 }

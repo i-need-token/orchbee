@@ -25,14 +25,12 @@ const SNAPSHOT_FRAME: u16 = 41;
 const DELTA_FRAME: u16 = 42;
 /// The most viewers a terminal's recent focus names.
 const RECENT_FOCUS: usize = 8;
-/// The epoch of the page's host, which the identities this Session mints count on from.
-const HOST_EPOCH: u128 = 1;
 
 /// The page's terminals and the viewers attached to them.
 pub(super) struct Terminals {
     page: Rc<dyn Page>,
     host_epoch: HostEpoch,
-    /// The last identity this Session minted; the host epoch is the first.
+    /// The last identity this Session minted; none is zero.
     minted: u128,
     viewers: BTreeMap<ViewerId, Viewer>,
     controls: BTreeMap<TerminalId, Control>,
@@ -58,13 +56,12 @@ struct Control {
 }
 
 impl Terminals {
-    /// The terminals that `page` serves, under one host epoch.
-    pub(super) fn new(page: Rc<dyn Page>) -> Self {
+    /// The terminals that `page` serves on the host of `host_epoch`.
+    pub(super) fn new(page: Rc<dyn Page>, host_epoch: HostEpoch) -> Self {
         Self {
             page,
-            host_epoch: HostEpoch::parse(&format!("{HOST_EPOCH:032x}"))
-                .expect("one written in 32 hex digits is an identity"),
-            minted: HOST_EPOCH,
+            host_epoch,
+            minted: 0,
             viewers: BTreeMap::new(),
             controls: BTreeMap::new(),
         }
