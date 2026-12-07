@@ -22,13 +22,15 @@ type WorkbenchAgentPaintWitness = (
 /**
  * Only the active Workspace's terminals can be seen, so none are while no Workspace is open. Every
  * terminal the active Tab paints counts as shown, but only the focused Panel's acknowledges, as in
- * the TUI: a visible split sibling stays unread until its Panel takes focus.
+ * the TUI: a visible split sibling stays unread until its Panel takes focus. Only a focused window
+ * acknowledges: the document's focus, unless `windowFocused` says otherwise.
  */
 export function useWorkbenchAgentAttention(
 	source: WorkbenchAgentSource | undefined,
 	terminalContext: WorkbenchTerminalContext | null,
 	root: React.RefObject<HTMLElement | null>,
 	painted: WorkbenchAgentPaintWitness,
+	windowFocused?: () => boolean,
 ): WorkbenchAgentAttentionSnapshot {
 	const attention = React.useMemo(() => new WorkbenchAgentAttention(source), [source]);
 	const snapshot = React.useSyncExternalStore(
@@ -93,7 +95,8 @@ export function useWorkbenchAgentAttention(
 						focusedPresentation !== null && displayed.has(focusedPresentation)
 							? new Set([focusedPresentation])
 							: new Set(),
-						document.hasFocus() && !hasWorkbenchExclusiveFocusSurface(document),
+						(windowFocused?.() ?? document.hasFocus()) &&
+							!hasWorkbenchExclusiveFocusSurface(document),
 					);
 				});
 			});
@@ -115,6 +118,16 @@ export function useWorkbenchAgentAttention(
 			document.removeEventListener('focusin', schedule);
 			document.removeEventListener('visibilitychange', schedule);
 		};
-	}, [attention, snapshot, painted, panels, tabs, panelWorkspaceStore, tabModel, root]);
+	}, [
+		attention,
+		snapshot,
+		painted,
+		panels,
+		tabs,
+		panelWorkspaceStore,
+		tabModel,
+		root,
+		windowFocused,
+	]);
 	return snapshot;
 }

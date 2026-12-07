@@ -68,6 +68,8 @@ interface UseWorkbenchAgentPresentationOptions {
 	readonly source: WorkbenchAgentSource | undefined;
 	/** The active Workspace's context, whose Tabs carry Agent marks; null while none is open. */
 	readonly terminalContext: WorkbenchTerminalContext | null;
+	/** Whether the window holds the system's focus; the document's own focus without it. */
+	readonly windowFocused?: (() => boolean) | undefined;
 }
 
 interface WorkbenchAgentPresentationView {
@@ -178,6 +180,7 @@ export function useWorkbenchAgentPresentation({
 	root,
 	source,
 	terminalContext,
+	windowFocused,
 }: UseWorkbenchAgentPresentationOptions): WorkbenchAgentPresentationView {
 	const agentIconGradientPrefix = React.useId().replaceAll(':', '');
 	const intl = useOrchbeeIntl();
@@ -194,6 +197,7 @@ export function useWorkbenchAgentPresentation({
 		terminalContext,
 		root,
 		painted,
+		windowFocused,
 	);
 	const readAgentNames = () => nameSource?.getSnapshot() ?? NO_AGENT_NAMES;
 	const agentNames = React.useSyncExternalStore(

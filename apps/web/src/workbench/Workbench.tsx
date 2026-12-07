@@ -175,6 +175,11 @@ interface WorkbenchProps {
 	readonly terminalSurface?: WorkbenchTerminalSurface | undefined;
 	/** The user's settings, which the File Bar's views read and answer into; without them they keep defaults. */
 	readonly userSettings?: UserSettingsControl | undefined;
+	/**
+	 * Whether the window holds the system's focus, so the focused Panel's Agent counts as seen; the
+	 * document's own focus without it.
+	 */
+	readonly windowFocused?: (() => boolean) | undefined;
 	/** Where each Workspace stands; without it the sidebar names Workspaces alone. */
 	readonly workspaceLocationSource?: WorkbenchWorkspaceLocationSource | undefined;
 	/**
@@ -221,6 +226,7 @@ export function Workbench({
 	terminalActionShortcutLabels,
 	terminalSurface,
 	userSettings,
+	windowFocused,
 	workspaceLocationSource,
 	otherMachines,
 	onManageMachines,
@@ -375,6 +381,7 @@ export function Workbench({
 		source: agentObservationSource,
 		root: view.shortcutScopeReference,
 		terminalContext,
+		windowFocused,
 	});
 	// Where remote nodes run, each level names the machine it runs on where that differs from the
 	// level above it.

@@ -40,6 +40,7 @@ export function WorkbenchRoute(): ReactNode {
 		terminalLaunchProfileClient,
 		terminalSettingsController,
 		terminalSurface,
+		windowFocused,
 		workspaceLocationSource,
 		...unforwarded
 	} = application;
@@ -77,6 +78,7 @@ export function WorkbenchRoute(): ReactNode {
 			terminalLaunchProfileClient={terminalLaunchProfileClient}
 			terminalSettingsController={terminalSettingsController}
 			terminalSurface={terminalSurface}
+			windowFocused={windowFocused}
 			workspaceLocationSource={workspaceLocationSource}
 		/>
 	);
