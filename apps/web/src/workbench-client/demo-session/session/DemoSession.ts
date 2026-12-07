@@ -209,6 +209,8 @@ export class DemoSession {
 	#promptHandler: DemoPromptHandler | null = null;
 	/** The last publication's snapshot as the Server serves it, in JSON, once a page reads it. */
 	#publicationJson: { readonly json: string; readonly revision: string } | null = null;
+	/** The revision of the Agents' reports, which every report the Workbench hears moves on. */
+	#reportRevision = 1n;
 	#revision = 0;
 	#runtime: WorkbenchProjectWorkspaceRuntime | null = null;
 	#snapshot: WorkbenchSnapshot | null = null;
@@ -242,8 +244,13 @@ export class DemoSession {
 					? null
 					: new DemoTuiPage(
 							{
+								agents: () => ({
+									presentations: this.agentReports.observations.getSnapshot().presentations,
+									revision: this.#reportRevision,
+								}),
 								clock: this.#clock,
 								editSettings: (changes) => this.#editInterfaceSettings(changes),
+								git: (workspaceId) => this.#locations.get(workspaceId)?.git ?? null,
 								place: (presentationId) => {
 									const located = this.#index.get(presentationId);
 									return located === undefined
@@ -258,6 +265,7 @@ export class DemoSession {
 								},
 								publication: () => this.#publication(),
 								settings: () => this.#interfaceSettingsSnapshot(),
+								snapshot: () => this.#snapshot,
 								styles: this.#styles,
 								subscribe: (listener) => {
 									this.#pageListeners.add(listener);
@@ -319,6 +327,11 @@ export class DemoSession {
 		void options.terminalInterface.module.then((module) => {
 			this.#interfaceModule = module;
 			this.#interfaceChanged();
+		});
+		// The terminal interface hears of each report the Workbench hears, as a change of the Session.
+		this.agentReports.observations.subscribe(() => {
+			this.#reportRevision += 1n;
+			for (const listener of this.#pageListeners) listener();
 		});
 	}
 

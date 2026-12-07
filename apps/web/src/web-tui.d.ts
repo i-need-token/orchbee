@@ -57,6 +57,7 @@ export interface TuiOptions {
 	macKeyboard: boolean;
 	identitySeed: Uint8Array;
 	session: readonly string[];
+	hostEpoch?: string;
 	effects: readonly TuiHostEffect[];
 }
 

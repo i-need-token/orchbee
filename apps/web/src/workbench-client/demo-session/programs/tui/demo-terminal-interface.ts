@@ -22,6 +22,13 @@ export type DemoTuiRouteStep =
 /** The page one run of the terminal interface reaches the Session through. */
 export interface DemoTuiPageHandle {
 	readonly page: TuiPage;
+	/**
+	 * The epoch of the host that serves the page's terminals, in 32 lowercase hexadecimal digits,
+	 * which the bindings of the Agents the page reports carry.
+	 */
+	readonly hostEpoch: string;
+	/** The capabilities the page's Session serves, as a Session's handshake answer lists them. */
+	readonly session: readonly string[];
 	/** The Tab whose terminals the interface shows, while it shows one Tab's alone. */
 	shownTab(): DemoTuiPlace | null;
 	/** Ends every stream and terminal the interface opened. */

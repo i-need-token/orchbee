@@ -2,22 +2,26 @@ import { AttachmentIdSchema, HostEpochSchema } from '@orchbee/terminal-protocol'
 import {
 	parseWorkbenchRequest,
 	parseWorkbenchResponse,
+	WorkbenchRequestIdSchema,
 	type SettingChange,
 	type SettingsSnapshot,
 	type WorkbenchRequest,
 } from '@orchbee/workbench-client-protocol';
 import type { TuiPage, TuiPageStream, TuiPageViewer, TuiStreamMode } from '@orchbee/web-tui';
+import { z } from 'zod';
 
 import type { DemoTuiPageHandle, DemoTuiPlace } from '../programs';
 import type { DemoStyleTable } from '../screen';
 import { DemoTuiViewer, type DemoFrameClock, type DemoTerminal } from '../terminal';
+import { DemoTuiReads, type DemoTuiReadSource } from './DemoTuiReads';
 
 /** The simulated Session as the page that plays its Server for the terminal interface reads it. */
-export interface DemoTuiPageSource {
+export interface DemoTuiPageSource extends Pick<
+	DemoTuiReadSource,
+	'agents' | 'git' | 'snapshot' | 'workerId'
+> {
 	readonly clock: DemoFrameClock;
 	readonly styles: DemoStyleTable;
-	/** The Worker every terminal of the Session runs on. */
-	readonly workerId: string;
 	/** The last publication's revision, with its snapshot as the Server serves it, in JSON. */
 	publication(): { readonly json: string; readonly revision: string } | null;
 	/** A terminal by the identity the Server binds it by, with the Presentation that shows it. */
@@ -32,7 +36,7 @@ export interface DemoTuiPageSource {
 	place(presentationId: string): DemoTuiPlace | null;
 	settings(): SettingsSnapshot;
 	editSettings(changes: readonly SettingChange[]): SettingsSnapshot;
-	/** Hears every publication, settings edit and terminal title change. */
+	/** Hears every publication, report of an Agent, settings edit and terminal title change. */
 	subscribe(listener: () => void): () => void;
 }
 
@@ -52,9 +56,29 @@ const REFUSALS: readonly Readonly<Record<string, string>>[] = [
 /** The most UTF-8 bytes of a title a Server publishes. */
 const MAXIMUM_TITLE_BYTES = 1_024;
 
-function readRequest(text: string): WorkbenchRequest | null {
+/**
+ * A read or change of the Session's Agents view, which the Workbench's own requests do not carry:
+ * the terminal interface reads it around each read of the Session's Agents.
+ */
+const AgentViewRequestSchema = z.strictObject({
+	action: z.looseObject({ kind: z.string() }),
+	kind: z.literal('agent.view'),
+	protocolVersion: z.literal(1),
+	requestId: WorkbenchRequestIdSchema,
+	sessionId: z.string(),
+});
+
+function readJson(text: string): unknown {
 	try {
 		const value: unknown = JSON.parse(text);
+		return value;
+	} catch {
+		return null;
+	}
+}
+
+function readRequest(value: unknown): WorkbenchRequest | null {
+	try {
 		return parseWorkbenchRequest(value);
 	} catch {
 		return null;
@@ -119,15 +143,19 @@ class DemoTuiStream implements TuiPageStream {
 
 /**
  * The page the terminal interface reaches the simulated Session through, in the place of its
- * Server: it answers what the interface reads of the Workbench and its settings at once, streams
- * each publication, settings edit and terminal title as it comes, and attaches the interface's
- * viewers to the Session's terminals. Settings live with the Session, apart from the Desktop
- * window's. Commands that would change the Workbench are refused as a Server that cannot serve
- * them refuses them, and so is any other request the page serves no part of.
+ * Server: it answers what the interface reads of the Workbench, its Agents, its Git and its
+ * settings at once, from what the Workbench beside it shows; streams each publication, report of an
+ * Agent, settings edit and terminal title as it comes; and attaches the interface's viewers to the
+ * Session's terminals. Settings live with the Session, apart from the Desktop window's. Commands
+ * that would change the Workbench are refused as a Server that cannot serve them refuses them, and
+ * so is any other request the page serves no part of.
  */
 export class DemoTuiPage implements DemoTuiPageHandle {
+	public readonly hostEpoch: string;
 	public readonly page: TuiPage;
+	public readonly session: readonly string[] = [];
 	readonly #feeds = new Map<DemoTuiStream, () => string | null>();
+	readonly #reads: DemoTuiReads;
 	readonly #source: DemoTuiPageSource;
 	readonly #stopListening: () => void;
 	readonly #viewers = new Set<{
@@ -140,6 +168,14 @@ export class DemoTuiPage implements DemoTuiPageHandle {
 	public constructor(source: DemoTuiPageSource, wake: () => void) {
 		this.#source = source;
 		this.#wake = wake;
+		this.#reads = new DemoTuiReads({
+			agents: () => source.agents(),
+			git: (workspaceId) => source.git(workspaceId),
+			snapshot: () => source.snapshot(),
+			title: (presentationId) => source.presentation(presentationId)?.title ?? null,
+			workerId: source.workerId,
+		});
+		this.hostEpoch = this.#reads.hostEpoch;
 		this.page = {
 			attach: (terminal, attachment, hostEpoch) => this.#attach(terminal, attachment, hostEpoch),
 			subscribe: (request, mode) => this.#subscribe(request, mode),
@@ -173,8 +209,12 @@ export class DemoTuiPage implements DemoTuiPageHandle {
 	}
 
 	#answer(text: string): string {
-		const request = readRequest(text);
-		if (request === null || this.#disposed) return '';
+		if (this.#disposed) return '';
+		const value = readJson(text);
+		const view = AgentViewRequestSchema.safeParse(value);
+		if (view.success) return this.#agentView(view.data);
+		const request = readRequest(value);
+		if (request === null) return '';
 		switch (request.kind) {
 			case 'workbench.snapshot.read': {
 				const publication = this.#source.publication();
@@ -216,9 +256,45 @@ export class DemoTuiPage implements DemoTuiPageHandle {
 					protocolVersion: 1,
 					requestId: request.requestId,
 				});
+			case 'workbench.panel-agent':
+				return this.#read(request, this.#reads.panelAgent(request));
+			case 'workbench.panel-metadata':
+				return this.#read(request, this.#reads.panelMetadata(request));
+			case 'workbench.workspace-metadata':
+				return this.#read(request, this.#reads.workspaceMetadata(request));
+			case 'workbench.workspace-git':
+				return this.#read(request, this.#reads.workspaceGit(request));
 			default:
 				return this.#refuse(request);
 		}
+	}
+
+	/** `response` to `request`; a read the page serves no part of is refused. */
+	#read(request: WorkbenchRequest, response: unknown): string {
+		return response === null ? this.#refuse(request) : encode(response);
+	}
+
+	/**
+	 * The Session's Agents view: the page plays no plugin, so the view is the built-in one, which
+	 * nothing sets or clears.
+	 */
+	#agentView(request: z.infer<typeof AgentViewRequestSchema>): string {
+		const snapshot = this.#source.snapshot();
+		let outcome: Readonly<Record<string, unknown>>;
+		if (snapshot?.sessionId !== request.sessionId) {
+			outcome = { kind: 'failed', reason: 'sessionMismatch' };
+		} else if (request.action.kind === 'read') {
+			outcome = { kind: 'available', snapshot: { revision: '0', spec: null } };
+		} else {
+			outcome = { kind: 'failed', reason: 'unavailable' };
+		}
+		return JSON.stringify({
+			kind: 'agent.view.result',
+			outcome,
+			protocolVersion: 1,
+			requestId: request.requestId,
+			sessionId: request.sessionId,
+		});
 	}
 
 	/** Refuses a request the page serves no part of, with the first refusal its result admits. */
@@ -237,7 +313,7 @@ export class DemoTuiPage implements DemoTuiPageHandle {
 	}
 
 	#subscribe(text: string, mode: TuiStreamMode): TuiPageStream {
-		const request = readRequest(text);
+		const request = readRequest(readJson(text));
 		const feed = request === null || this.#disposed ? null : this.#feed(request, mode);
 		const stream = new DemoTuiStream(() => {
 			this.#feeds.delete(stream);
@@ -256,13 +332,17 @@ export class DemoTuiPage implements DemoTuiPageHandle {
 					const publication = this.#source.publication();
 					return publication === null ? null : snapshotResult(request.requestId, publication.json);
 				};
-				let revision = this.#source.publication()?.revision ?? null;
+				// The Session's changes count every report of an Agent too, which is a change of the
+				// Session that no publication carries.
+				const revision = (): string =>
+					`${this.#source.publication()?.revision ?? ''}:${mode === 'invalidations' ? this.#source.agents().revision : ''}`;
+				let last = revision();
 				return {
 					first: mode === 'state' ? record() : null,
 					next: () => {
-						const current = this.#source.publication()?.revision ?? null;
-						if (current === revision) return null;
-						revision = current;
+						const current = revision();
+						if (current === last) return null;
+						last = current;
 						return record();
 					},
 				};

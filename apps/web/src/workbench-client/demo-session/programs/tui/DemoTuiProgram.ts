@@ -269,6 +269,7 @@ export class DemoTuiProgram implements DemoProgram {
 				columns: size.columns,
 				effects: [],
 				homeFolder: this.#session.homeFolder,
+				hostEpoch: page.hostEpoch,
 				identitySeed: crypto.getRandomValues(new Uint8Array(16)),
 				locale,
 				macKeyboard: this.#session.macKeyboard,
@@ -276,7 +277,7 @@ export class DemoTuiProgram implements DemoProgram {
 				pixelHeight: size.rows * cell.height,
 				pixelWidth: size.columns * cell.width,
 				rows: size.rows,
-				session: [],
+				session: page.session,
 				unixMillis: Date.now(),
 			});
 		} catch (error) {
