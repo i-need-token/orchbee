@@ -35,6 +35,8 @@ export interface DemoTerminalOptions {
 	readonly keepUnshownScreens: boolean;
 	readonly program: DemoProgramFactory;
 	readonly styles: DemoStyleTable;
+	/** A key or text reached the terminal, as the Server hears typed input. */
+	readonly onInput: () => void;
 	/** The title or the Agent report changed. */
 	readonly onStatusChanged: () => void;
 }
@@ -108,6 +110,7 @@ export class DemoTerminal implements DemoFrameClockTarget {
 
 	public input(input: DemoTerminalInput): void {
 		if (this.#disposed) return;
+		this.#options.onInput();
 		this.foreground.input(input);
 	}
 

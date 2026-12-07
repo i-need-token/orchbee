@@ -64,8 +64,11 @@ export const DEMO_AGENT_PROVIDERS: Readonly<Record<DemoAgentLabel, string>> = {
 /** What the Server would observe of an Agent: who it is and what it is doing. */
 export interface DemoAgentReport {
 	readonly label: DemoAgentLabel;
-	/** `blocked` waits for the person. */
-	readonly state: 'blocked' | 'done' | 'idle' | 'working';
+	/**
+	 * `blocked` waits for the person; `opening` is a CLI that started and has not drawn its first
+	 * screen yet, which the Server says of every Agent it sees start.
+	 */
+	readonly state: 'blocked' | 'done' | 'idle' | 'opening' | 'working';
 }
 
 /** What a terminal's program reports between draws, as its title and the Agent it runs. */

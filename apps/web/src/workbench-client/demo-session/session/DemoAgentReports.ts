@@ -7,17 +7,49 @@ import type {
 } from '../../../workbench';
 import type { DemoAgentReport } from '../terminal';
 
+/** Whether the Agent's finished turn waits for the person: see {@link completionAfter}. */
+type DemoCompletion = NonNullable<WorkbenchAgentObservation['completion']>;
+
 interface DemoAgentEntry {
 	readonly binding: string;
+	readonly completion: DemoCompletion;
 	readonly report: DemoAgentReport;
 	readonly sequence: bigint;
 	readonly task: string | null;
+	/** Whether a turn is under way that ends in a completion: the Agent worked since it last rested. */
+	readonly turn: boolean;
 }
 
 /**
- * What the simulated Server observes of the Agents in its terminals: their labels and states for
- * the Sidebar and every Panel, and the tasks their titles name. Changes of one turn reach the
- * listeners together, as one Server message carries them.
+ * The Server's completion after an Agent's report, kept for one terminal incarnation and Agent:
+ * working starts a turn and clears what came before, and a turn that comes to rest, or an Agent
+ * that says it is done, awaits the person until they type into it or mark the turn seen.
+ */
+function completionAfter(
+	previous: DemoAgentEntry | undefined,
+	binding: string,
+	report: DemoAgentReport,
+): Pick<DemoAgentEntry, 'completion' | 'turn'> {
+	const same = previous?.binding === binding && previous.report.label === report.label;
+	const completion = same ? previous.completion : 'none';
+	const turn = same && previous.turn;
+	switch (report.state) {
+		case 'working':
+			return { completion: 'none', turn: true };
+		case 'idle':
+			return turn ? { completion: 'awaiting-input', turn: false } : { completion, turn };
+		case 'done':
+			return { completion: 'awaiting-input', turn: false };
+		case 'blocked':
+		case 'opening':
+			return { completion, turn };
+	}
+}
+
+/**
+ * What the simulated Server observes of the Agents in its terminals: their labels, states and
+ * finished turns for the Sidebar and every Panel, and the tasks their titles name. Changes of one
+ * turn reach the listeners together, as one Server message carries them.
  */
 export class DemoAgentReports {
 	readonly #entries = new Map<string, DemoAgentEntry>();
@@ -55,13 +87,27 @@ export class DemoAgentReports {
 				previous.report.state !== report.state;
 			if (!moved && previous.task === task) return;
 			if (moved) this.#sequence += 1n;
+			const { completion, turn } = moved ? completionAfter(previous, binding, report) : previous;
 			this.#entries.set(presentationId, {
 				binding,
+				completion,
 				report,
 				sequence: moved ? this.#sequence : previous.sequence,
 				task,
+				turn,
 			});
 		}
+		this.#changed();
+	}
+
+	/**
+	 * Marks the finished turn of the Agent in a Presentation's terminal as seen, as a key typed there
+	 * or a double-click on its row does; an Agent that is not done is left as it is.
+	 */
+	public acknowledge(presentationId: string): void {
+		const entry = this.#entries.get(presentationId);
+		if (entry?.completion !== 'awaiting-input') return;
+		this.#entries.set(presentationId, { ...entry, completion: 'acknowledged' });
 		this.#changed();
 	}
 
@@ -91,6 +137,7 @@ export class DemoAgentReports {
 				presentations.set(presentationId, {
 					agent: entry.report.label,
 					binding: entry.binding,
+					completion: entry.completion,
 					sequence: entry.sequence,
 					state: entry.report.state,
 				});

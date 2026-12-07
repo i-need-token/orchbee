@@ -499,6 +499,9 @@ export function createDemoAuthority(session: DemoSession): WorkbenchAuthority {
 	]);
 
 	return {
+		acknowledgeAgentCompletion: (presentationId) => {
+			session.agentReports.acknowledge(presentationId);
+		},
 		agentCatalog: {
 			getSnapshot: () => catalogSnapshot,
 			refresh: () => undefined,

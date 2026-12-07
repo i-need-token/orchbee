@@ -479,6 +479,17 @@ export class DemoSession {
 		label: DemoAgentLabel,
 		directory = workspace.path,
 	): { readonly agent: DemoAgent; readonly presentation: DemoWorldPresentation } {
+		const started = this.#startAgentTerminal(workspace, label, directory);
+		started.agent.finishOpening();
+		return started;
+	}
+
+	/** A new terminal where the shell starts `label`'s CLI, which opens before its first screen. */
+	#startAgentTerminal(
+		workspace: DemoWorldWorkspace,
+		label: DemoAgentLabel,
+		directory: string,
+	): { readonly agent: DemoAgent; readonly presentation: DemoWorldPresentation } {
 		const presentation = this.#createTerminal(workspace, directory, {});
 		this.shellIn(presentation.presentationId)?.run(demoAgentLook(label).command);
 		const agent = this.agentIn(presentation.presentationId);
@@ -734,7 +745,7 @@ export class DemoSession {
 		directory: string,
 		label: DemoAgentLabel,
 	): DemoWorldPresentation {
-		return this.agentTerminal(workspace, label, directory).presentation;
+		return this.#startAgentTerminal(workspace, label, directory).presentation;
 	}
 
 	/** The directory a Panel's main terminal stands in now. */
@@ -829,6 +840,8 @@ export class DemoSession {
 			clock: this.#clock,
 			context: () => this.context(),
 			keepUnshownScreens: this.#options.keepUnshownScreens,
+			// Typing into an Agent that finished its turn marks the turn seen.
+			onInput: () => this.agentReports.acknowledge(presentationId),
 			onStatusChanged: () => this.#statusChanged(presentationId),
 			program: (host) => {
 				const shell = new DemoShell({
@@ -1154,7 +1167,7 @@ export class DemoSession {
 									? `@panel:0x${trimmedHex(panel.panelId)}`
 									: `@terminal:0x${trimmedHex(presentation.presentationId)}`,
 							name: readServerTerminalTask(status.title) ?? agent.look.productName,
-							state: report.state,
+							state: agent.state,
 						});
 					}
 				}

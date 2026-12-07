@@ -15,6 +15,8 @@ import type { DemoAgentLook, DemoDiffLine } from './demoAgentLook';
 const MAXIMUM_ENTRIES = 48;
 /** Characters a streamed reply shows per beat of the ticker. */
 const STREAM_CHARACTERS_PER_BEAT = 7;
+/** How long a CLI takes from its start to its first screen. */
+const OPENING_MILLISECONDS = 1_500;
 
 type DemoAgentEntry =
 	| { readonly kind: 'banner' }
@@ -96,6 +98,10 @@ export class DemoAgent implements DemoProgram {
 	#input = '';
 	/** What the footer says of work the Agent left running in the background, if any. */
 	#notice: string | null = null;
+	/** Settles once the CLI drew its first screen. */
+	readonly #opened: Promise<void>;
+	/** Draws the first screen; null once it is drawn. */
+	#opening: (() => void) | null = null;
 	#personTookOver = false;
 	#question: PendingQuestion | null = null;
 	#state: DemoAgentState = 'idle';
@@ -112,10 +118,46 @@ export class DemoAgent implements DemoProgram {
 			this.#entries.push({ kind: 'preamble', lines: options.preamble });
 		}
 		this.#entries.push({ kind: 'banner' });
+		this.#opened = new Promise((resolve) => {
+			const stopWaiting = this.#timeline.after(OPENING_MILLISECONDS, () => {
+				this.finishOpening();
+			});
+			this.#opening = () => {
+				stopWaiting();
+				resolve();
+			};
+		});
 	}
 
 	public get look(): DemoAgentLook {
 		return this.#options.look;
+	}
+
+	/** Whether the CLI started and has not drawn its first screen yet. */
+	public get opening(): boolean {
+		return this.#opening !== null;
+	}
+
+	/**
+	 * Draws the CLI's first screen now: when it is due, or at once for a CLI someone started before
+	 * anyone looked. A turn started meanwhile shows on it, working from then on.
+	 */
+	public finishOpening(): void {
+		const open = this.#opening;
+		if (open === null || this.#disposed) return;
+		this.#opening = null;
+		open();
+		// The turn's clock starts with the screen that shows it.
+		const activity = this.#activity;
+		if (activity !== null) this.#activity = { ...activity, since: this.#timeline.now() };
+		this.#tickIfNeeded();
+		this.#options.host.statusChanged();
+		this.#changed();
+	}
+
+	/** @internal For {@link DemoAgentTurn}: settles once the CLI drew its first screen. */
+	public whenOpened(): Promise<void> {
+		return this.#opened;
 	}
 
 	public get state(): DemoAgentState {
@@ -198,6 +240,18 @@ export class DemoAgent implements DemoProgram {
 		const { columns, rows } = size;
 		const look = this.#options.look;
 		const lines: DemoLine[] = [];
+		if (this.#opening !== null) {
+			// Until the CLI draws, the terminal shows what the shell left on it.
+			for (const entry of this.#entries) {
+				if (entry.kind === 'preamble') lines.push(...entry.lines);
+			}
+			const overflow = Math.max(0, lines.length + 1 - rows);
+			return {
+				cursor: { column: 0, row: lines.length - overflow },
+				lines: lines.slice(overflow),
+				title: this.status(context).title,
+			};
+		}
 		for (const entry of this.#entries) {
 			if (lines.length > 0 && entry.kind !== 'banner') lines.push([]);
 			for (const line of this.#entryLines(entry, columns, context)) lines.push(line);
@@ -266,11 +320,20 @@ export class DemoAgent implements DemoProgram {
 	}
 
 	public status(context: DemoRenderContext): DemoProgramStatus {
+		const { look } = this.#options;
+		if (this.#opening !== null) {
+			// The title stays the shell's, which names the command it runs, until the CLI sets its own.
+			return {
+				agent: { label: look.label, state: 'opening' },
+				directory: this.#options.path,
+				title: look.command,
+			};
+		}
 		const task = this.#task === null ? null : formatDemoText(this.#task, context.intl);
 		return {
-			agent: { label: this.#options.look.label, state: this.#state },
+			agent: { label: look.label, state: this.#state },
 			directory: this.#options.path,
-			title: this.#options.look.title({
+			title: look.title({
 				state: this.#state,
 				task,
 			}),
@@ -557,9 +620,12 @@ export class DemoAgent implements DemoProgram {
 		this.#changed();
 	}
 
-	/** Beats only while something moves: a spinner or a streamed reply. */
+	/** Beats only while something moves on the screen: a spinner or a streamed reply. */
 	#tickIfNeeded(): void {
-		const moving = !this.#disposed && (this.#state === 'working' || this.#streams.size > 0);
+		const moving =
+			!this.#disposed &&
+			this.#opening === null &&
+			(this.#state === 'working' || this.#streams.size > 0);
 		if (moving && this.#stopTicking === null) {
 			this.#stopTicking = this.#options.ticker.subscribe(() => {
 				this.#frame += 1;
@@ -592,13 +658,13 @@ export class DemoAgentTurn {
 
 	/** Asks the person to approve an edit and settles with the choice, the first being approval. */
 	public async askEdit(target: string, preview: readonly DemoDiffLine[]): Promise<number> {
-		if (!this.live) return await never();
+		await this.#ready();
 		return await this.#agent.ask('edit', target, preview);
 	}
 
 	/** Asks the person to approve a shell command and settles with the choice, the first approving. */
 	public async askCommand(command: string): Promise<number> {
-		if (!this.live) return await never();
+		await this.#ready();
 		return await this.#agent.ask('command', command, []);
 	}
 
@@ -637,7 +703,7 @@ export class DemoAgentTurn {
 	}
 
 	public async say(text: DemoText): Promise<void> {
-		if (!this.live) return await never();
+		await this.#ready();
 		await this.#agent.stream(text, this.#timeline);
 		if (!this.live) await never();
 	}
@@ -654,7 +720,7 @@ export class DemoAgentTurn {
 			readonly result?: DemoText | (() => DemoText | Promise<DemoText>) | undefined;
 		},
 	): Promise<void> {
-		if (!this.live) return await never();
+		await this.#ready();
 		const running = this.#agent.addEntry({
 			argument,
 			detail: [],
@@ -680,7 +746,17 @@ export class DemoAgentTurn {
 	}
 
 	public async wait(milliseconds: number): Promise<void> {
+		await this.#ready();
 		await this.#timeline.wait(milliseconds);
+	}
+
+	/**
+	 * Settles once the Agent drew its first screen, since a CLI does nothing before it; never once the
+	 * turn no longer drives it.
+	 */
+	async #ready(): Promise<void> {
+		await this.#agent.whenOpened();
+		if (!this.live) await never();
 	}
 }
 
