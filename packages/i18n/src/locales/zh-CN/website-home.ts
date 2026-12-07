@@ -16,11 +16,11 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.story.step': '第 {number} 步',
 	'website.home.story.dark': '深色窗口',
 	'website.home.story.onePrompt':
-		'<b>给 Claude Code 一个提示。</b>三个 Agent 接着启动 48 个子 Agent。',
+		'<b>给 Claude Code 一个提示。</b>三个带队的 Agent 各用一个标签页，共启动 48 个子 Agent。',
 	'website.home.story.work': '<b>每个子 Agent 一个终端。</b>各自把一个模块从 Zig 移植到 Rust。',
 	'website.home.story.sidebar':
 		'<b>两个边栏都跟着这 48 个。</b>应用里和终端里，都列在各自的 Agent 下面。',
-	'website.home.story.build': '<b>“构建与测试”标签页</b>在每次改动后重新运行构建、测试和基准测试。',
+	'website.home.story.build': '<b>“构建与测试”标签页</b>在每次改动后重新运行构建和整套测试。',
 	'website.home.story.needsYou': '<b>一个子 Agent 需要你。</b>它的标签页会提示，你直接在原处批准。',
 	'website.home.story.verified':
 		'<b>关掉窗口，Agent 照常运行。</b>几个小时后，10,864 个测试全部通过。',

@@ -53,7 +53,7 @@ export const websiteHomeMessages = defineMessages({
 	),
 	storyOnePrompt: message(
 		'website.home.story.onePrompt',
-		'Caption of demo step 1, one line: <b> marks the bold lead, the rest reads in grey; one prompt starts three lead Agents, which start 48 sub-Agents.',
+		'Caption of demo step 1, one line: <b> marks the bold lead, the rest reads in grey; one prompt starts three lead Agents, a Tab each, which start 48 sub-Agents.',
 	),
 	storyWork: message(
 		'website.home.story.work',
@@ -65,7 +65,7 @@ export const websiteHomeMessages = defineMessages({
 	),
 	storyBuild: message(
 		'website.home.story.build',
-		'Caption of demo step 4, one line: <b> marks the bold lead, the rest reads in grey; the Build & test Tab, named as the demo shows it, reruns its checks on every change.',
+		'Caption of demo step 4, one line: <b> marks the bold lead, the rest reads in grey; the Build & test Tab, named as the demo shows it, reruns the build and the whole test suite on every change.',
 	),
 	storyNeedsYou: message(
 		'website.home.story.needsYou',

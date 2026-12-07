@@ -17,13 +17,13 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.story.step': 'Step {number}',
 	'website.home.story.dark': 'Dark window',
 	'website.home.story.onePrompt':
-		'<b>One prompt to Claude Code.</b> Three lead Agents start 48 sub-Agents.',
+		'<b>One prompt to Claude Code.</b> Three lead Agents, a Tab each, start 48 sub-Agents.',
 	'website.home.story.work':
 		'<b>A terminal for every sub-Agent.</b> Each ports one module from Zig to Rust.',
 	'website.home.story.sidebar':
 		'<b>Both Sidebars follow all 48.</b> In the app and in the terminal, under their leads.',
 	'website.home.story.build':
-		'<b>A Build & test Tab</b> reruns the build, tests and benchmarks on every change.',
+		'<b>A Build & test Tab</b> reruns the build and the whole suite on every change.',
 	'website.home.story.needsYou':
 		'<b>A sub-Agent needs you.</b> Its Tab says so, and you approve it in place.',
 	'website.home.story.verified':
