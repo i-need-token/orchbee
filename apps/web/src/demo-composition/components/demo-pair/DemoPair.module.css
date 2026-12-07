@@ -9,8 +9,8 @@
 	container-type: size;
 }
 
-/* A window's panel: a flat field that cuts off what of the window runs past its right and bottom
-   edges. As the story turns from one window to the other, the panels trade widths. */
+/* A window's panel: a flat field that cuts off what of the window runs past its right edge. As the
+   story turns from one window to the other, the panels trade widths. */
 .desk,
 .terminal {
 	position: absolute;
@@ -43,15 +43,16 @@
 	transform-origin: 50% 0;
 }
 
-/* A window, edged and rounded, stands clear of its panel's top and left edges, so its corner and
-   left side show, and runs on past the panel's bottom. It lays out at a width of its own, which its
-   panel never changes, so a panel that widens or narrows shows more or less of it, from its left
-   side: as wide as the whole stage's panel holds, and on a narrow stage at least as wide as the
-   desktop app's wide layout. */
+/* A window, edged and rounded, stands as far clear of its panel's bottom edge as of its top and
+   left edges, so its left side, its bottom edge and all four corners show, and the panel cuts it
+   only on the right. It takes the panel's height less that room, losing rows rather than scale, and
+   lays out at a width of its own, which its panel never changes, so a panel that widens or narrows
+   shows more or less of it, from its left side: as wide as the whole stage's panel holds, and on a
+   narrow stage at least as wide as the desktop app's wide layout. */
 .frame {
 	position: absolute;
 	top: var(--ob-comp-demo-pair-room);
-	bottom: calc(-1 * var(--ob-comp-demo-pair-room) / 2);
+	bottom: var(--ob-comp-demo-pair-room);
 	left: var(--ob-comp-demo-pair-room);
 	width: max(
 		calc(
