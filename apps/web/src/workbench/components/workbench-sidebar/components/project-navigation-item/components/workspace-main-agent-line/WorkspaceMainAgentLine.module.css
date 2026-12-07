@@ -4,8 +4,8 @@
 	flex: 1 1 auto;
 }
 
-/* The glyph, name and provider on the Workspace's 12 px second line; the name truncates before the
-   provider, as on an Agent row. */
+/* The glyph, name and product mark on the Workspace's 12 px second line; the name truncates before
+   the mark, as on an Agent row. */
 .line {
 	display: flex;
 	min-width: 0;
@@ -39,6 +39,20 @@
 .provider {
 	flex: 0 0 auto;
 	max-width: 70%;
+}
+
+/* The mark in primary text where it takes the text color, quieter than the name until the main
+   Agent is current or the line is under the pointer, as on an Agent row. */
+.mark {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	color: var(--ob-sys-color-text-primary);
+	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
+}
+
+.line:not([data-current], :hover) .mark {
+	opacity: var(--ob-sys-opacity-muted);
 }
 
 /* A plain machine mark takes the name's color. */

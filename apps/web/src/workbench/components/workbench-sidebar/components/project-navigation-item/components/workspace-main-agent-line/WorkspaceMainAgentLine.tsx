@@ -6,8 +6,9 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from '@orchbee/ui/components';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
+import { AgentProviderIcon, hasAgentProductMark } from '../../../../../../../agent-provider-icon';
 import { WorkbenchAgentStateGlyph } from '../../../../../workbench-agent-state-glyph/WorkbenchAgentStateGlyph';
 import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { WorkbenchActionMenuEntry } from '../../../../../../types/workbench-action-menu';
@@ -29,9 +30,11 @@ interface WorkspaceMainAgentLineProps {
 /**
  * Simple mode's unfolded second line: the main terminal's state glyph, or the terminal icon where it
  * runs no Agent, its name, the machine it runs on where that differs from its Workspace's, and its
- * provider's product name in quieter text. A right-click opens the main Agent row's menu instead of
- * the Workspace's; a click opens the main terminal, as the whole Workspace row does in simple mode,
- * and a press on the mark that main Agent row's Change machine list.
+ * product's mark, whose tooltip names the product, as the Workspace row's accessible label does; a
+ * product without a mark shows its name in quieter text instead. A right-click opens the main Agent
+ * row's menu instead of the Workspace's; a click opens the main terminal, as the whole Workspace
+ * row does in simple mode, and a press on the machine mark that main Agent row's Change machine
+ * list.
  */
 export function WorkspaceMainAgentLine({
 	mark,
@@ -40,22 +43,38 @@ export function WorkspaceMainAgentLine({
 	row,
 }: WorkspaceMainAgentLineProps): ReactNode {
 	const { main } = row;
+	const markPrefix = useId();
 	let name: string;
-	let provider: string | null = null;
+	let product: ReactNode = null;
 	if (main.kind === 'terminal') {
 		name = main.title;
 	} else if (main.titleLabel === '') {
 		name = main.agentLabel;
 	} else {
 		name = main.titleLabel;
-		provider = main.agentLabel;
+		product = hasAgentProductMark(main.providerId) ? (
+			<Tooltip>
+				<TooltipTrigger render={<span className={styles['mark']} />}>
+					<AgentProviderIcon agents={[main.providerId]} gradientPrefix={markPrefix} />
+				</TooltipTrigger>
+				<TooltipContent side='bottom'>{main.agentLabel}</TooltipContent>
+			</Tooltip>
+		) : (
+			<span className={styles['provider']}>{main.agentLabel}</span>
+		);
 	}
 	return (
 		// The Workspace row's own menu stays closed while this line's opens.
 		<span className={styles['host']} onContextMenu={(event) => event.stopPropagation()}>
 			<ContextMenu>
 				<ContextMenuTrigger
-					render={<span className={styles['line']} data-slot='workbench-workspace-main-agent' />}
+					render={
+						<span
+							className={styles['line']}
+							data-current={row.current || undefined}
+							data-slot='workbench-workspace-main-agent'
+						/>
+					}
 				>
 					{main.kind === 'agent' ? (
 						<Tooltip>
@@ -75,7 +94,7 @@ export function WorkspaceMainAgentLine({
 					{mark === undefined ? null : (
 						<WorkbenchMachineMarkText besideGlyph mark={mark} menu={markMenu} />
 					)}
-					{provider === null ? null : <span className={styles['provider']}>{provider}</span>}
+					{product}
 				</ContextMenuTrigger>
 				<WorkbenchActionContextMenuContent entries={menuEntries} />
 			</ContextMenu>
