@@ -694,9 +694,8 @@ pub(super) fn observe(
             projection.as_ref().and_then(|frame| frame.program_status),
             selected.created(),
         );
-        let screen_decides = status.is_none_or(|status| status.yields_to_screen(selected.provider));
         // A confirmation decision reads the screen even when a status report decides the state.
-        let captured = (screen_decides
+        let captured = (status.is_none()
             || viewer.service.reads_agent_confirmation(selected.provider))
         .then(|| {
             projection.as_ref().and_then(|frame| {
@@ -713,17 +712,13 @@ pub(super) fn observe(
             })
         })
         .flatten();
-        let screen = || {
+        let detection = status.or_else(|| {
             captured.as_ref().and_then(|captured| {
                 detector
                     .detect(Some(selected.provider), captured.input())
                     .ok()
             })
-        };
-        let detection = match status {
-            Some(status) => Some(status.or_idle_screen(selected.provider, screen)),
-            None => screen(),
-        };
+        });
         match process(viewer, template, stop) {
             Some(after) => {
                 let same = identify_host_agent(&after, run) == Some(selected);
