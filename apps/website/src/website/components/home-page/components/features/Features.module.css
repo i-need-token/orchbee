@@ -1,4 +1,4 @@
-/* Four wide rows, then a row of four small cells. */
+/* Five wide rows, then a row of three small cells. */
 .features {
 	composes: section from '../../../page-shell/PageShell.module.css';
 	display: grid;
@@ -52,6 +52,10 @@
 	background: var(--ob-sys-color-website-field-aqua);
 }
 
+.field[data-field='rose'] {
+	background: var(--ob-sys-color-website-field-rose);
+}
+
 .field[data-field='sage'] {
 	background: var(--ob-sys-color-website-field-sage);
 }
@@ -93,10 +97,10 @@
 	container-type: inline-size;
 }
 
-/* Four small cells in a row, each an icon over one sentence on a neutral card. */
+/* Three small cells in a row, each an icon over one sentence on a neutral card. */
 .cells {
 	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: var(--ob-ref-length-website-16);
 }
 
@@ -117,7 +121,7 @@
 	color: var(--ob-sys-color-website-fg);
 }
 
-/* Narrower, a row's words stand over its field, and the cells go two to a row. */
+/* Narrower, a row's words stand over its field. */
 @media (max-width: 64rem) {
 	.row,
 	.row:nth-child(even) {
@@ -127,10 +131,6 @@
 	.row:nth-child(even) .words {
 		grid-row: auto;
 		grid-column: auto;
-	}
-
-	.cells {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
 

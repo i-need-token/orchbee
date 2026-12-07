@@ -93,7 +93,7 @@ export const websiteHomeMessages = defineMessages({
 	),
 	featuresLabel: message(
 		'website.home.features.label',
-		'Accessible name of the section under the demo: four wide rows and four small cells, each about one thing Orchbee does.',
+		'Accessible name of the section under the demo: five wide rows and three small cells, each about one thing Orchbee does.',
 	),
 	featuresOrchestration: message(
 		'website.home.features.orchestration',
@@ -119,9 +119,17 @@ export const websiteHomeMessages = defineMessages({
 		'website.home.features.session.window',
 		'Accessible name of the picture in the Session row: the desktop app, the terminal interface and a terminal running the command line, side by side.',
 	),
+	featuresMachines: message(
+		'website.home.features.machines',
+		'Fourth wide row, one bold sentence and one short line: <b> marks the bold sentence, the rest reads in grey; computers the person reaches over SSH join the same Session, and a Workspace, a Tab or a single terminal can run on one. Agents cannot start there yet, so it names none.',
+	),
+	featuresMachinesWindow: message(
+		'website.home.features.machines.window',
+		'Accessible name of the picture of the desktop app in the machine row: Workspaces and terminals on this computer and two others.',
+	),
 	featuresReview: message(
 		'website.home.features.review',
-		'Fourth wide row, one bold sentence and one short line: <b> marks the bold sentence, the rest reads in grey; in the desktop app the File Bar lists the files and Source Control each change with its diff.',
+		'Fifth wide row, one bold sentence and one short line: <b> marks the bold sentence, the rest reads in grey; in the desktop app the File Bar lists the files and Source Control each change with its diff.',
 	),
 	featuresReviewWindow: message(
 		'website.home.features.review.window',
@@ -134,10 +142,6 @@ export const websiteHomeMessages = defineMessages({
 	featuresBackground: message(
 		'website.home.features.background',
 		'Small cell, one sentence beside an icon: closing the desktop window leaves the Agents working.',
-	),
-	featuresMachines: message(
-		'website.home.features.machines',
-		'Small cell, one sentence beside an icon: terminals of other computers reached over SSH open in the same Session.',
 	),
 	featuresAgents: message(
 		'website.home.features.agents',

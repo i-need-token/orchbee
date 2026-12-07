@@ -15,7 +15,6 @@ import search from '@vscode/codicons/src/icons/search.svg?raw';
 import settingsGear from '@vscode/codicons/src/icons/settings-gear.svg?raw';
 import sourceControl from '@vscode/codicons/src/icons/source-control.svg?raw';
 import terminal from '@vscode/codicons/src/icons/terminal.svg?raw';
-import vm from '@vscode/codicons/src/icons/vm.svg?raw';
 import type { ReactElement } from 'react';
 
 import styles from './Codicon.module.css';
@@ -40,7 +39,6 @@ const SOURCES = {
 	'settings-gear': settingsGear,
 	'source-control': sourceControl,
 	terminal,
-	vm,
 } as const;
 
 export type CodiconName = keyof typeof SOURCES;

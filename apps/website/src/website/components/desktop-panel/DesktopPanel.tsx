@@ -1,31 +1,11 @@
 import type { ReactElement } from 'react';
 
 import { Codicon } from '../codicon/Codicon';
+import { MachineMark, type Machine } from '../machine-mark/MachineMark';
 import { StateGlyph, type AgentState } from '../state-glyph/StateGlyph';
 import { TerminalText } from '../terminal-text/TerminalText';
 import type { TerminalRow } from '../terminal-text/terminal-row';
 import styles from './DesktopPanel.module.css';
-
-/** The colors the product gives saved machines, by their names in its palette. */
-type MachineColor =
-	| 'blue'
-	| 'brown'
-	| 'cyan'
-	| 'grey'
-	| 'indigo'
-	| 'magenta'
-	| 'pink'
-	| 'purple'
-	| 'sky'
-	| 'slate'
-	| 'teal'
-	| 'violet';
-
-/** A saved machine a Panel's terminal runs on: its name and color. */
-export interface DesktopPanelMachine {
-	readonly name: string;
-	readonly color: MachineColor;
-}
 
 /** A Panel's child terminal: its title, the state of the Agent it runs, or none where it runs no
  * Agent, and its unread dot. */
@@ -62,10 +42,10 @@ interface DesktopPanelBind {
  * layouts, which then shows no header. `bind` names the scene values script writes into it.
  * `leaf` is the Panel's id when a PanelTree draws it: the Panel then follows the PanelTree's leaf
  * contract, hides its header while `alone`, and its Close button closes it. `machine` names the
- * saved machine its terminal runs on: `@` and the machine's name follow the title in the machine's
- * color, as the product marks a Panel on another computer. With `childTerminals`, the bottom bar
- * under the terminal lists them, and the drawer stands open over the main terminal on the one it
- * shows, as the product draws a Panel whose Agent started sub-Agents.
+ * machine its main terminal runs on, where that differs from its Tab's: its mark follows the title.
+ * With `childTerminals`, the bottom bar under the terminal lists them, and the drawer stands open
+ * over the main terminal on the one it shows, as the product draws a Panel whose Agent started
+ * sub-Agents.
  */
 export function DesktopPanel({
 	title,
@@ -85,7 +65,7 @@ export function DesktopPanel({
 	bind?: DesktopPanelBind;
 	leaf?: number;
 	alone?: boolean;
-	machine?: DesktopPanelMachine;
+	machine?: Machine;
 	childTerminals?: DesktopPanelChildTerminals;
 }): ReactElement {
 	const terminal = <TerminalText rows={rows} host='desktop' bind={bind?.rows} />;
@@ -132,7 +112,7 @@ function TitleGroup({
 }: {
 	title: string;
 	state: AgentState | undefined;
-	machine?: DesktopPanelMachine | undefined;
+	machine?: Machine | undefined;
 	bind?: DesktopPanelBind | undefined;
 }): ReactElement {
 	return (
@@ -142,9 +122,7 @@ function TitleGroup({
 				{title}
 			</span>
 			{machine === undefined ? null : (
-				<span className={styles['machine']} data-color={machine.color}>
-					@{machine.name}
-				</span>
+				<MachineMark machine={machine} besideGlyph={state !== undefined} />
 			)}
 		</span>
 	);

@@ -1,0 +1,52 @@
+/* The mark takes the type and color of the line it stands in, keeps its room up to twelve
+   characters, and shortens past them. */
+.mark {
+	flex: none;
+	max-width: var(--ob-comp-workbench-machine-mark-max-inline-size);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+/* Beside a glyph the mark is trimmed to cap height and raised by the shared shift, as the title it
+   follows, and padded so ascenders and descenders stay inside its clip. */
+.mark[data-beside-glyph] {
+	padding-block: var(--ob-ref-space-1);
+	text-box: trim-both cap alphabetic;
+	translate: 0 var(--ob-ref-text-icon-center-shift);
+}
+.mark[data-color='blue'] {
+	color: var(--ob-sys-color-machine-blue);
+}
+.mark[data-color='brown'] {
+	color: var(--ob-sys-color-machine-brown);
+}
+.mark[data-color='cyan'] {
+	color: var(--ob-sys-color-machine-cyan);
+}
+.mark[data-color='grey'] {
+	color: var(--ob-sys-color-machine-grey);
+}
+.mark[data-color='indigo'] {
+	color: var(--ob-sys-color-machine-indigo);
+}
+.mark[data-color='magenta'] {
+	color: var(--ob-sys-color-machine-magenta);
+}
+.mark[data-color='pink'] {
+	color: var(--ob-sys-color-machine-pink);
+}
+.mark[data-color='purple'] {
+	color: var(--ob-sys-color-machine-purple);
+}
+.mark[data-color='sky'] {
+	color: var(--ob-sys-color-machine-sky);
+}
+.mark[data-color='slate'] {
+	color: var(--ob-sys-color-machine-slate);
+}
+.mark[data-color='teal'] {
+	color: var(--ob-sys-color-machine-teal);
+}
+.mark[data-color='violet'] {
+	color: var(--ob-sys-color-machine-violet);
+}

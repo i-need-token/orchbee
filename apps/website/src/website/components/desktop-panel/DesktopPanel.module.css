@@ -24,6 +24,7 @@
 	height: var(--ob-comp-workbench-panel-header-height);
 	color: var(--ob-sys-color-text-primary);
 }
+/* The title's type and muted color, which the machine's mark after it takes too. */
 .titleGroup,
 .titleGroupWithGlyph {
 	display: flex;
@@ -32,6 +33,8 @@
 	gap: var(--ob-ref-space-1);
 	max-width: 100%;
 	padding-inline: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
 }
 /* The glyph takes its slot and the gap ahead of the title; the trailing side reserves the same
    width, so the title keeps the header's center. */
@@ -51,53 +54,6 @@
 	padding-block: var(--ob-ref-space-1);
 	text-box: trim-both cap alphabetic;
 	translate: 0 var(--ob-ref-text-icon-center-shift);
-}
-/* A machine's mark keeps its room and takes the machine's color; the title gives way first. */
-.machine {
-	flex: none;
-	font: var(--ob-sys-typography-label-xs);
-	white-space: nowrap;
-}
-.titleGroupWithGlyph .machine {
-	padding-block: var(--ob-ref-space-1);
-	text-box: trim-both cap alphabetic;
-	translate: 0 var(--ob-ref-text-icon-center-shift);
-}
-.machine[data-color='blue'] {
-	color: var(--ob-sys-color-machine-blue);
-}
-.machine[data-color='brown'] {
-	color: var(--ob-sys-color-machine-brown);
-}
-.machine[data-color='cyan'] {
-	color: var(--ob-sys-color-machine-cyan);
-}
-.machine[data-color='grey'] {
-	color: var(--ob-sys-color-machine-grey);
-}
-.machine[data-color='indigo'] {
-	color: var(--ob-sys-color-machine-indigo);
-}
-.machine[data-color='magenta'] {
-	color: var(--ob-sys-color-machine-magenta);
-}
-.machine[data-color='pink'] {
-	color: var(--ob-sys-color-machine-pink);
-}
-.machine[data-color='purple'] {
-	color: var(--ob-sys-color-machine-purple);
-}
-.machine[data-color='sky'] {
-	color: var(--ob-sys-color-machine-sky);
-}
-.machine[data-color='slate'] {
-	color: var(--ob-sys-color-machine-slate);
-}
-.machine[data-color='teal'] {
-	color: var(--ob-sys-color-machine-teal);
-}
-.machine[data-color='violet'] {
-	color: var(--ob-sys-color-machine-violet);
 }
 .actions {
 	display: flex;

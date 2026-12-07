@@ -49,13 +49,16 @@ export const enUSWebsiteHomeMessages = {
 		'<b>One Session, three ways in.</b> The desktop app, the terminal interface and the command line all reach the same Agents.',
 	'website.home.features.session.window':
 		'The same Session in the desktop app, the terminal interface and the command line',
+	'website.home.features.machines':
+		'<b>Your other computers, in the same Session.</b> Add one you reach over SSH, and a Workspace, a Tab or a single terminal can run there.',
+	'website.home.features.machines.window':
+		'Workspaces and terminals on this computer and two others, in the desktop app',
 	'website.home.features.review':
 		'<b>Review every change in the desktop app.</b> The File Bar lists the Workspace’s files, and Source Control each change with its diff.',
 	'website.home.features.review.window':
 		'A diff and Source Control in the File Bar of the desktop app',
 	'website.home.features.states': 'See at a glance which Agent needs you.',
 	'website.home.features.background': 'Close the window, and the Agents keep working.',
-	'website.home.features.machines': 'Open terminals on your other computers over SSH.',
 	'website.home.features.agents': 'Claude Code, Codex and 30+ other Agent CLIs run as they are.',
 	'website.home.install.kicker': 'beta',
 	'website.home.install.title': 'Install',

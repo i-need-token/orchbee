@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { joinClassNames } from '../../joinClassNames';
 import { Codicon } from '../codicon/Codicon';
 import { DesktopSidebarControls } from '../desktop-sidebar-controls/DesktopSidebarControls';
+import { MachineMark, type Machine } from '../machine-mark/MachineMark';
 import { StateGlyph, type AgentState } from '../state-glyph/StateGlyph';
 import type { TuiSidebarWorkspace } from '../tui-sidebar/TuiSidebar';
 import { AgentMark } from './components/agent-mark/AgentMark';
@@ -31,8 +32,10 @@ interface DesktopSidebarAgent extends TuiSidebarAgent {
 	readonly unfolded?: boolean;
 }
 
-/** A Workspace as both sidebars list it, with the Agents the desktop sidebar draws under it. */
+/** A Workspace as both sidebars list it, with the machine it runs on, whose mark the desktop
+ * sidebar writes after its name. */
 export interface DesktopSidebarWorkspace extends Omit<TuiSidebarWorkspace, 'agents'> {
+	readonly machine?: Machine;
 	readonly agents: readonly DesktopSidebarAgent[];
 }
 
@@ -57,7 +60,8 @@ const URGENCY: Readonly<Record<AgentState, number>> = {
  * shows. An Agent row ends with its product's mark, or names the product where it has none; while
  * its title only names its product, it names the product once. An Agent with sub-Agents lists their
  * states on a line under its row while folded, and unfolded, their rows one level deeper. The
- * current row takes the current fill, which its selected Workspace then leaves to it. Every state
+ * current row takes the current fill, which its selected Workspace then leaves to it. A Workspace
+ * with a `machine` writes its mark after its name, and its branch where it is folded. Every state
  * glyph takes the product's 12 px. The New workspace label is product chrome and follows the page
  * language. It is a DesktopWindow's `sidebar`.
  */
@@ -86,7 +90,11 @@ export function DesktopSidebar({
 				</div>
 				<div className={styles['list']}>
 					{workspaces.map((workspace) => (
-						<WorkspaceRows key={workspace.name} workspace={workspace} />
+						// Workspaces of one name on two machines are two Workspaces.
+						<WorkspaceRows
+							key={`${workspace.name} ${workspace.machine?.name ?? ''}`}
+							workspace={workspace}
+						/>
 					))}
 				</div>
 			</div>
@@ -138,6 +146,9 @@ function WorkspaceRows({ workspace }: { workspace: DesktopSidebarWorkspace }): R
 						<span className={joinClassNames(styles['nameLocation'], styles['foldedOnly'])}>
 							{workspace.branch}
 						</span>
+					)}
+					{workspace.machine === undefined ? null : (
+						<MachineMark machine={workspace.machine} besideGlyph />
 					)}
 				</span>
 				{main === undefined || second !== undefined ? (

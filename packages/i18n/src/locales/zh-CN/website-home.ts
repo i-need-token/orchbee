@@ -41,12 +41,14 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.features.session':
 		'<b>一个会话，三种入口。</b>桌面应用、终端界面和命令行连到的是同一批 Agent。',
 	'website.home.features.session.window': '桌面应用、终端界面和命令行里的同一个会话',
+	'website.home.features.machines':
+		'<b>你的其他电脑，同在一个会话里。</b>添加一台能通过 SSH 连上的电脑，工作区、标签页或单个终端就能在那里运行。',
+	'website.home.features.machines.window': '桌面应用里这台电脑和另外两台电脑上的工作区和终端',
 	'website.home.features.review':
 		'<b>在桌面应用里审阅每处改动。</b>文件栏列出工作区的文件，源代码管理列出每处改动及其差异。',
 	'website.home.features.review.window': '桌面应用里的差异和文件栏中的源代码管理',
 	'website.home.features.states': '一眼看出哪个 Agent 需要你。',
 	'website.home.features.background': '关掉窗口，Agent 照常工作。',
-	'website.home.features.machines': '通过 SSH 在你的其他电脑上开终端。',
 	'website.home.features.agents': 'Claude Code、Codex 等 30 多种 Agent CLI 照原样运行。',
 	'website.home.install.kicker': '测试版',
 	'website.home.install.title': '安装',
