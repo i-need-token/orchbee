@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 
-import { Codicon } from '../../../../../codicon/Codicon';
 import { DesktopFileBar, type DesktopChange } from '../../../../../desktop-file-bar/DesktopFileBar';
+import { DesktopFileIcon } from '../../../../../desktop-file-icon/DesktopFileIcon';
 import { DesktopTabStrip } from '../../../../../desktop-tab-strip/DesktopTabStrip';
 import { WindowControls } from '../../../../../window-controls/WindowControls';
 import styles from './ReviewWindow.module.css';
@@ -41,14 +41,14 @@ const LINES: readonly DiffLine[] = [
 // What the port changed, as Source Control lists it: each module's crate, the Zig it forwarded
 // from, and the allocator the crates share.
 const CHANGES: readonly DesktopChange[] = [
-	{ name: 'lib.rs', folder: 'crates/buffer/src', status: 'modified' },
-	{ name: 'alloc.rs', folder: 'crates/bridge/src', status: 'modified' },
-	{ name: 'lib.rs', folder: 'crates/http/src', status: 'untracked' },
-	{ name: 'lib.rs', folder: 'crates/http2/src', status: 'untracked' },
-	{ name: 'lib.rs', folder: 'crates/fetch/src', status: 'untracked' },
-	{ name: 'server.zig', folder: 'src/http', status: 'modified' },
-	{ name: 'session.zig', folder: 'src/http2', status: 'modified' },
-	{ name: 'fetch.zig', folder: 'src/fetch', status: 'modified' },
+	{ name: 'lib.rs', type: 'rust', folder: 'crates/buffer/src', status: 'modified' },
+	{ name: 'alloc.rs', type: 'rust', folder: 'crates/bridge/src', status: 'modified' },
+	{ name: 'lib.rs', type: 'rust', folder: 'crates/http/src', status: 'untracked' },
+	{ name: 'lib.rs', type: 'rust', folder: 'crates/http2/src', status: 'untracked' },
+	{ name: 'lib.rs', type: 'rust', folder: 'crates/fetch/src', status: 'untracked' },
+	{ name: 'server.zig', type: 'zig', folder: 'src/http', status: 'modified' },
+	{ name: 'session.zig', type: 'zig', folder: 'src/http2', status: 'modified' },
+	{ name: 'fetch.zig', type: 'zig', folder: 'src/fetch', status: 'modified' },
 ];
 
 const SIGNS = { added: '+', removed: '-' } as const;
@@ -69,7 +69,7 @@ export function ReviewWindow({ label }: { label: string }): ReactElement {
 			</div>
 			<div className={styles['diff']}>
 				<div className={styles['file']}>
-					<Codicon name='file' />
+					<DesktopFileIcon type='rust' />
 					<span>lib.rs</span>
 					<span className={styles['folder']}>crates/buffer/src</span>
 				</div>

@@ -5,7 +5,6 @@ import chevronDown from '@vscode/codicons/src/icons/chevron-down.svg?raw';
 import chevronRight from '@vscode/codicons/src/icons/chevron-right.svg?raw';
 import close from '@vscode/codicons/src/icons/close.svg?raw';
 import ellipsis from '@vscode/codicons/src/icons/ellipsis.svg?raw';
-import file from '@vscode/codicons/src/icons/file.svg?raw';
 import files from '@vscode/codicons/src/icons/files.svg?raw';
 import folderOpened from '@vscode/codicons/src/icons/folder-opened.svg?raw';
 import folder from '@vscode/codicons/src/icons/folder.svg?raw';
@@ -31,7 +30,6 @@ const SOURCES = {
 	'chevron-right': chevronRight,
 	close,
 	ellipsis,
-	file,
 	files,
 	folder,
 	'folder-opened': folderOpened,

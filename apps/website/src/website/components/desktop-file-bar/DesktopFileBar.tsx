@@ -2,14 +2,16 @@ import { sourceControlMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
 import { Codicon, type CodiconName } from '../codicon/Codicon';
+import { DesktopFileIcon, type DesktopFileType } from '../desktop-file-icon/DesktopFileIcon';
 import styles from './DesktopFileBar.module.css';
 
 /** How a changed file stands, which its letter says. */
 type DesktopChangeStatus = 'added' | 'deleted' | 'modified' | 'untracked';
 
-/** One changed file: its name, its folder and how it changed. */
+/** One changed file: its name, its type, its folder and how it changed. */
 export interface DesktopChange {
 	readonly name: string;
+	readonly type: DesktopFileType;
 	readonly folder: string;
 	readonly status: DesktopChangeStatus;
 }
@@ -31,8 +33,8 @@ const COMMIT_KEY = '⌘Enter';
 /**
  * The File Bar of the desktop application in its Source Control view: the toggles of its three
  * views, Explorer, Search and Source Control, with the last one selected; the commit message box
- * and the Commit button; then the Changes with their count, one row per file with its icon, name,
- * folder and status letter, the letter alone in the color of its status, as VS Code draws them.
+ * and the Commit button; then the Changes with their count, one row per file with its type's icon,
+ * name, folder and status letter, the letter alone in the color of its status, as VS Code draws them.
  * Its colors are the product's tokens, so it takes the appearance of the element that holds it.
  */
 export function DesktopFileBar({
@@ -70,7 +72,7 @@ export function DesktopFileBar({
 			</div>
 			{changes.map((change) => (
 				<div className={styles['change']} key={`${change.folder}/${change.name}`}>
-					<Codicon name='file' />
+					<DesktopFileIcon type={change.type} />
 					<span
 						className={styles['name']}
 						data-deleted={change.status === 'deleted' ? '' : undefined}

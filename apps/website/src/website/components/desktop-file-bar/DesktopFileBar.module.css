@@ -88,7 +88,6 @@
 	padding-inline-start: calc(
 		var(--ob-ref-space-2) + var(--ob-ref-size-icon-xs) + var(--ob-ref-space-1)
 	);
-	color: var(--ob-sys-color-icon-secondary);
 }
 .name {
 	overflow: hidden;
