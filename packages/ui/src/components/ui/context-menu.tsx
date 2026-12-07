@@ -7,6 +7,7 @@ import { cn } from '#lib';
 import { ChevronRightIcon, CheckIcon } from 'lucide-react';
 
 import { MenuCloseContext } from '../../menu-close';
+import { usePopupContainer } from '../../popup-container-provider';
 import { usePopupCollisionPadding } from '../../popup-top-inset-provider';
 
 function ContextMenu({ actionsRef, ...props }: ContextMenuPrimitive.Root.Props) {
@@ -44,8 +45,9 @@ function ContextMenuContent({
 }: ContextMenuPrimitive.Popup.Props &
 	Pick<ContextMenuPrimitive.Positioner.Props, 'align' | 'alignOffset' | 'side' | 'sideOffset'>) {
 	const collisionPadding = usePopupCollisionPadding();
+	const container = usePopupContainer();
 	return (
-		<ContextMenuPrimitive.Portal>
+		<ContextMenuPrimitive.Portal container={container}>
 			<ContextMenuPrimitive.Positioner
 				className='isolate z-(--ob-ref-layer-modal) outline-none'
 				align={align}

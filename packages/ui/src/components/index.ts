@@ -5,6 +5,7 @@ export { createHoverCardHandle, HoverCard } from '../hover-card';
 export { HoverCardTrigger } from '../hover-card-trigger';
 export { useMenuClose } from '../menu-close';
 export { MenuSearch } from '../menu-search';
+export { PopupContainerProvider } from '../popup-container-provider';
 export { PopupTopInsetProvider } from '../popup-top-inset-provider';
 export { ProductIcon } from '../product-icon';
 export type { ProductIconName } from '../product-icon';

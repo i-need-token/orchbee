@@ -5,12 +5,16 @@ import { cn } from '#lib';
 import { Button } from '#components/ui/button';
 import { XIcon } from 'lucide-react';
 
+import { usePopupContainer } from '../../popup-container-provider';
+
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
 	return <DialogPrimitive.Root data-slot='dialog' {...props} />;
 }
 
+/* Orchbee adaptation: the dialog opens in the container `PopupContainerProvider` names. */
 function DialogPortal({ ...props }: DialogPrimitive.Portal.Props) {
-	return <DialogPrimitive.Portal data-slot='dialog-portal' {...props} />;
+	const container = usePopupContainer();
+	return <DialogPrimitive.Portal container={container} data-slot='dialog-portal' {...props} />;
 }
 
 function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) {

@@ -1,6 +1,7 @@
 import { PreviewCard } from '@base-ui/react/preview-card';
 import { useRef, type FocusEvent, type ReactNode } from 'react';
 
+import { usePopupContainer } from '../popup-container-provider';
 import type { HoverCardHandle } from './createHoverCardHandle';
 import { keepFocusFromButtons } from './utils/keepFocusFromButtons';
 import styles from './HoverCard.module.css';
@@ -23,6 +24,7 @@ interface HoverCardProps<Payload> {
  * press in it took back to what had them.
  */
 export function HoverCard<Payload>({ children, handle, side }: HoverCardProps<Payload>): ReactNode {
+	const container = usePopupContainer();
 	const popupReference = useRef<HTMLDivElement>(null);
 	const focusedBefore = useRef<HTMLElement | null>(null);
 	const onFocus = ({ currentTarget, relatedTarget }: FocusEvent): void => {
@@ -39,7 +41,7 @@ export function HoverCard<Payload>({ children, handle, side }: HoverCardProps<Pa
 		<PreviewCard.Root handle={handle} onOpenChange={onOpenChange}>
 			{({ payload }) =>
 				payload === undefined ? null : (
-					<PreviewCard.Portal>
+					<PreviewCard.Portal container={container}>
 						<PreviewCard.Positioner
 							align='start'
 							alignOffset={OFFSET}

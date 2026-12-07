@@ -3,6 +3,7 @@ import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
 import { cn } from '#lib';
 import { ChevronDownIcon, CheckIcon } from 'lucide-react';
 
+import { usePopupContainer } from '../../popup-container-provider';
 import { usePopupCollisionPadding } from '../../popup-top-inset-provider';
 
 const Combobox = ComboboxPrimitive.Root;
@@ -79,8 +80,9 @@ function ComboboxContent({
 		'side' | 'align' | 'sideOffset' | 'alignOffset' | 'anchor'
 	>) {
 	const collisionPadding = usePopupCollisionPadding();
+	const container = usePopupContainer();
 	return (
-		<ComboboxPrimitive.Portal>
+		<ComboboxPrimitive.Portal container={container}>
 			<ComboboxPrimitive.Positioner
 				collisionPadding={collisionPadding}
 				side={side}

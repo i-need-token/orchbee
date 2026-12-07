@@ -2,6 +2,8 @@ import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip';
 
 import { cn } from '#lib';
 
+import { usePopupContainer } from '../../popup-container-provider';
+
 function TooltipProvider({ delay = 300, ...props }: TooltipPrimitive.Provider.Props) {
 	return <TooltipPrimitive.Provider data-slot='tooltip-provider' delay={delay} {...props} />;
 }
@@ -16,7 +18,7 @@ function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
 
 /*
  * Orchbee adaptation: the tooltip sits on the modal layer, because a control in a dialog explains
- * itself above the dialog.
+ * itself above the dialog, and opens in the container `PopupContainerProvider` names.
  */
 function TooltipContent({
 	className,
@@ -28,8 +30,9 @@ function TooltipContent({
 	...props
 }: TooltipPrimitive.Popup.Props &
 	Pick<TooltipPrimitive.Positioner.Props, 'align' | 'alignOffset' | 'side' | 'sideOffset'>) {
+	const container = usePopupContainer();
 	return (
-		<TooltipPrimitive.Portal>
+		<TooltipPrimitive.Portal container={container}>
 			<TooltipPrimitive.Positioner
 				align={align}
 				alignOffset={alignOffset}

@@ -6,12 +6,18 @@ import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog
 import { cn } from '#lib';
 import { Button } from '#components/ui/button';
 
+import { usePopupContainer } from '../../popup-container-provider';
+
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
 	return <AlertDialogPrimitive.Root data-slot='alert-dialog' {...props} />;
 }
 
+/* Orchbee adaptation: the dialog opens in the container `PopupContainerProvider` names. */
 function AlertDialogPortal({ ...props }: AlertDialogPrimitive.Portal.Props) {
-	return <AlertDialogPrimitive.Portal data-slot='alert-dialog-portal' {...props} />;
+	const container = usePopupContainer();
+	return (
+		<AlertDialogPrimitive.Portal container={container} data-slot='alert-dialog-portal' {...props} />
+	);
 }
 
 function AlertDialogOverlay({ className, ...props }: AlertDialogPrimitive.Backdrop.Props) {

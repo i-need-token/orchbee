@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import { keepFocusFromButtons } from '../hover-card';
+import { usePopupContainer } from '../popup-container-provider';
 import styles from './AnchoredHoverCard.module.css';
 
 /** Where a card shows, measured each time the card is placed. */
@@ -81,6 +82,7 @@ export function AnchoredHoverCard({
 	onClose,
 	onPointerInside,
 }: AnchoredHoverCardProps): ReactNode {
+	const container = usePopupContainer();
 	// The card's element arrives after it opens, with the portal that holds it.
 	const [popup, setPopup] = useState<HTMLElement | null>(null);
 	const focusedBefore = useRef<HTMLElement | null>(null);
@@ -130,7 +132,7 @@ export function AnchoredHoverCard({
 				if (!next) onClose();
 			}}
 		>
-			<PreviewCard.Portal>
+			<PreviewCard.Portal container={container}>
 				<PreviewCard.Positioner
 					align='start'
 					alignOffset={kind === 'card' ? OFFSET : 0}
