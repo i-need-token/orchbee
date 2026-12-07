@@ -191,6 +191,15 @@ export class DemoAgent implements DemoProgram {
 		return this.#state;
 	}
 
+	/**
+	 * The state the Agent reports, which Orchbee shows: its own, except that a CLI with tasks running
+	 * on after its turn ended reports itself working until the last ends, as Antigravity CLI does,
+	 * whose footer counts them beside its composer.
+	 */
+	public get reportedState(): DemoAgentState {
+		return this.#state === 'idle' && this.#tasks.length > 0 ? 'working' : this.#state;
+	}
+
 	public dispose(): void {
 		if (this.#disposed) return;
 		this.#disposed = true;
@@ -351,7 +360,7 @@ export class DemoAgent implements DemoProgram {
 		}
 		const task = this.#task === null ? null : formatDemoText(this.#task, context.intl);
 		return {
-			agent: { label: look.label, state: this.#state },
+			agent: { label: look.label, state: this.reportedState },
 			directory: this.#options.path,
 			title: look.title({ path: this.#options.path, state: this.#state, task }),
 		};
@@ -407,12 +416,14 @@ export class DemoAgent implements DemoProgram {
 	public startTask(command: string): DemoTaskView {
 		const task: DemoTaskView = { command, startedAt: this.#options.clock.timeOfDay() };
 		this.#tasks = [...this.#tasks, task];
+		this.#options.host.statusChanged();
 		this.#changed();
 		return task;
 	}
 
 	public endTask(task: DemoTaskView): void {
 		this.#tasks = this.#tasks.filter((each) => each !== task);
+		this.#options.host.statusChanged();
 		this.#changed();
 	}
 

@@ -205,8 +205,10 @@ export class DemoWorker {
 				await this.#turn.say(aside);
 				this.#turn.rest();
 				await job();
+				// The CLI picks the work up as the task ends, so it reports no idle between them.
+				this.#turn = this.#agent.turn(null);
 				this.#agent.endTask(task);
-				break;
+				return;
 			}
 			case 'timeout': {
 				let printed: DemoText | null = null;

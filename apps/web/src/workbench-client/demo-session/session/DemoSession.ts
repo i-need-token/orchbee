@@ -1147,7 +1147,7 @@ export class DemoSession {
 							agent: report.label,
 							directory: status.directory,
 							handle,
-							state: agent.state,
+							state: agent.reportedState,
 							target:
 								presentation === panel.primary
 									? handle
