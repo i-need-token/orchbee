@@ -208,6 +208,7 @@ export class DemoSession {
 	readonly #repositoryListeners = new Set<(workspace: DemoWorldWorkspace) => void>();
 	/** Terminals no Workspace holds, which run on through every publication until the Session ends. */
 	readonly #standalone = new Set<string>();
+	readonly #statusListeners = new Set<() => void>();
 	readonly #workspaceListeners = new Set<(workspace: DemoWorldWorkspace) => void>();
 	readonly #styles = new DemoStyleTable();
 	#index = new Map<string, DemoLocated>();
@@ -652,6 +653,24 @@ export class DemoSession {
 		this.#interfaceChanged();
 	}
 
+	/** The title a terminal's program gives it, as a terminal app's title bar shows it. */
+	public terminalTitle(presentationId: string): string | null {
+		return this.#records.get(presentationId)?.presentation.terminal.status().title ?? null;
+	}
+
+	/** The `0xRRGGBB` background the windows paint the Session's terminals. */
+	public terminalBackground(): number {
+		return this.#background;
+	}
+
+	/** Hears whenever a terminal's program, folder or title changes, or the terminals' background. */
+	public readonly subscribeTerminalStatus = (listener: () => void): (() => void) => {
+		this.#statusListeners.add(listener);
+		return () => {
+			this.#statusListeners.delete(listener);
+		};
+	};
+
 	/** The product name of an Agent that waits for the person, in Sidebar order; null when none does. */
 	public waitingProduct(): string | null {
 		for (const presentationId of this.#index.keys()) {
@@ -903,6 +922,7 @@ export class DemoSession {
 		);
 		this.#applyMetadata(record);
 		for (const listener of this.#pageListeners) listener();
+		for (const listener of this.#statusListeners) listener();
 	}
 
 	/** The terminal interface over this Session, as a bare `orchbee` opens it in a terminal. */
@@ -1000,6 +1020,7 @@ export class DemoSession {
 		if (background === this.#background) return;
 		this.#background = background;
 		for (const record of this.#records.values()) record.presentation.terminal.refresh();
+		for (const listener of this.#statusListeners) listener();
 	}
 
 	#localeChanged(): void {

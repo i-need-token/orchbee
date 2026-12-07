@@ -1,7 +1,87 @@
+/* The window is the terminal's own background throughout, as a current terminal app draws it: the
+   title bar shows over the same color, with no edge between it and the terminal. */
 .root {
 	position: absolute;
 	inset: 0;
+	display: flex;
+	flex-direction: column;
+	background: var(--ob-comp-demo-terminal-background);
+}
+
+/* As tall as the window controls the system draws over it, which take its ends; the title stands
+   centered on the whole window, clear of them. */
+.titleBar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
 	box-sizing: border-box;
-	padding: var(--ob-ref-space-3) var(--ob-ref-space-2) var(--ob-ref-space-2) var(--ob-ref-space-3);
-	background: var(--ob-sys-color-surface-canvas);
+	height: var(--ob-comp-workbench-horizontal-chrome-height);
+	padding-inline: max(var(--ob-comp-workbench-window-caption-inline-size), var(--ob-ref-space-20));
+}
+
+.title {
+	min-width: 0;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-md);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Windows Terminal draws its Tabs into the title bar instead, on a strip a shade off the terminal's
+   background: the one Tab, on the terminal's own background, holds the title and the button that
+   closes it, and the buttons that open another Tab and list the profiles follow it. */
+.root[data-system='windows'] .titleBar {
+	align-items: flex-end;
+	justify-content: flex-start;
+	padding-inline: var(--ob-ref-space-2) var(--ob-comp-workbench-window-caption-inline-size);
+	background: color-mix(
+		in oklab,
+		var(--ob-comp-demo-terminal-background),
+		var(--ob-sys-color-text-primary) 6%
+	);
+}
+
+.tabs {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-3);
+	height: var(--ob-ref-size-control-md);
+	color: var(--ob-sys-color-icon-secondary);
+}
+
+.tab {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	box-sizing: border-box;
+	width: var(--ob-comp-demo-terminal-tab-inline-size);
+	height: 100%;
+	padding-inline: var(--ob-ref-space-3) var(--ob-ref-space-2);
+	border-start-start-radius: var(--ob-ref-radius-lg);
+	border-start-end-radius: var(--ob-ref-radius-lg);
+	background: var(--ob-comp-demo-terminal-background);
+}
+
+.tab .title {
+	flex: 1;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.glyph {
+	flex: none;
+	width: var(--ob-ref-size-icon-md);
+	height: var(--ob-ref-size-icon-md);
+	fill: none;
+	stroke: currentcolor;
+}
+
+/* The terminal's cells keep clear of the window's edges, a little more on the left. */
+.screen {
+	flex: 1;
+	min-height: 0;
+	box-sizing: border-box;
+	padding: 0 var(--ob-ref-space-2) var(--ob-ref-space-2) var(--ob-ref-space-3);
 }

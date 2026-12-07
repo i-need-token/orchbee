@@ -226,6 +226,7 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 			? createElement(DemoStage, {
 					applicationLocaleSource: applicationLocaleController,
 					onReload,
+					system: platform.settings,
 					tour,
 				})
 			: createElement(DemoPair, {

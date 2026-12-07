@@ -35,13 +35,13 @@ const NEVER = { getSnapshot: () => false, subscribe: () => () => undefined };
  * share the stage in thirds: the window a step is about takes two and the other one. Each window
  * shows its corner and left side clear of its panel, which cuts it off on the right and at the
  * bottom. The Desktop window is Desktop's own, under the window controls the visitor's system would
- * draw over it, and shows as the focused window. The terminal window takes the Session's theme, as
- * a terminal app that follows its system does, and runs the real terminal interface, or for the
- * command line a shell. The Desktop window can close while the Agents work on, leaving the
- * terminal window's panel the whole stage, and open again; for the review its own panel takes the
- * whole stage, and it hides its Sidebar, so its File Bar shows. What a step is about stays bright
- * while the rest dims faintly, and the cursor keeps to what each window shows. Neither window
- * takes the visitor's pointer, keys or focus: only the tour drives them.
+ * draw over it, and shows as the focused window. The terminal window is a current terminal app's,
+ * which takes the Session's theme as one that follows its system does, and runs the real terminal
+ * interface, or for the command line a shell. The Desktop window can close while the Agents work
+ * on, leaving the terminal window's panel the whole stage, and open again; for the review its own
+ * panel takes the whole stage, and it hides its Sidebar, so its File Bar shows. What a step is
+ * about stays bright while the rest dims faintly, and the cursor keeps to what each window shows.
+ * Neither window takes the visitor's pointer, keys or focus: only the tour drives them.
  */
 export function DemoPair({
 	applicationLocaleSource,
@@ -61,6 +61,9 @@ export function DemoPair({
 	}, [episode, tour]);
 
 	const shell = stage.window === 'cli';
+	// The window a step is about shows as the focused one, as the window a person works in does.
+	const terminalFocused =
+		stage.window !== 'desktop' || stage.desk === 'aside' || stage.desk === 'closed';
 	return (
 		<ApplicationLocaleProvider source={applicationLocaleSource}>
 			<div
@@ -124,8 +127,11 @@ export function DemoPair({
 									<TooltipProvider>
 										<DemoTerminalWindow
 											actionRuntime={episode.runtime.actionRuntime}
+											focused={terminalFocused}
 											key={`${episode.id}:${shell ? 'cli' : 'tui'}`}
 											presentationId={shell ? episode.runtime.story.cli : episode.runtime.story.tui}
+											session={episode.runtime.session}
+											system={system}
 										/>
 									</TooltipProvider>
 								</ProjectedTerminalSurfaceCapabilityContext.Provider>

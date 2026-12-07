@@ -1083,6 +1083,10 @@
 	--ob-comp-demo-spotlight-inline-size: 0px;
 	--ob-comp-demo-spotlight-inline-start: 0px;
 	--ob-comp-demo-spotlight-shadow: 0 0 0.5rem 200vmax var(--ob-comp-demo-spotlight-dim);
+	/* The demo's terminal window: the background its terminal paints, which the window sets as its
+	   own, and how wide Windows Terminal draws a window's one Tab. */
+	--ob-comp-demo-terminal-background: var(--ob-sys-color-surface-canvas);
+	--ob-comp-demo-terminal-tab-inline-size: 15rem;
 	/* The traffic lights macOS draws at the start of the Desktop window's top edge, each ringed. */
 	--ob-comp-demo-window-close: var(--ob-ref-color-traffic-light-red);
 	--ob-comp-demo-window-light-edge: var(--ob-ref-color-traffic-light-edge);
