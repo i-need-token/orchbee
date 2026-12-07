@@ -82,7 +82,6 @@ describe('localized static website', () => {
 		for (const url of Object.values(PUBLISHED_MACOS.downloads))
 			expect(markup).toContain(`href="${url}"`);
 		expect(markup).toContain(INSTALL_SCRIPT);
-		expect(markup).toContain(`${INSTALL_SCRIPT} -s -- --desktop`);
 	});
 
 	it.each(WEBSITE_PAGES)('gives the %s page a canonical address in each language', (page) => {

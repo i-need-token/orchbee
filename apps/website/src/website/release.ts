@@ -24,8 +24,6 @@ const NPM_INSTALL_COMMAND = 'npm install -g orchbee@next';
 // public/install.ps1 for Windows, which installs the terminal interface and CLI only.
 const INSTALL_SCRIPT_COMMAND = 'curl -fsSL https://orchbee.com/install.sh | sh';
 
-const INSTALL_SCRIPT_DESKTOP_COMMAND = `${INSTALL_SCRIPT_COMMAND} -s -- --desktop`;
-
 const INSTALL_POWERSHELL_COMMAND = 'irm https://orchbee.com/install.ps1 | iex';
 
 export const SOURCE_COMMANDS = [
@@ -100,13 +98,12 @@ interface PlatformVariant {
 	readonly label: ShellMessageKey;
 }
 
-// One install command a platform offers: its label, its label when another published platform offers the same
-// command (the command line lists it once), and whether it installs the desktop application too.
+// One install command a platform offers: its label, and its label when another published platform offers the same
+// command (the command line lists it once).
 interface PlatformCommand {
 	readonly label: ShellMessageKey;
 	readonly sharedLabel?: ShellMessageKey;
 	readonly command: string;
-	readonly desktop: boolean;
 }
 
 // The copy of a platform's desktop application: its heading, how to install it, and a note on what a user will
@@ -142,9 +139,9 @@ interface Platform {
 //    writes its download into the release block under that key, once a release publishes that installer.
 // 2. Its entry here: `id`, `name` (its copy key), `icon`, the `visitor` pattern (it must not match Android, whose
 //    platform string also starts with "Linux"), `variants` (one per installer, the main one first: its `download`
-//    key and its `label`), `commands` (its install commands, if any, each with `desktop` set when it installs the
-//    desktop application too, and `sharedLabel` when another platform offers the same command), and `install` (the
-//    copy of its desktop application: `title`, `detail` and, for what a user will find unusual, `note`).
+//    key and its `label`), `commands` (its install commands, if any, each with `sharedLabel` when another platform
+//    offers the same command), and `install` (the copy of its desktop application: `title`, `detail` and, for what a
+//    user will find unusual, `note`).
 // 3. Its icon: a PATHS entry in components/icon/Icon.tsx, under the name `icon` gives.
 // 4. Its copy keys: every key the entry references, in packages/i18n/src/descriptors/website-shell.ts with a
 //    description for translators, and in both locales (en-US and zh-CN). The typecheck names a key that a locale
@@ -173,13 +170,6 @@ const PLATFORMS = [
 				label: 'downloadScriptCli',
 				sharedLabel: 'downloadScriptCliShared',
 				command: INSTALL_SCRIPT_COMMAND,
-				desktop: false,
-			},
-			{
-				label: 'downloadScriptDesktop',
-				sharedLabel: 'downloadScriptDesktopShared',
-				command: INSTALL_SCRIPT_DESKTOP_COMMAND,
-				desktop: true,
 			},
 		],
 		install: { title: 'installMacosTitle', detail: 'installMacosDetail' },
@@ -194,7 +184,6 @@ const PLATFORMS = [
 			{
 				label: 'downloadScriptCliWindows',
 				command: INSTALL_POWERSHELL_COMMAND,
-				desktop: false,
 			},
 		],
 		install: {
@@ -221,13 +210,6 @@ const PLATFORMS = [
 				label: 'downloadScriptCliLinux',
 				sharedLabel: 'downloadScriptCliShared',
 				command: INSTALL_SCRIPT_COMMAND,
-				desktop: false,
-			},
-			{
-				label: 'downloadScriptDesktopLinux',
-				sharedLabel: 'downloadScriptDesktopShared',
-				command: INSTALL_SCRIPT_DESKTOP_COMMAND,
-				desktop: true,
 			},
 		],
 		install: { title: 'installLinuxTitle', detail: 'installLinuxDetail' },
@@ -274,22 +256,17 @@ interface ReleaseCommand {
 
 /**
  * The command line block of a release: the npm package first, which installs on every platform, then each install
- * command of the published platforms once, under the label that names every platform offering it, those that
- * install the terminal interface and CLI before those that add the desktop application.
+ * command of the published platforms once, under the label that names every platform offering it.
  */
 export function releaseCommands(offered: Release): readonly ReleaseCommand[] {
 	const commands = publishedPlatforms(offered).flatMap(({ platform }) => platform.commands);
-	const listed = (desktop: boolean): ReleaseCommand[] =>
-		commands.flatMap(({ label, sharedLabel, command, desktop: adds }, index) => {
-			if (adds !== desktop) return [];
+	return [
+		{ label: 'downloadNpm', command: NPM_INSTALL_COMMAND },
+		...commands.flatMap(({ label, sharedLabel, command }, index) => {
 			if (commands.findIndex((other) => other.command === command) !== index) return [];
 			const shared = commands.some((other, at) => at !== index && other.command === command);
 			return [{ label: shared && sharedLabel !== undefined ? sharedLabel : label, command }];
-		});
-	return [
-		{ label: 'downloadNpm', command: NPM_INSTALL_COMMAND },
-		...listed(false),
-		...listed(true),
+		}),
 	];
 }
 

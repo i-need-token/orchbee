@@ -98,25 +98,13 @@ export const websiteShellMessages = defineMessages({
 		'website.shell.download.npm',
 		'Label of the npm command in the command line block of the download options.',
 	),
-	downloadScriptDesktop: message(
-		'website.shell.download.scriptDesktop',
-		'Label of the install script command that also installs the desktop app, when a release offers it for macOS only.',
-	),
 	downloadScriptCli: message(
 		'website.shell.download.scriptCli',
 		'Label of the install script command, when a release offers it for macOS only.',
 	),
-	downloadScriptDesktopLinux: message(
-		'website.shell.download.scriptDesktopLinux',
-		'Label of the install script command that also installs the desktop app, when a release offers it for Linux only.',
-	),
 	downloadScriptCliLinux: message(
 		'website.shell.download.scriptCliLinux',
 		'Label of the install script command, when a release offers it for Linux only.',
-	),
-	downloadScriptDesktopShared: message(
-		'website.shell.download.scriptDesktopShared',
-		'Label of the install script command that also installs the desktop app, when a release offers it for both macOS and Linux.',
 	),
 	downloadScriptCliShared: message(
 		'website.shell.download.scriptCliShared',
