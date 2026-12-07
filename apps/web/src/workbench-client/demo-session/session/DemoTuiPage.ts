@@ -5,11 +5,13 @@ import {
 	WorkbenchRequestIdSchema,
 	type SettingChange,
 	type SettingsSnapshot,
+	type TerminalPresentationId,
 	type WorkbenchRequest,
 } from '@orchbee/workbench-client-protocol';
 import type { TuiPage, TuiPageStream, TuiPageViewer, TuiStreamMode } from '@orchbee/web-tui';
 import { z } from 'zod';
 
+import type { WorkbenchAgentConfirmation } from '../../../workbench';
 import type { DemoTuiPageHandle, DemoTuiPlace } from '../programs';
 import type { DemoStyleTable } from '../screen';
 import { DemoTuiViewer, type DemoFrameClock, type DemoTerminal } from '../terminal';
@@ -22,6 +24,11 @@ export interface DemoTuiPageSource extends Pick<
 > {
 	readonly clock: DemoFrameClock;
 	readonly styles: DemoStyleTable;
+	/**
+	 * The Server's records of answering the Agents' routine confirmations, by the Presentation whose
+	 * terminal runs each Agent.
+	 */
+	confirmations(): ReadonlyMap<TerminalPresentationId, WorkbenchAgentConfirmation>;
 	/** The last publication's revision, with its snapshot as the Server serves it, in JSON. */
 	publication(): { readonly json: string; readonly revision: string } | null;
 	/** A terminal by the identity the Server binds it by, with the Presentation that shows it. */
@@ -36,7 +43,10 @@ export interface DemoTuiPageSource extends Pick<
 	place(presentationId: string): DemoTuiPlace | null;
 	settings(): SettingsSnapshot;
 	editSettings(changes: readonly SettingChange[]): SettingsSnapshot;
-	/** Hears every publication, report of an Agent, edit of the settings and terminal title change. */
+	/**
+	 * Hears every publication, report of an Agent, edit of the settings, terminal title change and
+	 * change of the confirmation records.
+	 */
 	subscribe(listener: () => void): () => void;
 }
 
@@ -45,6 +55,9 @@ interface DemoTuiFeed {
 	readonly first: string | null;
 	readonly next: () => string | null;
 }
+
+/** A read of the Panel Agent that answers with one row per Presentation it names. */
+type DemoTuiRowsRequest = Extract<WorkbenchRequest, { readonly kind: 'workbench.panel-agent' }>;
 
 /** The outcomes a request the page serves no part of may be refused with, by the result's shape. */
 const REFUSALS: readonly Readonly<Record<string, string>>[] = [
@@ -145,15 +158,17 @@ class DemoTuiStream implements TuiPageStream {
  * The page the terminal interface reaches the simulated Session through, in the place of its
  * Server: it answers what the interface reads of the Workbench, its Agents, its Git and its
  * settings at once, from what the Workbench beside it shows; streams each publication, report of an
- * Agent, settings edit and terminal title as it comes; and attaches the interface's viewers to the
- * Session's terminals. Its settings are the Session's, which the Desktop window reads and edits
- * too. Commands that would change the Workbench are refused as a Server that cannot serve them
- * refuses them, and so is any other request the page serves no part of.
+ * Agent, settings edit, terminal title and record of answering an Agent's confirmations as it comes;
+ * and attaches the interface's viewers to the Session's terminals. Its settings are the Session's,
+ * which the Desktop window reads and edits too. Commands that would change the Workbench are
+ * refused as a Server that cannot serve them refuses them, and so is any other request the page
+ * serves no part of.
  */
 export class DemoTuiPage implements DemoTuiPageHandle {
 	public readonly hostEpoch: string;
 	public readonly page: TuiPage;
-	public readonly session: readonly string[] = [];
+	/** The Server answers the Agents' routine confirmations, which the interface then follows. */
+	public readonly session: readonly string[] = ['agent-confirmation'];
 	readonly #feeds = new Map<DemoTuiStream, () => string | null>();
 	readonly #reads: DemoTuiReads;
 	readonly #source: DemoTuiPageSource;
@@ -369,28 +384,57 @@ export class DemoTuiPage implements DemoTuiPageHandle {
 			}
 			case 'workbench.panel-agent': {
 				const { action } = request;
-				if (action.kind !== 'presentation-titles') return null;
-				let last = '';
-				const record = (): string | null => {
-					const presentations = action.presentationIds.map((presentationId) =>
-						this.#titleRow(presentationId),
-					);
-					const titles = JSON.stringify(presentations);
-					if (titles === last) return null;
-					last = titles;
-					return encode({
-						kind: 'workbench.panel-agent.result',
-						outcome: { kind: 'presentation-titles', presentations },
-						protocolVersion: 1,
-						requestId: request.requestId,
-						sessionId: request.sessionId,
-					});
-				};
-				return { first: record(), next: record };
+				switch (action.kind) {
+					case 'presentation-titles':
+						return this.#rows(request, action.kind, action.presentationIds, (presentationId) =>
+							this.#titleRow(presentationId),
+						);
+					case 'confirmations':
+						return this.#rows(request, action.kind, action.presentationIds, (presentationId) =>
+							this.#confirmationRow(presentationId),
+						);
+					default:
+						return null;
+				}
 			}
 			default:
 				return null;
 		}
+	}
+
+	/** A stream of a read's row for each Presentation it names, sent again as any row changes. */
+	#rows(
+		request: DemoTuiRowsRequest,
+		kind: 'confirmations' | 'presentation-titles',
+		presentationIds: readonly TerminalPresentationId[],
+		row: (presentationId: TerminalPresentationId) => Record<string, unknown>,
+	): DemoTuiFeed {
+		let last = '';
+		const record = (): string | null => {
+			const presentations = presentationIds.map((presentationId) => row(presentationId));
+			const rows = JSON.stringify(presentations);
+			if (rows === last) return null;
+			last = rows;
+			return encode({
+				kind: 'workbench.panel-agent.result',
+				outcome: { kind, presentations },
+				protocolVersion: 1,
+				requestId: request.requestId,
+				sessionId: request.sessionId,
+			});
+		};
+		return { first: record(), next: record };
+	}
+
+	/** How the Server answers the confirmations of the Agent `presentationId` shows, as it says it. */
+	#confirmationRow(presentationId: TerminalPresentationId): Record<string, unknown> {
+		const shown = this.#source.presentation(presentationId);
+		if (shown === null) return { binding: null, confirmation: null, presentationId };
+		return {
+			binding: { terminalId: shown.terminalId, workerId: this.#source.workerId },
+			confirmation: this.#source.confirmations().get(presentationId) ?? null,
+			presentationId,
+		};
 	}
 
 	#titleRow(presentationId: string): Record<string, unknown> {

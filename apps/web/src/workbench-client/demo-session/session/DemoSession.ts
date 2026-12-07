@@ -268,6 +268,7 @@ export class DemoSession {
 									revision: this.#reportRevision,
 								}),
 								clock: this.#clock,
+								confirmations: () => this.agentConfirmations.getSnapshot(),
 								editSettings: (changes) => options.terminalInterface.settings.edit(changes),
 								git: (workspaceId) => this.#locations.get(workspaceId)?.git ?? null,
 								place: (presentationId) => {
@@ -288,8 +289,10 @@ export class DemoSession {
 								styles: this.#styles,
 								subscribe: (listener) => {
 									this.#pageListeners.add(listener);
+									const stopConfirmations = this.agentConfirmations.subscribe(listener);
 									return () => {
 										this.#pageListeners.delete(listener);
+										stopConfirmations();
 									};
 								},
 								terminal: (terminalId) => {
