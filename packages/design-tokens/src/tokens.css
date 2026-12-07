@@ -57,6 +57,8 @@
 	--ob-ref-color-seti-white-on-light: #bfc2c1;
 	--ob-ref-color-seti-yellow: #cbcb41;
 	--ob-ref-color-seti-yellow-on-light: #b7b73b;
+	/* The ring macOS draws around each traffic light. */
+	--ob-ref-color-traffic-light-edge: rgb(0 0 0 / 0.2);
 	--ob-ref-color-traffic-light-green: #28c840;
 	--ob-ref-color-traffic-light-red: #ff5f57;
 	--ob-ref-color-traffic-light-yellow: #febc2e;
@@ -1081,6 +1083,11 @@
 	--ob-comp-demo-spotlight-inline-size: 0px;
 	--ob-comp-demo-spotlight-inline-start: 0px;
 	--ob-comp-demo-spotlight-shadow: 0 0 0.5rem 200vmax var(--ob-comp-demo-spotlight-dim);
+	/* The traffic lights macOS draws at the start of the Desktop window's top edge, each ringed. */
+	--ob-comp-demo-window-close: var(--ob-ref-color-traffic-light-red);
+	--ob-comp-demo-window-light-edge: var(--ob-ref-color-traffic-light-edge);
+	--ob-comp-demo-window-minimize: var(--ob-ref-color-traffic-light-yellow);
+	--ob-comp-demo-window-zoom: var(--ob-ref-color-traffic-light-green);
 	/* Where the message of the Explorer's inline name input shows, below the input. */
 	--ob-comp-explorer-name-message-block-start: 0px;
 	--ob-comp-explorer-name-message-inline-size: 0px;

@@ -24,6 +24,7 @@ import {
 } from '../workbench-client';
 import { DemoPair } from './components/demo-pair/DemoPair';
 import { DemoStage } from './components/demo-stage/DemoStage';
+import { createDemoSessions } from './createDemoSessions';
 import { createDemoUserSettings } from './createDemoUserSettings';
 import { DemoTour, type DemoEpisodeParts } from './DemoTour';
 import { loadDemoTerminalInterface } from './loadDemoTerminalInterface';
@@ -155,6 +156,9 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 				systemTheme,
 			)
 		: null;
+	// Beside the terminal window, the Workbench is Desktop's window, whose Session switcher lists the
+	// simulated Session.
+	const sessions = embedded ? createDemoSessions() : undefined;
 	// The real terminal interface, which every run of the story shares once the page loaded it.
 	const terminalInterface = loadDemoTerminalInterface(targetWindow);
 	// Each run of the story is a fresh Session in memory, with the Workbench's routes over it.
@@ -197,6 +201,7 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 				layoutStorage: visitStorage(),
 				openExternal,
 				projectWorkspaceRuntime: runtime.projectWorkspaceRuntime,
+				sessions,
 				shortcutPlatform: platform.shortcuts,
 				subscribeAgentNavigation: runtime.subscribeAgentNavigation,
 				terminalInteractionSettingsController,
@@ -228,6 +233,11 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 		step: options.step,
 		view: targetWindow,
 	});
+	if (sessions !== undefined) {
+		// Dialogs and quick inputs, which show outside the Workbench, keep clear of the window's controls.
+		documentElement.dataset['windowControls'] =
+			platform.settings === 'macos' ? 'leading' : 'trailing';
+	}
 	const reactRoot = createRoot(rootElement);
 	targetWindow.addEventListener(
 		'pagehide',
@@ -246,12 +256,21 @@ async function run(targetWindow: Window, rootElement: HTMLElement): Promise<void
 		},
 		{ once: true },
 	);
+	const onReload = (): void => location.reload();
 	reactRoot.render(
-		createElement(embedded ? DemoPair : DemoStage, {
-			applicationLocaleSource: applicationLocaleController,
-			onReload: () => location.reload(),
-			tour,
-		}),
+		sessions === undefined
+			? createElement(DemoStage, {
+					applicationLocaleSource: applicationLocaleController,
+					onReload,
+					tour,
+				})
+			: createElement(DemoPair, {
+					applicationLocaleSource: applicationLocaleController,
+					onReload,
+					sessions,
+					system: platform.settings,
+					tour,
+				}),
 	);
 	terminalInterface.start();
 	tour.start();
