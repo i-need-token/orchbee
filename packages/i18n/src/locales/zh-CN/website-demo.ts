@@ -4,21 +4,6 @@ export const zhCNWebsiteDemoMessages = {
 	'website.demo.failure.title': '演示已停止',
 	'website.demo.failure.description': '页面出了点问题。重新加载即可重新开始演示。',
 	'website.demo.failure.reload': '重新加载',
-	'website.demo.shell.help.title': '这个演示 Shell 能运行这些命令：',
-	'website.demo.shell.help.agents': '在这个终端里启动对应的 Agent',
-	'website.demo.shell.help.list': '列出这个会话里的 Agent',
-	'website.demo.shell.help.start': '在右侧新面板中启动 Agent',
-	'website.demo.shell.help.child': '在这个面板的子终端中启动 Agent',
-	'website.demo.shell.help.files': '查看项目里的文件',
-	'website.demo.cli.usage': '用法：orchbee [命令]',
-	'website.demo.cli.commands': '这个演示能运行的命令：',
-	'website.demo.cli.command.agentList': '列出这个会话里的智能体',
-	'website.demo.cli.command.agentStart':
-		'在新标签页中启动智能体；加 --split right 或 --split down 则在当前面板旁边启动，加 --child 则在子终端中启动',
-	'website.demo.cli.command.agentPrompt': '向某个面板里的智能体发送提示词',
-	'website.demo.cli.command.agentRead': '输出某个面板里的智能体当前显示的最后几行',
-	'website.demo.cli.command.agentWait': '等待某个面板里的智能体空闲',
-	'website.demo.cli.tui': '你看到的就是 Orchbee。在你自己的终端里，orchbee 会打开终端界面。',
 	'website.demo.cli.header.handle': '句柄',
 	'website.demo.cli.header.agent': '智能体',
 	'website.demo.cli.header.name': '名称',
@@ -30,24 +15,15 @@ export const zhCNWebsiteDemoMessages = {
 	'website.demo.cli.state.done': '完成',
 	'website.demo.cli.noAgents': '这个会话里没有运行中的智能体。',
 	'website.demo.cli.moreAgents': '还有更多会话；使用 --cursor {cursor} 继续',
-	'website.demo.cli.started.newTab': '已在新标签页（面板 {panel}）中启动 {product}。',
 	'website.demo.cli.started.splitRight': '已在右侧新面板（面板 {panel}）中启动 {product}。',
-	'website.demo.cli.started.splitDown': '已在下方新面板（面板 {panel}）中启动 {product}。',
 	'website.demo.cli.started.here': '已在面板 {panel} 中启动 {product}。',
 	'website.demo.cli.started.child':
 		'已在面板 {panel} 的新子终端（终端 {terminal}）中启动 {product}。',
 	'website.demo.cli.next': '下一步：orchbee agent wait {target} --until idle',
-	'website.demo.cli.noPanel': '未启动任何内容：这个终端不在任何面板中。请用 --panel 指定一个面板。',
-	'website.demo.cli.ownPanel': '未启动任何内容：--here 不能在运行这条命令的面板里启动智能体。',
-	'website.demo.cli.busy': '未启动任何内容：面板 {panel} 正在运行其他程序。',
 	'website.demo.cli.waitMatched':
 		'{handle} 命中 {conditions}（状态序号 {sequence}，用时 {elapsed}ms）',
-	'website.demo.cli.sent': '已把提示词发送给面板 {panel} 里的智能体。',
-	'website.demo.cli.noRoom': '智能体没有启动：这个标签页已经有四个面板了。',
 	'website.demo.cli.noAgentThere':
 		'{target} 里没有运行中的智能体。运行 orchbee agent list 查看句柄。',
-	'website.demo.cli.unknownAgent':
-		'未知的智能体“{agent}”。可选 claude-code、codex、antigravity 或 opencode。',
 	'website.demo.cli.unknownCommand':
 		'这个演示不能运行“{command}”。运行 orchbee --help 查看它能运行的命令。',
 	'website.demo.agent.reply':

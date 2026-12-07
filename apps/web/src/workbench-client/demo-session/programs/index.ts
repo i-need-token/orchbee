@@ -11,8 +11,6 @@ export type {
 } from './tui';
 export type {
 	DemoAgentListing,
-	DemoAgentListingState,
-	DemoAgentPromptOutcome,
 	DemoAgentStartOutcome,
 	DemoAgentStartRequest,
 	DemoRepository,

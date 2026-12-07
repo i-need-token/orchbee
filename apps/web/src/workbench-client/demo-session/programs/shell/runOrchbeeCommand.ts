@@ -1,28 +1,12 @@
 import { websiteDemoMessages, type IntlShape } from '@orchbee/i18n';
 
 import { demoTextWidth, span, truncateDemoLine, type DemoLine, type DemoStyle } from '../../screen';
-import { DEMO_AGENT_PROVIDERS, type DemoAgentLabel } from '../../terminal';
-import type {
-	DemoAgentListing,
-	DemoAgentListingState,
-	DemoAgentStartPlace,
-	DemoShellOutput,
-} from './shell-environment';
+import { DEMO_AGENT_PROVIDERS } from '../../terminal';
+import type { DemoAgentListing, DemoAgentListingState, DemoShellOutput } from './shell-environment';
 import type { DemoShellIo } from './shell-io';
 
-/** The version the demo reports, as the release that ships this demo does. */
-const DEMO_ORCHBEE_VERSION = '0.1.0-beta.28';
-const AGENT_LABELS: readonly DemoAgentLabel[] = ['claude', 'codex', 'agy', 'opencode'];
-const PRODUCT_NAMES: Readonly<Record<DemoAgentLabel, string>> = {
-	agy: 'Antigravity CLI',
-	claude: 'Claude Code',
-	codex: 'Codex',
-	opencode: 'opencode',
-};
 /** How many rows `agent read` shows when `--lines` names none: the real command reads 80. */
 const DEFAULT_READ_LINES = 80;
-/** How often `agent wait` looks at the Agent again. */
-const WAIT_POLL_MILLISECONDS = 200;
 const ERROR: DemoStyle = { foreground: 'red' };
 const DIM: DemoStyle = { dim: true };
 const BOLD: DemoStyle = { bold: true };
@@ -34,14 +18,6 @@ const STATE_MESSAGES = {
 	working: websiteDemoMessages.cliStateWorking,
 } as const;
 
-const STARTED_MESSAGES = {
-	child: websiteDemoMessages.cliStartedChild,
-	here: websiteDemoMessages.cliStartedHere,
-	'new-tab': websiteDemoMessages.cliStartedNewTab,
-	'split-down': websiteDemoMessages.cliStartedSplitDown,
-	'split-right': websiteDemoMessages.cliStartedSplitRight,
-} as const;
-
 const STATE_STYLES: Readonly<Record<DemoAgentListingState, DemoStyle>> = {
 	blocked: { foreground: 'yellow' },
 	done: { foreground: 'green' },
@@ -50,71 +26,29 @@ const STATE_STYLES: Readonly<Record<DemoAgentListingState, DemoStyle>> = {
 };
 
 /**
- * The `orchbee` command of the demo shell: the parts of the real command line that act on the
- * simulated Session, with the real command's grammar, output shape and words.
+ * The `orchbee` command of the demo shell: the parts of the real command line that the tour runs on
+ * the simulated Session, with the real command's grammar, output shape and words. Bare, it opens the
+ * terminal interface where the shell stands outside the Session's Panels.
  */
-export function runOrchbeeCommand(io: DemoShellIo): number | Promise<number> {
+export function runOrchbeeCommand(io: DemoShellIo): number {
 	const [first, second, ...rest] = io.args;
 	if (first === undefined) {
 		const program = io.environment.terminalInterface();
-		if (program !== null) {
-			io.launch(program);
-			return 0;
-		}
-		io.print((intl) => [span(intl.formatMessage(websiteDemoMessages.cliTui))]);
-		return 0;
-	}
-	if (first === '--version' || first === '-V') {
-		io.print([span(`orchbee ${DEMO_ORCHBEE_VERSION}`)]);
-		return 0;
-	}
-	if (first === '--help' || first === '-h' || first === 'help') {
-		printHelp(io);
+		if (program === null) return 1;
+		io.launch(program);
 		return 0;
 	}
 	if (first === 'agent') {
 		switch (second) {
 			case 'list':
 				return listAgents(io, rest);
-			case 'start':
-				return startAgent(io, rest);
-			case 'prompt':
-				return promptAgent(io, rest);
 			case 'read':
 				return readAgent(io, rest);
-			case 'wait':
-				return waitAgent(io, rest);
 			default:
 				break;
 		}
 	}
 	return refuse(io, [first, second].filter((word) => word !== undefined).join(' '));
-}
-
-function printHelp(io: DemoShellIo): void {
-	const rows = [
-		['agent list [--limit <n>]', websiteDemoMessages.cliCommandAgentList],
-		[
-			'agent start <agent> [--split right|down | --child | --here]',
-			websiteDemoMessages.cliCommandAgentStart,
-		],
-		['agent prompt --panel <panel> <text>', websiteDemoMessages.cliCommandAgentPrompt],
-		['agent read --panel <panel> [--lines <n>]', websiteDemoMessages.cliCommandAgentRead],
-		['agent wait --panel <panel> --until idle', websiteDemoMessages.cliCommandAgentWait],
-	] as const;
-	const commandWidth = Math.max(...rows.map(([command]) => demoTextWidth(command))) + 3;
-	io.print(
-		(intl) => [span(intl.formatMessage(websiteDemoMessages.cliUsage))],
-		[],
-		(intl) => [span(intl.formatMessage(websiteDemoMessages.cliCommands), BOLD)],
-		...rows.map(
-			([command, description]): DemoShellOutput =>
-				(intl) => [
-					span(`  ${command.padEnd(commandWidth)}`, { foreground: 'cyan' }),
-					span(intl.formatMessage(description)),
-				],
-		),
-	);
 }
 
 /** The value after option `name`, which may also be written `name=value`; undefined when absent. */
@@ -219,132 +153,6 @@ function layOutAgentTable(
 	return [headerLine, ...rows];
 }
 
-/** The prompt an Agent's own arguments give it: the last word that is not an option. */
-function promptOf(args: readonly string[]): string | null {
-	const words = args.filter((word, index) => {
-		if (word.startsWith('-')) return false;
-		const before = args[index - 1];
-		// `opencode --prompt <prompt>` names the prompt after an option.
-		return before === undefined || !before.startsWith('-') || before === '--prompt';
-	});
-	const prompt = words.at(-1);
-	return prompt === undefined || prompt.length === 0 ? null : prompt;
-}
-
-function startAgent(io: DemoShellIo, words: readonly string[]): number {
-	const separator = words.indexOf('--');
-	const options = separator === -1 ? words : words.slice(0, separator);
-	const args = separator === -1 ? [] : words.slice(separator + 1);
-	let label: string | null = null;
-	let place: DemoAgentStartPlace = 'new-tab';
-	let panel: string | null = null;
-	let focus = false;
-	for (let index = 0; index < options.length; index += 1) {
-		const word = options[index];
-		if (word === undefined) continue;
-		if (word === '--split') {
-			const direction = options[index + 1];
-			index += 1;
-			if (direction === 'right') place = 'split-right';
-			else if (direction === 'down') place = 'split-down';
-			else return refuse(io, `--split ${direction ?? ''}`.trim());
-		} else if (word === '--child') {
-			place = 'child';
-		} else if (word === '--here') {
-			place = 'here';
-		} else if (word === '--new-tab') {
-			place = 'new-tab';
-		} else if (word === '--panel') {
-			panel = options[index + 1] ?? null;
-			index += 1;
-		} else if (word === '--current') {
-			panel = null;
-		} else if (word === '--cwd' || word === '--timeout') {
-			// The demo starts every Agent in its Panel's folder and never waits past its own pace.
-			index += 1;
-		} else if (word === '--focus') {
-			focus = true;
-		} else if (word === '--no-focus') {
-			focus = false;
-		} else if (label === null && !word.startsWith('-')) {
-			label = word;
-		} else {
-			return refuse(io, word);
-		}
-	}
-	const agent = AGENT_LABELS.find((candidate) => DEMO_AGENT_PROVIDERS[candidate] === label);
-	if (agent === undefined) {
-		const typed = label ?? '';
-		io.print((intl) => [
-			span(intl.formatMessage(websiteDemoMessages.cliUnknownAgent, { agent: typed }), ERROR),
-		]);
-		return 2;
-	}
-	const outcome = io.environment.startAgent({
-		focus,
-		label: agent,
-		panel,
-		place,
-		prompt: promptOf(args),
-	});
-	switch (outcome.kind) {
-		case 'no-room':
-			io.print((intl) => [span(intl.formatMessage(websiteDemoMessages.cliNoRoom), ERROR)]);
-			return 1;
-		case 'no-panel':
-			io.print((intl) => [span(intl.formatMessage(websiteDemoMessages.cliNoPanel), ERROR)]);
-			return 2;
-		case 'own-panel':
-			io.print((intl) => [span(intl.formatMessage(websiteDemoMessages.cliOwnPanel), ERROR)]);
-			return 2;
-		case 'busy': {
-			const busy = { panel: outcome.panel };
-			io.print((intl) => [span(intl.formatMessage(websiteDemoMessages.cliBusy, busy), ERROR)]);
-			return 1;
-		}
-		case 'started':
-			break;
-	}
-	const values = {
-		panel: outcome.panel,
-		product: PRODUCT_NAMES[agent],
-		terminal: outcome.terminal ?? '',
-	};
-	const target =
-		outcome.terminal === null ? `--panel ${outcome.panel}` : `--terminal ${outcome.terminal}`;
-	io.print(
-		(intl) => [span(intl.formatMessage(STARTED_MESSAGES[place], values))],
-		(intl) => [span(intl.formatMessage(websiteDemoMessages.cliNext, { target }), DIM)],
-	);
-	return 0;
-}
-
-function promptAgent(io: DemoShellIo, words: readonly string[]): number {
-	let handle: string | null = null;
-	const text: string[] = [];
-	for (let index = 0; index < words.length; index += 1) {
-		const word = words[index];
-		if (word === undefined) continue;
-		if ((word === '--panel' || word === '--terminal') && handle === null) {
-			handle = words[index + 1] ?? null;
-			index += 1;
-		} else if (handle === null && word.startsWith('@')) {
-			handle = word;
-		} else {
-			text.push(word);
-		}
-	}
-	const target = handle ?? '';
-	const outcome =
-		handle === null || text.length === 0
-			? ({ kind: 'missing' } as const)
-			: io.environment.promptAgent(handle, text.join(' '));
-	if (outcome.kind === 'missing') return noAgentThere(io, target);
-	const { panel } = outcome;
-	io.print((intl) => [span(intl.formatMessage(websiteDemoMessages.cliSent, { panel }))]);
-	return 0;
-}
-
 function readAgent(io: DemoShellIo, words: readonly string[]): number {
 	const target = targetOf(words);
 	const count = Number.parseInt(optionValue(words, '--lines') ?? '', 10);
@@ -358,38 +166,6 @@ function readAgent(io: DemoShellIo, words: readonly string[]): number {
 	if (lines === null) return noAgentThere(io, target ?? '');
 	io.print(...lines.map((line): DemoLine => [span(line)]));
 	return 0;
-}
-
-async function waitAgent(io: DemoShellIo, words: readonly string[]): Promise<number> {
-	const target = targetOf(words);
-	if (target === null || io.environment.agentState(target) === null) {
-		return noAgentThere(io, target ?? '');
-	}
-	// With no condition named, a wait ends on any state that asks something of the person.
-	const conditions = (optionValue(words, '--until') ?? 'idle,done,blocked')
-		.split(',')
-		.filter((condition) => condition.length > 0);
-	const started = io.now();
-	for (;;) {
-		const current = io.environment.agentState(target);
-		if (current === null) return noAgentThere(io, target);
-		// A finished turn leaves its Agent waiting for the next prompt, which `idle` names too.
-		const matched = conditions.filter(
-			(condition) =>
-				condition === current.state || (condition === 'idle' && current.state === 'done'),
-		);
-		if (matched.length > 0) {
-			const values = {
-				conditions: matched.join(','),
-				elapsed: String(Math.round(io.now() - started)),
-				handle: target,
-				sequence: String(current.sequence),
-			};
-			io.print((intl) => [span(intl.formatMessage(websiteDemoMessages.cliWaitMatched, values))]);
-			return 0;
-		}
-		await io.wait(WAIT_POLL_MILLISECONDS);
-	}
 }
 
 function noAgentThere(io: DemoShellIo, target: string): number {

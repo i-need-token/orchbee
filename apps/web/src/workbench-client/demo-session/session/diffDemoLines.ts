@@ -1,8 +1,6 @@
 import type { DemoDiffLine } from '../programs';
 import { expandDemoTabs } from '../screen';
 
-/** Lines of context `git diff` keeps around each change. */
-const CONTEXT = 3;
 /** Agents show a tab as two columns, so a diff fits a narrow Panel. */
 const AGENT_TAB_WIDTH = 2;
 
@@ -72,42 +70,4 @@ export function diffDemoLines(before: string, after: string, firstLine = 1): Dem
 	return numbered.filter(
 		(_, index) => changed(all[index]) || changed(all[index - 1]) || changed(all[index + 1]),
 	);
-}
-
-/**
- * The unified diff `git diff` prints for one file, from its committed text, or from nothing for a
- * new file.
- */
-export function diffDemoText(path: string, before: string | null, after: string): string[] {
-	const all = steps(before === null ? [] : linesOf(before), linesOf(after));
-	const lines = [
-		`diff --git a/${path} b/${path}`,
-		...(before === null ? ['new file mode 100644'] : []),
-		before === null ? '--- /dev/null' : `--- a/${path}`,
-		`+++ b/${path}`,
-	];
-	let index = 0;
-	while (index < all.length) {
-		while (index < all.length && all[index]?.kind === ' ') index += 1;
-		if (index >= all.length) break;
-		const start = Math.max(0, index - CONTEXT);
-		let end = index;
-		let quiet = 0;
-		while (end < all.length && quiet <= CONTEXT * 2) {
-			quiet = all[end]?.kind === ' ' ? quiet + 1 : 0;
-			end += 1;
-		}
-		end = Math.min(all.length, end - Math.max(0, quiet - CONTEXT));
-		const hunk = all.slice(start, end);
-		const oldStart = all.slice(0, start).filter((step) => step.kind !== '+').length + 1;
-		const newStart = all.slice(0, start).filter((step) => step.kind !== '-').length + 1;
-		const oldCount = hunk.filter((step) => step.kind !== '+').length;
-		const newCount = hunk.filter((step) => step.kind !== '-').length;
-		lines.push(
-			`@@ -${oldCount === 0 ? 0 : oldStart},${oldCount} +${newStart},${newCount} @@`,
-			...hunk.map((step) => `${step.kind}${step.text}`),
-		);
-		index = end;
-	}
-	return lines;
 }

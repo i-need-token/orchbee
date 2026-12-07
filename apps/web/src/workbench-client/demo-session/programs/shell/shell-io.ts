@@ -8,8 +8,6 @@ export interface DemoShellIo {
 	readonly columns: number;
 	readonly environment: DemoShellEnvironment;
 	readonly place: DemoShellPlace;
-	changeDirectory(place: DemoShellPlace): void;
-	clear(): void;
 	/** Runs a full-screen program in this terminal, in the foreground, until it exits. */
 	launch(program: DemoProgramFactory): void;
 	/** Runs an Agent CLI in this terminal, in the foreground, as typing its name does. */

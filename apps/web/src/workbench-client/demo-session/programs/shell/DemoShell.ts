@@ -65,6 +65,7 @@ export class DemoShell implements DemoProgram {
 	readonly #history: string[] = [];
 	readonly #options: DemoShellOptions;
 	readonly #output: DemoShellOutput[] = [];
+	readonly #place: DemoShellPlace;
 	readonly #wrapped = new WeakMap<
 		object,
 		{ readonly locale: string; readonly rows: readonly DemoLine[]; readonly width: number }
@@ -77,7 +78,6 @@ export class DemoShell implements DemoProgram {
 	#historyIndex: number | null = null;
 	#input: string[] = [];
 	#job: RunningJob | null = null;
-	#place: DemoShellPlace;
 	#suggestions: readonly string[];
 
 	public constructor(options: DemoShellOptions) {
@@ -226,13 +226,6 @@ export class DemoShell implements DemoProgram {
 	#io(args: readonly string[], timeline: DemoTimeline): DemoShellIo {
 		return {
 			args,
-			changeDirectory: (place) => {
-				this.#place = place;
-				this.#options.host.statusChanged();
-			},
-			clear: () => {
-				this.#output.length = 0;
-			},
 			columns: this.#columns,
 			environment: this.#options.environment,
 			launch: (program) => {

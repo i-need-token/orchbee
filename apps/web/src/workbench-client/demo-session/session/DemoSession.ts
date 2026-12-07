@@ -30,8 +30,6 @@ import {
 	DemoTuiProgram,
 	demoAgentLook,
 	type DemoAgentListing,
-	type DemoAgentListingState,
-	type DemoAgentPromptOutcome,
 	type DemoAgentStartOutcome,
 	type DemoAgentStartRequest,
 	type DemoRepository,
@@ -76,7 +74,6 @@ import {
 	type DemoWorldTab,
 	type DemoWorldWorkspace,
 } from './demo-world';
-import { diffDemoText } from './demo-diff';
 
 /** A Tab the demo CLI fills to this many Panels takes no more, so each stays readable. */
 const MAXIMUM_CLI_PANELS = 4;
@@ -212,7 +209,6 @@ export class DemoSession {
 	readonly #pageListeners = new Set<() => void>();
 	readonly #publicationListeners = new Set<() => void>();
 	readonly #records = new Map<string, DemoTerminalRecord>();
-	readonly #repositories = new WeakMap<DemoWorldWorkspace, DemoRepository>();
 	readonly #repositoryListeners = new Set<(workspace: DemoWorldWorkspace) => void>();
 	/** Terminals no Workspace holds, which run on through every publication until the Session ends. */
 	readonly #standalone = new Set<string>();
@@ -709,15 +705,6 @@ export class DemoSession {
 		return this.#listAgents();
 	}
 
-	/** The state of the Agent in the Panel or terminal a handle names; null where none runs. */
-	public agentState(
-		handle: string,
-	): { readonly sequence: number; readonly state: DemoAgentListingState } | null {
-		const found = this.#presentationByHandle(handle);
-		const agent = found === null ? null : this.agentIn(found.presentationId);
-		return agent === null ? null : { sequence: agent.stateSequence, state: agent.state };
-	}
-
 	/** The last `count` rows the Agent in `handle` shows now, as plain text. */
 	public readAgent(handle: string, count: number): string[] | null {
 		const found = this.#presentationByHandle(handle);
@@ -791,13 +778,11 @@ export class DemoSession {
 			if (inside && (owner === null || workspace.path.length > owner.path.length))
 				owner = workspace;
 		}
-		const repositoryOf = (): DemoRepository | null =>
-			owner === null ? null : this.#repositoryOf(owner);
 		return {
 			display,
 			path,
 			get repository(): DemoRepository | null {
-				return repositoryOf();
+				return owner?.repository ?? null;
 			},
 		};
 	}
@@ -819,7 +804,6 @@ export class DemoSession {
 		if (!changed.has(path)) changed.set(path, files.get(path) ?? null);
 		if (changed.get(path) === after) changed.delete(path);
 		this.files.write(absolute, after);
-		this.#repositories.delete(workspace);
 		for (const listener of this.#fileListeners) listener(workspace, path);
 	}
 
@@ -888,14 +872,9 @@ export class DemoSession {
 				(label, preamble, place) =>
 				(host): DemoProgram =>
 					this.#createAgent(presentationId, label, preamble, place, host, timeline),
-			agentState: (handle) => this.agentState(handle),
 			listAgents: () => this.#listAgents(),
 			listDirectory: (path) => this.files.list(path),
-			promptAgent: (handle, text) => this.#promptAgent(handle, text),
 			readAgent: (handle, lines) => this.readAgent(handle, lines),
-			readFile: (path) => this.files.read(path),
-			resolveDirectory: (from, target) => this.#resolveDirectory(from, target),
-			startAgent: (request) => this.startAgent(request, presentationId),
 			terminalInterface: () =>
 				workspace === null ? this.#terminalInterface(presentationId) : null,
 		};
@@ -1087,62 +1066,6 @@ export class DemoSession {
 		for (const listener of this.#locationListeners) listener();
 	}
 
-	#repositoryOf(workspace: DemoWorldWorkspace): DemoRepository {
-		const known = this.#repositories.get(workspace);
-		if (known !== undefined) return known;
-		const { ahead, branch, changed, commits, files } = workspace.repository;
-		const changes = [...changed]
-			.map(([path, before]) => ({
-				path,
-				state: before === null ? ('added' as const) : ('modified' as const),
-			}))
-			.sort((left, right) => left.path.localeCompare(right.path, 'en'));
-		const repository: DemoRepository = {
-			ahead,
-			branch,
-			changes,
-			diff: changes.flatMap(({ path }) =>
-				diffDemoText(path, changed.get(path) ?? null, files.get(path) ?? ''),
-			),
-			log: commits.map((commit, index) => {
-				let refs: string | null = null;
-				if (index === 0)
-					refs = ahead === 0 ? `HEAD -> ${branch}, origin/${branch}` : `HEAD -> ${branch}`;
-				else if (index === ahead) refs = `origin/${branch}`;
-				return { hash: commit.hash, refs, subject: commit.subject };
-			}),
-		};
-		this.#repositories.set(workspace, repository);
-		return repository;
-	}
-
-	#resolveDirectory(from: DemoShellPlace, target: string): DemoShellPlace | null {
-		const home = this.#options.homeDirectory;
-		let base: string;
-		let rest: string;
-		if (target === '' || target === '~') {
-			base = home;
-			rest = '';
-		} else if (target.startsWith('~/')) {
-			base = home;
-			rest = target.slice(2);
-		} else if (target.startsWith('/')) {
-			base = '/';
-			rest = target.slice(1);
-		} else {
-			base = from.path;
-			rest = target;
-		}
-		const parts = base.split('/').filter((part) => part.length > 0);
-		for (const part of rest.split('/')) {
-			if (part === '' || part === '.') continue;
-			if (part === '..') parts.pop();
-			else parts.push(part);
-		}
-		const path = `/${parts.join('/')}`;
-		return this.files.isFolder(path) ? this.place(path) : null;
-	}
-
 	/** The Workspaces in Sidebar order: the Projects' first, then those outside any Project. */
 	#sidebarOrder(): DemoWorldWorkspace[] {
 		return [
@@ -1195,15 +1118,6 @@ export class DemoSession {
 			if (matches) return { located, presentationId };
 		}
 		return null;
-	}
-
-	#promptAgent(handle: string, text: string): DemoAgentPromptOutcome {
-		const found = this.#presentationByHandle(handle);
-		if (found === null) return { kind: 'missing' };
-		const agent = this.agentIn(found.presentationId);
-		if (agent === null) return { kind: 'missing' };
-		agent.submit(text);
-		return { kind: 'sent', panel: `@panel:0x${trimmedHex(found.located.panel.panelId)}` };
 	}
 
 	/**
@@ -1290,7 +1204,6 @@ export class DemoSession {
 
 	#replaceRepository(workspace: DemoWorldWorkspace, repository: DemoWorldRepository): void {
 		workspace.repository = repository;
-		this.#repositories.delete(workspace);
 		for (const listener of this.#repositoryListeners) listener(workspace);
 		this.#refreshLocations();
 	}

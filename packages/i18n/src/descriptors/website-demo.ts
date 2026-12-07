@@ -18,59 +18,6 @@ export const websiteDemoMessages = defineMessages({
 		'website.demo.failure.reload',
 		'Button that reloads the website demo after it failed to render.',
 	),
-	shellHelpTitle: message(
-		'website.demo.shell.help.title',
-		'Heading of the list the demo shell prints for help.',
-	),
-	shellHelpAgents: message(
-		'website.demo.shell.help.agents',
-		'Help row for typing an Agent name in the demo shell.',
-	),
-	shellHelpList: message(
-		'website.demo.shell.help.list',
-		'Help row for the command that lists the Agents.',
-	),
-	shellHelpStart: message(
-		'website.demo.shell.help.start',
-		'Help row for the command that starts an Agent in a new Panel on the right.',
-	),
-	shellHelpChild: message(
-		'website.demo.shell.help.child',
-		'Help row for the command that starts an Agent in a child terminal.',
-	),
-	shellHelpFiles: message(
-		'website.demo.shell.help.files',
-		'Help row for the file and Git commands.',
-	),
-	cliUsage: message('website.demo.cli.usage', 'First line of the demo orchbee command help.'),
-	cliCommands: message(
-		'website.demo.cli.commands',
-		'Heading over the commands the demo orchbee command runs.',
-	),
-	cliCommandAgentList: message(
-		'website.demo.cli.command.agentList',
-		'Demo orchbee help row for agent list.',
-	),
-	cliCommandAgentStart: message(
-		'website.demo.cli.command.agentStart',
-		'Demo orchbee help row for agent start.',
-	),
-	cliCommandAgentRead: message(
-		'website.demo.cli.command.agentRead',
-		'Help row for the demo orchbee agent read command.',
-	),
-	cliCommandAgentWait: message(
-		'website.demo.cli.command.agentWait',
-		'Help row for the demo orchbee agent wait command.',
-	),
-	cliCommandAgentPrompt: message(
-		'website.demo.cli.command.agentPrompt',
-		'Demo orchbee help row for agent prompt.',
-	),
-	cliTui: message(
-		'website.demo.cli.tui',
-		'What the demo prints for orchbee without arguments, which opens the terminal interface in the product.',
-	),
 	cliHeaderHandle: message(
 		'website.demo.cli.header.handle',
 		'Column header in the demo agent list: the handle a command names the Panel by.',
@@ -103,16 +50,8 @@ export const websiteDemoMessages = defineMessages({
 		'website.demo.cli.moreAgents',
 		'Last line of a demo agent list page that has more after it; {cursor} is the next cursor.',
 	),
-	cliStartedNewTab: message(
-		'website.demo.cli.started.newTab',
-		'Demo agent start output; {product} is the Agent program name and {panel} a Panel handle.',
-	),
 	cliStartedSplitRight: message(
 		'website.demo.cli.started.splitRight',
-		'Demo agent start output; {product} is the Agent program name and {panel} a Panel handle.',
-	),
-	cliStartedSplitDown: message(
-		'website.demo.cli.started.splitDown',
 		'Demo agent start output; {product} is the Agent program name and {panel} a Panel handle.',
 	),
 	cliStartedHere: message(
@@ -127,34 +66,13 @@ export const websiteDemoMessages = defineMessages({
 		'website.demo.cli.next',
 		'Second line of the demo agent start output; {target} is the option naming the new Agent.',
 	),
-	cliNoPanel: message(
-		'website.demo.cli.noPanel',
-		'Demo agent start failure when the command runs outside every Panel and names none.',
-	),
-	cliOwnPanel: message(
-		'website.demo.cli.ownPanel',
-		'Demo agent start failure when --here names the Panel the command runs in.',
-	),
-	cliBusy: message(
-		'website.demo.cli.busy',
-		'Demo agent start failure when the named Panel is running another program; {panel} is its handle.',
-	),
 	cliWaitMatched: message(
 		'website.demo.cli.waitMatched',
 		'Demo agent wait output; {handle} names the Agent, {conditions} the states it waited for, {sequence} a count and {elapsed} milliseconds.',
 	),
-	cliSent: message('website.demo.cli.sent', 'Demo agent prompt output; {panel} is a Panel handle.'),
-	cliNoRoom: message(
-		'website.demo.cli.noRoom',
-		'Demo agent start failure when the Tab already shows four Panels.',
-	),
 	cliNoAgentThere: message(
 		'website.demo.cli.noAgentThere',
 		'Demo agent prompt failure; {target} is the handle the visitor typed.',
-	),
-	cliUnknownAgent: message(
-		'website.demo.cli.unknownAgent',
-		'Demo agent start failure; {agent} is what the visitor typed.',
 	),
 	cliUnknownCommand: message(
 		'website.demo.cli.unknownCommand',

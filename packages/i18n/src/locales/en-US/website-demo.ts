@@ -3,22 +3,6 @@ export const enUSWebsiteDemoMessages = {
 	'website.demo.failure.description':
 		'Something on this page failed. Reload it to start the demo again.',
 	'website.demo.failure.reload': 'Reload',
-	'website.demo.shell.help.title': 'This demo shell runs a few commands:',
-	'website.demo.shell.help.agents': 'Start that Agent in this terminal',
-	'website.demo.shell.help.list': 'List the Agents in this Session',
-	'website.demo.shell.help.start': 'Start an Agent in a new Panel on the right',
-	'website.demo.shell.help.child': 'Start an Agent in a child terminal of this Panel',
-	'website.demo.shell.help.files': 'Look around the project',
-	'website.demo.cli.usage': 'Usage: orchbee [command]',
-	'website.demo.cli.commands': 'Commands this demo runs:',
-	'website.demo.cli.command.agentList': 'List the Agents in this Session',
-	'website.demo.cli.command.agentStart':
-		'Start an Agent in a new Tab, beside this Panel with --split right or --split down, or in a child terminal with --child',
-	'website.demo.cli.command.agentPrompt': 'Send a prompt to the Agent in a Panel',
-	'website.demo.cli.command.agentRead': 'Print the last lines the Agent in a Panel shows',
-	'website.demo.cli.command.agentWait': 'Wait until the Agent in a Panel is idle',
-	'website.demo.cli.tui':
-		'You are looking at Orchbee already. In your own terminal, orchbee opens the terminal interface.',
 	'website.demo.cli.header.handle': 'HANDLE',
 	'website.demo.cli.header.agent': 'AGENT',
 	'website.demo.cli.header.name': 'NAME',
@@ -30,27 +14,16 @@ export const enUSWebsiteDemoMessages = {
 	'website.demo.cli.state.done': 'Done',
 	'website.demo.cli.noAgents': 'No Agent runs in this Session.',
 	'website.demo.cli.moreAgents': 'More sessions exist; continue with --cursor {cursor}',
-	'website.demo.cli.started.newTab': 'Started {product} in a new Tab (Panel {panel}).',
 	'website.demo.cli.started.splitRight':
 		'Started {product} in a new Panel on the right (Panel {panel}).',
-	'website.demo.cli.started.splitDown': 'Started {product} in a new Panel below (Panel {panel}).',
 	'website.demo.cli.started.here': 'Started {product} in Panel {panel}.',
 	'website.demo.cli.started.child':
 		'Started {product} in a new child terminal of Panel {panel} (terminal {terminal}).',
 	'website.demo.cli.next': 'Next: orchbee agent wait {target} --until idle',
-	'website.demo.cli.noPanel':
-		'Nothing was started: this terminal is not in a Panel. Name one with --panel.',
-	'website.demo.cli.ownPanel':
-		'Nothing was started: --here cannot start an Agent in the Panel this command runs in.',
-	'website.demo.cli.busy': 'Nothing was started: Panel {panel} is running another program.',
 	'website.demo.cli.waitMatched':
 		'{handle} matched {conditions} at state sequence {sequence} after {elapsed}ms',
-	'website.demo.cli.sent': 'Sent the prompt to the Agent in Panel {panel}.',
-	'website.demo.cli.noRoom': 'The Agent did not start: this Tab already has four Panels.',
 	'website.demo.cli.noAgentThere':
 		'No Agent runs in {target}. Run orchbee agent list to see the handles.',
-	'website.demo.cli.unknownAgent':
-		'Unknown Agent "{agent}". Choose claude-code, codex, antigravity, or opencode.',
 	'website.demo.cli.unknownCommand':
 		'This demo does not run "{command}". Run orchbee --help to see what it runs.',
 	'website.demo.agent.reply':

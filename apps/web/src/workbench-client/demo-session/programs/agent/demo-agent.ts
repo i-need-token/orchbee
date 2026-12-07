@@ -105,7 +105,6 @@ export class DemoAgent implements DemoProgram {
 	#personTookOver = false;
 	#question: PendingQuestion | null = null;
 	#state: DemoAgentState = 'idle';
-	#stateSequence = 0;
 	#stopTicking: (() => void) | null = null;
 	#streams = new Set<() => void>();
 	#task: DemoText | null = null;
@@ -162,11 +161,6 @@ export class DemoAgent implements DemoProgram {
 
 	public get state(): DemoAgentState {
 		return this.#state;
-	}
-
-	/** How many times the state changed, as `orchbee agent wait` numbers what it saw. */
-	public get stateSequence(): number {
-		return this.#stateSequence;
 	}
 
 	/** Whether the person typed a prompt here, after which no script drives this Agent. */
@@ -613,7 +607,6 @@ export class DemoAgent implements DemoProgram {
 		}
 		if (state !== 'working' && state !== 'blocked') this.#activity = null;
 		const changed = this.#state !== state;
-		if (changed) this.#stateSequence += 1;
 		this.#state = state;
 		this.#tickIfNeeded();
 		if (changed) this.#options.host.statusChanged();

@@ -23,10 +23,6 @@ export class DemoFiles {
 		return this.#contents.get(path) ?? null;
 	}
 
-	public isFolder(path: string): boolean {
-		return this.#folders.has(path);
-	}
-
 	/** A folder's entries, folders first and then by name, or null where no folder is. */
 	public list(
 		path: string,

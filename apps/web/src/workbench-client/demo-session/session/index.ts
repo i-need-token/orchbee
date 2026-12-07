@@ -1,6 +1,6 @@
 export { createDemoAuthority } from './createDemoAuthority';
 export { createDemoFileSessions } from './createDemoFileSessions';
-export { diffDemoLines } from './demo-diff';
+export { diffDemoLines } from './diffDemoLines';
 export { demoSettingsSnapshot, editDemoSettings } from './demo-settings';
 export { DemoSession } from './DemoSession';
 export type {
