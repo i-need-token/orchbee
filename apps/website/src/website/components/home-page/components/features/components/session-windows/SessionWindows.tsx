@@ -6,7 +6,14 @@ import { DesktopTabStrip } from '../../../../../desktop-tab-strip/DesktopTabStri
 import { DesktopWindow } from '../../../../../desktop-window/DesktopWindow';
 import { agentList } from '../../../../../session-scene/session';
 import { ShellWindow } from '../../../../../shell-window/ShellWindow';
-import { bold, dim, inputRow, row, textRow } from '../../../../../terminal-text/terminal-row';
+import {
+	bold,
+	dim,
+	inputRow,
+	promptRow,
+	row,
+	textRow,
+} from '../../../../../terminal-text/terminal-row';
 import type { TerminalThemeData } from '../../../../../terminal-text/terminalThemeData';
 import { TuiPanel } from '../../../../../tui-panel/TuiPanel';
 import { TuiSidebar, type TuiSidebarWorkspace } from '../../../../../tui-sidebar/TuiSidebar';
@@ -51,16 +58,24 @@ const CODEX_ROWS = [
 	textRow('• Allow running the Zig baseline again? (y/n)'),
 ];
 
-// What `orchbee agent list` prints for the same Session.
+// What `orchbee agent list` prints for the same Session, in a shell in the project's checkout on
+// the demo's Mac. The leads work in the port's worktree.
+const PORT = '/Users/demo/code/tolva-worktrees/port-rust';
+
 const SHELL_ROWS = [
-	textRow('PS C:\\code\\tolva> ', bold('orchbee agent list')),
+	promptRow('~/code/tolva', 'main', bold('orchbee agent list')),
 	...agentList([
-		{ handle: '@panel:0x2a', agent: 'claude-code', state: 'working', cwd: 'C:\\code\\tolva' },
-		{ handle: '@panel:0x41', agent: 'opencode', state: 'working', cwd: 'C:\\code\\port-rust' },
-		{ handle: '@panel:0x4c', agent: 'codex', state: 'attention', cwd: 'C:\\code\\port-rust' },
-		{ handle: '@panel:0x57', agent: 'antigravity', state: 'done', cwd: 'C:\\code\\port-rust' },
+		{
+			handle: '@panel:0x2a',
+			agent: 'claude-code',
+			state: 'working',
+			cwd: '/Users/demo/code/tolva',
+		},
+		{ handle: '@panel:0x41', agent: 'opencode', state: 'working', cwd: PORT },
+		{ handle: '@panel:0x4c', agent: 'codex', state: 'attention', cwd: PORT },
+		{ handle: '@panel:0x57', agent: 'antigravity', state: 'done', cwd: PORT },
 	]),
-	textRow('PS C:\\code\\tolva> '),
+	promptRow('~/code/tolva', 'main'),
 ];
 
 /**

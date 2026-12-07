@@ -5,7 +5,7 @@ import { DesktopPanel } from '../../../../../desktop-panel/DesktopPanel';
 import { DesktopSearch, type DesktopSearchFile } from '../../../../../desktop-search/DesktopSearch';
 import { DesktopTabStrip } from '../../../../../desktop-tab-strip/DesktopTabStrip';
 import { DesktopWindow } from '../../../../../desktop-window/DesktopWindow';
-import { blue, green, textRow } from '../../../../../terminal-text/terminal-row';
+import { green, promptRow, textRow } from '../../../../../terminal-text/terminal-row';
 import type { TerminalThemeData } from '../../../../../terminal-text/terminalThemeData';
 import styles from './SearchWindow.module.css';
 
@@ -38,12 +38,13 @@ const RELEASE_ROWS = ['dns', 'json', MODULE].map((crate) =>
 );
 
 const SHELL_ROWS = [
-	textRow(
-		blue(PROMPT),
-		' port/rust ❯ zig build -Doptimize=ReleaseFast && ./zig-out/bin/tolva test test/js',
+	promptRow(
+		PROMPT,
+		'port/rust',
+		'zig build -Doptimize=ReleaseFast && ./zig-out/bin/tolva test test/js',
 	),
 	textRow(TESTS, green(PASSED), ', 0 failed (7m 10s)'),
-	textRow(blue(PROMPT), ' port/rust ❯'),
+	promptRow(PROMPT, 'port/rust'),
 ];
 
 const SUITE_ROWS = [textRow(TESTS, green(PASSED), ', 0 failed (6m 47s)')];

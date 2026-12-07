@@ -80,6 +80,9 @@
 .row [data-tone='blue'] {
 	color: var(--ob-comp-website-terminal-ansi-12);
 }
+.row [data-tone='magenta'] {
+	color: var(--ob-comp-website-terminal-ansi-13);
+}
 .cursor {
 	display: inline-block;
 	width: var(--ob-ref-length-website-1ch);

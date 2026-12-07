@@ -3,7 +3,7 @@
 // whether it was prerendered or written by script.
 
 /** The terminal colors a run may take; each maps to a color of the window's terminal palette. */
-type TerminalTone = 'dim' | 'red' | 'yellow' | 'green' | 'cyan' | 'blue';
+type TerminalTone = 'dim' | 'red' | 'yellow' | 'green' | 'cyan' | 'blue' | 'magenta';
 
 export type TerminalSegment =
 	| string
@@ -76,6 +76,22 @@ export function cyan(text: string): TerminalSegment {
 
 export function blue(text: string): TerminalSegment {
 	return { text, tone: 'blue' };
+}
+
+export function magenta(text: string): TerminalSegment {
+	return { text, tone: 'magenta' };
+}
+
+/**
+ * A zsh prompt as the demo's shells draw it: the folder, its branch dimmed, and a magenta `❯`, then
+ * what was typed after it.
+ */
+export function promptRow(
+	folder: string,
+	branch: string,
+	...typed: readonly TerminalSegment[]
+): TerminalRow {
+	return { segments: [cyan(folder), ' ', dim(branch), magenta(' ❯ '), ...typed] };
 }
 
 /** The row's characters without colors or cursor, as a program reading the screen gets them. */
