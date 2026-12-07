@@ -3,25 +3,30 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import {
 	getPageMetadata,
+	pageStructuredData,
 	release,
 	Website,
 	type PageMetadata,
 	type Release,
 	type RenderedPage,
+	type StructuredData,
 } from '../website';
 
-// Renders one page in one language to static markup, with the metadata its document head needs.
+// Renders one page in one language to static markup, with the metadata and the structured data its
+// document head needs.
 export function renderPage(
 	locale: OrchbeeLocale,
 	page: RenderedPage,
 	currentRelease: Release = release,
-): PageMetadata & { markup: string } {
+): PageMetadata & { markup: string; structuredData: StructuredData | undefined } {
+	const metadata = getPageMetadata(locale, page);
 	return {
-		...getPageMetadata(locale, page),
+		...metadata,
 		markup: renderToStaticMarkup(
 			<OrchbeeI18nProvider locale={locale}>
 				<Website locale={locale} page={page} release={currentRelease} />
 			</OrchbeeI18nProvider>,
 		),
+		structuredData: pageStructuredData(metadata, page, currentRelease),
 	};
 }

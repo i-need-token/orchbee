@@ -18,6 +18,9 @@ export const REPOSITORY_URL = 'https://github.com/i-need-token/orchbee';
 
 export const BUILD_GUIDE_URL = `${REPOSITORY_URL}#install`;
 
+/** The npm package that NPM_INSTALL_COMMAND installs. */
+export const NPM_PACKAGE_URL = 'https://www.npmjs.com/package/orchbee';
+
 const NPM_INSTALL_COMMAND = 'npm install -g orchbee@next';
 
 // The install scripts, served at the site root: public/install.sh for macOS and Linux, and

@@ -50,15 +50,8 @@ function alternateLinks(page, tag) {
 
 function documentFor(locale, page) {
 	const indexable = page.canonical !== undefined;
-	const home = indexable && /^\/(zh-CN\/)?$/u.test(new URL(page.canonical).pathname);
-	const structuredData = JSON.stringify({
-		'@context': 'https://schema.org',
-		'@type': home ? 'WebSite' : 'WebPage',
-		name: home ? 'Orchbee' : page.title,
-		url: page.canonical,
-		inLanguage: locale,
-		description: page.description,
-	}).replaceAll('<', '\\u003c');
+	// The structured data the page describes itself with, which its policy admits by its hash.
+	const structuredData = JSON.stringify(page.structuredData ?? null).replaceAll('<', '\\u003c');
 	const scriptHash = createHash('sha256').update(structuredData).digest('base64');
 	const policy = `default-src 'self'; script-src 'self' 'sha256-${scriptHash}'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`;
 	const discovery = indexable
