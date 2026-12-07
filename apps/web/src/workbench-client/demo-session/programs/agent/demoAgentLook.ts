@@ -242,7 +242,8 @@ const AGY = {
 	subtle: scheme(0x9a_a0_a6, 0x42_48_66),
 } as const;
 const AGY_VERSION = '1.5.25';
-const AGY_MODEL = 'Gemini 4 Neon';
+/** The model Google's own recording of Antigravity CLI shows, the only one its material names. */
+const AGY_MODEL = 'Gemini 4 Carbon';
 const AGY_MUTED: DemoStyle = { foreground: AGY.muted };
 const AGY_DIFF: DemoDiffLook = {
 	lines: {
@@ -318,6 +319,7 @@ const OPENCODE = {
 	text: scheme(0x1a_1a_1a, 0xee_ee_ee),
 	warning: scheme(0xd6_8c_27, 0xf5_a7_42),
 } as const;
+/** opencode runs the model the person picks; this person picks Claude's, as Claude Code runs. */
 const OPENCODE_MODEL = 'Claude Opus 5.5 · Anthropic';
 const OPENCODE_MUTED: DemoStyle = { foreground: OPENCODE.muted };
 const OPENCODE_TEXT: DemoStyle = { foreground: OPENCODE.text };
